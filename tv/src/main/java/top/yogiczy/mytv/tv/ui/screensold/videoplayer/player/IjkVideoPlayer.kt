@@ -72,13 +72,14 @@ class IjkVideoPlayer(
             // rtsp设置 https://ffmpeg.org/ffmpeg-protocols.html#rtsp
             setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "rtsp_transport", "tcp")
             setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "rtsp_flags", "prefer_tcp")
-            setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "buffer_size", 1316 * 512)
+            // setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "buffer_size", 1316 * 512)
+            setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "max-buffer-size", getAvailableMemory(context).toLong())
             setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "infbuf", 1)  // 无限读
             setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "flush_packets", 1L)
             setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "min-frames", 
                     max(10L, (Configs.videoPlayerBufferTime.toLong() * 0.03).toLong())
             )
-
+            setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "start-on-prepared", 1)
             setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "user_agent", userAgent)
             //  关闭播放器缓冲，这个必须关闭，否则会出现播放一段时间后，一直卡住，控制台打印 FFP_MSG_BUFFERING_START
             setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "packet-buffering", 0)
@@ -90,11 +91,16 @@ class IjkVideoPlayer(
     }
 
     override fun prepare(line: ChannelLine) {
+        if (Configs.videoPlayerStopPreviousMediaItem)
+            player.stop()
         coroutineScope.launch {
-            player.reset()
             val playData = getPlayableData(line)
             if (playData == null)
+            {
+                triggerError(PlaybackException("No playable data found for line: ${line.name}", 10087))
+                logger.e("No playable data found for line: ${line.name}")
                 return@launch
+            }
             var uri = playData.url
             var header: Map<String, String> = playData.headers ?: emptyMap()
             var headers = Configs.videoPlayerHeaders.toHeaders() + mapOf(
@@ -109,13 +115,13 @@ class IjkVideoPlayer(
             logger.i("播放地址: ${uri.toString()}")
             logger.i("请求头: $headers")
             logger.i("User-Agent: $userAgent")
+            player.reset()
             player.setDataSource(
                 uri,
                 headers
             )
             setOption(userAgent)
             player.prepareAsync()
-
             triggerPrepared()
         }
     }

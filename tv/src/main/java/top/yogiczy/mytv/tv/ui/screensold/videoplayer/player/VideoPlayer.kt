@@ -1,5 +1,7 @@
 package top.yogiczy.mytv.tv.ui.screensold.videoplayer.player
 
+import android.app.ActivityManager
+import android.content.Context
 import android.view.SurfaceView
 import android.view.TextureView
 import kotlinx.coroutines.CoroutineScope
@@ -107,6 +109,13 @@ abstract class VideoPlayer(
             }
         }
         return ExtractedPlayData(url = uri, headers = headers)
+    }
+
+    fun getAvailableMemory(context: Context): Int {
+        val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val memoryInfo = ActivityManager.MemoryInfo()
+        activityManager.getMemoryInfo(memoryInfo)
+        return (memoryInfo.availMem * 0.1f).toInt() // 返回可用内存的10%
     }
 
     abstract fun prepare(line: ChannelLine)
