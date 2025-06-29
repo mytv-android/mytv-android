@@ -21,7 +21,7 @@
     <string name="codec_detail_video_resolution_unknown">Unknown</string>
     <string name="ui_welcome_sentence0">Welcome to use</string>
     <string name="ui_welcome_sentence1">. Please read the following carefully before using:</string>
-    <string name="ui_welcome_sentence2">1. This software is open source and for learning and communication purposes only. Commercial use is strictly prohibited.</string>
+    <string name="ui_welcome_sentence2">1. This software is for learning and communication purposes only and is prohibited from any commercial use. You may not edit or modify this software for the second time.</string>
     <string name="ui_welcome_sentence3">2. This software does not provide any live content. All live content comes from the Internet.</string>
     <string name="ui_welcome_sentence4">3. You use this software entirely at your own discretion and are fully responsible for your actions and all consequences.</string>
     <string name="ui_welcome_sentence5">4. If this software infringes your legitimate rights and interests, please contact the author in time. The author will promptly remove the relevant content.</string>
