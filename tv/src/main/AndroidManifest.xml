@@ -39,8 +39,8 @@
         android:theme="@style/Theme.MyTV"
         android:usesCleartextTraffic="true"
         android:hardwareAccelerated="true" 
-        android:largeHeap = "true"
-        android:directBootAware= "false"
+        android:largeHeap="true"
+        android:directBootAware="false"
         tools:targetApi="n">
         <activity
             android:name=".MainActivity"
