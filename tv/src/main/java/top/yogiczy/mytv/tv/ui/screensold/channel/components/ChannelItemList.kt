@@ -59,7 +59,10 @@ fun ChannelItemList(
         ),
         horizontalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        items(channelList) { channel ->
+        items(
+            items = channelList,
+            key = { channel -> channel.hashCode() } // 指定唯一key
+        ) { channel ->
             ChannelItem(
                 channelProvider = { channel },
                 showChannelLogoProvider = showChannelLogoProvider,

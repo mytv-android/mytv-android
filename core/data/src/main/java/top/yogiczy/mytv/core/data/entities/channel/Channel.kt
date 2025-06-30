@@ -1,10 +1,12 @@
 package top.yogiczy.mytv.core.data.entities.channel
 
+import androidx.compose.runtime.Immutable
 import kotlinx.serialization.Serializable
 
 /**
  * 频道
  */
+@Immutable
 @Serializable
 data class Channel(
     /**
@@ -36,6 +38,11 @@ data class Channel(
      * 频道号
      */
     val index: Int = -1,
+
+    /**
+     * 哈希值
+     */
+    val hash: Int = 31 * (name.hashCode() + index * 31) + lineList.hashCode(),
 ) {
     companion object {
         val EXAMPLE = Channel(
@@ -68,9 +75,6 @@ data class Channel(
     }
 
     override fun hashCode(): Int {
-        var result = name.hashCode()
-        result = result + index * 31
-        result = 31 * result + lineList.hashCode()
-        return result
+        return hash
     }
 }

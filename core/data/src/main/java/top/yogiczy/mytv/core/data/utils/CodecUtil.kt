@@ -39,19 +39,20 @@ data class CodecInfoData(
 ) {
     companion object {
         fun fromCodecInfo(codecInfo: MediaCodecInfo): CodecInfoData {
-            val capabilities = codecInfo.getCapabilitiesForType(codecInfo.supportedTypes.first())
+            val supportedTypes = codecInfo.supportedTypes
+            val capabilities = if (supportedTypes.isNotEmpty()) codecInfo.getCapabilitiesForType(supportedTypes.first()) else null
             return CodecInfoData(
                 name = codecInfo.name,
-                mimeType = capabilities.mimeType,
+                mimeType = capabilities?.mimeType ?: "",
                 type = CodecType.fromMediaCodecInfo(codecInfo),
                 mode = CodecMode.fromMediaCodecInfo(codecInfo),
                 media = CodecMedia.fromMediaCodecInfo(codecInfo),
                 maxSupportedInstances = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M)
-                    capabilities.maxSupportedInstances else null,
-                colorFormats = capabilities.colorFormats.toList(),
-                audioBitrateRange = runCatching { with(capabilities.audioCapabilities.bitrateRange) { lower..upper } }.getOrNull(),
-                videoBitrateRange = runCatching { with(capabilities.videoCapabilities.bitrateRange) { lower..upper } }.getOrNull(),
-                videoFrame = runCatching { with(capabilities.videoCapabilities.supportedFrameRates) { lower..upper } }.getOrNull(),
+                    capabilities?.maxSupportedInstances ?: null else null,
+                colorFormats = capabilities?.colorFormats?.toList() ?: emptyList(),
+                audioBitrateRange = runCatching { capabilities?.audioCapabilities?.bitrateRange?.let { it.lower..it.upper } }.getOrNull(),
+                videoBitrateRange = runCatching { capabilities?.videoCapabilities?.bitrateRange?.let { it.lower..it.upper } }.getOrNull(),
+                videoFrame = runCatching { capabilities?.videoCapabilities?.supportedFrameRates?.let { it.lower..it.upper } }.getOrNull(),
                 supportedFrameRates = runCatching { codecInfo.getSupportedFrameRates() }
                     .getOrDefault(emptyList()),
                 achievableFrameRates = runCatching {

@@ -16,6 +16,11 @@ data class ChannelGroup(
      * 频道列表
      */
     val channelList: ChannelList = ChannelList(),
+
+    /**
+     * 分组哈希值
+     */
+    val hash: Int = name.hashCode() * 31 + channelList.hashCode(),
 ) {
     companion object {
         val EXAMPLE = ChannelGroup(
@@ -24,8 +29,6 @@ data class ChannelGroup(
         )
     }
     override fun hashCode(): Int {
-        var result = name.hashCode()
-        result = 31 * result + channelList.hashCode()
-        return result
+        return hash
     }
 }

@@ -148,9 +148,9 @@ fun ClassicChannelItemList(
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         itemsIndexed(channelList, key = { _, channel -> channel.hashCode() }) { index, channel ->
-            val isSelected by remember { derivedStateOf { channel == focusedChannel } }
+            val isSelected by remember { derivedStateOf { channel.equals(focusedChannel) } }
             val initialFocused by remember {
-                derivedStateOf { !hasFocused && channel == initialChannel }
+                derivedStateOf { !hasFocused && channel.equals(initialChannel) }
             }
 
             ClassicChannelItem(
@@ -173,9 +173,9 @@ fun ClassicChannelItemList(
                     if (inFavoriteModeProvider()) {
                         if (channelList.size == 1) {
                             focusManager.moveFocus(FocusDirection.Left)
-                        } else if (channelList.first() == channel) {
+                        } else if (channelList.first().equals(channel)) {
                             focusManager.moveFocus(FocusDirection.Down)
-                        } else if (channelList.last() == channel) {
+                        } else if (channelList.last().equals(channel)) {
                             focusManager.moveFocus(FocusDirection.Up)
                         } else {
                             focusManager.moveFocus(FocusDirection.Down)
