@@ -137,14 +137,6 @@ fun MediaCodecListItems(
     }
 
     LazyColumn(
-        modifier = modifier
-            .ifElse(
-                settingsVM.uiFocusOptimize,
-                Modifier.saveFocusRestorer {
-                    if (listState.firstVisibleItemIndex == 0) focusRequester
-                    else FocusRequester.Default
-                },
-        ),
         state = listState,
         // contentPadding = PaddingValues(24.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
