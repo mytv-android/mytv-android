@@ -32,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 fun SettingsAppScreen(
     modifier: Modifier = Modifier,
     settingsViewModel: SettingsViewModel = settingsVM,
+    toLanguageScreen: () -> Unit = {},
     onReload: () -> Unit = {},
     onBackPressed: () -> Unit = {},
 ) {
@@ -46,6 +47,15 @@ fun SettingsAppScreen(
         item {
             SettingsListItem(
                 modifier = Modifier.focusRequester(firstItemFocusRequester),
+                headlineContent = stringResource(R.string.ui_settings_language),
+                supportingContent = stringResource(R.string.ui_settings_language_desc),
+                onSelect = toLanguageScreen,
+                link = true,
+            )
+        }
+
+        item {
+            SettingsListItem(
                 headlineContent = stringResource(R.string.ui_channel_view_boot_start),
                 supportingContent = stringResource(R.string.ui_channel_view_boot_start_support),
                 trailingContent = {

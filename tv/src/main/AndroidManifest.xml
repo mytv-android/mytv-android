@@ -42,6 +42,7 @@
         android:largeHeap="true"
         android:directBootAware="false"
         tools:targetApi="n">
+        <property android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY" android:value="true" />
         <activity
             android:name=".MainActivity"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|screenLayout|keyboardHidden"
@@ -75,6 +76,14 @@
             android:permission="android.permission.BIND_JOB_SERVICE"
             android:enabled="true"
             android:exported="false" />
+        <service
+            android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
+            android:enabled="false"
+            android:exported="false">
+            <meta-data
+            android:name="autoStoreLocales"
+            android:value="true" />
+        </service>
 
         <provider
             android:name="androidx.core.content.FileProvider"

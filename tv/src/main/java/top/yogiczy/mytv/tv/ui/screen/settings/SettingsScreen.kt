@@ -45,6 +45,7 @@ import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsIptvHybridMo
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsUiControlSettingScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsIptvSourceCacheTimeScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsIptvSourceScreen
+import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsLanguageScreen  
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsNetworkRetryCountScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsUiDensityScaleRatioScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsUiFontScaleRatioScreen
@@ -101,6 +102,7 @@ fun SettingsScreen(
 
                 composable(SettingsCategories.APP.name) {
                     SettingsAppScreen(
+                        toLanguageScreen  = { navController.navigateSingleTop(SettingsSubCategories.APP_LANGUAGE.name) },
                         onReload = onReload,
                         onBackPressed = { navController.navigateUp() },
                     )
@@ -246,6 +248,12 @@ fun SettingsScreen(
                         onBackPressed = { navController.navigateUp() },
                     )
                 }
+
+                composable(SettingsSubCategories.APP_LANGUAGE.name) {
+                    SettingsLanguageScreen(
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }   
 
                 composable(SettingsSubCategories.IPTV_SOURCE.name) {
                     SettingsIptvSourceScreen(

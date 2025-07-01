@@ -35,7 +35,8 @@ data class CodecInfoData(
     val videoBitrateRange: IntRange?,
     val videoFrame: IntRange?,
     val supportedFrameRates: List<SupportedFrameRate>,
-    val achievableFrameRates: List<SupportedFrameRate>
+    val achievableFrameRates: List<SupportedFrameRate>,
+    val hash: Int = name.hashCode() * 31 + mimeType.hashCode()
 ) {
     companion object {
         fun fromCodecInfo(codecInfo: MediaCodecInfo): CodecInfoData {

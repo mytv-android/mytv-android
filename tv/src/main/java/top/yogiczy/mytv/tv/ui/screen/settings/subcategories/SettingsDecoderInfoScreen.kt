@@ -83,12 +83,13 @@ fun SettingsDecoderInfoScreen(
     ) {
         var focusInNav by remember { mutableStateOf(false) }
         val decoderList = remember { mutableStateListOf<CodecInfoData>() }
-        var currentCodecInfoData by remember { mutableStateOf<CodecInfoData?>(null) }
+        var currentCodecInfoIndex by remember { mutableStateOf(
+            if (decoderList.isNotEmpty()) 0 else -1
+        ) }
         val childPadding = rememberChildPadding()
         LaunchedEffect(Unit) {
             val list = CodecUtil.parseCodecs().filter { it.type == CodecType.Decoder }
             decoderList.swapList(list)
-            currentCodecInfoData = list[0]
         }
 
         Row(
@@ -100,8 +101,8 @@ fun SettingsDecoderInfoScreen(
                     .weight(3f)
                     .fillMaxHeight(),
                 codecInfoDataList = decoderList,
-                currentCodecInfoDataProvider = { currentCodecInfoData },
-                onCodecInfoDataChanged = { currentCodecInfoData = it },
+                currentCodecInfoIndexProvider = { currentCodecInfoIndex },
+                onCodecInfoIndexChanged = { currentCodecInfoIndex = it },
                 isFocusing = focusInNav
             )
             MediaCodecDetails(
@@ -109,7 +110,7 @@ fun SettingsDecoderInfoScreen(
                     .weight(5f)
                     .fillMaxSize(),
                 onBackNav = { focusInNav = true },
-                currentCodecInfoDataProvider = { currentCodecInfoData }
+                currentCodecInfoDataProvider = { decoderList[currentCodecInfoIndex] }
             )
         }
     }
@@ -119,14 +120,13 @@ fun SettingsDecoderInfoScreen(
 fun MediaCodecListItems(
     modifier: Modifier = Modifier,
     codecInfoDataList: List<CodecInfoData>,
-    currentCodecInfoDataProvider: () -> CodecInfoData?,
-    onCodecInfoDataChanged: (CodecInfoData) -> Unit,
+    currentCodecInfoIndexProvider: () -> Int,
+    onCodecInfoIndexChanged: (Int) -> Unit,
     isFocusing: Boolean
 ) {
     val focusRequester = remember { FocusRequester() }
     val listState = rememberLazyListState()
-    var focusIndex by remember { mutableStateOf(0) }
-    val currentCodecInfoData = currentCodecInfoDataProvider()
+    val currentCodecInfoIndex = currentCodecInfoIndexProvider()
     LaunchedEffect(isFocusing) {
         if (isFocusing) focusRequester.requestFocus()
     }
@@ -144,19 +144,18 @@ fun MediaCodecListItems(
         // contentPadding = PaddingValues(24.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        itemsIndexed(codecInfoDataList) { index, codecInfoData ->
+        itemsIndexed(codecInfoDataList, key = { index, codecInfoData -> codecInfoData.hash }) { index, codecInfoData ->
             MediaCodecListItem(
                 modifier = Modifier.ifElse(
-                    index == focusIndex,
+                    index == currentCodecInfoIndex,
                     Modifier.focusRequester(focusRequester)
                 ).fillMaxWidth(),
                 codecInfoData = codecInfoData,
                 onFocus = {
-                    focusIndex = index
-                    onCodecInfoDataChanged(codecInfoData)
+                    onCodecInfoIndexChanged(index)
                 },
                 selectedProvider = {
-                    focusIndex == index
+                    currentCodecInfoIndex == index
                 }
             )
         }
