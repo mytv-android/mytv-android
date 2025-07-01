@@ -110,7 +110,12 @@ fun SettingsDecoderInfoScreen(
                     .weight(5f)
                     .fillMaxSize(),
                 onBackNav = { focusInNav = true },
-                currentCodecInfoDataProvider = { decoderList[currentCodecInfoIndex] }
+                currentCodecInfoDataProvider = { 
+                    if (currentCodecInfoIndex < 0)
+                        null
+                    else
+                        decoderList[currentCodecInfoIndex] 
+                }
             )
         }
     }
