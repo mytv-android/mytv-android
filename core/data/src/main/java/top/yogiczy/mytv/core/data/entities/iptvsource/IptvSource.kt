@@ -23,7 +23,7 @@ data class IptvSource(
      * 源类型
      * 0:网络m3u/txt 1:本地 2:xtream
      */
-    val sourceType: Int = 0,
+    val sourceType: Int = if (url.startsWith("/")) 1 else 0,
     
     /**
      * 用户名
