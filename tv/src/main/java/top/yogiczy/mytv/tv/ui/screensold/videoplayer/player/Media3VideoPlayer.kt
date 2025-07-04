@@ -162,13 +162,15 @@ class Media3VideoPlayer(
                 ).filterValues { it.isNotEmpty() } + header
         
         // 使用应用内日志系统
+        val userAgent = headers["User-Agent"] ?: headers["user-agent"] ?: currentChannelLine.httpUserAgent ?: Configs.videoPlayerUserAgent
+        headers = headers - "User-Agent" - "user-agent" 
         logger.i("请求头: $headers")
-        logger.i("User-Agent: ${currentChannelLine.httpUserAgent ?: Configs.videoPlayerUserAgent}")
-        
+        logger.i("User-Agent: $userAgent")
+
         return DefaultDataSource.Factory(
             context,
             DefaultHttpDataSource.Factory().apply {
-                setUserAgent(currentChannelLine.httpUserAgent ?: Configs.videoPlayerUserAgent)
+                setUserAgent(userAgent)
                 setDefaultRequestProperties(headers)
                 setConnectTimeoutMs(Configs.videoPlayerLoadTimeout.toInt())
                 setReadTimeoutMs(Configs.videoPlayerLoadTimeout.toInt())

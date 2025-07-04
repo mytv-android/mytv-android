@@ -38,7 +38,7 @@ abstract class VideoPlayer(
     open fun release() {
         clearAllListeners()
     }
-
+    
     suspend fun getPlayableData(line: ChannelLine): ExtractedPlayData? {
         var uri = line.playableUrl
         var headers = emptyMap<String, String>()
@@ -94,18 +94,21 @@ abstract class VideoPlayer(
             }
         }
         if(Configs.videoPlayerExtractHeaderFromLink){
-            val regex = Regex("""^([^|]+)\|([^|=]*=[^|=]*(\|[^|=]*=[^|=]*)*)$""")
-            val match = regex.find(uri)
-            if (match != null) {
-                uri = match.groupValues[1]
-                val headerStr = match.groupValues[2]
-                // 解析header
-                headers = headers + headerStr.split("|")
-                    .mapNotNull {
-                        val idx = it.indexOf("=")
-                        if (idx > 0) it.substring(0, idx) to it.substring(idx + 1) else null
+            val regex = Regex("""([^=]+)=(?:"([^"]*)"|([^|]*))""")
+            val groups = uri.split("|")
+            var flag_firstvaildgroup = false
+            if (groups.size > 1 && regex.find(groups[1]) != null) {
+                uri = groups[0]
+                headers = groups.drop(1).mapNotNull {
+                    val match = regex.find(it)
+                    if (match != null) {
+                        val key = match.groupValues[1]
+                        val value = match.groupValues[2].ifEmpty { match.groupValues[3] }
+                        key to value
+                    } else {
+                        null
                     }
-                    .toMap() ?: emptyMap()
+                }.toMap()
             }
         }
         return ExtractedPlayData(url = uri, headers = headers)

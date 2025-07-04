@@ -109,8 +109,8 @@ class IjkVideoPlayer(
                 "Cookie" to (line.httpCookie ?: ""),
             ).filterValues { it.isNotEmpty() } + header
             
-            val userAgent = headers["User-Agent"] ?: line.httpUserAgent ?: Configs.videoPlayerUserAgent
-            headers = headers - "User-Agent"
+            val userAgent = headers["User-Agent"] ?: headers["user-agent"] ?: line.httpUserAgent ?: Configs.videoPlayerUserAgent
+            headers = headers - "User-Agent" - "user-agent" 
             // 使用应用内日志系统
             logger.i("播放地址: ${uri.toString()}")
             logger.i("请求头: $headers")
