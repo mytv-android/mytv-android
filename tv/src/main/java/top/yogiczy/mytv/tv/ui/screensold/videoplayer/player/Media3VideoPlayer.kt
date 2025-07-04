@@ -153,7 +153,7 @@ class Media3VideoPlayer(
     }
 
     private fun getDataSourceFactory(header: Map<String, String>): DefaultDataSource.Factory {
-        val headers = Configs.videoPlayerHeaders.toHeaders() + mapOf(
+        var headers = Configs.videoPlayerHeaders.toHeaders() + mapOf(
             "Referer" to (currentChannelLine.httpReferrer ?: "")
             ).filterValues { it.isNotEmpty() } + mapOf(
                 "Origin" to (currentChannelLine.httpOrigin ?: "")
