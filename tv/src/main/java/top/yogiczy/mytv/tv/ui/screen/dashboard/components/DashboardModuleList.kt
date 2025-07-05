@@ -25,6 +25,7 @@ import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.R
+import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 
 @Composable
 fun DashboardModuleList(
@@ -39,6 +40,7 @@ fun DashboardModuleList(
     toAboutScreen: () -> Unit = {},
 ) {
     val childPadding = rememberChildPadding()
+    val favoriteEnable = settingsVM.iptvChannelFavoriteEnable
 
     LazyRow(
         modifier = modifier,
@@ -64,13 +66,15 @@ fun DashboardModuleList(
             )
         }
 
-        item {
-            DashboardModuleItem(
-                imageVector = Icons.Outlined.FavoriteBorder,
-                title = stringResource(R.string.ui_dashboard_module_favorites),
-                onSelected = toFavoritesScreen,
-            )
-        }
+        if (favoriteEnable) {
+            item {
+                DashboardModuleItem(
+                    imageVector = Icons.Outlined.FavoriteBorder,
+                    title = stringResource(R.string.ui_dashboard_module_favorites),
+                    onSelected = toFavoritesScreen,
+                )
+            }
+        }        
 
         item {
             DashboardModuleItem(

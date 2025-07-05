@@ -44,6 +44,7 @@ import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
+import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 
 @Composable
 fun DashboardScreen(
@@ -69,6 +70,8 @@ fun DashboardScreen(
     val childPadding = rememberChildPadding()
     val coroutineScope = rememberCoroutineScope()
 
+    val favoriteEnable = settingsVM.iptvChannelFavoriteEnable
+    val historyEnable = settingsVM.iptvChannelHistoryEnable
     AppScreen(
         modifier = modifier,
         header = {
@@ -104,21 +107,25 @@ fun DashboardScreen(
                 )
             }
 
-            item {
-                DashboardFavoriteList(
-                    channelFavoriteListProvider = channelFavoriteListProvider,
-                    onChannelSelected = onChannelSelected,
-                    onChannelUnFavorite = onChannelFavoriteToggle,
-                    epgListProvider = epgListProvider,
-                )
+            if (favoriteEnable) {
+                item {
+                    DashboardFavoriteList(
+                        channelFavoriteListProvider = channelFavoriteListProvider,
+                        onChannelSelected = onChannelSelected,
+                        onChannelUnFavorite = onChannelFavoriteToggle,
+                        epgListProvider = epgListProvider,
+                    )
+                }
             }
 
-            item{
-                DashboardHistoryList(
-                    channelHistoryListProvider = channelHistoryListProvider,
-                    onChannelSelected = onChannelSelected,
-                    epgListProvider = epgListProvider,
-                )
+            if (historyEnable) {
+                item {
+                    DashboardHistoryList(
+                        channelHistoryListProvider = channelHistoryListProvider,
+                        onChannelSelected = onChannelSelected,
+                        epgListProvider = epgListProvider,
+                    )
+                }
             }
         }
     }

@@ -229,6 +229,20 @@ fun SettingsUiScreen(
             )
         }
 
+        item {
+            SettingsListItem(
+            headlineContent = stringResource(R.string.iptv_channel_recent_enable),
+            supportingContent = stringResource(R.string.iptv_channel_recent_enable_desc),
+            trailingContent = {
+                Switch(settingsViewModel.iptvChannelHistoryEnable, null)
+            },
+            onSelect = {
+                settingsViewModel.iptvChannelHistoryEnable = !settingsViewModel.iptvChannelHistoryEnable
+
+            },
+            )
+        }
+
     }
 }
 

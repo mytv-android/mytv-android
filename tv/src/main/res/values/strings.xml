@@ -363,4 +363,6 @@
     <string name="ui_settings_language">语言</string>
     <string name="ui_settings_language_desc">选择应用界面语言</string>
     <string name="ui_settings_language_selected_tip">请重启应用以生效</string>
+    <string name="iptv_channel_recent_enable">启用最近观看</string>
+    <string name="iptv_channel_recent_enable_desc">是否显示最近观看的频道列表</string>
 </resources>

@@ -89,6 +89,9 @@ object Configs {
         /** 是否启用订阅源频道收藏 */
         IPTV_CHANNEL_FAVORITE_ENABLE,
 
+        /** 是否启用订阅源频道最近观看 */
+        IPTV_CHANNEL_HISTORY_ENABLE,
+
         /** 显示订阅源频道收藏列表 */
         IPTV_CHANNEL_FAVORITE_LIST_VISIBLE,
 
@@ -411,6 +414,11 @@ object Configs {
     var iptvChannelFavoriteEnable: Boolean
         get() = SP.getBoolean(KEY.IPTV_CHANNEL_FAVORITE_ENABLE.name, true)
         set(value) = SP.putBoolean(KEY.IPTV_CHANNEL_FAVORITE_ENABLE.name, value)
+
+    /** 是否启用订阅源频道最近观看 */
+    var iptvChannelHistoryEnable: Boolean
+        get() = SP.getBoolean(KEY.IPTV_CHANNEL_HISTORY_ENABLE.name, true)
+        set(value) = SP.putBoolean(KEY.IPTV_CHANNEL_HISTORY_ENABLE.name, value)
 
     /** 显示订阅源频道收藏列表 */
     var iptvChannelFavoriteListVisible: Boolean
@@ -948,6 +956,7 @@ object Configs {
             iptvChannelLogoOverride = iptvChannelLogoOverride,
             iptvPLTVToTVOD = iptvPLTVToTVOD,
             iptvChannelFavoriteEnable = iptvChannelFavoriteEnable,
+            iptvChannelHistoryEnable = iptvChannelHistoryEnable,
             iptvChannelFavoriteListVisible = iptvChannelFavoriteListVisible,
             iptvChannelFavoriteList = iptvChannelFavoriteList,
             iptvChannelHistoryList = iptvChannelHistoryList,
@@ -1041,6 +1050,7 @@ object Configs {
         configs.iptvChannelLogoOverride?.let { iptvChannelLogoOverride = it }
         configs.iptvPLTVToTVOD?.let { iptvPLTVToTVOD = it }
         configs.iptvChannelFavoriteEnable?.let { iptvChannelFavoriteEnable = it }
+        configs.iptvChannelHistoryEnable?.let { iptvChannelHistoryEnable = it }
         configs.iptvChannelFavoriteListVisible?.let { iptvChannelFavoriteListVisible = it }
         configs.iptvChannelFavoriteList?.let { iptvChannelFavoriteList = it }
         configs.iptvChannelHistoryList?.let { iptvChannelHistoryList = it }
@@ -1136,6 +1146,7 @@ object Configs {
         val iptvChannelLogoOverride: Boolean? = null,
         val iptvPLTVToTVOD: Boolean? = null,
         val iptvChannelFavoriteEnable: Boolean? = null,
+        val iptvChannelHistoryEnable: Boolean? = null,
         val iptvChannelFavoriteListVisible: Boolean? = null,
         val iptvChannelFavoriteList: ChannelFavoriteList? = null,
         val iptvChannelHistoryList: ChannelList? = null,

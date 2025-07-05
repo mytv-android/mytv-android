@@ -201,13 +201,25 @@ class SettingsViewModel : ViewModel() {
             afterSetWhenCloudSyncAutoPull()
         }
     
-    private var _iptvChannelFavoriteEnable by mutableStateOf(false)
+    private var _iptvChannelFavoriteEnable by mutableStateOf(true)
     var iptvChannelFavoriteEnable: Boolean
         get() = _iptvChannelFavoriteEnable
         set(value) {
             _iptvChannelFavoriteEnable = value
             Configs.iptvChannelFavoriteEnable = value
             afterSetWhenCloudSyncAutoPull()
+        }
+
+    private var _iptvChannelHistoryEnable by mutableStateOf(true)
+    var iptvChannelHistoryEnable: Boolean
+        get() = _iptvChannelHistoryEnable
+        set(value) {
+            _iptvChannelHistoryEnable = value
+            Configs.iptvChannelHistoryEnable = value
+            afterSetWhenCloudSyncAutoPull()
+            if(!value) {
+                iptvChannelHistoryList = ChannelList()
+            }
         }
 
     private var _iptvChannelFavoriteListVisible by mutableStateOf(false)
@@ -242,7 +254,7 @@ class SettingsViewModel : ViewModel() {
         get() = _iptvChannelLastPlay
         set(value) {
             _iptvChannelLastPlay = value
-            if (!_iptvChannelHistoryList.contains(value)) {
+            if (_iptvChannelHistoryEnable && !_iptvChannelHistoryList.contains(value)) {
                 val newList = _iptvChannelHistoryList.toMutableList().apply {
                     if (size >= Constants.MAX_CHANNEL_HISTORY_SIZE) {
                         removeAt(size - 1)
