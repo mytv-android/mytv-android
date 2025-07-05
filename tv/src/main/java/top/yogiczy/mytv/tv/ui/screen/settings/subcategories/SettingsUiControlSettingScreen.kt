@@ -311,7 +311,7 @@ fun SettingsUiControlSettingSubMenu(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            items(valueList) { value ->
+            items(valueList, key = { it }) { value ->
                 ListItem(
                     modifier = Modifier
                         .ifElse(
