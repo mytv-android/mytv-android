@@ -315,14 +315,8 @@ fun NavHostController.navigateSingleTop(route: String) {
 @OptIn(ExperimentalComposeUiApi::class)
 fun Modifier.saveFocusRestorer(onRestoreFailed: (() -> FocusRequester)? = null): Modifier {
     if (!Configs.uiFocusOptimize) return this
-    if (onRestoreFailed == null) return focusRestorer(FocusRequester.Default)
-    val focusRequesterParam = {
-        val result = onRestoreFailed()
-        runCatching {
-            result.requestFocus()
-            result
-        }.getOrElse { FocusRequester.Default }
-    }
+    val focusRequesterParam = onRestoreFailed?.invoke() ?: FocusRequester.Default
+    runCatching { focusRequesterParam.requestFocus() }
     return focusRestorer(focusRequesterParam)
 }
 
