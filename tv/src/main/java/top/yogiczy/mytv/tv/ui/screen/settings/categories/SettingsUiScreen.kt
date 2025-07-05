@@ -147,7 +147,6 @@ fun SettingsUiScreen(
                     Configs.UiTimeShowMode.ALWAYS -> stringResource(R.string.ui_time_shows_always)
                     Configs.UiTimeShowMode.EVERY_HOUR -> stringResource(R.string.ui_time_shows_every_hour)
                     Configs.UiTimeShowMode.HALF_HOUR -> stringResource(R.string.ui_time_shows_half_hour)
-                    else -> "E"
                 })
             },
             onSelect = toUiTimeShowModeScreen,

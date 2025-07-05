@@ -187,11 +187,10 @@ fun ClassicChannelScreen(
                         .onSizeChanged { sourceWidth = it.width }
                         .onFocusChanged { sourceListIsFocused = it.hasFocus || it.hasFocus }
                         .focusProperties {
-                            exit = { direction ->
-                                if (direction == FocusDirection.Right) {
-                                    FocusRequester.Default
-                                } else {
-                                    FocusRequester.Cancel
+                            onExit = { 
+                                val direction = requestedFocusDirection
+                                if (direction != FocusDirection.Right) {
+                                    cancelFocusChange()
                                 }
                             }
                         },
@@ -220,17 +219,23 @@ fun ClassicChannelScreen(
                 modifier = Modifier
                     .onSizeChanged { groupWidth = it.width }
                     .focusProperties {
-                        exit = {
-                            if (!sourceListVisible && it == FocusDirection.Left && showSourceListFeature) {
-                                sourceListVisible = true
-                                FocusRequester.Cancel
-                            } else if (it == FocusDirection.Left && !showSourceListFeature) {
-                                FocusRequester.Cancel
-                            } else if (sourceListVisible && it == FocusDirection.Right) {
-                                sourceListVisible = false
-                                FocusRequester.Cancel
-                            } else {
-                                FocusRequester.Default
+                        onExit = {
+                            val direction = requestedFocusDirection
+                            when {
+                                !sourceListVisible && direction == FocusDirection.Left && showSourceListFeature -> {
+                                    sourceListVisible = true
+                                    cancelFocusChange()
+                                }
+                                direction == FocusDirection.Left && !showSourceListFeature -> {
+                                    cancelFocusChange()
+                                }
+                                sourceListVisible && direction == FocusDirection.Right -> {
+                                    sourceListVisible = false
+                                    cancelFocusChange()
+                                }
+                                else -> {
+                                    // 默认行为，允许焦点移动
+                                }
                             }
                         }
                     },
@@ -265,15 +270,13 @@ fun ClassicChannelScreen(
                 modifier = Modifier
                     .onSizeChanged { channelListWidth = it.width }
                     .focusProperties {
-                        exit = {
-                            if (epgListVisible && it == FocusDirection.Left) {
+                        onExit = {
+                            val direction = requestedFocusDirection
+                            if (epgListVisible && direction == FocusDirection.Left) {
                                 epgListVisible = false
-                                FocusRequester.Default //FocusRequester.Cancel
-                            } else if (!epgListVisible && it == FocusDirection.Right) {
+                            } else if (!epgListVisible && direction == FocusDirection.Right) {
                                 epgListVisible = true
-                                FocusRequester.Cancel
-                            } else {
-                                FocusRequester.Default
+                                cancelFocusChange()
                             }
                         }
                     },

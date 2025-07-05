@@ -97,7 +97,7 @@ fun App(
  * 退出应用二次确认
  */
 class DoubleBackPressedExitState internal constructor(
-    @IntRange(from = 0)
+    @param:IntRange(from = 0)
     private val resetSeconds: Int,
 ) {
     private var _allowExit by mutableStateOf(false)

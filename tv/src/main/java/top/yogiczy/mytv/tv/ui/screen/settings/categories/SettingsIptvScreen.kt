@@ -174,7 +174,6 @@ fun SettingsIptvScreen(
                         Configs.IptvHybridMode.DISABLE -> stringResource(R.string.ui_hybrid_mode_disable)
                         Configs.IptvHybridMode.IPTV_FIRST -> stringResource(R.string.ui_hybrid_mode_to_back)
                         Configs.IptvHybridMode.HYBRID_FIRST -> stringResource(R.string.ui_hybrid_mode_to_front)
-                        else -> "E"
                     })
                 },
                 onSelect = toIptvHybridModeScreen,

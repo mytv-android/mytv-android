@@ -138,7 +138,7 @@ private fun VideoPlayerControllerPositionProgress(
 
 @Stable
 class Debounce internal constructor(
-    @IntRange(from = 0) private val wait: Long,
+    @param:IntRange(from = 0) private val wait: Long,
     private val func: () -> Unit = {},
 ) {
     fun active() {

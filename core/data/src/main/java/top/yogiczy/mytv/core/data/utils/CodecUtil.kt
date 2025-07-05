@@ -153,7 +153,7 @@ private fun MediaCodecInfo.getSupportedFrameRates(): List<SupportedFrameRate> {
     return resolutions.map { (width, height) ->
         val frameRates = runCatching {
             val videoCapabilities = getCapabilitiesForType(supportedTypes.first()).videoCapabilities
-            videoCapabilities.getSupportedFrameRatesFor(width, height)
+            videoCapabilities?.getSupportedFrameRatesFor(width, height)
         }.getOrNull()
         SupportedFrameRate(
             resolution = width to height,
@@ -168,7 +168,7 @@ private fun MediaCodecInfo.getAchievableFrameRates(): List<SupportedFrameRate> {
     return resolutions.map { (width, height) ->
         val frameRates = runCatching {
             val videoCapabilities = getCapabilitiesForType(supportedTypes.first()).videoCapabilities
-            videoCapabilities.getAchievableFrameRatesFor(width, height)
+            videoCapabilities?.getAchievableFrameRatesFor(width, height)
         }.getOrNull()
         SupportedFrameRate(
             resolution = width to height,

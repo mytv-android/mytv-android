@@ -131,7 +131,7 @@ fun SimplePopup(
                 composableReference = {
                     PopupContent(
                         modifier = modifier
-                            .focusProperties { exit = { FocusRequester.Cancel } },
+                            .focusProperties { onExit = { cancelFocusChange() } },
                         visibleProvider = visibleProvider,
                         onDismissRequest = onDismissRequest,
                         withBackground = true,

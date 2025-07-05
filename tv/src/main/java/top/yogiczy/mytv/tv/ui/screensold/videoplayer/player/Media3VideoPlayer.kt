@@ -214,19 +214,13 @@ class Media3VideoPlayer(
                             FLAG_DETECT_ACCESS_UNITS or
                             FLAG_ALLOW_NON_IDR_KEYFRAMES
                         )
-                    val mediaSource = DefaultMediaSourceFactory(context, extractorsFactory)
+                    return DefaultMediaSourceFactory(context, extractorsFactory)
                         .setDataSourceFactory(dataSourceFactory)
                         .createMediaSource(mediaItem)
-                    if (mediaSource != null) {
-                        return mediaSource
-                    }
                 }else{
-                    val mediaSource = DefaultMediaSourceFactory(context)
+                    return DefaultMediaSourceFactory(context)
                         .setDataSourceFactory(dataSourceFactory)
                         .createMediaSource(mediaItem)
-                    if (mediaSource != null) {
-                        return mediaSource
-                    }
                 }
             }
         }
