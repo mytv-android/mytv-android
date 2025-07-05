@@ -91,6 +91,27 @@ fun PopupContent(
     }
 }
 
+@Composable
+fun PopupUnfocusContent(
+    modifier: Modifier = Modifier,
+    visibleProvider: () -> Boolean,
+    withBackground: Boolean = false,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    if (!visibleProvider()) return
+
+    Box(
+        modifier
+            .fillMaxSize()
+            .ifElse(
+                withBackground,
+                Modifier.background(MaterialTheme.colorScheme.background.copy(0.5f)),
+            ),
+    ) {
+        content()
+    }
+}
+
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun SimplePopup(
