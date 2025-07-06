@@ -255,9 +255,10 @@ fun SettingsUiControlSettingItem(
 ){
     val currentValue = valueProvider()
     SettingsListItem(
-        modifier = Modifier.ifElse(firstItemFocusRequester != null) {
-            focusRequester(firstItemFocusRequester)
-        },
+        modifier = Modifier.ifElse(
+            firstItemFocusRequester != null,
+            Modifier.focusRequester(firstItemFocusRequester)
+        ),
         headlineContent = titleProvider(),
         trailingContent =  currentValue.label,
         onSelect = {

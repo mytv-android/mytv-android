@@ -196,7 +196,9 @@ class Media3VideoPlayer(
                 MimeTypes.APPLICATION_MPD
             } else if (currentChannelLine.manifestType == "hls") {
                 MimeTypes.APPLICATION_M3U8
-            }else {
+            } else if (currentChannelLine.manifestType == "ism") {
+                MimeTypes.APPLICATION_SS
+            } else {
                 null
             }
             if(mimeType == null){
@@ -252,12 +254,84 @@ class Media3VideoPlayer(
 
         val contentTypeInfer = contentTypeForce ?: Util.inferContentType(uri)
         logger.i("使用自定义媒体源工厂: $contentTypeInfer")
+        var drmSessionManager: DefaultDrmSessionManager? = null
+
+        if (currentChannelLine.licenseType != null && currentChannelLine.licenseKey != null) {
+            logger.i("使用DRM保护: ${currentChannelLine.licenseType}")
+            runCatching {
+                val uuid = when {
+                    currentChannelLine.licenseType?.contains("clearkey", true) == true -> C.CLEARKEY_UUID
+                    currentChannelLine.licenseType?.contains("widevine", true) == true -> C.WIDEVINE_UUID
+                    currentChannelLine.licenseType?.contains("playready", true) == true -> C.PLAYREADY_UUID
+                    else -> C.UUID_NIL
+                }
+                if (uuid == C.UUID_NIL ||( ! FrameworkMediaDrm.isCryptoSchemeSupported(uuid))) {
+                    triggerError(
+                        PlaybackException(
+                            "MEDIA3_ERROR_UNSUPPORTED_DRM_TYPE: ${currentChannelLine.licenseType}",
+                            11086
+                        )
+                    )
+                    return null
+                }
+                var licenseKey = currentChannelLine.licenseKey
+                if (licenseKey == null || licenseKey.isEmpty()) {
+                    triggerError(
+                        PlaybackException(
+                            "MEDIA3_ERROR_DRM_LICENSE_KEY_EMPTY",
+                            12306
+                        )
+                    )
+                    return null
+                }
+                val drmCallback = when {
+                    (uuid == C.CLEARKEY_UUID) && !licenseKey.startsWith("http") -> {
+                        if(!(licenseKey.startsWith("{") && licenseKey.endsWith("}"))) {
+                            val (drmKeyId, drmKey) = licenseKey!!.split(":")
+                            val encodedDrmKey = Base64.encodeToString(
+                                drmKey.chunked(2).map { it.toInt(16).toByte() }.toByteArray(),
+                                Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP
+                            )
+                            val encodedDrmKeyId = Base64.encodeToString(
+                                drmKeyId.chunked(2).map { it.toInt(16).toByte() }.toByteArray(),
+                                Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP
+                            )
+                            licenseKey =
+                                "{\"keys\":[{\"kty\":\"oct\",\"k\":\"${encodedDrmKey}\",\"kid\":\"${encodedDrmKeyId}\"}],\"type\":\"temporary\"}"
+
+                        }
+                        LocalMediaDrmCallback(licenseKey.toByteArray())
+                    }
+                    else -> HttpMediaDrmCallback(
+                        licenseKey,
+                        dataSourceFactory
+                    )
+                }
+                drmSessionManager = DefaultDrmSessionManager.Builder()
+                    .setUuidAndExoMediaDrmProvider(uuid, FrameworkMediaDrm.DEFAULT_PROVIDER)
+                    .setMultiSession(
+                        uuid != C.CLEARKEY_UUID
+                    )
+                    .build(drmCallback)
+            }.onFailure {
+                triggerError(
+                    PlaybackException(
+                        "MEDIA3_ERROR_DRM_LICENSE_EXPIRED",
+                        androidx.media3.common.PlaybackException.ERROR_CODE_DRM_LICENSE_EXPIRED
+                    )
+                )
+                return null
+            }
+        }
         return when (contentTypeInfer) {
             C.CONTENT_TYPE_HLS -> {
                 HlsMediaSource.Factory(dataSourceFactory)
                     .apply {
                         setAllowChunklessPreparation(Configs.videoPlayerHlsAllowChunklessPreparation)
                         setExtractorFactory(DefaultHlsExtractorFactory())
+                        if (drmSessionManager != null) {
+                            setDrmSessionManagerProvider { drmSessionManager }
+                        }
                     }
                     .createMediaSource(mediaItem)
             }
@@ -265,72 +339,8 @@ class Media3VideoPlayer(
             C.CONTENT_TYPE_DASH -> {
                 DashMediaSource.Factory(dataSourceFactory)
                     .apply {
-                        runCatching{
-                            if (currentChannelLine.licenseKey == null)
-                                return@apply
-                            val uuid = when {
-                                currentChannelLine.licenseType?.contains("clearkey", true) == true -> C.CLEARKEY_UUID
-                                currentChannelLine.licenseType?.contains("widevine", true) == true -> C.WIDEVINE_UUID
-                                currentChannelLine.licenseType?.contains("playready", true) == true -> C.PLAYREADY_UUID
-                                else -> C.UUID_NIL
-                            }
-                            if (uuid == C.UUID_NIL ||( ! FrameworkMediaDrm.isCryptoSchemeSupported(uuid))) {
-                                triggerError(
-                                    PlaybackException(
-                                        "MEDIA3_ERROR_UNSUPPORTED_DRM_TYPE: ${currentChannelLine.licenseType}",
-                                        11086
-                                    )
-                                )
-                                return@apply
-                            }
-                            var licenseKey = currentChannelLine.licenseKey
-                            if (licenseKey == null || licenseKey.isEmpty()) {
-                                triggerError(
-                                    PlaybackException(
-                                        "MEDIA3_ERROR_DRM_LICENSE_KEY_EMPTY",
-                                        12306
-                                    )
-                                )
-                                return@apply
-                            }
-                            val drmCallback = when {
-                                (uuid == C.CLEARKEY_UUID) && !licenseKey.startsWith("http") -> {
-                                    if(!(licenseKey.startsWith("{") && licenseKey.endsWith("}"))) {
-                                        val (drmKeyId, drmKey) = licenseKey!!.split(":")
-                                        val encodedDrmKey = Base64.encodeToString(
-                                            drmKey.chunked(2).map { it.toInt(16).toByte() }.toByteArray(),
-                                            Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP
-                                        )
-                                        val encodedDrmKeyId = Base64.encodeToString(
-                                            drmKeyId.chunked(2).map { it.toInt(16).toByte() }.toByteArray(),
-                                            Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP
-                                        )
-                                        licenseKey =
-                                            "{\"keys\":[{\"kty\":\"oct\",\"k\":\"${encodedDrmKey}\",\"kid\":\"${encodedDrmKeyId}\"}],\"type\":\"temporary\"}"
-
-                                    }
-                                    LocalMediaDrmCallback(licenseKey.toByteArray())
-                                }
-                                else -> HttpMediaDrmCallback(
-                                    licenseKey,
-                                    dataSourceFactory
-                                )
-                            }
-                            val drmSessionManager = DefaultDrmSessionManager.Builder()
-                                .setUuidAndExoMediaDrmProvider(uuid, FrameworkMediaDrm.DEFAULT_PROVIDER)
-                                .setMultiSession(
-                                    uuid != C.CLEARKEY_UUID
-                                )
-                                .build(drmCallback)
+                        if (drmSessionManager != null) {
                             setDrmSessionManagerProvider { drmSessionManager }
-                        }
-                        .onFailure {
-                            triggerError(
-                                PlaybackException(
-                                    "MEDIA3_ERROR_DRM_LICENSE_EXPIRED",
-                                    androidx.media3.common.PlaybackException.ERROR_CODE_DRM_LICENSE_EXPIRED
-                                )
-                            )
                         }
                     }
                     .createMediaSource(mediaItem)
@@ -359,7 +369,12 @@ class Media3VideoPlayer(
                         ProgressiveMediaSource.Factory(RtmpDataSource.Factory()).createMediaSource(mediaItem)
                     }
                     else{
-                        ProgressiveMediaSource.Factory(dataSourceFactory).createMediaSource(mediaItem)
+                        ProgressiveMediaSource.Factory(dataSourceFactory)
+                            .apply {
+                                if (drmSessionManager != null) {
+                                    setDrmSessionManagerProvider { drmSessionManager }
+                                }
+                            }.createMediaSource(mediaItem)
                     }
                 }
             }
