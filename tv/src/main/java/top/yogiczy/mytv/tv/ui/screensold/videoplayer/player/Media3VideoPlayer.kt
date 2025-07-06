@@ -189,14 +189,19 @@ class Media3VideoPlayer(
         val mediaItem = MediaItem.fromUri(uri)
         val dataSourceFactory = getDataSourceFactory(headers)
 
-        if (!uri.toString().startsWith("rtmp://")){
+        if (!uri.toString().startsWith("rtmp://") || currentChannelLine.licenseKey != null) {
             var mimeType = if (uri.toString().startsWith("rtp://") || uri.toString().startsWith("rtsp://")) {
                 MimeTypes.APPLICATION_RTSP
-            } else {
+            } else if (currentChannelLine.manifestType == "mpd" || currentChannelLine.manifestType == "dash") {
+                MimeTypes.APPLICATION_MPD
+            } else if (currentChannelLine.manifestType == "hls") {
+                MimeTypes.APPLICATION_M3U8
+            }else {
                 null
             }
             if(mimeType == null){
                 mimeType = when(Util.inferContentType(uri)){
+                    C.CONTENT_TYPE_DASH -> MimeTypes.APPLICATION_MPD
                     C.CONTENT_TYPE_HLS -> MimeTypes.APPLICATION_M3U8
                     C.CONTENT_TYPE_SS -> MimeTypes.APPLICATION_SS
                     C.CONTENT_TYPE_RTSP -> MimeTypes.APPLICATION_RTSP
@@ -232,17 +237,22 @@ class Media3VideoPlayer(
                 contentTypeForce = C.CONTENT_TYPE_RTSP
             }
 
-            if (currentChannelLine.manifestType == "mpd") {
+            if (currentChannelLine.manifestType == "mpd" || currentChannelLine.manifestType == "dash") {
                 contentTypeForce = C.CONTENT_TYPE_DASH
+            }
+
+            if (currentChannelLine.manifestType == "hls") {
+                contentTypeForce = C.CONTENT_TYPE_HLS
             }
 
             if (uri.toString().startsWith("rtmp://")){
                 contentTypeForce = C.CONTENT_TYPE_OTHER
             }
         }
-        val contentType = contentTypeForce ?: Util.inferContentType(uri)
-        logger.i("使用自定义媒体源工厂: $contentType")
-        return when (contentType) {
+
+        val contentTypeInfer = contentTypeForce ?: Util.inferContentType(uri)
+        logger.i("使用自定义媒体源工厂: $contentTypeInfer")
+        return when (contentTypeInfer) {
             C.CONTENT_TYPE_HLS -> {
                 HlsMediaSource.Factory(dataSourceFactory)
                     .apply {

@@ -86,10 +86,20 @@ fun SettingsDecoderInfoScreen(
         var currentCodecInfoIndex by remember { mutableStateOf(
             if (decoderList.isNotEmpty()) 0 else -1
         ) }
+        val currentCodecInfoData by remember(currentCodecInfoIndex) {
+            derivedStateOf {
+                if (currentCodecInfoIndex < 0) null else decoderList[currentCodecInfoIndex]
+            }
+        }
         val childPadding = rememberChildPadding()
         LaunchedEffect(Unit) {
             val list = CodecUtil.parseCodecs().filter { it.type == CodecType.Decoder }
             decoderList.swapList(list)
+            if (decoderList.isNotEmpty()) {
+                currentCodecInfoIndex = 0
+            } else {
+                currentCodecInfoIndex = -1
+            }
         }
 
         Row(
@@ -110,12 +120,7 @@ fun SettingsDecoderInfoScreen(
                     .weight(5f)
                     .fillMaxSize(),
                 onBackNav = { focusInNav = true },
-                currentCodecInfoDataProvider = { 
-                    if (currentCodecInfoIndex < 0)
-                        null
-                    else
-                        decoderList[currentCodecInfoIndex] 
-                }
+                currentCodecInfoDataProvider = { currentCodecInfoData }
             )
         }
     }
@@ -137,6 +142,7 @@ fun MediaCodecListItems(
     }
 
     LazyColumn(
+        modifier = modifier,
         state = listState,
         // contentPadding = PaddingValues(24.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)

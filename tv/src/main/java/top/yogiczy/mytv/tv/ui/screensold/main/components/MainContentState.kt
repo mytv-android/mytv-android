@@ -353,7 +353,9 @@ class MainContentState(
         if (_currentPlaybackEpgProgramme != null) {
             if(currentChannelLine.playbackType != null){
                 var playbackFormat = currentChannelLine.playbackFormat ?: ""
-                val timeFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.getDefault())
+                val timeFormat = SimpleDateFormat("yyyyMMddHHmmss", Locale.getDefault())
+                val timeFormatUTC = SimpleDateFormat("yyyyMMddHHmmss", Locale.getDefault())
+                timeFormatUTC.timeZone = java.util.TimeZone.getTimeZone("UTC")
                 val tfY = SimpleDateFormat("yyyy", Locale.getDefault())
                 val tfM = SimpleDateFormat("MM", Locale.getDefault())
                 val tfD = SimpleDateFormat("dd", Locale.getDefault())
@@ -363,12 +365,12 @@ class MainContentState(
                 val nowTime = System.currentTimeMillis()
                 playbackFormat.apply{
                         _currentPlaybackEpgProgramme?.let { epgProgramme ->
-                            replace("{utc}", timeFormat.format(epgProgramme.startAt))
+                            replace("{utc}", timeFormatUTC.format(epgProgramme.startAt))
                             replace("\${start}", timeFormat.format(epgProgramme.startAt))
-                            replace("{lutc}", timeFormat.format(nowTime))
+                            replace("{lutc}", timeFormatUTC.format(nowTime))
                             replace("\${now}", tfY.format(nowTime))
                             replace("\${timestamp}", timeFormat.format(nowTime))
-                            replace("{utcend}", timeFormat.format(epgProgramme.endAt))
+                            replace("{utcend}", timeFormatUTC.format(epgProgramme.endAt))
                             replace("\${end}", timeFormat.format(epgProgramme.endAt))
                             replace("{Y}", tfY.format(epgProgramme.startAt))
                             replace("{m}", tfM.format(epgProgramme.startAt))
