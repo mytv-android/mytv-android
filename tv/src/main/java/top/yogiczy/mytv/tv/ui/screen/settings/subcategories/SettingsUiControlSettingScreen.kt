@@ -87,11 +87,10 @@ fun SettingsUiControlSettingScreen(
         onBackPressed = onBackPressed,
     ) { firstItemFocusRequester ->
         
-
         item {
             SettingsUiControlSettingItem(
+                modifier = Modifier.focusRequester(firstItemFocusRequester),
                 titleProvider = { upTitle },
-                firstItemFocusRequester = firstItemFocusRequester,
                 valueProvider = keyDownEventUpProvider,
                 onValueChanged = {
                     popupConfig = KeyActionConfig(
@@ -249,16 +248,12 @@ fun SettingsUiControlSettingScreen(
 fun SettingsUiControlSettingItem(
     modifier: Modifier = Modifier,
     titleProvider: () -> String,
-    firstItemFocusRequester: FocusRequester? = null,
     valueProvider: () -> KeyDownAction,
     onValueChanged: (KeyDownAction) -> Unit = {},
 ){
     val currentValue = valueProvider()
     SettingsListItem(
-        modifier = Modifier.ifElse(
-            firstItemFocusRequester != null,
-            Modifier.focusRequester(firstItemFocusRequester)
-        ),
+        modifier = modifier,
         headlineContent = titleProvider(),
         trailingContent =  currentValue.label,
         onSelect = {
