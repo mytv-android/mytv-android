@@ -106,7 +106,6 @@ fun SettingsUiControlSettingScreen(
         item {
             SettingsUiControlSettingItem(
                 titleProvider = { downTitle },
-                firstItemFocusRequester = firstItemFocusRequester,
                 valueProvider = keyDownEventDownProvider,
                 onValueChanged = {
                     popupConfig = KeyActionConfig(
@@ -121,7 +120,6 @@ fun SettingsUiControlSettingScreen(
         item {
             SettingsUiControlSettingItem(
                 titleProvider = { leftTitle },
-                firstItemFocusRequester = firstItemFocusRequester,
                 valueProvider = keyDownEventLeftProvider,
                 onValueChanged = {
                     popupConfig = KeyActionConfig(
@@ -136,7 +134,6 @@ fun SettingsUiControlSettingScreen(
         item {
             SettingsUiControlSettingItem(
                 titleProvider = { rightTitle },
-                firstItemFocusRequester = firstItemFocusRequester,
                 valueProvider = keyDownEventRightProvider,
                 onValueChanged = {
                     popupConfig = KeyActionConfig(
@@ -151,7 +148,6 @@ fun SettingsUiControlSettingScreen(
         item {
             SettingsUiControlSettingItem(
                 titleProvider = { selectTitle },
-                firstItemFocusRequester = firstItemFocusRequester,
                 valueProvider = keyDownEventSelectProvider,
                 onValueChanged = {
                     popupConfig = KeyActionConfig(
@@ -166,7 +162,6 @@ fun SettingsUiControlSettingScreen(
         item {
             SettingsUiControlSettingItem(
                 titleProvider = { longSelectTitle },
-                firstItemFocusRequester = firstItemFocusRequester,
                 valueProvider = keyDownEventLongSelectProvider,
                 onValueChanged = {
                     popupConfig = KeyActionConfig(
@@ -181,7 +176,6 @@ fun SettingsUiControlSettingScreen(
         item {
             SettingsUiControlSettingItem(
                 titleProvider = { longUpTitle },
-                firstItemFocusRequester = firstItemFocusRequester,
                 valueProvider = keyDownEventLongUpProvider,
                 onValueChanged = {
                     popupConfig = KeyActionConfig(
@@ -196,7 +190,6 @@ fun SettingsUiControlSettingScreen(
         item {
             SettingsUiControlSettingItem(
                 titleProvider = { longDownTitle },
-                firstItemFocusRequester = firstItemFocusRequester,
                 valueProvider = keyDownEventLongDownProvider,
                 onValueChanged = {
                     popupConfig = KeyActionConfig(
@@ -211,7 +204,6 @@ fun SettingsUiControlSettingScreen(
         item {
             SettingsUiControlSettingItem(
                 titleProvider = { longLeftTitle },
-                firstItemFocusRequester = firstItemFocusRequester,
                 valueProvider = keyDownEventLongLeftProvider,
                 onValueChanged = {
                     popupConfig = KeyActionConfig(
@@ -226,7 +218,6 @@ fun SettingsUiControlSettingScreen(
         item {
             SettingsUiControlSettingItem(
                 titleProvider = { longRightTitle },
-                firstItemFocusRequester = firstItemFocusRequester,
                 valueProvider = keyDownEventLongRightProvider,
                 onValueChanged = {
                     popupConfig = KeyActionConfig(
@@ -258,13 +249,15 @@ fun SettingsUiControlSettingScreen(
 fun SettingsUiControlSettingItem(
     modifier: Modifier = Modifier,
     titleProvider: () -> String,
-    firstItemFocusRequester: FocusRequester = remember { FocusRequester() },
+    firstItemFocusRequester: FocusRequester? = null,
     valueProvider: () -> KeyDownAction,
     onValueChanged: (KeyDownAction) -> Unit = {},
 ){
     val currentValue = valueProvider()
     SettingsListItem(
-        modifier = Modifier.focusRequester(firstItemFocusRequester),
+        modifier = Modifier.ifElse(firstItemFocusRequester != null) {
+            focusRequester(firstItemFocusRequester)
+        },
         headlineContent = titleProvider(),
         trailingContent =  currentValue.label,
         onSelect = {
