@@ -6,3 +6,4 @@
 - 优化加载逻辑
 - 优化DRM逻辑
 - 修复其他bug
+- 修复ijkplayer没有正确处理sps导致的MediaCodec解码失败问题

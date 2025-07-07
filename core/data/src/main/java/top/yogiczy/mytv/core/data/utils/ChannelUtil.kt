@@ -357,6 +357,9 @@ object ChannelUtil {
             }
             try {
                 val customDateFormat = SimpleDateFormat(format, Locale.getDefault())
+                if (key  == "utc" || key == "utcend" || key == "lutc") {
+                    customDateFormat.timeZone = java.util.TimeZone.getTimeZone("UTC") // 设置时区为 UTC
+                }
                 customDateFormat.format(time) // 使用自定义格式替换占位符
             } catch (e: IllegalArgumentException) {
                 defaultDateFormat.format(time) // 如果格式无效，使用默认格式
