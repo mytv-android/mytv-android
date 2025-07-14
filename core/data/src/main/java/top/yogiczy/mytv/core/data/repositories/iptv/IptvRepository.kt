@@ -139,6 +139,17 @@ private class IptvRawRepository(private val source: IptvSource) : FileCacheRepos
             try {
                 url.request({ builder ->
                     source.httpUserAgent?.let { builder.addHeader("User-Agent", it) }
+                    if (url.contains("@")) {
+                        val userInfo = url.substringAfter("://").substringBefore("@")
+                        if (userInfo.contains(":")) {
+                            val credentials = userInfo.split(":")
+                            val auth = android.util.Base64.encodeToString(
+                                "${credentials[0]}:${credentials[1]}".toByteArray(),
+                                android.util.Base64.NO_WRAP
+                            )
+                            builder.addHeader("Authorization", "Basic $auth")
+                        }
+                    }
                     builder
                 }) { body -> body.string() } ?: ""
             } catch (ex: Exception) {

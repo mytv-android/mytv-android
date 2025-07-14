@@ -42,6 +42,17 @@ abstract class VideoPlayer(
     suspend fun getPlayableData(line: ChannelLine): ExtractedPlayData? {
         var uri = line.playableUrl
         var headers = emptyMap<String, String>()
+        if (uri.contains("@")) {
+            val userInfo = uri.substringAfter("://").substringBefore("@")
+            if (userInfo.contains(":")) {
+                val credentials = userInfo.split(":")
+                val auth = android.util.Base64.encodeToString(
+                    "${credentials[0]}:${credentials[1]}".toByteArray(),
+                    android.util.Base64.NO_WRAP
+                )
+                headers = headers + mapOf("Authorization" to "Basic $auth")
+            }
+        }
         if (line.hybridType == ChannelLine.HybridType.JavaScript) {
             var sdata = ""
             uri.split("?").let { parts ->
@@ -86,8 +97,8 @@ abstract class VideoPlayer(
                     url to headersMap
                 }
                 uri = newUri
-                headers = newHeaders
-            } catch (e: Exception) {
+                headers = headers + newHeaders
+            } catch (e: Exception) { 
                 triggerError(PlaybackException("JavaScript execution failed: ${e.message}", 10088))
                 logger.e("JavaScript execution failed: ${e.message}", e)
                 return null
@@ -99,7 +110,7 @@ abstract class VideoPlayer(
             var flag_firstvaildgroup = false
             if (groups.size > 1 && regex.find(groups[1]) != null) {
                 uri = groups[0]
-                headers = groups.drop(1).mapNotNull {
+                headers = headers + groups.drop(1).mapNotNull {
                     val match = regex.find(it)
                     if (match != null) {
                         val key = match.groupValues[1]
