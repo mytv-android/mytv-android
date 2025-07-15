@@ -284,6 +284,7 @@ class Media3VideoPlayer(
                     )
                     return null
                 }
+                var multiSession = uuid != C.CLEARKEY_UUID
                 val drmCallback = when {
                     (uuid == C.CLEARKEY_UUID) && !licenseKey.startsWith("http") -> {
                         if(!(licenseKey.startsWith("{") && licenseKey.endsWith("}"))) {
@@ -296,6 +297,7 @@ class Media3VideoPlayer(
                                 drmKeyId.chunked(2).map { it.toInt(16).toByte() }.toByteArray(),
                                 Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP
                             )
+                            multiSession = true
                             licenseKey =
                                 "{\"keys\":[{\"kty\":\"oct\",\"k\":\"${encodedDrmKey}\",\"kid\":\"${encodedDrmKeyId}\"}],\"type\":\"temporary\"}"
 
@@ -310,7 +312,7 @@ class Media3VideoPlayer(
                 drmSessionManager = DefaultDrmSessionManager.Builder()
                     .setUuidAndExoMediaDrmProvider(uuid, FrameworkMediaDrm.DEFAULT_PROVIDER)
                     .setMultiSession(
-                        uuid != C.CLEARKEY_UUID
+                        multiSession
                     )
                     .build(drmCallback)
             }.onFailure {
