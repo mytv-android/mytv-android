@@ -4,6 +4,7 @@
 - 优化提取header和Media3中处理header的逻辑
 - 最近观看和收藏相关优化
 - 优化加载逻辑
+- 优化列表滑动逻辑
 - 优化DRM逻辑
 - 修复其他bug
 - 修复ijkplayer没有正确处理sps导致的MediaCodec解码失败问题

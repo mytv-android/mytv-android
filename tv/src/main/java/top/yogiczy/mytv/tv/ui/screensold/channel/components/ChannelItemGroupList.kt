@@ -1,5 +1,8 @@
 package top.yogiczy.mytv.tv.ui.screensold.channel.components
 
+import androidx.compose.foundation.gestures.FlingBehavior
+import androidx.compose.foundation.gestures.ScrollableDefaults
+import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,6 +14,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
@@ -56,10 +62,24 @@ fun ChannelItemGroupList(
             .distinctUntilChanged()
             .collect { _ -> onUserAction() }
     }
-
+    val baseFlingBehavior = ScrollableDefaults.flingBehavior()
+    val flingBehavior = remember {
+        object : FlingBehavior {
+            override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
+                return if (initialVelocity.isFinite()) {
+                    baseFlingBehavior.run { 
+                        this@performFling.performFling(initialVelocity * 0.1f) 
+                    }
+                } else {
+                    0f
+                }
+            }
+        }
+    }
     LazyColumn(
         modifier = modifier,
         state = groupListState,
+        flingBehavior = flingBehavior,
         verticalArrangement = Arrangement.spacedBy(20.dp),
         contentPadding = PaddingValues(bottom = childPadding.bottom),
     ) {

@@ -1,5 +1,8 @@
 package top.yogiczy.mytv.tv.ui.screensold.channel.components
 
+import androidx.compose.foundation.gestures.FlingBehavior
+import androidx.compose.foundation.gestures.ScrollableDefaults
+import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
@@ -10,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -49,10 +53,24 @@ fun ChannelItemList(
             .distinctUntilChanged()
             .collect { _ -> onUserAction() }
     }
-
+    val baseFlingBehavior = ScrollableDefaults.flingBehavior()
+    val flingBehavior = remember {
+        object : FlingBehavior {
+            override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
+                return if (initialVelocity.isFinite()) {
+                    baseFlingBehavior.run { 
+                        this@performFling.performFling(initialVelocity * 0.1f) 
+                    }
+                } else {
+                    0f
+                }
+            }
+        }
+    }
     LazyRow(
         modifier = modifier,
         state = listState,
+        flingBehavior = flingBehavior,
         contentPadding = PaddingValues(
             start = childPadding.start,
             end = childPadding.end,

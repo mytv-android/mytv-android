@@ -189,7 +189,7 @@ class Media3VideoPlayer(
         val mediaItem = MediaItem.fromUri(uri)
         val dataSourceFactory = getDataSourceFactory(headers)
 
-        if (!uri.toString().startsWith("rtmp://") || currentChannelLine.licenseKey != null) {
+        if (!uri.toString().startsWith("rtmp://") && currentChannelLine.licenseKey == null) {
             var mimeType = if (uri.toString().startsWith("rtp://") || uri.toString().startsWith("rtsp://")) {
                 MimeTypes.APPLICATION_RTSP
             } else if (currentChannelLine.manifestType == "mpd" || currentChannelLine.manifestType == "dash") {
@@ -300,7 +300,6 @@ class Media3VideoPlayer(
                             multiSession = true
                             licenseKey =
                                 "{\"keys\":[{\"kty\":\"oct\",\"k\":\"${encodedDrmKey}\",\"kid\":\"${encodedDrmKeyId}\"}],\"type\":\"temporary\"}"
-
                         }
                         LocalMediaDrmCallback(licenseKey.toByteArray())
                     }

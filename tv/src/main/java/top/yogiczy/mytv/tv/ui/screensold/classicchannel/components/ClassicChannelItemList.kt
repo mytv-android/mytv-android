@@ -2,6 +2,9 @@ package top.yogiczy.mytv.tv.ui.screensold.classicchannel.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.gestures.FlingBehavior
+import androidx.compose.foundation.gestures.ScrollableDefaults
+import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -116,13 +119,26 @@ fun ClassicChannelItemList(
     val coroutineScope = rememberCoroutineScope()
     val firstFocusRequester = remember { FocusRequester() }
     val lastFocusRequester = remember { FocusRequester() }
+    val baseFlingBehavior = ScrollableDefaults.flingBehavior()
+    val flingBehavior = remember {
+        object : FlingBehavior {
+            override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
+                return if (initialVelocity.isFinite()) {
+                    baseFlingBehavior.run { 
+                        this@performFling.performFling(initialVelocity * 0.1f) 
+                    }
+                } else {
+                    0f
+                }
+            }
+        }
+    }
     fun scrollToFirst() {
         coroutineScope.launch {
             listState.scrollToItem(0)
             firstFocusRequester.saveRequestFocus()
         }
     }
-
     fun scrollToLast() {
         coroutineScope.launch {
             listState.scrollToItem(channelList.lastIndex)
@@ -144,6 +160,7 @@ fun ClassicChannelItemList(
                 },
             ),
         state = listState,
+        flingBehavior = flingBehavior,
         contentPadding = PaddingValues(8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
