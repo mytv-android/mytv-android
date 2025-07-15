@@ -58,12 +58,12 @@ class X5CorePreLoadService : JobIntentService() {
         val arch = Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown"
         val downloadUrl = when (arch) {
             "arm64-v8a" -> "https://gitee.com/mytv-android/mytv_lib/releases/download/V1.0.0/046295.tbs.apk"
-            "armeabi-v7a" -> "https://gitee.com/mytv-android/mytv_lib/releases/download/V1.0.0/045912_x5.tbs.apk"
+            "armeabi-v7a" -> "https://gitee.com/mytv-android/mytv_lib/releases/download/V1.0.0/046238.tbs.apk"
             else -> null
         }
         val code = when (arch) {
             "arm64-v8a" -> 46295
-            "armeabi-v7a" -> 45912
+            "armeabi-v7a" -> 46238
             else -> 0
         }
         if (downloadUrl != null) {
