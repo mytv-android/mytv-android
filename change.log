@@ -10,5 +10,6 @@
 - 修复其他bug
 - 修复ijkplayer没有正确处理sps导致的MediaCodec解码失败问题
 - 更新依赖
+- 优化预览图生成
 - 更新 webview loading blacklist
 - 更新armv7a X5内核

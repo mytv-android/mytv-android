@@ -11,7 +11,7 @@ import java.net.URL
 
 object M3u8AnalysisUtil {
     private suspend fun getFirstTsUrl(m3u8Url: String): String? = withContext(Dispatchers.IO) {
-        if (!m3u8Url.split("?").first().endsWith(".m3u8")) return@withContext null
+        if (!m3u8Url.split("?").first().endsWith(".m3u8")) return@withContext m3u8Url
 
         try {
             val m3u8Content = URL(m3u8Url).readText()
