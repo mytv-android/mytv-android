@@ -1,0 +1,10 @@
+#Fri Feb 10 16:44:18 CST 2023
+tbs_core_build_number=20230210164344
+build_version_release_max_supported=4.4.4
+android_sdk_min_supported=14
+tbs_shell_target_version=62
+tbs_core_version=046238
+cookies_database_version=9
+android_sdk_max_supported=33
+build_version_release_max_support="13"
+build_version_release_min_support="4"

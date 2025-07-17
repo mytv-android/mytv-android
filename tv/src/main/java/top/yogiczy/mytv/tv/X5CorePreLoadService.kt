@@ -45,6 +45,11 @@ class X5CorePreLoadService : JobIntentService() {
             log.i("Android 版本大于 14，跳过 X5 内核初始化")
             return
         }
+        try{
+            QbSdk.preinstallStaticTbs(applicationContext)
+        }catch (e: Exception) {
+            log.e("加载预安装 TBS 内核失败: ${e.message}")
+        }
         if(QbSdk.canLoadX5(applicationContext)) {
             log.i("X5 内核已加载，跳过初始化")
             return
@@ -91,7 +96,18 @@ class X5CorePreLoadService : JobIntentService() {
                 }
                 // 加载本地 TBS 内核
                 QbSdk.reset(applicationContext)
-                QbSdk.installLocalTbsCore(applicationContext, code, apkPath)
+                try {
+                    val method = QbSdk::class.java.getMethod(
+                        "installLocalTbsCore",
+                        Context::class.java,
+                        Int::class.javaPrimitiveType,
+                        String::class.java
+                    )
+                    method.invoke(null, applicationContext, code, apkPath)
+                    log.i("installLocalTbsCore invoked")
+                } catch (e: NoSuchMethodException) {
+                    log.i("installLocalTbsCore not found, skip.")
+                }
                 QbSdk.initX5Environment(applicationContext, cb)
             } catch (e: Exception) {
                 log.e("Core APK 下载或加载失败: ${e.message}")

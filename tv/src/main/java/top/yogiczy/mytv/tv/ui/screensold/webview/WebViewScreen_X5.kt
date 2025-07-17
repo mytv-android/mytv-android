@@ -5,8 +5,9 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.util.Log
 import android.view.MotionEvent
-import android.view.KeyEvent // 添此导入
+import android.view.KeyEvent
 import android.view.ViewGroup
+import android.widget.FrameLayout 
 import com.tencent.smtt.sdk.WebSettings
 import com.tencent.smtt.sdk.WebView
 import com.tencent.smtt.sdk.WebViewClient
@@ -70,6 +71,7 @@ fun WebViewScreen_X5(
     }
     val urlHost = getURLHost(actualUrl)
     val blacklist = readBlacklist(getContext(), urlHost)
+    val WEBVIEW_TAG = "myWebViewTag"
     Box(modifier = modifier.fillMaxSize()) {
         AndroidView(
             modifier = Modifier
@@ -77,80 +79,86 @@ fun WebViewScreen_X5(
                 .fillMaxHeight()
                 .background(Color.Black.copy(alpha = 0.5f)),
             factory = {
-                MyWebView_X5(it).apply {
-                    webViewClient = MyClient_X5(
-                        onPageStarted = { 
-                            placeholderVisible = true
-                            placeholderMessage = "正在加载网页，请稍候..."
-                            logger.i("WebView开始加载页面")
-                            // placeholderVisible = false
-                        },
-                        onPageFinished = { 
-                            placeholderMessage = "网页页面加载完成，正在初始化..."
-                            logger.i("WebView页面加载完成")
-                            // placeholderVisible = false
-                        },
-                        blacklist = blacklist,
-                    )
-                    val cookieManager = CookieManager.getInstance()
-                    cookieManager.setAcceptCookie(true)
-                    cookieManager.setAcceptThirdPartyCookies(this, true)
-                    cookies.forEach { cookie ->
-                        cookieManager.setCookie(".yangshipin.cn", cookie.trim())
-                    }
-                    cookieManager.flush()
-                    
-                    setBackgroundColor(Color.Black.toArgb())
-                    layoutParams = ViewGroup.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                    )
-
-                    getSettings().setJavaScriptEnabled(true)
-                    getSettings().setUseWideViewPort(true)
-                    getSettings().setLoadWithOverviewMode(true)
-                    getSettings().setDomStorageEnabled(true)
-                    getSettings().setLoadsImagesAutomatically(false)
-                    getSettings().setBlockNetworkImage(true)
-                    getSettings().setUserAgentString(httpUserAgent)
-                    getSettings().setCacheMode(WebSettings.LOAD_DEFAULT)
-                    getSettings().setJavaScriptCanOpenWindowsAutomatically(true)
-                    getSettings().setSupportZoom(false)
-                    getSettings().setDisplayZoomControls(false)
-                    getSettings().setBuiltInZoomControls(false)
-                    getSettings().setMixedContentMode(0)
-                    getSettings().setMediaPlaybackRequiresUserGesture(false)
-                    // getSettings().isHorizontalScrollBarEnabled =(alse
-                    // getSettings().isVerticalScrollBarEnabled (false
-                    isClickable = false
-                    isFocusable = false
-                    isLongClickable = false
-                    isFocusableInTouchMode = false
-                    getView().setOnLongClickListener { 
-                        onLongSelect()
-                        true
-                    }
-                    getView().setOnClickListener{
-                        onSelect()
-                        true
-                    } 
-                    getView().setOnTouchListener { _, event ->
-                        if (event.action == MotionEvent.ACTION_MOVE) {
-                            onSelect()
-                            return@setOnTouchListener true
-                        }else {
-                            return@setOnTouchListener false
+                FrameLayout(it).apply {
+                    addView(
+                        MyWebView_X5(it).apply {
+                            tag = WEBVIEW_TAG
+                            webViewClient = MyClient_X5(
+                                onPageStarted = { 
+                                    placeholderVisible = true
+                                    placeholderMessage = "正在加载网页，请稍候..."
+                                    logger.i("WebView开始加载页面")
+                                    // placeholderVisible = false
+                                },
+                                onPageFinished = { 
+                                    placeholderMessage = "网页页面加载完成，正在初始化..."
+                                    logger.i("WebView页面加载完成")
+                                    // placeholderVisible = false
+                                },
+                                blacklist = blacklist,
+                            )
+                            val cookieManager = CookieManager.getInstance()
+                            cookieManager.setAcceptCookie(true)
+                            cookieManager.setAcceptThirdPartyCookies(this, true)
+                            cookies.forEach { cookie ->
+                                cookieManager.setCookie(".yangshipin.cn", cookie.trim())
+                            }
+                            cookieManager.flush()
+                            
+                            setBackgroundColor(Color.Black.toArgb())
+                            layoutParams = ViewGroup.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                            )
+                            getSettings().setDefaultTextEncodingName("UTF-8")
+                            getSettings().setJavaScriptEnabled(true)
+                            getSettings().setUseWideViewPort(true)
+                            getSettings().setLoadWithOverviewMode(true)
+                            getSettings().setDomStorageEnabled(true)
+                            getSettings().setLoadsImagesAutomatically(false)
+                            getSettings().setBlockNetworkImage(true)
+                            getSettings().setUserAgentString(httpUserAgent)
+                            getSettings().setCacheMode(WebSettings.LOAD_DEFAULT)
+                            getSettings().setJavaScriptCanOpenWindowsAutomatically(true)
+                            getSettings().setSupportZoom(false)
+                            getSettings().setDisplayZoomControls(false)
+                            getSettings().setBuiltInZoomControls(false)
+                            getSettings().setMixedContentMode(0)
+                            getSettings().setMediaPlaybackRequiresUserGesture(false)
+                            // getSettings().isHorizontalScrollBarEnabled =(alse
+                            // getSettings().isVerticalScrollBarEnabled (false
+                            clipToOutline = true
+                            isClickable = false
+                            isFocusable = false
+                            isLongClickable = false
+                            isFocusableInTouchMode = false
+                            getView().setOnLongClickListener { 
+                                onLongSelect()
+                                true
+                            }
+                            getView().setOnClickListener{
+                                onSelect()
+                                true
+                            } 
+                            getView().setOnTouchListener { _, event ->
+                                if (event.action == MotionEvent.ACTION_MOVE) {
+                                    onSelect()
+                                    return@setOnTouchListener true
+                                }else {
+                                    return@setOnTouchListener false
+                                }
+                            }
+                            addJavascriptInterface(
+                                MyWebViewInterface(
+                                    onVideoResolutionChanged = onVideoResolutionChanged,
+                                    onUpdatePlaceholderVisible = onUpdatePlaceholderVisible,
+                                ), "Android"
+                            )
                         }
-                    }
-                    addJavascriptInterface(
-                        MyWebViewInterface(
-                            onVideoResolutionChanged = onVideoResolutionChanged,
-                            onUpdatePlaceholderVisible = onUpdatePlaceholderVisible,
-                        ), "Android"
                     )
                 }
             },
-            update = { it.loadUrl(actualUrl) },
+            update = { it.findViewWithTag<WebView>(WEBVIEW_TAG).loadUrl(actualUrl) },
         )
 
         Visibility({ placeholderVisible }) {

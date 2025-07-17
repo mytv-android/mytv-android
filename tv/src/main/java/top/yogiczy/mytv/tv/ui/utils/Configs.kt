@@ -1235,6 +1235,7 @@ object Configs {
             // cloudSyncWebDavUrl = null,
             // cloudSyncWebDavUsername = null,
             // cloudSyncWebDavPassword = null,
+            iptvSourceCurrent = null,
             iptvChannelLastPlay = null,
             iptvChannelLinePlayableHostList = null,
             iptvChannelLinePlayableUrlList = null,

@@ -69,8 +69,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
 
-    kotlinOptions {
-        jvmTarget = "11"
+    kotlin {
+        compilerOptions {
+            jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11
+        }
     }
 
     buildFeatures {
@@ -93,6 +95,19 @@ android {
         create("disguised") {
             dimension = "version"
             applicationId = "com.chinablue.tv"
+        }
+
+        create("x5offline") {
+            dimension = "version"
+            applicationId = "com.github.mytv.android.x5offline"
+            ndk {
+                abiFilters += listOf("armeabi-v7a", "arm64-v8a")
+            }
+            // sourceSets {
+            //     getByName("x5offline") {
+            //         jniLibs.srcDirs("jniLibs")
+            //     }
+            // }
         }
     }
 
@@ -151,6 +166,9 @@ dependencies {
     implementation(project(":ijkplayer-java"))
     implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar"))))
     implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.jar"))))
+    add("originalImplementation", fileTree(mapOf("dir" to "libs/tbs_online", "include" to listOf("*.jar"))))
+    add("disguisedImplementation", fileTree(mapOf("dir" to "libs/tbs_online", "include" to listOf("*.jar"))))
+    add("x5offlineImplementation", fileTree(mapOf("dir" to "libs/tbs_offline", "include" to listOf("*.jar"))))
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.ui.test.junit4)
     debugImplementation(libs.androidx.ui.tooling)
