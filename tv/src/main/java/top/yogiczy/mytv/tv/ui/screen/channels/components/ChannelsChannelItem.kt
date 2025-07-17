@@ -47,6 +47,7 @@ import androidx.tv.material3.Text
 import coil.compose.SubcomposeAsyncImage
 import kotlinx.coroutines.delay
 import top.yogiczy.mytv.core.data.entities.channel.Channel
+import top.yogiczy.mytv.core.data.entities.channel.ChannelLine
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme.Companion.progress
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeRecent
@@ -135,9 +136,9 @@ private fun ChannelsChannelItemLogoWithPreview(
 
         if (showChannelPreview) {
             val line = channel.lineList.firstOrNull { line ->
-                Configs.iptvChannelLinePlayableUrlList.contains(line.url)
+                Configs.iptvChannelLinePlayableUrlList.contains(line.url) && line.hybridType == ChannelLine.HybridType.None
             } ?: channel.lineList.firstOrNull { line ->
-                Configs.iptvChannelLinePlayableHostList.contains(line.url.urlHost())
+                Configs.iptvChannelLinePlayableHostList.contains(line.url.urlHost())  && line.hybridType == ChannelLine.HybridType.None
             } ?: channel.lineList.first()
             preview = M3u8AnalysisUtil.getFirstFrame(line.url)
         }
