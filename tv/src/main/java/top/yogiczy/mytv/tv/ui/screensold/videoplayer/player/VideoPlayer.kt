@@ -82,6 +82,10 @@ abstract class VideoPlayer(
                 val (newUri, newHeaders) = withContext(Dispatchers.IO) {
                     val jsonStr = JSEngine().executeJSString(jsCode, sdata).trim()
                     val json = Globals.json.parseToJsonElement(jsonStr).jsonObject
+                    val error = json.get("error")?.jsonPrimitive?.content ?: null
+                    if (error != null) {
+                        throw Exception("$error")
+                    }
                     val url = json.getValue("url").jsonPrimitive.content
                     val headersStr = json["headers"]?.jsonPrimitive?.content
                     val headersMap = if (!headersStr.isNullOrBlank()) {

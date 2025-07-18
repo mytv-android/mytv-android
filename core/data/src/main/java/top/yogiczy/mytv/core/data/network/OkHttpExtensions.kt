@@ -21,9 +21,7 @@ suspend fun Call.await(): Response = suspendCancellableCoroutine { continuation 
         object : Callback {
             override fun onResponse(call: Call, response: Response) {
                 continuation.resume(response) {
-                    if (response.body != null) {
-                        response.closeQuietly()
-                    }
+                    response.closeQuietly()
                 }
             }
 

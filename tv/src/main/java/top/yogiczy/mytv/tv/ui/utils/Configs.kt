@@ -226,6 +226,9 @@ object Configs {
         
         /** WebView 内核 */
         WEBVIEW_CORE,
+
+        /** 替换系统WebView 内核 */
+        REPLACE_SYSTEM_WEBVIEW,
         
         /** 播放器 渲染方式 */
         VIDEO_PLAYER_RENDER_MODE,
@@ -696,6 +699,11 @@ object Configs {
         )
         set(value) = SP.putInt(KEY.WEBVIEW_CORE.name, value.value)
 
+    /** 替换系统WebView 内核 */
+    var replaceSystemWebView: Boolean
+        get() = SP.getBoolean(KEY.REPLACE_SYSTEM_WEBVIEW.name, false)
+        set(value) = SP.putBoolean(KEY.REPLACE_SYSTEM_WEBVIEW.name, value)
+
     /** 播放器 渲染方式 */
     var videoPlayerRenderMode: VideoPlayerRenderMode
         get() = VideoPlayerRenderMode.fromValue(
@@ -997,6 +1005,7 @@ object Configs {
             updateChannel = updateChannel,
             videoPlayerCore = videoPlayerCore,
             webViewCore = webViewCore,
+            replaceSystemWebView = replaceSystemWebView,
             videoPlayerRenderMode = videoPlayerRenderMode,
             videoPlayerUserAgent = videoPlayerUserAgent,
             videoPlayerHeaders = videoPlayerHeaders,
@@ -1093,6 +1102,7 @@ object Configs {
         configs.updateChannel?.let { updateChannel = it }
         configs.videoPlayerCore?.let { videoPlayerCore = it }
         configs.webViewCore?.let { webViewCore = it }
+        configs.replaceSystemWebView?.let { replaceSystemWebView = it }
         configs.videoPlayerRenderMode?.let { videoPlayerRenderMode = it }
         configs.videoPlayerUserAgent?.let { videoPlayerUserAgent = it }
         configs.videoPlayerHeaders?.let { videoPlayerHeaders = it }
@@ -1187,6 +1197,7 @@ object Configs {
         val updateChannel: String? = null,
         val videoPlayerCore: VideoPlayerCore? = null,
         val webViewCore: WebViewCore? = null,
+        val replaceSystemWebView: Boolean? = null,
         val videoPlayerRenderMode: VideoPlayerRenderMode? = null,
         val videoPlayerUserAgent: String? = null,
         val videoPlayerHeaders: String? = null,
@@ -1223,6 +1234,7 @@ object Configs {
             uiFocusOptimize = null,
             videoPlayerCore = null,
             webViewCore = null,
+            replaceSystemWebView = null,
             iptvChannelHistoryList = null,
             // iptvChannelFavoriteList = null,
             videoPlayerForceSoftDecode = null,

@@ -181,14 +181,21 @@ class MyClient(
 
     override fun onPageFinished(view: WebView, url: String) {
         onPageFinished()
-        val scriptContent = readAssetFile(view.context, "webview_player_impl.js")
-        logger.i("注入脚本到WebView")
-        val jsContent = """
-            const webview_player_timeout = ${Configs.videoPlayerLoadTimeout.toInt()};
-            $scriptContent
-        """.trimIndent()
-        view.evaluateJavascript(jsContent
-        ) {
+        var jsContent = ""
+        if(url.startsWith("https://passer-by.com/browser")){
+            jsContent = """
+                Android.updatePlaceholderVisible(false,'成功');
+            """.trimIndent()
+        }
+        else{
+            val scriptContent = readAssetFile(view.context, "webview_player_impl.js")
+            logger.i("注入脚本到WebView")
+            jsContent = """
+                const webview_player_timeout = ${Configs.videoPlayerLoadTimeout.toInt()};
+                $scriptContent
+            """.trimIndent()
+        }
+        view.evaluateJavascript(jsContent) {
             logger.i("脚本注入完成")
         }
         logger.i("WebView页面注入完成: $url")

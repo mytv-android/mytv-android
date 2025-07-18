@@ -157,6 +157,19 @@ fun SettingsVideoPlayerScreen(
 
         item {
             SettingsListItem(
+                headlineContent = stringResource(R.string.ui_replace_system_webview),
+                supportingContent = stringResource(R.string.ui_replace_system_webview_desc),
+                trailingContent = {
+                    Switch(settingsViewModel.replaceSystemWebView, null)
+                },
+                onSelect = {
+                    settingsViewModel.replaceSystemWebView = !settingsViewModel.replaceSystemWebView
+                },
+            )
+        }
+
+        item {
+            SettingsListItem(
                 headlineContent = stringResource(R.string.ui_player_view_load_timeout),
                 supportingContent = stringResource(R.string.ui_player_view_load_timeout_desc),
                 trailingContent = settingsViewModel.videoPlayerLoadTimeout.humanizeMs(),

@@ -528,6 +528,15 @@ class SettingsViewModel : ViewModel() {
             Configs.webViewCore = value
             afterSetWhenCloudSyncAutoPull()
         }
+    
+    private var _replaceSystemWebView by mutableStateOf(Configs.replaceSystemWebView)
+    var replaceSystemWebView: Boolean
+        get() = _replaceSystemWebView
+        set(value) {
+            _replaceSystemWebView = value
+            Configs.replaceSystemWebView = value
+            afterSetWhenCloudSyncAutoPull()
+        }
 
     private var _videoPlayerRenderMode by mutableStateOf(Configs.VideoPlayerRenderMode.SURFACE_VIEW)
     var videoPlayerRenderMode: Configs.VideoPlayerRenderMode
@@ -921,6 +930,7 @@ class SettingsViewModel : ViewModel() {
         _updateChannel = Configs.updateChannel
         _videoPlayerCore = Configs.videoPlayerCore
         _webViewCore = Configs.webViewCore
+        _replaceSystemWebView = Configs.replaceSystemWebView
         _videoPlayerRenderMode = Configs.videoPlayerRenderMode
         _videoPlayerUserAgent = Configs.videoPlayerUserAgent
         _videoPlayerHeaders = Configs.videoPlayerHeaders

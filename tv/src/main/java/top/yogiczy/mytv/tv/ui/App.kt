@@ -1,5 +1,6 @@
 package top.yogiczy.mytv.tv.ui
 
+import android.util.Log
 import androidx.annotation.IntRange
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
@@ -45,6 +46,13 @@ import top.yogiczy.mytv.core.data.utils.Globals
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.res.stringResource
 
+import top.yogiczy.mytv.tv.ui.utils.Configs
+import top.yogiczy.mytv.core.data.utils.Constants
+import top.yogiczy.mytv.core.data.utils.Logger
+import com.norman.webviewup.lib.WebViewUpgrade
+import com.norman.webviewup.lib.source.UpgradePackageSource
+import com.norman.webviewup.lib.util.VersionUtils
+
 @Composable
 fun App(
     modifier: Modifier = Modifier,
@@ -55,6 +63,7 @@ fun App(
     val configuration = LocalConfiguration.current
     val doubleBackPressedExitState = rememberDoubleBackPressedExitState()
     val exitString = stringResource(R.string.ui_app_exit)
+    initReplaceWebView()
     CompositionLocalProvider(
         LocalDensity provides Density(
             density = LocalDensity.current.density * when (settingsViewModel.uiDensityScaleRatio) {
@@ -93,6 +102,31 @@ fun App(
     }
 }
 
+@Composable
+fun initReplaceWebView() {
+    val log = Logger.create("initReplaceWebView")
+    if (Configs.replaceSystemWebView) {
+        val version = WebViewUpgrade.getSystemWebViewPackageVersion()
+        log.i("当前系统WebView版本: $version")
+        WebViewUpgrade.upgrade(
+            UpgradePackageSource(
+                LocalContext.current, "com.google.android.webview"
+            )
+        )
+        if (WebViewUpgrade.isFailed()) {
+            val err = WebViewUpgrade.getUpgradeError()
+            if(err){
+                log.e("系统WebView替换失败: ${err.message}, ${Log.getStackTraceString(err)}")
+            }else {
+                log.e("系统WebView替换失败")
+            }
+            Snackbar.show(
+                message = "Replace system WebView failed: ${err?.message ?: "Unknown error"}",
+                type = SnackbarType.Error
+            )
+        }
+    }
+}
 /**
  * 退出应用二次确认
  */

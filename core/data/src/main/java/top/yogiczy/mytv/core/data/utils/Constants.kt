@@ -142,4 +142,6 @@ object Constants {
     const val UI_TIME_SCREEN_SHOW_DURATION = 1000L * 30 // 前后30秒
 
     const val DEFAULT_LOCAL_SYNC_FILE_PATH =  "file:///storage/emulated/0/Download/"
+
+    const val WEBVIEW_REPLACE_FILE_PATH = "/storage/emulated/0/Download/webview.apk"
 }

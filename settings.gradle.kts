@@ -28,6 +28,7 @@ include(":core:util")
 include(":core:designsystem")
 include(":tv")
 include(":ijkplayer-java")
+include("webview")
 
 val mediaSettingsFile = file("../media/core_settings.gradle")
 if (mediaSettingsFile.exists()) {
