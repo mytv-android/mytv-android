@@ -163,6 +163,13 @@ class IjkVideoPlayer(
         cacheSurfaceTexture = null
     }
 
+    override fun setSurfaceFrameRate(frameRate: Float) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            cacheSurfaceView?.holder?.surface?.setFrameRate(
+                frameRate, Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE)
+        }
+    }
+
     override fun setVideoTextureView(textureView: TextureView) {
         cacheSurfaceView = null
         textureView.surfaceTextureListener = object : SurfaceTextureListener {

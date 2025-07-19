@@ -45,7 +45,7 @@ import java.io.File
 import top.yogiczy.mytv.core.data.utils.Globals
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.res.stringResource
-
+import android.widget.Toast
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.core.data.utils.Constants
 import top.yogiczy.mytv.core.data.utils.Logger
@@ -103,27 +103,28 @@ fun App(
 }
 
 @Composable
-fun initReplaceWebView() {
+fun initReplaceWebView(packageName: String = "com.google.android.webview") {
     val log = Logger.create("initReplaceWebView")
     if (Configs.replaceSystemWebView) {
         val version = WebViewUpgrade.getSystemWebViewPackageVersion()
         log.i("当前系统WebView版本: $version")
         WebViewUpgrade.upgrade(
             UpgradePackageSource(
-                LocalContext.current, "com.google.android.webview"
+                LocalContext.current, packageName
             )
         )
         if (WebViewUpgrade.isFailed()) {
             val err = WebViewUpgrade.getUpgradeError()
-            if(err){
-                log.e("系统WebView替换失败: ${err.message}, ${Log.getStackTraceString(err)}")
+            if(err != null) {
+                log.e("系统WebView ${packageName} 替换失败: ${err.message}, ${Log.getStackTraceString(err)}")
             }else {
-                log.e("系统WebView替换失败")
+                log.e("系统WebView ${packageName} 替换失败")
             }
-            Snackbar.show(
-                message = "Replace system WebView failed: ${err?.message ?: "Unknown error"}",
-                type = SnackbarType.Error
-            )
+            if (packageName == "com.android.webview") {
+                Toast.makeText(LocalContext.current, "Replace system WebView failed: ${err?.message ?: "Unknown error"}", Toast.LENGTH_SHORT).show()
+            }else{
+                initReplaceWebView("com.android.webview")
+            }
         }
     }
 }

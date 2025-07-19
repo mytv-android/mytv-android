@@ -111,6 +111,10 @@ fun ClassicChannelScreen(
     val emptyChannelGroup = remember {
         ChannelGroup(name = channel_empty_string)
     }
+    val emptyChannelGroupList = remember {
+        ChannelGroupList(listOf(emptyChannelGroup))
+    }
+
     val ClassicPanelScreenFavoriteChannelGroup = ChannelGroup(name = channel_favorite_string)
 
     var allChannelsGroup by remember(settings.uiClassicShowAllChannels, previewIptvSource) {
@@ -163,11 +167,11 @@ fun ClassicChannelScreen(
         try {
             if (previewIptvSource != iptvSource) {
                 previewIptvSource = iptvSource
-                previewChannelGroupList = ChannelGroupList(listOf(emptyChannelGroup))
+                previewChannelGroupList = emptyChannelGroupList
                 previewChannelGroupList = IptvRepository(iptvSource).getChannelGroupList(Configs.iptvSourceCacheTime)
             }
         } catch (e: Exception) {
-            previewChannelGroupList = ChannelGroupList(listOf(emptyChannelGroup))
+            previewChannelGroupList = emptyChannelGroupList
         }
     }
 
@@ -189,7 +193,7 @@ fun ClassicChannelScreen(
                         .focusProperties {
                             onExit = { 
                                 val direction = requestedFocusDirection
-                                if (direction != FocusDirection.Right) {
+                                if (direction != FocusDirection.Right || previewChannelGroupList == emptyChannelGroupList) {
                                     cancelFocusChange()
                                 }
                             }

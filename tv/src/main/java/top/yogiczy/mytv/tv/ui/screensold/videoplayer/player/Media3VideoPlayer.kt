@@ -3,6 +3,7 @@ package top.yogiczy.mytv.tv.ui.screensold.videoplayer.player
 import android.content.Context
 import android.net.Uri
 import android.util.Base64
+import android.view.Surface
 import android.view.SurfaceView
 import android.view.TextureView
 import androidx.annotation.OptIn
@@ -777,6 +778,13 @@ class Media3VideoPlayer(
     override fun setVideoSurfaceView(surfaceView: SurfaceView) {
         this.surfaceView = surfaceView
         videoPlayer.setVideoSurfaceView(surfaceView)
+    }
+
+    override fun setSurfaceFrameRate(frameRate: Float) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            this.surfaceView?.holder?.surface?.setFrameRate(
+                frameRate, Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE)
+        }
     }
 
     override fun setVideoTextureView(textureView: TextureView) {

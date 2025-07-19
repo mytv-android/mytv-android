@@ -117,7 +117,9 @@ fun WebViewScreen_X5(
                             getSettings().setDomStorageEnabled(true)
                             getSettings().setLoadsImagesAutomatically(false)
                             getSettings().setBlockNetworkImage(true)
-                            getSettings().setUserAgentString(httpUserAgent)
+                            if(!url.startsWith("https://passer-by.com/browser")){
+                                getSettings().setUserAgentString(httpUserAgent)
+                            }
                             getSettings().setCacheMode(WebSettings.LOAD_DEFAULT)
                             getSettings().setJavaScriptCanOpenWindowsAutomatically(true)
                             getSettings().setSupportZoom(false)

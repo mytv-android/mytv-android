@@ -260,6 +260,9 @@ object Configs {
         /** 播放器 跳过同一VSync渲染多帧 */
         VIDEO_PLAYER_SKIP_MULTIPLE_FRAMES_ON_SAME_VSYNC,
 
+        /** 播放器 匹配内容的帧率 */
+        VIDEO_PLAYER_FIT_FRAME_RATE,
+
         /** 播放器 支持 TS 高级特性 */
         VIDEO_PLAYER_SUPPORT_TS_HIGH_PROFILE,
         
@@ -760,6 +763,11 @@ object Configs {
         get() = SP.getBoolean(KEY.VIDEO_PLAYER_SKIP_MULTIPLE_FRAMES_ON_SAME_VSYNC.name, true)
         set(value) = SP.putBoolean(KEY.VIDEO_PLAYER_SKIP_MULTIPLE_FRAMES_ON_SAME_VSYNC.name, value)
 
+    /** 播放器 匹配内容的帧率 */
+    var videoPlayerFitFrameRate: Boolean
+        get() = SP.getBoolean(KEY.VIDEO_PLAYER_FIT_FRAME_RATE.name, false)
+        set(value) = SP.putBoolean(KEY.VIDEO_PLAYER_FIT_FRAME_RATE.name, value)
+
     /** 播放器 支持 TS 高级特性 */
     var videoPlayerSupportTSHighProfile: Boolean
         get() = SP.getBoolean(KEY.VIDEO_PLAYER_SUPPORT_TS_HIGH_PROFILE.name, false)
@@ -1016,6 +1024,7 @@ object Configs {
             videoPlayerForceSoftDecode = videoPlayerForceSoftDecode,
             videoPlayerStopPreviousMediaItem = videoPlayerStopPreviousMediaItem,
             videoPlayerSkipMultipleFramesOnSameVSync = videoPlayerSkipMultipleFramesOnSameVSync,
+            videoPlayerFitFrameRate = videoPlayerFitFrameRate,
             videoPlayerSupportTSHighProfile = videoPlayerSupportTSHighProfile,
             videoPlayerExtractHeaderFromLink = videoPlayerExtractHeaderFromLink,
             videoPlayerVolumeNormalization = videoPlayerVolumeNormalization,
@@ -1113,6 +1122,7 @@ object Configs {
         configs.videoPlayerForceSoftDecode?.let { videoPlayerForceSoftDecode = it }
         configs.videoPlayerStopPreviousMediaItem?.let { videoPlayerStopPreviousMediaItem = it }
         configs.videoPlayerSkipMultipleFramesOnSameVSync?.let { videoPlayerSkipMultipleFramesOnSameVSync = it }
+        configs.videoPlayerFitFrameRate?.let { videoPlayerFitFrameRate = it }
         configs.videoPlayerSupportTSHighProfile?.let { videoPlayerSupportTSHighProfile = it }
         configs.videoPlayerExtractHeaderFromLink?.let { videoPlayerExtractHeaderFromLink = it }
         configs.videoPlayerVolumeNormalization?.let { videoPlayerVolumeNormalization = it }
@@ -1208,6 +1218,7 @@ object Configs {
         val videoPlayerForceSoftDecode: Boolean? = null,
         val videoPlayerStopPreviousMediaItem: Boolean? = null,
         val videoPlayerSkipMultipleFramesOnSameVSync: Boolean? = null,
+        val videoPlayerFitFrameRate: Boolean? = null,
         val videoPlayerSupportTSHighProfile: Boolean? = null,
         val videoPlayerExtractHeaderFromLink: Boolean? = null,
         val videoPlayerVolumeNormalization : Boolean? = null,

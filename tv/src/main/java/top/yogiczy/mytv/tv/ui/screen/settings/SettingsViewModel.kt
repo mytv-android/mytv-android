@@ -627,6 +627,15 @@ class SettingsViewModel : ViewModel() {
             Configs.videoPlayerSkipMultipleFramesOnSameVSync = value
             afterSetWhenCloudSyncAutoPull()
         }
+    
+    private var _videoPlayerFitFrameRate by mutableStateOf(false)
+    var videoPlayerFitFrameRate: Boolean    
+        get() = _videoPlayerFitFrameRate
+        set(value) {
+            _videoPlayerFitFrameRate = value
+            Configs.videoPlayerFitFrameRate = value
+            afterSetWhenCloudSyncAutoPull()
+        }
 
     private var _videoPlayerSupportTSHighProfile by mutableStateOf(false)
     var videoPlayerSupportTSHighProfile: Boolean
@@ -941,6 +950,7 @@ class SettingsViewModel : ViewModel() {
         _videoPlayerHlsAllowChunklessPreparation = Configs.videoPlayerHlsAllowChunklessPreparation
         _videoPlayerStopPreviousMediaItem = Configs.videoPlayerStopPreviousMediaItem
         _videoPlayerSkipMultipleFramesOnSameVSync = Configs.videoPlayerSkipMultipleFramesOnSameVSync
+        _videoPlayerFitFrameRate = Configs.videoPlayerFitFrameRate
         _videoPlayerSupportTSHighProfile = Configs.videoPlayerSupportTSHighProfile
         _videoPlayerExtractHeaderFromLink = Configs.videoPlayerExtractHeaderFromLink
         _networkRetryCount = Configs.networkRetryCount

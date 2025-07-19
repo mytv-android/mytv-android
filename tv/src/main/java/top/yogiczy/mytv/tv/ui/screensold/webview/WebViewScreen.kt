@@ -113,7 +113,9 @@ fun WebViewScreen(
                     settings.domStorageEnabled = true
                     settings.loadsImagesAutomatically = false
                     settings.blockNetworkImage = true
-                    settings.userAgentString = httpUserAgent
+                    if(!url.startsWith("https://passer-by.com/browser")){
+                        settings.userAgentString = httpUserAgent
+                    }
                     settings.cacheMode = WebSettings.LOAD_DEFAULT
                     settings.javaScriptCanOpenWindowsAutomatically = true
                     settings.setSupportZoom(false)

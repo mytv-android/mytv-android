@@ -2,6 +2,7 @@ package top.yogiczy.mytv.tv.ui.screensold.videoplayer.player
 
 import android.app.ActivityManager
 import android.content.Context
+import android.os.Build
 import android.view.SurfaceView
 import android.view.TextureView
 import kotlinx.coroutines.CoroutineScope
@@ -164,6 +165,8 @@ abstract class VideoPlayer(
 
     abstract fun setVideoTextureView(textureView: TextureView)
 
+    abstract fun setSurfaceFrameRate(frameRate: Float)
+
     private var loadTimeoutJob: Job? = null
     private var interruptJob: Job? = null
     private var currentPosition = 0L
@@ -225,6 +228,12 @@ abstract class VideoPlayer(
         metadata = Metadata()
     }
 
+    protected fun triggerSurfaceFrameRate(frameRate: Float) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && frameRate >= 0) {
+            setSurfaceFrameRate(frameRate)
+        }
+    }
+
     protected fun triggerIsPlayingChanged(isPlaying: Boolean) {
         onIsPlayingChanged.forEach { it(isPlaying) }
     }
@@ -235,6 +244,7 @@ abstract class VideoPlayer(
 
     protected fun triggerMetadata(metadata: Metadata) {
         onMetadataListeners.forEach { it(metadata) }
+        triggerSurfaceFrameRate(metadata.video?.frameRate ?: -1f)
     }
 
     protected fun triggerCurrentPosition(position: Long) {

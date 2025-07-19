@@ -12,7 +12,7 @@ import java.io.File
 import java.net.URL
 import java.util.concurrent.Executors
 import android.os.Build
-import android.widget.Toast;
+import android.widget.Toast
 import top.yogiczy.mytv.tv.R
 
 

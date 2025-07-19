@@ -95,6 +95,20 @@ fun SettingsVideoPlayerScreen(
             )
         }
 
+        item{
+            SettingsListItem(
+                headlineContent = stringResource(R.string.ui_player_view_fit_frame_rate),
+                supportingContent = stringResource(R.string.ui_player_view_fit_frame_rate_desc),
+                trailingContent = {
+                    Switch(settingsViewModel.videoPlayerFitFrameRate, null)
+                },
+                onSelect = {
+                    settingsViewModel.videoPlayerFitFrameRate =
+                        !settingsViewModel.videoPlayerFitFrameRate
+                },
+            )
+        }
+
         item {
             SettingsListItem(
                 headlineContent = stringResource(R.string.ui_player_view_support_ts_high_profile),
