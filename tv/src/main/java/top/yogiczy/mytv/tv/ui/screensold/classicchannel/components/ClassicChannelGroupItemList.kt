@@ -46,7 +46,7 @@ import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunchedSaveable
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.ifElse
-import top.yogiczy.mytv.tv.ui.utils.saveFocusRestorer
+import top.yogiczy.mytv.tv.ui.utils.requestFocusRestorer
 import top.yogiczy.mytv.tv.ui.utils.saveRequestFocus
 import kotlin.math.max
 
@@ -118,10 +118,10 @@ fun ClassicChannelGroupItemList(
             .background(MaterialTheme.colorScheme.surface.copy(0.9f))
             .ifElse(
                 settingsVM.uiFocusOptimize,
-                Modifier.saveFocusRestorer {
+                Modifier.requestFocusRestorer {
                     val index = channelGroupList.indexOf(focusedChannelGroup).takeIf { it >= 0 } ?: 0
                     itemFocusRequesterList.getOrElse(index) { FocusRequester.Default }
-                },
+                }
             ),
         state = listState,
         flingBehavior = flingBehavior,
