@@ -154,9 +154,9 @@ fun ClassicChannelItemList(
             .ifElse(
                 settingsVM.uiFocusOptimize,
                 Modifier.saveFocusRestorer {
-                    itemFocusRequesterList.getOrElse(channelList.indexOf(focusedChannel)) {
-                        FocusRequester.Default
-                    }
+                    val index = channelList.indexOf(focusedChannel).takeIf { it >= 0 } ?: 0
+                    itemFocusRequesterList.getOrElse(index) { FocusRequester.Default }
+
                 },
             ),
         state = listState,
