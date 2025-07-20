@@ -229,7 +229,7 @@ abstract class VideoPlayer(
     }
 
     protected fun triggerSurfaceFrameRate(frameRate: Float) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && frameRate >= 0) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && frameRate > 0) {
             setSurfaceFrameRate(frameRate)
         }
     }

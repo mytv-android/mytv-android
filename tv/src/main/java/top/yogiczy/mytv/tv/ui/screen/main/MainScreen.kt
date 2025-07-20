@@ -109,13 +109,12 @@ fun MainScreen(
                 ChannelFavoriteList(settingsViewModel.iptvChannelFavoriteList.filter {
                     it.channel != channel
                 })
-
             Snackbar.show("${context.getString(R.string.ui_channel_info_favorite_cancel)}${channel.name}")
         } else {
             val favoriteChannel = ChannelFavorite(
                 channel = channel,
                 iptvSourceName = settingsViewModel.iptvSourceCurrent.name,
-                groupName = filteredChannelGroupListProvider().chanelGroup(channel).name,
+                groupName = filteredChannelGroupListProvider().channelGroup(channel)?.name ?: "",
             )
 
             settingsViewModel.iptvChannelFavoriteList =
