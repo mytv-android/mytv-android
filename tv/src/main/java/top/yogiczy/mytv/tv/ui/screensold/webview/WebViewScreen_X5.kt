@@ -207,7 +207,7 @@ class MyClient_X5(
         var jsContent = ""
         if(url.startsWith("https://passer-by.com/browser")){
             jsContent = """
-                Android.updatePlaceholderVisible(false,'成功');
+                Android.changeVideoResolution(1920, 1080);
             """.trimIndent()
         }
         else{

@@ -17,10 +17,7 @@ import top.yogiczy.mytv.core.data.R
 import top.yogiczy.mytv.core.data.repositories.FileCacheRepository
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 
-class JSEngine : Loggable("JSEngine"){
-    // val spiderMap: ConcurrentHashMap<String, Spider> = ConcurrentHashMap()
-    // val jsStrMap: LinkedHashMap<String, String> = LinkedHashMap()
-    
+class JSEngine : Loggable("JSEngine"){    
     suspend fun executeJSString(jsCode: String, data: String) : String =
         withContext(Dispatchers.IO) {
             val context = try {
@@ -137,7 +134,14 @@ class JSEngine : Loggable("JSEngine"){
             .use { it.readText() }
             val jScode = """
                 ${jsStrCrypto}
-
+                function parseItems(items) {
+                    const params = {};
+                    items.split('&').forEach(pair => {
+                        const [key, value] = pair.split('=');
+                        params[key] = value;
+                    });
+                    return params;
+                }
                 ${jsCode}
 
                 (function () {

@@ -23,6 +23,7 @@ import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeList
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeReserveList
 import top.yogiczy.mytv.tv.ui.screensold.epg.components.EpgDayItemList
 import top.yogiczy.mytv.tv.ui.screensold.epg.components.EpgProgrammeItemList
+import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 import top.yogiczy.mytv.tv.ui.utils.gridColumns
@@ -64,7 +65,7 @@ fun ClassicEpgItemList(
             currentPlaybackProvider = currentPlaybackEpgProgrammeProvider,
             onPlayback = onEpgProgrammePlayback,
             onReserve = onEpgProgrammeReserve,
-            focusOnLive = false,
+            focusOnLive = settingsVM.uiFocusOptimize,
             onUserAction = onUserAction,
         )
 
