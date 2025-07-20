@@ -29,9 +29,12 @@ data class ChannelGroupList(
         fun ChannelGroupList.channelGroupIdx(channel: Channel) =
             this.indexOfFirst { group -> group.channelList.any { it == channel } }
 
-        fun ChannelGroupList.channelGroup(channel: Channel) = {
+        fun ChannelGroupList.channelGroup(channel: Channel): ChannelGroup {
             val idx = channelGroupIdx(channel)
-            if (idx >= 0) this[idx] else null
+            return if (idx >= 0) this[idx] else ChannelGroup(
+                name = "未知分组",
+                channelList = ChannelList(listOf(channel))
+            )
         }
 
         fun ChannelGroupList.channelIdx(channel: Channel) =
