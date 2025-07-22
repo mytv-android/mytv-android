@@ -48,10 +48,14 @@ object M3u8AnalysisUtil {
 
             val m3u8Content = conn.inputStream.bufferedReader().use { it.readText() }
             val lines = m3u8Content.lines()
-            for (line in lines) {
-                if (!line.startsWith("#") && line.contains(".ts", ignoreCase = true)) {
-                    return@withContext if (line.startsWith("http")) line
-                    else URL(URL(url), line).toString()
+            for (strLine in lines) {
+                if (!strLine.startsWith("#") && strLine.contains(".ts", ignoreCase = true)) {
+                    return@withContext if (strLine.startsWith("http")) strLine
+                    else URL(URL(url), strLine).toString()
+                } else if (!strLine.startsWith("#") && strLine.contains(".m3u8", ignoreCase = true)) {
+                    val m3u8Url = if (strLine.startsWith("http")) strLine
+                    else URL(URL(url), strLine).toString()
+                    return@withContext getFirstTsUrl(line.copy(url = m3u8Url))
                 }
             }
 

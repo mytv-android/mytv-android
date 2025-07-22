@@ -2,6 +2,7 @@ package top.yogiczy.mytv.tv.ui.screen.live.channels.components
 
 import android.net.TrafficStats
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -133,11 +134,13 @@ private fun LiveChannelsChannelInfoNo(
         ),
         shape = MaterialTheme.shapes.medium,
     ) {
-        Text(
-            channel.no,
-            style = MaterialTheme.typography.headlineLarge,
-            modifier = Modifier.align(Alignment.Center),
-        )
+        Box(modifier = Modifier.fillMaxSize()) {
+            Text(
+                channel.no,
+                style = MaterialTheme.typography.headlineLarge,
+                modifier = Modifier.align(Alignment.Center),
+            )
+        }
     }
 }
 

@@ -21,4 +21,4 @@
 - 支持替换系统WebView，需要在设置中打开开关并安装合适的webview apk （包名需为com.google.android.webview，可在https://github.com/JonaNorman/ShareFile 下载）。
 - 修复在部分设备上安装更新失败的问题
 - IJKPlayer支持mpeg2
-- 修复其他bug
+- 修复其他bug和优化
