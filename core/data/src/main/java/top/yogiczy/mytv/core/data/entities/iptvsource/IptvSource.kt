@@ -61,6 +61,8 @@ data class IptvSource(
             url = "http://1.2.3.4/tv.txt",
             transformJs = "",
         )
+        
+        val EMPTY = IptvSource()
 
         fun IptvSource.needExternalStoragePermission(): Boolean {
             return this.sourceType == 1 && !this.url.startsWith(Globals.fileDir.path)

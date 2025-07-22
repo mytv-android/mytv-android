@@ -285,7 +285,7 @@ object HttpServer : Loggable("HttpServer") {
 
         newIptvSource?.let {
             Configs.iptvSourceList = IptvSourceList(Configs.iptvSourceList + it)
-            Configs.iptvSourceCurrent = it
+            Configs.iptvSourceCurrentIdx = Configs.iptvSourceList.indexOf(it)
         }
 
         responseSuccess(response)

@@ -57,7 +57,7 @@ object Configs {
 
         /** ==================== 订阅源 ==================== */
         /** 当前订阅源 */
-        IPTV_SOURCE_CURRENT,
+        IPTV_SOURCE_CURRENT_IDX,
 
         /** 订阅源列表 */
         IPTV_SOURCE_LIST,
@@ -360,12 +360,16 @@ object Configs {
 
     /** ==================== 订阅源 ==================== */
     /** 当前订阅源 */
+    var iptvSourceCurrentIdx: Int
+        get() = SP.getInt(KEY.IPTV_SOURCE_CURRENT_IDX.name, -1)
+        set(value) = SP.putInt(KEY.IPTV_SOURCE_CURRENT_IDX.name, value)
+
+    /** 当前订阅源 */
     var iptvSourceCurrent: IptvSource
-        get() = Globals.json.decodeFromString(SP.getString(KEY.IPTV_SOURCE_CURRENT.name, "")
-            .ifBlank {
-                Globals.json.encodeToString(Constants.IPTV_SOURCE_LIST.first())
-            })
-        set(value) = SP.putString(KEY.IPTV_SOURCE_CURRENT.name, Globals.json.encodeToString(value))
+        get() = iptvSourceList.getOrNull(iptvSourceCurrentIdx) ?: IptvSource.EMPTY
+        set(value) {
+            iptvSourceCurrentIdx = iptvSourceList.indexOf(value)
+        }
 
     /** 订阅源列表 */
     var iptvSourceList: IptvSourceList
@@ -962,7 +966,7 @@ object Configs {
             debugShowVideoPlayerMetadata = debugShowVideoPlayerMetadata,
             debugShowLayoutGrids = debugShowLayoutGrids,
             iptvSourceCacheTime = iptvSourceCacheTime,
-            iptvSourceCurrent = iptvSourceCurrent,
+            iptvSourceCurrentIdx = iptvSourceCurrentIdx,
             iptvSourceList = iptvSourceList,
             iptvChannelGroupHiddenList = iptvChannelGroupHiddenList,
             iptvHybridMode = iptvHybridMode,
@@ -1058,7 +1062,7 @@ object Configs {
         configs.debugShowVideoPlayerMetadata?.let { debugShowVideoPlayerMetadata = it }
         configs.debugShowLayoutGrids?.let { debugShowLayoutGrids = it }
         configs.iptvSourceCacheTime?.let { iptvSourceCacheTime = it }
-        configs.iptvSourceCurrent?.let { iptvSourceCurrent = it }
+        configs.iptvSourceCurrentIdx?.let { iptvSourceCurrentIdx = it }
         configs.iptvSourceList?.let { iptvSourceList = it }
         configs.iptvChannelGroupHiddenList?.let { iptvChannelGroupHiddenList = it }
         configs.iptvHybridMode?.let { iptvHybridMode = it }
@@ -1156,7 +1160,7 @@ object Configs {
         val debugShowVideoPlayerMetadata: Boolean? = null,
         val debugShowLayoutGrids: Boolean? = null,
         val iptvSourceCacheTime: Long? = null,
-        val iptvSourceCurrent: IptvSource? = null,
+        val iptvSourceCurrentIdx: Int? = null,
         val iptvSourceList: IptvSourceList? = null,
         val iptvChannelGroupHiddenList: Set<String>? = null,
         val iptvHybridMode: IptvHybridMode? = null,
@@ -1258,7 +1262,7 @@ object Configs {
             // cloudSyncWebDavUrl = null,
             // cloudSyncWebDavUsername = null,
             // cloudSyncWebDavPassword = null,
-            iptvSourceCurrent = null,
+            iptvSourceCurrentIdx = null,
             iptvChannelLastPlay = null,
             iptvChannelLinePlayableHostList = null,
             iptvChannelLinePlayableUrlList = null,

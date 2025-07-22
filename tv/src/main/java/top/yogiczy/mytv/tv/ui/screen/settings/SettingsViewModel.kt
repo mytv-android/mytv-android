@@ -117,12 +117,12 @@ class SettingsViewModel : ViewModel() {
             afterSetWhenCloudSyncAutoPull()
         }
 
-    private var _iptvSourceCurrent by mutableStateOf(IptvSource())
+    private var _iptvSourceCurrentIdx by mutableStateOf(-1)
     var iptvSourceCurrent: IptvSource
-        get() = _iptvSourceCurrent
+        get() = _iptvSourceList.getOrNull(_iptvSourceCurrentIdx) ?: IptvSource.EMPTY
         set(value) {
-            _iptvSourceCurrent = value
-            Configs.iptvSourceCurrent = value
+            _iptvSourceCurrentIdx = _iptvSourceList.indexOf(value)
+            Configs.iptvSourceCurrentIdx = _iptvSourceCurrentIdx
             afterSetWhenCloudSyncAutoPull()
         }
 
@@ -888,7 +888,7 @@ class SettingsViewModel : ViewModel() {
         _debugShowVideoPlayerMetadata = Configs.debugShowVideoPlayerMetadata
         _debugShowLayoutGrids = Configs.debugShowLayoutGrids
         _iptvSourceCacheTime = Configs.iptvSourceCacheTime
-        _iptvSourceCurrent = Configs.iptvSourceCurrent
+        _iptvSourceCurrentIdx = Configs.iptvSourceCurrentIdx
         _iptvSourceList = Configs.iptvSourceList
         _iptvChannelGroupHiddenList = Configs.iptvChannelGroupHiddenList
         _iptvHybridMode = Configs.iptvHybridMode
