@@ -134,7 +134,9 @@ class SettingsViewModel : ViewModel() {
             _iptvSourceList
         }
         set(value) {
+            val iptvCurrent = _iptvSourceList.getOrNull(_iptvSourceCurrentIdx) ?: IptvSource.EMPTY
             _iptvSourceList = value
+            iptvSourceCurrent = iptvCurrent
             Configs.iptvSourceList = value
             afterSetWhenCloudSyncAutoPull()
         }

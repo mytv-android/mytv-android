@@ -376,7 +376,11 @@ object Configs {
         get() = Globals.json.decodeFromString(
             SP.getString(KEY.IPTV_SOURCE_LIST.name, Globals.json.encodeToString(Constants.IPTV_SOURCE_LIST))
         )
-        set(value) = SP.putString(KEY.IPTV_SOURCE_LIST.name, Globals.json.encodeToString(value))
+        set(value) = {
+            val iptvCurrent = iptvSourceCurrent
+            SP.putString(KEY.IPTV_SOURCE_LIST.name, Globals.json.encodeToString(value))
+            iptvSourceCurrent = iptvCurrent 
+        }
 
     /** 订阅源缓存时间（毫秒） */
     var iptvSourceCacheTime: Long
