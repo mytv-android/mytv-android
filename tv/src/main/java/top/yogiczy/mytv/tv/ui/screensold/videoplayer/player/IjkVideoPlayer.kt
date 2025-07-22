@@ -160,34 +160,47 @@ class IjkVideoPlayer(
     }
 
     override fun selectVideoTrack(track: Metadata.Video?) {
-        if (track?.index == null) return
-        player.selectTrack(track.index)
+        if (track?.index == null)
+            metadata.video?.index?.let { player.deselectTrack(it) }
+        else
+            player.selectTrack(track.index)
         updateVideoInfo(player)
-        val info = player.mediaInfo
-        metadata = metadata.copy(
-            video = track.copy(
-                decoder = info.mVideoDecoderImpl,
-            ),
-        )
+        if(track != null) {
+            metadata = metadata.copy(
+                video = track.copy(
+                    decoder = player.mediaInfo.mVideoDecoderImpl,
+                ),
+            )
+        } else {
+            metadata = metadata.copy(video = null)
+        }
         triggerMetadata(metadata)
     }
 
     override fun selectAudioTrack(track: Metadata.Audio?) {
-        if (track?.index == null) return
-        player.selectTrack(track.index)
+        if (track?.index == null)
+            metadata.audio?.index?.let { player.deselectTrack(it) }
+        else
+            player.selectTrack(track.index)
         updateAudioInfo(player)
-        val info = player.mediaInfo
-        metadata = metadata.copy(
-            audio = track.copy(
-                decoder = info.mAudioDecoderImpl,
-            ),
-        )
+        
+        if(track != null) {
+            metadata = metadata.copy(
+                audio = track.copy(
+                    decoder = player.mediaInfo.mAudioDecoderImpl,
+                ),
+            )
+        } else {
+            metadata = metadata.copy(audio = null)
+        }
         triggerMetadata(metadata)
     }
 
     override fun selectSubtitleTrack(track: Metadata.Subtitle?) {
-        if (track?.index == null) return
-        player.selectTrack(track.index)
+        if (track?.index == null)
+            metadata.subtitle?.index?.let { player.deselectTrack(it) }
+        else
+            player.selectTrack(track.index)
         updateSubtitleInfo(player)
         metadata = metadata.copy(
             subtitle = track,

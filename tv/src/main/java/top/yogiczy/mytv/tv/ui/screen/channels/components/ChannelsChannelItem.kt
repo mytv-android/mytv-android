@@ -140,7 +140,7 @@ private fun ChannelsChannelItemLogoWithPreview(
             } ?: channel.lineList.firstOrNull { line ->
                 Configs.iptvChannelLinePlayableHostList.contains(line.url.urlHost())  && line.hybridType == ChannelLine.HybridType.None
             } ?: channel.lineList.first()
-            preview = M3u8AnalysisUtil.getFirstFrame(line.url)
+            preview = M3u8AnalysisUtil.getFirstFrame(line)
         }
     }
 

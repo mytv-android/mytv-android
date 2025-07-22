@@ -39,7 +39,7 @@ android {
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
-
+    implementation(project(":core:data"))
     implementation(libs.okhttp)
     implementation(libs.androidx.compose.foundation.base)
     testImplementation(libs.junit)
