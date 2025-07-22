@@ -29,6 +29,10 @@ public class IjkTrackInfo implements ITrackInfo {
         mStreamMeta = streamMeta;
     }
 
+    public IjkMediaMeta.IjkStreamMeta getStreamMeta() {
+        return mStreamMeta;
+    }
+
     public void setMediaMeta(IjkMediaMeta.IjkStreamMeta streamMeta) {
         mStreamMeta = streamMeta;
     }

@@ -65,7 +65,7 @@ fun VideoPlayerMetadata(
             }
             metadata.subtitleTracks?.let { nnSubtitleTracks ->
                 Column {
-                    Text("字幕轨道", style = MaterialTheme.typography.titleMedium)
+                    Text("字幕", style = MaterialTheme.typography.titleMedium)
                     Column(modifier = Modifier.padding(start = 10.dp)) {
                         Text("字幕数: ${nnSubtitleTracks.size}")
                         nnSubtitleTracks.forEach { nnSubtitle ->

@@ -16,24 +16,39 @@
 
 package tv.danmaku.ijk.media.player;
 
+import android.graphics.Bitmap;
 import android.graphics.Rect;
 import java.lang.String;
 
 public final class IjkTimedText {
 
     private Rect mTextBounds = null;
+    private Bitmap mBitmap = null;
     private String mTextChars = null;
+    private float mBitmapHeight = 1.0f;
 
     public IjkTimedText(Rect bounds, String text) {
         mTextBounds = bounds;
         mTextChars = text;
     }
 
+    public IjkTimedText(float bitmapHeight, Bitmap bitmap) {
+        mBitmapHeight = bitmapHeight;
+        mBitmap = bitmap;
+    }
+
+    public float getBitmapHeight() {
+        return mBitmapHeight;
+    }
     public Rect getBounds() {
         return mTextBounds;
     }
 
     public String getText() {
         return mTextChars;
+    }
+
+    public Bitmap getBitmap() {
+        return mBitmap;
     }
 }

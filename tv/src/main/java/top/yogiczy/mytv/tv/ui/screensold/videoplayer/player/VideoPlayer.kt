@@ -5,6 +5,8 @@ import android.content.Context
 import android.os.Build
 import android.view.SurfaceView
 import android.view.TextureView
+import androidx.media3.common.text.Cue
+import com.google.common.collect.ImmutableList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -32,6 +34,17 @@ abstract class VideoPlayer(
 ) {
     protected var metadata = Metadata()
     private val logger = Logger.create("VideoPlayer")
+
+    protected val onCuesListeners = mutableListOf<(ImmutableList<Cue>) -> Unit>()
+
+    protected fun triggerCues(cues: ImmutableList<Cue>) {
+        onCuesListeners.forEach { it(cues) }
+    }
+
+    public open fun onCues(listener: (ImmutableList<Cue>) -> Unit) {
+        onCuesListeners.add(listener)
+    }
+
     open fun initialize() {
         clearAllListeners()
     }

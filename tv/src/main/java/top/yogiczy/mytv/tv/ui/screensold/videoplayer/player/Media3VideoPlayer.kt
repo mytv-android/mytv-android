@@ -76,16 +76,6 @@ class Media3VideoPlayer(
     private val contentTypeAttempts = mutableMapOf<Int, Boolean>()
     private var updatePositionJob: Job? = null
 
-    private val onCuesListeners = mutableListOf<(ImmutableList<Cue>) -> Unit>()
-
-    private fun triggerCues(cues: ImmutableList<Cue>) {
-        onCuesListeners.forEach { it(cues) }
-    }
-
-    fun onCues(listener: (ImmutableList<Cue>) -> Unit) {
-        onCuesListeners.add(listener)
-    }
-
     private fun getPlayer(): ExoPlayer {
         val renderersFactory =
             DefaultRenderersFactory(context)

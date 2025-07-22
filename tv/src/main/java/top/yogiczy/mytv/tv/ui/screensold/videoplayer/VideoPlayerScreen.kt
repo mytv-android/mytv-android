@@ -90,35 +90,34 @@ fun VideoPlayerScreen(
             }
         }
 
-        if (state.instance is Media3VideoPlayer) {
-            val useSystemDefault = settingsVM.uiVideoPlayerSubtitle.useSystemDefault
-            val isApplyEmbeddedStyles = settingsVM.uiVideoPlayerSubtitle.isApplyEmbeddedStyles
-            val textSize = settingsVM.uiVideoPlayerSubtitle.textSize
-            val style = settingsVM.uiVideoPlayerSubtitle.style
-            AndroidView(
-                factory = { 
-                    SubtitleView(context).apply {
-                        if (useSystemDefault) {
-                            setUserDefaultStyle()
-                            setUserDefaultTextSize()
-                        } else {
-                            setFixedTextSize(TypedValue.COMPLEX_UNIT_DIP, textSize)
-                            setStyle(style)
-                        }
-                        if (isApplyEmbeddedStyles) {
-                            setApplyEmbeddedStyles(true)
-                            setApplyEmbeddedFontSizes(true)
-                        }else {
-                            setApplyEmbeddedStyles(false)
-                            setApplyEmbeddedFontSizes(false)
-                        }
+        val useSystemDefault = settingsVM.uiVideoPlayerSubtitle.useSystemDefault
+        val isApplyEmbeddedStyles = settingsVM.uiVideoPlayerSubtitle.isApplyEmbeddedStyles
+        val textSize = settingsVM.uiVideoPlayerSubtitle.textSize
+        val style = settingsVM.uiVideoPlayerSubtitle.style
+        AndroidView(
+            factory = { 
+                SubtitleView(context).apply {
+                    if (useSystemDefault) {
+                        setUserDefaultStyle()
+                        setUserDefaultTextSize()
+                    } else {
+                        setFixedTextSize(TypedValue.COMPLEX_UNIT_DIP, textSize)
+                        setStyle(style)
                     }
-                },
-                update = {
-                    state.instance.onCues { cues -> it.setCues(cues) }
-                },
-            )
-        }
+                    if (isApplyEmbeddedStyles) {
+                        setApplyEmbeddedStyles(true)
+                        setApplyEmbeddedFontSizes(true)
+                    }else {
+                        setApplyEmbeddedStyles(false)
+                        setApplyEmbeddedFontSizes(false)
+                    }
+                }
+            },
+            update = {
+                state.instance.onCues { cues -> it.setCues(cues) }
+            },
+        )
+        
     }
 
     VideoPlayerScreenCover(

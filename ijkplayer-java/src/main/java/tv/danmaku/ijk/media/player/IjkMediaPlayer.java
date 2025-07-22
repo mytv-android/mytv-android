@@ -23,6 +23,7 @@ import android.annotation.TargetApi;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.res.AssetFileDescriptor;
+import android.graphics.Bitmap;
 import android.graphics.SurfaceTexture;
 import android.graphics.Rect;
 import android.media.MediaCodecInfo;
@@ -74,6 +75,7 @@ public final class IjkMediaPlayer extends AbstractMediaPlayer {
     private static final int MEDIA_BUFFERING_UPDATE = 3;
     private static final int MEDIA_SEEK_COMPLETE = 4;
     private static final int MEDIA_SET_VIDEO_SIZE = 5;
+    private static final int MEDIA_BITMAP_SUBTITLE = 98;
     private static final int MEDIA_TIMED_TEXT = 99;
     private static final int MEDIA_ERROR = 100;
     private static final int MEDIA_INFO = 200;
@@ -1038,6 +1040,29 @@ public final class IjkMediaPlayer extends AbstractMediaPlayer {
                 } else {
                     IjkTimedText text = new IjkTimedText(new Rect(0, 0, 1, 1), (String)msg.obj);
                     player.notifyOnTimedText(text);
+                }
+                return;
+            case MEDIA_BITMAP_SUBTITLE:
+                if (msg.obj == null) {
+                    player.notifyOnTimedText(null);
+                } else {
+                    int bitmapWidth = msg.arg1;
+                    int bitmapHeight = msg.arg2;
+                    //拿到jni层传递过来的Bitmap对象
+                    Bitmap bitmap = (Bitmap) msg.obj;
+                    // Build the cue.
+                    int planeWidth = player.mVideoWidth;
+                    int planeHeight = player.mVideoHeight;
+                    int bitmapX = (planeWidth - bitmapWidth) / 2;//默认在水平居中，靠近画面底部的位置显示字幕，所以可以简单计算出一个坐标值
+                    int bitmapY = planeHeight - bitmapHeight - 50;
+                    //创建字幕对象，稍后讲解
+                    IjkTimedText subtitle = new IjkTimedText(
+                            // (float) bitmapX / planeWidth,
+                            (float) bitmapY / planeHeight,
+                            // (float) bitmapWidth / planeWidth,
+                            // (float) bitmapHeight / planeHeight,
+                            bitmap);
+                    player.notifyOnTimedText(subtitle);
                 }
                 return;
             case MEDIA_NOP: // interface test message - ignore

@@ -6,6 +6,8 @@ import android.view.Surface
 import android.view.SurfaceView
 import android.view.TextureView
 import android.view.TextureView.SurfaceTextureListener
+import androidx.media3.common.text.Cue
+import com.google.common.collect.ImmutableList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -13,9 +15,11 @@ import kotlinx.coroutines.launch
 import top.yogiczy.mytv.core.data.entities.channel.ChannelLine
 import top.yogiczy.mytv.core.util.utils.toHeaders
 import top.yogiczy.mytv.tv.ui.utils.Configs
+import tv.danmaku.ijk.media.player.misc.IjkTrackInfo
 import tv.danmaku.ijk.media.player.IMediaPlayer
 import tv.danmaku.ijk.media.player.IjkMediaMeta
 import tv.danmaku.ijk.media.player.IjkMediaPlayer
+import tv.danmaku.ijk.media.player.IjkTimedText
 import top.yogiczy.mytv.core.data.utils.Logger
 import top.yogiczy.mytv.core.data.utils.Loggable
 import kotlin.math.max
@@ -27,7 +31,9 @@ class IjkVideoPlayer(
 ) : VideoPlayer(coroutineScope),
     IMediaPlayer.OnPreparedListener,
     IMediaPlayer.OnVideoSizeChangedListener,
-    IMediaPlayer.OnErrorListener {
+    IMediaPlayer.OnErrorListener,
+    IMediaPlayer.OnTimedTextListener,
+    IMediaPlayer.OnSeekCompleteListener {
 
     private val logger = Logger.create("IjkVideoPlayer")
     private val player by lazy {
@@ -77,13 +83,15 @@ class IjkVideoPlayer(
             setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "infbuf", 1)  // 无限读
             setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "flush_packets", 1L)
             setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "min-frames", 
-                    max(10L, (Configs.videoPlayerBufferTime.toLong() * 0.03).toLong())
+                    max(25L, (Configs.videoPlayerBufferTime.toLong() * 0.03).toLong())
             )
             setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "start-on-prepared", 1)
             setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "user_agent", userAgent)
             //  关闭播放器缓冲，这个必须关闭，否则会出现播放一段时间后，一直卡住，控制台打印 FFP_MSG_BUFFERING_START
             setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "packet-buffering", 0)
 
+            setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "subtitle", 1)
+            
             //https://www.cnblogs.com/Fitz/p/18537127
             // setOption(IjkMediaPlayer.OPT_CATEGORY_CODEC, "skip_loop_filter",0) //丢弃一些“无用”的数据包，例如AVI格式中的零大小数据包
             // setOption(IjkMediaPlayer.OPT_CATEGORY_CODEC, "skip_frame", 0) //不跳帧，解码所有帧
@@ -151,11 +159,41 @@ class IjkVideoPlayer(
         super.stop()
     }
 
-    override fun selectVideoTrack(track: Metadata.Video?) {}
+    override fun selectVideoTrack(track: Metadata.Video?) {
+        if (track?.index == null) return
+        player.selectTrack(track.index)
+        updateVideoInfo(player)
+        val info = player.mediaInfo
+        metadata = metadata.copy(
+            video = track.copy(
+                decoder = info.mVideoDecoderImpl,
+            ),
+        )
+        triggerMetadata(metadata)
+    }
 
-    override fun selectAudioTrack(track: Metadata.Audio?) {}
+    override fun selectAudioTrack(track: Metadata.Audio?) {
+        if (track?.index == null) return
+        player.selectTrack(track.index)
+        updateAudioInfo(player)
+        val info = player.mediaInfo
+        metadata = metadata.copy(
+            audio = track.copy(
+                decoder = info.mAudioDecoderImpl,
+            ),
+        )
+        triggerMetadata(metadata)
+    }
 
-    override fun selectSubtitleTrack(track: Metadata.Subtitle?) {}
+    override fun selectSubtitleTrack(track: Metadata.Subtitle?) {
+        if (track?.index == null) return
+        player.selectTrack(track.index)
+        updateSubtitleInfo(player)
+        metadata = metadata.copy(
+            subtitle = track,
+        )
+        triggerMetadata(metadata)
+    }
 
     override fun setVideoSurfaceView(surfaceView: SurfaceView) {
         cacheSurfaceView = surfaceView
@@ -219,106 +257,17 @@ class IjkVideoPlayer(
         cacheSurfaceView?.let { player.setDisplay(it.holder) }
         cacheSurfaceTexture?.let { player.setSurface(it) }
 
-        val info = player.mediaInfo
-        metadata = Metadata(
-            video = Metadata.Video(
-                width = info.mMeta.mVideoStream?.mWidth,
-                height = info.mMeta.mVideoStream?.mHeight,
-                frameRate = info.mMeta.mVideoStream?.mFpsNum?.toFloat(),
-                bitrate = info.mMeta.mVideoStream?.mBitrate?.toInt(),
-                mimeType = info.mMeta.mVideoStream?.mCodecName,
-                decoder = info.mVideoDecoderImpl,
-            ),
-
-            audio = Metadata.Audio(
-                channels = when (info.mMeta.mAudioStream?.mChannelLayout) {
-                    IjkMediaMeta.AV_CH_LAYOUT_MONO -> 1
-                    IjkMediaMeta.AV_CH_LAYOUT_STEREO,
-                    IjkMediaMeta.AV_CH_LAYOUT_2POINT1,
-                    IjkMediaMeta.AV_CH_LAYOUT_STEREO_DOWNMIX -> 2
-
-                    IjkMediaMeta.AV_CH_LAYOUT_2_1,
-                    IjkMediaMeta.AV_CH_LAYOUT_SURROUND -> 3
-
-                    IjkMediaMeta.AV_CH_LAYOUT_3POINT1,
-                    IjkMediaMeta.AV_CH_LAYOUT_4POINT0,
-                    IjkMediaMeta.AV_CH_LAYOUT_2_2,
-                    IjkMediaMeta.AV_CH_LAYOUT_QUAD -> 4
-
-                    IjkMediaMeta.AV_CH_LAYOUT_4POINT1,
-                    IjkMediaMeta.AV_CH_LAYOUT_5POINT0 -> 5
-
-                    // IjkMediaMeta.AV_CH_LAYOUT_3POINT1POINT2,
-                    IjkMediaMeta.AV_CH_LAYOUT_HEXAGONAL,
-                    IjkMediaMeta.AV_CH_LAYOUT_5POINT1,
-                    IjkMediaMeta.AV_CH_LAYOUT_6POINT0 -> 6
-
-                    IjkMediaMeta.AV_CH_LAYOUT_6POINT1,
-                    IjkMediaMeta.AV_CH_LAYOUT_7POINT0 -> 7
-
-                    IjkMediaMeta.AV_CH_LAYOUT_7POINT1,
-                    IjkMediaMeta.AV_CH_LAYOUT_7POINT1_WIDE,
-                    IjkMediaMeta.AV_CH_LAYOUT_7POINT1_WIDE_BACK,
-                    // IjkMediaMeta.AV_CH_LAYOUT_7POINT1_TOP_BACK,
-                    // IjkMediaMeta.AV_CH_LAYOUT_CUBE,
-                    // IjkMediaMeta.AV_CH_LAYOUT_5POINT1POINT2_BACK,
-                    IjkMediaMeta.AV_CH_LAYOUT_OCTAGONAL -> 8
-
-                    // IjkMediaMeta.AV_CH_LAYOUT_9POINT0 -> 9
-
-                    // IjkMediaMeta.AV_CH_LAYOUT_5POINT1POINT4_BACK,
-                    // IjkMediaMeta.AV_CH_LAYOUT_7POINT1POINT2 -> 10
-
-                    // IjkMediaMeta.AV_CH_LAYOUT_7POINT1POINT4_BACK,
-                    // IjkMediaMeta.AV_CH_LAYOUT_10POINT2 -> 12
-
-                    // IjkMediaMeta.AV_CH_LAYOUT_HEXADECAGONAL -> 16
-
-                    // IjkMediaMeta.AV_CH_LAYOUT_22POINT2 -> 24
-                    else -> 0
-                },
-                channelsLabel = when (info.mMeta.mAudioStream?.mChannelLayout) {
-                    IjkMediaMeta.AV_CH_LAYOUT_MONO -> "单声道"
-                    IjkMediaMeta.AV_CH_LAYOUT_STEREO -> "立体声"
-                    IjkMediaMeta.AV_CH_LAYOUT_2POINT1 -> "2.1 声道"
-                    IjkMediaMeta.AV_CH_LAYOUT_2_1 -> "立体声"
-                    IjkMediaMeta.AV_CH_LAYOUT_SURROUND -> "环绕声"
-                    IjkMediaMeta.AV_CH_LAYOUT_3POINT1 -> "3.1 环绕声"
-                    // IjkMediaMeta.AV_CH_LAYOUT_3POINT1POINT2 -> "3.1.2 环绕声"
-                    IjkMediaMeta.AV_CH_LAYOUT_4POINT0 -> "4.0 四声道"
-                    IjkMediaMeta.AV_CH_LAYOUT_4POINT1 -> "4.1 环绕声"
-                    IjkMediaMeta.AV_CH_LAYOUT_2_2 -> "四声道"
-                    IjkMediaMeta.AV_CH_LAYOUT_QUAD -> "四声道"
-                    // IjkMediaMeta.AV_CH_LAYOUT_CUBE -> "立方声"
-                    IjkMediaMeta.AV_CH_LAYOUT_5POINT0 -> "5.0 环绕声"
-                    IjkMediaMeta.AV_CH_LAYOUT_5POINT1 -> "5.1 环绕声"
-                    // IjkMediaMeta.AV_CH_LAYOUT_5POINT1POINT2_BACK -> "5.1.2 环绕声"
-                    IjkMediaMeta.AV_CH_LAYOUT_6POINT0 -> "6.0 环绕声"
-                    IjkMediaMeta.AV_CH_LAYOUT_6POINT1 -> "6.1 环绕声"
-                    IjkMediaMeta.AV_CH_LAYOUT_7POINT0 -> "7.0 环绕声"
-                    IjkMediaMeta.AV_CH_LAYOUT_7POINT1 -> "7.1 环绕声"
-                    // IjkMediaMeta.AV_CH_LAYOUT_7POINT1POINT2 -> "7.1.2 环绕声"
-                    // IjkMediaMeta.AV_CH_LAYOUT_7POINT1POINT4_BACK -> "后置 7.1.4 环绕声"
-                    IjkMediaMeta.AV_CH_LAYOUT_7POINT1_WIDE -> "宽域 7.1 环绕声"
-                    IjkMediaMeta.AV_CH_LAYOUT_7POINT1_WIDE_BACK -> "后置 7.1 环绕声"
-                    // IjkMediaMeta.AV_CH_LAYOUT_7POINT1_TOP_BACK -> "上置 7.1 环绕声"
-                    // IjkMediaMeta.AV_CH_LAYOUT_HEXADECAGONAL -> "十六角环绕声"
-                    IjkMediaMeta.AV_CH_LAYOUT_HEXAGONAL -> "六角环绕声"
-                    IjkMediaMeta.AV_CH_LAYOUT_OCTAGONAL -> "八角环绕声"
-                    IjkMediaMeta.AV_CH_LAYOUT_STEREO_DOWNMIX -> "立体声下混音"
-                    // IjkMediaMeta.AV_CH_LAYOUT_9POINT0 -> "9.0 环绕声"
-                    // IjkMediaMeta.AV_CH_LAYOUT_10POINT2 -> "10.2 环绕声"
-                    // IjkMediaMeta.AV_CH_LAYOUT_22POINT2 -> "22.2 环绕声"
-                    else -> null
-                },
-                sampleRate = info.mMeta.mAudioStream?.mSampleRate,
-                bitrate = info.mMeta.mAudioStream?.mBitrate?.toInt(),
-                mimeType = info.mMeta.mAudioStream?.mCodecName,
-                decoder = info.mAudioDecoderImpl,
-            ),
-        )
-
+        metadata = metadata.copy(
+                videoTracks = emptyList(),
+                audioTracks = emptyList(),
+                subtitleTracks = emptyList()
+            )
         triggerMetadata(metadata)
+
+        updateVideoInfo(player)
+        updateAudioInfo(player)
+        updateSubtitleInfo(player)
+
         triggerReady()
         triggerBuffering(false)
         triggerDuration(player.duration)
@@ -333,9 +282,216 @@ class IjkVideoPlayer(
         }
     }
 
+    private fun IjkMediaMeta.IjkStreamMeta.toVideoMetadata(): Metadata.Video {
+        return Metadata.Video(
+            index = mIndex,
+            width = mWidth,
+            height = mHeight,
+            frameRate = mFpsNum?.toFloat(),
+            bitrate = mBitrate?.toInt(),
+            mimeType = mCodecName,
+            isSelected = false,
+        )
+    }
+
+    private fun IjkMediaMeta.IjkStreamMeta.toAudioMetadata(): Metadata.Audio {
+        return Metadata.Audio(
+            index = mIndex,
+            channels = when (mChannelLayout) {
+                IjkMediaMeta.AV_CH_LAYOUT_MONO -> 1
+                IjkMediaMeta.AV_CH_LAYOUT_STEREO,
+                IjkMediaMeta.AV_CH_LAYOUT_2POINT1,
+                IjkMediaMeta.AV_CH_LAYOUT_STEREO_DOWNMIX -> 2
+
+                IjkMediaMeta.AV_CH_LAYOUT_2_1,
+                IjkMediaMeta.AV_CH_LAYOUT_SURROUND -> 3
+
+                IjkMediaMeta.AV_CH_LAYOUT_3POINT1,
+                IjkMediaMeta.AV_CH_LAYOUT_4POINT0,
+                IjkMediaMeta.AV_CH_LAYOUT_2_2,
+                IjkMediaMeta.AV_CH_LAYOUT_QUAD -> 4
+
+                IjkMediaMeta.AV_CH_LAYOUT_4POINT1,
+                IjkMediaMeta.AV_CH_LAYOUT_5POINT0 -> 5
+
+                // IjkMediaMeta.AV_CH_LAYOUT_3POINT1POINT2,
+                IjkMediaMeta.AV_CH_LAYOUT_HEXAGONAL,
+                IjkMediaMeta.AV_CH_LAYOUT_5POINT1,
+                IjkMediaMeta.AV_CH_LAYOUT_6POINT0 -> 6
+
+                IjkMediaMeta.AV_CH_LAYOUT_6POINT1,
+                IjkMediaMeta.AV_CH_LAYOUT_7POINT0 -> 7
+
+                IjkMediaMeta.AV_CH_LAYOUT_7POINT1,
+                IjkMediaMeta.AV_CH_LAYOUT_7POINT1_WIDE,
+                IjkMediaMeta.AV_CH_LAYOUT_7POINT1_WIDE_BACK,
+                // IjkMediaMeta.AV_CH_LAYOUT_7POINT1_TOP_BACK,
+                // IjkMediaMeta.AV_CH_LAYOUT_CUBE,
+                // IjkMediaMeta.AV_CH_LAYOUT_5POINT1POINT2_BACK,
+                IjkMediaMeta.AV_CH_LAYOUT_OCTAGONAL -> 8
+
+                // IjkMediaMeta.AV_CH_LAYOUT_9POINT0 -> 9
+
+                // IjkMediaMeta.AV_CH_LAYOUT_5POINT1POINT4_BACK,
+                // IjkMediaMeta.AV_CH_LAYOUT_7POINT1POINT2 -> 10
+
+                // IjkMediaMeta.AV_CH_LAYOUT_7POINT1POINT4_BACK,
+                // IjkMediaMeta.AV_CH_LAYOUT_10POINT2 -> 12
+
+                // IjkMediaMeta.AV_CH_LAYOUT_HEXADECAGONAL -> 16
+
+                // IjkMediaMeta.AV_CH_LAYOUT_22POINT2 -> 24
+                else -> 0
+            },
+            channelsLabel = when (mChannelLayout) {
+                IjkMediaMeta.AV_CH_LAYOUT_MONO -> "单声道"
+                IjkMediaMeta.AV_CH_LAYOUT_STEREO -> "立体声"
+                IjkMediaMeta.AV_CH_LAYOUT_2POINT1 -> "2.1 声道"
+                IjkMediaMeta.AV_CH_LAYOUT_2_1 -> "立体声"
+                IjkMediaMeta.AV_CH_LAYOUT_SURROUND -> "环绕声"
+                IjkMediaMeta.AV_CH_LAYOUT_3POINT1 -> "3.1 环绕声"
+                // IjkMediaMeta.AV_CH_LAYOUT_3POINT1POINT2 -> "3.1.2 环绕声"
+                IjkMediaMeta.AV_CH_LAYOUT_4POINT0 -> "4.0 四声道"
+                IjkMediaMeta.AV_CH_LAYOUT_4POINT1 -> "4.1 环绕声"
+                IjkMediaMeta.AV_CH_LAYOUT_2_2 -> "四声道"
+                IjkMediaMeta.AV_CH_LAYOUT_QUAD -> "四声道"
+                // IjkMediaMeta.AV_CH_LAYOUT_CUBE -> "立方声"
+                IjkMediaMeta.AV_CH_LAYOUT_5POINT0 -> "5.0 环绕声"
+                IjkMediaMeta.AV_CH_LAYOUT_5POINT1 -> "5.1 环绕声"
+                // IjkMediaMeta.AV_CH_LAYOUT_5POINT1POINT2_BACK -> "5.1.2 环绕声"
+                IjkMediaMeta.AV_CH_LAYOUT_6POINT0 -> "6.0 环绕声"
+                IjkMediaMeta.AV_CH_LAYOUT_6POINT1 -> "6.1 环绕声"
+                IjkMediaMeta.AV_CH_LAYOUT_7POINT0 -> "7.0 环绕声"
+                IjkMediaMeta.AV_CH_LAYOUT_7POINT1 -> "7.1 环绕声"
+                // IjkMediaMeta.AV_CH_LAYOUT_7POINT1POINT2 -> "7.1.2 环绕声"
+                // IjkMediaMeta.AV_CH_LAYOUT_7POINT1POINT4_BACK -> "后置 7.1.4 环绕声"
+                IjkMediaMeta.AV_CH_LAYOUT_7POINT1_WIDE -> "宽域 7.1 环绕声"
+                IjkMediaMeta.AV_CH_LAYOUT_7POINT1_WIDE_BACK -> "后置 7.1 环绕声"
+                // IjkMediaMeta.AV_CH_LAYOUT_7POINT1_TOP_BACK -> "上置 7.1 环绕声"
+                // IjkMediaMeta.AV_CH_LAYOUT_HEXADECAGONAL -> "十六角环绕声"
+                IjkMediaMeta.AV_CH_LAYOUT_HEXAGONAL -> "六角环绕声"
+                IjkMediaMeta.AV_CH_LAYOUT_OCTAGONAL -> "八角环绕声"
+                IjkMediaMeta.AV_CH_LAYOUT_STEREO_DOWNMIX -> "立体声下混音"
+                // IjkMediaMeta.AV_CH_LAYOUT_9POINT0 -> "9.0 环绕声"
+                // IjkMediaMeta.AV_CH_LAYOUT_10POINT2 -> "10.2 环绕声"
+                // IjkMediaMeta.AV_CH_LAYOUT_22POINT2 -> "22.2 环绕声"
+                else -> null
+            },
+            sampleRate = mSampleRate,
+            bitrate = mBitrate?.toInt(),
+            mimeType = mCodecName,
+        )
+    }
+
+    private fun IjkMediaMeta.IjkStreamMeta.toSubtitleMetadata(): Metadata.Subtitle {
+        return Metadata.Subtitle(
+            index = mIndex,
+            language = mLanguage ?: "Unknown",
+            mimeType = mCodecName,
+            bitrate = mBitrate?.toInt(),
+            isSelected = false,
+        )
+    }
+
     override fun onError(player: IMediaPlayer, what: Int, extra: Int): Boolean {
         triggerError(PlaybackException("IJK_ERROR_WHAT_$what", extra))
         return true
+    }
+
+    override fun onTimedText(player: IMediaPlayer, text: IjkTimedText) {
+        val bitmap = text.getBitmap() 
+        val textContent = text.getText()
+        val rect = text.getBounds()
+        if(bitmap == null && textContent == null) {
+            return
+        }
+        val cue =  Cue.Builder().apply{
+            if(bitmap != null){
+                setBitmap(bitmap)
+                setBitmapHeight(text.getBitmapHeight())
+            }else if(textContent != null){
+                setText(textContent)
+            }
+        }
+        .build()
+        triggerCues(ImmutableList.of(cue))
+    }
+
+    override fun onSeekComplete(player: IMediaPlayer) {
+        updateVideoInfo(player)
+        updateAudioInfo(player)
+        updateSubtitleInfo(player)
+    }
+
+    private fun updateVideoInfo(player: IMediaPlayer) {
+
+        val tracks = this.player.getTrackInfo()
+        val videoSelectedTrack = this.player.getSelectedTrack(
+            IjkTrackInfo.MEDIA_TRACK_TYPE_VIDEO
+        )
+        val videoFormats = tracks
+            .filter { it.getTrackType() == IjkTrackInfo.MEDIA_TRACK_TYPE_VIDEO }
+            .map { 
+                val metadata = it.getStreamMeta().toVideoMetadata()
+                metadata.copy(
+                    isSelected = metadata.index == videoSelectedTrack,
+                )
+                
+            }
+
+        val info = player.mediaInfo
+        metadata = metadata.copy(
+            videoTracks = videoFormats,
+            video = info.mMeta.mVideoStream?.toVideoMetadata()?.copy(
+                decoder = info.mVideoDecoderImpl,
+            ),
+        )
+        triggerMetadata(metadata)
+    }
+
+    private fun updateAudioInfo(player: IMediaPlayer) {
+        val tracks = this.player.getTrackInfo()
+        val audioSelectedTrack = this.player.getSelectedTrack(
+            IjkTrackInfo.MEDIA_TRACK_TYPE_AUDIO
+        )
+        val audioFormats = tracks
+            .filter { it.getTrackType() == IjkTrackInfo.MEDIA_TRACK_TYPE_AUDIO }
+            .map { 
+                val metadata = it.getStreamMeta().toAudioMetadata()
+                metadata.copy(
+                    isSelected = metadata.index == audioSelectedTrack,
+                )
+            }
+        val info = player.mediaInfo
+        metadata = metadata.copy(
+            audioTracks = audioFormats,
+            audio = info.mMeta.mAudioStream?.toAudioMetadata()?.copy(
+                decoder = info.mAudioDecoderImpl,
+            ),
+        )
+        triggerMetadata(metadata)
+    }
+
+    private fun updateSubtitleInfo(player: IMediaPlayer) {
+        val tracks = this.player.getTrackInfo()
+        val subtitleSelectedTrack = this.player.getSelectedTrack(
+            IjkTrackInfo.MEDIA_TRACK_TYPE_TIMEDTEXT
+        )
+        val subtitleFormats = tracks
+            .filter { it.getTrackType() == IjkTrackInfo.MEDIA_TRACK_TYPE_TIMEDTEXT }
+            .map { 
+                val metadata = it.getStreamMeta().toSubtitleMetadata()
+                metadata.copy(
+                    isSelected = metadata.index == subtitleSelectedTrack,
+                )
+            }
+            .mapNotNull { it }
+
+        metadata = metadata.copy(
+            subtitleTracks = subtitleFormats,
+            subtitle = subtitleFormats.firstOrNull { it.isSelected == true },
+        )
+        triggerMetadata(metadata)
     }
 
     override fun onVideoSizeChanged(
