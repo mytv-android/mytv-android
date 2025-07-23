@@ -771,8 +771,12 @@ class Media3VideoPlayer(
     }
 
     override fun setSurfaceFrameRate(frameRate: Float) {
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-            this.surfaceView?.holder?.surface?.setFrameRate(
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            this.surfaceView?.getHolder()?.getSurface()?.setFrameRate(frameRate,
+                    Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE,
+                    Surface.CHANGE_FRAME_RATE_ALWAYS)
+        } else if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            this.surfaceView?.getHolder()?.getSurface()?.setFrameRate(
                 frameRate, Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE)
         }
     }

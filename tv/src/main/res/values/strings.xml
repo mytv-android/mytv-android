@@ -369,4 +369,5 @@
     <string name="ui_replace_system_webview_desc">使用下包名为com.google.android.webview的应用替换系统WebView内核（重启生效）</string>
     <string name="ui_player_view_fit_frame_rate">适配视频内容帧率</string>
     <string name="ui_player_view_fit_frame_rate_desc">启用后，播放器将尝试适配视频内容的帧率\n需要启用系统设置和渲染模式为SufaceView，系统版本大于 11\n在切换期间，你可能会观察到屏幕闪烁，部分视频源可能不适用或出现问题</string>
+    <string name="ui_error_clipboard_service_unavailable">剪贴板服务不可用</string>
 </resources>

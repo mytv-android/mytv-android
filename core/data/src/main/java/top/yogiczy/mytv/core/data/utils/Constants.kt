@@ -31,12 +31,8 @@ object Constants {
     val IPTV_SOURCE_LIST = IptvSourceList(
         listOf(
             IptvSource(
-                name = "默认订阅源 iptv-api",
-                url = "https://gitee.com/mytv-android/iptv-api/raw/master/output/result.m3u",
-            ),
-            IptvSource(
-                name = "WebView订阅源",
-                url = "https://gitee.com/mytv-android/iptv-api/raw/master/output/webview.m3u",
+                name = "WebView测试源",
+                url = "https://gitee.com/mytv-android/iptv-api/raw/master/output/webview_demo.m3u",
             )
         )
     )
@@ -142,6 +138,4 @@ object Constants {
     const val UI_TIME_SCREEN_SHOW_DURATION = 1000L * 30 // 前后30秒
 
     const val DEFAULT_LOCAL_SYNC_FILE_PATH =  "file:///storage/emulated/0/Download/"
-
-    const val WEBVIEW_REPLACE_FILE_PATH = "/storage/emulated/0/Download/webview.apk"
 }

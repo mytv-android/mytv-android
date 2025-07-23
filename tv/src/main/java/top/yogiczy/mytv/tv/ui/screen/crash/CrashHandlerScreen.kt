@@ -61,10 +61,15 @@ fun CrashHandlerScreen(
                     imageVector = Icons.Default.ContentCopy,
                     onSelect = {
                         // 复制崩溃日志到剪贴板
-                        val clipboardManager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        val clipData = ClipData.newPlainText(crashLogLabel, fullCrashLog)
-                        clipboardManager.setPrimaryClip(clipData)
-                        Toast.makeText(context, crashLogCopiedMsg, Toast.LENGTH_SHORT).show()
+                        val clipboardManager = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                        if (clipboardManager != null) {
+                            val clipData = ClipData.newPlainText(crashLogLabel, fullCrashLog)
+                            clipboardManager.setPrimaryClip(clipData)
+                            Toast.makeText(context, crashLogCopiedMsg, Toast.LENGTH_SHORT).show()
+                        }
+                        else {
+                            Toast.makeText(context, R.string.ui_error_clipboard_service_unavailable, Toast.LENGTH_SHORT).show()
+                        }
                     },
                 )
                 AppScaffoldHeaderBtn(
