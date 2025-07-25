@@ -1,8 +1,5 @@
 # 自上一测试版以来更新的功能
-- IJKPlayer支持多轨道切换
-- 变更了当前订阅源的记录方式，升级到本版本后可能需要手动切换一次
-- IJKPlayer支持 dash
-- 修复部分设备缺乏剪切板服务而引起的崩溃
+- 支持文本框输入搜索
 
 # 自上一稳定版以来更新的功能
 - 支持应用内设置语言
@@ -18,9 +15,12 @@
 - 修复ijkplayer没有正确处理sps导致的MediaCodec解码失败问题
 - 更新依赖
 - 优化预览图生成
+- IJKPlayer支持多轨道切换
+- 变更了当前订阅源的记录方式，升级到本版本后可能需要手动切换一次
+- 修复部分设备缺乏剪切板服务而引起的崩溃
 - 更新 webview loading blacklist
 - 更新armv7a X5内核
 - 支持替换系统WebView，需要在设置中打开开关并安装合适的webview apk （包名需为com.google.android.webview，可在https://github.com/JonaNorman/ShareFile 下载）。
 - 修复在部分设备上安装更新失败的问题
-- IJKPlayer支持mpeg2
+- IJKPlayer支持mpeg2, dash
 - 修复其他bug和优化

@@ -37,11 +37,12 @@ import top.yogiczy.mytv.tv.ui.utils.saveFocusRestorer
 @Composable
 fun SearchKeyboard(
     modifier: Modifier = Modifier,
+    focusRequesterProvider: () -> FocusRequester = { FocusRequester() },
     onInput: (String) -> Unit = {},
     onDelete: () -> Unit = {},
 ) {
     val childPadding = rememberChildPadding()
-    val firstItemFocusRequester = remember { FocusRequester() }
+    val firstItemFocusRequester = focusRequesterProvider()
 
     LazyVerticalGrid(
         modifier = modifier

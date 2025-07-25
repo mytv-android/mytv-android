@@ -32,6 +32,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -64,6 +66,7 @@ import androidx.compose.ui.res.stringResource
 @Composable
 fun AppScreen(
     modifier: Modifier = Modifier,
+    focusRequesterProvider:  () -> FocusRequester = { FocusRequester() },
     header: @Composable (() -> Unit)? = null,
     headerExtra: @Composable (() -> Unit)? = null,
     canBack: Boolean = false,
@@ -97,6 +100,7 @@ fun AppScreen(
                     modifier = Modifier
                         .height(64.dp)
                         .onSizeChanged { topBarHeightPx = it.height },
+                    focusRequesterProvider = focusRequesterProvider,
                     header = header,
                     headerExtra = headerExtra,
                     canBack = canBack,
@@ -112,6 +116,7 @@ fun AppScreen(
             Column {
                 AppScaffoldTopBar(
                     modifier = Modifier.height(64.dp),
+                    focusRequesterProvider = focusRequesterProvider,
                     header = header,
                     headerExtra = headerExtra,
                     canBack = canBack,
@@ -129,13 +134,14 @@ fun AppScreen(
 @Composable
 private fun AppScaffoldTopBar(
     modifier: Modifier = Modifier,
+    focusRequesterProvider:  () -> FocusRequester = { FocusRequester() },
     header: @Composable (() -> Unit)? = null,
     headerExtra: @Composable (() -> Unit)? = null,
     canBack: Boolean = false,
     onBackPressed: () -> Unit = {},
 ) {
     val childPadding = rememberChildPadding()
-
+    val focusRequester = focusRequesterProvider()
     if (header != null || headerExtra != null) {
         Row(
             modifier = modifier
@@ -150,7 +156,8 @@ private fun AppScaffoldTopBar(
             ) {
                 if (canBack) {
                     AppScaffoldHeaderBtn(
-                        modifier = Modifier.focusOnLaunched(),
+                        modifier = Modifier.focusOnLaunched()
+                            .focusRequester(focusRequester),
                         title = stringResource(R.string.ui_return),
                         imageVector = Icons.AutoMirrored.Default.ArrowBack,
                         onSelect = onBackPressed
