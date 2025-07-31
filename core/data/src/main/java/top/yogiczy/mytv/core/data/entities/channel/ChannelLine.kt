@@ -27,6 +27,15 @@ data class ChannelLine(
             // 修复部分链接无法播放，实际请求时?将去掉，导致链接无法访问，因此加上一个t
             if (url.endsWith("?")) "${it}t" else it
         }
+    override fun equals(other: Any?): Boolean {
+        if (other !is ChannelLine) return false
+        return url == other.url && httpUserAgent == other.httpUserAgent 
+            && httpReferrer == other.httpReferrer && hybridType == other.hybridType
+            && httpOrigin == other.httpOrigin && httpCookie == other.httpCookie
+            && name == other.name && manifestType == other.manifestType
+            && licenseType == other.licenseType && licenseKey == other.licenseKey
+            && playbackType == other.playbackType && playbackFormat == other.playbackFormat
+    }
 
     companion object {
         val EXAMPLE =
