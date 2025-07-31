@@ -68,12 +68,12 @@ object M3u8AnalysisUtil {
     private val semaphore = Semaphore(5)
     suspend fun getFirstFrame(line: ChannelLine) = withContext(Dispatchers.IO) {
         semaphore.withPermit {
-            val tsUrl = getFirstTsUrl(line) ?: return@withContext null
-            Log.d("M3u8AnalysisUtil", "getFirstFrame: $tsUrl")
-            val originalHost = URL(line.url).host
-            val tsHost = URL(tsUrl).host
             val retriever = MediaMetadataRetriever()
             try {
+                val tsUrl = getFirstTsUrl(line) ?: return@withContext null
+                Log.d("M3u8AnalysisUtil", "getFirstFrame: $tsUrl")
+                val originalHost = URL(line.url).host
+                val tsHost = URL(tsUrl).host
                 val headers = mutableMapOf<String, String>()
                 line.httpUserAgent?.let { headers["User-Agent"] = it }
                 if (originalHost == tsHost) {
@@ -86,7 +86,8 @@ object M3u8AnalysisUtil {
                     0,
                     MediaMetadataRetriever.OPTION_CLOSEST
                 )
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                Log.e("M3u8AnalysisUtil", "getFirstFrame: Failed to retrieve frame", e)
                 return@withContext null
             } finally {
                 retriever.release()
