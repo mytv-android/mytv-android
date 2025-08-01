@@ -71,7 +71,7 @@ data class Channel(
     override fun equals(other: Any?): Boolean {
         if (other !is Channel) return false
 
-        return name == other.name && lineList == other.lineList
+        return hash == other.hash
     }
 
     override fun hashCode(): Int {

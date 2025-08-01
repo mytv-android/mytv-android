@@ -43,6 +43,7 @@ import top.yogiczy.mytv.core.data.entities.channel.ChannelGroup
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelGroupIdx
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelList
+import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelListUnique
 import top.yogiczy.mytv.core.data.entities.channel.ChannelList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList.Companion.match
@@ -122,7 +123,7 @@ fun ClassicChannelScreen(
             if (settings.uiClassicShowAllChannels) {
                 ChannelGroup(
                     name = all_channels_string,
-                    channelList = ChannelList(channelGroupList.channelList)
+                    channelList = ChannelList(channelGroupList.channelListUnique)
                 )
             } else {
                 emptyChannelGroup

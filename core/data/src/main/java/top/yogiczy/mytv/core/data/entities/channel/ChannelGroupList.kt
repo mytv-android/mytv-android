@@ -46,6 +46,9 @@ data class ChannelGroupList(
 
         val ChannelGroupList.channelList: ChannelList
             get() = ChannelList(this.asSequence().flatMap { it.channelList.asSequence() }.toList())
+
+        val ChannelGroupList.channelListUnique: ChannelList
+            get() = ChannelList(this.asSequence().flatMap { it.channelList.asSequence() }.distinct().toList())
     }
 
     fun withMetadata() = ChannelGroupList(map { group ->
