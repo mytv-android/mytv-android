@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -77,10 +77,10 @@ fun ChannelItemList(
         ),
         horizontalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        items(
+        itemsIndexed(
             items = channelList,
-            key = { channel -> channel.hashCode() } // 指定唯一key
-        ) { channel ->
+            key = { index, channel -> index }
+        ) { index, channel ->
             ChannelItem(
                 channelProvider = { channel },
                 showChannelLogoProvider = showChannelLogoProvider,

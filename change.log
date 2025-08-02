@@ -1,7 +1,5 @@
 # 自上一测试版以来更新的功能
-- 支持文本框输入搜索
-- Media 1.6.1 更新到 1.8.0
-- 修复部分错误
+- 修复频道重复导致选台界面崩溃的问题
 
 # 自上一稳定版以来更新的功能
 - 支持应用内设置语言
@@ -25,4 +23,6 @@
 - 支持替换系统WebView，需要在设置中打开开关并安装合适的webview apk （包名需为com.google.android.webview，可在https://github.com/JonaNorman/ShareFile 下载）。
 - 修复在部分设备上安装更新失败的问题
 - IJKPlayer支持mpeg2, dash
+- 支持文本框输入搜索
+- Media 1.6.1 更新到 1.8.0
 - 修复其他bug和优化

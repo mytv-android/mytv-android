@@ -93,7 +93,7 @@ fun ChannelItemGrid(
                 bottom = childPadding.bottom,
             ),
         ) {
-            itemsIndexed(channelList, key = { index, channel -> channel.hashCode() }) { index, channel ->
+            itemsIndexed(channelList, key = { index, channel -> index }) { index, channel ->
                 ChannelItem(
                     modifier = Modifier.ifElse(
                         index < gridSize,
