@@ -215,13 +215,17 @@ class IjkVideoPlayer(
     }
 
     override fun setSurfaceFrameRate(frameRate: Float) {
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-            cacheSurfaceView?.getHolder()?.getSurface()?.setFrameRate(frameRate,
-                    Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE,
-                    Surface.CHANGE_FRAME_RATE_ALWAYS)
-        } else if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-            cacheSurfaceView?.getHolder()?.getSurface()?.setFrameRate(
-                frameRate, Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE)
+        try{
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                cacheSurfaceView?.getHolder()?.getSurface()?.setFrameRate(frameRate,
+                        Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE,
+                        Surface.CHANGE_FRAME_RATE_ALWAYS)
+            } else if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                cacheSurfaceView?.getHolder()?.getSurface()?.setFrameRate(
+                    frameRate, Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE)
+            }
+        } catch (e: Exception) {
+            // 如果设置失败，忽略
         }
     }
 

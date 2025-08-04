@@ -164,7 +164,7 @@ fun ClassicChannelItemList(
         contentPadding = PaddingValues(8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        itemsIndexed(channelList, key = { _, channel -> channel.hashCode() }) { index, channel ->
+        itemsIndexed(channelList, key = { index, channel -> index }) { index, channel ->
             val isSelected by remember { derivedStateOf { channel.equals(focusedChannel) } }
             val initialFocused by remember {
                 derivedStateOf { !hasFocused && channel.equals(initialChannel) }
