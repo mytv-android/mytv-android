@@ -24,7 +24,6 @@ fun SettingsVideoPlayerScreen(
     modifier: Modifier = Modifier,
     settingsViewModel: SettingsViewModel = settingsVM,
     toVideoPlayerCoreScreen: () -> Unit = {},
-    toWebviewCoreScreen: () -> Unit = {},
     toVideoPlayerRenderModeScreen: () -> Unit = {},
     toVideoPlayerDisplayModeScreen: () -> Unit = {},
     toVideoPlayerLoadTimeoutScreen: () -> Unit = {},
@@ -157,28 +156,6 @@ fun SettingsVideoPlayerScreen(
                 trailingContent = settingsViewModel.videoPlayerDisplayMode.label,
                 onSelect = toVideoPlayerDisplayModeScreen,
                 link = true,
-            )
-        }
-
-        item {
-            SettingsListItem(
-                headlineContent = stringResource(R.string.ui_player_view_webview_core),
-                trailingContent = settingsViewModel.webViewCore.label,
-                onSelect = toWebviewCoreScreen,
-                link = true,
-            )
-        }
-
-        item {
-            SettingsListItem(
-                headlineContent = stringResource(R.string.ui_replace_system_webview),
-                supportingContent = stringResource(R.string.ui_replace_system_webview_desc),
-                trailingContent = {
-                    Switch(settingsViewModel.replaceSystemWebView, null)
-                },
-                onSelect = {
-                    settingsViewModel.replaceSystemWebView = !settingsViewModel.replaceSystemWebView
-                },
             )
         }
 

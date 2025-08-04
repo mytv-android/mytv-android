@@ -2,6 +2,7 @@ package top.yogiczy.mytv.tv.ui.screen.channels.components
 
 import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
@@ -27,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -37,6 +39,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.focus.onFocusEvent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.LocalContentColor
@@ -71,14 +76,31 @@ fun ChannelsChannelItem(
 ) {
     var isFocused by remember { mutableStateOf(false) }
 
+    val scale by animateFloatAsState(
+        targetValue = if (isFocused) 1.05f else 1.0f,
+        label = "scale"
+    )
+
+    val view = LocalView.current
+    val density = LocalDensity.current
+
     Surface(
         modifier = modifier
             .onFocusChanged { isFocused = it.isFocused || it.hasFocus }
             .width(2.4f.gridColumns())
+            .scale(scale)
             .handleKeyEvents(
                 onSelect = onChannelSelected,
                 onLongSelect = onChannelFavoriteToggle,
-            ),
+            )
+            .onFocusEvent { focusState ->
+                if (focusState.isFocused) {
+                    view.requestRectangleOnScreen(
+                        android.graphics.Rect(0, 0, view.width, view.height + with(density) { 15.dp.toPx().toInt() }),
+                        true
+                    )
+                }
+            },
         colors = ClickableSurfaceDefaults.colors(
             containerColor = MaterialTheme.colorScheme.onSurface.copy(0.1f),
         ),
@@ -118,7 +140,72 @@ fun ChannelsChannelItem(
 }
 
 @Composable
-private fun ChannelsChannelItemLogoWithPreview(
+fun ChannelsChannelItemWithoutPreview(
+    modifier: Modifier = Modifier,
+    channelProvider: () -> Channel = { Channel() },
+    onChannelSelected: () -> Unit = {},
+    onChannelFocused: (Channel) -> Unit = {},
+    onChannelFavoriteToggle: () -> Unit = {},
+    recentEpgProgrammeProvider: () -> EpgProgrammeRecent? = { null },
+) {
+    var isFocused by remember { mutableStateOf(false) }
+
+    val scale by animateFloatAsState(
+        targetValue = if (isFocused) 1.05f else 1.0f,
+        label = "scale"
+    )
+
+    Surface(
+        modifier = modifier
+            .onFocusChanged {
+                isFocused = it.isFocused || it.hasFocus
+                if (isFocused) onChannelFocused(channelProvider())
+            }
+            .width(2.4f.gridColumns())
+            .scale(scale)
+            .handleKeyEvents(
+                onSelect = onChannelSelected,
+                onLongSelect = onChannelFavoriteToggle,
+            ),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = MaterialTheme.colorScheme.onSurface.copy(0.1f),
+        ),
+        border = ClickableSurfaceDefaults.border(
+            focusedBorder = Border(BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface)),
+        ),
+        onClick = {},
+    ) {
+        Column {
+            ChannelsChannelItemLogoWithoutPreview(
+                channelProvider = channelProvider,
+                isFocusedProvider = { isFocused },
+            )
+
+            Box(modifier = Modifier.height(36.dp)) {
+                ChannelsChannelItemContentWithoutEPG(
+                    channelProvider = channelProvider,
+                    isFocusedProvider = { isFocused },
+                )
+
+                ChannelsChannelItemProgress(
+                    recentEpgProgrammeProvider = recentEpgProgrammeProvider,
+                    modifier = Modifier.align(Alignment.BottomStart),
+                )
+            }
+        }
+
+        // ChannelsChannelItemTagList(
+        //     modifier = Modifier
+        //         .align(Alignment.TopEnd)
+        //         .padding(8.dp),
+        //     channelProvider = channelProvider,
+        //     isFocusedProvider = { isFocused },
+        // )
+    }
+}
+
+@Composable
+fun ChannelsChannelItemLogoWithPreview(
     modifier: Modifier = Modifier,
     channelProvider: () -> Channel = { Channel() },
     isFocusedProvider: () -> Boolean = { false },
@@ -179,6 +266,36 @@ private fun ChannelsChannelItemLogoWithPreview(
 }
 
 @Composable
+fun ChannelsChannelItemLogoWithoutPreview(
+    modifier: Modifier = Modifier,
+    channelProvider: () -> Channel = { Channel() },
+    isFocusedProvider: () -> Boolean = { false },
+) {
+    if (!settingsVM.uiShowChannelLogo) return
+
+    val channel = channelProvider()
+    val isFocused = isFocusedProvider()
+
+    Box(
+        modifier = modifier
+            .background(
+                if (isFocused) MaterialTheme.colorScheme.surface.copy(0.9f)
+                else MaterialTheme.colorScheme.surface.copy(0.5f)
+            )
+            .fillMaxWidth()
+            .aspectRatio(16 / 9f),
+    ) {
+        ChannelsChannelItemLogo(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .fillMaxSize(0.9f),
+            channelProvider = channelProvider,
+        ) { ChannelsChannelItemNo(channelProvider = channelProvider) }
+    }
+}
+
+
+@Composable
 fun ChannelsChannelItemLogo(
     modifier: Modifier = Modifier,
     channelProvider: () -> Channel = { Channel() },
@@ -212,7 +329,7 @@ fun ChannelsChannelItemLogo(
 }
 
 @Composable
-private fun ChannelsChannelItemNo(
+fun ChannelsChannelItemNo(
     modifier: Modifier = Modifier,
     channelProvider: () -> Channel = { Channel() },
 ) {
@@ -226,17 +343,21 @@ private fun ChannelsChannelItemNo(
         ),
         shape = MaterialTheme.shapes.medium,
     ) {
-        Text(
-            channel.no,
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.align(Alignment.Center),
-        )
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                channel.no,
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
     }
 }
 
 @Composable
-private fun ChannelsChannelItemContent(
+fun ChannelsChannelItemContent(
     modifier: Modifier = Modifier,
     channelProvider: () -> Channel = { Channel() },
     recentEpgProgrammeProvider: () -> EpgProgrammeRecent? = { null },
@@ -273,7 +394,32 @@ private fun ChannelsChannelItemContent(
 }
 
 @Composable
-private fun ChannelsChannelItemProgress(
+fun ChannelsChannelItemContentWithoutEPG(
+    modifier: Modifier = Modifier,
+    channelProvider: () -> Channel = { Channel() },
+    isFocusedProvider: () -> Boolean = { false },
+) {
+    val isFocused = isFocusedProvider()
+
+    val channel = channelProvider()
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.SpaceAround,
+    ) {
+        Text(
+            channel.name,
+            maxLines = 1,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.ifElse(isFocused, Modifier.basicMarquee()),
+        )
+    }
+}
+
+@Composable
+fun ChannelsChannelItemProgress(
     modifier: Modifier = Modifier,
     recentEpgProgrammeProvider: () -> EpgProgrammeRecent? = { null },
 ) {
@@ -333,7 +479,7 @@ private fun ChannelsChannelItemTag(
 }
 
 @Composable
-private fun ChannelsChannelItemTagList(
+fun ChannelsChannelItemTagList(
     modifier: Modifier = Modifier,
     channelProvider: () -> Channel = { Channel() },
     isFocusedProvider: () -> Boolean = { false },

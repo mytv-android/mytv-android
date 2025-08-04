@@ -110,7 +110,12 @@ object Constants {
     /**
      * 播放器加载超时
      */
-    const val VIDEO_PLAYER_LOAD_TIMEOUT = 1000L * 15 // 15秒
+    const val VIDEO_PLAYER_LOAD_TIMEOUT = 1000L * 10 // 10秒
+
+    /**
+     * 播放器加载超时（WebView）
+     */
+    const val WEBVIEW_LOAD_TIMEOUT = 1000L * 10 // 10秒
 
     /**
      * 播放器加载缓存时间

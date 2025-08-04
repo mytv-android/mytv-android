@@ -214,7 +214,7 @@ class MyClient_X5(
             val scriptContent = readAssetFile(view.context, "webview_player_impl.js")
             logger.i("注入脚本到WebView")
             jsContent = """
-                const webview_player_timeout = ${Configs.videoPlayerLoadTimeout.toInt()};
+                const webview_player_timeout = ${Configs.webViewLoadTimeout.toInt()};
                 $scriptContent
             """.trimIndent()
         }

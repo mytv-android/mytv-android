@@ -1,11 +1,21 @@
 package top.yogiczy.mytv.tv.ui.screen.dashboard
 
+import android.graphics.Bitmap
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.SyncAlt
 import androidx.compose.runtime.Composable
@@ -13,13 +23,19 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -33,17 +49,15 @@ import top.yogiczy.mytv.core.data.entities.channel.ChannelFavoriteList
 import top.yogiczy.mytv.core.data.entities.channel.ChannelList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
-import top.yogiczy.mytv.core.data.repositories.iptv.IptvRepository
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
-import top.yogiczy.mytv.tv.ui.screen.dashboard.components.DashboardFavoriteList
+import top.yogiczy.mytv.tv.ui.screen.dashboard.components.DashboardImmersiveFavoriteList
 import top.yogiczy.mytv.tv.ui.screen.dashboard.components.DashboardHistoryList
 import top.yogiczy.mytv.tv.ui.screen.dashboard.components.DashboardModuleList
-import top.yogiczy.mytv.tv.ui.screen.dashboard.components.DashboardTime
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
-import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
+import top.yogiczy.mytv.tv.ui.utils.ifElse
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 
 @Composable
@@ -68,63 +82,118 @@ fun DashboardScreen(
     onBackPressed: () -> Unit = {},
 ) {
     val childPadding = rememberChildPadding()
-    val coroutineScope = rememberCoroutineScope()
 
     val favoriteEnable = settingsVM.iptvChannelFavoriteEnable
     val historyEnable = settingsVM.iptvChannelHistoryEnable
+    var preview by remember { mutableStateOf<Bitmap?>(null) }
+
+    val lazyListState = rememberLazyListState()
+    var isModuleListVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(lazyListState) {
+        snapshotFlow { 
+            val layoutInfo = lazyListState.layoutInfo
+            val visibleItems = layoutInfo.visibleItemsInfo
+            val viewportEndOffset = layoutInfo.viewportEndOffset
+
+            visibleItems.any { it.index == 1 && (it.offset + it.size / 2) <= viewportEndOffset }
+        }.collect { visible ->
+            isModuleListVisible = visible
+        }
+    }
     AppScreen(
         modifier = modifier,
-        header = {
-            DashboardScreeIptvSource(
-                currentIptvSourceProvider = currentIptvSourceProvider,
-                toSettingsIptvSourceScreen = toSettingsIptvSourceScreen,
-                clearCurrentIptvSourceCache = {
-                    coroutineScope.launch {
-                        IptvRepository(Configs.iptvSourceCurrent).clearCache()
-                        onReload()
-                    }
-                },
-            )
-        },
-        headerExtra = { DashboardTime() },
         onBackPressed = onBackPressed,
     ) {
-        LazyColumn(
-            contentPadding = PaddingValues(top = 20.dp, bottom = childPadding.bottom),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
         ) {
-            item {
-                DashboardModuleList(
-                    modifier = Modifier.focusOnLaunched(),
-                    toLiveScreen = toLiveScreen,
-                    toChannelsScreen = toChannelsScreen,
-                    toFavoritesScreen = toFavoritesScreen,
-                    toSearchScreen = toSearchScreen,
-                    toMultiViewScreen = toMultiViewScreen,
-                    toPushScreen = toPushScreen,
-                    toSettingsScreen = toSettingsScreen,
-                    toAboutScreen = toAboutScreen,
+            AnimatedVisibility(
+                preview != null,
+                enter = fadeIn(),
+                exit = fadeOut(),
+            ) {
+                val emptyBitmap = ImageBitmap(1, 1)
+
+                Image(
+                    modifier = Modifier.fillMaxSize()
+                    .ifElse(isModuleListVisible,
+                        Modifier.blur(
+                            radiusX = 50.dp,
+                            radiusY = 50.dp,
+                            edgeTreatment = BlurredEdgeTreatment.Rectangle
+                        )
+                    ),
+                    painter = BitmapPainter(preview?.asImageBitmap() ?: emptyBitmap),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
                 )
             }
-
-            if (favoriteEnable) {
+            if(preview != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .ifElse(!isModuleListVisible,
+                            Modifier.background(
+                            brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                                    colors = listOf(
+                                        Color.Black.copy(alpha = 0.7f),
+                                        Color.Black.copy(alpha = 0.45f)
+                                    ),
+                                    startY = 0f,
+                                    endY = Float.POSITIVE_INFINITY
+                                )
+                            )
+                        )
+                )
+            }
+            LazyColumn(
+                state = lazyListState,
+                contentPadding = PaddingValues(bottom = childPadding.bottom),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
                 item {
-                    DashboardFavoriteList(
+                    DashboardImmersiveFavoriteList(
+                        modifier = Modifier.padding(
+                            start = childPadding.start,
+                            top = 30.dp,
+                            end = childPadding.end,
+                        ),
                         channelFavoriteListProvider = channelFavoriteListProvider,
                         onChannelSelected = onChannelSelected,
                         onChannelUnFavorite = onChannelFavoriteToggle,
                         epgListProvider = epgListProvider,
+                        currentIptvSourceProvider = currentIptvSourceProvider,
+                        toSettingsIptvSourceScreen = toSettingsIptvSourceScreen,
+                        onReload = onReload,
+                        onPreviewChanged = { preview = it }
                     )
                 }
-            }
-
-            if (historyEnable) {
+                
+                
                 item {
-                    DashboardHistoryList(
-                        channelHistoryListProvider = channelHistoryListProvider,
-                        onChannelSelected = onChannelSelected,
-                        epgListProvider = epgListProvider,
+                    DashboardModuleList(
+                        // modifier = Modifier.focusOnLaunched(),
+                        toLiveScreen = toLiveScreen,
+                        toChannelsScreen = toChannelsScreen,
+                        toFavoritesScreen = toFavoritesScreen,
+                        toSearchScreen = toSearchScreen,
+                        toMultiViewScreen = toMultiViewScreen,
+                        toPushScreen = toPushScreen,
+                        toSettingsScreen = toSettingsScreen,
+                        toAboutScreen = toAboutScreen,
                     )
+                }
+
+
+                if (historyEnable) {
+                    item {
+                        DashboardHistoryList(
+                            channelHistoryListProvider = channelHistoryListProvider,
+                            onChannelSelected = onChannelSelected,
+                            epgListProvider = epgListProvider,
+                        )
+                    }
                 }
             }
         }
@@ -166,7 +235,7 @@ fun DashboardScreeIptvSource(
             containerColor = Color.Transparent,
             focusedContainerColor = Color.Transparent,
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
         shape = ClickableSurfaceDefaults.shape(RectangleShape),
         onClick = {},
     ) {

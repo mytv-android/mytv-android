@@ -16,12 +16,14 @@ import top.yogiczy.mytv.core.data.entities.channel.ChannelList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList.Companion.recentProgramme
 import top.yogiczy.mytv.tv.ui.material.LazyRow
-import top.yogiczy.mytv.tv.ui.material.items
+import top.yogiczy.mytv.tv.ui.material.itemsFirstFocused
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.channels.components.ChannelsChannelItem
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
+import top.yogiczy.mytv.tv.ui.utils.ifElse
+import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.res.stringResource
 @Composable
@@ -51,7 +53,7 @@ fun DashboardFavoriteList(
             horizontalArrangement = Arrangement.spacedBy(20.dp),
             contentPadding = PaddingValues(start = childPadding.start, end = childPadding.end),
         ) { runtime ->
-            items(channelFavoriteList, runtime) { itemModifier, channelFavorite ->
+            itemsFirstFocused(channelFavoriteList, runtime) { itemModifier, channelFavorite ->
                 val channel = channelFavorite.channel.copy(index = -1)
 
                 ChannelsChannelItem(

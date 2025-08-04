@@ -334,7 +334,7 @@
     <string name="ui_keydown_action_line_list">线路列表</string>
     <string name="ui_keydown_action_playback_control">播放控制</string>
     <string name="ui_x5_core_preload_success">X5内核加载成功,重启应用以生效</string>
-    <string name="ui_x5_core_preload_failure">X5Webview内核加载失败</string>
+    <string name="ui_x5_core_preload_failure">X5WebView内核加载失败</string>
     <string name="ui_x5_core_preload_downloading">正在远程下载X5Core，下载完成前请不要关闭应用</string>
     <string name="ui_x5_core_preload_download_success">下载X5Core成功！</string>
     <string name="ui_x5_core_preload_download_failure">获取X5Core失败，请使用系统WebView内核</string>
@@ -370,4 +370,8 @@
     <string name="ui_player_view_fit_frame_rate">适配视频内容帧率</string>
     <string name="ui_player_view_fit_frame_rate_desc">启用后，播放器将尝试适配视频内容的帧率\n需要启用系统设置和渲染模式为SufaceView，系统版本大于 11\n在切换期间，你可能会观察到屏幕闪烁，部分视频源可能不适用或出现问题</string>
     <string name="ui_error_clipboard_service_unavailable">剪贴板服务不可用</string>
+    <string name="ui_dashboard_module_list_title">导航</string>
+    <string name="ui_channel_view_webview_player">WebView</string>
+    <string name="ui_webview_load_timeout">WebView 加载超时</string>
+    <string name="ui_webview_load_timeout_desc">WebView加载超时时间（秒）</string>
 </resources>

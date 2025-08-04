@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,8 +30,9 @@ fun QuickOpBtn(
         modifier = modifier
             .handleKeyEvents(onSelect = onSelect, onLongSelect = onLongSelect),
         onClick = {},
+        shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(50)),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.onSurface.copy(0.1f),
+            containerColor = MaterialTheme.colorScheme.onSurface.copy(0f),
             contentColor = MaterialTheme.colorScheme.onSurface,
             focusedContainerColor = MaterialTheme.colorScheme.inverseSurface,
             focusedContentColor = MaterialTheme.colorScheme.inverseOnSurface,

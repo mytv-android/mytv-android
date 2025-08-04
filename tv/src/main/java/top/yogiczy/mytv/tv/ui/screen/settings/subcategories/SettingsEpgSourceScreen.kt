@@ -85,7 +85,7 @@ fun SettingsEpgSourceScreen(
         LazyColumn(
             modifier = Modifier
                 .ifElse(
-                    settingsVM.uiFocusOptimize,
+                    settingsVM.uiFocusOptimize && epgSourceList.isNotEmpty(),
                     Modifier.saveFocusRestorer { firstItemFocusRequester }
                 )
                 .padding(top = 10.dp),

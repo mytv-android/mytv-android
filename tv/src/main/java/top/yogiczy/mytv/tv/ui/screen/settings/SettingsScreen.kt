@@ -36,6 +36,7 @@ import top.yogiczy.mytv.tv.ui.screen.settings.categories.SettingsThemeScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.categories.SettingsUiScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.categories.SettingsUpdateScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.categories.SettingsVideoPlayerScreen
+import top.yogiczy.mytv.tv.ui.screen.settings.categories.SettingsWebViewPlayerScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsChannelGroupVisibilityScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsCloudSyncProviderScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsDecoderInfoScreen
@@ -59,6 +60,7 @@ import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerD
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerLoadTimeoutScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerBufferTimeScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerRenderModeScreen
+import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsWebViewPlayerLoadTimeoutScreen
 import top.yogiczy.mytv.tv.ui.utils.navigateSingleTop
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.platform.LocalContext
@@ -184,9 +186,6 @@ fun SettingsScreen(
                         toVideoPlayerCoreScreen = {
                             navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_CORE.name)
                         },
-                        toWebviewCoreScreen = {
-                            navController.navigateSingleTop(SettingsSubCategories.WEBVIEW_CORE.name)
-                        },
                         toVideoPlayerRenderModeScreen = {
                             navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_RENDER_MODE.name)
                         },
@@ -198,6 +197,18 @@ fun SettingsScreen(
                         },
                         toVideoPlayerBufferTimeScreen = {
                             navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_BUFFER_TIME.name)
+                        },
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
+
+                composable(SettingsCategories.WEBVIEW_PLAYER.name) {
+                    SettingsWebViewPlayerScreen(
+                        toWebViewCoreScreen = {
+                            navController.navigateSingleTop(SettingsSubCategories.WEBVIEW_CORE.name)
+                        },
+                        toWebViewLoadTimeoutScreen = {
+                            navController.navigateSingleTop(SettingsSubCategories.WEBVIEW_PLAYER_LOAD_TIMEOUT.name)
                         },
                         onBackPressed = { navController.navigateUp() },
                     )
@@ -515,6 +526,17 @@ fun SettingsScreen(
                         timeoutProvider = { settingsViewModel.videoPlayerLoadTimeout },
                         onTimeoutChanged = {
                             settingsViewModel.videoPlayerLoadTimeout = it
+                            navController.navigateUp()
+                        },
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
+
+                composable(SettingsSubCategories.WEBVIEW_PLAYER_LOAD_TIMEOUT.name) {
+                    SettingsWebViewPlayerLoadTimeoutScreen(
+                        timeoutProvider = { settingsViewModel.webViewLoadTimeout },
+                        onTimeoutChanged = {
+                            settingsViewModel.webViewLoadTimeout = it
                             navController.navigateUp()
                         },
                         onBackPressed = { navController.navigateUp() },

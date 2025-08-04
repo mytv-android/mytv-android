@@ -3,12 +3,12 @@ plugins {
 }
 
 android {
-    namespace 'com.norman.webviewup.lib'
+    namespace = 'com.norman.webviewup.lib'
 
     defaultConfig {
-        compileSdk libs.versions.compileSdk.get().toInteger()
-        minSdkVersion libs.versions.minSdk.get().toInteger()
-        targetSdkVersion libs.versions.targetSdk.get().toInteger()
+        compileSdk = libs.versions.compileSdk.get().toInteger()
+        minSdkVersion = libs.versions.minSdk.get().toInteger()
+        targetSdkVersion = libs.versions.targetSdk.get().toInteger()
         consumerProguardFiles "consumer-rules.pro"
     }
 

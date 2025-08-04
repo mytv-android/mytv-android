@@ -1,26 +1,11 @@
 # 自上一测试版以来更新的功能
-- 支持文本框输入搜索
+- 更新界面
+- 更新图标
+- 修复DRM key解析的问题
+- 修复其他错误
 
 # 自上一稳定版以来更新的功能
-- 支持应用内设置语言
-- 优化菜单性能
-- 修复解码器信息界面抛出意外错误的问题
-- 优化提取header和Media3中处理header的逻辑
-- 最近观看和收藏相关优化
-- 优化加载逻辑
-- 优化列表滑动逻辑
-- 优化DRM逻辑
-- 匹配内容的帧速率
-- 云同步忽略订阅源记忆
-- 修复ijkplayer没有正确处理sps导致的MediaCodec解码失败问题
-- 更新依赖
-- 优化预览图生成
-- IJKPlayer支持多轨道切换
-- 变更了当前订阅源的记录方式，升级到本版本后可能需要手动切换一次
-- 修复部分设备缺乏剪切板服务而引起的崩溃
-- 更新 webview loading blacklist
-- 更新armv7a X5内核
-- 支持替换系统WebView，需要在设置中打开开关并安装合适的webview apk （包名需为com.google.android.webview，可在https://github.com/JonaNorman/ShareFile 下载）。
-- 修复在部分设备上安装更新失败的问题
-- IJKPlayer支持mpeg2, dash
-- 修复其他bug和优化
+- 更新界面
+- 更新图标
+- 修复DRM key解析的问题
+- 修复其他错误

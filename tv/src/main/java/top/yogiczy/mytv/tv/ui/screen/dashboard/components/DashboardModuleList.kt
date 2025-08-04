@@ -1,6 +1,7 @@
 package top.yogiczy.mytv.tv.ui.screen.dashboard.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -19,6 +20,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
 import top.yogiczy.mytv.tv.ui.material.LazyRow
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
@@ -42,81 +45,91 @@ fun DashboardModuleList(
     val childPadding = rememberChildPadding()
     val favoriteEnable = settingsVM.iptvChannelFavoriteEnable
 
-    LazyRow(
+    Column(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(20.dp),
-        contentPadding = PaddingValues(start = childPadding.start, end = childPadding.end),
-    ) { runtime ->
-        item {
-            DashboardModuleItem(
-                modifier = Modifier
-                    .focusRequester(runtime.firstItemFocusRequester)
-                    .handleKeyEvents(onLeft = { runtime.scrollToLast() }),
-                imageVector = Icons.Outlined.Tv,
-                title = stringResource(R.string.ui_dashboard_module_live),
-                onSelected = toLiveScreen,
-            )
-        }
-
-        item {
-            DashboardModuleItem(
-                imageVector = Icons.Outlined.GridView,
-                title = stringResource(R.string.ui_dashboard_module_all_channels),
-                onSelected = toChannelsScreen,
-            )
-        }
-
-        if (favoriteEnable) {
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.ui_dashboard_module_list_title),
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(horizontal = childPadding.start),
+        )
+        LazyRow(
+            modifier = modifier,
+            horizontalArrangement = Arrangement.spacedBy(15.dp),
+            contentPadding = PaddingValues(start = childPadding.start, end = childPadding.end),
+        ) { runtime ->
             item {
                 DashboardModuleItem(
-                    imageVector = Icons.Outlined.FavoriteBorder,
-                    title = stringResource(R.string.ui_dashboard_module_favorites),
-                    onSelected = toFavoritesScreen,
+                    modifier = Modifier
+                        .focusRequester(runtime.firstItemFocusRequester)
+                        .handleKeyEvents(onLeft = { runtime.scrollToLast() }),
+                    imageVector = Icons.Outlined.Tv,
+                    title = stringResource(R.string.ui_dashboard_module_live),
+                    onSelected = toLiveScreen,
                 )
             }
-        }        
 
-        item {
-            DashboardModuleItem(
-                imageVector = Icons.Outlined.Search,
-                title = stringResource(R.string.ui_dashboard_module_search),
-                onSelected = toSearchScreen,
-            )
-        }
+            item {
+                DashboardModuleItem(
+                    imageVector = Icons.Outlined.GridView,
+                    title = stringResource(R.string.ui_dashboard_module_all_channels),
+                    onSelected = toChannelsScreen,
+                )
+            }
 
-        item {
-            DashboardModuleItem(
-                imageVector = Icons.Outlined.ViewCozy,
-                title = stringResource(R.string.ui_dashboard_module_multi_view),
-                onSelected = toMultiViewScreen,
-            )
-        }
+            if (favoriteEnable) {
+                item {
+                    DashboardModuleItem(
+                        imageVector = Icons.Outlined.FavoriteBorder,
+                        title = stringResource(R.string.ui_dashboard_module_favorites),
+                        onSelected = toFavoritesScreen,
+                    )
+                }
+            }        
 
-        item {
-            DashboardModuleItem(
-                imageVector = Icons.Outlined.CloudUpload,
-                title = stringResource(R.string.ui_dashboard_module_push),
-                onSelected = toPushScreen,
-            )
-        }
+            item {
+                DashboardModuleItem(
+                    imageVector = Icons.Outlined.Search,
+                    title = stringResource(R.string.ui_dashboard_module_search),
+                    onSelected = toSearchScreen,
+                )
+            }
 
-        item {
-            DashboardModuleItem(
-                imageVector = Icons.Outlined.Settings,
-                title = stringResource(R.string.ui_dashboard_module_settings),
-                onSelected = toSettingsScreen,
-            )
-        }
+            item {
+                DashboardModuleItem(
+                    imageVector = Icons.Outlined.ViewCozy,
+                    title = stringResource(R.string.ui_dashboard_module_multi_view),
+                    onSelected = toMultiViewScreen,
+                )
+            }
 
-        item {
-            DashboardModuleItem(
-                modifier = Modifier
-                    .focusRequester(runtime.lastItemFocusRequester)
-                    .handleKeyEvents(onRight = { runtime.scrollToFirst() }),
-                imageVector = Icons.Outlined.Info,
-                title = stringResource(R.string.ui_dashboard_module_about),
-                onSelected = toAboutScreen,
-            )
+            item {
+                DashboardModuleItem(
+                    imageVector = Icons.Outlined.CloudUpload,
+                    title = stringResource(R.string.ui_dashboard_module_push),
+                    onSelected = toPushScreen,
+                )
+            }
+
+            item {
+                DashboardModuleItem(
+                    imageVector = Icons.Outlined.Settings,
+                    title = stringResource(R.string.ui_dashboard_module_settings),
+                    onSelected = toSettingsScreen,
+                )
+            }
+
+            item {
+                DashboardModuleItem(
+                    modifier = Modifier
+                        .focusRequester(runtime.lastItemFocusRequester)
+                        .handleKeyEvents(onRight = { runtime.scrollToFirst() }),
+                    imageVector = Icons.Outlined.Info,
+                    title = stringResource(R.string.ui_dashboard_module_about),
+                    onSelected = toAboutScreen,
+                )
+            }
         }
     }
 }

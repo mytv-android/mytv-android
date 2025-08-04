@@ -34,7 +34,7 @@ fun SettingsWebViewCoreScreen(
 
     AppScreen(
         modifier = modifier.padding(top = 10.dp),
-        header = { Text("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_player)} / ${stringResource(R.string.ui_player_view_webview_core)}") },
+        header = { Text("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_webview_player)} / ${stringResource(R.string.ui_player_view_webview_core)}") },
         canBack = true,
         onBackPressed = onBackPressed,
     ) {

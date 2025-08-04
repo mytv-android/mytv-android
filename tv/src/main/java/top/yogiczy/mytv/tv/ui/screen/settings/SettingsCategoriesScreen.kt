@@ -1,5 +1,6 @@
 package top.yogiczy.mytv.tv.ui.screen.settings
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
 import androidx.compose.material.icons.automirrored.outlined.LibraryBooks
@@ -27,17 +29,20 @@ import androidx.compose.material.icons.outlined.ColorLens
 import androidx.compose.material.icons.outlined.ControlCamera
 import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.DisplaySettings
-import androidx.compose.material.icons.outlined.LiveTv
+import androidx.compose.material.icons.outlined.Subscriptions
 import androidx.compose.material.icons.outlined.Shield
-import androidx.compose.material.icons.outlined.SmartDisplay
-import androidx.compose.material.icons.outlined.Update
+import androidx.compose.material.icons.outlined.PlayCircle
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material.icons.outlined.Web
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -64,7 +69,7 @@ import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
 import top.yogiczy.mytv.tv.ui.utils.gridColumns
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.ifElse
-import top.yogiczy.mytv.tv.ui.utils.saveFocusRestorer
+import top.yogiczy.mytv.tv.ui.utils.requestFocusRestorer
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.res.stringResource
 
@@ -90,7 +95,7 @@ fun SettingsCategoriesScreen(
         LazyVerticalGrid(
             modifier = Modifier.ifElse(
                 settingsVM.uiFocusOptimize,
-                Modifier.saveFocusRestorer { firstItemFocusRequester },
+                Modifier.requestFocusRestorer { firstItemFocusRequester },
             ),
             columns = GridCells.Fixed(6),
             contentPadding = childPadding.copy(top = 10.dp).paddingValues,
@@ -120,30 +125,39 @@ private fun SettingsCategoryItem(
     onSelected: () -> Unit = {},
 ) {
     var isFocused by remember { mutableStateOf(false) }
-
-    Surface(
-        modifier = modifier
-            .size(2.gridColumns())
-            .onFocusChanged { isFocused = it.isFocused || it.hasFocus }
-            .handleKeyEvents(onSelect = onSelected),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.onSurface.copy(0.1f),
-        ),
-        onClick = {},
+    val scale by animateFloatAsState(
+        targetValue = if (isFocused) 1.05f else 1.0f,
+        label = "scale"
+    )
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
-        if (title == SettingsCategories.THEME.title && isFocused) {
-            SettingsCategoryItemThemeBackground()
-        }
-
-        Column(
-            modifier = Modifier.align(Alignment.Center),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
+        Surface(
+            modifier = modifier
+                .scale(scale)
+                .size(1.5f.gridColumns()).clip(CircleShape)
+                .onFocusChanged { isFocused = it.isFocused || it.hasFocus }
+                .handleKeyEvents(onSelect = onSelected),
+            colors = ClickableSurfaceDefaults.colors(
+                containerColor = MaterialTheme.colorScheme.onSurface.copy(0.1f),
+            ),
+            onClick = {},
         ) {
-            Icon(imageVector, contentDescription = null, modifier = Modifier.size(34.dp))
-            Spacer(Modifier.height(10.dp))
-            Text(stringResource(title), style = MaterialTheme.typography.titleLarge)
+            if (title == SettingsCategories.THEME.title && isFocused) {
+                SettingsCategoryItemThemeBackground()
+            }
+            Icon(
+                imageVector, 
+                contentDescription = null, 
+                modifier = Modifier.size(45.dp).align(Alignment.Center),
+            )
         }
+        Text(
+            stringResource(title), 
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.titleLarge
+        )
     }
 }
 
@@ -197,13 +211,14 @@ enum class SettingsCategories(
     val title: Int,
 ) {
     APP(Icons.Outlined.Devices, R.string.ui_channel_view_general),
-    IPTV(Icons.Outlined.LiveTv, R.string.ui_channel_view_source),
+    IPTV(Icons.Outlined.Subscriptions, R.string.ui_channel_view_source),
     EPG(Icons.AutoMirrored.Outlined.LibraryBooks, R.string.ui_channel_view_epg),
     UI(Icons.Outlined.DisplaySettings, R.string.ui_channel_view_interface),
     THEME(Icons.Outlined.ColorLens, R.string.ui_channel_view_theme),
     CONTROL(Icons.Outlined.ControlCamera, R.string.ui_channel_view_control),
-    VIDEO_PLAYER(Icons.Outlined.SmartDisplay, R.string.ui_channel_view_player),
-    UPDATE(Icons.Outlined.Update, R.string.ui_channel_view_update),
+    VIDEO_PLAYER(Icons.Outlined.PlayCircle, R.string.ui_channel_view_player),
+    WEBVIEW_PLAYER(Icons.Outlined.Web, R.string.ui_channel_view_webview_player),
+    UPDATE(Icons.Outlined.SystemUpdate, R.string.ui_channel_view_update),
     // FAVORITE(Icons.Outlined.FavoriteBorder, "收藏"),
     // EPG_RESERVE(Icons.Default.BookmarkBorder, "预约"),
     NETWORK(Icons.Outlined.Wifi, R.string.ui_channel_view_network),
@@ -229,6 +244,7 @@ enum class SettingsSubCategories {
     UI_VIDEO_PLAYER_SUBTITLE,
     VIDEO_PLAYER_CORE,
     WEBVIEW_CORE,
+    WEBVIEW_PLAYER_LOAD_TIMEOUT,
     VIDEO_PLAYER_RENDER_MODE,
     VIDEO_PLAYER_DISPLAY_MODE,
     VIDEO_PLAYER_LOAD_TIMEOUT,

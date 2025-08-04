@@ -567,12 +567,21 @@ class SettingsViewModel : ViewModel() {
             afterSetWhenCloudSyncAutoPull()
         }
 
-    private var _videoPlayerLoadTimeout by mutableLongStateOf(1000)
+    private var _videoPlayerLoadTimeout by mutableLongStateOf(10000)
     var videoPlayerLoadTimeout: Long
         get() = _videoPlayerLoadTimeout
         set(value) {
             _videoPlayerLoadTimeout = value
             Configs.videoPlayerLoadTimeout = value
+            afterSetWhenCloudSyncAutoPull()
+        }
+    
+    private var _webViewLoadTimeout by mutableLongStateOf(10000)
+    var webViewLoadTimeout: Long
+        get() = _webViewLoadTimeout
+        set(value) {
+            _webViewLoadTimeout = value
+            Configs.webViewLoadTimeout = value
             afterSetWhenCloudSyncAutoPull()
         }
 
@@ -900,6 +909,7 @@ class SettingsViewModel : ViewModel() {
         _iptvChannelLogoOverride = Configs.iptvChannelLogoOverride
         _iptvPLTVToTVOD = Configs.iptvPLTVToTVOD
         _iptvChannelFavoriteEnable = Configs.iptvChannelFavoriteEnable
+        _iptvChannelHistoryEnable = Configs.iptvChannelHistoryEnable
         _iptvChannelFavoriteListVisible = Configs.iptvChannelFavoriteListVisible
         _iptvChannelFavoriteList = Configs.iptvChannelFavoriteList
         _iptvChannelHistoryList = Configs.iptvChannelHistoryList
@@ -946,6 +956,7 @@ class SettingsViewModel : ViewModel() {
         _videoPlayerUserAgent = Configs.videoPlayerUserAgent
         _videoPlayerHeaders = Configs.videoPlayerHeaders
         _videoPlayerLoadTimeout = Configs.videoPlayerLoadTimeout
+        _webViewLoadTimeout = Configs.webViewLoadTimeout
         _videoPlayerBufferTime = Configs.videoPlayerBufferTime
         _videoPlayerDisplayMode = Configs.videoPlayerDisplayMode
         _videoPlayerForceSoftDecode = Configs.videoPlayerForceSoftDecode

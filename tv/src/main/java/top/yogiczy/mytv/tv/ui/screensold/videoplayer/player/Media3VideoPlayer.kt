@@ -276,12 +276,12 @@ class Media3VideoPlayer(
                     return null
                 }
                 var multiSession = uuid != C.CLEARKEY_UUID
-                val drmCallback = when {
-                    (uuid == C.CLEARKEY_UUID) && !licenseKey.startsWith("http") -> {
-                        if(!(licenseKey.startsWith("{") && licenseKey.endsWith("}"))) {
-                            val (drmKeyId, drmKey) = licenseKey!!.split(":")
-                            val encodedDrmKey = Base64.encodeToString(
-                                drmKey.chunked(2).map { it.toInt(16).toByte() }.toByteArray(),
+                val licenseDataSourceFactory = DefaultHttpDataSource.Factory()
+                val drmCallback = if ((uuid == C.CLEARKEY_UUID) && !licenseKey.startsWith("http")) {
+                    if (!(licenseKey.startsWith("{") && licenseKey.endsWith("}"))) {
+                        val (drmKeyId, drmKey) = licenseKey!!.split(":")
+                        val encodedDrmKey = Base64.encodeToString(
+                            drmKey.chunked(2).map { it.toInt(16).toByte() }.toByteArray(),
                                 Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP
                             )
                             val encodedDrmKeyId = Base64.encodeToString(
@@ -291,14 +291,18 @@ class Media3VideoPlayer(
                             multiSession = true
                             licenseKey =
                                 "{\"keys\":[{\"kty\":\"oct\",\"k\":\"${encodedDrmKey}\",\"kid\":\"${encodedDrmKeyId}\"}],\"type\":\"temporary\"}"
-                        }
-                        LocalMediaDrmCallback(licenseKey.toByteArray())
                     }
-                    else -> HttpMediaDrmCallback(
-                        licenseKey,
-                        dataSourceFactory
-                    )
+                    LocalMediaDrmCallback(licenseKey.toByteArray())
                 }
+                else {
+                    HttpMediaDrmCallback(licenseKey, true, licenseDataSourceFactory).apply {
+                        val userAgent = headers["User-Agent"] ?: headers["user-agent"] ?: currentChannelLine.httpUserAgent
+                        if (userAgent != null && userAgent.isNotEmpty()) {
+                            setKeyRequestProperty("User-Agent", userAgent)
+                        }
+                    }
+                }
+                logger.i("DRM license key: ${licenseKey}")
                 drmSessionManager = DefaultDrmSessionManager.Builder()
                     .setUuidAndExoMediaDrmProvider(uuid, FrameworkMediaDrm.DEFAULT_PROVIDER)
                     .setMultiSession(
@@ -306,6 +310,7 @@ class Media3VideoPlayer(
                     )
                     .build(drmCallback)
             }.onFailure {
+                logger.e("DRM初始化失败: ${it}")
                 triggerError(
                     PlaybackException(
                         "MEDIA3_ERROR_DRM_LICENSE_EXPIRED",

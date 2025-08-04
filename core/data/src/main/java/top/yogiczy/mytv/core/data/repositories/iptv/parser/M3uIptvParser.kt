@@ -143,37 +143,37 @@ class M3uIptvParser : IptvParser {
                     )
                 } else {
                     if (line.startsWith("#KODIPROP:inputstream.adaptive.manifest_type")) {
-                        addedChannel = addedChannel.copy( manifestType = line.split("=").last())
+                        addedChannel = addedChannel.copy( manifestType = line.split("#KODIPROP:inputstream.adaptive.manifest_type=").last())
                     } else if (line.startsWith("#KODIPROP:inputstream.adaptive.license_type")) {
                         addedChannel =
-                            addedChannel.copy(licenseType = line.split("=").last())
+                            addedChannel.copy(licenseType = line.split("#KODIPROP:inputstream.adaptive.license_type=").last())
                     } else if (line.startsWith("#KODIPROP:inputstream.adaptive.license_key")) {
                         addedChannel =
-                            addedChannel.copy(licenseKey = line.split("=").last())
+                            addedChannel.copy(licenseKey = line.split("#KODIPROP:inputstream.adaptive.license_key=").last())
                     } else if(line.startsWith("#KODIPROP:inputstream.adaptive.stream_headers=Cookie=")){
                         addedChannel =
-                            addedChannel.copy(httpCookie = line.split("=").last())
+                            addedChannel.copy(httpCookie = line.split("#KODIPROP:inputstream.adaptive.stream_headers=Cookie=").last())
                     }else if(line.startsWith("#KODIPROP:inputstream.adaptive.stream_headers=Cookie%3d")){
                         addedChannel =
-                            addedChannel.copy(httpCookie = line.split(".stream_headers=Cookie%3d").last())
+                            addedChannel.copy(httpCookie = line.split("#KODIPROP:inputstream.adaptive.stream_headers=Cookie%3d").last())
                     }else if(line.startsWith("#KODIPROP:inputstream.adaptive.stream_headers=User-Agent=")){
                         addedChannel =
-                            addedChannel.copy(httpUserAgent = line.split("=").last())
+                            addedChannel.copy(httpUserAgent = line.split("#KODIPROP:inputstream.adaptive.stream_headers=User-Agent=").last())
                     }else if(line.startsWith("#KODIPROP:inputstream.adaptive.stream_headers=Referer=")){
                         addedChannel =
-                            addedChannel.copy(httpReferrer = line.split("=").last())
+                            addedChannel.copy(httpReferrer = line.split("#KODIPROP:inputstream.adaptive.stream_headers=Referer=").last())
                     }else if (line.startsWith("#EXTVLCOPT:http-origin")) {
                         addedChannel =
-                            addedChannel.copy(httpOrigin = line.split("=").last())
+                            addedChannel.copy(httpOrigin = line.split("#EXTVLCOPT:http-origin=").last())
                     } else if (line.startsWith("#EXTVLCOPT:http-referrer")) {
                         addedChannel =
-                            addedChannel.copy(httpReferrer = line.split("=").last())
+                            addedChannel.copy(httpReferrer = line.split("#EXTVLCOPT:http-referrer=").last())
                     } else if (line.startsWith("#EXTVLCOPT:http-user-agent")) {
                         addedChannel =
-                            addedChannel.copy(httpUserAgent = line.split("=").last())
+                            addedChannel.copy(httpUserAgent = line.split("#EXTVLCOPT:http-user-agent=").last())
                     } else if (line.startsWith("#EXTVLCOPT:http-cookie")) {
                         addedChannel =
-                            addedChannel.copy(httpCookie = line.split("=").last())
+                            addedChannel.copy(httpCookie = line.split("#EXTVLCOPT:http-cookie=").last())
                     } else if (line.startsWith("#") || line.startsWith("//")) {
                         return@forEach
                     } else{
