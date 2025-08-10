@@ -1,5 +1,6 @@
 package top.yogiczy.mytv.tv.ui.screensold.videoplayer
 
+import android.graphics.PixelFormat
 import android.view.SurfaceView
 import android.view.TextureView
 import androidx.annotation.OptIn
@@ -27,6 +28,8 @@ import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.components.VideoPlayerError
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.components.VideoPlayerMetadata
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.Media3VideoPlayer
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.IjkVideoPlayer
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VLCVideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VideoPlayer
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
@@ -64,7 +67,7 @@ fun VideoPlayerScreen(
                     .align(Alignment.Center)
                     .then(displayModeModifier),
                 factory = { TextureView(context) },
-                update = { state.setVideoTextureView(it) },
+                update = { state.setVideoView(it) },
             )
         } else {
             when (settingsVM.videoPlayerRenderMode) {
@@ -74,7 +77,7 @@ fun VideoPlayerScreen(
                             .align(Alignment.Center)
                             .then(displayModeModifier),
                         factory = { SurfaceView(context)},
-                        update = { state.setVideoSurfaceView(it) },
+                        update = { state.setVideoView(it) },
                     )
                 }
 
@@ -84,40 +87,54 @@ fun VideoPlayerScreen(
                             .align(Alignment.Center)
                             .then(displayModeModifier),
                         factory = { TextureView(context) },
-                        update = { state.setVideoTextureView(it) },
+                        update = { state.setVideoView(it) },
                     )
                 }
             }
         }
-
-        val useSystemDefault = settingsVM.uiVideoPlayerSubtitle.useSystemDefault
-        val isApplyEmbeddedStyles = settingsVM.uiVideoPlayerSubtitle.isApplyEmbeddedStyles
-        val textSize = settingsVM.uiVideoPlayerSubtitle.textSize
-        val style = settingsVM.uiVideoPlayerSubtitle.style
-        AndroidView(
-            factory = { 
-                SubtitleView(context).apply {
-                    if (useSystemDefault) {
-                        setUserDefaultStyle()
-                        setUserDefaultTextSize()
-                    } else {
-                        setFixedTextSize(TypedValue.COMPLEX_UNIT_DIP, textSize)
-                        setStyle(style)
+        if (state.instance is Media3VideoPlayer || state.instance is IjkVideoPlayer) {
+            val useSystemDefault = settingsVM.uiVideoPlayerSubtitle.useSystemDefault
+            val isApplyEmbeddedStyles = settingsVM.uiVideoPlayerSubtitle.isApplyEmbeddedStyles
+            val textSize = settingsVM.uiVideoPlayerSubtitle.textSize
+            val style = settingsVM.uiVideoPlayerSubtitle.style
+            AndroidView(
+                factory = { 
+                    SubtitleView(context).apply {
+                        if (useSystemDefault) {
+                            setUserDefaultStyle()
+                            setUserDefaultTextSize()
+                        } else {
+                            setFixedTextSize(TypedValue.COMPLEX_UNIT_DIP, textSize)
+                            setStyle(style)
+                        }
+                        if (isApplyEmbeddedStyles) {
+                            setApplyEmbeddedStyles(true)
+                            setApplyEmbeddedFontSizes(true)
+                        }else {
+                            setApplyEmbeddedStyles(false)
+                            setApplyEmbeddedFontSizes(false)
+                        }
                     }
-                    if (isApplyEmbeddedStyles) {
-                        setApplyEmbeddedStyles(true)
-                        setApplyEmbeddedFontSizes(true)
-                    }else {
-                        setApplyEmbeddedStyles(false)
-                        setApplyEmbeddedFontSizes(false)
-                    }
-                }
-            },
-            update = {
-                state.instance.onCues { cues -> it.setCues(cues) }
-            },
-        )
-        
+                },
+                update = {
+                    state.instance.onCues { cues -> it.setCues(cues) }
+                },
+            )
+        }else if (state.instance is VLCVideoPlayer) {
+            AndroidView(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .fillMaxSize(),
+                factory = { SurfaceView(context).apply {
+                    setZOrderMediaOverlay(true)
+                    getHolder().setFormat(PixelFormat.TRANSLUCENT)
+                } },
+                // factory = { TextureView(context).apply{
+                //     setOpaque(false)
+                // } },
+                update = { state.setSubtitleView(it) },
+            )
+        }
     }
 
     VideoPlayerScreenCover(

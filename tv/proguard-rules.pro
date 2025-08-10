@@ -350,3 +350,7 @@
 	@com.norman.webviewup.lib.reflect.annotation.ParameterName.* <methods>; 
 	@com.norman.webviewup.lib.reflect.annotation.ParameterType.* <methods>; 
 }
+
+-keep class org.videolan.libvlc.** { *; }
+-keep interface org.videolan.libvlc.** { *; }
+-dontwarn org.videolan.libvlc.**

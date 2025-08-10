@@ -23,6 +23,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +56,7 @@ import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.channels.components.rememberEpgProgrammeRecent
 import top.yogiczy.mytv.tv.ui.screen.channels.components.ChannelsChannelItemWithoutPreview
 import top.yogiczy.mytv.tv.ui.screen.dashboard.components.DashboardFavoriteList
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -72,6 +74,7 @@ fun DashboardImmersiveFavoriteList(
     val childPadding = rememberChildPadding()
     val channelFavoriteList = channelFavoriteListProvider()
     val epgList = epgListProvider()
+    val coroutineScope = rememberCoroutineScope()
 
     if(  !settingsVM.uiShowChannelLogo || !settingsVM.uiShowChannelPreview 
         || channelFavoriteList.isEmpty() || !settingsVM.iptvChannelFavoriteEnable
@@ -102,17 +105,19 @@ fun DashboardImmersiveFavoriteList(
         // }
         var currentChannelFavorite by remember { mutableStateOf(if (channelFavoriteList.isNotEmpty()) channelFavoriteList[0]?.channel else null) }
         LaunchedEffect(currentChannelFavorite) {
-            val line = currentChannelFavorite?.lineList?.firstOrNull { line ->
-                Configs.iptvChannelLinePlayableUrlList.contains(line.url) && line.hybridType == ChannelLine.HybridType.None
-            } ?: currentChannelFavorite?.lineList?.firstOrNull { line ->
-                Configs.iptvChannelLinePlayableHostList.contains(line.url.urlHost())  && line.hybridType == ChannelLine.HybridType.None
-            } ?: currentChannelFavorite?.lineList?.first()
-            if (line != null) {
-                onPreviewChanged(M3u8AnalysisUtil.getFirstFrame(line))
-                isPicAvailable = true
-            }else {
-                onPreviewChanged(null)
-                isPicAvailable = false
+            coroutineScope.launch {
+                val line = currentChannelFavorite?.lineList?.firstOrNull { line ->
+                    Configs.iptvChannelLinePlayableUrlList.contains(line.url) && line.hybridType == ChannelLine.HybridType.None
+                } ?: currentChannelFavorite?.lineList?.firstOrNull { line ->
+                    Configs.iptvChannelLinePlayableHostList.contains(line.url.urlHost())  && line.hybridType == ChannelLine.HybridType.None
+                } ?: currentChannelFavorite?.lineList?.first()
+                if (line != null) {
+                    onPreviewChanged(M3u8AnalysisUtil.getFirstFrame(line))
+                    isPicAvailable = true
+                }else {
+                    onPreviewChanged(null)
+                    isPicAvailable = false
+                }
             }
         }
         Box(

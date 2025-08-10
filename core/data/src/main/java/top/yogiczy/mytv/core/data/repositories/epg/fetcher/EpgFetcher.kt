@@ -10,7 +10,7 @@ interface EpgFetcher {
     /**
      * 是否支持该格式
      */
-    fun isSupport(url: String): Boolean
+    fun isSupport(url: String, contentType: String?): Boolean
 
     /**
      * 获取节目单

@@ -323,7 +323,7 @@ fun ClassicChannelScreen(
                             .onFocusChanged { epgListIsFocused = it.hasFocus || it.hasFocus },
                             programmeListModifier = Modifier
                                 .width(if (epgListIsFocused) 5.gridColumns() else 4.gridColumns()),
-                            epgProvider = { epgListProvider().match(focusedChannel) },
+                            epgProvider = { epgListProvider().match(focusedChannel, settings.epgSourceFollowIptv) },
                             epgProgrammeReserveListProvider = {
                                 EpgProgrammeReserveList(
                                     epgProgrammeReserveListProvider().filter { it.channel == focusedChannel.name }

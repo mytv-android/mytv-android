@@ -272,7 +272,7 @@ fun MainContent(
     ) {
         EpgScreen(
             epgProvider = {
-                epgListProvider().match(mainContentState.currentChannel) ?: Epg.empty(
+                epgListProvider().match(mainContentState.currentChannel, settingsViewModel.epgSourceFollowIptv) ?: Epg.empty(
                     mainContentState.currentChannel
                 )
             },

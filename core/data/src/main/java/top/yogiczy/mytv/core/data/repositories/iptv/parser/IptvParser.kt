@@ -62,7 +62,7 @@ interface IptvParser {
                         Channel(
                             name = channelName,
                             standardName = ChannelAlias.standardChannelName(channelName),
-                            epgName = ChannelAlias.standardChannelName(first.epgName),
+                            epgName = first.epgName,
                             lineList = ChannelLineList(
                                 channelList.distinctBy { it.url }
                                     .map {

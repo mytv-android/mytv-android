@@ -929,7 +929,10 @@ object Configs {
         MEDIA3(0, "Media3"),
 
         /** IJK */
-        IJK(1, "IjkPlayer");
+        IJK(1, "IjkPlayer"),
+
+        /** VLC */
+        VLC(2, "VLC");
 
         companion object {
             fun fromValue(value: Int): VideoPlayerCore {

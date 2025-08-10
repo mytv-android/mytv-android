@@ -305,9 +305,9 @@ fun ChannelsChannelItemLogo(
 
     val logo = if (settingsVM.iptvChannelLogoOverride || channel.logo.isNullOrBlank()) {
         settingsVM.iptvChannelLogoProvider
-            .replace("{name}", channel.epgName)
-            .replace("{name|lowercase}", channel.epgName.lowercase())
-            .replace("{name|uppercase}", channel.epgName.uppercase())
+            .replace("{name}", channel.standardName)
+            .replace("{name|lowercase}", channel.standardName.lowercase())
+            .replace("{name|uppercase}", channel.standardName.uppercase())
     } else channel.logo
 
     SubcomposeAsyncImage(

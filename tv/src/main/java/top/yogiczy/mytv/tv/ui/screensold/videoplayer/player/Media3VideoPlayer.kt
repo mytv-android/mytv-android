@@ -72,7 +72,6 @@ class Media3VideoPlayer(
     private var surfaceView: SurfaceView? = null
     private var textureView: TextureView? = null
 
-    private var currentChannelLine = ChannelLine()
     private val contentTypeAttempts = mutableMapOf<Int, Boolean>()
     private var updatePositionJob: Job? = null
 
@@ -112,7 +111,7 @@ class Media3VideoPlayer(
                 Configs.videoPlayerBufferTime.toInt(), // bufferForPlaybackAfterRebufferMs
             )
             .setPrioritizeTimeOverSizeThresholds(false) // 优先大小而非时间
-            .setTargetBufferBytes(getAvailableMemory(context)) // 不限制目标缓冲字节数
+            .setTargetBufferBytes(getAvailableMemory(context)) // 限制目标缓冲字节数
             .setBackBuffer(Configs.videoPlayerBufferTime.toInt(), true)
             .build()
 
@@ -144,251 +143,265 @@ class Media3VideoPlayer(
     }
 
     private fun getDataSourceFactory(header: Map<String, String>): DefaultDataSource.Factory {
-        var headers = Configs.videoPlayerHeaders.toHeaders() + mapOf(
-            "Referer" to (currentChannelLine.httpReferrer ?: "")
-            ).filterValues { it.isNotEmpty() } + mapOf(
-                "Origin" to (currentChannelLine.httpOrigin ?: "")
+        line?.let {currentChannelLine ->
+            // 合并默认请求头和当前频道的请求头
+            var headers = Configs.videoPlayerHeaders.toHeaders() + mapOf(
+                "Referer" to (currentChannelLine.httpReferrer ?: "")
                 ).filterValues { it.isNotEmpty() } + mapOf(
-                "Cookie" to (currentChannelLine.httpCookie ?: "")
-                ).filterValues { it.isNotEmpty() } + header
-        
-        // 使用应用内日志系统
-        val userAgent = headers["User-Agent"] ?: headers["user-agent"] ?: currentChannelLine.httpUserAgent ?: Configs.videoPlayerUserAgent
-        headers = headers - "User-Agent" - "user-agent" 
-        logger.i("请求头: $headers")
-        logger.i("User-Agent: $userAgent")
+                    "Origin" to (currentChannelLine.httpOrigin ?: "")
+                    ).filterValues { it.isNotEmpty() } + mapOf(
+                    "Cookie" to (currentChannelLine.httpCookie ?: "")
+                    ).filterValues { it.isNotEmpty() } + header
+            
+            // 使用应用内日志系统
+            val userAgent = headers["User-Agent"] ?: headers["user-agent"] ?: currentChannelLine.httpUserAgent ?: Configs.videoPlayerUserAgent
+            headers = headers - "User-Agent" - "user-agent" 
+            logger.i("请求头: $headers")
+            logger.i("User-Agent: $userAgent")
 
+            return DefaultDataSource.Factory(
+                context,
+                DefaultHttpDataSource.Factory().apply {
+                    setUserAgent(userAgent)
+                    setDefaultRequestProperties(headers)
+                    setConnectTimeoutMs(Configs.videoPlayerLoadTimeout.toInt())
+                    setReadTimeoutMs(Configs.videoPlayerLoadTimeout.toInt())
+                    setKeepPostFor302Redirects(true)
+                    setAllowCrossProtocolRedirects(true)
+                },
+            )
+        }
         return DefaultDataSource.Factory(
             context,
             DefaultHttpDataSource.Factory().apply {
-                setUserAgent(userAgent)
-                setDefaultRequestProperties(headers)
+                setUserAgent(Configs.videoPlayerUserAgent)
                 setConnectTimeoutMs(Configs.videoPlayerLoadTimeout.toInt())
                 setReadTimeoutMs(Configs.videoPlayerLoadTimeout.toInt())
-                setKeepPostFor302Redirects(true)
-                setAllowCrossProtocolRedirects(true)
             },
         )
     }
 
 
     private fun getMediaSource(playData: ExtractedPlayData, contentType: Int? = null): MediaSource? {
-        var uri = Uri.parse(playData.url)
-        var headers: Map<String, String> = playData.headers
+        line?.let { currentChannelLine ->
+            var uri = Uri.parse(playData.url)
+            var headers: Map<String, String> = playData.headers
 
-        logger.i("播放地址: ${uri}")
-        val mediaItem = MediaItem.fromUri(uri)
-        val dataSourceFactory = getDataSourceFactory(headers)
+            logger.i("播放地址: ${uri}")
+            val mediaItem = MediaItem.fromUri(uri)
+            val dataSourceFactory = getDataSourceFactory(headers)
 
-        if (!uri.toString().startsWith("rtmp://") && currentChannelLine.licenseKey == null) {
-            var mimeType = if (uri.toString().startsWith("rtp://") || uri.toString().startsWith("rtsp://")) {
-                MimeTypes.APPLICATION_RTSP
-            } else if (currentChannelLine.manifestType == "mpd" || currentChannelLine.manifestType == "dash") {
-                MimeTypes.APPLICATION_MPD
-            } else if (currentChannelLine.manifestType == "hls") {
-                MimeTypes.APPLICATION_M3U8
-            } else if (currentChannelLine.manifestType == "ism") {
-                MimeTypes.APPLICATION_SS
-            } else {
-                null
-            }
-            if(mimeType == null){
-                mimeType = when(Util.inferContentType(uri)){
-                    C.CONTENT_TYPE_DASH -> MimeTypes.APPLICATION_MPD
-                    C.CONTENT_TYPE_HLS -> MimeTypes.APPLICATION_M3U8
-                    C.CONTENT_TYPE_SS -> MimeTypes.APPLICATION_SS
-                    C.CONTENT_TYPE_RTSP -> MimeTypes.APPLICATION_RTSP
-                    else -> null
+            if (!uri.toString().startsWith("rtmp://") && currentChannelLine.licenseKey == null) {
+                var mimeType = if (uri.toString().startsWith("rtp://") || uri.toString().startsWith("rtsp://")) {
+                    MimeTypes.APPLICATION_RTSP
+                } else if (currentChannelLine.manifestType == "mpd" || currentChannelLine.manifestType == "dash") {
+                    MimeTypes.APPLICATION_MPD
+                } else if (currentChannelLine.manifestType == "hls") {
+                    MimeTypes.APPLICATION_M3U8
+                } else if (currentChannelLine.manifestType == "ism") {
+                    MimeTypes.APPLICATION_SS
+                } else {
+                    null
+                }
+                if(mimeType == null){
+                    mimeType = when(Util.inferContentType(uri)){
+                        C.CONTENT_TYPE_DASH -> MimeTypes.APPLICATION_MPD
+                        C.CONTENT_TYPE_HLS -> MimeTypes.APPLICATION_M3U8
+                        C.CONTENT_TYPE_SS -> MimeTypes.APPLICATION_SS
+                        C.CONTENT_TYPE_RTSP -> MimeTypes.APPLICATION_RTSP
+                        else -> null
+                    }
+                }
+                if (mimeType != null) {
+                    logger.i("使用默认媒体源工厂: $mimeType")
+                    val mediaItem = MediaItem.Builder().setUri(uri)
+                                            .setMimeType(mimeType)
+                                            .build()
+                    if(Configs.videoPlayerSupportTSHighProfile){
+                        val extractorsFactory = DefaultExtractorsFactory()
+                            .setTsExtractorFlags(
+                                FLAG_DETECT_ACCESS_UNITS or
+                                FLAG_ALLOW_NON_IDR_KEYFRAMES
+                            )
+                        return DefaultMediaSourceFactory(context, extractorsFactory)
+                            .setDataSourceFactory(dataSourceFactory)
+                            .createMediaSource(mediaItem)
+                    }else{
+                        return DefaultMediaSourceFactory(context)
+                            .setDataSourceFactory(dataSourceFactory)
+                            .createMediaSource(mediaItem)
+                    }
                 }
             }
-            if (mimeType != null) {
-                logger.i("使用默认媒体源工厂: $mimeType")
-                val mediaItem = MediaItem.Builder().setUri(uri)
-                                        .setMimeType(mimeType)
-                                        .build()
-                if(Configs.videoPlayerSupportTSHighProfile){
-                    val extractorsFactory = DefaultExtractorsFactory()
-                        .setTsExtractorFlags(
-                            FLAG_DETECT_ACCESS_UNITS or
-                            FLAG_ALLOW_NON_IDR_KEYFRAMES
+            
+            var contentTypeForce = contentType
+
+            if (contentTypeForce == null){
+                if (uri.toString().startsWith("rtp://") || uri.toString().startsWith("rtsp://")) {
+                    contentTypeForce = C.CONTENT_TYPE_RTSP
+                }
+
+                if (currentChannelLine.manifestType == "mpd" || currentChannelLine.manifestType == "dash") {
+                    contentTypeForce = C.CONTENT_TYPE_DASH
+                }
+
+                if (currentChannelLine.manifestType == "hls") {
+                    contentTypeForce = C.CONTENT_TYPE_HLS
+                }
+
+                if (uri.toString().startsWith("rtmp://")){
+                    contentTypeForce = C.CONTENT_TYPE_OTHER
+                }
+            }
+
+            val contentTypeInfer = contentTypeForce ?: Util.inferContentType(uri)
+            logger.i("使用自定义媒体源工厂: $contentTypeInfer")
+            var drmSessionManager: DefaultDrmSessionManager? = null
+
+            if (currentChannelLine.licenseType != null && currentChannelLine.licenseKey != null) {
+                logger.i("使用DRM保护: ${currentChannelLine.licenseType}")
+                runCatching {
+                    val uuid = when {
+                        currentChannelLine.licenseType?.contains("clearkey", true) == true -> C.CLEARKEY_UUID
+                        currentChannelLine.licenseType?.contains("widevine", true) == true -> C.WIDEVINE_UUID
+                        currentChannelLine.licenseType?.contains("playready", true) == true -> C.PLAYREADY_UUID
+                        else -> C.UUID_NIL
+                    }
+                    if (uuid == C.UUID_NIL ||( ! FrameworkMediaDrm.isCryptoSchemeSupported(uuid))) {
+                        triggerError(
+                            PlaybackException(
+                                "MEDIA3_ERROR_UNSUPPORTED_DRM_TYPE: ${currentChannelLine.licenseType}",
+                                11086
+                            )
                         )
-                    return DefaultMediaSourceFactory(context, extractorsFactory)
-                        .setDataSourceFactory(dataSourceFactory)
-                        .createMediaSource(mediaItem)
-                }else{
-                    return DefaultMediaSourceFactory(context)
-                        .setDataSourceFactory(dataSourceFactory)
-                        .createMediaSource(mediaItem)
-                }
-            }
-        }
-        
-        var contentTypeForce = contentType
-
-        if (contentTypeForce == null){
-            if (uri.toString().startsWith("rtp://") || uri.toString().startsWith("rtsp://")) {
-                contentTypeForce = C.CONTENT_TYPE_RTSP
-            }
-
-            if (currentChannelLine.manifestType == "mpd" || currentChannelLine.manifestType == "dash") {
-                contentTypeForce = C.CONTENT_TYPE_DASH
-            }
-
-            if (currentChannelLine.manifestType == "hls") {
-                contentTypeForce = C.CONTENT_TYPE_HLS
-            }
-
-            if (uri.toString().startsWith("rtmp://")){
-                contentTypeForce = C.CONTENT_TYPE_OTHER
-            }
-        }
-
-        val contentTypeInfer = contentTypeForce ?: Util.inferContentType(uri)
-        logger.i("使用自定义媒体源工厂: $contentTypeInfer")
-        var drmSessionManager: DefaultDrmSessionManager? = null
-
-        if (currentChannelLine.licenseType != null && currentChannelLine.licenseKey != null) {
-            logger.i("使用DRM保护: ${currentChannelLine.licenseType}")
-            runCatching {
-                val uuid = when {
-                    currentChannelLine.licenseType?.contains("clearkey", true) == true -> C.CLEARKEY_UUID
-                    currentChannelLine.licenseType?.contains("widevine", true) == true -> C.WIDEVINE_UUID
-                    currentChannelLine.licenseType?.contains("playready", true) == true -> C.PLAYREADY_UUID
-                    else -> C.UUID_NIL
-                }
-                if (uuid == C.UUID_NIL ||( ! FrameworkMediaDrm.isCryptoSchemeSupported(uuid))) {
+                        return null
+                    }
+                    var licenseKey = currentChannelLine.licenseKey
+                    if (licenseKey == null || licenseKey.isEmpty()) {
+                        triggerError(
+                            PlaybackException(
+                                "MEDIA3_ERROR_DRM_LICENSE_KEY_EMPTY",
+                                12306
+                            )
+                        )
+                        return null
+                    }
+                    var multiSession = uuid != C.CLEARKEY_UUID
+                    val licenseDataSourceFactory = DefaultHttpDataSource.Factory()
+                    val drmCallback = if ((uuid == C.CLEARKEY_UUID) && !licenseKey.startsWith("http")) {
+                        if (!(licenseKey.startsWith("{") && licenseKey.endsWith("}"))) {
+                            val (drmKeyId, drmKey) = licenseKey!!.split(":")
+                            val encodedDrmKey = Base64.encodeToString(
+                                drmKey.chunked(2).map { it.toInt(16).toByte() }.toByteArray(),
+                                    Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP
+                                )
+                                val encodedDrmKeyId = Base64.encodeToString(
+                                    drmKeyId.chunked(2).map { it.toInt(16).toByte() }.toByteArray(),
+                                    Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP
+                                )
+                                multiSession = true
+                                licenseKey =
+                                    "{\"keys\":[{\"kty\":\"oct\",\"k\":\"${encodedDrmKey}\",\"kid\":\"${encodedDrmKeyId}\"}],\"type\":\"temporary\"}"
+                        }
+                        LocalMediaDrmCallback(licenseKey.toByteArray())
+                    }
+                    else {
+                        HttpMediaDrmCallback(licenseKey, true, licenseDataSourceFactory).apply {
+                            val userAgent = headers["User-Agent"] ?: headers["user-agent"] ?: currentChannelLine.httpUserAgent
+                            if (userAgent != null && userAgent.isNotEmpty()) {
+                                setKeyRequestProperty("User-Agent", userAgent)
+                            }
+                        }
+                    }
+                    logger.i("DRM license key: ${licenseKey}")
+                    drmSessionManager = DefaultDrmSessionManager.Builder()
+                        .setUuidAndExoMediaDrmProvider(uuid, FrameworkMediaDrm.DEFAULT_PROVIDER)
+                        .setMultiSession(
+                            multiSession
+                        )
+                        .build(drmCallback)
+                }.onFailure {
+                    logger.e("DRM初始化失败: ${it}")
                     triggerError(
                         PlaybackException(
-                            "MEDIA3_ERROR_UNSUPPORTED_DRM_TYPE: ${currentChannelLine.licenseType}",
-                            11086
+                            "MEDIA3_ERROR_DRM_LICENSE_EXPIRED",
+                            androidx.media3.common.PlaybackException.ERROR_CODE_DRM_LICENSE_EXPIRED
                         )
                     )
                     return null
                 }
-                var licenseKey = currentChannelLine.licenseKey
-                if (licenseKey == null || licenseKey.isEmpty()) {
-                    triggerError(
-                        PlaybackException(
-                            "MEDIA3_ERROR_DRM_LICENSE_KEY_EMPTY",
-                            12306
-                        )
-                    )
-                    return null
+            }
+            return when (contentTypeInfer) {
+                C.CONTENT_TYPE_HLS -> {
+                    HlsMediaSource.Factory(dataSourceFactory)
+                        .apply {
+                            setAllowChunklessPreparation(Configs.videoPlayerHlsAllowChunklessPreparation)
+                            setExtractorFactory(DefaultHlsExtractorFactory())
+                            if (drmSessionManager != null) {
+                                setDrmSessionManagerProvider { drmSessionManager }
+                            }
+                        }
+                        .createMediaSource(mediaItem)
                 }
-                var multiSession = uuid != C.CLEARKEY_UUID
-                val licenseDataSourceFactory = DefaultHttpDataSource.Factory()
-                val drmCallback = if ((uuid == C.CLEARKEY_UUID) && !licenseKey.startsWith("http")) {
-                    if (!(licenseKey.startsWith("{") && licenseKey.endsWith("}"))) {
-                        val (drmKeyId, drmKey) = licenseKey!!.split(":")
-                        val encodedDrmKey = Base64.encodeToString(
-                            drmKey.chunked(2).map { it.toInt(16).toByte() }.toByteArray(),
-                                Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP
+
+                C.CONTENT_TYPE_DASH -> {
+                    DashMediaSource.Factory(dataSourceFactory)
+                        .apply {
+                            if (drmSessionManager != null) {
+                                setDrmSessionManagerProvider { drmSessionManager }
+                            }
+                        }
+                        .createMediaSource(mediaItem)
+                }
+
+                C.CONTENT_TYPE_RTSP -> {
+                    RtspMediaSource.Factory().createMediaSource(mediaItem)
+                }
+
+                C.CONTENT_TYPE_OTHER -> {
+                    if(Configs.videoPlayerSupportTSHighProfile){
+                        val extractorsFactory = DefaultExtractorsFactory()
+                            .setTsExtractorFlags(
+                                FLAG_DETECT_ACCESS_UNITS or
+                                FLAG_ALLOW_NON_IDR_KEYFRAMES
                             )
-                            val encodedDrmKeyId = Base64.encodeToString(
-                                drmKeyId.chunked(2).map { it.toInt(16).toByte() }.toByteArray(),
-                                Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP
-                            )
-                            multiSession = true
-                            licenseKey =
-                                "{\"keys\":[{\"kty\":\"oct\",\"k\":\"${encodedDrmKey}\",\"kid\":\"${encodedDrmKeyId}\"}],\"type\":\"temporary\"}"
-                    }
-                    LocalMediaDrmCallback(licenseKey.toByteArray())
-                }
-                else {
-                    HttpMediaDrmCallback(licenseKey, true, licenseDataSourceFactory).apply {
-                        val userAgent = headers["User-Agent"] ?: headers["user-agent"] ?: currentChannelLine.httpUserAgent
-                        if (userAgent != null && userAgent.isNotEmpty()) {
-                            setKeyRequestProperty("User-Agent", userAgent)
+                        if (uri.toString().startsWith("rtmp://")) {
+                            ProgressiveMediaSource.Factory(RtmpDataSource.Factory(), extractorsFactory).createMediaSource(mediaItem)
                         }
-                    }
-                }
-                logger.i("DRM license key: ${licenseKey}")
-                drmSessionManager = DefaultDrmSessionManager.Builder()
-                    .setUuidAndExoMediaDrmProvider(uuid, FrameworkMediaDrm.DEFAULT_PROVIDER)
-                    .setMultiSession(
-                        multiSession
-                    )
-                    .build(drmCallback)
-            }.onFailure {
-                logger.e("DRM初始化失败: ${it}")
-                triggerError(
-                    PlaybackException(
-                        "MEDIA3_ERROR_DRM_LICENSE_EXPIRED",
-                        androidx.media3.common.PlaybackException.ERROR_CODE_DRM_LICENSE_EXPIRED
-                    )
-                )
-                return null
-            }
-        }
-        return when (contentTypeInfer) {
-            C.CONTENT_TYPE_HLS -> {
-                HlsMediaSource.Factory(dataSourceFactory)
-                    .apply {
-                        setAllowChunklessPreparation(Configs.videoPlayerHlsAllowChunklessPreparation)
-                        setExtractorFactory(DefaultHlsExtractorFactory())
-                        if (drmSessionManager != null) {
-                            setDrmSessionManagerProvider { drmSessionManager }
+                        else{
+                            ProgressiveMediaSource.Factory(dataSourceFactory, extractorsFactory).createMediaSource(mediaItem)
                         }
-                    }
-                    .createMediaSource(mediaItem)
-            }
-
-            C.CONTENT_TYPE_DASH -> {
-                DashMediaSource.Factory(dataSourceFactory)
-                    .apply {
-                        if (drmSessionManager != null) {
-                            setDrmSessionManagerProvider { drmSessionManager }
-                        }
-                    }
-                    .createMediaSource(mediaItem)
-            }
-
-            C.CONTENT_TYPE_RTSP -> {
-                RtspMediaSource.Factory().createMediaSource(mediaItem)
-            }
-
-            C.CONTENT_TYPE_OTHER -> {
-                if(Configs.videoPlayerSupportTSHighProfile){
-                    val extractorsFactory = DefaultExtractorsFactory()
-                        .setTsExtractorFlags(
-                            FLAG_DETECT_ACCESS_UNITS or
-                            FLAG_ALLOW_NON_IDR_KEYFRAMES
-                        )
-                    if (uri.toString().startsWith("rtmp://")) {
-                        ProgressiveMediaSource.Factory(RtmpDataSource.Factory(), extractorsFactory).createMediaSource(mediaItem)
                     }
                     else{
-                        ProgressiveMediaSource.Factory(dataSourceFactory, extractorsFactory).createMediaSource(mediaItem)
+                        if (uri.toString().startsWith("rtmp://")) {
+                            ProgressiveMediaSource.Factory(RtmpDataSource.Factory()).createMediaSource(mediaItem)
+                        }
+                        else{
+                            ProgressiveMediaSource.Factory(dataSourceFactory)
+                                .apply {
+                                    if (drmSessionManager != null) {
+                                        setDrmSessionManagerProvider { drmSessionManager }
+                                    }
+                                }.createMediaSource(mediaItem)
+                        }
                     }
                 }
-                else{
-                    if (uri.toString().startsWith("rtmp://")) {
-                        ProgressiveMediaSource.Factory(RtmpDataSource.Factory()).createMediaSource(mediaItem)
-                    }
-                    else{
-                        ProgressiveMediaSource.Factory(dataSourceFactory)
-                            .apply {
-                                if (drmSessionManager != null) {
-                                    setDrmSessionManagerProvider { drmSessionManager }
-                                }
-                            }.createMediaSource(mediaItem)
-                    }
-                }
-            }
 
-            C.CONTENT_TYPE_SS -> {
-                SsMediaSource.Factory(dataSourceFactory).createMediaSource(mediaItem)
-            }
-            else -> {
-                triggerError(PlaybackException.UNSUPPORTED_TYPE)
-                null
+                C.CONTENT_TYPE_SS -> {
+                    SsMediaSource.Factory(dataSourceFactory).createMediaSource(mediaItem)
+                }
+                else -> {
+                    triggerError(PlaybackException.UNSUPPORTED_TYPE)
+                    null
+                }
             }
         }
+        return null
     }
 
     private fun prepare(contentType: Int? = null) {
         coroutineScope.launch {
-            val playData = getPlayableData(currentChannelLine)
+            val playData = getPlayableData()
             if (playData == null)
                 return@launch
             val mediaSource = getMediaSource(playData, contentType)
@@ -591,6 +604,7 @@ class Media3VideoPlayer(
             // TODO 帧率、比特率目前是从tag中获取，有的返回空，后续需要实时计算
             bitrate = bitrate,
             mimeType = sampleMimeType,
+            language = language,
         )
     }
 
@@ -679,11 +693,11 @@ class Media3VideoPlayer(
     }
 
     override fun prepare(line: ChannelLine) {
+        super.prepare(line)
         if (Configs.videoPlayerStopPreviousMediaItem)
             videoPlayer.stop()
 
         contentTypeAttempts.clear()
-        currentChannelLine = line
         prepare(null)
     }
 
@@ -793,5 +807,11 @@ class Media3VideoPlayer(
     override fun setVideoTextureView(textureView: TextureView) {
         this.textureView = textureView
         videoPlayer.setVideoTextureView(textureView)
+    }
+
+    override fun setSubtitleSurfaceView(surfaceView: SurfaceView) {
+    }
+
+    override fun setSubtitleTextureView(textureView: TextureView) {
     }
 }

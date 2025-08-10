@@ -150,7 +150,8 @@ fun QuickOpBtnList(
                     onSelect = {
                         settingsViewModel.videoPlayerCore = when (settingsViewModel.videoPlayerCore) {
                             Configs.VideoPlayerCore.MEDIA3 -> Configs.VideoPlayerCore.IJK
-                            Configs.VideoPlayerCore.IJK -> Configs.VideoPlayerCore.MEDIA3
+                            Configs.VideoPlayerCore.IJK -> Configs.VideoPlayerCore.VLC
+                            Configs.VideoPlayerCore.VLC -> Configs.VideoPlayerCore.MEDIA3
                         }
                     },
                 )

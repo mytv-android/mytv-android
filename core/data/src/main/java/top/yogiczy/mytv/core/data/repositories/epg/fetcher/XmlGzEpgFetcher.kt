@@ -9,8 +9,9 @@ import java.util.zip.GZIPInputStream
  * 节目单xml.gz数据获取
  */
 class XmlGzEpgFetcher : EpgFetcher {
-    override fun isSupport(url: String): Boolean {
-        return url.endsWith(".gz")
+    override fun isSupport(url: String, contentType: String?): Boolean {
+        if (contentType == null) return url.split("?").first().endsWith(".gz")
+        return contentType.contains("gz", ignoreCase = true)
     }
 
     override suspend fun fetch(body: ResponseBody) = withContext(Dispatchers.IO) {

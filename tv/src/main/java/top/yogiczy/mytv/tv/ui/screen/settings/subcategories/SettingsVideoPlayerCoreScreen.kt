@@ -56,6 +56,7 @@ fun SettingsVideoPlayerCoreScreen(
                             when (core) {
                                 Configs.VideoPlayerCore.MEDIA3 -> stringResource(R.string.ui_video_player_core_media3_desc)
                                 Configs.VideoPlayerCore.IJK -> stringResource(R.string.ui_video_player_core_ijk_desc)
+                                Configs.VideoPlayerCore.VLC -> stringResource(R.string.ui_video_player_core_vlc_desc)
                             }
                         )
                     },

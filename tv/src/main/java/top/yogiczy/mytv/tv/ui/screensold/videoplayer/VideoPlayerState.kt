@@ -20,6 +20,7 @@ import top.yogiczy.mytv.core.data.entities.channel.ChannelLine
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.IjkVideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.Media3VideoPlayer
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VLCVideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VideoPlayer
 import top.yogiczy.mytv.tv.ui.utils.Configs
 
@@ -95,12 +96,20 @@ class VideoPlayerState(
         instance.selectSubtitleTrack(track)
     }
 
-    fun setVideoSurfaceView(surfaceView: SurfaceView) {
+    fun setVideoView(surfaceView: SurfaceView) {
         instance.setVideoSurfaceView(surfaceView)
     }
 
-    fun setVideoTextureView(textureView: TextureView) {
+    fun setVideoView(textureView: TextureView) {
         instance.setVideoTextureView(textureView)
+    }
+
+    fun setSubtitleView(surfaceView: SurfaceView) {
+        instance.setSubtitleSurfaceView(surfaceView)
+    }
+
+    fun setSubtitleView(textureView: TextureView) {
+        instance.setSubtitleTextureView(textureView)
     }
 
     private val onReadyListeners = mutableListOf<() -> Unit>()
@@ -175,6 +184,7 @@ fun rememberVideoPlayerState(
         val player = when (videoPlayerCore) {
             Configs.VideoPlayerCore.MEDIA3 -> Media3VideoPlayer(context, coroutineScope)
             Configs.VideoPlayerCore.IJK -> IjkVideoPlayer(context, coroutineScope)
+            Configs.VideoPlayerCore.VLC -> VLCVideoPlayer(context, coroutineScope)
         }
 
         VideoPlayerState(player, defaultDisplayModeProvider)

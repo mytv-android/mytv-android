@@ -42,6 +42,7 @@ fun VideoPlayerMetadata(
                     Text("视频", style = MaterialTheme.typography.titleMedium)
                     Column(modifier = Modifier.padding(start = 10.dp)) {
                         nnVideo.width?.let { nnWidth -> Text("分辨率: ${nnWidth}x${nnVideo.height}") }
+                        nnVideo.language?.let { nnLanguage -> Text("语言: $nnLanguage") }
                         nnVideo.color?.let { nnColor -> Text("颜色空间: $nnColor") }
                         nnVideo.frameRate?.let { nnFrameRate -> Text("帧率: $nnFrameRate") }
                         nnVideo.bitrate?.let { nnBitrate -> Text("码率: ${nnBitrate.humanizeBitrate()}") }
@@ -56,6 +57,7 @@ fun VideoPlayerMetadata(
                     Text("音频", style = MaterialTheme.typography.titleMedium)
                     Column(modifier = Modifier.padding(start = 10.dp)) {
                         nnAudio.channels?.let { nnChannels -> Text("声道数: $nnChannels") }
+                        nnAudio.language?.let { nnLanguage -> Text("语言: $nnLanguage") }
                         nnAudio.sampleRate?.let { nnSampleRate -> Text("采样率: $nnSampleRate Hz") }
                         nnAudio.bitrate?.let { nnBitrate -> Text("比特率: ${nnBitrate.humanizeBitrate()}") }
                         nnAudio.mimeType?.let { nnMimeType -> Text("编码: $nnMimeType") }

@@ -8,7 +8,7 @@ import java.io.InputStream
  * 缺省节目单数据获取
  */
 class DefaultEpgFetcher : EpgFetcher {
-    override fun isSupport(url: String): Boolean {
+    override fun isSupport(url: String, contentType: String?): Boolean {
         return true
     }
 

@@ -172,7 +172,7 @@ class MainViewModel : ViewModel() {
                         group.copy(channelList = ChannelList(group.channelList.map { channel ->
                             channel.copy(
                                 lineList = ChannelLineList(
-                                    channel.lineList + ChannelUtil.getHybridWebViewLines(channel.epgName)
+                                    channel.lineList + ChannelUtil.getHybridWebViewLines(channel.standardName)
                                 )
                             )
                         }))
@@ -184,7 +184,7 @@ class MainViewModel : ViewModel() {
                         group.copy(channelList = ChannelList(group.channelList.map { channel ->
                             channel.copy(
                                 lineList = ChannelLineList(
-                                    ChannelUtil.getHybridWebViewLines(channel.epgName) + channel.lineList
+                                    ChannelUtil.getHybridWebViewLines(channel.standardName) + channel.lineList
                                 )
                             )
                         }))
@@ -259,7 +259,7 @@ class MainViewModel : ViewModel() {
                 channelGroupList = ChannelGroupList(channelGroupList.map { group ->
                     group.copy(channelList = ChannelList(group.channelList.map { channel ->
                         channel.copy(
-                            logo = epgList.match(channel)?.logo ?: channel.logo
+                            logo = epgList.match(channel, Configs.epgSourceFollowIptv)?.logo ?: channel.logo
                         )
                     }))
                 }),

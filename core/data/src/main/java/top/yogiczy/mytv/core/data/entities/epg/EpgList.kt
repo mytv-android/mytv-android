@@ -31,16 +31,20 @@ data class EpgList(
             return match(channel)?.recentProgramme()
         }
 
-        fun EpgList.match(channel: Channel): Epg? {
+        fun EpgList.match(channel: Channel, epgSourceFollowIptv: Boolean = false): Epg? {
             if (isEmpty()) return null
-
-            return matchCache.getOrPut(channel.epgName) {
+            val epgName = if(epgSourceFollowIptv) {
+                channel.epgName
+            } else {
+                channel.standardName
+            }
+            return matchCache.getOrPut(epgName) {
                 val t = measureTimedValue {
                     firstOrNull { epg ->
-                        epg.channelList.any { it.equals(channel.epgName, ignoreCase = true) }
+                        epg.channelList.any { it.equals(epgName, ignoreCase = true) }
                     } ?: Epg()
                 }
-                log.v("match(${matchCache.size()}): ${channel.epgName}", null, t.duration)
+                log.v("match(${matchCache.size()}): ${epgName}", null, t.duration)
 
                 t.value
             }

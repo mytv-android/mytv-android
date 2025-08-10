@@ -374,4 +374,5 @@
     <string name="ui_channel_view_webview_player">WebView</string>
     <string name="ui_webview_load_timeout">WebView 加载超时</string>
     <string name="ui_webview_load_timeout_desc">WebView加载超时时间（秒）</string>
+    <string name="ui_video_player_core_vlc_desc">VLC播放器，支持更多的字幕格式</string>
 </resources>

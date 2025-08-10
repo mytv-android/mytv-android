@@ -33,6 +33,7 @@ abstract class VideoPlayer(
     private val coroutineScope: CoroutineScope,
 ) {
     protected var metadata = Metadata()
+    protected var line: ChannelLine? = null
     private val logger = Logger.create("VideoPlayer")
 
     protected val onCuesListeners = mutableListOf<(ImmutableList<Cue>) -> Unit>()
@@ -53,94 +54,97 @@ abstract class VideoPlayer(
         clearAllListeners()
     }
     
-    suspend fun getPlayableData(line: ChannelLine): ExtractedPlayData? {
-        var uri = line.playableUrl
-        var headers = emptyMap<String, String>()
-        if (uri.contains("@")) {
-            val userInfo = uri.substringAfter("://").substringBefore("@")
-            if (userInfo.contains(":")) {
-                val credentials = userInfo.split(":")
-                val auth = android.util.Base64.encodeToString(
-                    "${credentials[0]}:${credentials[1]}".toByteArray(),
-                    android.util.Base64.NO_WRAP
-                )
-                headers = headers + mapOf("Authorization" to "Basic $auth")
-            }
-        }
-        if (line.hybridType == ChannelLine.HybridType.JavaScript) {
-            var sdata = ""
-            uri.split("?").let { parts ->
-                if (parts.size > 1) {
-                    uri = parts[0]
-                    sdata = parts[1]
+    suspend fun getPlayableData(): ExtractedPlayData? {
+        line?.let { line ->
+            var uri = line.playableUrl
+            var headers = emptyMap<String, String>()
+            if (uri.contains("@")) {
+                val userInfo = uri.substringAfter("://").substringBefore("@")
+                if (userInfo.contains(":")) {
+                    val credentials = userInfo.split(":")
+                    val auth = android.util.Base64.encodeToString(
+                        "${credentials[0]}:${credentials[1]}".toByteArray(),
+                        android.util.Base64.NO_WRAP
+                    )
+                    headers = headers + mapOf("Authorization" to "Basic $auth")
                 }
             }
-            // 解析JavaScript链接
-            val jsCode = try {
-                withContext(Dispatchers.IO) {
-                    uri.request { response, _ ->
-                        response.body?.string() ?: ""
+            if (line.hybridType == ChannelLine.HybridType.JavaScript) {
+                var sdata = ""
+                uri.split("?").let { parts ->
+                    if (parts.size > 1) {
+                        uri = parts[0]
+                        sdata = parts[1]
                     }
                 }
-            }catch (e: Exception) {
-                triggerError(PlaybackException("Failed to fetch JavaScript code: ${e.message}", 10086))
-                logger.e("Failed to fetch JavaScript code: ${e.message}", e)
-                return null
-            }
-            if (jsCode.isBlank()) {
-                triggerError(PlaybackException("JavaScript code is empty", 10087))
-                logger.e("JavaScript code is empty")
-                return null
-            }
-            try {
-                val (newUri, newHeaders) = withContext(Dispatchers.IO) {
-                    val jsonStr = JSEngine().executeJSString(jsCode, sdata).trim()
-                    val json = Globals.json.parseToJsonElement(jsonStr).jsonObject
-                    val error = json.get("error")?.jsonPrimitive?.content ?: null
-                    if (error != null) {
-                        throw Exception("$error")
+                // 解析JavaScript链接
+                val jsCode = try {
+                    withContext(Dispatchers.IO) {
+                        uri.request { response, _ ->
+                            response.body?.string() ?: ""
+                        }
                     }
-                    val url = json.getValue("url").jsonPrimitive.content
-                    val headersStr = json["headers"]?.jsonPrimitive?.content
-                    val headersMap = if (!headersStr.isNullOrBlank()) {
-                        headersStr.split("\n")
-                            .mapNotNull {
-                                val idx = it.indexOf("=")
-                                if (idx > 0) it.substring(0, idx) to it.substring(idx + 1) else null
-                            }
-                            .toMap()
-                    } else {
-                        headers
-                    }
-                    url to headersMap
+                }catch (e: Exception) {
+                    triggerError(PlaybackException("Failed to fetch JavaScript code: ${e.message}", 10086))
+                    logger.e("Failed to fetch JavaScript code: ${e.message}", e)
+                    return null
                 }
-                uri = newUri
-                headers = headers + newHeaders
-            } catch (e: Exception) { 
-                triggerError(PlaybackException("JavaScript execution failed: ${e.message}", 10088))
-                logger.e("JavaScript execution failed: ${e.message}", e)
-                return null
-            }
-        }
-        if(Configs.videoPlayerExtractHeaderFromLink){
-            val regex = Regex("""([^=]+)=(?:"([^"]*)"|([^|]*))""")
-            val groups = uri.split("|")
-            var flag_firstvaildgroup = false
-            if (groups.size > 1 && regex.find(groups[1]) != null) {
-                uri = groups[0]
-                headers = headers + groups.drop(1).mapNotNull {
-                    val match = regex.find(it)
-                    if (match != null) {
-                        val key = match.groupValues[1]
-                        val value = match.groupValues[2].ifEmpty { match.groupValues[3] }
-                        key to value
-                    } else {
-                        null
+                if (jsCode.isBlank()) {
+                    triggerError(PlaybackException("JavaScript code is empty", 10087))
+                    logger.e("JavaScript code is empty")
+                    return null
+                }
+                try {
+                    val (newUri, newHeaders) = withContext(Dispatchers.IO) {
+                        val jsonStr = JSEngine().executeJSString(jsCode, sdata).trim()
+                        val json = Globals.json.parseToJsonElement(jsonStr).jsonObject
+                        val error = json.get("error")?.jsonPrimitive?.content ?: null
+                        if (error != null) {
+                            throw Exception("$error")
+                        }
+                        val url = json.getValue("url").jsonPrimitive.content
+                        val headersStr = json["headers"]?.jsonPrimitive?.content
+                        val headersMap = if (!headersStr.isNullOrBlank()) {
+                            headersStr.split("\n")
+                                .mapNotNull {
+                                    val idx = it.indexOf("=")
+                                    if (idx > 0) it.substring(0, idx) to it.substring(idx + 1) else null
+                                }
+                                .toMap()
+                        } else {
+                            headers
+                        }
+                        url to headersMap
                     }
-                }.toMap()
+                    uri = newUri
+                    headers = headers + newHeaders
+                } catch (e: Exception) { 
+                    triggerError(PlaybackException("JavaScript execution failed: ${e.message}", 10088))
+                    logger.e("JavaScript execution failed: ${e.message}", e)
+                    return null
+                }
             }
+            if(Configs.videoPlayerExtractHeaderFromLink){
+                val regex = Regex("""([^=]+)=(?:"([^"]*)"|([^|]*))""")
+                val groups = uri.split("|")
+                var flag_firstvaildgroup = false
+                if (groups.size > 1 && regex.find(groups[1]) != null) {
+                    uri = groups[0]
+                    headers = headers + groups.drop(1).mapNotNull {
+                        val match = regex.find(it)
+                        if (match != null) {
+                            val key = match.groupValues[1]
+                            val value = match.groupValues[2].ifEmpty { match.groupValues[3] }
+                            key to value
+                        } else {
+                            null
+                        }
+                    }.toMap()
+                }
+            }
+            return ExtractedPlayData(url = uri, headers = headers)
         }
-        return ExtractedPlayData(url = uri, headers = headers)
+        return null
     }
 
     fun getAvailableMemory(context: Context): Int {
@@ -150,7 +154,9 @@ abstract class VideoPlayer(
         return (memoryInfo.availMem * 0.1f).toInt() // 返回可用内存的10%
     }
 
-    abstract fun prepare(line: ChannelLine)
+    open fun prepare(line: ChannelLine){
+        this.line = line
+    }
 
     abstract fun play()
 
@@ -177,6 +183,10 @@ abstract class VideoPlayer(
     abstract fun setVideoSurfaceView(surfaceView: SurfaceView)
 
     abstract fun setVideoTextureView(textureView: TextureView)
+
+    abstract fun setSubtitleSurfaceView(surfaceView: SurfaceView)
+
+    abstract fun setSubtitleTextureView(textureView: TextureView)
 
     abstract fun setSurfaceFrameRate(frameRate: Float)
 
@@ -339,11 +349,12 @@ abstract class VideoPlayer(
             val bitrate: Int? = null,
             val mimeType: String? = null,
             val decoder: String? = null,
+            val language: String? = null
         ) {
             override fun equals(other: Any?): Boolean {
                 if (other !is Video) return false
 
-                return width == other.width && height == other.height && frameRate == other.frameRate && bitrate == other.bitrate && mimeType == other.mimeType
+                return width == other.width && height == other.height && frameRate == other.frameRate && bitrate == other.bitrate && mimeType == other.mimeType && language == other.language
             }
 
             override fun hashCode(): Int {
@@ -359,7 +370,8 @@ abstract class VideoPlayer(
                 get() = listOfNotNull(
                     "${width.toString()}x${height.toString()}",
                     frameRate?.takeIf { it > 0 }?.let { "${it.roundToInt()}fps" },
-                    bitrate?.takeIf { nnBitrate -> nnBitrate > 0 }?.humanizeBitrate()
+                    bitrate?.takeIf { nnBitrate -> nnBitrate > 0 }?.humanizeBitrate(),
+                    language?.humanizeLanguage(),
                 )
                     .joinToString(", ")
         }

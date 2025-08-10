@@ -357,4 +357,22 @@
     <string name="ui_epg_item_tomorrow">Tom.</string>
     <string name="ui_epg_item_day_after_tomorrow">Overmorrow</string>
     <string name="ui_x5_core_preload_not_supported">X5 Core not available, initializing. Switched to system core.</string>
+    <string name="ui_player_view_hls_allow_chunkless_preparation">HLS Allow Chunkless Preparation</string>
+    <string name="ui_player_view_hls_allow_chunkless_preparation_desc">Allow Media3 to enable chunkless preparation when playing HLS videos to reduce buffering time. Enabling this option may result in the inability to detect embedded subtitles.</string>
+    <string name="ui_video_player_track_closed">Closed</string>
+    <string name="ui_settings_language">Language</string>
+    <string name="ui_settings_language_desc">Select the application interface language</string>
+    <string name="ui_settings_language_selected_tip">Please restart the application to take effect</string>
+    <string name="iptv_channel_recent_enable">Enable Recently Watched</string>
+    <string name="iptv_channel_recent_enable_desc">Whether to display the list of recently watched channels</string>
+    <string name="ui_replace_system_webview">Replace System WebView</string>
+    <string name="ui_replace_system_webview_desc">Use the application with package name com.google.android.webview to replace the System WebView kernel (requires restart)</string>
+    <string name="ui_player_view_fit_frame_rate">Fit Video Content Frame Rate</string>
+    <string name="ui_player_view_fit_frame_rate_desc">After enabling, the player will attempt to adapt to the frame rate of the video content\nRequires enabling system settings and rendering mode to SurfaceView, and system version greater than 11\nDuring the switching period, you may observe screen flickering, and some video sources may not be applicable or may have issues</string>
+    <string name="ui_error_clipboard_service_unavailable">Clipboard service unavailable</string>
+    <string name="ui_dashboard_module_list_title">Navigation</string>
+    <string name="ui_channel_view_webview_player">WebView</string>
+    <string name="ui_webview_load_timeout">WebView Load Timeout</string>
+    <string name="ui_webview_load_timeout_desc">WebView loading timeout (seconds)</string>
+    <string name="ui_video_player_core_vlc_desc">VLC Player, supports more subtitle formats</string>
 </resources>

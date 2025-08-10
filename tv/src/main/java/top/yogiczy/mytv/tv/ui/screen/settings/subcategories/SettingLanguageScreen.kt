@@ -40,10 +40,12 @@ fun SettingsLanguageScreen(
     val languageList = listOf(
         "🇨🇳 中文",
         "🇬🇧 English",
+        "🕌 عربي",
     )
     val languageMap = mapOf(
         "🇨🇳 中文" to "zh-Hans",
         "🇬🇧 English" to "en",
+        "🕌 عربي" to "ar",
     )
     val context = LocalContext.current
     val childPadding = rememberChildPadding()

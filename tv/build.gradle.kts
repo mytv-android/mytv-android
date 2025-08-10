@@ -158,7 +158,7 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.androidasync)
     implementation(libs.quickjs.kt)
-
+    implementation(libs.libvlc)
     implementation(libs.tinypinyin)
 
     implementation(project(":core:data"))

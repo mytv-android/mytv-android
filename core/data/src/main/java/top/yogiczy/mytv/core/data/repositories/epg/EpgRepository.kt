@@ -81,8 +81,20 @@ private class EpgXmlRepository(private val source: EpgSource) :
             try {
                 val t = measureTimedValue {
                     source.url.request { response, request ->
-                        val fetcher =
-                            EpgFetcher.instances.first { it.isSupport(request.url.toString()) }
+                        val contentEncoding = response.header("content-encoding")
+                        val contentType = response.body?.contentType()?.toString()
+                        val contentDisposition = response.header("content-disposition")
+                        
+                        val detectedContentType = if(contentEncoding?.contains("gz", true) !=  true || contentEncoding?.contains("xml", true) !=  true)
+                            contentEncoding
+                        else if (contentType?.contains("gz", true) !=  true || contentType?.contains("xml", true) !=  true)
+                            contentType
+                        else if (contentDisposition?.contains("gz", true) !=  true || contentDisposition?.contains("xml", true) !=  true)
+                            contentDisposition
+                        else null
+                        val fetcher = EpgFetcher.instances.first {
+                            it.isSupport(request.url.toString(), detectedContentType)
+                        }
                         fetcher.fetch(response.body!!)
                     }
                 }

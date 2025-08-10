@@ -105,7 +105,7 @@ object Constants {
     /**
      * 播放器 userAgent
      */
-    const val VIDEO_PLAYER_USER_AGENT = "okhttp"
+    const val VIDEO_PLAYER_USER_AGENT = "Mytv.Android"
 
     /**
      * 播放器加载超时

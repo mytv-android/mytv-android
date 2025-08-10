@@ -47,9 +47,11 @@ class IjkVideoPlayer(
                 "timeout",
                 Configs.videoPlayerLoadTimeout
             )
+            setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "enable-accurate-seek", 1)
             setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "analyzemaxduration", 500L)
             setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "analyzeduration", 100L)
             setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "probesize", 1024 * 100)
+            setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "seek2any", 1)
             setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "fflags", "nobuffer")
         }
     }
@@ -99,10 +101,11 @@ class IjkVideoPlayer(
     }
 
     override fun prepare(line: ChannelLine) {
+        super.prepare(line)
         if (Configs.videoPlayerStopPreviousMediaItem)
             player.stop()
         coroutineScope.launch {
-            val playData = getPlayableData(line)
+            val playData = getPlayableData()
             if (playData == null)
             {
                 triggerError(PlaybackException("No playable data found for line: ${line.name}", 10087))
@@ -214,6 +217,12 @@ class IjkVideoPlayer(
         cacheSurfaceTexture = null
     }
 
+    override fun setSubtitleSurfaceView(surfaceView: SurfaceView) {
+    }
+
+    override fun setSubtitleTextureView(textureView: TextureView) {
+    }
+
     override fun setSurfaceFrameRate(frameRate: Float) {
         try{
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
@@ -312,6 +321,7 @@ class IjkVideoPlayer(
             bitrate = mBitrate?.toInt(),
             mimeType = mCodecName,
             isSelected = false,
+            language = mLanguage,
         )
     }
 
@@ -401,6 +411,7 @@ class IjkVideoPlayer(
             sampleRate = mSampleRate,
             bitrate = mBitrate?.toInt(),
             mimeType = mCodecName,
+            language = mLanguage,
         )
     }
 
@@ -442,6 +453,8 @@ class IjkVideoPlayer(
         updateVideoInfo(player)
         updateAudioInfo(player)
         updateSubtitleInfo(player)
+        triggerDuration(player.duration)
+        triggerCurrentPosition(player.currentPosition)
     }
 
     private fun updateVideoInfo(player: IMediaPlayer) {
