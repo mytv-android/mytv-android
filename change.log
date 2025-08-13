@@ -1,4 +1,5 @@
 # 自上一测试版以来更新的功能
+- 更新界面
 - 添加VLC播放器
 - 默认UA由okhttp变更为Mytv.Android
 - 优化EPG格式检测方式

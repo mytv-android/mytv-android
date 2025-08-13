@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.tv.material3.Icon
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.Text
 import top.yogiczy.mytv.core.data.utils.Logger
@@ -35,7 +36,7 @@ fun SettingsLogScreen(
                     index == 0,
                     Modifier.focusRequester(firstItemFocusRequester)
                 ),
-                leadingContent = { Text(log.level.toString()[0].toString()) },
+                leadingContent = { Icon(log.getLogIcon(), contentDescription = log.level.toString()) },
                 headlineContent = { Text(log.tag) },
                 supportingContent = { Text("${log.message} ${log.cause ?: ""}") },
                 trailingContent = { Text(timeFormat.format(log.time)) },

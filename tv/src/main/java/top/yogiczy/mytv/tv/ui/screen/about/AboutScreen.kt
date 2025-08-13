@@ -86,9 +86,9 @@ fun AboutScreen(
                     Text(Constants.APP_REPO)
 
                     Icon(
-                    Icons.AutoMirrored.Default.OpenInNew,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
+                        Icons.AutoMirrored.Default.OpenInNew,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
                     )
                 }
                 },

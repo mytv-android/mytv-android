@@ -49,6 +49,11 @@ dependencies {
     implementation(libs.kotlinx.serialization)
     implementation(libs.quickjs.kt)
 
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.material.icons.extended)
+    implementation(libs.androidx.ui.graphics)
+    implementation(libs.androidx.material3)
+
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)

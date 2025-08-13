@@ -3,6 +3,12 @@ package top.yogiczy.mytv.core.data.utils
 import android.util.Log
 import kotlinx.serialization.Serializable
 import kotlin.time.Duration
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Warning
 
 /**
  * 日志工具类
@@ -78,7 +84,16 @@ class Logger private constructor(
         val message: String,
         val cause: String? = null,
         val time: Long = System.currentTimeMillis(),
-    )
+    ){
+        fun getLogIcon(): ImageVector {
+            return when (level) {
+                LevelType.DEBUG -> Icons.Filled.BugReport
+                LevelType.INFO -> Icons.Filled.Info
+                LevelType.WARN -> Icons.Filled.Warning
+                LevelType.ERROR -> Icons.Filled.Error
+            }
+        }
+    }
 }
 
 /**
