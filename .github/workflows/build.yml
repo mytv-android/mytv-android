@@ -69,7 +69,7 @@ jobs:
             SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
             SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
             VERSION_CODE: ${{ github.run_number }}
-      run: ./gradlew :tv:assembleRelease
+      run: ./gradlew :tv:assembleRelease --stacktrace --info
     
     - name: Build with Gradle (Dev)
       if: github.ref == 'refs/heads/dev'
@@ -77,7 +77,7 @@ jobs:
             SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
             SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
             VERSION_CODE: ${{ github.run_number }}
-      run: ./gradlew :tv:assembleDebug --warning-mode=all
+      run: ./gradlew :tv:assembleDebug --warning-mode=all  --stacktrace --info
 
     - name: Move Metadata (Dev)
       if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
