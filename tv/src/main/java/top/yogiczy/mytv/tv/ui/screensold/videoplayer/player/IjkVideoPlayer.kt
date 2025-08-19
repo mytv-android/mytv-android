@@ -80,9 +80,6 @@ class IjkVideoPlayer(
             // rtsp设置 https://ffmpeg.org/ffmpeg-protocols.html#rtsp
             val transport = if (Configs.videoPlayerRtspTransport == Configs.RtspTransport.TCP) "tcp" else "udp"
             setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "rtsp_transport", transport)
-            if (transport == "tcp") {
-                setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "rtsp_flags", "prefer_tcp")
-            }
             // setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "buffer_size", 1316 * 512)
             setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "max-buffer-size", getAvailableMemory(context).toLong())
             setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "infbuf", 1)  // 无限读
