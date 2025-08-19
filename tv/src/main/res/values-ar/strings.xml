@@ -235,6 +235,7 @@
     <string name="ui_player_view_buffer_time">تخزين التشغيل</string>
     <string name="ui_player_view_buffer_time_desc">بالنسبة إلى Media3، الحد الأدنى لوقت تحميل التخزين قبل التشغيل (بالثواني)؛\nبالنسبة إلى Ijk، الحد الأدنى لإطارات تحميل التخزين قبل التشغيل (f)</string>
     <string name="ui_player_view_user_agent">وكيل المستخدم العام</string>
+    <string name="ui_player_view_rtsp_transport">طريقة تحويل RTSP</string>
     <string name="ui_player_view_custom_headers">رؤوس مخصصة</string>
     <string name="ui_multiview_action_operate_screen">تشغيل الشاشة</string>
     <string name="ui_multiview_action_add">إضافة</string>

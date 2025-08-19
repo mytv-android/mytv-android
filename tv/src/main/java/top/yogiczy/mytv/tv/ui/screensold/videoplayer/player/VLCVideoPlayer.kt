@@ -291,7 +291,9 @@ class VLCVideoPlayer(
             }
             // 设置其他选项
             if (uri.toString().startsWith("rtsp://") || uri.toString().startsWith("rtp://")) {
-                media.addOption(":rtsp-tcp")
+                if (Configs.videoPlayerRtspTransport == Configs.RtspTransport.TCP) {
+                    media.addOption(":rtsp-tcp")
+                }
             }
             if (Configs.videoPlayerForceSoftDecode) {
                 media.setHWDecoderEnabled(false, false)

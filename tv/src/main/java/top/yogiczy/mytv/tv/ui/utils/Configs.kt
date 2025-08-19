@@ -233,6 +233,9 @@ object Configs {
         /** 播放器 渲染方式 */
         VIDEO_PLAYER_RENDER_MODE,
 
+        /** 播放器 RTSP 传输方式 */
+        VIDEO_PLAYER_RTSP_TRANSPORT,
+
         /** 播放器 自定义ua */
         VIDEO_PLAYER_USER_AGENT,
 
@@ -725,6 +728,13 @@ object Configs {
         )
         set(value) = SP.putInt(KEY.VIDEO_PLAYER_RENDER_MODE.name, value.value)
 
+    /** 播放器 RTSP 传输方式 */
+    var videoPlayerRtspTransport: RtspTransport
+        get() = RtspTransport.fromValue(
+            SP.getInt(KEY.VIDEO_PLAYER_RTSP_TRANSPORT.name, RtspTransport.TCP.value)
+        )
+        set(value) = SP.putInt(KEY.VIDEO_PLAYER_RTSP_TRANSPORT.name, value.value)
+
     /** 播放器 HLS 允许无块准备 */
     var videoPlayerHlsAllowChunklessPreparation: Boolean
         get() = SP.getBoolean(KEY.VIDEO_PLAYER_HLS_ALLOW_CHUNKLESS_PREPARATION.name, false)
@@ -969,6 +979,20 @@ object Configs {
         }
     }
 
+    enum class RtspTransport(val value: Int, val label: String) {
+        /** TCP */
+        TCP(0, "TCP"),
+
+        /** UDP */
+        UDP(1, "UDP");
+
+        companion object {
+            fun fromValue(value: Int): RtspTransport {
+                return entries.firstOrNull { it.value == value } ?: TCP
+            }
+        }
+    }
+
     fun toPartial(): Partial {
         return Partial(
             appBootLaunch = appBootLaunch,
@@ -1034,6 +1058,7 @@ object Configs {
             webViewCore = webViewCore,
             replaceSystemWebView = replaceSystemWebView,
             videoPlayerRenderMode = videoPlayerRenderMode,
+            videoPlayerRtspTransport = videoPlayerRtspTransport,
             videoPlayerUserAgent = videoPlayerUserAgent,
             videoPlayerHeaders = videoPlayerHeaders,
             videoPlayerLoadTimeout = videoPlayerLoadTimeout,
@@ -1133,6 +1158,7 @@ object Configs {
         configs.webViewCore?.let { webViewCore = it }
         configs.replaceSystemWebView?.let { replaceSystemWebView = it }
         configs.videoPlayerRenderMode?.let { videoPlayerRenderMode = it }
+        configs.videoPlayerRtspTransport?.let { videoPlayerRtspTransport = it }
         configs.videoPlayerUserAgent?.let { videoPlayerUserAgent = it }
         configs.videoPlayerHeaders?.let { videoPlayerHeaders = it }
         configs.videoPlayerLoadTimeout?.let { videoPlayerLoadTimeout = it }
@@ -1230,6 +1256,7 @@ object Configs {
         val webViewCore: WebViewCore? = null,
         val replaceSystemWebView: Boolean? = null,
         val videoPlayerRenderMode: VideoPlayerRenderMode? = null,
+        val videoPlayerRtspTransport: RtspTransport? = null,
         val videoPlayerUserAgent: String? = null,
         val videoPlayerHeaders: String? = null,
         val videoPlayerLoadTimeout: Long? = null,
