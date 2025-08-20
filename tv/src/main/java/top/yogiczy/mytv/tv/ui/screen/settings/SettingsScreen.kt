@@ -46,7 +46,7 @@ import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsIptvHybridMo
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsUiControlSettingScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsIptvSourceCacheTimeScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsIptvSourceScreen
-import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsLanguageScreen  
+import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsLanguageScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsNetworkRetryCountScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsUiDensityScaleRatioScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsUiFontScaleRatioScreen
@@ -60,6 +60,7 @@ import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerD
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerLoadTimeoutScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerBufferTimeScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerRenderModeScreen
+import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerRtspTransportScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsWebViewPlayerLoadTimeoutScreen
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.navigateSingleTop
@@ -189,6 +190,9 @@ fun SettingsScreen(
                         },
                         toVideoPlayerRenderModeScreen = {
                             navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_RENDER_MODE.name)
+                        },
+                        toVideoPlayerRtspTransportScreen = {
+                            navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_RTSP_TRANSPORT.name)
                         },
                         toVideoPlayerDisplayModeScreen = {
                             navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_DISPLAY_MODE.name)
@@ -508,6 +512,17 @@ fun SettingsScreen(
                         renderModeProvider = { settingsViewModel.videoPlayerRenderMode },
                         onRenderModeChanged = {
                             settingsViewModel.videoPlayerRenderMode = it
+                            navController.navigateUp()
+                        },
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
+
+                composable(SettingsSubCategories.VIDEO_PLAYER_RTSP_TRANSPORT.name) {
+                    SettingsVideoPlayerRtspTransportScreen(
+                        transportProvider = { settingsViewModel.videoPlayerRtspTransport },
+                        onTransportChanged = {
+                            settingsViewModel.videoPlayerRtspTransport = it
                             navController.navigateUp()
                         },
                         onBackPressed = { navController.navigateUp() },

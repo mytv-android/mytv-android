@@ -25,6 +25,7 @@ fun SettingsVideoPlayerScreen(
     settingsViewModel: SettingsViewModel = settingsVM,
     toVideoPlayerCoreScreen: () -> Unit = {},
     toVideoPlayerRenderModeScreen: () -> Unit = {},
+    toVideoPlayerRtspTransportScreen: () -> Unit = {},
     toVideoPlayerDisplayModeScreen: () -> Unit = {},
     toVideoPlayerLoadTimeoutScreen: () -> Unit = {},
     toVideoPlayerBufferTimeScreen: () -> Unit = {},
@@ -175,6 +176,15 @@ fun SettingsVideoPlayerScreen(
                 supportingContent = stringResource(R.string.ui_player_view_buffer_time_desc),
                 trailingContent = settingsViewModel.videoPlayerBufferTime.humanizeBufferNum(),
                 onSelect = toVideoPlayerBufferTimeScreen,
+                link = true,
+            )
+        }
+
+        item {
+            SettingsListItem(
+                headlineContent = stringResource(R.string.ui_player_view_rtsp_transport),
+                trailingContent = settingsViewModel.videoPlayerRtspTransport.label,
+                onSelect = toVideoPlayerRtspTransportScreen,
                 link = true,
             )
         }

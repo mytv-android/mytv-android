@@ -355,7 +355,9 @@ class Media3VideoPlayer(
                 }
 
                 C.CONTENT_TYPE_RTSP -> {
-                    RtspMediaSource.Factory().createMediaSource(mediaItem)
+                    val factory = RtspMediaSource.Factory()
+                        .setForceUseRtpTcp(Configs.videoPlayerRtspTransport == Configs.RtspTransport.TCP)
+                    factory.createMediaSource(mediaItem)
                 }
 
                 C.CONTENT_TYPE_OTHER -> {
