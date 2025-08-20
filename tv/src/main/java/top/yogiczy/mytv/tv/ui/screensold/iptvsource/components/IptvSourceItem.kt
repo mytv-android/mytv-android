@@ -49,7 +49,7 @@ import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.ch
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
 import top.yogiczy.mytv.core.data.repositories.iptv.IptvRepository
 import top.yogiczy.mytv.core.data.utils.Constants
-import top.yogiczy.mytv.tv.ui.material.CircularProgressIndicator
+import top.yogiczy.mytv.tv.ui.material.ProgressIndicator
 import top.yogiczy.mytv.tv.ui.material.Drawer
 import top.yogiczy.mytv.tv.ui.material.DrawerPosition
 import top.yogiczy.mytv.tv.ui.material.LocalPopupManager
@@ -127,12 +127,16 @@ fun IptvSourceItem(
         },
         trailingContent = {
             when (iptvSourceDetail) {
-                is IptvSourceDetail.Loading -> CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
-                    strokeWidth = 3.dp,
-                    color = LocalContentColor.current,
-                    trackColor = MaterialTheme.colorScheme.surface.copy(0.1f),
-                )
+                is IptvSourceDetail.Loading -> ProgressIndicator(
+                        modifier = Modifier.size(24.dp),
+                        color = LocalContentColor.current,
+                    )
+                // CircularProgressIndicator(
+                //     modifier = Modifier.size(20.dp),
+                //     strokeWidth = 3.dp,
+                //     color = LocalContentColor.current,
+                //     trackColor = MaterialTheme.colorScheme.surface.copy(0.1f),
+                // )
 
                 is IptvSourceDetail.Error -> Icon(
                     Icons.Default.Error,

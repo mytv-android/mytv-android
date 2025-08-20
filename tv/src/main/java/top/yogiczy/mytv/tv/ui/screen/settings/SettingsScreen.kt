@@ -61,6 +61,7 @@ import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerL
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerBufferTimeScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerRenderModeScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsWebViewPlayerLoadTimeoutScreen
+import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.navigateSingleTop
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.platform.LocalContext
@@ -285,6 +286,9 @@ fun SettingsScreen(
                                 IptvRepository(it).clearCache()
                                 Snackbar.show("${context.getString(R.string.ui_cache_cleared)}")
                             }
+                        },
+                        refresh = {
+                            settingsViewModel.iptvSourceList = Configs.iptvSourceList
                         },
                         onBackPressed = {
                             if (!navController.navigateUp()) onBackPressed()

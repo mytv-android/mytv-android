@@ -53,7 +53,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil.compose.SubcomposeAsyncImage
 import kotlinx.serialization.Serializable
-import top.yogiczy.mytv.tv.ui.material.CircularProgressIndicator
+import top.yogiczy.mytv.tv.ui.material.ProgressIndicator
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
@@ -193,12 +193,16 @@ fun AppScaffoldHeaderBtn(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (loading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
+                ProgressIndicator(
+                    modifier = Modifier.size(24.dp),
                     color = LocalContentColor.current,
-                    trackColor = MaterialTheme.colorScheme.surface.copy(0.1f),
-                    strokeWidth = 3.dp,
                 )
+                // CircularProgressIndicator(
+                //     modifier = Modifier.size(20.dp),
+                //     color = LocalContentColor.current,
+                //     trackColor = MaterialTheme.colorScheme.surface.copy(0.1f),
+                //     strokeWidth = 3.dp,
+                // )
             } else {
                 Icon(
                     imageVector,

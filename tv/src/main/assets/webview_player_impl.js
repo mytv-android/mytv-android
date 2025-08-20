@@ -50,7 +50,7 @@ function addVideoPlayerMask(video) {
     removeAllDivElements();
     video.style = 'width: 100%; height: 100%;object-fit: contain;'
     video.autoplay = true
-    document.body.style = 'width: 100vw; height: 100vh; margin: 0; min-width: 0; background: #000; padding: 0;'
+    document.body.style = 'width: 100vw; height: 100vh; margin: 0; min-width: 0; background: #000; padding: 0!important;'
     Android.changeVideoResolution(1920, 1080);
 }
 
