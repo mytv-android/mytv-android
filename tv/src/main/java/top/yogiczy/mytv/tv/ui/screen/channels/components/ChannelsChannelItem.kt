@@ -1,6 +1,7 @@
 package top.yogiczy.mytv.tv.ui.screen.channels.components
 
 import android.graphics.Bitmap
+import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
@@ -312,13 +313,15 @@ fun ChannelsChannelItemLogo(
 
     SubcomposeAsyncImage(
         modifier = modifier,
-        model = logo,
+        model = logo?.let { if (it.startsWith("file://")) Uri.parse(it) else it },
         contentDescription = null,
         loading = { placeholder() },
         error = {
             if (channel.logo != null) {
+                val fallbackLogo = channel.logo
+                val fallbackModel = fallbackLogo?.let { if (it.startsWith("file://")) Uri.parse(it) else it }
                 SubcomposeAsyncImage(
-                    model = channel.logo,
+                    model = fallbackModel,
                     contentDescription = null,
                     loading = { placeholder() },
                     error = { placeholder() },

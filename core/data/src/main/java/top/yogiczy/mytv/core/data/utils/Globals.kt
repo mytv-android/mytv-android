@@ -1,5 +1,6 @@
 package top.yogiczy.mytv.core.data.utils
 
+import android.content.Context
 import android.content.res.Resources
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -16,6 +17,8 @@ object Globals {
     lateinit var resources: Resources
 
     lateinit var deviceName: String
+
+    lateinit var context: Context
     var deviceId: String = "Unknown"
 
     val json = Json {

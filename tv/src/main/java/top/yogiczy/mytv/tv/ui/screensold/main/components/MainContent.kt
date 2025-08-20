@@ -314,6 +314,9 @@ fun MainContent(
                 settingsViewModel.iptvChannelLastPlay = Channel.EMPTY
                 onReload()
             },
+            refresh = {
+                settingsViewModel.iptvSourceList = Configs.iptvSourceList
+            },
             onClose = { mainContentState.isIptvSourceScreenVisible = false },
         )
     }

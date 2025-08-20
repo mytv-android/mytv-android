@@ -68,7 +68,7 @@ fun ChannelItemGroupList(
             override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
                 return if (initialVelocity.isFinite()) {
                     baseFlingBehavior.run { 
-                        this@performFling.performFling(initialVelocity * 0.1f) 
+                        this@performFling.performFling(initialVelocity * 0.5f) 
                     }
                 } else {
                     0f

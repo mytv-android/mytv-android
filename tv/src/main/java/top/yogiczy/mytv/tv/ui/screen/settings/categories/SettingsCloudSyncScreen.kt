@@ -26,7 +26,7 @@ import kotlinx.coroutines.launch
 import top.yogiczy.mytv.tv.sync.CloudSync
 import top.yogiczy.mytv.tv.sync.CloudSyncData
 import top.yogiczy.mytv.tv.sync.CloudSyncProvider
-import top.yogiczy.mytv.tv.ui.material.CircularProgressIndicator
+import top.yogiczy.mytv.tv.ui.material.ProgressIndicator
 import top.yogiczy.mytv.tv.ui.material.Snackbar
 import top.yogiczy.mytv.tv.ui.screen.components.AppScaffoldHeaderBtn
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
@@ -109,12 +109,16 @@ fun SettingsCloudSyncScreen(
                 supportingContent = stringResource(R.string.cloud_sync_data_long_press),
                 trailingContent = {
                     if (syncData == null) {
-                        return@SettingsListItem CircularProgressIndicator(
+                        return@SettingsListItem ProgressIndicator(
                             modifier = Modifier.size(22.dp),
                             color = LocalContentColor.current,
-                            trackColor = MaterialTheme.colorScheme.surface.copy(0.1f),
-                            strokeWidth = 3.dp,
                         )
+                        // CircularProgressIndicator(
+                        //     modifier = Modifier.size(22.dp),
+                        //     color = LocalContentColor.current,
+                        //     trackColor = MaterialTheme.colorScheme.surface.copy(0.1f),
+                        //     strokeWidth = 3.dp,
+                        // )
                     }
 
                     syncData?.let { nnSyncData ->

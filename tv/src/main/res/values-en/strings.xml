@@ -235,6 +235,7 @@
     <string name="ui_player_view_buffer_time">Playback Buffer</string>
     <string name="ui_player_view_buffer_time_desc">For Media3, minimum buffer load time before playback (seconds);\n For Ijk, minimum buffer load frames (f) before playback</string>
     <string name="ui_player_view_user_agent">Global UA</string>
+    <string name="ui_player_view_rtsp_transport">RTSP Transport</string>
     <string name="ui_player_view_custom_headers">Custom Headers</string>
     <!--
     <string name="ui_player_view_volume_normalization">Volume Normalization</string>

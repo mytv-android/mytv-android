@@ -235,6 +235,7 @@
     <string name="ui_player_view_buffer_time">播放缓冲</string>
     <string name="ui_player_view_buffer_time_desc">对于Media3，为播放前的最小缓存加载时间（秒）;\n对于Ijk，为播放前的最小缓存加载帧（f）</string>
     <string name="ui_player_view_user_agent">全局UA</string>
+    <string name="ui_player_view_rtsp_transport">RTSP 传输方式</string>
     <string name="ui_player_view_custom_headers">自定义headers</string>
     <!--
     <string name="ui_player_view_volume_normalization">音量平衡</string>
@@ -358,7 +359,7 @@
     <string name="ui_epg_item_day_after_tomorrow">后天</string>
     <string name="ui_x5_core_preload_not_supported">X5内核不可用，将进行初始化。已切换为系统内核</string>
     <string name="ui_player_view_hls_allow_chunkless_preparation">HLS 允许无块准备</string>
-    <string name="ui_player_view_hls_allow_chunkless_preparation_desc">允许Media3在播放 HLS 视频时启用无块准备以减少缓冲时间，启用此选项可能导致无法检测到嵌入的字幕</string>   
+    <string name="ui_player_view_hls_allow_chunkless_preparation_desc">允许Media3在播放 HLS 视频时启用无块准备以减少缓冲时间，启用此选项可能导致无法检测到嵌入的字幕</string>
     <string name="ui_video_player_track_closed">关闭</string>
     <string name="ui_settings_language">语言</string>
     <string name="ui_settings_language_desc">选择应用界面语言</string>

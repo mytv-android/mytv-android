@@ -14,7 +14,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Icon
 import androidx.tv.material3.LocalContentColor
-import top.yogiczy.mytv.tv.ui.material.CircularProgressIndicator
+import top.yogiczy.mytv.tv.ui.material.ProgressIndicator
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 
 @Composable
@@ -38,12 +38,16 @@ fun VideoPlayerControllerStateCtrl(
         },
     ) {
         if (isBuffering) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(20.dp),
-                strokeWidth = 3.dp,
+            ProgressIndicator(
+                modifier = Modifier.size(24.dp),
                 color = LocalContentColor.current,
-                trackColor = Color.Transparent,
             )
+            // CircularProgressIndicator(
+            //     modifier = Modifier.size(20.dp),
+            //     strokeWidth = 3.dp,
+            //     color = LocalContentColor.current,
+            //     trackColor = Color.Transparent,
+            // )
         } else {
             Icon(
                 imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,

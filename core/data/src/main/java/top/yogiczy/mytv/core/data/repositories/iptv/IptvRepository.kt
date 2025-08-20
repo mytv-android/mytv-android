@@ -6,7 +6,7 @@ import kotlinx.serialization.encodeToString
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
 import top.yogiczy.mytv.core.data.network.HttpException
-import top.yogiczy.mytv.core.data.network.request
+import top.yogiczy.mytv.core.data.network.requestMaybeAsset
 import top.yogiczy.mytv.core.data.repositories.FileCacheRepository
 import top.yogiczy.mytv.core.data.repositories.iptv.parser.IptvParser
 import top.yogiczy.mytv.core.data.repositories.iptv.parser.IptvParser.ChannelItem.Companion.toChannelGroupList
@@ -137,7 +137,7 @@ private class IptvRawRepository(private val source: IptvSource) : FileCacheRepos
             log.d("获取订阅源: $source")
 
             try {
-                url.request({ builder ->
+                url.requestMaybeAsset(Globals.context, { builder ->
                     source.httpUserAgent?.let { builder.addHeader("User-Agent", it) }
                     if (url.contains("@")) {
                         val userInfo = url.substringAfter("://").substringBefore("@")

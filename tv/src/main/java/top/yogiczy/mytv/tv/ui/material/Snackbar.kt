@@ -190,19 +190,25 @@ private fun SnackbarContentIcon(
     loading: Boolean = false,
 ) {
     if (showIcon) {
-        Box(
+        if (loading) {
+            ProgressIndicator(
+                modifier = modifier.size(24.dp),
+                color = iconColor,
+            )
+        
+            
+                // CircularProgressIndicator(
+                //     modifier = Modifier.size(16.dp),
+                //     color = iconColor,
+                //     trackColor = Color.Transparent,
+                //     strokeWidth = 2.dp,
+                // )
+        } else {
+            Box(
             modifier = modifier
                 .background(iconContainerColors, CircleShape)
                 .padding(8.dp),
-        ) {
-            if (loading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(16.dp),
-                    color = iconColor,
-                    trackColor = Color.Transparent,
-                    strokeWidth = 2.dp,
-                )
-            } else {
+            ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,

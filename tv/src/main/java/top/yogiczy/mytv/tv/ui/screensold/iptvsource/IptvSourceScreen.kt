@@ -43,6 +43,7 @@ fun IptvSourceScreen(
     currentIptvSourceProvider: () ->IptvSource = { IptvSource() },
     iptvSourceListProvider: () ->IptvSourceList = { IptvSourceList() },
     onIptvSourceChanged: (IptvSource) -> Unit = {},
+    refresh: () -> Unit = {},
     onClose: () -> Unit = {},
 ) {
     val screenAutoCloseState = rememberScreenAutoCloseState(onTimeout = onClose)
@@ -52,7 +53,7 @@ fun IptvSourceScreen(
 
     suspend fun refreshAll() {
         if (iptvSourceDetails.values.any { it == IptvSourceDetail.Loading }) return
-
+        refresh()
         iptvSourceDetails.clear()
         iptvSourceList.forEach { source ->
             iptvSourceDetails[source.hashCode()] = IptvSourceDetail.Loading

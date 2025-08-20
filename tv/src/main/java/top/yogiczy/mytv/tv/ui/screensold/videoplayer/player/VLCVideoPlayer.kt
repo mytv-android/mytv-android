@@ -53,6 +53,8 @@ class VLCVideoPlayer(
 
     override fun initialize() {
         super.initialize()
+        val textSize = Configs.uiVideoPlayerSubtitle.textSize
+        val style = Configs.uiVideoPlayerSubtitle.style
         val options = ArrayList<String>().apply {
             // add("--http-reconnect")
             add("--preparse-timeout=${Configs.videoPlayerLoadTimeout}") // 网络超时
@@ -65,18 +67,20 @@ class VLCVideoPlayer(
             add("soxr")
             // add("--http-user-agent=${}")
             // add("--http-referrer=${}")
-            add("--freetype-rel-fontsize=16") // 设置字体大小
-            add("--freetype-color=16777215") // 字体颜色
-            add("--freetype-opacity=255") // 字体透明度
-            add("--freetype-background-opacity=0") // 背景透明度
-            add("--freetype-shadow-color=0") // 阴影颜色
-            add("--freetype-shadow-opacity=128") // 阴影透明度
+            add("--freetype-rel-fontsize=${textSize}") // 设置字体大小
+            add("--freetype-color=${style.foregroundColor}") // 字体颜色
+            // add("--freetype-opacity=255") // 字体透明度
+            // add("--freetype-background-opacity=0") // 背景透明度
+            // add("--freetype-shadow-color=0") // 阴影颜色
+            // add("--freetype-shadow-opacity=128") // 阴影透明度
             add("--freetype-outline-thickness=4") // 字体轮廓厚度
-            add("--freetype-outline-color=0") // 字体轮廓颜色
-            add("--freetype-outline-opacity=255") // 字体轮廓透明度
+            add("--freetype-outline-color=${style.edgeColor}") // 字体轮廓颜色
+            // add("--freetype-outline-opacity=255") // 字体轮廓透明度
+            add("--freetype-background-color=${style.backgroundColor}")
             add("--no-lua")
             add("--no-stats")
             add("--fullscreen")
+            add("--preferred-resolution=-1")
             add("-vv")
         }
         isMediaParsed = false
@@ -291,7 +295,9 @@ class VLCVideoPlayer(
             }
             // 设置其他选项
             if (uri.toString().startsWith("rtsp://") || uri.toString().startsWith("rtp://")) {
-                media.addOption(":rtsp-tcp")
+                if (Configs.videoPlayerRtspTransport == Configs.RtspTransport.TCP) {
+                    media.addOption(":rtsp-tcp")
+                }
             }
             if (Configs.videoPlayerForceSoftDecode) {
                 media.setHWDecoderEnabled(false, false)

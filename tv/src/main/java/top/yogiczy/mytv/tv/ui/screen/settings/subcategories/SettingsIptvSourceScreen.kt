@@ -48,7 +48,7 @@ import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSourceList
 import top.yogiczy.mytv.core.data.repositories.iptv.IptvRepository
 import top.yogiczy.mytv.core.data.utils.Constants
-import top.yogiczy.mytv.tv.ui.material.CircularProgressIndicator
+import top.yogiczy.mytv.tv.ui.material.ProgressIndicator
 import top.yogiczy.mytv.tv.ui.material.Drawer
 import top.yogiczy.mytv.tv.ui.material.DrawerPosition
 import top.yogiczy.mytv.tv.ui.material.LocalPopupManager
@@ -75,6 +75,7 @@ fun SettingsIptvSourceScreen(
     onSetCurrent: (IptvSource) -> Unit = {},
     onDelete: (IptvSource) -> Unit = {},
     onClearCache: (IptvSource) -> Unit = {},
+    refresh: () -> Unit = {},
     onBackPressed: () -> Unit = {},
 ) {
     val iptvSourceList = IptvSourceList(iptvSourceListProvider())
@@ -84,7 +85,7 @@ fun SettingsIptvSourceScreen(
 
     suspend fun refreshAll() {
         if (iptvSourceDetails.values.any { it == IptvSourceDetail.Loading }) return
-
+        refresh()
         iptvSourceDetails.clear()
         iptvSourceList.forEach { source ->
             iptvSourceDetails[source.hashCode()] = IptvSourceDetail.Loading
@@ -270,12 +271,16 @@ private fun IptvSourceItem(
                 }
 
                 when (iptvSourceDetail) {
-                    is IptvSourceDetail.Loading -> CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        strokeWidth = 3.dp,
+                    is IptvSourceDetail.Loading -> ProgressIndicator(
+                        modifier = Modifier.size(24.dp),
                         color = LocalContentColor.current,
-                        trackColor = MaterialTheme.colorScheme.surface.copy(0.1f),
                     )
+                    // CircularProgressIndicator(
+                    //     modifier = Modifier.size(20.dp),
+                    //     strokeWidth = 3.dp,
+                    //     color = LocalContentColor.current,
+                    //     trackColor = MaterialTheme.colorScheme.surface.copy(0.1f),
+                    // )
 
                     is IptvSourceDetail.Error -> Icon(
                         Icons.Default.Error,
