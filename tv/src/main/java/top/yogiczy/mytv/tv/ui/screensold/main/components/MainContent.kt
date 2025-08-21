@@ -296,6 +296,14 @@ fun MainContent(
                     mainContentState.currentChannel, programme
                 )
             },
+            onEpgProgrammeLive = {
+                mainContentState.isEpgScreenVisible = false
+                mainContentState.changeCurrentChannel(
+                    mainContentState.currentChannel,
+                    mainContentState.currentChannelLineIdx,
+                    null, // null 表示回到直播
+                )
+            },
             onClose = { mainContentState.isEpgScreenVisible = false },
         )
     }
@@ -556,6 +564,10 @@ fun MainContent(
             },
             onEpgProgrammeReserve = { channel, programme ->
                 mainContentState.reverseEpgProgrammeOrNot(channel, programme)
+            },
+            onEpgProgrammeLive = { channel ->
+                mainContentState.isChannelScreenVisible = false
+                mainContentState.changeCurrentChannel(channel, null, null) // null 表示回到直播
             },
             videoPlayerMetadataProvider = { videoPlayerState.metadata },
             channelFavoriteEnabledProvider = { settingsViewModel.iptvChannelFavoriteEnable },

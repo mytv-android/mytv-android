@@ -42,6 +42,7 @@ fun EpgScreen(
     currentPlaybackEpgProgrammeProvider: () -> EpgProgramme? = { null },
     onEpgProgrammePlayback: (EpgProgramme) -> Unit = {},
     onEpgProgrammeReserve: (EpgProgramme) -> Unit = {},
+    onEpgProgrammeLive: () -> Unit = {},
     onClose: () -> Unit = {},
 ) {
     val screenAutoCloseState = rememberScreenAutoCloseState(onTimeout = onClose)
@@ -72,6 +73,7 @@ fun EpgScreen(
                 currentPlaybackProvider = currentPlaybackEpgProgrammeProvider,
                 onPlayback = onEpgProgrammePlayback,
                 onReserve = onEpgProgrammeReserve,
+                onLive = onEpgProgrammeLive,
                 onUserAction = { screenAutoCloseState.active() },
             )
 

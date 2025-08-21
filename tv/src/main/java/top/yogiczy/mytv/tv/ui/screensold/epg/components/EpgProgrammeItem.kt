@@ -39,6 +39,7 @@ fun EpgProgrammeItem(
     hasReservedProvider: () -> Boolean = { false },
     onPlayback: () -> Unit = {},
     onReserve: () -> Unit = {},
+    onLive: () -> Unit = {},
     focusOnLive: Boolean = true,
 ) {
     val programme = epgProgrammeProvider()
@@ -52,8 +53,15 @@ fun EpgProgrammeItem(
             .onFocusChanged { isFocused = it.isFocused || it.hasFocus }
             .handleKeyEvents(
                 onSelect = {
-                    if (programme.endAt < System.currentTimeMillis() && supportPlaybackProvider()) onPlayback()
-                    else if (programme.startAt > System.currentTimeMillis()) onReserve()
+                    val currentTime = System.currentTimeMillis()
+                    when {
+                        // 节目已结束，支持回放
+                        programme.endAt < currentTime && supportPlaybackProvider() -> onPlayback()
+                        // 节目正在播放，回到直播
+                        programme.startAt <= currentTime && currentTime <= programme.endAt -> onLive()
+                        // 节目未开始，预约
+                        programme.startAt > currentTime -> onReserve()
+                    }
                 }
             ),
         colors = ListItemDefaults.colors(

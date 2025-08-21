@@ -87,6 +87,7 @@ fun ClassicChannelScreen(
     showEpgProgrammeProgressProvider: () -> Boolean = { false },
     onEpgProgrammePlayback: (Channel, EpgProgramme) -> Unit = { _, _ -> },
     onEpgProgrammeReserve: (Channel, EpgProgramme) -> Unit = { _, _ -> },
+    onEpgProgrammeLive: (Channel) -> Unit = { _ -> },
     isInTimeShiftProvider: () -> Boolean = { false },
     supportPlaybackProvider: (Channel) -> Boolean = { false },
     currentPlaybackEpgProgrammeProvider: () -> EpgProgramme? = { null },
@@ -333,6 +334,7 @@ fun ClassicChannelScreen(
                             currentPlaybackEpgProgrammeProvider = currentPlaybackEpgProgrammeProvider,
                             onEpgProgrammePlayback = { onEpgProgrammePlayback(focusedChannel, it) },
                             onEpgProgrammeReserve = { onEpgProgrammeReserve(focusedChannel, it) },
+                            onEpgProgrammeLive = { onEpgProgrammeLive(focusedChannel) },
                             onUserAction = { screenAutoCloseState.active() },
                     )
                 }
