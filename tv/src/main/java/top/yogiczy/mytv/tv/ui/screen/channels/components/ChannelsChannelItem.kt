@@ -20,20 +20,26 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -52,6 +58,7 @@ import androidx.tv.material3.SurfaceDefaults
 import androidx.tv.material3.Text
 import coil.compose.SubcomposeAsyncImage
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelLine
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
@@ -81,9 +88,9 @@ fun ChannelsChannelItem(
         targetValue = if (isFocused) 1.05f else 1.0f,
         label = "scale"
     )
-
-    val view = LocalView.current
-    val density = LocalDensity.current
+    val bringIntoViewRequester = remember { BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
+    var coords by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
     Surface(
         modifier = modifier
@@ -94,12 +101,23 @@ fun ChannelsChannelItem(
                 onSelect = onChannelSelected,
                 onLongSelect = onChannelFavoriteToggle,
             )
+            .bringIntoViewRequester(bringIntoViewRequester)
+            .onGloballyPositioned { coords = it }
             .onFocusEvent { focusState ->
                 if (focusState.isFocused) {
-                    view.requestRectangleOnScreen(
-                        android.graphics.Rect(0, 0, view.width, view.height + with(density) { 15.dp.toPx().toInt() }),
-                        true
-                    )
+                    scope.launch {
+                        val c = coords
+                        if (c != null) {
+                            val w = c.size.width.toFloat()
+                            val h = c.size.height.toFloat()
+                            val extraX = w * 0.1f
+                            val extraY = h * 0.1f
+                            val rect = Rect(-extraX, -extraY, w + extraX, h + extraY)
+                            bringIntoViewRequester.bringIntoView(rect)
+                        } else {
+                            bringIntoViewRequester.bringIntoView()
+                        }
+                    }
                 }
             },
         colors = ClickableSurfaceDefaults.colors(
@@ -156,6 +174,10 @@ fun ChannelsChannelItemWithoutPreview(
         label = "scale"
     )
 
+    val bringIntoViewRequester = remember { BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
+    var coords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+
     Surface(
         modifier = modifier
             .onFocusChanged {
@@ -167,7 +189,26 @@ fun ChannelsChannelItemWithoutPreview(
             .handleKeyEvents(
                 onSelect = onChannelSelected,
                 onLongSelect = onChannelFavoriteToggle,
-            ),
+            )
+            .bringIntoViewRequester(bringIntoViewRequester)
+            .onGloballyPositioned { coords = it }
+            .onFocusEvent { focusState ->
+                if (focusState.isFocused) {
+                    scope.launch {
+                        val c = coords
+                        if (c != null) {
+                            val w = c.size.width.toFloat()
+                            val h = c.size.height.toFloat()
+                            val extraX = w * 0.1f
+                            val extraY = h * 0.1f
+                            val rect = Rect(-extraX, -extraY, w + extraX, h + extraY)
+                            bringIntoViewRequester.bringIntoView(rect)
+                        } else {
+                            bringIntoViewRequester.bringIntoView()
+                        }
+                    }
+                }
+            },
         colors = ClickableSurfaceDefaults.colors(
             containerColor = MaterialTheme.colorScheme.onSurface.copy(0.1f),
         ),

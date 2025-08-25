@@ -317,7 +317,11 @@ class IjkVideoPlayer(
             index = mIndex,
             width = mWidth,
             height = mHeight,
-            frameRate = mFpsNum?.toFloat(),
+            frameRate = run {
+                val fpsNum = mFpsNum?.toFloat()
+                val fpsDen = mFpsDen?.toFloat() ?: 1f
+                if (fpsNum != null && fpsDen != 0f) fpsNum / fpsDen else null
+            },
             bitrate = mBitrate?.toInt(),
             mimeType = mCodecName,
             isSelected = false,

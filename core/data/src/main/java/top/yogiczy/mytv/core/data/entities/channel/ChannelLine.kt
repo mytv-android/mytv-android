@@ -40,7 +40,8 @@ data class ChannelLine(
     companion object {
         val EXAMPLE =
             ChannelLine(
-                url = "http://1.2.3.4\$LR•IPV6『线路1』",
+                url = "http://1.2.3.4/live/stream.m3u8",
+                name = "example",
                 httpUserAgent = "okhttp",
             )
     }
