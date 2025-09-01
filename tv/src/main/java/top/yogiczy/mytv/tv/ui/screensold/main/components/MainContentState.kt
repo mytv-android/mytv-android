@@ -37,6 +37,7 @@ import top.yogiczy.mytv.tv.ui.material.Snackbar
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerState
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerPlaybackMode
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.Media3VideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.rememberVideoPlayerState
@@ -164,6 +165,17 @@ class MainContentState(
         videoPlayerState.onReady {
             settingsViewModel.iptvChannelLinePlayableUrlList += currentChannelLine.url
             settingsViewModel.iptvChannelLinePlayableHostList += currentChannelLine.url.urlHost()
+
+            // 如果是seekTo回放模式且有回放节目，执行seekTo跳转
+            if (settingsViewModel.videoPlayerPlaybackMode == VideoPlayerPlaybackMode.SEEK_TO &&
+                _currentPlaybackEpgProgramme != null) {
+                val currentTime = System.currentTimeMillis()
+                val seekPosition = currentTime - _currentPlaybackEpgProgramme!!.startAt
+                if (seekPosition > 0) {
+                    videoPlayerState.seekTo(seekPosition)
+                    log.d("seekTo回放模式: 跳转到位置 ${seekPosition}ms")
+                }
+            }
         }
 
         videoPlayerState.onError {
@@ -350,59 +362,72 @@ class MainContentState(
         _currentPlaybackEpgProgramme = playbackEpgProgramme
         currentChannelLine.playbackUrl = null
         var url = currentChannelLine.url
+
+        // 根据回放方式设置处理回放
         if (_currentPlaybackEpgProgramme != null) {
-            if(currentChannelLine.playbackType != null){
-                var playbackFormat = currentChannelLine.playbackFormat ?: ""
-                val timeFormat = SimpleDateFormat("yyyyMMddHHmmss", Locale.getDefault())
-                val timeFormatUTC = SimpleDateFormat("yyyyMMddHHmmss", Locale.getDefault())
-                timeFormatUTC.timeZone = java.util.TimeZone.getTimeZone("UTC")
-                val tfY = SimpleDateFormat("yyyy", Locale.getDefault())
-                val tfM = SimpleDateFormat("MM", Locale.getDefault())
-                val tfD = SimpleDateFormat("dd", Locale.getDefault())
-                val tfH = SimpleDateFormat("HH", Locale.getDefault())
-                val tfm = SimpleDateFormat("mm", Locale.getDefault())
-                val tfS = SimpleDateFormat("ss", Locale.getDefault())
-                val nowTime = System.currentTimeMillis()
-                playbackFormat.apply{
-                        _currentPlaybackEpgProgramme?.let { epgProgramme ->
-                            replace("{utc}", timeFormatUTC.format(epgProgramme.startAt))
-                            replace("\${start}", timeFormat.format(epgProgramme.startAt))
-                            replace("{lutc}", timeFormatUTC.format(nowTime))
-                            replace("\${now}", tfY.format(nowTime))
-                            replace("\${timestamp}", timeFormat.format(nowTime))
-                            replace("{utcend}", timeFormatUTC.format(epgProgramme.endAt))
-                            replace("\${end}", timeFormat.format(epgProgramme.endAt))
-                            replace("{Y}", tfY.format(epgProgramme.startAt))
-                            replace("{m}", tfM.format(epgProgramme.startAt))
-                            replace("{d}", tfD.format(epgProgramme.startAt))
-                            replace("{H}", tfH.format(epgProgramme.startAt))
-                            replace("{M}", tfm.format(epgProgramme.startAt))
-                            replace("{S}", tfS.format(epgProgramme.startAt))
+            when (settingsViewModel.videoPlayerPlaybackMode) {
+                VideoPlayerPlaybackMode.RELOAD_URL -> {
+                    // 重载URL跳转方式（原有逻辑）
+                    if(currentChannelLine.playbackType != null){
+                        var playbackFormat = currentChannelLine.playbackFormat ?: ""
+                        val timeFormat = SimpleDateFormat("yyyyMMddHHmmss", Locale.getDefault())
+                        val timeFormatUTC = SimpleDateFormat("yyyyMMddHHmmss", Locale.getDefault())
+                        timeFormatUTC.timeZone = java.util.TimeZone.getTimeZone("UTC")
+                        val tfY = SimpleDateFormat("yyyy", Locale.getDefault())
+                        val tfM = SimpleDateFormat("MM", Locale.getDefault())
+                        val tfD = SimpleDateFormat("dd", Locale.getDefault())
+                        val tfH = SimpleDateFormat("HH", Locale.getDefault())
+                        val tfm = SimpleDateFormat("mm", Locale.getDefault())
+                        val tfS = SimpleDateFormat("ss", Locale.getDefault())
+                        val nowTime = System.currentTimeMillis()
+                        playbackFormat.apply{
+                                _currentPlaybackEpgProgramme?.let { epgProgramme ->
+                                    replace("{utc}", timeFormatUTC.format(epgProgramme.startAt))
+                                    replace("\${start}", timeFormat.format(epgProgramme.startAt))
+                                    replace("{lutc}", timeFormatUTC.format(nowTime))
+                                    replace("\${now}", tfY.format(nowTime))
+                                    replace("\${timestamp}", timeFormat.format(nowTime))
+                                    replace("{utcend}", timeFormatUTC.format(epgProgramme.endAt))
+                                    replace("\${end}", timeFormat.format(epgProgramme.endAt))
+                                    replace("{Y}", tfY.format(epgProgramme.startAt))
+                                    replace("{m}", tfM.format(epgProgramme.startAt))
+                                    replace("{d}", tfD.format(epgProgramme.startAt))
+                                    replace("{H}", tfH.format(epgProgramme.startAt))
+                                    replace("{M}", tfm.format(epgProgramme.startAt))
+                                    replace("{S}", tfS.format(epgProgramme.startAt))
+                                }
                         }
+                        playbackFormat = ChannelUtil.replacePlaybackFormat(playbackFormat, _currentPlaybackEpgProgramme!!.startAt, nowTime, _currentPlaybackEpgProgramme!!.endAt)?:""
+                        url = when (currentChannelLine.playbackType ?: 10) {
+                            0 -> playbackFormat
+                            1 -> "$url$playbackFormat"
+                            // 2 ->
+                            // 3 ->
+                            // 4 ->
+                            else -> url
+                        }
+                    }else{
+                        val timeFormat = SimpleDateFormat("yyyyMMddHHmmss", Locale.getDefault())
+                        val query = listOf(
+                            "playseek=",
+                            timeFormat.format(_currentPlaybackEpgProgramme!!.startAt),
+                            "-",
+                            timeFormat.format(_currentPlaybackEpgProgramme!!.endAt),
+                        ).joinToString("")
+                        url = if (URI(url).query.isNullOrBlank()) "$url?$query" else "$url&$query"
+                        if (Configs.iptvPLTVToTVOD){
+                            url = ChannelUtil.urlToCanPlayback(url)
+                        }
+                    }
+                    currentChannelLine.playbackUrl = url
+                    log.d("重载URL回放模式: $url")
                 }
-                playbackFormat = ChannelUtil.replacePlaybackFormat(playbackFormat, _currentPlaybackEpgProgramme!!.startAt, nowTime, _currentPlaybackEpgProgramme!!.endAt)?:""
-                url = when (currentChannelLine.playbackType ?: 10) {
-                    0 -> playbackFormat
-                    1 -> "$url$playbackFormat"
-                    // 2 -> 
-                    // 3 -> 
-                    // 4 -> 
-                    else -> url
-                }
-            }else{
-                val timeFormat = SimpleDateFormat("yyyyMMddHHmmss", Locale.getDefault())
-                val query = listOf(
-                    "playseek=",
-                    timeFormat.format(_currentPlaybackEpgProgramme!!.startAt),
-                    "-",
-                    timeFormat.format(_currentPlaybackEpgProgramme!!.endAt),
-                ).joinToString("")
-                url = if (URI(url).query.isNullOrBlank()) "$url?$query" else "$url&$query"
-                if (Configs.iptvPLTVToTVOD){
-                    url = ChannelUtil.urlToCanPlayback(url)
+                VideoPlayerPlaybackMode.SEEK_TO -> {
+                    // 播放器seekTo跳转方式
+                    // 不修改URL，保持原始直播流地址
+                    // 回放逻辑将在播放器准备完成后通过seekTo实现
                 }
             }
-            currentChannelLine.playbackUrl = url
         }
         
         val line = currentChannelLine.copy(url = url)

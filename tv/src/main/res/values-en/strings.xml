@@ -229,6 +229,7 @@
     <string name="ui_player_view_extract_header_from_link">Extract Header from Link</string>
     <string name="ui_player_view_extract_header_from_link_desc">Support extracting header info separated by | in the link</string>
     <string name="ui_player_view_display_mode">Global Display Mode</string>
+    <string name="ui_player_view_playback_mode">Playback Mode</string>
     <string name="ui_player_view_webview_core">WebView Core</string>
     <string name="ui_player_view_load_timeout">Load Timeout</string>
     <string name="ui_player_view_load_timeout_desc">Affects source switching and reconnection on timeout</string>
