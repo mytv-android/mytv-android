@@ -160,6 +160,12 @@ fun MainScreen(
         navController.navigateUp()
         navController.navigateSingleTop(Screens.Loading())
     }
+
+    fun reloadMainViewModelOnly() {
+        mainViewModel.init()
+        navController.navigateUp()
+        navController.navigateSingleTop(Screens.Loading())
+    }
     NavHost(
         modifier = Modifier.fillMaxSize(),
         navController = navController,
@@ -235,7 +241,7 @@ fun MainScreen(
                         toDashboardScreen = {
                             navController.navigateSingleTop(Screens.Dashboard())
                         },
-                        onReload = { reload() },
+                        onReload = { reloadMainViewModelOnly() },
                         onBackPressed = {
                             if (settingsViewModel.appStartupScreen == Screens.Live.name) {
                                 onBackPressed()

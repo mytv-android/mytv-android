@@ -88,6 +88,7 @@ fun DashboardImmersiveFavoriteList(
                 toSettingsIptvSourceScreen = toSettingsIptvSourceScreen,
                 onReload = onReload,
             )
+            Spacer(modifier = Modifier.height(8.dp))
             if (settingsVM.iptvChannelFavoriteEnable) {
                 DashboardFavoriteList(
                     modifier = Modifier.align(Alignment.BottomStart),

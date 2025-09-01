@@ -298,8 +298,8 @@ private fun ClassicChannelItem(
                     ),
                 colors = ListItemDefaults.colors(
                     focusedContainerColor = MaterialTheme.colorScheme.onSurface,
-                    selectedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    selectedContentColor = MaterialTheme.colorScheme.onSurface,
+                    selectedContainerColor = MaterialTheme.colorScheme.onSurface,//MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    selectedContentColor = MaterialTheme.colorScheme.inverseOnSurface,
                 ),
                 selected = isSelectedProvider(),
                 onClick = {},

@@ -477,9 +477,15 @@ fun rememberMainContentState(
     favoriteChannelListProvider: () -> ChannelList = { ChannelList() },
     settingsViewModel: SettingsViewModel = settingsVM,
 ): MainContentState {
+    val channelGroupListProviderUpdated by rememberUpdatedState(channelGroupListProvider)
     val favoriteChannelListProviderUpdated by rememberUpdatedState(favoriteChannelListProvider)
 
-    return remember(settingsVM.videoPlayerCore) {
+    val channelGroupListSnapshot = channelGroupListProviderUpdated()
+
+    return remember(
+        settingsViewModel.videoPlayerCore,
+        channelGroupListSnapshot
+    ) {
         MainContentState(
             coroutineScope = coroutineScope,
             videoPlayerState = videoPlayerState,
