@@ -41,6 +41,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import kotlinx.coroutines.launch
@@ -138,8 +139,8 @@ fun DashboardScreen(
                         .background(
                             brush = androidx.compose.ui.graphics.Brush.verticalGradient(
                                 colors = listOf(
-                                    Color.Black.copy(alpha = 0.7f),
-                                    Color.Black.copy(alpha = 0.45f)
+                                    MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.7f),
+                                    MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.45f)
                                 ),
                                 startY = 0f,
                                 endY = Float.POSITIVE_INFINITY
@@ -211,35 +212,25 @@ fun DashboardScreeIptvSource(
 
     var isFocused by remember { mutableStateOf(false) }
 
-    val alpha = remember { Animatable(1f) }
-    LaunchedEffect(isFocused) {
-        if (isFocused) {
-            while (true) {
-                alpha.animateTo(0.2f, tween(durationMillis = 1000))
-                alpha.animateTo(1f, tween(durationMillis = 1000))
-            }
-        } else {
-            alpha.animateTo(1f)
-        }
-    }
-
     Surface(
         modifier = modifier
             .onFocusChanged { isFocused = it.isFocused || it.hasFocus }
             .handleKeyEvents(
                 onSelect = toSettingsIptvSourceScreen,
                 onLongSelect = clearCurrentIptvSourceCache,
-            )
-            .alpha(alpha.value),
+            ),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color.Transparent,
-            focusedContainerColor = Color.Transparent,
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            focusedContainerColor = MaterialTheme.colorScheme.primary,
+            focusedContentColor = MaterialTheme.colorScheme.onPrimary,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
         shape = ClickableSurfaceDefaults.shape(RectangleShape),
         onClick = {},
     ) {
         Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {

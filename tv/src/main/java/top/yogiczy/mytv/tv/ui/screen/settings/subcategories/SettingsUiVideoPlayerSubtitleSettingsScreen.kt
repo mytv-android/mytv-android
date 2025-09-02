@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
@@ -33,11 +34,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.toArgb
 import androidx.tv.material3.Icon
-import androidx.tv.material3.ListItem
+import top.yogiczy.mytv.tv.ui.material.ListItem
 import androidx.tv.material3.ListItemDefaults
-import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import androidx.tv.material3.Switch
+import top.yogiczy.mytv.tv.ui.material.Switch
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
@@ -349,9 +349,6 @@ fun SizePicker(
                             )
                         }
                     },
-                    colors = ListItemDefaults.colors(
-                        containerColor = MaterialTheme.colorScheme.onSurface.copy(0.1f),
-                    ),
                     selected = false,
                     onClick = {},
                 )

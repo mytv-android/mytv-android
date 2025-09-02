@@ -37,10 +37,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Icon
-import androidx.tv.material3.ListItem
-import androidx.tv.material3.ListItemDefaults
+import top.yogiczy.mytv.tv.ui.material.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.tv.material3.LocalContentColor
-import androidx.tv.material3.MaterialTheme
+import androidx.compose.material3.MaterialTheme
 import androidx.tv.material3.Text
 import kotlinx.coroutines.launch
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelList
@@ -404,9 +404,6 @@ private fun SettingsIptvSourceActionItem(
                 !disabled,
                 Modifier.handleKeyEvents(onSelect = onSelected),
             ),
-        colors = ListItemDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.onSurface.copy(0.1f),
-        ),
         selected = false,
         onClick = {},
         leadingContent = { Icon(imageVector, contentDescription = null) },

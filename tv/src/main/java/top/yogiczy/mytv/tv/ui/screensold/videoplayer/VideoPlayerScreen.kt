@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.material3.MaterialTheme
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.text.Cue
 import androidx.media3.ui.CaptionStyleCompat
@@ -48,7 +49,7 @@ fun VideoPlayerScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color.Black),
+            .background(MaterialTheme.colorScheme.background),
     ) {
         val displayModeModifier = when (state.displayMode) {
             VideoPlayerDisplayMode.ORIGINAL -> Modifier.aspectRatio(state.aspectRatio)

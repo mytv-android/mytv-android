@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Error
-import androidx.tv.material3.MaterialTheme
+import androidx.compose.material3.MaterialTheme
 import androidx.tv.material3.Text
 import androidx.tv.material3.Icon
 import top.yogiczy.mytv.tv.ui.material.SnackbarUICustom

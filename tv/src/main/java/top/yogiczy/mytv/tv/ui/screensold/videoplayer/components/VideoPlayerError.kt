@@ -9,7 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.LocalContentColor
-import androidx.tv.material3.MaterialTheme
+import androidx.compose.material3.MaterialTheme
 import androidx.tv.material3.Text
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 
@@ -23,7 +23,7 @@ fun VideoPlayerError(
     Column(
         modifier = modifier
             .background(
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
+                color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.8f),
                 shape = MaterialTheme.shapes.medium,
             )
             .padding(horizontal = 20.dp, vertical = 10.dp),

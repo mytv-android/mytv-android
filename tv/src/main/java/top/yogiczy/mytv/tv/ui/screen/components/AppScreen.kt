@@ -47,10 +47,10 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.tv.material3.Text
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.LocalTextStyle
-import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
 import coil.compose.SubcomposeAsyncImage
 import kotlinx.serialization.Serializable
 import top.yogiczy.mytv.tv.ui.material.ProgressIndicator
@@ -91,40 +91,44 @@ fun AppScreen(
     )
 
     BackHandler { onBackPressed() }
-    AppThemeWrapper {
-        if (enableTopBarHidden) {
-            Box(
-                modifier = Modifier.offset { IntOffset(x = 0, y = topBarYOffsetPx) },
-            ) {
-                AppScaffoldTopBar(
-                    modifier = Modifier
-                        .height(64.dp)
-                        .onSizeChanged { topBarHeightPx = it.height },
-                    focusRequesterProvider = focusRequesterProvider,
-                    header = header,
-                    headerExtra = headerExtra,
-                    canBack = canBack,
-                    onBackPressed = onBackPressed,
-                )
-            }
-            Box(
-                modifier = modifier.offset { IntOffset(x = 0, y = contentPaddingPx) },
-            ) {
-                content { isTopBarVisible = it }
-            }
-        } else {
-            Column {
-                AppScaffoldTopBar(
-                    modifier = Modifier.height(64.dp),
-                    focusRequesterProvider = focusRequesterProvider,
-                    header = header,
-                    headerExtra = headerExtra,
-                    canBack = canBack,
-                    onBackPressed = onBackPressed,
-                )
+    CompositionLocalProvider(
+            LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+    ) {
+        AppThemeWrapper {
+            if (enableTopBarHidden) {
+                Box(
+                    modifier = Modifier.offset { IntOffset(x = 0, y = topBarYOffsetPx) },
+                ) {
+                    AppScaffoldTopBar(
+                        modifier = Modifier
+                            .height(64.dp)
+                            .onSizeChanged { topBarHeightPx = it.height },
+                        focusRequesterProvider = focusRequesterProvider,
+                        header = header,
+                        headerExtra = headerExtra,
+                        canBack = canBack,
+                        onBackPressed = onBackPressed,
+                    )
+                }
+                Box(
+                    modifier = modifier.offset { IntOffset(x = 0, y = contentPaddingPx) },
+                ) {
+                    content { isTopBarVisible = it }
+                }
+            } else {
+                Column {
+                    AppScaffoldTopBar(
+                        modifier = Modifier.height(64.dp),
+                        focusRequesterProvider = focusRequesterProvider,
+                        header = header,
+                        headerExtra = headerExtra,
+                        canBack = canBack,
+                        onBackPressed = onBackPressed,
+                    )
 
-                Box(modifier = modifier) {
-                    content { }
+                    Box(modifier = modifier) {
+                        content { }
+                    }
                 }
             }
         }
@@ -184,7 +188,11 @@ fun AppScaffoldHeaderBtn(
     Button(
         modifier = modifier.handleKeyEvents(onSelect = { if (!loading) onSelect() }),
         colors = ButtonDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f),
+            // containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f),
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            focusedContainerColor = MaterialTheme.colorScheme.primary,
+            focusedContentColor = MaterialTheme.colorScheme.onPrimary,
         ),
         onClick = {},
     ) {
@@ -195,7 +203,7 @@ fun AppScaffoldHeaderBtn(
             if (loading) {
                 ProgressIndicator(
                     modifier = Modifier.size(24.dp),
-                    color = LocalContentColor.current,
+                    color = MaterialTheme.colorScheme.primary,
                 )
                 // CircularProgressIndicator(
                 //     modifier = Modifier.size(20.dp),
@@ -259,13 +267,13 @@ fun AppThemeWrapper(
                 contentScale = ContentScale.Crop,
             )
         }
-
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color(0x4D000000))
-        ) {}
     }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.6f)),
+    ) {}
 
     content()
 }

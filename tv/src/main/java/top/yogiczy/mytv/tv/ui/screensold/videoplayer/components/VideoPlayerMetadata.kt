@@ -11,7 +11,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.LocalTextStyle
-import androidx.tv.material3.MaterialTheme
+import androidx.compose.material3.MaterialTheme
 import androidx.tv.material3.Text
 import top.yogiczy.mytv.core.util.utils.humanizeBitrate
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VideoPlayer
@@ -31,7 +31,7 @@ fun VideoPlayerMetadata(
         Column(
             modifier = modifier
                 .background(
-                    MaterialTheme.colorScheme.surface.copy(alpha = 0.5f),
+                    MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.5f),
                     MaterialTheme.shapes.medium,
                 )
                 .padding(8.dp),

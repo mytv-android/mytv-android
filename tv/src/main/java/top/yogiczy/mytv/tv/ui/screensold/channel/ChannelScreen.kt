@@ -17,7 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.MaterialTheme
+import androidx.compose.material3.MaterialTheme
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelIdx
@@ -66,7 +66,7 @@ fun ChannelScreen(
         modifier = modifier
             .fillMaxSize()
             .pointerInput(Unit) { detectTapGestures { onClose() } }
-            .background(MaterialTheme.colorScheme.background.copy(alpha = 0.5f)),
+            .background(MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f)),
     ) {
         ChannelScreenTopRight(
             channelNumberProvider = {
@@ -118,9 +118,9 @@ fun ChannelScreenTopRight(
             Box(modifier = Modifier.padding(horizontal = 8.dp)) {
                 Spacer(
                     modifier = Modifier
-                        .background(MaterialTheme.colorScheme.onSurface)
-                        .width(2.dp)
-                        .height(30.dp),
+                        // .background(MaterialTheme.colorScheme.onTertiary)
+                        .width(0.dp)
+                        .height(0.dp),
                 )
             }
 

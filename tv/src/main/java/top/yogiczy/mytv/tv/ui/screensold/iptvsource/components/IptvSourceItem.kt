@@ -38,10 +38,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Icon
-import androidx.tv.material3.ListItem
-import androidx.tv.material3.ListItemDefaults
+import top.yogiczy.mytv.tv.ui.material.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.tv.material3.LocalContentColor
-import androidx.tv.material3.MaterialTheme
+import androidx.compose.material3.MaterialTheme
 import androidx.tv.material3.RadioButton
 import androidx.tv.material3.Text
 import kotlinx.coroutines.launch
@@ -135,7 +135,7 @@ fun IptvSourceItem(
                 //     modifier = Modifier.size(20.dp),
                 //     strokeWidth = 3.dp,
                 //     color = LocalContentColor.current,
-                //     trackColor = MaterialTheme.colorScheme.surface.copy(0.1f),
+                //     trackColor = MaterialTheme.colorScheme.surfaceContainer.copy(0.1f),
                 // )
 
                 is IptvSourceDetail.Error -> Icon(

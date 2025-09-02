@@ -42,7 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.DenseListItem
 import androidx.tv.material3.ListItemDefaults
 import androidx.tv.material3.LocalTextStyle
-import androidx.tv.material3.MaterialTheme
+import androidx.compose.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
 import androidx.tv.material3.Text
@@ -56,6 +56,8 @@ import top.yogiczy.mytv.core.data.entities.epg.EpgList.Companion.recentProgramme
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme.Companion.progress
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeRecent
 import top.yogiczy.mytv.tv.ui.material.rememberDebounceState
+import top.yogiczy.mytv.tv.ui.material.ProgressBar
+import top.yogiczy.mytv.tv.ui.material.ProgressBarColors
 import top.yogiczy.mytv.tv.ui.screen.channels.components.ChannelsChannelItemLogo
 import top.yogiczy.mytv.tv.ui.screen.channels.components.rememberEpgProgrammeRecent
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
@@ -150,7 +152,7 @@ fun ClassicChannelItemList(
         modifier = modifier
             .fillMaxHeight()
             .width(if (showChannelLogoProvider()) 280.dp else 220.dp)
-            .background(MaterialTheme.colorScheme.surface.copy(0.8f))
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(0.9f))
             .ifElse(
                 settingsVM.uiFocusOptimize,
                 Modifier.saveFocusRestorer {
@@ -165,7 +167,7 @@ fun ClassicChannelItemList(
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         itemsIndexed(channelList, key = { index, channel -> index }) { index, channel ->
-            val isSelected by remember { derivedStateOf { channel.equals(focusedChannel) } }
+            val isSelected by remember { derivedStateOf { channel.equals(initialChannel) } }
             val initialFocused by remember {
                 derivedStateOf { !hasFocused && channel.equals(initialChannel) }
             }
@@ -266,14 +268,14 @@ private fun ClassicChannelItem(
                             modifier = modifier
                                 .fillMaxSize()
                                 .background(
-                                    color = MaterialTheme.colorScheme.onSurface.copy(0.1f),
+                                    color = MaterialTheme.colorScheme.tertiary.copy(0.5f),
                                     shape = MaterialTheme.shapes.small
                                 )
                         ) {
                             Text(
                                 channel.no,
                                 style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
+                                color = MaterialTheme.colorScheme.onTertiary,
                                 modifier = Modifier
                                     .align(Alignment.Center)
                                     .padding(vertical = 10.dp),
@@ -297,9 +299,18 @@ private fun ClassicChannelItem(
                         onLongSelect = onChannelFavoriteToggle
                     ),
                 colors = ListItemDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.onSurface,
-                    selectedContainerColor = MaterialTheme.colorScheme.onSurface,//MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    selectedContentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0f),
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    focusedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
+                    focusedContentColor = MaterialTheme.colorScheme.onPrimary,
+                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.9f),
+                    selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    pressedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
+                    pressedContentColor = MaterialTheme.colorScheme.onPrimary,
+                    focusedSelectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
+                    focusedSelectedContentColor = MaterialTheme.colorScheme.onPrimary,
+                    pressedSelectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
+                    pressedSelectedContentColor = MaterialTheme.colorScheme.onPrimary,
                 ),
                 selected = isSelectedProvider(),
                 onClick = {},
@@ -322,12 +333,20 @@ private fun ClassicChannelItem(
 
             if (showEpgProgrammeProgress) {
                 recentEpgProgramme?.now?.let { nnNowEpgProgramme ->
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .fillMaxWidth(nnNowEpgProgramme.progress())
-                            .height(3.dp)
-                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f)),
+                    // Box(
+                    //     modifier = Modifier
+                    //         .align(Alignment.BottomStart)
+                    //         .fillMaxWidth(nnNowEpgProgramme.progress())
+                    //         .height(3.dp)
+                    //         .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f)),
+                    // )
+                    ProgressBar(
+                        process = nnNowEpgProgramme.progress(),
+                        modifier = modifier.align(Alignment.BottomStart).height(5.dp),
+                        colors = ProgressBarColors(
+                            barColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
+                            progressColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
+                        ),
                     )
                 }
             }

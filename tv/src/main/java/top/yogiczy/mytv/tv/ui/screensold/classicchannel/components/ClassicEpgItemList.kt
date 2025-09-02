@@ -14,7 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.MaterialTheme
+import androidx.compose.material3.MaterialTheme
 import kotlinx.collections.immutable.toPersistentList
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.epg.Epg
@@ -51,7 +51,7 @@ fun ClassicEpgItemList(
     Row(
         modifier = modifier
             .fillMaxHeight()
-            .background(MaterialTheme.colorScheme.surface.copy(0.7f))
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(0.9f))
             .padding(start = 12.dp, end = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {

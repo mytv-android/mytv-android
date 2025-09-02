@@ -77,6 +77,12 @@ fun VideoPlayerControllerScreen(
         )
     }
 
+    fun seekTo(ms: Long) {
+        val endPosition = videoPlayerDurationProvider().second
+        val startPosition = videoPlayerDurationProvider().first
+        seekToPosition = min(max(startPosition, ms), endPosition)
+    }
+
     Drawer(
         modifier = modifier.backHandler { onClose() }
             .handleKeyEvents(
@@ -87,7 +93,7 @@ fun VideoPlayerControllerScreen(
             ),
         onDismissRequest = onClose,
         position = DrawerPosition.Bottom,
-        header = { Text(stringResource(R.string.ui_channel_view_playback_control)) },
+        // header = { Text(stringResource(R.string.ui_channel_view_playback_control)) },
     ) {
         Row(
             modifier = Modifier.padding(top = 10.dp),
@@ -108,6 +114,7 @@ fun VideoPlayerControllerScreen(
                 seekToPositionProvider = { seekToPosition},
                 seekForward = ::seekForward,
                 seekNext = ::seekNext,
+                seekTo = ::seekTo,
             )
         }
     }

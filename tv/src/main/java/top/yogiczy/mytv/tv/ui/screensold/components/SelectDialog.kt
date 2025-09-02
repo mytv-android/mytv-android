@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Border
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
-import androidx.tv.material3.MaterialTheme
+import androidx.compose.material3.MaterialTheme
 import androidx.tv.material3.Text
 import top.yogiczy.mytv.core.util.utils.humanizeMs
 import top.yogiczy.mytv.tv.ui.material.Drawer
@@ -87,7 +87,7 @@ private fun SelectDialogItem(
         modifier = modifier
             .handleKeyEvents(onSelect = onSelected),
         colors = CardDefaults.colors(
-            containerColor = MaterialTheme.colors.surfaceContainerHigh,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             focusedContainerColor = MaterialTheme.colorScheme.onSurface,
         ),
         border = CardDefaults.border(

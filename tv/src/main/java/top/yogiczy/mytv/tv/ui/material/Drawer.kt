@@ -14,8 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.LocalTextStyle
-import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.theme.colors
@@ -60,7 +60,7 @@ fun Drawer(
                 .align(alignment)
                 .then(positionModifier)
                 .background(
-                    MaterialTheme.colors.surfaceContainer.copy(0.95f),
+                    MaterialTheme.colorScheme.surfaceContainer.copy(0.95f),
                     MaterialTheme.shapes.large,
                 )
                 .clickableNoIndication { }

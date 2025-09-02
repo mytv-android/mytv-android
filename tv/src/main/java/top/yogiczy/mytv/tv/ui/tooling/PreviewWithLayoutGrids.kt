@@ -16,7 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.MaterialTheme
+import androidx.compose.material3.MaterialTheme
 import top.yogiczy.mytv.tv.ui.theme.LAYOUT_GRID_COLUMNS
 import top.yogiczy.mytv.tv.ui.theme.LAYOUT_GRID_SPACING
 import top.yogiczy.mytv.tv.ui.theme.LAYOUT_GRID_WIDTH

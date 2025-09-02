@@ -28,11 +28,13 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Border
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
-import androidx.tv.material3.MaterialTheme
+import androidx.compose.material3.MaterialTheme
 import androidx.tv.material3.Text
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme.Companion.progress
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeRecent
+import top.yogiczy.mytv.tv.ui.material.ProgressBar
+import top.yogiczy.mytv.tv.ui.material.ProgressBarColors
 import top.yogiczy.mytv.tv.ui.screen.channels.components.ChannelsChannelItemLogo
 import top.yogiczy.mytv.tv.ui.screen.channels.components.rememberEpgProgrammeRecent
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
@@ -169,14 +171,22 @@ private fun ChannelItemProgress(
 
     recentEpgProgramme?.now?.let { nowProgramme ->
         if (showEpgProgrammeProgress) {
-            Box(
-                modifier = modifier
-                    .fillMaxWidth(nowProgramme.progress())
-                    .height(2.dp)
-                    .background(
-                        if (isFocused) MaterialTheme.colorScheme.surface.copy(alpha = 0.8f)
-                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
-                    ),
+            // Box(
+            //     modifier = modifier
+            //         .fillMaxWidth(nowProgramme.progress())
+            //         .height(2.dp)
+            //         .background(
+            //             if (isFocused) MaterialTheme.colorScheme.surface.copy(alpha = 0.8f)
+            //             else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
+            //         ),
+            // )
+            ProgressBar(
+                process = nowProgramme.progress(),
+                modifier = modifier.fillMaxWidth().height(5.dp),
+                colors = ProgressBarColors(
+                    barColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
+                    progressColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
+                ),
             )
         }
     }

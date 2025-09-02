@@ -1,29 +1,49 @@
 package top.yogiczy.mytv.tv.ui.theme
 
+import android.os.Build
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.tv.material3.LocalContentColor
-import androidx.tv.material3.MaterialTheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MotionScheme
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import top.yogiczy.mytv.core.designsystem.theme.Colors
 import top.yogiczy.mytv.core.designsystem.theme.LocalColors
 import top.yogiczy.mytv.core.designsystem.theme.darkColors
 import top.yogiczy.mytv.core.designsystem.theme.lightColors
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MyTvTheme(
-    isInDarkTheme: Boolean = true,
+    isInDarkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
-    val colorScheme = if (isInDarkTheme) colorSchemeForDarkMode else colorSchemeForLightMode
-    val colors = if (isInDarkTheme) darkColors else lightColors
+    val dynamicColor = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val colorScheme = when {
+        dynamicColor && isInDarkTheme -> dynamicDarkColorScheme(LocalContext.current)
+        dynamicColor && !isInDarkTheme -> dynamicLightColorScheme(LocalContext.current)
+        isInDarkTheme -> colorSchemeForDarkMode
+        else -> colorSchemeForLightMode
+    }
+    // val colors = when {
+    //     isInDarkTheme -> darkColors
+    //     else -> lightColors
+    // }
 
-    MaterialTheme(
+    // MaterialTheme(
+    MaterialExpressiveTheme(
         colorScheme = colorScheme,
+        motionScheme = MotionScheme.expressive(),
         typography = Typography,
     ) {
         CompositionLocalProvider(
             LocalContentColor provides MaterialTheme.colorScheme.onSurface,
-            LocalColors provides colors,
+            // LocalColors provides colors,
         ) {
             content()
         }

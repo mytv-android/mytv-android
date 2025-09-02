@@ -52,7 +52,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.LocalContentColor
-import androidx.tv.material3.MaterialTheme
+import androidx.compose.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
 import androidx.tv.material3.Text
@@ -121,7 +121,12 @@ fun ChannelsChannelItem(
                 }
             },
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.onSurface.copy(0.1f),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(0.9f),
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            focusedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
+            focusedContentColor = MaterialTheme.colorScheme.onPrimary,
+            pressedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
+            pressedContentColor = MaterialTheme.colorScheme.onPrimary,
         ),
         border = ClickableSurfaceDefaults.border(
             focusedBorder = Border(BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface)),

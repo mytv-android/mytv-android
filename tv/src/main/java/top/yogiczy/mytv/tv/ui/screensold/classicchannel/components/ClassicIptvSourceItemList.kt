@@ -31,7 +31,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.DenseListItem
 import androidx.tv.material3.ListItemDefaults
-import androidx.tv.material3.MaterialTheme
+import androidx.compose.material3.MaterialTheme
 import androidx.tv.material3.Text
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -104,7 +104,7 @@ fun ClassicIptvSourceItemList(
         modifier = modifier
             .width(140.dp)
             .fillMaxHeight()
-            .background(MaterialTheme.colorScheme.surface.copy(0.9f))
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(0.9f))
             .ifElse(
                 settingsVM.uiFocusOptimize,
                 Modifier.saveFocusRestorer {
@@ -171,9 +171,18 @@ private fun ClassicIptvSourceItem(
                 onSelect = {},
             ),
         colors = ListItemDefaults.colors(
-            focusedContainerColor = MaterialTheme.colorScheme.onSurface,
-            selectedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-            selectedContentColor = MaterialTheme.colorScheme.onSurface,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0f),
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            focusedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
+            focusedContentColor = MaterialTheme.colorScheme.onPrimary,
+            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.9f),
+            selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            pressedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
+            pressedContentColor = MaterialTheme.colorScheme.onPrimary,
+            focusedSelectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
+            focusedSelectedContentColor = MaterialTheme.colorScheme.onPrimary,
+            pressedSelectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
+            pressedSelectedContentColor = MaterialTheme.colorScheme.onPrimary,
         ),
         selected = isSelectedProvider(),
         onClick = {},

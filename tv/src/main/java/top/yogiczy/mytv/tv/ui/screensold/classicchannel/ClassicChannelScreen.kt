@@ -35,7 +35,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.MaterialTheme
+import androidx.compose.material3.MaterialTheme
 import androidx.tv.material3.Text
 import kotlinx.coroutines.launch
 import top.yogiczy.mytv.core.data.entities.channel.Channel
@@ -213,7 +213,7 @@ fun ClassicChannelScreen(
             Visibility({ !sourceListVisible && showSourceListFeature }) {
                 ClassicPanelScreenShowSourceTip(
                     modifier = Modifier
-                        .background(MaterialTheme.colorScheme.surface.copy(0.7f))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(0.8f))
                         .padding(horizontal = 4.dp)
                         .focusable(),
                     onTap = { sourceListVisible = true },
@@ -321,25 +321,25 @@ fun ClassicChannelScreen(
                     ClassicEpgItemList(
                         modifier = Modifier
                             .onFocusChanged { epgListIsFocused = it.hasFocus || it.hasFocus },
-                            programmeListModifier = Modifier
-                                .width(if (epgListIsFocused) 5.gridColumns() else 4.gridColumns()),
-                            epgProvider = { epgListProvider().match(focusedChannel, settings.epgSourceFollowIptv) },
-                            epgProgrammeReserveListProvider = {
-                                EpgProgrammeReserveList(
-                                    epgProgrammeReserveListProvider().filter { it.channel == focusedChannel.name }
-                                )
-                            },
-                            supportPlaybackProvider = { supportPlaybackProvider(focusedChannel) },
-                            currentPlaybackEpgProgrammeProvider = currentPlaybackEpgProgrammeProvider,
-                            onEpgProgrammePlayback = { onEpgProgrammePlayback(focusedChannel, it) },
-                            onEpgProgrammeReserve = { onEpgProgrammeReserve(focusedChannel, it) },
-                            onUserAction = { screenAutoCloseState.active() },
+                        programmeListModifier = Modifier
+                            .width(if (epgListIsFocused) 5.gridColumns() else 4.gridColumns()),
+                        epgProvider = { epgListProvider().match(focusedChannel, settings.epgSourceFollowIptv) },
+                        epgProgrammeReserveListProvider = {
+                            EpgProgrammeReserveList(
+                                epgProgrammeReserveListProvider().filter { it.channel == focusedChannel.name }
+                            )
+                        },
+                        supportPlaybackProvider = { supportPlaybackProvider(focusedChannel) },
+                        currentPlaybackEpgProgrammeProvider = currentPlaybackEpgProgrammeProvider,
+                        onEpgProgrammePlayback = { onEpgProgrammePlayback(focusedChannel, it) },
+                        onEpgProgrammeReserve = { onEpgProgrammeReserve(focusedChannel, it) },
+                        onUserAction = { screenAutoCloseState.active() },
                     )
                 }
                 Visibility({ !epgListVisible }) {
                     ClassicPanelScreenShowEpgTip(
                         modifier = Modifier
-                            .background(MaterialTheme.colorScheme.surface.copy(0.7f))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(0.8f))
                             .padding(horizontal = 4.dp)
                             .focusable(),
                         onTap = { epgListVisible = true },
@@ -361,7 +361,7 @@ fun ClassicChannelScreen(
                     .fillMaxWidth(0.5f)
                     .padding(SAFE_AREA_VERTICAL_PADDING.dp)
                     .background(
-                        MaterialTheme.colorScheme.surface.copy(0.8f),
+                        MaterialTheme.colorScheme.surfaceContainerHighest.copy(0.8f),
                         MaterialTheme.shapes.medium,
                     )
                     .padding(horizontal = 20.dp, vertical = 10.dp),

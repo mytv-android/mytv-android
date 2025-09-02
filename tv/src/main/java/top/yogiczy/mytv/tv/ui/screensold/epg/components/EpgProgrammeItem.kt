@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.DenseListItem
 import androidx.tv.material3.Icon
 import androidx.tv.material3.ListItemDefaults
-import androidx.tv.material3.MaterialTheme
+import androidx.compose.material3.MaterialTheme
 import androidx.tv.material3.Text
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme.Companion.isLive
@@ -56,15 +56,25 @@ fun EpgProgrammeItem(
                     else if (programme.startAt > System.currentTimeMillis()) onReserve()
                 }
             ),
-        colors = ListItemDefaults.colors(
-            selectedContainerColor = MaterialTheme.colorScheme.inverseSurface.copy(0.1f),
-            selectedContentColor = MaterialTheme.colorScheme.onSurface,
-        ),
         selected = programme.isLive(),
         onClick = {},
         headlineContent = {
             Text("${timeFormat.format(programme.startAt)}    ${programme.title}", maxLines = if (isFocused) Int.MAX_VALUE else 1)
         },
+        colors = ListItemDefaults.colors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0f),
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            focusedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
+            focusedContentColor = MaterialTheme.colorScheme.onPrimary,
+            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.9f),
+            selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            pressedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
+            pressedContentColor = MaterialTheme.colorScheme.onPrimary,
+            focusedSelectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
+            focusedSelectedContentColor = MaterialTheme.colorScheme.onPrimary,
+            pressedSelectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
+            pressedSelectedContentColor = MaterialTheme.colorScheme.onPrimary,
+        ),
         trailingContent = {
             if (programme.isLive()) {
                 Icon(Icons.Default.PlayArrow, contentDescription = null)

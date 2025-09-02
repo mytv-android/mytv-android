@@ -42,6 +42,8 @@ import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.ClearAll
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.tv.material3.Icon
 import androidx.compose.ui.unit.dp
 import top.yogiczy.mytv.tv.ui.material.LazyRow
@@ -50,6 +52,8 @@ import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import androidx.compose.ui.focus.focusRequester
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.res.stringResource
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun QuickOpBtnList(
     modifier: Modifier = Modifier,
@@ -89,7 +93,7 @@ fun QuickOpBtnList(
     LazyRow(
         modifier = modifier,
         state = listState,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
         contentPadding = PaddingValues(start = childPadding.start, end = childPadding.end),
     ) {runtime ->
         item {
@@ -97,7 +101,8 @@ fun QuickOpBtnList(
                 modifier = Modifier
                     .focusOnLaunched()
                     .focusRequester(runtime.firstItemFocusRequester)
-                    .handleKeyEvents(onLeft = { runtime.scrollToLast()}),
+                    .handleKeyEvents(onLeft = { runtime.scrollToLast() }),
+                pos = 0,
                 title = stringResource(R.string.ui_channel_view_source),
                 imageVector = Icons.Filled.LiveTv,
                 onSelect = onShowIptvSource,
@@ -106,6 +111,7 @@ fun QuickOpBtnList(
 
         item {
             QuickOpBtn(
+                pos = 1,
                 title = stringResource(R.string.ui_channel_view_epg),
                 imageVector = Icons.AutoMirrored.Filled.LibraryBooks,
                 onSelect = onShowEpg,
@@ -121,6 +127,7 @@ fun QuickOpBtnList(
             }
 
             QuickOpBtn(
+                pos = 1,
                 title = lineName,
                 imageVector = Icons.AutoMirrored.Filled.FormatListBulleted,
                 onSelect = onShowChannelLine,
@@ -129,6 +136,7 @@ fun QuickOpBtnList(
         if(videoPlayerIndicatorProvider()){
             item {
                 QuickOpBtn(
+                    pos = 1,
                     title = stringResource(R.string.ui_channel_view_playback_control),
                     imageVector = Icons.Filled.ControlCamera,
                     onSelect = onShowVideoPlayerController,
@@ -137,6 +145,7 @@ fun QuickOpBtnList(
 
             item {
                 QuickOpBtn(
+                    pos = 1,
                     title = settingsViewModel.videoPlayerDisplayMode.label,
                     imageVector = Icons.Filled.AspectRatio,
                     onSelect = onShowVideoPlayerDisplayMode,
@@ -145,6 +154,7 @@ fun QuickOpBtnList(
         
             item {
                 QuickOpBtn(
+                    pos = 1,
                     title = "${stringResource(R.string.ui_channel_view_player1)}${settingsViewModel.videoPlayerCore.label}",
                     imageVector = Icons.Filled.SmartDisplay,
                     onSelect = {
@@ -159,6 +169,7 @@ fun QuickOpBtnList(
 
             item {
                 QuickOpBtn(
+                    pos = 1,
                     title = ForceDecodeLabel(settingsViewModel.videoPlayerForceSoftDecode),
                     imageVector = Icons.Filled.SettingsInputSvideo,
                     onSelect = {
@@ -173,6 +184,7 @@ fun QuickOpBtnList(
             if (playerMetadata.videoTracks.isNotEmpty()) {
                 item {
                     QuickOpBtn(
+                        pos = 1,
                         title = playerMetadataProvider().video?.shortLabel ?: stringResource(R.string.ui_channel_view_video_track),
                         imageVector = Icons.Filled.VideoLibrary,
                         onSelect = onShowVideoTracks,
@@ -183,6 +195,7 @@ fun QuickOpBtnList(
             if (playerMetadata.audioTracks.isNotEmpty()) {
                 item {
                     QuickOpBtn(
+                        pos = 1,
                         title = playerMetadataProvider().audio?.shortLabel ?: stringResource(R.string.ui_channel_view_audio_track),
                         imageVector = Icons.Filled.MusicNote,
                         onSelect = onShowAudioTracks,
@@ -193,6 +206,7 @@ fun QuickOpBtnList(
             if (playerMetadata.subtitleTracks.isNotEmpty()) {
                 item {
                     QuickOpBtn(
+                        pos = 1,
                         title = playerMetadataProvider().subtitle?.shortLabel ?: stringResource(R.string.ui_channel_view_subtitle),
                         imageVector = Icons.Filled.Subtitles,
                         onSelect = onShowSubtitleTracks,
@@ -203,6 +217,7 @@ fun QuickOpBtnList(
 
         item {
             QuickOpBtn(
+                pos = 1,
                 title = stringResource(R.string.ui_channel_view_clear_cache),
                 imageVector = Icons.Filled.ClearAll,
                 onSelect = onClearCache,
@@ -211,6 +226,7 @@ fun QuickOpBtnList(
 
         item{
             QuickOpBtn(
+                pos = 1,
                 title = stringResource(R.string.ui_channel_view_home),
                 imageVector = Icons.Filled.Home,
                 onSelect = onShowDashboardScreen,
@@ -222,6 +238,7 @@ fun QuickOpBtnList(
                 modifier = Modifier
                     .focusRequester(runtime.lastItemFocusRequester)
                     .handleKeyEvents(onRight = { runtime.scrollToFirst() }),
+                pos = 2,
                 title = stringResource(R.string.ui_dashboard_module_settings),
                 imageVector = Icons.Filled.Settings,
                 onSelect = onShowMoreSettings,

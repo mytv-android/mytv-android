@@ -23,7 +23,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.LocalTextStyle
-import androidx.tv.material3.MaterialTheme
+import androidx.compose.material3.MaterialTheme
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
@@ -74,7 +74,7 @@ fun QuickOpScreen(
             .backHandler { onClose() }
             .pointerInput(Unit) { detectTapGestures { onClose() } }
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background.copy(alpha = 0.5f)),
+            .background(MaterialTheme.colorScheme.background.copy(alpha = 0.2f)),
     ) {
         QuickOpScreenTop(
             channelNumberProvider = {
@@ -129,9 +129,9 @@ private fun QuickOpScreenTop(
             Box(modifier = Modifier.padding(horizontal = 8.dp)) {
                 Spacer(
                     modifier = Modifier
-                        .background(Color.White)
-                        .width(2.dp)
-                        .height(30.dp),
+                        // .background(Color.White)
+                        .width(0.dp)
+                        .height(0.dp),
                 )
             }
 
@@ -170,14 +170,19 @@ private fun QuickOpScreenBottom(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .background(
-                    brush = Brush.linearGradient(
+                    brush = Brush.verticalGradient(
                         colors = listOf(
-                            Color(0x00000000),
-                            Color(0xB4000000),
-                            Color(0xF3000000),
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0f),// Color(0x00000000),
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.8f),
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.9f),// Color(0xB4000000),
+                            MaterialTheme.colorScheme.primaryContainer,// Color(0xF3000000),
                         ),
-                        start = Offset(0f, 0f),
-                        end = Offset(0f, Float.POSITIVE_INFINITY),
+                        // start = Offset(0f, 0f),
+                        // end = Offset(0f, Float.POSITIVE_INFINITY),
                     )
                 )
                 .padding(bottom = childPadding.bottom),

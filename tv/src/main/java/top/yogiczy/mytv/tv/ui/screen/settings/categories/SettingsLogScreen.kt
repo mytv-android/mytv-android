@@ -6,7 +6,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.tv.material3.Icon
-import androidx.tv.material3.ListItem
+import top.yogiczy.mytv.tv.ui.material.ListItem
 import androidx.tv.material3.Text
 import top.yogiczy.mytv.core.data.utils.Logger
 import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsCategoryScreen
@@ -24,7 +24,7 @@ fun SettingsLogScreen(
     onBackPressed: () -> Unit = {},
 ) {
     val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
-
+    
     SettingsCategoryScreen(
         modifier = modifier,
         header = { Text("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_log)}") },

@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -17,6 +20,7 @@ import androidx.tv.material3.LocalContentColor
 import top.yogiczy.mytv.tv.ui.material.ProgressIndicator
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun VideoPlayerControllerStateCtrl(
     modifier: Modifier = Modifier,
@@ -29,7 +33,10 @@ fun VideoPlayerControllerStateCtrl(
     val isBuffering = isBufferingProvider()
 
     VideoPlayerControllerBtn(
-        modifier = modifier,
+        modifier = modifier.size(52.dp),
+        shape = MaterialShapes.Circle.toShape(),
+        focusedShape = MaterialShapes.Sunny.toShape(),
+        pressedShape = MaterialShapes.VerySunny.toShape(),
         onSelect = {
             if (!isBuffering) {
                 if (isPlaying) onPause()
@@ -39,7 +46,7 @@ fun VideoPlayerControllerStateCtrl(
     ) {
         if (isBuffering) {
             ProgressIndicator(
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(42.dp),
                 color = LocalContentColor.current,
             )
             // CircularProgressIndicator(

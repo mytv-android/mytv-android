@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -71,12 +72,13 @@ fun WebViewScreen(
     }
     val urlHost = getURLHost(actualUrl)
     val blacklist = readBlacklist(getContext(), urlHost)
+    val backgroundArgb = MaterialTheme.colorScheme.background.toArgb()
     Box(modifier = modifier.fillMaxSize()) {
         AndroidView(
             modifier = Modifier
                 .align(Alignment.Center)
                 .fillMaxHeight()
-                .background(Color.Black.copy(alpha = 0.5f)),
+                .background(MaterialTheme.colorScheme.background.copy(alpha = 0.5f)),
             factory = {
                 MyWebView(it).apply {
                     webViewClient = MyClient(
@@ -101,7 +103,7 @@ fun WebViewScreen(
                     }
                     cookieManager.flush()
                     
-                    setBackgroundColor(Color.Black.toArgb())
+                    setBackgroundColor(backgroundArgb)
                     layoutParams = ViewGroup.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT,

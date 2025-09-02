@@ -17,29 +17,38 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.MaterialTheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LinearWavyProgressIndicator
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ProgressBar(
     process: Float,
     modifier: Modifier = Modifier,
     colors: ProgressBarColors = ProgressBarDefaults.colors(),
 ) {
-    Box(modifier = modifier) {
-        Box(
-            modifier = Modifier
-                .background(colors.barColor, RoundedCornerShape(2.dp))
-                .fillMaxSize()
-        )
+    // Box(modifier = modifier) {
+    //     Box(
+    //         modifier = Modifier
+    //             .background(colors.barColor, RoundedCornerShape(2.dp))
+    //             .fillMaxSize()
+    //     )
 
-        Box(
-            modifier = Modifier
-                .background(colors.progressColor, RoundedCornerShape(2.dp))
-                .fillMaxWidth(process)
-                .fillMaxHeight()
-        )
-    }
+    //     Box(
+    //         modifier = Modifier
+    //             .background(colors.progressColor, RoundedCornerShape(2.dp))
+    //             .fillMaxWidth(process)
+    //             .fillMaxHeight()
+    //     )
+    // }
+    LinearWavyProgressIndicator(
+        progress = { process },
+        modifier = modifier,
+        color = colors.progressColor,
+        trackColor = colors.barColor,
+    )
 }
 
 enum class ProgressBarSize {
@@ -54,7 +63,7 @@ data class ProgressBarColors(
 object ProgressBarDefaults {
     @Composable
     fun colors(
-        barColor: Color = MaterialTheme.colorScheme.surface.copy(0.2f),
+        barColor: Color = MaterialTheme.colorScheme.surfaceContainer.copy(0.5f),
         progressColor: Color = MaterialTheme.colorScheme.onSurface,
     ): ProgressBarColors {
         return ProgressBarColors(

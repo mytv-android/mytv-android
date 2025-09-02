@@ -24,7 +24,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.MaterialTheme
+import androidx.compose.material3.MaterialTheme
 import androidx.tv.material3.Text
 import kotlinx.collections.immutable.toImmutableList
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
@@ -50,7 +50,7 @@ private fun MonitorFps(
         modifier = modifier
             .width(2.gridColumns())
             .aspectRatio(16 / 9f)
-            .background(MaterialTheme.colorScheme.surface.copy(0.8f), MaterialTheme.shapes.medium)
+            .background(MaterialTheme.colorScheme.surfaceContainer.copy(0.8f), MaterialTheme.shapes.medium)
             .padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
