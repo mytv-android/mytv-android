@@ -40,6 +40,7 @@ fun ClassicEpgItemList(
     currentPlaybackEpgProgrammeProvider: () -> EpgProgramme? = { null },
     onEpgProgrammePlayback: (EpgProgramme) -> Unit = {},
     onEpgProgrammeReserve: (EpgProgramme) -> Unit = {},
+    onEpgProgrammeLive: () -> Unit = {},
     onUserAction: () -> Unit = {},
 ) {
     val epg = epgProvider() ?: return
@@ -65,6 +66,7 @@ fun ClassicEpgItemList(
             currentPlaybackProvider = currentPlaybackEpgProgrammeProvider,
             onPlayback = onEpgProgrammePlayback,
             onReserve = onEpgProgrammeReserve,
+            onLive = onEpgProgrammeLive,
             focusOnLive = settingsVM.uiFocusOptimize,
             onUserAction = onUserAction,
         )

@@ -32,6 +32,7 @@ fun EpgProgrammeItemList(
     currentPlaybackProvider: () -> EpgProgramme? = { null },
     onPlayback: (EpgProgramme) -> Unit = {},
     onReserve: (EpgProgramme) -> Unit = {},
+    onLive: () -> Unit = {},
     focusOnLive: Boolean = true,
     onUserAction: () -> Unit = {},
 ) {
@@ -67,6 +68,7 @@ fun EpgProgrammeItemList(
                 hasReservedProvider = { epgProgrammeReserveListProvider().firstOrNull { it.programme == programme.title } != null },
                 onPlayback = { onPlayback(programme) },
                 onReserve = { onReserve(programme) },
+                onLive = onLive,
                 focusOnLive = focusOnLive,
             )
         }

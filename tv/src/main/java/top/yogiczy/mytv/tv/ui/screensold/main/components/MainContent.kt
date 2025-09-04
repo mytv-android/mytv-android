@@ -271,39 +271,47 @@ fun MainContent(
             )
         }
 
-        PopupContent(
-            visibleProvider = { mainContentState.isEpgScreenVisible },
-            onDismissRequest = { mainContentState.isEpgScreenVisible = false },
-        ) {
-            EpgScreen(
-                epgProvider = {
-                    epgListProvider().match(mainContentState.currentChannel, settingsViewModel.epgSourceFollowIptv) ?: Epg.empty(
-                        mainContentState.currentChannel
-                    )
-                },
-                epgProgrammeReserveListProvider = {
-                    EpgProgrammeReserveList(settingsViewModel.epgChannelReserveList.filter {
-                        it.channel == mainContentState.currentChannel.name
-                    })
-                },
-                supportPlaybackProvider = { mainContentState.supportPlayback() },
-                currentPlaybackEpgProgrammeProvider = { mainContentState.currentPlaybackEpgProgramme },
-                onEpgProgrammePlayback = {
-                    mainContentState.isEpgScreenVisible = false
-                    mainContentState.changeCurrentChannel(
-                        mainContentState.currentChannel,
-                        mainContentState.currentChannelLineIdx,
-                        it,
-                    )
-                },
-                onEpgProgrammeReserve = { programme ->
-                    mainContentState.reverseEpgProgrammeOrNot(
-                        mainContentState.currentChannel, programme
-                    )
-                },
-                onClose = { mainContentState.isEpgScreenVisible = false },
-            )
-        }
+    PopupContent(
+        visibleProvider = { mainContentState.isEpgScreenVisible },
+        onDismissRequest = { mainContentState.isEpgScreenVisible = false },
+    ) {
+        EpgScreen(
+            epgProvider = {
+                epgListProvider().match(mainContentState.currentChannel, settingsViewModel.epgSourceFollowIptv) ?: Epg.empty(
+                    mainContentState.currentChannel
+                )
+            },
+            epgProgrammeReserveListProvider = {
+                EpgProgrammeReserveList(settingsViewModel.epgChannelReserveList.filter {
+                    it.channel == mainContentState.currentChannel.name
+                })
+            },
+            supportPlaybackProvider = { mainContentState.supportPlayback() },
+            currentPlaybackEpgProgrammeProvider = { mainContentState.currentPlaybackEpgProgramme },
+            onEpgProgrammePlayback = {
+                mainContentState.isEpgScreenVisible = false
+                mainContentState.changeCurrentChannel(
+                    mainContentState.currentChannel,
+                    mainContentState.currentChannelLineIdx,
+                    it,
+                )
+            },
+            onEpgProgrammeReserve = { programme ->
+                mainContentState.reverseEpgProgrammeOrNot(
+                    mainContentState.currentChannel, programme
+                )
+            },
+            onEpgProgrammeLive = {
+                mainContentState.isEpgScreenVisible = false
+                mainContentState.changeCurrentChannel(
+                    mainContentState.currentChannel,
+                    mainContentState.currentChannelLineIdx,
+                    null, // null 表示回到直播
+                )
+            },
+            onClose = { mainContentState.isEpgScreenVisible = false },
+        )
+    }
 
         PopupContent(
             visibleProvider = { mainContentState.isIptvSourceScreenVisible },
@@ -533,53 +541,57 @@ fun MainContent(
             )
         }
 
-        PopupContent(
-            visibleProvider = { mainContentState.isChannelScreenVisible && settingsViewModel.uiUseClassicPanelScreen },
-            onDismissRequest = { mainContentState.isChannelScreenVisible = false },
-        ) {
-            ClassicChannelScreen(
-                channelGroupListProvider = filteredChannelGroupListProvider,
-                favoriteChannelListProvider = favoriteChannelListProvider,
-                currentChannelProvider = { mainContentState.currentChannel },
-                currentChannelLineIdxProvider = { mainContentState.currentChannelLineIdx },
-                showChannelLogoProvider = { settingsViewModel.uiShowChannelLogo },
-                onChannelSelected = {
-                    mainContentState.isChannelScreenVisible = false
-                    mainContentState.changeCurrentChannel(it)
-                },
-                onChannelFavoriteToggle = onChannelFavoriteToggle,
-                epgListProvider = epgListProvider,
-                epgProgrammeReserveListProvider = {
-                    EpgProgrammeReserveList(settingsViewModel.epgChannelReserveList)
-                },
-                showEpgProgrammeProgressProvider = { settingsViewModel.uiShowEpgProgrammeProgress },
-                supportPlaybackProvider = { mainContentState.supportPlayback(it, null) },
-                currentPlaybackEpgProgrammeProvider = { mainContentState.currentPlaybackEpgProgramme },
-                onEpgProgrammePlayback = { channel, programme ->
-                    mainContentState.isChannelScreenVisible = false
-                    mainContentState.changeCurrentChannel(channel, null, programme)
-                },
-                onEpgProgrammeReserve = { channel, programme ->
-                    mainContentState.reverseEpgProgrammeOrNot(channel, programme)
-                },
-                videoPlayerMetadataProvider = { videoPlayerState.metadata },
-                channelFavoriteEnabledProvider = { settingsViewModel.iptvChannelFavoriteEnable },
-                channelFavoriteListVisibleProvider = { settingsViewModel.iptvChannelFavoriteListVisible },
-                onChannelFavoriteListVisibleChange = {
-                    settingsViewModel.iptvChannelFavoriteListVisible = it
-                },
-                iptvSourceListProvider = { settingsViewModel.iptvSourceList },
-                currentIptvSourceProvider = { settingsViewModel.iptvSourceCurrent },
-                onIptvSourceChanged = { source ->
-                    mainContentState.isChannelScreenVisible = false
-                    settingsViewModel.iptvSourceCurrent = source
-                    settingsViewModel.iptvChannelGroupHiddenList = emptySet()
-                    settingsViewModel.iptvChannelLastPlay = Channel.EMPTY
-                    onReload()
-                },
-                onClose = { mainContentState.isChannelScreenVisible = false },
-            )
-        }
+    PopupContent(
+        visibleProvider = { mainContentState.isChannelScreenVisible && settingsViewModel.uiUseClassicPanelScreen },
+        onDismissRequest = { mainContentState.isChannelScreenVisible = false },
+    ) {
+        ClassicChannelScreen(
+            channelGroupListProvider = filteredChannelGroupListProvider,
+            favoriteChannelListProvider = favoriteChannelListProvider,
+            currentChannelProvider = { mainContentState.currentChannel },
+            currentChannelLineIdxProvider = { mainContentState.currentChannelLineIdx },
+            showChannelLogoProvider = { settingsViewModel.uiShowChannelLogo },
+            onChannelSelected = {
+                mainContentState.isChannelScreenVisible = false
+                mainContentState.changeCurrentChannel(it)
+            },
+            onChannelFavoriteToggle = onChannelFavoriteToggle,
+            epgListProvider = epgListProvider,
+            epgProgrammeReserveListProvider = {
+                EpgProgrammeReserveList(settingsViewModel.epgChannelReserveList)
+            },
+            showEpgProgrammeProgressProvider = { settingsViewModel.uiShowEpgProgrammeProgress },
+            supportPlaybackProvider = { mainContentState.supportPlayback(it, null) },
+            currentPlaybackEpgProgrammeProvider = { mainContentState.currentPlaybackEpgProgramme },
+            onEpgProgrammePlayback = { channel, programme ->
+                mainContentState.isChannelScreenVisible = false
+                mainContentState.changeCurrentChannel(channel, null, programme)
+            },
+            onEpgProgrammeReserve = { channel, programme ->
+                mainContentState.reverseEpgProgrammeOrNot(channel, programme)
+            },
+            onEpgProgrammeLive = { channel ->
+                mainContentState.isChannelScreenVisible = false
+                mainContentState.changeCurrentChannel(channel, null, null) // null 表示回到直播
+            },
+            videoPlayerMetadataProvider = { videoPlayerState.metadata },
+            channelFavoriteEnabledProvider = { settingsViewModel.iptvChannelFavoriteEnable },
+            channelFavoriteListVisibleProvider = { settingsViewModel.iptvChannelFavoriteListVisible },
+            onChannelFavoriteListVisibleChange = {
+                settingsViewModel.iptvChannelFavoriteListVisible = it
+            },
+            iptvSourceListProvider = { settingsViewModel.iptvSourceList },
+            currentIptvSourceProvider = { settingsViewModel.iptvSourceCurrent },
+            onIptvSourceChanged = { source ->
+                mainContentState.isChannelScreenVisible = false
+                settingsViewModel.iptvSourceCurrent = source
+                settingsViewModel.iptvChannelGroupHiddenList = emptySet()
+                settingsViewModel.iptvChannelLastPlay = Channel.EMPTY
+                onReload()
+            },
+            onClose = { mainContentState.isChannelScreenVisible = false },
+        )
+    }
 
         EpgReverseScreen(
             epgProgrammeReserveListProvider = { settingsViewModel.epgChannelReserveList },

@@ -27,6 +27,7 @@ fun SettingsVideoPlayerScreen(
     toVideoPlayerRenderModeScreen: () -> Unit = {},
     toVideoPlayerRtspTransportScreen: () -> Unit = {},
     toVideoPlayerDisplayModeScreen: () -> Unit = {},
+    toVideoPlayerPlaybackModeScreen: () -> Unit = {},
     toVideoPlayerLoadTimeoutScreen: () -> Unit = {},
     toVideoPlayerBufferTimeScreen: () -> Unit = {},
     onBackPressed: () -> Unit = {},
@@ -157,6 +158,15 @@ fun SettingsVideoPlayerScreen(
                 headlineContent = stringResource(R.string.ui_player_view_display_mode),
                 trailingContent = settingsViewModel.videoPlayerDisplayMode.label,
                 onSelect = toVideoPlayerDisplayModeScreen,
+                link = true,
+            )
+        }
+
+        item {
+            SettingsListItem(
+                headlineContent = stringResource(R.string.ui_player_view_playback_mode),
+                trailingContent = settingsViewModel.videoPlayerPlaybackMode.label,
+                onSelect = toVideoPlayerPlaybackModeScreen,
                 link = true,
             )
         }

@@ -229,6 +229,7 @@
     <string name="ui_player_view_extract_header_from_link">在链接中提取 Header</string>
     <string name="ui_player_view_extract_header_from_link_desc">支持在链接中提取 以|分隔的 Header 信息</string>
     <string name="ui_player_view_display_mode">全局显示模式</string>
+    <string name="ui_player_view_playback_mode">回放方式</string>
     <string name="ui_player_view_webview_core">WebView内核</string>
     <string name="ui_player_view_load_timeout">加载超时</string>
     <string name="ui_player_view_load_timeout_desc">影响超时换源、断线重连</string>

@@ -234,3 +234,17 @@ enum class VideoPlayerDisplayMode(val value: Int, val label: String) {
         }
     }
 }
+
+enum class VideoPlayerPlaybackMode(val value: Int, val label: String) {
+    /** 重载URL跳转 */
+    RELOAD_URL(0, "重载URL跳转"),
+
+    /** 播放器seekTo跳转 */
+    SEEK_TO(1, "播放器seekTo跳转");
+
+    companion object {
+        fun fromValue(value: Int): VideoPlayerPlaybackMode {
+            return entries.firstOrNull { it.value == value } ?: RELOAD_URL
+        }
+    }
+}

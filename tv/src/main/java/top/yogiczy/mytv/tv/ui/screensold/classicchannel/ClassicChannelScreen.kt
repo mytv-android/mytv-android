@@ -87,6 +87,7 @@ fun ClassicChannelScreen(
     showEpgProgrammeProgressProvider: () -> Boolean = { false },
     onEpgProgrammePlayback: (Channel, EpgProgramme) -> Unit = { _, _ -> },
     onEpgProgrammeReserve: (Channel, EpgProgramme) -> Unit = { _, _ -> },
+    onEpgProgrammeLive: (Channel) -> Unit = { _ -> },
     isInTimeShiftProvider: () -> Boolean = { false },
     supportPlaybackProvider: (Channel) -> Boolean = { false },
     currentPlaybackEpgProgrammeProvider: () -> EpgProgramme? = { null },
@@ -321,19 +322,20 @@ fun ClassicChannelScreen(
                     ClassicEpgItemList(
                         modifier = Modifier
                             .onFocusChanged { epgListIsFocused = it.hasFocus || it.hasFocus },
-                        programmeListModifier = Modifier
-                            .width(if (epgListIsFocused) 5.gridColumns() else 4.gridColumns()),
-                        epgProvider = { epgListProvider().match(focusedChannel, settings.epgSourceFollowIptv) },
-                        epgProgrammeReserveListProvider = {
-                            EpgProgrammeReserveList(
-                                epgProgrammeReserveListProvider().filter { it.channel == focusedChannel.name }
-                            )
-                        },
-                        supportPlaybackProvider = { supportPlaybackProvider(focusedChannel) },
-                        currentPlaybackEpgProgrammeProvider = currentPlaybackEpgProgrammeProvider,
-                        onEpgProgrammePlayback = { onEpgProgrammePlayback(focusedChannel, it) },
-                        onEpgProgrammeReserve = { onEpgProgrammeReserve(focusedChannel, it) },
-                        onUserAction = { screenAutoCloseState.active() },
+                            programmeListModifier = Modifier
+                                .width(if (epgListIsFocused) 5.gridColumns() else 4.gridColumns()),
+                            epgProvider = { epgListProvider().match(focusedChannel, settings.epgSourceFollowIptv) },
+                            epgProgrammeReserveListProvider = {
+                                EpgProgrammeReserveList(
+                                    epgProgrammeReserveListProvider().filter { it.channel == focusedChannel.name }
+                                )
+                            },
+                            supportPlaybackProvider = { supportPlaybackProvider(focusedChannel) },
+                            currentPlaybackEpgProgrammeProvider = currentPlaybackEpgProgrammeProvider,
+                            onEpgProgrammePlayback = { onEpgProgrammePlayback(focusedChannel, it) },
+                            onEpgProgrammeReserve = { onEpgProgrammeReserve(focusedChannel, it) },
+                            onEpgProgrammeLive = { onEpgProgrammeLive(focusedChannel) },
+                            onUserAction = { screenAutoCloseState.active() },
                     )
                 }
                 Visibility({ !epgListVisible }) {
