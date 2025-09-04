@@ -47,6 +47,7 @@ fun SettingsAppScreen(
         item {
             SettingsListItem(
                 modifier = Modifier.focusRequester(firstItemFocusRequester),
+                index = 1,
                 headlineContent = stringResource(R.string.ui_settings_language),
                 supportingContent = stringResource(R.string.ui_settings_language_desc),
                 onSelect = toLanguageScreen,
@@ -119,6 +120,7 @@ fun SettingsAppScreen(
         item {
             SettingsListItem(
                 headlineContent = stringResource(R.string.ui_channel_view_restore_initialization),
+                index = -1,
                 onSelect = {
                     SP.clear()
                     Snackbar.show(string_inited)

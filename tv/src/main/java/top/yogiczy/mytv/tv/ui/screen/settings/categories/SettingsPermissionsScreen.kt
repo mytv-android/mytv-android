@@ -48,6 +48,7 @@ fun SettingsPermissionsScreen(
                         )
                     }
                 },
+                index = 1,
                 onSelect = {
                     requestPermission()
                 },
@@ -74,6 +75,7 @@ fun SettingsPermissionsScreen(
                         )
                     }
                 },
+                index = -1,
                 onSelect = {
                     requestPermission()
                 },

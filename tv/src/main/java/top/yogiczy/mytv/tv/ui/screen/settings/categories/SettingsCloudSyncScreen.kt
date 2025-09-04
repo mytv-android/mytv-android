@@ -106,6 +106,7 @@ fun SettingsCloudSyncScreen(
             SettingsListItem(
                 modifier = Modifier.focusRequester(firstItemFocusRequester),
                 headlineContent = stringResource(R.string.cloud_sync_data),
+                index = 1,
                 supportingContent = stringResource(R.string.cloud_sync_data_long_press),
                 trailingContent = {
                     if (syncData == null) {
@@ -188,6 +189,7 @@ fun SettingsCloudSyncScreen(
                     SettingsListItem(
                         headlineContent = stringResource(R.string.cloud_sync_github_gist_token),
                         trailingContent = settingsViewModel.cloudSyncGithubGistToken,
+                        index = -1,
                         remoteConfig = true,
                     )
                 }
@@ -205,6 +207,7 @@ fun SettingsCloudSyncScreen(
                 item {
                     SettingsListItem(
                         headlineContent = stringResource(R.string.cloud_sync_gitee_gist_token),
+                        index = -1,
                         trailingContent = settingsViewModel.cloudSyncGiteeGistToken,
                         remoteConfig = true,
                     )
@@ -215,6 +218,7 @@ fun SettingsCloudSyncScreen(
                 item {
                     SettingsListItem(
                         headlineContent = stringResource(R.string.cloud_sync_network_url),
+                        index = -1,
                         trailingContent = settingsViewModel.cloudSyncNetworkUrl,
                         remoteConfig = true,
                     )
@@ -225,6 +229,7 @@ fun SettingsCloudSyncScreen(
                 item {
                     SettingsListItem(
                         headlineContent = stringResource(R.string.cloud_sync_local_file_path),
+                        index = -1,
                         trailingContent = settingsViewModel.cloudSyncLocalFilePath,
                         remoteConfig = true,
                     )
@@ -251,6 +256,7 @@ fun SettingsCloudSyncScreen(
                 item {
                     SettingsListItem(
                         headlineContent = stringResource(R.string.cloud_sync_webdav_password),
+                        index = -1,
                         trailingContent = settingsViewModel.cloudSyncWebDavPassword,
                         remoteConfig = true,
                     )

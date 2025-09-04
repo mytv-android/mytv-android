@@ -90,6 +90,7 @@ fun SettingsUiControlSettingScreen(
                 modifier = Modifier.focusRequester(firstItemFocusRequester),
                 titleProvider = { upTitle },
                 valueProvider = keyDownEventUpProvider,
+                index = 1,
                 onValueChanged = {
                     popupConfig = KeyActionConfig(
                         provider = keyDownEventUpProvider,
@@ -216,6 +217,7 @@ fun SettingsUiControlSettingScreen(
             SettingsUiControlSettingItem(
                 titleProvider = { longRightTitle },
                 valueProvider = keyDownEventLongRightProvider,
+                index = -1,
                 onValueChanged = {
                     popupConfig = KeyActionConfig(
                         provider = keyDownEventLongRightProvider,
@@ -247,6 +249,7 @@ fun SettingsUiControlSettingItem(
     modifier: Modifier = Modifier,
     titleProvider: () -> String,
     valueProvider: () -> KeyDownAction,
+    index: Int = 0,
     onValueChanged: (KeyDownAction) -> Unit = {},
 ){
     val currentValue = valueProvider()
@@ -254,6 +257,7 @@ fun SettingsUiControlSettingItem(
         modifier = modifier,
         headlineContent = titleProvider(),
         trailingContent =  currentValue.label,
+        index = index,
         onSelect = {
             onValueChanged(currentValue) 
         },

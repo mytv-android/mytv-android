@@ -39,6 +39,7 @@ fun SettingsUiScreen(
             headlineContent = stringResource(R.string.ui_show_epg_programme_progress),
             supportingContent = stringResource(R.string.ui_show_epg_programme_progress_desc),
             trailingContent = { Switch(settingsViewModel.uiShowEpgProgrammeProgress, null) },
+            index = 1,
             onSelect = {
                 settingsViewModel.uiShowEpgProgrammeProgress = !settingsViewModel.uiShowEpgProgrammeProgress
             },
@@ -235,6 +236,7 @@ fun SettingsUiScreen(
             trailingContent = {
                 Switch(settingsViewModel.iptvChannelHistoryEnable, null)
             },
+            index = -1,
             onSelect = {
                 settingsViewModel.iptvChannelHistoryEnable = !settingsViewModel.iptvChannelHistoryEnable
 

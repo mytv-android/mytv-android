@@ -63,6 +63,7 @@ fun SettingsIptvScreen(
                         Text(currentIptvSource.name)
                     }
                 },
+                index = 1,
                 onSelect = toIptvSourceScreen,
                 link = true,
             )
@@ -186,6 +187,7 @@ fun SettingsIptvScreen(
                 headlineContent = stringResource(R.string.ui_iptv_hybrid_yangshipin_cookie),
                 supportingContent = stringResource(R.string.ui_iptv_hybrid_yangshipin_cookie_desc),
                 trailingContent = settingsViewModel.iptvHybridYangshipinCookie.take(50)+"...",
+                index = -1,
                 remoteConfig = true,
             )
         }

@@ -118,6 +118,7 @@ fun SettingsUiVideoPlayerSubtitleSettingsScreen(
                         trailingContent = {
                             Switch(useSystemDefault.value, null)
                         },
+                        index = 1,
                         onSelect = {
                             useSystemDefault.value = !useSystemDefault.value
                             updateSubtitleSettings()
@@ -132,6 +133,7 @@ fun SettingsUiVideoPlayerSubtitleSettingsScreen(
                         trailingContent = {
                             Switch(isApplyEmbeddedStyles.value, null)
                         },
+                        index = -1,
                         onSelect = {
                             isApplyEmbeddedStyles.value = !isApplyEmbeddedStyles.value
                             updateSubtitleSettings()

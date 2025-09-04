@@ -37,6 +37,7 @@ fun SettingsWebViewPlayerScreen(
                 modifier = Modifier.focusRequester(firstItemFocusRequester),
                 headlineContent = stringResource(R.string.ui_player_view_webview_core),
                 trailingContent = settingsViewModel.webViewCore.label,
+                index = 1,
                 onSelect = toWebViewCoreScreen,
                 link = true,
             )
@@ -60,6 +61,7 @@ fun SettingsWebViewPlayerScreen(
                 headlineContent = stringResource(R.string.ui_webview_load_timeout),
                 supportingContent = stringResource(R.string.ui_webview_load_timeout_desc),
                 trailingContent = settingsViewModel.webViewLoadTimeout.humanizeMs(),
+                index = -1,
                 onSelect = toWebViewLoadTimeoutScreen,
                 link = true,
             )

@@ -32,6 +32,7 @@ fun SettingsControlScreen(
             SettingsListItem(
                 modifier = Modifier.focusRequester(firstItemFocusRequester),
                 headlineContent = stringResource(R.string.ui_channel_no_select),
+                index = 1,
                 supportingContent = stringResource(R.string.ui_channel_no_select_desc),
                 trailingContent = {
                     Switch(enable, null)
@@ -76,6 +77,7 @@ fun SettingsControlScreen(
             SettingsListItem(
                 headlineContent = stringResource(R.string.ui_control_action_settings),
                 supportingContent = stringResource(R.string.ui_control_action_settings_desc),
+                index = -1,
                 onSelect = toUiControlActionSettingsScreen,
                 link = true,
             )

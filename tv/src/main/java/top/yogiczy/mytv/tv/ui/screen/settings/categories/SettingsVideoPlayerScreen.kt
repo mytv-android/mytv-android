@@ -41,6 +41,7 @@ fun SettingsVideoPlayerScreen(
                 modifier = Modifier.focusRequester(firstItemFocusRequester),
                 headlineContent = stringResource(R.string.ui_player_view_player_core),
                 trailingContent = settingsViewModel.videoPlayerCore.label,
+                index = 1,
                 onSelect = toVideoPlayerCoreScreen,
                 link = true,
             )
@@ -203,6 +204,7 @@ fun SettingsVideoPlayerScreen(
             SettingsListItem(
                 headlineContent = stringResource(R.string.ui_player_view_custom_headers),
                 supportingContent = settingsViewModel.videoPlayerHeaders,
+                index = -1,
                 remoteConfig = true,
                 trailingIcon = if (!isValid) Icons.Default.ErrorOutline else null,
             )

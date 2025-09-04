@@ -7,11 +7,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.KeyboardDoubleArrowLeft
-import androidx.compose.material.icons.filled.KeyboardDoubleArrowRight
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.toShape
@@ -24,6 +19,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.tv.material3.Text
 import top.yogiczy.mytv.tv.ui.material.Slider
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
@@ -39,57 +41,15 @@ fun VideoPlayerControllerPositionCtrl(
     currentPositionProvider: () -> Long = { 0L },
     durationProvider: () -> Pair<Long, Long> = { 0L to 0L },
     seekToPositionProvider: () -> Long? = { null },
-    seekForward: (Long) -> Unit = {},
-    seekNext: (Long) -> Unit = {},
     seekTo: (Long) -> Unit = {},
 ) {
 
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        VideoPlayerControllerBtn(
-            modifier = Modifier.size(46.dp),
-            shape = MaterialShapes.Cookie9Sided.toShape(),
-            focusedShape = MaterialShapes.Cookie12Sided.toShape(),
-            pressedShape = MaterialShapes.Clover4Leaf.toShape(),
-            imageVector = Icons.Default.KeyboardDoubleArrowLeft,
-            onSelect = { seekForward(1000L * 60) },
-        )
-        VideoPlayerControllerBtn(
-            modifier = Modifier.size(40.dp),
-            shape = MaterialShapes.Cookie6Sided.toShape(),
-            focusedShape = MaterialShapes.Cookie12Sided.toShape(),
-            pressedShape = MaterialShapes.Clover4Leaf.toShape(),
-            imageVector = Icons.Default.ChevronLeft,
-            onSelect = { seekForward(1000L * 10) },
-        )
-
-        VideoPlayerControllerBtn(
-            modifier = Modifier.size(40.dp),
-            shape = MaterialShapes.Cookie6Sided.toShape(),
-            focusedShape = MaterialShapes.Cookie12Sided.toShape(),
-            pressedShape = MaterialShapes.Clover4Leaf.toShape(),
-            imageVector = Icons.Default.ChevronRight,
-            onSelect = { seekNext(1000L * 10) },
-        )
-        VideoPlayerControllerBtn(
-            modifier = Modifier.size(46.dp),
-            shape = MaterialShapes.Cookie9Sided.toShape(),
-            focusedShape = MaterialShapes.Cookie12Sided.toShape(),
-            pressedShape = MaterialShapes.Clover4Leaf.toShape(),
-            imageVector = Icons.Default.KeyboardDoubleArrowRight,
-            onSelect = { seekNext(1000L * 60) },
-        )
-
-        VideoPlayerControllerPositionProgress(
-            modifier = Modifier.padding(start = 10.dp),
-            currentPositionProvider = { seekToPositionProvider() ?: currentPositionProvider() },
-            durationProvider = durationProvider,
-            onProcessUpdate = { progress -> seekTo(progress.toLong()) },
-        )
-    }
+    VideoPlayerControllerPositionProgress(
+        modifier = Modifier.padding(start = 10.dp),
+        currentPositionProvider = { seekToPositionProvider() ?: currentPositionProvider() },
+        durationProvider = durationProvider,
+        onProcessUpdate = { progress -> seekTo(progress.toLong()) },
+    )
 }
 
 @Composable
@@ -102,9 +62,27 @@ private fun VideoPlayerControllerPositionProgress(
     val currentPosition = currentPositionProvider()
     val duration = durationProvider()
     val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
+    val focusManager = LocalFocusManager.current
 
     Row(
-        modifier = modifier,
+        modifier = modifier
+            .onPreviewKeyEvent {
+                if (it.type == KeyEventType.KeyDown) {
+                    when (it.key) {
+                        Key.DirectionUp -> {
+                            focusManager.moveFocus(FocusDirection.Up)
+                            true 
+                        }
+                        Key.DirectionDown -> {
+                            focusManager.moveFocus(FocusDirection.Down)
+                            true
+                        }
+                        else -> false
+                    }
+                } else {
+                    false
+                }
+            },
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -118,7 +96,7 @@ private fun VideoPlayerControllerPositionProgress(
             last = duration.second * 1f,
             modifier = Modifier
                 .weight(1f)
-                .height(6.dp),
+                .height(5.dp),
             onProcessUpdate = onProcessUpdate,
         )
 

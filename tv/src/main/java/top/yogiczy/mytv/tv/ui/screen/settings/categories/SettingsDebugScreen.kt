@@ -44,6 +44,7 @@ fun SettingsDebugScreen(
                 modifier = Modifier.focusRequester(firstItemFocusRequester),
                 headlineContent = stringResource(R.string.ui_debug_show_fps),
                 supportingContent = stringResource(R.string.ui_debug_show_fps_desc),
+                index = 1,
                 trailingContent = {
                     Switch(settingsViewModel.debugShowFps, null)
                 },
@@ -84,6 +85,7 @@ fun SettingsDebugScreen(
             SettingsListItem(
                 headlineContent = stringResource(R.string.ui_debug_decoder_info),
                 supportingContent = stringResource(R.string.ui_debug_decoder_info_desc),
+                index = -1,
                 onSelect = toUiSettingsDecoderInfoScreen,
                 link = true,
             )

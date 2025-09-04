@@ -33,6 +33,7 @@ fun SettingsNetworkScreen(
             headlineContent = stringResource(R.string.ui_network_retry_count),
             supportingContent = stringResource(R.string.ui_network_retry_count_desc),
             trailingContent = settingsViewModel.networkRetryCount.toString(),
+            index = 1,
             onSelect = toNetworkRetryCountScreen,
             link = true,
             )
@@ -43,6 +44,7 @@ fun SettingsNetworkScreen(
             headlineContent = stringResource(R.string.ui_network_retry_interval),
             supportingContent = stringResource(R.string.ui_network_retry_interval_desc),
             trailingContent = settingsViewModel.networkRetryInterval.humanizeMs(),
+            index = -1,
             onSelect = toNetworkRetryIntervalScreen,
             link = true,
             )

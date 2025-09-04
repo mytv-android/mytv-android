@@ -32,6 +32,7 @@ fun SettingsEpgScreen(
                 modifier = Modifier.focusRequester(firstItemFocusRequester),
                 headlineContent = stringResource(R.string.ui_epg_enable),
                 supportingContent = stringResource(R.string.ui_epg_enable_desc),
+                index = 1,
                 trailingContent = { Switch(settingsViewModel.epgEnable, null) },
                 onSelect = { settingsViewModel.epgEnable = !settingsViewModel.epgEnable },
             )
@@ -66,6 +67,7 @@ fun SettingsEpgScreen(
                 headlineContent = stringResource(R.string.ui_epg_refresh_time_threshold),
                 trailingContent = { Text("${epgRefreshTimeThreshold}:00") },
                 supportingContent = stringResource(R.string.ui_epg_refresh_time_threshold_desc, epgRefreshTimeThreshold),
+                index = -1,
                 onSelect = toEpgRefreshTimeThresholdScreen,
                 link = true,
             )

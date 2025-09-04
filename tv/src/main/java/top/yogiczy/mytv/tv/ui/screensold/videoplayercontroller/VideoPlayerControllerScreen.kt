@@ -2,7 +2,7 @@ package top.yogiczy.mytv.tv.ui.screensold.videoplayercontroller
 
 import androidx.annotation.IntRange
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -84,37 +84,36 @@ fun VideoPlayerControllerScreen(
     }
 
     Drawer(
-        modifier = modifier.backHandler { onClose() }
-            .handleKeyEvents(
-                onUp = { seekForward(1000L * 10) },
-                onLongUp = { seekForward(1000L * 60) },
-                onDown = { seekNext(1000L * 10) },
-                onLongDown = { seekNext(1000L * 60) }
-            ),
+        modifier = modifier.backHandler { onClose() },
+            // .handleKeyEvents(
+            //     onUp = { seekForward(1000L * 10) },
+            //     onLongUp = { seekForward(1000L * 60) },
+            //     onDown = { seekNext(1000L * 10) },
+            //     onLongDown = { seekNext(1000L * 60) }
+            // ),
         onDismissRequest = onClose,
         position = DrawerPosition.Bottom,
         // header = { Text(stringResource(R.string.ui_channel_view_playback_control)) },
     ) {
-        Row(
-            modifier = Modifier.padding(top = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(20.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        Column(
+            modifier = Modifier.padding(top = 5.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            VideoPlayerControllerPositionCtrl(
+                currentPositionProvider = videoPlayerCurrentPositionProvider,
+                durationProvider = videoPlayerDurationProvider,
+                seekToPositionProvider = { seekToPosition},
+                seekTo = ::seekTo,
+            )
             VideoPlayerControllerStateCtrl(
                 modifier = Modifier.focusOnLaunchedSaveable(),
                 isPlayingProvider = isVideoPlayerPlayingProvider,
                 isBufferingProvider = isVideoPlayerBufferingProvider,
                 onPlay = onVideoPlayerPlay,
                 onPause = onVideoPlayerPause,
-            )
-
-            VideoPlayerControllerPositionCtrl(
-                currentPositionProvider = videoPlayerCurrentPositionProvider,
-                durationProvider = videoPlayerDurationProvider,
-                seekToPositionProvider = { seekToPosition},
                 seekForward = ::seekForward,
                 seekNext = ::seekNext,
-                seekTo = ::seekTo,
             )
         }
     }

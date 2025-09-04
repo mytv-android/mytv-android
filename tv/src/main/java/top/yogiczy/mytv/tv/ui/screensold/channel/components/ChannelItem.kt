@@ -74,8 +74,12 @@ fun ChannelItem(
             .onFocusChanged { isFocused = it.isFocused || it.hasFocus }
             .handleKeyEvents(onSelect = onChannelSelected, onLongSelect = onChannelFavoriteToggle),
         colors = CardDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.surface.copy(0.8f),
-            focusedContainerColor = MaterialTheme.colorScheme.onSurface,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0f),
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            focusedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
+            focusedContentColor = MaterialTheme.colorScheme.onPrimary,
+            pressedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
+            pressedContentColor = MaterialTheme.colorScheme.onPrimary,
         ),
         border = CardDefaults.border(
             focusedBorder = Border(BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface)),

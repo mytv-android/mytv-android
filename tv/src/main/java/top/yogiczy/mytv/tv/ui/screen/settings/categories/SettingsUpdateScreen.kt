@@ -38,6 +38,7 @@ fun SettingsUpdateScreen(
                 "dev" -> stringResource(R.string.ui_channel_view_dev)
                 else -> channel
             },
+            index = 1,
             onSelect = toUpdateChannelScreen,
             link = true,
             )
@@ -47,17 +48,18 @@ fun SettingsUpdateScreen(
             val forceRemind = settingsViewModel.updateForceRemind
 
             SettingsListItem(
-            headlineContent = stringResource(R.string.ui_channel_view_force_remind),
-            supportingContent = if (forceRemind)
-                stringResource(R.string.ui_channel_view_force_remind_on)
-            else
-                stringResource(R.string.ui_channel_view_force_remind_off),
-            trailingContent = {
-                Switch(forceRemind, null)
-            },
-            onSelect = {
-                settingsViewModel.updateForceRemind = !settingsViewModel.updateForceRemind
-            },
+                headlineContent = stringResource(R.string.ui_channel_view_force_remind),
+                supportingContent = if (forceRemind)
+                        stringResource(R.string.ui_channel_view_force_remind_on)
+                    else
+                        stringResource(R.string.ui_channel_view_force_remind_off),
+                trailingContent = {
+                    Switch(forceRemind, null)
+                },
+                index = -1,
+                onSelect = {
+                    settingsViewModel.updateForceRemind = !settingsViewModel.updateForceRemind
+                },
             )
         }
     }
