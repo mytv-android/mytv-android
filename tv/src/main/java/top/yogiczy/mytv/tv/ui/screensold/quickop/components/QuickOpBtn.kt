@@ -35,7 +35,6 @@ fun QuickOpBtn(
         modifier = modifier
             .handleKeyEvents(onSelect = onSelect, onLongSelect = onLongSelect),
         onClick = {},
-        // shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(50)),
         shape = ClickableSurfaceDefaults.shape(
             shape = when(pos) {
                 0 -> ButtonGroupDefaults.connectedLeadingButtonShape

@@ -12,6 +12,7 @@ plugins {
     alias(libs.plugins.compose) apply false
     alias(libs.plugins.ksp) apply false
     alias(libs.plugins.kotlin.serialization) apply false
+    alias(libs.plugins.sentry.android.gradle) apply false
 }
 
 val keystorePropertiesFile = rootProject.file("signing.properties")

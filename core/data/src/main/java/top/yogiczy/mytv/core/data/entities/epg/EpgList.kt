@@ -25,10 +25,10 @@ data class EpgList(
         private val log = Logger.create("EpgList")
         private val matchCache = LruMutableCache<String, Epg>(64)
 
-        fun EpgList.recentProgramme(channel: Channel): EpgProgrammeRecent? {
+        fun EpgList.recentProgramme(channel: Channel, epgSourceFollowIptv: Boolean = false): EpgProgrammeRecent? {
             if (isEmpty()) return null
 
-            return match(channel)?.recentProgramme()
+            return match(channel, epgSourceFollowIptv)?.recentProgramme()
         }
 
         fun EpgList.match(channel: Channel, epgSourceFollowIptv: Boolean = false): Epg? {

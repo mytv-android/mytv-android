@@ -10,6 +10,7 @@ import coil.memory.MemoryCache
 import coil.request.CachePolicy
 import coil.util.DebugLogger
 import io.sentry.Hint
+import io.sentry.ProfileLifecycle
 import io.sentry.Sentry
 import io.sentry.SentryEvent
 import io.sentry.SentryLevel
@@ -61,6 +62,10 @@ class MyTVApplication : Application(), ImageLoaderFactory {
             options.environment = BuildConfig.BUILD_TYPE
             options.dsn = BuildConfig.SENTRY_DSN
             options.tracesSampleRate = 1.0
+            options.profileSessionSampleRate = 1.0
+            options.profileLifecycle = ProfileLifecycle.TRACE
+            // Enable profiling on app start. The app start profile will be stopped automatically when the app start root span finishes
+            options.isStartProfilerOnAppStart = true
             options.beforeSend =
                 SentryOptions.BeforeSendCallback { event: SentryEvent, _: Hint ->
                     if (event.level == null) event.level = SentryLevel.FATAL

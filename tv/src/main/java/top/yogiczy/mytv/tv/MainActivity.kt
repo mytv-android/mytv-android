@@ -15,7 +15,6 @@ import androidx.compose.ui.Modifier
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import androidx.tv.material3.Surface
 import top.yogiczy.mytv.tv.ui.App
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.Configs
@@ -38,14 +37,12 @@ class MainActivity : AppCompatActivity() {
             }
 
             MyTvTheme {
-                Surface(modifier = Modifier.fillMaxSize()) {
-                    App(
-                        onBackPressed = {
-                            finish()
-                            exitProcess(0)
-                        },
-                    )
-                }
+                App(
+                    onBackPressed = {
+                        finish()
+                        exitProcess(0)
+                    },
+                )
             }
         }
 

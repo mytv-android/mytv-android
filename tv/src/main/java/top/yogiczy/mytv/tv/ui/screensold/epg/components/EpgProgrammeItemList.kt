@@ -20,7 +20,10 @@ import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme.Companion.isLive
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeList
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeReserveList
+import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
+import top.yogiczy.mytv.tv.ui.utils.ifElse
+import top.yogiczy.mytv.tv.ui.utils.saveFocusRestorer
 import kotlin.math.max
 
 @Composable
@@ -47,11 +50,11 @@ fun EpgProgrammeItemList(
     }
 
     LazyColumn(
-        modifier = modifier,
-        // FIXME 闪退
-        // .focusRestorer {
-        //     itemFocusRequesterList[max(0, epgProgrammeList.indexOfFirst { it.isLive() })]
-        // },
+        modifier = modifier
+            .ifElse(
+                settingsVM.uiFocusOptimize && itemFocusRequesterList.isNotEmpty(),
+                Modifier.saveFocusRestorer { itemFocusRequesterList[max(0, epgProgrammeList.indexOfFirst { it.isLive() })] },
+            ),
         state = listState,
         contentPadding = PaddingValues(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),

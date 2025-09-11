@@ -68,6 +68,7 @@ fun ChannelsChannelGrid(
             gridState.firstVisibleItemIndex == 0 && gridState.firstVisibleItemScrollOffset < 10
         }
     }
+    val epgSourceFollowIptv = settingsVM.epgSourceFollowIptv
     LaunchedEffect(shouldShowTopBar) {
         updateTopBarVisibility(shouldShowTopBar)
     }
@@ -113,7 +114,7 @@ fun ChannelsChannelGrid(
 
                     onChannelFavoriteToggle(channel)
                 },
-                recentEpgProgrammeProvider = { epgListProvider().recentProgramme(channel) },
+                recentEpgProgrammeProvider = { epgListProvider().recentProgramme(channel, epgSourceFollowIptv) },
             )
         }
     }

@@ -164,6 +164,7 @@ private fun QuickOpScreenBottom(
     onUserAction: () -> Unit = {},
 ) {
     val childPadding = rememberChildPadding()
+    val epgSourceFollowIptv = settingsVM.epgSourceFollowIptv
 
     Box(modifier = modifier.fillMaxSize()) {
         Column(
@@ -193,7 +194,7 @@ private fun QuickOpScreenBottom(
                 channelProvider = currentChannelProvider,
                 channelLineIdxProvider = currentChannelLineIdxProvider,
                 recentEpgProgrammeProvider = {
-                    epgListProvider().recentProgramme(currentChannelProvider())
+                    epgListProvider().recentProgramme(currentChannelProvider(), epgSourceFollowIptv)
                 },
                 isInTimeShiftProvider = isInTimeShiftProvider,
                 currentPlaybackEpgProgrammeProvider = currentPlaybackEpgProgrammeProvider,

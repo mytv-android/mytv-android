@@ -266,7 +266,10 @@ class MainContentState(
                 }
             } else {
                 // 分组内切换逻辑
-                val group = channelGroupList.getOrElse(channelGroupList.channelGroupIdx(_currentChannel)) { channelGroupList.first() }
+                val group = channelGroupList.getOrElse(channelGroupList.channelGroupIdx(_currentChannel)) {
+                    channelGroupList.firstOrNull() ?: return _currentChannel
+                }
+                if (group.channelList.isEmpty()) return _currentChannel
                 val currentIdx = group.channelList.indexOf(_currentChannel)
                 if (currentIdx <= 0) {
                     // 当前是分组内第一个
@@ -305,7 +308,10 @@ class MainContentState(
                 }
             } else {
                 // 分组内切换逻辑
-                val group = channelGroupList.getOrElse(channelGroupList.channelGroupIdx(_currentChannel)) { channelGroupList.first() }
+                val group = channelGroupList.getOrElse(channelGroupList.channelGroupIdx(_currentChannel)) {
+                    channelGroupList.firstOrNull() ?: return _currentChannel
+                }
+                if (group.channelList.isEmpty()) return _currentChannel
                 val currentIdx = group.channelList.indexOf(_currentChannel)
                 if (currentIdx >= group.channelList.size - 1) {
                     // 当前是分组内最后一个

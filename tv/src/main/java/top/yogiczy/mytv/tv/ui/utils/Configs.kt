@@ -286,6 +286,9 @@ object Configs {
         /** 当前应用主题 */
         THEME_APP_CURRENT,
 
+        /** 当前主题模式 */
+        THEME_MODE,
+
         /** ==================== 云同步 ==================== */
         /** 云同步 自动拉取 */
         CLOUD_SYNC_AUTO_PULL,
@@ -829,6 +832,10 @@ object Configs {
         set(value) = SP.putString(
             KEY.THEME_APP_CURRENT.name,
             value?.let { Globals.json.encodeToString(value) } ?: "")
+    
+    var themeMode: Int
+        get() = SP.getInt(KEY.THEME_MODE.name, 2)
+        set(value) = SP.putInt(KEY.THEME_MODE.name, value)
 
     /** ==================== 云同步 ==================== */
     /** 云同步 自动拉取 */
@@ -1086,6 +1093,7 @@ object Configs {
             videoPlayerExtractHeaderFromLink = videoPlayerExtractHeaderFromLink,
             videoPlayerVolumeNormalization = videoPlayerVolumeNormalization,
             themeAppCurrent = themeAppCurrent,
+            themeMode = themeMode,
             cloudSyncAutoPull = cloudSyncAutoPull,
             cloudSyncProvider = cloudSyncProvider,
             cloudSyncGithubGistId = cloudSyncGithubGistId,
@@ -1187,6 +1195,7 @@ object Configs {
         configs.videoPlayerExtractHeaderFromLink?.let { videoPlayerExtractHeaderFromLink = it }
         configs.videoPlayerVolumeNormalization?.let { videoPlayerVolumeNormalization = it }
         configs.themeAppCurrent?.let { themeAppCurrent = it }
+        configs.themeMode?.let { themeMode = it }
         configs.cloudSyncAutoPull?.let { cloudSyncAutoPull = it }
         configs.cloudSyncProvider?.let { cloudSyncProvider = it }
         configs.cloudSyncGithubGistId?.let { cloudSyncGithubGistId = it }
@@ -1286,6 +1295,7 @@ object Configs {
         val videoPlayerExtractHeaderFromLink: Boolean? = null,
         val videoPlayerVolumeNormalization : Boolean? = null,
         val themeAppCurrent: AppThemeDef? = null,
+        val themeMode: Int? = null,
         val cloudSyncAutoPull: Boolean? = null,
         val cloudSyncProvider: CloudSyncProvider? = null,
         val cloudSyncGithubGistId: String? = null,

@@ -75,8 +75,9 @@ fun DashboardImmersiveFavoriteList(
     val channelFavoriteList = channelFavoriteListProvider()
     val epgList = epgListProvider()
     val coroutineScope = rememberCoroutineScope()
+    val epgSourceFollowIptv = settingsVM.epgSourceFollowIptv
 
-    if(  !settingsVM.uiShowChannelLogo || !settingsVM.uiShowChannelPreview 
+    if(  !settingsVM.uiShowChannelLogo || !settingsVM.uiShowChannelPreview
         || channelFavoriteList.isEmpty() || !settingsVM.iptvChannelFavoriteEnable
     ) {
         Box(
@@ -157,7 +158,7 @@ fun DashboardImmersiveFavoriteList(
                         onChannelSelected = { onChannelSelected(channel.channel) },
                         onChannelFocused = { currentChannelFavorite = it },
                         onChannelFavoriteToggle = { onChannelUnFavorite(channel.channel) },
-                        recentEpgProgrammeProvider = { epgList.recentProgramme(channel.channel) },
+                        recentEpgProgrammeProvider = { epgList.recentProgramme(channel.channel, epgSourceFollowIptv) },
                     )
                 }
             }
@@ -172,7 +173,8 @@ fun DashboardChannelInfoHeader(
     epgListProvider: () -> EpgList? = { null },
 ) {
     val channel = channelProvider()
-    val recentEpgProgramme = rememberEpgProgrammeRecent({epgListProvider()?.recentProgramme(channel)})
+    val epgSourceFollowIptv = settingsVM.epgSourceFollowIptv
+    val recentEpgProgramme = rememberEpgProgrammeRecent({epgListProvider()?.recentProgramme(channel, epgSourceFollowIptv)})
 
     Column(
         modifier = modifier

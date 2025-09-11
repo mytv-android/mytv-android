@@ -720,6 +720,15 @@ class SettingsViewModel : ViewModel() {
             afterSetWhenCloudSyncAutoPull()
         }
 
+    private var _themeMode by mutableStateOf(2)
+    var themeMode: Int
+        get() = _themeMode
+        set(value) {
+            _themeMode = value
+            Configs.themeMode = value
+            afterSetWhenCloudSyncAutoPull()
+        }
+
     private var _cloudSyncAutoPull by mutableStateOf(false)
     var cloudSyncAutoPull: Boolean
         get() = _cloudSyncAutoPull
@@ -990,6 +999,7 @@ class SettingsViewModel : ViewModel() {
         _networkRetryCount = Configs.networkRetryCount
         _networkRetryInterval = Configs.networkRetryInterval
         _themeAppCurrent = Configs.themeAppCurrent
+        _themeMode = Configs.themeMode
         _cloudSyncAutoPull = Configs.cloudSyncAutoPull
         _cloudSyncProvider = Configs.cloudSyncProvider
         _cloudSyncGithubGistId = Configs.cloudSyncGithubGistId

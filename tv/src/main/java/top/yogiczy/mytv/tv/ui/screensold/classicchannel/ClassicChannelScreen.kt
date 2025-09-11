@@ -322,20 +322,20 @@ fun ClassicChannelScreen(
                     ClassicEpgItemList(
                         modifier = Modifier
                             .onFocusChanged { epgListIsFocused = it.hasFocus || it.hasFocus },
-                            programmeListModifier = Modifier
-                                .width(if (epgListIsFocused) 5.gridColumns() else 4.gridColumns()),
-                            epgProvider = { epgListProvider().match(focusedChannel, settings.epgSourceFollowIptv) },
-                            epgProgrammeReserveListProvider = {
-                                EpgProgrammeReserveList(
-                                    epgProgrammeReserveListProvider().filter { it.channel == focusedChannel.name }
-                                )
-                            },
-                            supportPlaybackProvider = { supportPlaybackProvider(focusedChannel) },
-                            currentPlaybackEpgProgrammeProvider = currentPlaybackEpgProgrammeProvider,
-                            onEpgProgrammePlayback = { onEpgProgrammePlayback(focusedChannel, it) },
-                            onEpgProgrammeReserve = { onEpgProgrammeReserve(focusedChannel, it) },
-                            onEpgProgrammeLive = { onEpgProgrammeLive(focusedChannel) },
-                            onUserAction = { screenAutoCloseState.active() },
+                        programmeListModifier = Modifier
+                            .width(if (epgListIsFocused) 5.gridColumns() else 4.gridColumns()),
+                        epgProvider = { epgListProvider().match(focusedChannel, settings.epgSourceFollowIptv) },
+                        epgProgrammeReserveListProvider = {
+                            EpgProgrammeReserveList(
+                                epgProgrammeReserveListProvider().filter { it.channel == focusedChannel.name }
+                            )
+                        },
+                        supportPlaybackProvider = { supportPlaybackProvider(focusedChannel) },
+                        currentPlaybackEpgProgrammeProvider = currentPlaybackEpgProgrammeProvider,
+                        onEpgProgrammePlayback = { onEpgProgrammePlayback(focusedChannel, it) },
+                        onEpgProgrammeReserve = { onEpgProgrammeReserve(focusedChannel, it) },
+                        onEpgProgrammeLive = { onEpgProgrammeLive(focusedChannel) },
+                        onUserAction = { screenAutoCloseState.active() },
                     )
                 }
                 Visibility({ !epgListVisible }) {
@@ -354,6 +354,7 @@ fun ClassicChannelScreen(
     ChannelScreenTopRight(channelNumberProvider = { currentChannelProvider().no })
 
     val showChannelInfoFeature = settings.uiClassicShowChannelInfo
+    val epgSourceFollowIptv = settings.epgSourceFollowIptv
     
     Visibility({ !sourceListVisible && !epgListVisible && showChannelInfoFeature }) {
         Box(Modifier.fillMaxSize()) {
@@ -370,7 +371,7 @@ fun ClassicChannelScreen(
                 channelProvider = currentChannelProvider,
                 channelLineIdxProvider = currentChannelLineIdxProvider,
                 recentEpgProgrammeProvider = {
-                    epgListProvider().recentProgramme(currentChannelProvider())
+                    epgListProvider().recentProgramme(currentChannelProvider(), epgSourceFollowIptv)
                 },
                 isInTimeShiftProvider = isInTimeShiftProvider,
                 currentPlaybackEpgProgrammeProvider = currentPlaybackEpgProgrammeProvider,

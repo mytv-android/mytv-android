@@ -32,6 +32,7 @@ import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.ifElse
+import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import kotlin.math.max
 
 @Composable
@@ -56,6 +57,7 @@ fun ChannelItemGrid(
     var key by remember { mutableIntStateOf(0) }
     val channelList = remember(key) { channelListProvider() }
     val listState = rememberLazyGridState(max(0, channelList.indexOf(currentChannel)))
+    val epgSourceFollowIptv = settingsVM.epgSourceFollowIptv
 
     var hasItemFocused by remember { mutableStateOf(false) }
 
@@ -106,7 +108,7 @@ fun ChannelItemGrid(
                         key++
                         onChannelFavoriteToggle(channel)
                     },
-                    recentEpgProgrammeProvider = { epgListProvider().recentProgramme(channel) },
+                    recentEpgProgrammeProvider = { epgListProvider().recentProgramme(channel, epgSourceFollowIptv) },
                     showEpgProgrammeProgressProvider = showEpgProgrammeProgressProvider,
                     initialFocusedProvider = {
                         if (channelList.contains(currentChannel)) channel == currentChannel && !hasItemFocused

@@ -20,6 +20,7 @@ import top.yogiczy.mytv.tv.ui.material.items
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.channels.components.ChannelsChannelItem
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
+import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 import top.yogiczy.mytv.tv.R
@@ -34,6 +35,7 @@ fun DashboardHistoryList(
     val channelHistoryList = channelHistoryListProvider()
 
     val childPadding = rememberChildPadding()
+    val epgSourceFollowIptv = settingsVM.epgSourceFollowIptv
 
     Column(
         modifier = modifier,
@@ -56,7 +58,7 @@ fun DashboardHistoryList(
                     channelProvider = { channel },
                     onChannelSelected = { onChannelSelected(channel) },
                     onChannelFavoriteToggle = {  },
-                    recentEpgProgrammeProvider = { epgListProvider().recentProgramme(channel) },
+                    recentEpgProgrammeProvider = { epgListProvider().recentProgramme(channel, epgSourceFollowIptv) },
                 )
             }
         }

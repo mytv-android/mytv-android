@@ -25,6 +25,7 @@ import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList.Companion.recentProgramme
+import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import kotlin.math.max
@@ -47,6 +48,7 @@ fun ChannelItemList(
     val childPadding = rememberChildPadding()
     val listState = rememberLazyListState(max(0, channelList.indexOf(currentChannel) - 2))
     var hasItemFocused by rememberSaveable { mutableStateOf(false) }
+    val epgSourceFollowIptv = settingsVM.epgSourceFollowIptv
 
     LaunchedEffect(listState) {
         snapshotFlow { listState.isScrollInProgress }
@@ -86,7 +88,7 @@ fun ChannelItemList(
                 showChannelLogoProvider = showChannelLogoProvider,
                 onChannelSelected = { onChannelSelected(channel) },
                 onChannelFavoriteToggle = { onChannelFavoriteToggle(channel) },
-                recentEpgProgrammeProvider = { epgListProvider().recentProgramme(channel) },
+                recentEpgProgrammeProvider = { epgListProvider().recentProgramme(channel, epgSourceFollowIptv) },
                 showEpgProgrammeProgressProvider = showEpgProgrammeProgressProvider,
                 initialFocusedProvider = { channel == currentChannel && !hasItemFocused },
                 onInitialFocused = { hasItemFocused = true },

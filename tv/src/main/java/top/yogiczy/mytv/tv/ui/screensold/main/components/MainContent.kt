@@ -99,6 +99,8 @@ fun MainContent(
             mainContentState.changeCurrentChannel(channel)
         }
     }
+    val epgSourceFollowIptv = settingsViewModel.epgSourceFollowIptv
+    
     CompositionLocalProvider(
         LocalContentColor provides MaterialTheme.colorScheme.onSurface,
     ) {
@@ -264,7 +266,7 @@ fun MainContent(
                 channelProvider = { mainContentState.currentChannel },
                 channelLineIdxProvider = { mainContentState.currentChannelLineIdx },
                 recentEpgProgrammeProvider = {
-                    epgListProvider().recentProgramme(mainContentState.currentChannel)
+                    epgListProvider().recentProgramme(mainContentState.currentChannel, epgSourceFollowIptv)
                 },
                 currentPlaybackEpgProgrammeProvider = { mainContentState.currentPlaybackEpgProgramme },
                 playerMetadataProvider = { videoPlayerState.metadata },
@@ -358,6 +360,7 @@ fun MainContent(
         ) {
             val threshold = 1000L * 60 * 60 * 24 * 365
             val hour0 = -28800000L
+            val epgSourceFollowIptv = settingsViewModel.epgSourceFollowIptv
 
             VideoPlayerControllerScreen(
                 isVideoPlayerPlayingProvider = { videoPlayerState.isPlaying },
@@ -374,7 +377,7 @@ fun MainContent(
                             playback.startAt to playback.endAt
                         } else {
                             val programme =
-                                epgListProvider().recentProgramme(mainContentState.currentChannel)?.now
+                                epgListProvider().recentProgramme(mainContentState.currentChannel, epgSourceFollowIptv)?.now
                             (programme?.startAt ?: hour0) to (programme?.endAt ?: hour0)
                         }
                     } else {

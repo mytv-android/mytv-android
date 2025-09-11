@@ -87,6 +87,7 @@ fun ClassicChannelItemList(
     val channelGroup = channelGroupProvider()
     val channelList = channelListProvider()
     val initialChannel = initialChannelProvider()
+    val epgSourceFollowIptv = settingsVM.epgSourceFollowIptv
     val itemFocusRequesterList =
         remember(channelList) { List(channelList.size) { FocusRequester() } }
 
@@ -167,7 +168,6 @@ fun ClassicChannelItemList(
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         itemsIndexed(channelList, key = { index, channel -> index }) { index, channel ->
-            val isSelected by remember { derivedStateOf { channel.equals(initialChannel) } }
             val initialFocused by remember {
                 derivedStateOf { !hasFocused && channel.equals(initialChannel) }
             }
@@ -206,12 +206,12 @@ fun ClassicChannelItemList(
                     focusedChannel = channel
                     onChannelFocusedDebounce.send()
                 },
-                recentEpgProgrammeProvider = { epgListProvider().recentProgramme(channel) },
+                recentEpgProgrammeProvider = { epgListProvider().recentProgramme(channel, epgSourceFollowIptv) },
                 showEpgProgrammeProgressProvider = showEpgProgrammeProgressProvider,
                 focusRequesterProvider = { itemFocusRequesterList[index] },
                 initialFocusedProvider = { initialFocused },
                 onInitialFocused = { hasFocused = true },
-                isSelectedProvider = { isSelected },
+                isSelectedProvider = { channel == initialChannel },
                 showChannelLogoProvider = showChannelLogoProvider,
             )
         }

@@ -50,6 +50,7 @@ fun SearchResult(
     val childPadding = rememberChildPadding()
     val coroutineScope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
+    val epgSourceFollowIptv = settingsVM.epgSourceFollowIptv
 
     val gridState = rememberLazyGridState()
     val firstItemFocusRequester = remember { FocusRequester() }
@@ -93,7 +94,7 @@ fun SearchResult(
                 channelProvider = { channel },
                 onChannelSelected = { onChannelSelected(channel) },
                 onChannelFavoriteToggle = { onChannelFavoriteToggle(channel) },
-                recentEpgProgrammeProvider = { epgListProvider().recentProgramme(channel) },
+                recentEpgProgrammeProvider = { epgListProvider().recentProgramme(channel, epgSourceFollowIptv) },
             )
         }
     }

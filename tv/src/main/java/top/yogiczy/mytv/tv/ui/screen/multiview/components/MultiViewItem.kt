@@ -34,6 +34,7 @@ import top.yogiczy.mytv.tv.ui.material.rememberDebounceState
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.channels.ChannelsScreen
 import top.yogiczy.mytv.tv.ui.screen.search.SearchScreen
+import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.screensold.channel.ChannelTempScreen
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerScreen
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.rememberVideoPlayerState
@@ -78,7 +79,8 @@ fun MultiViewItem(
     var addChannelVisible by remember { mutableStateOf(false) }
     var searchAndAddChannelVisible by remember { mutableStateOf(false) }
     var changeChannelVisible by remember { mutableStateOf(false) }
-
+    val epgSourceFollowIptv = settingsVM.epgSourceFollowIptv
+    
     val player = rememberVideoPlayerState()
     player.onReady { channelInfoHide.send() }
     player.onIsBuffering { isBuffering ->
@@ -141,7 +143,7 @@ fun MultiViewItem(
             ChannelTempScreen(
                 channelProvider = channelProvider,
                 channelLineIdxProvider = { channel.lineList.indexOf(line) },
-                recentEpgProgrammeProvider = { epgListProvider().recentProgramme(channel) },
+                recentEpgProgrammeProvider = { epgListProvider().recentProgramme(channel, epgSourceFollowIptv) },
                 playerMetadataProvider = { player.metadata },
             )
         }

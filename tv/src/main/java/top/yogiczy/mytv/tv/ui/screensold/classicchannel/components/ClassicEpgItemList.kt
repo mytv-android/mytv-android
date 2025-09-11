@@ -67,7 +67,7 @@ fun ClassicEpgItemList(
             onPlayback = onEpgProgrammePlayback,
             onReserve = onEpgProgrammeReserve,
             onLive = onEpgProgrammeLive,
-            focusOnLive = settingsVM.uiFocusOptimize,
+            focusOnLive = false,
             onUserAction = onUserAction,
         )
 
@@ -75,6 +75,11 @@ fun ClassicEpgItemList(
             EpgDayItemList(
                 modifier = Modifier.width(80.dp),
                 dayListProvider = { programDayGroup.keys.toPersistentList() },
+
+
+
+
+                
                 currentDayProvider = { currentDay },
                 onDaySelected = { currentDay = it },
                 onUserAction = onUserAction,
