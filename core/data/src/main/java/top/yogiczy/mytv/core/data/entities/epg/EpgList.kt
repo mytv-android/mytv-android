@@ -38,13 +38,15 @@ data class EpgList(
             } else {
                 channel.standardName
             }
+            val displayName = channel.name
             return matchCache.getOrPut(epgName) {
                 val t = measureTimedValue {
                     firstOrNull { epg ->
-                        epg.channelList.any { it.equals(epgName, ignoreCase = true) }
+                        epg.channelList.any { it.equals(epgName, ignoreCase = true)
+                                        || it.equals(displayName, ignoreCase = true) }
                     } ?: Epg()
                 }
-                log.v("match(${matchCache.size()}): ${epgName}", null, t.duration)
+                log.v("match(${matchCache.size()}): ${epgName} ", null, t.duration)
 
                 t.value
             }

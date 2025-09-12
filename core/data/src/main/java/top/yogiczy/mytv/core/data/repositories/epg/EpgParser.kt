@@ -68,9 +68,12 @@ object EpgParser : Loggable("EpgParser") {
                             "display-name" -> {
                                 lastChannel?.let {
                                     runCatching {
-                                        val displayName =
-                                            ChannelAlias.standardChannelName(parser.nextText())
+                                        val displayName = parser.nextText()
+                                        val displayStandardName = ChannelAlias.standardChannelName(displayName)
                                         lastChannel.displayNames.add(displayName)
+                                        if (displayStandardName != displayName) {
+                                            lastChannel.displayNames.add(displayStandardName)
+                                        }
                                     }
                                 }
                             }

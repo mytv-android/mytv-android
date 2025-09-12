@@ -16,7 +16,7 @@ import androidx.compose.material3.MotionScheme
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
-import top.yogiczy.mytv.tv.ui.utils.Configs
+import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.core.designsystem.theme.Colors
 import top.yogiczy.mytv.core.designsystem.theme.LocalColors
 import top.yogiczy.mytv.core.designsystem.theme.darkColors
@@ -27,9 +27,7 @@ import top.yogiczy.mytv.core.designsystem.theme.lightColors
 fun MyTvTheme(
     content: @Composable () -> Unit,
 ) {
-    val themeMode by remember {
-        snapshotFlow { Configs.themeMode }
-    }.collectAsState(initial = 2)
+    val themeMode = settingsVM.themeMode
     val systemInDarkTheme = isSystemInDarkTheme()
     val isInDarkTheme = remember(themeMode) {
         when (themeMode) {
