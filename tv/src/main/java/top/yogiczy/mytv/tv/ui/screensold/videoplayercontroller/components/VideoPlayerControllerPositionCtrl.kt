@@ -12,6 +12,8 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -48,7 +50,8 @@ fun VideoPlayerControllerPositionCtrl(
         modifier = Modifier.padding(start = 10.dp),
         currentPositionProvider = { seekToPositionProvider() ?: currentPositionProvider() },
         durationProvider = durationProvider,
-        onProcessUpdate = { progress -> seekTo(progress.toLong()) },
+        seekToPositionProvider = seekToPositionProvider,
+        onProcessUpdate = { progress -> seekTo(progress) },
     )
 }
 
@@ -57,12 +60,40 @@ private fun VideoPlayerControllerPositionProgress(
     modifier: Modifier = Modifier,
     currentPositionProvider: () -> Long = { 0L },
     durationProvider: () -> Pair<Long, Long> = { 0L to 0L },
-    onProcessUpdate: (Float) -> Unit = {},
+    seekToPositionProvider: () -> Long? = { null },
+    onProcessUpdate: (Long) -> Unit = {},
 ) {
     val currentPosition = currentPositionProvider()
     val duration = durationProvider()
     val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
     val focusManager = LocalFocusManager.current
+    val isAbsolute = duration.first > 0L && duration.second > 0L
+    val isSeeking = seekToPositionProvider() != null
+    
+    // 使用锚点来固定时间范围显示，避免拖动时时间跳跃
+    var timeRangeAnchor by remember { mutableStateOf<Pair<Long, Long>?>(null) }
+    
+    // 当开始seek时，固定时间范围
+    if (isAbsolute && isSeeking && timeRangeAnchor == null) {
+        timeRangeAnchor = duration.first to duration.second
+    }
+    
+    // 当停止seek时，清除锚点
+    if (!isSeeking && timeRangeAnchor != null) {
+        timeRangeAnchor = null
+    }
+    
+    val startTimeMs = timeRangeAnchor?.first ?: duration.first
+    val endTimeMs = timeRangeAnchor?.second ?: duration.second
+    
+    // 修复时间显示逻辑：在拖动时始终显示当前seek位置，其他情况显示实际播放位置
+    val displayCurrentTimeMs = if (isSeeking) {
+        currentPosition  // 拖动时显示拖动位置
+    } else {
+        currentPosition  // 正常播放时显示实际播放位置（上层已正确计算）
+    }
+    
+    val displayEndTimeMs = endTimeMs
 
     Row(
         modifier = modifier
@@ -86,22 +117,25 @@ private fun VideoPlayerControllerPositionProgress(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = timeFormat.format(duration.first),
-        )
+        val sliderFirst = startTimeMs
+        val sliderLast = endTimeMs
+        val sliderCurrentAbs = currentPosition.coerceIn(sliderFirst, sliderLast)
+
+        val sliderRange = max(1L, sliderLast - sliderFirst)
+        val sliderCurrentRel = (sliderCurrentAbs - sliderFirst).coerceIn(0L, sliderRange)
 
         Slider(
-            first = duration.first * 1f,
-            current = currentPosition * 1f,
-            last = duration.second * 1f,
+            first = 0f,
+            current = sliderCurrentRel * 1f,
+            last = sliderRange * 1f,
             modifier = Modifier
                 .weight(1f)
                 .height(5.dp),
-            onProcessUpdate = onProcessUpdate,
+            onProcessUpdate = { rel -> onProcessUpdate(sliderFirst + rel.toLong()) },
         )
 
         Text(
-            text = "${timeFormat.format(currentPosition)} / ${timeFormat.format(duration.second)}",
+            text = "${timeFormat.format(displayCurrentTimeMs)} / ${timeFormat.format(displayEndTimeMs)}",
         )
     }
 }

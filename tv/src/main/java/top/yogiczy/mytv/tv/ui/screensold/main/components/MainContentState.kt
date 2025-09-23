@@ -28,6 +28,7 @@ import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSourceList
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeReserve
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeReserveList
+import top.yogiczy.mytv.core.data.managers.VirtualEpgProgrammeManager
 import top.yogiczy.mytv.core.data.utils.ChannelUtil
 import top.yogiczy.mytv.core.data.utils.Constants
 import top.yogiczy.mytv.core.data.utils.Loggable
@@ -65,6 +66,10 @@ class MainContentState(
     private var _currentPlaybackEpgProgramme by mutableStateOf<EpgProgramme?>(null)
     val currentPlaybackEpgProgramme get() = _currentPlaybackEpgProgramme
 
+    // 保存用户点击的原始节目信息，用于进度条计算
+    private var _originalPlaybackEpgProgramme by mutableStateOf<EpgProgramme?>(null)
+    val originalPlaybackEpgProgramme get() = _originalPlaybackEpgProgramme
+
     private var _tempChannelScreenHideJob: Job? = null
 
     private var _isTempChannelScreenVisible by mutableStateOf(false)
@@ -86,7 +91,31 @@ class MainContentState(
         get() = _isVideoPlayerControllerScreenVisible
         set(value) {
             _isVideoPlayerControllerScreenVisible = value
+            handleVideoPlayerControllerVisibility(value)
         }
+    
+    /**
+     * 处理视频播放控制器显示状态变化
+     * 使用VirtualEpgProgrammeManager管理虚拟节目单
+     */
+    private fun handleVideoPlayerControllerVisibility(visible: Boolean) {
+        if (visible && _originalPlaybackEpgProgramme == null) {
+            // 当打开播放控制器且为直播模式时，创建虚拟48小时节目单
+            val virtualProgramme = VirtualEpgProgrammeManager.createVirtualProgramme(_currentChannel)
+            _originalPlaybackEpgProgramme = virtualProgramme
+            _currentPlaybackEpgProgramme = virtualProgramme
+            log.d("直播模式：使用VirtualEpgProgrammeManager创建虚拟节目单 (频道: ${_currentChannel.name})")
+        } else if (!visible) {
+            // 关闭控制器时，检查是否需要清理虚拟节目单
+            if (VirtualEpgProgrammeManager.shouldClearVirtualProgramme(
+                    _originalPlaybackEpgProgramme,
+                    _currentPlaybackEpgProgramme == null
+                )) {
+                _originalPlaybackEpgProgramme = null
+                log.d("直播模式：清除虚拟48小时节目单")
+            }
+        }
+    }
 
     private var _isIptvSourceScreenVisible by mutableStateOf(false)
     var isIptvSourceScreenVisible
@@ -363,8 +392,41 @@ class MainContentState(
 
         _isTempChannelScreenVisible = true
 
+        val oldChannel = _currentChannel
+
         _currentChannel = channel
         _currentChannelLineIdx = realLineIdx
+        
+        // 处理原始节目信息的保存（使用VirtualEpgProgrammeManager优化虚拟节目单管理）
+        if (playbackEpgProgramme != null) {
+            // 如果是切换到不同频道、原始节目为空，或原始为虚拟直播节目，则保存新的原始节目
+            if (
+                channel != oldChannel ||
+                _originalPlaybackEpgProgramme == null ||
+                VirtualEpgProgrammeManager.isVirtualProgramme(_originalPlaybackEpgProgramme)
+            ) {
+                _originalPlaybackEpgProgramme = playbackEpgProgramme
+            }
+            // 否则保持原有的原始节目信息不变（用于快进快退场景）
+        } else {
+            // 切换回直播时，清空原始节目信息
+            // 切换频道时，也要清空原始节目信息（包括虚拟节目单）
+            if (channel != oldChannel) {
+                if (VirtualEpgProgrammeManager.isVirtualProgramme(_originalPlaybackEpgProgramme)) {
+                    log.d("切换频道：清理虚拟节目单")
+                }
+                _originalPlaybackEpgProgramme = null
+                log.d("切换频道：清空原始节目信息")
+            } else {
+                // 同一频道切换回直播，清空原始节目信息
+                if (VirtualEpgProgrammeManager.isVirtualProgramme(_originalPlaybackEpgProgramme)) {
+                    log.d("回到直播：清理虚拟节目单")
+                }
+                _originalPlaybackEpgProgramme = null
+                log.d("回到直播：清空原始节目信息")
+            }
+        }
+        
         _currentPlaybackEpgProgramme = playbackEpgProgramme
         currentChannelLine.playbackUrl = null
         var url = currentChannelLine.url

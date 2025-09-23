@@ -29,6 +29,10 @@ data class EpgProgramme(
      * 节目简介
      */
     val description: String = "",
+    /**
+     * 是否为虚拟节目单（用于直播回看等场景）
+     */
+    val isVirtual: Boolean = false,
 ) {
     companion object {
         /**
