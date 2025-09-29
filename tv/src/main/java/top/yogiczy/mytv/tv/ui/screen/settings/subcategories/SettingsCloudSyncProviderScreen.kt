@@ -12,10 +12,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Icon
+import androidx.compose.material3.Icon
 import top.yogiczy.mytv.tv.ui.material.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.tv.material3.Text
+import androidx.compose.material3.Text
 import top.yogiczy.mytv.tv.sync.CloudSyncProvider
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
@@ -64,7 +64,6 @@ fun SettingsCloudSyncProviderScreen(
                         }
                     },
                     selected = false,
-                    onClick = {},
                 )
             }
         }

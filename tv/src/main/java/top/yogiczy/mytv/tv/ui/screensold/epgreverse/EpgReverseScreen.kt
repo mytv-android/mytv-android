@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.focusable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -16,8 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
-import androidx.tv.material3.Text
-import androidx.tv.material3.WideButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.Button
 import kotlinx.coroutines.delay
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeReserve
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeReserveList
@@ -104,8 +105,9 @@ private fun EpgReverseScreenContent(
             Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                WideButton(
+                Button(
                     modifier = Modifier
+                        .focusable()
                         .focusOnLaunched()
                         .handleKeyEvents(onSelect = onConfirmReserve),
                     onClick = {},
@@ -113,8 +115,8 @@ private fun EpgReverseScreenContent(
                     Text("立即前往")
                 }
 
-                WideButton(
-                    modifier = Modifier.handleKeyEvents(onSelect = onIgnoreReserve),
+                Button(
+                    modifier = Modifier.focusable().handleKeyEvents(onSelect = onIgnoreReserve),
                     onClick = {},
                 ) {
                     Text("忽略")

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.focusable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Circle
@@ -44,13 +45,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Button
-import androidx.tv.material3.ButtonDefaults
-import androidx.tv.material3.Icon
+import top.yogiczy.mytv.tv.ui.material.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.tv.material3.Text
-import androidx.tv.material3.LocalContentColor
-import androidx.tv.material3.LocalTextStyle
+import androidx.compose.material3.Text
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import coil.compose.SubcomposeAsyncImage
 import kotlinx.serialization.Serializable
 import top.yogiczy.mytv.tv.ui.material.ProgressIndicator
@@ -187,14 +187,11 @@ fun AppScaffoldHeaderBtn(
 ) {
     Button(
         modifier = modifier.handleKeyEvents(onSelect = { if (!loading) onSelect() }),
-        colors = ButtonDefaults.colors(
-            // containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f),
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            focusedContainerColor = MaterialTheme.colorScheme.primary,
-            focusedContentColor = MaterialTheme.colorScheme.onPrimary,
-        ),
-        onClick = {},
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        focusedContainerColor = MaterialTheme.colorScheme.primary,
+        focusedContentColor = MaterialTheme.colorScheme.onPrimary,
+        onClick = { if (!loading) onSelect() },
     ) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),

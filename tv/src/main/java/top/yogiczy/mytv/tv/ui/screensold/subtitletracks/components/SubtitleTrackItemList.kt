@@ -12,8 +12,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import top.yogiczy.mytv.tv.ui.material.ListItem
-import androidx.tv.material3.RadioButton
-import androidx.tv.material3.Text
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
 import kotlinx.coroutines.flow.distinctUntilChanged
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VideoPlayer
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
@@ -57,7 +57,6 @@ fun SubtitleTrackItemList(
                     )
                     .handleKeyEvents(onSelect = { onSelected(null) }),
                 selected = false,
-                onClick = {},
                 headlineContent = { Text(closeText) },
                 trailingContent = {
                     RadioButton(selected = trackList.all { it.isSelected != true }, onClick = {})

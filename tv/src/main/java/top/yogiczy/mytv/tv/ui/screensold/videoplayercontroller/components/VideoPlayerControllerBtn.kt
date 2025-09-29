@@ -1,14 +1,20 @@
 package top.yogiczy.mytv.tv.ui.screensold.videoplayercontroller.components
 
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.tv.material3.Icon
-import androidx.tv.material3.IconButton
-import androidx.tv.material3.IconButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.IconButtonShapes
+import androidx.compose.material3.MaterialTheme
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -21,11 +27,32 @@ fun VideoPlayerControllerBtn(
     onSelect: () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused = interactionSource.collectIsFocusedAsState().value
+    val shapes = if (isFocused) {
+        IconButtonShapes(focusedShape, pressedShape)
+    } else {
+        IconButtonShapes(shape, pressedShape)
+    }
+    
+    val colors = if (isFocused) {
+        IconButtonDefaults.iconButtonColors().copy(
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+        )
+    } else {
+        IconButtonDefaults.iconButtonColors().copy(
+            containerColor = MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        )
+    }
     IconButton(
         modifier = modifier
+            .focusable(interactionSource = interactionSource)
             .handleKeyEvents(onSelect = onSelect),
-        shape = IconButtonDefaults.shape(shape, focusedShape, pressedShape),
-        onClick = {},
+        shapes = shapes,
+        colors = colors,
+        onClick = onSelect,
     ) {
         content()
     }

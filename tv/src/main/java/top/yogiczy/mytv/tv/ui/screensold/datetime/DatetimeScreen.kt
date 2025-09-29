@@ -1,8 +1,10 @@
 package top.yogiczy.mytv.tv.ui.screensold.datetime
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -12,8 +14,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
-import androidx.tv.material3.Text
+import androidx.compose.material3.Text
 import kotlinx.coroutines.delay
 import top.yogiczy.mytv.core.data.utils.Constants
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
@@ -60,16 +63,30 @@ fun DatetimeScreen(
             delay(1000)
         }
     }
-
-    Box(modifier = modifier.fillMaxSize()) {
-        if (visible) {
-            Text(
-                text = timeText,
-                style = MaterialTheme.typography.titleLarge,
+    if (visible) {
+        Box(
+            modifier = modifier
+            .fillMaxSize()
+            .padding(top = childPadding.top, end = childPadding.end)
+        ) {
+            Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(top = childPadding.top, end = childPadding.end),
-            )
+                    .background(
+                        color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f),
+                        shape = MaterialTheme.shapes.medium
+                    )
+            ) {
+                
+                Text(
+                    text = timeText,
+                    color = MaterialTheme.colorScheme.onTertiary,
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(10.dp)
+                )
+            }
         }
     }
 }

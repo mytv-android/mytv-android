@@ -12,7 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import top.yogiczy.mytv.tv.ui.material.ListItem
-import androidx.tv.material3.Text
+import androidx.compose.material3.Text
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
@@ -62,7 +62,6 @@ fun VideoPlayerDisplayModeItemList(
                     modifier = modifier
                         .handleKeyEvents(onSelect = onApplyToGlobal),
                     selected = false,
-                    onClick = {},
                     headlineContent = { Text("应用到全局") },
                 )
             }

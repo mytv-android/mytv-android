@@ -17,9 +17,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Icon
+import androidx.compose.material3.Icon
 import top.yogiczy.mytv.tv.ui.material.ListItem
-import androidx.tv.material3.Text
+import androidx.compose.material3.Text
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroup
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
@@ -108,7 +108,6 @@ private fun ChannelGroupVisibilityItem(
             }
         },
         selected = false,
-        onClick = {},
     )
 }
 

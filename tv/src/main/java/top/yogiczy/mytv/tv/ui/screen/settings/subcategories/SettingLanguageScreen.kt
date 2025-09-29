@@ -21,7 +21,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import top.yogiczy.mytv.tv.ui.material.ListItem
-import androidx.tv.material3.Text
+import androidx.compose.material3.Text
 import kotlinx.coroutines.launch
 import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
@@ -78,10 +78,6 @@ fun SettingsLanguageScreen(
                             overflow = TextOverflow.Ellipsis,
                             maxLines = 2
                         )
-                    },
-                    onClick = {
-                        setLanguage(context, languageMap[language])
-                        onBackPressed()
                     },
                 )
             }

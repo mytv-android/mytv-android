@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.util.Log
 import android.view.MotionEvent
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.WebSettings
@@ -81,6 +82,7 @@ fun WebViewScreen(
                 .background(MaterialTheme.colorScheme.background.copy(alpha = 0.5f)),
             factory = {
                 MyWebView(it).apply {
+                    setLayerType(View.LAYER_TYPE_HARDWARE, null)
                     webViewClient = MyClient(
                         onPageStarted = { 
                             placeholderVisible = true

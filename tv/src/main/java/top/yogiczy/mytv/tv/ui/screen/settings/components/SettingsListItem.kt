@@ -23,10 +23,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.tv.material3.Icon
+import androidx.compose.material3.Icon
 import top.yogiczy.mytv.tv.ui.material.ListItem
 import androidx.tv.material3.ListItemDefaults
-import androidx.tv.material3.Text
+import androidx.compose.material3.Text
 import top.yogiczy.mytv.tv.ui.material.LocalPopupManager
 import top.yogiczy.mytv.tv.ui.material.SimplePopup
 import top.yogiczy.mytv.tv.ui.screen.push.PushContent

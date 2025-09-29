@@ -37,13 +37,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Icon
+import androidx.compose.material3.Icon
 import top.yogiczy.mytv.tv.ui.material.ListItem
 import androidx.compose.material3.ListItemDefaults
-import androidx.tv.material3.LocalContentColor
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.tv.material3.RadioButton
-import androidx.tv.material3.Text
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
 import kotlinx.coroutines.launch
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelList
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
@@ -88,7 +88,6 @@ fun IptvSourceItem(
             .ifElse(isSelected, Modifier.focusOnLaunched())
             .handleKeyEvents(onSelect = onSelected),
         selected = false,
-        onClick = {},
         headlineContent = { Text(line.name ?: "${stringResource(R.string.ui_channel_view_source)}${lineIdx + 1}", maxLines = 1) },
         overlineContent = {
             Row(

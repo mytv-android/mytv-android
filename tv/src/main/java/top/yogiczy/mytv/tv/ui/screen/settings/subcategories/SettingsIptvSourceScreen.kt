@@ -36,12 +36,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Icon
+import androidx.compose.material3.Icon
 import top.yogiczy.mytv.tv.ui.material.ListItem
 import androidx.compose.material3.ListItemDefaults
-import androidx.tv.material3.LocalContentColor
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.tv.material3.Text
+import androidx.compose.material3.Text
 import kotlinx.coroutines.launch
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelList
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
@@ -172,7 +172,6 @@ private fun SettingsIptvSourceContent(
                 modifier = Modifier.handleKeyEvents(onSelect = { visible = true }),
                 headlineContent = { Text(stringResource(R.string.ui_add_other_iptv_sources)) },
                 selected = false,
-                onClick = {},
             )
 
             SimplePopup(
@@ -293,7 +292,6 @@ private fun IptvSourceItem(
             }
         },
         selected = false,
-        onClick = {},
     )
 
     SimplePopup(
@@ -405,7 +403,6 @@ private fun SettingsIptvSourceActionItem(
                 Modifier.handleKeyEvents(onSelect = onSelected),
             ),
         selected = false,
-        onClick = {},
         leadingContent = { Icon(imageVector, contentDescription = null) },
         headlineContent = { Text(title) },
         enabled = !disabled,

@@ -13,9 +13,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import top.yogiczy.mytv.tv.ui.material.ListItem
-import androidx.tv.material3.Icon
-import androidx.tv.material3.RadioButton
-import androidx.tv.material3.Text
+import androidx.compose.material3.Icon
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
 import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
@@ -52,7 +52,6 @@ fun SettingsVideoPlayerPlaybackModeScreen(
                         onSelect = { onPlaybackModeChanged(mode) },
                     ),
                     selected = mode == currentPlaybackMode,
-                    onClick = {},
                     headlineContent = { Text(mode.label) },
                     trailingContent = {
                         if (currentPlaybackMode == mode) {

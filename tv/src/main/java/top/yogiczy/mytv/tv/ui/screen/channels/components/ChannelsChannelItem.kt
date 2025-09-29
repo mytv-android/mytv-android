@@ -49,13 +49,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.ui.platform.LocalDensity
-import androidx.tv.material3.Border
-import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.LocalContentColor
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.tv.material3.Surface
-import androidx.tv.material3.SurfaceDefaults
-import androidx.tv.material3.Text
+import top.yogiczy.mytv.tv.ui.material.Surface
+import androidx.compose.material3.Text
 import coil.compose.SubcomposeAsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -120,18 +117,12 @@ fun ChannelsChannelItem(
                     }
                 }
             },
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(0.9f),
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            focusedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
-            focusedContentColor = MaterialTheme.colorScheme.onPrimary,
-            pressedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
-            pressedContentColor = MaterialTheme.colorScheme.onPrimary,
-        ),
-        border = ClickableSurfaceDefaults.border(
-            focusedBorder = Border(BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface)),
-        ),
-        onClick = {},
+        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(0.9f),
+        focusedColor = MaterialTheme.colorScheme.primary.copy(0.9f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        focusedContentColor = MaterialTheme.colorScheme.onPrimary,
+        focusedBorder = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface),
+        isFocusable = true,
     ) {
         Column {
             ChannelsChannelItemLogoWithPreview(
@@ -214,13 +205,9 @@ fun ChannelsChannelItemWithoutPreview(
                     }
                 }
             },
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.onSurface.copy(0.1f),
-        ),
-        border = ClickableSurfaceDefaults.border(
-            focusedBorder = Border(BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface)),
-        ),
-        onClick = {},
+        color = MaterialTheme.colorScheme.onSurface.copy(0.1f),
+        focusedBorder = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface),
+        isFocusable = true,
     ) {
         Column {
             ChannelsChannelItemLogoWithoutPreview(
@@ -387,9 +374,7 @@ fun ChannelsChannelItemNo(
 
     Surface(
         modifier = modifier.fillMaxSize(),
-        colors = SurfaceDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.onSurface.copy(0.1f),
-        ),
+        color = MaterialTheme.colorScheme.onSurface.copy(0.1f),
         shape = MaterialTheme.shapes.medium,
     ) {
         Box(
@@ -510,10 +495,8 @@ private fun ChannelsChannelItemTag(
 
     Surface(
         modifier = modifier.height(20.dp),
-        colors = SurfaceDefaults.colors(
-            containerColor = if (isFocused) MaterialTheme.colorScheme.onSurface
+        color = if (isFocused) MaterialTheme.colorScheme.onSurface
             else MaterialTheme.colorScheme.surface.copy(0.5f),
-        ),
         shape = MaterialTheme.shapes.extraSmall,
     ) {
         Text(

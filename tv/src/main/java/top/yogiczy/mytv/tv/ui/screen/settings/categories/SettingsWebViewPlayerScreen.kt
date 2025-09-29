@@ -7,7 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.tooling.preview.Preview
 import top.yogiczy.mytv.tv.ui.material.Switch
-import androidx.tv.material3.Text
+import androidx.compose.material3.Text
 import top.yogiczy.mytv.core.util.utils.headersValid
 import top.yogiczy.mytv.core.util.utils.humanizeMs
 import top.yogiczy.mytv.core.util.utils.humanizeBufferNum

@@ -21,11 +21,10 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Icon
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.tv.material3.Surface
-import androidx.tv.material3.Text
+import top.yogiczy.mytv.tv.ui.material.Surface
+import androidx.compose.material3.Text
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
@@ -117,14 +116,12 @@ private fun SearchKeyboardKey(
         modifier = modifier
             .aspectRatio(1f)
             .handleKeyEvents(onSelect = onSelected),
-        shape = ClickableSurfaceDefaults.shape(MaterialTheme.shapes.small),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            focusedContainerColor = MaterialTheme.colorScheme.primary,
-            focusedContentColor = MaterialTheme.colorScheme.onPrimary,
-        ),
-        onClick = {},
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        focusedColor = MaterialTheme.colorScheme.primary,
+        focusedContentColor = MaterialTheme.colorScheme.onPrimary,
+        isFocusable = true,
     ) {
         Box(modifier = Modifier.align(Alignment.Center)) {
             content()

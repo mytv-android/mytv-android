@@ -45,10 +45,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Icon
+import androidx.compose.material3.Icon
 import top.yogiczy.mytv.tv.ui.material.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.tv.material3.Text
+import androidx.compose.material3.Text
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
@@ -181,7 +181,6 @@ fun MediaCodecListItem(
             }
             .handleKeyEvents(onSelect = { onFocus() }),
         selected = selected,
-        onClick = {},
         headlineContent = {
             Text(
                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -364,7 +363,6 @@ fun MediaCodecDetailItem(
         modifier = modifier
             .onFocusChanged { hasFocus = it.hasFocus },
         selected = hasFocus,
-        onClick = {},
         headlineContent = { Text(text = title) },
         supportingContent = { Text(text = text) }
     )

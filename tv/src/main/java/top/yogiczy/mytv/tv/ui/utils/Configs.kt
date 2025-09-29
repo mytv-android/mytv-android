@@ -374,7 +374,7 @@ object Configs {
     /** ==================== 订阅源 ==================== */
     /** 当前订阅源 */
     var iptvSourceCurrentIdx: Int
-        get() = SP.getInt(KEY.IPTV_SOURCE_CURRENT_IDX.name, -1)
+        get() = SP.getInt(KEY.IPTV_SOURCE_CURRENT_IDX.name, 0)
         set(value) = SP.putInt(KEY.IPTV_SOURCE_CURRENT_IDX.name, value)
 
     /** 当前订阅源 */

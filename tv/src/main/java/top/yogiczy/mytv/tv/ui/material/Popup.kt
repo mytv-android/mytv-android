@@ -53,12 +53,12 @@ class PopupManager {
 
 val LocalPopupManager = compositionLocalOf { PopupManager() }
 
-fun Modifier.popupable() = composed {
+fun Modifier.popupable(requestFocus: Boolean = true) = composed {
     val popupManager = LocalPopupManager.current
     val focusRequester = remember { FocusRequester() }
 
     DisposableEffect(Unit) {
-        focusRequester.requestFocus()
+        if (requestFocus) focusRequester.requestFocus()
         popupManager.push(focusRequester)
         onDispose { popupManager.pop() }
     }
@@ -71,6 +71,7 @@ fun PopupContent(
     modifier: Modifier = Modifier,
     visibleProvider: () -> Boolean,
     onDismissRequest: (() -> Unit)? = null,
+    requestFocus: Boolean = true,
     withBackground: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -79,33 +80,12 @@ fun PopupContent(
     Box(
         modifier
             .fillMaxSize()
-            .popupable()
+            .popupable(requestFocus)
             .clickableNoIndication { onDismissRequest?.invoke() }
             .backHandler { onDismissRequest?.invoke() }
             .ifElse(
                 withBackground,
-                Modifier.background(MaterialTheme.colorScheme.background.copy(0.5f)),
-            ),
-    ) {
-        content()
-    }
-}
-
-@Composable
-fun PopupUnfocusContent(
-    modifier: Modifier = Modifier,
-    visibleProvider: () -> Boolean,
-    withBackground: Boolean = false,
-    content: @Composable BoxScope.() -> Unit,
-) {
-    if (!visibleProvider()) return
-
-    Box(
-        modifier
-            .fillMaxSize()
-            .ifElse(
-                withBackground,
-                Modifier.background(MaterialTheme.colorScheme.background.copy(0.5f)),
+                Modifier.background(MaterialTheme.colorScheme.background.copy(alpha = 0.8f)),
             ),
     ) {
         content()
@@ -118,6 +98,7 @@ fun SimplePopup(
     modifier: Modifier = Modifier,
     visibleProvider: () -> Boolean,
     onDismissRequest: (() -> Unit)? = null,
+    requestFocus: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val visible = visibleProvider()
@@ -134,6 +115,7 @@ fun SimplePopup(
                             .focusProperties { onExit = { cancelFocusChange() } },
                         visibleProvider = visibleProvider,
                         onDismissRequest = onDismissRequest,
+                        requestFocus = requestFocus,
                         withBackground = true,
                         content = content,
                     )

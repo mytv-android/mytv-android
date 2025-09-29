@@ -13,11 +13,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Border
-import androidx.tv.material3.Card
-import androidx.tv.material3.CardDefaults
+import top.yogiczy.mytv.tv.ui.material.Card
 import androidx.compose.material3.MaterialTheme
-import androidx.tv.material3.Text
+import androidx.compose.material3.Text
 import top.yogiczy.mytv.core.util.utils.humanizeMs
 import top.yogiczy.mytv.tv.ui.material.Drawer
 import top.yogiczy.mytv.tv.ui.material.DrawerPosition
@@ -83,18 +81,11 @@ private fun SelectDialogItem(
     onSelected: () -> Unit = {},
 ) {
     Card(
-        onClick = {},
         modifier = modifier
             .handleKeyEvents(onSelect = onSelected),
-        colors = CardDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            focusedContainerColor = MaterialTheme.colorScheme.onSurface,
-        ),
-        border = CardDefaults.border(
-            focusedBorder = Border(
-                border = BorderStroke(width = 1.dp, color = MaterialTheme.colorScheme.onSurface),
-            ),
-        ),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        focusedContainerColor = MaterialTheme.colorScheme.onSurface,
+        focusedBorder = BorderStroke(width = 1.dp, color = MaterialTheme.colorScheme.onSurface),
     ) {
         Text(
             text = text,

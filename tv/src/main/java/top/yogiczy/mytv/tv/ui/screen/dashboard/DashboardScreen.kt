@@ -39,11 +39,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Icon
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.tv.material3.Surface
-import androidx.tv.material3.Text
+import top.yogiczy.mytv.tv.ui.material.Surface
+import androidx.compose.material3.Text
 import kotlinx.coroutines.launch
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelFavoriteList
@@ -218,16 +217,14 @@ fun DashboardScreeIptvSource(
             .handleKeyEvents(
                 onSelect = toSettingsIptvSourceScreen,
                 onLongSelect = clearCurrentIptvSourceCache,
+                clickableNoIndication = false,
             ),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            focusedContainerColor = MaterialTheme.colorScheme.primary,
-            focusedContentColor = MaterialTheme.colorScheme.onPrimary,
-        ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
-        shape = ClickableSurfaceDefaults.shape(RectangleShape),
-        onClick = {},
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        focusedColor = MaterialTheme.colorScheme.primary,
+        focusedContentColor = MaterialTheme.colorScheme.onPrimary,
+        focusedShadowElevation = 8.dp,
+        isFocusable = true,
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),

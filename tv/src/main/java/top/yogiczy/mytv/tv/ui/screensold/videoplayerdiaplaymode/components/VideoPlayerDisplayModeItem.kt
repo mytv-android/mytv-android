@@ -8,8 +8,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import top.yogiczy.mytv.tv.ui.material.ListItem
-import androidx.tv.material3.RadioButton
-import androidx.tv.material3.Text
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerDisplayMode
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunchedSaveable
@@ -31,7 +31,6 @@ fun VideoPlayerDisplayModeItem(
             .ifElse(isSelected, Modifier.focusOnLaunchedSaveable())
             .handleKeyEvents(onSelect = onSelected),
         selected = false,
-        onClick = {},
         headlineContent = { Text(displayMode.label) },
         trailingContent = {
             RadioButton(selected = isSelected, onClick = {})

@@ -14,7 +14,7 @@ import android.widget.Toast
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.remember
-import androidx.tv.material3.LocalContentColor
+import androidx.compose.material3.LocalContentColor
 import top.yogiczy.mytv.core.data.utils.Constants
 import top.yogiczy.mytv.core.data.utils.Logger
 import top.yogiczy.mytv.core.data.entities.actions.KeyDownAction
@@ -68,7 +68,8 @@ import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.X5CorePreLoadService
 import top.yogiczy.mytv.tv.R
-
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 @Composable
 fun MainContent(
     modifier: Modifier = Modifier,
@@ -100,7 +101,8 @@ fun MainContent(
         }
     }
     val epgSourceFollowIptv = settingsViewModel.epgSourceFollowIptv
-    
+    val hazeState = rememberHazeState()
+
     CompositionLocalProvider(
         LocalContentColor provides MaterialTheme.colorScheme.onSurface,
     ) {
@@ -108,6 +110,7 @@ fun MainContent(
             modifier = modifier
                 .popupable()
                 .backHandler { onBackPressed() }
+                .hazeSource(state = hazeState)
                 .handleKeyEvents(
                     onUp = {
                         getKeyDownEvent(settingsViewModel.keyDownEventUp, settingsViewModel, mainContentState, isLoading)
@@ -549,6 +552,7 @@ fun MainContent(
         onDismissRequest = { mainContentState.isChannelScreenVisible = false },
     ) {
         ClassicChannelScreen(
+            hazeStateProvider = { hazeState },
             channelGroupListProvider = filteredChannelGroupListProvider,
             favoriteChannelListProvider = favoriteChannelListProvider,
             currentChannelProvider = { mainContentState.currentChannel },

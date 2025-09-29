@@ -25,11 +25,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Border
-import androidx.tv.material3.Card
-import androidx.tv.material3.CardDefaults
+import top.yogiczy.mytv.tv.ui.material.Card
 import androidx.compose.material3.MaterialTheme
-import androidx.tv.material3.Text
+import androidx.compose.material3.Text
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme.Companion.progress
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeRecent
@@ -67,23 +65,16 @@ fun ChannelItem(
     }
 
     Card(
-        onClick = {},
         modifier = modifier
             .width(124.dp)
             .focusRequester(focusRequester)
             .onFocusChanged { isFocused = it.isFocused || it.hasFocus }
             .handleKeyEvents(onSelect = onChannelSelected, onLongSelect = onChannelFavoriteToggle),
-        colors = CardDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0f),
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            focusedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
-            focusedContentColor = MaterialTheme.colorScheme.onPrimary,
-            pressedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
-            pressedContentColor = MaterialTheme.colorScheme.onPrimary,
-        ),
-        border = CardDefaults.border(
-            focusedBorder = Border(BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface)),
-        ),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        focusedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
+        focusedContentColor = MaterialTheme.colorScheme.onPrimary,
+        focusedBorder = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface),
     ) {
         Column {
             if (showChannelLogoProvider()) {
@@ -185,7 +176,7 @@ private fun ChannelItemProgress(
             //         ),
             // )
             ProgressBar(
-                process = nowProgramme.progress(),
+                progress = nowProgramme.progress(),
                 modifier = modifier.fillMaxWidth().height(5.dp),
                 colors = ProgressBarColors(
                     barColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),

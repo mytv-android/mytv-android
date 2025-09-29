@@ -3,11 +3,14 @@ package top.yogiczy.mytv.tv.ui.screensold.videoplayer.player
 import android.content.Context
 import android.net.Uri
 import android.util.Base64
+import android.util.Log
 import android.view.Surface
 import android.view.SurfaceView
 import android.view.TextureView
 import androidx.annotation.OptIn
 import androidx.media3.common.C
+import androidx.media3.common.DrmInitData
+import androidx.media3.common.DrmInitData.SchemeData
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
@@ -20,6 +23,7 @@ import androidx.media3.common.text.Cue
 import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
+import androidx.media3.common.util.XmlPullParserUtil
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.rtmp.RtmpDataSource
@@ -30,6 +34,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.dash.DashMediaSource
+import androidx.media3.exoplayer.dash.manifest.DashManifestParser
 import androidx.media3.exoplayer.drm.DefaultDrmSessionManager
 import androidx.media3.exoplayer.drm.FrameworkMediaDrm
 import androidx.media3.exoplayer.drm.LocalMediaDrmCallback
@@ -47,6 +52,8 @@ import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS
+import androidx.media3.extractor.mp4.PsshAtomUtil
+import com.google.common.base.Ascii
 import com.google.common.collect.ImmutableList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -54,6 +61,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.max
 import kotlin.text.Regex
+import org.xmlpull.v1.XmlPullParser
+import org.xmlpull.v1.XmlPullParserException
+import java.io.IOException
+import java.util.UUID
 import top.yogiczy.mytv.core.data.entities.channel.ChannelLine
 import top.yogiczy.mytv.core.util.utils.toHeaders
 import top.yogiczy.mytv.tv.ui.utils.Configs
@@ -315,6 +326,7 @@ class Media3VideoPlayer(
                     }
                     logger.i("DRM license key: ${licenseKey}")
                     drmSessionManager = DefaultDrmSessionManager.Builder()
+                        .setPlayClearSamplesWithoutKeys(true)
                         .setUuidAndExoMediaDrmProvider(uuid, FrameworkMediaDrm.DEFAULT_PROVIDER)
                         .setMultiSession(
                             multiSession
@@ -349,6 +361,7 @@ class Media3VideoPlayer(
                         .apply {
                             if (drmSessionManager != null) {
                                 setDrmSessionManagerProvider { drmSessionManager }
+                                setManifestParser(FixedDashManifestParser())
                             }
                         }
                         .createMediaSource(mediaItem)
@@ -815,5 +828,106 @@ class Media3VideoPlayer(
     }
 
     override fun setSubtitleTextureView(textureView: TextureView) {
+    }
+}
+
+
+class FixedDashManifestParser : DashManifestParser() {
+
+    @Throws(XmlPullParserException::class, IOException::class)
+    override fun parseContentProtection(
+        xpp: XmlPullParser
+    ): android.util.Pair<String?, SchemeData?> {
+        var schemeType: String? = null
+        var licenseServerUrl: String? = null
+        var data: ByteArray? = null
+        var uuid: UUID? = null
+
+        val schemeIdUri = xpp.getAttributeValue(null, "schemeIdUri")
+        if (schemeIdUri != null) {
+            when (Ascii.toLowerCase(schemeIdUri)) {
+                "urn:mpeg:dash:mp4protection:2011" -> {
+                    schemeType = xpp.getAttributeValue(null, "value")
+                    var defaultKid =
+                        XmlPullParserUtil.getAttributeValueIgnorePrefix(xpp, "default_KID")
+                    if (defaultKid.isNullOrEmpty() || defaultKid.length < 36) {
+                        defaultKid = UUID.randomUUID().toString()
+                    }
+                    if (!defaultKid.isNullOrEmpty() &&
+                        defaultKid != "00000000-0000-0000-0000-000000000000"
+                    ) {
+                        val defaultKidStrings = defaultKid.trim().split("\\s+".toRegex())
+                        val defaultKids = Array(defaultKidStrings.size) { index ->
+                            UUID.fromString(defaultKidStrings[index])
+                        }
+                        data = PsshAtomUtil.buildPsshAtom(C.COMMON_PSSH_UUID, defaultKids, null)
+                        uuid = C.COMMON_PSSH_UUID
+                    } else {
+                        Log.w(
+                            TAG,
+                            "Ignoring <ContentProtection> with schemeIdUri=\"urn:mpeg:dash:mp4protection:2011\"" +
+                                " (ClearKey) due to missing required default_KID attribute."
+                        )
+                    }
+                }
+
+                "urn:uuid:9a04f079-9840-4286-ab92-e65be0885f95" -> uuid = C.PLAYREADY_UUID
+                "urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed" -> uuid = C.WIDEVINE_UUID
+                "urn:uuid:e2719d58-a985-b3c9-781a-b030af78d30e" -> uuid = C.CLEARKEY_UUID
+            }
+        }
+
+        do {
+            xpp.next()
+            when {
+                (XmlPullParserUtil.isStartTag(xpp, "clearkey:Laurl") ||
+                    XmlPullParserUtil.isStartTag(xpp, "dashif:Laurl")) &&
+                    xpp.next() == XmlPullParser.TEXT -> {
+                    licenseServerUrl = xpp.text
+                }
+
+                XmlPullParserUtil.isStartTag(xpp, "ms:laurl") -> {
+                    licenseServerUrl = xpp.getAttributeValue(null, "licenseUrl")
+                }
+
+                data == null &&
+                    XmlPullParserUtil.isStartTagIgnorePrefix(xpp, "pssh") &&
+                    xpp.next() == XmlPullParser.TEXT -> {
+                    data = try {
+                        Base64.decode(xpp.text, Base64.DEFAULT)
+                    } catch (e: IllegalArgumentException) {
+                        Log.w(TAG, "Skipping malformed cenc:pssh data", e)
+                        null
+                    }
+                    uuid = data?.let { PsshAtomUtil.parseUuid(it) }
+                    if (uuid == null) {
+                        Log.w(TAG, "Skipping malformed cenc:pssh data")
+                        data = null
+                    }
+                }
+
+                data == null &&
+                    C.PLAYREADY_UUID == uuid &&
+                    XmlPullParserUtil.isStartTag(xpp, "mspr:pro") &&
+                    xpp.next() == XmlPullParser.TEXT -> {
+                    data = PsshAtomUtil.buildPsshAtom(
+                        C.PLAYREADY_UUID,
+                        Base64.decode(xpp.text, Base64.DEFAULT)
+                    )
+                }
+
+                else -> maybeSkipTag(xpp)
+            }
+        } while (!XmlPullParserUtil.isEndTag(xpp, "ContentProtection"))
+
+        val schemeData = uuid?.let {
+            SchemeData(it, licenseServerUrl, MimeTypes.VIDEO_MP4, data)
+        }
+
+        return android.util.Pair(schemeType, schemeData)
+    }
+
+    private companion object {
+        const val TAG = "FixedDashManifestParser"
     }
 }

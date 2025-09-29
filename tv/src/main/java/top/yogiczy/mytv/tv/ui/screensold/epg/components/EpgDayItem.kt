@@ -9,10 +9,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.DenseListItem
-import androidx.tv.material3.ListItemDefaults
+import top.yogiczy.mytv.tv.ui.material.DenseListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.tv.material3.Text
+import androidx.compose.material3.Text
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import java.text.SimpleDateFormat
@@ -40,21 +39,12 @@ fun EpgDayItem(
         modifier = modifier
             .handleKeyEvents(onSelect = onDaySelected),
         selected = isSelectedProvider(),
-        onClick = {},
-        colors = ListItemDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0f),
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            focusedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
-            focusedContentColor = MaterialTheme.colorScheme.onPrimary,
-            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.9f),
-            selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            pressedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
-            pressedContentColor = MaterialTheme.colorScheme.onPrimary,
-            focusedSelectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
-            focusedSelectedContentColor = MaterialTheme.colorScheme.onPrimary,
-            pressedSelectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
-            pressedSelectedContentColor = MaterialTheme.colorScheme.onPrimary,
-        ),
+        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        focusedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
+        focusedContentColor = MaterialTheme.colorScheme.onPrimary,
+        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.8f),
+        selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         headlineContent = {
             val lines = day.split(" ")
 

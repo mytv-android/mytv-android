@@ -17,11 +17,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Border
-import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Icon
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.tv.material3.Surface
+import top.yogiczy.mytv.tv.ui.material.Surface
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
@@ -107,20 +105,13 @@ fun MultiViewItem(
                 onSelect = { actionsVisible = true },
                 onLongSelect = { moveVisible = true },
             ),
-        onClick = {},
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            focusedContainerColor = MaterialTheme.colorScheme.primary,
-            focusedContentColor = MaterialTheme.colorScheme.onPrimary,
-        ),
-        border = ClickableSurfaceDefaults.border(
-            focusedBorder = Border(
-                BorderStroke(2.dp, MaterialTheme.colorScheme.onSurface),
-                inset = 2.dp
-            )
-        ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        isFocusable = true,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        focusedColor = MaterialTheme.colorScheme.primary,
+        focusedContentColor = MaterialTheme.colorScheme.onPrimary,
+        focusedBorder = BorderStroke(2.dp, MaterialTheme.colorScheme.onSurface),
+        focusedShadowElevation = 8.dp,
     ) {
         VideoPlayerScreen(state = player, forceTextureView = false)
 

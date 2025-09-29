@@ -26,10 +26,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Icon
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.tv.material3.Text
-import androidx.tv.material3.WideButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.Button
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
@@ -315,8 +315,7 @@ private fun SnackbarUIPreview() {
                 modifier = Modifier.padding(40.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                WideButton(
-                    onClick = {},
+                Button(
                     modifier = Modifier.handleKeyEvents(onSelect = {
                         Snackbar.show("显示新snackbar")
                     }),
@@ -324,8 +323,7 @@ private fun SnackbarUIPreview() {
                     Text("显示新snackbar")
                 }
 
-                WideButton(
-                    onClick = {},
+                Button(
                     modifier = Modifier.handleKeyEvents(onSelect = {
                         Snackbar.show(
                             "显示snackbar(id=test)",
@@ -336,7 +334,7 @@ private fun SnackbarUIPreview() {
                     Text("显示snackbar(id=test)")
                 }
 
-                WideButton(
+                Button(
                     modifier = Modifier.handleKeyEvents(onSelect = {
                         Snackbar.show(
                             "改变snackbar(id=test)",
@@ -348,7 +346,6 @@ private fun SnackbarUIPreview() {
                             id = "test",
                         )
                     }),
-                    onClick = { },
                 ) {
                     Text("改变snackbar(id=test)")
                 }

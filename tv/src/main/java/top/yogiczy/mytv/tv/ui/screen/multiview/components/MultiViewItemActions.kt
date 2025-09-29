@@ -26,9 +26,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Icon
+import androidx.compose.material3.Icon
 import top.yogiczy.mytv.tv.ui.material.ListItem
-import androidx.tv.material3.Text
+import androidx.compose.material3.Text
 import top.yogiczy.mytv.tv.ui.material.Drawer
 import top.yogiczy.mytv.tv.ui.material.DrawerPosition
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
@@ -203,7 +203,6 @@ private fun MultiViewItemActionItem(
                 Modifier.handleKeyEvents(onSelect = onSelected),
             ),
         selected = false,
-        onClick = {},
         leadingContent = { Icon(imageVector, contentDescription = null) },
         headlineContent = { Text(title) },
         enabled = !disabled,

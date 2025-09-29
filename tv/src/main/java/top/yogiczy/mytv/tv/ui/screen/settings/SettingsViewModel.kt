@@ -118,7 +118,7 @@ class SettingsViewModel : ViewModel() {
             afterSetWhenCloudSyncAutoPull()
         }
 
-    private var _iptvSourceCurrentIdx by mutableStateOf(-1)
+    private var _iptvSourceCurrentIdx by mutableStateOf(0)
     var iptvSourceCurrent: IptvSource
         get() = _iptvSourceList.getOrNull(_iptvSourceCurrentIdx) ?: IptvSource.EMPTY
         set(value) {

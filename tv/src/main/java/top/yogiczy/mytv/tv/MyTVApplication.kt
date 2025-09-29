@@ -16,6 +16,7 @@ import io.sentry.SentryEvent
 import io.sentry.SentryLevel
 import io.sentry.SentryOptions
 import io.sentry.android.core.SentryAndroid
+import io.sentry.SentryOptions.TracesSamplerCallback
 import top.yogiczy.mytv.core.data.AppData
 import top.yogiczy.mytv.core.data.utils.Globals
 import kotlin.system.exitProcess
@@ -61,8 +62,30 @@ class MyTVApplication : Application(), ImageLoaderFactory {
         SentryAndroid.init(this) { options ->
             options.environment = BuildConfig.BUILD_TYPE
             options.dsn = BuildConfig.SENTRY_DSN
-            options.tracesSampleRate = 1.0
-            options.profileSessionSampleRate = 1.0
+            // options.tracesSampleRate = 1.0
+            options.tracesSampler = TracesSamplerCallback { context ->
+                if (context.transactionContext.isForNextAppStart) {
+                // These refer to app start (if app start profiling is enabled), and are important - take a big sample
+                    return@TracesSamplerCallback 1.0
+                }
+                val ctx = context.customSamplingContext
+                if (ctx != null) {
+                    when (ctx.get("ActivityName")) {
+                        "CrashHandlerActivity" -> {
+                            1.0
+                        }
+                        "MainActivity" -> {
+                            0.1
+                        }
+                        else -> {
+                            null
+                        }
+                    }
+                } else {
+                    null
+                }
+            }
+            options.profileSessionSampleRate = 0.5
             options.profileLifecycle = ProfileLifecycle.TRACE
             // Enable profiling on app start. The app start profile will be stopped automatically when the app start root span finishes
             options.isStartProfilerOnAppStart = true

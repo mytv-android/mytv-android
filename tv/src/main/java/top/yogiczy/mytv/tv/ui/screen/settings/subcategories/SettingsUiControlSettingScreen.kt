@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
@@ -22,9 +23,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.tv.material3.Icon
+import androidx.compose.material3.Icon
 import top.yogiczy.mytv.tv.ui.material.ListItem
-import androidx.tv.material3.Text
+import androidx.compose.material3.Text
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
@@ -33,7 +34,7 @@ import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsListItem
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.ifElse
-import top.yogiczy.mytv.tv.ui.utils.saveFocusRestorer
+import top.yogiczy.mytv.tv.ui.utils.requestFocusRestorer
 import top.yogiczy.mytv.core.data.entities.actions.KeyDownAction
 import top.yogiczy.mytv.tv.ui.material.SimplePopup
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
@@ -230,6 +231,7 @@ fun SettingsUiControlSettingScreen(
     }
     SimplePopup(
         visibleProvider = { visible },
+        requestFocus = false,
         onDismissRequest = { visible = false },
     ) {
         SettingsUiControlSettingSubMenu(
@@ -288,15 +290,16 @@ fun SettingsUiControlSettingSubMenu(
     val childPadding = rememberChildPadding()
     val firstItemFocusRequester = remember { FocusRequester() }
 
+    LaunchedEffect(Unit) {
+        firstItemFocusRequester.requestFocus()
+    }
+
     Box(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
         LazyVerticalGrid(
-            modifier = Modifier.ifElse(
-                settingsVM.uiFocusOptimize,
-                Modifier.saveFocusRestorer { firstItemFocusRequester },
-            ),
+            modifier = Modifier.requestFocusRestorer { firstItemFocusRequester },
             contentPadding = childPadding.copy(top = 10.dp).paddingValues,
             columns = GridCells.Fixed(4),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -327,7 +330,6 @@ fun SettingsUiControlSettingSubMenu(
                         }
                     },
                     selected = false,
-                    onClick = {},
                 )
             }
         }

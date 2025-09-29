@@ -28,13 +28,10 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Border
-import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.tv.material3.Icon
-import androidx.tv.material3.Surface
-import androidx.tv.material3.SurfaceDefaults
-import androidx.tv.material3.Text
+import androidx.compose.material3.Icon
+import top.yogiczy.mytv.tv.ui.material.Surface
+import androidx.compose.material3.Text
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -118,9 +115,7 @@ private fun AppThemeSettingsGroup(
 ) {
     Surface(
         modifier = modifier,
-        colors = SurfaceDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.surface.copy(0.7f)
-        ),
+        color = MaterialTheme.colorScheme.surface.copy(0.7f),
         shape = MaterialTheme.shapes.medium,
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -151,10 +146,8 @@ private fun AppThemeDefItem(
         modifier = modifier
             .size(2.4f.gridColumns(), 100.dp)
             .handleKeyEvents(onSelect = onSelected),
-        border = ClickableSurfaceDefaults.border(
-            focusedBorder = Border(BorderStroke(2.dp, MaterialTheme.colorScheme.onSurface))
-        ),
-        onClick = {},
+        focusedBorder = BorderStroke(2.dp, MaterialTheme.colorScheme.onSurface),
+        onClick = onSelected,
     ) {
         AppThemeWrapper(appThemeDef) {
             Box(modifier = Modifier.fillMaxSize()) {
@@ -203,7 +196,6 @@ private fun AppThemeMode(
                             onSelect = { onSelected(mode.value) },
                         ).width(itemWidth),
                         selected = mode.value == currentAppThemeMode,
-                        onClick = {},
                         headlineContent = { Text(mode.label) },
                         trailingContent = {
                             if (currentAppThemeMode == mode.value) {

@@ -160,6 +160,8 @@ dependencies {
     implementation(libs.quickjs.kt)
     implementation(libs.libvlc)
     implementation(libs.tinypinyin)
+    implementation(libs.dev.chrisbanes.haze)
+    implementation(libs.dev.chrisbanes.hazematerial)
 
     implementation(project(":core:data"))
     implementation(project(":core:designsystem"))

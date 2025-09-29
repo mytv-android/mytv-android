@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
@@ -33,10 +34,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Border
-import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.ExperimentalTvMaterial3Api
-import androidx.tv.material3.Surface
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelFavoriteList
@@ -58,7 +55,6 @@ import top.yogiczy.mytv.tv.ui.screen.channels.components.ChannelsChannelItemWith
 import top.yogiczy.mytv.tv.ui.screen.dashboard.components.DashboardFavoriteList
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 fun DashboardImmersiveFavoriteList(
     modifier: Modifier = Modifier,
@@ -80,11 +76,11 @@ fun DashboardImmersiveFavoriteList(
     if(  !settingsVM.uiShowChannelLogo || !settingsVM.uiShowChannelPreview
         || channelFavoriteList.isEmpty() || !settingsVM.iptvChannelFavoriteEnable
     ) {
-        Box(
+        Row(
             modifier = modifier
         ){
             DashboardHeader(
-                modifier = Modifier.align(Alignment.TopStart),
+                modifier = Modifier.align(Alignment.Top),
                 currentIptvSourceProvider = currentIptvSourceProvider,
                 toSettingsIptvSourceScreen = toSettingsIptvSourceScreen,
                 onReload = onReload,
@@ -92,7 +88,7 @@ fun DashboardImmersiveFavoriteList(
             Spacer(modifier = Modifier.height(8.dp))
             if (settingsVM.iptvChannelFavoriteEnable) {
                 DashboardFavoriteList(
-                    modifier = Modifier.align(Alignment.BottomStart),
+                    modifier = Modifier.align(Alignment.Bottom),
                     channelFavoriteListProvider = channelFavoriteListProvider,
                     onChannelSelected = onChannelSelected,
                     onChannelUnFavorite = onChannelUnFavorite,

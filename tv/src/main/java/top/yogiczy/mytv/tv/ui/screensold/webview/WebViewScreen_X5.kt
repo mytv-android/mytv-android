@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.util.Log
 import android.view.MotionEvent
 import android.view.KeyEvent
+import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout 
 import com.tencent.smtt.sdk.WebSettings
@@ -85,6 +86,7 @@ fun WebViewScreen_X5(
                     addView(
                         MyWebView_X5(it).apply {
                             tag = WEBVIEW_TAG
+                            setLayerType(View.LAYER_TYPE_HARDWARE, null)
                             webViewClient = MyClient_X5(
                                 onPageStarted = { 
                                     placeholderVisible = true

@@ -17,9 +17,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import top.yogiczy.mytv.tv.ui.material.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.tv.material3.Text
+import androidx.compose.material3.Text
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import top.yogiczy.mytv.core.data.entities.git.GitRelease
@@ -138,7 +137,6 @@ private fun UpdateActionBtn(
         modifier = modifier
             .width(4.gridColumns())
             .handleKeyEvents(onSelect = onSelected),
-        onClick = { },
         selected = false,
         headlineContent = { Text(title) },
     )

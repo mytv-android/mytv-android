@@ -30,7 +30,7 @@ import top.yogiczy.mytv.core.data.entities.channel.ChannelList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
 import top.yogiczy.mytv.tv.BuildConfig
 import top.yogiczy.mytv.tv.ui.material.Snackbar
-import top.yogiczy.mytv.tv.ui.material.PopupUnfocusContent
+import top.yogiczy.mytv.tv.ui.material.PopupContent
 import top.yogiczy.mytv.tv.ui.rememberDoubleBackPressedExitState
 import top.yogiczy.mytv.tv.ui.material.Visibility
 import top.yogiczy.mytv.tv.ui.screen.Screens
@@ -339,8 +339,9 @@ fun MainScreen(
             }
         },
     )
-    PopupUnfocusContent(
+    PopupContent(
         visibleProvider = { isLoading },
+        requestFocus = false,
     ) {
         LoadingBar(
             mainUiState = uiState,

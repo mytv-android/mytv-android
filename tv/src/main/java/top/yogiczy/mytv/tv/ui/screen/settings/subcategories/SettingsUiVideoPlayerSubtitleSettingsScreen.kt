@@ -33,10 +33,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.toArgb
-import androidx.tv.material3.Icon
+import androidx.compose.material3.Icon
 import top.yogiczy.mytv.tv.ui.material.ListItem
-import androidx.tv.material3.ListItemDefaults
-import androidx.tv.material3.Text
+import androidx.compose.material3.Text
 import top.yogiczy.mytv.tv.ui.material.Switch
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.ui.CaptionStyleCompat
@@ -299,11 +298,8 @@ fun ColorPicker(
                         }
                     },
                     trailingContent = {},
-                    colors = ListItemDefaults.colors(
-                        containerColor = color,
-                    ),
+                    color = color,
                     selected = false,
-                    onClick = {},
                 )
             }
         }

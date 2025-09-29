@@ -82,6 +82,7 @@ class VLCVideoPlayer(
             add("--fullscreen")
             add("--preferred-resolution=-1")
             add("-vv")
+            add("--vout=android-display")
         }
         isMediaParsed = false
         subtitleTrack = null
@@ -301,13 +302,19 @@ class VLCVideoPlayer(
             }
             if (Configs.videoPlayerForceSoftDecode) {
                 media.setHWDecoderEnabled(false, false)
+                // media.addOption("--vout=gles2,none")
             } else {
                 media.setHWDecoderEnabled(true, false)
+                // media.addOption("--vout=android_display,none")
             }
-            withContext(Dispatchers.IO) {
-                if (mediaPlayer?.isReleased == false){
-                    mediaPlayer?.setMedia(media)
+            try {
+                withContext(Dispatchers.IO) {
+                    if (mediaPlayer?.isReleased == false) {
+                        mediaPlayer?.setMedia(media)
+                    }
                 }
+            } finally {
+                media.release()
             }
             media.release()
             if (mediaPlayer?.isReleased == false) {

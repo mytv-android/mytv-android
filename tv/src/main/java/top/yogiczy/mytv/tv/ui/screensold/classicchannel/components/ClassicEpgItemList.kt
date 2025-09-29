@@ -52,7 +52,7 @@ fun ClassicEpgItemList(
     Row(
         modifier = modifier
             .fillMaxHeight()
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(0.9f))
+            // .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(0.7f))
             .padding(start = 12.dp, end = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -75,11 +75,6 @@ fun ClassicEpgItemList(
             EpgDayItemList(
                 modifier = Modifier.width(80.dp),
                 dayListProvider = { programDayGroup.keys.toPersistentList() },
-
-
-
-
-                
                 currentDayProvider = { currentDay },
                 onDaySelected = { currentDay = it },
                 onUserAction = onUserAction,

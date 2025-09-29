@@ -36,7 +36,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
-import androidx.tv.material3.Text
+import androidx.compose.material3.Text
 import kotlinx.coroutines.launch
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroup
@@ -71,10 +71,14 @@ import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.res.stringResource
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.materials.HazeMaterials
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun ClassicChannelScreen(
     modifier: Modifier = Modifier,
+    hazeStateProvider: () -> HazeState = { HazeState() },
     channelGroupListProvider: () -> ChannelGroupList = { ChannelGroupList() },
     favoriteChannelListProvider: () -> ChannelList = { ChannelList() },
     currentChannelProvider: () -> Channel = { Channel() },
@@ -100,6 +104,8 @@ fun ClassicChannelScreen(
     onIptvSourceChanged: (IptvSource) -> Unit = {},
     onClose: () -> Unit = {},
 ) {
+    val hazeState = hazeStateProvider()
+    val hazeStyle = HazeMaterials.thin(MaterialTheme.colorScheme.surfaceContainerHighest)
     val screenAutoCloseState = rememberScreenAutoCloseState(onTimeout = onClose)
     val channelGroupList = channelGroupListProvider()
     val channelFavoriteListVisible = remember { channelFavoriteListVisibleProvider() }
@@ -190,6 +196,7 @@ fun ClassicChannelScreen(
             Visibility({ sourceListVisible && showSourceListFeature }) {
                 ClassicIptvSourceItemList(
                     modifier = Modifier
+                        .hazeEffect(state = hazeState, style = hazeStyle)
                         .onSizeChanged { sourceWidth = it.width }
                         .onFocusChanged { sourceListIsFocused = it.hasFocus || it.hasFocus }
                         .focusProperties {
@@ -214,7 +221,7 @@ fun ClassicChannelScreen(
             Visibility({ !sourceListVisible && showSourceListFeature }) {
                 ClassicPanelScreenShowSourceTip(
                     modifier = Modifier
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(0.8f))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(0.75f))
                         .padding(horizontal = 4.dp)
                         .focusable(),
                     onTap = { sourceListVisible = true },
@@ -223,6 +230,7 @@ fun ClassicChannelScreen(
 
             ClassicChannelGroupItemList(
                 modifier = Modifier
+                    .hazeEffect(state = hazeState, style = hazeStyle)
                     .onSizeChanged { groupWidth = it.width }
                     .focusProperties {
                         onExit = {
@@ -274,6 +282,7 @@ fun ClassicChannelScreen(
 
             ClassicChannelItemList(
                 modifier = Modifier
+                    .hazeEffect(state = hazeState, style = hazeStyle)
                     .onSizeChanged { channelListWidth = it.width }
                     .focusProperties {
                         onExit = {
@@ -321,6 +330,7 @@ fun ClassicChannelScreen(
                 Visibility({ epgListVisible }) {
                     ClassicEpgItemList(
                         modifier = Modifier
+                            .hazeEffect(state = hazeState, style = hazeStyle)
                             .onFocusChanged { epgListIsFocused = it.hasFocus || it.hasFocus },
                         programmeListModifier = Modifier
                             .width(if (epgListIsFocused) 5.gridColumns() else 4.gridColumns()),
@@ -341,7 +351,7 @@ fun ClassicChannelScreen(
                 Visibility({ !epgListVisible }) {
                     ClassicPanelScreenShowEpgTip(
                         modifier = Modifier
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(0.8f))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(0.75f))
                             .padding(horizontal = 4.dp)
                             .focusable(),
                         onTap = { epgListVisible = true },
@@ -363,11 +373,7 @@ fun ClassicChannelScreen(
                     .align(Alignment.BottomEnd)
                     .fillMaxWidth(0.5f)
                     .padding(SAFE_AREA_VERTICAL_PADDING.dp)
-                    .background(
-                        MaterialTheme.colorScheme.surfaceContainerHighest.copy(0.8f),
-                        MaterialTheme.shapes.medium,
-                    )
-                    .padding(horizontal = 20.dp, vertical = 10.dp),
+                    .hazeEffect(state = hazeState, style = hazeStyle),
                 channelProvider = currentChannelProvider,
                 channelLineIdxProvider = currentChannelLineIdxProvider,
                 recentEpgProgrammeProvider = {

@@ -2,9 +2,11 @@ package top.yogiczy.mytv.tv.ui.utils
 
 import android.os.Build
 import android.view.KeyEvent
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
@@ -194,6 +196,8 @@ fun Modifier.handleKeyEvents(
     onLongSelect: (() -> Unit)? = null,
     onSettings: (() -> Unit)? = null,
     onNumber: ((Int) -> Unit)? = null,
+    clickableNoIndication: Boolean = true,
+    interactionSource: MutableInteractionSource? = null,
 ) = handleKeyEvents(
     onKeyTap = mapOf(
         KeyEvent.KEYCODE_DPAD_LEFT to onLeft,
@@ -248,12 +252,26 @@ fun Modifier.handleKeyEvents(
         KeyEvent.KEYCODE_NUMPAD_ENTER to onLongSelect,
         KeyEvent.KEYCODE_DPAD_CENTER to onLongSelect,
     ),
-)
-    .clickableNoIndication(
+).ifElse(clickableNoIndication,
+    Modifier.clickableNoIndication(
         onClick = onSelect,
         onLongClick = onLongSelect,
         onDoubleClick = onSettings,
+    ),
+    Modifier.ifElse(interactionSource == null,
+        Modifier.combinedClickable(
+            onClick = onSelect ?: {},
+            onLongClick = onLongSelect ?: {},
+            onDoubleClick = onSettings ?: {},
+        ),
+        Modifier.combinedClickable(
+            interactionSource = interactionSource,
+            onClick = onSelect ?: {},
+            onLongClick = onLongSelect ?: {},
+            onDoubleClick = onSettings ?: {},
+        )
     )
+)
 
 fun Modifier.handleKeyEvents(
     isFocused: () -> Boolean,
@@ -320,14 +338,14 @@ fun NavHostController.navigateSingleTop(route: String) {
 
 @Composable
 fun Modifier.saveFocusRestorer(onRestoreFailed: (() -> FocusRequester)? = null): Modifier {
-    if (!Configs.uiFocusOptimize) return this
+    // if (!Configs.uiFocusOptimize) return this
     val focusRequesterParam = onRestoreFailed?.invoke() ?: FocusRequester.Default
     return focusRestorer(focusRequesterParam)
 }
 
 @Composable
 fun Modifier.requestFocusRestorer(onRestoreFailed: (() -> FocusRequester)? = null): Modifier {
-    if (!Configs.uiFocusOptimize) return this
+    // if (!Configs.uiFocusOptimize) return this
     val focusRequesterParam = onRestoreFailed?.invoke() ?: FocusRequester.Default
     runCatching { focusRequesterParam.requestFocus() }
     return focusRestorer(focusRequesterParam)

@@ -31,9 +31,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
-import androidx.tv.material3.Surface
-import androidx.tv.material3.SurfaceDefaults
-import androidx.tv.material3.Text
+import top.yogiczy.mytv.tv.ui.material.Surface
+import androidx.compose.material3.Text
 import kotlinx.coroutines.delay
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelLine
@@ -73,48 +72,53 @@ fun LiveChannelsChannelInfo(
     showChannelLogo: Boolean = settingsVM.uiShowChannelLogo,
 ) {
     val currentPlaybackEpgProgramme = currentPlaybackEpgProgrammeProvider()
-
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.Top,
+    Box(
+        modifier = modifier.fillMaxWidth()
     ) {
-        if (showChannelLogo) {
-            ChannelsChannelItemLogo(
-                modifier = Modifier
-                    .height(94.dp)
-                    .aspectRatio(16 / 9f),
-                channelProvider = channelProvider,
-            ) {
-                LiveChannelsChannelInfoNo(channelProvider = channelProvider)
+        Row(
+            modifier = Modifier
+                .padding(horizontal = 20.dp, vertical = 10.dp)
+                .fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            if (showChannelLogo) {
+                ChannelsChannelItemLogo(
+                    modifier = Modifier
+                        .height(94.dp)
+                        .aspectRatio(16 / 9f),
+                    channelProvider = channelProvider,
+                ) {
+                    LiveChannelsChannelInfoNo(channelProvider = channelProvider)
+                }
             }
-        }
 
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            LiveChannelsChannelInfoTitle(
-                channelProvider = channelProvider,
-                channelLineIdxProvider = channelLineIdxProvider,
-                isInTimeShiftProvider = isInTimeShiftProvider,
-                currentPlaybackEpgProgrammeProvider = currentPlaybackEpgProgrammeProvider,
-                playerMetadataProvider = playerMetadataProvider,
-                dense = dense,
-            )
-
-            if (currentPlaybackEpgProgramme != null) {
-                LiveChannelsChannelInfoEpgProgramme(
-                    programmeProvider = { currentPlaybackEpgProgramme },
-                    showProgress = false,
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                LiveChannelsChannelInfoTitle(
+                    channelProvider = channelProvider,
+                    channelLineIdxProvider = channelLineIdxProvider,
+                    isInTimeShiftProvider = isInTimeShiftProvider,
+                    currentPlaybackEpgProgrammeProvider = currentPlaybackEpgProgrammeProvider,
+                    playerMetadataProvider = playerMetadataProvider,
+                    dense = dense,
                 )
 
-            } else {
-                LiveChannelsChannelInfoEpgProgramme(
-                    programmeProvider = { recentEpgProgrammeProvider()?.now },
-                    showProgress = true,
-                )
-                LiveChannelsChannelInfoEpgProgramme(
-                    programmeProvider = { recentEpgProgrammeProvider()?.next },
-                    showProgress = false,
-                )
+                if (currentPlaybackEpgProgramme != null) {
+                    LiveChannelsChannelInfoEpgProgramme(
+                        programmeProvider = { currentPlaybackEpgProgramme },
+                        showProgress = false,
+                    )
+
+                } else {
+                    LiveChannelsChannelInfoEpgProgramme(
+                        programmeProvider = { recentEpgProgrammeProvider()?.now },
+                        showProgress = true,
+                    )
+                    LiveChannelsChannelInfoEpgProgramme(
+                        programmeProvider = { recentEpgProgrammeProvider()?.next },
+                        showProgress = false,
+                    )
+                }
             }
         }
     }
@@ -129,9 +133,7 @@ private fun LiveChannelsChannelInfoNo(
 
     Surface(
         modifier = modifier.fillMaxSize(),
-        colors = SurfaceDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(0.5f),
-        ),
+        color = MaterialTheme.colorScheme.primaryContainer.copy(0.5f),
         shape = MaterialTheme.shapes.medium,
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -389,7 +391,7 @@ private fun LiveChannelsChannelInfoEpgProgramme(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         ProgressBar(
-                            process = programme.progress(),
+                            progress = programme.progress(),
                             modifier = Modifier.size(60.dp, 5.dp),
                             colors = ProgressBarColors(
                                 barColor = MaterialTheme.colorScheme.primaryContainer.copy(0.6f),

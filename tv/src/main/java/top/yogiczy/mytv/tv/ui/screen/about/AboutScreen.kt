@@ -19,9 +19,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Icon
+import androidx.compose.material3.Icon
 import top.yogiczy.mytv.tv.ui.material.ListItem
-import androidx.tv.material3.Text
+import androidx.compose.material3.Text
 import top.yogiczy.mytv.core.data.utils.Constants
 import top.yogiczy.mytv.core.data.utils.Globals
 import top.yogiczy.mytv.core.util.utils.compareVersion
@@ -56,21 +56,20 @@ fun AboutScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item {
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.ui_about_app_id)) },
-                trailingContent = {
-                Text(
-                    listOf(
-                    BuildConfig.APPLICATION_ID,
-                    BuildConfig.FLAVOR,
-                    BuildConfig.BUILD_TYPE,
-                    "${BuildConfig.VERSION_NAME}(${BuildConfig.VERSION_CODE})",
-                    ).joinToString("_")
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.ui_about_app_id)) },
+                    trailingContent = {
+                        Text(
+                            listOf(
+                            BuildConfig.APPLICATION_ID,
+                            BuildConfig.FLAVOR,
+                            BuildConfig.BUILD_TYPE,
+                            "${BuildConfig.VERSION_NAME}(${BuildConfig.VERSION_CODE})",
+                            ).joinToString("_")
+                        )
+                    },
+                    selected = false,
                 )
-                },
-                selected = false,
-                onClick = {},
-            )
             }
 
             item {
@@ -125,7 +124,6 @@ fun AboutScreen(
                 }
                 },
                 selected = false,
-                onClick = {},
             )
 
             QrcodePopup(
@@ -167,7 +165,6 @@ fun AboutScreen(
                 }
                 },
                 selected = false,
-                onClick = {},
             )
 
             QrcodePopup(
@@ -196,7 +193,6 @@ fun AboutScreen(
                 }
                 },
                 selected = false,
-                onClick = {},
             )
 
             QrcodePopup(
@@ -221,7 +217,6 @@ fun AboutScreen(
                 )
                 },
                 selected = false,
-                onClick = {},
             )
 
             SimplePopup(
@@ -266,7 +261,6 @@ fun AboutScreen(
                 }
                 },
                 selected = false,
-                onClick = {},
             )
             }
         }
