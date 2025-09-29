@@ -524,6 +524,7 @@ fun MainContent(
             onDismissRequest = { mainContentState.isChannelScreenVisible = false },
         ) {
             ChannelScreen(
+                hazeStateProvider = { hazeState },
                 channelGroupListProvider = filteredChannelGroupListProvider,
                 favoriteChannelListProvider = favoriteChannelListProvider,
                 currentChannelProvider = { mainContentState.currentChannel },

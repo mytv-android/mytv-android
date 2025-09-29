@@ -69,7 +69,7 @@ fun Button(
     onClick: () -> Unit = {},
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    containerColor: Color = ButtonDefaults.buttonColors().containerColor,
+    containerColor: Color = MaterialTheme.colorScheme.tertiary,
     contentColor: Color = contentColorFor(containerColor),
     focusedContainerColor: Color = MaterialTheme.colorScheme.secondary,
     focusedContentColor: Color = contentColorFor(focusedContainerColor),

@@ -70,7 +70,7 @@ fun ChannelItem(
             .focusRequester(focusRequester)
             .onFocusChanged { isFocused = it.isFocused || it.hasFocus }
             .handleKeyEvents(onSelect = onChannelSelected, onLongSelect = onChannelFavoriteToggle),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0f),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f),
         contentColor = MaterialTheme.colorScheme.onSurface,
         focusedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
         focusedContentColor = MaterialTheme.colorScheme.onPrimary,
@@ -82,7 +82,7 @@ fun ChannelItem(
                     modifier = Modifier
                         .background(
                             if (isFocused) MaterialTheme.colorScheme.surface.copy(0.9f)
-                            else MaterialTheme.colorScheme.surface.copy(0.5f)
+                            else MaterialTheme.colorScheme.surface.copy(0.7f)
                         )
                         .height(50.dp)
                         .fillMaxWidth()

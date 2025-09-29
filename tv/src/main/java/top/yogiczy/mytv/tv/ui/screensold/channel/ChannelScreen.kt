@@ -18,6 +18,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelIdx
@@ -41,9 +43,14 @@ import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 import top.yogiczy.mytv.tv.ui.utils.ifElse
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.res.stringResource
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.materials.HazeMaterials
+
 @Composable
 fun ChannelScreen(
     modifier: Modifier = Modifier,
+    hazeStateProvider: () -> HazeState = { HazeState() },
     channelGroupListProvider: () -> ChannelGroupList = { ChannelGroupList() },
     favoriteChannelListProvider: () -> ChannelList = { ChannelList() },
     currentChannelProvider: () -> Channel = { Channel() },
@@ -62,39 +69,43 @@ fun ChannelScreen(
     onClose: () -> Unit = {},
 ) {
     val screenAutoCloseState = rememberScreenAutoCloseState(onTimeout = onClose)
-
+    val hazeState = hazeStateProvider()
+    val hazeStyle = HazeMaterials.thin(MaterialTheme.colorScheme.tertiary)
     Box(
         modifier = modifier
             .fillMaxSize()
             .pointerInput(Unit) { detectTapGestures { onClose() } }
-            .background(MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f)),
+            .hazeEffect(state = hazeState, style = hazeStyle)
+            // .background(MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f)),
     ) {
-        ChannelScreenTopRight(
-            channelNumberProvider = {
-                (channelGroupListProvider().channelIdx(currentChannelProvider()) + 1)
-                    .toString()
-                    .padStart(2, '0')
-            },
-        )
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onTertiary) {
+            ChannelScreenTopRight(
+                channelNumberProvider = {
+                    (channelGroupListProvider().channelIdx(currentChannelProvider()) + 1)
+                        .toString()
+                        .padStart(2, '0')
+                },
+            )
 
-        ChannelScreenBottom(
-            channelGroupListProvider = channelGroupListProvider,
-            favoriteChannelListProvider = favoriteChannelListProvider,
-            currentChannelProvider = currentChannelProvider,
-            currentChannelLineIdxProvider = currentChannelLineIdxProvider,
-            showChannelLogoProvider = showChannelLogoProvider,
-            onChannelSelected = onChannelSelected,
-            onChannelFavoriteToggle = onChannelFavoriteToggle,
-            epgListProvider = epgListProvider,
-            showEpgProgrammeProgressProvider = showEpgProgrammeProgressProvider,
-            isInTimeShiftProvider = isInTimeShiftProvider,
-            currentPlaybackEpgProgrammeProvider = currentPlaybackEpgProgrammeProvider,
-            videoPlayerMetadataProvider = videoPlayerMetadataProvider,
-            channelFavoriteEnabledProvider = channelFavoriteEnabledProvider,
-            channelFavoriteListVisibleProvider = channelFavoriteListVisibleProvider,
-            onChannelFavoriteListVisibleChange = onChannelFavoriteListVisibleChange,
-            onUserAction = { screenAutoCloseState.active() },
-        )
+            ChannelScreenBottom(
+                channelGroupListProvider = channelGroupListProvider,
+                favoriteChannelListProvider = favoriteChannelListProvider,
+                currentChannelProvider = currentChannelProvider,
+                currentChannelLineIdxProvider = currentChannelLineIdxProvider,
+                showChannelLogoProvider = showChannelLogoProvider,
+                onChannelSelected = onChannelSelected,
+                onChannelFavoriteToggle = onChannelFavoriteToggle,
+                epgListProvider = epgListProvider,
+                showEpgProgrammeProgressProvider = showEpgProgrammeProgressProvider,
+                isInTimeShiftProvider = isInTimeShiftProvider,
+                currentPlaybackEpgProgrammeProvider = currentPlaybackEpgProgrammeProvider,
+                videoPlayerMetadataProvider = videoPlayerMetadataProvider,
+                channelFavoriteEnabledProvider = channelFavoriteEnabledProvider,
+                channelFavoriteListVisibleProvider = channelFavoriteListVisibleProvider,
+                onChannelFavoriteListVisibleChange = onChannelFavoriteListVisibleChange,
+                onUserAction = { screenAutoCloseState.active() },
+            )
+        }
     }
 }
 

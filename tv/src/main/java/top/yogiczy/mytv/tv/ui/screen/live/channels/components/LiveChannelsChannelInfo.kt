@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
@@ -73,11 +74,11 @@ fun LiveChannelsChannelInfo(
 ) {
     val currentPlaybackEpgProgramme = currentPlaybackEpgProgrammeProvider()
     Box(
-        modifier = modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium),
     ) {
         Row(
             modifier = Modifier
-                .padding(horizontal = 20.dp, vertical = 10.dp)
+                .padding(horizontal = 25.dp, vertical = 15.dp)
                 .fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.Top,
@@ -201,9 +202,9 @@ private fun LiveChannelsChannelInfoTags(
             if ((nnVideo.height ?: 0) > 0) {
                 Tag(
                     when (nnVideo.height) {
-                        240 -> "240p"
-                        360 -> "360p"
-                        480 -> "480p"
+                        240 -> "240P"
+                        360 -> "360P"
+                        480 -> "480P"
                         720 -> "HD"
                         1080 -> "FHD"
                         1440 -> "QHD"
@@ -213,6 +214,9 @@ private fun LiveChannelsChannelInfoTags(
                     },
                     colors = tagColors,
                 )
+                if ((nnVideo.height ?: 0) < 720) {
+                    Tag("SD", colors = tagColors)
+                }
             }
 
             if ((nnVideo.frameRate ?: 0f) > 0f) {
@@ -282,7 +286,7 @@ private fun LiveChannelsChannelInfoTitle(
             Text(
                 channel.name,
                 style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                // color = MaterialTheme.colorScheme.onPrimaryContainer,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.onSizeChanged { heightPx = it.height },
@@ -308,7 +312,7 @@ private fun LiveChannelsChannelInfoTitle(
             Text(
                 channel.name,
                 style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                // color = MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier.sizeIn(maxWidth = 5.gridColumns()),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -344,7 +348,7 @@ private fun LiveChannelsChannelInfoEpgProgramme(
             ) {
                 Text(
                     "00:00 — 23:59",
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    // color = MaterialTheme.colorScheme.onPrimaryContainer,
                     style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.alpha(0.8f),
                     maxLines = 1,
@@ -352,7 +356,7 @@ private fun LiveChannelsChannelInfoEpgProgramme(
 
                 Text(
                     stringResource(R.string.ui_excellent_program),
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    // color = MaterialTheme.colorScheme.onPrimaryContainer,
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.alpha(0.8f),
                     maxLines = 1,
@@ -370,7 +374,7 @@ private fun LiveChannelsChannelInfoEpgProgramme(
     ) {
         Text(
             "${timeFormat.format(programme.startAt)} — ${timeFormat.format(programme.endAt)}",
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            // color = MaterialTheme.colorScheme.onPrimaryContainer,
             style = MaterialTheme.typography.labelLarge,
             modifier = Modifier.alpha(0.8f),
             maxLines = 1,
@@ -401,7 +405,7 @@ private fun LiveChannelsChannelInfoEpgProgramme(
 
                         Text(
                             "${programme.remainingMinutes()}${stringResource(R.string.ui_minutes)}",
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            // color = MaterialTheme.colorScheme.onPrimaryContainer,
                             style = MaterialTheme.typography.labelLarge,
                             modifier = Modifier.alpha(0.8f),
                         )
@@ -409,7 +413,7 @@ private fun LiveChannelsChannelInfoEpgProgramme(
                 }
                 Text(
                     programme.title,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    // color = MaterialTheme.colorScheme.onPrimaryContainer,
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.alpha(0.8f),
                     maxLines = 1,
@@ -419,7 +423,7 @@ private fun LiveChannelsChannelInfoEpgProgramme(
             if(!programme.description.isEmpty()) {
                 Text(
                     programme.description,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    // color = MaterialTheme.colorScheme.onPrimaryContainer,
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.alpha(0.8f),
                     maxLines = 2,
@@ -438,7 +442,7 @@ fun LiveChannelsChannelInfoNetSpeed(
     Text(
         text = if (netSpeed < 1024 * 999) "${netSpeed / 1024}KB/s"
         else "${DecimalFormat("#.#").format(netSpeed / 1024 / 1024f)}MB/s",
-        color = MaterialTheme.colorScheme.onPrimaryContainer,
+        // color = MaterialTheme.colorScheme.onPrimaryContainer,
         modifier = modifier.sizeIn(minWidth = 60.dp),
         maxLines = 1,
     )
