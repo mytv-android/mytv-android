@@ -27,6 +27,7 @@ import top.yogiczy.mytv.core.util.utils.humanizeBitrate
 import top.yogiczy.mytv.core.util.utils.humanizeLanguage
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import kotlin.math.roundToInt
+import kotlin.math.min
 import top.yogiczy.mytv.core.data.utils.Logger
 
 abstract class VideoPlayer(
@@ -151,7 +152,8 @@ abstract class VideoPlayer(
         val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val memoryInfo = ActivityManager.MemoryInfo()
         activityManager.getMemoryInfo(memoryInfo)
-        return (memoryInfo.availMem * 0.1f).toInt() // 返回可用内存的10%
+        val availMem = java.lang.Runtime.getRuntime().freeMemory()
+        return min( (memoryInfo.availMem * 0.05f).toInt(), (availMem * 0.95f).toInt()) // 返回可用内存的5%
     }
 
     open fun prepare(line: ChannelLine){

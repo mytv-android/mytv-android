@@ -98,7 +98,7 @@ fun SimplePopup(
     modifier: Modifier = Modifier,
     visibleProvider: () -> Boolean,
     onDismissRequest: (() -> Unit)? = null,
-    requestFocus: Boolean = false,
+    requestFocus: Boolean = true,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val visible = visibleProvider()

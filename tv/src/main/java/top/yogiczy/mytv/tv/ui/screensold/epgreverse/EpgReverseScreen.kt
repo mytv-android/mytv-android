@@ -110,14 +110,14 @@ private fun EpgReverseScreenContent(
                         .focusable()
                         .focusOnLaunched()
                         .handleKeyEvents(onSelect = onConfirmReserve),
-                    onClick = {},
+                    onClick = onConfirmReserve,
                 ) {
                     Text("立即前往")
                 }
 
                 Button(
                     modifier = Modifier.focusable().handleKeyEvents(onSelect = onIgnoreReserve),
-                    onClick = {},
+                    onClick = onIgnoreReserve,
                 ) {
                     Text("忽略")
                 }

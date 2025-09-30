@@ -82,7 +82,7 @@ class VLCVideoPlayer(
             add("--fullscreen")
             add("--preferred-resolution=-1")
             add("-vv")
-            add("--vout=android-display")
+            // add("--vout=android-display")
         }
         isMediaParsed = false
         subtitleTrack = null
@@ -109,67 +109,67 @@ class VLCVideoPlayer(
         var trackIndex = 0
         // 处理视频轨道
         mediaPlayer?.let { mp ->
-            mp.getMedia()?.let { media ->
-                media.parse()
-                mp.getVideoTracks()?.forEach { track ->
-                    val isSelected = track.id == mp.getVideoTrack()
-                    if(track.name.contains("Disable")) {
-                    }else{
-                        val videoTrack = Metadata.Video(
-                            index = track.id,
-                            isSelected = isSelected,
-                            language = track.name,
-                        )
-                        videoTracks.add(videoTrack)
-                    }
-                }
-                mp.getCurrentVideoTrack()?.let { track ->
-                    val currentTrack = Metadata.Video(
+            // mp.getMedia()?.let { media ->
+            //     media.parse()
+            mp.getVideoTracks()?.forEach { track ->
+                val isSelected = track.id == mp.getVideoTrack()
+                if(track.name.contains("Disable")) {
+                }else{
+                    val videoTrack = Metadata.Video(
                         index = track.id,
-                        isSelected = true,
-                        width = track.width,
-                        height = track.height,
-                        frameRate = track.frameRateNum.toFloat() / track.frameRateDen.toFloat(),
-                        bitrate = track.bitrate / 1000,
-                        mimeType = track.codec.toString(),
-                        decoder = track.originalCodec.toString(),
-                        language = track.language,
+                        isSelected = isSelected,
+                        language = track.name,
                     )
-                    currentVideo = currentTrack
-                    if(currentTrack.width != null && currentTrack.height != null && currentTrack.width > 0 && currentTrack.height > 0)
-                        triggerResolution(currentTrack.width, currentTrack.height)
-                    triggerSurfaceFrameRate(currentTrack.frameRate ?: -1f)
+                    videoTracks.add(videoTrack)
                 }
-                mp.getAudioTracks()?.forEach { track ->
-                    val isSelected = track.id == mp.getAudioTrack()
-                    if(track.name.contains("Disable")) {
-                        audioTrackDisabledID = track.id
-                    }else{
-                        val audioTrack = Metadata.Audio(
-                            index = track.id,
-                            isSelected = isSelected,
-                            language = track.name,
-                        )
-                        if(isSelected)
-                            currentAudio = audioTrack
-                        audioTracks.add(audioTrack)
-                    }
+            }
+            mp.getCurrentVideoTrack()?.let { track ->
+                val currentTrack = Metadata.Video(
+                    index = track.id,
+                    isSelected = true,
+                    width = track.width,
+                    height = track.height,
+                    frameRate = track.frameRateNum.toFloat() / track.frameRateDen.toFloat(),
+                    bitrate = track.bitrate / 1000,
+                    mimeType = track.codec.toString(),
+                    decoder = track.originalCodec.toString(),
+                    language = track.language,
+                )
+                currentVideo = currentTrack
+                if(currentTrack.width != null && currentTrack.height != null && currentTrack.width > 0 && currentTrack.height > 0)
+                    triggerResolution(currentTrack.width, currentTrack.height)
+                triggerSurfaceFrameRate(currentTrack.frameRate ?: -1f)
+            }
+            mp.getAudioTracks()?.forEach { track ->
+                val isSelected = track.id == mp.getAudioTrack()
+                if(track.name.contains("Disable")) {
+                    audioTrackDisabledID = track.id
+                }else{
+                    val audioTrack = Metadata.Audio(
+                        index = track.id,
+                        isSelected = isSelected,
+                        language = track.name,
+                    )
+                    if(isSelected)
+                        currentAudio = audioTrack
+                    audioTracks.add(audioTrack)
                 }
-                mp.getSpuTracks()?.forEach { track ->
-                    val isSelected = track.id == mp.getSpuTrack()
-                    if(track.name.contains("Disable")) {
-                        subtitleTrackDisabledID = track.id
-                    }else{
-                        val subtitleTrack = Metadata.Subtitle(
-                            index = track.id,
-                            isSelected = isSelected,
-                            language = track.name,
-                        )
-                        if(isSelected)
-                            currentSubtitle = subtitleTrack
-                        subtitleTracks.add(subtitleTrack)
-                    }
+            }
+            mp.getSpuTracks()?.forEach { track ->
+                val isSelected = track.id == mp.getSpuTrack()
+                if(track.name.contains("Disable")) {
+                    subtitleTrackDisabledID = track.id
+                }else{
+                    val subtitleTrack = Metadata.Subtitle(
+                        index = track.id,
+                        isSelected = isSelected,
+                        language = track.name,
+                    )
+                    if(isSelected)
+                        currentSubtitle = subtitleTrack
+                    subtitleTracks.add(subtitleTrack)
                 }
+            }
                 // media.getTracks(IMedia.Track.Type.Video)?.let { tracks ->
                 //     for (track in tracks) {
                 //         val isSelected = track.id == mp.getSelectedTrack(IMedia.Track.Type.Video)?.id
@@ -240,16 +240,16 @@ class VLCVideoPlayer(
                 //         }
                 //     }
                 // }
-                metadata = metadata.copy(
-                    video = currentVideo,
-                    audio = currentAudio,
-                    subtitle = currentSubtitle,
-                    videoTracks = videoTracks,
-                    audioTracks = audioTracks,
-                    subtitleTracks = subtitleTracks
-                )
-                triggerMetadata(metadata)
-            }
+            metadata = metadata.copy(
+                video = currentVideo,
+                audio = currentAudio,
+                subtitle = currentSubtitle,
+                videoTracks = videoTracks,
+                audioTracks = audioTracks,
+                subtitleTracks = subtitleTracks
+            )
+            triggerMetadata(metadata)
+            // }
         }
     }
     
@@ -316,7 +316,6 @@ class VLCVideoPlayer(
             } finally {
                 media.release()
             }
-            media.release()
             if (mediaPlayer?.isReleased == false) {
                 mediaPlayer?.setVideoTitleDisplay(MediaPlayer.Position.Disable, 0)
                 if (setPlay()) {

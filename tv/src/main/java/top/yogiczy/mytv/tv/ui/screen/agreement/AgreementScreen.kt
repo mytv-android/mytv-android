@@ -86,6 +86,9 @@ fun AgreementScreen(
                                         onTouchTested()
                                         onAgree()
                                     },
+                                onClick = {
+                                    onAgree()
+                                },
                                 containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f),
                             ) {
                                 Text(stringResource(R.string.ui_agreement_agree))
@@ -96,6 +99,7 @@ fun AgreementScreen(
                             Button(
                                 modifier = Modifier
                                     .handleKeyEvents(onSelect = onDisagree),
+                                onClick = onDisagree,
                                 containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
                             ) {
                                 Text(stringResource(R.string.ui_agreement_disagree))

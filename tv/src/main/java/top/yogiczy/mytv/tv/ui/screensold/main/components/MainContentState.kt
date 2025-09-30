@@ -99,7 +99,7 @@ class MainContentState(
      * 使用VirtualEpgProgrammeManager管理虚拟节目单
      */
     private fun handleVideoPlayerControllerVisibility(visible: Boolean) {
-        if (visible && _originalPlaybackEpgProgramme == null) {
+        if (visible && _originalPlaybackEpgProgramme == null && supportPlayback()) {
             // 当打开播放控制器且为直播模式时，创建虚拟48小时节目单
             val virtualProgramme = VirtualEpgProgrammeManager.createVirtualProgramme(_currentChannel)
             _originalPlaybackEpgProgramme = virtualProgramme
