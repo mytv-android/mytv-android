@@ -3,9 +3,11 @@ package top.yogiczy.mytv.tv.ui.screen.dashboard.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
 import top.yogiczy.mytv.core.data.repositories.iptv.IptvRepository
@@ -26,6 +28,7 @@ fun DashboardHeader(
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         DashboardScreeIptvSource(
+            modifier = Modifier.height(48.dp),
             currentIptvSourceProvider = currentIptvSourceProvider,
             toSettingsIptvSourceScreen = toSettingsIptvSourceScreen,
             clearCurrentIptvSourceCache = {
@@ -35,6 +38,6 @@ fun DashboardHeader(
                 }
             },
         )
-        DashboardTime()
+        DashboardTime(modifier = Modifier.height(48.dp),)
     }
 }

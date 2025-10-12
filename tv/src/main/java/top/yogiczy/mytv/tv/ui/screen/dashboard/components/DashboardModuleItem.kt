@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.runtime.Composable
@@ -23,7 +22,6 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -31,7 +29,10 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.toShape
 import top.yogiczy.mytv.tv.ui.material.Surface
 import androidx.compose.material3.Text
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
@@ -39,6 +40,7 @@ import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
 import top.yogiczy.mytv.tv.ui.utils.gridColumns
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DashboardModuleItem(
     modifier: Modifier = Modifier,
@@ -67,7 +69,7 @@ fun DashboardModuleItem(
             modifier = modifier
                 .handleKeyEvents(onSelect = onSelected)
                 .scale(scale)
-                .size(1.5f.gridColumns()).clip(CircleShape)
+                .size(1.5f.gridColumns())
                 .onFocusEvent { focusState ->
                     if (focusState.isFocused) {
                         view.requestRectangleOnScreen(
@@ -76,6 +78,8 @@ fun DashboardModuleItem(
                         )
                     }
                 },
+            shape = MaterialShapes.Circle.toShape(),
+            focusedShape = MaterialShapes.Square.toShape(),
             interactionSource = interactionSource,
             onClick = onSelected,
             color = MaterialTheme.colorScheme.surfaceContainerHighest,

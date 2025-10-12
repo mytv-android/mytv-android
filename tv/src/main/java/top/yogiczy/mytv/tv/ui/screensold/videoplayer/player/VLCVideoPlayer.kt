@@ -281,7 +281,7 @@ class VLCVideoPlayer(
             // 使用应用内日志系统
             logger.i("播放地址: ${uri.toString()}")
             logger.i("请求头: UA = $userAgent, Referer = $referer")
-            if (userAgent != null && userAgent.isNotEmpty()) {
+            if (userAgent.isNotEmpty()) {
                 media.addOption(":http-user-agent=$userAgent")
             }
             if(subtitleTrack != null){
@@ -327,7 +327,7 @@ class VLCVideoPlayer(
     }
     private fun setPlay(): Boolean {
         mediaPlayer?.let {
-            if (it != null && !it.isReleased && it.getVLCVout().areViewsAttached()){
+            if (!it.isReleased && it.getVLCVout().areViewsAttached()){
                 it.play()
                 return true
             }
@@ -340,36 +340,34 @@ class VLCVideoPlayer(
     
     override fun pause() {
         mediaPlayer?.let {
-            if (it != null) {
-                it.pause()
-            }
+            it.pause()
         }
     }
     
     override fun stop() {
         mediaPlayer?.let {
-            if (it != null && !it.isReleased)
+            if (!it.isReleased)
                 it.stop()
         }
     }
     
     override fun seekTo(position: Long) {
         mediaPlayer?.let {
-            if (it != null && !it.isReleased)
+            if (!it.isReleased)
                 it.setTime(position)
         }
     }
     
     override fun setVolume(volume: Float) {
         mediaPlayer?.let {
-            if (it != null && !it.isReleased)
+            if (!it.isReleased)
                 it.setVolume(volume.toInt()) else -1
         }
     }
     
     override fun getVolume(): Float {
         mediaPlayer?.let {
-            return if (it != null && !it.isReleased)
+            return if (!it.isReleased)
                 it.volume.toFloat() else 100f
         }
         return 0f

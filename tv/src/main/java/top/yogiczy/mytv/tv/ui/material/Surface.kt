@@ -1,5 +1,10 @@
 package top.yogiczy.mytv.tv.ui.material
 
+import androidx.compose.animation.animateColor
+import androidx.compose.animation.core.Transition
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.animation.core.animateDp
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -23,7 +28,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import top.yogiczy.mytv.tv.ui.utils.ifElse
-
 @Composable
 fun Surface(
     modifier: Modifier = Modifier,
@@ -44,15 +48,26 @@ fun Surface(
     content: @Composable BoxScope.() -> Unit
 ){
     val isFocused = interactionSource.collectIsFocusedAsState().value
+
+    val focusTransition: Transition<Boolean> = updateTransition(targetState = isFocused, label = "SurfaceFocusTransition")
+    val animatedColor by focusTransition.animateColor(transitionSpec = { tween(200) }, label = "bgColor") {
+        if (it) focusedColor else color
+    }
+    val animatedContentColor by focusTransition.animateColor(transitionSpec = { tween(200) }, label = "fgColor") {
+        if (it) focusedContentColor else contentColor
+    }
+    val animatedShadowElevation by focusTransition.animateDp(transitionSpec = { tween(200) }, label = "shadow") {
+        if (it) focusedShadowElevation else shadowElevation
+    }
     M3Surface(
         modifier = modifier.focusable(interactionSource = interactionSource),
         enabled = enabled,
         onClick = onClick,
         shape = if (isFocused) focusedShape else shape,
-        color = if (isFocused) focusedColor else color,
-        contentColor = if (isFocused) focusedContentColor else contentColor,
+        color = animatedColor,
+        contentColor = animatedContentColor,
         tonalElevation = tonalElevation,
-        shadowElevation = if (isFocused) focusedShadowElevation else shadowElevation,
+        shadowElevation = animatedShadowElevation,
         border = if (isFocused) focusedBorder else border,
         interactionSource = interactionSource,
     ){

@@ -269,7 +269,7 @@ fun AppThemeWrapper(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.6f)),
+            .background(MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.4f)),
     ) {}
 
     content()

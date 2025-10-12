@@ -4,10 +4,21 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.carousel.HorizontalCenteredHeroCarousel
+import androidx.compose.material3.carousel.CarouselDefaults
+import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import top.yogiczy.mytv.core.data.entities.channel.Channel
@@ -19,14 +30,22 @@ import top.yogiczy.mytv.tv.ui.material.LazyRow
 import top.yogiczy.mytv.tv.ui.material.itemsFirstFocused
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.channels.components.ChannelsChannelItem
+import top.yogiczy.mytv.tv.ui.screen.channels.components.ChannelsChannelImmersiveItem
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 import top.yogiczy.mytv.tv.ui.utils.ifElse
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
+import top.yogiczy.mytv.tv.ui.utils.gridColumns
+import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.res.stringResource
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardFavoriteList(
     modifier: Modifier = Modifier,
@@ -34,11 +53,34 @@ fun DashboardFavoriteList(
     onChannelSelected: (Channel) -> Unit = {},
     onChannelUnFavorite: (Channel) -> Unit = {},
     epgListProvider: () -> EpgList = { EpgList() },
+    autoSwitchIntervalMillis: Long = 4000L,
 ) {
     val channelFavoriteList = channelFavoriteListProvider()
 
     val childPadding = rememberChildPadding()
     val epgSourceFollowIptv = settingsVM.epgSourceFollowIptv
+
+    val state = rememberCarouselState { channelFavoriteList.count()}
+    val focusRequesterList = remember(channelFavoriteList) { List(channelFavoriteList.size) { FocusRequester() } }
+    val animationScope = rememberCoroutineScope()
+
+    LaunchedEffect(channelFavoriteList) {
+        while (isActive) {
+            val count = channelFavoriteList.count()
+            if (count <= 1) {
+                delay(autoSwitchIntervalMillis)
+                continue
+            }
+            if (state.isScrollInProgress) {
+                delay(2000)
+                continue
+            }
+            val current = state.currentItem
+            val next = (current + 1) % count
+            state.animateScrollToItem(next)
+            delay(autoSwitchIntervalMillis)
+        }
+    }
 
     Column(
         modifier = modifier,
@@ -47,25 +89,56 @@ fun DashboardFavoriteList(
         Text(
             text = stringResource(R.string.ui_dashboard_module_favorites),
             style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(horizontal = childPadding.start),
+            // modifier = Modifier.padding(horizontal = childPadding.start),
         )
 
-        LazyRow(
-            modifier = modifier,
-            horizontalArrangement = Arrangement.spacedBy(20.dp),
-            contentPadding = PaddingValues(start = childPadding.start, end = childPadding.end),
-        ) { runtime ->
-            itemsFirstFocused(channelFavoriteList, runtime) { itemModifier, channelFavorite ->
-                val channel = channelFavorite.channel.copy(index = -1)
+        // LazyRow(
+        //     modifier = modifier,
+        //     horizontalArrangement = Arrangement.spacedBy(20.dp),
+        //     contentPadding = PaddingValues(start = childPadding.start, end = childPadding.end),
+        // ) { runtime ->
+        //     itemsFirstFocused(channelFavoriteList, runtime) { itemModifier, channelFavorite ->
+        //         val channel = channelFavorite.channel.copy(index = -1)
 
-                ChannelsChannelItem(
-                    modifier = itemModifier,
-                    channelProvider = { channel },
-                    onChannelSelected = { onChannelSelected(channel) },
-                    onChannelFavoriteToggle = { onChannelUnFavorite(channel) },
-                    recentEpgProgrammeProvider = { epgListProvider().recentProgramme(channel, epgSourceFollowIptv) },
-                )
-            }
+        //         ChannelsChannelItem(
+        //             modifier = itemModifier,
+        //             channelProvider = { channel },
+        //             onChannelSelected = { onChannelSelected(channel) },
+        //             onChannelFavoriteToggle = { onChannelUnFavorite(channel) },
+        //             recentEpgProgrammeProvider = { epgListProvider().recentProgramme(channel, epgSourceFollowIptv) },
+        //         )
+        //     }
+        // }
+        HorizontalCenteredHeroCarousel(
+            state = state,
+            modifier = modifier
+                .fillMaxWidth()
+                .wrapContentHeight()
+                .padding(top = 16.dp, bottom = 16.dp),
+            maxItemWidth = 5f.gridColumns(),
+            flingBehavior = CarouselDefaults.multiBrowseFlingBehavior(state = state),
+            itemSpacing = 8.dp,
+            contentPadding = PaddingValues(horizontal = 16.dp)
+        ) { i ->
+            val channel = channelFavoriteList[i].channel.copy(index = -1)
+            ChannelsChannelImmersiveItem(
+                modifier = Modifier
+                    .focusRequester(focusRequesterList.getOrElse(i) { FocusRequester.Default })
+                    .handleKeyEvents(onLeft = {
+                        focusRequesterList.getOrElse(if(i - 1 < 0) channelFavoriteList.count() - 1 else i - 1) { null }?.requestFocus()
+                    }, onRight = {
+                        focusRequesterList.getOrElse(if(i + 1 >= channelFavoriteList.count()) 0 else i + 1) { null }?.requestFocus()
+                    }),
+                channelProvider = { channel },
+                onChannelFocused = {
+                    animationScope.launch {
+                        state.animateScrollToItem(i)
+                    }
+                },
+                onChannelSelected = { onChannelSelected(channel) },
+                onChannelFavoriteToggle = { onChannelUnFavorite(channel) },
+                recentEpgProgrammeProvider = { epgListProvider().recentProgramme(channel, epgSourceFollowIptv) },
+            )
         }
     }
 }

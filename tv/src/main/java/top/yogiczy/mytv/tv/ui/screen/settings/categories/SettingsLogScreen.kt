@@ -43,6 +43,7 @@ fun SettingsLogScreen(
                 trailingContent = { Text(timeFormat.format(log.time)) },
                 tonalElevation = 5.dp,
                 selected = false,
+                index = if (index == 0) 1 else if (index == historyItemList.size - 1) -1 else 0,
             )
         }
     }

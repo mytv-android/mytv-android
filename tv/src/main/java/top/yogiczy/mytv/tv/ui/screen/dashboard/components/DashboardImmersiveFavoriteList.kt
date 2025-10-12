@@ -71,95 +71,95 @@ fun DashboardImmersiveFavoriteList(
     val channelFavoriteList = channelFavoriteListProvider()
     val epgList = epgListProvider()
     val coroutineScope = rememberCoroutineScope()
-    val epgSourceFollowIptv = settingsVM.epgSourceFollowIptv
+    // val epgSourceFollowIptv = settingsVM.epgSourceFollowIptv
 
-    if(  !settingsVM.uiShowChannelLogo || !settingsVM.uiShowChannelPreview
-        || channelFavoriteList.isEmpty() || !settingsVM.iptvChannelFavoriteEnable
-    ) {
-        Row(
-            modifier = modifier
-        ){
-            DashboardHeader(
-                modifier = Modifier.align(Alignment.Top),
-                currentIptvSourceProvider = currentIptvSourceProvider,
-                toSettingsIptvSourceScreen = toSettingsIptvSourceScreen,
-                onReload = onReload,
+    // if(  !settingsVM.uiShowChannelLogo || !settingsVM.uiShowChannelPreview
+    //     || channelFavoriteList.isEmpty() || !settingsVM.iptvChannelFavoriteEnable
+    // ) {
+    Column(
+        modifier = modifier
+    ){
+        DashboardHeader(
+            // modifier = Modifier.align(Alignment.Top),
+            currentIptvSourceProvider = currentIptvSourceProvider,
+            toSettingsIptvSourceScreen = toSettingsIptvSourceScreen,
+            onReload = onReload,
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        if (settingsVM.iptvChannelFavoriteEnable) {
+            DashboardFavoriteList(
+                // modifier = Modifier.align(Alignment.Bottom),
+                channelFavoriteListProvider = channelFavoriteListProvider,
+                onChannelSelected = onChannelSelected,
+                onChannelUnFavorite = onChannelUnFavorite,
+                epgListProvider = epgListProvider,
             )
-            Spacer(modifier = Modifier.height(8.dp))
-            if (settingsVM.iptvChannelFavoriteEnable) {
-                DashboardFavoriteList(
-                    modifier = Modifier.align(Alignment.Bottom),
-                    channelFavoriteListProvider = channelFavoriteListProvider,
-                    onChannelSelected = onChannelSelected,
-                    onChannelUnFavorite = onChannelUnFavorite,
-                    epgListProvider = epgListProvider,
-                )
-            }
         }
-    }else{
-        var isPicAvailable by remember { mutableStateOf(false) }
+    }
+    // }else{
+    //     var isPicAvailable by remember { mutableStateOf(false) }
         // val screenHeightDp by remember(LocalConfiguration.current.screenHeightDp){
         //     mutableStateOf(LocalConfiguration.current.screenHeightDp.dp)
         // }
-        var currentChannelFavorite by remember { mutableStateOf(if (channelFavoriteList.isNotEmpty()) channelFavoriteList[0]?.channel else null) }
-        LaunchedEffect(currentChannelFavorite) {
-            coroutineScope.launch {
-                val line = currentChannelFavorite?.lineList?.firstOrNull { line ->
-                    Configs.iptvChannelLinePlayableUrlList.contains(line.url) && line.hybridType == ChannelLine.HybridType.None
-                } ?: currentChannelFavorite?.lineList?.firstOrNull { line ->
-                    Configs.iptvChannelLinePlayableHostList.contains(line.url.urlHost())  && line.hybridType == ChannelLine.HybridType.None
-                } ?: currentChannelFavorite?.lineList?.first()
-                if (line != null) {
-                    onPreviewChanged(M3u8AnalysisUtil.getFirstFrame(line))
-                    isPicAvailable = true
-                }else {
-                    onPreviewChanged(null)
-                    isPicAvailable = false
-                }
-            }
-        }
-        Box(
-            modifier = modifier.then(
-                if (isPicAvailable)
-                    Modifier.height(LocalConfiguration.current.screenHeightDp.dp)
-                else
-                    Modifier.height(350.dp)
-            )
-        ){
-            DashboardHeader(
-                modifier = Modifier.align(Alignment.TopStart),
-                currentIptvSourceProvider = currentIptvSourceProvider,
-                toSettingsIptvSourceScreen = toSettingsIptvSourceScreen,
-                onReload = onReload,
-            )
-            if(currentChannelFavorite != null){
-                DashboardChannelInfoHeader(
-                    modifier = Modifier.align(Alignment.CenterStart),
-                    channelProvider = { currentChannelFavorite!! },
-                    epgListProvider = { epgList }
-                )
-            }
+        // var currentChannelFavorite by remember { mutableStateOf(if (channelFavoriteList.isNotEmpty()) channelFavoriteList[0]?.channel else null) }
+        // LaunchedEffect(currentChannelFavorite) {
+        //     coroutineScope.launch {
+        //         val line = currentChannelFavorite?.lineList?.firstOrNull { line ->
+        //             Configs.iptvChannelLinePlayableUrlList.contains(line.url) && line.hybridType == ChannelLine.HybridType.None
+        //         } ?: currentChannelFavorite?.lineList?.firstOrNull { line ->
+        //             Configs.iptvChannelLinePlayableHostList.contains(line.url.urlHost())  && line.hybridType == ChannelLine.HybridType.None
+        //         } ?: currentChannelFavorite?.lineList?.first()
+        //         if (line != null) {
+        //             onPreviewChanged(M3u8AnalysisUtil.getFirstFrame(line))
+        //             isPicAvailable = true
+        //         }else {
+        //             onPreviewChanged(null)
+        //             isPicAvailable = false
+        //         }
+        //     }
+        // }
+        // Box(
+        //     modifier = modifier.then(
+        //         if (isPicAvailable)
+        //             Modifier.height(LocalConfiguration.current.screenHeightDp.dp)
+        //         else
+        //             Modifier.height(350.dp)
+        //     )
+        // ){
+        //     DashboardHeader(
+        //         modifier = Modifier.align(Alignment.TopStart),
+        //         currentIptvSourceProvider = currentIptvSourceProvider,
+        //         toSettingsIptvSourceScreen = toSettingsIptvSourceScreen,
+        //         onReload = onReload,
+        //     )
+        //     if(currentChannelFavorite != null){
+        //         DashboardChannelInfoHeader(
+        //             modifier = Modifier.align(Alignment.CenterStart),
+        //             channelProvider = { currentChannelFavorite!! },
+        //             epgListProvider = { epgList }
+        //         )
+        //     }
 
-            Spacer(modifier = Modifier.height(8.dp))
+        //     Spacer(modifier = Modifier.height(8.dp))
             
-            LazyRow(
-                modifier = Modifier.align(Alignment.BottomStart),
-                horizontalArrangement = Arrangement.spacedBy(20.dp),
-                contentPadding = PaddingValues(start = childPadding.start, end = childPadding.end),
-            ) { runtime ->
-                itemsFirstFocused(channelFavoriteList, runtime) { itemModifier, channel ->
-                    ChannelsChannelItemWithoutPreview(
-                        modifier = itemModifier,
-                        channelProvider = { channel.channel },
-                        onChannelSelected = { onChannelSelected(channel.channel) },
-                        onChannelFocused = { currentChannelFavorite = it },
-                        onChannelFavoriteToggle = { onChannelUnFavorite(channel.channel) },
-                        recentEpgProgrammeProvider = { epgList.recentProgramme(channel.channel, epgSourceFollowIptv) },
-                    )
-                }
-            }
-        }
-    }
+        //     LazyRow(
+        //         modifier = Modifier.align(Alignment.BottomStart),
+        //         horizontalArrangement = Arrangement.spacedBy(20.dp),
+        //         contentPadding = PaddingValues(start = childPadding.start, end = childPadding.end),
+        //     ) { runtime ->
+        //         itemsFirstFocused(channelFavoriteList, runtime) { itemModifier, channel ->
+        //             ChannelsChannelItemWithoutPreview(
+        //                 modifier = itemModifier,
+        //                 channelProvider = { channel.channel },
+        //                 onChannelSelected = { onChannelSelected(channel.channel) },
+        //                 onChannelFocused = { currentChannelFavorite = it },
+        //                 onChannelFavoriteToggle = { onChannelUnFavorite(channel.channel) },
+        //                 recentEpgProgrammeProvider = { epgList.recentProgramme(channel.channel, epgSourceFollowIptv) },
+        //             )
+        //         }
+        //     }
+    //     }
+    // }
 }
 
 @Composable

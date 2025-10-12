@@ -368,23 +368,27 @@ fun ClassicChannelScreen(
     
     Visibility({ !sourceListVisible && !epgListVisible && showChannelInfoFeature }) {
         Box(Modifier.fillMaxSize()) {
-            LiveChannelsChannelInfo(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
+            Box(
+                modifier = Modifier.align(Alignment.BottomEnd)
                     .fillMaxWidth(0.5f)
                     .padding(SAFE_AREA_VERTICAL_PADDING.dp)
-                    .hazeEffect(state = hazeState, style = hazeStyle),
-                channelProvider = currentChannelProvider,
-                channelLineIdxProvider = currentChannelLineIdxProvider,
-                recentEpgProgrammeProvider = {
-                    epgListProvider().recentProgramme(currentChannelProvider(), epgSourceFollowIptv)
-                },
-                isInTimeShiftProvider = isInTimeShiftProvider,
-                currentPlaybackEpgProgrammeProvider = currentPlaybackEpgProgrammeProvider,
-                playerMetadataProvider = videoPlayerMetadataProvider,
-                dense = true,
-                showChannelLogo = false,
-            )
+                    .clip(MaterialTheme.shapes.medium)
+            ) {
+                LiveChannelsChannelInfo(
+                    modifier = Modifier
+                        .hazeEffect(state = hazeState, style = hazeStyle),
+                    channelProvider = currentChannelProvider,
+                    channelLineIdxProvider = currentChannelLineIdxProvider,
+                    recentEpgProgrammeProvider = {
+                        epgListProvider().recentProgramme(currentChannelProvider(), epgSourceFollowIptv)
+                    },
+                    isInTimeShiftProvider = isInTimeShiftProvider,
+                    currentPlaybackEpgProgrammeProvider = currentPlaybackEpgProgrammeProvider,
+                    playerMetadataProvider = videoPlayerMetadataProvider,
+                    dense = true,
+                    showChannelLogo = false,
+                )
+            }
         }
     }
 }

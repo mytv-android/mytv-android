@@ -42,6 +42,7 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VideoPlayer
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 import top.yogiczy.mytv.tv.ui.utils.backHandler
+import androidx.compose.ui.graphics.Shadow
 
 @Composable
 fun QuickOpScreen(
@@ -165,7 +166,13 @@ private fun QuickOpScreenBottom(
 ) {
     val childPadding = rememberChildPadding()
     val epgSourceFollowIptv = settingsVM.epgSourceFollowIptv
-
+    val offset = Offset(0f, 0f)
+    val textStyle = LocalTextStyle.current.copy(
+        color = MaterialTheme.colorScheme.onTertiaryContainer,
+        shadow = Shadow(
+            color = MaterialTheme.colorScheme.tertiaryContainer, offset = offset, blurRadius = 3f
+        )
+    )
     Box(modifier = modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -173,14 +180,14 @@ private fun QuickOpScreenBottom(
                 .background(
                     brush = Brush.verticalGradient(
                         colors = listOf(
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0f),// Color(0x00000000),
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.8f),
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.9f),// Color(0xB4000000),
-                            MaterialTheme.colorScheme.primaryContainer,// Color(0xF3000000),
+                            MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0f),// Color(0x00000000),
+                            // MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.3f),
+                            // MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f),
+                            // MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.6f),
+                            // MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f),
+                            // MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.8f),
+                            MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f),// Color(0xB4000000),
+                            MaterialTheme.colorScheme.tertiaryContainer,// Color(0xF3000000),
                         ),
                         // start = Offset(0f, 0f),
                         // end = Offset(0f, Float.POSITIVE_INFINITY),

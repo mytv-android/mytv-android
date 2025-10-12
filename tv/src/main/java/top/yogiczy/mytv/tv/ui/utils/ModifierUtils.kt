@@ -256,20 +256,13 @@ fun Modifier.handleKeyEvents(
     Modifier.clickableNoIndication(
         onClick = onSelect,
         onLongClick = onLongSelect,
-        onDoubleClick = onSettings,
+        onDoubleClick = null,//onSettings,
     ),
-    Modifier.ifElse(interactionSource == null,
-        Modifier.combinedClickable(
-            onClick = onSelect ?: {},
-            onLongClick = onLongSelect ?: {},
-            onDoubleClick = onSettings ?: {},
-        ),
-        Modifier.combinedClickable(
-            interactionSource = interactionSource,
-            onClick = onSelect ?: {},
-            onLongClick = onLongSelect ?: {},
-            onDoubleClick = onSettings ?: {},
-        )
+    Modifier.combinedClickable(
+        interactionSource = interactionSource,
+        onClick = onSelect ?: {},
+        onLongClick = onLongSelect,
+        onDoubleClick = null,//onSettings,
     )
 )
 

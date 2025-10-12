@@ -25,7 +25,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import top.yogiczy.mytv.tv.ui.material.ListItem
-import androidx.tv.material3.ListItemDefaults
 import androidx.compose.material3.Text
 import top.yogiczy.mytv.tv.ui.material.LocalPopupManager
 import top.yogiczy.mytv.tv.ui.material.SimplePopup
@@ -52,31 +51,8 @@ fun SettingsListItem(
 
     var showPush by remember { mutableStateOf(false) }
 
-    val shape = when (index) {
-        1 -> RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 4.dp, bottomEnd = 4.dp)
-        0 -> RoundedCornerShape(4.dp)
-        -1 -> RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp,bottomStart = 16.dp, bottomEnd = 16.dp)
-        else -> RoundedCornerShape(16.dp)
-    }
-    val color = ListItemDefaults.colors(
-        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        focusedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
-        focusedContentColor = MaterialTheme.colorScheme.onPrimary,
-        selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
-        selectedContentColor = MaterialTheme.colorScheme.onPrimary,
-        pressedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
-        pressedContentColor = MaterialTheme.colorScheme.onPrimary,
-        focusedSelectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
-        focusedSelectedContentColor = MaterialTheme.colorScheme.onPrimary,
-        pressedSelectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
-        pressedSelectedContentColor = MaterialTheme.colorScheme.onPrimary,
-    )
-
-
     ListItem(
         selected = false,
-        onClick = {},
         headlineContent = { Text(text = headlineContent) },
         trailingContent = {
             Row(
@@ -113,8 +89,12 @@ fun SettingsListItem(
                 }
             }
         },
-        colors = color,
-        shape = ListItemDefaults.shape(shape),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        focusedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
+        focusedContentColor = MaterialTheme.colorScheme.onPrimary,
+        selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
+        selectedContentColor = MaterialTheme.colorScheme.onPrimary,
         supportingContent = { supportingContent?.let { Text(it) } },
         modifier = modifier
             .focusRequester(focusRequester)
@@ -128,6 +108,7 @@ fun SettingsListItem(
                 },
                 onLongSelect = { onLongSelect() },
             ),
+        index = index,
     )
 
     SimplePopup(

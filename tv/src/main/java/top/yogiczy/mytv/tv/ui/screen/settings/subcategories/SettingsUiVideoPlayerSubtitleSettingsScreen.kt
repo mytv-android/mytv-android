@@ -348,7 +348,6 @@ fun SizePicker(
                         }
                     },
                     selected = false,
-                    onClick = {},
                 )
             }
         }

@@ -34,6 +34,7 @@ import top.yogiczy.mytv.tv.ui.material.SnackbarUI
 import top.yogiczy.mytv.tv.ui.material.Visibility
 import top.yogiczy.mytv.tv.ui.screen.main.MainScreen
 import top.yogiczy.mytv.tv.ui.screen.monitor.MonitorPopup
+import top.yogiczy.mytv.tv.ui.screen.settings.categories.applyThemeAppColor
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.theme.DESIGN_WIDTH
@@ -64,6 +65,7 @@ fun App(
     val doubleBackPressedExitState = rememberDoubleBackPressedExitState()
     val exitString = stringResource(R.string.ui_app_exit)
     initReplaceWebView()
+    applyThemeAppColor(context, settingsViewModel)
     CompositionLocalProvider(
         LocalDensity provides Density(
             density = LocalDensity.current.density * when (settingsViewModel.uiDensityScaleRatio) {

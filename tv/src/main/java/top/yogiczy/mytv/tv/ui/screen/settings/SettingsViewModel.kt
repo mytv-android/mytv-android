@@ -1,5 +1,6 @@
 package top.yogiczy.mytv.tv.ui.screen.settings
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -729,6 +730,24 @@ class SettingsViewModel : ViewModel() {
             afterSetWhenCloudSyncAutoPull()
         }
 
+    private var _themeColorProvider by mutableStateOf(0)
+    var themeColorProvider: Int
+        get() = _themeColorProvider
+        set(value) {
+            _themeColorProvider = value
+            Configs.themeColorProvider = value
+            afterSetWhenCloudSyncAutoPull()
+        }
+
+    private var _themeColor by mutableStateOf(Color.Blue)
+    var themeColor: Color
+        get() = _themeColor
+        set(value) {
+            _themeColor = value
+            Configs.themeColor = value
+            afterSetWhenCloudSyncAutoPull()
+        }
+
     private var _cloudSyncAutoPull by mutableStateOf(false)
     var cloudSyncAutoPull: Boolean
         get() = _cloudSyncAutoPull
@@ -916,6 +935,10 @@ class SettingsViewModel : ViewModel() {
         _epgEnable = Configs.epgEnable
     }
 
+    fun onThemeColorGenerated(color: Color) {
+        themeColor = color
+    }
+
     fun refresh() {
         _appBootLaunch = Configs.appBootLaunch
         _appPipEnable = Configs.appPipEnable
@@ -1000,6 +1023,8 @@ class SettingsViewModel : ViewModel() {
         _networkRetryInterval = Configs.networkRetryInterval
         _themeAppCurrent = Configs.themeAppCurrent
         _themeMode = Configs.themeMode
+        _themeColorProvider = Configs.themeColorProvider
+        _themeColor = Configs.themeColor
         _cloudSyncAutoPull = Configs.cloudSyncAutoPull
         _cloudSyncProvider = Configs.cloudSyncProvider
         _cloudSyncGithubGistId = Configs.cloudSyncGithubGistId

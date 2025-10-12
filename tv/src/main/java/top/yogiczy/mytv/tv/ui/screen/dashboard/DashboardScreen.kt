@@ -104,49 +104,47 @@ fun DashboardScreen(
         modifier = modifier,
         onBackPressed = onBackPressed,
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-        ) {
-            AnimatedVisibility(
-                preview != null,
-                enter = fadeIn(),
-                exit = fadeOut(),
-            ) {
-                val emptyBitmap = ImageBitmap(1, 1)
+        // Box(
+        //     modifier = Modifier
+        //         .fillMaxSize()
+        // ) {
+            // AnimatedVisibility(
+            //     preview != null,
+            //     enter = fadeIn(),
+            //     exit = fadeOut(),
+            // ) {
+            //     val emptyBitmap = ImageBitmap(1, 1)
 
-                Image(
-                    modifier = Modifier.fillMaxSize()
-                    .ifElse(isModuleListVisible,
-                        Modifier.blur(
-                            radiusX = 50.dp,
-                            radiusY = 50.dp,
-                            edgeTreatment = BlurredEdgeTreatment.Rectangle
-                        )
-                    ),
-                    painter = BitmapPainter(preview?.asImageBitmap() ?: emptyBitmap),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                )
-            }
-            if(preview != null) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        // .ifElse(!isModuleListVisible,
-                        //     Modifier.
-                        .background(
-                            brush = androidx.compose.ui.graphics.Brush.verticalGradient(
-                                colors = listOf(
-                                    MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.7f),
-                                    MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.45f)
-                                ),
-                                startY = 0f,
-                                endY = Float.POSITIVE_INFINITY
-                            )
-                        )
-                )
-            }
+            //     Image(
+            //         modifier = Modifier.fillMaxSize()
+            //         .ifElse(isModuleListVisible,
+            //             Modifier.blur(
+            //                 radiusX = 50.dp,
+            //                 radiusY = 50.dp,
+            //                 edgeTreatment = BlurredEdgeTreatment.Rectangle
+            //             )
+            //         ),
+            //         painter = BitmapPainter(preview?.asImageBitmap() ?: emptyBitmap),
+            //         contentDescription = null,
+            //         contentScale = ContentScale.Crop,
+            //     )
+            // }
+            // if(preview != null) {
+            //     Box(
+            //         modifier = Modifier
+            //             .fillMaxSize()
+            //             .background(
+            //                 brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+            //                     colors = listOf(
+            //                         MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.7f),
+            //                         MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.45f)
+            //                     ),
+            //                     startY = 0f,
+            //                     endY = Float.POSITIVE_INFINITY
+            //                 )
+            //             )
+            //     )
+            // }
             LazyColumn(
                 state = lazyListState,
                 contentPadding = PaddingValues(bottom = childPadding.bottom),
@@ -173,7 +171,7 @@ fun DashboardScreen(
                 
                 item {
                     DashboardModuleList(
-                        // modifier = Modifier.focusOnLaunched(),
+                        modifier = Modifier.focusOnLaunched(),
                         toLiveScreen = toLiveScreen,
                         toChannelsScreen = toChannelsScreen,
                         toFavoritesScreen = toFavoritesScreen,
@@ -197,7 +195,7 @@ fun DashboardScreen(
                 }
             }
         }
-    }
+    // }
 }
 
 @Composable

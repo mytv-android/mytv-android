@@ -8,10 +8,13 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -20,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
@@ -32,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -56,6 +61,9 @@ import androidx.compose.material3.Text
 import coil.compose.SubcomposeAsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.isActive
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelLine
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
@@ -75,6 +83,7 @@ import top.yogiczy.mytv.tv.ui.utils.ifElse
 fun ChannelsChannelItem(
     modifier: Modifier = Modifier,
     channelProvider: () -> Channel = { Channel() },
+    onChannelFocused: () -> Unit = {},
     onChannelSelected: () -> Unit = {},
     onChannelFavoriteToggle: () -> Unit = {},
     recentEpgProgrammeProvider: () -> EpgProgrammeRecent? = { null },
@@ -115,6 +124,7 @@ fun ChannelsChannelItem(
                             bringIntoViewRequester.bringIntoView()
                         }
                     }
+                    onChannelFocused()
                 }
             },
         color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(0.9f),
@@ -151,6 +161,48 @@ fun ChannelsChannelItem(
             channelProvider = channelProvider,
             isFocusedProvider = { isFocused },
         )
+    }
+}
+
+@Composable
+fun ChannelsChannelImmersiveItem(
+    modifier: Modifier = Modifier,
+    channelProvider: () -> Channel = { Channel() },
+    onChannelSelected: () -> Unit = {},
+    onChannelFocused: () -> Unit = {},
+    onChannelFavoriteToggle: () -> Unit = {},
+    recentEpgProgrammeProvider: () -> EpgProgrammeRecent? = { null },
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+
+    ChannelsChannelItemLogoWithPreview(
+        modifier = modifier
+            .handleKeyEvents(
+                onSelect = onChannelSelected,
+                onLongSelect = onChannelFavoriteToggle,
+            )
+            .focusable(interactionSource = interactionSource)
+            .clip(MaterialTheme.shapes.extraLarge)
+            .onFocusEvent { focusState ->
+                if (focusState.isFocused) {
+                    onChannelFocused()
+                }
+            },
+        channelProvider = channelProvider,
+        isFocusedProvider = { isFocused },
+    ){
+        Box(modifier = Modifier.height(56.dp).align(Alignment.BottomStart)){
+            ChannelsChannelItemContent(
+                channelProvider = channelProvider,
+                recentEpgProgrammeProvider = recentEpgProgrammeProvider,
+                isFocusedProvider = { isFocused },
+            )
+            ChannelsChannelItemProgress(
+                recentEpgProgrammeProvider = recentEpgProgrammeProvider,
+                modifier = Modifier.align(Alignment.BottomStart),
+            )
+        }
     }
 }
 
@@ -243,6 +295,7 @@ fun ChannelsChannelItemLogoWithPreview(
     modifier: Modifier = Modifier,
     channelProvider: () -> Channel = { Channel() },
     isFocusedProvider: () -> Boolean = { false },
+    content: @Composable BoxScope.() -> Unit = { },
 ) {
     if (!settingsVM.uiShowChannelLogo) return
 
@@ -261,7 +314,9 @@ fun ChannelsChannelItemLogoWithPreview(
             } ?: channel.lineList.firstOrNull { line ->
                 Configs.iptvChannelLinePlayableHostList.contains(line.url.urlHost())  && line.hybridType == ChannelLine.HybridType.None
             } ?: channel.lineList.first()
-            preview = M3u8AnalysisUtil.getFirstFrame(line)
+            preview = withContext(Dispatchers.IO) {
+                M3u8AnalysisUtil.getFirstFrame(line)
+            }
         }
     }
 
@@ -296,6 +351,8 @@ fun ChannelsChannelItemLogoWithPreview(
                 channelProvider = channelProvider,
             ) { ChannelsChannelItemNo(channelProvider = channelProvider) }
         }
+
+        content()
     }
 }
 
@@ -304,6 +361,7 @@ fun ChannelsChannelItemLogoWithoutPreview(
     modifier: Modifier = Modifier,
     channelProvider: () -> Channel = { Channel() },
     isFocusedProvider: () -> Boolean = { false },
+    content: @Composable BoxScope.() -> Unit = { },
 ) {
     if (!settingsVM.uiShowChannelLogo) return
 
@@ -325,6 +383,8 @@ fun ChannelsChannelItemLogoWithoutPreview(
                 .fillMaxSize(0.9f),
             channelProvider = channelProvider,
         ) { ChannelsChannelItemNo(channelProvider = channelProvider) }
+
+        content()
     }
 }
 
@@ -475,10 +535,9 @@ fun ChannelsChannelItemProgress(
 fun rememberEpgProgrammeRecent(provider: () -> EpgProgrammeRecent? = { null }): EpgProgrammeRecent? {
     var recentEpgProgramme by remember { mutableStateOf<EpgProgrammeRecent?>(null) }
     LaunchedEffect(provider) {
-        while (true) {
+        while (isActive && recentEpgProgramme == null) {
             recentEpgProgramme = EpgList.action(provider)
-            if (recentEpgProgramme != null) break
-            delay(100)
+            if (recentEpgProgramme == null) delay(300)
         }
     }
 

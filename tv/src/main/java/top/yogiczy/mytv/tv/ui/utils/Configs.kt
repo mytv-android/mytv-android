@@ -1,5 +1,7 @@
 package top.yogiczy.mytv.tv.ui.utils
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.encodeToString
@@ -288,6 +290,12 @@ object Configs {
 
         /** 当前主题模式 */
         THEME_MODE,
+
+        /** 主题色提供者 */
+        THEME_COLOR_PROVIDER,
+
+        /** 主题色 */
+        THEME_COLOR,
 
         /** ==================== 云同步 ==================== */
         /** 云同步 自动拉取 */
@@ -837,6 +845,16 @@ object Configs {
         get() = SP.getInt(KEY.THEME_MODE.name, 2)
         set(value) = SP.putInt(KEY.THEME_MODE.name, value)
 
+    var themeColorProvider: Int
+        get() = SP.getInt(KEY.THEME_COLOR_PROVIDER.name, 0)
+        set(value) = SP.putInt(KEY.THEME_COLOR_PROVIDER.name, value)
+
+    var themeColor: Color
+        get() = Color(
+            SP.getInt(KEY.THEME_COLOR.name, Color.Blue.toArgb())
+        )
+        set(value) = SP.putInt(KEY.THEME_COLOR.name, value.toArgb())
+
     /** ==================== 云同步 ==================== */
     /** 云同步 自动拉取 */
     var cloudSyncAutoPull: Boolean
@@ -1094,6 +1112,8 @@ object Configs {
             videoPlayerVolumeNormalization = videoPlayerVolumeNormalization,
             themeAppCurrent = themeAppCurrent,
             themeMode = themeMode,
+            themeColorProvider = themeColorProvider,
+            themeColor = themeColor,
             cloudSyncAutoPull = cloudSyncAutoPull,
             cloudSyncProvider = cloudSyncProvider,
             cloudSyncGithubGistId = cloudSyncGithubGistId,
@@ -1196,6 +1216,8 @@ object Configs {
         configs.videoPlayerVolumeNormalization?.let { videoPlayerVolumeNormalization = it }
         configs.themeAppCurrent?.let { themeAppCurrent = it }
         configs.themeMode?.let { themeMode = it }
+        configs.themeColor?.let { themeColor = it }
+        configs.themeColorProvider?.let { themeColorProvider = it }
         configs.cloudSyncAutoPull?.let { cloudSyncAutoPull = it }
         configs.cloudSyncProvider?.let { cloudSyncProvider = it }
         configs.cloudSyncGithubGistId?.let { cloudSyncGithubGistId = it }
@@ -1296,6 +1318,8 @@ object Configs {
         val videoPlayerVolumeNormalization : Boolean? = null,
         val themeAppCurrent: AppThemeDef? = null,
         val themeMode: Int? = null,
+        val themeColor: @Contextual Color? = null,
+        val themeColorProvider: Int? = null,
         val cloudSyncAutoPull: Boolean? = null,
         val cloudSyncProvider: CloudSyncProvider? = null,
         val cloudSyncGithubGistId: String? = null,
@@ -1320,6 +1344,7 @@ object Configs {
             webViewCore = null,
             replaceSystemWebView = null,
             iptvChannelHistoryList = null,
+            themeColor = null,
             // iptvChannelFavoriteList = null,
             videoPlayerForceSoftDecode = null,
             // cloudSyncGithubGistId = null,

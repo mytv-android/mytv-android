@@ -421,7 +421,7 @@ class Media3VideoPlayer(
                 return@launch
             val mediaSource = getMediaSource(playData, contentType)
             if (mediaSource != null) {
-                contentTypeAttempts[contentType ?: Util.inferContentType(playData.url)] = true
+                contentTypeAttempts[contentType ?: Util.inferContentType(Uri.parse(playData.url))] = true
                 videoPlayer.setMediaSource(mediaSource)
                 videoPlayer.prepare()
                 videoPlayer.play()

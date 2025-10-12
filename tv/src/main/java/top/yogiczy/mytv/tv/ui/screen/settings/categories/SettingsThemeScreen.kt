@@ -1,5 +1,11 @@
 package top.yogiczy.mytv.tv.ui.screen.settings.categories
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.net.Uri
+import android.util.Base64
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,15 +31,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
+import androidx.lifecycle.viewModelScope
 import top.yogiczy.mytv.tv.ui.material.Surface
 import androidx.compose.material3.Text
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import top.yogiczy.mytv.core.data.utils.Globals
 import top.yogiczy.mytv.tv.R
@@ -49,6 +59,9 @@ import top.yogiczy.mytv.tv.ui.utils.gridColumns
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import androidx.compose.ui.res.stringResource
+import com.materialkolor.ktx.themeColors
+import java.net.URL
+import java.net.HttpURLConnection
 
 @Composable
 fun SettingsThemeScreen(
@@ -94,17 +107,86 @@ fun SettingsThemeScreen(
                     onSelected = { settingsViewModel.themeMode = it },
                 )
             }
+
+            item{
+                AppThemeColorProvider(
+                    currentAppThemeColorProvider = settingsViewModel.themeColorProvider,
+                    onSelected = { settingsViewModel.themeColorProvider = it },
+                )
+            }
+
             items(allAppThemeDefGroup) { group ->
                 AppThemeDefList(
                     title = group.name,
                     description = group.description,
                     appThemeDefList = group.list,
-                    onSelected = { settingsViewModel.themeAppCurrent = it },
+                    onSelected = { 
+                        settingsViewModel.themeAppCurrent = it
+                        applyThemeAppColor(context, settingsViewModel, it)
+                    },
                 )
             }
         }
     }
 }
+
+fun applyThemeAppColor(
+    context: Context,
+    settingsViewModel: SettingsViewModel,
+    appThemeDef: AppThemeDef? = settingsViewModel.themeAppCurrent,
+) {
+    if (appThemeDef == null) return
+    settingsViewModel.viewModelScope.launch(Dispatchers.Default) {
+        val model = appThemeDef.background ?: return@launch
+        val bitmap = loadBitmapFromModel(model, context) ?: return@launch
+        try {
+            // 按需异步生成调色板
+            val suitableColors = bitmap.asImageBitmap().themeColors(fallback = Color.Blue)
+            settingsViewModel.onThemeColorGenerated(suitableColors.first())
+        } finally {
+            // 释放位图
+            if (!bitmap.isRecycled) bitmap.recycle()
+        }
+    }
+}
+
+private suspend fun loadBitmapFromModel(model: String, context: Context): Bitmap? =
+    withContext(Dispatchers.IO) {
+        try {
+            when {
+                model.startsWith("http", ignoreCase = true) -> {
+                    val conn = (URL(model).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 8000
+                        readTimeout = 15000
+                    }
+                    conn.inputStream.use { BitmapFactory.decodeStream(it) }
+                }
+                model.startsWith("file:", ignoreCase = true) -> {
+                    val path = Uri.parse(model).path
+                    if (path != null) BitmapFactory.decodeFile(path) else null
+                }
+                model.startsWith("data:image", ignoreCase = true) -> {
+                    // 形如 data:image/png;base64,xxxxx
+                    val base64 = model.substringAfter(",")
+                    val bytes = Base64.decode(base64, Base64.DEFAULT)
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                }
+                model.startsWith("#") -> {
+                    // 纯色 -> 生成小尺寸位图
+                    val colorInt = android.graphics.Color.parseColor(model)
+                    Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply {
+                        Canvas(this).drawColor(colorInt)
+                    }
+                }
+                else -> {
+                    val imageBytes = Base64.decode(model, Base64.DEFAULT)
+                    BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size)
+                }
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
 
 @Composable
 private fun AppThemeSettingsGroup(
@@ -199,6 +281,51 @@ private fun AppThemeMode(
                         headlineContent = { Text(mode.label) },
                         trailingContent = {
                             if (currentAppThemeMode == mode.value) {
+                                Icon(Icons.Default.CheckCircle, contentDescription = null)
+                            }
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppThemeColorProvider(
+    modifier: Modifier = Modifier,
+    currentAppThemeColorProvider: Int = 0,
+    onSelected: (Int) -> Unit = {},
+) {
+    val childPadding = rememberChildPadding()
+    data class ThemeColorProvider(val value: Int, val label: String)
+    val themeColorsProvider = listOf(
+        ThemeColorProvider(0, stringResource(R.string.app_theme_color_follow_system)),
+        ThemeColorProvider(1, stringResource(R.string.app_theme_color_follow_app_background)),
+    )
+    AppThemeSettingsGroup(
+        title = stringResource(R.string.app_theme_color),
+        description = stringResource(R.string.app_theme_color_desc),
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier.padding(childPadding.copy(top = 10.dp).paddingValues),
+        ) {
+            val spacing = 12.dp
+            val count = themeColorsProvider.size
+            val itemWidth = if (count > 0) (maxWidth - spacing * (count - 1)) / count else 0.dp
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(spacing),
+            ) {
+                themeColorsProvider.forEach { colorProvider ->
+                    ListItem(
+                        modifier = Modifier.handleKeyEvents(
+                            onSelect = { onSelected(colorProvider.value) },
+                        ).width(itemWidth),
+                        selected = colorProvider.value == currentAppThemeColorProvider,
+                        headlineContent = { Text(colorProvider.label) },
+                        trailingContent = {
+                            if (currentAppThemeColorProvider == colorProvider.value) {
                                 Icon(Icons.Default.CheckCircle, contentDescription = null)
                             }
                         },

@@ -69,199 +69,205 @@ fun AboutScreen(
                         )
                     },
                     selected = false,
+                    index = 1,
                 )
             }
 
             item {
-            var visible by remember { mutableStateOf(false) }
-            ListItem(
-                modifier = Modifier.handleKeyEvents(onSelect = { visible = true }),
-                headlineContent = { Text(stringResource(R.string.ui_about_repo)) },
-                trailingContent = {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(Constants.APP_REPO)
+                var visible by remember { mutableStateOf(false) }
+                ListItem(
+                    modifier = Modifier.handleKeyEvents(onSelect = { visible = true }),
+                    headlineContent = { Text(stringResource(R.string.ui_about_repo)) },
+                    trailingContent = {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(Constants.APP_REPO)
 
+                        Icon(
+                            Icons.AutoMirrored.Default.OpenInNew,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                    },
+                    selected = false,
+                    index = 0,
+                )
+
+                QrcodePopup(
+                    visibleProvider = { visible },
+                    onDismissRequest = { visible = false },
+                    text = Constants.APP_REPO,
+                    description = stringResource(R.string.ui_about_repo_qrcode_desc),
+                )
+            }
+
+            item {
+                var visible by remember { mutableStateOf(false) }
+
+                ListItem(
+                    modifier = Modifier.handleKeyEvents(onSelect = { visible = true }),
+                    headlineContent = { Text(stringResource(R.string.ui_about_telegram)) },
+                    trailingContent = {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(Constants.GROUP_TELEGRAM)
+
+                        Icon(
+                        Icons.AutoMirrored.Default.OpenInNew,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        )
+                    }
+                    },
+                    selected = false,
+                    index = 0,
+                )
+
+                QrcodePopup(
+                    visibleProvider = { visible },
+                    onDismissRequest = { visible = false },
+                    text = Constants.GROUP_TELEGRAM,
+                )
+            }
+
+            item {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.ui_about_device_name)) },
+                    trailingContent = { Text(Globals.deviceName) },
+                    selected = false,
+                    index = 0,
+                )
+            }
+
+            item {
+                var visible by remember { mutableStateOf(false) }
+
+                ListItem(
+                    modifier = Modifier.handleKeyEvents(onSelect = {
+                    visible = true
+                    }),
+                    headlineContent = { Text(stringResource(R.string.ui_about_device_id)) },
+                    trailingContent = {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(Globals.deviceId)
+
+                        Icon(
+                        Icons.AutoMirrored.Default.OpenInNew,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        )
+                    }
+                    },
+                    selected = false,
+                    index = 0,
+                )
+
+                QrcodePopup(
+                    visibleProvider = { visible },
+                    onDismissRequest = { visible = false },
+                    text = Globals.deviceId,
+                )
+            }
+            item {
+                var visible by remember { mutableStateOf(false) }
+                ListItem(
+                    modifier = Modifier.handleKeyEvents(onSelect = { visible = true }),
+                    headlineContent = { Text(stringResource(R.string.ui_about_origin_repo)) },
+                    trailingContent = {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(Constants.ORIGIN_APP_REPO)
+
+                        Icon(
+                        Icons.AutoMirrored.Default.OpenInNew,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        )
+                    }
+                    },
+                    selected = false,
+                    index = 0,
+                )
+
+                QrcodePopup(
+                    visibleProvider = { visible },
+                    onDismissRequest = { visible = false },
+                    text = Constants.ORIGIN_APP_REPO,
+                    description = stringResource(R.string.ui_about_origin_repo_qrcode_desc),
+                )
+            }
+            item {
+                var visible by remember { mutableStateOf(false) }
+
+                ListItem(
+                    modifier = Modifier.handleKeyEvents(onSelect = { visible = true }),
+                    headlineContent = { Text(stringResource(R.string.ui_about_origin_reward)) },
+                    supportingContent = { Text(stringResource(R.string.ui_about_origin_reward_support)) },
+                    trailingContent = {
                     Icon(
                         Icons.AutoMirrored.Default.OpenInNew,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
                     )
-                }
-                },
-                selected = false,
-                onClick = {},
-            )
-
-            QrcodePopup(
-                visibleProvider = { visible },
-                onDismissRequest = { visible = false },
-                text = Constants.APP_REPO,
-                description = stringResource(R.string.ui_about_repo_qrcode_desc),
-            )
-            }
-
-            item {
-            var visible by remember { mutableStateOf(false) }
-
-            ListItem(
-                modifier = Modifier.handleKeyEvents(onSelect = { visible = true }),
-                headlineContent = { Text(stringResource(R.string.ui_about_telegram)) },
-                trailingContent = {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(Constants.GROUP_TELEGRAM)
-
-                    Icon(
-                    Icons.AutoMirrored.Default.OpenInNew,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    )
-                }
-                },
-                selected = false,
-            )
-
-            QrcodePopup(
-                visibleProvider = { visible },
-                onDismissRequest = { visible = false },
-                text = Constants.GROUP_TELEGRAM,
-            )
-            }
-
-            item {
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.ui_about_device_name)) },
-                trailingContent = { Text(Globals.deviceName) },
-                selected = false,
-                onClick = {},
-            )
-            }
-
-            item {
-            var visible by remember { mutableStateOf(false) }
-
-            ListItem(
-                modifier = Modifier.handleKeyEvents(onSelect = {
-                visible = true
-                }),
-                headlineContent = { Text(stringResource(R.string.ui_about_device_id)) },
-                trailingContent = {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(Globals.deviceId)
-
-                    Icon(
-                    Icons.AutoMirrored.Default.OpenInNew,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    )
-                }
-                },
-                selected = false,
-            )
-
-            QrcodePopup(
-                visibleProvider = { visible },
-                onDismissRequest = { visible = false },
-                text = Globals.deviceId,
-            )
-            }
-            item {
-            var visible by remember { mutableStateOf(false) }
-            ListItem(
-                modifier = Modifier.handleKeyEvents(onSelect = { visible = true }),
-                headlineContent = { Text(stringResource(R.string.ui_about_origin_repo)) },
-                trailingContent = {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(Constants.ORIGIN_APP_REPO)
-
-                    Icon(
-                    Icons.AutoMirrored.Default.OpenInNew,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    )
-                }
-                },
-                selected = false,
-            )
-
-            QrcodePopup(
-                visibleProvider = { visible },
-                onDismissRequest = { visible = false },
-                text = Constants.ORIGIN_APP_REPO,
-                description = stringResource(R.string.ui_about_origin_repo_qrcode_desc),
-            )
-            }
-            item {
-            var visible by remember { mutableStateOf(false) }
-
-            ListItem(
-                modifier = Modifier.handleKeyEvents(onSelect = { visible = true }),
-                headlineContent = { Text(stringResource(R.string.ui_about_origin_reward)) },
-                supportingContent = { Text(stringResource(R.string.ui_about_origin_reward_support)) },
-                trailingContent = {
-                Icon(
-                    Icons.AutoMirrored.Default.OpenInNew,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
+                    },
+                    selected = false,
+                    index = 0,
                 )
-                },
-                selected = false,
-            )
 
-            SimplePopup(
-                visibleProvider = { visible },
-                onDismissRequest = { visible = false },
-            ) {
-                val painter = painterResource(R.drawable.mm_reward_qrcode)
+                SimplePopup(
+                    visibleProvider = { visible },
+                    onDismissRequest = { visible = false },
+                ) {
+                    val painter = painterResource(R.drawable.mm_reward_qrcode)
 
-                Image(
-                painter,
-                contentDescription = null,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .size(300.dp),
-                )
-            }
+                    Image(
+                    painter,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .size(300.dp),
+                    )
+                }
             }
 
             item {
-            ListItem(
-                modifier = Modifier.handleKeyEvents(onSelect = toUpdateScreen),
-                headlineContent = { Text(stringResource(R.string.ui_about_check_update)) },
-                trailingContent = {
-                val currentVersion = BuildConfig.VERSION_NAME
-                val latestVersion = latestVersionProvider().ifBlank { currentVersion }
+                ListItem(
+                    modifier = Modifier.handleKeyEvents(onSelect = toUpdateScreen),
+                    headlineContent = { Text(stringResource(R.string.ui_about_check_update)) },
+                    trailingContent = {
+                    val currentVersion = BuildConfig.VERSION_NAME
+                    val latestVersion = latestVersionProvider().ifBlank { currentVersion }
 
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (latestVersion.compareVersion(currentVersion) > 0) {
-                    Text(stringResource(R.string.ui_about_update_new, latestVersion))
-                    } else {
-                    Text(stringResource(R.string.ui_about_update_none))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (latestVersion.compareVersion(currentVersion) > 0) {
+                        Text(stringResource(R.string.ui_about_update_new, latestVersion))
+                        } else {
+                        Text(stringResource(R.string.ui_about_update_none))
+                        }
+
+                        Icon(
+                        Icons.Default.ChevronRight,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        )
                     }
-
-                    Icon(
-                    Icons.Default.ChevronRight,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    )
-                }
-                },
-                selected = false,
-            )
+                    },
+                    selected = false,
+                    index = -1,
+                )
             }
         }
     }

@@ -187,9 +187,17 @@ class MainContentState(
     init {
         val channelGroupList = channelGroupListProvider()
 
-        changeCurrentChannel(settingsViewModel.iptvChannelLastPlay.isEmptyOrElse {
-            channelGroupList.channelFirstOrNull() ?: Channel.EMPTY
-        })
+        val lastChannel = settingsViewModel.iptvChannelLastPlay
+        val fallbackChannel = channelGroupList.channelFirstOrNull() ?: Channel.EMPTY
+        val initCurrentChannel = if (lastChannel == Channel.EMPTY || lastChannel.name.isBlank()) {
+            fallbackChannel
+        } else {
+            channelGroupList.channelList.firstOrNull { channel ->
+                channel == lastChannel || channel.name == lastChannel.name
+            } ?: fallbackChannel
+        }
+
+        changeCurrentChannel( initCurrentChannel )
 
         videoPlayerState.onReady {
             settingsViewModel.iptvChannelLinePlayableUrlList += currentChannelLine.url

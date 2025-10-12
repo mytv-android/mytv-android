@@ -17,17 +17,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
-import top.yogiczy.mytv.core.designsystem.theme.Colors
-import top.yogiczy.mytv.core.designsystem.theme.LocalColors
-import top.yogiczy.mytv.core.designsystem.theme.darkColors
-import top.yogiczy.mytv.core.designsystem.theme.lightColors
-
+import com.materialkolor.DynamicMaterialExpressiveTheme
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MyTvTheme(
     content: @Composable () -> Unit,
 ) {
     val themeMode = settingsVM.themeMode
+    val themeColorProvider = settingsVM.themeColorProvider
+    val themeColor = settingsVM.themeColor
     val systemInDarkTheme = isSystemInDarkTheme()
     val isInDarkTheme = remember(themeMode) {
         when (themeMode) {
@@ -43,7 +41,7 @@ fun MyTvTheme(
         if (supportsDynamic) {
             if (isInDarkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         } else {
-            if (isInDarkTheme) colorSchemeForDarkMode else colorSchemeForLightMode
+            if (isInDarkTheme) darkScheme else lightExpressiveScheme
         }
     }
     // val colors = when {
@@ -52,23 +50,34 @@ fun MyTvTheme(
     // }
 
     // MaterialTheme(
-    MaterialExpressiveTheme(
-        colorScheme = colorScheme,
-        motionScheme = MotionScheme.expressive(),
-        typography = Typography,
-    ) {
-        CompositionLocalProvider(
-            LocalContentColor provides MaterialTheme.colorScheme.onSurface,
-            // LocalColors provides colors,
+    if(themeColorProvider == 1){
+        DynamicMaterialExpressiveTheme(
+            seedColor = themeColor,
+            motionScheme = MotionScheme.expressive(),
+            isDark = isInDarkTheme,
+            animate = true,
         ) {
-            content()
+            CompositionLocalProvider(
+                LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+            ) {
+                content()
+            }
+        }
+    }else{
+        MaterialExpressiveTheme(
+            colorScheme = colorScheme,
+            motionScheme = MotionScheme.expressive(),
+            typography = Typography,
+        ) {
+            CompositionLocalProvider(
+                LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+            ) {
+                content()
+            }
         }
     }
+    
 }
-
-val MaterialTheme.colors: Colors
-    @Composable
-    get() = LocalColors.current
 
 const val SAFE_AREA_HORIZONTAL_PADDING = 58
 const val SAFE_AREA_VERTICAL_PADDING = 24

@@ -25,7 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
@@ -74,7 +73,7 @@ fun LiveChannelsChannelInfo(
 ) {
     val currentPlaybackEpgProgramme = currentPlaybackEpgProgrammeProvider()
     Box(
-        modifier = modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium),
+        modifier = modifier.fillMaxWidth(),
     ) {
         Row(
             modifier = Modifier
@@ -141,7 +140,7 @@ private fun LiveChannelsChannelInfoNo(
             Text(
                 channel.no,
                 style = MaterialTheme.typography.headlineLarge,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                // color = MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier.align(Alignment.Center),
             )
         }

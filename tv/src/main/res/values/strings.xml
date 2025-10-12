@@ -377,9 +377,13 @@
     <string name="ui_webview_load_timeout">WebView 加载超时</string>
     <string name="ui_webview_load_timeout_desc">WebView加载超时时间（秒）</string>
     <string name="ui_video_player_core_vlc_desc">VLC播放器，支持更多的字幕格式</string>
-    <string name="app_theme_mode">主题模式</string>
-    <string name="app_theme_mode_desc">选择应用主题颜色模式</string>
+    <string name="app_theme_mode">颜色模式</string>
+    <string name="app_theme_mode_desc">选择要应用的颜色模式</string>
     <string name="app_theme_light">浅色</string>
     <string name="app_theme_dark">深色</string>
     <string name="app_theme_system">跟随系统</string>
+    <string name="app_theme_color">配色方案</string>
+    <string name="app_theme_color_desc">选择各项组件配色方案，对于高于Android 12的版本，内置颜色将是系统主题色</string>
+    <string name="app_theme_color_follow_system">内置颜色</string>
+    <string name="app_theme_color_follow_app_background">基于背景颜色</string>
 </resources>
