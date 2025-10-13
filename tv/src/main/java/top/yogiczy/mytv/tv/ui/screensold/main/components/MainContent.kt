@@ -431,7 +431,7 @@ fun MainContent(
                         // 使用用户点击的原始节目信息作为进度条范围
                         if (original.isVirtual) {
                             // 虚拟节目单：使用以“当前时间”为结束点的动态48小时时间范围
-                            val dynamicStart = nowAbs - Constants.LIVE_PLAYBACK_MAX_REWIND_TIME
+                            val dynamicStart = nowAbs - Constants.LIVE_SEEKTO_MAX_REWIND_TIME
                             dynamicStart to nowAbs
                         } else {
                             // 真实节目单：使用固定的时间范围
@@ -447,8 +447,8 @@ fun MainContent(
                 onVideoPlayerPlay = { videoPlayerState.play() },
                 onVideoPlayerPause = { videoPlayerState.pause() },
                 onVideoPlayerSeekTo = { deltaMs ->
-                    val mode = settingsViewModel.videoPlayerPlaybackMode
-                    if (mode == top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerPlaybackMode.RELOAD_URL) {
+                    val mode = settingsViewModel.videoPlayerSeekToMode
+                    if (mode == top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerSeekToMode.RELOAD_URL) {
                         val playback = mainContentState.currentPlaybackEpgProgramme
                         val original = mainContentState.originalPlaybackEpgProgramme
                         if (playback != null && original != null) {
@@ -456,7 +456,7 @@ fun MainContent(
                             val targetStart = if (original.isVirtual) {
                                 // 虚拟直播回看：以当前时间为结束点的动态48小时窗口
                                 val nowDynamic = System.currentTimeMillis()
-                                val dynamicStart = nowDynamic - Constants.LIVE_PLAYBACK_MAX_REWIND_TIME
+                                val dynamicStart = nowDynamic - Constants.LIVE_SEEKTO_MAX_REWIND_TIME
                                 (dynamicStart + deltaMs).coerceIn(dynamicStart, nowDynamic)
                             } else {
                                 (original.startAt + deltaMs).coerceIn(original.startAt, original.endAt)
@@ -472,7 +472,7 @@ fun MainContent(
                             val nowAbs = System.currentTimeMillis()
                             val programme = epgListProvider().recentProgramme(mainContentState.currentChannel)?.now
                             val isVirtual = mainContentState.originalPlaybackEpgProgramme?.isVirtual == true
-                            val startAt = if (isVirtual) nowAbs - Constants.LIVE_PLAYBACK_MAX_REWIND_TIME else (programme?.startAt
+                            val startAt = if (isVirtual) nowAbs - Constants.LIVE_SEEKTO_MAX_REWIND_TIME else (programme?.startAt
                                 ?: (nowAbs - videoPlayerState.duration))
                             val endAt = if (isVirtual) nowAbs else (programme?.endAt ?: nowAbs)
                             val newStart = (startAt + deltaMs).coerceIn(startAt, endAt)

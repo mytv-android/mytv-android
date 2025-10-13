@@ -75,14 +75,14 @@ class MyTVApplication : Application(), ImageLoaderFactory {
                             1.0
                         }
                         "MainActivity" -> {
-                            0.1
+                            0.5
                         }
                         else -> {
-                            null
+                            0.5
                         }
                     }
                 } else {
-                    null
+                    0.5
                 }
             }
             options.profileSessionSampleRate = 0.5

@@ -7,9 +7,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -63,6 +66,7 @@ fun DashboardFavoriteList(
     val state = rememberCarouselState { channelFavoriteList.count()}
     val focusRequesterList = remember(channelFavoriteList) { List(channelFavoriteList.size) { FocusRequester() } }
     val animationScope = rememberCoroutineScope()
+    var currentItem by remember { mutableStateOf(0) }
 
     LaunchedEffect(channelFavoriteList) {
         while (isActive) {
@@ -75,9 +79,8 @@ fun DashboardFavoriteList(
                 delay(2000)
                 continue
             }
-            val current = state.currentItem
-            val next = (current + 1) % count
-            state.animateScrollToItem(next)
+            currentItem = (currentItem + 1) % count
+            state.animateScrollToItem(currentItem)
             delay(autoSwitchIntervalMillis)
         }
     }
@@ -133,6 +136,7 @@ fun DashboardFavoriteList(
                 onChannelFocused = {
                     animationScope.launch {
                         state.animateScrollToItem(i)
+                        currentItem = i
                     }
                 },
                 onChannelSelected = { onChannelSelected(channel) },

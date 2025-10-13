@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -82,7 +83,10 @@ fun SearchResult(
         horizontalArrangement = Arrangement.spacedBy(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        itemsIndexed(channelList) { index, channel ->
+        itemsIndexed(items = channelList, key = { _, channel -> channel.hash }) { index, channel ->
+            val recentEpgProgrammeProvider by rememberUpdatedState(
+                newValue = { epgListProvider().recentProgramme(channel, epgSourceFollowIptv) }
+            )
             ChannelsChannelItem(
                 modifier = Modifier
                     .ifElse(
@@ -94,7 +98,7 @@ fun SearchResult(
                 channelProvider = { channel },
                 onChannelSelected = { onChannelSelected(channel) },
                 onChannelFavoriteToggle = { onChannelFavoriteToggle(channel) },
-                recentEpgProgrammeProvider = { epgListProvider().recentProgramme(channel, epgSourceFollowIptv) },
+                recentEpgProgrammeProvider = recentEpgProgrammeProvider,
             )
         }
     }

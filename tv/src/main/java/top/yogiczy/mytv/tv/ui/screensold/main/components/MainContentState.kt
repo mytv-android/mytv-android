@@ -38,7 +38,7 @@ import top.yogiczy.mytv.tv.ui.material.Snackbar
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerState
-import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerPlaybackMode
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerSeekToMode
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.Media3VideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.rememberVideoPlayerState
@@ -204,7 +204,7 @@ class MainContentState(
             settingsViewModel.iptvChannelLinePlayableHostList += currentChannelLine.url.urlHost()
 
             // 如果是seekTo回放模式且有回放节目，执行seekTo跳转
-            if (settingsViewModel.videoPlayerPlaybackMode == VideoPlayerPlaybackMode.SEEK_TO &&
+            if (settingsViewModel.videoPlayerSeekToMode == VideoPlayerSeekToMode.SEEK_TO &&
                 _currentPlaybackEpgProgramme != null) {
                 val currentTime = System.currentTimeMillis()
                 val seekPosition = currentTime - _currentPlaybackEpgProgramme!!.startAt
@@ -441,8 +441,8 @@ class MainContentState(
 
         // 根据回放方式设置处理回放
         if (_currentPlaybackEpgProgramme != null) {
-            when (settingsViewModel.videoPlayerPlaybackMode) {
-                VideoPlayerPlaybackMode.RELOAD_URL -> {
+            when (settingsViewModel.videoPlayerSeekToMode) {
+                VideoPlayerSeekToMode.RELOAD_URL -> {
                     // 重载URL跳转方式（原有逻辑）
                     if(currentChannelLine.playbackType != null){
                         var playbackFormat = currentChannelLine.playbackFormat ?: ""
@@ -498,7 +498,7 @@ class MainContentState(
                     currentChannelLine.playbackUrl = url
                     log.d("重载URL回放模式: $url")
                 }
-                VideoPlayerPlaybackMode.SEEK_TO -> {
+                VideoPlayerSeekToMode.SEEK_TO -> {
                     // 播放器seekTo跳转方式
                     // 不修改URL，保持原始直播流地址
                     // 回放逻辑将在播放器准备完成后通过seekTo实现

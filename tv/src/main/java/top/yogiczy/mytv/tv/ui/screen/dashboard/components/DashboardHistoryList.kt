@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -52,13 +55,16 @@ fun DashboardHistoryList(
             horizontalArrangement = Arrangement.spacedBy(20.dp),
             contentPadding = PaddingValues(start = childPadding.start, end = childPadding.end),
         ) { runtime ->
-            items(channelHistoryList, runtime) { itemModifier, channel ->
+            items(channelHistoryList, runtime, key = { channel -> channel.hash }) { itemModifier, channel ->
+                val recentEpgProgrammeProvider by rememberUpdatedState(
+                    newValue = { epgListProvider().recentProgramme(channel, epgSourceFollowIptv) }
+                )
                 ChannelsChannelItem(
                     modifier = itemModifier,
                     channelProvider = { channel },
                     onChannelSelected = { onChannelSelected(channel) },
                     onChannelFavoriteToggle = {  },
-                    recentEpgProgrammeProvider = { epgListProvider().recentProgramme(channel, epgSourceFollowIptv) },
+                    recentEpgProgrammeProvider = recentEpgProgrammeProvider,
                 )
             }
         }

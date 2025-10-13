@@ -57,7 +57,7 @@ import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsUpdateChanne
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerCoreScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsWebViewCoreScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerDisplayModeScreen
-import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerPlaybackModeScreen
+import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerSeekToModeScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerLoadTimeoutScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerBufferTimeScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerRenderModeScreen
@@ -198,8 +198,8 @@ fun SettingsScreen(
                         toVideoPlayerDisplayModeScreen = {
                             navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_DISPLAY_MODE.name)
                         },
-                        toVideoPlayerPlaybackModeScreen = {
-                            navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_PLAYBACK_MODE.name)
+                        toVideoPlayerSeekToModeScreen = {
+                            navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_SEEKTO_MODE.name)
                         },
                         toVideoPlayerLoadTimeoutScreen = {
                             navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_LOAD_TIMEOUT.name)
@@ -544,11 +544,11 @@ fun SettingsScreen(
                     )
                 }
 
-                composable(SettingsSubCategories.VIDEO_PLAYER_PLAYBACK_MODE.name) {
-                    SettingsVideoPlayerPlaybackModeScreen(
-                        playbackModeProvider = { settingsViewModel.videoPlayerPlaybackMode },
-                        onPlaybackModeChanged = {
-                            settingsViewModel.videoPlayerPlaybackMode = it
+                composable(SettingsSubCategories.VIDEO_PLAYER_SEEKTO_MODE.name) {
+                    SettingsVideoPlayerSeekToModeScreen(
+                        seekToModeProvider = { settingsViewModel.videoPlayerSeekToMode },
+                        onSeekToModeChanged = {
+                            settingsViewModel.videoPlayerSeekToMode = it
                             navController.navigateUp()
                         },
                         onBackPressed = { navController.navigateUp() },

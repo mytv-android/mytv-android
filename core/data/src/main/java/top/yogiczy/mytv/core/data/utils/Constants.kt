@@ -143,10 +143,10 @@ object Constants {
     const val UI_TIME_SCREEN_SHOW_DURATION = 1000L * 30 // 前后30秒
 
     /**
-     * 直播回放 最大回退时间
+     * 直播进度 最大回退时间
      */
-    const val LIVE_PLAYBACK_MAX_REWIND_HOURS = 48L // 48小时
-    const val LIVE_PLAYBACK_MAX_REWIND_TIME = LIVE_PLAYBACK_MAX_REWIND_HOURS * 60 * 60 * 1000 // 48小时转毫秒
+    const val LIVE_SEEKTO_MAX_REWIND_HOURS = 48L // 48小时
+    const val LIVE_SEEKTO_MAX_REWIND_TIME = LIVE_SEEKTO_MAX_REWIND_HOURS * 60 * 60 * 1000 // 48小时转毫秒
 
     const val DEFAULT_LOCAL_SYNC_FILE_PATH =  "file:///storage/emulated/0/Download/"
 }

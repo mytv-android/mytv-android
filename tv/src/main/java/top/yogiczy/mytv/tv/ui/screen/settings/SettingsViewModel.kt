@@ -25,7 +25,7 @@ import top.yogiczy.mytv.tv.sync.CloudSyncProvider
 import top.yogiczy.mytv.tv.ui.screen.Screens
 import top.yogiczy.mytv.tv.ui.screen.components.AppThemeDef
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerDisplayMode
-import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerPlaybackMode
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerSeekToMode
 import top.yogiczy.mytv.tv.ui.utils.Configs
 
 class SettingsViewModel : ViewModel() {
@@ -614,12 +614,12 @@ class SettingsViewModel : ViewModel() {
             afterSetWhenCloudSyncAutoPull()
         }
 
-    private var _videoPlayerPlaybackMode by mutableStateOf(VideoPlayerPlaybackMode.RELOAD_URL)
-    var videoPlayerPlaybackMode: VideoPlayerPlaybackMode
-        get() = _videoPlayerPlaybackMode
+    private var _videoPlayerSeekToMode by mutableStateOf(VideoPlayerSeekToMode.RELOAD_URL)
+    var videoPlayerSeekToMode: VideoPlayerSeekToMode
+        get() = _videoPlayerSeekToMode
         set(value) {
-            _videoPlayerPlaybackMode = value
-            Configs.videoPlayerPlaybackMode = value
+            _videoPlayerSeekToMode = value
+            Configs.videoPlayerSeekToMode = value
             afterSetWhenCloudSyncAutoPull()
         }
 
@@ -1011,7 +1011,7 @@ class SettingsViewModel : ViewModel() {
         _webViewLoadTimeout = Configs.webViewLoadTimeout
         _videoPlayerBufferTime = Configs.videoPlayerBufferTime
         _videoPlayerDisplayMode = Configs.videoPlayerDisplayMode
-        _videoPlayerPlaybackMode = Configs.videoPlayerPlaybackMode
+        _videoPlayerSeekToMode = Configs.videoPlayerSeekToMode
         _videoPlayerForceSoftDecode = Configs.videoPlayerForceSoftDecode
         _videoPlayerHlsAllowChunklessPreparation = Configs.videoPlayerHlsAllowChunklessPreparation
         _videoPlayerStopPreviousMediaItem = Configs.videoPlayerStopPreviousMediaItem

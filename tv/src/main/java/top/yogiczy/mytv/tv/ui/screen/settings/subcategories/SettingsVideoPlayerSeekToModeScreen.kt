@@ -19,23 +19,23 @@ import androidx.compose.material3.Text
 import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
-import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerPlaybackMode
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerSeekToMode
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 
 @Composable
-fun SettingsVideoPlayerPlaybackModeScreen(
+fun SettingsVideoPlayerSeekToModeScreen(
     modifier: Modifier = Modifier,
-    playbackModeProvider: () -> VideoPlayerPlaybackMode = { VideoPlayerPlaybackMode.RELOAD_URL },
-    onPlaybackModeChanged: (VideoPlayerPlaybackMode) -> Unit = {},
+    seekToModeProvider: () -> VideoPlayerSeekToMode = { VideoPlayerSeekToMode.RELOAD_URL },
+    onSeekToModeChanged: (VideoPlayerSeekToMode) -> Unit = {},
     onBackPressed: () -> Unit = {},
 ) {
-    val currentPlaybackMode = playbackModeProvider()
+    val currentSeekToMode = seekToModeProvider()
     val childPadding = rememberChildPadding()
 
     AppScreen(
         modifier = modifier.padding(top = 10.dp),
-        header = { Text("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_player)} / ${stringResource(R.string.ui_player_view_playback_mode)}") },
+        header = { Text("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_player)} / ${stringResource(R.string.ui_player_view_seekto_mode)}") },
         canBack = true,
         onBackPressed = onBackPressed,
     ) {
@@ -46,15 +46,15 @@ fun SettingsVideoPlayerPlaybackModeScreen(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            items(VideoPlayerPlaybackMode.entries) { mode ->
+            items(VideoPlayerSeekToMode.entries) { mode ->
                 ListItem(
                     modifier = Modifier.handleKeyEvents(
-                        onSelect = { onPlaybackModeChanged(mode) },
+                        onSelect = { onSeekToModeChanged(mode) },
                     ),
-                    selected = mode == currentPlaybackMode,
+                    selected = mode == currentSeekToMode,
                     headlineContent = { Text(mode.label) },
                     trailingContent = {
-                        if (currentPlaybackMode == mode) {
+                        if (currentSeekToMode == mode) {
                             Icon(Icons.Default.CheckCircle, contentDescription = null)
                         }
                     },
@@ -66,8 +66,8 @@ fun SettingsVideoPlayerPlaybackModeScreen(
 
 @Preview
 @Composable
-private fun SettingsVideoPlayerPlaybackModeScreenPreview() {
+private fun SettingsVideoPlayerSeekToModeScreenPreview() {
     MyTvTheme {
-        SettingsVideoPlayerPlaybackModeScreen()
+        SettingsVideoPlayerSeekToModeScreen()
     }
 }

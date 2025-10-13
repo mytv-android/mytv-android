@@ -22,7 +22,7 @@ import top.yogiczy.mytv.tv.sync.CloudSyncProvider
 import top.yogiczy.mytv.tv.ui.screen.Screens
 import top.yogiczy.mytv.tv.ui.screen.components.AppThemeDef
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerDisplayMode
-import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerPlaybackMode
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerSeekToMode
 
 /**
  * 应用配置
@@ -266,8 +266,8 @@ object Configs {
         /** 播放器 停止上一媒体项 */
         VIDEO_PLAYER_STOP_PREVIOUS_MEDIA_ITEM,
 
-        /** 播放器 回放方式 */
-        VIDEO_PLAYER_PLAYBACK_MODE,
+        /** 播放器 跳转方式 */
+        VIDEO_PLAYER_SEEKTO_MODE,
 
         /** 播放器 跳过同一VSync渲染多帧 */
         VIDEO_PLAYER_SKIP_MULTIPLE_FRAMES_ON_SAME_VSYNC,
@@ -799,12 +799,12 @@ object Configs {
         get() = SP.getBoolean(KEY.VIDEO_PLAYER_STOP_PREVIOUS_MEDIA_ITEM.name, false)
         set(value) = SP.putBoolean(KEY.VIDEO_PLAYER_STOP_PREVIOUS_MEDIA_ITEM.name, value)
 
-    /** 播放器 回放方式 */
-    var videoPlayerPlaybackMode: VideoPlayerPlaybackMode
-        get() = VideoPlayerPlaybackMode.fromValue(
-            SP.getInt(KEY.VIDEO_PLAYER_PLAYBACK_MODE.name, VideoPlayerPlaybackMode.RELOAD_URL.value)
+    /** 播放器 跳转方式 */
+    var videoPlayerSeekToMode: VideoPlayerSeekToMode
+        get() = VideoPlayerSeekToMode.fromValue(
+            SP.getInt(KEY.VIDEO_PLAYER_SEEKTO_MODE.name, VideoPlayerSeekToMode.RELOAD_URL.value)
         )
-        set(value) = SP.putInt(KEY.VIDEO_PLAYER_PLAYBACK_MODE.name, value.value)
+        set(value) = SP.putInt(KEY.VIDEO_PLAYER_SEEKTO_MODE.name, value.value)
 
     /** 播放器 跳过同一VSync渲染多帧 */
     var videoPlayerSkipMultipleFramesOnSameVSync: Boolean
@@ -1104,7 +1104,7 @@ object Configs {
             videoPlayerDisplayMode = videoPlayerDisplayMode,
             videoPlayerForceSoftDecode = videoPlayerForceSoftDecode,
             videoPlayerStopPreviousMediaItem = videoPlayerStopPreviousMediaItem,
-            videoPlayerPlaybackMode = videoPlayerPlaybackMode,
+            videoPlayerSeekToMode = videoPlayerSeekToMode,
             videoPlayerSkipMultipleFramesOnSameVSync = videoPlayerSkipMultipleFramesOnSameVSync,
             videoPlayerFitFrameRate = videoPlayerFitFrameRate,
             videoPlayerSupportTSHighProfile = videoPlayerSupportTSHighProfile,
@@ -1113,7 +1113,7 @@ object Configs {
             themeAppCurrent = themeAppCurrent,
             themeMode = themeMode,
             themeColorProvider = themeColorProvider,
-            themeColor = themeColor,
+            // themeColor = themeColor,
             cloudSyncAutoPull = cloudSyncAutoPull,
             cloudSyncProvider = cloudSyncProvider,
             cloudSyncGithubGistId = cloudSyncGithubGistId,
@@ -1208,7 +1208,7 @@ object Configs {
         configs.videoPlayerDisplayMode?.let { videoPlayerDisplayMode = it }
         configs.videoPlayerForceSoftDecode?.let { videoPlayerForceSoftDecode = it }
         configs.videoPlayerStopPreviousMediaItem?.let { videoPlayerStopPreviousMediaItem = it }
-        configs.videoPlayerPlaybackMode?.let { videoPlayerPlaybackMode = it }
+        configs.videoPlayerSeekToMode?.let { videoPlayerSeekToMode = it }
         configs.videoPlayerSkipMultipleFramesOnSameVSync?.let { videoPlayerSkipMultipleFramesOnSameVSync = it }
         configs.videoPlayerFitFrameRate?.let { videoPlayerFitFrameRate = it }
         configs.videoPlayerSupportTSHighProfile?.let { videoPlayerSupportTSHighProfile = it }
@@ -1216,7 +1216,7 @@ object Configs {
         configs.videoPlayerVolumeNormalization?.let { videoPlayerVolumeNormalization = it }
         configs.themeAppCurrent?.let { themeAppCurrent = it }
         configs.themeMode?.let { themeMode = it }
-        configs.themeColor?.let { themeColor = it }
+        // configs.themeColor?.let { themeColor = it }
         configs.themeColorProvider?.let { themeColorProvider = it }
         configs.cloudSyncAutoPull?.let { cloudSyncAutoPull = it }
         configs.cloudSyncProvider?.let { cloudSyncProvider = it }
@@ -1310,7 +1310,7 @@ object Configs {
         val videoPlayerDisplayMode: VideoPlayerDisplayMode? = null,
         val videoPlayerForceSoftDecode: Boolean? = null,
         val videoPlayerStopPreviousMediaItem: Boolean? = null,
-        val videoPlayerPlaybackMode: VideoPlayerPlaybackMode? = null,
+        val videoPlayerSeekToMode: VideoPlayerSeekToMode? = null,
         val videoPlayerSkipMultipleFramesOnSameVSync: Boolean? = null,
         val videoPlayerFitFrameRate: Boolean? = null,
         val videoPlayerSupportTSHighProfile: Boolean? = null,
@@ -1318,7 +1318,7 @@ object Configs {
         val videoPlayerVolumeNormalization : Boolean? = null,
         val themeAppCurrent: AppThemeDef? = null,
         val themeMode: Int? = null,
-        val themeColor: @Contextual Color? = null,
+        // val themeColor: @Contextual Color? = null,
         val themeColorProvider: Int? = null,
         val cloudSyncAutoPull: Boolean? = null,
         val cloudSyncProvider: CloudSyncProvider? = null,
@@ -1344,7 +1344,7 @@ object Configs {
             webViewCore = null,
             replaceSystemWebView = null,
             iptvChannelHistoryList = null,
-            themeColor = null,
+            // themeColor = null,
             // iptvChannelFavoriteList = null,
             videoPlayerForceSoftDecode = null,
             // cloudSyncGithubGistId = null,

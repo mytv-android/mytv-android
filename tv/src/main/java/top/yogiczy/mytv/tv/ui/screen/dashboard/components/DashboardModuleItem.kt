@@ -86,7 +86,6 @@ fun DashboardModuleItem(
             contentColor = MaterialTheme.colorScheme.onSurface,
             focusedColor = MaterialTheme.colorScheme.primary,
             focusedContentColor = MaterialTheme.colorScheme.onPrimary,
-            focusedBorder = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface),
         ) {
             Icon(
                 imageVector = imageVector,

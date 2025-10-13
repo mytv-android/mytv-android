@@ -27,7 +27,7 @@ fun SettingsVideoPlayerScreen(
     toVideoPlayerRenderModeScreen: () -> Unit = {},
     toVideoPlayerRtspTransportScreen: () -> Unit = {},
     toVideoPlayerDisplayModeScreen: () -> Unit = {},
-    toVideoPlayerPlaybackModeScreen: () -> Unit = {},
+    toVideoPlayerSeekToModeScreen: () -> Unit = {},
     toVideoPlayerLoadTimeoutScreen: () -> Unit = {},
     toVideoPlayerBufferTimeScreen: () -> Unit = {},
     onBackPressed: () -> Unit = {},
@@ -84,18 +84,18 @@ fun SettingsVideoPlayerScreen(
             )
         }
 
-        item {
-            SettingsListItem(
-                headlineContent = stringResource(R.string.ui_player_view_skip_multiple_frames_on_same_vsync),
-                trailingContent = {
-                    Switch(settingsViewModel.videoPlayerSkipMultipleFramesOnSameVSync, null)
-                },
-                onSelect = {
-                    settingsViewModel.videoPlayerSkipMultipleFramesOnSameVSync =
-                        !settingsViewModel.videoPlayerSkipMultipleFramesOnSameVSync
-                },
-            )
-        }
+        // item {
+        //     SettingsListItem(
+        //         headlineContent = stringResource(R.string.ui_player_view_skip_multiple_frames_on_same_vsync),
+        //         trailingContent = {
+        //             Switch(settingsViewModel.videoPlayerSkipMultipleFramesOnSameVSync, null)
+        //         },
+        //         onSelect = {
+        //             settingsViewModel.videoPlayerSkipMultipleFramesOnSameVSync =
+        //                 !settingsViewModel.videoPlayerSkipMultipleFramesOnSameVSync
+        //         },
+        //     )
+        // }
 
         item{
             SettingsListItem(
@@ -164,9 +164,9 @@ fun SettingsVideoPlayerScreen(
 
         item {
             SettingsListItem(
-                headlineContent = stringResource(R.string.ui_player_view_playback_mode),
-                trailingContent = settingsViewModel.videoPlayerPlaybackMode.label,
-                onSelect = toVideoPlayerPlaybackModeScreen,
+                headlineContent = stringResource(R.string.ui_player_view_seekto_mode),
+                trailingContent = settingsViewModel.videoPlayerSeekToMode.label,
+                onSelect = toVideoPlayerSeekToModeScreen,
                 link = true,
             )
         }

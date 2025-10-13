@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -95,7 +96,13 @@ fun ChannelsChannelGrid(
         verticalArrangement = Arrangement.spacedBy(14.dp),
         contentPadding = childPadding.copy(top = 10.dp).paddingValues,
     ) {
-        itemsIndexed(channelList) { index, channel ->
+        itemsIndexed(
+            items = channelList,
+            key = { index, channel -> channel.hash }
+        ) { index, channel ->
+            val recentEpgProgrammeProvider by rememberUpdatedState(
+                newValue = { epgListProvider().recentProgramme(channel, epgSourceFollowIptv) }
+            )
             ChannelsChannelItem(
                 modifier = Modifier
                     .ifElse(
@@ -114,7 +121,7 @@ fun ChannelsChannelGrid(
 
                     onChannelFavoriteToggle(channel)
                 },
-                recentEpgProgrammeProvider = { epgListProvider().recentProgramme(channel, epgSourceFollowIptv) },
+                recentEpgProgrammeProvider = recentEpgProgrammeProvider,
             )
         }
     }

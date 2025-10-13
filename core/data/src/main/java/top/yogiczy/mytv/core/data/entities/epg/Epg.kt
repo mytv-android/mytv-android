@@ -11,6 +11,10 @@ import kotlin.time.measureTimedValue
 @Serializable
 data class Epg(
     /**
+     * 频道ID
+     */
+    val id: String = "",
+    /**
      * 频道名称
      */
     val channelList: List<String> = emptyList(),
@@ -54,6 +58,7 @@ data class Epg(
 
         fun example(channel: Channel): Epg {
             return Epg(
+                id = "0",
                 channelList = listOf(channel.epgName),
                 programmeList = EpgProgrammeList(
                     List(100) { index ->
@@ -71,6 +76,7 @@ data class Epg(
 
         fun empty(channel: Channel): Epg {
             return Epg(
+                id = "0",
                 channelList = listOf(channel.epgName),
                 programmeList = EpgProgrammeList(listOf(EpgProgramme.EMPTY))
             )

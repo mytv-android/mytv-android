@@ -42,6 +42,7 @@ data class EpgList(
             return matchCache.getOrPut(epgName) {
                 val t = measureTimedValue {
                     firstOrNull { epg ->
+                        epg.id.equals(epgName, ignoreCase = true) ||
                         epg.channelList.any { it.equals(epgName, ignoreCase = true)
                                         || it.equals(displayName, ignoreCase = true) }
                     } ?: Epg()

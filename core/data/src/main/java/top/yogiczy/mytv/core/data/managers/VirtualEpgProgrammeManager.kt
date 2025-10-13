@@ -27,7 +27,7 @@ class VirtualEpgProgrammeManager {
             channel: Channel,
             endTime: Long = System.currentTimeMillis()
         ): EpgProgramme {
-            val startTime = endTime - Constants.LIVE_PLAYBACK_MAX_REWIND_TIME
+            val startTime = endTime - Constants.LIVE_SEEKTO_MAX_REWIND_TIME
             
             val programme = EpgProgramme(
                 startAt = startTime,
@@ -59,7 +59,7 @@ class VirtualEpgProgrammeManager {
             }
             
             val now = System.currentTimeMillis()
-            val newStartTime = now - Constants.LIVE_PLAYBACK_MAX_REWIND_TIME
+            val newStartTime = now - Constants.LIVE_SEEKTO_MAX_REWIND_TIME
             
             return programme.copy(
                 startAt = newStartTime,
@@ -77,7 +77,7 @@ class VirtualEpgProgrammeManager {
          */
         fun shouldClearVirtualProgramme(
             programme: EpgProgramme?,
-            shouldClearWhenNoPlayback: Boolean
+            shouldClearWhenNoPlayback: Boolean = true
         ): Boolean {
             return isVirtualProgramme(programme) && shouldClearWhenNoPlayback
         }

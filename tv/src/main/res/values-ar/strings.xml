@@ -229,7 +229,7 @@
     <string name="ui_player_view_extract_header_from_link">استخراج الرأس من الرابط</string>
     <string name="ui_player_view_extract_header_from_link_desc">يدعم استخراج معلومات الرأس المفصولة بـ | من الرابط</string>
     <string name="ui_player_view_display_mode">وضع العرض العام</string>
-    <string name="ui_player_view_playback_mode">وضع التشغيل</string>
+    <string name="ui_player_view_seekto_mode">وضع الانتقال إلى</string>
     <string name="ui_player_view_webview_core">نواة WebView</string>
     <string name="ui_player_view_load_timeout">مهلة التحميل</string>
     <string name="ui_player_view_load_timeout_desc">يؤثر على تغيير المصدر عند انتهاء المهلة وإعادة الاتصال عند انقطاعه</string>
