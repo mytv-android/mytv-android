@@ -236,9 +236,20 @@ class MainViewModel : ViewModel() {
                 .map { epgList ->
                     withContext(Dispatchers.Default) {
                         val filteredChannels =
-                            (channelGroupList.channelList + Configs.iptvChannelFavoriteList.map { it.channel }).map { it.epgName }
-
-                        EpgList(epgList.filter { epg -> epg.channelList.any { it in filteredChannels } })
+                            (channelGroupList.channelList + Configs.iptvChannelFavoriteList.map { it.channel })
+                                .asSequence()
+                                .flatMap { channel ->
+                                    sequenceOf<String?>(channel.epgName, channel.name, channel.standardName).asSequence()
+                                }
+                                .filterNotNull()
+                                .map { it.trim() }
+                                .filter { it.isNotEmpty() }
+                                .toSet()
+                        EpgList(
+                            epgList.filter { epg ->
+                                epg.id in filteredChannels || epg.channelList.any { it in filteredChannels }
+                            }
+                        )
                     }
                 }
                 .map { epgList ->

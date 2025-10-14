@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
@@ -95,7 +96,10 @@ fun ChannelItemGrid(
                 bottom = childPadding.bottom,
             ),
         ) {
-            itemsIndexed(channelList, key = { index, channel -> index }) { index, channel ->
+            itemsIndexed(channelList, key = { index, channel -> channel.hash }) { index, channel ->
+                val recentEpgProgrammeProvider by rememberUpdatedState(
+                    newValue = { epgListProvider().recentProgramme(channel, epgSourceFollowIptv) }
+                )
                 ChannelItem(
                     modifier = Modifier.ifElse(
                         index < gridSize,
@@ -108,7 +112,7 @@ fun ChannelItemGrid(
                         key++
                         onChannelFavoriteToggle(channel)
                     },
-                    recentEpgProgrammeProvider = { epgListProvider().recentProgramme(channel, epgSourceFollowIptv) },
+                    recentEpgProgrammeProvider = recentEpgProgrammeProvider,
                     showEpgProgrammeProgressProvider = showEpgProgrammeProgressProvider,
                     initialFocusedProvider = {
                         if (channelList.contains(currentChannel)) channel == currentChannel && !hasItemFocused

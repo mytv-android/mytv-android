@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -164,10 +165,13 @@ fun ClassicChannelItemList(
         contentPadding = PaddingValues(8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        itemsIndexed(channelList, key = { index, channel -> index }) { index, channel ->
+        itemsIndexed(channelList, key = { index, channel -> channel.hash }) { index, channel ->
             val initialFocused by remember {
                 derivedStateOf { !hasFocused && channel.equals(initialChannel) }
             }
+            val recentEpgProgrammeProvider by rememberUpdatedState(
+                newValue = { epgListProvider().recentProgramme(channel, epgSourceFollowIptv) }
+            )
 
             ClassicChannelItem(
                 modifier = Modifier
@@ -203,7 +207,7 @@ fun ClassicChannelItemList(
                     focusedChannel = channel
                     onChannelFocusedDebounce.send()
                 },
-                recentEpgProgrammeProvider = { epgListProvider().recentProgramme(channel, epgSourceFollowIptv) },
+                recentEpgProgrammeProvider = recentEpgProgrammeProvider,
                 showEpgProgrammeProgressProvider = showEpgProgrammeProgressProvider,
                 focusRequesterProvider = { itemFocusRequesterList[index] },
                 initialFocusedProvider = { initialFocused },

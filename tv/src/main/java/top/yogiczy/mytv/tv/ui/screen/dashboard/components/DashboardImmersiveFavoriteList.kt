@@ -192,12 +192,14 @@ fun DashboardChannelInfoHeader(
             style = MaterialTheme.typography.headlineMedium,
             color = Color.White,
         )
-        Text(
-            recentEpgProgramme?.now?.description ?: "",
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.headlineSmall,
-            color = Color.White,
-        )
+        recentEpgProgramme?.now?.description?.let {
+            Text(
+                it,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.headlineSmall,
+                color = Color.White,
+            )
+        }
     }
 }

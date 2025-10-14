@@ -1,5 +1,6 @@
 package top.yogiczy.mytv.tv.ui.screen.dashboard.components
 
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -30,7 +31,7 @@ fun DashboardTime(modifier: Modifier = Modifier) {
     val timeFormat = SimpleDateFormat("MM/dd EEE HH:mm:ss", Locale.getDefault())
     ElevatedSuggestionChip(
         onClick = { /* Handle click */ },
-        modifier = modifier,
+        modifier = modifier.focusable(false),
         label = {
             Text(text = timeFormat.format(timestamp), modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         }

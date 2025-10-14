@@ -32,7 +32,7 @@ object EpgParser : Loggable("EpgParser") {
         val start: Long,
         val end: Long,
         val title: String,
-        val description: String = "",
+        val description: String? = null,
     )
 
     private suspend fun parse(inputStream: InputStream) = withContext(Dispatchers.IO) {
@@ -46,6 +46,7 @@ object EpgParser : Loggable("EpgParser") {
             var lastLoggedProgress = 0
 
             var lastChannel: ChannelItem? = null
+            var lastProgramme: ProgrammeItem? = null
             val channelList = mutableListOf<ChannelItem>()
             val programmeList = mutableListOf<ProgrammeItem>()
 
@@ -90,23 +91,27 @@ object EpgParser : Loggable("EpgParser") {
                                     if (channelList.any { it.id == channel }) {
                                         val start = parser.getAttributeValue(null, "start")
                                         val stop = parser.getAttributeValue(null, "stop")
-                                        parser.nextTag()
-                                        val title = parser.nextText()
-                                        parser.nextTag()
-                                        val description = if (parser.name == "desc") {
-                                            parser.nextText()
-                                        } else {
-                                            ""
-                                        }
-                                        programmeList.add(
-                                            ProgrammeItem(
-                                                channel,
-                                                parseTime(start),
-                                                parseTime(stop),
-                                                title,
-                                                description
-                                            )
+                                        lastProgramme = ProgrammeItem(
+                                            channel,
+                                            parseTime(start),
+                                            parseTime(stop),
+                                            channel,
+                                            null
                                         )
+                                    }
+                                }
+                            }
+                            "title" -> {
+                                val title = parser.nextText()
+                                lastProgramme?.let {
+                                    lastProgramme = it.copy(title = title)
+                                }
+                            }
+                            "desc" -> {
+                                val desc = parser.nextText()
+                                if(desc.isNotEmpty() && desc.isNotBlank()) {
+                                    lastProgramme?.let {
+                                        lastProgramme = it.copy(description = desc)
                                     }
                                 }
                             }
@@ -121,6 +126,13 @@ object EpgParser : Loggable("EpgParser") {
                                         channelList.add(it)
                                     }
                                 }
+                                lastChannel = null
+                            }
+                            "programme" -> {
+                                lastProgramme?.let {
+                                    programmeList.add(it)
+                                }
+                                lastProgramme = null
                             }
                         }
                     }

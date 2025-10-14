@@ -419,9 +419,9 @@ private fun LiveChannelsChannelInfoEpgProgramme(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if(!programme.description.isEmpty()) {
+            programme.description?.let {
                 Text(
-                    programme.description,
+                    it,
                     // color = MaterialTheme.colorScheme.onPrimaryContainer,
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.alpha(0.8f),

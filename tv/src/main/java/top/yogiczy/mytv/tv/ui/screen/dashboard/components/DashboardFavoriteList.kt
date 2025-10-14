@@ -67,6 +67,7 @@ fun DashboardFavoriteList(
     val focusRequesterList = remember(channelFavoriteList) { List(channelFavoriteList.size) { FocusRequester() } }
     val animationScope = rememberCoroutineScope()
     var currentItem by remember { mutableStateOf(0) }
+    var direction by remember { mutableStateOf(1) } // -1 left, 1 right
 
     LaunchedEffect(channelFavoriteList) {
         while (isActive) {
@@ -76,10 +77,11 @@ fun DashboardFavoriteList(
                 continue
             }
             if (state.isScrollInProgress) {
-                delay(2000)
+                delay(autoSwitchIntervalMillis)
                 continue
             }
-            currentItem = (currentItem + 1) % count
+            direction = if (currentItem >= count - 1) -1 else if (currentItem <= 0) 1 else direction
+            currentItem = currentItem + direction
             state.animateScrollToItem(currentItem)
             delay(autoSwitchIntervalMillis)
         }

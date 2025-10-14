@@ -14,6 +14,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -81,14 +82,17 @@ fun ChannelItemList(
     ) {
         itemsIndexed(
             items = channelList,
-            key = { index, channel -> index }
+            key = { index, channel -> channel.hash }
         ) { index, channel ->
+            val recentEpgProgrammeProvider by rememberUpdatedState(
+                newValue = { epgListProvider().recentProgramme(channel, epgSourceFollowIptv) }
+            )
             ChannelItem(
                 channelProvider = { channel },
                 showChannelLogoProvider = showChannelLogoProvider,
                 onChannelSelected = { onChannelSelected(channel) },
                 onChannelFavoriteToggle = { onChannelFavoriteToggle(channel) },
-                recentEpgProgrammeProvider = { epgListProvider().recentProgramme(channel, epgSourceFollowIptv) },
+                recentEpgProgrammeProvider = recentEpgProgrammeProvider,
                 showEpgProgrammeProgressProvider = showEpgProgrammeProgressProvider,
                 initialFocusedProvider = { channel == currentChannel && !hasItemFocused },
                 onInitialFocused = { hasItemFocused = true },
