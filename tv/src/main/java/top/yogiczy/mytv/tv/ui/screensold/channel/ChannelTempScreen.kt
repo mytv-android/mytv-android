@@ -38,14 +38,18 @@ fun ChannelTempScreen(
     val childPadding = rememberChildPadding()
     val offset = Offset(0f, 0f)
     val textStyle = LocalTextStyle.current.copy(
-        color = MaterialTheme.colorScheme.onTertiaryContainer,
+        color = MaterialTheme.colorScheme.onPrimaryContainer,
         shadow = Shadow(
-            color = MaterialTheme.colorScheme.tertiaryContainer, offset = offset, blurRadius = 3f
+            color = MaterialTheme.colorScheme.primaryContainer, offset = offset, blurRadius = 3f
         )
     )
     Box(modifier = modifier.fillMaxSize()) {
         ChannelNumber(
             modifier = Modifier
+                .background(
+                    color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f),
+                    shape = MaterialTheme.shapes.medium
+                )
                 .align(Alignment.TopEnd)
                 .padding(top = childPadding.top, end = childPadding.end),
             channelNumberProvider = { channelProvider().no },
@@ -58,20 +62,15 @@ fun ChannelTempScreen(
                     .background(
                     brush = Brush.verticalGradient(
                         colors = listOf(
-                            MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0f),// Color(0x00000000),
-                            // MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.3f),
-                            // MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f),
-                            // MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.6f),
-                            // MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f),
-                            // MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.8f),
-                            MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f),// Color(0xB4000000),
-                            MaterialTheme.colorScheme.tertiaryContainer,// Color(0xF3000000),
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0f),// Color(0x00000000),
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),// Color(0xB4000000),
+                            MaterialTheme.colorScheme.primaryContainer,// Color(0xF3000000),
                         ),
                         // startY = Offset(0f, 0f),
                         // endY = Offset(0f, Float.POSITIVE_INFINITY),
                         )
                     )
-                    .padding(childPadding.copy(top = childPadding.top * 2).paddingValues),
+                    .padding(childPadding.copy(bottom = childPadding.bottom / 2).paddingValues),
                 channelProvider = channelProvider,
                 channelLineIdxProvider = channelLineIdxProvider,
                 recentEpgProgrammeProvider = recentEpgProgrammeProvider,

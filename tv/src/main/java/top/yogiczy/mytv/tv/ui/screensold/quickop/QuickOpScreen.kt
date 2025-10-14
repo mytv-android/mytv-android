@@ -78,10 +78,10 @@ fun QuickOpScreen(
             .background(MaterialTheme.colorScheme.background.copy(alpha = 0.2f)),
     ) {
         QuickOpScreenTop(
+            modifier = Modifier.align(Alignment.TopEnd),
             channelNumberProvider = {
                 currentChannelNumberProvider().padStart(2, '0')
             },
-            toSettingsIptvSourceScreen = { toSettingsScreen(SettingsSubCategories.IPTV_SOURCE) },
         )
 
         QuickOpScreenBottom(
@@ -112,29 +112,28 @@ fun QuickOpScreen(
 private fun QuickOpScreenTop(
     modifier: Modifier = Modifier,
     channelNumberProvider: () -> String = { "" },
-    toSettingsIptvSourceScreen: () -> Unit = {},
 ) {
-    val iptvSourceCurrent = settingsVM.iptvSourceCurrent
     val childPadding = rememberChildPadding()
 
-    Row(
+    Box(
         modifier = modifier
-            .fillMaxWidth()
-            .padding(childPadding.paddingValues),
-        horizontalArrangement = Arrangement.End,
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(top = childPadding.top, end = childPadding.end)
+            .background(
+                color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f),
+                shape = MaterialTheme.shapes.medium
+            )
+            .padding(3.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             ChannelNumber(channelNumberProvider = channelNumberProvider)
 
-            Box(modifier = Modifier.padding(horizontal = 8.dp)) {
-                Spacer(
-                    modifier = Modifier
-                        // .background(Color.White)
-                        .width(0.dp)
-                        .height(0.dp),
-                )
-            }
+            Spacer(
+                modifier = Modifier
+                    .padding(horizontal = 8.dp)
+                    .background(MaterialTheme.colorScheme.onTertiary)
+                    .width(2.dp)
+                    .height(48.dp),
+            )
 
             DateTimeDetail()
         }
@@ -168,9 +167,9 @@ private fun QuickOpScreenBottom(
     val epgSourceFollowIptv = settingsVM.epgSourceFollowIptv
     val offset = Offset(0f, 0f)
     val textStyle = LocalTextStyle.current.copy(
-        color = MaterialTheme.colorScheme.onTertiaryContainer,
+        color = MaterialTheme.colorScheme.onPrimaryContainer,
         shadow = Shadow(
-            color = MaterialTheme.colorScheme.tertiaryContainer, offset = offset, blurRadius = 3f
+            color = MaterialTheme.colorScheme.primaryContainer, offset = offset, blurRadius = 3f
         )
     )
     Box(modifier = modifier.fillMaxSize()) {
@@ -180,14 +179,9 @@ private fun QuickOpScreenBottom(
                 .background(
                     brush = Brush.verticalGradient(
                         colors = listOf(
-                            MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0f),// Color(0x00000000),
-                            // MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.3f),
-                            // MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f),
-                            // MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.6f),
-                            // MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f),
-                            // MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.8f),
-                            MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f),// Color(0xB4000000),
-                            MaterialTheme.colorScheme.tertiaryContainer,// Color(0xF3000000),
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0f),// Color(0x00000000),
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),// Color(0xB4000000),
+                            MaterialTheme.colorScheme.primaryContainer,// Color(0xF3000000),
                         ),
                         // start = Offset(0f, 0f),
                         // end = Offset(0f, Float.POSITIVE_INFINITY),

@@ -70,15 +70,14 @@ fun ChannelScreen(
 ) {
     val screenAutoCloseState = rememberScreenAutoCloseState(onTimeout = onClose)
     val hazeState = hazeStateProvider()
-    val hazeStyle = HazeMaterials.thin(MaterialTheme.colorScheme.tertiary)
+    val hazeStyle = HazeMaterials.thin(MaterialTheme.colorScheme.surfaceContainerHighest)
     Box(
         modifier = modifier
             .fillMaxSize()
             .pointerInput(Unit) { detectTapGestures { onClose() } }
             .hazeEffect(state = hazeState, style = hazeStyle)
-            // .background(MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f)),
     ) {
-        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onTertiary) {
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
             ChannelScreenTopRight(
                 channelNumberProvider = {
                     (channelGroupListProvider().channelIdx(currentChannelProvider()) + 1)
@@ -122,19 +121,23 @@ fun ChannelScreenTopRight(
             .padding(top = childPadding.top, end = childPadding.end),
     ) {
         Row(
-            modifier = Modifier.align(Alignment.TopEnd),
+            modifier = Modifier.align(Alignment.TopEnd)
+                .background(
+                    color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f),
+                    shape = MaterialTheme.shapes.medium
+                )
+                .padding(3.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ChannelNumber(channelNumberProvider = channelNumberProvider)
 
-            Box(modifier = Modifier.padding(horizontal = 8.dp)) {
-                Spacer(
-                    modifier = Modifier
-                        // .background(MaterialTheme.colorScheme.onTertiary)
-                        .width(0.dp)
-                        .height(0.dp),
-                )
-            }
+            Spacer(
+                modifier = Modifier
+                    .padding(horizontal = 8.dp)
+                    .background(MaterialTheme.colorScheme.onTertiary)
+                    .width(2.dp)
+                    .height(48.dp),
+            )
 
             DateTimeDetail()
         }

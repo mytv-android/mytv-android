@@ -31,10 +31,6 @@ fun DateTimeDetail(
     val dateFormat = SimpleDateFormat("MM/dd EEE", Locale.getDefault())
     Box(
         modifier = modifier
-            .background(
-                color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f),
-                shape = MaterialTheme.shapes.medium
-            )
             .height(48.dp)
             .padding(horizontal = 12.dp)
     ) {

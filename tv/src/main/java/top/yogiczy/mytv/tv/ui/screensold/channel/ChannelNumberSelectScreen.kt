@@ -36,7 +36,11 @@ fun ChannelNumberSelectScreen(
             .padding(top = childPadding.top, end = childPadding.end)
     ) {
         ChannelNumber(
-            modifier = Modifier.align(Alignment.TopEnd),
+            modifier = Modifier.align(Alignment.TopEnd)
+                .background(
+                    color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f),
+                    shape = MaterialTheme.shapes.medium
+                ),
             channelNumberProvider = channelNumberProvider,
         )
     }
