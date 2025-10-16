@@ -1,8 +1,5 @@
 package top.yogiczy.mytv.tv.ui.screen.settings.categories
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Cancel
-import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
@@ -16,6 +13,7 @@ import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.rememberCanRequestPackageInstallsPermission
 import top.yogiczy.mytv.tv.ui.utils.rememberReadExternalStoragePermission
 import top.yogiczy.mytv.tv.R
+import top.yogiczy.mytv.core.designsystem.Icon.Outlined
 import androidx.compose.ui.res.stringResource
 
 @Composable
@@ -37,13 +35,13 @@ fun SettingsPermissionsScreen(
                 trailingContent = {
                     if (hasPermission) {
                         Icon(
-                            imageVector = Icons.Outlined.CheckCircle,
+                            imageVector = Outlined.CheckCircle,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                         )
                     } else {
                         Icon(
-                            imageVector = Icons.Outlined.Cancel, contentDescription = null,
+                            imageVector = Outlined.Cancel, contentDescription = null,
                             tint = MaterialTheme.colorScheme.error,
                         )
                     }
@@ -64,13 +62,13 @@ fun SettingsPermissionsScreen(
                 trailingContent = {
                     if (hasPermission) {
                         Icon(
-                            imageVector = Icons.Outlined.CheckCircle,
+                            imageVector = Outlined.CheckCircle,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                         )
                     } else {
                         Icon(
-                            imageVector = Icons.Outlined.Cancel, contentDescription = null,
+                            imageVector = Outlined.Cancel, contentDescription = null,
                             tint = MaterialTheme.colorScheme.error,
                         )
                     }

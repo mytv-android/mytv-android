@@ -22,8 +22,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -51,6 +49,7 @@ import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.gridColumns
 import top.yogiczy.mytv.core.data.entities.subtitle.VideoPlayerSubtitleStyle
 import top.yogiczy.mytv.tv.ui.utils.Configs
+import top.yogiczy.mytv.core.designsystem.Icon.Filled
 import androidx.compose.foundation.lazy.LazyColumn
 
 import java.text.DecimalFormat
@@ -291,7 +290,7 @@ fun ColorPicker(
                     headlineContent = {
                         if (selectedColor == color.toArgb()) {
                             Icon(
-                                Icons.Default.CheckCircle,
+                                Filled.CheckCircle,
                                 contentDescription = null,
                                 modifier = Modifier.size(35.dp)
                             )
@@ -341,7 +340,7 @@ fun SizePicker(
                     trailingContent = {
                         if (selectedSize == size) {
                             Icon(
-                                Icons.Default.CheckCircle,
+                                Filled.CheckCircle,
                                 contentDescription = null,
                                 modifier = Modifier.size(29.dp)
                             )

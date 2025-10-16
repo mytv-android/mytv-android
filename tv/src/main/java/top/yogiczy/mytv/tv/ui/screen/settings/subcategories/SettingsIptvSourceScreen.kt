@@ -12,14 +12,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Error
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.ArrowBackIosNew
-import androidx.compose.material.icons.outlined.ClearAll
-import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -66,6 +58,8 @@ import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.ifElse
 import top.yogiczy.mytv.tv.ui.utils.TagName
 import top.yogiczy.mytv.tv.R
+import top.yogiczy.mytv.core.designsystem.Icon.Outlined
+import top.yogiczy.mytv.core.designsystem.Icon.Filled
 import androidx.compose.ui.res.stringResource
 @Composable
 fun SettingsIptvSourceScreen(
@@ -111,7 +105,7 @@ fun SettingsIptvSourceScreen(
         headerExtra = {
             AppScaffoldHeaderBtn(
                 title = stringResource(R.string.ui_refresh_all),
-                imageVector = Icons.Default.Refresh,
+                imageVector = Filled.Refresh,
                 onSelect = {
                     coroutineScope.launch {
                         refreshAll()
@@ -266,7 +260,7 @@ private fun IptvSourceItem(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (isSelected) {
-                    Icon(Icons.Default.CheckCircle, contentDescription = null)
+                    Icon(Filled.CheckCircle, contentDescription = null)
                 }
 
                 when (iptvSourceDetail) {
@@ -282,7 +276,7 @@ private fun IptvSourceItem(
                     // )
 
                     is IptvSourceDetail.Error -> Icon(
-                        Icons.Default.Error,
+                        Filled.Error,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.error,
                     )
@@ -353,7 +347,7 @@ private fun SettingsIptvSourceActions(
             item {
                 SettingsIptvSourceActionItem(
                     title = stringResource(R.string.ui_channel_view_set_current),
-                    imageVector = Icons.Outlined.Add,
+                    imageVector = Outlined.Add,
                     onSelected = onSetCurrent,
                     disabled = currentIptvSource == iptvSource,
                     modifier = Modifier.focusOnLaunched(),
@@ -363,7 +357,7 @@ private fun SettingsIptvSourceActions(
             item {
                 SettingsIptvSourceActionItem(
                     title = stringResource(R.string.ui_channel_view_delete),
-                    imageVector = Icons.Outlined.DeleteOutline,
+                    imageVector = Outlined.Delete,
                     onSelected = onDelete,
                 )
             }
@@ -371,7 +365,7 @@ private fun SettingsIptvSourceActions(
             item {
                 SettingsIptvSourceActionItem(
                     title = stringResource(R.string.ui_channel_view_clear_cache),
-                    imageVector = Icons.Outlined.ClearAll,
+                    imageVector = Outlined.ClearAll,
                     onSelected = onClearCache,
                 )
             }
@@ -379,7 +373,7 @@ private fun SettingsIptvSourceActions(
             item {
                 SettingsIptvSourceActionItem(
                     title = stringResource(R.string.ui_return),
-                    imageVector = Icons.Outlined.ArrowBackIosNew,
+                    imageVector = Outlined.ArrowBackIosNew,
                     onSelected = onDismissRequest,
                 )
             }

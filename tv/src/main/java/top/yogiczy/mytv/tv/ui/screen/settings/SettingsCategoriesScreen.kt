@@ -20,21 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
-import androidx.compose.material.icons.automirrored.outlined.LibraryBooks
-import androidx.compose.material.icons.outlined.BugReport
-import androidx.compose.material.icons.outlined.CloudSync
-import androidx.compose.material.icons.outlined.ColorLens
-import androidx.compose.material.icons.outlined.ControlCamera
-import androidx.compose.material.icons.outlined.Devices
-import androidx.compose.material.icons.outlined.DisplaySettings
-import androidx.compose.material.icons.outlined.Subscriptions
-import androidx.compose.material.icons.outlined.Shield
-import androidx.compose.material.icons.outlined.PlayCircle
-import androidx.compose.material.icons.outlined.SystemUpdate
-import androidx.compose.material.icons.outlined.Wifi
-import androidx.compose.material.icons.outlined.Web
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,6 +58,8 @@ import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.ifElse
 import top.yogiczy.mytv.tv.ui.utils.requestFocusRestorer
 import top.yogiczy.mytv.tv.R
+import top.yogiczy.mytv.core.designsystem.Icon.Outlined
+import top.yogiczy.mytv.core.designsystem.Icon.asImageVector
 import androidx.compose.ui.res.stringResource
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -124,7 +111,7 @@ fun SettingsCategoriesScreen(
 private fun SettingsCategoryItem(
     modifier: Modifier = Modifier,
     title: Int,
-    imageVector: ImageVector,
+    imageVector: Int,
     onSelected: () -> Unit = {},
 ) {
     var isFocused by remember { mutableStateOf(false) }
@@ -142,9 +129,9 @@ private fun SettingsCategoryItem(
                 .size(1.5f.gridColumns())
                 .onFocusChanged { isFocused = it.isFocused || it.hasFocus }
                 .handleKeyEvents(onSelect = onSelected),
-            shape = MaterialShapes.Circle.toShape(),
+            shape = MaterialTheme.shapes.extraLargeIncreased,//MaterialShapes.Circle.toShape(),
             focusedShape = MaterialShapes.Square.toShape(),
-            color = MaterialTheme.colorScheme.surface,
+            color = MaterialTheme.colorScheme.surfaceContainerHighest,
             contentColor = MaterialTheme.colorScheme.onSurface,
             focusedColor = MaterialTheme.colorScheme.primary,
             focusedContentColor = MaterialTheme.colorScheme.onPrimary,
@@ -154,7 +141,7 @@ private fun SettingsCategoryItem(
                 SettingsCategoryItemThemeBackground()
             }
             Icon(
-                imageVector, 
+                imageVector.asImageVector(), 
                 contentDescription = null, 
                 modifier = Modifier.size(45.dp).align(Alignment.Center),
             )
@@ -213,25 +200,25 @@ private fun SettingsCategoryItemThemeBackground() {
 }
 
 enum class SettingsCategories(
-    val icon: ImageVector,
+    val icon: Int,
     val title: Int,
 ) {
-    APP(Icons.Outlined.Devices, R.string.ui_channel_view_general),
-    IPTV(Icons.Outlined.Subscriptions, R.string.ui_channel_view_source),
-    EPG(Icons.AutoMirrored.Outlined.LibraryBooks, R.string.ui_channel_view_epg),
-    UI(Icons.Outlined.DisplaySettings, R.string.ui_channel_view_interface),
-    THEME(Icons.Outlined.ColorLens, R.string.ui_channel_view_theme),
-    CONTROL(Icons.Outlined.ControlCamera, R.string.ui_channel_view_control),
-    VIDEO_PLAYER(Icons.Outlined.PlayCircle, R.string.ui_channel_view_player),
-    WEBVIEW_PLAYER(Icons.Outlined.Web, R.string.ui_channel_view_webview_player),
-    UPDATE(Icons.Outlined.SystemUpdate, R.string.ui_channel_view_update),
-    // FAVORITE(Icons.Outlined.FavoriteBorder, "收藏"),
-    // EPG_RESERVE(Icons.Default.BookmarkBorder, "预约"),
-    NETWORK(Icons.Outlined.Wifi, R.string.ui_channel_view_network),
-    CLOUD_SYNC(Icons.Outlined.CloudSync, R.string.ui_channel_view_cloud_sync),
-    PERMISSIONS(Icons.Outlined.Shield, R.string.ui_channel_view_permissions),
-    DEBUG(Icons.Outlined.BugReport, R.string.ui_channel_view_debug),
-    LOG(Icons.AutoMirrored.Outlined.FormatListBulleted, R.string.ui_channel_view_log),
+    APP(Outlined.DevicesRes, R.string.ui_channel_view_general),
+    IPTV(Outlined.SubscriptionsRes, R.string.ui_channel_view_source),
+    EPG(Outlined.TvGuideRes, R.string.ui_channel_view_epg),
+    UI(Outlined.DisplaySettingsRes, R.string.ui_channel_view_interface),
+    THEME(Outlined.PaletteRes, R.string.ui_channel_view_theme),
+    CONTROL(Outlined.ControlCameraRes, R.string.ui_channel_view_control),
+    VIDEO_PLAYER(Outlined.PlayCircleRes, R.string.ui_channel_view_player),
+    WEBVIEW_PLAYER(Outlined.WebRes, R.string.ui_channel_view_webview_player),
+    UPDATE(Outlined.SystemUpdateRes, R.string.ui_channel_view_update),
+    // FAVORITE(Outlined.FavoriteRes, "收藏"),
+    // EPG_RESERVE(Outlined.BookmarkBorderRes, "预约"),
+    NETWORK(Outlined.WifiRes, R.string.ui_channel_view_network),
+    CLOUD_SYNC(Outlined.CloudSyncRes, R.string.ui_channel_view_cloud_sync),
+    PERMISSIONS(Outlined.ShieldRes, R.string.ui_channel_view_permissions),
+    DEBUG(Outlined.BugReportRes, R.string.ui_channel_view_debug),
+    LOG(Outlined.FormatListBulletedRes, R.string.ui_channel_view_log),
 }
 
 enum class SettingsSubCategories {

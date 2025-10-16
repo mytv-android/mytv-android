@@ -25,9 +25,11 @@ import top.yogiczy.mytv.core.data.entities.channel.ChannelLineList
 import top.yogiczy.mytv.core.data.entities.channel.ChannelList
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSourceList
+import top.yogiczy.mytv.core.data.entities.epg.EpgList
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeReserve
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeReserveList
+import top.yogiczy.mytv.core.data.entities.epg.EpgList.Companion.recentProgramme
 import top.yogiczy.mytv.core.data.managers.VirtualEpgProgrammeManager
 import top.yogiczy.mytv.core.data.utils.ChannelUtil
 import top.yogiczy.mytv.core.data.utils.Constants
@@ -54,6 +56,7 @@ class MainContentState(
     private val videoPlayerState: VideoPlayerState,
     private val channelGroupListProvider: () -> ChannelGroupList = { ChannelGroupList() },
     private val favoriteChannelListProvider: () -> ChannelList = { ChannelList() },
+    private val epgListProvider: () -> EpgList = { EpgList() },
     private val settingsViewModel: SettingsViewModel,
 ) : Loggable("MainContentState") {
     private var _currentChannel by mutableStateOf(Channel())
@@ -63,6 +66,10 @@ class MainContentState(
     val currentChannelLineIdx get() = _currentChannelLineIdx
 
     val currentChannelLine get() = _currentChannel.lineList[_currentChannelLineIdx]
+
+    private var _currentEpgProgramme by mutableStateOf<EpgProgramme?>(null)
+    val currentEpgProgramme get() = _currentEpgProgramme
+
     private var _currentPlaybackEpgProgramme by mutableStateOf<EpgProgramme?>(null)
     val currentPlaybackEpgProgramme get() = _currentPlaybackEpgProgramme
 
@@ -101,7 +108,7 @@ class MainContentState(
     private fun handleVideoPlayerControllerVisibility(visible: Boolean) {
         if (visible && _originalPlaybackEpgProgramme == null && supportPlayback()) {
             // 当打开播放控制器且为直播模式时，创建虚拟48小时节目单
-            val virtualProgramme = VirtualEpgProgrammeManager.createVirtualProgramme(_currentChannel)
+            val virtualProgramme = VirtualEpgProgrammeManager.createVirtualProgramme(_currentChannel, currentEpgProgramme = _currentEpgProgramme)
             _originalPlaybackEpgProgramme = virtualProgramme
             _currentPlaybackEpgProgramme = virtualProgramme
             log.d("直播模式：使用VirtualEpgProgrammeManager创建虚拟节目单 (频道: ${_currentChannel.name})")
@@ -185,19 +192,8 @@ class MainContentState(
         }
 
     init {
-        val channelGroupList = channelGroupListProvider()
 
-        val lastChannel = settingsViewModel.iptvChannelLastPlay
-        val fallbackChannel = channelGroupList.channelFirstOrNull() ?: Channel.EMPTY
-        val initCurrentChannel = if (lastChannel == Channel.EMPTY || lastChannel.name.isBlank()) {
-            fallbackChannel
-        } else {
-            channelGroupList.channelList.firstOrNull { channel ->
-                channel == lastChannel || channel.name == lastChannel.name
-            } ?: fallbackChannel
-        }
-
-        changeCurrentChannel( initCurrentChannel )
+        changeCurrentChannel( settingsViewModel.iptvChannelLastPlay )
 
         videoPlayerState.onReady {
             settingsViewModel.iptvChannelLinePlayableUrlList += currentChannelLine.url
@@ -385,11 +381,12 @@ class MainContentState(
 
     fun changeCurrentChannel(
         channel: Channel,
-        lineIdx: Int? = null, 
+        lineIdx: Int? = null,
         playbackEpgProgramme: EpgProgramme? = null,
     ) {
         settingsViewModel.iptvChannelLastPlay = channel
         val realLineIdx = getLineIdx(channel.lineList, lineIdx)
+        _currentEpgProgramme = epgListProvider().recentProgramme(channel)?.now
 
         // if (channel == _currentChannel && realLineIdx == _currentChannelLineIdx && playbackEpgProgramme == _currentPlaybackEpgProgramme) return
         
@@ -576,10 +573,12 @@ fun rememberMainContentState(
     videoPlayerState: VideoPlayerState = rememberVideoPlayerState(),
     channelGroupListProvider: () -> ChannelGroupList = { ChannelGroupList() },
     favoriteChannelListProvider: () -> ChannelList = { ChannelList() },
+    epgListProvider: () -> EpgList = { EpgList() },
     settingsViewModel: SettingsViewModel = settingsVM,
 ): MainContentState {
     val channelGroupListProviderUpdated by rememberUpdatedState(channelGroupListProvider)
     val favoriteChannelListProviderUpdated by rememberUpdatedState(favoriteChannelListProvider)
+    val epgListProviderUpdated by rememberUpdatedState(epgListProvider)
 
     val channelGroupListSnapshot = channelGroupListProviderUpdated()
 
@@ -592,6 +591,7 @@ fun rememberMainContentState(
             videoPlayerState = videoPlayerState,
             channelGroupListProvider = channelGroupListProvider,
             favoriteChannelListProvider = favoriteChannelListProviderUpdated,
+            epgListProvider = epgListProviderUpdated,
             settingsViewModel = settingsViewModel,
         )
     }

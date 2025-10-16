@@ -25,17 +25,21 @@ class VirtualEpgProgrammeManager {
          */
         fun createVirtualProgramme(
             channel: Channel,
-            endTime: Long = System.currentTimeMillis()
+            endTime: Long = System.currentTimeMillis(),
+            currentEpgProgramme: EpgProgramme? = null,
         ): EpgProgramme {
             val startTime = endTime - Constants.LIVE_SEEKTO_MAX_REWIND_TIME
-            
-            val programme = EpgProgramme(
-                startAt = startTime,
-                endAt = endTime,
-                title = "$VIRTUAL_PROGRAMME_TITLE_PREFIX-${channel.name}",
-                description = "虚拟节目单，支持回看过去48小时的内容",
-                isVirtual = true,
-            )
+            val programme =
+                if(currentEpgProgramme != null)
+                    currentEpgProgramme.copy(isVirtual = true)
+                else
+                    EpgProgramme(
+                        startAt = startTime,
+                        endAt = endTime,
+                        title = "$VIRTUAL_PROGRAMME_TITLE_PREFIX-${channel.name}",
+                        description = "虚拟节目单，支持回看过去48小时的内容",
+                        isVirtual = true,
+                    )
             
             log.d("创建虚拟节目单: ${channel.name}, 时间范围: $startTime - $endTime")
             return programme

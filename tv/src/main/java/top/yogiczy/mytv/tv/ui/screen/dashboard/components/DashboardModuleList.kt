@@ -4,16 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CloudUpload
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.GridView
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.InsertChart
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Tv
-import androidx.compose.material.icons.outlined.ViewCozy
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
@@ -29,7 +19,7 @@ import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
-
+import top.yogiczy.mytv.core.designsystem.Icon.Outlined
 @Composable
 fun DashboardModuleList(
     modifier: Modifier = Modifier,
@@ -64,7 +54,7 @@ fun DashboardModuleList(
                     modifier = Modifier
                         .focusRequester(runtime.firstItemFocusRequester)
                         .handleKeyEvents(onLeft = { runtime.scrollToLast() }),
-                    imageVector = Icons.Outlined.Tv,
+                    imageVector = Outlined.LiveTv,
                     title = stringResource(R.string.ui_dashboard_module_live),
                     onSelected = toLiveScreen,
                 )
@@ -72,7 +62,7 @@ fun DashboardModuleList(
 
             item {
                 DashboardModuleItem(
-                    imageVector = Icons.Outlined.GridView,
+                    imageVector = Outlined.GridView,
                     title = stringResource(R.string.ui_dashboard_module_all_channels),
                     onSelected = toChannelsScreen,
                 )
@@ -81,7 +71,7 @@ fun DashboardModuleList(
             if (favoriteEnable) {
                 item {
                     DashboardModuleItem(
-                        imageVector = Icons.Outlined.FavoriteBorder,
+                        imageVector = Outlined.Favorite,
                         title = stringResource(R.string.ui_dashboard_module_favorites),
                         onSelected = toFavoritesScreen,
                     )
@@ -90,7 +80,7 @@ fun DashboardModuleList(
 
             item {
                 DashboardModuleItem(
-                    imageVector = Icons.Outlined.Search,
+                    imageVector = Outlined.Search,
                     title = stringResource(R.string.ui_dashboard_module_search),
                     onSelected = toSearchScreen,
                 )
@@ -98,7 +88,7 @@ fun DashboardModuleList(
 
             item {
                 DashboardModuleItem(
-                    imageVector = Icons.Outlined.ViewCozy,
+                    imageVector = Outlined.Cards,
                     title = stringResource(R.string.ui_dashboard_module_multi_view),
                     onSelected = toMultiViewScreen,
                 )
@@ -106,7 +96,7 @@ fun DashboardModuleList(
 
             item {
                 DashboardModuleItem(
-                    imageVector = Icons.Outlined.CloudUpload,
+                    imageVector = Outlined.CloudUpload,
                     title = stringResource(R.string.ui_dashboard_module_push),
                     onSelected = toPushScreen,
                 )
@@ -114,7 +104,7 @@ fun DashboardModuleList(
 
             item {
                 DashboardModuleItem(
-                    imageVector = Icons.Outlined.Settings,
+                    imageVector = Outlined.Settings,
                     title = stringResource(R.string.ui_dashboard_module_settings),
                     onSelected = toSettingsScreen,
                 )
@@ -125,7 +115,7 @@ fun DashboardModuleList(
                     modifier = Modifier
                         .focusRequester(runtime.lastItemFocusRequester)
                         .handleKeyEvents(onRight = { runtime.scrollToFirst() }),
-                    imageVector = Icons.Outlined.Info,
+                    imageVector = Outlined.Info,
                     title = stringResource(R.string.ui_dashboard_module_about),
                     onSelected = toAboutScreen,
                 )

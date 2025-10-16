@@ -14,9 +14,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
@@ -33,7 +32,8 @@ import androidx.compose.material3.Button
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
-
+import top.yogiczy.mytv.core.designsystem.Icon.Outlined
+import top.yogiczy.mytv.core.designsystem.Icon.asImageVector
 @Composable
 fun SnackbarUI(
     modifier: Modifier = Modifier,
@@ -72,10 +72,10 @@ fun SnackbarUICustom(
     positionProvider: () -> Alignment = { Alignment.BottomCenter },
     textProvider: () -> String = { "" },
     showLeadingIconProvider: () -> Boolean = { false },
-    leadingIconProvider: () -> ImageVector = { Icons.Outlined.Info },
+    leadingIconProvider: () -> Int = { Outlined.InfoRes },
     leadingLoadingProvider: () -> Boolean = { false },
     showTrailingIconProvider: () -> Boolean = { false },
-    trailingIconProvider: () -> ImageVector = { Icons.Outlined.Info },
+    trailingIconProvider: () -> Int = { Outlined.InfoRes },
     trailingLoadingProvider: () -> Boolean = { false },
     typeProvider: () -> SnackbarType = { SnackbarType.DEFAULT },
 ) {
@@ -110,10 +110,10 @@ private fun SnackbarContent(
     modifier: Modifier = Modifier,
     text: String,
     showLeadingIcon: Boolean = true,
-    leadingIcon: ImageVector = Icons.Outlined.Info,
+    leadingIcon: Int = Outlined.InfoRes,
     leadingLoading: Boolean = false,
     showTrailingIcon: Boolean = false,
-    trailingIcon: ImageVector = Icons.Outlined.Info,
+    trailingIcon: Int = Outlined.InfoRes,
     trailingLoading: Boolean = false,
     type: SnackbarType = SnackbarType.DEFAULT,
 ) {
@@ -148,9 +148,12 @@ private fun SnackbarContent(
             iconContainerColors = MaterialTheme.colorScheme.onError,
         )
     }
+    val leadingIcons = leadingIcon.asImageVector()
+    val trailingIcons = trailingIcon.asImageVector()
 
     Box(
         modifier = modifier
+            .focusable(false)
             .sizeIn(maxWidth = 556.dp)
             .background(color.containerColors, MaterialTheme.shapes.medium)
             .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -161,7 +164,7 @@ private fun SnackbarContent(
         ) {
             SnackbarContentIcon(
                 showIcon = showLeadingIcon,
-                icon = leadingIcon,
+                icon = leadingIcons,
                 iconColor = color.contentColor,
                 iconContainerColors = color.iconContainerColors,
                 loading = leadingLoading,
@@ -171,7 +174,7 @@ private fun SnackbarContent(
 
             SnackbarContentIcon(
                 showIcon = showTrailingIcon,
-                icon = trailingIcon,
+                icon = trailingIcons,
                 iconColor = color.contentColor,
                 iconContainerColors = color.iconContainerColors,
                 loading = trailingLoading,

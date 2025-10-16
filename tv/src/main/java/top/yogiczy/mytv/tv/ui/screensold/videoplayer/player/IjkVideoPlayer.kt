@@ -43,7 +43,7 @@ class IjkVideoPlayer(
     private var cacheSurfaceTexture: Surface? = null
     private var updateJob: Job? = null
 
-    private fun setOption(isUDP: Boolean = true, userAgent: String = "okhttp") {
+    private fun setOption(userAgent: String = "okhttp") {
         player.apply {
             setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "dns_cache_clear", 1)
             setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "dns_cache_timeout", 0)
@@ -52,20 +52,25 @@ class IjkVideoPlayer(
             setOption(
                 IjkMediaPlayer.OPT_CATEGORY_FORMAT,
                 "timeout",
-                Configs.videoPlayerLoadTimeout
+                Configs.videoPlayerLoadTimeout * 1000L
             )
-            setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "enable-accurate-seek", 1)
-            if (isUDP) {
+            if (Configs.videoPlayerApplyBetterDetection) {
+                setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "enable-accurate-seek", 1)
+                setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "seek2any", 1)
+                setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "fflags", "nobuffer")
+                setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "analyzemaxduration", 1000L * 10) //10ms
+                setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "analyzeduration", 1000L * 5) //5ms
+                setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "probesize", 1024L * 10)
+                setOption(IjkMediaPlayer.OPT_CATEGORY_CODEC, "skip_loop_filter",0) //设置是否开启环路过滤: 0开启，画面质量高，解码开销大，48关闭，画面质量差点，解码开销小
+            }else{
+                setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "fflags", "fastseek")
+                setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "seek2any", 0)
+                setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "enable-accurate-seek", 0)
                 setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "analyzemaxduration", 500L)
                 setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "analyzeduration", 100L)
-                setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "probesize", 1024 * 10)
-            }else{
-                setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "analyzemaxduration", 100L)
-                setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "analyzeduration", 50L)
-                setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "probesize", 10240)
+                setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "probesize", 1024L * 1)
+                setOption(IjkMediaPlayer.OPT_CATEGORY_CODEC, "skip_loop_filter",48) //设置是否开启环路过滤: 0开启，画面质量高，解码开销大，48关闭，画面质量差点，解码开销小
             }
-            setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "seek2any", 1)
-            setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "fflags", "fastseek")
             setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "allowed_extensions", "ALL")
             if (Configs.videoPlayerForceSoftDecode)
                 setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "mediacodec", 0)
@@ -98,7 +103,6 @@ class IjkVideoPlayer(
             setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "subtitle", 1)
             
             //https://www.cnblogs.com/Fitz/p/18537127
-            setOption(IjkMediaPlayer.OPT_CATEGORY_CODEC, "skip_loop_filter",0) //设置是否开启环路过滤: 0开启，画面质量高，解码开销大，48关闭，画面质量差点，解码开销小
             // setOption(IjkMediaPlayer.OPT_CATEGORY_CODEC, "skip_frame", 0) //不跳帧，解码所有帧
         }
     }
@@ -134,11 +138,7 @@ class IjkVideoPlayer(
                 uri,
                 headers
             )
-            val isUDP = uri.startsWith("udp://", true) ||
-                        uri.startsWith("rtp://", true) ||
-                        uri.startsWith("rtsp://", true) ||
-                        uri.startsWith("rtmp://", true)
-            setOption(isUDP, userAgent)
+            setOption(userAgent)
             player.prepareAsync()
             triggerPrepared()
         }

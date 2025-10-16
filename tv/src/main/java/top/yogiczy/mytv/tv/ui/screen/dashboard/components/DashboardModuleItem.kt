@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -39,7 +37,7 @@ import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
 import top.yogiczy.mytv.tv.ui.utils.gridColumns
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
-
+import top.yogiczy.mytv.core.designsystem.Icon.Filled
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DashboardModuleItem(
@@ -78,7 +76,7 @@ fun DashboardModuleItem(
                         )
                     }
                 },
-            shape = MaterialShapes.Circle.toShape(),
+            shape = MaterialTheme.shapes.extraLargeIncreased,//MaterialShapes.Circle.toShape(),
             focusedShape = MaterialShapes.Square.toShape(),
             interactionSource = interactionSource,
             onClick = onSelected,
@@ -131,14 +129,14 @@ private fun DashboardModuleItemPreview() {
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             DashboardModuleItem(
-                imageVector = Icons.Default.FavoriteBorder,
+                imageVector = Filled.Favorite,
                 title = "收藏",
                 tag = "BETA",
             )
 
             DashboardModuleItem(
                 modifier = Modifier.focusOnLaunched(),
-                imageVector = Icons.Default.FavoriteBorder,
+                imageVector = Filled.Favorite,
                 title = "收藏",
                 tag = "BETA",
             )

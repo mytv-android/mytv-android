@@ -3,13 +3,6 @@ package top.yogiczy.mytv.tv.ui.screensold.videoplayercontroller.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.KeyboardDoubleArrowLeft
-import androidx.compose.material.icons.filled.KeyboardDoubleArrowRight
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.toShape
@@ -23,6 +16,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import top.yogiczy.mytv.tv.ui.material.ProgressIndicator
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
+import top.yogiczy.mytv.core.designsystem.Icon.Filled
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -47,7 +41,7 @@ fun VideoPlayerControllerStateCtrl(
             shape = MaterialShapes.Cookie9Sided.toShape(),
             focusedShape = MaterialShapes.Cookie12Sided.toShape(),
             pressedShape = MaterialShapes.Clover4Leaf.toShape(),
-            imageVector = Icons.Default.KeyboardDoubleArrowLeft,
+            imageVector = Filled.KeyboardDoubleArrowLeft,
             onSelect = { seekForward(1000L * 60) },
         )
         VideoPlayerControllerBtn(
@@ -55,7 +49,7 @@ fun VideoPlayerControllerStateCtrl(
             shape = MaterialShapes.Cookie6Sided.toShape(),
             focusedShape = MaterialShapes.Cookie12Sided.toShape(),
             pressedShape = MaterialShapes.Clover4Leaf.toShape(),
-            imageVector = Icons.Default.ChevronLeft,
+            imageVector = Filled.ChevronLeft,
             onSelect = { seekForward(1000L * 10) },
         )
         VideoPlayerControllerBtn(
@@ -83,7 +77,7 @@ fun VideoPlayerControllerStateCtrl(
                 // )
             } else {
                 Icon(
-                    imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    imageVector = if (isPlaying) Filled.Pause else Filled.PlayArrow,
                     contentDescription = null,
                 )
             }
@@ -93,7 +87,7 @@ fun VideoPlayerControllerStateCtrl(
             shape = MaterialShapes.Cookie6Sided.toShape(),
             focusedShape = MaterialShapes.Cookie12Sided.toShape(),
             pressedShape = MaterialShapes.Clover4Leaf.toShape(),
-            imageVector = Icons.Default.ChevronRight,
+            imageVector = Filled.ChevronRight,
             onSelect = { seekNext(1000L * 10) },
         )
         VideoPlayerControllerBtn(
@@ -101,7 +95,7 @@ fun VideoPlayerControllerStateCtrl(
             shape = MaterialShapes.Cookie9Sided.toShape(),
             focusedShape = MaterialShapes.Cookie12Sided.toShape(),
             pressedShape = MaterialShapes.Clover4Leaf.toShape(),
-            imageVector = Icons.Default.KeyboardDoubleArrowRight,
+            imageVector = Filled.KeyboardDoubleArrowRight,
             onSelect = { seekNext(1000L * 60) },
         )
     }

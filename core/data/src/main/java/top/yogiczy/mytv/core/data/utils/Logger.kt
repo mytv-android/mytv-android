@@ -1,14 +1,11 @@
 package top.yogiczy.mytv.core.data.utils
 
 import android.util.Log
+import androidx.compose.runtime.Composable
 import kotlinx.serialization.Serializable
 import kotlin.time.Duration
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BugReport
-import androidx.compose.material.icons.filled.Error
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Warning
+import top.yogiczy.mytv.core.designsystem.Icon.Filled
 
 /**
  * 日志工具类
@@ -85,12 +82,13 @@ class Logger private constructor(
         val cause: String? = null,
         val time: Long = System.currentTimeMillis(),
     ){
+        @Composable
         fun getLogIcon(): ImageVector {
             return when (level) {
-                LevelType.DEBUG -> Icons.Filled.BugReport
-                LevelType.INFO -> Icons.Filled.Info
-                LevelType.WARN -> Icons.Filled.Warning
-                LevelType.ERROR -> Icons.Filled.Error
+                LevelType.DEBUG -> Filled.BugReport
+                LevelType.INFO -> Filled.Info
+                LevelType.WARN -> Filled.Warning
+                LevelType.ERROR -> Filled.Error
             }
         }
     }

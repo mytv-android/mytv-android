@@ -4,11 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Circle
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,6 +26,7 @@ import top.yogiczy.mytv.tv.ui.material.SimplePopup
 import top.yogiczy.mytv.tv.ui.screen.push.PushContent
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
+import top.yogiczy.mytv.core.designsystem.Icon.Filled
 
 @Composable
 fun SettingsListItem(
@@ -66,7 +62,7 @@ fun SettingsListItem(
 
                 if (locK) {
                     Icon(
-                        Icons.Default.Lock,
+                        Filled.Lock,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
                     )
@@ -74,7 +70,7 @@ fun SettingsListItem(
 
                 if (remoteConfig) {
                     Icon(
-                        Icons.AutoMirrored.Default.OpenInNew,
+                        Filled.OpenInNew,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
                     )
@@ -82,7 +78,7 @@ fun SettingsListItem(
 
                 if (link) {
                     Icon(
-                        Icons.Default.ChevronRight,
+                        Filled.ChevronRight,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
                     )
@@ -100,7 +96,10 @@ fun SettingsListItem(
             .focusRequester(focusRequester)
             .handleKeyEvents(
                 onSelect = {
-                    if (onSelect != null) onSelect()
+                    if (onSelect != null) {
+                        focusRequester.requestFocus()
+                        onSelect()
+                    }
                     else if (remoteConfig) {
                         popupManager.push(focusRequester, true)
                         showPush = true
@@ -162,7 +161,7 @@ private fun SettingsListItemPreview() {
             headlineContent = "关于",
             supportingContent = "版本号",
             trailingContent = "1.0.0",
-            trailingIcon = Icons.Default.Circle,
+            trailingIcon = Filled.Circle,
             remoteConfig = true,
             locK = true,
             link = true,

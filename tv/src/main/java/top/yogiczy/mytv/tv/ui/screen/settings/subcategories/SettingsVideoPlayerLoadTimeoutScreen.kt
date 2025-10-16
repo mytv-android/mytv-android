@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
@@ -22,6 +20,7 @@ import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.R
+import top.yogiczy.mytv.core.designsystem.Icon.Filled
 import androidx.compose.ui.res.stringResource
 
 @Composable
@@ -63,7 +62,7 @@ fun SettingsVideoPlayerLoadTimeoutScreen(
                     trailingContent = {
                         if (currentTimeout == delay) {
                             Icon(
-                                Icons.Default.CheckCircle,
+                                Filled.CheckCircle,
                                 contentDescription = null,
                             )
                         }

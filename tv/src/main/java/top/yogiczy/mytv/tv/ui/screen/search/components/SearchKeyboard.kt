@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Backspace
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -31,7 +29,7 @@ import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.ifElse
 import top.yogiczy.mytv.tv.ui.utils.saveFocusRestorer
-
+import top.yogiczy.mytv.core.designsystem.Icon.Outlined
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun SearchKeyboard(
@@ -57,7 +55,7 @@ fun SearchKeyboard(
         item {
             SearchKeyboardKey(
                 modifier = Modifier.focusRequester(firstItemFocusRequester),
-                imageVector = Icons.AutoMirrored.Outlined.Backspace,
+                imageVector = Outlined.Backspace,
                 onSelected = onDelete,
             )
         }

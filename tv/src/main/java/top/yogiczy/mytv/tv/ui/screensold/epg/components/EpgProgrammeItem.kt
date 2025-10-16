@@ -3,8 +3,6 @@ package top.yogiczy.mytv.tv.ui.screensold.epg.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,6 +25,7 @@ import top.yogiczy.mytv.tv.ui.utils.ifElse
 import java.text.SimpleDateFormat
 import java.util.Locale
 import top.yogiczy.mytv.tv.R
+import top.yogiczy.mytv.core.designsystem.Icon.Filled
 import androidx.compose.ui.res.stringResource
 
 @Composable
@@ -75,7 +74,7 @@ fun EpgProgrammeItem(
         selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         trailingContent = {
             if (programme.isLive()) {
-                Icon(Icons.Default.PlayArrow, contentDescription = null)
+                Icon(Filled.PlayArrow, contentDescription = null)
             } else if (isPlaybackProvider()) {
                 Text(stringResource(R.string.ui_channel_info_now_replay))
             } else if (programme.endAt < System.currentTimeMillis() && supportPlaybackProvider()) {

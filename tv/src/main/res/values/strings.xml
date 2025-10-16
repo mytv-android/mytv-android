@@ -221,11 +221,9 @@
     <string name="ui_player_view_player_core">视频播放器内核</string>
     <string name="ui_player_view_render_mode">渲染方式</string>
     <string name="ui_player_view_force_soft_decode">强制软解</string>
-    <string name="ui_player_view_force_soft_decode_desc">对于Media3，使用设备和扩展软解码器;\n对于IJK，将禁用MediaCodec解码（使用ffmpeg）</string>
+    <string name="ui_player_view_force_soft_decode_desc">对于Media3，使用设备和扩展软解码器;\n对于IJK和VLC，将禁用MediaCodec解码（使用ffmpeg）</string>
     <string name="ui_player_view_stop_previous_media_item">停止上一媒体项</string>
     <string name="ui_player_view_skip_multiple_frames_on_same_vsync">跳过多帧渲染</string>
-    <string name="ui_player_view_support_ts_high_profile">支持 Media TS 高复杂度解析</string>
-    <string name="ui_player_view_support_ts_high_profile_desc">支持在某些设备上使用 Media3 播放缺少 AUD 或 IDR 关键帧的 MPEG-TS 文件，启用该选项可能导致意外错误</string>
     <string name="ui_player_view_extract_header_from_link">在链接中提取 Header</string>
     <string name="ui_player_view_extract_header_from_link_desc">支持在链接中提取 以|分隔的 Header 信息</string>
     <string name="ui_player_view_display_mode">全局显示模式</string>
@@ -234,7 +232,7 @@
     <string name="ui_player_view_load_timeout">加载超时</string>
     <string name="ui_player_view_load_timeout_desc">影响超时换源、断线重连</string>
     <string name="ui_player_view_buffer_time">播放缓冲</string>
-    <string name="ui_player_view_buffer_time_desc">对于Media3，为播放前的最小缓存加载时间（秒）;\n对于Ijk，为播放前的最小缓存加载帧（f）</string>
+    <string name="ui_player_view_buffer_time_desc">对于Media3，为播放前的最小缓存加载时间（秒）  \n对于Ijk，为播放前的最小缓存加载帧（f）</string>
     <string name="ui_player_view_user_agent">全局UA</string>
     <string name="ui_player_view_rtsp_transport">RTSP 传输方式</string>
     <string name="ui_player_view_custom_headers">自定义headers</string>
@@ -359,8 +357,6 @@
     <string name="ui_epg_item_tomorrow">明天</string>
     <string name="ui_epg_item_day_after_tomorrow">后天</string>
     <string name="ui_x5_core_preload_not_supported">X5内核不可用，将进行初始化。已切换为系统内核</string>
-    <string name="ui_player_view_hls_allow_chunkless_preparation">HLS 允许无块准备</string>
-    <string name="ui_player_view_hls_allow_chunkless_preparation_desc">允许Media3在播放 HLS 视频时启用无块准备以减少缓冲时间，启用此选项可能导致无法检测到嵌入的字幕</string>
     <string name="ui_video_player_track_closed">关闭</string>
     <string name="ui_settings_language">语言</string>
     <string name="ui_settings_language_desc">选择应用界面语言</string>
@@ -386,4 +382,6 @@
     <string name="app_theme_color_desc">选择各项组件配色方案，对于高于Android 12的版本，内置颜色将是系统主题色</string>
     <string name="app_theme_color_follow_system">内置颜色</string>
     <string name="app_theme_color_follow_app_background">基于背景颜色</string>
+    <string name="video_player_support_better_detection">更好的视频探测</string>
+    <string name="video_player_support_better_detection_desc">启用后，播放器将尝试更准确地探测视频格式，这可能会增加起播时间。\n对于Meida3，播放器将支持播放器缺少AUD和IDR的TS文件，并禁用HLS无块准备。\n对于IJK，播放器将增加探测大小和分析时长并开启环路过滤和精确跳转。</string>
 </resources>

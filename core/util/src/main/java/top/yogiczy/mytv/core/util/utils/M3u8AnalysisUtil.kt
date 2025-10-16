@@ -27,13 +27,14 @@ object M3u8AnalysisUtil {
     }
 
     private suspend fun getUrlBitmap(line: ChannelLine): Bitmap? = withContext(Dispatchers.IO) {
-         var conn: HttpURLConnection? = null
+        var conn: HttpURLConnection? = null
         try {
             conn = (URL(line.url).openConnection() as HttpURLConnection).apply {
                 line.httpUserAgent?.let { setRequestProperty("User-Agent", it) }
                 line.httpReferrer?.let { setRequestProperty("Referer", it) }
                 line.httpOrigin?.let { setRequestProperty("Origin", it) }
                 line.httpCookie?.let { setRequestProperty("Cookie", it) }
+                setRequestProperty("X-Request-Snapshot", "1")
                 instanceFollowRedirects = false
                 connectTimeout = 10_000
                 readTimeout = 15_000

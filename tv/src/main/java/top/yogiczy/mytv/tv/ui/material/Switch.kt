@@ -2,16 +2,14 @@ package top.yogiczy.mytv.tv.ui.material
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.SwitchColors
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
-
+import top.yogiczy.mytv.core.designsystem.Icon.Filled
 @Composable
 fun Switch(
     checked: Boolean,
@@ -19,7 +17,16 @@ fun Switch(
     modifier: Modifier = Modifier,
     thumbContent: (@Composable () -> Unit)? = null,
     enabled: Boolean = true,
-    colors: SwitchColors = SwitchDefaults.colors(),
+    colors: SwitchColors = SwitchDefaults.colors().copy(
+        checkedThumbColor = MaterialTheme.colorScheme.primaryContainer,
+        checkedTrackColor = MaterialTheme.colorScheme.onTertiaryContainer,
+        checkedBorderColor = MaterialTheme.colorScheme.tertiaryContainer,
+        checkedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        uncheckedThumbColor = MaterialTheme.colorScheme.secondaryContainer,
+        uncheckedTrackColor = MaterialTheme.colorScheme.onSurface,
+        uncheckedBorderColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+        uncheckedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+    ),
     interactionSource: MutableInteractionSource? = null
 ) {
     Switch(
@@ -29,13 +36,13 @@ fun Switch(
             if(thumbContent != null) { thumbContent }
             else if (checked) {
                 Icon(
-                    imageVector = Icons.Filled.Check,
+                    imageVector = Filled.Check,
                     contentDescription = null,
                     modifier = Modifier.size(SwitchDefaults.IconSize),
                 )
             } else {
                 Icon(
-                    imageVector = Icons.Filled.Close,
+                    imageVector = Filled.Close,
                     contentDescription = null,
                     modifier = Modifier.size(SwitchDefaults.IconSize),
                 )

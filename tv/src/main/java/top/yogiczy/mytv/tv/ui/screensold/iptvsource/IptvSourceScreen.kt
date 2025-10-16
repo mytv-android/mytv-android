@@ -10,8 +10,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -35,6 +33,7 @@ import top.yogiczy.mytv.tv.ui.screensold.iptvsource.components.IptvSourceItemLis
 import top.yogiczy.mytv.tv.ui.screensold.components.rememberScreenAutoCloseState
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.IptvSourceDetail
 import top.yogiczy.mytv.tv.R
+import top.yogiczy.mytv.core.designsystem.Icon.Filled
 import androidx.compose.ui.res.stringResource
 
 @Composable
@@ -87,7 +86,7 @@ fun IptvSourceScreen(
                 )
                 AppScaffoldHeaderBtn(
                     title = stringResource(R.string.ui_channel_view_refresh),
-                    imageVector = Icons.Default.Refresh,
+                    imageVector = Filled.Refresh,
                     onSelect = {
                         coroutineScope.launch {
                             refreshAll()

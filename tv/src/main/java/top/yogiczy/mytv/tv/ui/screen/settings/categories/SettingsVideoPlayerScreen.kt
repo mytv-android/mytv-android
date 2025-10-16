@@ -1,7 +1,5 @@
 package top.yogiczy.mytv.tv.ui.screen.settings.categories
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
@@ -17,6 +15,7 @@ import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsListItem
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.R
+import top.yogiczy.mytv.core.designsystem.Icon.Outlined
 import androidx.compose.ui.res.stringResource
 
 @Composable
@@ -113,28 +112,14 @@ fun SettingsVideoPlayerScreen(
 
         item {
             SettingsListItem(
-                headlineContent = stringResource(R.string.ui_player_view_support_ts_high_profile),
-                supportingContent = stringResource(R.string.ui_player_view_support_ts_high_profile_desc),
+                headlineContent = stringResource(R.string.video_player_support_better_detection),
+                supportingContent = stringResource(R.string.video_player_support_better_detection_desc),
                 trailingContent = {
-                    Switch(settingsViewModel.videoPlayerSupportTSHighProfile, null)
+                    Switch(settingsViewModel.videoPlayerApplyBetterDetection, null)
                 },
                 onSelect = {
-                    settingsViewModel.videoPlayerSupportTSHighProfile =
-                        !settingsViewModel.videoPlayerSupportTSHighProfile
-                },
-            )
-        }
-
-        item {
-            SettingsListItem(
-                headlineContent = stringResource(R.string.ui_player_view_hls_allow_chunkless_preparation),
-                supportingContent = stringResource(R.string.ui_player_view_hls_allow_chunkless_preparation_desc),
-                trailingContent = {
-                    Switch(settingsViewModel.videoPlayerHlsAllowChunklessPreparation, null)
-                },
-                onSelect = {
-                    settingsViewModel.videoPlayerHlsAllowChunklessPreparation =
-                        !settingsViewModel.videoPlayerHlsAllowChunklessPreparation
+                    settingsViewModel.videoPlayerApplyBetterDetection =
+                        !settingsViewModel.videoPlayerApplyBetterDetection
                 },
             )
         }
@@ -216,7 +201,7 @@ fun SettingsVideoPlayerScreen(
                 supportingContent = settingsViewModel.videoPlayerHeaders,
                 index = -1,
                 remoteConfig = true,
-                trailingIcon = if (!isValid) Icons.Default.ErrorOutline else null,
+                trailingIcon = if (!isValid) Outlined.Error else null,
             )
         }
 

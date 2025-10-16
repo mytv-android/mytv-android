@@ -226,6 +226,7 @@ fun MainScreen(
 
                 key(settingsViewModel.videoPlayerCore, settingsViewModel.videoPlayerForceSoftDecode) {
                     top.yogiczy.mytv.tv.ui.screensold.main.components.MainContent(
+                        uiState = uiState,
                         isLoadingProvider = { isLoading },
                         filteredChannelGroupListProvider = filteredChannelGroupListProvider,
                         favoriteChannelListProvider = favoriteChannelListProvider,

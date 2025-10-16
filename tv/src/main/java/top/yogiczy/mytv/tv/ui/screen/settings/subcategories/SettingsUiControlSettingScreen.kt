@@ -9,8 +9,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
@@ -39,6 +37,7 @@ import top.yogiczy.mytv.core.data.entities.actions.KeyDownAction
 import top.yogiczy.mytv.tv.ui.material.SimplePopup
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.R
+import top.yogiczy.mytv.core.designsystem.Icon.Filled
 import androidx.compose.ui.res.stringResource
 
 @Composable
@@ -324,7 +323,7 @@ fun SettingsUiControlSettingSubMenu(
                     trailingContent = {
                         if (currentValue == value) {
                             Icon(
-                                Icons.Default.CheckCircle,
+                                Filled.CheckCircle,
                                 contentDescription = null,
                             )
                         }

@@ -35,7 +35,6 @@ fun DateTimeDetail(
             .padding(horizontal = 12.dp)
     ) {
         Column(
-            modifier = modifier,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(

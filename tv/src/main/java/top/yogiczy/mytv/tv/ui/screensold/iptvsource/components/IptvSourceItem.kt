@@ -12,15 +12,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Error
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.ArrowBackIosNew
-import androidx.compose.material.icons.outlined.ClearAll
-import androidx.compose.material.icons.outlined.DeleteOutline
-
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -67,6 +58,7 @@ import top.yogiczy.mytv.tv.ui.utils.TagName
 import top.yogiczy.mytv.tv.ui.utils.ifElse
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.IptvSourceDetail
 import top.yogiczy.mytv.tv.R
+import top.yogiczy.mytv.core.designsystem.Icon.Filled
 import androidx.compose.ui.res.stringResource
 
 @Composable
@@ -137,7 +129,7 @@ fun IptvSourceItem(
                 // )
 
                 is IptvSourceDetail.Error -> Icon(
-                    Icons.Default.Error,
+                    Filled.Error,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.error,
                 )

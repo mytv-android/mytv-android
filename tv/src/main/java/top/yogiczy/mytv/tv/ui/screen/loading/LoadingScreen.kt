@@ -26,8 +26,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Error
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
@@ -42,6 +40,7 @@ import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
 import top.yogiczy.mytv.tv.ui.utils.gridColumns
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.R
+import top.yogiczy.mytv.core.designsystem.Icon.Filled
 import androidx.compose.ui.platform.LocalContext
 @Composable
 fun LoadingScreen(
@@ -74,7 +73,7 @@ fun LoadingBar(
             is MainUiState.Error -> SnackbarType.ERROR
         }
     }
-    val icon = Icons.Default.Error
+    val icon = Filled.ErrorRes
     val isLoading = remember(mainUiState) {
         when (mainUiState) {
             is MainUiState.Ready -> true

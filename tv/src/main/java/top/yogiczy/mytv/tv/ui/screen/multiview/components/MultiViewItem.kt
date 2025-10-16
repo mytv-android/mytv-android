@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,7 +36,7 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerScreen
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.rememberVideoPlayerState
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
-
+import top.yogiczy.mytv.core.designsystem.Icon.Filled
 @Composable
 fun MultiViewItem(
     modifier: Modifier = Modifier,
@@ -123,7 +121,7 @@ fun MultiViewItem(
         ) {
             if (player.volume == 0f) {
                 Icon(
-                    Icons.AutoMirrored.Filled.VolumeOff,
+                    Filled.VolumeOff,
                     contentDescription = null,
                     modifier = Modifier.size(50.dp),
                 )

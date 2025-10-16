@@ -12,12 +12,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.ArrowBackIosNew
-import androidx.compose.material.icons.outlined.ClearAll
-import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +49,7 @@ import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.ifElse
 import top.yogiczy.mytv.tv.ui.utils.saveFocusRestorer
 import top.yogiczy.mytv.tv.R
+import top.yogiczy.mytv.core.designsystem.Icon.Outlined
 import androidx.compose.ui.res.stringResource
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -168,7 +163,7 @@ private fun EpgSourceItem(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (isSelected) {
-                    Icon(Icons.Default.CheckCircle, contentDescription = null)
+                    Icon(Outlined.CheckCircle, contentDescription = null)
                 }
             }
         },
@@ -234,7 +229,7 @@ private fun SettingsEpgSourceActions(
             item {
                 SettingsEpgSourceActionItem(
                     title = stringResource(R.string.ui_channel_view_set_current),
-                    imageVector = Icons.Outlined.Add,
+                    imageVector = Outlined.Add,
                     onSelected = onSetCurrent,
                     disabled = currentEpgSource == epgSource,
                     modifier = Modifier.focusOnLaunched(),
@@ -244,7 +239,7 @@ private fun SettingsEpgSourceActions(
             item {
                 SettingsEpgSourceActionItem(
                     title = stringResource(R.string.ui_channel_view_delete),
-                    imageVector = Icons.Outlined.DeleteOutline,
+                    imageVector = Outlined.Delete,
                     onSelected = onDelete,
                 )
             }
@@ -252,7 +247,7 @@ private fun SettingsEpgSourceActions(
             item {
                 SettingsEpgSourceActionItem(
                     title = stringResource(R.string.ui_channel_view_clear_cache),
-                    imageVector = Icons.Outlined.ClearAll,
+                    imageVector = Outlined.ClearAll,
                     onSelected = onClearCache,
                 )
             }
@@ -260,7 +255,7 @@ private fun SettingsEpgSourceActions(
             item {
                 SettingsEpgSourceActionItem(
                     title = stringResource(R.string.ui_return),
-                    imageVector = Icons.Outlined.ArrowBackIosNew,
+                    imageVector = Outlined.ArrowBackIosNew,
                     onSelected = onDismissRequest,
                 )
             }

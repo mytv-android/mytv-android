@@ -19,9 +19,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.focusable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Circle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -62,7 +59,7 @@ import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import kotlin.math.roundToInt
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.res.stringResource
-
+import top.yogiczy.mytv.core.designsystem.Icon.Filled
 @Composable
 fun AppScreen(
     modifier: Modifier = Modifier,
@@ -163,7 +160,7 @@ private fun AppScaffoldTopBar(
                         modifier = Modifier.focusOnLaunched()
                             .focusRequester(focusRequester),
                         title = stringResource(R.string.ui_return),
-                        imageVector = Icons.AutoMirrored.Default.ArrowBack,
+                        imageVector = Filled.ArrowBack,
                         onSelect = onBackPressed
                     )
                 }
@@ -313,7 +310,7 @@ private fun AppScaffoldPreview() {
             headerExtra = {
                 AppScaffoldHeaderBtn(
                     title = "操作",
-                    imageVector = Icons.Default.Circle,
+                    imageVector = Filled.Circle,
                     loading = true,
                 )
             },

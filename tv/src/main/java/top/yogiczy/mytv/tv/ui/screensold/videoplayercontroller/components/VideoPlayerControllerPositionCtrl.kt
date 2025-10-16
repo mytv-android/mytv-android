@@ -114,22 +114,18 @@ private fun VideoPlayerControllerPositionProgress(
             },
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val sliderFirst = startTimeMs
-        val sliderLast = endTimeMs
-        val sliderCurrentAbs = currentPosition.coerceIn(sliderFirst, sliderLast)
-
-        val sliderRange = max(1L, sliderLast - sliderFirst)
-        val sliderCurrentRel = (sliderCurrentAbs - sliderFirst).coerceIn(0L, sliderRange)
+    ) {        
+        val sliderLast = max(1L, max(currentPosition, endTimeMs) - startTimeMs)
+        val sliderCurrent = max(1L, currentPosition - startTimeMs)
 
         Slider(
             first = 0f,
-            current = sliderCurrentRel * 1f,
-            last = sliderRange * 1f,
+            current = sliderCurrent * 1f,
+            last = sliderLast * 1f,
             modifier = Modifier
                 .weight(1f)
                 .height(5.dp),
-            onProcessUpdate = { rel -> onProcessUpdate(sliderFirst + rel.toLong()) },
+            onProcessUpdate = { rel -> onProcessUpdate(startTimeMs + rel.toLong()) },
         )
 
         Text(

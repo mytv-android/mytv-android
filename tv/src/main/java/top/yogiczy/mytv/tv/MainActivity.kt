@@ -58,9 +58,13 @@ class MainActivity : AppCompatActivity() {
         super.onUserLeaveHint()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && Configs.appPipEnable) {
-            val aspectRatio = Rational(16, 9)
-            val params = PictureInPictureParams.Builder().setAspectRatio(aspectRatio).build()
-            enterPictureInPictureMode(params)
+            try{
+                val aspectRatio = Rational(16, 9)
+                val params = PictureInPictureParams.Builder().setAspectRatio(aspectRatio).build()
+                enterPictureInPictureMode(params)
+            } catch (e: Exception) {
+                // do nothing
+            }
         }
     }
 }

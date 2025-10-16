@@ -6,9 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,7 +31,7 @@ import top.yogiczy.mytv.tv.ui.screen.components.QrcodePopup
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import androidx.compose.ui.res.stringResource
-
+import top.yogiczy.mytv.core.designsystem.Icon.Filled
 @Composable
 fun AboutScreen(
     modifier: Modifier = Modifier,
@@ -86,7 +83,7 @@ fun AboutScreen(
                         Text(Constants.APP_REPO)
 
                         Icon(
-                            Icons.AutoMirrored.Default.OpenInNew,
+                            Filled.OpenInNew,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp),
                         )
@@ -118,9 +115,9 @@ fun AboutScreen(
                         Text(Constants.GROUP_TELEGRAM)
 
                         Icon(
-                        Icons.AutoMirrored.Default.OpenInNew,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
+                            Filled.OpenInNew,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
                         )
                     }
                     },
@@ -160,9 +157,9 @@ fun AboutScreen(
                         Text(Globals.deviceId)
 
                         Icon(
-                        Icons.AutoMirrored.Default.OpenInNew,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
+                            Filled.OpenInNew,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
                         )
                     }
                     },
@@ -189,9 +186,9 @@ fun AboutScreen(
                         Text(Constants.ORIGIN_APP_REPO)
 
                         Icon(
-                        Icons.AutoMirrored.Default.OpenInNew,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
+                            Filled.OpenInNew,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
                         )
                     }
                     },
@@ -215,7 +212,7 @@ fun AboutScreen(
                     supportingContent = { Text(stringResource(R.string.ui_about_origin_reward_support)) },
                     trailingContent = {
                     Icon(
-                        Icons.AutoMirrored.Default.OpenInNew,
+                        Filled.OpenInNew,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
                     )
@@ -259,9 +256,9 @@ fun AboutScreen(
                         }
 
                         Icon(
-                        Icons.Default.ChevronRight,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
+                            Filled.ChevronRight,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
                         )
                     }
                     },

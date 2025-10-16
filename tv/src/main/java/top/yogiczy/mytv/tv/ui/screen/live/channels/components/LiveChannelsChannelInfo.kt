@@ -53,6 +53,7 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VideoPlayer
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.gridColumns
 import top.yogiczy.mytv.tv.ui.utils.getHybridWebViewUrlTagName
+import top.yogiczy.mytv.core.designsystem.Icon.Outlined
 import java.text.DecimalFormat
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -185,7 +186,7 @@ private fun LiveChannelsChannelInfoTags(
         }
 
         if (line.hybridType == ChannelLine.HybridType.JavaScript) {
-            Tag("JS", colors = tagColors)
+            Tag(Outlined.JavaScript, colors = tagColors)
         }
                 
         if (line.hybridType == ChannelLine.HybridType.WebView) {
@@ -199,22 +200,24 @@ private fun LiveChannelsChannelInfoTags(
 
         playerMetadata.video?.let { nnVideo ->
             if ((nnVideo.height ?: 0) > 0) {
+                val tag = when (nnVideo.height) {
+                    720 -> Outlined.Hd
+                    1080 -> Outlined.FullHd
+                    2160 -> Outlined.FourK
+                    4320 -> Outlined.EightK
+                    240 -> "240P"
+                    360 -> "360P"
+                    480 -> "480P"
+                    1440 -> "QHD"
+                    else -> "${nnVideo.width}x${nnVideo.height}"
+                }
                 Tag(
-                    when (nnVideo.height) {
-                        240 -> "240P"
-                        360 -> "360P"
-                        480 -> "480P"
-                        720 -> "HD"
-                        1080 -> "FHD"
-                        1440 -> "QHD"
-                        2160 -> "4K UHD"
-                        4320 -> "8K UHD"
-                        else -> "${nnVideo.width}x${nnVideo.height}"
-                    },
+                    tag,
+                    isApplyAny = true,
                     colors = tagColors,
                 )
                 if ((nnVideo.height ?: 0) < 720) {
-                    Tag("SD", colors = tagColors)
+                    Tag(Outlined.Sd, colors = tagColors)
                 }
             }
 

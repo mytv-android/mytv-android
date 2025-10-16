@@ -632,15 +632,6 @@ class SettingsViewModel : ViewModel() {
             afterSetWhenCloudSyncAutoPull()
         }
 
-    private var _videoPlayerHlsAllowChunklessPreparation by mutableStateOf(false)
-    var videoPlayerHlsAllowChunklessPreparation: Boolean
-        get() = _videoPlayerHlsAllowChunklessPreparation
-        set(value) {
-            _videoPlayerHlsAllowChunklessPreparation = value
-            Configs.videoPlayerHlsAllowChunklessPreparation = value
-            afterSetWhenCloudSyncAutoPull()
-        }
-
     private var _videoPlayerStopPreviousMediaItem by mutableStateOf(false)
     var videoPlayerStopPreviousMediaItem: Boolean
         get() = _videoPlayerStopPreviousMediaItem
@@ -668,12 +659,12 @@ class SettingsViewModel : ViewModel() {
             afterSetWhenCloudSyncAutoPull()
         }
 
-    private var _videoPlayerSupportTSHighProfile by mutableStateOf(false)
-    var videoPlayerSupportTSHighProfile: Boolean
-        get() = _videoPlayerSupportTSHighProfile
+    private var _videoPlayerApplyBetterDetection by mutableStateOf(false)
+    var videoPlayerApplyBetterDetection: Boolean
+        get() = _videoPlayerApplyBetterDetection
         set(value) {
-            _videoPlayerSupportTSHighProfile = value
-            Configs.videoPlayerSupportTSHighProfile = value
+            _videoPlayerApplyBetterDetection = value
+            Configs.videoPlayerApplyBetterDetection = value
         }
     
     private var _videoPlayerExtractHeaderFromLink by mutableStateOf(false)
@@ -1013,11 +1004,10 @@ class SettingsViewModel : ViewModel() {
         _videoPlayerDisplayMode = Configs.videoPlayerDisplayMode
         _videoPlayerSeekToMode = Configs.videoPlayerSeekToMode
         _videoPlayerForceSoftDecode = Configs.videoPlayerForceSoftDecode
-        _videoPlayerHlsAllowChunklessPreparation = Configs.videoPlayerHlsAllowChunklessPreparation
         _videoPlayerStopPreviousMediaItem = Configs.videoPlayerStopPreviousMediaItem
         _videoPlayerSkipMultipleFramesOnSameVSync = Configs.videoPlayerSkipMultipleFramesOnSameVSync
         _videoPlayerFitFrameRate = Configs.videoPlayerFitFrameRate
-        _videoPlayerSupportTSHighProfile = Configs.videoPlayerSupportTSHighProfile
+        _videoPlayerApplyBetterDetection = Configs.videoPlayerApplyBetterDetection
         _videoPlayerExtractHeaderFromLink = Configs.videoPlayerExtractHeaderFromLink
         _networkRetryCount = Configs.networkRetryCount
         _networkRetryInterval = Configs.networkRetryInterval

@@ -20,6 +20,7 @@ import top.yogiczy.mytv.core.data.utils.Logger
 import top.yogiczy.mytv.core.data.entities.actions.KeyDownAction
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
+import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelFirstOrNull
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelList
 import top.yogiczy.mytv.core.data.entities.channel.ChannelLine
 import top.yogiczy.mytv.core.data.entities.channel.ChannelList
@@ -39,6 +40,7 @@ import top.yogiczy.mytv.tv.ui.material.popupable
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsSubCategories
 import top.yogiczy.mytv.tv.ui.screen.main.MainViewModel
 import top.yogiczy.mytv.tv.ui.screen.main.mainVM
+import top.yogiczy.mytv.tv.ui.screen.main.MainUiState
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.screensold.audiotracks.AudioTracksScreen
@@ -73,6 +75,7 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 @Composable
 fun MainContent(
+    uiState: MainUiState,
     modifier: Modifier = Modifier,
     isLoadingProvider: () -> Boolean = { false },
     filteredChannelGroupListProvider: () -> ChannelGroupList = { ChannelGroupList() },
@@ -94,7 +97,27 @@ fun MainContent(
         videoPlayerState = videoPlayerState,
         channelGroupListProvider = filteredChannelGroupListProvider,
         favoriteChannelListProvider = favoriteChannelListProvider,
+        epgListProvider = epgListProvider
     )
+
+    LaunchedEffect(uiState){
+        if (uiState is MainUiState.Ready){
+            val channelGroupList = filteredChannelGroupListProvider()
+
+            val lastChannel = settingsViewModel.iptvChannelLastPlay
+            val fallbackChannel = channelGroupList.channelFirstOrNull() ?: Channel.EMPTY
+            val initCurrentChannel = if (lastChannel == Channel.EMPTY || lastChannel.name.isBlank()) {
+                fallbackChannel
+            } else {
+                channelGroupList.channelList.firstOrNull { channel ->
+                    channel == lastChannel || channel.name == lastChannel.name
+                } ?: fallbackChannel
+            }
+
+            mainContentState.changeCurrentChannel( initCurrentChannel )
+        }
+    }
+
     val channelNumberSelectState = rememberChannelNumberSelectState {
         val idx = it.toInt() - 1
         filteredChannelGroupListProvider().channelList.getOrNull(idx)?.let { channel ->
@@ -236,7 +259,7 @@ fun MainContent(
                 currentEpgProgrammeProvider = {
                     // 使用用户点击的原始节目信息来显示进度条范围
                     mainContentState.originalPlaybackEpgProgramme
-                        ?: epgListProvider().recentProgramme(mainContentState.currentChannel)?.now
+                        ?: mainContentState.currentEpgProgramme
                 },
                 videoPlayerCurrentPositionProvider = {
                     val playback = mainContentState.currentPlaybackEpgProgramme

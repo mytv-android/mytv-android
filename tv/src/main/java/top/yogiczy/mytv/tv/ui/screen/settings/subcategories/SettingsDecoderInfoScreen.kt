@@ -17,9 +17,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Audiotrack
-import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -63,7 +60,7 @@ import top.yogiczy.mytv.core.data.utils.CodecMode
 import top.yogiczy.mytv.core.data.utils.CodecType
 import top.yogiczy.mytv.core.data.utils.CodecUtil
 import top.yogiczy.mytv.core.data.utils.swapList
-
+import top.yogiczy.mytv.core.designsystem.Icon.Filled
 import top.yogiczy.mytv.tv.R
 import java.util.Locale
 
@@ -205,8 +202,8 @@ fun MediaCodecListItem(
                 )
                 Icon(
                     imageVector = when (codecInfoData.media) {
-                        CodecMedia.Audio -> Icons.Default.Audiotrack
-                        CodecMedia.Video -> Icons.Default.Videocam
+                        CodecMedia.Audio -> Filled.MusicNote
+                        CodecMedia.Video -> Filled.Videocam
                     }, contentDescription = null
                 )
             }

@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -30,7 +28,7 @@ import top.yogiczy.mytv.core.data.entities.channel.ChannelGroup
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.ifElse
-
+import top.yogiczy.mytv.core.designsystem.Icon.Filled
 @Composable
 fun ChannelsChannelGroupItem(
     modifier: Modifier = Modifier,
@@ -82,7 +80,7 @@ fun ChannelsChannelGroupItem(
 
                 if (isSelected) {
                     Icon(
-                        Icons.Default.CheckCircle,
+                        Filled.CheckCircle,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
                     )

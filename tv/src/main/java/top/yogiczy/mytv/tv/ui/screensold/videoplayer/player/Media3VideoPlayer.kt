@@ -228,7 +228,7 @@ class Media3VideoPlayer(
                     val mediaItem = MediaItem.Builder().setUri(uri)
                                             .setMimeType(mimeType)
                                             .build()
-                    if(Configs.videoPlayerSupportTSHighProfile){
+                    if(Configs.videoPlayerApplyBetterDetection){
                         val extractorsFactory = DefaultExtractorsFactory()
                             .setTsExtractorFlags(
                                 FLAG_DETECT_ACCESS_UNITS or
@@ -347,7 +347,7 @@ class Media3VideoPlayer(
                 C.CONTENT_TYPE_HLS -> {
                     HlsMediaSource.Factory(dataSourceFactory)
                         .apply {
-                            setAllowChunklessPreparation(Configs.videoPlayerHlsAllowChunklessPreparation)
+                            setAllowChunklessPreparation(Configs.videoPlayerApplyBetterDetection != true)
                             setExtractorFactory(DefaultHlsExtractorFactory())
                             if (drmSessionManager != null) {
                                 setDrmSessionManagerProvider { drmSessionManager }
@@ -374,7 +374,7 @@ class Media3VideoPlayer(
                 }
 
                 C.CONTENT_TYPE_OTHER -> {
-                    if(Configs.videoPlayerSupportTSHighProfile){
+                    if(Configs.videoPlayerApplyBetterDetection){
                         val extractorsFactory = DefaultExtractorsFactory()
                             .setTsExtractorFlags(
                                 FLAG_DETECT_ACCESS_UNITS or

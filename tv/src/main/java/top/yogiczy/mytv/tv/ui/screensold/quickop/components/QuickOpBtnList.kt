@@ -28,20 +28,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Alignment
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.LibraryBooks
-import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
-import androidx.compose.material.icons.filled.LiveTv
-import androidx.compose.material.icons.filled.ControlCamera
-import androidx.compose.material.icons.filled.SmartDisplay
-import androidx.compose.material.icons.filled.AspectRatio
-import androidx.compose.material.icons.filled.VideoLibrary
-import androidx.compose.material.icons.filled.SettingsInputSvideo
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.Subtitles
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.ClearAll
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -51,6 +37,7 @@ import top.yogiczy.mytv.tv.ui.material.Visibility
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import androidx.compose.ui.focus.focusRequester
 import top.yogiczy.mytv.tv.R
+import top.yogiczy.mytv.core.designsystem.Icon.Filled
 import androidx.compose.ui.res.stringResource
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -104,7 +91,7 @@ fun QuickOpBtnList(
                     .handleKeyEvents(onLeft = { runtime.scrollToLast() }),
                 pos = 0,
                 title = stringResource(R.string.ui_channel_view_source),
-                imageVector = Icons.Filled.LiveTv,
+                imageVector = Filled.Subscriptions,
                 onSelect = onShowIptvSource,
             )
         }
@@ -113,7 +100,7 @@ fun QuickOpBtnList(
             QuickOpBtn(
                 pos = 1,
                 title = stringResource(R.string.ui_channel_view_epg),
-                imageVector = Icons.AutoMirrored.Filled.LibraryBooks,
+                imageVector = Filled.TvGuide,
                 onSelect = onShowEpg,
             )
         }
@@ -129,7 +116,7 @@ fun QuickOpBtnList(
             QuickOpBtn(
                 pos = 1,
                 title = lineName,
-                imageVector = Icons.AutoMirrored.Filled.FormatListBulleted,
+                imageVector = Filled.FormatListBulleted,
                 onSelect = onShowChannelLine,
             )
         }
@@ -138,7 +125,7 @@ fun QuickOpBtnList(
                 QuickOpBtn(
                     pos = 1,
                     title = stringResource(R.string.ui_channel_view_playback_control),
-                    imageVector = Icons.Filled.ControlCamera,
+                    imageVector = Filled.ControlCamera,
                     onSelect = onShowVideoPlayerController,
                 )
             }
@@ -147,7 +134,7 @@ fun QuickOpBtnList(
                 QuickOpBtn(
                     pos = 1,
                     title = settingsViewModel.videoPlayerDisplayMode.label,
-                    imageVector = Icons.Filled.AspectRatio,
+                    imageVector = Filled.AspectRatio,
                     onSelect = onShowVideoPlayerDisplayMode,
                 )
             }
@@ -156,7 +143,7 @@ fun QuickOpBtnList(
                 QuickOpBtn(
                     pos = 1,
                     title = "${stringResource(R.string.ui_channel_view_player1)}${settingsViewModel.videoPlayerCore.label}",
-                    imageVector = Icons.Filled.SmartDisplay,
+                    imageVector = Filled.PlayCircle,
                     onSelect = {
                         settingsViewModel.videoPlayerCore = when (settingsViewModel.videoPlayerCore) {
                             Configs.VideoPlayerCore.MEDIA3 -> Configs.VideoPlayerCore.IJK
@@ -171,7 +158,7 @@ fun QuickOpBtnList(
                 QuickOpBtn(
                     pos = 1,
                     title = ForceDecodeLabel(settingsViewModel.videoPlayerForceSoftDecode),
-                    imageVector = Icons.Filled.SettingsInputSvideo,
+                    imageVector = Filled.SettingsInputSvideo,
                     onSelect = {
                         settingsViewModel.videoPlayerForceSoftDecode = when (settingsViewModel.videoPlayerForceSoftDecode) {
                             true -> false
@@ -186,7 +173,7 @@ fun QuickOpBtnList(
                     QuickOpBtn(
                         pos = 1,
                         title = playerMetadataProvider().video?.shortLabel ?: stringResource(R.string.ui_channel_view_video_track),
-                        imageVector = Icons.Filled.VideoLibrary,
+                        imageVector = Filled.VideoLibrary,
                         onSelect = onShowVideoTracks,
                     )
                 }
@@ -197,7 +184,7 @@ fun QuickOpBtnList(
                     QuickOpBtn(
                         pos = 1,
                         title = playerMetadataProvider().audio?.shortLabel ?: stringResource(R.string.ui_channel_view_audio_track),
-                        imageVector = Icons.Filled.MusicNote,
+                        imageVector = Filled.MusicNote,
                         onSelect = onShowAudioTracks,
                     )
                 }
@@ -208,7 +195,7 @@ fun QuickOpBtnList(
                     QuickOpBtn(
                         pos = 1,
                         title = playerMetadataProvider().subtitle?.shortLabel ?: stringResource(R.string.ui_channel_view_subtitle),
-                        imageVector = Icons.Filled.Subtitles,
+                        imageVector = Filled.Subtitles,
                         onSelect = onShowSubtitleTracks,
                     )
                 }
@@ -219,7 +206,7 @@ fun QuickOpBtnList(
             QuickOpBtn(
                 pos = 1,
                 title = stringResource(R.string.ui_channel_view_clear_cache),
-                imageVector = Icons.Filled.ClearAll,
+                imageVector = Filled.ClearAll,
                 onSelect = onClearCache,
             )
         }
@@ -228,7 +215,7 @@ fun QuickOpBtnList(
             QuickOpBtn(
                 pos = 1,
                 title = stringResource(R.string.ui_channel_view_home),
-                imageVector = Icons.Filled.Home,
+                imageVector = Filled.Home,
                 onSelect = onShowDashboardScreen,
             )
         }
@@ -240,7 +227,7 @@ fun QuickOpBtnList(
                     .handleKeyEvents(onRight = { runtime.scrollToFirst() }),
                 pos = 2,
                 title = stringResource(R.string.ui_dashboard_module_settings),
-                imageVector = Icons.Filled.Settings,
+                imageVector = Filled.Settings,
                 onSelect = onShowMoreSettings,
             )
         }

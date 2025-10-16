@@ -1,8 +1,6 @@
 package top.yogiczy.mytv.tv.ui.material
 
 import androidx.compose.animation.core.AnimationConstants
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -21,7 +19,7 @@ import kotlinx.coroutines.flow.consumeAsFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 import java.util.UUID
-
+import top.yogiczy.mytv.core.designsystem.Icon.Outlined
 @Stable
 class SnackbarUIState(
     private val coroutineScope: CoroutineScope,
@@ -73,10 +71,10 @@ fun rememberSnackbarUIState(): SnackbarUIState {
 data class SnackbarData(
     val text: String = "",
     val showLeadingIcon: Boolean = true,
-    val leadingIcon: ImageVector = Icons.Outlined.Info,
+    val leadingIcon: Int = Outlined.InfoRes,
     val leadingLoading: Boolean = false,
     val showTrailingIcon: Boolean = false,
-    val trailingIcon: ImageVector = Icons.Outlined.Info,
+    val trailingIcon: Int = Outlined.InfoRes,
     val trailingLoading: Boolean = false,
     val type: SnackbarType = SnackbarType.DEFAULT,
     val duration: Long = DEFAULT_DURATION,
@@ -107,10 +105,10 @@ object Snackbar {
     fun show(
         text: String,
         showLeadingIcon: Boolean = true,
-        leadingIcon: ImageVector = Icons.Outlined.Info,
+        leadingIcon: Int = Outlined.InfoRes,
         leadingLoading: Boolean = false,
         showTrailingIcon: Boolean = false,
-        trailingIcon: ImageVector = Icons.Outlined.Info,
+        trailingIcon: Int = Outlined.InfoRes,
         trailingLoading: Boolean = false,
         type: SnackbarType = SnackbarType.DEFAULT,
         duration: Long = 2300,

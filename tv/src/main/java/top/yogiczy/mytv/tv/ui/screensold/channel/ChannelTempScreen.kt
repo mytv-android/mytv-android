@@ -46,12 +46,12 @@ fun ChannelTempScreen(
     Box(modifier = modifier.fillMaxSize()) {
         ChannelNumber(
             modifier = Modifier
+                .padding(top = childPadding.top, end = childPadding.end)
                 .background(
                     color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f),
                     shape = MaterialTheme.shapes.medium
                 )
-                .align(Alignment.TopEnd)
-                .padding(top = childPadding.top, end = childPadding.end),
+                .align(Alignment.TopEnd),
             channelNumberProvider = { channelProvider().no },
         )
 

@@ -221,11 +221,9 @@
     <string name="ui_player_view_player_core">Video Player Core</string>
     <string name="ui_player_view_render_mode">Render Mode</string>
     <string name="ui_player_view_force_soft_decode">Force Software Decode</string>
-    <string name="ui_player_view_force_soft_decode_desc">For Media3, use device and extension software decoders;\n For IJK, disable MediaCodec decoding (use ffmpeg)</string>
+    <string name="ui_player_view_force_soft_decode_desc">For Media3, use device and extension software decoders;\n For IJK and VLC, disable MediaCodec decoding (use ffmpeg)</string>
     <string name="ui_player_view_stop_previous_media_item">Stop Previous Media Item</string>
     <string name="ui_player_view_skip_multiple_frames_on_same_vsync">Skip Multiple Frames</string>
-    <string name="ui_player_view_support_ts_high_profile">Support Media TS High Profile Parsing</string>
-    <string name="ui_player_view_support_ts_high_profile_desc">Support playing MPEG-TS files missing AUD or IDR keyframes with Media3 on some devices. Enabling may cause unexpected errors.</string>
     <string name="ui_player_view_extract_header_from_link">Extract Header from Link</string>
     <string name="ui_player_view_extract_header_from_link_desc">Support extracting header info separated by | in the link</string>
     <string name="ui_player_view_display_mode">Global Display Mode</string>
@@ -359,8 +357,6 @@
     <string name="ui_epg_item_tomorrow">Tom.</string>
     <string name="ui_epg_item_day_after_tomorrow">Overmorrow</string>
     <string name="ui_x5_core_preload_not_supported">X5 Core not available, initializing. Switched to system core.</string>
-    <string name="ui_player_view_hls_allow_chunkless_preparation">HLS Allow Chunkless Preparation</string>
-    <string name="ui_player_view_hls_allow_chunkless_preparation_desc">Allow Media3 to enable chunkless preparation when playing HLS videos to reduce buffering time. Enabling this option may result in the inability to detect embedded subtitles.</string>
     <string name="ui_video_player_track_closed">Closed</string>
     <string name="ui_settings_language">Language</string>
     <string name="ui_settings_language_desc">Select the application interface language</string>
@@ -377,4 +373,15 @@
     <string name="ui_webview_load_timeout">WebView Load Timeout</string>
     <string name="ui_webview_load_timeout_desc">WebView loading timeout (seconds)</string>
     <string name="ui_video_player_core_vlc_desc">VLC Player, supports more subtitle formats</string>
+    <string name="app_theme_mode">Color Mode</string>
+    <string name="app_theme_mode_desc">Select the color mode to apply</string>
+    <string name="app_theme_light">Light</string>
+    <string name="app_theme_dark">Dark</string>
+    <string name="app_theme_system">Follow System</string>
+    <string name="app_theme_color">Color Scheme</string>
+    <string name="app_theme_color_desc">Select the color scheme for various components. For versions above Android 12, the built-in colors will be the system theme colors.</string>
+    <string name="app_theme_color_follow_system">Built-in Colors</string>
+    <string name="app_theme_color_follow_app_background">Based on Background Color</string>
+    <string name="video_player_support_better_detection">Better Video Detection</string>
+    <string name="video_player_support_better_detection_desc">When enabled, the player will attempt to more accurately detect video formats, which may increase startup time.\nFor Media3, the player will support TS files missing AUD and IDR, and disable HLS without chunk preparation.\nFor IJK, the player will increase detection size and analysis duration, and enable loop filtering and precise seeking.</string>
 </resources>

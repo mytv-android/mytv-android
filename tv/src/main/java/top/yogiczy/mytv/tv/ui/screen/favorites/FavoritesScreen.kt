@@ -3,8 +3,6 @@ package top.yogiczy.mytv.tv.ui.screen.favorites
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -28,6 +26,7 @@ import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.res.stringResource
+import top.yogiczy.mytv.core.designsystem.Icon.Outlined
 @Composable
 fun FavoritesScreen(
     modifier: Modifier = Modifier,
@@ -66,7 +65,7 @@ fun FavoritesScreen(
         headerExtra = {
             AppScaffoldHeaderBtn(
                 title = stringResource(R.string.ui_favorites_clear),
-                imageVector = Icons.Outlined.DeleteOutline,
+                imageVector = Outlined.Delete,
                 onSelect = onChannelFavoriteClear,
             )
         },

@@ -26,6 +26,7 @@ import top.yogiczy.mytv.tv.ui.material.Tag
 import top.yogiczy.mytv.tv.ui.material.TagDefaults
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.getHybridWebViewUrlTagName
+import top.yogiczy.mytv.core.designsystem.Icon.Outlined
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.res.stringResource
 
@@ -80,7 +81,7 @@ fun ChannelInfo(
                 }
 
                 if (line.hybridType == ChannelLine.HybridType.JavaScript) {
-                    Tag("JS", colors = tagColors)
+                    Tag(Outlined.JavaScript, colors = tagColors)
                 }
 
                 if (line.hybridType == ChannelLine.HybridType.WebView) {

@@ -221,11 +221,9 @@
     <string name="ui_player_view_player_core">نواة مشغل الفيديو</string>
     <string name="ui_player_view_render_mode">طريقة التقديم</string>
     <string name="ui_player_view_force_soft_decode">فرض فك تشفير برمجي</string>
-    <string name="ui_player_view_force_soft_decode_desc">بالنسبة إلى Media3، استخدم أجهزة فك التشفير البرمجية للجهاز والامتداد؛\nبالنسبة إلى IJK، سيتم تعطيل فك تشفير MediaCodec (استخدام ffmpeg)</string>
+    <string name="ui_player_view_force_soft_decode_desc">بالنسبة إلى Media3، استخدم أجهزة فك التشفير البرمجية للجهاز والامتداد؛\nبالنسبة إلى IJK و VLC، سيتم تعطيل فك تشفير MediaCodec (استخدام ffmpeg)</string>
     <string name="ui_player_view_stop_previous_media_item">إيقاف عنصر الوسائط السابق</string>
     <string name="ui_player_view_skip_multiple_frames_on_same_vsync">تخطي عرض إطارات متعددة</string>
-    <string name="ui_player_view_support_ts_high_profile">دعم ملف تعريف عالي لـ Media TS</string>
-    <string name="ui_player_view_support_ts_high_profile_desc">يدعم تشغيل ملفات MPEG-TS التي تفتقر إلى إطارات AUD أو IDR الرئيسية باستخدام Media3 على بعض الأجهزة، قد يؤدي تمكين هذا الخيار إلى حدوث أخطاء غير متوقعة</string>
     <string name="ui_player_view_extract_header_from_link">استخراج الرأس من الرابط</string>
     <string name="ui_player_view_extract_header_from_link_desc">يدعم استخراج معلومات الرأس المفصولة بـ | من الرابط</string>
     <string name="ui_player_view_display_mode">وضع العرض العام</string>
@@ -355,8 +353,6 @@
     <string name="ui_epg_item_tomorrow">غدًا</string>
     <string name="ui_epg_item_day_after_tomorrow">بعد غد</string>
     <string name="ui_x5_core_preload_not_supported">نواة X5 غير متاحة، سيتم التهيئة. تم التبديل إلى نواة النظام</string>
-    <string name="ui_player_view_hls_allow_chunkless_preparation">HLS يسمح بالإعداد بدون قطع</string>
-    <string name="ui_player_view_hls_allow_chunkless_preparation_desc">السماح لـ Media3 بتمكين الإعداد بدون قطع عند تشغيل فيديو HLS لتقليل وقت التخزين المؤقت، قد يؤدي تمكين هذا الخيار إلى عدم القدرة على اكتشاف الترجمة المضمنة</string>   
     <string name="ui_video_player_track_closed">مغلق</string>
     <string name="ui_settings_language">اللغة</string>
     <string name="ui_settings_language_desc">اختيار لغة واجهة التطبيق</string>
@@ -367,4 +363,21 @@
     <string name="ui_replace_system_webview_desc">استخدام تطبيق باسم الحزمة com.google.android.webview لاستبدال نواة WebView للنظام (يتطلب إعادة التشغيل)</string>
     <string name="ui_player_view_fit_frame_rate">تكييف معدل إطارات محتوى الفيديو</string>
     <string name="ui_player_view_fit_frame_rate_desc">عند التمكين، سيحاول المشغل تكييف معدل إطارات محتوى الفيديو\nيتطلب تمكين إعدادات النظام ووضع التقديم كـ SurfaceView، وإصدار نظام أكبر من 11\nأثناء التبديل، قد تلاحظ وميض الشاشة، وقد لا تنطبق بعض مصادر الفيديو أو تواجه مشكلات</string>
+    <string name="ui_error_clipboard_service_unavailable">خدمة الحافظة غير متاحة</string>
+    <string name="ui_dashboard_module_list_title">التنقل</string>
+    <string name="ui_channel_view_webview_player">WebView</string>
+    <string name="ui_webview_load_timeout">WebView تجاوز المهلة</string>
+    <string name="ui_webview_load_timeout_desc">مدة تحميل WebView (بالثواني)</string>
+    <string name="ui_video_player_core_vlc_desc">مشغل VLC، يدعم المزيد من تنسيقات الترجمة</string>
+    <string name="app_theme_mode">وضع الألوان</string>
+    <string name="app_theme_mode_desc">اختر وضع الألوان الذي تريد تطبيقه</string>
+    <string name="app_theme_light">فاتح</string>
+    <string name="app_theme_dark">داكن</string>
+    <string name="app_theme_system">اتباع النظام</string>
+    <string name="app_theme_color">نظام الألوان</string>
+    <string name="app_theme_color_desc">اختر نظام الألوان لمختلف المكونات. بالنسبة للإصدارات التي تتجاوز Android 12، ستكون الألوان المدمجة هي ألوان نظام السمات.</string>
+    <string name="app_theme_color_follow_system">الألوان المدمجة</string>
+    <string name="app_theme_color_follow_app_background">استنادًا إلى لون الخلفية</string>
+    <string name="video_player_support_better_detection">تحسين اكتشاف الفيديو</string>
+    <string name="video_player_support_better_detection_desc">عند التمكين، سيحاول المشغل اكتشاف تنسيق الفيديو بدقة أكبر، وقد يزيد ذلك من زمن بدء التشغيل.\nبالنسبة إلى Media3، سيضيف دعمًا لملفات TS التي تفتقد AUD و IDR، كما سيعطّل ميزة التحضير بدون أجزاء (chunkless preparation) في HLS.\nأما بالنسبة إلى IJK، فسيزيد حجم الاستكشاف ومدة التحليل، وسيفعّل مرشح الحلقة (loop filter) والقفز الدقيق (accurate seek).</string>
 </resources>

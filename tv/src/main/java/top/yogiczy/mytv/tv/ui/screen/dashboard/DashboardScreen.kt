@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.SyncAlt
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -59,7 +57,7 @@ import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.ifElse
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
-
+import top.yogiczy.mytv.core.designsystem.Icon.Filled
 @Composable
 fun DashboardScreen(
     modifier: Modifier = Modifier,
@@ -230,7 +228,7 @@ fun DashboardScreeIptvSource(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(currentIptvSource.name)
-            if (isFocused) Icon(Icons.Default.SyncAlt, contentDescription = null)
+            if (isFocused) Icon(Filled.SyncAlt, contentDescription = null)
         }
     }
 }

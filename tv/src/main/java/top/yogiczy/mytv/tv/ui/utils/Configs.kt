@@ -251,9 +251,6 @@ object Configs {
         /** WebView 加载超时 */
         WEBVIEW_LOAD_TIMEOUT,
 
-        /** 播放器 HLS 允许无块准备 */
-        VIDEO_PLAYER_HLS_ALLOW_CHUNKLESS_PREPARATION,
-
         /** 播放器 缓存加载时间 */
         VIDEO_PLAYER_BUFFER_TIME,
 
@@ -275,9 +272,9 @@ object Configs {
         /** 播放器 匹配内容的帧率 */
         VIDEO_PLAYER_FIT_FRAME_RATE,
 
-        /** 播放器 支持 TS 高级特性 */
-        VIDEO_PLAYER_SUPPORT_TS_HIGH_PROFILE,
-        
+        /** 播放器 更好的加载检测 */
+        VIDEO_PLAYER_APPLY_BETTER_DETECTION,
+
         /** 播放器 支持在链接中提取 Header 信息 */
         VIDEO_PLAYER_EXTRACT_HEADER_FROM_LINK,
         
@@ -750,11 +747,6 @@ object Configs {
         )
         set(value) = SP.putInt(KEY.VIDEO_PLAYER_RTSP_TRANSPORT.name, value.value)
 
-    /** 播放器 HLS 允许无块准备 */
-    var videoPlayerHlsAllowChunklessPreparation: Boolean
-        get() = SP.getBoolean(KEY.VIDEO_PLAYER_HLS_ALLOW_CHUNKLESS_PREPARATION.name, false)
-        set(value) = SP.putBoolean(KEY.VIDEO_PLAYER_HLS_ALLOW_CHUNKLESS_PREPARATION.name, value)
-
     /** 播放器 自定义ua */
     var videoPlayerUserAgent: String
         get() = SP.getString(KEY.VIDEO_PLAYER_USER_AGENT.name, "").ifBlank {
@@ -817,9 +809,9 @@ object Configs {
         set(value) = SP.putBoolean(KEY.VIDEO_PLAYER_FIT_FRAME_RATE.name, value)
 
     /** 播放器 支持 TS 高级特性 */
-    var videoPlayerSupportTSHighProfile: Boolean
-        get() = SP.getBoolean(KEY.VIDEO_PLAYER_SUPPORT_TS_HIGH_PROFILE.name, false)
-        set(value) = SP.putBoolean(KEY.VIDEO_PLAYER_SUPPORT_TS_HIGH_PROFILE.name, value)
+    var videoPlayerApplyBetterDetection: Boolean
+        get() = SP.getBoolean(KEY.VIDEO_PLAYER_APPLY_BETTER_DETECTION.name, false)
+        set(value) = SP.putBoolean(KEY.VIDEO_PLAYER_APPLY_BETTER_DETECTION.name, value)
 
     /** 播放器 支持在链接中提取 Header 信息 */
     var videoPlayerExtractHeaderFromLink: Boolean
@@ -1099,7 +1091,6 @@ object Configs {
             videoPlayerHeaders = videoPlayerHeaders,
             videoPlayerLoadTimeout = videoPlayerLoadTimeout,
             webViewLoadTimeout = webViewLoadTimeout,
-            videoPlayerHlsAllowChunklessPreparation = videoPlayerHlsAllowChunklessPreparation,
             videoPlayerBufferTime = videoPlayerBufferTime,
             videoPlayerDisplayMode = videoPlayerDisplayMode,
             videoPlayerForceSoftDecode = videoPlayerForceSoftDecode,
@@ -1107,7 +1098,7 @@ object Configs {
             videoPlayerSeekToMode = videoPlayerSeekToMode,
             videoPlayerSkipMultipleFramesOnSameVSync = videoPlayerSkipMultipleFramesOnSameVSync,
             videoPlayerFitFrameRate = videoPlayerFitFrameRate,
-            videoPlayerSupportTSHighProfile = videoPlayerSupportTSHighProfile,
+            videoPlayerApplyBetterDetection = videoPlayerApplyBetterDetection,
             videoPlayerExtractHeaderFromLink = videoPlayerExtractHeaderFromLink,
             videoPlayerVolumeNormalization = videoPlayerVolumeNormalization,
             themeAppCurrent = themeAppCurrent,
@@ -1203,7 +1194,6 @@ object Configs {
         configs.videoPlayerHeaders?.let { videoPlayerHeaders = it }
         configs.videoPlayerLoadTimeout?.let { videoPlayerLoadTimeout = it }
         configs.webViewLoadTimeout?.let { webViewLoadTimeout = it }
-        configs.videoPlayerHlsAllowChunklessPreparation?.let { videoPlayerHlsAllowChunklessPreparation = it }
         configs.videoPlayerBufferTime?.let { videoPlayerBufferTime = it }
         configs.videoPlayerDisplayMode?.let { videoPlayerDisplayMode = it }
         configs.videoPlayerForceSoftDecode?.let { videoPlayerForceSoftDecode = it }
@@ -1211,7 +1201,7 @@ object Configs {
         configs.videoPlayerSeekToMode?.let { videoPlayerSeekToMode = it }
         configs.videoPlayerSkipMultipleFramesOnSameVSync?.let { videoPlayerSkipMultipleFramesOnSameVSync = it }
         configs.videoPlayerFitFrameRate?.let { videoPlayerFitFrameRate = it }
-        configs.videoPlayerSupportTSHighProfile?.let { videoPlayerSupportTSHighProfile = it }
+        configs.videoPlayerApplyBetterDetection?.let { videoPlayerApplyBetterDetection = it }
         configs.videoPlayerExtractHeaderFromLink?.let { videoPlayerExtractHeaderFromLink = it }
         configs.videoPlayerVolumeNormalization?.let { videoPlayerVolumeNormalization = it }
         configs.themeAppCurrent?.let { themeAppCurrent = it }
@@ -1305,7 +1295,6 @@ object Configs {
         val videoPlayerHeaders: String? = null,
         val videoPlayerLoadTimeout: Long? = null,
         val webViewLoadTimeout: Long? = null,
-        val videoPlayerHlsAllowChunklessPreparation: Boolean? = null,
         val videoPlayerBufferTime: Long? = null,
         val videoPlayerDisplayMode: VideoPlayerDisplayMode? = null,
         val videoPlayerForceSoftDecode: Boolean? = null,
@@ -1313,7 +1302,7 @@ object Configs {
         val videoPlayerSeekToMode: VideoPlayerSeekToMode? = null,
         val videoPlayerSkipMultipleFramesOnSameVSync: Boolean? = null,
         val videoPlayerFitFrameRate: Boolean? = null,
-        val videoPlayerSupportTSHighProfile: Boolean? = null,
+        val videoPlayerApplyBetterDetection: Boolean? = null,
         val videoPlayerExtractHeaderFromLink: Boolean? = null,
         val videoPlayerVolumeNormalization : Boolean? = null,
         val themeAppCurrent: AppThemeDef? = null,

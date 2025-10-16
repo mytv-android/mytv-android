@@ -9,9 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -28,6 +25,7 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.res.stringResource
+import top.yogiczy.mytv.core.designsystem.Icon.Filled
 @Composable
 fun CrashHandlerScreen(
     modifier: Modifier = Modifier,
@@ -58,7 +56,7 @@ fun CrashHandlerScreen(
                 val crashLogCopiedMsg = stringResource(R.string.ui_crash_handler_crash_log_copied)
                 AppScaffoldHeaderBtn(
                     title = stringResource(R.string.ui_crash_handler_copy_log),
-                    imageVector = Icons.Default.ContentCopy,
+                    imageVector = Filled.ContentCopy,
                     onSelect = {
                         // 复制崩溃日志到剪贴板
                         val clipboardManager = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
@@ -75,7 +73,7 @@ fun CrashHandlerScreen(
                 AppScaffoldHeaderBtn(
                     modifier = Modifier.focusOnLaunched(),
                     title = stringResource(R.string.ui_crash_handler_restart),
-                    imageVector = Icons.Default.RestartAlt,
+                    imageVector = Filled.RestartAlt,
                     onSelect = onRestart,
                 )
             }

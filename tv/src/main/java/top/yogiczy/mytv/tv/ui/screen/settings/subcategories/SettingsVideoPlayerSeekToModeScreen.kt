@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -22,6 +20,7 @@ import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerSeekToMode
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
+import top.yogiczy.mytv.core.designsystem.Icon.Filled
 
 @Composable
 fun SettingsVideoPlayerSeekToModeScreen(
@@ -55,7 +54,7 @@ fun SettingsVideoPlayerSeekToModeScreen(
                     headlineContent = { Text(mode.label) },
                     trailingContent = {
                         if (currentSeekToMode == mode) {
-                            Icon(Icons.Default.CheckCircle, contentDescription = null)
+                            Icon(Filled.CheckCircle, contentDescription = null)
                         }
                     },
                 )

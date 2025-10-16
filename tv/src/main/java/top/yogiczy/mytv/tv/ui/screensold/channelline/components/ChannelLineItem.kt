@@ -33,6 +33,7 @@ import top.yogiczy.mytv.tv.ui.utils.focusOnLaunchedSaveable
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.ifElse
 import top.yogiczy.mytv.tv.ui.utils.getHybridWebViewUrlTagName
+import top.yogiczy.mytv.core.designsystem.Icon.Outlined
 import java.io.IOException
 import kotlin.system.measureTimeMillis
 import top.yogiczy.mytv.tv.R
@@ -66,7 +67,7 @@ fun ChannelLineItem(
                 if (line.playbackType != null || ChannelUtil.urlSupportPlayback(line.url))
                     Tag(stringResource(R.string.ui_channel_info_replay))
                 if (line.hybridType == ChannelLine.HybridType.JavaScript)
-                    Tag("JS")
+                    Tag(Outlined.JavaScript)
                 if (line.hybridType == ChannelLine.HybridType.WebView) {
                     Tag(stringResource(R.string.ui_hybrid_type))
                     Tag(getHybridWebViewUrlTagName(ChannelUtil.getHybridWebViewUrlProvider(line.url)))

@@ -21,9 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DoNotDisturb
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
@@ -58,6 +55,7 @@ import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.gridColumns
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
+import top.yogiczy.mytv.core.designsystem.Icon.Filled
 import androidx.compose.ui.res.stringResource
 import com.materialkolor.ktx.themeColors
 import java.net.URL
@@ -90,7 +88,7 @@ fun SettingsThemeScreen(
         headerExtra = {
             AppScaffoldHeaderBtn(
                 title = stringResource(R.string.ui_theme_reset_to_default),
-                imageVector = Icons.Default.DoNotDisturb,
+                imageVector = Filled.ResetSettings,
                 onSelect = { settingsViewModel.themeAppCurrent = null },
             )
         },
@@ -281,7 +279,7 @@ private fun AppThemeMode(
                         headlineContent = { Text(mode.label) },
                         trailingContent = {
                             if (currentAppThemeMode == mode.value) {
-                                Icon(Icons.Default.CheckCircle, contentDescription = null)
+                                Icon(Filled.CheckCircle, contentDescription = null)
                             }
                         },
                     )
@@ -326,7 +324,7 @@ private fun AppThemeColorProvider(
                         headlineContent = { Text(colorProvider.label) },
                         trailingContent = {
                             if (currentAppThemeColorProvider == colorProvider.value) {
-                                Icon(Icons.Default.CheckCircle, contentDescription = null)
+                                Icon(Filled.CheckCircle, contentDescription = null)
                             }
                         },
                     )

@@ -1,7 +1,5 @@
 package top.yogiczy.mytv.tv.ui.screen.settings.categories
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester

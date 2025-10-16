@@ -4,9 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CloudDownload
-import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,6 +31,7 @@ import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsCategoryScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsListItem
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
+import top.yogiczy.mytv.core.designsystem.Icon.Outlined
 import java.text.SimpleDateFormat
 import java.util.Locale
 import top.yogiczy.mytv.tv.R
@@ -72,7 +70,7 @@ fun SettingsCloudSyncScreen(
                 if (settingsViewModel.cloudSyncProvider.supportPull) {
                     AppScaffoldHeaderBtn(
                         title = stringResource(R.string.cloud_sync_pull),
-                        imageVector = Icons.Outlined.CloudDownload,
+                        imageVector = Outlined.CloudDownload,
                         loading = syncData == null,
                         onSelect = { coroutineScope.launch { pullSyncData() } },
                     )
@@ -82,7 +80,7 @@ fun SettingsCloudSyncScreen(
                     var pushLoading by remember { mutableStateOf(false) }
                     AppScaffoldHeaderBtn(
                         title = stringResource(R.string.cloud_sync_push),
-                        imageVector = Icons.Outlined.CloudUpload,
+                        imageVector = Outlined.CloudUpload,
                         loading = pushLoading,
                         onSelect = {
                             coroutineScope.launch {
