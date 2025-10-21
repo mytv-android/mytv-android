@@ -808,9 +808,9 @@ object Configs {
         get() = SP.getBoolean(KEY.VIDEO_PLAYER_FIT_FRAME_RATE.name, false)
         set(value) = SP.putBoolean(KEY.VIDEO_PLAYER_FIT_FRAME_RATE.name, value)
 
-    /** 播放器 支持 TS 高级特性 */
+    /** 播放器 应用更好的检测 */
     var videoPlayerApplyBetterDetection: Boolean
-        get() = SP.getBoolean(KEY.VIDEO_PLAYER_APPLY_BETTER_DETECTION.name, false)
+        get() = SP.getBoolean(KEY.VIDEO_PLAYER_APPLY_BETTER_DETECTION.name, true)
         set(value) = SP.putBoolean(KEY.VIDEO_PLAYER_APPLY_BETTER_DETECTION.name, value)
 
     /** 播放器 支持在链接中提取 Header 信息 */

@@ -158,6 +158,7 @@ fun WebViewScreen_X5(
                                 MyWebViewInterface(
                                     onVideoResolutionChanged = onVideoResolutionChanged,
                                     onUpdatePlaceholderVisible = onUpdatePlaceholderVisible,
+                                    onLog = { message, level -> onLog(logger, message, level) },
                                 ), "Android"
                             )
                         }

@@ -61,6 +61,24 @@ data class EpgList(
             return EpgList(channelList.map(Epg.Companion::example))
         }
 
+        fun merge(vararg epgLists: EpgList): EpgList {
+            val mergedList = mutableListOf<Epg>()
+            val epgMap = mutableMapOf<String, Epg>()
+            for (epgList in epgLists) {
+                for (epg in epgList) {
+                    val existingEpg = epgMap[epg.id]
+                    if (existingEpg == null) {
+                        epgMap[epg.id] = epg
+                    } else {
+                        val mergedProgrammes = EpgProgrammeList(existingEpg.programmeList + epg.programmeList)
+                        epgMap[epg.id] = existingEpg.copy(programmeList = mergedProgrammes)
+                    }
+                }
+            }
+            mergedList.addAll(epgMap.values)
+            return EpgList(mergedList)
+        }
+
         private val semaphore = Semaphore(5)
         suspend fun <T> action(action: () -> T): T {
             return semaphore.withPermit {

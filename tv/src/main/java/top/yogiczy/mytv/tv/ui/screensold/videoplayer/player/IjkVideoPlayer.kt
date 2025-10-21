@@ -45,32 +45,32 @@ class IjkVideoPlayer(
 
     private fun setOption(userAgent: String = "okhttp") {
         player.apply {
-            setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "dns_cache_clear", 1)
-            setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "dns_cache_timeout", 0)
-            setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "http-detect-range-support", 0)
+            // setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "dns_cache_clear", 1)
+            // setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "dns_cache_timeout", 0)
+            // setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "http-detect-range-support", 0)
             setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "reconnect", 1)
             setOption(
                 IjkMediaPlayer.OPT_CATEGORY_FORMAT,
                 "timeout",
-                Configs.videoPlayerLoadTimeout * 1000L
+                (Configs.videoPlayerLoadTimeout * 1000L).toLong()
             )
+            var fflags = ""
             if (Configs.videoPlayerApplyBetterDetection) {
                 setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "enable-accurate-seek", 1)
                 setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "seek2any", 1)
-                setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "fflags", "nobuffer")
-                setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "analyzemaxduration", 1000L * 10) //10ms
-                setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "analyzeduration", 1000L * 5) //5ms
-                setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "probesize", 1024L * 10)
-                setOption(IjkMediaPlayer.OPT_CATEGORY_CODEC, "skip_loop_filter",0) //设置是否开启环路过滤: 0开启，画面质量高，解码开销大，48关闭，画面质量差点，解码开销小
+                fflags = "+discardcorrupt+genpts+nobuffer"
+                setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "analyzeduration", 5000000L) //5s
+                setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "probesize", 10000000L) //10MB
+                // setOption(IjkMediaPlayer.OPT_CATEGORY_CODEC, "skip_loop_filter",0) //设置是否开启环路过滤: 0开启，画面质量高，解码开销大，48关闭，画面质量差点，解码开销小
             }else{
-                setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "fflags", "fastseek")
+                fflags = "+fastseek+nobuffer"
                 setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "seek2any", 0)
                 setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "enable-accurate-seek", 0)
-                setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "analyzemaxduration", 500L)
-                setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "analyzeduration", 100L)
-                setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "probesize", 1024L * 1)
-                setOption(IjkMediaPlayer.OPT_CATEGORY_CODEC, "skip_loop_filter",48) //设置是否开启环路过滤: 0开启，画面质量高，解码开销大，48关闭，画面质量差点，解码开销小
+                setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "analyzeduration", 100L * 100) //100ms
+                setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "probesize", 102400L) //100KB
+                // setOption(IjkMediaPlayer.OPT_CATEGORY_CODEC, "skip_loop_filter",48) //设置是否开启环路过滤: 0开启，画面质量高，解码开销大，48关闭，画面质量差点，解码开销小
             }
+            setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "fflags", fflags)
             setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "allowed_extensions", "ALL")
             if (Configs.videoPlayerForceSoftDecode)
                 setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "mediacodec", 0)
@@ -99,11 +99,7 @@ class IjkVideoPlayer(
             setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "user_agent", userAgent)
             //  关闭播放器缓冲，这个必须关闭，否则会出现播放一段时间后，一直卡住，控制台打印 FFP_MSG_BUFFERING_START
             setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "packet-buffering", 0)
-
             setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "subtitle", 1)
-            
-            //https://www.cnblogs.com/Fitz/p/18537127
-            // setOption(IjkMediaPlayer.OPT_CATEGORY_CODEC, "skip_frame", 0) //不跳帧，解码所有帧
         }
     }
 

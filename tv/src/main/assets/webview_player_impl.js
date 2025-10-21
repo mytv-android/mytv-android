@@ -1,4 +1,11 @@
-const ___startTime = Date.now();
+let ___startTime = Date.now();
+let webviewPlayer = null;
+let __enableIntervalId = null;
+
+const LOG_DEBUG = 0;
+const LOG_INFO = 1;
+const LOG_WARN = 2;
+const LOG_ERROR = 3;
 
 function getVideoParentShadowRoots() {
     const allElements = document.querySelectorAll('*');
@@ -7,6 +14,13 @@ function getVideoParentShadowRoots() {
         if (shadowRoot) return shadowRoot.querySelector('video');
     }
     return null;
+}
+
+function reInit() {
+    ___startTime = Date.now();
+    webviewPlayer = null;
+    __enableIntervalId = null;
+    __initializetMain();
 }
 
 function removeVideoPlayerControl() {
@@ -44,23 +58,35 @@ function removeAllDivElements() {
     })
 }
 
-function addVideoPlayerMask(video) {
+function addVideoPlayerMask() {
+    if (!webviewPlayer) return;
     clearInterval(my_pollingIntervalId);
-    document.body.appendChild(video);
+    document.body.appendChild(webviewPlayer);
     removeAllDivElements();
-    video.style = 'width: 100%; height: 100%;object-fit: contain;'
-    video.autoplay = true
-    document.body.style = 'width: 100vw; height: 100vh; margin: 0; min-width: 0; background: #000; padding: 0!important;'
+    webviewPlayer.style.cssText = 'width: 100%; height: 100%; object-fit: contain;';
+    document.body.style.cssText = 'width: 100vw; height: 100vh; margin: 0; min-width: 0; background: #000; padding: 0!important;';
     Android.changeVideoResolution(1920, 1080);
+    if (__enableIntervalId) clearInterval(__enableIntervalId);
+    __enableIntervalId = setInterval(() => enableVideo(), 100); // 2秒后再看一下
 }
 
-function enableVideo(video) {
-    if (video.muted || video.volume != 1 || video.autoplay === false) {
-        video.muted = false;
-        video.autoplay = true;
-        video.volume = 1;
+function enableVideo() {
+    if (!webviewPlayer) return;
+    if (webviewPlayer.muted || webviewPlayer.volume !== 1 || webviewPlayer.autoplay === false || webviewPlayer.paused) {
+        try {
+            if ("muted" in webviewPlayer) webviewPlayer.muted = false;
+            if ("autoplay" in webviewPlayer) webviewPlayer.autoplay = true;
+            if ("volume" in webviewPlayer) webviewPlayer.volume = 1;
+            webviewPlayer.play();
+            if (webviewPlayer.videoWidth * webviewPlayer.videoHeight !== 0) addVideoPlayerMask();
+        } catch (error) {
+            Android.log(`Error pausing video: ${error}`, LOG_ERROR);
+        }
     }else{
-        clearInterval(enableVideo);
+        if (__enableIntervalId) {
+            clearInterval(__enableIntervalId);
+            __enableIntervalId = null;
+        }
     }
 }
 
@@ -76,26 +102,25 @@ function cleanAllStyle() {
 }
 
 function __initializetMain() {
-    let video = document.querySelector('video');
-    video = video ? video : getVideoParentShadowRoots();
+    webviewPlayer = document.querySelector('video');
+    webviewPlayer = webviewPlayer ? webviewPlayer : getVideoParentShadowRoots();
     if (Date.now() - ___startTime > webview_player_timeout) {
         clearInterval(my_pollingIntervalId);
         try {
-            video.pause();
+            webviewPlayer.pause();
         } catch (error) {
-            console.error('Error pausing video:', error);
+            Android.log(`Error pausing video: ${error}`, LOG_ERROR);
         }
         Android.updatePlaceholderVisible(true,'加载失败');
         return;
     }
-    if (video && video.src) {
-        console.info(video.src);
-        if (video.paused) video.play();
-        video.volume = 1;
-        video.muted = false;
-        if (video.videoWidth * video.videoHeight !== 0) addVideoPlayerMask(video);
-        setInterval(enableVideo, 100, video); //2秒后再看一下
+    if (webviewPlayer && webviewPlayer.src) {
+        Android.log(`WebView src: ${webviewPlayer.src}`, LOG_INFO);
+        webviewPlayer.muted = false;
+        webviewPlayer.autoplay = true;
+        webviewPlayer.volume = 1;
+        webviewPlayer.play();
+        if (webviewPlayer.videoWidth * webviewPlayer.videoHeight !== 0) addVideoPlayerMask();
     }
- }
-// cleanAllStyle();
+}
 const my_pollingIntervalId = setInterval(__initializetMain, 100);

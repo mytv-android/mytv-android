@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -43,10 +44,14 @@ import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 import top.yogiczy.mytv.tv.ui.utils.backHandler
 import androidx.compose.ui.graphics.Shadow
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.materials.HazeMaterials
 
 @Composable
 fun QuickOpScreen(
     modifier: Modifier = Modifier,
+    hazeStateProvider: () -> HazeState = { HazeState() },
     currentChannelProvider: () -> Channel = { Channel() },
     currentChannelLineIdxProvider: () -> Int = { 0 },
     currentChannelNumberProvider: () -> String = { "" },
@@ -79,6 +84,7 @@ fun QuickOpScreen(
     ) {
         QuickOpScreenTop(
             modifier = Modifier.align(Alignment.TopEnd),
+            hazeStateProvider = hazeStateProvider,
             channelNumberProvider = {
                 currentChannelNumberProvider().padStart(2, '0')
             },
@@ -111,17 +117,21 @@ fun QuickOpScreen(
 @Composable
 private fun QuickOpScreenTop(
     modifier: Modifier = Modifier,
+    hazeStateProvider: () -> HazeState = { HazeState() },
     channelNumberProvider: () -> String = { "" },
 ) {
     val childPadding = rememberChildPadding()
-
+    val hazeState = hazeStateProvider()
+    val hazeStyle = HazeMaterials.thin(MaterialTheme.colorScheme.tertiary)
     Box(
         modifier = modifier
             .padding(top = childPadding.top, end = childPadding.end)
-            .background(
-                color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f),
-                shape = MaterialTheme.shapes.medium
-            )
+            // .background(
+            //     color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f),
+            //     shape = MaterialTheme.shapes.medium
+            // )
+            .clip(MaterialTheme.shapes.medium)
+            .hazeEffect(state = hazeState, style = hazeStyle)
             .padding(3.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

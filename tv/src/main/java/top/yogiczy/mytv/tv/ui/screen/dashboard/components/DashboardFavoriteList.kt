@@ -130,9 +130,19 @@ fun DashboardFavoriteList(
                 modifier = Modifier
                     .focusRequester(focusRequesterList.getOrElse(i) { FocusRequester.Default })
                     .handleKeyEvents(onLeft = {
-                        focusRequesterList.getOrElse(if(i - 1 < 0) channelFavoriteList.count() - 1 else i - 1) { null }?.requestFocus()
+                        val nextItem = if(i - 1 < 0) channelFavoriteList.count() - 1 else i - 1
+                        animationScope.launch {
+                            state.animateScrollToItem(nextItem)
+                        }
+                        focusRequesterList.getOrElse(nextItem) { null }?.requestFocus()
+                        currentItem = nextItem
                     }, onRight = {
-                        focusRequesterList.getOrElse(if(i + 1 >= channelFavoriteList.count()) 0 else i + 1) { null }?.requestFocus()
+                        val nextItem = if(i + 1 >= channelFavoriteList.count()) 0 else i + 1
+                        animationScope.launch {
+                            state.animateScrollToItem(nextItem)
+                        }
+                        focusRequesterList.getOrElse(nextItem) { null }?.requestFocus()
+                        currentItem = nextItem
                     }),
                 channelProvider = { channel },
                 onChannelFocused = {

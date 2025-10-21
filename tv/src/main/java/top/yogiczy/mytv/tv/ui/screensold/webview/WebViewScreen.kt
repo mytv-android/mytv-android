@@ -46,6 +46,7 @@ fun WebViewScreen(
     urlProvider: () -> Pair<String, String> = { Pair("", "") },
     onVideoResolutionChanged: (width: Int, height: Int) -> Unit = { _, _ -> },
 ) {
+    WebView.setWebContentsDebuggingEnabled(true)
     val (url, httpUserAgent) = urlProvider()
     var placeholderVisible by remember { mutableStateOf(true) }
     var placeholderMessage by remember { mutableStateOf("正在加载...") }
@@ -74,6 +75,7 @@ fun WebViewScreen(
     val urlHost = getURLHost(actualUrl)
     val blacklist = readBlacklist(getContext(), urlHost)
     val backgroundArgb = MaterialTheme.colorScheme.background.toArgb()
+
     Box(modifier = modifier.fillMaxSize()) {
         AndroidView(
             modifier = Modifier
@@ -110,7 +112,6 @@ fun WebViewScreen(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT,
                     )
-
                     settings.javaScriptEnabled = true
                     settings.useWideViewPort = true
                     settings.loadWithOverviewMode = true
@@ -139,6 +140,7 @@ fun WebViewScreen(
                         MyWebViewInterface(
                             onVideoResolutionChanged = onVideoResolutionChanged,
                             onUpdatePlaceholderVisible = onUpdatePlaceholderVisible,
+                            onLog = { message, level -> onLog(logger, message, level) },
                         ), "Android"
                     )
                 }
@@ -149,6 +151,16 @@ fun WebViewScreen(
         Visibility({ placeholderVisible }) {
             WebViewPlaceholder(message = placeholderMessage)
         }
+    }
+}
+
+fun onLog(logger: Logger, message: String, level: Int) {
+    when (level) {
+        0 -> logger.d("WebViewLog: $message")
+        1 -> logger.i("WebViewLog: $message")
+        2 -> logger.w("WebViewLog: $message")
+        3 -> logger.e("WebViewLog: $message")
+        else -> logger.i("WebViewLog: $message")
     }
 }
 
@@ -218,6 +230,7 @@ class MyWebView(context: Context) : WebView(context) {
 class MyWebViewInterface(
     private val onVideoResolutionChanged: (width: Int, height: Int) -> Unit = { _, _ -> },
     private val onUpdatePlaceholderVisible: (visible: Boolean, message: String) -> Unit,
+    private val onLog: (message: String, level: Int) -> Unit = { _, _ -> },
 ) {
     @JavascriptInterface
     fun changeVideoResolution(width: Int, height: Int) {
@@ -228,6 +241,11 @@ class MyWebViewInterface(
     @JavascriptInterface
     fun updatePlaceholderVisible(visible: Boolean, message: String) {
         onUpdatePlaceholderVisible(visible, message)
+    }
+
+    @JavascriptInterface
+    fun log(message: String, level: Int) {
+        onLog(message, level)
     }
 }
 

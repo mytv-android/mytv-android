@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.tooling.preview.Preview
@@ -84,6 +85,7 @@ fun ChannelScreen(
                         .toString()
                         .padStart(2, '0')
                 },
+                hazeStateProvider = hazeStateProvider,
             )
 
             ChannelScreenBottom(
@@ -111,10 +113,12 @@ fun ChannelScreen(
 @Composable
 fun ChannelScreenTopRight(
     modifier: Modifier = Modifier,
+    hazeStateProvider: () -> HazeState = { HazeState() },
     channelNumberProvider: () -> String = { "" },
 ) {
     val childPadding = rememberChildPadding()
-
+    val hazeState = hazeStateProvider()
+    val hazeStyle = HazeMaterials.thin(MaterialTheme.colorScheme.tertiary)
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -122,10 +126,12 @@ fun ChannelScreenTopRight(
     ) {
         Row(
             modifier = Modifier.align(Alignment.TopEnd)
-                .background(
-                    color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f),
-                    shape = MaterialTheme.shapes.medium
-                )
+                // .background(
+                //     color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f),
+                //     shape = MaterialTheme.shapes.medium
+                // )
+                .clip(MaterialTheme.shapes.medium)
+                .hazeEffect(state = hazeState, style = hazeStyle)
                 .padding(3.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

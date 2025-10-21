@@ -9,6 +9,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -24,10 +25,14 @@ import top.yogiczy.mytv.tv.ui.screensold.channel.components.ChannelNumber
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VideoPlayer
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.materials.HazeMaterials
 
 @Composable
 fun ChannelTempScreen(
     modifier: Modifier = Modifier,
+    hazeStateProvider: () -> HazeState = { HazeState() },
     channelProvider: () -> Channel = { Channel() },
     channelLineIdxProvider: () -> Int = { 0 },
     recentEpgProgrammeProvider: () -> EpgProgrammeRecent? = { null },
@@ -43,14 +48,19 @@ fun ChannelTempScreen(
             color = MaterialTheme.colorScheme.primaryContainer, offset = offset, blurRadius = 3f
         )
     )
+    val hazeState = hazeStateProvider()
+    val hazeStyle = HazeMaterials.thin(MaterialTheme.colorScheme.tertiary)
+
     Box(modifier = modifier.fillMaxSize()) {
         ChannelNumber(
             modifier = Modifier
                 .padding(top = childPadding.top, end = childPadding.end)
-                .background(
-                    color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f),
-                    shape = MaterialTheme.shapes.medium
-                )
+                // .background(
+                //     color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f),
+                //     shape = MaterialTheme.shapes.medium
+                // )
+                .clip(MaterialTheme.shapes.medium)
+                .hazeEffect(state = hazeState, style = hazeStyle)
                 .align(Alignment.TopEnd),
             channelNumberProvider = { channelProvider().no },
         )

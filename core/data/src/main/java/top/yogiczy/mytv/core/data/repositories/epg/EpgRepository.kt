@@ -95,6 +95,7 @@ private class EpgXmlRepository(private val source: EpgSource) :
                         val fetcher = EpgFetcher.instances.first {
                             it.isSupport(request.url.toString(), detectedContentType)
                         }
+                        log.i("使用节目单获取器：${fetcher::class.java.simpleName}")
                         fetcher.fetch(response.body!!)
                     }
                 }

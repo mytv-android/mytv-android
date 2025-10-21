@@ -302,10 +302,10 @@ fun MainContent(
                     && !mainContentState.isChannelLineScreenVisible
                     && channelNumberSelectState.channelNumber.isEmpty()
         }) {
-            DatetimeScreen(showModeProvider = { settingsViewModel.uiTimeShowMode })
+            DatetimeScreen(hazeStateProvider = { hazeState }, showModeProvider = { settingsViewModel.uiTimeShowMode })
         }
 
-        ChannelNumberSelectScreen(channelNumberProvider = { channelNumberSelectState.channelNumber })
+        ChannelNumberSelectScreen(hazeStateProvider = { hazeState },channelNumberProvider = { channelNumberSelectState.channelNumber })
 
         Visibility({
             mainContentState.isTempChannelScreenVisible
@@ -318,6 +318,7 @@ fun MainContent(
                     && channelNumberSelectState.channelNumber.isEmpty()
         }) {
             ChannelTempScreen(
+                hazeStateProvider = { hazeState },
                 channelProvider = { mainContentState.currentChannel },
                 channelLineIdxProvider = { mainContentState.currentChannelLineIdx },
                 recentEpgProgrammeProvider = {
@@ -581,6 +582,7 @@ fun MainContent(
             onDismissRequest = { mainContentState.isQuickOpScreenVisible = false },
         ) {
             QuickOpScreen(
+                hazeStateProvider = { hazeState },
                 currentChannelProvider = { mainContentState.currentChannel },
                 currentChannelLineIdxProvider = { mainContentState.currentChannelLineIdx },
                 currentChannelNumberProvider = {

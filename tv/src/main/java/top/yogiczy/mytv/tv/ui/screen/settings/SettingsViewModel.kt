@@ -659,7 +659,7 @@ class SettingsViewModel : ViewModel() {
             afterSetWhenCloudSyncAutoPull()
         }
 
-    private var _videoPlayerApplyBetterDetection by mutableStateOf(false)
+    private var _videoPlayerApplyBetterDetection by mutableStateOf(true)
     var videoPlayerApplyBetterDetection: Boolean
         get() = _videoPlayerApplyBetterDetection
         set(value) {

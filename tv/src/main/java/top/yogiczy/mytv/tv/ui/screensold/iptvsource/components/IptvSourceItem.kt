@@ -1,5 +1,6 @@
 package top.yogiczy.mytv.tv.ui.screensold.iptvsource.components
 
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -103,7 +104,7 @@ fun IptvSourceItem(
             }
         },
         supportingContent = { 
-            Text(line.url, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(line.url, maxLines = 1, modifier = Modifier.basicMarquee())
             if (iptvSourceDetail is IptvSourceDetail.Ready) {
                 Text(
                     stringResource(

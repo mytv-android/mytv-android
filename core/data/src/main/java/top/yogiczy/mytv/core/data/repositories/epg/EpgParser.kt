@@ -1,6 +1,7 @@
 package top.yogiczy.mytv.core.data.repositories.epg
 
 import android.util.Xml
+import androidx.appcompat.app.AppCompatDelegate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.xmlpull.v1.XmlPullParser
@@ -16,9 +17,13 @@ import java.util.Locale
 import kotlin.time.measureTimedValue
 
 object EpgParser : Loggable("EpgParser") {
-    private fun parseTime(time: String): Long {
-        if (time.length < 14) return 0
-        return SimpleDateFormat("yyyyMMddHHmmss Z", Locale.getDefault()).parse(time)?.time ?: 0
+    private fun parseTime(time: String?): Long {
+        val s = time?.trim() ?: return 0
+        if (s.length < 14) return 0
+        // 若缺少时区信息（仅14位时间戳），可按本地或 UTC 兜底，这里保持原格式要求，仅在异常时返回 0
+        return runCatching {
+            SimpleDateFormat("yyyyMMddHHmmss Z", Locale.getDefault()).parse(s)?.time ?: 0
+        }.getOrElse { 0 }
     }
 
     private data class ChannelItem(
@@ -50,68 +55,83 @@ object EpgParser : Loggable("EpgParser") {
             val channelList = mutableListOf<ChannelItem>()
             val programmeList = mutableListOf<ProgrammeItem>()
 
+            val currentLang = AppCompatDelegate.getApplicationLocales().get(0)
+
             var eventType = parser.eventType
             while (eventType != XmlPullParser.END_DOCUMENT) {
-                bytesRead = totalBytes - stream.available().toLong()
-                val progress = (bytesRead.toDouble() / totalBytes * 100).toInt()
-                if (progress / 10 > lastLoggedProgress / 10) {
-                    lastLoggedProgress = progress
-                    log.v("节目单xml解析进度：$progress%")
+                bytesRead = runCatching { totalBytes - stream.available().toLong() }.getOrDefault(0L)
+                if (totalBytes > 0) {
+                    val progress = (bytesRead.toDouble() / totalBytes * 100).toInt().coerceIn(0, 100)
+                    if (progress / 10 > lastLoggedProgress / 10) {
+                        lastLoggedProgress = progress
+                        log.v("节目单xml解析进度：$progress%")
+                    }
                 }
 
                 when (eventType) {
                     XmlPullParser.START_TAG -> {
                         when (parser.name) {
                             "channel" -> {
-                                lastChannel = ChannelItem(parser.getAttributeValue(null, "id"))
+                                parser.getAttributeValue(null, "id")?.let { id ->
+                                    lastChannel = ChannelItem(id)
+                                }
                             }
 
                             "display-name" -> {
-                                lastChannel?.let {
+                                lastChannel?.let { ch ->
                                     runCatching {
                                         val displayName = parser.nextText()
                                         val displayStandardName = ChannelAlias.standardChannelName(displayName)
-                                        lastChannel.displayNames.add(displayName)
+                                        ch.displayNames.add(displayName)
                                         if (displayStandardName != displayName) {
-                                            lastChannel.displayNames.add(displayStandardName)
+                                            ch.displayNames.add(displayStandardName)
                                         }
                                     }
                                 }
                             }
 
                             "icon" -> {
-                                lastChannel?.let {
-                                    lastChannel.icon = parser.getAttributeValue(null, "src")
+                                lastChannel?.let { ch ->
+                                    ch.icon = parser.getAttributeValue(null, "src")
                                 }
                             }
 
                             "programme" -> {
                                 runCatching {
                                     val channel = parser.getAttributeValue(null, "channel")
-                                    if (channelList.any { it.id == channel }) {
+                                    if (channel != null && channelList.any { it.id == channel }) {
                                         val start = parser.getAttributeValue(null, "start")
                                         val stop = parser.getAttributeValue(null, "stop")
                                         lastProgramme = ProgrammeItem(
-                                            channel,
-                                            parseTime(start),
-                                            parseTime(stop),
-                                            channel,
-                                            null
+                                            channel = channel,
+                                            start = parseTime(start),
+                                            end = parseTime(stop),
+                                            title = "",
+                                            description = null
                                         )
                                     }
                                 }
                             }
                             "title" -> {
+                                val lang = parser.getAttributeValue(null, "zh")
                                 val title = parser.nextText()
                                 lastProgramme?.let {
-                                    lastProgramme = it.copy(title = title)
+                                    val preferred = !lang.isNullOrEmpty() && Locale.forLanguageTag(lang) == currentLang
+                                    if (it.title.isEmpty() || preferred) {
+                                        lastProgramme = it.copy(title = title)
+                                    }
                                 }
+                                
                             }
                             "desc" -> {
+                                val lang = parser.getAttributeValue(null, "zh")
                                 val desc = parser.nextText()
-                                if(desc.isNotEmpty() && desc.isNotBlank()) {
+                                if (desc.isNotEmpty() && desc.isNotBlank()) {
                                     lastProgramme?.let {
-                                        lastProgramme = it.copy(description = desc)
+                                        val preferred = !lang.isNullOrEmpty() && Locale.forLanguageTag(lang) == currentLang
+                                        if (it.description.isNullOrEmpty() || preferred) {
+                                            lastProgramme = it.copy(description = desc)
+                                        }
                                     }
                                 }
                             }

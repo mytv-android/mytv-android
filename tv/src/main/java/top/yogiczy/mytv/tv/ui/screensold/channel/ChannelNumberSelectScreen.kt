@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import kotlinx.coroutines.FlowPreview
@@ -22,13 +23,19 @@ import kotlinx.coroutines.flow.debounce
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screensold.channel.components.ChannelNumber
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.materials.HazeMaterials
 
 @Composable
 fun ChannelNumberSelectScreen(
     modifier: Modifier = Modifier,
+    hazeStateProvider: () -> HazeState = { HazeState() },
     channelNumberProvider: () -> String = { "" },
 ) {
     val childPadding = rememberChildPadding()
+    val hazeState = hazeStateProvider()
+    val hazeStyle = HazeMaterials.thin(MaterialTheme.colorScheme.tertiary)
 
     Box(
         modifier = modifier
@@ -37,10 +44,12 @@ fun ChannelNumberSelectScreen(
     ) {
         ChannelNumber(
             modifier = Modifier.align(Alignment.TopEnd)
-                .background(
-                    color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f),
-                    shape = MaterialTheme.shapes.medium
-                ),
+                // .background(
+                //     color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f),
+                //     shape = MaterialTheme.shapes.medium
+                // ),
+                .clip(MaterialTheme.shapes.medium)
+                .hazeEffect(state = hazeState, style = hazeStyle),
             channelNumberProvider = channelNumberProvider,
         )
     }

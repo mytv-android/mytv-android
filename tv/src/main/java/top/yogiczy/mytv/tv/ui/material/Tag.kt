@@ -67,37 +67,27 @@ fun Tag(
     size: TagSize = TagSize.Default,
     colors: TagColors = TagDefaults.colors(),
 ) {
-    // Box(
-    //     modifier = modifier
-    //         .ifElse(
-    //             size == TagSize.Default,
-    //             Modifier.height(20.dp),
-    //             Modifier.height(24.dp),
-    //         )
-    //         .ifElse(
-    //             outline,
-    //             Modifier.border(1.dp, colors.containerColor, MaterialTheme.shapes.medium),
-    //             Modifier.background(colors.containerColor, MaterialTheme.shapes.medium),
-    //         )
-    //         .padding(horizontal = 8.dp, vertical = 2.dp),
-    // ) {
-    Image(
+    Box(
         modifier = modifier
-        .ifElse(
-            size == TagSize.Default,
-            Modifier.height(20.dp),
-            Modifier.height(24.dp),
+            .ifElse(
+                size == TagSize.Default,
+                Modifier.height(20.dp),
+                Modifier.height(24.dp),
+            )
+            .ifElse(
+                outline,
+                Modifier.border(1.dp, colors.containerColor, MaterialTheme.shapes.medium),
+                Modifier.background(colors.containerColor, MaterialTheme.shapes.medium),
+            )
+            .padding(horizontal = 4.dp, vertical = 1.dp),
+    ) {
+        Image(
+            modifier = Modifier,
+            imageVector = imageVector,
+            contentDescription = null,
+            colorFilter = ColorFilter.tint(colors.contentColor),
         )
-        .ifElse(
-            outline,
-            Modifier.border(1.dp, colors.containerColor, MaterialTheme.shapes.medium),
-            Modifier,//.background(colors.containerColor, MaterialTheme.shapes.medium),
-        ),
-        imageVector = imageVector,
-        contentDescription = null,
-        colorFilter = ColorFilter.tint(colors.contentColor),
-    )
-    // }
+    }
 }
 
 @Composable

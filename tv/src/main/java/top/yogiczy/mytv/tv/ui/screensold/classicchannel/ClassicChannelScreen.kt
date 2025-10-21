@@ -361,7 +361,7 @@ fun ClassicChannelScreen(
         }
     }
 
-    ChannelScreenTopRight(channelNumberProvider = { currentChannelProvider().no })
+    ChannelScreenTopRight(hazeStateProvider = hazeStateProvider,channelNumberProvider = { currentChannelProvider().no })
 
     val showChannelInfoFeature = settings.uiClassicShowChannelInfo
     val epgSourceFollowIptv = settings.epgSourceFollowIptv

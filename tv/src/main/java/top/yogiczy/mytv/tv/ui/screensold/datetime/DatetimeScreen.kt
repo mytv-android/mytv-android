@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -25,16 +26,22 @@ import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import java.text.SimpleDateFormat
 import java.util.Locale
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.materials.HazeMaterials
 
 @Composable
 fun DatetimeScreen(
     modifier: Modifier = Modifier,
+    hazeStateProvider: () -> HazeState = { HazeState() },
     showModeProvider: () -> Configs.UiTimeShowMode = { Configs.UiTimeShowMode.HIDDEN },
 ) {
     val childPadding = rememberChildPadding()
 
     var timeText by remember { mutableStateOf("") }
     var visible by remember { mutableStateOf(false) }
+    val hazeState = hazeStateProvider()
+    val hazeStyle = HazeMaterials.thin(MaterialTheme.colorScheme.tertiary)
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -72,10 +79,12 @@ fun DatetimeScreen(
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .background(
-                        color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f),
-                        shape = MaterialTheme.shapes.medium
-                    )
+                    // .background(
+                    //     color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f),
+                    //     shape = MaterialTheme.shapes.medium
+                    // )
+                    .clip(MaterialTheme.shapes.medium)
+                    .hazeEffect(state = hazeState, style = hazeStyle)
             ) {
                 
                 Text(
