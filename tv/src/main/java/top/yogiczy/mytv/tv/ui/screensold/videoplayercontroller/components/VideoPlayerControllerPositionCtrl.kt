@@ -65,14 +65,13 @@ private fun VideoPlayerControllerPositionProgress(
     val duration = durationProvider()
     val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
     val focusManager = LocalFocusManager.current
-    val isAbsolute = duration.first > 0L && duration.second > 0L
     val isSeeking = seekToPositionProvider() != null
     
     // 使用锚点来固定时间范围显示，避免拖动时时间跳跃
     var timeRangeAnchor by remember { mutableStateOf<Pair<Long, Long>?>(null) }
     
     // 当开始seek时，固定时间范围
-    if (isAbsolute && isSeeking && timeRangeAnchor == null) {
+    if (isSeeking && timeRangeAnchor == null) {
         timeRangeAnchor = duration.first to duration.second
     }
     
@@ -84,14 +83,7 @@ private fun VideoPlayerControllerPositionProgress(
     val startTimeMs = timeRangeAnchor?.first ?: duration.first
     val endTimeMs = timeRangeAnchor?.second ?: duration.second
     
-    // 修复时间显示逻辑：在拖动时始终显示当前seek位置，其他情况显示实际播放位置
-    val displayCurrentTimeMs = if (isSeeking) {
-        currentPosition  // 拖动时显示拖动位置
-    } else {
-        currentPosition  // 正常播放时显示实际播放位置（上层已正确计算）
-    }
-    
-    val displayEndTimeMs = endTimeMs
+    val displayEndTimeMs = max(currentPosition, endTimeMs)
 
     Row(
         modifier = modifier
@@ -115,7 +107,7 @@ private fun VideoPlayerControllerPositionProgress(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {        
-        val sliderLast = max(1L, max(currentPosition, endTimeMs) - startTimeMs)
+        val sliderLast = max(1L, displayEndTimeMs - startTimeMs)
         val sliderCurrent = max(1L, currentPosition - startTimeMs)
 
         Slider(
@@ -129,7 +121,7 @@ private fun VideoPlayerControllerPositionProgress(
         )
 
         Text(
-            text = "${timeFormat.format(displayCurrentTimeMs)} / ${timeFormat.format(displayEndTimeMs)}",
+            text = "${timeFormat.format(currentPosition)} / ${timeFormat.format(displayEndTimeMs)}",
         )
     }
 }

@@ -100,6 +100,7 @@ class Media3VideoPlayer(
                         MediaCodecSelector.PREFER_SOFTWARE
                     else MediaCodecSelector.DEFAULT
                 )
+                .experimentalSetEnableMediaCodecBufferDecodeOnlyFlag(Configs.videoPlayerApplyBetterDetection != true)
 
         val trackSelector = DefaultTrackSelector(context).apply {
             parameters = buildUponParameters()

@@ -10,4 +10,10 @@ import kotlinx.serialization.Serializable
 @Immutable
 data class EpgProgrammeList(
     val value: List<EpgProgramme> = emptyList(),
-) : List<EpgProgramme> by value
+) : List<EpgProgramme> by value {
+    companion object {
+        operator fun invoke(programmes: List<EpgProgramme>): EpgProgrammeList {
+            return EpgProgrammeList(programmes.sortedBy { it.startAt })
+        }
+    }
+}

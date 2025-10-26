@@ -59,16 +59,18 @@ fun Surface(
     val animatedShadowElevation by focusTransition.animateDp(transitionSpec = { tween(200) }, label = "shadow") {
         if (it) focusedShadowElevation else shadowElevation
     }
+    val shape = if (isFocused) focusedShape else shape
+    val border = if (isFocused) focusedBorder else border
     M3Surface(
         modifier = modifier.focusable(interactionSource = interactionSource),
         enabled = enabled,
         onClick = onClick,
-        shape = if (isFocused) focusedShape else shape,
+        shape = shape,
         color = animatedColor,
         contentColor = animatedContentColor,
         tonalElevation = tonalElevation,
         shadowElevation = animatedShadowElevation,
-        border = if (isFocused) focusedBorder else border,
+        border = border,
         interactionSource = interactionSource,
     ){
         Box(content = content)
@@ -94,14 +96,26 @@ fun Surface(
 ){
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused = if(isFocusable) interactionSource.collectIsFocusedAsState().value else false
+    val focusTransition: Transition<Boolean> = updateTransition(targetState = isFocused, label = "SurfaceFocusTransition")
+    val animatedColor by focusTransition.animateColor(transitionSpec = { tween(200) }, label = "bgColor") {
+        if (it) focusedColor else color
+    }
+    val animatedContentColor by focusTransition.animateColor(transitionSpec = { tween(200) }, label = "fgColor") {
+        if (it) focusedContentColor else contentColor
+    }
+    val animatedShadowElevation by focusTransition.animateDp(transitionSpec = { tween(200) }, label = "shadow") {
+        if (it) focusedShadowElevation else shadowElevation
+    }
+    val shape = if (isFocused) focusedShape else shape
+    val border = if (isFocused) focusedBorder else border
     M3Surface(
         modifier = modifier.ifElse(isFocusable, Modifier.focusable(interactionSource = interactionSource)),
-        shape = if (isFocused) focusedShape else shape,
-        color = if (isFocused) focusedColor else color,
-        contentColor = if (isFocused) focusedContentColor else contentColor,
+        shape = shape,
+        color = animatedColor,
+        contentColor = animatedContentColor,
         tonalElevation = tonalElevation,
-        shadowElevation = if (isFocused) focusedShadowElevation else shadowElevation,
-        border = if (isFocused) focusedBorder else border,
+        shadowElevation = animatedShadowElevation,
+        border = border,
     ){
         Box(content = content)
     }

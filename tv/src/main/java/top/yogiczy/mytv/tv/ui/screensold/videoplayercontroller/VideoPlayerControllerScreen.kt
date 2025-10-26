@@ -86,12 +86,6 @@ fun VideoPlayerControllerScreen(
 
     Drawer(
         modifier = modifier.backHandler { onClose() },
-            // .handleKeyEvents(
-            //     onUp = { seekForward(1000L * 10) },
-            //     onLongUp = { seekForward(1000L * 60) },
-            //     onDown = { seekNext(1000L * 10) },
-            //     onLongDown = { seekNext(1000L * 60) }
-            // ),
         onDismissRequest = onClose,
         position = DrawerPosition.Bottom,
     ) {

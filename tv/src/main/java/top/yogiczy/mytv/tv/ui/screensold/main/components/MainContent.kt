@@ -71,6 +71,7 @@ import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.X5CorePreLoadService
 import top.yogiczy.mytv.tv.R
+import java.util.TimeZone
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 @Composable
@@ -257,36 +258,16 @@ fun MainContent(
         Visibility({ settingsViewModel.uiShowEpgProgrammePermanentProgress }) {
             EpgProgrammeProgressScreen(
                 currentEpgProgrammeProvider = {
-                    // 使用用户点击的原始节目信息来显示进度条范围
-                    mainContentState.originalPlaybackEpgProgramme
-                        ?: mainContentState.currentEpgProgramme
+                    mainContentState.currentPlaybackEpgProgramme ?: mainContentState.currentEpgProgramme
                 },
                 videoPlayerCurrentPositionProvider = {
                     val playback = mainContentState.currentPlaybackEpgProgramme
-                    val original = mainContentState.originalPlaybackEpgProgramme
-                    if (playback != null && original != null) {
-                        // 回放模式：根据实际播放进度计算时间位置
-                        if (original.isVirtual) {
-                            // 虚拟节目单回看：使用播放进度计算实际时间位置
-                            val jumpOffset = playback.startAt - original.startAt
-                            original.startAt + jumpOffset + videoPlayerState.currentPosition
-                        } else {
-                            // 真实节目单回看：使用播放进度计算时间位置
-                            val jumpOffset = playback.startAt - original.startAt
-                            original.startAt + jumpOffset + videoPlayerState.currentPosition
-                        }
-                    } else if (original != null) {
-                        // 非回放模式（直播模式）
-                        if (original.isVirtual) {
-                            // 虚拟节目单但未回放：进度条满格在最右边（以当前时间为准）
-                            System.currentTimeMillis()
-                        } else {
-                            // 真实节目单：使用开始时间计算
-                            original.startAt + videoPlayerState.currentPosition
-                        }
-                    } else {
-                        // 最后备用：使用当前节目信息或当前时间
-                        val programme = epgListProvider().recentProgramme(mainContentState.currentChannel)?.now
+                    if(playback != null){
+                        var startAt = mainContentState.currentPositionOnSeekToReloadMode
+                        if(startAt < 0L) startAt = playback.startAt
+                        startAt + videoPlayerState.currentPosition
+                    }else{
+                        val programme = mainContentState.currentEpgProgramme
                         (programme?.startAt ?: System.currentTimeMillis()) + videoPlayerState.currentPosition
                     }
                 },
@@ -344,7 +325,7 @@ fun MainContent(
                     it.channel == mainContentState.currentChannel.name
                 })
             },
-            supportPlaybackProvider = { mainContentState.supportPlayback() },
+            supportPlaybackProvider = { mainContentState.supportPlayback },
             currentPlaybackEpgProgrammeProvider = { mainContentState.currentPlaybackEpgProgramme },
             onEpgProgrammePlayback = {
                 mainContentState.isEpgScreenVisible = false
@@ -415,100 +396,88 @@ fun MainContent(
             onDismissRequest = { mainContentState.isVideoPlayerControllerScreenVisible = false },
         ) {
             val epgSourceFollowIptv = settingsViewModel.epgSourceFollowIptv
-
+            val hour0 = 0L - TimeZone.getDefault().getRawOffset().toLong() // 用于调整时区偏移，避免进度条显示异常
             VideoPlayerControllerScreen(
                 isVideoPlayerPlayingProvider = { videoPlayerState.isPlaying },
                 isVideoPlayerBufferingProvider = { videoPlayerState.isBuffering },
                 videoPlayerCurrentPositionProvider = {
                     val playback = mainContentState.currentPlaybackEpgProgramme
-                    val original = mainContentState.originalPlaybackEpgProgramme
-                    if (playback != null && original != null) {
-                        // 回放模式：根据实际播放进度计算时间位置
-                        if (original.isVirtual) {
-                            // 虚拟节目单回看：使用播放进度计算实际时间位置
-                            val jumpOffset = playback.startAt - original.startAt
-                            original.startAt + jumpOffset + videoPlayerState.currentPosition
-                        } else {
-                            // 真实节目单回看：使用播放进度计算时间位置
-                            val jumpOffset = playback.startAt - original.startAt
-                            original.startAt + jumpOffset + videoPlayerState.currentPosition
-                        }
-                    } else if (original != null) {
-                        // 非回放模式（直播模式）
-                        if (original.isVirtual) {
-                            // 虚拟节目单但未回放：进度条满格在最右边（以当前时间为准）
+                    val mode = settingsViewModel.videoPlayerSeekToMode
+                    if (mode == top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerSeekToMode.RELOAD_URL 
+                        && mainContentState.supportPlayback) {
+                        if(playback != null){
+                            var startAt = mainContentState.currentPositionOnSeekToReloadMode
+                            if(startAt < 0L) startAt = playback.startAt
+                            startAt + videoPlayerState.currentPosition
+                        }else{
                             System.currentTimeMillis()
-                        } else {
-                            // 真实节目单：使用开始时间计算
-                            original.startAt + videoPlayerState.currentPosition
                         }
-                    } else {
-                        // 最后备用：使用当前节目信息或当前时间
-                        val programme = epgListProvider().recentProgramme(mainContentState.currentChannel, epgSourceFollowIptv)?.now
-                        (programme?.startAt ?: System.currentTimeMillis()) + videoPlayerState.currentPosition
+                    }else{
+                        videoPlayerState.currentPosition + hour0
                     }
                 },
                 videoPlayerDurationProvider = {
-                    val nowAbs = System.currentTimeMillis()
-                    val original = mainContentState.originalPlaybackEpgProgramme
-                    if (original != null) {
-                        // 使用用户点击的原始节目信息作为进度条范围
-                        if (original.isVirtual) {
-                            // 虚拟节目单：使用以“当前时间”为结束点的动态48小时时间范围
-                            val dynamicStart = nowAbs - Constants.LIVE_SEEKTO_MAX_REWIND_TIME
-                            dynamicStart to nowAbs
+                    val mode = settingsViewModel.videoPlayerSeekToMode
+                    if (mode == top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerSeekToMode.RELOAD_URL 
+                        && mainContentState.supportPlayback) {
+                        val nowAbs = System.currentTimeMillis()
+                        val playback = mainContentState.currentPlaybackEpgProgramme
+                        if (playback != null) {
+                            // 使用用户点击的原始节目信息作为进度条范围
+                            if (playback.isVirtual) {
+                                // 虚拟节目单：使用以“当前时间”为结束点的动态48小时时间范围
+                                val dynamicStart = nowAbs - Constants.LIVE_SEEKTO_MAX_REWIND_TIME
+                                dynamicStart to nowAbs
+                            } else {
+                                // 真实节目单：使用固定的时间范围
+                                playback.startAt to playback.endAt
+                            }
                         } else {
-                            // 真实节目单：使用固定的时间范围
-                            original.startAt to original.endAt
+                            val programme = epgListProvider().recentProgramme(mainContentState.currentChannel, epgSourceFollowIptv)?.now
+                            val start = programme?.startAt ?: (nowAbs - videoPlayerState.duration)
+                            val end = programme?.endAt ?: nowAbs
+                            start to end
                         }
                     } else {
-                        val programme = epgListProvider().recentProgramme(mainContentState.currentChannel, epgSourceFollowIptv)?.now
-                        val start = programme?.startAt ?: (nowAbs - videoPlayerState.duration)
-                        val end = programme?.endAt ?: nowAbs
-                        start to end
+                        hour0 to videoPlayerState.duration + hour0
                     }
                 },
                 onVideoPlayerPlay = { videoPlayerState.play() },
                 onVideoPlayerPause = { videoPlayerState.pause() },
                 onVideoPlayerSeekTo = { deltaMs ->
                     val mode = settingsViewModel.videoPlayerSeekToMode
-                    if (mode == top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerSeekToMode.RELOAD_URL) {
+                    if (mode == top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerSeekToMode.RELOAD_URL && mainContentState.supportPlayback) {
                         val playback = mainContentState.currentPlaybackEpgProgramme
-                        val original = mainContentState.originalPlaybackEpgProgramme
-                        if (playback != null && original != null) {
+                        if (playback != null) {
                             // 使用用户点击的原始节目信息作为时间范围
-                            val targetStart = if (original.isVirtual) {
-                                // 虚拟直播回看：以当前时间为结束点的动态48小时窗口
-                                val nowDynamic = System.currentTimeMillis()
-                                val dynamicStart = nowDynamic - Constants.LIVE_SEEKTO_MAX_REWIND_TIME
-                                (dynamicStart + deltaMs).coerceIn(dynamicStart, nowDynamic)
-                            } else {
-                                (original.startAt + deltaMs).coerceIn(original.startAt, original.endAt)
-                            }
-                            val updatedEnd = if (original.isVirtual) System.currentTimeMillis() else original.endAt
-                            val updatedPlayback = playback.copy(startAt = targetStart, endAt = updatedEnd)
+                            val updatedEnd = if (playback.isVirtual) System.currentTimeMillis() else playback.endAt
+                            val currentPos = (playback.startAt + deltaMs).coerceIn(playback.startAt, updatedEnd)
+                            val updatedPlayback = playback.copy(startAt = currentPos, endAt = updatedEnd)
                             mainContentState.changeCurrentChannel(
                                 mainContentState.currentChannel,
                                 mainContentState.currentChannelLineIdx,
                                 updatedPlayback,
+                                isReplacePlaybackEpgProgramme = false,
                             )
                         } else {
                             val nowAbs = System.currentTimeMillis()
                             val programme = epgListProvider().recentProgramme(mainContentState.currentChannel)?.now
-                            val isVirtual = mainContentState.originalPlaybackEpgProgramme?.isVirtual == true
+                            val isVirtual = mainContentState.currentPlaybackEpgProgramme?.isVirtual == true
                             val startAt = if (isVirtual) nowAbs - Constants.LIVE_SEEKTO_MAX_REWIND_TIME else (programme?.startAt
                                 ?: (nowAbs - videoPlayerState.duration))
                             val endAt = if (isVirtual) nowAbs else (programme?.endAt ?: nowAbs)
-                            val newStart = (startAt + deltaMs).coerceIn(startAt, endAt)
+                            val currentPos = (startAt + deltaMs).coerceIn(startAt, endAt)
                             val pseudoPlayback = EpgProgramme(
-                                startAt = newStart,
+                                startAt = currentPos,
                                 endAt = endAt,
                                 title = "",
+                                isVirtual = isVirtual,
                             )
                             mainContentState.changeCurrentChannel(
                                 mainContentState.currentChannel,
                                 mainContentState.currentChannelLineIdx,
                                 pseudoPlayback,
+                                isReplacePlaybackEpgProgramme = false,
                             )
                         }
                     } else {
@@ -695,7 +664,7 @@ fun MainContent(
                 EpgProgrammeReserveList(settingsViewModel.epgChannelReserveList)
             },
             showEpgProgrammeProgressProvider = { settingsViewModel.uiShowEpgProgrammeProgress },
-            supportPlaybackProvider = { mainContentState.supportPlayback(it, null) },
+            supportPlaybackProvider = { mainContentState.isSupportPlayback(it, null) },
             currentPlaybackEpgProgrammeProvider = { mainContentState.currentPlaybackEpgProgramme },
             onEpgProgrammePlayback = { channel, programme ->
                 mainContentState.isChannelScreenVisible = false

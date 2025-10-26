@@ -43,8 +43,12 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.activity.compose)
-    implementation(libs.androidx.media3.ui)
-
+    val mediaSettingsFile = file("../../media/core_settings.gradle")
+    if (mediaSettingsFile.exists()) {
+        implementation(project(":media3-lib-ui"))
+    } else {
+        implementation(libs.androidx.media3.ui)
+    }
 
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization)

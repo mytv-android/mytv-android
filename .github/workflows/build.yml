@@ -63,6 +63,13 @@ jobs:
       shell: bash      
       run  : echo "short_sha=`git rev-parse --short HEAD`" >> $GITHUB_ENV
 
+    - name : gradle clear
+      env:
+        SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+        VERSION_CODE: ${{ github.run_number }}
+      run  : ./gradlew clean
+
     - name: Build with Gradle (Release)
       if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/beta'
       env:

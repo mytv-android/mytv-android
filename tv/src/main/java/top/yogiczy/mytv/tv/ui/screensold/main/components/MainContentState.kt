@@ -73,11 +73,14 @@ class MainContentState(
     private var _currentPlaybackEpgProgramme by mutableStateOf<EpgProgramme?>(null)
     val currentPlaybackEpgProgramme get() = _currentPlaybackEpgProgramme
 
-    // 保存用户点击的原始节目信息，用于进度条计算
-    private var _originalPlaybackEpgProgramme by mutableStateOf<EpgProgramme?>(null)
-    val originalPlaybackEpgProgramme get() = _originalPlaybackEpgProgramme
+    // 在VideoPlayerSeekToMode.RELOAD_URL模式下，播放器SeekTo会覆盖playbackEPG的startAt时间，在这种情况下，播放器中获取的seekto偏差需要加上这里的值
+    private var _currentPositionOnSeekToReloadMode by mutableStateOf(-1L)
+    val currentPositionOnSeekToReloadMode get() = _currentPositionOnSeekToReloadMode
 
     private var _tempChannelScreenHideJob: Job? = null
+
+    private var _supportPlayback by mutableStateOf(false)
+    val supportPlayback get() = _supportPlayback
 
     private var _isTempChannelScreenVisible by mutableStateOf(false)
     var isTempChannelScreenVisible
@@ -106,19 +109,18 @@ class MainContentState(
      * 使用VirtualEpgProgrammeManager管理虚拟节目单
      */
     private fun handleVideoPlayerControllerVisibility(visible: Boolean) {
-        if (visible && _originalPlaybackEpgProgramme == null && supportPlayback()) {
+        if (visible && Configs.videoPlayerSeekToMode == VideoPlayerSeekToMode.RELOAD_URL && _supportPlayback && _currentPlaybackEpgProgramme == null) {
             // 当打开播放控制器且为直播模式时，创建虚拟48小时节目单
             val virtualProgramme = VirtualEpgProgrammeManager.createVirtualProgramme(_currentChannel, currentEpgProgramme = _currentEpgProgramme)
-            _originalPlaybackEpgProgramme = virtualProgramme
             _currentPlaybackEpgProgramme = virtualProgramme
             log.d("直播模式：使用VirtualEpgProgrammeManager创建虚拟节目单 (频道: ${_currentChannel.name})")
         } else if (!visible) {
             // 关闭控制器时，检查是否需要清理虚拟节目单
             if (VirtualEpgProgrammeManager.shouldClearVirtualProgramme(
-                    _originalPlaybackEpgProgramme,
-                    _currentPlaybackEpgProgramme == null
+                    _currentPlaybackEpgProgramme,
+                    true
                 )) {
-                _originalPlaybackEpgProgramme = null
+                _currentPlaybackEpgProgramme = null
                 log.d("直播模式：清除虚拟48小时节目单")
             }
         }
@@ -198,17 +200,6 @@ class MainContentState(
         videoPlayerState.onReady {
             settingsViewModel.iptvChannelLinePlayableUrlList += currentChannelLine.url
             settingsViewModel.iptvChannelLinePlayableHostList += currentChannelLine.url.urlHost()
-
-            // 如果是seekTo回放模式且有回放节目，执行seekTo跳转
-            if (settingsViewModel.videoPlayerSeekToMode == VideoPlayerSeekToMode.SEEK_TO &&
-                _currentPlaybackEpgProgramme != null) {
-                val currentTime = System.currentTimeMillis()
-                val seekPosition = currentTime - _currentPlaybackEpgProgramme!!.startAt
-                if (seekPosition > 0) {
-                    videoPlayerState.seekTo(seekPosition)
-                    log.d("seekTo回放模式: 跳转到位置 ${seekPosition}ms")
-                }
-            }
         }
 
         videoPlayerState.onError {
@@ -383,6 +374,7 @@ class MainContentState(
         channel: Channel,
         lineIdx: Int? = null,
         playbackEpgProgramme: EpgProgramme? = null,
+        isReplacePlaybackEpgProgramme: Boolean = true,
     ) {
         settingsViewModel.iptvChannelLastPlay = channel
         val realLineIdx = getLineIdx(channel.lineList, lineIdx)
@@ -401,106 +393,73 @@ class MainContentState(
 
         _currentChannel = channel
         _currentChannelLineIdx = realLineIdx
-        
-        // 处理原始节目信息的保存（使用VirtualEpgProgrammeManager优化虚拟节目单管理）
-        if (playbackEpgProgramme != null) {
-            // 如果是切换到不同频道、原始节目为空，或原始为虚拟直播节目，则保存新的原始节目
-            if (
-                channel != oldChannel ||
-                _originalPlaybackEpgProgramme == null ||
-                VirtualEpgProgrammeManager.isVirtualProgramme(_originalPlaybackEpgProgramme)
-            ) {
-                _originalPlaybackEpgProgramme = playbackEpgProgramme
-            }
-            // 否则保持原有的原始节目信息不变（用于快进快退场景）
-        } else {
-            // 切换回直播时，清空原始节目信息
-            // 切换频道时，也要清空原始节目信息（包括虚拟节目单）
-            if (channel != oldChannel) {
-                if (VirtualEpgProgrammeManager.isVirtualProgramme(_originalPlaybackEpgProgramme)) {
-                    log.d("切换频道：清理虚拟节目单")
-                }
-                _originalPlaybackEpgProgramme = null
-                log.d("切换频道：清空原始节目信息")
-            } else {
-                // 同一频道切换回直播，清空原始节目信息
-                if (VirtualEpgProgrammeManager.isVirtualProgramme(_originalPlaybackEpgProgramme)) {
-                    log.d("回到直播：清理虚拟节目单")
-                }
-                _originalPlaybackEpgProgramme = null
-                log.d("回到直播：清空原始节目信息")
-            }
+        _supportPlayback = isSupportPlayback()
+        if(isReplacePlaybackEpgProgramme){
+            _currentPlaybackEpgProgramme = playbackEpgProgramme
+            _currentPositionOnSeekToReloadMode = -1
+        }else{
+            _currentPositionOnSeekToReloadMode = playbackEpgProgramme?.startAt ?: -1
         }
         
-        _currentPlaybackEpgProgramme = playbackEpgProgramme
+        
         currentChannelLine.playbackUrl = null
         var url = currentChannelLine.url
 
         // 根据回放方式设置处理回放
-        if (_currentPlaybackEpgProgramme != null) {
-            when (settingsViewModel.videoPlayerSeekToMode) {
-                VideoPlayerSeekToMode.RELOAD_URL -> {
-                    // 重载URL跳转方式（原有逻辑）
-                    if(currentChannelLine.playbackType != null){
-                        var playbackFormat = currentChannelLine.playbackFormat ?: ""
-                        val timeFormat = SimpleDateFormat("yyyyMMddHHmmss", Locale.getDefault())
-                        val timeFormatUTC = SimpleDateFormat("yyyyMMddHHmmss", Locale.getDefault())
-                        timeFormatUTC.timeZone = java.util.TimeZone.getTimeZone("UTC")
-                        val tfY = SimpleDateFormat("yyyy", Locale.getDefault())
-                        val tfM = SimpleDateFormat("MM", Locale.getDefault())
-                        val tfD = SimpleDateFormat("dd", Locale.getDefault())
-                        val tfH = SimpleDateFormat("HH", Locale.getDefault())
-                        val tfm = SimpleDateFormat("mm", Locale.getDefault())
-                        val tfS = SimpleDateFormat("ss", Locale.getDefault())
-                        val nowTime = System.currentTimeMillis()
-                        playbackFormat.apply{
-                                _currentPlaybackEpgProgramme?.let { epgProgramme ->
-                                    replace("{utc}", timeFormatUTC.format(epgProgramme.startAt))
-                                    replace("\${start}", timeFormat.format(epgProgramme.startAt))
-                                    replace("{lutc}", timeFormatUTC.format(nowTime))
-                                    replace("\${now}", tfY.format(nowTime))
-                                    replace("\${timestamp}", timeFormat.format(nowTime))
-                                    replace("{utcend}", timeFormatUTC.format(epgProgramme.endAt))
-                                    replace("\${end}", timeFormat.format(epgProgramme.endAt))
-                                    replace("{Y}", tfY.format(epgProgramme.startAt))
-                                    replace("{m}", tfM.format(epgProgramme.startAt))
-                                    replace("{d}", tfD.format(epgProgramme.startAt))
-                                    replace("{H}", tfH.format(epgProgramme.startAt))
-                                    replace("{M}", tfm.format(epgProgramme.startAt))
-                                    replace("{S}", tfS.format(epgProgramme.startAt))
-                                }
+        if (playbackEpgProgramme != null) {
+            if(currentChannelLine.playbackType != null){
+                var playbackFormat = currentChannelLine.playbackFormat ?: ""
+                val timeFormat = SimpleDateFormat("yyyyMMddHHmmss", Locale.getDefault())
+                val timeFormatUTC = SimpleDateFormat("yyyyMMddHHmmss", Locale.getDefault())
+                timeFormatUTC.timeZone = java.util.TimeZone.getTimeZone("UTC")
+                val tfY = SimpleDateFormat("yyyy", Locale.getDefault())
+                val tfM = SimpleDateFormat("MM", Locale.getDefault())
+                val tfD = SimpleDateFormat("dd", Locale.getDefault())
+                val tfH = SimpleDateFormat("HH", Locale.getDefault())
+                val tfm = SimpleDateFormat("mm", Locale.getDefault())
+                val tfS = SimpleDateFormat("ss", Locale.getDefault())
+                val nowTime = System.currentTimeMillis()
+                playbackFormat.apply{
+                        playbackEpgProgramme?.let { epgProgramme ->
+                            replace("{utc}", timeFormatUTC.format(epgProgramme.startAt))
+                            replace("\${start}", timeFormat.format(epgProgramme.startAt))
+                            replace("{lutc}", timeFormatUTC.format(nowTime))
+                            replace("\${now}", tfY.format(nowTime))
+                            replace("\${timestamp}", timeFormat.format(nowTime))
+                            replace("{utcend}", timeFormatUTC.format(epgProgramme.endAt))
+                            replace("\${end}", timeFormat.format(epgProgramme.endAt))
+                            replace("{Y}", tfY.format(epgProgramme.startAt))
+                            replace("{m}", tfM.format(epgProgramme.startAt))
+                            replace("{d}", tfD.format(epgProgramme.startAt))
+                            replace("{H}", tfH.format(epgProgramme.startAt))
+                            replace("{M}", tfm.format(epgProgramme.startAt))
+                            replace("{S}", tfS.format(epgProgramme.startAt))
                         }
-                        playbackFormat = ChannelUtil.replacePlaybackFormat(playbackFormat, _currentPlaybackEpgProgramme!!.startAt, nowTime, _currentPlaybackEpgProgramme!!.endAt)?:""
-                        url = when (currentChannelLine.playbackType ?: 10) {
-                            0 -> playbackFormat
-                            1 -> "$url$playbackFormat"
-                            // 2 ->
-                            // 3 ->
-                            // 4 ->
-                            else -> url
-                        }
-                    }else{
-                        val timeFormat = SimpleDateFormat("yyyyMMddHHmmss", Locale.getDefault())
-                        val query = listOf(
-                            "playseek=",
-                            timeFormat.format(_currentPlaybackEpgProgramme!!.startAt),
-                            "-",
-                            timeFormat.format(_currentPlaybackEpgProgramme!!.endAt),
-                        ).joinToString("")
-                        url = if (URI(url).query.isNullOrBlank()) "$url?$query" else "$url&$query"
-                        if (Configs.iptvPLTVToTVOD){
-                            url = ChannelUtil.urlToCanPlayback(url)
-                        }
-                    }
-                    currentChannelLine.playbackUrl = url
-                    log.d("重载URL回放模式: $url")
                 }
-                VideoPlayerSeekToMode.SEEK_TO -> {
-                    // 播放器seekTo跳转方式
-                    // 不修改URL，保持原始直播流地址
-                    // 回放逻辑将在播放器准备完成后通过seekTo实现
+                playbackFormat = ChannelUtil.replacePlaybackFormat(playbackFormat, playbackEpgProgramme!!.startAt, nowTime, playbackEpgProgramme!!.endAt)?:""
+                url = when (currentChannelLine.playbackType ?: 10) {
+                    0 -> playbackFormat
+                    1 -> "$url$playbackFormat"
+                    // 2 ->
+                    // 3 ->
+                    // 4 ->
+                    else -> url
+                }
+            }else{
+                val timeFormat = SimpleDateFormat("yyyyMMddHHmmss", Locale.getDefault())
+                val query = listOf(
+                    "playseek=",
+                    timeFormat.format(_currentPlaybackEpgProgramme!!.startAt),
+                    "-",
+                    timeFormat.format(_currentPlaybackEpgProgramme!!.endAt),
+                ).joinToString("")
+                url = if (URI(url).query.isNullOrBlank()) "$url?$query" else "$url&$query"
+                if (Configs.iptvPLTVToTVOD){
+                    url = ChannelUtil.urlToCanPlayback(url)
                 }
             }
+            currentChannelLine.playbackUrl = url
+            log.d("重载URL回放模式: $url")
         }
         
         val line = currentChannelLine.copy(url = url)
@@ -517,12 +476,7 @@ class MainContentState(
             currentChannelLine.playbackUrl = null
             log.i("检测到普通视频URL: ${line.url}")
             log.i("hybridType: ${line.hybridType}, 使用视频播放器播放")
-            if(line.url.startsWith("rtsp://") && line.url.contains("smil") && (videoPlayerState.instance is Media3VideoPlayer)){
-                settingsViewModel.videoPlayerCore = Configs.VideoPlayerCore.IJK // Media3 1.6.0 不支持rtsp有效负载类型33
-            }else{
-                videoPlayerState.prepare(line)
-            }
-            
+            videoPlayerState.prepare(line)
         }
     }
 
@@ -557,7 +511,7 @@ class MainContentState(
         }
     }
 
-    fun supportPlayback(
+    fun isSupportPlayback(
         channel: Channel = _currentChannel,
         lineIdx: Int? = _currentChannelLineIdx,
     ): Boolean {
