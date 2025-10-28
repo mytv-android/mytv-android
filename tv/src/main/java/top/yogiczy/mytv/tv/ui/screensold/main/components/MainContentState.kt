@@ -407,42 +407,71 @@ class MainContentState(
 
         // 根据回放方式设置处理回放
         if (playbackEpgProgramme != null) {
-            if(currentChannelLine.playbackType != null){
+            val playbackType = currentChannelLine.playbackType
+            if (playbackType != null) {
                 var playbackFormat = currentChannelLine.playbackFormat ?: ""
-                val timeFormat = SimpleDateFormat("yyyyMMddHHmmss", Locale.getDefault())
-                val timeFormatUTC = SimpleDateFormat("yyyyMMddHHmmss", Locale.getDefault())
-                timeFormatUTC.timeZone = java.util.TimeZone.getTimeZone("UTC")
-                val tfY = SimpleDateFormat("yyyy", Locale.getDefault())
-                val tfM = SimpleDateFormat("MM", Locale.getDefault())
-                val tfD = SimpleDateFormat("dd", Locale.getDefault())
-                val tfH = SimpleDateFormat("HH", Locale.getDefault())
-                val tfm = SimpleDateFormat("mm", Locale.getDefault())
-                val tfS = SimpleDateFormat("ss", Locale.getDefault())
-                val nowTime = System.currentTimeMillis()
-                playbackFormat.apply{
-                        playbackEpgProgramme?.let { epgProgramme ->
-                            replace("{utc}", timeFormatUTC.format(epgProgramme.startAt))
-                            replace("\${start}", timeFormat.format(epgProgramme.startAt))
-                            replace("{lutc}", timeFormatUTC.format(nowTime))
-                            replace("\${now}", tfY.format(nowTime))
-                            replace("\${timestamp}", timeFormat.format(nowTime))
-                            replace("{utcend}", timeFormatUTC.format(epgProgramme.endAt))
-                            replace("\${end}", timeFormat.format(epgProgramme.endAt))
-                            replace("{Y}", tfY.format(epgProgramme.startAt))
-                            replace("{m}", tfM.format(epgProgramme.startAt))
-                            replace("{d}", tfD.format(epgProgramme.startAt))
-                            replace("{H}", tfH.format(epgProgramme.startAt))
-                            replace("{M}", tfm.format(epgProgramme.startAt))
-                            replace("{S}", tfS.format(epgProgramme.startAt))
+                if (playbackType <= 2) {
+                    if (playbackType == 2) {
+                        playbackFormat =  "?utc={utc}&lutc={lutc}"
+                    }
+                    if(playbackType > 0){
+                        if(URI(url).query.isNullOrBlank()){
+                            if(playbackFormat.startsWith("&")){
+                                playbackFormat = playbackFormat.replaceFirst("&","?")
+                            }
+                        }else{
+                            if(playbackFormat.startsWith("?")){
+                                playbackFormat = playbackFormat.replaceFirst("?","&")
+                            }
                         }
+                    }
+                    val nowTime = System.currentTimeMillis()
+                    playbackFormat = ChannelUtil.replacePlaybackFormat(playbackFormat, playbackEpgProgramme!!.startAt, nowTime, playbackEpgProgramme!!.endAt)?:""
+                }else if (playbackType == 3) {
+                    try{
+                        val flussonicRegex = Regex("^(http[s]?://[^/]+)/([^/]+)/([^/]*)(mpegts|\\.m3u8)(\\?.+=.+)?$", RegexOption.IGNORE_CASE)
+                        val matchResult = flussonicRegex.matchEntire(url) ?: throw IllegalArgumentException("Invalid Flussonic URL format: $url")
+                        val (host, channelId, listType, streamType, urlAppend) = matchResult.destructured
+                        val append = urlAppend
+                        val isCatchupTsStream = streamType.equals("mpegts", ignoreCase = true)
+                        playbackFormat = if (isCatchupTsStream) {
+                            "$host/$channelId/timeshift_abs-${'$'}{start}.ts$append"
+                        } else {
+                            val suffix = if (listType == "index") {
+                                "timeshift_rel-{offset:1}.m3u8"
+                            } else {
+                                "$listType-timeshift_rel-{offset:1}.m3u8"
+                            }
+                            "$host/$channelId/$suffix$append"
+                        }
+                    }catch (e: Exception){
+                        log.e("解析Flussonic回放格式失败，使用原始URL回放", e)
+                        playbackFormat = url
+                    }
+                }else if (playbackType == 4) {
+                    try{
+                        val xcRegex = Regex("^(http[s]?://[^/]+)/(?:live/)?([^/]+)/([^/]+)/([^/\\.]+)(\\.m3u[8]?)?$", RegexOption.IGNORE_CASE)
+                        val match = xcRegex.matchEntire(url) ?: throw IllegalArgumentException("Invalid Xtream Codes URL format: $url")
+                        val host = match.groupValues[1]
+                        val username = match.groupValues[2]
+                        val password = match.groupValues[3]
+                        val channelId = match.groupValues[4]
+                        var extension = match.groupValues[5]
+                        if (extension.isBlank()) {
+                            extension = ".ts"
+                        }
+                        playbackFormat = host + "/timeshift/" + username + "/" + password + "/{duration:60}/{Y}-{m}-{d}:{H}-{M}/" + channelId + extension
+                    }catch (e: Exception){
+                        log.e("解析Xtream Codes回放格式失败，使用原始URL回放", e)
+                        playbackFormat = url
+                    }
                 }
-                playbackFormat = ChannelUtil.replacePlaybackFormat(playbackFormat, playbackEpgProgramme!!.startAt, nowTime, playbackEpgProgramme!!.endAt)?:""
-                url = when (currentChannelLine.playbackType ?: 10) {
+                url = when (playbackType) {
                     0 -> playbackFormat
                     1 -> "$url$playbackFormat"
-                    // 2 ->
-                    // 3 ->
-                    // 4 ->
+                    2 -> "$url$playbackFormat"
+                    3 -> playbackFormat
+                    4 -> playbackFormat
                     else -> url
                 }
             }else{

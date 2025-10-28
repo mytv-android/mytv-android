@@ -88,7 +88,8 @@ fun ChannelsChannelItem(
     onChannelFavoriteToggle: () -> Unit = {},
     recentEpgProgrammeProvider: () -> EpgProgrammeRecent? = { null },
 ) {
-    var isFocused by remember { mutableStateOf(false) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
 
     val scale by animateFloatAsState(
         targetValue = if (isFocused) 1.05f else 1.0f,
@@ -100,7 +101,6 @@ fun ChannelsChannelItem(
 
     Surface(
         modifier = modifier
-            .onFocusChanged { isFocused = it.isFocused || it.hasFocus }
             .width(2.4f.gridColumns())
             .scale(scale)
             .handleKeyEvents(
@@ -133,6 +133,7 @@ fun ChannelsChannelItem(
         focusedContentColor = MaterialTheme.colorScheme.onPrimary,
         focusedBorder = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface),
         isFocusable = true,
+        interactionSource = interactionSource,
     ) {
         Column {
             ChannelsChannelItemLogoWithPreview(

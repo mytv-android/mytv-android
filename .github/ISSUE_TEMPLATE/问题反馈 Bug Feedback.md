@@ -5,7 +5,7 @@ title: 问题反馈 (Bug Feedback)
 types: bug
 
 ---
-请使用最新的测试版反馈bug，在反馈前先在issue中搜索，不要重复反馈。 (Please use the latest beta version to report bugs. Search the issues before reporting to avoid duplicates.)
+请使用最新的预览版反馈bug，在反馈前先在issue中搜索，不要重复反馈。 (Please use the latest beta version to report bugs. Search the issues before reporting to avoid duplicates.)
 
 ### 问题描述 (Problem Description)
 请提供一个清晰而简明的问题描述。 (Please provide a clear and concise description of the problem.)

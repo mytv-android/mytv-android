@@ -69,9 +69,10 @@ class M3uIptvParser : IptvParser {
                             "disabled" -> null
                             "default" -> 0
                             "append" -> 1
-                            // "shift" -> 2
-                            // "flussonic" -> 3
-                            // "xtream codes" -> 4
+                            "timeshift" -> 2
+                            "shift" -> 2
+                            "flussonic" -> 3
+                            "xtream codes" -> 4
                             else -> null
                         }
                         if (globalPlaybackType != null) {
@@ -98,32 +99,28 @@ class M3uIptvParser : IptvParser {
                         Regex("http-origin=\"(.+?)\"").find(line)?.groupValues?.get(1)?.trim()
                     val httpCookie =
                         Regex("http-cookie=\"(.+?)\"").find(line)?.groupValues?.get(1)?.trim()
-                    var playbackType: Int? = null
-                    var playbackFormat: String? = null
-                    if(globalPlaybackType != null){
-                        playbackType = globalPlaybackType
-                        playbackFormat = globalPlaybackFormat
-                    } else {
-                        val playbackTypeString =
-                            Regex("catchup=\"(.+?)\"").find(line)?.groupValues?.get(1)?.trim()
-                                ?.ifBlank { null } ?: null
-                        if (playbackTypeString != null) {
-                            logger.i("检测到回放类型: $playbackType")
-                            playbackType = when (playbackTypeString.lowercase()) {
-                                "disabled" -> null
-                                "default" -> 0
-                                "append" -> 1
-                                // "shift" -> 2
-                                // "flussonic" -> 3
-                                // "xtream codes" -> 4
-                                else -> null
-                            }
-                            if (playbackType != null) {
-                                playbackFormat = Regex("catchup-source=\"(.+?)\"").find(line)?.groupValues?.get(1)?.trim()
-                                ?.ifBlank { null } ?: null
-                            }
-                        } 
-                    }
+                    var playbackType: Int? = globalPlaybackType
+                    var playbackFormat: String? = globalPlaybackFormat
+                    val playbackTypeString =
+                        Regex("catchup=\"(.+?)\"").find(line)?.groupValues?.get(1)?.trim()
+                            ?.ifBlank { null } ?: null
+                    if (playbackTypeString != null) {
+                        logger.i("检测到回放类型: $playbackType")
+                        playbackType = when (playbackTypeString.lowercase()) {
+                            "disabled" -> null
+                            "default" -> 0
+                            "append" -> 1
+                            "timeshift" -> 2
+                            "shift" -> 2
+                            "flussonic" -> 3
+                            "xtream codes" -> 4
+                            else -> null
+                        }
+                        if (playbackType != null) {
+                            playbackFormat = Regex("catchup-source=\"(.+?)\"").find(line)?.groupValues?.get(1)?.trim()
+                            ?.ifBlank { null } ?: null
+                        }
+                    } 
                     // 记录解析结果
                     logger.i("解析结果: name=$name, epgName=$epgName, groupNames=$groupNames, logo=$logo, httpUserAgent=$httpUserAgent, httpReferrer=$httpReferrer, httpOrigin=$httpOrigin, httpCookie=$httpCookie, playbackType=$playbackType, playbackFormat=$playbackFormat")
 

@@ -49,7 +49,7 @@ You can download releases from the right sidebar or clone the code and build loc
 
 ## Information (Chinese language only)
 
-For communication (this group is generally not for bug feedback or suggestions, please use issues for those) and beta information release, please follow this channel to get the latest updates and participate in update voting.
+For communication (this group is generally not for bug feedback or suggestions, please use issues for those), please follow this channel to get the latest updates and participate in update voting.
 
 <div align="center">
     <img src="./img/QRCode.png" width="48%"/>

@@ -18,11 +18,12 @@ public class IjkMediaCodecInfo {
     public static final int RANK_MAX = 1000;
     public static final int RANK_TESTED = 900;
     public static final int RANK_ACCEPTABLE = 800;
-    public static final int RANK_LAST_CHANCE = 500;
+    public static final int RANK_LAST_CHANCE = 600;
     public static final int RANK_SECURE = 700;
-    public static final int RANK_SOFTWARE = 600;
+    public static final int RANK_SOFTWARE = 650;
     public static final int RANK_NON_STANDARD = 100;
     public static final int RANK_NO_SENSE = 0;
+
 
     public MediaCodecInfo mCodecInfo;
     public int mRank = 0;
@@ -152,7 +153,7 @@ public class IjkMediaCodecInfo {
         name = name.toLowerCase(Locale.US);
         int rank = RANK_NO_SENSE;
         if (!name.startsWith("omx.") && !name.startsWith("c2.")) {
-            rank = RANK_NON_STANDARD;
+            rank = RANK_LAST_CHANCE;
         } else if (name.startsWith("omx.pv")) {
             rank = RANK_SOFTWARE;
         } else if (name.startsWith("omx.google.")) {
@@ -182,7 +183,10 @@ public class IjkMediaCodecInfo {
             name.startsWith("omx.hisi.") ||
             name.startsWith("omx.qcom.")  ||
             name.startsWith("c2.qti.")   ||
-            name.startsWith("c2.mtk.")
+            name.startsWith("c2.mtk.") ||
+            name.startsWith("omx.amlogic.") ||
+            name.startsWith("omx.rk.") ||
+            name.startsWith("omx.uapi.")
         ){
             rank = RANK_ACCEPTABLE;
         }else {
@@ -195,6 +199,8 @@ public class IjkMediaCodecInfo {
                             .getCapabilitiesForType(mimeType);
                     if (cap != null)
                         rank = RANK_ACCEPTABLE;
+                    else if (name.startsWith("omx.") || name.startsWith("c2."))
+                        rank = RANK_LAST_CHANCE + 60;
                     else
                         rank = RANK_LAST_CHANCE;
                 } catch (Throwable e) {

@@ -6,19 +6,30 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Alignment
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonElevation
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ButtonShapes
 import androidx.compose.material3.Button
 import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ShapeDefaults
 import top.yogiczy.mytv.tv.ui.utils.ifElse
+import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 
 @Composable
 fun Button(
@@ -40,7 +51,7 @@ fun Button(
     interactionSource: MutableInteractionSource? = null,
     content: @Composable RowScope.() -> Unit
 ) {
-    val interactionSourceFocused = remember { MutableInteractionSource() }
+    val interactionSourceFocused = interactionSource ?: remember { MutableInteractionSource() }
     val isFocused = interactionSourceFocused.collectIsFocusedAsState().value
     val colors = ButtonDefaults.buttonColors(
         containerColor = if (isFocused) focusedContainerColor else containerColor,
@@ -57,7 +68,7 @@ fun Button(
         elevation = elevation,
         border = border,
         contentPadding = contentPadding,
-        interactionSource = interactionSource,
+        interactionSource = interactionSourceFocused,
         content = content
     )
 }
@@ -84,7 +95,7 @@ fun Button(
     interactionSource: MutableInteractionSource? = null,
     content: @Composable RowScope.() -> Unit
 ) {
-    val interactionSourceFocused = remember { MutableInteractionSource() }
+    val interactionSourceFocused = interactionSource ?: remember { MutableInteractionSource() }
     val isFocused = interactionSourceFocused.collectIsFocusedAsState().value
     val colors = ButtonDefaults.buttonColors(
         containerColor = if (isFocused) focusedContainerColor else containerColor,
@@ -105,7 +116,80 @@ fun Button(
         elevation = elevation,
         border = border,
         contentPadding = contentPadding,
-        interactionSource = interactionSource,
+        interactionSource = interactionSourceFocused,
         content = content
     )
+}
+
+@Composable
+@ExperimentalMaterial3ExpressiveApi
+fun GroupedButton(
+    index: Int,
+    modifier: Modifier = Modifier,
+    onSelect: () -> Unit,
+    onLongSelect: () -> Unit = {},
+    containerColor: Color = MaterialTheme.colorScheme.tertiary,
+    contentColor: Color = contentColorFor(containerColor),
+    focusedContainerColor: Color = MaterialTheme.colorScheme.secondary,
+    focusedContentColor: Color = contentColorFor(focusedContainerColor),
+    pressedContainerColor: Color = containerColor,
+    pressedContentColor: Color = contentColorFor(pressedContainerColor),
+    border: BorderStroke? = null,
+    contentPadding: PaddingValues = ButtonDefaults.contentPaddingFor(ButtonDefaults.MinHeight),
+    interactionSource: MutableInteractionSource? = null,
+    content: @Composable RowScope.() -> Unit
+){
+    val interactionSource = interactionSource ?: remember { MutableInteractionSource() }
+    val buttonShape = when(index) {
+        0 -> ButtonGroupDefaults.connectedLeadingButtonShape
+        1 -> ShapeDefaults.Small
+        else -> ButtonGroupDefaults.connectedTrailingButtonShape
+    }
+    val focusedShape = ButtonGroupDefaults.connectedButtonCheckedShape
+    val pressedShape = when(index) {
+        0 -> ButtonGroupDefaults.connectedLeadingButtonPressShape
+        1 -> ButtonGroupDefaults.connectedMiddleButtonPressShape
+        else -> ButtonGroupDefaults.connectedTrailingButtonPressShape
+    }
+
+    CompositionLocalProvider(
+        LocalContentColor provides contentColor,
+        LocalTextStyle provides MaterialTheme.typography.labelLarge
+    ) {
+        Surface(
+            modifier = modifier,
+            onSelect = onSelect,
+            onLongSelect = onLongSelect,
+            shape = buttonShape,
+            focusedShape = focusedShape,
+            pressedShape = pressedShape,
+            color = containerColor,
+            focusedColor = focusedContainerColor,
+            pressedColor = pressedContainerColor,
+            contentColor = contentColor,
+            focusedContentColor = focusedContentColor,
+            pressedContentColor = pressedContentColor,
+            shadowElevation = ElevationTokens.Level1,
+            focusedShadowElevation = ElevationTokens.Level2,
+            pressedShadowElevation = ElevationTokens.Level0,
+            border = border,
+            interactionSource = interactionSource,
+        ) {
+            Row(
+                Modifier.padding(contentPadding),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+                content = content,
+            )
+        }
+    }
+}
+
+object ElevationTokens {
+    val Level0 = 0.0.dp
+    val Level1 = 1.0.dp
+    val Level2 = 3.0.dp
+    val Level3 = 6.0.dp
+    val Level4 = 8.0.dp
+    val Level5 = 12.0.dp
 }

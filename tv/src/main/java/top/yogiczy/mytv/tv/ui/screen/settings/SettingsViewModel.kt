@@ -258,12 +258,15 @@ class SettingsViewModel : ViewModel() {
         get() = _iptvChannelLastPlay
         set(value) {
             _iptvChannelLastPlay = value
-            if (_iptvChannelHistoryEnable && !_iptvChannelHistoryList.contains(value)) {
-                val newList = _iptvChannelHistoryList.toMutableList().apply {
-                    if (size >= Constants.MAX_CHANNEL_HISTORY_SIZE) {
-                        removeAt(size - 1)
+            if (_iptvChannelHistoryEnable && value != Channel.EMPTY && value != Channel.EXAMPLE) {
+                val newList = _iptvChannelHistoryList
+                    .filter { it.name != value.name }
+                    .toMutableList()
+                    .apply {
+                        if (size >= Constants.MAX_CHANNEL_HISTORY_SIZE) {
+                            removeAt(size - 1)
+                        }
                     }
-                }
                 _iptvChannelHistoryList = ChannelList(listOf(value) + newList)
                 Configs.iptvChannelHistoryList = _iptvChannelHistoryList
             }

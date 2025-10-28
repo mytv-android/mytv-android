@@ -21,7 +21,7 @@ androidasync = "3.1.0"
 compose-foundation = "1.9.3"
 tinypinyin = "2.0.3.RELEASE"
 androidxMaterial = "1.5.0-alpha01"
-tvMaterial = "1.1.0-alpha01"
+# tvMaterial = "1.1.0-alpha01"
 navigationCompose = "2.9.5"
 android_material = "1.13.0"
 sentry = "5.12.1"
@@ -64,7 +64,7 @@ kotlinx-serialization = { group = "org.jetbrains.kotlinx", name = "kotlinx-seria
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 qrose = { module = "io.github.alexzhirkevich:qrose", version.ref = "qrose" }
 androidasync = { module = "com.koushikdutta.async:androidasync", version.ref = "androidasync" }
-androidx-tv-material = { group = "androidx.tv", name = "tv-material", version.ref = "tvMaterial" }
+# androidx-tv-material = { group = "androidx.tv", name = "tv-material", version.ref = "tvMaterial" }
 androidx-material-icons-extended = { module = "androidx.compose.material:material-icons-extended" }
 androidx-compose-foundation-base = { module = "androidx.compose.foundation:foundation", version.ref = "compose-foundation" }
 androidx-ui-graphics = { group = "androidx.compose.ui", name = "ui-graphics" }

@@ -211,9 +211,9 @@
     <string name="iptv_channel_favorite_enable">启用收藏</string>
     <string name="iptv_channel_favorite_enable_desc">是否显示当前订阅源频道收藏列表</string>
     <string name="ui_channel_view_update_channel">更新通道</string>
-    <string name="ui_channel_view_stable">稳定版</string>
-    <string name="ui_channel_view_beta">测试版</string>
-    <string name="ui_channel_view_dev">开发版</string>
+    <string name="ui_channel_view_stable">稳定版本</string>
+    <string name="ui_channel_view_beta">预览版本</string>
+    <string name="ui_channel_view_dev">开发版本</string>
     <string name="ui_channel_view_force_remind">更新强提醒</string>
     <string name="ui_channel_view_force_remind_on">检测到新版本时会全屏提醒</string>
     <string name="ui_channel_view_force_remind_off">检测到新版本时仅消息提示</string>

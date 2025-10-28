@@ -36,6 +36,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import top.yogiczy.mytv.tv.ui.theme.LAYOUT_GRID_SPACING
@@ -97,6 +98,9 @@ fun Modifier.handleKeyEvents(
                     }
 
                     onKeyLongTap[it.nativeKeyEvent.keyCode] != null
+                }else if(it.nativeKeyEvent.repeatCount >= 2 &&
+                    keyDownLongMap[it.nativeKeyEvent.keyCode] == true) {
+                    true // 此抬起关联到长按事件，应该消费该事件
                 }else{
                     false
                 }
@@ -211,6 +215,7 @@ fun Modifier.handleKeyEvents(
     onSettings: (() -> Unit)? = null,
     onNumber: ((Int) -> Unit)? = null,
     clickableNoIndication: Boolean = true,
+    role: Role? = null,
     interactionSource: MutableInteractionSource? = null,
 ) = handleKeyEvents(
         onKeyTap = mapOf(
@@ -275,6 +280,7 @@ fun Modifier.handleKeyEvents(
         Modifier.combinedClickable(
             interactionSource = interactionSource,
             onClick = onSelect ?: {},
+            role = null,
             onLongClick = onLongSelect,
             onDoubleClick = null,//onSettings,
         )

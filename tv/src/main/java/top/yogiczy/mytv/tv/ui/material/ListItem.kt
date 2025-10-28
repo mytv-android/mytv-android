@@ -225,9 +225,10 @@ fun DenseListItem(
     shape:Shape = MaterialTheme.shapes.medium,
     selectedShape:Shape = shape,
     focusedShape:Shape = shape,
+    interactionSource: MutableInteractionSource? =  null,
 ){
-    val interactionSource = remember { MutableInteractionSource() }
-    val isFocused = interactionSource.collectIsFocusedAsState().value
+    val applyInteractionSource = interactionSource ?: remember { MutableInteractionSource() }
+    val isFocused = applyInteractionSource.collectIsFocusedAsState().value
     val containerColor by remember(selected, isFocused, enabled) {
         derivedStateOf{
             when {
@@ -262,7 +263,7 @@ fun DenseListItem(
     val baseModifier = modifier.ifElse(
             enabled,
             Modifier.focusable(
-                interactionSource = interactionSource,
+                interactionSource = applyInteractionSource,
             )
         )
         .fillMaxWidth()

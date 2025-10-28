@@ -212,7 +212,7 @@
     <string name="iptv_channel_favorite_enable_desc">ما إذا كان سيتم عرض قائمة القنوات المفضلة لمصدر الاشتراك الحالي</string>
     <string name="ui_channel_view_update_channel">قناة التحديث</string>
     <string name="ui_channel_view_stable">إصدار مستقر</string>
-    <string name="ui_channel_view_beta">إصدار تجريبي</string>
+    <string name="ui_channel_view_beta">معاينة</string>
     <string name="ui_channel_view_dev">إصدار تطوير</string>
     <string name="ui_channel_view_force_remind">تذكير قوي بالتحديث</string>
     <string name="ui_channel_view_force_remind_on">سيتم تذكيرك بالشاشة الكاملة عند اكتشاف إصدار جديد</string>

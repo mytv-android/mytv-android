@@ -9,6 +9,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -114,7 +115,8 @@ private fun SettingsCategoryItem(
     imageVector: Int,
     onSelected: () -> Unit = {},
 ) {
-    var isFocused by remember { mutableStateOf(false) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
     val scale by animateFloatAsState(
         targetValue = if (isFocused) 1.05f else 1.0f,
         label = "scale"
@@ -127,7 +129,6 @@ private fun SettingsCategoryItem(
             modifier = modifier
                 .scale(scale)
                 .size(1.5f.gridColumns())
-                .onFocusChanged { isFocused = it.isFocused || it.hasFocus }
                 .handleKeyEvents(onSelect = onSelected),
             shape = MaterialTheme.shapes.extraLargeIncreased,//MaterialShapes.Circle.toShape(),
             focusedShape = MaterialShapes.Square.toShape(),
@@ -136,6 +137,7 @@ private fun SettingsCategoryItem(
             focusedColor = MaterialTheme.colorScheme.primary,
             focusedContentColor = MaterialTheme.colorScheme.onPrimary,
             isFocusable = true,
+            interactionSource = interactionSource,
         ) {
             if (title == SettingsCategories.THEME.title && isFocused) {
                 SettingsCategoryItemThemeBackground()

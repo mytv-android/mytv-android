@@ -212,7 +212,7 @@
     <string name="iptv_channel_favorite_enable_desc">Show favorite channel list for the current subscription source</string>
     <string name="ui_channel_view_update_channel">Update Channel</string>
     <string name="ui_channel_view_stable">Stable</string>
-    <string name="ui_channel_view_beta">Beta</string>
+    <string name="ui_channel_view_beta">Preview</string>
     <string name="ui_channel_view_dev">Dev</string>
     <string name="ui_channel_view_force_remind">Force Update Reminder</string>
     <string name="ui_channel_view_force_remind_on">Full screen reminder when a new version is detected</string>

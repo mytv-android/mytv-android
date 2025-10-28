@@ -337,6 +337,36 @@ object ChannelUtil {
 
     fun replacePlaybackFormat(playbackFormat: String?, starttime: Long?, nowtime:Long?, endtime:Long?): String? {
         if (playbackFormat.isNullOrEmpty()) return null // 如果格式为空，直接返回 null
+        val timeFormat = SimpleDateFormat("yyyyMMddHHmmss", Locale.getDefault())
+        val timeFormatUTC = SimpleDateFormat("yyyyMMddHHmmss", Locale.getDefault())
+        timeFormatUTC.timeZone = java.util.TimeZone.getTimeZone("UTC")
+        val tfY = SimpleDateFormat("yyyy", Locale.getDefault())
+        val tfM = SimpleDateFormat("MM", Locale.getDefault())
+        val tfD = SimpleDateFormat("dd", Locale.getDefault())
+        val tfH = SimpleDateFormat("HH", Locale.getDefault())
+        val tfm = SimpleDateFormat("mm", Locale.getDefault())
+        val tfS = SimpleDateFormat("ss", Locale.getDefault())
+        playbackFormat.apply{
+            starttime?.let { epgProgrammeStart ->
+                replace("{utc}", timeFormatUTC.format(epgProgrammeStart))
+                replace("\${start}", timeFormat.format(epgProgrammeStart))
+                replace("{Y}", tfY.format(epgProgrammeStart))
+                replace("{m}", tfM.format(epgProgrammeStart))
+                replace("{d}", tfD.format(epgProgrammeStart))
+                replace("{H}", tfH.format(epgProgrammeStart))
+                replace("{M}", tfm.format(epgProgrammeStart))
+                replace("{S}", tfS.format(epgProgrammeStart))
+            }
+            nowtime?.let { currentTime ->
+                replace("{lutc}", timeFormatUTC.format(currentTime))
+                replace("\${now}", tfY.format(currentTime))
+                replace("\${timestamp}", timeFormat.format(currentTime))
+            }
+            endtime?.let { epgProgrammeEnd ->
+                replace("{utcend}", timeFormatUTC.format(epgProgrammeEnd))
+                replace("\${end}", timeFormat.format(epgProgrammeEnd))
+            }
+        }
         var regex = Regex("\\$?\\{\\(?([a-zA-Z]+)\\)?:?([^}]+)\\}") // 匹配 {key:格式} 的正则表达式
         val defaultDateFormat = SimpleDateFormat("yyyyMMddHHmmss", Locale.getDefault()) // 默认时间格式
 

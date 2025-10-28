@@ -141,7 +141,7 @@ dependencies {
         implementation(project(":media3-lib-exoplayer-rtsp"))
         implementation(project(":media3-lib-exoplayer-smoothstreaming"))
         implementation(project(":media3-lib-ui"))
-        
+        implementation(project(":media3-lib-decoder-ffmpeg"))
     } else {
         implementation(libs.androidx.media3.common)
         implementation(libs.androidx.media3.datasource.rtmp)

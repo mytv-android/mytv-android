@@ -19,7 +19,7 @@ jobs:
       uses: actions/checkout@v4
       with:
         fetch-depth: 0
-        submodules: 'true'
+        submodules: 'recursive'
     
     - name: Init Empty Changelog
       run: |
@@ -63,12 +63,12 @@ jobs:
       shell: bash      
       run  : echo "short_sha=`git rev-parse --short HEAD`" >> $GITHUB_ENV
 
-    - name : gradle clear
-      env:
-        SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-        SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
-        VERSION_CODE: ${{ github.run_number }}
-      run  : ./gradlew clean
+    # - name : gradle clear
+    #   env:
+    #     SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+    #     SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+    #     VERSION_CODE: ${{ github.run_number }}
+    #   run  : ./gradlew clean
 
     - name: Build with Gradle (Release)
       if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/beta'
@@ -112,19 +112,19 @@ jobs:
     - name: Gen Tag(Release)
       if: github.event_name == 'push' && github.ref == 'refs/heads/main'
       run: |
-        echo "release_title=V${{ env.info_version_name }} （稳定版）" >> $GITHUB_ENV
+        echo "release_title=V${{ env.info_version_name }} 稳定版本" >> $GITHUB_ENV
         echo "gitee_repo=mytvstable" >> $GITHUB_ENV
     
     - name: Gen Tag(Beta)
       if: github.event_name == 'push' && github.ref == 'refs/heads/beta'
       run: |
-        echo "release_title=V${{ env.info_version_name }} （测试版）" >> $GITHUB_ENV
+        echo "release_title=V${{ env.info_version_name }} 预览版本" >> $GITHUB_ENV
         echo "gitee_repo=mytvbeta" >> $GITHUB_ENV
 
     - name: Gen Tag(Dev)
       if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
       run: |
-        echo "release_title=V${{ env.info_version_name }} （开发版）" >> $GITHUB_ENV
+        echo "release_title=V${{ env.info_version_name }} 开发版本" >> $GITHUB_ENV
         echo "gitee_repo=mytvdev" >> $GITHUB_ENV
         
     - name: Publish Release

@@ -1,10 +1,17 @@
 package top.yogiczy.mytv.tv.ui.screensold.epg.components
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -27,7 +34,11 @@ fun EpgDayItem(
     onDaySelected: () -> Unit = {},
 ) {
     val day = dayProvider()
-
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    if(isFocused){
+        onDaySelected()
+    }
     val dateFormat = SimpleDateFormat("E MM-dd", Locale.getDefault())
     val today = dateFormat.format(System.currentTimeMillis())
     val tomorrow =
@@ -41,8 +52,8 @@ fun EpgDayItem(
         selected = isSelectedProvider(),
         color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0f),
         contentColor = MaterialTheme.colorScheme.onSurface,
-        focusedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
-        focusedContentColor = MaterialTheme.colorScheme.onPrimary,
+        focusedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.8f),//primary.copy(alpha = 0.8f),
+        focusedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,//onPrimary,
         selectedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.8f),
         selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         headlineContent = {
@@ -64,6 +75,7 @@ fun EpgDayItem(
                 textAlign = TextAlign.Center,
             )
         },
+        interactionSource = interactionSource,
     )
 }
 

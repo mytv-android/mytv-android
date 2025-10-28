@@ -160,7 +160,9 @@ object EpgParser : Loggable("EpgParser") {
                 eventType = parser.next()
             }
 
-            val programmesByChannel = programmeList.groupBy { it.channel }
+            val programmesByChannel = programmeList
+                .groupBy { it.channel }
+                .mapValues { (_, programmes) -> programmes.sortedBy { it.start } }
             EpgList(channelList.map { channel ->
                 Epg(
                     id = channel.id,
