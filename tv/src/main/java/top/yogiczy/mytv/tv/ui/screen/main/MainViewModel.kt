@@ -196,7 +196,7 @@ class MainViewModel : ViewModel() {
     private suspend fun refreshEpg() {
         if (!Configs.epgEnable) return
 
-        if (Calendar.getInstance().get(Calendar.HOUR_OF_DAY) < Configs.epgRefreshTimeThreshold) {
+        if (Configs.epgRefreshTimeThreshold >= 0 && Calendar.getInstance().get(Calendar.HOUR_OF_DAY) < Configs.epgRefreshTimeThreshold) {
             val threshold = Configs.epgRefreshTimeThreshold.toString().padStart(2, '0') + ":00"
             log.i("当前时间未到${threshold}，不获取节目单")
             return
@@ -219,8 +219,15 @@ class MainViewModel : ViewModel() {
                             )
                         }
                     } ?: Configs.epgSourceCurrent
-
-                emit(EpgRepository(epgSource).getEpgList())
+                if(Configs.epgSourceLoadAll && !Configs.epgSourceFollowIptv){
+                    var epgList = EpgList()
+                    Configs.epgSourceList.forEach { epgSourceItem ->
+                        epgList = EpgList.merge(epgList, EpgRepository(epgSourceItem).getEpgList())
+                    }
+                    emit(epgList)
+                }else{
+                    emit(EpgRepository(epgSource).getEpgList())
+                }
             }
                 .retryWhen { e, attempt ->
                     if (attempt >= Configs.networkRetryCount) return@retryWhen false

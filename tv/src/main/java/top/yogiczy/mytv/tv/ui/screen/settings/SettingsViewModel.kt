@@ -364,6 +364,15 @@ class SettingsViewModel : ViewModel() {
             Configs.epgSourceFollowIptv = value
             afterSetWhenCloudSyncAutoPull()
         }
+    
+    private var _epgSourceLoadAll by mutableStateOf(false)
+    var epgSourceLoadAll: Boolean
+        get() = _epgSourceLoadAll
+        set(value) {
+            _epgSourceLoadAll = value
+            Configs.epgSourceLoadAll = value
+            afterSetWhenCloudSyncAutoPull()
+        }
 
     private var _epgChannelReserveList by mutableStateOf(EpgProgrammeReserveList())
     var epgChannelReserveList: EpgProgrammeReserveList
@@ -967,6 +976,7 @@ class SettingsViewModel : ViewModel() {
         _epgSourceList = Configs.epgSourceList
         _epgRefreshTimeThreshold = Configs.epgRefreshTimeThreshold
         _epgSourceFollowIptv = Configs.epgSourceFollowIptv
+        _epgSourceLoadAll = Configs.epgSourceLoadAll
         _epgChannelReserveList = Configs.epgChannelReserveList
         _uiShowEpgProgrammeProgress = Configs.uiShowEpgProgrammeProgress
         _uiShowEpgProgrammePermanentProgress = Configs.uiShowEpgProgrammePermanentProgress

@@ -199,12 +199,6 @@ fun AppScaffoldHeaderBtn(
                     modifier = Modifier.size(24.dp),
                     color = MaterialTheme.colorScheme.primary,
                 )
-                // CircularProgressIndicator(
-                //     modifier = Modifier.size(20.dp),
-                //     color = LocalContentColor.current,
-                //     trackColor = MaterialTheme.colorScheme.surface.copy(0.1f),
-                //     strokeWidth = 3.dp,
-                // )
             } else {
                 Icon(
                     imageVector,

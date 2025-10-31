@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LocalTextStyle
 import top.yogiczy.mytv.tv.ui.material.Surface
 import androidx.compose.material3.Text
 import kotlinx.coroutines.delay
@@ -131,7 +132,10 @@ private fun LiveChannelsChannelInfoNo(
     channelProvider: () -> Channel = { Channel() },
 ) {
     val channel = channelProvider()
-
+    val style = MaterialTheme.typography.headlineLarge.copy(
+        color = LocalTextStyle.current.color,
+        shadow = LocalTextStyle.current.shadow,
+    )
     Surface(
         modifier = modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.primaryContainer.copy(0.5f),
@@ -140,8 +144,7 @@ private fun LiveChannelsChannelInfoNo(
         Box(modifier = Modifier.fillMaxSize()) {
             Text(
                 channel.no,
-                style = MaterialTheme.typography.headlineLarge,
-                // color = MaterialTheme.colorScheme.onPrimaryContainer,
+                style = style,
                 modifier = Modifier.align(Alignment.Center),
             )
         }
@@ -275,7 +278,10 @@ private fun LiveChannelsChannelInfoTitle(
     dense: Boolean = false,
 ) {
     val channel = channelProvider()
-
+    val style = MaterialTheme.typography.headlineMedium.copy(
+        color = LocalTextStyle.current.color,
+        shadow = LocalTextStyle.current.shadow
+    )
     if (dense) {
         FlowRow(
             modifier = modifier,
@@ -287,8 +293,7 @@ private fun LiveChannelsChannelInfoTitle(
 
             Text(
                 channel.name,
-                style = MaterialTheme.typography.headlineMedium,
-                // color = MaterialTheme.colorScheme.onPrimaryContainer,
+                style = style,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.onSizeChanged { heightPx = it.height },
@@ -313,8 +318,7 @@ private fun LiveChannelsChannelInfoTitle(
         ) {
             Text(
                 channel.name,
-                style = MaterialTheme.typography.headlineMedium,
-                // color = MaterialTheme.colorScheme.onPrimaryContainer,
+                style = style,
                 modifier = Modifier.sizeIn(maxWidth = 5.gridColumns()),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -340,7 +344,18 @@ private fun LiveChannelsChannelInfoEpgProgramme(
 ) {
     val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
     val programme = programmeProvider()
-
+    val labelStyle = MaterialTheme.typography.labelLarge.copy(
+        color = LocalTextStyle.current.color,
+        shadow = LocalTextStyle.current.shadow
+    )
+    val bodyStyle = MaterialTheme.typography.bodyLarge.copy(
+        color = LocalTextStyle.current.color,
+        shadow = LocalTextStyle.current.shadow
+    )
+    val bodyMediumStyle = MaterialTheme.typography.bodyMedium.copy(
+        color = LocalTextStyle.current.color,
+        shadow = LocalTextStyle.current.shadow
+    )
     if (programme == null) {
         if (showProgress) {
             Row(
@@ -350,16 +365,14 @@ private fun LiveChannelsChannelInfoEpgProgramme(
             ) {
                 Text(
                     "00:00 — 23:59",
-                    // color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    style = MaterialTheme.typography.labelLarge,
+                    style = labelStyle,
                     modifier = Modifier.alpha(0.8f),
                     maxLines = 1,
                 )
 
                 Text(
                     stringResource(R.string.ui_excellent_program),
-                    // color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = bodyStyle,
                     modifier = Modifier.alpha(0.8f),
                     maxLines = 1,
                 )
@@ -376,8 +389,7 @@ private fun LiveChannelsChannelInfoEpgProgramme(
     ) {
         Text(
             "${timeFormat.format(programme.startAt)} — ${timeFormat.format(programme.endAt)}",
-            // color = MaterialTheme.colorScheme.onPrimaryContainer,
-            style = MaterialTheme.typography.labelLarge,
+            style = labelStyle,
             modifier = Modifier.alpha(0.8f),
             maxLines = 1,
         )
@@ -407,16 +419,14 @@ private fun LiveChannelsChannelInfoEpgProgramme(
 
                         Text(
                             "${programme.remainingMinutes()}${stringResource(R.string.ui_minutes)}",
-                            // color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            style = MaterialTheme.typography.labelLarge,
+                            style = labelStyle,
                             modifier = Modifier.alpha(0.8f),
                         )
                     }
                 }
                 Text(
                     programme.title,
-                    // color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = bodyStyle,
                     modifier = Modifier.alpha(0.8f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -425,8 +435,7 @@ private fun LiveChannelsChannelInfoEpgProgramme(
             programme.description?.let {
                 Text(
                     it,
-                    // color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = bodyMediumStyle,
                     modifier = Modifier.alpha(0.8f),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -444,7 +453,6 @@ fun LiveChannelsChannelInfoNetSpeed(
     Text(
         text = if (netSpeed < 1024 * 999) "${netSpeed / 1024}KB/s"
         else "${DecimalFormat("#.#").format(netSpeed / 1024 / 1024f)}MB/s",
-        // color = MaterialTheme.colorScheme.onPrimaryContainer,
         modifier = modifier.sizeIn(minWidth = 60.dp),
         maxLines = 1,
     )

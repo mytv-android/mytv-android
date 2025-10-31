@@ -76,7 +76,7 @@ fun DashboardModuleItem(
                         )
                     }
                 },
-            shape = MaterialTheme.shapes.extraLargeIncreased,//MaterialShapes.Circle.toShape(),
+            shape = MaterialShapes.Circle.toShape(),//MaterialTheme.shapes.extraLargeIncreased,
             focusedShape = MaterialShapes.Square.toShape(),
             interactionSource = interactionSource,
             onClick = onSelected,
@@ -115,7 +115,6 @@ fun DashboardModuleItem(
             text = title,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface
         )
     }
 }

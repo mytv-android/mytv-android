@@ -47,7 +47,7 @@ fun SnackbarUI(
             visible,
             modifier = modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 28.dp),
+                .padding(top = 28.dp, bottom = 28.dp),
             enter = fadeIn() + scaleIn(),
             exit = fadeOut() + scaleOut(),
         ) {
@@ -66,9 +66,9 @@ fun SnackbarUI(
 }
 
 @Composable
-fun SnackbarUICustom(
+fun SnackbarUI(
     modifier: Modifier = Modifier,
-    visibleProvider: () -> Boolean = { false },
+    visibleProvider: () -> Boolean,
     positionProvider: () -> Alignment = { Alignment.BottomCenter },
     textProvider: () -> String = { "" },
     showLeadingIconProvider: () -> Boolean = { false },
@@ -87,7 +87,7 @@ fun SnackbarUICustom(
             visible,
             modifier = modifier
                 .align(position)
-                .padding(bottom = 28.dp),
+                .padding(top = 28.dp, bottom = 28.dp),
             enter = fadeIn() + scaleIn(),
             exit = fadeOut() + scaleOut(),
         ) {
@@ -198,14 +198,6 @@ private fun SnackbarContentIcon(
                 modifier = modifier.size(24.dp),
                 color = iconColor,
             )
-        
-            
-                // CircularProgressIndicator(
-                //     modifier = Modifier.size(16.dp),
-                //     color = iconColor,
-                //     trackColor = Color.Transparent,
-                //     strokeWidth = 2.dp,
-                // )
         } else {
             Box(
             modifier = modifier

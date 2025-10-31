@@ -268,13 +268,6 @@ private fun IptvSourceItem(
                         modifier = Modifier.size(24.dp),
                         color = LocalContentColor.current,
                     )
-                    // CircularProgressIndicator(
-                    //     modifier = Modifier.size(20.dp),
-                    //     strokeWidth = 3.dp,
-                    //     color = LocalContentColor.current,
-                    //     trackColor = MaterialTheme.colorScheme.surface.copy(0.1f),
-                    // )
-
                     is IptvSourceDetail.Error -> Icon(
                         Filled.Error,
                         contentDescription = null,

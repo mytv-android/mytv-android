@@ -112,12 +112,6 @@ fun SettingsCloudSyncScreen(
                             modifier = Modifier.size(22.dp),
                             color = LocalContentColor.current,
                         )
-                        // CircularProgressIndicator(
-                        //     modifier = Modifier.size(22.dp),
-                        //     color = LocalContentColor.current,
-                        //     trackColor = MaterialTheme.colorScheme.surface.copy(0.1f),
-                        //     strokeWidth = 3.dp,
-                        // )
                     }
 
                     syncData?.let { nnSyncData ->

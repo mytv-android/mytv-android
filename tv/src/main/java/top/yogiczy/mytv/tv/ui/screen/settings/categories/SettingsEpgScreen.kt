@@ -22,6 +22,7 @@ fun SettingsEpgScreen(
     toEpgRefreshTimeThresholdScreen: () -> Unit = {},
     onBackPressed: () -> Unit = {},
 ) {
+    val epgLoadedOnStartupOptions = stringResource(R.string.epg_loaded_on_Startup)
     SettingsCategoryScreen(
         modifier = modifier,
         header = { Text("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_epg)}") },
@@ -48,6 +49,17 @@ fun SettingsEpgScreen(
                 },
             )
         }
+        
+        item{
+            SettingsListItem(
+                headlineContent = stringResource(R.string.ui_epg_source_load_all),
+                supportingContent = stringResource(R.string.ui_epg_source_load_all_desc),
+                trailingContent = { Switch(settingsViewModel.epgSourceLoadAll, null) },
+                onSelect = {
+                    settingsViewModel.epgSourceLoadAll = !settingsViewModel.epgSourceLoadAll
+                },
+            )
+        }
 
         item {
             val currentEpgSource = settingsViewModel.epgSourceCurrent
@@ -62,11 +74,20 @@ fun SettingsEpgScreen(
 
         item {
             val epgRefreshTimeThreshold = settingsViewModel.epgRefreshTimeThreshold
-
+            val epgRefreshTimeThresholdText = if (epgRefreshTimeThreshold < 0) {
+                epgLoadedOnStartupOptions
+            } else {
+                "${epgRefreshTimeThreshold}:00"
+            }
+            val epgRefreshTimeSupportingText = if(epgRefreshTimeThreshold < 0){
+                stringResource(R.string.ui_epg_refresh_time_on_startup_threshold_desc)
+            } else {
+                stringResource(R.string.ui_epg_refresh_time_threshold_desc, epgRefreshTimeThreshold)
+            }
             SettingsListItem(
                 headlineContent = stringResource(R.string.ui_epg_refresh_time_threshold),
-                trailingContent = { Text("${epgRefreshTimeThreshold}:00") },
-                supportingContent = stringResource(R.string.ui_epg_refresh_time_threshold_desc, epgRefreshTimeThreshold),
+                trailingContent = { Text(epgRefreshTimeThresholdText) },
+                supportingContent = epgRefreshTimeSupportingText,
                 index = -1,
                 onSelect = toEpgRefreshTimeThresholdScreen,
                 link = true,

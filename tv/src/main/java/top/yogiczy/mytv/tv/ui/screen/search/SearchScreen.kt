@@ -125,6 +125,7 @@ fun SearchScreen(
                     focusRequesterProvider = { nextFieldFocus },
                     onInput = { keyWord += it },
                     onDelete = { if (keyWord.isNotEmpty()) keyWord = keyWord.dropLast(1) },
+                    onClear = { keyWord = "" },
                 )
             }
 

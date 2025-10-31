@@ -384,4 +384,8 @@
     <string name="app_theme_color_follow_app_background">基于背景颜色</string>
     <string name="video_player_support_better_detection">更好的视频探测</string>
     <string name="video_player_support_better_detection_desc">启用后，播放器将尝试更准确地探测视频格式，这可能会增加起播时间。\n对于Meida3，播放器将支持播放器缺少AUD和IDR的TS文件，并禁用HLS无块准备。\n对于IJK，播放器将增加探测大小和分析时长并开启环路过滤和精确跳转。</string>
+    <string name="epg_loaded_on_Startup">启动时刷新</string>
+    <string name="ui_epg_refresh_time_on_startup_threshold_desc">应用将在每次启动时刷新节目单</string>
+    <string name="ui_epg_source_load_all">加载全部节目单</string>
+    <string name="ui_epg_source_load_all_desc">启用后，应用将在不跟随订阅源的设置下，加载所有的自定义节目单，这可能会导致内存溢出、加载事件变长和加载失败等问题。</string> 
 </resources>

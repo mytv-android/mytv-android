@@ -30,8 +30,8 @@ fun SettingsEpgRefreshTimeThresholdScreen(
     onBackPressed: () -> Unit = {},
 ) {
     val currentTimeThreshold = timeThresholdProvider()
-    val timeThresholdList = (0..<13).toList()
-
+    val timeThresholdList = (-1..<13).toList()
+    val epgLoadedOnStartupOptions = stringResource(R.string.epg_loaded_on_Startup)
     val childPadding = rememberChildPadding()
 
     AppScreen(
@@ -47,12 +47,17 @@ fun SettingsEpgRefreshTimeThresholdScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             items(timeThresholdList) { timeThreshold ->
+                val epgRefreshTimeThresholdText = if (timeThreshold < 0) {
+                    epgLoadedOnStartupOptions
+                } else {
+                    "${timeThreshold}:00"
+                }
                 ListItem(
                     modifier = Modifier
                         .handleKeyEvents(onSelect = { onTimeThresholdChanged(timeThreshold) }),
                     headlineContent = {
                         Text(
-                            text = "${timeThreshold}:00",
+                            text = epgRefreshTimeThresholdText,
                             modifier = Modifier.fillMaxWidth(),
                             textAlign = TextAlign.Center,
                         )

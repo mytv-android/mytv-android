@@ -29,7 +29,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
-import top.yogiczy.mytv.tv.ui.material.SnackbarUICustom
+import top.yogiczy.mytv.tv.ui.material.SnackbarUI
 import top.yogiczy.mytv.tv.ui.material.SnackbarType
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
@@ -68,8 +68,8 @@ fun LoadingBar(
     }
     val snackbarType = remember(mainUiState) {
         when (mainUiState) {
-            is MainUiState.Ready -> SnackbarType.DEFAULT
-            is MainUiState.Loading -> SnackbarType.DEFAULT
+            is MainUiState.Ready -> SnackbarType.SECONDARY
+            is MainUiState.Loading -> SnackbarType.PRIMARY
             is MainUiState.Error -> SnackbarType.ERROR
         }
     }
@@ -81,7 +81,7 @@ fun LoadingBar(
             is MainUiState.Error -> false
         }
     }
-    SnackbarUICustom(
+    SnackbarUI(
         modifier = modifier,
         visibleProvider = visibleProvider,
         textProvider = {text},

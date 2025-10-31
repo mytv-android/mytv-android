@@ -130,7 +130,7 @@ private fun SettingsCategoryItem(
                 .scale(scale)
                 .size(1.5f.gridColumns())
                 .handleKeyEvents(onSelect = onSelected),
-            shape = MaterialTheme.shapes.extraLargeIncreased,//MaterialShapes.Circle.toShape(),
+            shape = MaterialShapes.Circle.toShape(),//MaterialTheme.shapes.extraLargeIncreased,
             focusedShape = MaterialShapes.Square.toShape(),
             color = MaterialTheme.colorScheme.surfaceContainerHighest,
             contentColor = MaterialTheme.colorScheme.onSurface,

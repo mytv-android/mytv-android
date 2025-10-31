@@ -170,6 +170,9 @@ object Configs {
         /** 节目单跟随订阅源 */
         EPG_SOURCE_FOLLOW_IPTV,
 
+        /** 节目单加载全部 */
+        EPG_SOURCE_LOAD_ALL,
+
         /** 节目预约列表 */
         EPG_CHANNEL_RESERVE_LIST,
 
@@ -556,6 +559,11 @@ object Configs {
     var epgSourceFollowIptv: Boolean
         get() = SP.getBoolean(KEY.EPG_SOURCE_FOLLOW_IPTV.name, false)
         set(value) = SP.putBoolean(KEY.EPG_SOURCE_FOLLOW_IPTV.name, value)
+
+    /** 节目单加载全部 */
+    var epgSourceLoadAll: Boolean
+        get() = SP.getBoolean(KEY.EPG_SOURCE_LOAD_ALL.name, false)
+        set(value) = SP.putBoolean(KEY.EPG_SOURCE_LOAD_ALL.name, value)
 
     /** 节目预约列表 */
     var epgChannelReserveList: EpgProgrammeReserveList
@@ -1058,6 +1066,7 @@ object Configs {
             epgSourceList = epgSourceList,
             epgRefreshTimeThreshold = epgRefreshTimeThreshold,
             epgSourceFollowIptv = epgSourceFollowIptv,
+            epgSourceLoadAll = epgSourceLoadAll,
             epgChannelReserveList = epgChannelReserveList,
             uiShowEpgProgrammeProgress = uiShowEpgProgrammeProgress,
             uiShowEpgProgrammePermanentProgress = uiShowEpgProgrammePermanentProgress,
@@ -1159,6 +1168,7 @@ object Configs {
         configs.epgSourceList?.let { epgSourceList = it }
         configs.epgRefreshTimeThreshold?.let { epgRefreshTimeThreshold = it }
         configs.epgSourceFollowIptv?.let { epgSourceFollowIptv = it }
+        configs.epgSourceLoadAll?.let { epgSourceLoadAll = it }
         configs.epgChannelReserveList?.let { epgChannelReserveList = it }
         configs.uiShowEpgProgrammeProgress?.let { uiShowEpgProgrammeProgress = it }
         configs.uiShowEpgProgrammePermanentProgress?.let {
@@ -1262,6 +1272,7 @@ object Configs {
         val epgSourceList: EpgSourceList? = null,
         val epgRefreshTimeThreshold: Int? = null,
         val epgSourceFollowIptv: Boolean? = null,
+        val epgSourceLoadAll: Boolean? = null,
         val epgChannelReserveList: EpgProgrammeReserveList? = null,
         val uiShowEpgProgrammeProgress: Boolean? = null,
         val uiShowEpgProgrammePermanentProgress: Boolean? = null,

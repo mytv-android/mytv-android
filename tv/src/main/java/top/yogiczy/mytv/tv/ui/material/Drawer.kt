@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
@@ -59,7 +60,7 @@ fun Drawer(
                 .align(alignment)
                 .then(positionModifier)
                 .background(
-                    MaterialTheme.colorScheme.surfaceContainer.copy(0.95f),
+                    MaterialTheme.colorScheme.surfaceContainer.copy(0.90f),
                     MaterialTheme.shapes.large,
                 )
                 .clickableNoIndication { }
@@ -68,6 +69,7 @@ fun Drawer(
             Column {
                 header?.let { nnHeader ->
                     CompositionLocalProvider(
+                        LocalContentColor provides MaterialTheme.colorScheme.onSurface,
                         LocalTextStyle provides MaterialTheme.typography.titleLarge
                     ) {
                         Box(

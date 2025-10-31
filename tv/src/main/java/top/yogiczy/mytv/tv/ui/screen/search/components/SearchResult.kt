@@ -68,11 +68,7 @@ fun SearchResult(
                 } else {
                     focusManager.moveFocus(FocusDirection.Left)
                 }
-            }
-            .ifElse(
-                settingsVM.uiFocusOptimize,
-                Modifier.saveFocusRestorer { firstItemFocusRequester },
-            ),
+            },
         state = gridState,
         columns = GridCells.Fixed(3),
         contentPadding = PaddingValues(
@@ -93,7 +89,11 @@ fun SearchResult(
                         index == 0,
                         Modifier
                             .focusRequester(firstItemFocusRequester)
-                            .onFocusChanged { isFirstItemFocused = it.isFocused },
+                            .onFocusChanged { isFirstItemFocused = it.isFocused }
+                            .ifElse(
+                                settingsVM.uiFocusOptimize,
+                                Modifier.saveFocusRestorer { firstItemFocusRequester },
+                            ),
                     ),
                 channelProvider = { channel },
                 onChannelSelected = { onChannelSelected(channel) },

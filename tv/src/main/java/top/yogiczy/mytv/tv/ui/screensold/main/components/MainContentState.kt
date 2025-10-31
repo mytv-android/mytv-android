@@ -425,8 +425,6 @@ class MainContentState(
                             }
                         }
                     }
-                    val nowTime = System.currentTimeMillis()
-                    playbackFormat = ChannelUtil.replacePlaybackFormat(playbackFormat, playbackEpgProgramme!!.startAt, nowTime, playbackEpgProgramme!!.endAt)?:""
                 }else if (playbackType == 3) {
                     try{
                         val flussonicRegex = Regex("^(http[s]?://[^/]+)/([^/]+)/([^/]*)(mpegts|\\.m3u8)(\\?.+=.+)?$", RegexOption.IGNORE_CASE)
@@ -466,6 +464,8 @@ class MainContentState(
                         playbackFormat = url
                     }
                 }
+                val nowTime = System.currentTimeMillis()
+                playbackFormat = ChannelUtil.replacePlaybackFormat(playbackFormat, playbackEpgProgramme!!.startAt, nowTime, playbackEpgProgramme!!.endAt)?:""
                 url = when (playbackType) {
                     0 -> playbackFormat
                     1 -> "$url$playbackFormat"

@@ -69,12 +69,6 @@ fun VideoPlayerControllerStateCtrl(
                     modifier = Modifier.size(32.dp),
                     color = LocalContentColor.current,
                 )
-                // CircularProgressIndicator(
-                //     modifier = Modifier.size(20.dp),
-                //     strokeWidth = 3.dp,
-                //     color = LocalContentColor.current,
-                //     trackColor = Color.Transparent,
-                // )
             } else {
                 Icon(
                     imageVector = if (isPlaying) Filled.Pause else Filled.PlayArrow,

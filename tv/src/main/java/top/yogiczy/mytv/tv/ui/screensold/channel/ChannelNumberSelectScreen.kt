@@ -44,10 +44,6 @@ fun ChannelNumberSelectScreen(
     ) {
         ChannelNumber(
             modifier = Modifier.align(Alignment.TopEnd)
-                // .background(
-                //     color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f),
-                //     shape = MaterialTheme.shapes.medium
-                // ),
                 .clip(MaterialTheme.shapes.medium)
                 .hazeEffect(state = hazeState, style = hazeStyle),
             channelNumberProvider = channelNumberProvider,

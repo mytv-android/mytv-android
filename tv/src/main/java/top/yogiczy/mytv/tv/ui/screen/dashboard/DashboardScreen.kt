@@ -102,98 +102,56 @@ fun DashboardScreen(
         modifier = modifier,
         onBackPressed = onBackPressed,
     ) {
-        // Box(
-        //     modifier = Modifier
-        //         .fillMaxSize()
-        // ) {
-            // AnimatedVisibility(
-            //     preview != null,
-            //     enter = fadeIn(),
-            //     exit = fadeOut(),
-            // ) {
-            //     val emptyBitmap = ImageBitmap(1, 1)
+        LazyColumn(
+            state = lazyListState,
+            contentPadding = PaddingValues(bottom = childPadding.bottom),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            item {
+                DashboardImmersiveFavoriteList(
+                    modifier = Modifier.padding(
+                        start = childPadding.start,
+                        top = 30.dp,
+                        end = childPadding.end,
+                    ),
+                    channelFavoriteListProvider = channelFavoriteListProvider,
+                    onChannelSelected = onChannelSelected,
+                    onChannelUnFavorite = onChannelFavoriteToggle,
+                    epgListProvider = epgListProvider,
+                    currentIptvSourceProvider = currentIptvSourceProvider,
+                    toSettingsIptvSourceScreen = toSettingsIptvSourceScreen,
+                    onReload = onReload,
+                    onPreviewChanged = { preview = it }
+                )
+            }
+            
+            
+            item {
+                DashboardModuleList(
+                    modifier = Modifier.focusOnLaunched(),
+                    toLiveScreen = toLiveScreen,
+                    toChannelsScreen = toChannelsScreen,
+                    toFavoritesScreen = toFavoritesScreen,
+                    toSearchScreen = toSearchScreen,
+                    toMultiViewScreen = toMultiViewScreen,
+                    toPushScreen = toPushScreen,
+                    toSettingsScreen = toSettingsScreen,
+                    toAboutScreen = toAboutScreen,
+                )
+            }
 
-            //     Image(
-            //         modifier = Modifier.fillMaxSize()
-            //         .ifElse(isModuleListVisible,
-            //             Modifier.blur(
-            //                 radiusX = 50.dp,
-            //                 radiusY = 50.dp,
-            //                 edgeTreatment = BlurredEdgeTreatment.Rectangle
-            //             )
-            //         ),
-            //         painter = BitmapPainter(preview?.asImageBitmap() ?: emptyBitmap),
-            //         contentDescription = null,
-            //         contentScale = ContentScale.Crop,
-            //     )
-            // }
-            // if(preview != null) {
-            //     Box(
-            //         modifier = Modifier
-            //             .fillMaxSize()
-            //             .background(
-            //                 brush = androidx.compose.ui.graphics.Brush.verticalGradient(
-            //                     colors = listOf(
-            //                         MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.7f),
-            //                         MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.45f)
-            //                     ),
-            //                     startY = 0f,
-            //                     endY = Float.POSITIVE_INFINITY
-            //                 )
-            //             )
-            //     )
-            // }
-            LazyColumn(
-                state = lazyListState,
-                contentPadding = PaddingValues(bottom = childPadding.bottom),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
-            ) {
+
+            if (historyEnable) {
                 item {
-                    DashboardImmersiveFavoriteList(
-                        modifier = Modifier.padding(
-                            start = childPadding.start,
-                            top = 30.dp,
-                            end = childPadding.end,
-                        ),
-                        channelFavoriteListProvider = channelFavoriteListProvider,
+                    DashboardHistoryList(
+                        channelHistoryListProvider = channelHistoryListProvider,
                         onChannelSelected = onChannelSelected,
-                        onChannelUnFavorite = onChannelFavoriteToggle,
                         epgListProvider = epgListProvider,
-                        currentIptvSourceProvider = currentIptvSourceProvider,
-                        toSettingsIptvSourceScreen = toSettingsIptvSourceScreen,
-                        onReload = onReload,
-                        onPreviewChanged = { preview = it }
                     )
-                }
-                
-                
-                item {
-                    DashboardModuleList(
-                        modifier = Modifier.focusOnLaunched(),
-                        toLiveScreen = toLiveScreen,
-                        toChannelsScreen = toChannelsScreen,
-                        toFavoritesScreen = toFavoritesScreen,
-                        toSearchScreen = toSearchScreen,
-                        toMultiViewScreen = toMultiViewScreen,
-                        toPushScreen = toPushScreen,
-                        toSettingsScreen = toSettingsScreen,
-                        toAboutScreen = toAboutScreen,
-                    )
-                }
-
-
-                if (historyEnable) {
-                    item {
-                        DashboardHistoryList(
-                            channelHistoryListProvider = channelHistoryListProvider,
-                            onChannelSelected = onChannelSelected,
-                            epgListProvider = epgListProvider,
-                        )
-                    }
                 }
             }
         }
-    // }
+    }
 }
 
 @Composable
