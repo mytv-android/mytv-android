@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import top.yogiczy.mytv.tv.ui.material.Button
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,6 +34,7 @@ import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.res.stringResource
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AgreementScreen(
     modifier: Modifier = Modifier,
@@ -59,7 +61,7 @@ fun AgreementScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Text(stringResource(R.string.ui_agreement_title), style = MaterialTheme.typography.headlineMedium)
+            Text(stringResource(R.string.ui_agreement_title), style = MaterialTheme.typography.headlineMediumEmphasized)
 
             CompositionLocalProvider(
                 LocalTextStyle provides MaterialTheme.typography.bodyLarge

@@ -119,12 +119,10 @@ fun MainContent(
         }
     }
 
-    val channelNumberSelectState = rememberChannelNumberSelectState {
-        val idx = it.toInt() - 1
-        filteredChannelGroupListProvider().channelList.getOrNull(idx)?.let { channel ->
-            mainContentState.changeCurrentChannel(channel)
-        }
-    }
+    val channelNumberSelectState = rememberChannelNumberSelectState(
+        channelGroupListProvider = filteredChannelGroupListProvider,
+        mainContentState = mainContentState,
+    )
     val epgSourceFollowIptv = settingsViewModel.epgSourceFollowIptv
     val hazeState = rememberHazeState()
 

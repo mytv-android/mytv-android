@@ -32,6 +32,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import top.yogiczy.mytv.tv.ui.material.Surface
 import androidx.compose.material3.Text
 import kotlinx.coroutines.delay
@@ -61,6 +62,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.res.stringResource
+
 @Composable
 fun LiveChannelsChannelInfo(
     modifier: Modifier = Modifier,
@@ -126,13 +128,14 @@ fun LiveChannelsChannelInfo(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun LiveChannelsChannelInfoNo(
     modifier: Modifier = Modifier,
     channelProvider: () -> Channel = { Channel() },
 ) {
     val channel = channelProvider()
-    val style = MaterialTheme.typography.headlineLarge.copy(
+    val style = MaterialTheme.typography.headlineLargeEmphasized.copy(
         color = LocalTextStyle.current.color,
         shadow = LocalTextStyle.current.shadow,
     )
@@ -266,7 +269,7 @@ private fun LiveChannelsChannelInfoExtra(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun LiveChannelsChannelInfoTitle(
     modifier: Modifier = Modifier,
@@ -278,7 +281,7 @@ private fun LiveChannelsChannelInfoTitle(
     dense: Boolean = false,
 ) {
     val channel = channelProvider()
-    val style = MaterialTheme.typography.headlineMedium.copy(
+    val style = MaterialTheme.typography.headlineMediumEmphasized.copy(
         color = LocalTextStyle.current.color,
         shadow = LocalTextStyle.current.shadow
     )

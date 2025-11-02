@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -22,6 +23,7 @@ import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 import top.yogiczy.mytv.tv.ui.utils.clickableNoIndication
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun Drawer(
     modifier: Modifier = Modifier,
@@ -70,7 +72,7 @@ fun Drawer(
                 header?.let { nnHeader ->
                     CompositionLocalProvider(
                         LocalContentColor provides MaterialTheme.colorScheme.onSurface,
-                        LocalTextStyle provides MaterialTheme.typography.titleLarge
+                        LocalTextStyle provides MaterialTheme.typography.titleLargeEmphasized
                     ) {
                         Box(
                             modifier = Modifier.padding(

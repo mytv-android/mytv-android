@@ -7,14 +7,18 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -29,6 +33,7 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -38,10 +43,15 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.core.view.HapticFeedbackConstantsCompat
 import androidx.navigation.NavHostController
+import android.view.View
+import android.view.SoundEffectConstants
 import top.yogiczy.mytv.tv.ui.theme.LAYOUT_GRID_SPACING
 import top.yogiczy.mytv.tv.ui.theme.LAYOUT_GRID_WIDTH
 import kotlin.math.absoluteValue
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 
 fun Modifier.ifElse(
     condition: () -> Boolean, ifTrueModifier: Modifier, ifFalseModifier: Modifier = Modifier
@@ -71,14 +81,43 @@ fun Modifier.focusOnLaunchedSaveable(key: Any = Unit): Modifier = composed {
     focusRequester(focusRequester)
 }
 
+private val toDirection = mapOf(
+    KeyEvent.KEYCODE_DPAD_LEFT to View.FOCUS_LEFT,
+    KeyEvent.KEYCODE_DPAD_RIGHT to View.FOCUS_RIGHT,
+    KeyEvent.KEYCODE_DPAD_UP to View.FOCUS_UP,
+    KeyEvent.KEYCODE_CHANNEL_UP to View.FOCUS_UP,
+    KeyEvent.KEYCODE_DPAD_DOWN to View.FOCUS_DOWN,
+    KeyEvent.KEYCODE_CHANNEL_DOWN to View.FOCUS_DOWN,
+    KeyEvent.KEYCODE_W to View.FOCUS_UP,
+    KeyEvent.KEYCODE_S to View.FOCUS_DOWN,
+    KeyEvent.KEYCODE_A to View.FOCUS_LEFT,
+    KeyEvent.KEYCODE_D to View.FOCUS_RIGHT,
+    KeyEvent.KEYCODE_DPAD_LEFT to View.FOCUS_LEFT,
+    KeyEvent.KEYCODE_DPAD_RIGHT to View.FOCUS_RIGHT,
+    KeyEvent.KEYCODE_DPAD_UP to View.FOCUS_UP,
+    KeyEvent.KEYCODE_CHANNEL_UP to View.FOCUS_UP,
+    KeyEvent.KEYCODE_DPAD_DOWN to View.FOCUS_DOWN,
+    KeyEvent.KEYCODE_CHANNEL_DOWN to View.FOCUS_DOWN,
+).apply {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N_MR1) {
+        KeyEvent.KEYCODE_SYSTEM_NAVIGATION_LEFT to View.FOCUS_LEFT
+        KeyEvent.KEYCODE_SYSTEM_NAVIGATION_RIGHT to View.FOCUS_RIGHT
+        KeyEvent.KEYCODE_SYSTEM_NAVIGATION_UP to View.FOCUS_UP
+        KeyEvent.KEYCODE_SYSTEM_NAVIGATION_DOWN to View.FOCUS_DOWN
+    }
+}
+
 fun Modifier.handleKeyEvents(
     onKeyTap: Map<Int, (() -> Unit)?> = emptyMap(),
     onKeyLongTap: Map<Int, (() -> Unit)?> = emptyMap(),
 ): Modifier = composed {
     val keyDownMap = remember { mutableMapOf<Int, Boolean>() }
     val keyDownLongMap = remember { mutableMapOf<Int, Boolean>() }
-
+    val view = LocalView.current
+    val scope = rememberCoroutineScope()
     onPreviewKeyEvent {
+        val direction = toDirection[it.nativeKeyEvent.keyCode]
+        
         when (it.nativeKeyEvent.action) {
             KeyEvent.ACTION_DOWN -> {
                 if (it.nativeKeyEvent.repeatCount == 0) {
@@ -95,8 +134,14 @@ fun Modifier.handleKeyEvents(
 
                     if(onKeyLongTap[it.nativeKeyEvent.keyCode] != null){
                         keyDownLongMap[it.nativeKeyEvent.keyCode] = true
+                        scope.launch {
+                            view.performHapticFeedback(HapticFeedbackConstantsCompat.LONG_PRESS)
+                            if(direction != null)
+                                view.playSoundEffect(SoundEffectConstants.getConstantForFocusDirection(direction, true))
+                            else
+                                view.playSoundEffect(SoundEffectConstants.CLICK)
+                        }
                     }
-
                     onKeyLongTap[it.nativeKeyEvent.keyCode] != null
                 }else if(it.nativeKeyEvent.repeatCount >= 2 &&
                     keyDownLongMap[it.nativeKeyEvent.keyCode] == true) {
@@ -112,10 +157,24 @@ fun Modifier.handleKeyEvents(
                     onKeyTap[it.nativeKeyEvent.keyCode]?.invoke()
 
                     if (it.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_MENU) {
+                        scope.launch {
+                            view.performHapticFeedback(HapticFeedbackConstantsCompat.KEYBOARD_TAP)
+                            if(direction != null)
+                                view.playSoundEffect(SoundEffectConstants.getConstantForFocusDirection(direction, false))
+                            else
+                                view.playSoundEffect(SoundEffectConstants.CLICK)
+                        }
                         return@onPreviewKeyEvent true // Consume the event to prevent losing focus
                     }
-
-                    onKeyTap[it.nativeKeyEvent.keyCode] != null
+                    if (onKeyTap[it.nativeKeyEvent.keyCode] != null) {
+                        scope.launch {
+                            view.performHapticFeedback(HapticFeedbackConstantsCompat.KEYBOARD_TAP)
+                            if(direction != null)
+                                view.playSoundEffect(SoundEffectConstants.getConstantForFocusDirection(direction, false))
+                            else
+                                view.playSoundEffect(SoundEffectConstants.CLICK)
+                        }
+                    }
                 }else if (keyDownLongMap[it.nativeKeyEvent.keyCode] == true) {
                     keyDownLongMap.remove(it.nativeKeyEvent.keyCode)
                     true // 此抬起关联到长按事件，应该消费该事件
@@ -147,15 +206,22 @@ fun Modifier.handleDragGestures(
     var verticalDragOffset = 0f
     val horizontalTracker = VelocityTracker()
     var horizontalDragOffset = 0f
-
+    val view = LocalView.current
+    val scope = rememberCoroutineScope()
 
     pointerInput(Unit) {
         detectVerticalDragGestures(
             onDragEnd = {
                 if (verticalDragOffset.absoluteValue > distanceThreshold.toPx()) {
                     if (verticalTracker.calculateVelocity().y > speedThreshold.toPx()) {
+                        scope.launch {
+                            view.performHapticFeedback(HapticFeedbackConstantsCompat.KEYBOARD_TAP)
+                        }
                         currentOnSwipeDown()
                     } else if (verticalTracker.calculateVelocity().y < -speedThreshold.toPx()) {
+                        scope.launch {
+                            view.performHapticFeedback(HapticFeedbackConstantsCompat.KEYBOARD_TAP)
+                        }
                         currentOnSwipeUp()
                     }
                 }
@@ -170,8 +236,14 @@ fun Modifier.handleDragGestures(
                 onDragEnd = {
                     if (horizontalDragOffset.absoluteValue > distanceThreshold.toPx()) {
                         if (horizontalTracker.calculateVelocity().x > speedThreshold.toPx()) {
+                            scope.launch {
+                                view.performHapticFeedback(HapticFeedbackConstantsCompat.KEYBOARD_TAP)
+                            }
                             currentOnSwipeRight()
                         } else if (horizontalTracker.calculateVelocity().x < -speedThreshold.toPx()) {
+                            scope.launch {
+                                view.performHapticFeedback(HapticFeedbackConstantsCompat.KEYBOARD_TAP)
+                            }
                             currentOnSwipeLeft()
                         }
                     }
@@ -191,12 +263,37 @@ fun Modifier.clickableNoIndication(
     val currentOnClick by rememberUpdatedState(onClick)
     val currentOnLongClick by rememberUpdatedState(onLongClick)
     val currentOnDoubleClick by rememberUpdatedState(onDoubleClick)
-
+    val view = LocalView.current
+    val scope = rememberCoroutineScope()
     pointerInput(Unit) {
         detectTapGestures(
-            onDoubleTap = currentOnDoubleClick?.let { { _ -> it() } },
-            onLongPress = currentOnLongClick?.let { { _ -> it() } },
-            onTap = currentOnClick?.let { { _ -> it() } },
+            onDoubleTap = currentOnDoubleClick?.let {
+                { _ -> 
+                    it()
+                    scope.launch {
+                        view.performHapticFeedback(HapticFeedbackConstantsCompat.LONG_PRESS)
+                        view.playSoundEffect(SoundEffectConstants.CLICK)
+                    }
+                }
+            },
+            onLongPress = currentOnLongClick?.let {
+                { _ -> 
+                    it()
+                    scope.launch {
+                        view.performHapticFeedback(HapticFeedbackConstantsCompat.LONG_PRESS)
+                        view.playSoundEffect(SoundEffectConstants.CLICK)
+                    }
+                }
+            },
+            onTap = currentOnClick?.let {
+                { _ -> 
+                    it()
+                    scope.launch {
+                        view.performHapticFeedback(HapticFeedbackConstantsCompat.KEYBOARD_TAP) 
+                        view.playSoundEffect(SoundEffectConstants.CLICK)
+                    }
+                }
+            },
         )
     }
 }
@@ -217,7 +314,36 @@ fun Modifier.handleKeyEvents(
     clickableNoIndication: Boolean = true,
     role: Role? = null,
     interactionSource: MutableInteractionSource? = null,
-) = handleKeyEvents(
+) = composed {
+    val scope = rememberCoroutineScope()
+    if(interactionSource != null && !clickableNoIndication){
+        val isPressed by interactionSource.collectIsPressedAsState()
+        val isFocused by interactionSource.collectIsFocusedAsState()
+        val view = LocalView.current
+        LaunchedEffect(interactionSource) {
+            launch {
+                snapshotFlow { isPressed }
+                    .drop(1)
+                    .collect {
+                        if (it) {
+                            view.performHapticFeedback(HapticFeedbackConstantsCompat.KEYBOARD_TAP)
+                            view.playSoundEffect(SoundEffectConstants.CLICK)
+                        }
+                    }
+            }
+            launch {
+                snapshotFlow { isFocused }
+                    .drop(1)
+                    .collect {
+                        if (it) {
+                            view.performHapticFeedback(HapticFeedbackConstantsCompat.KEYBOARD_TAP)
+                            view.playSoundEffect(SoundEffectConstants.CLICK)
+                        }
+                    }
+            }
+        }
+    }
+    Modifier.handleKeyEvents(
         onKeyTap = mapOf(
             KeyEvent.KEYCODE_DPAD_LEFT to onLeft,
             KeyEvent.KEYCODE_DPAD_RIGHT to onRight,
@@ -285,6 +411,7 @@ fun Modifier.handleKeyEvents(
             onDoubleClick = null,//onSettings,
         )
     )
+}
 
 fun Modifier.handleKeyEvents(
     isFocused: () -> Boolean,

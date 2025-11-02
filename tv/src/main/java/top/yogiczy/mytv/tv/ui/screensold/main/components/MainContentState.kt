@@ -389,8 +389,6 @@ class MainContentState(
 
         _isTempChannelScreenVisible = true
 
-        val oldChannel = _currentChannel
-
         _currentChannel = channel
         _currentChannelLineIdx = realLineIdx
         _supportPlayback = isSupportPlayback()

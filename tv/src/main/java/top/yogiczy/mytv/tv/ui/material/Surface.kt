@@ -19,6 +19,7 @@ import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -27,10 +28,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.view.HapticFeedbackConstantsCompat
+import android.view.SoundEffectConstants
 import top.yogiczy.mytv.tv.ui.utils.ifElse
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
+import kotlinx.coroutines.launch
+
 @Composable
 fun Surface(
     modifier: Modifier = Modifier,
@@ -101,10 +107,19 @@ fun Surface(
         else -> border
     }
 
+    val view = LocalView.current
+    val scope = rememberCoroutineScope()
+
     M3Surface(
         modifier = modifier.focusable(interactionSource = applyedInteractionSource),
         enabled = enabled,
-        onClick = onClick,
+        onClick = {
+            scope.launch {
+                view.performHapticFeedback(HapticFeedbackConstantsCompat.KEYBOARD_TAP)
+                view.playSoundEffect(SoundEffectConstants.CLICK)
+            }
+            onClick()
+        },
         shape = targetShape,
         color = animatedColor,
         contentColor = animatedContentColor,

@@ -20,8 +20,12 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.consumeAsFlow
 import kotlinx.coroutines.flow.debounce
+import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
+import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelList
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screensold.channel.components.ChannelNumber
+import top.yogiczy.mytv.tv.ui.screensold.main.components.MainContentState
+import top.yogiczy.mytv.tv.ui.screensold.main.components.rememberMainContentState
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeEffect
@@ -63,8 +67,9 @@ private fun ChannelNumberSelectScreenPreview() {
 
 @Stable
 class ChannelNumberSelectState(
-    initialChannelNumber: String = "",
-    private val onConfirm: (String) -> Unit = {},
+    private val mainContentState: MainContentState,
+    private val initialChannelNumber: String = "",
+    private val channelGroupList: ChannelGroupList = ChannelGroupList(),
 ) {
     private var _channelNumber by mutableStateOf(initialChannelNumber)
     val channelNumber get() = _channelNumber
@@ -79,7 +84,10 @@ class ChannelNumberSelectState(
     @OptIn(FlowPreview::class)
     suspend fun observe() {
         channel.consumeAsFlow().debounce { (4 - it.length) * 1000L }.collect {
-            onConfirm(it)
+            val idx = it.toInt() - 1
+            channelGroupList.channelList.getOrNull(idx)?.let { channel ->
+                mainContentState.changeCurrentChannel(channel)
+            }
             _channelNumber = ""
         }
     }
@@ -88,7 +96,11 @@ class ChannelNumberSelectState(
 @Composable
 fun rememberChannelNumberSelectState(
     initialChannelNumber: String = "",
-    onConfirm: (String) -> Unit = {},
-) = remember {
-    ChannelNumberSelectState(initialChannelNumber, onConfirm)
-}.also { LaunchedEffect(it) { it.observe() } }
+    channelGroupListProvider: () -> ChannelGroupList = { ChannelGroupList() },
+    mainContentState: MainContentState = rememberMainContentState()
+): ChannelNumberSelectState {
+    val channelGroupListSnapshot = channelGroupListProvider()
+    return remember(channelGroupListSnapshot, mainContentState) {
+        ChannelNumberSelectState(mainContentState, initialChannelNumber, channelGroupListSnapshot)
+    }.also { LaunchedEffect(it) { it.observe() } }
+}

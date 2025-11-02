@@ -32,11 +32,14 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.core.view.HapticFeedbackConstantsCompat
+import android.view.SoundEffectConstants
 import kotlinx.coroutines.launch
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroup
@@ -420,11 +423,20 @@ private fun ClassicPanelScreenShowEpgTip(
     modifier: Modifier = Modifier,
     onTap: () -> Unit = {},
 ) {
+    val view = LocalView.current
+    val scope = rememberCoroutineScope()
+
     Column(
         modifier = modifier
             .fillMaxHeight()
             .pointerInput(Unit) {
-                detectTapGestures(onTap = { onTap() })
+                detectTapGestures(onTap = { 
+                    scope.launch {
+                        view.performHapticFeedback(HapticFeedbackConstantsCompat.KEYBOARD_TAP)
+                        view.playSoundEffect(SoundEffectConstants.CLICK)
+                    }
+                    onTap() 
+                })
             },
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
@@ -440,11 +452,20 @@ private fun ClassicPanelScreenShowSourceTip(
     modifier: Modifier = Modifier,
     onTap: () -> Unit = {},
 ) {
+    val view = LocalView.current
+    val scope = rememberCoroutineScope()
+
     Column(
         modifier = modifier
             .fillMaxHeight()
             .pointerInput(Unit) {
-                detectTapGestures(onTap = { onTap() })
+                detectTapGestures(onTap = { 
+                    scope.launch {
+                        view.performHapticFeedback(HapticFeedbackConstantsCompat.KEYBOARD_TAP)
+                        view.playSoundEffect(SoundEffectConstants.CLICK)
+                    }
+                    onTap() 
+                })
             },
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally

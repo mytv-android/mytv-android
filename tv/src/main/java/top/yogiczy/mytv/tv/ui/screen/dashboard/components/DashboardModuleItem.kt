@@ -114,7 +114,7 @@ fun DashboardModuleItem(
         Text(
             text = title,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleMediumEmphasized,
         )
     }
 }

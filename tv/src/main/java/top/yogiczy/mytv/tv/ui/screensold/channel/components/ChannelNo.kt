@@ -8,10 +8,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ChannelNumber(
     modifier: Modifier = Modifier,
@@ -25,7 +27,7 @@ fun ChannelNumber(
         ) {
             Text(
                 text = channelNumberProvider(),
-                style = MaterialTheme.typography.displayMedium,
+                style = MaterialTheme.typography.displayMediumEmphasized,
                 color = MaterialTheme.colorScheme.onTertiary,
             )
         }

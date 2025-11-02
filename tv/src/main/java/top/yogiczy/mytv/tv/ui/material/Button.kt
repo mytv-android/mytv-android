@@ -12,11 +12,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonElevation
 import androidx.compose.material3.ButtonGroupDefaults
@@ -28,8 +30,11 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ShapeDefaults
+import androidx.core.view.HapticFeedbackConstantsCompat
+import android.view.SoundEffectConstants
 import top.yogiczy.mytv.tv.ui.utils.ifElse
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
+import kotlinx.coroutines.launch
 
 @Composable
 fun Button(
@@ -59,10 +64,18 @@ fun Button(
         disabledContainerColor = disabledContainerColor,
         disabledContentColor = disabledContentColor,
     )
+    val view = LocalView.current
+    val scope = rememberCoroutineScope()
     Button(
         modifier = modifier.ifElse(enabled, Modifier.focusable(interactionSource = interactionSourceFocused), Modifier),
         enabled = enabled,
-        onClick = onClick,
+        onClick = {
+            scope.launch {
+                view.performHapticFeedback(HapticFeedbackConstantsCompat.KEYBOARD_TAP)
+                view.playSoundEffect(SoundEffectConstants.CLICK)
+            }
+            onClick()
+        },
         colors = colors,
         shape = if(!enabled) disabledShape else if (isFocused) focusedShape else shape,
         elevation = elevation,
@@ -107,10 +120,18 @@ fun Button(
         shape = if(!enabled) disabledShape else if (isFocused) focusedShape else shape,
         pressedShape = pressedShape,
     )
+    val view = LocalView.current
+    val scope = rememberCoroutineScope()
     Button(
         modifier = modifier.ifElse(enabled, Modifier.focusable(interactionSource = interactionSourceFocused), Modifier),
         enabled = enabled,
-        onClick = onClick,
+        onClick = {
+            scope.launch {
+                view.performHapticFeedback(HapticFeedbackConstantsCompat.KEYBOARD_TAP)
+                view.playSoundEffect(SoundEffectConstants.CLICK)
+            }
+            onClick()
+        },
         colors = colors,
         shapes = shapes,
         elevation = elevation,
@@ -154,7 +175,7 @@ fun GroupedButton(
 
     CompositionLocalProvider(
         LocalContentColor provides contentColor,
-        LocalTextStyle provides MaterialTheme.typography.labelLarge
+        LocalTextStyle provides MaterialTheme.typography.labelLargeEmphasized
     ) {
         Surface(
             modifier = modifier,

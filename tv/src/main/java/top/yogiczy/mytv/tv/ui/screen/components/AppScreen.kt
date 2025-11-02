@@ -43,6 +43,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import top.yogiczy.mytv.tv.ui.material.Button
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -132,6 +133,7 @@ fun AppScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AppScaffoldTopBar(
     modifier: Modifier = Modifier,
@@ -166,7 +168,7 @@ private fun AppScaffoldTopBar(
                 }
 
                 CompositionLocalProvider(
-                    LocalTextStyle provides MaterialTheme.typography.titleLarge
+                    LocalTextStyle provides MaterialTheme.typography.titleLargeEmphasized
                 ) { header?.let { nnHeader -> nnHeader() } }
             }
             Box { headerExtra?.let { nnHeaderExtra -> nnHeaderExtra() } }

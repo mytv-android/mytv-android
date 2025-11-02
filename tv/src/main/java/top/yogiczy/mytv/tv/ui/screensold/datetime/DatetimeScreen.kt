@@ -14,10 +14,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.core.view.HapticFeedbackConstantsCompat
 import kotlinx.coroutines.delay
 import top.yogiczy.mytv.core.data.utils.Constants
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
@@ -29,6 +31,7 @@ import java.util.Locale
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.materials.HazeMaterials
+import kotlinx.coroutines.launch
 
 @Composable
 fun DatetimeScreen(
@@ -42,7 +45,7 @@ fun DatetimeScreen(
     var visible by remember { mutableStateOf(false) }
     val hazeState = hazeStateProvider()
     val hazeStyle = HazeMaterials.thin(MaterialTheme.colorScheme.tertiary)
-
+    val view = LocalView.current
     LaunchedEffect(Unit) {
         while (true) {
             val timestamp = System.currentTimeMillis()
@@ -65,6 +68,9 @@ fun DatetimeScreen(
                     Configs.UiTimeShowMode.ALWAYS -> SimpleDateFormat("HH:mm", Locale.getDefault())
                     else -> SimpleDateFormat("HH:mm:ss", Locale.getDefault())
                 }.format(timestamp)
+                if(showModeProvider() != Configs.UiTimeShowMode.ALWAYS) {
+                    view.performHapticFeedback(HapticFeedbackConstantsCompat.CLOCK_TICK)
+                }
             }
 
             delay(1000)

@@ -151,7 +151,7 @@ private fun SettingsCategoryItem(
         Text(
             stringResource(title), 
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            style = MaterialTheme.typography.titleLarge
+            style = MaterialTheme.typography.titleLargeEmphasized
         )
     }
 }
