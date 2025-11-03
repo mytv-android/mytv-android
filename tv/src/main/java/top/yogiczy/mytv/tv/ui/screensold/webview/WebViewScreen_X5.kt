@@ -16,9 +16,11 @@ import com.tencent.smtt.sdk.CookieManager
 import com.tencent.smtt.export.external.interfaces.WebResourceRequest
 import com.tencent.smtt.export.external.interfaces.WebResourceResponse
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +34,10 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.viewinterop.AndroidView
 import top.yogiczy.mytv.core.data.entities.channel.ChannelLine
 import top.yogiczy.mytv.tv.ui.material.Visibility
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VideoPlayer
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerState
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerDisplayMode
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.rememberVideoPlayerState
 import top.yogiczy.mytv.tv.ui.screensold.webview.components.WebViewPlaceholder
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.core.data.utils.Logger
@@ -41,12 +47,15 @@ import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 @Composable
 fun WebViewScreen_X5(
     modifier: Modifier = Modifier,
-    urlProvider: () -> Pair<String, String> = { Pair("", "") },
-    onVideoResolutionChanged: (width: Int, height: Int) -> Unit = { _, _ -> },
+    lineProvider: () -> ChannelLine = { ChannelLine() },
+    state: VideoPlayerState = rememberVideoPlayerState(),
+    closeTempChannelScreen: () -> Unit = { },
     onSelect:() -> Unit = {},
     onLongSelect:() -> Unit = {},
 ) {
-    val (url, httpUserAgent) = urlProvider()
+    val line = lineProvider()
+    val url = line.playbackUrl ?: line.url
+    val httpUserAgent = line.httpUserAgent ?: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 Edg/126.0.0.0"
     var placeholderVisible by remember { mutableStateOf(true) }
     var placeholderMessage by remember { mutableStateOf("正在加载...") }
     val logger = remember { Logger.create("WebViewScreen_X5") }
@@ -62,6 +71,17 @@ fun WebViewScreen_X5(
         logger.i("WebView加载URL: $processedUrl")
         processedUrl
     }
+    val displayModeModifier = when (state.displayMode) {
+        VideoPlayerDisplayMode.ORIGINAL -> Modifier.aspectRatio(state.aspectRatio)
+        VideoPlayerDisplayMode.FILL -> Modifier.fillMaxSize()
+        VideoPlayerDisplayMode.CROP -> Modifier
+            .fillMaxWidth()
+            .aspectRatio(state.aspectRatio)
+
+        VideoPlayerDisplayMode.FOUR_THREE -> Modifier.aspectRatio(4f / 3)
+        VideoPlayerDisplayMode.SIXTEEN_NINE -> Modifier.aspectRatio(16f / 9)
+        VideoPlayerDisplayMode.WIDE -> Modifier.aspectRatio(2.35f / 1)
+    }
     
     val onUpdatePlaceholderVisible = { visible: Boolean, message: String ->
         placeholderVisible = visible
@@ -75,12 +95,14 @@ fun WebViewScreen_X5(
     val blacklist = readBlacklist(getContext(), urlHost)
     val WEBVIEW_TAG = "myWebViewTag"
     val backgroundArgb = MaterialTheme.colorScheme.background.toArgb()
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
         AndroidView(
             modifier = Modifier
                 .align(Alignment.Center)
-                .fillMaxHeight()
-                .background(MaterialTheme.colorScheme.background.copy(alpha = 0.5f)),
+                .then(displayModeModifier),
             factory = {
                 FrameLayout(it).apply {
                     addView(
@@ -100,6 +122,7 @@ fun WebViewScreen_X5(
                                     // placeholderVisible = false
                                 },
                                 blacklist = blacklist,
+                                backgroundArgb = backgroundArgb,
                             )
                             val cookieManager = CookieManager.getInstance()
                             cookieManager.setAcceptCookie(true)
@@ -156,7 +179,16 @@ fun WebViewScreen_X5(
                             }
                             addJavascriptInterface(
                                 MyWebViewInterface(
-                                    onVideoResolutionChanged = onVideoResolutionChanged,
+                                    onVideoResolutionChanged = { width, height ->
+                                        state.metadata = state.metadata.copy(
+                                            video = (state.metadata.video
+                                                ?: VideoPlayer.Metadata.Video()).copy(
+                                                width = width,
+                                                height = height,
+                                            ),
+                                        )
+                                        closeTempChannelScreen()
+                                    },
                                     onUpdatePlaceholderVisible = onUpdatePlaceholderVisible,
                                     onLog = { message, level -> onLog(logger, message, level) },
                                 ), "Android"
@@ -178,6 +210,7 @@ class MyClient_X5(
     private val onPageStarted: () -> Unit,
     private val onPageFinished: () -> Unit,
     private val blacklist: List<String> = emptyList(),
+    private val backgroundArgb: Int,
 ) : WebViewClient() {
     private val logger = Logger.create("WebViewClient_X5")
 
@@ -219,6 +252,7 @@ class MyClient_X5(
             val scriptContent = readAssetFile(view.context, "webview_player_impl.js")
             logger.i("注入脚本到WebView")
             jsContent = """
+                const webview_background_color = ${backgroundArgb};
                 const webview_player_timeout = ${Configs.webViewLoadTimeout.toInt()};
                 $scriptContent
             """.trimIndent()

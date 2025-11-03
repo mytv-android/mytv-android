@@ -58,7 +58,6 @@ import top.yogiczy.mytv.tv.ui.screensold.quickop.QuickOpScreen
 import top.yogiczy.mytv.tv.ui.screensold.subtitletracks.SubtitleTracksScreen
 import top.yogiczy.mytv.tv.ui.screensold.iptvsource.IptvSourceScreen
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerScreen
-import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.rememberVideoPlayerState
 import top.yogiczy.mytv.tv.ui.screensold.videoplayercontroller.VideoPlayerControllerScreen
 import top.yogiczy.mytv.tv.ui.screensold.videoplayerdiaplaymode.VideoPlayerDisplayModeScreen
@@ -207,42 +206,16 @@ fun MainContent(
                         when (settingsViewModel.webViewCore) {
                             Configs.WebViewCore.SYSTEM -> {
                                 WebViewScreen(
-                                    urlProvider = {
-                                        Pair(
-                                            it.playbackUrl ?: it.url,
-                                            it.httpUserAgent ?: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 Edg/126.0.0.0"
-                                        )
-                                    },
-                                    onVideoResolutionChanged = { width, height ->
-                                        videoPlayerState.metadata = videoPlayerState.metadata.copy(
-                                            video = (videoPlayerState.metadata.video
-                                                ?: VideoPlayer.Metadata.Video()).copy(
-                                                width = width,
-                                                height = height,
-                                            ),
-                                        )
-                                        mainContentState.isTempChannelScreenVisible = false
-                                    },
+                                    lineProvider = { it },
+                                    state = videoPlayerState,
+                                    closeTempChannelScreen = { mainContentState.isTempChannelScreenVisible = false },
                                 )
                             }
                             Configs.WebViewCore.X5 -> {
                                 WebViewScreen_X5(
-                                    urlProvider = {
-                                        Pair(
-                                            it.playbackUrl ?: it.url,
-                                            it.httpUserAgent ?: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 Edg/126.0.0.0"
-                                        )
-                                    },
-                                    onVideoResolutionChanged = { width, height ->
-                                        videoPlayerState.metadata = videoPlayerState.metadata.copy(
-                                            video = (videoPlayerState.metadata.video
-                                                ?: VideoPlayer.Metadata.Video()).copy(
-                                                width = width,
-                                                height = height,
-                                            ),
-                                        )
-                                        mainContentState.isTempChannelScreenVisible = false
-                                    },
+                                    lineProvider = { it },
+                                    state = videoPlayerState,
+                                    closeTempChannelScreen = { mainContentState.isTempChannelScreenVisible = false },
                                     onSelect = { mainContentState.isChannelScreenVisible = true },
                                     onLongSelect = { mainContentState.isQuickOpScreenVisible = true },
                                 )

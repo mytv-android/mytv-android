@@ -415,8 +415,8 @@ private fun LiveChannelsChannelInfoEpgProgramme(
                             progress = programme.progress(),
                             modifier = Modifier.size(60.dp, 5.dp),
                             colors = ProgressBarColors(
-                                barColor = MaterialTheme.colorScheme.primaryContainer.copy(0.6f),
-                                progressColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                barColor = MaterialTheme.colorScheme.tertiaryContainer.copy(0.6f),
+                                progressColor = MaterialTheme.colorScheme.onTertiaryContainer,
                             ),
                         )
 

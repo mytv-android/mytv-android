@@ -120,6 +120,7 @@ fun QuickOpBtnList(
                 onSelect = onShowChannelLine,
             )
         }
+
         if(videoPlayerIndicatorProvider()){
             item {
                 QuickOpBtn(
@@ -129,16 +130,18 @@ fun QuickOpBtnList(
                     onSelect = onShowVideoPlayerController,
                 )
             }
+        }
 
-            item {
-                QuickOpBtn(
-                    pos = 1,
-                    title = settingsViewModel.videoPlayerDisplayMode.label,
-                    imageVector = Filled.AspectRatio,
-                    onSelect = onShowVideoPlayerDisplayMode,
-                )
-            }
+        item {
+            QuickOpBtn(
+                pos = 1,
+                title = settingsViewModel.videoPlayerDisplayMode.label,
+                imageVector = Filled.AspectRatio,
+                onSelect = onShowVideoPlayerDisplayMode,
+            )
+        }
         
+        if(videoPlayerIndicatorProvider()){
             item {
                 QuickOpBtn(
                     pos = 1,

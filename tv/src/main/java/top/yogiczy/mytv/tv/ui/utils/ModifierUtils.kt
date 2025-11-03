@@ -137,7 +137,7 @@ fun Modifier.handleKeyEvents(
                         scope.launch {
                             view.performHapticFeedback(HapticFeedbackConstantsCompat.LONG_PRESS)
                             if(direction != null)
-                                view.playSoundEffect(SoundEffectConstants.getConstantForFocusDirection(direction, true))
+                                view.playSoundEffect(getConstantForFocusDirection(direction, true))
                             else
                                 view.playSoundEffect(SoundEffectConstants.CLICK)
                         }
@@ -160,7 +160,7 @@ fun Modifier.handleKeyEvents(
                         scope.launch {
                             view.performHapticFeedback(HapticFeedbackConstantsCompat.KEYBOARD_TAP)
                             if(direction != null)
-                                view.playSoundEffect(SoundEffectConstants.getConstantForFocusDirection(direction, false))
+                                view.playSoundEffect(getConstantForFocusDirection(direction, false))
                             else
                                 view.playSoundEffect(SoundEffectConstants.CLICK)
                         }
@@ -170,7 +170,7 @@ fun Modifier.handleKeyEvents(
                         scope.launch {
                             view.performHapticFeedback(HapticFeedbackConstantsCompat.KEYBOARD_TAP)
                             if(direction != null)
-                                view.playSoundEffect(SoundEffectConstants.getConstantForFocusDirection(direction, false))
+                                view.playSoundEffect(getConstantForFocusDirection(direction, false))
                             else
                                 view.playSoundEffect(SoundEffectConstants.CLICK)
                         }
@@ -519,3 +519,11 @@ fun Modifier.clearFocusOnKeyboardDismiss(): Modifier = composed {
 }
 
 fun FocusRequester.saveRequestFocus() = runCatching { requestFocus() }
+
+private fun getConstantForFocusDirection(direction: Int, repeating: Boolean): Int {
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) { //API 31
+        return SoundEffectConstants.getConstantForFocusDirection(direction, repeating)
+    } else {
+        return SoundEffectConstants.getContantForFocusDirection (direction)
+    }
+}

@@ -15,9 +15,11 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.CookieManager
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +34,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import top.yogiczy.mytv.core.data.entities.channel.ChannelLine
 import top.yogiczy.mytv.tv.ui.material.Visibility
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VideoPlayer
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerState
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerDisplayMode
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.rememberVideoPlayerState
 import top.yogiczy.mytv.tv.ui.screensold.webview.components.WebViewPlaceholder
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.core.data.utils.Logger
@@ -43,11 +49,14 @@ import org.json.JSONObject
 @Composable
 fun WebViewScreen(
     modifier: Modifier = Modifier,
-    urlProvider: () -> Pair<String, String> = { Pair("", "") },
-    onVideoResolutionChanged: (width: Int, height: Int) -> Unit = { _, _ -> },
+    lineProvider: () -> ChannelLine = { ChannelLine() },
+    state: VideoPlayerState = rememberVideoPlayerState(),
+    closeTempChannelScreen: () -> Unit = { },
 ) {
     WebView.setWebContentsDebuggingEnabled(true)
-    val (url, httpUserAgent) = urlProvider()
+    val line = lineProvider()
+    val url = line.playbackUrl ?: line.url
+    val httpUserAgent = line.httpUserAgent ?: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 Edg/126.0.0.0"
     var placeholderVisible by remember { mutableStateOf(true) }
     var placeholderMessage by remember { mutableStateOf("正在加载...") }
     val logger = remember { Logger.create("WebViewScreen") }
@@ -76,12 +85,26 @@ fun WebViewScreen(
     val blacklist = readBlacklist(getContext(), urlHost)
     val backgroundArgb = MaterialTheme.colorScheme.background.toArgb()
 
-    Box(modifier = modifier.fillMaxSize()) {
+    val displayModeModifier = when (state.displayMode) {
+        VideoPlayerDisplayMode.ORIGINAL -> Modifier.aspectRatio(state.aspectRatio)
+        VideoPlayerDisplayMode.FILL -> Modifier.fillMaxSize()
+        VideoPlayerDisplayMode.CROP -> Modifier
+            .fillMaxWidth()
+            .aspectRatio(state.aspectRatio)
+
+        VideoPlayerDisplayMode.FOUR_THREE -> Modifier.aspectRatio(4f / 3)
+        VideoPlayerDisplayMode.SIXTEEN_NINE -> Modifier.aspectRatio(16f / 9)
+        VideoPlayerDisplayMode.WIDE -> Modifier.aspectRatio(2.35f / 1)
+    }
+
+    Box(modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
         AndroidView(
             modifier = Modifier
                 .align(Alignment.Center)
-                .fillMaxHeight()
-                .background(MaterialTheme.colorScheme.background.copy(alpha = 0.5f)),
+                .then(displayModeModifier),
             factory = {
                 MyWebView(it).apply {
                     setLayerType(View.LAYER_TYPE_HARDWARE, null)
@@ -98,6 +121,7 @@ fun WebViewScreen(
                             // placeholderVisible = false
                         },
                         blacklist = blacklist,
+                        backgroundArgb = backgroundArgb,
                     )
                     val cookieManager = CookieManager.getInstance()
                     cookieManager.setAcceptCookie(true)
@@ -138,7 +162,16 @@ fun WebViewScreen(
 
                     addJavascriptInterface(
                         MyWebViewInterface(
-                            onVideoResolutionChanged = onVideoResolutionChanged,
+                        onVideoResolutionChanged = { width, height ->
+                            state.metadata = state.metadata.copy(
+                                video = (state.metadata.video
+                                    ?: VideoPlayer.Metadata.Video()).copy(
+                                    width = width,
+                                    height = height,
+                                ),
+                            )
+                            closeTempChannelScreen()
+                        },
                             onUpdatePlaceholderVisible = onUpdatePlaceholderVisible,
                             onLog = { message, level -> onLog(logger, message, level) },
                         ), "Android"
@@ -168,6 +201,7 @@ class MyClient(
     private val onPageStarted: () -> Unit,
     private val onPageFinished: () -> Unit,
     private val blacklist: List<String> = emptyList(),
+    private val backgroundArgb: Int,
 ) : WebViewClient() {
     private val logger = Logger.create("WebViewClient")
     
@@ -209,6 +243,7 @@ class MyClient(
             val scriptContent = readAssetFile(view.context, "webview_player_impl.js")
             logger.i("注入脚本到WebView")
             jsContent = """
+                const webview_background_color = ${backgroundArgb};
                 const webview_player_timeout = ${Configs.webViewLoadTimeout.toInt()};
                 $scriptContent
             """.trimIndent()

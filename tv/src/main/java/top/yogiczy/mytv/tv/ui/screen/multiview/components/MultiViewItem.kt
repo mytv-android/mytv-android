@@ -14,11 +14,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import top.yogiczy.mytv.tv.ui.material.Surface
 import top.yogiczy.mytv.core.data.entities.channel.Channel
+import top.yogiczy.mytv.core.data.entities.channel.ChannelLine
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList.Companion.recentProgramme
@@ -34,6 +36,8 @@ import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.screensold.channel.ChannelTempScreen
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerScreen
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.rememberVideoPlayerState
+import top.yogiczy.mytv.tv.ui.screensold.webview.WebViewScreen
+import top.yogiczy.mytv.tv.ui.screensold.webview.WebViewScreen_X5
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
@@ -61,6 +65,10 @@ fun MultiViewItem(
             Configs.iptvChannelLinePlayableHostList.contains(line.url.urlHost())
         } ?: channel.lineList.first()
     }
+    val isWebViewLine = remember(line) {
+        line.hybridType == ChannelLine.HybridType.WebView
+    }
+        
     val childPadding = rememberChildPadding()
 
     var channelInfoVisible by remember { mutableStateOf(false) }
@@ -83,6 +91,8 @@ fun MultiViewItem(
         if (isBuffering) channelInfoVisible = true
         channelInfoHide.send()
     }
+
+    val isX5Available = com.tencent.smtt.sdk.QbSdk.canLoadX5(LocalContext.current)
 
     LaunchedEffect(channel) {
         channelInfoVisible = true
@@ -111,7 +121,23 @@ fun MultiViewItem(
         focusedBorder = BorderStroke(2.dp, MaterialTheme.colorScheme.onSurface),
         focusedShadowElevation = 8.dp,
     ) {
-        VideoPlayerScreen(state = player, forceTextureView = false)
+        if (isWebViewLine) {
+            if (Configs.webViewCore == Configs.WebViewCore.X5 && isX5Available) {
+                WebViewScreen_X5(
+                    lineProvider = { line },
+                    state = player,
+                    closeTempChannelScreen = { channelInfoVisible = false },
+                )
+            } else {
+                WebViewScreen(
+                    lineProvider = { line },
+                    state = player,
+                    closeTempChannelScreen = { channelInfoVisible = false },
+                )
+            }
+        } else {
+            VideoPlayerScreen(state = player, forceTextureView = false)
+        }
 
         Row(
             modifier = Modifier
