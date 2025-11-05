@@ -84,12 +84,14 @@ fun QuickOpBtn(
         modifier = modifier,
         onSelect = onSelect,
         onLongSelect = onLongSelect,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(0.8f),
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        focusedContainerColor = MaterialTheme.colorScheme.primary.copy(0.8f),
+        focusedContainerColor = MaterialTheme.colorScheme.primary,
         focusedContentColor = MaterialTheme.colorScheme.onPrimary,
         pressedContainerColor = MaterialTheme.colorScheme.primary,
         pressedContentColor = MaterialTheme.colorScheme.onPrimary,
+        focusedScale = 1.05f,
+        pressedScale = 1.10f,
     ) {
         imageVector?.let {
             Icon(it, null, Modifier.size(20.dp))

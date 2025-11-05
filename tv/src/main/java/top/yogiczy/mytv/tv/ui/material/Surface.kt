@@ -1,9 +1,10 @@
 package top.yogiczy.mytv.tv.ui.material
 
 import androidx.compose.animation.animateColor
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateDp
 import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.updateTransition
-import androidx.compose.animation.core.animateDp
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.focusable
@@ -24,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
@@ -152,6 +154,8 @@ fun Surface(
     shadowElevation: Dp = 0.dp,
     focusedShadowElevation: Dp = shadowElevation,
     pressedShadowElevation: Dp = shadowElevation,
+    focusedScale: Float = 1f,
+    pressedScale: Float = 1f,
     interactionSource: MutableInteractionSource? = null,
     content: @Composable BoxScope.() -> Unit
 ){
@@ -200,8 +204,15 @@ fun Surface(
         1 -> focusedBorder
         else -> border
     }
+    val animatedScale by transition.animateFloat(transitionSpec = { tween(200) }, label = "scale") {
+        when(it) {
+            2 -> pressedScale
+            1 -> focusedScale
+            else -> 1f
+        }
+    }
     M3Surface(
-        modifier = modifier.ifElse(isFocusable, Modifier.focusable(interactionSource = applyedInteractionSource)),
+        modifier = modifier.scale(animatedScale).ifElse(isFocusable, Modifier.focusable(interactionSource = applyedInteractionSource)),
         shape = targetShape,
         color = animatedColor,
         contentColor = animatedContentColor,
@@ -235,6 +246,8 @@ fun Surface(
     shadowElevation: Dp = 0.dp,
     focusedShadowElevation: Dp = shadowElevation,
     pressedShadowElevation: Dp = shadowElevation,
+    focusedScale: Float = 1f,
+    pressedScale: Float = 1f,
     interactionSource: MutableInteractionSource? = null,
     content: @Composable BoxScope.() -> Unit
 ){
@@ -263,6 +276,8 @@ fun Surface(
         shadowElevation = shadowElevation,
         focusedShadowElevation = focusedShadowElevation,
         pressedShadowElevation = pressedShadowElevation,
+        focusedScale = focusedScale,
+        pressedScale = pressedScale,
         interactionSource = applyInteractionSource,
     ) {
         content()

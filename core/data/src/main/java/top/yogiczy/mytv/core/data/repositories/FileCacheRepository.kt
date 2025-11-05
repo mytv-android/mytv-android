@@ -28,9 +28,9 @@ abstract class FileCacheRepository(
         else null
     }
 
-    protected suspend fun cacheExists(): Boolean = withContext(Dispatchers.IO) {
+    protected suspend fun cacheExists(timeout: Long = -1): Boolean = withContext(Dispatchers.IO) {
         val file = getCacheFile()
-        file.exists()
+        file.exists() && (timeout < 0 || System.currentTimeMillis() - file.lastModified() < timeout)
     }
 
     protected suspend fun getCacheInputStream(): InputStream? = withContext(Dispatchers.IO) {

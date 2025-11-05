@@ -67,15 +67,14 @@ class MainContentState(
 
     val currentChannelLine get() = _currentChannel.lineList[_currentChannelLineIdx]
 
-    private var _currentEpgProgramme by mutableStateOf<EpgProgramme?>(null)
-    val currentEpgProgramme get() = _currentEpgProgramme
+    val currentEpgProgramme get() = epgListProvider().recentProgramme(_currentChannel, settingsViewModel.epgSourceFollowIptv)?.now
 
     private var _currentPlaybackEpgProgramme by mutableStateOf<EpgProgramme?>(null)
     val currentPlaybackEpgProgramme get() = _currentPlaybackEpgProgramme
 
     // 在VideoPlayerSeekToMode.RELOAD_URL模式下，播放器SeekTo会覆盖playbackEPG的startAt时间，在这种情况下，播放器中获取的seekto偏差需要加上这里的值
-    private var _currentPositionOnSeekToReloadMode by mutableStateOf(-1L)
-    val currentPositionOnSeekToReloadMode get() = _currentPositionOnSeekToReloadMode
+    private var _videoPlayerStartPosOnReloadMode by mutableStateOf(-1L)
+    val videoPlayerStartPosOnReloadMode get() = _videoPlayerStartPosOnReloadMode
 
     private var _tempChannelScreenHideJob: Job? = null
 
@@ -111,8 +110,7 @@ class MainContentState(
     private fun handleVideoPlayerControllerVisibility(visible: Boolean) {
         if (visible && Configs.videoPlayerSeekToMode == VideoPlayerSeekToMode.RELOAD_URL && _supportPlayback && _currentPlaybackEpgProgramme == null) {
             // 当打开播放控制器且为直播模式时，创建虚拟48小时节目单
-            val virtualProgramme = VirtualEpgProgrammeManager.createVirtualProgramme(_currentChannel, currentEpgProgramme = _currentEpgProgramme)
-            _currentPlaybackEpgProgramme = virtualProgramme
+            _currentPlaybackEpgProgramme = VirtualEpgProgrammeManager.createVirtualProgramme(_currentChannel, currentEpgProgramme = currentEpgProgramme)
             log.d("直播模式：使用VirtualEpgProgrammeManager创建虚拟节目单 (频道: ${_currentChannel.name})")
         } else if (!visible) {
             // 关闭控制器时，检查是否需要清理虚拟节目单
@@ -378,7 +376,6 @@ class MainContentState(
     ) {
         settingsViewModel.iptvChannelLastPlay = channel
         val realLineIdx = getLineIdx(channel.lineList, lineIdx)
-        _currentEpgProgramme = epgListProvider().recentProgramme(channel)?.now
 
         // if (channel == _currentChannel && realLineIdx == _currentChannelLineIdx && playbackEpgProgramme == _currentPlaybackEpgProgramme) return
         
@@ -394,9 +391,9 @@ class MainContentState(
         _supportPlayback = isSupportPlayback()
         if(isReplacePlaybackEpgProgramme){
             _currentPlaybackEpgProgramme = playbackEpgProgramme
-            _currentPositionOnSeekToReloadMode = -1
+            _videoPlayerStartPosOnReloadMode = -1
         }else{
-            _currentPositionOnSeekToReloadMode = playbackEpgProgramme?.startAt ?: -1
+            _videoPlayerStartPosOnReloadMode = playbackEpgProgramme?.startAt ?: -1
         }
         
         

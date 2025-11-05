@@ -234,7 +234,7 @@ fun MainContent(
                 videoPlayerCurrentPositionProvider = {
                     val playback = mainContentState.currentPlaybackEpgProgramme
                     if(playback != null){
-                        var startAt = mainContentState.currentPositionOnSeekToReloadMode
+                        var startAt = mainContentState.videoPlayerStartPosOnReloadMode
                         if(startAt < 0L) startAt = playback.startAt
                         startAt + videoPlayerState.currentPosition
                     }else{
@@ -377,10 +377,14 @@ fun MainContent(
                     if (mode == top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerSeekToMode.RELOAD_URL 
                         && mainContentState.supportPlayback) {
                         if(playback != null){
-                            var startAt = mainContentState.currentPositionOnSeekToReloadMode
-                            if(startAt < 0L) startAt = playback.startAt
-                            startAt + videoPlayerState.currentPosition
+                            var startAt = mainContentState.videoPlayerStartPosOnReloadMode
+                            if(startAt >= 0L) startAt + videoPlayerState.currentPosition
+                            else if (playback.isVirtual)
+                                System.currentTimeMillis()
+                            else
+                                playback.startAt + videoPlayerState.currentPosition
                         }else{
+                            log.i("此处（0）不应该被触发")
                             System.currentTimeMillis()
                         }
                     }else{
@@ -391,20 +395,16 @@ fun MainContent(
                     val mode = settingsViewModel.videoPlayerSeekToMode
                     if (mode == top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerSeekToMode.RELOAD_URL 
                         && mainContentState.supportPlayback) {
-                        val nowAbs = System.currentTimeMillis()
                         val playback = mainContentState.currentPlaybackEpgProgramme
                         if (playback != null) {
-                            // 使用用户点击的原始节目信息作为进度条范围
-                            if (playback.isVirtual) {
-                                // 虚拟节目单：使用以“当前时间”为结束点的动态48小时时间范围
-                                val dynamicStart = nowAbs - Constants.LIVE_SEEKTO_MAX_REWIND_TIME
-                                dynamicStart to nowAbs
-                            } else {
-                                // 真实节目单：使用固定的时间范围
+                            if(playback.isVirtual)
+                                playback.startAt to System.currentTimeMillis()
+                            else
                                 playback.startAt to playback.endAt
-                            }
                         } else {
-                            val programme = epgListProvider().recentProgramme(mainContentState.currentChannel, epgSourceFollowIptv)?.now
+                            log.i("此处（1）不应该被触发")
+                            val nowAbs = System.currentTimeMillis()
+                            val programme = mainContentState.currentEpgProgramme
                             val start = programme?.startAt ?: (nowAbs - videoPlayerState.duration)
                             val end = programme?.endAt ?: nowAbs
                             start to end
@@ -431,25 +431,8 @@ fun MainContent(
                                 isReplacePlaybackEpgProgramme = false,
                             )
                         } else {
-                            val nowAbs = System.currentTimeMillis()
-                            val programme = epgListProvider().recentProgramme(mainContentState.currentChannel)?.now
-                            val isVirtual = mainContentState.currentPlaybackEpgProgramme?.isVirtual == true
-                            val startAt = if (isVirtual) nowAbs - Constants.LIVE_SEEKTO_MAX_REWIND_TIME else (programme?.startAt
-                                ?: (nowAbs - videoPlayerState.duration))
-                            val endAt = if (isVirtual) nowAbs else (programme?.endAt ?: nowAbs)
-                            val currentPos = (startAt + deltaMs).coerceIn(startAt, endAt)
-                            val pseudoPlayback = EpgProgramme(
-                                startAt = currentPos,
-                                endAt = endAt,
-                                title = "",
-                                isVirtual = isVirtual,
-                            )
-                            mainContentState.changeCurrentChannel(
-                                mainContentState.currentChannel,
-                                mainContentState.currentChannelLineIdx,
-                                pseudoPlayback,
-                                isReplacePlaybackEpgProgramme = false,
-                            )
+                            log.i("此处（2）不应该被触发")
+                            videoPlayerState.seekTo(deltaMs)
                         }
                     } else {
                         videoPlayerState.seekTo(deltaMs)

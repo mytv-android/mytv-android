@@ -156,6 +156,8 @@ fun GroupedButton(
     pressedContainerColor: Color = containerColor,
     pressedContentColor: Color = contentColorFor(pressedContainerColor),
     border: BorderStroke? = null,
+    focusedScale: Float = 1f,
+    pressedScale: Float = 1f,
     contentPadding: PaddingValues = ButtonDefaults.contentPaddingFor(ButtonDefaults.MinHeight),
     interactionSource: MutableInteractionSource? = null,
     content: @Composable RowScope.() -> Unit
@@ -174,7 +176,7 @@ fun GroupedButton(
     }
 
     CompositionLocalProvider(
-        LocalContentColor provides contentColor,
+        // LocalContentColor provides contentColor,
         LocalTextStyle provides MaterialTheme.typography.labelLargeEmphasized
     ) {
         Surface(
@@ -194,6 +196,8 @@ fun GroupedButton(
             focusedShadowElevation = ElevationTokens.Level2,
             pressedShadowElevation = ElevationTokens.Level0,
             border = border,
+            focusedScale = focusedScale,
+            pressedScale = pressedScale,
             interactionSource = interactionSource,
         ) {
             Row(

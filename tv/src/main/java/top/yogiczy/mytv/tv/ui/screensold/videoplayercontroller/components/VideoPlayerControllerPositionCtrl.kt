@@ -46,7 +46,7 @@ fun VideoPlayerControllerPositionCtrl(
 
     VideoPlayerControllerPositionProgress(
         modifier = Modifier.padding(start = 10.dp),
-        currentPositionProvider = { seekToPositionProvider() ?: currentPositionProvider() },
+        currentPositionProvider = currentPositionProvider,
         durationProvider = durationProvider,
         seekToPositionProvider = seekToPositionProvider,
         onProcessUpdate = { progress -> seekTo(progress) },
@@ -62,11 +62,14 @@ private fun VideoPlayerControllerPositionProgress(
     onProcessUpdate: (Long) -> Unit = {},
 ) {
     val currentPosition = currentPositionProvider()
+    val seekToPosition = seekToPositionProvider()
     val duration = durationProvider()
     val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
     val focusManager = LocalFocusManager.current
-    val isSeeking = seekToPositionProvider() != null
-    
+    val isSeeking = seekToPosition != null
+
+    val actualPosition = seekToPosition ?: currentPosition
+
     // 使用锚点来固定时间范围显示，避免拖动时时间跳跃
     var timeRangeAnchor by remember { mutableStateOf<Pair<Long, Long>?>(null) }
     
@@ -83,7 +86,7 @@ private fun VideoPlayerControllerPositionProgress(
     val startTimeMs = timeRangeAnchor?.first ?: duration.first
     val endTimeMs = timeRangeAnchor?.second ?: duration.second
     
-    val displayEndTimeMs = max(currentPosition, endTimeMs)
+    val displayEndTimeMs = max(actualPosition, endTimeMs)
 
     Row(
         modifier = modifier
@@ -108,8 +111,8 @@ private fun VideoPlayerControllerPositionProgress(
         verticalAlignment = Alignment.CenterVertically,
     ) {        
         val sliderLast = max(1L, displayEndTimeMs - startTimeMs)
-        val sliderCurrent = max(1L, currentPosition - startTimeMs)
-
+        val sliderCurrent = max(1L, actualPosition - startTimeMs)
+        
         Slider(
             first = 0f,
             current = sliderCurrent * 1f,
@@ -121,7 +124,7 @@ private fun VideoPlayerControllerPositionProgress(
         )
 
         Text(
-            text = "${timeFormat.format(currentPosition)} / ${timeFormat.format(displayEndTimeMs)}",
+            text = "${timeFormat.format(actualPosition)} / ${timeFormat.format(displayEndTimeMs)}",
         )
     }
 }
