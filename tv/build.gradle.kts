@@ -128,10 +128,11 @@ dependencies {
     implementation(libs.androidx.material3)
     implementation(libs.kotlinx.serialization)
     implementation(libs.kotlinx.collections.immutable)
-    implementation(libs.androidx.material.icons.extended)
-
+    // implementation(libs.androidx.material.icons.extended)
+    implementation(libs.androidx.tvprovider)
+    
     // 播放器
-    val mediaSettingsFile = file("../media/core_settings.gradle")
+    val mediaSettingsFile = file("../media/core_setting.gradle") //file("../media/core_settings.gradle")
     if (mediaSettingsFile.exists()) {
         implementation(project(":media3-lib-common"))
         implementation(project(":media3-lib-datasource-rtmp"))

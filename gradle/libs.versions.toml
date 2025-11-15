@@ -24,9 +24,10 @@ androidxMaterial = "1.5.0-alpha01"
 # tvMaterial = "1.1.0-alpha01"
 navigationCompose = "2.9.5"
 android_material = "1.13.0"
+androidx_tvprovider = "1.1.0"
 sentry = "5.12.1"
 quickjs = "3.2.3"
-libvlcAll = "3.6.4"
+libvlcAll = "4.0.0-eap23"
 haze = "1.6.10"
 materialKolor = "3.0.1"
 minSdk = "21"
@@ -70,6 +71,7 @@ androidx-compose-foundation-base = { module = "androidx.compose.foundation:found
 androidx-ui-graphics = { group = "androidx.compose.ui", name = "ui-graphics" }
 androidx-material3 = { group = "androidx.compose.material3", name = "material3", version.ref = "androidxMaterial" }
 androidx-ui = { group = "androidx.compose.ui", name = "ui" }
+androidx-tvprovider = { module = "androidx.tvprovider:tvprovider", version.ref = "androidx_tvprovider"}
 androidx-navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "navigationCompose" }
 tinypinyin = { module = "io.github.biezhi:TinyPinyin", version.ref = "tinypinyin" }
 quickjs-kt = { group = "wang.harlon.quickjs", name = "wrapper-android", version.ref = "quickjs" }

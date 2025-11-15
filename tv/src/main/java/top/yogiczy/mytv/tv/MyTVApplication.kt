@@ -175,6 +175,8 @@ class MyTVApplication : Application(), ImageLoaderFactory, InvocationHandler {
                     0.5
                 }
             }
+            options.sessionReplay.onErrorSampleRate = 1.0
+            options.sessionReplay.sessionSampleRate = 0.1
             options.profileSessionSampleRate = 0.5
             options.profileLifecycle = ProfileLifecycle.TRACE
             // Enable profiling on app start. The app start profile will be stopped automatically when the app start root span finishes

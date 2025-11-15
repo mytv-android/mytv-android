@@ -45,7 +45,7 @@ fun VideoPlayerScreen(
     forceTextureView: Boolean = false,
 ) {
     val context = LocalContext.current
-
+    val useTextureView = forceTextureView || settingsVM.videoPlayerRenderMode == Configs.VideoPlayerRenderMode.TEXTURE_VIEW
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -62,7 +62,7 @@ fun VideoPlayerScreen(
             VideoPlayerDisplayMode.SIXTEEN_NINE -> Modifier.aspectRatio(16f / 9)
             VideoPlayerDisplayMode.WIDE -> Modifier.aspectRatio(2.35f / 1)
         }
-        if (forceTextureView) {
+        if(useTextureView){
             AndroidView(
                 modifier = Modifier
                     .align(Alignment.Center)
@@ -70,28 +70,14 @@ fun VideoPlayerScreen(
                 factory = { TextureView(context) },
                 update = { state.setVideoView(it) },
             )
-        } else {
-            when (settingsVM.videoPlayerRenderMode) {
-                Configs.VideoPlayerRenderMode.SURFACE_VIEW -> {
-                    AndroidView(
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .then(displayModeModifier),
-                        factory = { SurfaceView(context)},
-                        update = { state.setVideoView(it) },
-                    )
-                }
-
-                Configs.VideoPlayerRenderMode.TEXTURE_VIEW -> {
-                    AndroidView(
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .then(displayModeModifier),
-                        factory = { TextureView(context) },
-                        update = { state.setVideoView(it) },
-                    )
-                }
-            }
+        }else{
+            AndroidView(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .then(displayModeModifier),
+                factory = { SurfaceView(context)},
+                update = { state.setVideoView(it) },
+            )
         }
         if (state.instance is Media3VideoPlayer || state.instance is IjkVideoPlayer) {
             val useSystemDefault = settingsVM.uiVideoPlayerSubtitle.useSystemDefault

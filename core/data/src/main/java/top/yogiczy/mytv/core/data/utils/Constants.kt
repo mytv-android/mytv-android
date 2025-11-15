@@ -149,4 +149,7 @@ object Constants {
     const val LIVE_SEEKTO_MAX_REWIND_TIME = LIVE_SEEKTO_MAX_REWIND_HOURS * 60 * 60 * 1000 // 48小时转毫秒
 
     const val DEFAULT_LOCAL_SYNC_FILE_PATH =  "file:///storage/emulated/0/Download/"
+
+    const val APP_LINK_INTENT_URI = "mytv://dashboard"
+    const val APP_LINK_URI_FAVORITE_PREFIX = "mytv://favorite/"
 }

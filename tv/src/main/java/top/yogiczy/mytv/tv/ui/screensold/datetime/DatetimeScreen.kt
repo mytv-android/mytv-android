@@ -30,6 +30,7 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.HazeInputScale
 import dev.chrisbanes.haze.materials.HazeMaterials
 import kotlinx.coroutines.launch
 
@@ -44,7 +45,7 @@ fun DatetimeScreen(
     var timeText by remember { mutableStateOf("") }
     var visible by remember { mutableStateOf(false) }
     val hazeState = hazeStateProvider()
-    val hazeStyle = HazeMaterials.thin(MaterialTheme.colorScheme.tertiary)
+    val hazeStyle = HazeMaterials.ultraThin(MaterialTheme.colorScheme.tertiary)
     val view = LocalView.current
     LaunchedEffect(Unit) {
         while (true) {
@@ -90,7 +91,9 @@ fun DatetimeScreen(
                     //     shape = MaterialTheme.shapes.medium
                     // )
                     .clip(MaterialTheme.shapes.medium)
-                    .hazeEffect(state = hazeState, style = hazeStyle)
+                    .hazeEffect(state = hazeState, style = hazeStyle){
+                        inputScale = if(android.os.Build.VERSION.SDK_INT == android.os.Build.VERSION_CODES.TIRAMISU) HazeInputScale.None else HazeInputScale.Auto
+                    }
             ) {
                 
                 Text(

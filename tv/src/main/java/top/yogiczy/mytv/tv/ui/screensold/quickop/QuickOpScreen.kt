@@ -47,8 +47,11 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VideoPlayer
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 import top.yogiczy.mytv.tv.ui.utils.backHandler
+import top.yogiczy.mytv.tv.ui.utils.Configs
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.HazeInputScale
+import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.materials.HazeMaterials
 
 @Composable
@@ -82,8 +85,8 @@ fun QuickOpScreen(
         modifier = modifier
             .backHandler { onClose() }
             .pointerInput(Unit) { detectTapGestures { onClose() } }
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background.copy(alpha = 0.2f)),
+            .fillMaxSize(),
+            // .background(MaterialTheme.colorScheme.background.copy(alpha = 0.2f)),
     ) {
         QuickOpScreenTop(
             modifier = Modifier.align(Alignment.TopEnd),
@@ -94,6 +97,7 @@ fun QuickOpScreen(
         )
 
         QuickOpScreenBottom(
+            hazeStateProvider = hazeStateProvider,
             currentChannelProvider = currentChannelProvider,
             currentChannelLineIdxProvider = currentChannelLineIdxProvider,
             epgListProvider = epgListProvider,
@@ -125,7 +129,7 @@ private fun QuickOpScreenTop(
 ) {
     val childPadding = rememberChildPadding()
     val hazeState = hazeStateProvider()
-    val hazeStyle = HazeMaterials.thin(MaterialTheme.colorScheme.tertiary)
+    val hazeStyle = HazeMaterials.ultraThin(MaterialTheme.colorScheme.tertiary)
     Box(
         modifier = modifier
             .padding(top = childPadding.top, end = childPadding.end)
@@ -134,7 +138,9 @@ private fun QuickOpScreenTop(
             //     shape = MaterialTheme.shapes.medium
             // )
             .clip(MaterialTheme.shapes.medium)
-            .hazeEffect(state = hazeState, style = hazeStyle)
+            .hazeEffect(state = hazeState, style = hazeStyle){
+                inputScale = if(android.os.Build.VERSION.SDK_INT == android.os.Build.VERSION_CODES.TIRAMISU) HazeInputScale.None else HazeInputScale.Auto
+            }
             .padding(3.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -156,6 +162,7 @@ private fun QuickOpScreenTop(
 @Composable
 private fun QuickOpScreenBottom(
     modifier: Modifier = Modifier,
+    hazeStateProvider: () -> HazeState = { HazeState() },
     currentChannelProvider: () -> Channel = { Channel() },
     currentChannelLineIdxProvider: () -> Int = { 0 },
     epgListProvider: () -> EpgList = { EpgList() },
@@ -188,26 +195,35 @@ private fun QuickOpScreenBottom(
             )
         ) 
     }
+    val hazeState = hazeStateProvider()
+    val hazeStyle = HazeMaterials.ultraThin(MaterialTheme.colorScheme.surfaceContainerHighest)
+    val columnModifier = if(Configs.videoPlayerRenderMode == Configs.VideoPlayerRenderMode.SURFACE_VIEW) {
+        Modifier.background(
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0f),// Color(0x00000000),
+                    MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f),// Color(0xB4000000),
+                    MaterialTheme.colorScheme.surfaceContainerHighest,// Color(0xF3000000),
+                ),
+                // start = Offset(0f, 0f),
+                // end = Offset(0f, Float.POSITIVE_INFINITY),
+            )
+        )
+    } else {
+        Modifier.hazeEffect(hazeState, hazeStyle) {
+            inputScale = if(android.os.Build.VERSION.SDK_INT == android.os.Build.VERSION_CODES.TIRAMISU) HazeInputScale.None else HazeInputScale.Auto
+            progressive = HazeProgressive.verticalGradient(startIntensity = 0f, endIntensity = 1f)
+        }
+    }
     Box(modifier = modifier.fillMaxSize()) {
         Column(
-            modifier = Modifier
+            modifier = columnModifier
                 .align(Alignment.BottomStart)
-                .background(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0f),// Color(0x00000000),
-                            MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f),// Color(0xB4000000),
-                            MaterialTheme.colorScheme.surfaceContainerHighest,// Color(0xF3000000),
-                        ),
-                        // start = Offset(0f, 0f),
-                        // end = Offset(0f, Float.POSITIVE_INFINITY),
-                    )
-                )
                 .padding(bottom = childPadding.bottom),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+            // verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             LiveChannelsChannelInfo(
-                modifier = Modifier.padding(start = childPadding.start, end = childPadding.end),
+                modifier = Modifier.padding(start = childPadding.start, end = childPadding.end / 4),
                 channelProvider = currentChannelProvider,
                 channelLineIdxProvider = currentChannelLineIdxProvider,
                 recentEpgProgrammeProvider = {

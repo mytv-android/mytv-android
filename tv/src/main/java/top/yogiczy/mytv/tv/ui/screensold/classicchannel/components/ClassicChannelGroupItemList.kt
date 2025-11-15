@@ -89,7 +89,7 @@ fun ClassicChannelGroupItemList(
             override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
                 return if (initialVelocity.isFinite()) {
                     baseFlingBehavior.run { 
-                        this@performFling.performFling(initialVelocity * 0.5f) 
+                        this@performFling.performFling(initialVelocity * 0.7f) 
                     }
                 } else {
                     0f

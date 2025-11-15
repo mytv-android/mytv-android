@@ -29,6 +29,7 @@ import top.yogiczy.mytv.tv.ui.screensold.main.components.rememberMainContentStat
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.HazeInputScale
 import dev.chrisbanes.haze.materials.HazeMaterials
 
 @Composable
@@ -39,7 +40,7 @@ fun ChannelNumberSelectScreen(
 ) {
     val childPadding = rememberChildPadding()
     val hazeState = hazeStateProvider()
-    val hazeStyle = HazeMaterials.thin(MaterialTheme.colorScheme.tertiary)
+    val hazeStyle = HazeMaterials.ultraThin(MaterialTheme.colorScheme.tertiary)
 
     Box(
         modifier = modifier
@@ -49,7 +50,9 @@ fun ChannelNumberSelectScreen(
         ChannelNumber(
             modifier = Modifier.align(Alignment.TopEnd)
                 .clip(MaterialTheme.shapes.medium)
-                .hazeEffect(state = hazeState, style = hazeStyle),
+                .hazeEffect(state = hazeState, style = hazeStyle){
+                    inputScale = if(android.os.Build.VERSION.SDK_INT == android.os.Build.VERSION_CODES.TIRAMISU) HazeInputScale.None else HazeInputScale.Auto
+                },
             channelNumberProvider = channelNumberProvider,
         )
     }

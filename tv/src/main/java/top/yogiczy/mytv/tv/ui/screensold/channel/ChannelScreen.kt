@@ -46,6 +46,7 @@ import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.res.stringResource
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.HazeInputScale
 import dev.chrisbanes.haze.materials.HazeMaterials
 
 @Composable
@@ -76,7 +77,9 @@ fun ChannelScreen(
         modifier = modifier
             .fillMaxSize()
             .pointerInput(Unit) { detectTapGestures { onClose() } }
-            .hazeEffect(state = hazeState, style = hazeStyle)
+            .hazeEffect(state = hazeState, style = hazeStyle){
+                inputScale = if(android.os.Build.VERSION.SDK_INT == android.os.Build.VERSION_CODES.TIRAMISU) HazeInputScale.None else HazeInputScale.Auto
+            }
     ) {
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
             ChannelScreenTopRight(
@@ -118,7 +121,7 @@ fun ChannelScreenTopRight(
 ) {
     val childPadding = rememberChildPadding()
     val hazeState = hazeStateProvider()
-    val hazeStyle = HazeMaterials.thin(MaterialTheme.colorScheme.tertiary)
+    val hazeStyle = HazeMaterials.ultraThin(MaterialTheme.colorScheme.tertiary)
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -131,7 +134,9 @@ fun ChannelScreenTopRight(
                 //     shape = MaterialTheme.shapes.medium
                 // )
                 .clip(MaterialTheme.shapes.medium)
-                .hazeEffect(state = hazeState, style = hazeStyle)
+                .hazeEffect(state = hazeState, style = hazeStyle){
+                    inputScale = if(android.os.Build.VERSION.SDK_INT == android.os.Build.VERSION_CODES.TIRAMISU) HazeInputScale.None else HazeInputScale.Auto
+                }
                 .padding(3.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

@@ -76,6 +76,7 @@ import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.res.stringResource
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.HazeInputScale
 import dev.chrisbanes.haze.materials.HazeMaterials
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -199,7 +200,9 @@ fun ClassicChannelScreen(
             Visibility({ sourceListVisible && showSourceListFeature }) {
                 ClassicIptvSourceItemList(
                     modifier = Modifier
-                        .hazeEffect(state = hazeState, style = hazeStyle)
+                        .hazeEffect(state = hazeState, style = hazeStyle){
+                            inputScale = if(android.os.Build.VERSION.SDK_INT == android.os.Build.VERSION_CODES.TIRAMISU) HazeInputScale.None else HazeInputScale.Auto
+                        }
                         .onSizeChanged { sourceWidth = it.width }
                         .onFocusChanged { sourceListIsFocused = it.hasFocus || it.hasFocus }
                         .focusProperties {
@@ -233,7 +236,9 @@ fun ClassicChannelScreen(
 
             ClassicChannelGroupItemList(
                 modifier = Modifier
-                    .hazeEffect(state = hazeState, style = hazeStyle)
+                    .hazeEffect(state = hazeState, style = hazeStyle){
+                        inputScale = if(android.os.Build.VERSION.SDK_INT == android.os.Build.VERSION_CODES.TIRAMISU) HazeInputScale.None else HazeInputScale.Auto
+                    }
                     .onSizeChanged { groupWidth = it.width }
                     .focusProperties {
                         onExit = {
@@ -285,7 +290,9 @@ fun ClassicChannelScreen(
 
             ClassicChannelItemList(
                 modifier = Modifier
-                    .hazeEffect(state = hazeState, style = hazeStyle)
+                    .hazeEffect(state = hazeState, style = hazeStyle){
+                        inputScale = if(android.os.Build.VERSION.SDK_INT == android.os.Build.VERSION_CODES.TIRAMISU) HazeInputScale.None else HazeInputScale.Auto
+                    }
                     .onSizeChanged { channelListWidth = it.width }
                     .focusProperties {
                         onExit = {
@@ -333,7 +340,9 @@ fun ClassicChannelScreen(
                 Visibility({ epgListVisible }) {
                     ClassicEpgItemList(
                         modifier = Modifier
-                            .hazeEffect(state = hazeState, style = hazeStyle)
+                            .hazeEffect(state = hazeState, style = hazeStyle){
+                                inputScale = if(android.os.Build.VERSION.SDK_INT == android.os.Build.VERSION_CODES.TIRAMISU) HazeInputScale.None else HazeInputScale.Auto
+                            }
                             .onFocusChanged { epgListIsFocused = it.hasFocus || it.hasFocus },
                         programmeListModifier = Modifier
                             .width(if (epgListIsFocused) 5.gridColumns() else 4.gridColumns()),
@@ -379,7 +388,9 @@ fun ClassicChannelScreen(
             ) {
                 LiveChannelsChannelInfo(
                     modifier = Modifier
-                        .hazeEffect(state = hazeState, style = hazeStyle),
+                        .hazeEffect(state = hazeState, style = hazeStyle){
+                            inputScale = if(android.os.Build.VERSION.SDK_INT == android.os.Build.VERSION_CODES.TIRAMISU) HazeInputScale.None else HazeInputScale.Auto
+                        },
                     channelProvider = currentChannelProvider,
                     channelLineIdxProvider = currentChannelLineIdxProvider,
                     recentEpgProgrammeProvider = {

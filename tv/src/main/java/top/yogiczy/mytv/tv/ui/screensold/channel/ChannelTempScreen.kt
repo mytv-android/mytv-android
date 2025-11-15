@@ -27,8 +27,11 @@ import top.yogiczy.mytv.tv.ui.screensold.channel.components.ChannelNumber
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VideoPlayer
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
+import top.yogiczy.mytv.tv.ui.utils.Configs
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.HazeInputScale
+import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.materials.HazeMaterials
 
 @Composable
@@ -56,33 +59,42 @@ fun ChannelTempScreen(
     }
     val hazeState = hazeStateProvider()
     val hazeStyle = HazeMaterials.thin(MaterialTheme.colorScheme.tertiary)
-
+    val hazeStyleInfo = HazeMaterials.ultraThin(MaterialTheme.colorScheme.surfaceContainerHighest)
+    val columnModifier = if(Configs.videoPlayerRenderMode == Configs.VideoPlayerRenderMode.SURFACE_VIEW) {
+        Modifier.background(
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0f),// Color(0x00000000),
+                    MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f),// Color(0xB4000000),
+                    MaterialTheme.colorScheme.surfaceContainerHighest,// Color(0xF3000000),
+                ),
+                // start = Offset(0f, 0f),
+                // end = Offset(0f, Float.POSITIVE_INFINITY),
+            )
+        )
+    } else {
+        Modifier.hazeEffect(hazeState, hazeStyle) {
+            inputScale = if(android.os.Build.VERSION.SDK_INT == android.os.Build.VERSION_CODES.TIRAMISU) HazeInputScale.None else HazeInputScale.Auto
+            progressive = HazeProgressive.verticalGradient(startIntensity = 0f, endIntensity = 1f)
+        }
+    }
     Box(modifier = modifier.fillMaxSize()) {
         ChannelNumber(
             modifier = Modifier
                 .padding(top = childPadding.top, end = childPadding.end)
                 .clip(MaterialTheme.shapes.medium)
-                .hazeEffect(state = hazeState, style = hazeStyle)
+                .hazeEffect(state = hazeState, style = hazeStyle){
+                    inputScale = if(android.os.Build.VERSION.SDK_INT == android.os.Build.VERSION_CODES.TIRAMISU) HazeInputScale.None else HazeInputScale.Auto
+                }
                 .align(Alignment.TopEnd),
             channelNumberProvider = { channelProvider().no },
         )
 
         CompositionLocalProvider(LocalTextStyle provides textStyle) {
             LiveChannelsChannelInfo(
-                modifier = Modifier
+                modifier = columnModifier
                     .align(Alignment.BottomStart)
-                    .background(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0f),// Color(0x00000000),
-                            MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f),// Color(0xB4000000),
-                            MaterialTheme.colorScheme.surfaceContainerHighest,// Color(0xF3000000),
-                        ),
-                        // startY = Offset(0f, 0f),
-                        // endY = Offset(0f, Float.POSITIVE_INFINITY),
-                        )
-                    )
-                    .padding(childPadding.copy(bottom = childPadding.bottom / 2).paddingValues),
+                    .padding(childPadding.copy(bottom = childPadding.bottom / 4).paddingValues),
                 channelProvider = channelProvider,
                 channelLineIdxProvider = channelLineIdxProvider,
                 recentEpgProgrammeProvider = recentEpgProgrammeProvider,
