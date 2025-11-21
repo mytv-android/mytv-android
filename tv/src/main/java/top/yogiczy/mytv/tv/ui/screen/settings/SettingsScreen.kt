@@ -47,6 +47,7 @@ import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsUiControlSet
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsIptvSourceCacheTimeScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsIptvSourceScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsLanguageScreen
+import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsStartupScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsNetworkRetryCountScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsUiDensityScaleRatioScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsUiFontScaleRatioScreen
@@ -108,6 +109,7 @@ fun SettingsScreen(
                 composable(SettingsCategories.APP.name) {
                     SettingsAppScreen(
                         toLanguageScreen  = { navController.navigateSingleTop(SettingsSubCategories.APP_LANGUAGE.name) },
+                        toStartupScreen = { navController.navigateSingleTop(SettingsSubCategories.APP_STARTUP_PAGE.name) },
                         onReload = onReload,
                         onBackPressed = { navController.navigateUp() },
                     )
@@ -273,7 +275,17 @@ fun SettingsScreen(
                     SettingsLanguageScreen(
                         onBackPressed = { navController.navigateUp() },
                     )
-                }   
+                }
+
+                composable(SettingsSubCategories.APP_STARTUP_PAGE.name) {
+                    SettingsStartupScreen(
+                        currentStartupPage = settingsViewModel.appStartupScreen,
+                        onSelect = {
+                            settingsViewModel.appStartupScreen = it
+                        },
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
 
                 composable(SettingsSubCategories.IPTV_SOURCE.name) {
                     SettingsIptvSourceScreen(

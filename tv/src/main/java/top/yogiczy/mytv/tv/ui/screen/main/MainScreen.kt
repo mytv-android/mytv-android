@@ -58,6 +58,7 @@ import androidx.compose.ui.platform.LocalContext
 @Composable
 fun MainScreen(
     modifier: Modifier = Modifier,
+    forceToVideoPlay: Boolean = false,
     settingsViewModel: SettingsViewModel = settingsVM,
     updateViewModel: UpdateViewModel = updateVM,
     mainViewModel: MainViewModel = mainVM,
@@ -190,7 +191,12 @@ fun MainScreen(
                     },
                     toDashboardScreen = {
                         navController.navigateUp()
-                        navController.navigateSingleTop(settingsViewModel.appStartupScreen)
+                        if (!forceToVideoPlay &&
+                            settingsViewModel.appStartupScreen != Screens.Live.name && 
+                            settingsViewModel.appStartupScreen != Screens.Dashboard.name){
+                                navController.navigateSingleTop(Screens.Dashboard.name)
+                        }
+                        navController.navigateSingleTop(if(forceToVideoPlay) Screens.Live.name else settingsViewModel.appStartupScreen)
                         checkUpdate()
                     },
                 )

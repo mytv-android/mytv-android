@@ -53,6 +53,7 @@ fun PushContent(modifier: Modifier = Modifier) {
     val serverUrl = HttpServer.serverUrl
     val context = LocalContext.current
 
+    val url = serverUrl + "?lang=${stringResource(R.string.lang_code)}"
     Box(modifier = modifier.fillMaxSize()) {
         Column(
             modifier = Modifier.align(Alignment.Center),
@@ -62,12 +63,12 @@ fun PushContent(modifier: Modifier = Modifier) {
                 modifier = Modifier
                     .width(200.dp)
                     .height(200.dp)
-                    .clickableNoIndication { context.actionView(serverUrl) },
-                text = serverUrl,
+                    .clickableNoIndication { context.actionView(url) },
+                text = url,
             )
 
             Spacer(Modifier.height(20.dp))
-            Text("${stringResource(R.string.ui_push_service_started)}${serverUrl}")
+            Text("${stringResource(R.string.ui_push_service_started)}${url}")
             Text(stringResource(R.string.ui_push_scan_qr))
         }
     }

@@ -37,6 +37,7 @@ import top.yogiczy.mytv.tv.ui.material.Visibility
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerState
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerDisplayMode
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerScreenCover
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.rememberVideoPlayerState
 import top.yogiczy.mytv.tv.ui.screensold.webview.components.WebViewPlaceholder
 import top.yogiczy.mytv.tv.ui.utils.Configs
@@ -44,15 +45,19 @@ import top.yogiczy.mytv.core.data.utils.Logger
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import java.net.URI
 import org.json.JSONObject
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun WebViewScreen(
     modifier: Modifier = Modifier,
     lineProvider: () -> ChannelLine = { ChannelLine() },
+    showMetadataProvider: () -> Boolean = { false },
     state: VideoPlayerState = rememberVideoPlayerState(),
     closeTempChannelScreen: () -> Unit = { },
 ) {
+    state.triggerInit()
     WebView.setWebContentsDebuggingEnabled(true)
     val line = lineProvider()
     val url = line.playbackUrl ?: line.url
@@ -71,6 +76,15 @@ fun WebViewScreen(
         }
         logger.i("WebView加载URL: $processedUrl")
         processedUrl
+    }
+
+    LaunchedEffect(actualUrl) {
+        delay(Configs.webViewLoadTimeout)
+        if (placeholderVisible) {
+            logger.e("WebView加载超时")
+            state.triggerError("加载超时")
+            placeholderVisible = false
+        }
     }
     
     val onUpdatePlaceholderVisible = { visible: Boolean, message: String ->
@@ -162,16 +176,16 @@ fun WebViewScreen(
 
                     addJavascriptInterface(
                         MyWebViewInterface(
-                        onVideoResolutionChanged = { width, height ->
-                            state.metadata = state.metadata.copy(
-                                video = (state.metadata.video
-                                    ?: VideoPlayer.Metadata.Video()).copy(
-                                    width = width,
-                                    height = height,
-                                ),
-                            )
-                            closeTempChannelScreen()
-                        },
+                            onVideoResolutionChanged = { width, height ->
+                                state.metadata = state.metadata.copy(
+                                    video = (state.metadata.video
+                                        ?: VideoPlayer.Metadata.Video()).copy(
+                                        width = width,
+                                        height = height,
+                                    ),
+                                )
+                                closeTempChannelScreen()
+                            },
                             onUpdatePlaceholderVisible = onUpdatePlaceholderVisible,
                             onLog = { message, level -> onLog(logger, message, level) },
                         ), "Android"
@@ -184,6 +198,11 @@ fun WebViewScreen(
         Visibility({ placeholderVisible }) {
             WebViewPlaceholder(message = placeholderMessage)
         }
+        VideoPlayerScreenCover(
+            showMetadataProvider = showMetadataProvider,
+            metadataProvider = state::metadata,
+            errorProvider = state::error,
+        )
     }
 }
 

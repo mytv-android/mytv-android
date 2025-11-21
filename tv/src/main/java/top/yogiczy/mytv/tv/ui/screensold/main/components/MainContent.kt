@@ -105,16 +105,17 @@ fun MainContent(
             val channelGroupList = filteredChannelGroupListProvider()
 
             val lastChannel = settingsViewModel.iptvChannelLastPlay
-            val fallbackChannel = channelGroupList.channelFirstOrNull() ?: Channel.EMPTY
             val initCurrentChannel = if (lastChannel == Channel.EMPTY || lastChannel.name.isBlank()) {
-                fallbackChannel
+                null
             } else {
                 channelGroupList.channelList.firstOrNull { channel ->
-                    channel == lastChannel || channel.name == lastChannel.name
-                } ?: fallbackChannel
+                    channel.name == lastChannel.name || channel.standardName == lastChannel.standardName
+                } ?: null
             }
-
-            mainContentState.changeCurrentChannel( initCurrentChannel )
+            if (initCurrentChannel != null){
+                log.i("加载就绪，切换至当前源的对应频道: ${initCurrentChannel.name}")
+                mainContentState.changeCurrentChannel( initCurrentChannel )
+            }
         }
     }
 
@@ -208,6 +209,7 @@ fun MainContent(
                                 WebViewScreen(
                                     lineProvider = { it },
                                     state = videoPlayerState,
+                                    showMetadataProvider = { settingsViewModel.debugShowVideoPlayerMetadata },
                                     closeTempChannelScreen = { mainContentState.isTempChannelScreenVisible = false },
                                 )
                             }
@@ -215,6 +217,7 @@ fun MainContent(
                                 WebViewScreen_X5(
                                     lineProvider = { it },
                                     state = videoPlayerState,
+                                    showMetadataProvider = { settingsViewModel.debugShowVideoPlayerMetadata },
                                     closeTempChannelScreen = { mainContentState.isTempChannelScreenVisible = false },
                                     onSelect = { mainContentState.isChannelScreenVisible = true },
                                     onLongSelect = { mainContentState.isQuickOpScreenVisible = true },

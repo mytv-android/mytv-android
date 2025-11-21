@@ -132,7 +132,7 @@ fun VideoPlayerScreen(
 }
 
 @Composable
-private fun VideoPlayerScreenCover(
+fun VideoPlayerScreenCover(
     modifier: Modifier = Modifier,
     showMetadataProvider: () -> Boolean = { false },
     metadataProvider: () -> VideoPlayer.Metadata = { VideoPlayer.Metadata() },

@@ -1073,6 +1073,9 @@ object Configs {
             uiShowChannelLogo = uiShowChannelLogo,
             uiShowChannelPreview = uiShowChannelPreview,
             uiUseClassicPanelScreen = uiUseClassicPanelScreen,
+            uiClassicShowSourceList = uiClassicShowSourceList,
+            uiClassicShowChannelInfo = uiClassicShowChannelInfo,
+            uiClassicShowAllChannels = uiClassicShowAllChannels,
             uiDensityScaleRatio = uiDensityScaleRatio,
             uiFontScaleRatio = uiFontScaleRatio,
             uiVideoPlayerSubtitle = uiVideoPlayerSubtitle,
@@ -1177,6 +1180,9 @@ object Configs {
         configs.uiShowChannelLogo?.let { uiShowChannelLogo = it }
         configs.uiShowChannelPreview?.let { uiShowChannelPreview = it }
         configs.uiUseClassicPanelScreen?.let { uiUseClassicPanelScreen = it }
+        configs.uiClassicShowSourceList?.let { uiClassicShowSourceList = it }
+        configs.uiClassicShowChannelInfo?.let { uiClassicShowChannelInfo = it }
+        configs.uiClassicShowAllChannels?.let { uiClassicShowAllChannels = it }
         configs.uiDensityScaleRatio?.let { uiDensityScaleRatio = it }
         configs.uiFontScaleRatio?.let { uiFontScaleRatio = it }
         configs.uiVideoPlayerSubtitle?.let { uiVideoPlayerSubtitle = it }
@@ -1279,6 +1285,9 @@ object Configs {
         val uiShowChannelLogo: Boolean? = null,
         val uiShowChannelPreview: Boolean? = null,
         val uiUseClassicPanelScreen: Boolean? = null,
+        val uiClassicShowSourceList: Boolean? = null,
+        val uiClassicShowChannelInfo: Boolean? = null,
+        val uiClassicShowAllChannels: Boolean? = null,
         val uiDensityScaleRatio: Float? = null,
         val uiFontScaleRatio: Float? = null,
         val uiVideoPlayerSubtitle: @Contextual VideoPlayerSubtitleStyle? = null,

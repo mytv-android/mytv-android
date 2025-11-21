@@ -49,6 +49,7 @@ import androidx.compose.ui.res.stringResource
 import android.widget.Toast
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.core.data.utils.Constants
+import top.yogiczy.mytv.core.data.entities.channel.ChannelFavorite
 import top.yogiczy.mytv.core.data.utils.Logger
 import com.norman.webviewup.lib.WebViewUpgrade
 import com.norman.webviewup.lib.source.UpgradePackageSource
@@ -57,6 +58,8 @@ import com.norman.webviewup.lib.util.VersionUtils
 @Composable
 fun App(
     modifier: Modifier = Modifier,
+    toFavoriteChannel: ChannelFavorite? = null,
+    toWatchNextChannel: Boolean = false,
     settingsViewModel: SettingsViewModel = settingsVM,
     onBackPressed: () -> Unit = {},
 ) {
@@ -64,8 +67,17 @@ fun App(
     val configuration = LocalConfiguration.current
     val doubleBackPressedExitState = rememberDoubleBackPressedExitState()
     val exitString = stringResource(R.string.ui_app_exit)
+    var onfirstLaunch by remember { mutableStateOf(true) }
     initReplaceWebView()
     applyThemeAppColor(context, settingsViewModel)
+    if (onfirstLaunch && toFavoriteChannel != null) {
+        onfirstLaunch = false
+        Logger.create("initFavoriteChannel").i(
+            "从外部启动，跳转至收藏频道: ${toFavoriteChannel.channel.name}"
+        )
+        settingsViewModel.iptvChannelLastPlay = toFavoriteChannel.channel
+    }
+
     CompositionLocalProvider(
         LocalDensity provides Density(
             density = LocalDensity.current.density * when (settingsViewModel.uiDensityScaleRatio) {
@@ -78,6 +90,7 @@ fun App(
         PopupHandleableApplication {
             MainScreen(
                 modifier = modifier,
+                forceToVideoPlay = toFavoriteChannel != null || toWatchNextChannel,
                 onBackPressed = {
                     if (doubleBackPressedExitState.allowExit) {
                         onBackPressed()

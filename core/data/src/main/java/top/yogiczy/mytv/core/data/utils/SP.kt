@@ -51,6 +51,8 @@ object SP {
     fun getBoolean(key: String, defValue: Boolean) = safeGet(key, defValue, sp::getBoolean)
     fun putBoolean(key: String, value: Boolean) =
         runCatching { sp.edit().putBoolean(key, value).apply() }.getOrElse { }
-
+        
+    fun remove(key: String) =
+        runCatching { sp.edit().remove(key).apply() }.getOrElse { }
     fun clear() = runCatching { sp.edit().clear().apply() }.getOrElse { }
 }

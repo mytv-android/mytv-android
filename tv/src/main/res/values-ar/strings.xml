@@ -105,7 +105,6 @@
     <string name="ui_channel_view_log">سجل</string>
     <string name="ui_channel_view_boot_start">بدء التشغيل التلقائي</string>
     <string name="ui_channel_view_boot_start_support">يرجى التأكد من أن الجهاز الحالي يدعم هذه الميزة</string>
-    <string name="ui_channel_view_boot_start_live">فتح مباشرة إلى البث المباشر</string>
     <string name="ui_channel_view_picture_in_picture">صورة داخل صورة</string>
     <string name="ui_channel_view_clear_cache_support">حوالي</string>
     <string name="ui_channel_view_restore_initialization">استعادة التهيئة</string>
@@ -232,7 +231,7 @@
     <string name="ui_player_view_load_timeout">مهلة التحميل</string>
     <string name="ui_player_view_load_timeout_desc">يؤثر على تغيير المصدر عند انتهاء المهلة وإعادة الاتصال عند انقطاعه</string>
     <string name="ui_player_view_buffer_time">تخزين التشغيل</string>
-    <string name="ui_player_view_buffer_time_desc">بالنسبة إلى Media3، الحد الأدنى لوقت تحميل التخزين قبل التشغيل (بالثواني)؛\nبالنسبة إلى Ijk، الحد الأدنى لإطارات تحميل التخزين قبل التشغيل (f)</string>
+    <string name="ui_player_view_buffer_time_desc">بالنسبة لـ Media3 و VLC، هو الحد الأدنى لوقت التحميل المؤقت قبل التشغيل (بالثواني) \nبالنسبة لـ Ijk، هو الحد الأدنى لإطارات التحميل المؤقت قبل التشغيل (f)</string>
     <string name="ui_player_view_user_agent">وكيل المستخدم العام</string>
     <string name="ui_player_view_rtsp_transport">طريقة تحويل RTSP</string>
     <string name="ui_player_view_custom_headers">رؤوس مخصصة</string>
@@ -380,4 +379,11 @@
     <string name="app_theme_color_follow_app_background">استنادًا إلى لون الخلفية</string>
     <string name="video_player_support_better_detection">تحسين اكتشاف الفيديو</string>
     <string name="video_player_support_better_detection_desc">عند التمكين، سيحاول المشغل اكتشاف تنسيق الفيديو بدقة أكبر، وقد يزيد ذلك من زمن بدء التشغيل.\nبالنسبة إلى Media3، سيضيف دعمًا لملفات TS التي تفتقد AUD و IDR، كما سيعطّل ميزة التحضير بدون أجزاء (chunkless preparation) في HLS.\nأما بالنسبة إلى IJK، فسيزيد حجم الاستكشاف ومدة التحليل، وسيفعّل مرشح الحلقة (loop filter) والقفز الدقيق (accurate seek).</string>
+    <string name="epg_loaded_on_Startup">تحديث عند بدء التشغيل</string>
+    <string name="ui_epg_refresh_time_on_startup_threshold_desc">سيقوم التطبيق بتحديث دليل البرامج عند كل بدء تشغيل</string>
+    <string name="ui_epg_source_load_all">تحميل جميع أدلة البرامج</string>
+    <string name="ui_epg_source_load_all_desc">عند التمكين، سيقوم التطبيق بتحميل جميع أدلة البرامج المخصصة بغض النظر عن إعدادات مصدر الاشتراك، مما قد يؤدي إلى مشاكل مثل نفاد الذاكرة، وزيادة وقت التحميل، وفشل التحميل.</string>
+    <string name="ui_app_startup_page">صفحة البدء</string>
+    <string name="ui_dashboard_module_dashboard">الرئيسية</string>
+    <string name="lang_code">ar</string>
 </resources>

@@ -192,8 +192,13 @@ class MainContentState(
         }
 
     init {
-
-        changeCurrentChannel( settingsViewModel.iptvChannelLastPlay )
+        val initialChannel = settingsViewModel.iptvChannelLastPlay.let{
+            if(it != Channel.EMPTY && it != Channel.EXAMPLE)
+                it
+            else
+                channelGroupListProvider().channelFirstOrNull() ?: Channel.EXAMPLE
+        }
+        changeCurrentChannel( initialChannel )
 
         videoPlayerState.onReady {
             settingsViewModel.iptvChannelLinePlayableUrlList += currentChannelLine.url
@@ -317,7 +322,7 @@ class MainContentState(
             if (settingsViewModel.iptvChannelChangeCrossGroup) {
                 // 跨分组切换逻辑
                 val currentIdx = channelGroupList.channelIdx(_currentChannel)
-                val nextIdx = if (currentIdx >= channelGroupList.channelList.size - 1) {
+                val nextIdx = if (currentIdx >= channelGroupList.channelList.size - 1 || currentIdx < 0) {
                     if (settingsViewModel.iptvChannelChangeListLoop) 
                         0 
                     else 

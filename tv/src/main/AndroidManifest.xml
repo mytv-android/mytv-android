@@ -12,7 +12,7 @@
     <queries>
         <package android:name="com.google.android.webview" />
     </queries>
-
+    <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA"/>
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -57,6 +57,15 @@
                 <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data
+                    android:host="*"
+                    android:scheme="mytv"
+                />
+            </intent-filter>
         </activity>
 
         <activity android:name=".CrashHandlerActivity" />
@@ -70,6 +79,33 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </receiver>
+
+        <receiver
+            android:name=".RecommendationBroadcastReceiver"
+            android:enabled="true"
+            android:exported="false"
+        >
+            <intent-filter>
+                <action android:name="android.media.tv.action.INITIALIZE_PROGRAMS"/>
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".ProgramRemovedReceiver"
+            android:enabled="true"
+            android:exported="false"
+        >
+            <intent-filter>
+                <action android:name="android.media.tv.action.PREVIEW_PROGRAM_BROWSABLE_DISABLED"/>
+            </intent-filter>
+        </receiver>
+
+        <service
+            android:name=".DefaultChannelRecommendationJobService"
+            android:enabled="true"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+        />
 
         <service android:name=".HttpServerService" />
         <service 
@@ -85,6 +121,7 @@
             android:name="autoStoreLocales"
             android:value="true" />
         </service>
+        
 
         <provider
             android:name="androidx.core.content.FileProvider"

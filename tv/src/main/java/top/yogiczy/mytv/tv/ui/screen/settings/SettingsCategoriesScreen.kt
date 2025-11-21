@@ -226,6 +226,7 @@ enum class SettingsCategories(
 enum class SettingsSubCategories {
     IPTV_SOURCE,
     APP_LANGUAGE,
+    APP_STARTUP_PAGE,
     IPTV_SOURCE_CACHE_TIME,
     CHANNEL_GROUP_VISIBILITY,
     IPTV_HYBRID_MODE,

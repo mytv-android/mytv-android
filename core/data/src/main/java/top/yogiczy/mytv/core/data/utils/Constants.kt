@@ -150,6 +150,6 @@ object Constants {
 
     const val DEFAULT_LOCAL_SYNC_FILE_PATH =  "file:///storage/emulated/0/Download/"
 
-    const val APP_LINK_INTENT_URI = "mytv://dashboard"
-    const val APP_LINK_URI_FAVORITE_PREFIX = "mytv://favorite/"
+    const val APP_AUTHORITY = "android"
+    const val APP_SCHEME = "mytv"
 }

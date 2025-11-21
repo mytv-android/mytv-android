@@ -395,21 +395,18 @@ class VLCVideoPlayer(
             }
             if (mediaPlayer?.isReleased == false) {
                 mediaPlayer?.setVideoTitleDisplay(MediaPlayer.Position.Disable, 0)
-                if (setPlay()) {
-                    triggerPrepared()
-                }
+                setPlay()
             }
             
         }
     }
-    private fun setPlay(): Boolean {
+    private fun setPlay(){
         mediaPlayer?.let {
-            if (!it.isReleased && it.getVLCVout().areViewsAttached()){
+            if (!it.isReleased && !it.isPlaying() && it.getVLCVout().areViewsAttached()){
+                triggerPrepared()
                 it.play()
-                return true
             }
         }
-        return false
     }
     override fun play() {
         setPlay()
@@ -438,7 +435,7 @@ class VLCVideoPlayer(
     override fun setVolume(volume: Float) {
         mediaPlayer?.let {
             if (!it.isReleased)
-                it.setVolume(volume.toInt()) else -1
+                it.setVolume(volume.toInt())
         }
     }
     
@@ -558,9 +555,7 @@ class VLCVideoPlayer(
             player.setScale(0f)
             player.getVLCVout().attachViews(this)
             player.setVideoTrackEnabled(true)
-            if (setPlay()) {
-                triggerPrepared()
-            }
+            setPlay()
         }
     }
     override fun onSurfacesDestroyed(vlcVout: IVLCVout) {

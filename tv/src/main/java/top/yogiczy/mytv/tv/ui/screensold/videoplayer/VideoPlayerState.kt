@@ -133,6 +133,15 @@ class VideoPlayerState(
         onIsBufferingListeners.add(listener)
     }
 
+    fun triggerError(error: String) {
+        this.error = error
+        onErrorListeners.forEach { it.invoke() }
+    }
+
+    fun triggerInit(){
+        this.error = null
+    }
+
     fun initialize() {
         instance.initialize()
         instance.onResolution { width, height ->

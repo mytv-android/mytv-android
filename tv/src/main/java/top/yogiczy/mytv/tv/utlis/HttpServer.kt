@@ -61,25 +61,12 @@ object HttpServer : Loggable("HttpServer") {
 
                 server.listen(AsyncServer.getDefault(), SERVER_PORT)
 
+
                 server.get("/") { _, response ->
-                    handleRawResource(response, context, "text/html", R.raw.web_push)
-                }
-                server.get("/web_push_css.css") { _, response ->
-                    handleRawResource(response, context, "text/css", R.raw.web_push_css)
-                }
-                server.get("/web_push_js.js") { _, response ->
-                    handleRawResource(response, context, "text/javascript", R.raw.web_push_js)
+                    handleAssets(response, context, "text/html", "panel/index.html")
                 }
 
-                server.get("/advance") { _, response ->
-                    handleAssets(response, context, "text/html", "remote-configs/index.html")
-                }
-
-                server.get("/advance_en") { _, response ->
-                    handleAssets(response, context, "text/html", "remote-configs-en/index.html")
-                }
-
-                server.get("/remote-configs/(.*)") { request, response ->
+                server.get("/(?!api).*") { request, response ->
                     val contentType = when (request.path.split(".").last()) {
                         "css" -> "text/css"
                         "js" -> "text/javascript"
@@ -90,21 +77,7 @@ object HttpServer : Loggable("HttpServer") {
                         else -> "text/plain"
                     }
 
-                    handleAssets(response, context, contentType, request.path.removePrefix("/"))
-                }
-
-                server.get("/remote-configs-en/(.*)") { request, response ->
-                    val contentType = when (request.path.split(".").last()) {
-                        "css" -> "text/css"
-                        "js" -> "text/javascript"
-                        "html" -> "text/html"
-                        "json" -> "application/json"
-                        "svg" -> "image/svg+xml"
-                        "png" -> "image/png"
-                        else -> "text/plain"
-                    }
-
-                    handleAssets(response, context, contentType, request.path.removePrefix("/"))
+                    handleAssets(response, context, contentType, "panel/" + request.path.removePrefix("/"))
                 }
 
                 server.get("/api/info") { _, response ->

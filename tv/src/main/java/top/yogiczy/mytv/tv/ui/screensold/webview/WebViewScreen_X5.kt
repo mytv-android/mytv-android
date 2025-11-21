@@ -36,23 +36,28 @@ import top.yogiczy.mytv.core.data.entities.channel.ChannelLine
 import top.yogiczy.mytv.tv.ui.material.Visibility
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerState
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerScreenCover
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerDisplayMode
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.rememberVideoPlayerState
 import top.yogiczy.mytv.tv.ui.screensold.webview.components.WebViewPlaceholder
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.core.data.utils.Logger
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun WebViewScreen_X5(
     modifier: Modifier = Modifier,
     lineProvider: () -> ChannelLine = { ChannelLine() },
+    showMetadataProvider: () -> Boolean = { false },
     state: VideoPlayerState = rememberVideoPlayerState(),
     closeTempChannelScreen: () -> Unit = { },
     onSelect:() -> Unit = {},
     onLongSelect:() -> Unit = {},
 ) {
+    state.triggerInit()
     val line = lineProvider()
     val url = line.playbackUrl ?: line.url
     val httpUserAgent = line.httpUserAgent ?: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 Edg/126.0.0.0"
@@ -81,6 +86,15 @@ fun WebViewScreen_X5(
         VideoPlayerDisplayMode.FOUR_THREE -> Modifier.aspectRatio(4f / 3)
         VideoPlayerDisplayMode.SIXTEEN_NINE -> Modifier.aspectRatio(16f / 9)
         VideoPlayerDisplayMode.WIDE -> Modifier.aspectRatio(2.35f / 1)
+    }
+
+    LaunchedEffect(actualUrl) {
+        delay(Configs.webViewLoadTimeout)
+        if (placeholderVisible) {
+            logger.e("WebView加载超时")
+            state.triggerError("加载超时")
+            placeholderVisible = false
+        }
     }
     
     val onUpdatePlaceholderVisible = { visible: Boolean, message: String ->
@@ -203,6 +217,11 @@ fun WebViewScreen_X5(
         Visibility({ placeholderVisible }) {
             WebViewPlaceholder(message = placeholderMessage)
         }
+        VideoPlayerScreenCover(
+            showMetadataProvider = showMetadataProvider,
+            metadataProvider = state::metadata,
+            errorProvider = state::error,
+        )
     }
 }
 

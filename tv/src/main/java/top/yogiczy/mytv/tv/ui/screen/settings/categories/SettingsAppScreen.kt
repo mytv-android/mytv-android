@@ -33,6 +33,7 @@ fun SettingsAppScreen(
     modifier: Modifier = Modifier,
     settingsViewModel: SettingsViewModel = settingsVM,
     toLanguageScreen: () -> Unit = {},
+    toStartupScreen: () -> Unit = {},
     onReload: () -> Unit = {},
     onBackPressed: () -> Unit = {},
 ) {
@@ -69,16 +70,24 @@ fun SettingsAppScreen(
         }
 
         item {
+
+            val startupScreenLabel = when (settingsViewModel.appStartupScreen) {
+                Screens.Dashboard.name -> stringResource(R.string.ui_dashboard_module_dashboard)
+                Screens.Live.name -> stringResource(R.string.ui_dashboard_module_live)
+                Screens.Favorites.name -> stringResource(R.string.ui_dashboard_module_favorites)
+                Screens.Search.name -> stringResource(R.string.ui_dashboard_module_search)
+                Screens.MultiView.name -> stringResource(R.string.ui_dashboard_module_multi_view)
+                Screens.Channels.name -> stringResource(R.string.ui_dashboard_module_all_channels)
+                else -> ""
+            }
+
             SettingsListItem(
-                headlineContent = stringResource(R.string.ui_channel_view_boot_start_live),
+                headlineContent = stringResource(R.string.ui_app_startup_page),
                 trailingContent = {
-                    Switch(settingsViewModel.appStartupScreen == Screens.Live.name, null)
+                    Text(startupScreenLabel)
                 },
-                onSelect = {
-                    settingsViewModel.appStartupScreen =
-                        if (settingsViewModel.appStartupScreen == Screens.Live.name) Screens.Dashboard.name
-                        else Screens.Live.name
-                },
+                onSelect = toStartupScreen,
+                link = true,
             )
         }
 

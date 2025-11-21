@@ -1,17 +1,15 @@
 package top.yogiczy.mytv.tv
 
 import android.app.PictureInPictureParams
+import android.content.Context
 import android.content.pm.ActivityInfo
 import android.os.Build
 import android.os.Bundle
 import android.util.Rational
-import android.view.View
 import android.view.WindowManager
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.ui.Modifier
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -19,14 +17,35 @@ import top.yogiczy.mytv.tv.ui.App
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.utlis.HttpServer
+import top.yogiczy.mytv.core.data.utils.Logger
+import top.yogiczy.mytv.core.data.utils.PROGRAM_QUERY
+import top.yogiczy.mytv.core.data.utils.WATCH_NEXT_QUERY
 import kotlin.system.exitProcess
 
 class MainActivity : AppCompatActivity() {
+    
+    private val log = Logger.create("MainActivity")
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        intent?.data?.let {
+            log.i("Launched with data: $it")
+            log.i("favoriteChannel parameters: ${it.getQueryParameter(PROGRAM_QUERY)}")
+        }
+        val favoriteChannel = intent?.data
+            ?.getQueryParameter(PROGRAM_QUERY)
+            ?.takeIf { it.isNotBlank() }
+            ?.let { programId ->
+                Configs.iptvChannelFavoriteList.find { it.channel.hash.toString() == programId }
+            }
+        val watchNextChannel = intent?.data
+            ?.getQueryParameter(WATCH_NEXT_QUERY)
+            ?.takeIf { it.isNotBlank() }
+            ?.let { true} ?: false
+        
         setContent {
             WindowCompat.setDecorFitsSystemWindows(window, false)
             WindowCompat.getInsetsController(window, window.decorView).let { insetsController ->
@@ -38,7 +57,10 @@ class MainActivity : AppCompatActivity() {
 
             MyTvTheme {
                 App(
+                    toFavoriteChannel = favoriteChannel,
+                    toWatchNextChannel = watchNextChannel,
                     onBackPressed = {
+                        startTVProcessJob(applicationContext)
                         finish()
                         exitProcess(0)
                     },
@@ -47,8 +69,14 @@ class MainActivity : AppCompatActivity() {
         }
 
         HttpServer.startService(applicationContext)
+        startTVProcessJob(applicationContext)
     }
 
+    private fun startTVProcessJob(context: Context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            DefaultChannelRecommendationJobService.startJob(context)
+        }
+    }
     override fun onDestroy() {
         HttpServer.stopService(applicationContext)
         super.onDestroy()

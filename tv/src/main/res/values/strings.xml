@@ -105,7 +105,6 @@
     <string name="ui_channel_view_log">日志</string>
     <string name="ui_channel_view_boot_start">开机自启</string>
     <string name="ui_channel_view_boot_start_support">请确保当前设备支持该功能</string>
-    <string name="ui_channel_view_boot_start_live">打开直接进入直播</string>
     <string name="ui_channel_view_picture_in_picture">画中画</string>
     <string name="ui_channel_view_clear_cache_support">约</string>
     <string name="ui_channel_view_restore_initialization">恢复初始化</string>
@@ -232,7 +231,7 @@
     <string name="ui_player_view_load_timeout">加载超时</string>
     <string name="ui_player_view_load_timeout_desc">影响超时换源、断线重连</string>
     <string name="ui_player_view_buffer_time">播放缓冲</string>
-    <string name="ui_player_view_buffer_time_desc">对于Media3，为播放前的最小缓存加载时间（秒）  \n对于Ijk，为播放前的最小缓存加载帧（f）</string>
+    <string name="ui_player_view_buffer_time_desc">对于Media3和VLC, 为播放前的最小缓存加载时间（秒）  \n对于Ijk，为播放前的最小缓存加载帧（f）</string>
     <string name="ui_player_view_user_agent">全局UA</string>
     <string name="ui_player_view_rtsp_transport">RTSP 传输方式</string>
     <string name="ui_player_view_custom_headers">自定义headers</string>
@@ -383,9 +382,12 @@
     <string name="app_theme_color_follow_system">内置颜色</string>
     <string name="app_theme_color_follow_app_background">基于背景颜色</string>
     <string name="video_player_support_better_detection">更好的视频探测</string>
-    <string name="video_player_support_better_detection_desc">启用后，播放器将尝试更准确地探测视频格式，这可能会增加起播时间。\n对于Meida3，播放器将支持播放器缺少AUD和IDR的TS文件，并禁用HLS无块准备。\n对于IJK，播放器将增加探测大小和分析时长并开启环路过滤和精确跳转。</string>
+    <string name="video_player_support_better_detection_desc">启用后，播放器将尝试更准确地探测视频格式，这可能会增加起播时间。\n对于Meida3，播放器将支持播放器缺少AUD和IDR的TS文件，并禁用HLS无块准备。\n对于IJK，播放器将增加探测大小和分析时长并开启环路过滤和精确跳转。\n 对于VLC，将启用android-opaque输出</string>
     <string name="epg_loaded_on_Startup">启动时刷新</string>
     <string name="ui_epg_refresh_time_on_startup_threshold_desc">应用将在每次启动时刷新节目单</string>
     <string name="ui_epg_source_load_all">加载全部节目单</string>
-    <string name="ui_epg_source_load_all_desc">启用后，应用将在不跟随订阅源的设置下，加载所有的自定义节目单，这可能会导致内存溢出、加载事件变长和加载失败等问题。</string> 
+    <string name="ui_epg_source_load_all_desc">启用后，应用将在不跟随订阅源的设置下，加载所有的自定义节目单，这可能会导致内存溢出、加载事件变长和加载失败等问题。</string>
+    <string name="ui_app_startup_page">启动页面</string>
+    <string name="ui_dashboard_module_dashboard">首页</string>
+    <string name="lang_code">zh</string>
 </resources>

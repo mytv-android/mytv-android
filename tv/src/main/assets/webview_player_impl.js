@@ -65,7 +65,7 @@ function addVideoPlayerMask() {
     removeAllDivElements();
     webviewPlayer.style.cssText = 'width: 100%; height: 100%; object-fit: fill;';
     document.body.style.cssText = 'width: 100vw; height: 100vh; margin: 0; min-width: 0; background: rgba(${(backgroundArgb >> 16) & 0xff}, ${(backgroundArgb >> 8) & 0xff}, ${backgroundArgb & 0xff}, 1); padding: 0!important;';
-    Android.changeVideoResolution(1920, 1080);
+    Android.changeVideoResolution(webviewPlayer.videoWidth, webviewPlayer.videoHeight);
     if (__enableIntervalId) clearInterval(__enableIntervalId);
     __enableIntervalId = setInterval(() => enableVideo(), 100); // 2秒后再看一下
 }
@@ -111,7 +111,6 @@ function __initializetMain() {
         } catch (error) {
             Android.log(`Error pausing video: ${error}`, LOG_ERROR);
         }
-        Android.updatePlaceholderVisible(true,'加载失败');
         return;
     }
     if (webviewPlayer && webviewPlayer.src) {

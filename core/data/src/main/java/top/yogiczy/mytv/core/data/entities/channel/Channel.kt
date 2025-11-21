@@ -46,7 +46,8 @@ data class Channel(
 ) {
     companion object {
         val EXAMPLE = Channel(
-            name = "CCTV-1 法治与法治",
+            name = "应用不提供内置源，请自行添加",
+            standardName = "CCTV-1",
             epgName = "cctv1",
             lineList = ChannelLineList(
                 listOf(
