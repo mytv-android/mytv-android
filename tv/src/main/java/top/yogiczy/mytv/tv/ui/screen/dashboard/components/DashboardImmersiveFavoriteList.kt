@@ -51,7 +51,6 @@ import top.yogiczy.mytv.tv.ui.utils.ifElse
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.channels.components.rememberEpgProgrammeRecent
-import top.yogiczy.mytv.tv.ui.screen.channels.components.ChannelsChannelItemWithoutPreview
 import top.yogiczy.mytv.tv.ui.screen.dashboard.components.DashboardFavoriteList
 import kotlinx.coroutines.launch
 

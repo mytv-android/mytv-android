@@ -65,6 +65,10 @@ object HttpServer : Loggable("HttpServer") {
                 server.get("/") { _, response ->
                     handleAssets(response, context, "text/html", "panel/index.html")
                 }
+                
+                server.get("/(?!api)[^.]*") { request, response ->
+                    handleAssets(response, context, "text/html", "panel/" + request.path.removePrefix("/") + "/index.html")
+                }
 
                 server.get("/(?!api).*") { request, response ->
                     val contentType = when (request.path.split(".").last()) {
@@ -74,6 +78,7 @@ object HttpServer : Loggable("HttpServer") {
                         "json" -> "application/json"
                         "svg" -> "image/svg+xml"
                         "png" -> "image/png"
+                        "ico" -> "image/x-icon"
                         else -> "text/plain"
                     }
 
@@ -126,6 +131,10 @@ object HttpServer : Loggable("HttpServer") {
 
                 server.get("/api/logs") { _, response ->
                     handleLogsGet(response)
+                }
+
+                server.get("/api/logcat") { _, response ->
+                    handleLogcatGet(response, context)
                 }
 
                 server.get("/api/file/content") { request, response ->
@@ -435,6 +444,24 @@ object HttpServer : Loggable("HttpServer") {
         wrapResponse(response).apply {
             setContentType("application/json")
             send(Globals.json.encodeToString(Logger.history))
+        }
+    }
+
+    private fun handleLogcatGet(
+        response: AsyncHttpServerResponse,
+        context: Context
+    ) {
+        val logcat = runCatching {
+            val process = Runtime.getRuntime().exec("logcat -t 10000 -v threadtime")
+            process.inputStream.bufferedReader().readText()
+        }.getOrElse {
+            log.e("获取Logcat失败: ${it.message}", it)
+            "error when fetching logcat: ${it.message}"
+        }
+
+        wrapResponse(response).apply {
+            setContentType("text/plain")
+            send(logcat)
         }
     }
 

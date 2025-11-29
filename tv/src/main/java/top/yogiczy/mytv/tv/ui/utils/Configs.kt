@@ -173,6 +173,9 @@ object Configs {
         /** 节目单加载全部 */
         EPG_SOURCE_LOAD_ALL,
 
+        /** 是否在经典选台界面始终显示节目单 */
+        ALWAYS_SHOW_EPG_IN_CLASSIC_CHANNEL_SCREEN,
+
         /** 节目预约列表 */
         EPG_CHANNEL_RESERVE_LIST,
 
@@ -565,6 +568,9 @@ object Configs {
         get() = SP.getBoolean(KEY.EPG_SOURCE_LOAD_ALL.name, false)
         set(value) = SP.putBoolean(KEY.EPG_SOURCE_LOAD_ALL.name, value)
 
+    var alwaysShowEPGInClassicChannelScreen:Boolean
+        get() = SP.getBoolean(KEY.ALWAYS_SHOW_EPG_IN_CLASSIC_CHANNEL_SCREEN.name, false)
+        set(value) = SP.putBoolean(KEY.ALWAYS_SHOW_EPG_IN_CLASSIC_CHANNEL_SCREEN.name, value)
     /** 节目预约列表 */
     var epgChannelReserveList: EpgProgrammeReserveList
         get() = Globals.json.decodeFromString(
@@ -1067,6 +1073,7 @@ object Configs {
             epgRefreshTimeThreshold = epgRefreshTimeThreshold,
             epgSourceFollowIptv = epgSourceFollowIptv,
             epgSourceLoadAll = epgSourceLoadAll,
+            alwaysShowEPGInClassicChannelScreen = alwaysShowEPGInClassicChannelScreen,
             epgChannelReserveList = epgChannelReserveList,
             uiShowEpgProgrammeProgress = uiShowEpgProgrammeProgress,
             uiShowEpgProgrammePermanentProgress = uiShowEpgProgrammePermanentProgress,
@@ -1172,6 +1179,7 @@ object Configs {
         configs.epgRefreshTimeThreshold?.let { epgRefreshTimeThreshold = it }
         configs.epgSourceFollowIptv?.let { epgSourceFollowIptv = it }
         configs.epgSourceLoadAll?.let { epgSourceLoadAll = it }
+        configs.alwaysShowEPGInClassicChannelScreen?.let{alwaysShowEPGInClassicChannelScreen = it}
         configs.epgChannelReserveList?.let { epgChannelReserveList = it }
         configs.uiShowEpgProgrammeProgress?.let { uiShowEpgProgrammeProgress = it }
         configs.uiShowEpgProgrammePermanentProgress?.let {
@@ -1279,6 +1287,7 @@ object Configs {
         val epgRefreshTimeThreshold: Int? = null,
         val epgSourceFollowIptv: Boolean? = null,
         val epgSourceLoadAll: Boolean? = null,
+        val alwaysShowEPGInClassicChannelScreen: Boolean? = null,
         val epgChannelReserveList: EpgProgrammeReserveList? = null,
         val uiShowEpgProgrammeProgress: Boolean? = null,
         val uiShowEpgProgrammePermanentProgress: Boolean? = null,

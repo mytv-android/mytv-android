@@ -52,7 +52,7 @@ fun DashboardHistoryList(
 
         LazyRow(
             modifier = modifier,
-            horizontalArrangement = Arrangement.spacedBy(20.dp),
+            horizontalArrangement = Arrangement.spacedBy(24.dp),
             contentPadding = PaddingValues(start = childPadding.start, end = childPadding.end),
         ) { runtime ->
             items(channelHistoryList, runtime, key = { channel -> channel.hash }) { itemModifier, channel ->

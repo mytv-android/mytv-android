@@ -104,7 +104,7 @@ fun SettingsUiVideoPlayerSubtitleSettingsScreen(
                 .fillMaxSize()
         ) {
             LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
                 modifier = modifier.fillMaxWidth()
                     .padding(SAFE_AREA_HORIZONTAL_PADDING.dp)
             ) {

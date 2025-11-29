@@ -265,6 +265,8 @@
   "EPG": {
     "ENABLE": "تمكين دليل البرامج",
     "ENABLE_DESC": "قد يكون بطيئاً عند التحميل الأول",
+    "ALWAYS_SHOW_IN_CLASSIC": "عرض دليل البرامج دائماً في شاشة القنوات الكلاسيكية",
+    "ALWAYS_SHOW_IN_CLASSIC_DESC": "عند التفعيل، ستعرض واجهة اختيار القنوات الكلاسيكية دليل البرامج دائماً",
     "FOLLOW_SOURCE": "اتباع مصدر الاشتراك",
     "FOLLOW_SOURCE_DESC": "إعطاء الأولوية لدليل البرامج المحدد في مصدر الاشتراك",
     "LOAD_ALL": "تحميل كل أدلة البرامج",
@@ -294,5 +296,13 @@
     "MOVE_DOWN": "تحريك لأسفل",
     "DELETE_SOURCE": "حذف"
   },
-  "设置 / 节目单": "الإعدادات / دليل البرامج"
+  "设置 / 节目单": "الإعدادات / دليل البرامج",
+  "THEME_MODE": "وضع السمة",
+  "THEME_COLOR_PROVIDER": "نظام الألوان",
+  "THEME_MODE_LIGHT": "فاتح",
+  "THEME_MODE_DARK": "داكن",
+  "THEME_MODE_SYSTEM": "النظام",
+  "THEME_COLOR_PROVIDER_BUILTIN": "مدمج",
+  "THEME_COLOR_PROVIDER_WALLPAPER": "بناءً على الخلفية",
+  "THEME_COLOR_PROVIDER_PLAIN": "عادي"
 }

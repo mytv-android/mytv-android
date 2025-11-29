@@ -61,8 +61,8 @@ fun PushContent(modifier: Modifier = Modifier) {
         ) {
             Qrcode(
                 modifier = Modifier
-                    .width(200.dp)
-                    .height(200.dp)
+                    .width(220.dp)
+                    .height(220.dp)
                     .clickableNoIndication { context.actionView(url) },
                 text = url,
             )

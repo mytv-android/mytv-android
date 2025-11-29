@@ -144,7 +144,7 @@ private fun SettingsIptvSourceContent(
     LazyColumn(
         modifier = modifier.padding(top = 10.dp),
         contentPadding = childPadding.copy(top = 10.dp).paddingValues,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         items(iptvSourceList) { iptvSource ->
             IptvSourceItem(

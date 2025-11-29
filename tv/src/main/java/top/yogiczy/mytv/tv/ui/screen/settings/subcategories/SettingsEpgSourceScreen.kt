@@ -84,7 +84,7 @@ fun SettingsEpgSourceScreen(
                 .padding(top = 10.dp),
             state = listState,
             contentPadding = childPadding.copy(top = 10.dp).paddingValues,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             itemsIndexed(epgSourceList, key = { index, epgSource -> epgSource.hashCode() }) { index, epgSource ->
                 // epgSource.url 为空字符则跳过

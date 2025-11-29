@@ -151,19 +151,16 @@ fun ClassicChannelItemList(
         modifier = modifier
             .fillMaxHeight()
             .width(if (showChannelLogoProvider()) 280.dp else 220.dp)
-            // .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(0.7f))
             .ifElse(
                 settingsVM.uiFocusOptimize,
                 Modifier.saveFocusRestorer {
                     val index = channelList.indexOf(focusedChannel).takeIf { it >= 0 } ?: 0
                     itemFocusRequesterList.getOrElse(index) { FocusRequester.Default }
-
                 },
             ),
         state = listState,
-        flingBehavior = flingBehavior,
-        contentPadding = PaddingValues(8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        contentPadding = PaddingValues(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         itemsIndexed(channelList, key = { index, channel -> channel.hash }) { index, channel ->
             val initialFocused by remember {
@@ -253,33 +250,23 @@ private fun ClassicChannelItem(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (showChannelLogoProvider()) {
-            Box(
-                modifier = Modifier
-                    .width(60.dp)
-                    .fillMaxHeight()
-            ) {
-                CompositionLocalProvider(
-                    LocalTextStyle provides MaterialTheme.typography.titleLarge
-                ) {
+            Box(modifier = Modifier.width(60.dp).fillMaxHeight()) {
+                CompositionLocalProvider(LocalTextStyle provides MaterialTheme.typography.titleLarge) {
                     ChannelsChannelItemLogo(
                         modifier = Modifier.align(Alignment.Center),
                         channelProvider = { channel },
                     ) {
                         Box(
-                            modifier = modifier
-                                .fillMaxSize()
-                                .background(
-                                    color = MaterialTheme.colorScheme.tertiary.copy(0.5f),
-                                    shape = MaterialTheme.shapes.small
-                                )
+                            modifier = modifier.fillMaxSize().background(
+                                color = MaterialTheme.colorScheme.tertiary.copy(0.5f),
+                                shape = MaterialTheme.shapes.small
+                            )
                         ) {
                             Text(
                                 channel.no,
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onTertiary,
-                                modifier = Modifier
-                                    .align(Alignment.Center)
-                                    .padding(vertical = 10.dp),
+                                modifier = Modifier.align(Alignment.Center).padding(vertical = 10.dp),
                             )
                         }
                     }
@@ -287,7 +274,7 @@ private fun ClassicChannelItem(
             }
         }
 
-        Box(modifier = modifier.clip(MaterialTheme.shapes.medium)) {
+        Box(modifier = modifier.clip(MaterialTheme.shapes.large)) {
             DenseListItem(
                 modifier = Modifier
                     .focusRequester(focusRequester)
@@ -325,13 +312,6 @@ private fun ClassicChannelItem(
 
             if (showEpgProgrammeProgress) {
                 recentEpgProgramme?.now?.let { nnNowEpgProgramme ->
-                    // Box(
-                    //     modifier = Modifier
-                    //         .align(Alignment.BottomStart)
-                    //         .fillMaxWidth(nnNowEpgProgramme.progress())
-                    //         .height(3.dp)
-                    //         .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f)),
-                    // )
                     ProgressBar(
                         progress = nnNowEpgProgramme.progress(),
                         modifier = modifier.align(Alignment.BottomStart).height(5.dp),

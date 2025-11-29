@@ -42,6 +42,11 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.compose.foundation.base)
+    implementation(libs.android.material)
+    implementation(libs.androidx.material3)
+    implementation(libs.lottie)
+    implementation(libs.zxing)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

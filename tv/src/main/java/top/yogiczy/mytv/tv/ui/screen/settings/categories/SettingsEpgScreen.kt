@@ -60,6 +60,18 @@ fun SettingsEpgScreen(
                 },
             )
         }
+        if (settingsViewModel.uiUseClassicPanelScreen) {
+            item{
+                SettingsListItem(
+                    headlineContent = stringResource(R.string.ui_epg_always_show_in_classic_channel_screen),
+                    supportingContent = stringResource(R.string.ui_epg_always_show_in_classic_channel_screen_desc),
+                    trailingContent = { Switch(settingsViewModel.alwaysShowEPGInClassicChannelScreen, null) },
+                    onSelect = {
+                        settingsViewModel.alwaysShowEPGInClassicChannelScreen = !settingsViewModel.alwaysShowEPGInClassicChannelScreen
+                    },
+                )
+            }
+        }
 
         item {
             val currentEpgSource = settingsViewModel.epgSourceCurrent

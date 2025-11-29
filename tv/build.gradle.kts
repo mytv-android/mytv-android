@@ -155,7 +155,7 @@ dependencies {
     }
 
     // 二维码
-    implementation(libs.qrose)
+    // implementation(libs.qrose)
 
     implementation(libs.coil.compose)
     implementation(libs.coil.svg)

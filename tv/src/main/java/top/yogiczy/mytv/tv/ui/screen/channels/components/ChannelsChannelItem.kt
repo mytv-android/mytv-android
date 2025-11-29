@@ -2,10 +2,7 @@ package top.yogiczy.mytv.tv.ui.screen.channels.components
 
 import android.graphics.Bitmap
 import android.net.Uri
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -72,6 +69,7 @@ import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeRecent
 import top.yogiczy.mytv.core.util.utils.M3u8AnalysisUtil
 import top.yogiczy.mytv.core.util.utils.isIPv6
 import top.yogiczy.mytv.core.util.utils.urlHost
+import top.yogiczy.mytv.tv.ui.material.Visibility
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.Configs
@@ -91,10 +89,6 @@ fun ChannelsChannelItem(
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
 
-    val scale by animateFloatAsState(
-        targetValue = if (isFocused) 1.05f else 1.0f,
-        label = "scale"
-    )
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
     val scope = rememberCoroutineScope()
     var coords by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -102,7 +96,6 @@ fun ChannelsChannelItem(
     Surface(
         modifier = modifier
             .width(2.4f.gridColumns())
-            .scale(scale)
             .handleKeyEvents(
                 onSelect = onChannelSelected,
                 onLongSelect = onChannelFavoriteToggle,
@@ -127,16 +120,18 @@ fun ChannelsChannelItem(
                     onChannelFocused()
                 }
             },
-        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(0.9f),
-        focusedColor = MaterialTheme.colorScheme.primary.copy(0.9f),
+        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(0.6f),
+        focusedColor = MaterialTheme.colorScheme.onSurface,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        focusedContentColor = MaterialTheme.colorScheme.onPrimary,
-        focusedBorder = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface),
+        focusedContentColor = MaterialTheme.colorScheme.inverseOnSurface,
+        shape = MaterialTheme.shapes.medium,
+        focusedShape = MaterialTheme.shapes.large,
+        focusedScale = 1.05f,
         isFocusable = true,
         interactionSource = interactionSource,
     ) {
         Column {
-            ChannelsChannelItemLogoWithPreview(
+            ChannelsChannelItemImage(
                 channelProvider = channelProvider,
                 isFocusedProvider = { isFocused },
             )
@@ -177,7 +172,7 @@ fun ChannelsChannelImmersiveItem(
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
 
-    ChannelsChannelItemLogoWithPreview(
+    ChannelsChannelItemImage(
         modifier = modifier
             .handleKeyEvents(
                 onSelect = onChannelSelected,
@@ -208,94 +203,11 @@ fun ChannelsChannelImmersiveItem(
 }
 
 @Composable
-fun ChannelsChannelItemWithoutPreview(
-    modifier: Modifier = Modifier,
-    channelProvider: () -> Channel = { Channel() },
-    onChannelSelected: () -> Unit = {},
-    onChannelFocused: (Channel) -> Unit = {},
-    onChannelFavoriteToggle: () -> Unit = {},
-    recentEpgProgrammeProvider: () -> EpgProgrammeRecent? = { null },
-) {
-    var isFocused by remember { mutableStateOf(false) }
-
-    val scale by animateFloatAsState(
-        targetValue = if (isFocused) 1.05f else 1.0f,
-        label = "scale"
-    )
-
-    val bringIntoViewRequester = remember { BringIntoViewRequester() }
-    val scope = rememberCoroutineScope()
-    var coords by remember { mutableStateOf<LayoutCoordinates?>(null) }
-
-    Surface(
-        modifier = modifier
-            .onFocusChanged {
-                isFocused = it.isFocused || it.hasFocus
-                if (isFocused) onChannelFocused(channelProvider())
-            }
-            .width(2.4f.gridColumns())
-            .scale(scale)
-            .handleKeyEvents(
-                onSelect = onChannelSelected,
-                onLongSelect = onChannelFavoriteToggle,
-            )
-            .bringIntoViewRequester(bringIntoViewRequester)
-            .onGloballyPositioned { coords = it }
-            .onFocusEvent { focusState ->
-                if (focusState.isFocused) {
-                    scope.launch {
-                        val c = coords
-                        if (c != null) {
-                            val w = c.size.width.toFloat()
-                            val h = c.size.height.toFloat()
-                            val extraX = w * 0.1f
-                            val extraY = h * 0.1f
-                            val rect = Rect(-extraX, -extraY, w + extraX, h + extraY)
-                            bringIntoViewRequester.bringIntoView(rect)
-                        } else {
-                            bringIntoViewRequester.bringIntoView()
-                        }
-                    }
-                }
-            },
-        color = MaterialTheme.colorScheme.onSurface.copy(0.1f),
-        focusedBorder = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface),
-        isFocusable = true,
-    ) {
-        Column {
-            ChannelsChannelItemLogoWithoutPreview(
-                channelProvider = channelProvider,
-                isFocusedProvider = { isFocused },
-            )
-
-            Box(modifier = Modifier.height(36.dp)) {
-                ChannelsChannelItemContentWithoutEPG(
-                    channelProvider = channelProvider,
-                    isFocusedProvider = { isFocused },
-                )
-
-                ChannelsChannelItemProgress(
-                    recentEpgProgrammeProvider = recentEpgProgrammeProvider,
-                    modifier = Modifier.align(Alignment.BottomStart),
-                )
-            }
-        }
-
-        // ChannelsChannelItemTagList(
-        //     modifier = Modifier
-        //         .align(Alignment.TopEnd)
-        //         .padding(8.dp),
-        //     channelProvider = channelProvider,
-        //     isFocusedProvider = { isFocused },
-        // )
-    }
-}
-
-@Composable
-fun ChannelsChannelItemLogoWithPreview(
+fun ChannelsChannelItemImage(
     modifier: Modifier = Modifier,
     channelProvider: () -> Channel = { Channel() },
     isFocusedProvider: () -> Boolean = { false },
+    isShowPreviewProvider: () -> Boolean = { true },
     content: @Composable BoxScope.() -> Unit = { },
 ) {
     if (!settingsVM.uiShowChannelLogo) return
@@ -303,7 +215,7 @@ fun ChannelsChannelItemLogoWithPreview(
     val channel = channelProvider()
     val isFocused = isFocusedProvider()
 
-    val showChannelPreview = settingsVM.uiShowChannelPreview
+    val showChannelPreview = isShowPreviewProvider() && settingsVM.uiShowChannelPreview
 
     var preview by remember { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(channel) {
@@ -330,10 +242,8 @@ fun ChannelsChannelItemLogoWithPreview(
             .fillMaxWidth()
             .aspectRatio(16 / 9f),
     ) {
-        AnimatedVisibility(
-            preview != null,
-            enter = fadeIn(),
-            exit = fadeOut(),
+        Visibility(
+            { preview != null },
         ) {
             val emptyBitmap = ImageBitmap(1, 1)
 
@@ -356,39 +266,6 @@ fun ChannelsChannelItemLogoWithPreview(
         content()
     }
 }
-
-@Composable
-fun ChannelsChannelItemLogoWithoutPreview(
-    modifier: Modifier = Modifier,
-    channelProvider: () -> Channel = { Channel() },
-    isFocusedProvider: () -> Boolean = { false },
-    content: @Composable BoxScope.() -> Unit = { },
-) {
-    if (!settingsVM.uiShowChannelLogo) return
-
-    val channel = channelProvider()
-    val isFocused = isFocusedProvider()
-
-    Box(
-        modifier = modifier
-            .background(
-                if (isFocused) MaterialTheme.colorScheme.surface.copy(0.9f)
-                else MaterialTheme.colorScheme.surface.copy(0.5f)
-            )
-            .fillMaxWidth()
-            .aspectRatio(16 / 9f),
-    ) {
-        ChannelsChannelItemLogo(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .fillMaxSize(0.9f),
-            channelProvider = channelProvider,
-        ) { ChannelsChannelItemNo(channelProvider = channelProvider) }
-
-        content()
-    }
-}
-
 
 @Composable
 fun ChannelsChannelItemLogo(
@@ -466,50 +343,26 @@ fun ChannelsChannelItemContent(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        verticalArrangement = Arrangement.SpaceAround,
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.Center,
     ) {
         Text(
             channel.name,
             maxLines = 1,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.ifElse(isFocused, Modifier.basicMarquee()),
         )
-
-        Text(
-            recentEpgProgramme?.now?.title ?: "",
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier
-                .alpha(0.8f)
-                .ifElse(isFocused, Modifier.basicMarquee()),
-        )
-    }
-}
-
-@Composable
-fun ChannelsChannelItemContentWithoutEPG(
-    modifier: Modifier = Modifier,
-    channelProvider: () -> Channel = { Channel() },
-    isFocusedProvider: () -> Boolean = { false },
-) {
-    val isFocused = isFocusedProvider()
-
-    val channel = channelProvider()
-
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        verticalArrangement = Arrangement.SpaceAround,
-    ) {
-        Text(
-            channel.name,
-            maxLines = 1,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.ifElse(isFocused, Modifier.basicMarquee()),
-        )
+        recentEpgProgramme?.now?.title?.let {
+            Text(
+                it,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier
+                    .alpha(0.8f)
+                    .ifElse(isFocused, Modifier.basicMarquee()),
+            )
+        }
     }
 }
 
@@ -555,8 +408,8 @@ private fun ChannelsChannelItemTag(
 
     Surface(
         modifier = modifier.height(20.dp),
-        color = if (isFocused) MaterialTheme.colorScheme.onSurface
-            else MaterialTheme.colorScheme.surface.copy(0.5f),
+        color = if (isFocused) MaterialTheme.colorScheme.inverseSurface
+            else MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = MaterialTheme.shapes.extraSmall,
     ) {
         Text(

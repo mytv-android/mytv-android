@@ -37,19 +37,16 @@ fun MyTvTheme(
     val supportsDynamic = remember { Build.VERSION.SDK_INT >= Build.VERSION_CODES.S }
     val context = LocalContext.current
 
-    val colorScheme = remember(isInDarkTheme) {
-        if (supportsDynamic) {
+    val colorScheme = remember(isInDarkTheme, themeColorProvider) {
+        if(themeColorProvider == 2){
+            if (isInDarkTheme) pureDarkScheme else pureLightScheme
+        } else if (supportsDynamic) {
             if (isInDarkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         } else {
             if (isInDarkTheme) darkScheme else lightExpressiveScheme
         }
     }
-    // val colors = when {
-    //     isInDarkTheme -> darkColors
-    //     else -> lightColors
-    // }
-
-    // MaterialTheme(
+    
     if(themeColorProvider == 1){
         DynamicMaterialExpressiveTheme(
             seedColor = themeColor,

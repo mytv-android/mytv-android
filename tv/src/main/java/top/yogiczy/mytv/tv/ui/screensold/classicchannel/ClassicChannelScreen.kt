@@ -2,6 +2,8 @@ package top.yogiczy.mytv.tv.ui.screensold.classicchannel
 
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -126,6 +128,7 @@ fun ClassicChannelScreen(
     val emptyChannelGroupList = remember {
         ChannelGroupList(listOf(emptyChannelGroup))
     }
+    val epgAlways = settings.alwaysShowEPGInClassicChannelScreen
 
     val ClassicPanelScreenFavoriteChannelGroup = ChannelGroup(name = channel_favorite_string)
 
@@ -197,7 +200,11 @@ fun ClassicChannelScreen(
         onClose = onClose,
     ) {
         Row {
-            Visibility({ sourceListVisible && showSourceListFeature }) {
+            Visibility(
+                { sourceListVisible && showSourceListFeature },
+                enter = fadeIn(),
+                exit = fadeOut(),
+            ) {
                 ClassicIptvSourceItemList(
                     modifier = Modifier
                         .hazeEffect(state = hazeState, style = hazeStyle){
@@ -224,7 +231,11 @@ fun ClassicChannelScreen(
                 )
             }
 
-            Visibility({ !sourceListVisible && showSourceListFeature }) {
+            Visibility(
+                { !sourceListVisible && showSourceListFeature },
+                enter = fadeIn(),
+                exit = fadeOut(),
+            ) {
                 ClassicPanelScreenShowSourceTip(
                     modifier = Modifier
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(0.75f))
@@ -336,8 +347,16 @@ fun ClassicChannelScreen(
                 showChannelLogoProvider = showChannelLogoProvider,
             )
 
-            Visibility({ !sourceListVisible }) {
-                Visibility({ epgListVisible }) {
+            Visibility(
+                { !sourceListVisible },
+                enter = fadeIn(),
+                exit = fadeOut(),
+            ) {
+                Visibility(
+                    { epgListVisible || epgAlways },
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                ) {
                     ClassicEpgItemList(
                         modifier = Modifier
                             .hazeEffect(state = hazeState, style = hazeStyle){
@@ -360,7 +379,11 @@ fun ClassicChannelScreen(
                         onUserAction = { screenAutoCloseState.active() },
                     )
                 }
-                Visibility({ !epgListVisible }) {
+                Visibility(
+                    { !epgAlways && !epgListVisible },
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                ) {
                     ClassicPanelScreenShowEpgTip(
                         modifier = Modifier
                             .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(0.75f))
@@ -372,13 +395,22 @@ fun ClassicChannelScreen(
             }
         }
     }
-
-    ChannelScreenTopRight(hazeStateProvider = hazeStateProvider,channelNumberProvider = { currentChannelProvider().no })
+    Visibility(
+        { !epgAlways},
+        enter = fadeIn(),
+        exit = fadeOut(),
+    ) {
+        ChannelScreenTopRight(hazeStateProvider = hazeStateProvider,channelNumberProvider = { currentChannelProvider().no })
+    }
 
     val showChannelInfoFeature = settings.uiClassicShowChannelInfo
     val epgSourceFollowIptv = settings.epgSourceFollowIptv
     
-    Visibility({ !sourceListVisible && !epgListVisible && showChannelInfoFeature }) {
+    Visibility(
+        { !epgAlways && !sourceListVisible && !epgListVisible && showChannelInfoFeature },
+        enter = fadeIn(),
+        exit = fadeOut(),
+    ) {
         Box(Modifier.fillMaxSize()) {
             Box(
                 modifier = Modifier.align(Alignment.BottomEnd)

@@ -1,10 +1,5 @@
 package top.yogiczy.mytv.tv.ui.material
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,6 +24,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.Button
+import top.yogiczy.mytv.tv.ui.material.Visibility
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
@@ -43,13 +39,11 @@ fun SnackbarUI(
     val visible by rememberUpdatedState(state.visible)
 
     Box(modifier = Modifier.fillMaxSize()) {
-        AnimatedVisibility(
-            visible,
+        Visibility(
+            { visible },
             modifier = modifier
                 .align(Alignment.BottomCenter)
                 .padding(top = 28.dp, bottom = 28.dp),
-            enter = fadeIn() + scaleIn(),
-            exit = fadeOut() + scaleOut(),
         ) {
             SnackbarContent(
                 text = currentData.text,
@@ -83,13 +77,11 @@ fun SnackbarUI(
     val position by rememberUpdatedState(positionProvider())
 
     Box(modifier = Modifier.fillMaxSize()) {
-        AnimatedVisibility(
-            visible,
+        Visibility(
+            { visible },
             modifier = modifier
                 .align(position)
                 .padding(top = 28.dp, bottom = 28.dp),
-            enter = fadeIn() + scaleIn(),
-            exit = fadeOut() + scaleOut(),
         ) {
             SnackbarContent(
                 text = textProvider(),

@@ -42,11 +42,19 @@ class MyTVApplication : Application(), ImageLoaderFactory, InvocationHandler {
         crashHandle()
         QuickJSLoader.init()
         AppData.init(applicationContext)
+        
         UnsafeTrustManager.enableUnsafeTrustManager()
     }
 
     private fun generatePackageName(): String {
         return "com.android.browser"
+    }
+
+    private fun initLogcat() {
+        try{
+            Runtime.getRuntime().exec("logcat -c")
+        } catch (e: Exception) {
+        }
     }
 
     override fun getPackageName(): String {

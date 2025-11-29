@@ -271,7 +271,7 @@ fun MainContent(
                     && !mainContentState.isChannelLineScreenVisible
                     && !mainContentState.isVideoPlayerControllerScreenVisible
                     && channelNumberSelectState.channelNumber.isEmpty()
-        }) {
+        },animated = false) {
             ChannelTempScreen(
                 hazeStateProvider = { hazeState },
                 channelProvider = { mainContentState.currentChannel },

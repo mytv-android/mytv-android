@@ -100,7 +100,7 @@ class Media3VideoPlayer(
                         MediaCodecSelector.PREFER_SOFTWARE
                     else MediaCodecSelector.DEFAULT
                 )
-                .experimentalSetEnableMediaCodecBufferDecodeOnlyFlag(Configs.videoPlayerApplyBetterDetection != true)
+                // .experimentalSetEnableMediaCodecBufferDecodeOnlyFlag(Configs.videoPlayerApplyBetterDetection != true)
                 .setEnableAudioFloatOutput(Configs.videoPlayerApplyBetterDetection)
 
         val trackSelector = DefaultTrackSelector(context).apply {

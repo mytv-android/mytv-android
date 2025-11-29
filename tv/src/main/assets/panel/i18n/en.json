@@ -57,6 +57,7 @@
     "TRANSFORM_JS": "Transform JS",
     "PUSH_SUBSCRIPTION": "Push Subscription",
     "ADD": "Add",
+    "SAVE": "Save",
     "YANGSHIPIN_COOKIE": "Yangshipin Web Cookie",
     "YANGSHIPIN_SUBTITLE": "Please open Yangshipin website, login and copy all cookies",
     "PUSH": "Push",
@@ -104,6 +105,8 @@
   "UPDATE": {
     "CHANNEL": "Update Channel",
     "FORCE_REMIND": "Force Remind",
+      "ALWAYS_SHOW_IN_CLASSIC": "Always show EPG in classic channel screen",
+      "ALWAYS_SHOW_IN_CLASSIC_DESC": "If enabled, the classic channel screen will always display the EPG.",
     "CHANNELS": {
         "STABLE": "Stable",
         "BETA": "Beta",
@@ -165,6 +168,12 @@
     "RANGE_LABEL": "{{start}} - {{end}} of {{length}}"
   },
   "SYNC": {
+    "TITLE": "Cloud Sync",
+    "EXPORT_SUCCESS": "App data exported successfully",
+    "EXPORT_FAILED": "App data export failed",
+    "IMPORT_SUCCESS": "App data imported successfully",
+    "IMPORT_FAILED": "App data import failed",
+    "READ_FAILED": "Failed to read app data",
     "AUTO_PULL": "Auto Pull",
     "PROVIDER": "Cloud Sync Provider",
     "LOCAL_FILE": "Local File",
@@ -177,7 +186,8 @@
     "DISPLAY_SETTINGS": "Display Settings",
     "SHOW_FPS": "Show FPS",
     "SHOW_PLAYER_METADATA": "Show Player Metadata",
-    "SHOW_LAYOUT_GRIDS": "Show Layout Grids"
+    "SHOW_LAYOUT_GRIDS": "Show Layout Grids",
+    "EXPORT_LOGCAT": "Export Logcat"
   },
   "SETTINGS": {
     "IPTV_HYBRID_MODE": {
@@ -294,5 +304,13 @@
     "MOVE_DOWN": "Move Down",
     "DELETE_SOURCE": "Delete"
   },
-  "设置 / 节目单": "Settings / EPG"
+  "设置 / 节目单": "Settings / EPG",
+  "THEME_MODE": "Theme Mode",
+  "THEME_COLOR_PROVIDER": "Color Scheme",
+  "THEME_MODE_LIGHT": "Light",
+  "THEME_MODE_DARK": "Dark",
+  "THEME_MODE_SYSTEM": "System",
+  "THEME_COLOR_PROVIDER_BUILTIN": "Built-in",
+  "THEME_COLOR_PROVIDER_WALLPAPER": "Wallpaper Based",
+  "THEME_COLOR_PROVIDER_PLAIN": "Plain"
 }

@@ -57,7 +57,7 @@ fun EpgProgrammeItemList(
             ),
         state = listState,
         contentPadding = PaddingValues(vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         itemsIndexed(
             epgProgrammeList,

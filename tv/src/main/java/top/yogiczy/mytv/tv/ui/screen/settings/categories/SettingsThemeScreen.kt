@@ -45,6 +45,7 @@ import kotlinx.serialization.Serializable
 import top.yogiczy.mytv.core.data.utils.Globals
 import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.tv.ui.material.ListItem
+import top.yogiczy.mytv.tv.ui.material.SingleChoiceSegmentedButton
 import top.yogiczy.mytv.tv.ui.screen.components.AppScaffoldHeaderBtn
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
 import top.yogiczy.mytv.tv.ui.screen.components.AppThemeDef
@@ -263,28 +264,31 @@ private fun AppThemeMode(
         BoxWithConstraints(
             modifier = Modifier.padding(childPadding.copy(top = 10.dp).paddingValues),
         ) {
-            val spacing = 12.dp
-            val count = themeModes.size
-            val itemWidth = if (count > 0) (maxWidth - spacing * (count - 1)) / count else 0.dp
-
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(spacing),
-            ) {
-                themeModes.forEach { mode ->
-                    ListItem(
-                        modifier = Modifier.handleKeyEvents(
-                            onSelect = { onSelected(mode.value) },
-                        ).width(itemWidth),
-                        selected = mode.value == currentAppThemeMode,
-                        headlineContent = { Text(mode.label) },
-                        trailingContent = {
-                            if (currentAppThemeMode == mode.value) {
-                                Icon(Filled.CheckCircle, contentDescription = null)
-                            }
-                        },
-                    )
-                }
-            }
+            SingleChoiceSegmentedButton(
+                modifier = Modifier.fillMaxWidth(),
+                items = themeModes,
+                selectedItem = themeModes.first { it.value == currentAppThemeMode },
+                onSelectedChange = { onSelected(it.value) },
+                label = { Text(it.label) },
+            )
+            // Row(
+            //     horizontalArrangement = Arrangement.spacedBy(spacing),
+            // ) {
+            //     themeModes.forEach { mode ->
+            //         ListItem(
+            //             modifier = Modifier.handleKeyEvents(
+            //                 onSelect = { onSelected(mode.value) },
+            //             ).width(itemWidth),
+            //             selected = mode.value == currentAppThemeMode,
+            //             headlineContent = { Text(mode.label) },
+            //             trailingContent = {
+            //                 if (currentAppThemeMode == mode.value) {
+            //                     Icon(Filled.CheckCircle, contentDescription = null)
+            //                 }
+            //             },
+            //         )
+            //     }
+            // }
         }
     }
 }
@@ -300,6 +304,7 @@ private fun AppThemeColorProvider(
     val themeColorsProvider = listOf(
         ThemeColorProvider(0, stringResource(R.string.app_theme_color_follow_system)),
         ThemeColorProvider(1, stringResource(R.string.app_theme_color_follow_app_background)),
+        ThemeColorProvider(2, stringResource(R.string.app_theme_color_pure)),
     )
     AppThemeSettingsGroup(
         title = stringResource(R.string.app_theme_color),
@@ -308,28 +313,32 @@ private fun AppThemeColorProvider(
         BoxWithConstraints(
             modifier = Modifier.padding(childPadding.copy(top = 10.dp).paddingValues),
         ) {
-            val spacing = 12.dp
-            val count = themeColorsProvider.size
-            val itemWidth = if (count > 0) (maxWidth - spacing * (count - 1)) / count else 0.dp
-
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(spacing),
-            ) {
-                themeColorsProvider.forEach { colorProvider ->
-                    ListItem(
-                        modifier = Modifier.handleKeyEvents(
-                            onSelect = { onSelected(colorProvider.value) },
-                        ).width(itemWidth),
-                        selected = colorProvider.value == currentAppThemeColorProvider,
-                        headlineContent = { Text(colorProvider.label) },
-                        trailingContent = {
-                            if (currentAppThemeColorProvider == colorProvider.value) {
-                                Icon(Filled.CheckCircle, contentDescription = null)
-                            }
-                        },
-                    )
-                }
-            }
+            
+            SingleChoiceSegmentedButton(
+                modifier = Modifier.fillMaxWidth(),
+                items = themeColorsProvider,
+                selectedItem = themeColorsProvider.first { it.value == currentAppThemeColorProvider },
+                onSelectedChange = { onSelected(it.value) },
+                label = { Text(it.label) },
+            )
+            // Row(
+            //     horizontalArrangement = Arrangement.spacedBy(spacing),
+            // ) {
+            //     themeColorsProvider.forEach { colorProvider ->
+            //         ListItem(
+            //             modifier = Modifier.handleKeyEvents(
+            //                 onSelect = { onSelected(colorProvider.value) },
+            //             ).width(itemWidth),
+            //             selected = colorProvider.value == currentAppThemeColorProvider,
+            //             headlineContent = { Text(colorProvider.label) },
+            //             trailingContent = {
+            //                 if (currentAppThemeColorProvider == colorProvider.value) {
+            //                     Icon(Filled.CheckCircle, contentDescription = null)
+            //                 }
+            //             },
+            //         )
+            //     }
+            // }
         }
     }
 }

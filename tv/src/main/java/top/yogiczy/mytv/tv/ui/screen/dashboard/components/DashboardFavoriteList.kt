@@ -89,7 +89,7 @@ fun DashboardFavoriteList(
 
     Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(
             text = stringResource(R.string.ui_dashboard_module_favorites),
@@ -122,7 +122,7 @@ fun DashboardFavoriteList(
                 .padding(top = 16.dp, bottom = 16.dp),
             maxItemWidth = 5f.gridColumns(),
             flingBehavior = CarouselDefaults.multiBrowseFlingBehavior(state = state),
-            itemSpacing = 8.dp,
+            itemSpacing = 16.dp,
             contentPadding = PaddingValues(horizontal = 16.dp)
         ) { i ->
             val channel = channelFavoriteList[i].channel.copy(index = -1)

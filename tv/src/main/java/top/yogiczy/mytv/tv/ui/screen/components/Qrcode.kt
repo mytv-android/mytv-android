@@ -17,13 +17,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import io.github.alexzhirkevich.qrose.options.QrBallShape
-import io.github.alexzhirkevich.qrose.options.QrFrameShape
-import io.github.alexzhirkevich.qrose.options.QrPixelShape
-import io.github.alexzhirkevich.qrose.options.QrShapes
-import io.github.alexzhirkevich.qrose.options.circle
-import io.github.alexzhirkevich.qrose.options.roundCorners
-import io.github.alexzhirkevich.qrose.rememberQrCodePainter
+import top.yogiczy.mytv.core.designsystem.qrcode.MaterialShapeQr
 import top.yogiczy.mytv.core.data.utils.Constants
 import top.yogiczy.mytv.core.util.utils.actionView
 import top.yogiczy.mytv.tv.ui.material.PopupHandleableApplication
@@ -31,31 +25,16 @@ import top.yogiczy.mytv.tv.ui.material.SimplePopup
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.clickableNoIndication
 
-
 @Composable
 fun Qrcode(
     modifier: Modifier = Modifier,
     text: String,
 ) {
-    Box(
-        modifier = modifier.background(Color.White, MaterialTheme.shapes.medium)
-    ) {
-        Image(
-            modifier = Modifier
-                .fillMaxSize()
-                .align(Alignment.Center)
-                .padding(10.dp),
-            painter = rememberQrCodePainter(
-                data = text,
-                shapes = QrShapes(
-                    ball = QrBallShape.circle(),
-                    darkPixel = QrPixelShape.roundCorners(),
-                    frame = QrFrameShape.roundCorners(.25f),
-                ),
-            ),
-            contentDescription = text,
-        )
-    }
+    MaterialShapeQr(
+        modifier = modifier,
+        content = text,
+        colorScheme = MaterialTheme.colorScheme,
+    )
 }
 
 @Composable
@@ -78,12 +57,12 @@ fun QrcodePopup(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Qrcode(
-                    modifier = Modifier
+                    Modifier
                         .padding(bottom = 10.dp)
-                        .width(200.dp)
-                        .height(200.dp)
+                        .width(220.dp)
+                        .height(220.dp)
                         .clickableNoIndication { context.actionView(text) },
-                    text = text,
+                    text,
                 )
 
                 Text(text, modifier = Modifier.padding(top = 10.dp))

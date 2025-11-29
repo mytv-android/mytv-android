@@ -103,7 +103,6 @@ fun ClassicIptvSourceItemList(
         modifier = modifier
             .width(140.dp)
             .fillMaxHeight()
-            // .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(0.7f))
             .ifElse(
                 settingsVM.uiFocusOptimize,
                 Modifier.saveFocusRestorer {
@@ -111,9 +110,8 @@ fun ClassicIptvSourceItemList(
                 },
             ),
         state = listState,
-        flingBehavior = flingBehavior,
-        contentPadding = PaddingValues(8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        contentPadding = PaddingValues(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         itemsIndexed(iptvSourceList) { index, iptvSource ->
             val isSelected by remember { derivedStateOf { iptvSource == focusedIptvSource } }

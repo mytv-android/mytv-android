@@ -14,7 +14,7 @@ activityCompose = "1.11.0"
 media3 = "1.8.0"
 composeBom = "2025.10.00"
 okhttp = "5.2.1"
-qrose = "1.0.1"
+# qrose = "1.0.1"
 kotlinx-serialization = "1.9.0"
 ksp = "2.2.20-2.0.4"
 androidasync = "3.1.0"
@@ -28,8 +28,10 @@ androidx_tvprovider = "1.1.0"
 sentry = "5.12.1"
 quickjs = "3.2.3"
 libvlcAll = "4.0.0-eap23"
+lottie = "6.6.7"
 haze = "1.6.10"
 materialKolor = "3.0.1"
+zxing = "3.5.3"
 minSdk = "21"
 targetSdk = "36"
 compileSdk = "36"
@@ -63,7 +65,7 @@ androidx-media3-datasource-rtmp = { group = "androidx.media3", name = "media3-da
 kotlinx-collections-immutable = { module = "org.jetbrains.kotlinx:kotlinx-collections-immutable", version.ref = "kotlinxCollectionsImmutable" }
 kotlinx-serialization = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
-qrose = { module = "io.github.alexzhirkevich:qrose", version.ref = "qrose" }
+# qrose = { module = "io.github.alexzhirkevich:qrose", version.ref = "qrose" }
 androidasync = { module = "com.koushikdutta.async:androidasync", version.ref = "androidasync" }
 # androidx-tv-material = { group = "androidx.tv", name = "tv-material", version.ref = "tvMaterial" }
 androidx-material-icons-extended = { module = "androidx.compose.material:material-icons-extended" }
@@ -76,9 +78,11 @@ androidx-navigation-compose = { module = "androidx.navigation:navigation-compose
 tinypinyin = { module = "io.github.biezhi:TinyPinyin", version.ref = "tinypinyin" }
 quickjs-kt = { group = "wang.harlon.quickjs", name = "wrapper-android", version.ref = "quickjs" }
 libvlc = { group = "org.videolan.android", name = "libvlc-all", version.ref = "libvlcAll" }
+lottie = { module = "com.airbnb.android:lottie-compose", version.ref = "lottie" }
 dev-chrisbanes-haze = { group = "dev.chrisbanes.haze", name = "haze-android", version.ref = "haze" }
 dev-chrisbanes-hazematerial = { group = "dev.chrisbanes.haze", name = "haze-materials-android", version.ref = "haze" }
 materialKolor = { module = "com.materialkolor:material-kolor", version.ref = "materialKolor" }
+zxing = { module = "com.google.zxing:core", version.ref = "zxing" }
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }

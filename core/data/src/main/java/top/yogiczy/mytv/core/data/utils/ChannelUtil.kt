@@ -335,68 +335,112 @@ object ChannelUtil {
         return url.replace("pltv", "tvod", ignoreCase = true)
     }
 
-    fun replacePlaybackFormat(playbackFormat: String?, starttime: Long, nowtime:Long, endtime:Long): String? {
-        if (playbackFormat.isNullOrEmpty()) return null // 如果格式为空，直接返回 null
-        val timeFormat = SimpleDateFormat("yyyyMMddHHmmss", Locale.getDefault())
-        val timeFormatUTC = SimpleDateFormat("yyyyMMddHHmmss", Locale.getDefault())
-        timeFormatUTC.timeZone = java.util.TimeZone.getTimeZone("UTC")
-        val tfY = SimpleDateFormat("yyyy", Locale.getDefault())
-        val tfM = SimpleDateFormat("MM", Locale.getDefault())
-        val tfD = SimpleDateFormat("dd", Locale.getDefault())
-        val tfH = SimpleDateFormat("HH", Locale.getDefault())
-        val tfm = SimpleDateFormat("mm", Locale.getDefault())
-        val tfS = SimpleDateFormat("ss", Locale.getDefault())
-        playbackFormat.apply{
-            replace("{utc}", timeFormatUTC.format(starttime))
-            replace("\${start}", timeFormat.format(starttime))
-            replace("{Y}", tfY.format(starttime))
-            replace("{m}", tfM.format(starttime))
-            replace("{d}", tfD.format(starttime))
-            replace("{H}", tfH.format(starttime))
-            replace("{M}", tfm.format(starttime))
-            replace("{S}", tfS.format(starttime))
-            replace("{lutc}", timeFormatUTC.format(nowtime))
-            replace("\${now}", tfY.format(nowtime))
-            replace("\${timestamp}", timeFormat.format(nowtime))
-            replace("{utcend}", timeFormatUTC.format(endtime))
-            replace("\${end}", timeFormat.format(endtime))
-            replace("{duration}", (endtime - starttime).toString())
-            replace("\${duration}", (endtime - starttime).toString())
-            replace("{offset}", (nowtime - starttime).toString())
-            replace("\${offset}", (nowtime - starttime).toString())
-        }
-        var regex = Regex("\\$?\\{\\(?([a-zA-Z]+)\\)?:?([^}]+)\\}") // 匹配 {key:格式} 的正则表达式
-        val defaultDateFormat = SimpleDateFormat("yyyyMMddHHmmss", Locale.getDefault()) // 默认时间格式
+    private fun convertShortFormat(format: String): String {
+        var result = format
+        if (result.count { it == 'Y' } == 1) result = result.replace("Y", "yyyy")
+        if (result.count { it == 'm' } == 1) result = result.replace("m", "__month__")
+        if (result.count { it == 'd' } == 1) result = result.replace("d", "dd")
+        if (result.count { it == 'H' } == 1) result = result.replace("H", "HH")
+        if (result.count { it == 'M' } == 1) result = result.replace("M", "mm")
+        if (result.count { it == 'S' } == 1) result = result.replace("S", "ss")
+        return result.replace("__month__", "MM")
+    }
+
+    fun replacePlaybackFormat(playbackFormat: String?, starttime: Long, nowtime: Long, endtime: Long): String? {
+        if (playbackFormat.isNullOrEmpty()) return null
+
+        val regex = Regex("(\\$\\{([^}]+)\\})|(\\{([^}]+)\\})")
 
         return regex.replace(playbackFormat) { matchResult ->
-            val key = matchResult.groupValues[1]?.trim() // 提取 key，例如 utc 或 end
-            val format = matchResult.groupValues[2]?.trim() // 提取格式字符串
-            val time = when (key) {
-                "utc" -> starttime // 使用开始时间
-                "start" -> starttime // 使用开始时间
-                "utcend" -> endtime // 使用结束时间
-                "end" -> endtime // 使用结束时间
-                "now" -> nowtime // 使用当前时间
-                "timestamp" -> nowtime // 使用当前时间戳
-                "lutc" -> nowtime // 使用当前时间戳
-                "b" -> starttime // 使用开始时间
-                "e" -> endtime // 使用结束时间
-                "duration" -> endtime - starttime // 使用持续时间
-                "offset" -> nowtime - starttime // 使用偏移时间
-                else -> return@replace "" // 如果 key 不匹配，返回空字符串
+            val content = matchResult.groups[2]?.value ?: matchResult.groups[4]?.value ?: return@replace matchResult.value
+
+            var key: String
+            var formatString: String? = null
+
+            if (content.startsWith("(b)")) {
+                key = "b"
+                formatString = content.substring(3)
+            } else if (content.startsWith("(e)")) {
+                key = "e"
+                formatString = content.substring(3)
+            } else if (content.contains(":")) {
+                val parts = content.split(":", limit = 2)
+                key = parts[0]
+                formatString = parts[1]
+            } else {
+                key = content
             }
-            try {
-                if (format?.all { it.isDigit() } == true) {
-                    (time / (format?.toLong() ?: 0L)).toString()
-                }else{
-                    val customDateFormat = SimpleDateFormat(format, Locale.getDefault())
-                    if (key  == "utc" || key == "utcend" || key == "lutc") {
-                        customDateFormat.timeZone = java.util.TimeZone.getTimeZone("UTC") // 设置时区为 UTC
-                    }
-                    customDateFormat.format(time) // 使用自定义格式替换占位符
+
+            if (key == "duration") {
+                return@replace ((endtime - starttime) / 1000).toString()
+            }
+
+            var targetTime: Long = starttime
+            var isUtc = false
+            var useIso8601 = false
+
+            when (key) {
+                "utc", "start" -> {
+                    targetTime = starttime
+                    isUtc = true
+                    if (formatString == null) useIso8601 = true
                 }
-            } catch (e: IllegalArgumentException) {
-                defaultDateFormat.format(time) // 如果格式无效，使用默认格式
+                "utcend", "end" -> {
+                    targetTime = endtime
+                    isUtc = true
+                    if (formatString == null) useIso8601 = true
+                }
+                "lutc", "now" -> {
+                    targetTime = nowtime
+                    isUtc = true
+                    if (formatString == null) useIso8601 = true
+                }
+                "timestamp" -> {
+                    targetTime = nowtime
+                    if (formatString == null) return@replace (targetTime / 1000).toString()
+                    isUtc = true
+                }
+                "b" -> {
+                    targetTime = starttime
+                    isUtc = false
+                }
+                "e" -> {
+                    targetTime = endtime
+                    isUtc = false
+                }
+                "yyyy", "MM", "dd", "HH", "mm", "ss" -> {
+                    targetTime = starttime
+                    isUtc = false
+                    if (formatString == null) formatString = key
+                }
+                "Y", "m", "d", "H", "M", "S" -> {
+                    targetTime = starttime
+                    isUtc = false
+                    if (formatString == null) formatString = key
+                }
+                else -> return@replace matchResult.value
+            }
+
+            if (formatString == "timestamp") {
+                return@replace (targetTime / 1000).toString()
+            }
+
+            if (useIso8601) {
+                val sdf = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.getDefault())
+                sdf.timeZone = java.util.TimeZone.getTimeZone("UTC")
+                return@replace sdf.format(java.util.Date(targetTime))
+            }
+
+            val finalFormat = convertShortFormat(formatString ?: "")
+
+            try {
+                val sdf = SimpleDateFormat(finalFormat, Locale.getDefault())
+                if (isUtc) {
+                    sdf.timeZone = java.util.TimeZone.getTimeZone("UTC")
+                }
+                return@replace sdf.format(java.util.Date(targetTime))
+            } catch (e: Exception) {
+                return@replace matchResult.value
             }
         }
     }

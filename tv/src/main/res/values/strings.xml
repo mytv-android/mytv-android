@@ -390,4 +390,7 @@
     <string name="ui_app_startup_page">启动页面</string>
     <string name="ui_dashboard_module_dashboard">首页</string>
     <string name="lang_code">zh</string>
+    <string name="app_theme_color_pure">朴素颜色</string>
+    <string name="ui_epg_always_show_in_classic_channel_screen">经典选台界面节目单常显</string>
+    <string name="ui_epg_always_show_in_classic_channel_screen_desc">启用后，经典选台界面将始终显示节目单界面</string>
 </resources>

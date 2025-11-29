@@ -154,7 +154,7 @@ fun MultiViewItem(
             }
         }
 
-        Visibility({ channelInfoVisible }) {
+        Visibility({ channelInfoVisible }, animated = false) {
             ChannelTempScreen(
                 channelProvider = channelProvider,
                 channelLineIdxProvider = { channel.lineList.indexOf(line) },
