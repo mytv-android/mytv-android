@@ -58,7 +58,8 @@ class VideoPlayerState(
             _volume = value
             instance.setVolume(value)
         }
-
+    
+    var currentSpeed by mutableFloatStateOf(1f)
     /** 元数据 */
     var metadata by mutableStateOf(VideoPlayer.Metadata())
 
@@ -110,6 +111,15 @@ class VideoPlayerState(
 
     fun setSubtitleView(textureView: TextureView) {
         instance.setSubtitleTextureView(textureView)
+    }
+
+    fun setSpeed(speed: Float) {
+        instance.setSpeed(speed)
+        currentSpeed = getSpeed()
+    }
+
+    fun getSpeed(): Float {
+        return instance.getSpeed()
     }
 
     private val onReadyListeners = mutableListOf<() -> Unit>()
@@ -168,6 +178,7 @@ class VideoPlayerState(
         instance.onCurrentPositionChanged { currentPosition = it }
         instance.onMetadata { metadata = it }
         instance.onInterrupt { onInterruptListeners.forEach { it.invoke() } }
+        setSpeed(1f)
     }
 
     fun release() {

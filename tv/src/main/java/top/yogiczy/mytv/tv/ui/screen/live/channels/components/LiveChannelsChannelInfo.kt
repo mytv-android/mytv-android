@@ -194,6 +194,10 @@ private fun LiveChannelsChannelInfoTags(
         if (line.hybridType == ChannelLine.HybridType.JavaScript) {
             Tag(Outlined.JavaScript, colors = tagColors)
         }
+
+        if (line.hybridType == ChannelLine.HybridType.StalkerPortal) {
+            Tag("Stalker Portal", colors = tagColors)
+        }
                 
         if (line.hybridType == ChannelLine.HybridType.WebView) {
             Tag(

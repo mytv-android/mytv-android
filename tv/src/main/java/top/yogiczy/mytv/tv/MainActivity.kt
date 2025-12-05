@@ -45,6 +45,8 @@ class MainActivity : AppCompatActivity() {
             ?.getQueryParameter(WATCH_NEXT_QUERY)
             ?.takeIf { it.isNotBlank() }
             ?.let { true} ?: false
+
+        val toSettings = intent?.data?.host == "settings"
         
         setContent {
             WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -59,6 +61,7 @@ class MainActivity : AppCompatActivity() {
                 App(
                     toFavoriteChannel = favoriteChannel,
                     toWatchNextChannel = watchNextChannel,
+                    toSettings = toSettings,
                     onBackPressed = {
                         startTVProcessJob(applicationContext)
                         finish()

@@ -24,6 +24,7 @@ public class IjkMediaMeta {
     public static final String IJKM_VAL_TYPE__TIMEDTEXT = "timedtext";
     public static final String IJKM_VAL_TYPE__UNKNOWN = "unknown";
     public static final String IJKM_KEY_LANGUAGE = "language";
+    public static final String IJKM_KEY_TITLE = "title";
 
     public static final String IJKM_KEY_CODEC_NAME = "codec_name";
     public static final String IJKM_KEY_CODEC_PROFILE = "codec_profile";
@@ -240,6 +241,9 @@ public class IjkMediaMeta {
             streamMeta.mMeta = streamBundle;
             streamMeta.mType = streamMeta.getString(IJKM_KEY_TYPE);
             streamMeta.mLanguage = streamMeta.getString(IJKM_KEY_LANGUAGE);
+            if (TextUtils.isEmpty(streamMeta.mLanguage)) {
+                streamMeta.mLanguage = streamMeta.getString(IJKM_KEY_TITLE);
+            }
             if (TextUtils.isEmpty(streamMeta.mType))
                 continue;
 

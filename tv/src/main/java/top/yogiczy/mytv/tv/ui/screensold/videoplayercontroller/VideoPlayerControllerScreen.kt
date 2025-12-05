@@ -41,12 +41,15 @@ fun VideoPlayerControllerScreen(
     isVideoPlayerBufferingProvider: () -> Boolean = { false },
     videoPlayerCurrentPositionProvider: () -> Long = { 0L },
     videoPlayerDurationProvider: () -> Pair<Long, Long> = { 0L to 0L },
+    videoPlayerSpeedProvider: () -> Float = { 1f },
     onVideoPlayerPlay: () -> Unit = {},
     onVideoPlayerPause: () -> Unit = {},
     onVideoPlayerSeekTo: (Long) -> Unit = {},
+    onVideoPlayerSetSpeed: (Float) -> Unit = {},
     onClose: () -> Unit = {},
 ) {
     var seekToPosition by remember { mutableStateOf<Long?>(null) }
+    var setToSpeed by remember { mutableStateOf<Float?>(null) }
 
     val debounce = rememberDebounce(
         wait = 1000L,
@@ -58,8 +61,30 @@ fun VideoPlayerControllerScreen(
             }
         },
     )
+
+    val speedDebounce = rememberDebounce(
+        wait = 500L,
+        func = {
+            setToSpeed?.let { nnSetToSpeed ->
+                onVideoPlayerSetSpeed(nnSetToSpeed)
+                setToSpeed = null
+            }
+        },
+    )
+
     LaunchedEffect(seekToPosition) {
         if (seekToPosition != null) debounce.active()
+    }
+
+    LaunchedEffect(setToSpeed) {
+        if (setToSpeed != null) speedDebounce.active()
+    }
+
+    fun setSpeed(speed: Float) {
+        val currentSpeed = videoPlayerSpeedProvider()
+        var newSpeed = speed + currentSpeed
+        if (newSpeed <= 0.1f) newSpeed = 0.1f
+        setToSpeed = newSpeed
     }
 
     fun seekForward(ms: Long) {
@@ -104,6 +129,8 @@ fun VideoPlayerControllerScreen(
                 modifier = Modifier.focusOnLaunchedSaveable(),
                 isPlayingProvider = isVideoPlayerPlayingProvider,
                 isBufferingProvider = isVideoPlayerBufferingProvider,
+                videoPlayerSpeedProvider = videoPlayerSpeedProvider,
+                onSetSpeed = ::setSpeed,
                 onPlay = onVideoPlayerPlay,
                 onPause = onVideoPlayerPause,
                 seekForward = ::seekForward,

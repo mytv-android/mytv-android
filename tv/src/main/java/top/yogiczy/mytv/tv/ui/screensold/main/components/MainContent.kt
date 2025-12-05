@@ -271,7 +271,7 @@ fun MainContent(
                     && !mainContentState.isChannelLineScreenVisible
                     && !mainContentState.isVideoPlayerControllerScreenVisible
                     && channelNumberSelectState.channelNumber.isEmpty()
-        },animated = false) {
+        }) {
             ChannelTempScreen(
                 hazeStateProvider = { hazeState },
                 channelProvider = { mainContentState.currentChannel },
@@ -416,6 +416,8 @@ fun MainContent(
                         hour0 to videoPlayerState.duration + hour0
                     }
                 },
+                videoPlayerSpeedProvider = { videoPlayerState.currentSpeed },
+                onVideoPlayerSetSpeed = { speed -> videoPlayerState.setSpeed(speed) },
                 onVideoPlayerPlay = { videoPlayerState.play() },
                 onVideoPlayerPause = { videoPlayerState.pause() },
                 onVideoPlayerSeekTo = { deltaMs ->

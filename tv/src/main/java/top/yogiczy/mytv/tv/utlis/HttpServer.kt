@@ -260,6 +260,17 @@ object HttpServer : Loggable("HttpServer") {
                 )
             }
 
+            "stalker" -> {
+                val mac = body.get("mac").toString()
+                newIptvSource = IptvSource(
+                    name = name,
+                    url = url.trimEnd('/'),
+                    sourceType = 3,
+                    mac = mac,
+                    httpUserAgent = httpUserAgent
+                )
+            }
+
             else -> {
                 return response.code(400).send("Invalid type")
             }

@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import top.yogiczy.mytv.tv.ui.material.Surface
@@ -77,6 +78,7 @@ import top.yogiczy.mytv.tv.ui.utils.gridColumns
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.ifElse
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ChannelsChannelItem(
     modifier: Modifier = Modifier,
@@ -95,7 +97,7 @@ fun ChannelsChannelItem(
 
     Surface(
         modifier = modifier
-            .width(2.4f.gridColumns())
+            .width(3f.gridColumns())
             .handleKeyEvents(
                 onSelect = onChannelSelected,
                 onLongSelect = onChannelFavoriteToggle,
@@ -124,7 +126,7 @@ fun ChannelsChannelItem(
         focusedColor = MaterialTheme.colorScheme.onSurface,
         contentColor = MaterialTheme.colorScheme.onSurface,
         focusedContentColor = MaterialTheme.colorScheme.inverseOnSurface,
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.extraLargeIncreased,
         focusedShape = MaterialTheme.shapes.large,
         focusedScale = 1.05f,
         isFocusable = true,
@@ -133,23 +135,18 @@ fun ChannelsChannelItem(
         Column {
             ChannelsChannelItemImage(
                 channelProvider = channelProvider,
-                isFocusedProvider = { isFocused },
             )
-
-            Box(modifier = Modifier.height(56.dp)) {
+            Box(modifier = Modifier.height(60.dp)) {
                 ChannelsChannelItemContent(
                     channelProvider = channelProvider,
                     recentEpgProgrammeProvider = recentEpgProgrammeProvider,
                     isFocusedProvider = { isFocused },
                 )
-
                 ChannelsChannelItemProgress(
                     recentEpgProgrammeProvider = recentEpgProgrammeProvider,
-                    modifier = Modifier.align(Alignment.BottomStart),
                 )
             }
         }
-
         ChannelsChannelItemTagList(
             modifier = Modifier
                 .align(Alignment.TopEnd)
@@ -159,7 +156,7 @@ fun ChannelsChannelItem(
         )
     }
 }
-
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ChannelsChannelImmersiveItem(
     modifier: Modifier = Modifier,
@@ -179,16 +176,19 @@ fun ChannelsChannelImmersiveItem(
                 onLongSelect = onChannelFavoriteToggle,
             )
             .focusable(interactionSource = interactionSource)
-            .clip(MaterialTheme.shapes.extraLarge)
+            .clip(MaterialTheme.shapes.extraLargeIncreased)
+            .background(
+                if (isFocused) MaterialTheme.colorScheme.surface.copy(0.9f)
+                else MaterialTheme.colorScheme.surface.copy(0.5f)
+            )
             .onFocusEvent { focusState ->
                 if (focusState.isFocused) {
                     onChannelFocused()
                 }
             },
         channelProvider = channelProvider,
-        isFocusedProvider = { isFocused },
     ){
-        Box(modifier = Modifier.height(56.dp).align(Alignment.BottomStart)){
+        Box(modifier = Modifier.align(Alignment.BottomStart).height(64.dp)) {
             ChannelsChannelItemContent(
                 channelProvider = channelProvider,
                 recentEpgProgrammeProvider = recentEpgProgrammeProvider,
@@ -206,14 +206,12 @@ fun ChannelsChannelImmersiveItem(
 fun ChannelsChannelItemImage(
     modifier: Modifier = Modifier,
     channelProvider: () -> Channel = { Channel() },
-    isFocusedProvider: () -> Boolean = { false },
     isShowPreviewProvider: () -> Boolean = { true },
     content: @Composable BoxScope.() -> Unit = { },
 ) {
     if (!settingsVM.uiShowChannelLogo) return
 
     val channel = channelProvider()
-    val isFocused = isFocusedProvider()
 
     val showChannelPreview = isShowPreviewProvider() && settingsVM.uiShowChannelPreview
 
@@ -235,10 +233,6 @@ fun ChannelsChannelItemImage(
 
     Box(
         modifier = modifier
-            .background(
-                if (isFocused) MaterialTheme.colorScheme.surface.copy(0.9f)
-                else MaterialTheme.colorScheme.surface.copy(0.5f)
-            )
             .fillMaxWidth()
             .aspectRatio(16 / 9f),
     ) {
@@ -301,7 +295,7 @@ fun ChannelsChannelItemLogo(
         },
     )
 }
-
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ChannelsChannelItemNo(
     modifier: Modifier = Modifier,
@@ -313,7 +307,7 @@ fun ChannelsChannelItemNo(
     Surface(
         modifier = modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.onSurface.copy(0.1f),
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.extraLargeIncreased,
     ) {
         Box(
             modifier = Modifier.fillMaxSize(),

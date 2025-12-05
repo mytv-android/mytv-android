@@ -72,6 +72,7 @@ class IjkVideoPlayer(
             }
             setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "fflags", fflags)
             setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "allowed_extensions", "ALL")
+            setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "soundtouch", 1)
             if (Configs.videoPlayerForceSoftDecode)
                 setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "mediacodec", 0)
             else{
@@ -116,14 +117,9 @@ class IjkVideoPlayer(
                 return@launch
             }
             var uri = playData.url
-            var header: Map<String, String> = playData.headers ?: emptyMap()
-            var headers = Configs.videoPlayerHeaders.toHeaders() + mapOf(
-                "Referer" to (line.httpReferrer ?: ""),
-                "Origin" to (line.httpOrigin ?: ""),
-                "Cookie" to (line.httpCookie ?: ""),
-            ).filterValues { it.isNotEmpty() } + header
+            var headers: Map<String, String> = playData.headers ?: emptyMap()
             
-            val userAgent = headers["User-Agent"] ?: headers["user-agent"] ?: line.httpUserAgent ?: Configs.videoPlayerUserAgent
+            val userAgent = headers["User-Agent"] ?: headers["user-agent"] ?: ""
             headers = headers - "User-Agent" - "user-agent" 
             // 使用应用内日志系统
             logger.i("播放地址: ${uri.toString()}")
@@ -157,6 +153,14 @@ class IjkVideoPlayer(
 
     override fun getVolume(): Float {
         return 1f
+    }
+
+    override fun setSpeed(speed: Float) {
+        player.setSpeed(speed)
+    }
+
+    override fun getSpeed(): Float {
+        return player.getSpeed()
     }
 
     override fun stop() {

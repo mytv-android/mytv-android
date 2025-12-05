@@ -45,6 +45,8 @@
     "TYPE": "类型",
     "REMOTE": "远程",
     "XTREAM": "Xtream",
+    "STALKER": "Stalker Portal",
+    "MAC_ADDRESS": "MAC地址",
     "FILE": "文件",
     "CONTENT": "静态内容",
     "NAME": "名称",
@@ -106,8 +108,6 @@
     "CHANNEL": "更新通道",
     "FORCE_REMIND": "更新强提醒",
     "CHANNELS": {
-      "ALWAYS_SHOW_IN_CLASSIC": "经典选台界面始终显示节目单",
-      "ALWAYS_SHOW_IN_CLASSIC_DESC": "开启后，经典选台界面将始终显示节目单。",
         "STABLE": "稳定版本",
         "BETA": "预览版本",
         "DEV": "开发版本"
@@ -275,6 +275,8 @@
   "EPG": {
     "ENABLE": "节目单启用",
     "ENABLE_DESC": "首次加载时可能会较为缓慢",
+    "ALWAYS_SHOW_IN_CLASSIC": "经典选台界面始终显示节目单",
+    "ALWAYS_SHOW_IN_CLASSIC_DESC": "开启后，经典选台界面将始终显示节目单。",
     "FOLLOW_SOURCE": "跟随订阅源",
     "FOLLOW_SOURCE_DESC": "优先使用订阅源中定义的节目单",
     "LOAD_ALL": "加载全部节目单",

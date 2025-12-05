@@ -60,6 +60,7 @@ fun App(
     modifier: Modifier = Modifier,
     toFavoriteChannel: ChannelFavorite? = null,
     toWatchNextChannel: Boolean = false,
+    toSettings: Boolean = false,
     settingsViewModel: SettingsViewModel = settingsVM,
     onBackPressed: () -> Unit = {},
 ) {
@@ -91,6 +92,7 @@ fun App(
             MainScreen(
                 modifier = modifier,
                 forceToVideoPlay = toFavoriteChannel != null || toWatchNextChannel,
+                toSettings = toSettings,
                 onBackPressed = {
                     if (doubleBackPressedExitState.allowExit) {
                         onBackPressed()

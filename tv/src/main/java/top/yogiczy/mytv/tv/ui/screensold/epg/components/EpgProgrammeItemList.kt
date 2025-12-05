@@ -61,7 +61,7 @@ fun EpgProgrammeItemList(
     ) {
         itemsIndexed(
             epgProgrammeList,
-            key = { _, programme -> programme.hashCode() },
+            key = { index, programme -> programme.hashCode() * 31 + index},
         ) { index, programme ->
             EpgProgrammeItem(
                 modifier = Modifier.focusRequester(itemFocusRequesterList[index]),

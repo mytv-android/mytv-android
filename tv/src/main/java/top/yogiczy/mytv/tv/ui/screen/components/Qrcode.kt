@@ -17,6 +17,13 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import io.github.alexzhirkevich.qrose.options.QrBallShape
+import io.github.alexzhirkevich.qrose.options.QrFrameShape
+import io.github.alexzhirkevich.qrose.options.QrPixelShape
+import io.github.alexzhirkevich.qrose.options.QrShapes
+import io.github.alexzhirkevich.qrose.options.circle
+import io.github.alexzhirkevich.qrose.options.roundCorners
+import io.github.alexzhirkevich.qrose.rememberQrCodePainter
 import top.yogiczy.mytv.core.designsystem.qrcode.MaterialShapeQr
 import top.yogiczy.mytv.core.data.utils.Constants
 import top.yogiczy.mytv.core.util.utils.actionView
@@ -30,11 +37,33 @@ fun Qrcode(
     modifier: Modifier = Modifier,
     text: String,
 ) {
-    MaterialShapeQr(
-        modifier = modifier,
-        content = text,
-        colorScheme = MaterialTheme.colorScheme,
-    )
+    if(android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q){ // over Android 10
+        MaterialShapeQr(
+            modifier = modifier,
+            content = text,
+            colorScheme = MaterialTheme.colorScheme,
+        )
+    }else{
+        Box(
+            modifier = modifier.background(Color.White, MaterialTheme.shapes.medium)
+        ) {
+            Image(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .align(Alignment.Center)
+                    .padding(10.dp),
+                painter = rememberQrCodePainter(
+                    data = text,
+                    shapes = QrShapes(
+                        ball = QrBallShape.circle(),
+                        darkPixel = QrPixelShape.roundCorners(),
+                        frame = QrFrameShape.roundCorners(.25f),
+                    ),
+                ),
+                contentDescription = text,
+            )
+        }
+    }
 }
 
 @Composable

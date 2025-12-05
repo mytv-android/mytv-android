@@ -59,6 +59,7 @@ import androidx.compose.ui.platform.LocalContext
 fun MainScreen(
     modifier: Modifier = Modifier,
     forceToVideoPlay: Boolean = false,
+    toSettings: Boolean = false,
     settingsViewModel: SettingsViewModel = settingsVM,
     updateViewModel: UpdateViewModel = updateVM,
     mainViewModel: MainViewModel = mainVM,
@@ -191,12 +192,18 @@ fun MainScreen(
                     },
                     toDashboardScreen = {
                         navController.navigateUp()
-                        if (!forceToVideoPlay &&
-                            settingsViewModel.appStartupScreen != Screens.Live.name && 
-                            settingsViewModel.appStartupScreen != Screens.Dashboard.name){
+                        if (toSettings) {
+                            navController.navigateSingleTop(Screens.Dashboard.name)
+                            navController.navigateSingleTop(Screens.Settings())
+                        } else {
+                            if (!forceToVideoPlay &&
+                                settingsViewModel.appStartupScreen != Screens.Live.name &&
+                                settingsViewModel.appStartupScreen != Screens.Dashboard.name
+                            ) {
                                 navController.navigateSingleTop(Screens.Dashboard.name)
+                            }
+                            navController.navigateSingleTop(if (forceToVideoPlay) Screens.Live.name else settingsViewModel.appStartupScreen)
                         }
-                        navController.navigateSingleTop(if(forceToVideoPlay) Screens.Live.name else settingsViewModel.appStartupScreen)
                         checkUpdate()
                     },
                 )
@@ -346,13 +353,17 @@ fun MainScreen(
             }
         },
     )
-    PopupContent(
+    // PopupContent(
+    //     visibleProvider = { isLoading },
+    //     requestFocus = false,
+    // ) {
+    //     LoadingBar(
+    //         mainUiState = uiState,
+    //         visibleProvider = { isLoading },
+    //     )
+    // }
+    LoadingBar(
+        mainUiState = uiState,
         visibleProvider = { isLoading },
-        requestFocus = false,
-    ) {
-        LoadingBar(
-            mainUiState = uiState,
-            visibleProvider = { isLoading },
-        )
-    }
+    )
 }

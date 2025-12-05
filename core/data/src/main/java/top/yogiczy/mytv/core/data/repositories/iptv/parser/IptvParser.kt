@@ -30,6 +30,7 @@ interface IptvParser {
     companion object {
         val instances = listOf(
             M3uIptvParser(),
+            StalkerPortalJsonParser(),
             TxtIptvParser(),
             DefaultIptvParser(),
         )
@@ -71,10 +72,12 @@ interface IptvParser {
                                             httpUserAgent = it.httpUserAgent,
                                             httpReferrer = it.httpReferrer,
                                             httpOrigin = it.httpOrigin,
+                                            httpCookie = it.httpCookie,
                                             hybridType = when (it.hybridType) {
                                                 HybridType.WebView -> ChannelLine.HybridType.WebView
                                                 HybridType.None -> ChannelLine.HybridType.None
                                                 HybridType.JavaScript -> ChannelLine.HybridType.JavaScript
+                                                HybridType.StalkerPortal -> ChannelLine.HybridType.StalkerPortal
                                             },
                                             manifestType = it.manifestType,
                                             licenseType = it.licenseType,
@@ -107,6 +110,7 @@ interface IptvParser {
             None,
             WebView,
             JavaScript,
+            StalkerPortal,
         }
     }
 }

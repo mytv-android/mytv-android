@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
@@ -38,7 +39,10 @@ fun SnackbarUI(
     val currentData by rememberUpdatedState(state.currentData)
     val visible by rememberUpdatedState(state.visible)
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+    ) {
         Visibility(
             { visible },
             modifier = modifier
@@ -76,7 +80,10 @@ fun SnackbarUI(
     val visible by rememberUpdatedState(visibleProvider())
     val position by rememberUpdatedState(positionProvider())
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+    ) {
         Visibility(
             { visible },
             modifier = modifier
@@ -145,7 +152,6 @@ private fun SnackbarContent(
 
     Box(
         modifier = modifier
-            .focusable(false)
             .sizeIn(maxWidth = 556.dp)
             .background(color.containerColors, MaterialTheme.shapes.medium)
             .padding(horizontal = 16.dp, vertical = 12.dp),

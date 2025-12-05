@@ -68,6 +68,8 @@ fun ChannelLineItem(
                     Tag(stringResource(R.string.ui_channel_info_replay))
                 if (line.hybridType == ChannelLine.HybridType.JavaScript)
                     Tag(Outlined.JavaScript)
+                if (line.hybridType == ChannelLine.HybridType.StalkerPortal)
+                    Tag("Stalker Portal")
                 if (line.hybridType == ChannelLine.HybridType.WebView) {
                     Tag(stringResource(R.string.ui_hybrid_type))
                     Tag(getHybridWebViewUrlTagName(ChannelUtil.getHybridWebViewUrlProvider(line.url)))

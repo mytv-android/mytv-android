@@ -21,10 +21,14 @@ data class IptvSource(
 
     /**
      * 源类型
-     * 0:网络m3u/txt 1:本地 2:xtream
+     * 0:网络m3u/txt 1:本地 2:xtream 3:stalker portal
      */
     val sourceType: Int = if (url.startsWith("/")) 1 else 0,
     
+    /**
+    * MAC地址（仅STALKER PORTAL使用）
+    */
+    val mac: String? = null,
     /**
      * 用户名
      */

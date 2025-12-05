@@ -2,8 +2,6 @@ package top.yogiczy.mytv.tv.ui.screensold.classicchannel
 
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -202,8 +200,7 @@ fun ClassicChannelScreen(
         Row {
             Visibility(
                 { sourceListVisible && showSourceListFeature },
-                enter = fadeIn(),
-                exit = fadeOut(),
+                animateLevel = 5,
             ) {
                 ClassicIptvSourceItemList(
                     modifier = Modifier
@@ -233,8 +230,7 @@ fun ClassicChannelScreen(
 
             Visibility(
                 { !sourceListVisible && showSourceListFeature },
-                enter = fadeIn(),
-                exit = fadeOut(),
+                animateLevel = 5,
             ) {
                 ClassicPanelScreenShowSourceTip(
                     modifier = Modifier
@@ -349,13 +345,11 @@ fun ClassicChannelScreen(
 
             Visibility(
                 { !sourceListVisible },
-                enter = fadeIn(),
-                exit = fadeOut(),
+                animateLevel = 5,
             ) {
                 Visibility(
                     { epgListVisible || epgAlways },
-                    enter = fadeIn(),
-                    exit = fadeOut(),
+                    animateLevel = 5,
                 ) {
                     ClassicEpgItemList(
                         modifier = Modifier
@@ -381,8 +375,7 @@ fun ClassicChannelScreen(
                 }
                 Visibility(
                     { !epgAlways && !epgListVisible },
-                    enter = fadeIn(),
-                    exit = fadeOut(),
+                    animateLevel = 5,
                 ) {
                     ClassicPanelScreenShowEpgTip(
                         modifier = Modifier
@@ -397,8 +390,7 @@ fun ClassicChannelScreen(
     }
     Visibility(
         { !epgAlways},
-        enter = fadeIn(),
-        exit = fadeOut(),
+        animateLevel = 5,
     ) {
         ChannelScreenTopRight(hazeStateProvider = hazeStateProvider,channelNumberProvider = { currentChannelProvider().no })
     }
@@ -408,8 +400,7 @@ fun ClassicChannelScreen(
     
     Visibility(
         { !epgAlways && !sourceListVisible && !epgListVisible && showChannelInfoFeature },
-        enter = fadeIn(),
-        exit = fadeOut(),
+        animateLevel = 5,
     ) {
         Box(Modifier.fillMaxSize()) {
             Box(

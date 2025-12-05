@@ -70,7 +70,7 @@
     <string name="ui_crash_handler_crash_log">崩溃日志</string>
     <string name="ui_crash_handler_crash_log_copied">崩溃日志已复制到剪贴板</string>
     <string name="ui_crash_handler_restart">重启</string>
-    <string name="ui_crash_handler_tip">提示：您可以点击上方的\"复制日志\"按钮复制完整崩溃信息，以便报告问题。</string>
+    <string name="ui_crash_handler_tip">提示：您可以点击\"复制日志\"按钮复制完整崩溃信息，以便报告问题。</string>
     <string name="ui_return">返回</string>
     <string name="ui_excellent_program">精彩节目</string>
     <string name="ui_minutes">分钟</string>
@@ -393,4 +393,9 @@
     <string name="app_theme_color_pure">朴素颜色</string>
     <string name="ui_epg_always_show_in_classic_channel_screen">经典选台界面节目单常显</string>
     <string name="ui_epg_always_show_in_classic_channel_screen_desc">启用后，经典选台界面将始终显示节目单界面</string>
+    <string name="ui_crash_handler_time_prefix">崩溃时间：</string>
+    <string name="ui_crash_handler_error_message_prefix">错误信息：</string>
+    <string name="ui_crash_handler_stack_trace_prefix">堆栈跟踪：</string>
+    <string name="ui_crash_handler_device_id_fmt">设备 ID: %1$s</string>
+    <string name="ui_crash_handler_time_fmt">时间: %1$s</string>
 </resources>

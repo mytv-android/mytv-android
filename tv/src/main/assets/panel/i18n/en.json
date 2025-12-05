@@ -45,6 +45,8 @@
     "TYPE": "Type",
     "REMOTE": "Remote",
     "XTREAM": "Xtream",
+    "STALKER": "Stalker Portal",
+    "MAC_ADDRESS": "MAC Address",
     "FILE": "File",
     "CONTENT": "Static Content",
     "NAME": "Name",
@@ -105,8 +107,6 @@
   "UPDATE": {
     "CHANNEL": "Update Channel",
     "FORCE_REMIND": "Force Remind",
-      "ALWAYS_SHOW_IN_CLASSIC": "Always show EPG in classic channel screen",
-      "ALWAYS_SHOW_IN_CLASSIC_DESC": "If enabled, the classic channel screen will always display the EPG.",
     "CHANNELS": {
         "STABLE": "Stable",
         "BETA": "Beta",
@@ -275,6 +275,8 @@
   "EPG": {
     "ENABLE": "Enable EPG",
     "ENABLE_DESC": "May be slow on first load",
+    "ALWAYS_SHOW_IN_CLASSIC": "Always show EPG in classic channel screen",
+    "ALWAYS_SHOW_IN_CLASSIC_DESC": "If enabled, the classic channel screen will always display the EPG.",
     "FOLLOW_SOURCE": "Follow Subscription Source",
     "FOLLOW_SOURCE_DESC": "Prioritize EPG defined in subscription source",
     "LOAD_ALL": "Load All EPGs",

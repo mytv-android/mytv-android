@@ -46,6 +46,10 @@ object Filled {
     @DrawableRes val InfoRes = R.drawable.info_filled
     @DrawableRes val InsertChartRes = R.drawable.insert_chart_filled
     @DrawableRes val JavaScriptRes = R.drawable.javascript_filled
+    @DrawableRes val KeyboardArrowDownRes = R.drawable.keyboard_arrow_down_filled
+    @DrawableRes val KeyboardArrowUpRes = R.drawable.keyboard_arrow_up_filled
+    @DrawableRes val KeyboardDoubleArrowDownRes = R.drawable.keyboard_double_arrow_down_filled
+    @DrawableRes val KeyboardDoubleArrowUpRes = R.drawable.keyboard_double_arrow_up_filled
     @DrawableRes val KeyboardDoubleArrowLeftRes = R.drawable.keyboard_double_arrow_left_filled
     @DrawableRes val KeyboardDoubleArrowRightRes = R.drawable.keyboard_double_arrow_right_filled
     @DrawableRes val LibraryBooksRes = R.drawable.library_books_filled
@@ -125,6 +129,10 @@ object Filled {
     val Info: ImageVector @Composable get() = ImageVector.vectorResource(InfoRes)
     val InsertChart: ImageVector @Composable get() = ImageVector.vectorResource(InsertChartRes)
     val JavaScript: ImageVector @Composable get() = ImageVector.vectorResource(JavaScriptRes)
+    val KeyboardArrowDown: ImageVector @Composable get() = ImageVector.vectorResource(KeyboardArrowDownRes)
+    val KeyboardArrowUp: ImageVector @Composable get() = ImageVector.vectorResource(KeyboardArrowUpRes)
+    val KeyboardDoubleArrowDown: ImageVector @Composable get() = ImageVector.vectorResource(KeyboardDoubleArrowDownRes)
+    val KeyboardDoubleArrowUp: ImageVector @Composable get() = ImageVector.vectorResource(KeyboardDoubleArrowUpRes)
     val KeyboardDoubleArrowLeft: ImageVector @Composable get() = ImageVector.vectorResource(KeyboardDoubleArrowLeftRes)
     val KeyboardDoubleArrowRight: ImageVector @Composable get() = ImageVector.vectorResource(KeyboardDoubleArrowRightRes)
     val LibraryBooks: ImageVector @Composable get() = ImageVector.vectorResource(LibraryBooksRes)
@@ -207,6 +215,10 @@ object Outlined {
     @DrawableRes val InfoRes = R.drawable.info_outlined
     @DrawableRes val InsertChartRes = R.drawable.insert_chart_outlined
     @DrawableRes val JavaScriptRes = R.drawable.javascript_outlined
+    @DrawableRes val KeyboardArrowDownRes = R.drawable.keyboard_arrow_down_outlined
+    @DrawableRes val KeyboardArrowUpRes = R.drawable.keyboard_arrow_up_outlined
+    @DrawableRes val KeyboardDoubleArrowDownRes = R.drawable.keyboard_double_arrow_down_outlined
+    @DrawableRes val KeyboardDoubleArrowUpRes = R.drawable.keyboard_double_arrow_up_outlined
     @DrawableRes val KeyboardDoubleArrowLeftRes = R.drawable.keyboard_double_arrow_left_outlined
     @DrawableRes val KeyboardDoubleArrowRightRes = R.drawable.keyboard_double_arrow_right_outlined
     @DrawableRes val LibraryBooksRes = R.drawable.library_books_outlined
@@ -286,6 +298,10 @@ object Outlined {
     val Info: ImageVector @Composable get() = ImageVector.vectorResource(InfoRes)
     val InsertChart: ImageVector @Composable get() = ImageVector.vectorResource(InsertChartRes)
     val JavaScript: ImageVector @Composable get() = ImageVector.vectorResource(JavaScriptRes)
+    val KeyboardArrowDown: ImageVector @Composable get() = ImageVector.vectorResource(KeyboardArrowDownRes)
+    val KeyboardArrowUp: ImageVector @Composable get() = ImageVector.vectorResource(KeyboardArrowUpRes)
+    val KeyboardDoubleArrowDown: ImageVector @Composable get() = ImageVector.vectorResource(KeyboardDoubleArrowDownRes)
+    val KeyboardDoubleArrowUp: ImageVector @Composable get() = ImageVector.vectorResource(KeyboardDoubleArrowUpRes)
     val KeyboardDoubleArrowLeft: ImageVector @Composable get() = ImageVector.vectorResource(KeyboardDoubleArrowLeftRes)
     val KeyboardDoubleArrowRight: ImageVector @Composable get() = ImageVector.vectorResource(KeyboardDoubleArrowRightRes)
     val LibraryBooks: ImageVector @Composable get() = ImageVector.vectorResource(LibraryBooksRes)

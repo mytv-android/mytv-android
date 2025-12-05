@@ -386,4 +386,9 @@
     <string name="ui_app_startup_page">صفحة البدء</string>
     <string name="ui_dashboard_module_dashboard">الرئيسية</string>
     <string name="lang_code">ar</string>
+    <string name="ui_crash_handler_time_prefix">وقت التعطل: </string>
+    <string name="ui_crash_handler_error_message_prefix">رسالة الخطأ: </string>
+    <string name="ui_crash_handler_stack_trace_prefix">تتبع المكدس: </string>
+    <string name="ui_crash_handler_device_id_fmt">معرف الجهاز: %1$s</string>
+    <string name="ui_crash_handler_time_fmt">الوقت: %1$s</string>
 </resources>

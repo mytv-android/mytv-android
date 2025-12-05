@@ -84,6 +84,10 @@ fun ChannelInfo(
                     Tag(Outlined.JavaScript, colors = tagColors)
                 }
 
+                if (line.hybridType == ChannelLine.HybridType.StalkerPortal) {
+                    Tag("Stalker Portal", colors = tagColors)
+                }
+
                 if (line.hybridType == ChannelLine.HybridType.WebView) {
                     Tag(
                         getHybridWebViewUrlTagName(ChannelUtil.getHybridWebViewUrlProvider(line.url)),

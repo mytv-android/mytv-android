@@ -66,7 +66,6 @@ import org.xmlpull.v1.XmlPullParserException
 import java.io.IOException
 import java.util.UUID
 import top.yogiczy.mytv.core.data.entities.channel.ChannelLine
-import top.yogiczy.mytv.core.util.utils.toHeaders
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.core.data.utils.Logger
 
@@ -158,16 +157,9 @@ class Media3VideoPlayer(
     private fun getDataSourceFactory(header: Map<String, String>): DefaultDataSource.Factory {
         line?.let {currentChannelLine ->
             // 合并默认请求头和当前频道的请求头
-            var headers = Configs.videoPlayerHeaders.toHeaders() + mapOf(
-                "Referer" to (currentChannelLine.httpReferrer ?: "")
-                ).filterValues { it.isNotEmpty() } + mapOf(
-                    "Origin" to (currentChannelLine.httpOrigin ?: "")
-                    ).filterValues { it.isNotEmpty() } + mapOf(
-                    "Cookie" to (currentChannelLine.httpCookie ?: "")
-                    ).filterValues { it.isNotEmpty() } + header
-            
+            var headers = header
             // 使用应用内日志系统
-            val userAgent = headers["User-Agent"] ?: headers["user-agent"] ?: currentChannelLine.httpUserAgent ?: Configs.videoPlayerUserAgent
+            val userAgent = headers["User-Agent"] ?: headers["user-agent"] ?: ""
             headers = headers - "User-Agent" - "user-agent" 
             logger.i("请求头: $headers")
             logger.i("User-Agent: $userAgent")
@@ -736,6 +728,14 @@ class Media3VideoPlayer(
 
     override fun getVolume(): Float {
         return videoPlayer.volume
+    }
+
+    override fun setSpeed(speed: Float) {
+        videoPlayer.setPlaybackSpeed(speed)
+    }
+    
+    override fun getSpeed(): Float {
+        return videoPlayer.playbackParameters.speed
     }
 
     override fun stop() {

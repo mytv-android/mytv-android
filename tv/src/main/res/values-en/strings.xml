@@ -70,7 +70,7 @@
     <string name="ui_crash_handler_crash_log">Crash Log</string>
     <string name="ui_crash_handler_crash_log_copied">Crash log copied to clipboard</string>
     <string name="ui_crash_handler_restart">Restart</string>
-    <string name="ui_crash_handler_tip">Tip: You can click the "Copy Log" button above to copy the full crash information for reporting issues.</string>
+    <string name="ui_crash_handler_tip">Tip: You can click the "Copy Log" button to copy the full crash information for reporting issues.</string>
     <string name="ui_return">Return</string>
     <string name="ui_excellent_program">Featured Program</string>
     <string name="ui_minutes">Minutes</string>
@@ -390,4 +390,9 @@
     <string name="ui_app_startup_page">Startup Page</string>
     <string name="ui_dashboard_module_dashboard">Dashboard</string>
     <string name="lang_code">en</string>
+    <string name="ui_crash_handler_time_prefix">Crash Time: </string>
+    <string name="ui_crash_handler_error_message_prefix">Error Message: </string>
+    <string name="ui_crash_handler_stack_trace_prefix">Stack Trace: </string>
+    <string name="ui_crash_handler_device_id_fmt">Device ID: %1$s</string>
+    <string name="ui_crash_handler_time_fmt">Time: %1$s</string>
 </resources>

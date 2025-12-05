@@ -44,6 +44,14 @@ class CrashHandlerActivity : AppCompatActivity() {
                         startActivity(Intent(this, MainActivity::class.java))
                         finish()
                     },
+                    onToSettings = {
+                        startActivity(
+                            Intent(this, MainActivity::class.java).apply {
+                                data = android.net.Uri.parse("mytv://settings")
+                            }
+                        )
+                        finish()
+                    },
                     onBackPressed = {
                         finish()
                         exitProcess(0)

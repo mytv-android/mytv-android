@@ -96,7 +96,7 @@ fun ChannelItemGrid(
                 bottom = childPadding.bottom,
             ),
         ) {
-            itemsIndexed(channelList, key = { index, channel -> channel.hash }) { index, channel ->
+            itemsIndexed(channelList, key = { index, channel -> channel.hash * 31 + index }) { index, channel ->
                 val recentEpgProgrammeProvider by rememberUpdatedState(
                     newValue = { epgListProvider().recentProgramme(channel, epgSourceFollowIptv) }
                 )

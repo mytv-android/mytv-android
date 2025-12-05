@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Build
 import android.view.SurfaceView
 import android.view.TextureView
+import java.net.URLEncoder
 import androidx.media3.common.text.Cue
 import com.google.common.collect.ImmutableList
 import kotlinx.coroutines.CoroutineScope
@@ -25,6 +26,7 @@ import top.yogiczy.mytv.core.data.utils.Globals
 import top.yogiczy.mytv.core.util.utils.humanizeAudioChannels
 import top.yogiczy.mytv.core.util.utils.humanizeBitrate
 import top.yogiczy.mytv.core.util.utils.humanizeLanguage
+import top.yogiczy.mytv.core.util.utils.toHeaders
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import kotlin.math.roundToInt
 import kotlin.math.min
@@ -58,19 +60,74 @@ abstract class VideoPlayer(
     suspend fun getPlayableData(): ExtractedPlayData? {
         line?.let { line ->
             var uri = line.playableUrl
-            var headers = emptyMap<String, String>()
-            if (uri.contains("@")) {
-                val userInfo = uri.substringAfter("://").substringBefore("@")
-                if (userInfo.contains(":")) {
-                    val credentials = userInfo.split(":")
-                    val auth = android.util.Base64.encodeToString(
-                        "${credentials[0]}:${credentials[1]}".toByteArray(),
-                        android.util.Base64.NO_WRAP
-                    )
-                    headers = headers + mapOf("Authorization" to "Basic $auth")
+            var headers = Configs.videoPlayerHeaders.toHeaders() + mapOf(
+                "Referer" to (line.httpReferrer ?: "")
+                ) + mapOf(
+                "Origin" to (line.httpOrigin ?: "")
+                ) + mapOf(
+                "Cookie" to (line.httpCookie ?: "")
+                ) + mapOf(
+                "User-Agent" to (line.httpUserAgent ?: Configs.videoPlayerUserAgent ?: "")
+                ).filterValues { it.isNotEmpty() }
+                
+            if (line.hybridType == ChannelLine.HybridType.StalkerPortal) {
+                val streamCmd = uri
+                val portalUrl = line.httpReferrer ?: ""
+                val mac = line.httpCookie ?: ""
+                val token = line.httpOrigin ?: ""
+                val streamId = line.licenseKey?.toString() ?: ""
+                headers = headers - "Origin" - "Cookie" - "Referer"
+                headers = headers + mapOf(
+                    "Cookie" to "mac=$mac;stb_lang=en;timezone=${java.util.TimeZone.getDefault().id}",
+                    "Authorization" to "Bearer ${token}"
+                )
+                if (portalUrl.isNotEmpty() && mac.isNotEmpty()) {
+                    val createLinkUrl = "${portalUrl}/portal.php?type=itv&action=create_link&cmd=${java.net.URLEncoder.encode(streamCmd, "UTF-8")}&JsHttpRequest=1-xml"
+
+                    try {
+                        val responseBody = createLinkUrl.request(Globals.context, { builder ->
+                                builder.addHeader("User-Agent", "Mozilla/5.0 (QtEmbedded; U; Linux; C) AppleWebKit/533.3 (KHTML, like Gecko) MAG200 stbapp ver: 2 rev: 250 Safari/533.3")
+                                builder.addHeader("Cookie", "mac=$mac;stb_lang=en;timezone=${java.util.TimeZone.getDefault().id}")
+                                builder.addHeader("Referer", "${portalUrl}/stalker_portal/c/index.html")
+                                builder.addHeader("Authorization", "Bearer ${token}")
+                                builder.addHeader("X-User-Agent", "Model: MAG250; Link: WiFi")
+                                builder.addHeader("Host", java.net.URL(portalUrl).host)
+                            }) { body -> body.string() }
+
+                        if (!(responseBody.isNullOrBlank())) {
+                            val json = Globals.json.parseToJsonElement(responseBody!!).jsonObject
+                            val js = json["js"]?.jsonObject
+                            var returnedCmd = js?.get("cmd")?.jsonPrimitive?.content 
+                            returnedCmd?.let {
+                                var returnedCmd = it
+                                val ffmpegRegex = Regex("""(?i)^ffmpeg\s*(.*)""")
+                                val match = ffmpegRegex.find(returnedCmd)
+                                if (match != null) {
+                                    returnedCmd = match.groupValues[1].trim()
+                                }
+                                if (!returnedCmd.isNullOrBlank()) {
+                                    if (returnedCmd.contains("play_token=")) {
+                                        val playToken = returnedCmd.substringAfter("play_token=").substringBefore("&")
+                                        uri = when {
+                                            returnedCmd.startsWith("http") && "live.php" in returnedCmd ->
+                                                "${returnedCmd.substringBefore("live.php")}live.php?mac=${mac}&stream=${streamId}&extension=ts&play_token=${playToken}"
+                                            uri.startsWith("http") && "live.php" in uri ->
+                                                "${returnedCmd.substringBefore("live.php")}live.php?mac=${mac}&stream=${streamId}&play_token=${playToken}"
+                                            else ->
+                                                "${portalUrl}/play/live.php?mac=${mac}&stream=${streamId}&extension=ts&play_token=${playToken}"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } catch (e: Exception) {
+                        triggerError(PlaybackException("Stalker Portal create_link failed: ${e.message}", 10096))
+                        logger.e("Stalker Portal create_link failed: ${e.message}", e)
+                        return null
+                    }
                 }
             }
-            if (line.hybridType == ChannelLine.HybridType.JavaScript) {
+            else if (line.hybridType == ChannelLine.HybridType.JavaScript) {
                 var sdata = ""
                 uri.split("?").let { parts ->
                     if (parts.size > 1) {
@@ -125,6 +182,18 @@ abstract class VideoPlayer(
                     return null
                 }
             }
+            if (uri.contains("@")) {
+                val userInfo = uri.substringAfter("://").substringBefore("@")
+                if (userInfo.contains(":")) {
+                    val credentials = userInfo.split(":")
+                    val auth = android.util.Base64.encodeToString(
+                        "${credentials[0]}:${credentials[1]}".toByteArray(),
+                        android.util.Base64.NO_WRAP
+                    )
+                    headers = headers + mapOf("Authorization" to "Basic $auth")
+                }
+                uri = uri.substringBefore("@").replace("://$userInfo@", "://")
+            }
             if(Configs.videoPlayerExtractHeaderFromLink){
                 val regex = Regex("""([^=]+)=(?:"([^"]*)"|([^|]*))""")
                 val groups = uri.split("|")
@@ -169,6 +238,10 @@ abstract class VideoPlayer(
     abstract fun setVolume(volume: Float)
 
     abstract fun getVolume(): Float
+
+    abstract fun setSpeed(speed: Float)
+
+    abstract fun getSpeed(): Float
 
     open fun stop() {
         loadTimeoutJob?.cancel()

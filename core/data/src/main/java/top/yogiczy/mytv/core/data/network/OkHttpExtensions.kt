@@ -44,17 +44,18 @@ suspend fun Call.await(): Response = suspendCancellableCoroutine { continuation 
     }
 }
 
-suspend fun <T> String.requestMaybeAsset(
+suspend fun <T> String.request(
     context: Context,
     builder: (Request.Builder) -> Request.Builder = { it -> it },
     action: suspend CoroutineScope.(ResponseBody) -> T,
 ) : T? {
     val url = this
     val assetPrefix = "file:///android_asset/"
+    val filePrefix = "file://"
     return if (url.startsWith(assetPrefix, ignoreCase = true)) {
-        requestAsset(context, action)
+        request(url.substringAfter(assetPrefix), context, action)
     } else {
-        request(builder, action)
+        url.substringAfter(filePrefix).request(builder, action)
     }
 }
 
@@ -68,7 +69,18 @@ suspend fun <T> String.request(
     action: suspend CoroutineScope.(Response, Request) -> T,
 ): T {
     val url = this
-
+    var effectiveBuilder = builder
+    if (url.contains("@")) {
+        val userInfo = url.substringAfter("://").substringBefore("@")
+        if (userInfo.contains(":")) {
+            val credentials = userInfo.split(":")
+            val auth = android.util.Base64.encodeToString(
+                "${credentials[0]}:${credentials[1]}".toByteArray(),
+                android.util.Base64.NO_WRAP
+            )
+            effectiveBuilder = { it: Request.Builder -> builder(it).addHeader("Authorization", "Basic $auth") }
+        }
+    }
     return withContext(Dispatchers.IO) {
         val client = OkHttpClient.Builder()
             .sslSocketFactory(
@@ -79,7 +91,7 @@ suspend fun <T> String.request(
             .followRedirects(true).build()
         val request = Request.Builder()
             .url(url)
-            .let(builder)
+            .let(effectiveBuilder)
             .build()
 
         val response = client.newCall(request).await()
@@ -90,18 +102,16 @@ suspend fun <T> String.request(
     }
 }
 
-suspend fun <T> String.requestAsset(
+private suspend fun <T> request(
+    url: String,
     context: Context,
     action: suspend CoroutineScope.(ResponseBody) -> T,
 ): T {
-    val url = this
-    val assetPrefix = "file:///android_asset/"
     return withContext(Dispatchers.IO) {
-        val path = url.removePrefix(assetPrefix)
-        val body = context.assets.open(path).use { input ->
+        val body = context.assets.open(url).use { input ->
             val bytes = input.readBytes()
             val mediaType = URLConnection
-                .guessContentTypeFromName(path)
+                .guessContentTypeFromName(url)
                 ?.toMediaTypeOrNull()
             bytes.toResponseBody(mediaType)
         } ?: ResponseBody.create(null, ByteArray(0))

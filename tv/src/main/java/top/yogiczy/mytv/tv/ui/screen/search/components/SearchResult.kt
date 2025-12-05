@@ -79,7 +79,7 @@ fun SearchResult(
         horizontalArrangement = Arrangement.spacedBy(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        itemsIndexed(items = channelList, key = { _, channel -> channel.hash }) { index, channel ->
+        itemsIndexed(items = channelList, key = { index, channel -> channel.hash * 31 + index }) { index, channel ->
             val recentEpgProgrammeProvider by rememberUpdatedState(
                 newValue = { epgListProvider().recentProgramme(channel, epgSourceFollowIptv) }
             )

@@ -50,7 +50,7 @@ fun AboutScreen(
         LazyColumn(
             modifier = Modifier.padding(top = 10.dp),
             contentPadding = childPadding.copy(top = 10.dp).paddingValues,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             item {
                 ListItem(

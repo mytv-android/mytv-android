@@ -50,5 +50,6 @@ data class ChannelLine(
         None,
         WebView,
         JavaScript,
+        StalkerPortal,
     }
 }
