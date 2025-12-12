@@ -37,33 +37,33 @@ fun Qrcode(
     modifier: Modifier = Modifier,
     text: String,
 ) {
-    if(android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q){ // over Android 10
-        MaterialShapeQr(
-            modifier = modifier,
-            content = text,
-            colorScheme = MaterialTheme.colorScheme,
-        )
-    }else{
-        Box(
-            modifier = modifier.background(Color.White, MaterialTheme.shapes.medium)
-        ) {
-            Image(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .align(Alignment.Center)
-                    .padding(10.dp),
-                painter = rememberQrCodePainter(
-                    data = text,
-                    shapes = QrShapes(
-                        ball = QrBallShape.circle(),
-                        darkPixel = QrPixelShape.roundCorners(),
-                        frame = QrFrameShape.roundCorners(.25f),
-                    ),
-                ),
-                contentDescription = text,
-            )
-        }
-    }
+    // if(android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q){ // over Android 10
+    MaterialShapeQr(
+        modifier = modifier,
+        content = text,
+        colorScheme = MaterialTheme.colorScheme,
+    )
+    // }else{
+    //     Box(
+    //         modifier = modifier.background(Color.White, MaterialTheme.shapes.medium)
+    //     ) {
+    //         Image(
+    //             modifier = Modifier
+    //                 .fillMaxSize()
+    //                 .align(Alignment.Center)
+    //                 .padding(10.dp),
+    //             painter = rememberQrCodePainter(
+    //                 data = text,
+    //                 shapes = QrShapes(
+    //                     ball = QrBallShape.circle(),
+    //                     darkPixel = QrPixelShape.roundCorners(),
+    //                     frame = QrFrameShape.roundCorners(.25f),
+    //                 ),
+    //             ),
+    //             contentDescription = text,
+    //         )
+    //     }
+    // }
 }
 
 @Composable

@@ -49,7 +49,7 @@ fun VideoPlayerControllerStateCtrl(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 VideoPlayerControllerBtn(
-                    modifier = Modifier.size(36.dp),
+                    modifier = Modifier.size(40.dp),
                     shape = MaterialShapes.Cookie9Sided.toShape(),
                     focusedShape = MaterialShapes.Cookie12Sided.toShape(),
                     pressedShape = MaterialShapes.Clover4Leaf.toShape(),
@@ -58,7 +58,7 @@ fun VideoPlayerControllerStateCtrl(
                 )
 
                 VideoPlayerControllerBtn(
-                    modifier = Modifier.size(36.dp),
+                    modifier = Modifier.size(40.dp),
                     shape = MaterialShapes.Cookie9Sided.toShape(),
                     focusedShape = MaterialShapes.Cookie12Sided.toShape(),
                     pressedShape = MaterialShapes.Clover4Leaf.toShape(),
@@ -67,7 +67,7 @@ fun VideoPlayerControllerStateCtrl(
                 )
 
                 VideoPlayerControllerBtn(
-                    modifier = Modifier.size(36.dp),
+                    modifier = Modifier.size(35.dp),
                     shape = MaterialShapes.Cookie9Sided.toShape(),
                     focusedShape = MaterialShapes.Cookie12Sided.toShape(),
                     pressedShape = MaterialShapes.Clover4Leaf.toShape(),
@@ -76,7 +76,7 @@ fun VideoPlayerControllerStateCtrl(
                 )
 
                 VideoPlayerControllerBtn(
-                    modifier = Modifier.size(30.dp),
+                    modifier = Modifier.size(35.dp),
                     shape = MaterialShapes.Cookie6Sided.toShape(),
                     focusedShape = MaterialShapes.Cookie12Sided.toShape(),
                     pressedShape = MaterialShapes.Clover4Leaf.toShape(),
@@ -84,7 +84,7 @@ fun VideoPlayerControllerStateCtrl(
                     onSelect = { seekForward(1000L * 10) },
                 )
                 VideoPlayerControllerBtn(
-                    modifier = modifier.size(42.dp),
+                    modifier = modifier.size(45.dp),
                     shape = MaterialShapes.Circle.toShape(),
                     focusedShape = MaterialShapes.Sunny.toShape(),
                     pressedShape = MaterialShapes.VerySunny.toShape(),
@@ -104,11 +104,11 @@ fun VideoPlayerControllerStateCtrl(
                         Icon(
                             imageVector = if (isPlaying) Filled.Pause else Filled.PlayArrow,
                             contentDescription = null,
-                        )
+                )
                     }
                 }
                 VideoPlayerControllerBtn(
-                    modifier = Modifier.size(30.dp),
+                    modifier = Modifier.size(35.dp),
                     shape = MaterialShapes.Cookie6Sided.toShape(),
                     focusedShape = MaterialShapes.Cookie12Sided.toShape(),
                     pressedShape = MaterialShapes.Clover4Leaf.toShape(),
@@ -117,7 +117,7 @@ fun VideoPlayerControllerStateCtrl(
                 )
 
                 VideoPlayerControllerBtn(
-                    modifier = Modifier.size(30.dp),
+                    modifier = Modifier.size(35.dp),
                     shape = MaterialShapes.Cookie6Sided.toShape(),
                     focusedShape = MaterialShapes.Cookie12Sided.toShape(),
                     pressedShape = MaterialShapes.Clover4Leaf.toShape(),
@@ -126,7 +126,7 @@ fun VideoPlayerControllerStateCtrl(
                 )
 
                 VideoPlayerControllerBtn(
-                    modifier = Modifier.size(36.dp),
+                    modifier = Modifier.size(40.dp),
                     shape = MaterialShapes.Cookie9Sided.toShape(),
                     focusedShape = MaterialShapes.Cookie12Sided.toShape(),
                     pressedShape = MaterialShapes.Clover4Leaf.toShape(),
@@ -135,7 +135,7 @@ fun VideoPlayerControllerStateCtrl(
                 )
 
                 VideoPlayerControllerBtn(
-                    modifier = Modifier.size(36.dp),
+                    modifier = Modifier.size(40.dp),
                     shape = MaterialShapes.Cookie9Sided.toShape(),
                     focusedShape = MaterialShapes.Cookie12Sided.toShape(),
                     pressedShape = MaterialShapes.Clover4Leaf.toShape(),
