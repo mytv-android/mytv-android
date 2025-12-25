@@ -249,6 +249,12 @@ public class IjkMediaFormat implements IMediaFormat {
                         return "mono";
                     } else if (channelLayout == IjkMediaMeta.AV_CH_LAYOUT_STEREO) {
                         return "stereo";
+                    } else if (channelLayout == IjkMediaMeta.AV_CH_LAYOUT_5POINT1) {
+                        return "5.1 surround";
+                    } else if (channelLayout == IjkMediaMeta.AV_CH_LAYOUT_7POINT1) {
+                        return "7.1 surround";
+                    } else if (channelLayout == IjkMediaMeta.AV_CH_LAYOUT_5POINT1POINT4_BACK) {
+                        return "5.1.4";
                     } else {
                         return String.format(Locale.US, "%x", channelLayout);
                     }

@@ -32,6 +32,8 @@ import top.yogiczy.mytv.tv.ui.utils.Configs
 import kotlin.math.roundToInt
 import kotlin.math.absoluteValue
 import kotlin.math.floor
+import java.util.Locale
+
 class VLCVideoPlayer(
     private val context: Context,
     private val coroutineScope: CoroutineScope,
@@ -380,6 +382,7 @@ class VLCVideoPlayer(
                 } else {
                     media.setHWDecoderEnabled(true, true)
                 }
+                media.addOption(":sub-language=${Locale.getDefault().language}")
                 try {
                     withContext(Dispatchers.IO) {
                         if (mediaPlayer?.isReleased == false) {

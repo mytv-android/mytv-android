@@ -19,7 +19,7 @@ class GiteeGistSyncRepository(
         try {
             return "https://gitee.com/api/v5/gists/${gistId}".request({ builder ->
                 val body = "{ \"access_token\": \"$token\", \"files\": { \"all_configs.json\": ${
-                    Globals.json.encodeToString(mapOf("content" to Globals.json.encodeToString(data)))
+                    Globals.json.encodeToString(mapOf("content" to Globals.json.encodeToString(data).encodedConfigContent()))
                 }}}"
 
                 builder
@@ -41,11 +41,11 @@ class GiteeGistSyncRepository(
                 file?.get("truncated")?.jsonPrimitive?.booleanOrNull?.let { nnTruncated ->
                     if (nnTruncated) {
                         file["raw_url"]?.jsonPrimitive?.content?.let { rawUrl ->
-                            Globals.json.decodeFromString<CloudSyncData>(URL(rawUrl).readText())
+                            Globals.json.decodeFromString<CloudSyncData>(URL(rawUrl).readText().decodedConfigContent())
                         }
                     } else {
                         file["content"]?.jsonPrimitive?.content?.let {
-                            Globals.json.decodeFromString<CloudSyncData>(it)
+                            Globals.json.decodeFromString<CloudSyncData>(it.decodedConfigContent())
                         }
                     }
                 }?.let { syncData ->

@@ -65,6 +65,7 @@ import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserException
 import java.io.IOException
 import java.util.UUID
+import java.util.Locale
 import top.yogiczy.mytv.core.data.entities.channel.ChannelLine
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.core.data.utils.Logger
@@ -109,7 +110,10 @@ class Media3VideoPlayer(
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
                 .setMaxVideoSize(Integer.MAX_VALUE, Integer.MAX_VALUE)
                 .setForceHighestSupportedBitrate(true)
-                .setPreferredTextLanguage("zh")
+                .setSelectUndeterminedTextLanguage(true)
+                .setPreferredVideoLanguage(Locale.getDefault().language)
+                .setPreferredAudioLanguage(Locale.getDefault().language)
+                .setPreferredTextLanguage(Locale.getDefault().language)
                 .build()
         }
 

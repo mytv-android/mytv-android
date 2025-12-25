@@ -48,86 +48,75 @@ public class IjkMediaMeta {
 
     public static final String IJKM_KEY_STREAMS = "streams";
 
-    public static final long AV_CH_FRONT_LEFT = 0x00000001;
-    public static final long AV_CH_FRONT_RIGHT = 0x00000002;
-    public static final long AV_CH_FRONT_CENTER = 0x00000004;
-    public static final long AV_CH_LOW_FREQUENCY = 0x00000008;
-    public static final long AV_CH_BACK_LEFT = 0x00000010;
-    public static final long AV_CH_BACK_RIGHT = 0x00000020;
-    public static final long AV_CH_FRONT_LEFT_OF_CENTER = 0x00000040;
-    public static final long AV_CH_FRONT_RIGHT_OF_CENTER = 0x00000080;
-    public static final long AV_CH_BACK_CENTER = 0x00000100;
-    public static final long AV_CH_SIDE_LEFT = 0x00000200;
-    public static final long AV_CH_SIDE_RIGHT = 0x00000400;
-    public static final long AV_CH_TOP_CENTER = 0x00000800;
-    public static final long AV_CH_TOP_FRONT_LEFT = 0x00001000;
-    public static final long AV_CH_TOP_FRONT_CENTER = 0x00002000;
-    public static final long AV_CH_TOP_FRONT_RIGHT = 0x00004000;
-    public static final long AV_CH_TOP_BACK_LEFT = 0x00008000;
-    public static final long AV_CH_TOP_BACK_CENTER = 0x00010000;
-    public static final long AV_CH_TOP_BACK_RIGHT = 0x00020000;
-    public static final long AV_CH_STEREO_LEFT = 0x20000000;
-    public static final long AV_CH_STEREO_RIGHT = 0x40000000;
-    public static final long AV_CH_WIDE_LEFT = 0x0000000080000000L;
-    public static final long AV_CH_WIDE_RIGHT = 0x0000000100000000L;
-    public static final long AV_CH_SURROUND_DIRECT_LEFT = 0x0000000200000000L;
-    public static final long AV_CH_SURROUND_DIRECT_RIGHT = 0x0000000400000000L;
-    public static final long AV_CH_LOW_FREQUENCY_2 = 0x0000000800000000L;
-    public static final long AV_CH_TOP_SIDE_LEFT     =     (1L << 36  );
-    public static final long AV_CH_TOP_SIDE_RIGHT    =     (1L << 37  );
-    public static final long AV_CH_BOTTOM_FRONT_CENTER  =  (1L << 38  );
-    public static final long AV_CH_BOTTOM_FRONT_LEFT    =  (1L << 39  );
-    public static final long AV_CH_BOTTOM_FRONT_RIGHT  =   (1L << 40  );
+    public static final long AV_CH_FRONT_LEFT             = 0x00000001L;
+    public static final long AV_CH_FRONT_RIGHT            = 0x00000002L;
+    public static final long AV_CH_FRONT_CENTER           = 0x00000004L;
+    public static final long AV_CH_LOW_FREQUENCY          = 0x00000008L;
+    public static final long AV_CH_BACK_LEFT              = 0x00000010L;
+    public static final long AV_CH_BACK_RIGHT             = 0x00000020L;
+    public static final long AV_CH_FRONT_LEFT_OF_CENTER   = 0x00000040L;
+    public static final long AV_CH_FRONT_RIGHT_OF_CENTER  = 0x00000080L;
+    public static final long AV_CH_BACK_CENTER            = 0x00000100L;
+    public static final long AV_CH_SIDE_LEFT              = 0x00000200L;
+    public static final long AV_CH_SIDE_RIGHT             = 0x00000400L;
+    public static final long AV_CH_TOP_CENTER             = 0x00000800L;
+    public static final long AV_CH_TOP_FRONT_LEFT         = 0x00001000L;
+    public static final long AV_CH_TOP_FRONT_CENTER       = 0x00002000L;
+    public static final long AV_CH_TOP_FRONT_RIGHT        = 0x00004000L;
+    public static final long AV_CH_TOP_BACK_LEFT          = 0x00008000L;
+    public static final long AV_CH_TOP_BACK_CENTER        = 0x00010000L;
+    public static final long AV_CH_TOP_BACK_RIGHT         = 0x00020000L;
+    public static final long AV_CH_STEREO_LEFT            = 0x20000000L;
+    public static final long AV_CH_STEREO_RIGHT           = 0x40000000L;
+    public static final long AV_CH_WIDE_LEFT              = 0x80000000L;
+    public static final long AV_CH_WIDE_RIGHT             = 0x100000000L;
+    public static final long AV_CH_SURROUND_DIRECT_LEFT   = 0x200000000L;
+    public static final long AV_CH_SURROUND_DIRECT_RIGHT  = 0x400000000L;
+    public static final long AV_CH_LOW_FREQUENCY_2        = 0x800000000L;
+    public static final long AV_CH_TOP_SIDE_LEFT          = 0x1000000000L;
+    public static final long AV_CH_TOP_SIDE_RIGHT         = 0x2000000000L;
+    public static final long AV_CH_BOTTOM_FRONT_CENTER    = 0x4000000000L;
+    public static final long AV_CH_BOTTOM_FRONT_LEFT      = 0x8000000000L;
+    public static final long AV_CH_BOTTOM_FRONT_RIGHT     = 0x10000000000L;
 
-    public static final long AV_CH_LAYOUT_MONO = (AV_CH_FRONT_CENTER);
-    public static final long AV_CH_LAYOUT_STEREO = (AV_CH_FRONT_LEFT | AV_CH_FRONT_RIGHT);
-    public static final long AV_CH_LAYOUT_2POINT1 = (AV_CH_LAYOUT_STEREO | AV_CH_LOW_FREQUENCY);
-    public static final long AV_CH_LAYOUT_2_1 = (AV_CH_LAYOUT_STEREO | AV_CH_BACK_CENTER);
-    public static final long AV_CH_LAYOUT_SURROUND = (AV_CH_LAYOUT_STEREO | AV_CH_FRONT_CENTER);
-    public static final long AV_CH_LAYOUT_3POINT1 = (AV_CH_LAYOUT_SURROUND | AV_CH_LOW_FREQUENCY);
-    public static final long AV_CH_LAYOUT_4POINT0 = (AV_CH_LAYOUT_SURROUND | AV_CH_BACK_CENTER);
-    public static final long AV_CH_LAYOUT_4POINT1 = (AV_CH_LAYOUT_4POINT0 | AV_CH_LOW_FREQUENCY);
-    public static final long AV_CH_LAYOUT_2_2 = (AV_CH_LAYOUT_STEREO
-            | AV_CH_SIDE_LEFT | AV_CH_SIDE_RIGHT);
-    public static final long AV_CH_LAYOUT_QUAD = (AV_CH_LAYOUT_STEREO
-            | AV_CH_BACK_LEFT | AV_CH_BACK_RIGHT);
-    public static final long AV_CH_LAYOUT_5POINT0 = (AV_CH_LAYOUT_SURROUND
-            | AV_CH_SIDE_LEFT | AV_CH_SIDE_RIGHT);
-    public static final long AV_CH_LAYOUT_5POINT1 = (AV_CH_LAYOUT_5POINT0 | AV_CH_LOW_FREQUENCY);
-    public static final long AV_CH_LAYOUT_5POINT0_BACK = (AV_CH_LAYOUT_SURROUND
-            | AV_CH_BACK_LEFT | AV_CH_BACK_RIGHT);
-    public static final long AV_CH_LAYOUT_5POINT1_BACK = (AV_CH_LAYOUT_5POINT0_BACK | AV_CH_LOW_FREQUENCY);
-    public static final long AV_CH_LAYOUT_6POINT0 = (AV_CH_LAYOUT_5POINT0 | AV_CH_BACK_CENTER);
-    public static final long AV_CH_LAYOUT_6POINT0_FRONT = (AV_CH_LAYOUT_2_2
-            | AV_CH_FRONT_LEFT_OF_CENTER | AV_CH_FRONT_RIGHT_OF_CENTER);
-    public static final long AV_CH_LAYOUT_HEXAGONAL = (AV_CH_LAYOUT_5POINT0_BACK | AV_CH_BACK_CENTER);
-    public static final long AV_CH_LAYOUT_3POINT1POINT2  = (AV_CH_LAYOUT_3POINT1|AV_CH_TOP_FRONT_LEFT|AV_CH_TOP_FRONT_RIGHT);
-    public static final long AV_CH_LAYOUT_6POINT1 = (AV_CH_LAYOUT_5POINT1 | AV_CH_BACK_CENTER);
-    public static final long AV_CH_LAYOUT_6POINT1_BACK = (AV_CH_LAYOUT_5POINT1_BACK | AV_CH_BACK_CENTER);
-    public static final long AV_CH_LAYOUT_6POINT1_FRONT = (AV_CH_LAYOUT_6POINT0_FRONT | AV_CH_LOW_FREQUENCY);
-    public static final long AV_CH_LAYOUT_7POINT0 = (AV_CH_LAYOUT_5POINT0
-            | AV_CH_BACK_LEFT | AV_CH_BACK_RIGHT);
-    public static final long AV_CH_LAYOUT_7POINT0_FRONT = (AV_CH_LAYOUT_5POINT0
-            | AV_CH_FRONT_LEFT_OF_CENTER | AV_CH_FRONT_RIGHT_OF_CENTER);
-    public static final long AV_CH_LAYOUT_7POINT1 = (AV_CH_LAYOUT_5POINT1
-            | AV_CH_BACK_LEFT | AV_CH_BACK_RIGHT);
-    public static final long AV_CH_LAYOUT_7POINT1_WIDE = (AV_CH_LAYOUT_5POINT1
-            | AV_CH_FRONT_LEFT_OF_CENTER | AV_CH_FRONT_RIGHT_OF_CENTER);
-    public static final long AV_CH_LAYOUT_7POINT1_WIDE_BACK = (AV_CH_LAYOUT_5POINT1_BACK
-            | AV_CH_FRONT_LEFT_OF_CENTER | AV_CH_FRONT_RIGHT_OF_CENTER);
+    public static final long AV_CH_LAYOUT_MONO              = (AV_CH_FRONT_CENTER);
+    public static final long AV_CH_LAYOUT_STEREO            = (AV_CH_FRONT_LEFT|AV_CH_FRONT_RIGHT);
+    public static final long AV_CH_LAYOUT_2POINT1           = (AV_CH_LAYOUT_STEREO|AV_CH_LOW_FREQUENCY);
+    public static final long AV_CH_LAYOUT_2_1               = (AV_CH_LAYOUT_STEREO|AV_CH_BACK_CENTER);
+    public static final long AV_CH_LAYOUT_SURROUND          = (AV_CH_LAYOUT_STEREO|AV_CH_FRONT_CENTER);
+    public static final long AV_CH_LAYOUT_3POINT1           = (AV_CH_LAYOUT_SURROUND|AV_CH_LOW_FREQUENCY);
+    public static final long AV_CH_LAYOUT_4POINT0           = (AV_CH_LAYOUT_SURROUND|AV_CH_BACK_CENTER);
+    public static final long AV_CH_LAYOUT_4POINT1           = (AV_CH_LAYOUT_4POINT0|AV_CH_LOW_FREQUENCY);
+    public static final long AV_CH_LAYOUT_2_2               = (AV_CH_LAYOUT_STEREO|AV_CH_SIDE_LEFT|AV_CH_SIDE_RIGHT);
+    public static final long AV_CH_LAYOUT_QUAD              = (AV_CH_LAYOUT_STEREO|AV_CH_BACK_LEFT|AV_CH_BACK_RIGHT);
+    public static final long AV_CH_LAYOUT_5POINT0           = (AV_CH_LAYOUT_SURROUND|AV_CH_SIDE_LEFT|AV_CH_SIDE_RIGHT);
+    public static final long AV_CH_LAYOUT_5POINT1           = (AV_CH_LAYOUT_5POINT0|AV_CH_LOW_FREQUENCY);
+    public static final long AV_CH_LAYOUT_5POINT0_BACK      = (AV_CH_LAYOUT_SURROUND|AV_CH_BACK_LEFT|AV_CH_BACK_RIGHT);
+    public static final long AV_CH_LAYOUT_5POINT1_BACK      = (AV_CH_LAYOUT_5POINT0_BACK|AV_CH_LOW_FREQUENCY);
+    public static final long AV_CH_LAYOUT_6POINT0           = (AV_CH_LAYOUT_5POINT0|AV_CH_BACK_CENTER);
+    public static final long AV_CH_LAYOUT_6POINT0_FRONT     = (AV_CH_LAYOUT_2_2|AV_CH_FRONT_LEFT_OF_CENTER|AV_CH_FRONT_RIGHT_OF_CENTER);
+    public static final long AV_CH_LAYOUT_HEXAGONAL         = (AV_CH_LAYOUT_5POINT0_BACK|AV_CH_BACK_CENTER);
+    public static final long AV_CH_LAYOUT_3POINT1POINT2     = (AV_CH_LAYOUT_3POINT1|AV_CH_TOP_FRONT_LEFT|AV_CH_TOP_FRONT_RIGHT);
+    public static final long AV_CH_LAYOUT_6POINT1           = (AV_CH_LAYOUT_5POINT1|AV_CH_BACK_CENTER);
+    public static final long AV_CH_LAYOUT_6POINT1_BACK      = (AV_CH_LAYOUT_5POINT1_BACK|AV_CH_BACK_CENTER);
+    public static final long AV_CH_LAYOUT_6POINT1_FRONT     = (AV_CH_LAYOUT_6POINT0_FRONT|AV_CH_LOW_FREQUENCY);
+    public static final long AV_CH_LAYOUT_7POINT0           = (AV_CH_LAYOUT_5POINT0|AV_CH_BACK_LEFT|AV_CH_BACK_RIGHT);
+    public static final long AV_CH_LAYOUT_7POINT0_FRONT     = (AV_CH_LAYOUT_5POINT0|AV_CH_FRONT_LEFT_OF_CENTER|AV_CH_FRONT_RIGHT_OF_CENTER);
+    public static final long AV_CH_LAYOUT_7POINT1           = (AV_CH_LAYOUT_5POINT1|AV_CH_BACK_LEFT|AV_CH_BACK_RIGHT);
+    public static final long AV_CH_LAYOUT_7POINT1_WIDE      = (AV_CH_LAYOUT_5POINT1|AV_CH_FRONT_LEFT_OF_CENTER|AV_CH_FRONT_RIGHT_OF_CENTER);
+    public static final long AV_CH_LAYOUT_7POINT1_WIDE_BACK = (AV_CH_LAYOUT_5POINT1_BACK|AV_CH_FRONT_LEFT_OF_CENTER|AV_CH_FRONT_RIGHT_OF_CENTER);
     public static final long AV_CH_LAYOUT_5POINT1POINT2_BACK = (AV_CH_LAYOUT_5POINT1_BACK|AV_CH_TOP_FRONT_LEFT|AV_CH_TOP_FRONT_RIGHT);
-    public static final long AV_CH_LAYOUT_OCTAGONAL = (AV_CH_LAYOUT_5POINT0
-            | AV_CH_BACK_LEFT | AV_CH_BACK_CENTER | AV_CH_BACK_RIGHT);
-    public static final long AV_CH_LAYOUT_STEREO_DOWNMIX = (AV_CH_STEREO_LEFT | AV_CH_STEREO_RIGHT);
-    public static final long AV_CH_LAYOUT_CUBE          =    (AV_CH_LAYOUT_QUAD|AV_CH_TOP_FRONT_LEFT|AV_CH_TOP_FRONT_RIGHT|AV_CH_TOP_BACK_LEFT|AV_CH_TOP_BACK_RIGHT);
+    public static final long AV_CH_LAYOUT_OCTAGONAL         = (AV_CH_LAYOUT_5POINT0|AV_CH_BACK_LEFT|AV_CH_BACK_CENTER|AV_CH_BACK_RIGHT);
+    public static final long AV_CH_LAYOUT_CUBE              = (AV_CH_LAYOUT_QUAD|AV_CH_TOP_FRONT_LEFT|AV_CH_TOP_FRONT_RIGHT|AV_CH_TOP_BACK_LEFT|AV_CH_TOP_BACK_RIGHT);
     public static final long AV_CH_LAYOUT_5POINT1POINT4_BACK = (AV_CH_LAYOUT_5POINT1POINT2_BACK|AV_CH_TOP_BACK_LEFT|AV_CH_TOP_BACK_RIGHT);
-    public static final long AV_CH_LAYOUT_7POINT1POINT2   =  (AV_CH_LAYOUT_7POINT1|AV_CH_TOP_FRONT_LEFT|AV_CH_TOP_FRONT_RIGHT);
+    public static final long AV_CH_LAYOUT_7POINT1POINT2     = (AV_CH_LAYOUT_7POINT1|AV_CH_TOP_FRONT_LEFT|AV_CH_TOP_FRONT_RIGHT);
     public static final long AV_CH_LAYOUT_7POINT1POINT4_BACK = (AV_CH_LAYOUT_7POINT1POINT2|AV_CH_TOP_BACK_LEFT|AV_CH_TOP_BACK_RIGHT);
-    public static final long AV_CH_LAYOUT_HEXADECAGONAL  =   (AV_CH_LAYOUT_OCTAGONAL|AV_CH_WIDE_LEFT|AV_CH_WIDE_RIGHT|AV_CH_TOP_BACK_LEFT|AV_CH_TOP_BACK_RIGHT|AV_CH_TOP_BACK_CENTER|AV_CH_TOP_FRONT_CENTER|AV_CH_TOP_FRONT_LEFT|AV_CH_TOP_FRONT_RIGHT);
-    public static final long AV_CH_LAYOUT_22POINT2     =     (AV_CH_LAYOUT_7POINT1POINT4_BACK|AV_CH_FRONT_LEFT_OF_CENTER|AV_CH_FRONT_RIGHT_OF_CENTER|AV_CH_BACK_CENTER|AV_CH_LOW_FREQUENCY_2|AV_CH_TOP_FRONT_CENTER|AV_CH_TOP_CENTER|AV_CH_TOP_SIDE_LEFT|AV_CH_TOP_SIDE_RIGHT|AV_CH_TOP_BACK_CENTER|AV_CH_BOTTOM_FRONT_CENTER|AV_CH_BOTTOM_FRONT_LEFT|AV_CH_BOTTOM_FRONT_RIGHT);
-    public static final long AV_CH_LAYOUT_10POINT2 = (AV_CH_LAYOUT_7POINT1 | AV_CH_TOP_FRONT_LEFT | AV_CH_TOP_FRONT_RIGHT | AV_CH_TOP_BACK_LEFT | AV_CH_TOP_BACK_RIGHT);
-    public static final long AV_CH_LAYOUT_9POINT0 = (AV_CH_LAYOUT_OCTAGONAL | AV_CH_TOP_CENTER);
-    public static final long AV_CH_LAYOUT_7POINT1_TOP_BACK = AV_CH_LAYOUT_5POINT1POINT2_BACK;
+    public static final long AV_CH_LAYOUT_HEXADECAGONAL     = (AV_CH_LAYOUT_OCTAGONAL|AV_CH_WIDE_LEFT|AV_CH_WIDE_RIGHT|AV_CH_TOP_BACK_LEFT|AV_CH_TOP_BACK_RIGHT|AV_CH_TOP_BACK_CENTER|AV_CH_TOP_FRONT_CENTER|AV_CH_TOP_FRONT_LEFT|AV_CH_TOP_FRONT_RIGHT);
+    public static final long AV_CH_LAYOUT_STEREO_DOWNMIX    = (AV_CH_STEREO_LEFT|AV_CH_STEREO_RIGHT);
+    public static final long AV_CH_LAYOUT_9POINT0           = (AV_CH_LAYOUT_OCTAGONAL|AV_CH_TOP_CENTER);
+    public static final long AV_CH_LAYOUT_10POINT2          = (AV_CH_LAYOUT_7POINT1|AV_CH_TOP_FRONT_LEFT|AV_CH_TOP_FRONT_RIGHT|AV_CH_TOP_BACK_LEFT|AV_CH_TOP_BACK_RIGHT);
+    public static final long AV_CH_LAYOUT_22POINT2          = (AV_CH_LAYOUT_7POINT1POINT4_BACK|AV_CH_FRONT_LEFT_OF_CENTER|AV_CH_FRONT_RIGHT_OF_CENTER|AV_CH_BACK_CENTER|AV_CH_LOW_FREQUENCY_2|AV_CH_TOP_FRONT_CENTER|AV_CH_TOP_CENTER|AV_CH_TOP_SIDE_LEFT|AV_CH_TOP_SIDE_RIGHT|AV_CH_TOP_BACK_CENTER|AV_CH_BOTTOM_FRONT_CENTER|AV_CH_BOTTOM_FRONT_LEFT|AV_CH_BOTTOM_FRONT_RIGHT);
+    public static final long AV_CH_LAYOUT_7POINT1_TOP_BACK  = AV_CH_LAYOUT_5POINT1POINT2_BACK;
 
     
     public static final int FF_PROFILE_H264_CONSTRAINED = (1<<9);  // 8+1; constraint_set1_flag
@@ -413,6 +402,12 @@ public class IjkMediaMeta {
                     return "mono";
                 } else if (mChannelLayout == AV_CH_LAYOUT_STEREO) {
                     return "stereo";
+                } else if (mChannelLayout == AV_CH_LAYOUT_SURROUND) {
+                    return "surround";
+                } else if (mChannelLayout == AV_CH_LAYOUT_5POINT1) {
+                    return "5.1";
+                } else if (mChannelLayout == AV_CH_LAYOUT_5POINT1POINT4_BACK) {
+                    return "5.1.4";
                 } else {
                     return String.format(Locale.US, "%x", mChannelLayout);
                 }
