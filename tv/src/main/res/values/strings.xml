@@ -339,6 +339,7 @@
     <string name="ui_keydown_action_program_list">节目单</string>
     <string name="ui_keydown_action_line_list">线路列表</string>
     <string name="ui_keydown_action_playback_control">播放控制</string>
+    <string name="ui_keydown_action_no_action">无操作</string>
     <string name="ui_x5_core_preload_success">X5内核加载成功,重启应用以生效</string>
     <string name="ui_x5_core_preload_failure">X5WebView内核加载失败</string>
     <string name="ui_x5_core_preload_downloading">正在远程下载X5Core，下载完成前请不要关闭应用</string>
