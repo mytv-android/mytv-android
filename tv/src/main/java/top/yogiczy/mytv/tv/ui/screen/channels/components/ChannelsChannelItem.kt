@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -38,6 +39,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
@@ -70,6 +72,8 @@ import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeRecent
 import top.yogiczy.mytv.core.util.utils.M3u8AnalysisUtil
 import top.yogiczy.mytv.core.util.utils.isIPv6
 import top.yogiczy.mytv.core.util.utils.urlHost
+import top.yogiczy.mytv.tv.ui.material.ProgressBar
+import top.yogiczy.mytv.tv.ui.material.ProgressBarColors
 import top.yogiczy.mytv.tv.ui.material.Visibility
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
@@ -125,7 +129,7 @@ fun ChannelsChannelItem(
         color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(0.6f),
         focusedColor = MaterialTheme.colorScheme.onSurface,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        focusedContentColor = MaterialTheme.colorScheme.inverseOnSurface,
+        focusedContentColor = MaterialTheme.colorScheme.surface,
         shape = MaterialTheme.shapes.extraLargeIncreased,
         focusedShape = MaterialTheme.shapes.large,
         focusedScale = 1.05f,
@@ -134,16 +138,19 @@ fun ChannelsChannelItem(
     ) {
         Column {
             ChannelsChannelItemImage(
+                modifier = Modifier.aspectRatio(16 / 9f),
                 channelProvider = channelProvider,
             )
             Box(modifier = Modifier.height(60.dp)) {
+                ChannelsChannelItemProgress(
+                    recentEpgProgrammeProvider = recentEpgProgrammeProvider,
+                    indicatorColor = if (isFocused) MaterialTheme.colorScheme.onSurfaceVariant
+                    else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.9f),
+                )
                 ChannelsChannelItemContent(
                     channelProvider = channelProvider,
                     recentEpgProgrammeProvider = recentEpgProgrammeProvider,
                     isFocusedProvider = { isFocused },
-                )
-                ChannelsChannelItemProgress(
-                    recentEpgProgrammeProvider = recentEpgProgrammeProvider,
                 )
             }
         }
@@ -196,7 +203,8 @@ fun ChannelsChannelImmersiveItem(
             )
             ChannelsChannelItemProgress(
                 recentEpgProgrammeProvider = recentEpgProgrammeProvider,
-                modifier = Modifier.align(Alignment.BottomStart),
+                useBar = true,
+                modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
     }
@@ -361,20 +369,35 @@ fun ChannelsChannelItemContent(
 }
 
 @Composable
-fun ChannelsChannelItemProgress(
+fun BoxScope.ChannelsChannelItemProgress(
     modifier: Modifier = Modifier,
     recentEpgProgrammeProvider: () -> EpgProgrammeRecent? = { null },
+    indicatorColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.9f),
+    useBar: Boolean = false,
 ) {
     val recentEpgProgramme = rememberEpgProgrammeRecent(recentEpgProgrammeProvider)
 
     recentEpgProgramme?.now?.let { nowProgramme ->
         if (settingsVM.uiShowEpgProgrammeProgress) {
-            Box(
-                modifier = modifier
-                    .fillMaxWidth(nowProgramme.progress())
-                    .height(2.dp)
-                    .background(LocalContentColor.current.copy(0.8f)),
-            )
+            if (useBar) {
+                ProgressBar(
+                    progress = nowProgramme.progress(),
+                    modifier = modifier.align(Alignment.BottomStart).height(7.dp),
+                    colors = ProgressBarColors(
+                        barColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
+                        progressColor = LocalContentColor.current.copy(0.8f),
+                    ),
+                )
+            }else{
+                Box(modifier = Modifier.matchParentSize()) {
+                    Box(
+                        modifier = modifier
+                            .fillMaxWidth(nowProgramme.progress())
+                            .fillMaxHeight()
+                            .background(indicatorColor)
+                    )
+                }
+            }
         }
     }
 }

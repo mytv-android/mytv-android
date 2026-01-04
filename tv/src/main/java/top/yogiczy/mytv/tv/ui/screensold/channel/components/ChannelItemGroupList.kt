@@ -1,5 +1,15 @@
 package top.yogiczy.mytv.tv.ui.screensold.channel.components
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import top.yogiczy.mytv.core.data.entities.channel.ChannelGroup
+import top.yogiczy.mytv.tv.ui.screen.components.PasswordDialog
+import top.yogiczy.mytv.tv.ui.utils.Configs
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.gestures.ScrollScope
@@ -54,6 +64,10 @@ fun ChannelItemGroupList(
 
     val childPadding = rememberChildPadding()
 
+    var showPasswordDialog by remember { mutableStateOf(false) }
+    var pendingGroup by remember { mutableStateOf<ChannelGroup?>(null) }
+    val unlockedGroups = remember { mutableStateListOf<String>() }
+
     val groupListState =
         rememberLazyListState(max(0, channelGroupList.channelGroupIdx(currentChannel)))
 
@@ -84,11 +98,17 @@ fun ChannelItemGroupList(
         contentPadding = PaddingValues(bottom = childPadding.bottom),
     ) {
         itemsIndexed(channelGroupList) { index, channelGroup ->
+            val isEncrypted = Configs.iptvChannelGroupEncrypted && channelGroup.name.matches(Regex(".*_\\d+$"))
+            val isUnlocked = !isEncrypted || unlockedGroups.contains(channelGroup.name)
+
             Row(
                 modifier = Modifier.padding(start = childPadding.start),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text(channelGroup.name, style = MaterialTheme.typography.labelMedium)
+                Text(
+                    if (isEncrypted) channelGroup.name.substringBeforeLast("_") else channelGroup.name,
+                    style = MaterialTheme.typography.labelMedium
+                )
                 Text(
                     "${channelGroup.channelList.size}个频道",
                     style = MaterialTheme.typography.labelMedium,
@@ -98,21 +118,55 @@ fun ChannelItemGroupList(
 
             Spacer(Modifier.height(6.dp))
 
-            ChannelItemList(
-                modifier = Modifier.ifElse(
-                    index == 0,
-                    Modifier.handleKeyEvents(onUp = onToFavorite),
-                ),
-                channelListProvider = { channelGroup.channelList },
-                currentChannelProvider = currentChannelProvider,
-                showChannelLogoProvider = showChannelLogoProvider,
-                onChannelSelected = onChannelSelected,
-                onChannelFavoriteToggle = onChannelFavoriteToggle,
-                epgListProvider = epgListProvider,
-                showEpgProgrammeProgressProvider = showEpgProgrammeProgressProvider,
-                onUserAction = onUserAction,
-            )
+            if (isUnlocked) {
+                ChannelItemList(
+                    modifier = Modifier.ifElse(
+                        index == 0,
+                        Modifier.handleKeyEvents(onUp = onToFavorite),
+                    ),
+                    channelListProvider = { channelGroup.channelList },
+                    currentChannelProvider = currentChannelProvider,
+                    showChannelLogoProvider = showChannelLogoProvider,
+                    onChannelSelected = onChannelSelected,
+                    onChannelFavoriteToggle = onChannelFavoriteToggle,
+                    epgListProvider = epgListProvider,
+                    showEpgProgrammeProgressProvider = showEpgProgrammeProgressProvider,
+                    onUserAction = onUserAction,
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(100.dp)
+                        .padding(horizontal = childPadding.start)
+                        .focusable()
+                        .handleKeyEvents(onSelect = {
+                            pendingGroup = channelGroup
+                            showPasswordDialog = true
+                        }),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("该分组已加密，点击解锁", style = MaterialTheme.typography.bodyMedium)
+                }
+            }
         }
+    }
+
+    if (showPasswordDialog) {
+        PasswordDialog(
+            onConfirm = {
+                pendingGroup?.let {
+                    unlockedGroups.add(it.name)
+                }
+                showPasswordDialog = false
+                pendingGroup = null
+            },
+            onDismiss = {
+                showPasswordDialog = false
+                pendingGroup = null
+            },
+            password = pendingGroup?.name?.substringAfterLast("_") ?: "",
+        )
     }
 }
 

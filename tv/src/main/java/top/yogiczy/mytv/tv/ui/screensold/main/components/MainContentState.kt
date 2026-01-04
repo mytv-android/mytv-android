@@ -159,6 +159,13 @@ class MainContentState(
             _isVideoPlayerDisplayModeScreenVisible = value
         }
 
+    private var _isVideoPlayerCoreScreenVisible by mutableStateOf(false)
+    var isVideoPlayerCoreScreenVisible
+        get() = _isVideoPlayerCoreScreenVisible
+        set(value) {
+            _isVideoPlayerCoreScreenVisible = value
+        }
+
     private var _isVideoTracksScreenVisible by mutableStateOf(false)
     var isVideoTracksScreenVisible
         get() = _isVideoTracksScreenVisible

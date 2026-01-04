@@ -125,6 +125,7 @@
     "STARTUP_SCREENS": {
         "Dashboard": "Dashboard",
         "Live": "Live",
+        "EpgGuide": "EPG Guide",
         "Channels": "Channels",
         "Favorites": "Favorites",
         "Search": "Search",
@@ -240,7 +241,8 @@
         "ToQuickOpScreen": "Open Quick Actions",
         "ToEpgScreen": "Open EPG",
         "ToChannelLineScreen": "Open Line List",
-        "ToVideoPlayerControllerScreen": "Open Player Controller"
+        "ToVideoPlayerControllerScreen": "Open Player Controller",
+        "NoAction": "No Action"
     }
   },
   "UI": {

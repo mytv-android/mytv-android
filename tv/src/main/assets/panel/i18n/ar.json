@@ -124,6 +124,7 @@
     "STARTUP_SCREENS": {
         "Dashboard": "لوحة القيادة",
         "Live": "بث مباشر",
+        "EpgGuide": "دليل البرامج",
         "Channels": "القنوات",
         "Favorites": "المفضلة",
         "Search": "بحث",
@@ -232,7 +233,8 @@
         "ToQuickOpScreen": "فتح الإجراءات السريعة",
         "ToEpgScreen": "فتح دليل البرامج",
         "ToChannelLineScreen": "فتح قائمة الخطوط",
-        "ToVideoPlayerControllerScreen": "فتح وحدة تحكم المشغل"
+        "ToVideoPlayerControllerScreen": "فتح وحدة تحكم المشغل",
+        "NoAction": "لا إجراء"
     }
   },
   "UI": {

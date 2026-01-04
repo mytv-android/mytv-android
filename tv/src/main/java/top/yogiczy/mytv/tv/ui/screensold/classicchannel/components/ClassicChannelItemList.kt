@@ -5,6 +5,8 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.gestures.ScrollScope
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -37,6 +39,7 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -54,8 +57,6 @@ import top.yogiczy.mytv.core.data.entities.epg.EpgList.Companion.recentProgramme
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme.Companion.progress
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeRecent
 import top.yogiczy.mytv.tv.ui.material.rememberDebounceState
-import top.yogiczy.mytv.tv.ui.material.ProgressBar
-import top.yogiczy.mytv.tv.ui.material.ProgressBarColors
 import top.yogiczy.mytv.tv.ui.screen.channels.components.ChannelsChannelItemLogo
 import top.yogiczy.mytv.tv.ui.screen.channels.components.rememberEpgProgrammeRecent
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
@@ -235,8 +236,22 @@ private fun ClassicChannelItem(
     val recentEpgProgramme = rememberEpgProgrammeRecent(recentEpgProgrammeProvider)
     val showEpgProgrammeProgress = showEpgProgrammeProgressProvider()
     val focusRequester = focusRequesterProvider()
-
-    var isFocused by remember { mutableStateOf(false) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused = interactionSource.collectIsFocusedAsState().value
+    val isSelected = isSelectedProvider()
+    val progress = recentEpgProgramme?.now?.progress() ?: 0f
+    val colorScheme = MaterialTheme.colorScheme
+    val backgroundColor = remember(isFocused, isSelected, colorScheme) {
+        if (isFocused) colorScheme.primary.copy(alpha = 0.6f)
+        else if (isSelected) colorScheme.primaryContainer.copy(alpha = 0.6f)
+        else Color.Transparent
+    }
+    val indicatorColor = remember(isFocused, isSelected, colorScheme) {
+        if (isFocused) colorScheme.primary.copy(alpha = 0.9f)
+        else if (isSelected) colorScheme.primaryContainer.copy(alpha = 0.9f)
+        else colorScheme.surfaceContainerHighest.copy(alpha = 0.9f)
+    }
+    val widthFraction = if (showEpgProgrammeProgress) progress else 0f
 
     LaunchedEffect(Unit) {
         if (initialFocusedProvider()) {
@@ -257,7 +272,7 @@ private fun ClassicChannelItem(
                         channelProvider = { channel },
                     ) {
                         Box(
-                            modifier = modifier.fillMaxSize().background(
+                            modifier = Modifier.fillMaxSize().background(
                                 color = MaterialTheme.colorScheme.tertiary.copy(0.5f),
                                 shape = MaterialTheme.shapes.small
                             )
@@ -275,23 +290,35 @@ private fun ClassicChannelItem(
         }
 
         Box(modifier = modifier.clip(MaterialTheme.shapes.large)) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(backgroundColor)
+            )
+            Box(modifier = Modifier.matchParentSize()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(widthFraction)
+                        .fillMaxHeight()
+                        .background(indicatorColor)
+                )
+            }
             DenseListItem(
                 modifier = Modifier
                     .focusRequester(focusRequester)
                     .onFocusChanged {
-                        isFocused = it.isFocused || it.hasFocus
                         if (isFocused) onChannelFocused()
                     }
                     .handleKeyEvents(
                         onSelect = onChannelSelected,
                         onLongSelect = onChannelFavoriteToggle
                     ),
-                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0f),
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                focusedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
-                focusedContentColor = MaterialTheme.colorScheme.onPrimary,
-                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.8f),
-                selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                color = Color.Transparent,
+                focusedContainerColor = Color.Transparent,
+                selectedContainerColor = Color.Transparent,
+                contentColor = colorScheme.onSurface,
+                focusedContentColor = colorScheme.onPrimary,
+                selectedContentColor = colorScheme.onPrimaryContainer,
                 selected = isSelectedProvider(),
                 headlineContent = {
                     Text(
@@ -309,21 +336,21 @@ private fun ClassicChannelItem(
                         modifier = Modifier.ifElse(isFocused, Modifier.basicMarquee()),
                     )
                 },
+                interactionSource = interactionSource,
             )
-
-            if (showEpgProgrammeProgress) {
-                recentEpgProgramme?.now?.let { nnNowEpgProgramme ->
-                    ProgressBar(
-                        progress = nnNowEpgProgramme.progress(),
-                        modifier = modifier.align(Alignment.BottomStart).height(5.dp),
-                        colors = ProgressBarColors(
-                            barColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
-                            progressColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
-                        ),
-                        amplitude = { 0f },
-                    )
-                }
-            }
+            // if (showEpgProgrammeProgress) {
+            //     recentEpgProgramme?.now?.let { nnNowEpgProgramme ->
+            //         ProgressBar(
+            //             progress = nnNowEpgProgramme.progress(),
+            //             modifier = modifier.align(Alignment.BottomStart).height(5.dp),
+            //             colors = ProgressBarColors(
+            //                 barColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
+            //                 progressColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
+            //             ),
+            //             amplitude = { 0f },
+            //         )
+            //     }
+            // }
         }
     }
 }

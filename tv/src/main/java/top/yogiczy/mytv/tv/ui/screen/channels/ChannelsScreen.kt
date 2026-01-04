@@ -24,6 +24,9 @@ import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.res.stringResource
+import top.yogiczy.mytv.tv.ui.utils.Configs
+import androidx.compose.runtime.mutableStateOf
+import top.yogiczy.mytv.tv.ui.screen.components.PasswordDialog
 
 @Composable
 fun ChannelsScreen(
@@ -39,6 +42,9 @@ fun ChannelsScreen(
         channelGroupListProvider().getOrElse(currentChannelGroupIdx) { ChannelGroup() }
     }
 
+    var showPasswordDialog by remember { mutableStateOf(false) }
+    var pendingGroup by remember { mutableStateOf<ChannelGroup?>(null) }
+
     AppScreen(
         modifier = modifier,
         header = { Text(stringResource(R.string.ui_dashboard_module_all_channels)) },
@@ -53,8 +59,13 @@ fun ChannelsScreen(
             ChannelsChannelGroupList(
                 channelGroupListProvider = channelGroupListProvider,
                 currentChannelGroupProvider = { currentChannelGroup },
-                onChannelGroupSelected = {
-                    currentChannelGroupIdx = channelGroupListProvider().indexOf(it)
+                onChannelGroupSelected = { group ->
+                    if (Configs.iptvChannelGroupEncrypted && group.name.matches(Regex(".*_\\d+$"))) {
+                        pendingGroup = group
+                        showPasswordDialog = true
+                    } else {
+                        currentChannelGroupIdx = channelGroupListProvider().indexOf(group)
+                    }
                 },
             )
 
@@ -64,6 +75,22 @@ fun ChannelsScreen(
                 onChannelFavoriteToggle = onChannelFavoriteToggle,
                 epgListProvider = epgListProvider,
                 updateTopBarVisibility = updateTopBarVisibility,
+            )
+        }
+
+        if (showPasswordDialog) {
+            PasswordDialog(
+                onConfirm = {
+                    pendingGroup?.let {
+                        currentChannelGroupIdx = channelGroupListProvider().indexOf(it)
+                    }
+                    showPasswordDialog = false
+                },
+                onDismiss = {
+                    showPasswordDialog = false
+                    pendingGroup = null
+                },
+                password = pendingGroup?.name?.substringAfterLast("_") ?: "",
             )
         }
     }

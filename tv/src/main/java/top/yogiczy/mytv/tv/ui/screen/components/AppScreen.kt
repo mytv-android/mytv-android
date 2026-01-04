@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -50,6 +51,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import coil.compose.SubcomposeAsyncImage
+import coil.request.ImageRequest
+import coil.request.CachePolicy
 import kotlinx.serialization.Serializable
 import top.yogiczy.mytv.tv.ui.material.ProgressIndicator
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
@@ -276,7 +279,12 @@ private fun AppThemeWrapperImage(
 ) {
     if (model.startsWith("http") || model.startsWith("file")) {
         SubcomposeAsyncImage(
-            model = model,
+            model = ImageRequest.Builder(LocalContext.current)
+                .data(model)
+                .crossfade(true)
+                .diskCachePolicy(CachePolicy.ENABLED)
+                .memoryCachePolicy(CachePolicy.ENABLED)
+                .build(),
             modifier = modifier,
             contentScale = contentScale,
             contentDescription = null,

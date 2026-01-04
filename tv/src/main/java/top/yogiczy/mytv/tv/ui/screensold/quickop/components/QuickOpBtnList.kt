@@ -53,6 +53,7 @@ fun QuickOpBtnList(
     onShowChannelLine: () -> Unit = {},
     onShowVideoPlayerController: () -> Unit = {},
     onShowVideoPlayerDisplayMode: () -> Unit = {},
+    onShowVideoPlayerCore: () -> Unit = {},
     onShowVideoTracks: () -> Unit = {},
     onShowAudioTracks: () -> Unit = {},
     onShowSubtitleTracks: () -> Unit = {},
@@ -147,13 +148,7 @@ fun QuickOpBtnList(
                     pos = 1,
                     title = "${stringResource(R.string.ui_channel_view_player1)}${settingsViewModel.videoPlayerCore.label}",
                     imageVector = Filled.PlayCircle,
-                    onSelect = {
-                        settingsViewModel.videoPlayerCore = when (settingsViewModel.videoPlayerCore) {
-                            Configs.VideoPlayerCore.MEDIA3 -> Configs.VideoPlayerCore.IJK
-                            Configs.VideoPlayerCore.IJK -> Configs.VideoPlayerCore.VLC
-                            Configs.VideoPlayerCore.VLC -> Configs.VideoPlayerCore.MEDIA3
-                        }
-                    },
+                    onSelect = onShowVideoPlayerCore,
                 )
             }
 

@@ -222,5 +222,15 @@
         "textureAlpha": 0.12
       }
     ]
+  },
+  {
+    "name": "在线壁纸",
+    "description": "每次启动都是不一样的惊喜",
+    "list": [
+      {
+        "name": "随机背景",
+        "background": "https://bing.img.run/1920x1080.php?t={timestamp}"
+      }
+    ]
   }
 ]

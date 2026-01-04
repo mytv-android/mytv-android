@@ -78,6 +78,8 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.HazeInputScale
 import dev.chrisbanes.haze.materials.HazeMaterials
+import top.yogiczy.mytv.tv.ui.screen.components.PasswordDialog
+
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun ClassicChannelScreen(
@@ -110,7 +112,13 @@ fun ClassicChannelScreen(
 ) {
     val hazeState = hazeStateProvider()
     val hazeStyle = HazeMaterials.thin(MaterialTheme.colorScheme.surfaceContainerHighest)
-    val screenAutoCloseState = rememberScreenAutoCloseState(onTimeout = onClose)
+
+    var showPasswordDialog by remember { mutableStateOf(false) }
+    var pendingGroup by remember { mutableStateOf<ChannelGroup?>(null) }
+
+    val screenAutoCloseState = rememberScreenAutoCloseState(onTimeout = {
+        if (!showPasswordDialog) onClose()
+    })
     val channelGroupList = channelGroupListProvider()
     val channelFavoriteListVisible = remember { channelFavoriteListVisibleProvider() }
     val coroutineScope = rememberCoroutineScope()
@@ -135,7 +143,11 @@ fun ClassicChannelScreen(
             if (settings.uiClassicShowAllChannels) {
                 ChannelGroup(
                     name = all_channels_string,
-                    channelList = ChannelList(channelGroupList.channelListUnique)
+                    channelList = ChannelList(
+                        ChannelGroupList(channelGroupList.filter {
+                            !Configs.iptvChannelGroupEncrypted || !it.name.matches(Regex(".*_\\d+$"))
+                        }).channelListUnique
+                    )
                 )
             } else {
                 emptyChannelGroup
@@ -285,10 +297,15 @@ fun ClassicChannelScreen(
                     }
                 },
                 initialChannelGroupProvider = { focusedChannelGroup },
-                onChannelGroupFocused = {
-                    focusedChannelGroup = it
-                    if (previewIptvSource == currentIptvSourceProvider()) {
-                        onChannelFavoriteListVisibleChange(it == ClassicPanelScreenFavoriteChannelGroup)
+                onChannelGroupFocused = { group ->
+                    if (Configs.iptvChannelGroupEncrypted && group.name.matches(Regex(".*_\\d+$"))) {
+                        pendingGroup = group
+                        showPasswordDialog = true
+                    } else {
+                        focusedChannelGroup = group
+                        if (previewIptvSource == currentIptvSourceProvider()) {
+                            onChannelFavoriteListVisibleChange(group == ClassicPanelScreenFavoriteChannelGroup)
+                        }
                     }
                 },
                 channelInCurrentSourceProvider = { channelInCurrentSource },
@@ -426,6 +443,25 @@ fun ClassicChannelScreen(
                     showChannelLogo = false,
                 )
             }
+        }
+
+        if (showPasswordDialog) {
+            PasswordDialog(
+                onConfirm = {
+                    pendingGroup?.let {
+                        focusedChannelGroup = it
+                        if (previewIptvSource == currentIptvSourceProvider()) {
+                            onChannelFavoriteListVisibleChange(it == ClassicPanelScreenFavoriteChannelGroup)
+                        }
+                    }
+                    showPasswordDialog = false
+                },
+                onDismiss = {
+                    showPasswordDialog = false
+                    pendingGroup = null
+                },
+                password = pendingGroup?.name?.substringAfterLast("_") ?: "",
+            )
         }
     }
 }

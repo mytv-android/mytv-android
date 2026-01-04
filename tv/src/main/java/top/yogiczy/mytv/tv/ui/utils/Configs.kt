@@ -71,6 +71,9 @@ object Configs {
         /** 订阅源分组隐藏列表 */
         IPTV_CHANNEL_GROUP_HIDDEN_LIST,
 
+        /** 订阅源分组加密 */
+        IPTV_CHANNEL_GROUP_ENCRYPTED,
+
         /** 网页源 */
         IPTV_HYBRID_MODE,
 
@@ -415,6 +418,11 @@ object Configs {
     var iptvChannelGroupHiddenList: Set<String>
         get() = SP.getStringSet(KEY.IPTV_CHANNEL_GROUP_HIDDEN_LIST.name, emptySet())
         set(value) = SP.putStringSet(KEY.IPTV_CHANNEL_GROUP_HIDDEN_LIST.name, value)
+
+    /** 订阅源分组加密 */
+    var iptvChannelGroupEncrypted: Boolean
+        get() = SP.getBoolean(KEY.IPTV_CHANNEL_GROUP_ENCRYPTED.name, false)
+        set(value) = SP.putBoolean(KEY.IPTV_CHANNEL_GROUP_ENCRYPTED.name, value)
 
     /** 网页源 */
     var iptvHybridMode: IptvHybridMode

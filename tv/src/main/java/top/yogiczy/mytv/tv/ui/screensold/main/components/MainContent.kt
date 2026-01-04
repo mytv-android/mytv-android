@@ -61,6 +61,7 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerScreen
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.rememberVideoPlayerState
 import top.yogiczy.mytv.tv.ui.screensold.videoplayercontroller.VideoPlayerControllerScreen
 import top.yogiczy.mytv.tv.ui.screensold.videoplayerdiaplaymode.VideoPlayerDisplayModeScreen
+import top.yogiczy.mytv.tv.ui.screensold.videoplayercore.VideoPlayerCoreScreen
 import top.yogiczy.mytv.tv.ui.screensold.videotracks.VideoTracksScreen
 import top.yogiczy.mytv.tv.ui.screensold.webview.WebViewScreen
 import top.yogiczy.mytv.tv.ui.screensold.webview.WebViewScreen_X5
@@ -464,6 +465,20 @@ fun MainContent(
         }
 
         PopupContent(
+            visibleProvider = { mainContentState.isVideoPlayerCoreScreenVisible },
+            onDismissRequest = { mainContentState.isVideoPlayerCoreScreenVisible = false },
+        ) {
+            VideoPlayerCoreScreen(
+                currentCoreProvider = { settingsViewModel.videoPlayerCore },
+                onCoreChanged = {
+                    settingsViewModel.videoPlayerCore = it
+                    mainContentState.isVideoPlayerCoreScreenVisible = false
+                },
+                onClose = { mainContentState.isVideoPlayerCoreScreenVisible = false },
+            )
+        }
+
+        PopupContent(
             visibleProvider = { mainContentState.isVideoTracksScreenVisible },
             onDismissRequest = { mainContentState.isVideoTracksScreenVisible = false },
         ) {
@@ -539,6 +554,10 @@ fun MainContent(
                 onShowVideoPlayerDisplayMode = {
                     mainContentState.isQuickOpScreenVisible = false
                     mainContentState.isVideoPlayerDisplayModeScreenVisible = true
+                },
+                onShowVideoPlayerCore = {
+                    mainContentState.isQuickOpScreenVisible = false
+                    mainContentState.isVideoPlayerCoreScreenVisible = true
                 },
                 onShowVideoTracks = {
                     mainContentState.isQuickOpScreenVisible = false
@@ -712,5 +731,6 @@ private fun getKeyDownEvent(actionEvent: KeyDownAction,
         KeyDownAction.ToEpgScreen -> { mainContentState.isEpgScreenVisible = true }
         KeyDownAction.ToChannelLineScreen -> { mainContentState.isChannelLineScreenVisible = true }
         KeyDownAction.ToVideoPlayerControllerScreen -> { mainContentState.isVideoPlayerControllerScreenVisible = true }
+        KeyDownAction.NoAction -> {}
     }
 }

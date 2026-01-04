@@ -284,7 +284,8 @@ fun SettingsUiControlSettingSubMenu(
         KeyDownAction.ToQuickOpScreen,
         KeyDownAction.ToEpgScreen,
         KeyDownAction.ToChannelLineScreen,
-        KeyDownAction.ToVideoPlayerControllerScreen
+        KeyDownAction.ToVideoPlayerControllerScreen,
+        KeyDownAction.NoAction
     )
     val childPadding = rememberChildPadding()
     val firstItemFocusRequester = remember { FocusRequester() }
@@ -347,6 +348,7 @@ val KeyDownAction.label: String
         KeyDownAction.ToEpgScreen -> stringResource(R.string.ui_keydown_action_program_list)
         KeyDownAction.ToChannelLineScreen -> stringResource(R.string.ui_keydown_action_line_list)
         KeyDownAction.ToVideoPlayerControllerScreen -> stringResource(R.string.ui_keydown_action_playback_control)
+        KeyDownAction.NoAction -> stringResource(R.string.ui_keydown_action_no_action)
         else -> ""
     }
 data class KeyActionConfig(

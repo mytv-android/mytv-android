@@ -70,6 +70,7 @@ fun QuickOpScreen(
     onShowChannelLine: () -> Unit = {},
     onShowVideoPlayerController: () -> Unit = {},
     onShowVideoPlayerDisplayMode: () -> Unit = {},
+    onShowVideoPlayerCore: () -> Unit = {},
     onShowVideoTracks: () -> Unit = {},
     onShowAudioTracks: () -> Unit = {},
     onShowSubtitleTracks: () -> Unit = {},
@@ -109,6 +110,7 @@ fun QuickOpScreen(
             onShowChannelLine = onShowChannelLine,
             onShowVideoPlayerController = onShowVideoPlayerController,
             onShowVideoPlayerDisplayMode = onShowVideoPlayerDisplayMode,
+            onShowVideoPlayerCore = onShowVideoPlayerCore,
             onShowVideoTracks = onShowVideoTracks,
             onShowAudioTracks = onShowAudioTracks,
             onShowSubtitleTracks = onShowSubtitleTracks,
@@ -174,6 +176,7 @@ private fun QuickOpScreenBottom(
     onShowChannelLine: () -> Unit = {},
     onShowVideoPlayerController: () -> Unit = {},
     onShowVideoPlayerDisplayMode: () -> Unit = {},
+    onShowVideoPlayerCore: () -> Unit = {},
     onShowVideoTracks: () -> Unit = {},
     onShowAudioTracks: () -> Unit = {},
     onShowSubtitleTracks: () -> Unit = {},
@@ -218,7 +221,7 @@ private fun QuickOpScreenBottom(
         Column(
             modifier = columnModifier
                 .align(Alignment.BottomStart)
-                .padding(bottom = childPadding.bottom),
+                .padding(bottom = childPadding.end / 4),
             // verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             LiveChannelsChannelInfo(
@@ -243,6 +246,7 @@ private fun QuickOpScreenBottom(
                 onShowChannelLine = onShowChannelLine,
                 onShowVideoPlayerController = onShowVideoPlayerController,
                 onShowVideoPlayerDisplayMode = onShowVideoPlayerDisplayMode,
+                onShowVideoPlayerCore = onShowVideoPlayerCore,
                 onShowMoreSettings = onShowMoreSettings,
                 onShowVideoTracks = onShowVideoTracks,
                 onShowAudioTracks = onShowAudioTracks,

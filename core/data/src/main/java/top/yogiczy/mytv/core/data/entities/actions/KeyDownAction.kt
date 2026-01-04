@@ -10,7 +10,8 @@ enum class KeyDownAction(val value: Int){
     ToQuickOpScreen(6),
     ToEpgScreen(7),
     ToChannelLineScreen(8),
-    ToVideoPlayerControllerScreen(9);
+    ToVideoPlayerControllerScreen(9),
+    NoAction(10);
     companion object {
         fun fromValue(value: Int): KeyDownAction {
             return entries.firstOrNull { it.value == value } ?: ChangeCurrentChannelToPrev

@@ -125,6 +125,7 @@
     "STARTUP_SCREENS": {
         "Dashboard": "首页",
         "Live": "直播",
+        "EpgGuide": "节目单",
         "Channels": "全部频道",
         "Favorites": "收藏",
         "Search": "搜索",
@@ -240,7 +241,8 @@
         "ToQuickOpScreen": "打开快捷操作",
         "ToEpgScreen": "打开节目单",
         "ToChannelLineScreen": "打开线路列表",
-        "ToVideoPlayerControllerScreen": "打开播放控制器"
+        "ToVideoPlayerControllerScreen": "打开播放控制器",
+        "NoAction": "无操作"
     }
   },
   "UI": {

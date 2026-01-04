@@ -130,7 +130,7 @@ fun Modifier.handleKeyEvents(
                     }
                 } else if (it.nativeKeyEvent.repeatCount == 1) {
                     keyDownMap.remove(it.nativeKeyEvent.keyCode)
-                    onKeyLongTap[it.nativeKeyEvent.keyCode]?.invoke()
+                    // onKeyLongTap[it.nativeKeyEvent.keyCode]?.invoke()
 
                     if(onKeyLongTap[it.nativeKeyEvent.keyCode] != null){
                         keyDownLongMap[it.nativeKeyEvent.keyCode] = true
@@ -177,6 +177,7 @@ fun Modifier.handleKeyEvents(
                     }
                 }else if (keyDownLongMap[it.nativeKeyEvent.keyCode] == true) {
                     keyDownLongMap.remove(it.nativeKeyEvent.keyCode)
+                    onKeyLongTap[it.nativeKeyEvent.keyCode]?.invoke()
                     true // 此抬起关联到长按事件，应该消费该事件
                 }
 

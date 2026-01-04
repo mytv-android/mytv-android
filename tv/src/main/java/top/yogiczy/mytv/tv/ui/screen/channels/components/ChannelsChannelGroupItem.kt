@@ -28,6 +28,7 @@ import top.yogiczy.mytv.core.data.entities.channel.ChannelGroup
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.ifElse
+import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
 @Composable
 fun ChannelsChannelGroupItem(
@@ -76,7 +77,14 @@ fun ChannelsChannelGroupItem(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(channelGroup.name, style = MaterialTheme.typography.labelLarge)
+                Text(
+                    if (Configs.iptvChannelGroupEncrypted && channelGroup.name.matches(Regex(".*_\\d+$"))) {
+                        channelGroup.name.substringBeforeLast("_")
+                    } else {
+                        channelGroup.name
+                    },
+                    style = MaterialTheme.typography.labelLarge
+                )
 
                 if (isSelected) {
                     Icon(

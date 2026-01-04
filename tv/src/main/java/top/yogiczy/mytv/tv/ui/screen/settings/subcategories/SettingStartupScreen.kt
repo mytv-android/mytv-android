@@ -39,6 +39,7 @@ fun SettingsStartupScreen(
     val pageList = listOf(
         stringResource(R.string.ui_dashboard_module_dashboard),
         stringResource(R.string.ui_dashboard_module_live),
+        stringResource(R.string.ui_dashboard_module_epg_guide),
         stringResource(R.string.ui_dashboard_module_all_channels),
         stringResource(R.string.ui_dashboard_module_favorites),
         stringResource(R.string.ui_dashboard_module_search),
@@ -47,6 +48,7 @@ fun SettingsStartupScreen(
     val pageValueList = listOf(
         Screens.Dashboard.name,
         Screens.Live.name,
+        Screens.EpgGuide.name,
         Screens.Channels.name,
         Screens.Favorites.name,
         Screens.Search.name,

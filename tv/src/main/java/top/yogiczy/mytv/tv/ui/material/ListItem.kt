@@ -202,7 +202,7 @@ fun DenseListItem(
         .scale(scale)
         .fillMaxWidth()
         .background(containerColor, shapes)
-        .defaultMinSize(minHeight = 56.dp)
+        .defaultMinSize(minHeight = 48.dp)
         .padding(horizontal = 12.dp, vertical = 4.dp)
 
     CompositionLocalProvider(LocalContentColor provides contentColors) {

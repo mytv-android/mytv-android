@@ -8,6 +8,7 @@ enum class Screens(
     Agreement,
     Loading,
     Dashboard,
+    EpgGuide,
     Live,
     Channels,
     Favorites,

@@ -48,6 +48,13 @@
     <string name="ui_channel_info_favorite_cancel">إلغاء المفضلة:</string>
     <string name="ui_channel_info_favorite_add">تم الإضافة إلى المفضلة:</string>
     <string name="ui_channel_info_favorite_clear">تم مسح جميع المفضلة</string>
+    <string name="ui_password_dialog_title">أدخل كلمة المرور للوصول إلى هذه المجموعة</string>
+    <string name="ui_password_dialog_confirm">تأكيد</string>
+    <string name="ui_password_dialog_cancel">إلغاء</string>
+    <string name="ui_password_dialog_delete">حذف</string>
+    <string name="ui_password_dialog_clear">مسح</string>
+    <string name="ui_settings_iptv_channel_group_encrypted">دعم مجموعات القنوات المشفرة</string>
+    <string name="ui_settings_iptv_channel_group_encrypted_desc">عندما ينتهي اسم مجموعة القنوات بـ _رقم، يتم إخفاؤها افتراضيًا في البحث وجميع القنوات. عند التبديل إلى هذه الفئة في واجهة اختيار القناة، يلزم وجود مربع منبثق لإدخال كلمة المرور (أي الرقم بعد _)</string>
     <string name="ui_channel_info_update_checking">جارٍ التحقق من التحديثات...</string>
     <string name="ui_channel_info_update_found">تم العثور على إصدار جديد:</string>
     <string name="ui_channel_info_update_latest">أنت تستخدم أحدث إصدار</string>
@@ -328,6 +335,7 @@
     <string name="ui_keydown_action_program_list">قائمة البرامج</string>
     <string name="ui_keydown_action_line_list">قائمة الخطوط</string>
     <string name="ui_keydown_action_playback_control">تحكم التشغيل</string>
+    <string name="ui_keydown_action_no_action">لا يوجد إجراء</string>
     <string name="ui_x5_core_preload_success">تم تحميل نواة X5 بنجاح، أعد تشغيل التطبيق لتفعيلها</string>
     <string name="ui_x5_core_preload_failure">فشل في تحميل نواة X5Webview</string>
     <string name="ui_x5_core_preload_downloading">جارٍ التنزيل عن بُعد لـ X5Core، يرجى عدم إغلاق التطبيق حتى اكتمال التنزيل</string>
@@ -391,4 +399,7 @@
     <string name="ui_crash_handler_stack_trace_prefix">تتبع المكدس: </string>
     <string name="ui_crash_handler_device_id_fmt">معرف الجهاز: %1$s</string>
     <string name="ui_crash_handler_time_fmt">الوقت: %1$s</string>
+    <string name="ui_dashboard_module_epg_guide">دليل البرامج</string>
+    <string name="ui_no_program">لا توجد برامج</string>
+    <string name="ui_epg_today">اليوم</string>
 </resources>

@@ -44,6 +44,7 @@ import top.yogiczy.mytv.tv.ui.screen.loading.LoadingBar
 import top.yogiczy.mytv.tv.ui.screen.multiview.MultiViewScreen
 import top.yogiczy.mytv.tv.ui.screen.push.PushScreen
 import top.yogiczy.mytv.tv.ui.screen.search.SearchScreen
+import top.yogiczy.mytv.tv.ui.screen.epgguide.EpgGuideScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsSubCategories
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
@@ -113,8 +114,14 @@ fun MainScreen(
                 })
             Snackbar.show("${context.getString(R.string.ui_channel_info_favorite_cancel)}${channel.name}")
         } else {
+            val logo = if (settingsViewModel.iptvChannelLogoOverride || channel.logo.isNullOrBlank()) {
+                settingsViewModel.iptvChannelLogoProvider
+                    .replace("{name}", channel.standardName)
+                    .replace("{name|lowercase}", channel.standardName.lowercase())
+                    .replace("{name|uppercase}", channel.standardName.uppercase())
+            } else channel.logo
             val favoriteChannel = ChannelFavorite(
-                channel = channel,
+                channel = channel.copy(logo = logo),
                 iptvSourceName = settingsViewModel.iptvSourceCurrent.name,
                 groupName = filteredChannelGroupListProvider().channelGroup(channel).name,
             )
@@ -218,6 +225,7 @@ fun MainScreen(
                     epgListProvider = epgListProvider,
                     toLiveScreen = { navController.navigateSingleTop(Screens.Live()) },
                     toChannelsScreen = { navController.navigateSingleTop(Screens.Channels()) },
+                    toEPGScreen = { navController.navigateSingleTop(Screens.EpgGuide()) },
                     toFavoritesScreen = { navController.navigateSingleTop(Screens.Favorites()) },
                     toSearchScreen = { navController.navigateSingleTop(Screens.Search()) },
                     toMultiViewScreen = { navController.navigateSingleTop(Screens.MultiView()) },
@@ -305,6 +313,15 @@ fun MainScreen(
 
             composable(Screens.Push()) {
                 PushScreen(
+                    onBackPressed = { navController.navigateUp() },
+                )
+            }
+
+            composable(Screens.EpgGuide()) {
+                EpgGuideScreen(
+                    channelGroupListProvider = filteredChannelGroupListProvider,
+                    epgListProvider = epgListProvider,
+                    onChannelSelected = { onChannelSelected(it) },
                     onBackPressed = { navController.navigateUp() },
                 )
             }

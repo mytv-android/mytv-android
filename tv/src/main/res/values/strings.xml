@@ -48,6 +48,13 @@
     <string name="ui_channel_info_favorite_cancel">取消收藏：</string>
     <string name="ui_channel_info_favorite_add">已收藏：</string>
     <string name="ui_channel_info_favorite_clear">已清空所有收藏</string>
+    <string name="ui_password_dialog_title">输入密码以访问该分组</string>
+    <string name="ui_password_dialog_confirm">确定</string>
+    <string name="ui_password_dialog_cancel">取消</string>
+    <string name="ui_password_dialog_delete">删除</string>
+    <string name="ui_password_dialog_clear">清空</string>
+    <string name="ui_settings_iptv_channel_group_encrypted">支持加密频道组</string>
+    <string name="ui_settings_iptv_channel_group_encrypted_desc">当频道分组名为_数字结尾时，默认在搜索和全部频道中隐藏，在选台界面切换到此分类时，需要弹出框输入密码（即_之后的数字）</string>
     <string name="ui_channel_info_update_checking">正在检查更新...</string>
     <string name="ui_channel_info_update_found">发现新版本: </string>
     <string name="ui_channel_info_update_latest">当前已是最新版本</string>
@@ -398,4 +405,9 @@
     <string name="ui_crash_handler_stack_trace_prefix">堆栈跟踪：</string>
     <string name="ui_crash_handler_device_id_fmt">设备 ID: %1$s</string>
     <string name="ui_crash_handler_time_fmt">时间: %1$s</string>
+    <string name="ui_dashboard_module_epg_guide">节目单</string>
+    <string name="ui_no_program">暂无节目</string>
+    <string name="ui_epg_today">今天</string>
+    <string name="ui_support_encrypted_channel_groups">支持加密频道组</string>
+    <string name="ui_support_encrypted_channel_groups_desc">当频道分组名为_数字结尾时，默认在搜索和全部频道中隐藏，在选台界面切换到此分类时，需要弹出框输入密码（即_之后的数字）</string>
 </resources>

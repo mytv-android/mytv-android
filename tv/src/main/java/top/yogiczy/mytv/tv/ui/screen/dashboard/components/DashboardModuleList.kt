@@ -27,6 +27,7 @@ fun DashboardModuleList(
     toChannelsScreen: () -> Unit = {},
     toFavoritesScreen: () -> Unit = {},
     toSearchScreen: () -> Unit = {},
+    toEPGScreen: () -> Unit = {},
     toMultiViewScreen: () -> Unit = {},
     toPushScreen: () -> Unit = {},
     toSettingsScreen: () -> Unit = {},
@@ -57,6 +58,14 @@ fun DashboardModuleList(
                     imageVector = Outlined.LiveTv,
                     title = stringResource(R.string.ui_dashboard_module_live),
                     onSelected = toLiveScreen,
+                )
+            }
+
+            item {
+                DashboardModuleItem(
+                    imageVector = Outlined.TvGuide,
+                    title = stringResource(R.string.ui_dashboard_module_epg_guide),
+                    onSelected = toEPGScreen,
                 )
             }
 

@@ -42,7 +42,7 @@ import java.net.SocketException
 
 
 object HttpServer : Loggable("HttpServer") {
-    private const val SERVER_PORT = 10591
+    private var SERVER_PORT = 0
     private val uploadedApkFile by lazy {
         File(Globals.cacheDir, "uploaded_apk.apk").apply { deleteOnExit() }
     }
@@ -59,8 +59,7 @@ object HttpServer : Loggable("HttpServer") {
                     response.send("ok")
                 }
 
-                server.listen(AsyncServer.getDefault(), SERVER_PORT)
-
+                SERVER_PORT = server.listen(AsyncServer.getDefault(), SERVER_PORT).getLocalPort()
 
                 server.get("/") { _, response ->
                     handleAssets(response, context, "text/html", "panel/index.html")

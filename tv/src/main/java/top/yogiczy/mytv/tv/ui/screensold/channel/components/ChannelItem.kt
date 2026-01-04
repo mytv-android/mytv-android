@@ -5,8 +5,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -70,9 +73,9 @@ fun ChannelItem(
             .focusRequester(focusRequester)
             .onFocusChanged { isFocused = it.isFocused || it.hasFocus }
             .handleKeyEvents(onSelect = onChannelSelected, onLongSelect = onChannelFavoriteToggle),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
         contentColor = MaterialTheme.colorScheme.onSurface,
-        focusedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
+        focusedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
         focusedContentColor = MaterialTheme.colorScheme.onPrimary,
         focusedBorder = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface),
     ) {
@@ -84,8 +87,8 @@ fun ChannelItem(
                             if (isFocused) MaterialTheme.colorScheme.surface.copy(0.9f)
                             else MaterialTheme.colorScheme.surface.copy(0.7f)
                         )
-                        .height(50.dp)
                         .fillMaxWidth()
+                        .aspectRatio(16 / 9f)
                         .padding(8.dp),
                 ) {
                     ChannelsChannelItemLogo(
@@ -101,18 +104,17 @@ fun ChannelItem(
                 }
             }
 
-            Box(modifier = Modifier.height(53.dp)) {
-                ChannelItemContent(
-                    channelProvider = channelProvider,
-                    recentEpgProgrammeProvider = recentEpgProgrammeProvider,
-                    isFocusedProvider = { isFocused },
-                )
-
+            Box(modifier = Modifier.height(60.dp)) {
                 ChannelItemProgress(
                     recentEpgProgrammeProvider = recentEpgProgrammeProvider,
                     showEpgProgrammeProgressProvider = showEpgProgrammeProgressProvider,
                     isFocusedProvider = { isFocused },
-                    modifier = Modifier.align(Alignment.BottomStart),
+                )
+
+                ChannelItemContent(
+                    channelProvider = channelProvider,
+                    recentEpgProgrammeProvider = recentEpgProgrammeProvider,
+                    isFocusedProvider = { isFocused },
                 )
             }
         }
@@ -154,7 +156,7 @@ private fun ChannelItemContent(
 }
 
 @Composable
-private fun ChannelItemProgress(
+private fun BoxScope.ChannelItemProgress(
     modifier: Modifier = Modifier,
     recentEpgProgrammeProvider: () -> EpgProgrammeRecent? = { null },
     showEpgProgrammeProgressProvider: () -> Boolean = { false },
@@ -163,26 +165,29 @@ private fun ChannelItemProgress(
     val recentEpgProgramme = rememberEpgProgrammeRecent(recentEpgProgrammeProvider)
     val showEpgProgrammeProgress = showEpgProgrammeProgressProvider()
     val isFocused = isFocusedProvider()
-
+    val colorScheme = MaterialTheme.colorScheme
+    val indicatorColor = remember(isFocused, colorScheme) {
+        if (isFocused) colorScheme.primary.copy(alpha = 0.9f)
+        else colorScheme.surfaceContainerHighest.copy(alpha = 0.9f)
+    }
     recentEpgProgramme?.now?.let { nowProgramme ->
         if (showEpgProgrammeProgress) {
-            // Box(
-            //     modifier = modifier
-            //         .fillMaxWidth(nowProgramme.progress())
-            //         .height(2.dp)
-            //         .background(
-            //             if (isFocused) MaterialTheme.colorScheme.surface.copy(alpha = 0.8f)
-            //             else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
-            //         ),
+            Box(modifier = Modifier.matchParentSize()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(nowProgramme.progress())
+                        .fillMaxHeight()
+                        .background(indicatorColor)
+                )
+            }
+            // ProgressBar(
+            //     progress = nowProgramme.progress(),
+            //     modifier = modifier.fillMaxWidth().height(5.dp),
+            //     colors = ProgressBarColors(
+            //         barColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
+            //         progressColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
+            //     ),
             // )
-            ProgressBar(
-                progress = nowProgramme.progress(),
-                modifier = modifier.fillMaxWidth().height(5.dp),
-                colors = ProgressBarColors(
-                    barColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
-                    progressColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
-                ),
-            )
         }
     }
 }

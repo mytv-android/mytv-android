@@ -103,6 +103,22 @@ fun SettingsIptvScreen(
         }
 
         item {
+            SettingsListItem(
+                headlineContent = stringResource(R.string.ui_support_encrypted_channel_groups),
+                supportingContent = stringResource(R.string.ui_support_encrypted_channel_groups_desc),
+                trailingContent = {
+                    Switch(
+                        checked = settingsViewModel.iptvChannelGroupEncrypted,
+                        onCheckedChange = null,
+                    )
+                },
+                onSelect = {
+                    settingsViewModel.iptvChannelGroupEncrypted = !settingsViewModel.iptvChannelGroupEncrypted
+                },
+            )
+        }
+
+        item {
             val alias = ChannelAlias.aliasMap
 
             SettingsListItem(

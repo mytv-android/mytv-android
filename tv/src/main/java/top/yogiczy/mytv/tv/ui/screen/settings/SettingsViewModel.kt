@@ -152,6 +152,15 @@ class SettingsViewModel : ViewModel() {
             afterSetWhenCloudSyncAutoPull()
         }
 
+    private var _iptvChannelGroupEncrypted by mutableStateOf(false)
+    var iptvChannelGroupEncrypted: Boolean
+        get() = _iptvChannelGroupEncrypted
+        set(value) {
+            _iptvChannelGroupEncrypted = value
+            Configs.iptvChannelGroupEncrypted = value
+            afterSetWhenCloudSyncAutoPull()
+        }
+
     private var _iptvHybridMode by mutableStateOf(Configs.IptvHybridMode.DISABLE)
     var iptvHybridMode: Configs.IptvHybridMode
         get() = _iptvHybridMode
@@ -726,7 +735,19 @@ class SettingsViewModel : ViewModel() {
 
     private var _themeAppCurrent by mutableStateOf<AppThemeDef?>(null)
     var themeAppCurrent: AppThemeDef?
-        get() = _themeAppCurrent
+        get() {
+            val current = _themeAppCurrent
+            return current?.copy(
+                background = current.background.replace(
+                    "{timestamp}",
+                    System.currentTimeMillis().toString(),
+                ),
+                texture = current.texture?.replace(
+                    "{timestamp}",
+                    System.currentTimeMillis().toString(),
+                ),
+            )
+        }
         set(value) {
             _themeAppCurrent = value
             Configs.themeAppCurrent = value
@@ -965,6 +986,7 @@ class SettingsViewModel : ViewModel() {
         _iptvSourceCurrentIdx = Configs.iptvSourceCurrentIdx
         _iptvSourceList = Configs.iptvSourceList
         _iptvChannelGroupHiddenList = Configs.iptvChannelGroupHiddenList
+        _iptvChannelGroupEncrypted = Configs.iptvChannelGroupEncrypted
         _iptvHybridMode = Configs.iptvHybridMode
         _iptvHybridYangshipinCookie = Configs.iptvHybridYangshipinCookie
         _iptvSimilarChannelMerge = Configs.iptvSimilarChannelMerge

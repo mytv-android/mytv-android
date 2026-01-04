@@ -165,7 +165,7 @@ abstract class VideoPlayer(
                         val headersMap = if (!headersStr.isNullOrBlank()) {
                             headersStr.split("\n")
                                 .mapNotNull {
-                                    val idx = it.indexOf("=")
+                                    val idx = it.indexOf(":")
                                     if (idx > 0) it.substring(0, idx) to it.substring(idx + 1) else null
                                 }
                                 .toMap()

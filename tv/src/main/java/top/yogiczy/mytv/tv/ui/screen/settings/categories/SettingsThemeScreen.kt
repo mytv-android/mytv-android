@@ -121,7 +121,17 @@ fun SettingsThemeScreen(
                     appThemeDefList = group.list,
                     onSelected = { 
                         settingsViewModel.themeAppCurrent = it
-                        applyThemeAppColor(context, settingsViewModel, it)
+                        val theme = it.copy(
+                            background = it.background.replace(
+                                "{timestamp}",
+                                System.currentTimeMillis().toString(),
+                            ),
+                            texture = it.texture?.replace(
+                                "{timestamp}",
+                                System.currentTimeMillis().toString(),
+                            ),
+                        )
+                        applyThemeAppColor(context, settingsViewModel, theme)
                     },
                 )
             }

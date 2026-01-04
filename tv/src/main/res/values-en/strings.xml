@@ -48,6 +48,13 @@
     <string name="ui_channel_info_favorite_cancel">Unfavorite:</string>
     <string name="ui_channel_info_favorite_add">Favorited:</string>
     <string name="ui_channel_info_favorite_clear">All favorites cleared</string>
+    <string name="ui_password_dialog_title">Enter password to access this group</string>
+    <string name="ui_password_dialog_confirm">Confirm</string>
+    <string name="ui_password_dialog_cancel">Cancel</string>
+    <string name="ui_password_dialog_delete">Delete</string>
+    <string name="ui_password_dialog_clear">Clear</string>
+    <string name="ui_settings_iptv_channel_group_encrypted">Support encrypted channel groups</string>
+    <string name="ui_settings_iptv_channel_group_encrypted_desc">When the channel group name ends with _number, it is hidden by default in search and all channels. When switching to this category in the channel selection interface, a pop-up box is required to enter the password (i.e., the number after _)</string>
     <string name="ui_channel_info_update_checking">Checking for updates...</string>
     <string name="ui_channel_info_update_found">New version found: </string>
     <string name="ui_channel_info_update_latest">Already the latest version</string>
@@ -332,6 +339,7 @@
     <string name="ui_keydown_action_program_list">Program List</string>
     <string name="ui_keydown_action_line_list">Line List</string>
     <string name="ui_keydown_action_playback_control">Playback Control</string>
+    <string name="ui_keydown_action_no_action">No Action</string>
     <string name="ui_x5_core_preload_success">X5 Core loaded successfully. Restart the app to take effect.</string>
     <string name="ui_x5_core_preload_failure">Failed to load X5 WebView Core</string>
     <string name="ui_x5_core_preload_downloading">Downloading X5 Core remotely. Please do not close the app until the download is complete.</string>
@@ -395,4 +403,7 @@
     <string name="ui_crash_handler_stack_trace_prefix">Stack Trace: </string>
     <string name="ui_crash_handler_device_id_fmt">Device ID: %1$s</string>
     <string name="ui_crash_handler_time_fmt">Time: %1$s</string>
+    <string name="ui_dashboard_module_epg_guide">EPG Guide</string>
+    <string name="ui_no_program">No Programs</string>
+    <string name="ui_epg_today">Today</string>
 </resources>

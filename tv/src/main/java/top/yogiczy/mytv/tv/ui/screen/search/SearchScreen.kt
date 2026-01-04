@@ -50,6 +50,8 @@ import top.yogiczy.mytv.tv.ui.utils.gridColumns
 import top.yogiczy.mytv.tv.ui.utils.clearFocusOnKeyboardDismiss
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.res.stringResource
+import top.yogiczy.mytv.tv.ui.utils.Configs
+
 @Composable
 fun SearchScreen(
     modifier: Modifier = Modifier,
@@ -136,7 +138,9 @@ fun SearchScreen(
                     if (keyWord.isEmpty()) {
                         ChannelList()
                     } else {
-                        val channelList = channelGroupListProvider().channelList
+                        val channelList = ChannelGroupList(channelGroupListProvider().filter {
+                            !Configs.iptvChannelGroupEncrypted || !it.name.matches(Regex(".*_\\d+$"))
+                        }).channelList
                         ChannelList(channelList.filter { channel ->
                             val searchKey = keyWord.lowercase()
                             if (searchKey.any { it.code > 127 }) {

@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Icon
@@ -56,43 +57,11 @@ fun SearchKeyboard(
             addAll((0..9).map { it.toString() })
         }
     }
-    val eleWidth = (4.gridColumns() - 10.dp * 5) / 6
-    // LazyVerticalGrid(
-    //     modifier = modifier
-    //         .ifElse(
-    //             settingsVM.uiFocusOptimize,
-    //             Modifier.saveFocusRestorer { firstItemFocusRequester },
-    //         ),
-    //     columns = GridCells.Fixed(6),
-    //     contentPadding = PaddingValues(top = 20.dp, bottom = childPadding.bottom),
-    //     horizontalArrangement = Arrangement.spacedBy(10.dp),
-    //     verticalArrangement = Arrangement.spacedBy(10.dp),
-    // ) {
-    //     item {
-    //         SearchKeyboardKey(
-    //             modifier = Modifier.focusRequester(firstItemFocusRequester),
-    //             imageVector = Outlined.Backspace,
-    //             onSelected = onDelete,
-    //         )
-    //     }
-
-    //     items(('A'..'Z').toList()) {
-    //         SearchKeyboardKey(
-    //             text = it.toString(),
-    //             onSelected = { onInput(it.toString()) },
-    //         )
-    //     }
-    //     items((0..9).toList()) {
-    //         SearchKeyboardKey(
-    //             text = it.toString(),
-    //             onSelected = { onInput(it.toString()) },
-    //         )
-    //     }
-    // }
+    val eleWidth = (4.gridColumns() - 5.dp * 5) / 6
     LazyColumn(
         modifier = modifier
             .padding(top = 20.dp, bottom = childPadding.bottom),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         item{
             ButtonGroup {
@@ -150,7 +119,7 @@ private fun SearchKeyboardKey(
         modifier = modifier,
         interactionSource = interactionSource,
         onSelected = onSelected,
-    ) { Text(text) }
+    ) { Text(text, fontWeight = FontWeight.Bold) }
 }
 
 @Composable
@@ -167,7 +136,7 @@ private fun SearchKeyboardKey(
     ) {
         Icon(
             imageVector, contentDescription = null,
-            modifier = Modifier.size(18.dp),
+            modifier = Modifier.size(20.dp),
         )
     }
 }
@@ -182,7 +151,7 @@ private fun SearchKeyboardKey(
 ) {
     Surface(
         modifier = modifier
-            .aspectRatio(1f)
+            .aspectRatio(1.2f)
             .handleKeyEvents(
                 onSelect = onSelected, 
                 interactionSource = interactionSource,

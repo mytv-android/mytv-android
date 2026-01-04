@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,6 +29,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
@@ -110,7 +112,6 @@ fun LiveChannelsChannelInfo(
                 if (currentPlaybackEpgProgramme != null) {
                     LiveChannelsChannelInfoEpgProgramme(
                         programmeProvider = { currentPlaybackEpgProgramme },
-                        showProgress = false,
                     )
 
                 } else {
@@ -120,7 +121,6 @@ fun LiveChannelsChannelInfo(
                     )
                     LiveChannelsChannelInfoEpgProgramme(
                         programmeProvider = { recentEpgProgrammeProvider()?.next },
-                        showProgress = false,
                     )
                 }
             }
@@ -410,34 +410,19 @@ private fun LiveChannelsChannelInfoEpgProgramme(
                 horizontalArrangement = Arrangement.spacedBy(20.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (showProgress) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        ProgressBar(
-                            progress = programme.progress(),
-                            modifier = Modifier.size(60.dp, 5.dp),
-                            colors = ProgressBarColors(
-                                barColor = MaterialTheme.colorScheme.tertiaryContainer.copy(0.6f),
-                                progressColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                            ),
-                        )
-
-                        Text(
-                            "${programme.remainingMinutes()}${stringResource(R.string.ui_minutes)}",
-                            style = labelStyle,
-                            modifier = Modifier.alpha(0.8f),
-                        )
-                    }
-                }
                 Text(
                     programme.title,
                     style = bodyStyle,
-                    modifier = Modifier.alpha(0.8f),
+                    modifier = Modifier.alpha(0.8f).weight(1f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (showProgress) {
+                    LiveChannelsChannelProgress(
+                        modifier = Modifier.weight(1f),
+                        programmeProvider = programmeProvider,
+                    )
+                }
             }
             programme.description?.let {
                 Text(
@@ -449,6 +434,41 @@ private fun LiveChannelsChannelInfoEpgProgramme(
                 )
             }
         }
+    }
+}
+
+@Composable
+fun LiveChannelsChannelProgress(
+    modifier: Modifier = Modifier,
+    programmeProvider: () -> EpgProgramme? = { null },
+    labelStyle: TextStyle = MaterialTheme.typography.labelLarge.copy(
+        color = LocalTextStyle.current.color,
+        shadow = LocalTextStyle.current.shadow
+    )
+) {
+    val programme = programmeProvider() ?: return
+
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            "${programme.remainingMinutes()}${stringResource(R.string.ui_minutes)}",
+            style = labelStyle,
+            modifier = Modifier
+                .alpha(0.8f),
+        )
+        ProgressBar(
+            progress = programme.progress(),
+            modifier = Modifier
+                .weight(1f)
+                .height(7.dp),
+            colors = ProgressBarColors(
+                barColor = MaterialTheme.colorScheme.tertiaryContainer.copy(0.6f),
+                progressColor = MaterialTheme.colorScheme.onTertiaryContainer,
+            ),
+        )
     }
 }
 

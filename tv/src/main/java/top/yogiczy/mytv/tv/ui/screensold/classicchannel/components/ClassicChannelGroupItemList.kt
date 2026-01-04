@@ -42,6 +42,7 @@ import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
 import top.yogiczy.mytv.tv.ui.material.rememberDebounceState
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
+import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunchedSaveable
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.ifElse
@@ -200,7 +201,11 @@ private fun ClassicChannelGroupItem(
         selected = isSelectedProvider(),
         headlineContent = {
             Text(
-                text = channelGroup.name,
+                text = if (Configs.iptvChannelGroupEncrypted && channelGroup.name.matches(Regex(".*_\\d+$"))) {
+                    channelGroup.name.substringBeforeLast("_")
+                } else {
+                    channelGroup.name
+                },
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 modifier = Modifier

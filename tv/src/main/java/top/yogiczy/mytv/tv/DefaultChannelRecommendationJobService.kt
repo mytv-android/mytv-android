@@ -117,7 +117,7 @@ class DefaultChannelRecommendationJobService : JobService() {
                 insertProgramToWatchNext(contentResolver, it)
             }
         } catch (e: Exception){
-            log.e("onStartJob failed ${e}, ${e.stackTraceToString()}")
+            log.d("onStartJob failed ${e}, ${e.stackTraceToString()}")
         }
         return false
     }
@@ -126,7 +126,7 @@ class DefaultChannelRecommendationJobService : JobService() {
         try{
             jobFinished(params, false)
         } catch (e: Exception){
-            log.e("onStopJob failed ${e}, ${e.stackTraceToString()}")
+            log.d("onStopJob failed ${e}, ${e.stackTraceToString()}")
         }
         return false
     }

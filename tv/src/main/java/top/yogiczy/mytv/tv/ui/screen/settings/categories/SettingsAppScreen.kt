@@ -78,6 +78,7 @@ fun SettingsAppScreen(
                 Screens.Search.name -> stringResource(R.string.ui_dashboard_module_search)
                 Screens.MultiView.name -> stringResource(R.string.ui_dashboard_module_multi_view)
                 Screens.Channels.name -> stringResource(R.string.ui_dashboard_module_all_channels)
+                Screens.EpgGuide.name -> stringResource(R.string.ui_dashboard_module_epg_guide)
                 else -> ""
             }
 

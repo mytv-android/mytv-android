@@ -143,14 +143,14 @@ class MyTVApplication : Application(), ImageLoaderFactory, InvocationHandler {
             .memoryCachePolicy(CachePolicy.ENABLED)
             .memoryCache {
                 MemoryCache.Builder(this)
-                    // .maxSizePercent(0.25)
+                    .maxSizePercent(0.25)
                     .build()
             }
             .diskCachePolicy(CachePolicy.ENABLED)
             .diskCache {
                 DiskCache.Builder()
                     .directory(cacheDir.resolve("image_cache"))
-                    // .maxSizeBytes(1024 * 1024 * 100)
+                    .maxSizeBytes(1024 * 1024 * 100)
                     .build()
             }
             .build()
