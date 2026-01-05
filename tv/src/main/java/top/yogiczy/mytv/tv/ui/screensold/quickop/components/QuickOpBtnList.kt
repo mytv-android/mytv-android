@@ -21,7 +21,7 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerDisplayMode
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VideoPlayer
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.Configs
-import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
+import top.yogiczy.mytv.tv.ui.utils.focusOnLaunchedSaveable
 import top.yogiczy.mytv.core.util.utils.humanizeLanguage
 import top.yogiczy.mytv.core.util.utils.humanizeAudioChannels
 import androidx.compose.foundation.layout.Row
@@ -87,7 +87,7 @@ fun QuickOpBtnList(
         item {
             QuickOpBtn(
                 modifier = Modifier
-                    .focusOnLaunched()
+                    .focusOnLaunchedSaveable()
                     .focusRequester(runtime.firstItemFocusRequester)
                     .handleKeyEvents(onLeft = { runtime.scrollToLast() }),
                 pos = 0,

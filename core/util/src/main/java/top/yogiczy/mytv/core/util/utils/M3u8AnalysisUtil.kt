@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
@@ -83,22 +84,24 @@ object M3u8AnalysisUtil {
                 }
 
                 else -> {
-                    val retriever = MediaMetadataRetriever()
-                    try {
-                        Log.d("M3u8AnalysisUtil", "getFirstFrame: ${line.url}")
-                        val headers = mutableMapOf<String, String>().apply {
-                            line.httpUserAgent?.let { put("User-Agent", it) }
-                            line.httpReferrer?.let { put("Referer", it) }
-                            line.httpOrigin?.let { put("Origin", it) }
-                            line.httpCookie?.let { put("Cookie", it) }
+                    withContext(NonCancellable) {
+                        val retriever = MediaMetadataRetriever()
+                        try {
+                            Log.d("M3u8AnalysisUtil", "getFirstFrame: ${line.url}")
+                            val headers = mutableMapOf<String, String>().apply {
+                                line.httpUserAgent?.let { put("User-Agent", it) }
+                                line.httpReferrer?.let { put("Referer", it) }
+                                line.httpOrigin?.let { put("Origin", it) }
+                                line.httpCookie?.let { put("Cookie", it) }
+                            }
+                            retriever.setDataSource(line.url, headers)
+                            retriever.getFrameAtTime(
+                                0,
+                                MediaMetadataRetriever.OPTION_CLOSEST
+                            )
+                        } finally {
+                            retriever.release()
                         }
-                        retriever.setDataSource(line.url, headers)
-                        retriever.getFrameAtTime(
-                            0,
-                            MediaMetadataRetriever.OPTION_CLOSEST
-                        )
-                    } finally {
-                        retriever.release()
                     }
                 }
             }

@@ -42,7 +42,9 @@ abstract class VideoPlayer(
     protected val onCuesListeners = mutableListOf<(ImmutableList<Cue>) -> Unit>()
 
     protected fun triggerCues(cues: ImmutableList<Cue>) {
-        onCuesListeners.forEach { it(cues) }
+        coroutineScope.launch(Dispatchers.Main) {
+            onCuesListeners.forEach { it(cues) }
+        }
     }
 
     public open fun onCues(listener: (ImmutableList<Cue>) -> Unit) {
@@ -294,67 +296,87 @@ abstract class VideoPlayer(
     }
 
     protected fun triggerResolution(width: Int, height: Int) {
-        onResolutionListeners.forEach { it(width, height) }
+        coroutineScope.launch(Dispatchers.Main) {
+            onResolutionListeners.forEach { it(width, height) }
+        }
     }
 
     protected fun triggerError(error: PlaybackException?) {
-        onErrorListeners.forEach { it(error) }
-        if (error != PlaybackException.LOAD_TIMEOUT) {
-            loadTimeoutJob?.cancel()
-            loadTimeoutJob = null
+        coroutineScope.launch(Dispatchers.Main) {
+            onErrorListeners.forEach { it(error) }
+            if (error != PlaybackException.LOAD_TIMEOUT) {
+                loadTimeoutJob?.cancel()
+                loadTimeoutJob = null
+            }
         }
     }
 
     protected fun triggerReady() {
-        onReadyListeners.forEach { it() }
-        loadTimeoutJob?.cancel()
+        coroutineScope.launch(Dispatchers.Main) {
+            onReadyListeners.forEach { it() }
+            loadTimeoutJob?.cancel()
+        }
     }
 
     protected fun triggerBuffering(buffering: Boolean) {
-        onBufferingListeners.forEach { it(buffering) }
+        coroutineScope.launch(Dispatchers.Main) {
+            onBufferingListeners.forEach { it(buffering) }
+        }
     }
 
     protected fun triggerPrepared() {
-        onPreparedListeners.forEach { it() }
-        loadTimeoutJob?.cancel()
-        loadTimeoutJob = coroutineScope.launch {
-            delay(Configs.videoPlayerLoadTimeout)
-            triggerError(PlaybackException.LOAD_TIMEOUT)
+        coroutineScope.launch(Dispatchers.Main) {
+            onPreparedListeners.forEach { it() }
+            loadTimeoutJob?.cancel()
+            loadTimeoutJob = launch {
+                delay(Configs.videoPlayerLoadTimeout)
+                triggerError(PlaybackException.LOAD_TIMEOUT)
+            }
+            interruptJob?.cancel()
+            interruptJob = null
+            metadata = Metadata()
         }
-        interruptJob?.cancel()
-        interruptJob = null
-        metadata = Metadata()
     }
 
     protected fun triggerSurfaceFrameRate(frameRate: Float) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && frameRate > 0) {
-            setSurfaceFrameRate(frameRate)
+        coroutineScope.launch(Dispatchers.Main) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && frameRate > 0) {
+                setSurfaceFrameRate(frameRate)
+            }
         }
     }
 
     protected fun triggerIsPlayingChanged(isPlaying: Boolean) {
-        onIsPlayingChanged.forEach { it(isPlaying) }
+        coroutineScope.launch(Dispatchers.Main) {
+            onIsPlayingChanged.forEach { it(isPlaying) }
+        }
     }
 
     protected fun triggerDuration(duration: Long) {
-        onDurationChanged.forEach { it(duration) }
+        coroutineScope.launch(Dispatchers.Main) {
+            onDurationChanged.forEach { it(duration) }
+        }
     }
 
     protected fun triggerMetadata(metadata: Metadata) {
-        onMetadataListeners.forEach { it(metadata) }
-        triggerSurfaceFrameRate(metadata.video?.frameRate ?: -1f)
+        coroutineScope.launch(Dispatchers.Main) {
+            onMetadataListeners.forEach { it(metadata) }
+            triggerSurfaceFrameRate(metadata.video?.frameRate ?: -1f)
+        }
     }
 
     protected fun triggerCurrentPosition(position: Long) {
-        if (currentPosition != position) {
-            interruptJob?.cancel()
-            interruptJob = coroutineScope.launch {
-                delay(Configs.videoPlayerLoadTimeout)
-                onInterruptListeners.forEach { it() }
+        coroutineScope.launch(Dispatchers.Main) {
+            if (currentPosition != position) {
+                interruptJob?.cancel()
+                interruptJob = launch {
+                    delay(Configs.videoPlayerLoadTimeout)
+                    onInterruptListeners.forEach { it() }
+                }
             }
+            currentPosition = position
+            onCurrentPositionChanged.forEach { it(position) }
         }
-        currentPosition = position
-        onCurrentPositionChanged.forEach { it(position) }
     }
 
     fun onResolution(listener: (width: Int, height: Int) -> Unit) {

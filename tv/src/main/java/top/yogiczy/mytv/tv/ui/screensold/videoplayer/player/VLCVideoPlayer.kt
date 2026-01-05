@@ -336,9 +336,15 @@ class VLCVideoPlayer(
         isMediaParsed = false
         super.prepare(line)
         if(mediaPlayer == null) initialize()
-        if (Configs.videoPlayerStopPreviousMediaItem)
-            mediaPlayer?.stop()
+        
         coroutineScope.launch {
+            if (Configs.videoPlayerStopPreviousMediaItem) {
+                withContext(Dispatchers.IO) {
+                    mediaPlayer?.let {
+                        if (!it.isReleased) it.stop()
+                    }
+                }
+            }
             val playData = getPlayableData()
             if (playData == null) {
                 triggerError(PlaybackException("No playable data found for line: ${line}", 10087))
@@ -418,9 +424,12 @@ class VLCVideoPlayer(
     }
     
     override fun stop() {
-        mediaPlayer?.let {
-            if (!it.isReleased)
-                it.stop()
+        val player = mediaPlayer
+        coroutineScope.launch(Dispatchers.IO) {
+            player?.let {
+                if (!it.isReleased)
+                    it.stop()
+            }
         }
     }
     
@@ -552,25 +561,27 @@ class VLCVideoPlayer(
     override fun onSurfacesCreated(vlcVout: IVLCVout) {
         // 设置视频输出表面创建完成
         val view: View = (currentSurfaceView ?: currentTextureView)!!
-        mediaPlayer?.let { player ->
-            player.getVLCVout().setWindowSize(view.getWidth(), view.getHeight())
-            player.setAspectRatio("${view.getWidth()}:${view.getHeight()}")
-            view.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
-                override fun onLayoutChange(v: View, left: Int, top: Int, right: Int, bottom: Int,
-                                            oldLeft: Int, oldTop: Int, oldRight: Int, oldBottom: Int) {
-                    val newWidth = right - left
-                    val newHeight = bottom - top
-                    // 设置VLC播放器的宽高参数
-                    mediaPlayer?.let {
-                        it.getVLCVout().setWindowSize(newWidth, newHeight)
-                        it.setAspectRatio("${view.getWidth()}:${view.getHeight()}")
+        view.post {
+            mediaPlayer?.let { player ->
+                player.getVLCVout().setWindowSize(view.getWidth(), view.getHeight())
+                player.setAspectRatio("${view.getWidth()}:${view.getHeight()}")
+                view.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
+                    override fun onLayoutChange(v: View, left: Int, top: Int, right: Int, bottom: Int,
+                                                oldLeft: Int, oldTop: Int, oldRight: Int, oldBottom: Int) {
+                        val newWidth = right - left
+                        val newHeight = bottom - top
+                        // 设置VLC播放器的宽高参数
+                        mediaPlayer?.let {
+                            it.getVLCVout().setWindowSize(newWidth, newHeight)
+                            it.setAspectRatio("${view.getWidth()}:${view.getHeight()}")
+                        }
                     }
-                }
-            })
-            player.setScale(0f)
-            // player.getVLCVout().attachViews(this)
-            player.setVideoTrackEnabled(true)
-            setPlay()
+                })
+                player.setScale(0f)
+                // player.getVLCVout().attachViews(this)
+                player.setVideoTrackEnabled(true)
+                setPlay()
+            }
         }
     }
     override fun onSurfacesDestroyed(vlcVout: IVLCVout) {
@@ -669,63 +680,76 @@ class VLCVideoPlayer(
 
     override fun onNewVideoLayout(vlcVout: IVLCVout, width: Int, height: Int, visibleWidth: Int, visibleHeight: Int, sarNum: Int, sarDen: Int) {
         val view: View = (currentSurfaceView ?: currentTextureView)?: return
-        val displayW = view.getWidth()
-        val displayH = view.getHeight()
+        view.post {
+            val displayW = view.getWidth()
+            val displayH = view.getHeight()
 
-        // sanity check
-        if (displayW * displayH == 0) {
-            logger.w("Invalid display size $displayW x $displayH")
-            setViewSize(-1, -1)
-            return
+            // sanity check
+            if (displayW * displayH == 0) {
+                logger.w("Invalid display size $displayW x $displayH")
+                setViewSize(-1, -1)
+                return@post
+            }
+
+            if (width == 0 || height == 0) {
+                setViewSize(-1, -1)
+                return@post
+            }
+
+            // compute the aspect ratio
+            var dw = displayW.toDouble()
+            var dh = displayH.toDouble()
+            val ar = if (sarDen == sarNum) {
+                /* No indication about the density, assuming 1:1 */
+                visibleWidth.toDouble() / visibleHeight.toDouble()
+            } else {
+                /* Use the specified aspect ratio */
+                val vw = visibleWidth * sarNum.toDouble() / sarDen
+                vw / visibleHeight
+            }
+
+            // compute the display aspect ratio
+            val dar = dw / dh
+            if (dar < ar)
+                dh = dw / ar
+            else
+                dw = dh * ar
+
+            setViewSize(floor(dw).toInt(), floor(dh).toInt())
         }
-
-        if (width == 0 || height == 0) {
-            setViewSize(-1, -1)
-            return
-        }
-
-        // compute the aspect ratio
-        var dw = displayW.toDouble()
-        var dh = displayH.toDouble()
-        val ar = if (sarDen == sarNum) {
-            /* No indication about the density, assuming 1:1 */
-            visibleWidth.toDouble() / visibleHeight.toDouble()
-        } else {
-            /* Use the specified aspect ratio */
-            val vw = visibleWidth * sarNum.toDouble() / sarDen
-            vw / visibleHeight
-        }
-
-        // compute the display aspect ratio
-        val dar = dw / dh
-        if (dar < ar)
-            dh = dw / ar
-        else
-            dw = dh * ar
-
-        setViewSize(floor(dw).toInt(), floor(dh).toInt())
     }
     
     override fun release() {
         super.release()
+        val player = mediaPlayer
+        val vlc = libVLC
+        mediaPlayer = null
+        libVLC = null
+        
         try {
-            mediaPlayer?.setEventListener(null)
-            mediaPlayer?.let {
-                if (!it.isReleased()) {
-                    it.stop()
-                    it.getVLCVout().detachViews()
-                    it.release()
-                    mediaPlayer = null
-                }
-            }
-            libVLC?.let {
-                if (!it.isReleased()) {
-                    it.release()
-                    libVLC = null
-                }
-            }
+             player?.getVLCVout()?.detachViews()
         } catch (e: Exception) {
-            logger.e("release error", e)
+             logger.e("detachViews error", e)
+        }
+
+        // Use a new scope to ensure release runs even if the parent scope is cancelled
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                player?.setEventListener(null)
+                player?.let {
+                    if (!it.isReleased) {
+                        it.stop()
+                        it.release()
+                    }
+                }
+                vlc?.let {
+                    if (!it.isReleased) {
+                        it.release()
+                    }
+                }
+            } catch (e: Exception) {
+                logger.e("release error", e)
+            }
         }
     }
 

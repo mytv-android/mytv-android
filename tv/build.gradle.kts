@@ -190,7 +190,8 @@ sentry {
     org.set("mytv-android")
     projectName.set("mytv")
     authToken.set(getProperty("sentry.auth_token") ?: System.getenv("SENTRY_AUTH_TOKEN"))
-    autoUploadProguardMapping = false
+    // autoUploadProguardMapping = false
+    includeSourceContext.set(true)
 }
 
 fun getProperty(key: String): String? {

@@ -75,7 +75,12 @@ fun VideoPlayerScreen(
                 modifier = Modifier
                     .align(Alignment.Center)
                     .then(displayModeModifier),
-                factory = { SurfaceView(context)},
+                factory = {
+                    SurfaceView(context).apply {
+                        // setZOrderMediaOverlay(true)
+                        holder.setFormat(PixelFormat.TRANSLUCENT)
+                    }
+                },
                 update = { state.setVideoView(it) },
             )
         }
@@ -114,7 +119,7 @@ fun VideoPlayerScreen(
                     .fillMaxSize(),
                 factory = { SurfaceView(context).apply {
                     setZOrderMediaOverlay(true)
-                    getHolder().setFormat(PixelFormat.TRANSLUCENT)
+                    holder.setFormat(PixelFormat.TRANSLUCENT)
                 } },
                 // factory = { TextureView(context).apply{
                 //     setOpaque(false)
