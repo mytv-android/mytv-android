@@ -418,8 +418,12 @@ class VLCVideoPlayer(
     }
     
     override fun pause() {
-        mediaPlayer?.let {
-            it.pause()
+        val player = mediaPlayer
+        coroutineScope.launch(Dispatchers.IO) {
+            player?.let {
+                if (!it.isReleased)
+                    it.pause()
+            }
         }
     }
     
@@ -535,23 +539,25 @@ class VLCVideoPlayer(
             }
         }
         mediaPlayer?.let { player ->
-            if (player.getVLCVout().areViewsAttached()) {
-                player.getVLCVout().detachViews()
-            }
-            if (subSurfaceView != null) {
-                player.getVLCVout().setSubtitlesView(subSurfaceView)
-            } else {
-                player.getVLCVout().setSubtitlesView(subTextureView)
-            }
-            if (surfaceView != null) {
-                player.getVLCVout().setVideoView(surfaceView)
-            } else {
-                player.getVLCVout().setVideoView(textureView)
-            }
-            player.getVLCVout().let { vlcVout ->
-                vlcVout.removeCallback(this)
-                vlcVout.addCallback(this)
-                vlcVout.attachViews(this)
+            coroutineScope.launch(Dispatchers.Main) {
+                if (player.getVLCVout().areViewsAttached()) {
+                    player.getVLCVout().detachViews()
+                }
+                if (subSurfaceView != null) {
+                    player.getVLCVout().setSubtitlesView(subSurfaceView)
+                } else {
+                    player.getVLCVout().setSubtitlesView(subTextureView)
+                }
+                if (surfaceView != null) {
+                    player.getVLCVout().setVideoView(surfaceView)
+                } else {
+                    player.getVLCVout().setVideoView(textureView)
+                }
+                player.getVLCVout().let { vlcVout ->
+                    vlcVout.removeCallback(this@VLCVideoPlayer)
+                    vlcVout.addCallback(this@VLCVideoPlayer)
+                    vlcVout.attachViews(this@VLCVideoPlayer)
+                }
             }
             return true
         }
@@ -563,24 +569,34 @@ class VLCVideoPlayer(
         val view: View = (currentSurfaceView ?: currentTextureView)!!
         view.post {
             mediaPlayer?.let { player ->
-                player.getVLCVout().setWindowSize(view.getWidth(), view.getHeight())
-                player.setAspectRatio("${view.getWidth()}:${view.getHeight()}")
+                val width = view.width
+                val height = view.height
                 view.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
                     override fun onLayoutChange(v: View, left: Int, top: Int, right: Int, bottom: Int,
                                                 oldLeft: Int, oldTop: Int, oldRight: Int, oldBottom: Int) {
                         val newWidth = right - left
                         val newHeight = bottom - top
+                        val oldWidth = oldRight - oldLeft
+                        val oldHeight = oldBottom - oldTop
+                        if (newWidth == 0 || newHeight == 0) return
+                        if (newWidth == oldWidth && newHeight == oldHeight) return
+
                         // 设置VLC播放器的宽高参数
-                        mediaPlayer?.let {
-                            it.getVLCVout().setWindowSize(newWidth, newHeight)
-                            it.setAspectRatio("${view.getWidth()}:${view.getHeight()}")
+                        mediaPlayer?.let { player ->
+                            coroutineScope.launch(Dispatchers.IO) {
+                                player.getVLCVout().setWindowSize(newWidth, newHeight)
+                                player.setAspectRatio("$newWidth:$newHeight")
+                            }
                         }
                     }
                 })
-                player.setScale(0f)
-                // player.getVLCVout().attachViews(this)
-                player.setVideoTrackEnabled(true)
-                setPlay()
+                coroutineScope.launch(Dispatchers.IO) {
+                    player.getVLCVout().setWindowSize(width, height)
+                    player.setAspectRatio("$width:$height")
+                    player.setScale(0f)
+                    player.setVideoTrackEnabled(true)
+                    setPlay()
+                }
             }
         }
     }
@@ -725,17 +741,17 @@ class VLCVideoPlayer(
         val vlc = libVLC
         mediaPlayer = null
         libVLC = null
-        
+
         try {
-             player?.getVLCVout()?.detachViews()
+            player?.setEventListener(null)
+            player?.getVLCVout()?.detachViews()
         } catch (e: Exception) {
-             logger.e("detachViews error", e)
+            logger.e("detachViews error", e)
         }
 
         // Use a new scope to ensure release runs even if the parent scope is cancelled
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                player?.setEventListener(null)
                 player?.let {
                     if (!it.isReleased) {
                         it.stop()
@@ -763,16 +779,14 @@ class VLCVideoPlayer(
                 triggerBuffering(false)
             }
             MediaPlayer.Event.Buffering -> {
-                if (event.getBuffering() < 95) {
+                if (event.getBuffering() < 100f) {
                     triggerBuffering(true)
                 } else {
                     triggerBuffering(false)
-                    updateMetadata()
                 }
             }
             MediaPlayer.Event.Playing -> {
                 triggerReady()
-                updateMetadata()
                 triggerIsPlayingChanged(true)
                 triggerBuffering(false)
             }
@@ -807,16 +821,15 @@ class VLCVideoPlayer(
                 triggerDuration(event.getLengthChanged())
             }
             MediaPlayer.Event.Vout -> {
-                updateMetadata()
             }
             MediaPlayer.Event.ESAdded -> {
                 
             }
             MediaPlayer.Event.ESDeleted -> {
-                
+                updateMetadata()
             }
             MediaPlayer.Event.ESSelected -> {
-                
+                updateMetadata()
             }
             MediaPlayer.Event.RecordChanged -> {
                 

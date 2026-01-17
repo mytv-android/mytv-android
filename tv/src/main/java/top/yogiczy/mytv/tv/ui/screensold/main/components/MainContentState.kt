@@ -65,7 +65,10 @@ class MainContentState(
     private var _currentChannelLineIdx by mutableIntStateOf(0)
     val currentChannelLineIdx get() = _currentChannelLineIdx
 
-    val currentChannelLine get() = _currentChannel.lineList[_currentChannelLineIdx]
+    val currentChannelLine
+        get() = _currentChannel.lineList.getOrNull(_currentChannelLineIdx)
+            ?: _currentChannel.lineList.firstOrNull()
+            ?: ChannelLine()
 
     val currentEpgProgramme get() = epgListProvider().recentProgramme(_currentChannel, settingsViewModel.epgSourceFollowIptv)?.now
 

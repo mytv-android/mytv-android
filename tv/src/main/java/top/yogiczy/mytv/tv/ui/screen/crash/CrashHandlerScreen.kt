@@ -138,8 +138,9 @@ fun CrashHandlerScreen(
 
                     Button(
                         onClick = {
-                            val clipboardManager = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                            var clipboardManager = context.getSystemService(Context.CLIPBOARD_SERVICE)
                             if (clipboardManager != null) {
+                                clipboardManager = clipboardManager as ClipboardManager
                                 val clipData = ClipData.newPlainText(context.getString(R.string.ui_crash_handler_crash_log), fullCrashLog)
                                 clipboardManager.setPrimaryClip(clipData)
                                 Toast.makeText(context, R.string.ui_crash_handler_crash_log_copied, Toast.LENGTH_SHORT).show()

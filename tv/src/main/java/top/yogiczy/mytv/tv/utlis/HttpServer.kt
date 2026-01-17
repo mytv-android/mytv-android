@@ -42,24 +42,48 @@ import java.net.SocketException
 
 
 object HttpServer : Loggable("HttpServer") {
-    private var SERVER_PORT = 0
+    private var SERVER_PORT = 10591
+    private var server: AsyncHttpServer? = null
     private val uploadedApkFile by lazy {
         File(Globals.cacheDir, "uploaded_apk.apk").apply { deleteOnExit() }
     }
 
-    val serverUrl by lazy { "http://${getLocalIpAddress()}:${SERVER_PORT}" }
+    var serverUrl = "http://${getLocalIpAddress()}:${SERVER_PORT}"
+
+    fun stop() {
+        try {
+            server?.stop()
+            server = null
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
 
     fun start(context: Context) {
+        stop()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val server = AsyncHttpServer()
+                SERVER_PORT = 10591
+                server = AsyncHttpServer()
+                val server = server!!
 
                 server.addAction("OPTIONS", ".+") { _, response ->
                     wrapResponse(response)
                     response.send("ok")
                 }
 
-                SERVER_PORT = server.listen(AsyncServer.getDefault(), SERVER_PORT).getLocalPort()
+                try {
+                    SERVER_PORT = server.listen(AsyncServer.getDefault(), SERVER_PORT).getLocalPort()
+                    serverUrl = "http://${getLocalIpAddress()}:${SERVER_PORT}"
+                } catch (e: Exception) {
+                    if (SERVER_PORT != 0) {
+                        SERVER_PORT = 0
+                        SERVER_PORT = server.listen(AsyncServer.getDefault(), SERVER_PORT).getLocalPort()
+                        serverUrl = "http://${getLocalIpAddress()}:${SERVER_PORT}"
+                    } else {
+                        throw e
+                    }
+                }
 
                 server.get("/") { _, response ->
                     handleAssets(response, context, "text/html", "panel/index.html")
