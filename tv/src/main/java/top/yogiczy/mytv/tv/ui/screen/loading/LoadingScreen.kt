@@ -48,8 +48,10 @@ fun LoadingScreen(
     onShowDialog: () -> Unit = {},
     toDashboardScreen: () -> Unit = {},
 ) {
-    onShowDialog()
-    toDashboardScreen()
+    LaunchedEffect(Unit) {
+        onShowDialog()
+        toDashboardScreen()
+    }
 }
 
 @Composable

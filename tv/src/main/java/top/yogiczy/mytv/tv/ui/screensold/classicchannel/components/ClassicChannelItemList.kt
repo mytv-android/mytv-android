@@ -243,12 +243,12 @@ private fun ClassicChannelItem(
     val colorScheme = MaterialTheme.colorScheme
     val backgroundColor = remember(isFocused, isSelected, colorScheme) {
         if (isFocused) colorScheme.primary.copy(alpha = 0.6f)
-        else if (isSelected) colorScheme.primaryContainer.copy(alpha = 0.6f)
+        else if (isSelected) colorScheme.secondary.copy(alpha = 0.6f)
         else Color.Transparent
     }
     val indicatorColor = remember(isFocused, isSelected, colorScheme) {
         if (isFocused) colorScheme.primary.copy(alpha = 0.9f)
-        else if (isSelected) colorScheme.primaryContainer.copy(alpha = 0.9f)
+        else if (isSelected) colorScheme.secondary.copy(alpha = 0.9f)
         else colorScheme.surfaceContainerHighest.copy(alpha = 0.9f)
     }
     val widthFraction = if (showEpgProgrammeProgress) progress else 0f
@@ -307,7 +307,7 @@ private fun ClassicChannelItem(
                 modifier = Modifier
                     .focusRequester(focusRequester)
                     .onFocusChanged {
-                        if (isFocused) onChannelFocused()
+                        if (it.isFocused) onChannelFocused()
                     }
                     .handleKeyEvents(
                         onSelect = onChannelSelected,
@@ -318,7 +318,7 @@ private fun ClassicChannelItem(
                 selectedContainerColor = Color.Transparent,
                 contentColor = colorScheme.onSurface,
                 focusedContentColor = colorScheme.onPrimary,
-                selectedContentColor = colorScheme.onPrimaryContainer,
+                selectedContentColor = colorScheme.onSecondary,
                 selected = isSelectedProvider(),
                 headlineContent = {
                     Text(

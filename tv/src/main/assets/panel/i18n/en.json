@@ -50,6 +50,7 @@
     "FILE": "File",
     "CONTENT": "Static Content",
     "NAME": "Name",
+    "SELECT_FILE": "Select File",
     "LINK": "Link",
     "FILE_PATH": "File Path",
     "CONTENT_LABEL": "Content",

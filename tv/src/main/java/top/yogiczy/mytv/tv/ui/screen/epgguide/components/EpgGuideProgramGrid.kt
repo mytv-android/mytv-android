@@ -104,7 +104,7 @@ fun EpgGuideProgramGrid(
         ) {
             itemsIndexed(
                 items = channelList,
-                key = { _, channel -> "${channel.name}-programs" },
+                key = { index, channel -> channel.hash * 31 + index },
             ) { index, channel ->
                 val channelEpg = epgList.match(channel)
                 

@@ -161,7 +161,7 @@ fun EpgGuideCombinedGrid(
                 ) {
                     itemsIndexed(
                         items = channelList,
-                        key = { _, channel -> "${channel.name}-combined" },
+                        key = { index, channel -> channel.hash * 31 + index },
                     ) { index, channel ->
                         val channelEpg = epgList.match(channel)
                         

@@ -54,8 +54,8 @@ fun EpgDayItem(
         contentColor = MaterialTheme.colorScheme.onSurface,
         focusedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.8f),//primary.copy(alpha = 0.8f),
         focusedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,//onPrimary,
-        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.8f),
-        selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        selectedContainerColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.8f),
+        selectedContentColor = MaterialTheme.colorScheme.onSecondary,
         headlineContent = {
             val lines = day.split(" ")
 

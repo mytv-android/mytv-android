@@ -352,7 +352,7 @@ class VLCVideoPlayer(
                 return@launch
             }
             playData?.let{ playData ->
-                val uri = Uri.parse(playData.url)
+                val uri = Uri.parse(playData.url.replace("rtp://","rtp://@").replace("udp://","udp://@"))
                 val media = Media(libVLC, uri)
                 var headers: Map<String, String> = playData.headers ?: emptyMap()
                 
@@ -409,7 +409,11 @@ class VLCVideoPlayer(
         mediaPlayer?.let {
             if (!it.isReleased && !it.isPlaying() && it.getVLCVout().areViewsAttached()){
                 triggerPrepared()
-                it.play()
+                coroutineScope.launch(Dispatchers.IO) {
+                    if (!it.isReleased && !it.isPlaying()) {
+                        it.play()
+                    }
+                }
             }
         }
     }

@@ -8,6 +8,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
@@ -33,6 +37,10 @@ import top.yogiczy.mytv.tv.ui.utils.gridColumns
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.rememberCanRequestPackageInstallsPermission
 import java.io.File
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.KeyEventType
+import android.view.KeyEvent as NativeKeyEvent
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.res.stringResource
 
@@ -46,6 +54,7 @@ fun UpdateScreen(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val latestRelease = updateViewModel.latestRelease
+    val descriptionScrollState = rememberScrollState()
 
     val (hasPermission, requestPermission) = rememberCanRequestPackageInstallsPermission()
 
@@ -79,14 +88,47 @@ fun UpdateScreen(
                         stringResource(R.string.ui_update_latest_version, latestRelease.version),
                         style = MaterialTheme.typography.headlineMedium,
                     )
+                    Box(
+                        modifier = Modifier
+                            .heightIn(max = 240.dp)
+                            .verticalScroll(descriptionScrollState)
+                            .focusable()
+                            .onKeyEvent {
+                                if (it.type == KeyEventType.KeyDown) {
+                                    when (it.nativeKeyEvent.keyCode) {
+                                        NativeKeyEvent.KEYCODE_DPAD_UP -> {
+                                            if (descriptionScrollState.value > 0) {
+                                                coroutineScope.launch {
+                                                    descriptionScrollState.animateScrollTo(
+                                                        (descriptionScrollState.value - 100).coerceAtLeast(0)
+                                                    )
+                                                }
+                                                true
+                                            } else false
+                                        }
 
-                    LazyColumn {
-                        item {
-                            Text(
-                                latestRelease.description,
-                                style = MaterialTheme.typography.bodyLarge
-                            )
-                        }
+                                        NativeKeyEvent.KEYCODE_DPAD_DOWN -> {
+                                            if (descriptionScrollState.value < descriptionScrollState.maxValue) {
+                                                coroutineScope.launch {
+                                                    descriptionScrollState.animateScrollTo(
+                                                        (descriptionScrollState.value + 100).coerceAtMost(
+                                                            descriptionScrollState.maxValue
+                                                        )
+                                                    )
+                                                }
+                                                true
+                                            } else false
+                                        }
+
+                                        else -> false
+                                    }
+                                } else false
+                            },
+                    ) {
+                        Text(
+                            latestRelease.description,
+                            style = MaterialTheme.typography.bodyLarge
+                        )
                     }
                 }
                 Column(

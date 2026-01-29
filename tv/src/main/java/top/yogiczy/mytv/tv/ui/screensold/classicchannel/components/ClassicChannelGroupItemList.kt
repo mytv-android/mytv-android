@@ -196,8 +196,8 @@ private fun ClassicChannelGroupItem(
         contentColor = MaterialTheme.colorScheme.onSurface,
         focusedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
         focusedContentColor = MaterialTheme.colorScheme.onPrimary,
-        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.8f),
-        selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        selectedContainerColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.8f),
+        selectedContentColor = MaterialTheme.colorScheme.onSecondary,
         selected = isSelectedProvider(),
         headlineContent = {
             Text(

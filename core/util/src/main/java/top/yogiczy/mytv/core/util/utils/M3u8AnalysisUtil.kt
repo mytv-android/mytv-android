@@ -27,8 +27,12 @@ object M3u8AnalysisUtil {
         )
     }
 
-    private suspend fun getUrlBitmap(line: ChannelLine): Bitmap? = withContext(Dispatchers.IO) {
+    private suspend fun getUrlBitmap(line: ChannelLine, lookupdepth: Int = 0): Bitmap? = withContext(Dispatchers.IO) {
         var conn: HttpURLConnection? = null
+        if (lookupdepth > 4) return@withContext null
+        if (line.hybridType == ChannelLine.HybridType.WebView){
+            return@withContext null
+        }
         try {
             conn = (URL(line.url).openConnection() as HttpURLConnection).apply {
                 line.httpUserAgent?.let { setRequestProperty("User-Agent", it) }
@@ -47,7 +51,7 @@ object M3u8AnalysisUtil {
                 val location = conn.getHeaderField("Location")
                 val redirectedUrl = location?.let { URL(URL(line.url), it).toString() }
                 if (!redirectedUrl.isNullOrEmpty()) {
-                    return@withContext getUrlBitmap(line.copyUrl(redirectedUrl))
+                    return@withContext getUrlBitmap(line.copyUrl(redirectedUrl), lookupdepth + 1)
                 }
             }
 
@@ -75,14 +79,14 @@ object M3u8AnalysisUtil {
                         .map { if (it.startsWith("http")) it else URL(baseUrl, it).toString() }
 
                     for (m3u8Url in candidates) {
-                        val bmp = getUrlBitmap(line.copyUrl(m3u8Url))
+                        val bmp = getUrlBitmap(line.copyUrl(m3u8Url), lookupdepth + 1)
                         if (bmp != null) {
                             return@withContext bmp
                         }
                     }
                     null
                 }
-
+                
                 else -> {
                     withContext(NonCancellable) {
                         val retriever = MediaMetadataRetriever()

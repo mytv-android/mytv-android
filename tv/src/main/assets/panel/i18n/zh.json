@@ -50,6 +50,7 @@
     "FILE": "文件",
     "CONTENT": "静态内容",
     "NAME": "名称",
+    "SELECT_FILE": "选择文件",
     "LINK": "链接",
     "FILE_PATH": "文件路径",
     "CONTENT_LABEL": "内容",
