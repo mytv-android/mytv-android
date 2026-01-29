@@ -56,6 +56,7 @@ fun EpgProgrammeItemList(
     }
 
     LazyColumn(
+        modifier = modifier,
         state = listState,
         contentPadding = PaddingValues(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
