@@ -243,7 +243,8 @@ fun MainContent(
                         startAt + videoPlayerState.currentPosition
                     }else{
                         val programme = mainContentState.currentEpgProgramme
-                        (programme?.startAt ?: System.currentTimeMillis()) + videoPlayerState.currentPosition
+                        if(programme?.startAt != null) programme.startAt + videoPlayerState.currentPosition
+                        else System.currentTimeMillis()
                     }
                 },
             )
