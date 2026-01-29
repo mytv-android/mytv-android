@@ -38,7 +38,8 @@ fun EpgProgrammeItem(
     onPlayback: () -> Unit = {},
     onReserve: () -> Unit = {},
     onLive: () -> Unit = {},
-    focusOnLive: Boolean = true,
+    isSelected: Boolean = false,
+    initialFocus: Boolean = false,
 ) {
     val programme = epgProgrammeProvider()
     val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
@@ -47,7 +48,7 @@ fun EpgProgrammeItem(
 
     DenseListItem(
         modifier = modifier
-            .ifElse(programme.isLive() && focusOnLive, Modifier.focusOnLaunchedSaveable())
+            .ifElse(initialFocus && isSelected, Modifier.focusOnLaunchedSaveable())
             .onFocusChanged { isFocused = it.isFocused || it.hasFocus }
             .handleKeyEvents(
                 onSelect = {
@@ -62,7 +63,7 @@ fun EpgProgrammeItem(
                     }
                 }
             ),
-        selected = programme.isLive(),
+        selected = isSelected,
         headlineContent = {
             Text("${timeFormat.format(programme.startAt)}    ${programme.title}", maxLines = if (isFocused) Int.MAX_VALUE else 1)
         },

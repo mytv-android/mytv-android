@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -40,9 +41,14 @@ fun EpgProgrammeItemList(
     onUserAction: () -> Unit = {},
 ) {
     val epgProgrammeList = epgProgrammeListProvider()
-    val itemFocusRequesterList = List(epgProgrammeList.size) { FocusRequester() }
 
-    val listState = LazyListState(max(0, epgProgrammeList.indexOfFirst { it.isLive() } - 2))
+    val currentPlayback = currentPlaybackProvider()
+    val initialFocusIndex = remember(epgProgrammeList, currentPlayback) {
+        val playbackIndex = if (currentPlayback != null) epgProgrammeList.indexOf(currentPlayback) else -1
+        if (playbackIndex != -1) playbackIndex else max(0, epgProgrammeList.indexOfFirst { it.isLive() })
+    }
+
+    val listState = LazyListState(max(0, initialFocusIndex - 2))
     LaunchedEffect(listState) {
         snapshotFlow { listState.isScrollInProgress }
             .distinctUntilChanged()
@@ -50,11 +56,6 @@ fun EpgProgrammeItemList(
     }
 
     LazyColumn(
-        modifier = modifier
-            .ifElse(
-                settingsVM.uiFocusOptimize && itemFocusRequesterList.isNotEmpty(),
-                Modifier.saveFocusRestorer { itemFocusRequesterList[max(0, epgProgrammeList.indexOfFirst { it.isLive() })] },
-            ),
         state = listState,
         contentPadding = PaddingValues(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -64,15 +65,15 @@ fun EpgProgrammeItemList(
             key = { index, programme -> programme.hashCode() * 31 + index},
         ) { index, programme ->
             EpgProgrammeItem(
-                modifier = Modifier.focusRequester(itemFocusRequesterList[index]),
                 epgProgrammeProvider = { programme },
                 supportPlaybackProvider = supportPlaybackProvider,
-                isPlaybackProvider = { currentPlaybackProvider() == programme },
+                isPlaybackProvider = { currentPlayback == programme },
                 hasReservedProvider = { epgProgrammeReserveListProvider().firstOrNull { it.programme == programme.title } != null },
                 onPlayback = { onPlayback(programme) },
                 onReserve = { onReserve(programme) },
                 onLive = onLive,
-                focusOnLive = focusOnLive,
+                isSelected = index == initialFocusIndex,
+                initialFocus = focusOnLive && settingsVM.uiFocusOptimize,
             )
         }
     }
