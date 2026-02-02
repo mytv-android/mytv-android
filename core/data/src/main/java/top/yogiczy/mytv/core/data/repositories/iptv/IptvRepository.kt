@@ -108,13 +108,13 @@ class IptvRepository(private val source: IptvSource) :
         }
     }
 
-    suspend fun getEpgUrl(): String? {
+    suspend fun getEpgUrls(): List<String> {
         return runCatching {
             val sourceData = rawRepository.getRaw(Long.MAX_VALUE)
             val parser = if(source.sourceType == 3) IptvParser.instances.first { it is StalkerPortalJsonParser }
                 else IptvParser.instances.first { it.isSupport(source.url, sourceData) }
-            parser.getEpgUrl(sourceData)
-        }.getOrNull()
+            parser.getEpgUrls(sourceData)
+        }.getOrDefault(emptyList())
     }
 
     override suspend fun clearCache() {

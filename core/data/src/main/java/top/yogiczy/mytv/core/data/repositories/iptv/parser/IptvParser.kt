@@ -23,8 +23,8 @@ interface IptvParser {
      */
     suspend fun parse(data: String): List<ChannelItem>
 
-    suspend fun getEpgUrl(data: String): String? {
-        return null
+    suspend fun getEpgUrls(data: String): List<String> {
+        return emptyList()
     }
 
     companion object {

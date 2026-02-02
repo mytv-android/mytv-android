@@ -56,6 +56,7 @@ import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsUiTimeShowMo
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsUiVideoPlayerSubtitleSettingsScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsUpdateChannelScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerCoreScreen
+import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerConfigScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsWebViewCoreScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerDisplayModeScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerSeekToModeScreen
@@ -188,6 +189,9 @@ fun SettingsScreen(
 
                 composable(SettingsCategories.VIDEO_PLAYER.name) {
                     SettingsVideoPlayerScreen(
+                        toVideoPlayerConfigScreen = {
+                            navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_CONFIG.name)
+                        },
                         toVideoPlayerCoreScreen = {
                             navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_CORE.name)
                         },
@@ -501,11 +505,23 @@ fun SettingsScreen(
                     )
                 }
 
+                composable(SettingsSubCategories.VIDEO_PLAYER_CONFIG.name) {
+                    SettingsVideoPlayerConfigScreen(
+                        configProvider = { settingsViewModel.videoPlayerDecoderConfig },
+                        onConfigChanged = {
+                            settingsViewModel.videoPlayerDecoderConfig = it
+                            settingsViewModel.videoPlayerDecoderConfigDeviceList = Configs.VideoPlayerDecoderConfigList()
+                            navController.navigateUp()
+                        },
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
+
                 composable(SettingsSubCategories.VIDEO_PLAYER_CORE.name) {
                     SettingsVideoPlayerCoreScreen(
-                        coreProvider = { settingsViewModel.videoPlayerCore },
+                        coreProvider = { settingsViewModel.globalVideoPlayerCore },
                         onCoreChanged = {
-                            settingsViewModel.videoPlayerCore = it
+                            settingsViewModel.globalVideoPlayerCore = it
                             navController.navigateUp()
                         },
                         onBackPressed = { navController.navigateUp() },

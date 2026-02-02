@@ -54,6 +54,7 @@ fun QuickOpBtnList(
     onShowVideoPlayerController: () -> Unit = {},
     onShowVideoPlayerDisplayMode: () -> Unit = {},
     onShowVideoPlayerCore: () -> Unit = {},
+    onVideoPlayerForceSoftDecodeModified: () -> Unit = {},
     onShowVideoTracks: () -> Unit = {},
     onShowAudioTracks: () -> Unit = {},
     onShowSubtitleTracks: () -> Unit = {},
@@ -162,6 +163,7 @@ fun QuickOpBtnList(
                             true -> false
                             false -> true
                         }
+                        onVideoPlayerForceSoftDecodeModified()
                     },
                 )
             }

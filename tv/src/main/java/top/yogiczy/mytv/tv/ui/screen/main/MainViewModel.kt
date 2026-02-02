@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.retryWhen
@@ -193,6 +194,30 @@ class MainViewModel : ViewModel() {
             }
         }
 
+    private suspend fun refreshSingleEpg(epgSource: EpgSource, filteredChannels: Set<String>): EpgList =
+        flow {
+            emit(
+                EpgList(
+                    EpgRepository(epgSource).getEpgList().filter { epg ->
+                        epg.id in filteredChannels || epg.channelList.any { it in filteredChannels }
+                    }
+                )
+            )
+        }.retryWhen { e, attempt ->
+            if (attempt >= Configs.networkRetryCount) return@retryWhen false
+            if (e !is HttpException) return@retryWhen false
+            delay(Configs.networkRetryInterval)
+            true
+        }
+            .catch {
+                emit(EpgList())
+                Snackbar.show(
+                    context?.getString(R.string.ui_iptv_channel_epg_failed) ?: "",
+                    type = SnackbarType.ERROR
+                )
+            }
+            .first()
+
     private suspend fun refreshEpg() {
         if (!Configs.epgEnable) return
 
@@ -202,67 +227,49 @@ class MainViewModel : ViewModel() {
             return
         }
 
+        val state = _uiState.value
+        if (state !is MainUiState.Ready) return
 
-        if (_uiState.value is MainUiState.Ready) {
-            EpgList.clearCache()
-            val channelGroupList = (_uiState.value as MainUiState.Ready).channelGroupList
-            
-            flow {
-                val epgSource = Configs.epgSourceFollowIptv
-                    .takeIf { it }
-                    ?.let {
-                        val iptvRepository = IptvRepository(Configs.iptvSourceCurrent)
-                        iptvRepository.getEpgUrl()?.let { epgUrl ->
-                            EpgSource(
-                                name = Configs.iptvSourceCurrent.name,
-                                url = epgUrl,
-                            )
-                        }
-                    } ?: Configs.epgSourceCurrent
-                if(Configs.epgSourceLoadAll && !Configs.epgSourceFollowIptv){
-                    var epgList = EpgList()
-                    Configs.epgSourceList.forEach { epgSourceItem ->
-                        epgList = EpgList.merge(epgList, EpgRepository(epgSourceItem).getEpgList())
-                    }
-                    emit(epgList)
-                }else{
-                    emit(EpgRepository(epgSource).getEpgList())
+        EpgList.clearCache()
+        val channelGroupList = state.channelGroupList
+        val filteredChannels =
+            (channelGroupList.channelList + Configs.iptvChannelFavoriteList.map { it.channel })
+                .asSequence()
+                .flatMap { channel ->
+                    sequenceOf<String?>(channel.epgName, channel.name, channel.standardName).asSequence()
                 }
+                .filterNotNull()
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .toSet()
+        val epgSources = Configs.epgSourceFollowIptv
+            .takeIf { it }
+            ?.let {
+                val iptvRepository = IptvRepository(Configs.iptvSourceCurrent)
+                iptvRepository.getEpgUrls().map { epgUrl ->
+                    EpgSource(
+                        name = Configs.iptvSourceCurrent.name,
+                        url = epgUrl,
+                    )
+                }
+            } ?: Configs.epgSourceList
+
+        val epgList = if (Configs.epgSourceLoadAll) {
+            var mergedEpgList = EpgList()
+            epgSources.forEach { epgSourceItem ->
+                mergedEpgList = EpgList.merge(mergedEpgList, refreshSingleEpg(epgSourceItem, filteredChannels))
             }
-                .retryWhen { e, attempt ->
-                    if (attempt >= Configs.networkRetryCount) return@retryWhen false
-                    if (e !is HttpException) return@retryWhen false
-
-                    delay(Configs.networkRetryInterval)
-                    true
-                }
-                .catch {
-                    emit(EpgList())
-                    Snackbar.show(context?.getString(R.string.ui_iptv_channel_epg_failed) ?: "", type = SnackbarType.ERROR)
-                }
-                .map { epgList ->
-                    withContext(Dispatchers.Default) {
-                        val filteredChannels =
-                            (channelGroupList.channelList + Configs.iptvChannelFavoriteList.map { it.channel })
-                                .asSequence()
-                                .flatMap { channel ->
-                                    sequenceOf<String?>(channel.epgName, channel.name, channel.standardName).asSequence()
-                                }
-                                .filterNotNull()
-                                .map { it.trim() }
-                                .filter { it.isNotEmpty() }
-                                .toSet()
-                        EpgList(
-                            epgList.filter { epg ->
-                                epg.id in filteredChannels || epg.channelList.any { it in filteredChannels }
-                            }
-                        )
-                    }
-                }
-                .map { epgList ->
-                    _uiState.value = (_uiState.value as MainUiState.Ready).copy(epgList = epgList)
-                }
-                .collect()
+            mergedEpgList
+        } else {
+            val epgSource = Configs.epgSourceFollowIptv
+                .takeIf { it }
+                ?.let { epgSources.firstOrNull() }
+                ?: Configs.epgSourceCurrent
+            refreshSingleEpg(epgSource, filteredChannels)
+        }
+        val currentState = _uiState.value
+        if (currentState is MainUiState.Ready) {
+            _uiState.value = currentState.copy(epgList = epgList)
         }
     }
 

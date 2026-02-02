@@ -515,6 +515,7 @@ class MainContentState(
             currentChannelLine.playbackUrl = null
             log.i("检测到普通视频URL: ${line.url}")
             log.i("hybridType: ${line.hybridType}, 使用视频播放器播放")
+            applyVideoPlayConfig(settingsViewModel, line.url)
             videoPlayerState.prepare(line)
         }
     }
@@ -557,6 +558,40 @@ class MainContentState(
         val currentLineIdx = getLineIdx(channel.lineList, lineIdx)
         return channel.lineList[currentLineIdx].playbackType != null || 
         ChannelUtil.urlSupportPlayback(channel.lineList[currentLineIdx].url)
+    }
+
+    fun applyVideoPlayConfig(
+        settingsViewModel: SettingsViewModel,
+        url: String,
+    ) {
+        val regexList = settingsViewModel.videoPlayerDecoderConfigRegexList
+        val deviceList = settingsViewModel.videoPlayerDecoderConfigDeviceList
+        val decoderConfig = settingsViewModel.videoPlayerDecoderConfig
+        var matchedConfig: Configs.VideoPlayerDecoderConfig? = null
+        if (decoderConfig != 0){
+            matchedConfig = deviceList.list.firstOrNull { config ->
+                url.contains(config.pattern)
+            }
+        }
+        if(matchedConfig == null){
+            matchedConfig = regexList.list.firstOrNull { config ->
+                try {
+                    val regex = Regex(config.pattern)
+                    regex.containsMatchIn(url)
+                } catch (e: Exception) {
+                    log.e("播放器解码配置 正则表达式错误: ${config.pattern}", e)
+                    false
+                }
+            }
+        }
+        if(matchedConfig != null){
+            log.i("应用视频播放器解码配置: ${matchedConfig.pattern} -> 核心: ${matchedConfig.core}, 软解: ${matchedConfig.forceSoftDecode}")
+            settingsViewModel.videoPlayerCore = matchedConfig.core
+            settingsViewModel.videoPlayerForceSoftDecode = matchedConfig.forceSoftDecode
+        }else{
+            settingsViewModel.videoPlayerCore = settingsViewModel.globalVideoPlayerCore
+            settingsViewModel.videoPlayerForceSoftDecode = settingsViewModel.globalVideoPlayerForceSoftDecode
+        }
     }
 }
 

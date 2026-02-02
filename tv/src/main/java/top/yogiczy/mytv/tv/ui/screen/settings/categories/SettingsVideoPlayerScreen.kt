@@ -22,6 +22,7 @@ import androidx.compose.ui.res.stringResource
 fun SettingsVideoPlayerScreen(
     modifier: Modifier = Modifier,
     settingsViewModel: SettingsViewModel = settingsVM,
+    toVideoPlayerConfigScreen: () -> Unit = {},
     toVideoPlayerCoreScreen: () -> Unit = {},
     toVideoPlayerRenderModeScreen: () -> Unit = {},
     toVideoPlayerRtspTransportScreen: () -> Unit = {},
@@ -36,22 +37,36 @@ fun SettingsVideoPlayerScreen(
         header = { Text("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_player)}") },
         onBackPressed = onBackPressed,
     ) { firstItemFocusRequester ->
+        
         item {
             SettingsListItem(
                 modifier = Modifier.focusRequester(firstItemFocusRequester),
-                headlineContent = stringResource(R.string.ui_player_view_player_core),
-                trailingContent = settingsViewModel.videoPlayerCore.label,
+                headlineContent = stringResource(R.string.ui_player_view_render_mode),
+                trailingContent = settingsViewModel.videoPlayerRenderMode.label,
+                onSelect = toVideoPlayerRenderModeScreen,
+                link = true,
                 index = 1,
-                onSelect = toVideoPlayerCoreScreen,
+            )
+        }
+        
+        item {
+            SettingsListItem(
+                headlineContent = stringResource(R.string.ui_player_view_player_config),
+                trailingContent = when (settingsViewModel.videoPlayerDecoderConfig) {
+                    0 -> stringResource(R.string.ui_player_view_player_config_none)
+                    1 -> stringResource(R.string.ui_player_view_player_config_host)
+                    else -> stringResource(R.string.ui_player_view_player_config_url)
+                },
+                onSelect = toVideoPlayerConfigScreen,
                 link = true,
             )
         }
 
         item {
             SettingsListItem(
-                headlineContent = stringResource(R.string.ui_player_view_render_mode),
-                trailingContent = settingsViewModel.videoPlayerRenderMode.label,
-                onSelect = toVideoPlayerRenderModeScreen,
+                headlineContent = stringResource(R.string.ui_player_view_player_core),
+                trailingContent = settingsViewModel.globalVideoPlayerCore.label,
+                onSelect = toVideoPlayerCoreScreen,
                 link = true,
             )
         }
@@ -61,11 +76,11 @@ fun SettingsVideoPlayerScreen(
                 headlineContent = stringResource(R.string.ui_player_view_force_soft_decode),
                 supportingContent = stringResource(R.string.ui_player_view_force_soft_decode_desc),
                 trailingContent = {
-                    Switch(settingsViewModel.videoPlayerForceSoftDecode, null)
+                    Switch(settingsViewModel.globalVideoPlayerForceSoftDecode, null)
                 },
                 onSelect = {
-                    settingsViewModel.videoPlayerForceSoftDecode =
-                        !settingsViewModel.videoPlayerForceSoftDecode
+                    settingsViewModel.globalVideoPlayerForceSoftDecode =
+                        !settingsViewModel.globalVideoPlayerForceSoftDecode
                 },
             )
         }

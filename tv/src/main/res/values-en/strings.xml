@@ -394,7 +394,7 @@
     <string name="epg_loaded_on_Startup">Refresh on Startup</string>
     <string name="ui_epg_refresh_time_on_startup_threshold_desc">The app will refresh the EPG on every startup</string>
     <string name="ui_epg_source_load_all">Load All EPGs</string>
-    <string name="ui_epg_source_load_all_desc">When enabled, the app will load all custom EPGs regardless of subscription source settings. This may cause issues such as out of memory, long loading times, and load failures.</string>
+    <string name="ui_epg_source_load_all_desc">When enabled, the app will load all custom EPGs. This may cause issues such as out of memory, long loading times, and load failures.</string>
     <string name="ui_app_startup_page">Startup Page</string>
     <string name="ui_dashboard_module_dashboard">Dashboard</string>
     <string name="lang_code">en</string>

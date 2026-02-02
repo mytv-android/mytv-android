@@ -551,6 +551,14 @@ class SettingsViewModel : ViewModel() {
         set(value) {
             _videoPlayerCore = value
             Configs.videoPlayerCore = value
+        }
+    
+    private var _globalVideoPlayerCore by mutableStateOf(Configs.globalVideoPlayerCore)
+    var globalVideoPlayerCore: Configs.VideoPlayerCore
+        get() = _globalVideoPlayerCore
+        set(value) {
+            _globalVideoPlayerCore = value
+            Configs.globalVideoPlayerCore = value
             afterSetWhenCloudSyncAutoPull()
         }
 
@@ -659,6 +667,14 @@ class SettingsViewModel : ViewModel() {
         set(value) {
             _videoPlayerForceSoftDecode = value
             Configs.videoPlayerForceSoftDecode = value
+        }
+
+    private var _globalVideoPlayerForceSoftDecode by mutableStateOf(false)
+    var globalVideoPlayerForceSoftDecode: Boolean
+        get() = _globalVideoPlayerForceSoftDecode
+        set(value) {
+            _globalVideoPlayerForceSoftDecode = value
+            Configs.globalVideoPlayerForceSoftDecode = value
             afterSetWhenCloudSyncAutoPull()
         }
 
@@ -714,7 +730,33 @@ class SettingsViewModel : ViewModel() {
             Configs.videoPlayerVolumeNormalization = value
             afterSetWhenCloudSyncAutoPull()
         }
-
+    
+    private var _videoPlayerDecoderConfig by mutableIntStateOf(0)
+    var videoPlayerDecoderConfig: Int
+        get() = _videoPlayerDecoderConfig
+        set(value) {
+            _videoPlayerDecoderConfig = value
+            Configs.videoPlayerDecoderConfig = value
+            afterSetWhenCloudSyncAutoPull()
+        }
+    
+    private var _videoPlayerDecoderConfigRegexList by mutableStateOf(Configs.videoPlayerDecoderConfigRegexList)
+    var videoPlayerDecoderConfigRegexList: Configs.VideoPlayerDecoderConfigList
+        get() = _videoPlayerDecoderConfigRegexList
+        set(value) {
+            _videoPlayerDecoderConfigRegexList = value
+            Configs.videoPlayerDecoderConfigRegexList = value
+            afterSetWhenCloudSyncAutoPull()
+        }
+    
+    private var _videoPlayerDecoderConfigDeviceList by mutableStateOf(Configs.videoPlayerDecoderConfigDeviceList)
+    var videoPlayerDecoderConfigDeviceList: Configs.VideoPlayerDecoderConfigList
+        get() = _videoPlayerDecoderConfigDeviceList
+        set(value) {
+            _videoPlayerDecoderConfigDeviceList = value
+            Configs.videoPlayerDecoderConfigDeviceList = value
+        }
+    
     private var _networkRetryCount by mutableLongStateOf(Constants.NETWORK_RETRY_COUNT)
     var networkRetryCount: Long
         get() = _networkRetryCount
@@ -1037,6 +1079,7 @@ class SettingsViewModel : ViewModel() {
         _updateForceRemind = Configs.updateForceRemind
         _updateChannel = Configs.updateChannel
         _videoPlayerCore = Configs.videoPlayerCore
+        _globalVideoPlayerCore = Configs.globalVideoPlayerCore
         _webViewCore = Configs.webViewCore
         _replaceSystemWebView = Configs.replaceSystemWebView
         _videoPlayerRenderMode = Configs.videoPlayerRenderMode
@@ -1049,6 +1092,7 @@ class SettingsViewModel : ViewModel() {
         _videoPlayerDisplayMode = Configs.videoPlayerDisplayMode
         _videoPlayerSeekToMode = Configs.videoPlayerSeekToMode
         _videoPlayerForceSoftDecode = Configs.videoPlayerForceSoftDecode
+        _globalVideoPlayerForceSoftDecode = Configs.globalVideoPlayerForceSoftDecode
         _videoPlayerStopPreviousMediaItem = Configs.videoPlayerStopPreviousMediaItem
         _videoPlayerSkipMultipleFramesOnSameVSync = Configs.videoPlayerSkipMultipleFramesOnSameVSync
         _videoPlayerFitFrameRate = Configs.videoPlayerFitFrameRate
@@ -1072,6 +1116,8 @@ class SettingsViewModel : ViewModel() {
         _cloudSyncWebDavUsername = Configs.cloudSyncWebDavUsername
         _cloudSyncWebDavPassword = Configs.cloudSyncWebDavPassword
         _videoPlayerVolumeNormalization = Configs.videoPlayerVolumeNormalization
+        _videoPlayerDecoderConfig = Configs.videoPlayerDecoderConfig
+        _videoPlayerDecoderConfigRegexList = Configs.videoPlayerDecoderConfigRegexList
     }
 
     companion object {

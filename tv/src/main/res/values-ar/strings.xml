@@ -390,7 +390,7 @@
     <string name="epg_loaded_on_Startup">تحديث عند بدء التشغيل</string>
     <string name="ui_epg_refresh_time_on_startup_threshold_desc">سيقوم التطبيق بتحديث دليل البرامج عند كل بدء تشغيل</string>
     <string name="ui_epg_source_load_all">تحميل جميع أدلة البرامج</string>
-    <string name="ui_epg_source_load_all_desc">عند التمكين، سيقوم التطبيق بتحميل جميع أدلة البرامج المخصصة بغض النظر عن إعدادات مصدر الاشتراك، مما قد يؤدي إلى مشاكل مثل نفاد الذاكرة، وزيادة وقت التحميل، وفشل التحميل.</string>
+    <string name="ui_epg_source_load_all_desc">عند التمكين، سيقوم التطبيق بتحميل جميع أدلة البرامج المخصصة، مما قد يؤدي إلى نفاد الذاكرة، وزيادة وقت التحميل، وفشل التحميل.</string>
     <string name="ui_app_startup_page">صفحة البدء</string>
     <string name="ui_dashboard_module_dashboard">الرئيسية</string>
     <string name="lang_code">ar</string>

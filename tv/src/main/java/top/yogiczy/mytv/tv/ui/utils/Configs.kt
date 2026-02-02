@@ -1,5 +1,6 @@
 package top.yogiczy.mytv.tv.ui.utils
 
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import kotlinx.serialization.Serializable
@@ -235,6 +236,9 @@ object Configs {
         /** ==================== 播放器 ==================== */
         /** 播放器 内核 */
         VIDEO_PLAYER_CORE,
+
+        /** 全局播放器 内核 */
+        GLOBAL_VIDEO_PLAYER_CORE,
         
         /** WebView 内核 */
         WEBVIEW_CORE,
@@ -269,6 +273,9 @@ object Configs {
         /** 播放器 强制音频软解 */
         VIDEO_PLAYER_FORCE_SOFT_DECODE,
 
+        /** 全局播放器 强制音频软解 */
+        GLOBAL_VIDEO_PLAYER_FORCE_SOFT_DECODE,
+
         /** 播放器 停止上一媒体项 */
         VIDEO_PLAYER_STOP_PREVIOUS_MEDIA_ITEM,
 
@@ -289,6 +296,15 @@ object Configs {
         
         /** 播放器音量均衡 */
         VIDEO_PLAYER_VOLUME_NORMALIZATION,
+
+        /** 播放器 解码配置 */
+        VIDEO_PLAYER_DECODER_CONFIG,
+
+        /** 播放器 正则解码配置 */
+        VIDEO_PLAYER_DECODER_CONFIG_REGEX_LIST,
+
+        /** 播放器 设备解码配置 */
+        VIDEO_PLAYER_DECODER_CONFIG_DEVICE_LIST,
 
         /** ==================== 主题 ==================== */
         /** 当前应用主题 */
@@ -743,6 +759,12 @@ object Configs {
         )
         set(value) = SP.putInt(KEY.VIDEO_PLAYER_CORE.name, value.value)
 
+    var globalVideoPlayerCore: VideoPlayerCore
+        get() = VideoPlayerCore.fromValue(
+            SP.getInt(KEY.GLOBAL_VIDEO_PLAYER_CORE.name, VideoPlayerCore.MEDIA3.value)
+        )
+        set(value) = SP.putInt(KEY.GLOBAL_VIDEO_PLAYER_CORE.name, value.value)
+
     /** WebView 内核 */
     var webViewCore: WebViewCore
         get() = WebViewCore.fromValue(
@@ -808,6 +830,9 @@ object Configs {
         get() = SP.getBoolean(KEY.VIDEO_PLAYER_FORCE_SOFT_DECODE.name, false)
         set(value) = SP.putBoolean(KEY.VIDEO_PLAYER_FORCE_SOFT_DECODE.name, value)
 
+    var globalVideoPlayerForceSoftDecode: Boolean
+        get() = SP.getBoolean(KEY.GLOBAL_VIDEO_PLAYER_FORCE_SOFT_DECODE.name, false)
+        set(value) = SP.putBoolean(KEY.GLOBAL_VIDEO_PLAYER_FORCE_SOFT_DECODE.name, value)
     /** 播放器 停止上一媒体项 */
     var videoPlayerStopPreviousMediaItem: Boolean
         get() = SP.getBoolean(KEY.VIDEO_PLAYER_STOP_PREVIOUS_MEDIA_ITEM.name, false)
@@ -844,7 +869,37 @@ object Configs {
     var videoPlayerVolumeNormalization: Boolean
         get() = SP.getBoolean(KEY.VIDEO_PLAYER_VOLUME_NORMALIZATION.name, false)
         set(value) = SP.putBoolean(KEY.VIDEO_PLAYER_VOLUME_NORMALIZATION.name, value)
-
+    
+    /** 播放器 解码配置 */
+    var videoPlayerDecoderConfig: Int  // 0 不记忆 1 按Host记忆 2 按完整URL记忆
+        get() = SP.getInt(KEY.VIDEO_PLAYER_DECODER_CONFIG.name, 0)
+        set(value) = SP.putInt(KEY.VIDEO_PLAYER_DECODER_CONFIG.name, value)
+    
+    /** 播放器 正则解码配置列表 */
+    var videoPlayerDecoderConfigRegexList: VideoPlayerDecoderConfigList
+        get() = Globals.json.decodeFromString(
+            SP.getString(
+                KEY.VIDEO_PLAYER_DECODER_CONFIG_REGEX_LIST.name,
+                Globals.json.encodeToString(VideoPlayerDecoderConfigList())
+            )
+        )
+        set(value) = SP.putString(
+            KEY.VIDEO_PLAYER_DECODER_CONFIG_REGEX_LIST.name,
+            Globals.json.encodeToString(value)
+        )
+    
+    /** 播放器 设备解码配置列表 */
+    var videoPlayerDecoderConfigDeviceList: VideoPlayerDecoderConfigList
+        get() = Globals.json.decodeFromString(
+            SP.getString(
+                KEY.VIDEO_PLAYER_DECODER_CONFIG_DEVICE_LIST.name,
+                Globals.json.encodeToString(VideoPlayerDecoderConfigList())
+            )
+        )
+        set(value) = SP.putString(
+            KEY.VIDEO_PLAYER_DECODER_CONFIG_DEVICE_LIST.name,
+            Globals.json.encodeToString(value)
+        )
     /** ==================== 主题 ==================== */
     /** 当前应用主题 */
     var themeAppCurrent: AppThemeDef?
@@ -983,6 +1038,19 @@ object Configs {
             }
         }
     }
+    
+    @Serializable
+    @Immutable
+    data class VideoPlayerDecoderConfigList(
+        val list: List<VideoPlayerDecoderConfig> = emptyList()
+    )
+
+    @Serializable
+    data class VideoPlayerDecoderConfig(
+        val pattern: String,
+        val core: VideoPlayerCore,
+        val forceSoftDecode: Boolean
+    )
 
     enum class VideoPlayerCore(val value: Int, val label: String) {
         /** Media3 */
@@ -1109,7 +1177,7 @@ object Configs {
             keyDownEventLongSelect = keyDownEventLongSelect,
             updateForceRemind = updateForceRemind,
             updateChannel = updateChannel,
-            videoPlayerCore = videoPlayerCore,
+            globalVideoPlayerCore = globalVideoPlayerCore,
             webViewCore = webViewCore,
             replaceSystemWebView = replaceSystemWebView,
             videoPlayerRenderMode = videoPlayerRenderMode,
@@ -1120,13 +1188,15 @@ object Configs {
             webViewLoadTimeout = webViewLoadTimeout,
             videoPlayerBufferTime = videoPlayerBufferTime,
             videoPlayerDisplayMode = videoPlayerDisplayMode,
-            videoPlayerForceSoftDecode = videoPlayerForceSoftDecode,
+            globalVideoPlayerForceSoftDecode = globalVideoPlayerForceSoftDecode,
             videoPlayerStopPreviousMediaItem = videoPlayerStopPreviousMediaItem,
             videoPlayerSeekToMode = videoPlayerSeekToMode,
             videoPlayerSkipMultipleFramesOnSameVSync = videoPlayerSkipMultipleFramesOnSameVSync,
             videoPlayerFitFrameRate = videoPlayerFitFrameRate,
             videoPlayerApplyBetterDetection = videoPlayerApplyBetterDetection,
             videoPlayerExtractHeaderFromLink = videoPlayerExtractHeaderFromLink,
+            videoPlayerDecoderConfig = videoPlayerDecoderConfig,
+            videoPlayerDecoderConfigRegexList = videoPlayerDecoderConfigRegexList,
             videoPlayerVolumeNormalization = videoPlayerVolumeNormalization,
             themeAppCurrent = themeAppCurrent,
             themeMode = themeMode,
@@ -1217,7 +1287,7 @@ object Configs {
         configs.keyDownEventLongSelect?.let { keyDownEventLongSelect = it }
         configs.updateForceRemind?.let { updateForceRemind = it }
         configs.updateChannel?.let { updateChannel = it }
-        configs.videoPlayerCore?.let { videoPlayerCore = it }
+        configs.globalVideoPlayerCore?.let { globalVideoPlayerCore = it }
         configs.webViewCore?.let { webViewCore = it }
         configs.replaceSystemWebView?.let { replaceSystemWebView = it }
         configs.videoPlayerRenderMode?.let { videoPlayerRenderMode = it }
@@ -1228,13 +1298,15 @@ object Configs {
         configs.webViewLoadTimeout?.let { webViewLoadTimeout = it }
         configs.videoPlayerBufferTime?.let { videoPlayerBufferTime = it }
         configs.videoPlayerDisplayMode?.let { videoPlayerDisplayMode = it }
-        configs.videoPlayerForceSoftDecode?.let { videoPlayerForceSoftDecode = it }
+        configs.globalVideoPlayerForceSoftDecode?.let { globalVideoPlayerForceSoftDecode = it }
         configs.videoPlayerStopPreviousMediaItem?.let { videoPlayerStopPreviousMediaItem = it }
         configs.videoPlayerSeekToMode?.let { videoPlayerSeekToMode = it }
         configs.videoPlayerSkipMultipleFramesOnSameVSync?.let { videoPlayerSkipMultipleFramesOnSameVSync = it }
         configs.videoPlayerFitFrameRate?.let { videoPlayerFitFrameRate = it }
         configs.videoPlayerApplyBetterDetection?.let { videoPlayerApplyBetterDetection = it }
         configs.videoPlayerExtractHeaderFromLink?.let { videoPlayerExtractHeaderFromLink = it }
+        configs.videoPlayerDecoderConfig?.let { videoPlayerDecoderConfig = it }
+        configs.videoPlayerDecoderConfigRegexList?.let { videoPlayerDecoderConfigRegexList = it }
         configs.videoPlayerVolumeNormalization?.let { videoPlayerVolumeNormalization = it }
         configs.themeAppCurrent?.let { themeAppCurrent = it }
         configs.themeMode?.let { themeMode = it }
@@ -1323,7 +1395,8 @@ object Configs {
         val keyDownEventLongSelect: KeyDownAction? = null,
         val updateForceRemind: Boolean? = null,
         val updateChannel: String? = null,
-        val videoPlayerCore: VideoPlayerCore? = null,
+        val globalVideoPlayerCore: VideoPlayerCore? = null,
+        val globalVideoPlayerForceSoftDecode: Boolean? = null,
         val webViewCore: WebViewCore? = null,
         val replaceSystemWebView: Boolean? = null,
         val videoPlayerRenderMode: VideoPlayerRenderMode? = null,
@@ -1341,6 +1414,8 @@ object Configs {
         val videoPlayerFitFrameRate: Boolean? = null,
         val videoPlayerApplyBetterDetection: Boolean? = null,
         val videoPlayerExtractHeaderFromLink: Boolean? = null,
+        val videoPlayerDecoderConfig: Int? = null,
+        val videoPlayerDecoderConfigRegexList: VideoPlayerDecoderConfigList? = null,
         val videoPlayerVolumeNormalization : Boolean? = null,
         val themeAppCurrent: AppThemeDef? = null,
         val themeMode: Int? = null,
@@ -1366,13 +1441,13 @@ object Configs {
             cloudSyncAutoPull = null,
             cloudSyncProvider = null,
             uiFocusOptimize = null,
-            videoPlayerCore = null,
+            globalVideoPlayerCore = null,
             webViewCore = null,
             replaceSystemWebView = null,
             iptvChannelHistoryList = null,
             // themeColor = null,
             // iptvChannelFavoriteList = null,
-            videoPlayerForceSoftDecode = null,
+            globalVideoPlayerForceSoftDecode = null,
             // cloudSyncGithubGistId = null,
             // cloudSyncGithubGistToken = null,
             // cloudSyncGiteeGistId = null,

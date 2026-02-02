@@ -41,8 +41,7 @@
         android:hardwareAccelerated="true" 
         android:largeHeap="true"
         android:directBootAware="false"
-        tools:targetApi="n"
-        android:extractNativeLibs="true">
+        tools:targetApi="n">
         <property android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY" android:value="true" />
         <activity
             android:name=".MainActivity"

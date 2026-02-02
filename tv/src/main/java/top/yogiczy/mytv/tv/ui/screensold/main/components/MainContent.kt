@@ -10,6 +10,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import android.widget.Toast
 import android.content.Context
 import android.content.Intent
@@ -242,8 +244,11 @@ fun MainContent(
                         if(startAt < 0L) startAt = playback.startAt
                         startAt + videoPlayerState.currentPosition
                     }else{
-                        val programme = mainContentState.currentEpgProgramme
-                        if(programme?.startAt != null) programme.startAt + videoPlayerState.currentPosition
+                        // val programme = mainContentState.currentEpgProgramme
+                        // if(programme?.startAt != null) programme.startAt + videoPlayerState.currentPosition
+                        // else System.currentTimeMillis()
+                        var startAt = mainContentState.videoPlayerStartPosOnReloadMode
+                        if(startAt < 0L) startAt + videoPlayerState.currentPosition
                         else System.currentTimeMillis()
                     }
                 },
@@ -472,7 +477,9 @@ fun MainContent(
             VideoPlayerCoreScreen(
                 currentCoreProvider = { settingsViewModel.videoPlayerCore },
                 onCoreChanged = {
+                    val deviceList = settingsViewModel.videoPlayerDecoderConfigDeviceList
                     settingsViewModel.videoPlayerCore = it
+                    coroutineScope.launch { changeVideoPlayerConfig(settingsViewModel, mainContentState.currentChannelLine?.url) }
                     mainContentState.isVideoPlayerCoreScreenVisible = false
                 },
                 onClose = { mainContentState.isVideoPlayerCoreScreenVisible = false },
@@ -559,6 +566,9 @@ fun MainContent(
                 onShowVideoPlayerCore = {
                     mainContentState.isQuickOpScreenVisible = false
                     mainContentState.isVideoPlayerCoreScreenVisible = true
+                },
+                onVideoPlayerForceSoftDecodeModified ={
+                    coroutineScope.launch { changeVideoPlayerConfig(settingsViewModel, mainContentState.currentChannelLine?.url) }
                 },
                 onShowVideoTracks = {
                     mainContentState.isQuickOpScreenVisible = false
@@ -688,6 +698,39 @@ fun MainContent(
                     EpgProgrammeReserveList(settingsViewModel.epgChannelReserveList - reserve)
             },
         )
+    }
+}
+
+private suspend fun changeVideoPlayerConfig(settingsViewModel: SettingsViewModel, url: String?) = withContext(Dispatchers.IO) {
+    if (url.isNullOrBlank()) return@withContext
+
+    if (settingsViewModel.videoPlayerDecoderConfig == 0) {
+        settingsViewModel.globalVideoPlayerCore = settingsViewModel.videoPlayerCore
+        settingsViewModel.globalVideoPlayerForceSoftDecode = settingsViewModel.videoPlayerForceSoftDecode
+    } else {
+        val configList = settingsViewModel.videoPlayerDecoderConfigDeviceList.list.toMutableList()
+        val pattern = if (settingsViewModel.videoPlayerDecoderConfig == 1) {
+            try {
+                java.net.URI(url).host
+            } catch (e: Exception) {
+                null
+            }
+        } else {
+            url
+        }
+
+        if (!pattern.isNullOrBlank()) {
+            configList.removeAll { it.pattern == pattern }
+            configList.add(
+                Configs.VideoPlayerDecoderConfig(
+                    pattern = pattern,
+                    core = settingsViewModel.videoPlayerCore,
+                    forceSoftDecode = settingsViewModel.videoPlayerForceSoftDecode
+                )
+            )
+            settingsViewModel.videoPlayerDecoderConfigDeviceList =
+                Configs.VideoPlayerDecoderConfigList(configList)
+        }
     }
 }
 /**

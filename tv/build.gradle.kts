@@ -1,22 +1,47 @@
-import com.android.build.gradle.internal.dsl.BaseAppModuleExtension
+import com.android.build.api.dsl.ApplicationExtension
+import com.android.build.api.variant.FilterConfiguration
+import com.android.build.api.artifact.SingleArtifact
+import org.gradle.api.file.DuplicatesStrategy
+// import com.android.build.gradle.AppExtension
+// import com.android.build.gradle.internal.api.BaseVariantOutputImpl
 import java.io.FileInputStream
 import java.util.Properties
+import java.util.Locale
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.sentry.android.gradle)
 }
 
+val keystorePropertiesFile = rootProject.file("signing.properties")
+val keystoreProperties = Properties()
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+}
+
 
 android {
-    @Suppress("UNCHECKED_CAST")
-    apply(extra["appConfig"] as BaseAppModuleExtension.() -> Unit)
-
     namespace = "top.yogiczy.mytv.tv"
     compileSdk = libs.versions.compileSdk.get().toInt()
+
+    signingConfigs {
+        val localKeystore = rootProject.file("keystore.jks")
+        val userKeystore = project.file(
+            System.getenv("KEYSTORE") ?: keystoreProperties.getProperty("storeFile")
+            ?: "keystore.jks"
+        )
+
+        create("release") {
+            storeFile = if (userKeystore.exists()) userKeystore else localKeystore
+            storePassword = System.getenv("KEYSTORE_PASSWORD")
+                ?: keystoreProperties.getProperty("storePassword")
+            keyAlias = System.getenv("KEY_ALIAS") ?: keystoreProperties.getProperty("keyAlias")
+            keyPassword =
+                System.getenv("KEY_PASSWORD") ?: keystoreProperties.getProperty("keyPassword")
+        }
+    }
 
     androidResources {
         generateLocaleConfig = true
@@ -27,7 +52,7 @@ android {
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = "${System.getenv("VERSION_CODE")}".toInt()
-        versionName = "2.0.0.${System.getenv("VERSION_CODE")}"//.${System.getenv("COMMIT_HASH")}"
+        versionName = "2.1.0.${System.getenv("VERSION_CODE")}"//.${System.getenv("COMMIT_HASH")}"
         vectorDrawables {
             useSupportLibrary = true
         }
@@ -81,6 +106,10 @@ android {
     }
 
     packaging {
+        jniLibs {
+            useLegacyPackaging = true
+            keepDebugSymbols += "**/libtbs*.so"
+        }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
@@ -158,6 +187,7 @@ dependencies {
     implementation(libs.qrose)
 
     implementation(libs.coil.compose)
+    implementation(libs.coil.okhttp)
     implementation(libs.coil.svg)
 
     implementation(libs.okhttp)
@@ -204,4 +234,36 @@ fun getProperty(key: String): String? {
     }
 
     return null
+}
+
+androidComponents {
+    onVariants { variant ->
+        val outputTaskName = "copyAndRename${variant.name.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }}Apk"
+        tasks.register<Copy>(outputTaskName) {
+            duplicatesStrategy = DuplicatesStrategy.INCLUDE
+            val apkDir = variant.artifacts.get(SingleArtifact.APK)
+            from(apkDir)
+            into(layout.buildDirectory.dir("outputs/apk/release"))
+
+            // 获取 ApplicationExtension 以正确访问配置
+            val appExtension = project.extensions.getByType(ApplicationExtension::class.java)
+            val ver = appExtension.defaultConfig.versionName ?: ""
+            val minSdk = appExtension.defaultConfig.minSdk ?: 0
+            
+            val pName = project.name
+            val flavor = variant.flavorName ?: ""
+            val flavorSuffix = if (flavor.isNotEmpty()) "-$flavor" else ""
+
+            rename { filename ->
+                val abi = when {
+                    filename.contains("armeabi-v7a") -> "armeabi-v7a"
+                    filename.contains("arm64-v8a") -> "arm64-v8a"
+                    filename.contains("x86_64") -> "x86_64"
+                    filename.contains("x86") -> "x86"
+                    else -> "all"
+                }
+                "mytv-android-${pName}-${ver}-${abi}-sdk${minSdk}${flavorSuffix}.apk"
+            }
+        }
+    }
 }

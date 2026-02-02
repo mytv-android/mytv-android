@@ -5,13 +5,18 @@ import android.content.Intent
 import android.content.Context
 import android.os.Looper
 import android.util.Log
-import coil.ImageLoader
-import coil.ImageLoaderFactory
-import coil.decode.SvgDecoder
-import coil.disk.DiskCache
-import coil.memory.MemoryCache
-import coil.request.CachePolicy
-import coil.util.DebugLogger
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.PlatformContext
+import coil3.svg.SvgDecoder
+import coil3.disk.DiskCache
+import coil3.memory.MemoryCache
+import coil3.request.CachePolicy
+import coil3.request.crossfade
+import coil3.util.DebugLogger
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import okio.Path.Companion.toOkioPath
+import okhttp3.OkHttpClient
 import io.sentry.Hint
 import io.sentry.ProfileLifecycle
 import io.sentry.Sentry
@@ -28,7 +33,7 @@ import java.lang.reflect.InvocationHandler
 import java.lang.reflect.Method
 import java.lang.reflect.Proxy
 
-class MyTVApplication : Application(), ImageLoaderFactory, InvocationHandler {
+class MyTVApplication : Application(), SingletonImageLoader.Factory, InvocationHandler {
 
     private var originalPM: Any? = null
     private lateinit var realPackageName: String
@@ -133,23 +138,30 @@ class MyTVApplication : Application(), ImageLoaderFactory, InvocationHandler {
         return method.invoke(originalPM, *(args ?: emptyArray()))
     }
 
-    override fun newImageLoader(): ImageLoader {
+    override fun newImageLoader(context: PlatformContext): ImageLoader {
         return ImageLoader(this).newBuilder()
             .logger(DebugLogger())
             .components {
                 add(SvgDecoder.Factory())
+                add(
+                    OkHttpNetworkFetcherFactory(
+                        callFactory = {
+                            OkHttpClient()
+                        }
+                    )
+                )
             }
             .crossfade(true)
             .memoryCachePolicy(CachePolicy.ENABLED)
             .memoryCache {
-                MemoryCache.Builder(this)
-                    .maxSizePercent(0.25)
+                MemoryCache.Builder()
+                    .maxSizePercent(this, 0.25)
                     .build()
             }
             .diskCachePolicy(CachePolicy.ENABLED)
             .diskCache {
                 DiskCache.Builder()
-                    .directory(cacheDir.resolve("image_cache"))
+                    .directory(cacheDir.resolve("image_cache").toOkioPath())
                     .maxSizeBytes(1024 * 1024 * 100)
                     .build()
             }

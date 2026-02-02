@@ -394,7 +394,7 @@
     <string name="epg_loaded_on_Startup">启动时刷新</string>
     <string name="ui_epg_refresh_time_on_startup_threshold_desc">应用将在每次启动时刷新节目单</string>
     <string name="ui_epg_source_load_all">加载全部节目单</string>
-    <string name="ui_epg_source_load_all_desc">启用后，应用将在不跟随订阅源的设置下，加载所有的自定义节目单，这可能会导致内存溢出、加载事件变长和加载失败等问题。</string>
+    <string name="ui_epg_source_load_all_desc">启用后，应用将加载所有的自定义节目单，这可能会导致内存溢出、加载事件变长和加载失败等问题。</string>
     <string name="ui_app_startup_page">启动页面</string>
     <string name="ui_dashboard_module_dashboard">首页</string>
     <string name="lang_code">zh</string>
@@ -411,4 +411,11 @@
     <string name="ui_epg_today">今天</string>
     <string name="ui_support_encrypted_channel_groups">支持加密频道组</string>
     <string name="ui_support_encrypted_channel_groups_desc">当频道分组名为_数字结尾时，默认在搜索和全部频道中隐藏，在选台界面切换到此分类时，需要弹出框输入密码（即_之后的数字）</string>
+    <string name="ui_player_view_player_config">记忆播放器和解码配置</string>
+    <string name="ui_player_view_player_config_none">无</string>
+    <string name="ui_player_view_player_config_none_desc">不记忆播放器和解码配置（更改选项会清空现有记忆设置）</string>
+    <string name="ui_player_view_player_config_host">Host</string>
+    <string name="ui_player_view_player_config_host_desc">根据源的主机名区分记忆播放器和解码配置（更改选项会清空现有记忆设置）</string>
+    <string name="ui_player_view_player_config_url">URL</string>
+    <string name="ui_player_view_player_config_url_desc">根据源的链接区分记忆播放器和解码配置（更改选项会清空现有记忆设置）</string>
 </resources>
