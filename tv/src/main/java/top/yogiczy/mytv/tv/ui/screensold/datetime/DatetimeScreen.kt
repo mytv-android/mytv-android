@@ -45,7 +45,7 @@ fun DatetimeScreen(
     var timeText by remember { mutableStateOf("") }
     var visible by remember { mutableStateOf(false) }
     val hazeState = hazeStateProvider()
-    val hazeStyle = HazeMaterials.ultraThin(MaterialTheme.colorScheme.tertiary)
+    val hazeStyle = HazeMaterials.thin(MaterialTheme.colorScheme.tertiary)
     val view = LocalView.current
     LaunchedEffect(Unit) {
         while (true) {

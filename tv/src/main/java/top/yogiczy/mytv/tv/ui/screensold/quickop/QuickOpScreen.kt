@@ -132,7 +132,7 @@ private fun QuickOpScreenTop(
 ) {
     val childPadding = rememberChildPadding()
     val hazeState = hazeStateProvider()
-    val hazeStyle = HazeMaterials.ultraThin(MaterialTheme.colorScheme.tertiary)
+    val hazeStyle = HazeMaterials.thin(MaterialTheme.colorScheme.tertiary)
     Box(
         modifier = modifier
             .padding(top = childPadding.top, end = childPadding.end)
