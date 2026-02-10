@@ -248,7 +248,7 @@ fun MainContent(
                         // if(programme?.startAt != null) programme.startAt + videoPlayerState.currentPosition
                         // else System.currentTimeMillis()
                         var startAt = mainContentState.videoPlayerStartPosOnReloadMode
-                        if(startAt < 0L) startAt + videoPlayerState.currentPosition
+                        if(startAt > 0L) startAt + videoPlayerState.currentPosition
                         else System.currentTimeMillis()
                     }
                 },
@@ -408,7 +408,7 @@ fun MainContent(
                         val playback = mainContentState.currentPlaybackEpgProgramme
                         if (playback != null) {
                             if(playback.isVirtual)
-                                playback.startAt to System.currentTimeMillis()
+                                playback.startAt to -1
                             else
                                 playback.startAt to playback.endAt
                         } else {
@@ -416,7 +416,7 @@ fun MainContent(
                             val nowAbs = System.currentTimeMillis()
                             val programme = mainContentState.currentEpgProgramme
                             val start = programme?.startAt ?: (nowAbs - videoPlayerState.duration)
-                            val end = programme?.endAt ?: nowAbs
+                            val end = programme?.endAt ?: -1
                             start to end
                         }
                     } else {

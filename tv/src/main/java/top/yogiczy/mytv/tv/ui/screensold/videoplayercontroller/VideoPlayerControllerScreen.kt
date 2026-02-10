@@ -115,8 +115,8 @@ fun VideoPlayerControllerScreen(
         position = DrawerPosition.Bottom,
     ) {
         Column(
-            modifier = Modifier.padding(top = 5.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+            modifier = Modifier.padding(top = 3.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             VideoPlayerControllerPositionCtrl(

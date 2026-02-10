@@ -194,7 +194,7 @@ abstract class VideoPlayer(
                     )
                     headers = headers + mapOf("Authorization" to "Basic $auth")
                 }
-                uri = uri.substringBefore("@").replace("://$userInfo@", "://")
+                uri = uri.replace("://$userInfo@", "://")
             }
             if(Configs.videoPlayerExtractHeaderFromLink){
                 val regex = Regex("""([^=]+)=(?:"([^"]*)"|([^|]*))""")

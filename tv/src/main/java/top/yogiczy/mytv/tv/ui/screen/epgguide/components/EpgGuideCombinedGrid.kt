@@ -2,7 +2,6 @@ package top.yogiczy.mytv.tv.ui.screen.epgguide.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
@@ -346,8 +345,6 @@ private fun ChannelNameBlock(
     modifier: Modifier = Modifier,
     channel: Channel,
 ) {
-    val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val isFocused by interactionSource.collectIsFocusedAsState()
     val logo = if (settingsVM.iptvChannelLogoOverride || channel.logo.isNullOrBlank()) {
         settingsVM.iptvChannelLogoProvider
             .replace("{name}", channel.standardName)
@@ -358,10 +355,10 @@ private fun ChannelNameBlock(
         modifier = modifier,
         isFocusable = true,
         color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.8f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
         focusedColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = RoundedCornerShape(8.dp),
         focusedScale = 1.05f,
-        interactionSource = interactionSource,
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 8.dp),
@@ -382,7 +379,6 @@ private fun ChannelNameBlock(
                 style = MaterialTheme.typography.labelMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                color = if (isFocused) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -392,11 +388,12 @@ private fun ChannelNameBlock(
 private fun ProgramBlock(
     modifier: Modifier = Modifier,
     program: EpgProgramme?,
-) {    
+) {
     Surface(
         modifier = modifier,
         isFocusable = true,
         color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.6f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
         focusedColor = MaterialTheme.colorScheme.primaryContainer,
         shape = RoundedCornerShape(8.dp),
     ) {
@@ -409,8 +406,6 @@ private fun ProgramBlock(
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                color = if (program != null) MaterialTheme.colorScheme.onSurface 
-                       else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }

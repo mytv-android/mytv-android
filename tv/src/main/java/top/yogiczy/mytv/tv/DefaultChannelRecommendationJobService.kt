@@ -68,7 +68,7 @@ class DefaultChannelRecommendationJobService : JobService() {
                 }
                 scheduleProgramJob(c, defaultChannelId)
             } catch (e: Exception){
-                Logger.create("DefaultChannelRecommendationJobService").e("startJob failed ${e}, ${e.stackTraceToString()}")
+                Logger.create("DefaultChannelRecommendationJobService").d("startJob failed ${e}, ${e.stackTraceToString()}")
             }
         }
 

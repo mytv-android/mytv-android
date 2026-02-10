@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
@@ -33,6 +35,7 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -43,11 +46,18 @@ fun VideoPlayerControllerPositionCtrl(
     seekToPositionProvider: () -> Long? = { null },
     seekTo: (Long) -> Unit = {},
 ) {
-
+    val duration = durationProvider()
+    var realDuration by remember { mutableStateOf(duration) }
+    LaunchedEffect(duration.second) {
+        while (duration.second == -1L) {
+            delay(500)
+            realDuration = durationProvider().copy(second = System.currentTimeMillis())
+        }
+    }
     VideoPlayerControllerPositionProgress(
         modifier = Modifier.padding(start = 10.dp),
         currentPositionProvider = currentPositionProvider,
-        durationProvider = durationProvider,
+        durationProvider = { realDuration },
         seekToPositionProvider = seekToPositionProvider,
         onProcessUpdate = { progress -> seekTo(progress) },
     )

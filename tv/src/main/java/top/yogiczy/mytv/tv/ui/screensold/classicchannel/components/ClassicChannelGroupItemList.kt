@@ -34,6 +34,13 @@ import androidx.compose.ui.unit.dp
 import top.yogiczy.mytv.tv.ui.material.DenseListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.ui.res.stringResource
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
+import top.yogiczy.mytv.tv.R
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroup
@@ -160,6 +167,7 @@ fun ClassicChannelGroupItemList(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ClassicChannelGroupItem(
     modifier: Modifier = Modifier,
@@ -200,18 +208,24 @@ private fun ClassicChannelGroupItem(
         selectedContentColor = MaterialTheme.colorScheme.onSecondary,
         selected = isSelectedProvider(),
         headlineContent = {
-            Text(
-                text = if (Configs.iptvChannelGroupEncrypted && channelGroup.name.matches(Regex(".*_\\d+$"))) {
-                    channelGroup.name.substringBeforeLast("_")
-                } else {
-                    channelGroup.name
-                },
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .ifElse(isFocused, Modifier.basicMarquee()),
-            )
+            if (channelGroup.name == stringResource(R.string.ui_channel_empty)) {
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth()) {
+                    LoadingIndicator()
+                }
+            } else {
+                Text(
+                    text = if (Configs.iptvChannelGroupEncrypted && channelGroup.name.matches(Regex(".*_\\d+$"))) {
+                        channelGroup.name.substringBeforeLast("_")
+                    } else {
+                        channelGroup.name
+                    },
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .ifElse(isFocused, Modifier.basicMarquee()),
+                )
+            }
         },
     )
 }

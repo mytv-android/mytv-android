@@ -51,7 +51,7 @@ data class Epg(
                 )
                 else EpgProgrammeRecent()
             }
-            log.v("recentProgramme: ${channelList.firstOrNull()}", null, t.duration)
+            log.v("recentProgramme: ${channelList.firstOrNull()}, length: ${programmeList.size}", null, t.duration)
 
             return t.value
         }

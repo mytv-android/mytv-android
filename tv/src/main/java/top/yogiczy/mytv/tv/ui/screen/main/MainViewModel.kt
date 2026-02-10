@@ -198,7 +198,7 @@ class MainViewModel : ViewModel() {
         flow {
             emit(
                 EpgList(
-                    EpgRepository(epgSource).getEpgList().filter { epg ->
+                    EpgRepository(epgSource).getEpgList(Configs.epgRefreshTimeThreshold < 0).filter { epg ->
                         epg.id in filteredChannels || epg.channelList.any { it in filteredChannels }
                     }
                 )

@@ -25,7 +25,8 @@ class EpgRepository(private val source: EpgSource) :
     private val log = Logger.create("EpgRepository")
     private val epgXmlRepository = EpgXmlRepository(source)
 
-    private fun isExpired(lastModified: Long): Boolean {
+    private fun isExpired(lastModified: Long, noCache: Boolean): Boolean {
+        if (noCache) return true
         val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
         return dateFormat.format(System.currentTimeMillis()) != dateFormat.format(lastModified)
     }
@@ -41,9 +42,9 @@ class EpgRepository(private val source: EpgSource) :
     /**
      * 获取节目单列表
      */
-    suspend fun getEpgList(): EpgList = withContext(Dispatchers.Default) {
+    suspend fun getEpgList(noCache: Boolean): EpgList = withContext(Dispatchers.Default) {
         try {
-            val xmlJson = getOrRefresh({ lastModified, _ -> isExpired(lastModified) }) { refresh() }
+            val xmlJson = getOrRefresh({ lastModified, _ -> isExpired(lastModified, noCache) }) { refresh() }
 
             return@withContext Globals.json.decodeFromString<EpgList>(xmlJson).also { epgList ->
                 log.i("加载节目单（${source.name}）：${epgList.size}个频道，${epgList.sumOf { it.programmeList.size }}个节目")

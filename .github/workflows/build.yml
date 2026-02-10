@@ -80,6 +80,7 @@ jobs:
         ./gradlew :tv:assembleRelease --stacktrace --info
         ./gradlew tv:copyAndRenameOriginalReleaseApk
         ./gradlew tv:copyAndRenameDisguisedReleaseApk
+        ./gradlew tv:copyAndRenameX5offlineReleaseApk
     
     - name: Build with Gradle (Dev)
       if: github.ref == 'refs/heads/dev'
@@ -91,6 +92,7 @@ jobs:
         ./gradlew :tv:assembleDebug --warning-mode=all
         ./gradlew tv:copyAndRenameOriginalDebugApk
         ./gradlew tv:copyAndRenameDisguisedDebugApk
+        ./gradlew tv:copyAndRenameX5offlineDebugApk
 
     - name: Move Metadata (Dev)
       if: github.event_name == 'push' && github.ref == 'refs/heads/dev'

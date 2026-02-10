@@ -44,7 +44,7 @@ class VLCVideoPlayer(
     
     private val logger = Logger.create("VLCVideoPlayer")
     
-    private val isVLC4 = true
+    private val isVLC4 = false
     private var currentSurfaceView: SurfaceView? = null
     private var currentTextureView: TextureView? = null
     private var subtitleSurfaceView: SurfaceView? = null
@@ -55,6 +55,7 @@ class VLCVideoPlayer(
     var isMediaParsed = false
     var subtitleTrack: Int? = null
     var audioTrack: Int? = null
+    var videoTrackDisabledID: Int? = null
     var audioTrackDisabledID: Int? = null
     var subtitleTrackDisabledID: Int? = null
 
@@ -81,7 +82,7 @@ class VLCVideoPlayer(
             add("--audio-resampler")
             add("soxr")
 
-            if (isVLC4) add("--sub-text-scale=" + (1600 / textSize!!.toFloat()).toString()) else add("--freetype-rel-fontsize=" + textSize!!)
+            if (isVLC4) add("--sub-text-scale=" + textSize!!) else add("--freetype-rel-fontsize=" + (1600 / textSize!!.toFloat()).toString())
             // if (freetypeBold) add("--freetype-bold")
             add("--freetype-color=${style.foregroundColor}")
             // add("--freetype-opacity=$freetypeColorOpacity")
@@ -101,10 +102,6 @@ class VLCVideoPlayer(
             add("--freetype-outline-color={style.edgeColor}")
             //     add("--freetype-outline-opacity=$freetypeOutlineOpacity")
             // } else add("--freetype-outline-opacity=0")
-            // if(android.os.Build.VERSION.SDK_INT == android.os.Build.VERSION_CODES.TIRAMISU){ // android 13
-            //     add("--vout=gles2,none")
-            // }
-            // else 
             if (Configs.videoPlayerForceSoftDecode) {
                 add("--vout=gles2,none")
             } else {
@@ -129,6 +126,7 @@ class VLCVideoPlayer(
         isMediaParsed = false
         subtitleTrack = null
         audioTrack = null
+        videoTrackDisabledID = null
         audioTrackDisabledID = null
         subtitleTrackDisabledID = null
         libVLC = LibVLC(context, options)
@@ -184,142 +182,143 @@ class VLCVideoPlayer(
 
         if (isVLC4) {
             // VLC 4.0 相关处理
-            mediaPlayer?.let { mp ->
-                mp.getMedia()?.let { media ->
-                        // 处理视频轨道
-                    media.getTracks(IMedia.Track.Type.Video)?.let { tracks ->
-                        for (track in tracks) {
-                            val isSelected = track.id == mp.getSelectedTrack(IMedia.Track.Type.Video)?.id
-                            val videoTrackData = track as IMedia.VideoTrack
-                            trackIDStringList.add(track.id.toString())
-                            val videoTrack = Metadata.Video(
-                                index = trackIndex,
-                                isSelected = isSelected,
-                                width = videoTrackData.width,
-                                height = videoTrackData.height,
-                                frameRate = videoTrackData.frameRateNum.toFloat() / videoTrackData.frameRateDen.toFloat(),
-                                bitrate = videoTrackData.bitrate / 1000,
-                                mimeType = videoTrackData.codec.toString(),
-                                decoder = videoTrackData.originalCodec.toString(),
-                                language = videoTrackData.language,
-                            )
-                            trackIndex = trackIndex + 1
-                            videoTracks.add(videoTrack)
-                            if (isSelected) {
-                                currentVideo = videoTrack
-                                if(videoTrack.width != null && videoTrack.height != null && videoTrack.width > 0 && videoTrack.height > 0)
-                                    triggerResolution(videoTrack.width, videoTrack.height)
-                                triggerSurfaceFrameRate(videoTrack.frameRate ?: -1f)
-                            }
-                        }
-                    }
-                    // 处理音频轨道
-                    media.getTracks(IMedia.Track.Type.Audio)?.let { tracks ->
-                        for (track in tracks) {
-                            val isSelected = track.id == mp.getSelectedTrack(IMedia.Track.Type.Audio)?.id
-                            val audioTrackData = track as IMedia.AudioTrack
-                            trackIDStringList.add(track.id.toString())
-                            val audioTrack = Metadata.Audio(
-                                index = trackIndex,
-                                isSelected = isSelected,
-                                channels = audioTrackData.channels,
-                                sampleRate = audioTrackData.rate,
-                                bitrate = audioTrackData.bitrate / 1000,
-                                language = audioTrackData.language,
-                                mimeType = audioTrackData.codec.toString(),
-                                decoder = audioTrackData.originalCodec.toString(),
-                            )
-                            trackIndex = trackIndex + 1
-                            audioTracks.add(audioTrack)
-                            if (isSelected) {
-                                currentAudio = audioTrack
-                            }
-                        }
-                    }
-                    // 处理字幕轨道
-                    media.getTracks(IMedia.Track.Type.Text)?.let { tracks ->
-                        for (track in tracks) {
-                            val isSelected = track.id == mp.getSelectedTrack(IMedia.Track.Type.Text)?.id
-                            val textTrackData = track as IMedia.SubtitleTrack
-                            trackIDStringList.add(track.id.toString())
-                            val subtitleTrack = Metadata.Subtitle(
-                                index = trackIndex,
-                                isSelected = isSelected,
-                                language = textTrackData.language,
-                                mimeType = textTrackData.codec.toString()
-                            )
-                            trackIndex = trackIndex + 1
-                            subtitleTracks.add(subtitleTrack)
-                            if (isSelected) {
-                                currentSubtitle = subtitleTrack
-                            }
-                        }
-                    }
-                }
-            }
-        }else{
-            // VLC 3.x 相关处理
             // mediaPlayer?.let { mp ->
-            //     mp.getVideoTracks()?.forEach { track ->
-            //         val isSelected = track.id == mp.getVideoTrack()
-            //         if(track.name.contains("Disable")) {
-            //         }else{
-            //             val videoTrack = Metadata.Video(
-            //                 index = track.id,
-            //                 isSelected = isSelected,
-            //                 language = track.name,
-            //             )
-            //             videoTracks.add(videoTrack)
+            //     mp.getMedia()?.let { media ->
+            //             // 处理视频轨道
+            //         media.getTracks(IMedia.Track.Type.Video)?.let { tracks ->
+            //             for (track in tracks) {
+            //                 val isSelected = track.id == mp.getSelectedTrack(IMedia.Track.Type.Video)?.id
+            //                 val videoTrackData = track as IMedia.VideoTrack
+            //                 trackIDStringList.add(track.id.toString())
+            //                 val videoTrack = Metadata.Video(
+            //                     index = trackIndex,
+            //                     isSelected = isSelected,
+            //                     width = videoTrackData.width,
+            //                     height = videoTrackData.height,
+            //                     frameRate = videoTrackData.frameRateNum.toFloat() / videoTrackData.frameRateDen.toFloat(),
+            //                     bitrate = videoTrackData.bitrate / 1000,
+            //                     mimeType = videoTrackData.codec.toString(),
+            //                     decoder = videoTrackData.originalCodec.toString(),
+            //                     language = listOfNotNull(videoTrackData.name, videoTrackData.language).filter { it.isNotEmpty() }.joinToString("."),
+            //                 )
+            //                 trackIndex = trackIndex + 1
+            //                 videoTracks.add(videoTrack)
+            //                 if (isSelected) {
+            //                     currentVideo = videoTrack
+            //                     if(videoTrack.width != null && videoTrack.height != null && videoTrack.width > 0 && videoTrack.height > 0)
+            //                         triggerResolution(videoTrack.width, videoTrack.height)
+            //                     triggerSurfaceFrameRate(videoTrack.frameRate ?: -1f)
+            //                 }
+            //             }
             //         }
-            //     }
-            //     mp.getCurrentVideoTrack()?.let { track ->
-            //         val currentTrack = Metadata.Video(
-            //             index = track.id,
-            //             isSelected = true,
-            //             width = track.width,
-            //             height = track.height,
-            //             frameRate = track.frameRateNum.toFloat() / track.frameRateDen.toFloat(),
-            //             bitrate = track.bitrate / 1000,
-            //             mimeType = track.codec.toString(),
-            //             decoder = track.originalCodec.toString(),
-            //             language = track.language,
-            //         )
-            //         currentVideo = currentTrack
-            //         if(currentTrack.width != null && currentTrack.height != null && currentTrack.width > 0 && currentTrack.height > 0)
-            //             triggerResolution(currentTrack.width, currentTrack.height)
-            //         triggerSurfaceFrameRate(currentTrack.frameRate ?: -1f)
-            //     }
-            //     mp.getAudioTracks()?.forEach { track ->
-            //         val isSelected = track.id == mp.getAudioTrack()
-            //         if(track.name.contains("Disable")) {
-            //             audioTrackDisabledID = track.id
-            //         }else{
-            //             val audioTrack = Metadata.Audio(
-            //                 index = track.id,
-            //                 isSelected = isSelected,
-            //                 language = track.name,
-            //             )
-            //             if(isSelected)
-            //                 currentAudio = audioTrack
-            //             audioTracks.add(audioTrack)
+            //         // 处理音频轨道
+            //         media.getTracks(IMedia.Track.Type.Audio)?.let { tracks ->
+            //             for (track in tracks) {
+            //                 val isSelected = track.id == mp.getSelectedTrack(IMedia.Track.Type.Audio)?.id
+            //                 val audioTrackData = track as IMedia.AudioTrack
+            //                 trackIDStringList.add(track.id.toString())
+            //                 val audioTrack = Metadata.Audio(
+            //                     index = trackIndex,
+            //                     isSelected = isSelected,
+            //                     channels = audioTrackData.channels,
+            //                     sampleRate = audioTrackData.rate,
+            //                     bitrate = audioTrackData.bitrate / 1000,
+            //                     language = listOfNotNull(audioTrackData.name, audioTrackData.language).filter { it.isNotEmpty() }.joinToString("."),
+            //                     mimeType = audioTrackData.codec.toString(),
+            //                     decoder = audioTrackData.originalCodec.toString(),
+            //                 )
+            //                 trackIndex = trackIndex + 1
+            //                 audioTracks.add(audioTrack)
+            //                 if (isSelected) {
+            //                     currentAudio = audioTrack
+            //                 }
+            //             }
             //         }
-            //     }
-            //     mp.getSpuTracks()?.forEach { track ->
-            //         val isSelected = track.id == mp.getSpuTrack()
-            //         if(track.name.contains("Disable")) {
-            //             subtitleTrackDisabledID = track.id
-            //         }else{
-            //             val subtitleTrack = Metadata.Subtitle(
-            //                 index = track.id,
-            //                 isSelected = isSelected,
-            //                 language = track.name,
-            //             )
-            //             if(isSelected)
-            //                 currentSubtitle = subtitleTrack
-            //             subtitleTracks.add(subtitleTrack)
+            //         // 处理字幕轨道
+            //         media.getTracks(IMedia.Track.Type.Text)?.let { tracks ->
+            //             for (track in tracks) {
+            //                 val isSelected = track.id == mp.getSelectedTrack(IMedia.Track.Type.Text)?.id
+            //                 val textTrackData = track as IMedia.SubtitleTrack
+            //                 trackIDStringList.add(track.id.toString())
+            //                 val subtitleTrack = Metadata.Subtitle(
+            //                     index = trackIndex,
+            //                     isSelected = isSelected,
+            //                     language = listOfNotNull(textTrackData.name, textTrackData.language).filter { it.isNotEmpty() }.joinToString("."),
+            //                     mimeType = textTrackData.codec.toString()
+            //                 )
+            //                 trackIndex = trackIndex + 1
+            //                 subtitleTracks.add(subtitleTrack)
+            //                 if (isSelected) {
+            //                     currentSubtitle = subtitleTrack
+            //                 }
+            //             }
             //         }
             //     }
             // }
+        }else{
+            // VLC 3.x 相关处理
+            mediaPlayer?.let { mp ->
+                mp.videoTracks?.forEach { track ->
+                    val isSelected = track.id == mp.getVideoTrack()
+                    if(track.name.contains("Disable")) {
+                        videoTrackDisabledID = track.id
+                    }else{
+                        val videoTrack = Metadata.Video(
+                            index = track.id,
+                            isSelected = isSelected,
+                            language = track.name,
+                        )
+                        videoTracks.add(videoTrack)
+                    }
+                }
+                mp.currentVideoTrack?.let { track ->
+                    val currentTrack = Metadata.Video(
+                        index = track.id,
+                        isSelected = true,
+                        width = track.width,
+                        height = track.height,
+                        frameRate = track.frameRateNum.toFloat() / track.frameRateDen.toFloat(),
+                        bitrate = track.bitrate / 1000,
+                        mimeType = track.codec.toString(),
+                        decoder = track.originalCodec.toString(),
+                        language = track.language,
+                    )
+                    currentVideo = currentTrack
+                    if(currentTrack.width != null && currentTrack.height != null && currentTrack.width > 0 && currentTrack.height > 0)
+                        triggerResolution(currentTrack.width, currentTrack.height)
+                    triggerSurfaceFrameRate(currentTrack.frameRate ?: -1f)
+                }
+                mp.audioTracks?.forEach { track ->
+                    val isSelected = track.id == mp.audioTrack
+                    if(track.name.contains("Disable")) {
+                        audioTrackDisabledID = track.id
+                    }else{
+                        val audioTrack = Metadata.Audio(
+                            index = track.id,
+                            isSelected = isSelected,
+                            language = track.name,
+                        )
+                        if(isSelected)
+                            currentAudio = audioTrack
+                        audioTracks.add(audioTrack)
+                    }
+                }
+                mp.spuTracks?.forEach { track ->
+                    val isSelected = track.id == mp.spuTrack
+                    if(track.name.contains("Disable")) {
+                        subtitleTrackDisabledID = track.id
+                    }else{
+                        val subtitleTrack = Metadata.Subtitle(
+                            index = track.id,
+                            isSelected = isSelected,
+                            language = track.name,
+                        )
+                        if(isSelected)
+                            currentSubtitle = subtitleTrack
+                        subtitleTracks.add(subtitleTrack)
+                    }
+                }
+            }
         }
         metadata = metadata.copy(
             video = currentVideo,
@@ -365,13 +364,13 @@ class VLCVideoPlayer(
                 if (userAgent.isNotEmpty()) {
                     media.addOption(":http-user-agent=$userAgent")
                 }
-                if(subtitleTrack != null){
-                    media.addOption(":sub-track-id=${subtitleTrack}")
-                }
                 if(!isVLC4){
                     logger.i("当前字幕轨道：${subtitleTrack}, 音频轨道：${audioTrack}")
-                    if(audioTrack != null){
-                        media.addOption(":audio-track-id=${audioTrack}")
+                    subtitleTrack?.let{
+                        media.addOption(":sub-track-id=${it}")
+                    }
+                    audioTrack?.let{
+                        media.addOption(":audio-track-id=${it}")
                     }
                 }
                 if (referer != null && referer.isNotEmpty()) {
@@ -481,10 +480,12 @@ class VLCVideoPlayer(
     override fun selectVideoTrack(track: Metadata.Video?) {
         mediaPlayer?.let {
             if (isVLC4) {
-                it.unselectTrackType(IMedia.Track.Type.Video)
-                if (track?.index != null && track.index >= 0 && track.index < trackIDStringList.size) {
-                    it.selectTrack(trackIDStringList[track.index])
-                }
+                // it.unselectTrackType(IMedia.Track.Type.Video)
+                // if (track?.index != null && track.index >= 0 && track.index < trackIDStringList.size) {
+                //     it.selectTrack(trackIDStringList[track.index])
+                // }
+            }else{
+                it.setVideoTrack(track?.index ?: videoTrackDisabledID ?: -1)
             }
         }
     }
@@ -492,11 +493,12 @@ class VLCVideoPlayer(
     override fun selectAudioTrack(track: Metadata.Audio?) {
         mediaPlayer?.let {
             if (isVLC4) {
-                it.unselectTrackType(IMedia.Track.Type.Audio)
-                if (track?.index != null && track.index >= 0 && track.index < trackIDStringList.size) {
-                    it.selectTrack(trackIDStringList[track.index])
-                }
+                // it.unselectTrackType(IMedia.Track.Type.Audio)
+                // if (track?.index != null && track.index >= 0 && track.index < trackIDStringList.size) {
+                //     it.selectTrack(trackIDStringList[track.index])
+                // }
             }else{
+                it.setAudioTrack(track?.index ?: audioTrackDisabledID ?: -1)
                 // if (track?.index != null)
                 //     audioTrack = track.index
                 // else
@@ -511,11 +513,12 @@ class VLCVideoPlayer(
     override fun selectSubtitleTrack(track: Metadata.Subtitle?) {
         mediaPlayer?.let {
             if (isVLC4) {
-                it.unselectTrackType(IMedia.Track.Type.Text)
-                if (track?.index != null && track.index >= 0 && track.index < trackIDStringList.size) {
-                    it.selectTrack(trackIDStringList[track.index])
-                }
+                // it.unselectTrackType(IMedia.Track.Type.Text)
+                // if (track?.index != null && track.index >= 0 && track.index < trackIDStringList.size) {
+                //     it.selectTrack(trackIDStringList[track.index])
+                // }
             }else{
+                it.setSpuTrack(track?.index ?: subtitleTrackDisabledID ?: -1)
                 // if (track?.index != null)
                 //     subtitleTrack = track.index
                 // else
@@ -623,17 +626,25 @@ class VLCVideoPlayer(
     }
 
     fun processSurfaceView(surfaceView: SurfaceView) {
-        if(surfaceView.getHolder().getSurface().isValid()) {
-            setVideoView()
-            return
-        }
         surfaceView.getHolder().addCallback(object : SurfaceHolder.Callback {
             override fun surfaceCreated(holder: SurfaceHolder) {
                 setVideoView()
             }
-            override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) { }
-            override fun surfaceDestroyed(holder: SurfaceHolder) { }
+
+            override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {}
+
+            override fun surfaceDestroyed(holder: SurfaceHolder) {
+                mediaPlayer?.let { player ->
+                    if (player.getVLCVout().areViewsAttached()) {
+                        player.getVLCVout().detachViews()
+                    }
+                }
+            }
         })
+
+        if (surfaceView.getHolder().getSurface().isValid()) {
+            setVideoView()
+        }
     }
 
     fun processTextureView(textureView: TextureView) {
@@ -829,7 +840,7 @@ class VLCVideoPlayer(
             MediaPlayer.Event.Vout -> {
             }
             MediaPlayer.Event.ESAdded -> {
-                
+                updateMetadata()
             }
             MediaPlayer.Event.ESDeleted -> {
                 updateMetadata()

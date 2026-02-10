@@ -20,9 +20,14 @@ object EpgParser : Loggable("EpgParser") {
     private fun parseTime(time: String?): Long {
         val s = time?.trim() ?: return 0
         if (s.length < 14) return 0
-        // 若缺少时区信息（仅14位时间戳），可按本地或 UTC 兜底，这里保持原格式要求，仅在异常时返回 0
+
         return runCatching {
-            SimpleDateFormat("yyyyMMddHHmmss Z", Locale.getDefault()).parse(s)?.time ?: 0
+            val format = if (s.contains(" ") || s.length > 14) {
+                "yyyyMMddHHmmss Z"
+            } else {
+                "yyyyMMddHHmmss"
+            }
+            SimpleDateFormat(format, Locale.getDefault()).parse(s)?.time ?: 0
         }.getOrElse { 0 }
     }
 
@@ -73,14 +78,14 @@ object EpgParser : Loggable("EpgParser") {
                         when (parser.name) {
                             "channel" -> {
                                 parser.getAttributeValue(null, "id")?.let { id ->
-                                    lastChannel = ChannelItem(id)
+                                    lastChannel = ChannelItem(id.trim())
                                 }
                             }
 
                             "display-name" -> {
                                 lastChannel?.let { ch ->
                                     runCatching {
-                                        val displayName = parser.nextText()
+                                        val displayName = parser.nextText().trim()
                                         val displayStandardName = ChannelAlias.standardChannelName(displayName)
                                         ch.displayNames.add(displayName)
                                         if (displayStandardName != displayName) {
@@ -103,7 +108,7 @@ object EpgParser : Loggable("EpgParser") {
                                         val start = parser.getAttributeValue(null, "start")
                                         val stop = parser.getAttributeValue(null, "stop")
                                         lastProgramme = ProgrammeItem(
-                                            channel = channel,
+                                            channel = channel.trim(),
                                             start = parseTime(start),
                                             end = parseTime(stop),
                                             title = "",

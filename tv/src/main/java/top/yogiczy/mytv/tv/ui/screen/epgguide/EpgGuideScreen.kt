@@ -28,7 +28,6 @@ import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
 import top.yogiczy.mytv.tv.ui.screen.epgguide.components.EpgGuideCombinedGrid
 import top.yogiczy.mytv.tv.ui.screen.epgguide.components.EpgGuideProgramDetail
-import top.yogiczy.mytv.tv.ui.screen.epgguide.components.EpgGuideTimeSlots
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.gridColumns
 
@@ -57,13 +56,6 @@ fun EpgGuideScreen(
             EpgGuideProgramDetail(
                 program = focusedProgram
             )
-
-            // EpgGuideTimeSlots(
-            //     selectedDateProvider = { selectedDate },
-            //     selectedTimeSlotProvider = { 0 },
-            //     onDateSelected = { selectedDate = it },
-            //     onTimeSlotSelected = { },
-            // )
 
             EpgGuideCombinedGrid(
                 modifier = Modifier.fillMaxHeight(),

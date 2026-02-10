@@ -68,7 +68,7 @@ suspend fun <T> String.request(
     builder: (Request.Builder) -> Request.Builder = { it -> it },
     action: suspend CoroutineScope.(Response, Request) -> T,
 ): T {
-    val url = this
+    var url = this
     var effectiveBuilder = builder
     if (url.contains("@")) {
         val userInfo = url.substringAfter("://").substringBefore("@")
@@ -79,6 +79,7 @@ suspend fun <T> String.request(
                 android.util.Base64.NO_WRAP
             )
             effectiveBuilder = { it: Request.Builder -> builder(it).addHeader("Authorization", "Basic $auth") }
+            url = url.replace("://$userInfo@", "://")
         }
     }
     return withContext(Dispatchers.IO) {
