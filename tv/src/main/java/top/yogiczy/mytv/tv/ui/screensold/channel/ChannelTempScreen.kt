@@ -73,7 +73,7 @@ fun ChannelTempScreen(
             )
         )
     } else {
-        Modifier.hazeEffect(hazeState, hazeStyle) {
+        Modifier.hazeEffect(hazeState, hazeStyleInfo) {
             inputScale = if(android.os.Build.VERSION.SDK_INT == android.os.Build.VERSION_CODES.TIRAMISU) HazeInputScale.None else HazeInputScale.Auto
             progressive = HazeProgressive.verticalGradient(startIntensity = 0f, endIntensity = 1f)
         }

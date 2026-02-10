@@ -40,7 +40,7 @@ fun ChannelNumberSelectScreen(
 ) {
     val childPadding = rememberChildPadding()
     val hazeState = hazeStateProvider()
-    val hazeStyle = HazeMaterials.ultraThin(MaterialTheme.colorScheme.tertiary)
+    val hazeStyle = HazeMaterials.thin(MaterialTheme.colorScheme.tertiary)
 
     Box(
         modifier = modifier
