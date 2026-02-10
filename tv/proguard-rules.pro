@@ -48,6 +48,16 @@
 -keepattributes Exceptions,InnerClasses,Signature,Deprecated,SourceFile,LineNumberTable,*Annotation*,EnclosingMethod
 # --------------------------------------------------------------------------
 
+# 显式保留 Android 四大组件，防止 disguised 等 flavor 因包名变化导致入口类被混淆移除
+-keep public class * extends android.app.Activity
+-keep public class * extends android.app.Application
+-keep public class * extends android.app.Service
+-keep public class * extends android.content.BroadcastReceiver
+-keep public class * extends android.content.ContentProvider
+-keep public class * extends android.app.backup.BackupAgentHelper
+-keep public class * extends android.preference.Preference
+
+
 # Addidional for x5.sdk classes for apps
 
 -keep class com.tencent.smtt.export.external.**{
