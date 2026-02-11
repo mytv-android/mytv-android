@@ -242,7 +242,9 @@ androidComponents {
         tasks.register<Copy>(outputTaskName) {
             duplicatesStrategy = DuplicatesStrategy.INCLUDE
             val apkDir = variant.artifacts.get(SingleArtifact.APK)
-            from(apkDir)
+            from(apkDir) {
+                include("*.apk")
+            }
             into(layout.buildDirectory.dir("outputs/apk/release"))
 
             // 获取 ApplicationExtension 以正确访问配置
