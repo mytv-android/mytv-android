@@ -63,6 +63,16 @@ fun EpgScreen(
         Row(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            if (programDayGroup.size > 1) {
+                EpgDayItemList(
+                    modifier = Modifier.width(80.dp),
+                    dayListProvider = { programDayGroup.keys.toPersistentList() },
+                    currentDayProvider = { currentDay },
+                    onDaySelected = { currentDay = it },
+                    // onUserAction = { screenAutoCloseState.active() },
+                )
+            }
+
             EpgProgrammeItemList(
                 modifier = Modifier.width(5.gridColumns()),
                 epgProgrammeListProvider = {
@@ -76,16 +86,6 @@ fun EpgScreen(
                 onLive = onEpgProgrammeLive,
                 onUserAction = { screenAutoCloseState.active() },
             )
-
-            if (programDayGroup.size > 1) {
-                EpgDayItemList(
-                    modifier = Modifier.width(80.dp),
-                    dayListProvider = { programDayGroup.keys.toPersistentList() },
-                    currentDayProvider = { currentDay },
-                    onDaySelected = { currentDay = it },
-                    onUserAction = { screenAutoCloseState.active() },
-                )
-            }
         }
     }
 }

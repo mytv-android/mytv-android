@@ -101,6 +101,7 @@ fun MainScreen(
 
     fun onChannelSelected(channel: Channel) {
         settingsViewModel.iptvChannelLastPlay = channel
+        settingsViewModel.iptvChannelLastPlayLineIdx = 0
         navController.navigateSingleTop(Screens.Live())
     }
 

@@ -111,6 +111,9 @@ object Configs {
         /** 上一次播放频道 */
         IPTV_CHANNEL_LAST_PLAY,
 
+        /** 上一次播放频道线路索引 */
+        IPTV_CHANNEL_LAST_PLAY_LINE_IDX,
+
         /** 订阅源线路可播放host列表 */
         IPTV_CHANNEL_LINE_PLAYABLE_HOST_LIST,
 
@@ -525,6 +528,10 @@ object Configs {
             KEY.IPTV_CHANNEL_LAST_PLAY.name,
             Globals.json.encodeToString(value)
         )
+    
+    var iptvChannelLastPlayLineIdx: Int
+        get() = SP.getInt(KEY.IPTV_CHANNEL_LAST_PLAY_LINE_IDX.name, 0)
+        set(value) = SP.putInt(KEY.IPTV_CHANNEL_LAST_PLAY_LINE_IDX.name, value)
 
     /** 订阅源线路可播放host列表 */
     var iptvChannelLinePlayableHostList: Set<String>
@@ -1138,6 +1145,7 @@ object Configs {
             iptvChannelFavoriteList = iptvChannelFavoriteList,
             iptvChannelHistoryList = iptvChannelHistoryList,
             iptvChannelLastPlay = iptvChannelLastPlay,
+            iptvChannelLastPlayLineIdx = iptvChannelLastPlayLineIdx,
             iptvChannelLinePlayableHostList = iptvChannelLinePlayableHostList,
             iptvChannelLinePlayableUrlList = iptvChannelLinePlayableUrlList,
             iptvChannelNoSelectEnable = iptvChannelNoSelectEnable,
@@ -1246,6 +1254,7 @@ object Configs {
         configs.iptvChannelFavoriteList?.let { iptvChannelFavoriteList = it }
         configs.iptvChannelHistoryList?.let { iptvChannelHistoryList = it }
         configs.iptvChannelLastPlay?.let { iptvChannelLastPlay = it }
+        configs.iptvChannelLastPlayLineIdx?.let { iptvChannelLastPlayLineIdx = it }
         configs.iptvChannelLinePlayableHostList?.let { iptvChannelLinePlayableHostList = it }
         configs.iptvChannelLinePlayableUrlList?.let { iptvChannelLinePlayableUrlList = it }
         configs.iptvChannelNoSelectEnable?.let { iptvChannelNoSelectEnable = it }
@@ -1356,6 +1365,7 @@ object Configs {
         val iptvChannelFavoriteList: ChannelFavoriteList? = null,
         val iptvChannelHistoryList: ChannelList? = null,
         val iptvChannelLastPlay: Channel? = null,
+        val iptvChannelLastPlayLineIdx: Int? = null,
         val iptvChannelLinePlayableHostList: Set<String>? = null,
         val iptvChannelLinePlayableUrlList: Set<String>? = null,
         val iptvChannelNoSelectEnable: Boolean? = null,
@@ -1459,6 +1469,7 @@ object Configs {
             // cloudSyncWebDavPassword = null,
             iptvSourceCurrentIdx = null,
             iptvChannelLastPlay = null,
+            iptvChannelLastPlayLineIdx = null,
             iptvChannelLinePlayableHostList = null,
             iptvChannelLinePlayableUrlList = null,
         )

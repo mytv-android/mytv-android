@@ -208,7 +208,8 @@ class MainContentState(
             else
                 channelGroupListProvider().channelFirstOrNull() ?: Channel.EXAMPLE
         }
-        changeCurrentChannel( initialChannel )
+        val initialLineIdx = settingsViewModel.iptvChannelLastPlayLineIdx
+        changeCurrentChannel( initialChannel, initialLineIdx )
 
         videoPlayerState.onReady {
             settingsViewModel.iptvChannelLinePlayableUrlList += currentChannelLine.url
@@ -391,7 +392,7 @@ class MainContentState(
     ) {
         settingsViewModel.iptvChannelLastPlay = channel
         val realLineIdx = getLineIdx(channel.lineList, lineIdx)
-
+        settingsViewModel.iptvChannelLastPlayLineIdx = realLineIdx
         // if (channel == _currentChannel && realLineIdx == _currentChannelLineIdx && playbackEpgProgramme == _currentPlaybackEpgProgramme) return
         
         if (channel == _currentChannel && realLineIdx != _currentChannelLineIdx) {
@@ -589,6 +590,7 @@ class MainContentState(
             settingsViewModel.videoPlayerCore = matchedConfig.core
             settingsViewModel.videoPlayerForceSoftDecode = matchedConfig.forceSoftDecode
         }else{
+            log.i("未匹配到视频播放器解码配置，使用全局设置: 核心: ${settingsViewModel.globalVideoPlayerCore}, 软解: ${settingsViewModel.globalVideoPlayerForceSoftDecode}")
             settingsViewModel.videoPlayerCore = settingsViewModel.globalVideoPlayerCore
             settingsViewModel.videoPlayerForceSoftDecode = settingsViewModel.globalVideoPlayerForceSoftDecode
         }
@@ -612,6 +614,7 @@ fun rememberMainContentState(
 
     return remember(
         settingsViewModel.videoPlayerCore,
+        settingsViewModel.videoPlayerForceSoftDecode,
         channelGroupListSnapshot
     ) {
         MainContentState(

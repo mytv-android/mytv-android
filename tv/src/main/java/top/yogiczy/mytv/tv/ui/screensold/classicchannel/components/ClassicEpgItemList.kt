@@ -56,6 +56,16 @@ fun ClassicEpgItemList(
             .padding(start = 12.dp, end = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        if (programDayGroup.size > 1) {
+            EpgDayItemList(
+                modifier = Modifier.width(80.dp),
+                dayListProvider = { programDayGroup.keys.toPersistentList() },
+                currentDayProvider = { currentDay },
+                onDaySelected = { currentDay = it },
+                onUserAction = onUserAction,
+            )
+        }
+
         EpgProgrammeItemList(
             modifier = programmeListModifier,
             epgProgrammeListProvider = {
@@ -70,16 +80,6 @@ fun ClassicEpgItemList(
             focusOnLive = false,
             onUserAction = onUserAction,
         )
-
-        if (programDayGroup.size > 1) {
-            EpgDayItemList(
-                modifier = Modifier.width(80.dp),
-                dayListProvider = { programDayGroup.keys.toPersistentList() },
-                currentDayProvider = { currentDay },
-                onDaySelected = { currentDay = it },
-                onUserAction = onUserAction,
-            )
-        }
     }
 }
 

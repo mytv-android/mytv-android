@@ -77,6 +77,7 @@ fun App(
             "从外部启动，跳转至收藏频道: ${toFavoriteChannel.channel.name}"
         )
         settingsViewModel.iptvChannelLastPlay = toFavoriteChannel.channel
+        settingsViewModel.iptvChannelLastPlayLineIdx = 0
     }
 
     CompositionLocalProvider(

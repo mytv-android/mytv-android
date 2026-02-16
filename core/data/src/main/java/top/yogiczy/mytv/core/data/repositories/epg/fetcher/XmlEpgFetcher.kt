@@ -10,7 +10,7 @@ import okhttp3.ResponseBody
 class XmlEpgFetcher : EpgFetcher {
     override fun isSupport(url: String, contentType: String?): Boolean {
         if (contentType == null) return url.split("?").first().endsWith(".xml")
-        return contentType.contains("xml", ignoreCase = true)
+        return contentType.contains("xml", ignoreCase = true) && !contentType.contains("gz", ignoreCase = true)
     }
 
     override suspend fun fetch(body: ResponseBody) = withContext(Dispatchers.IO) {

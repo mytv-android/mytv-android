@@ -282,6 +282,15 @@ class SettingsViewModel : ViewModel() {
             Configs.iptvChannelLastPlay = value
             afterSetWhenCloudSyncAutoPull()
         }
+    
+    private var _iptvChannelLastPlayLineIdx by mutableIntStateOf(0)
+    var iptvChannelLastPlayLineIdx: Int
+        get() = _iptvChannelLastPlayLineIdx
+        set(value) {
+            _iptvChannelLastPlayLineIdx = value
+            Configs.iptvChannelLastPlayLineIdx = value
+            afterSetWhenCloudSyncAutoPull()
+        }
 
     private var _iptvChannelLinePlayableHostList by mutableStateOf(emptySet<String>())
     var iptvChannelLinePlayableHostList: Set<String>
@@ -1041,6 +1050,7 @@ class SettingsViewModel : ViewModel() {
         _iptvChannelFavoriteList = Configs.iptvChannelFavoriteList
         _iptvChannelHistoryList = Configs.iptvChannelHistoryList
         _iptvChannelLastPlay = Configs.iptvChannelLastPlay
+        _iptvChannelLastPlayLineIdx = Configs.iptvChannelLastPlayLineIdx
         _iptvChannelLinePlayableHostList = Configs.iptvChannelLinePlayableHostList
         _iptvChannelLinePlayableUrlList = Configs.iptvChannelLinePlayableUrlList
         _iptvChannelNoSelectEnable = Configs.iptvChannelNoSelectEnable

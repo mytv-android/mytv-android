@@ -6,11 +6,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
+import kotlinx.coroutines.delay
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme.Companion.progress
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
@@ -19,11 +25,17 @@ import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 fun EpgProgrammeProgressScreen(
     modifier: Modifier = Modifier,
     currentEpgProgrammeProvider: () -> EpgProgramme? = { null },
-    videoPlayerCurrentPositionProvider: () -> Long = { System.currentTimeMillis() },
+    videoPlayerCurrentPositionProvider: () -> Long = { -1L },
 ) {
     val currentEpgProgramme = currentEpgProgrammeProvider() ?: return
     val videoPlayerCurrentPosition = videoPlayerCurrentPositionProvider()
-
+    var realPosition by remember { mutableStateOf(videoPlayerCurrentPosition) }
+    LaunchedEffect(videoPlayerCurrentPosition) {
+        while (videoPlayerCurrentPosition == -1L) {
+            delay(500)
+            realPosition = System.currentTimeMillis()
+        }
+    }
     Box(modifier = modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
@@ -35,7 +47,7 @@ fun EpgProgrammeProgressScreen(
             Box(
                 modifier = Modifier
                     .height(3.dp)
-                    .fillMaxWidth(currentEpgProgramme.progress(videoPlayerCurrentPosition))
+                    .fillMaxWidth(currentEpgProgramme.progress(realPosition))
                     .background(MaterialTheme.colorScheme.inverseSurface),
             ) {}
         }

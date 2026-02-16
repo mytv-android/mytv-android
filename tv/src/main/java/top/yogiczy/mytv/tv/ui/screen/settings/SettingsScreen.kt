@@ -299,6 +299,7 @@ fun SettingsScreen(
                             settingsViewModel.iptvSourceCurrent = it
                             settingsViewModel.iptvChannelGroupHiddenList = emptySet()
                             settingsViewModel.iptvChannelLastPlay = Channel.EMPTY
+                            settingsViewModel.iptvChannelLastPlayLineIdx = 0
                             onReload()
                         },
                         onDelete = {

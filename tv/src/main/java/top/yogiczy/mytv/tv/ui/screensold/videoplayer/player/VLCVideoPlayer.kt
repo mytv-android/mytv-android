@@ -118,7 +118,7 @@ class VLCVideoPlayer(
             add("--sout-keep")
 
             add("--no-lua")
-            add("--no-stats")
+            add("--stats")
             // add("--fullscreen")
 
             add("--preferred-resolution=-1")

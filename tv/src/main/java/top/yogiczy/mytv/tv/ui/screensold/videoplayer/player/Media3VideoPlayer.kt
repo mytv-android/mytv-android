@@ -126,7 +126,7 @@ class Media3VideoPlayer(
                 Configs.videoPlayerBufferTime.toInt(), // bufferForPlaybackMs
                 Configs.videoPlayerBufferTime.toInt(), // bufferForPlaybackAfterRebufferMs
             )
-            .setPrioritizeTimeOverSizeThresholds(false) // 优先大小而非时间
+            .setPrioritizeTimeOverSizeThresholds(true) // 优先大小而非时间
             .setTargetBufferBytes(getAvailableMemory(context)) // 限制目标缓冲字节数
             .setBackBuffer(Configs.videoPlayerBufferTime.toInt(), true)
             .build()
