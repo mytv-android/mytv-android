@@ -170,6 +170,7 @@ dependencies {
         implementation(project(":media3-lib-exoplayer-hls"))
         implementation(project(":media3-lib-exoplayer-rtsp"))
         implementation(project(":media3-lib-exoplayer-smoothstreaming"))
+        implementation(project(":media3-lib-datasource-okhttp"))
         implementation(project(":media3-lib-ui"))
         implementation(project(":media3-lib-decoder-ffmpeg"))
     } else {
@@ -180,6 +181,7 @@ dependencies {
         implementation(libs.androidx.media3.exoplayer.hls)
         implementation(libs.androidx.media3.exoplayer.rtsp)
         implementation(libs.androidx.media3.exoplayer.smoothstreaming)
+        implementation(libs.androidx.media3.datasource.okhttp)
         implementation(libs.androidx.media3.ui)
     }
 

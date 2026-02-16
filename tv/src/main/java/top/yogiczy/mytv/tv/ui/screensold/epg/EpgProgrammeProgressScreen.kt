@@ -27,7 +27,6 @@ fun EpgProgrammeProgressScreen(
     currentEpgProgrammeProvider: () -> EpgProgramme? = { null },
     videoPlayerCurrentPositionProvider: () -> Long = { -1L },
 ) {
-    val currentEpgProgramme = currentEpgProgrammeProvider() ?: return
     val videoPlayerCurrentPosition = videoPlayerCurrentPositionProvider()
     var realPosition by remember { mutableStateOf(videoPlayerCurrentPosition) }
     LaunchedEffect(videoPlayerCurrentPosition) {
@@ -35,7 +34,11 @@ fun EpgProgrammeProgressScreen(
             delay(500)
             realPosition = System.currentTimeMillis()
         }
+        realPosition = videoPlayerCurrentPosition
     }
+
+    val currentEpgProgramme = remember(realPosition) { currentEpgProgrammeProvider() } ?: return
+
     Box(modifier = modifier.fillMaxSize()) {
         Box(
             modifier = Modifier

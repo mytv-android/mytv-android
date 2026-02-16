@@ -53,6 +53,7 @@ interface IptvParser {
         val licenseKey: String? = null,
         val playbackType: Int? = null,
         val playbackFormat: String? = null,
+        val hosts: Map<String, String> = emptyMap(),
     ) {
         companion object {
             private fun List<ChannelItem>.toChannelList(groupNum: Int = 0): ChannelList {
@@ -73,6 +74,7 @@ interface IptvParser {
                                             httpReferrer = it.httpReferrer,
                                             httpOrigin = it.httpOrigin,
                                             httpCookie = it.httpCookie,
+                                            hosts = it.hosts,
                                             hybridType = when (it.hybridType) {
                                                 HybridType.WebView -> ChannelLine.HybridType.WebView
                                                 HybridType.None -> ChannelLine.HybridType.None

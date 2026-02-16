@@ -19,6 +19,7 @@ data class ChannelLine(
     val licenseKey: String? = null,
     val playbackType: Int? = null,
     val playbackFormat: String? = null,
+    val hosts: Map<String, String> = emptyMap(),
     var playbackUrl: String? = null,
 ) {
 
@@ -35,6 +36,24 @@ data class ChannelLine(
             && name == other.name && manifestType == other.manifestType
             && licenseType == other.licenseType && licenseKey == other.licenseKey
             && playbackType == other.playbackType && playbackFormat == other.playbackFormat
+            && hosts == other.hosts
+    }
+
+    override fun hashCode(): Int {
+        var result = url.hashCode()
+        result = 31 * result + (httpUserAgent?.hashCode() ?: 0)
+        result = 31 * result + (httpReferrer?.hashCode() ?: 0)
+        result = 31 * result + (httpOrigin?.hashCode() ?: 0)
+        result = 31 * result + (httpCookie?.hashCode() ?: 0)
+        result = 31 * result + hybridType.hashCode()
+        result = 31 * result + (name?.hashCode() ?: 0)
+        result = 31 * result + (manifestType?.hashCode() ?: 0)
+        result = 31 * result + (licenseType?.hashCode() ?: 0)
+        result = 31 * result + (licenseKey?.hashCode() ?: 0)
+        result = 31 * result + (playbackType ?: 0)
+        result = 31 * result + (playbackFormat?.hashCode() ?: 0)
+        result = 31 * result + hosts.hashCode()
+        return result
     }
 
     companion object {

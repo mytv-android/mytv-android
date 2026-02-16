@@ -16,16 +16,32 @@ class TxtIptvParser : IptvParser {
         withContext(Dispatchers.Default) {
             val lines = data.split("\r\n", "\n")
             val channelList = mutableListOf<IptvParser.ChannelItem>()
+            var globalHosts = mutableMapOf<String, String>()
+            var allHosts = mutableMapOf<String, String>()
 
             var groupName: String? = null
             lines.forEach { line ->
                 if (line.isBlank() || line.startsWith("#") || line.startsWith("//")) return@forEach
 
-                if (line.contains("#genre#")) {
+                if (line.trim().startsWith("Host=")) {
+                    val content = line.trim().substringAfter("Host=")
+                    val rules = content.split(";")
+                    rules.forEach { rule ->
+                        val parts = rule.split("=")
+                        if (parts.size == 2) {
+                            allHosts[parts[0].trim().lowercase()] = parts[1].trim()
+                        }
+                    }
+                }else if (line.contains("#genre#")) {
+                    if (groupName == null) {
+                        globalHosts = allHosts
+                    }
+                    allHosts = mutableMapOf<String, String>()
                     groupName = line.split(",", "，").firstOrNull()?.trim()
                 } else {
                     val res = line.split(",", "，")
                     if (res.size < 2) return@forEach
+                    val combinedHosts = globalHosts + allHosts
                     channelList.addAll(res[1].split("#").map { url ->
                         if (url.startsWith("webview://")) {
                             IptvParser.ChannelItem(
@@ -33,6 +49,7 @@ class TxtIptvParser : IptvParser {
                                 groupName = groupName ?: "其他",
                                 url = url.trim().removePrefix("webview://"), 
                                 hybridType = IptvParser.ChannelItem.HybridType.WebView,
+                                hosts = combinedHosts,
                             ) 
                         }else if (url.startsWith("javascript://")) {
                             IptvParser.ChannelItem(
@@ -40,12 +57,14 @@ class TxtIptvParser : IptvParser {
                                 groupName = groupName ?: "其他",
                                 url = url.trim().removePrefix("javascript://"),
                                 hybridType = IptvParser.ChannelItem.HybridType.JavaScript,
+                                hosts = combinedHosts,
                             )
                         }else{
                             IptvParser.ChannelItem(
                                 name = res[0].trim(),
                                 groupName = groupName ?: "其他",
                                 url = url.trim(),
+                                hosts = combinedHosts,
                             )
                         }
                     })

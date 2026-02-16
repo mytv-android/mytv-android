@@ -48,6 +48,12 @@ import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.exoplayer.util.EventLogger
+import okhttp3.Dns
+import okhttp3.OkHttpClient
+import top.yogiczy.mytv.core.data.utils.Globals
+import java.net.InetAddress
+import java.util.concurrent.TimeUnit
+import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES
@@ -158,7 +164,39 @@ class Media3VideoPlayer(
         prepare()
     }
 
-    private fun getDataSourceFactory(header: Map<String, String>): DefaultDataSource.Factory {
+    private fun getDataSourceFactory(header: Map<String, String>, hosts: Map<String, String>): DefaultDataSource.Factory {
+        val dns = Dns { hostname ->
+            var matchedIps: String? = null
+            // 查找匹配的规则
+            for ((pattern, ips) in hosts) {
+                if (Regex(pattern).matches(hostname)) {
+                    matchedIps = ips
+                    logger.i("应用Hosts规则: $hostname -> $pattern -> $ips")
+                    break
+                }
+            }
+            if (matchedIps != null) {
+                try {
+                    val addresses = matchedIps.split(",").map { ip ->
+                        InetAddress.getAllByName(ip.trim()).toList()
+                    }.flatten()
+                    if (addresses.isNotEmpty()) {
+                        return@Dns addresses
+                    }
+                } catch (e: Exception) {
+                    logger.e("Hosts规则解析异常: $hostname,", e)
+                }
+            }
+            return@Dns Dns.SYSTEM.lookup(hostname)
+        }
+        logger.i("iptvDataSourceHosts: $hosts")
+        val okHttpClient = OkHttpClient.Builder()
+            .dns(dns)
+            .connectTimeout(Configs.videoPlayerLoadTimeout, TimeUnit.MILLISECONDS)
+            .readTimeout(Configs.videoPlayerLoadTimeout, TimeUnit.MILLISECONDS)
+            .build()
+        val okHttpDataSourceFactory = OkHttpDataSource.Factory(okHttpClient)
+
         line?.let {currentChannelLine ->
             // 合并默认请求头和当前频道的请求头
             var headers = header
@@ -170,22 +208,18 @@ class Media3VideoPlayer(
 
             return DefaultDataSource.Factory(
                 context,
-                DefaultHttpDataSource.Factory().apply {
+                okHttpDataSourceFactory.apply {
                     setUserAgent(userAgent)
                     setDefaultRequestProperties(headers)
-                    setConnectTimeoutMs(Configs.videoPlayerLoadTimeout.toInt())
-                    setReadTimeoutMs(Configs.videoPlayerLoadTimeout.toInt())
-                    setKeepPostFor302Redirects(true)
-                    setAllowCrossProtocolRedirects(true)
+                    // OkHttpDataSource does not support setConnectTimeoutMs/setReadTimeoutMs directly on Factory
+                    // They are configured on the OkHttpClient
                 },
             )
         }
         return DefaultDataSource.Factory(
             context,
-            DefaultHttpDataSource.Factory().apply {
+            okHttpDataSourceFactory.apply {
                 setUserAgent(Configs.videoPlayerUserAgent)
-                setConnectTimeoutMs(Configs.videoPlayerLoadTimeout.toInt())
-                setReadTimeoutMs(Configs.videoPlayerLoadTimeout.toInt())
             },
         )
     }
@@ -198,7 +232,7 @@ class Media3VideoPlayer(
 
             logger.i("播放地址: ${uri}")
             val mediaItem = MediaItem.fromUri(uri)
-            val dataSourceFactory = getDataSourceFactory(headers)
+            val dataSourceFactory = getDataSourceFactory(headers, currentChannelLine.hosts)
 
             if (!uri.toString().startsWith("rtmp://") && currentChannelLine.licenseKey == null) {
                 var mimeType = if (uri.toString().startsWith("rtp://") || uri.toString().startsWith("rtsp://")) {
