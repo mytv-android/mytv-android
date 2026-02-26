@@ -37,7 +37,8 @@ class IjkVideoPlayer(
     IMediaPlayer.OnVideoSizeChangedListener,
     IMediaPlayer.OnErrorListener,
     IMediaPlayer.OnTimedTextListener,
-    IMediaPlayer.OnSeekCompleteListener {
+    IMediaPlayer.OnSeekCompleteListener,
+    IMediaPlayer.OnCompletionListener {
 
     private val logger = Logger.create("IjkVideoPlayer")
     private val player by lazy {
@@ -295,12 +296,14 @@ class IjkVideoPlayer(
         player.setOnPreparedListener(this)
         player.setOnVideoSizeChangedListener(this)
         player.setOnErrorListener(this)
+        player.setOnCompletionListener(this)
     }
 
     override fun release() {
         player.setOnPreparedListener(null)
         player.setOnVideoSizeChangedListener(null)
         player.setOnErrorListener(null)
+        player.setOnCompletionListener(null)
         player.stop()
         player.release()
         cacheSurfaceTexture?.release()
@@ -484,6 +487,11 @@ class IjkVideoPlayer(
         updateSubtitleInfo(player)
         triggerDuration(player.duration)
         triggerCurrentPosition(player.currentPosition)
+    }
+
+    override fun onCompletion(player: IMediaPlayer) {
+        triggerIsPlayingChanged(false)
+        triggerPlaybackEnded()
     }
 
     private fun updateVideoInfo(player: IMediaPlayer) {

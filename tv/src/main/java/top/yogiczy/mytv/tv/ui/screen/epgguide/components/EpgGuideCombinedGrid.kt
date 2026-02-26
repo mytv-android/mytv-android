@@ -403,7 +403,7 @@ private fun ProgramBlock(
         ) {
             Text(
                 text = program?.title ?: stringResource(R.string.ui_no_program),
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodySmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

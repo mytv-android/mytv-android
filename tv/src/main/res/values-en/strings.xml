@@ -256,8 +256,21 @@
     <string name="ui_multiview_action_play">Play</string>
     <string name="ui_multiview_action_mute">Mute</string>
     <string name="ui_multiview_action_unmute">Unmute</string>
+    <string name="ui_multiview_action_save_scheme">Save Plan</string>
+    <string name="ui_multiview_action_save_scheme_with_name">Save &amp; Name</string>
     <string name="ui_multiview_action_move_screen">Move Screen</string>
     <string name="ui_multiview_action_move_to_screen">Move to Screen</string>
+    <string name="ui_multiview_scheme_plan_list">Plan List</string>
+    <string name="ui_multiview_scheme_recent">Recent Plans</string>
+    <string name="ui_multiview_scheme_create_new">Create New Plan</string>
+    <string name="ui_multiview_scheme_copy_as_new">Copy as New</string>
+    <string name="ui_multiview_scheme_rename">Rename</string>
+    <string name="ui_multiview_scheme_empty">No saved plans</string>
+    <string name="ui_multiview_scheme_screen_count">%1$d screens</string>
+    <string name="ui_multiview_scheme_default_name">Plan</string>
+    <string name="ui_multiview_scheme_name_empty">Plan name cannot be empty</string>
+    <string name="ui_multiview_scheme_save_success">Plan saved</string>
+    <string name="ui_multiview_scheme_copy_as_new_success">Copied as new plan, save if needed</string>
     <string name="ui_close">Close</string>
     <string name="ui_close_not">Do Not Close</string>
     <string name="ui_add_other_playlists">Add Other Playlists</string>
@@ -349,6 +362,10 @@
     <string name="ui_channel_info_now_replay">Replaying</string>
     <string name="ui_channel_info_next_play">Playing Next</string>
     <string name="ui_channel_info_now_play">Now Playing</string>
+    <string name="ui_playback_ended_title">Replay Finished</string>
+    <string name="ui_playback_ended_next_with_countdown">Auto play next programme in %1$d seconds</string>
+    <string name="ui_playback_ended_play_next">Play Next Programme</string>
+    <string name="ui_playback_ended_back_live">Back to Live</string>
     <string name="ui_hybrid_type_cctv">CCTV</string>
     <string name="ui_hybrid_type_yangshipin">Yangshipin</string>
     <string name="ui_hybrid_type_official_site">Official Site</string>
@@ -406,4 +423,6 @@
     <string name="ui_dashboard_module_epg_guide">EPG Guide</string>
     <string name="ui_no_program">No Programs</string>
     <string name="ui_epg_today">Today</string>
+    <string name="ui_channel_count_short">%1$d channels</string>
+    <string name="ui_channel_group_encrypted_unlock_tip">This group is encrypted, click to unlock</string>
 </resources>

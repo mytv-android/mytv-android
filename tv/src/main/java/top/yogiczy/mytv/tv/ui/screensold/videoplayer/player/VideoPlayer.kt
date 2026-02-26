@@ -220,11 +220,16 @@ abstract class VideoPlayer(
     }
 
     fun getAvailableMemory(context: Context): Int {
+        val runtime = Runtime.getRuntime()
         val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val memoryInfo = ActivityManager.MemoryInfo()
         activityManager.getMemoryInfo(memoryInfo)
-        val availMem = java.lang.Runtime.getRuntime().freeMemory()
-        return min( (memoryInfo.availMem * 0.05f).toInt(), (availMem * 0.95f).toInt()) // 返回可用内存的5%
+        val sysAvailMemory = memoryInfo.availMem
+        val maxMemory = runtime.maxMemory()
+        val allocMemory = runtime.totalMemory()
+        val freeMemory = runtime.freeMemory()
+        val appAvailMemory = maxMemory - allocMemory + freeMemory
+        return (min(sysAvailMemory, appAvailMemory) * 0.95f).toInt() // 返回可用内存的95%
     }
 
     open fun prepare(line: ChannelLine){
@@ -281,6 +286,7 @@ abstract class VideoPlayer(
     private val onCurrentPositionChanged = mutableListOf<(position: Long) -> Unit>()
     private val onMetadataListeners = mutableListOf<(metadata: Metadata) -> Unit>()
     private val onInterruptListeners = mutableListOf<() -> Unit>()
+    private val onPlaybackEndedListeners = mutableListOf<() -> Unit>()
 
     private fun clearAllListeners() {
         onResolutionListeners.clear()
@@ -293,6 +299,7 @@ abstract class VideoPlayer(
         onCurrentPositionChanged.clear()
         onMetadataListeners.clear()
         onInterruptListeners.clear()
+        onPlaybackEndedListeners.clear()
     }
 
     protected fun triggerResolution(width: Int, height: Int) {
@@ -379,6 +386,15 @@ abstract class VideoPlayer(
         }
     }
 
+    protected fun triggerPlaybackEnded() {
+        coroutineScope.launch(Dispatchers.Main) {
+            loadTimeoutJob?.cancel()
+            interruptJob?.cancel()
+            interruptJob = null
+            onPlaybackEndedListeners.forEach { it() }
+        }
+    }
+
     fun onResolution(listener: (width: Int, height: Int) -> Unit) {
         onResolutionListeners.add(listener)
     }
@@ -417,6 +433,10 @@ abstract class VideoPlayer(
 
     fun onInterrupt(listener: () -> Unit) {
         onInterruptListeners.add(listener)
+    }
+
+    fun onPlaybackEnded(listener: () -> Unit) {
+        onPlaybackEndedListeners.add(listener)
     }
 
     data class PlaybackException(val errorCodeName: String, val errorCode: Int) :

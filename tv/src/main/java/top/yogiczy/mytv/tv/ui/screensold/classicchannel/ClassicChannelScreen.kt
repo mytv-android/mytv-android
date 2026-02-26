@@ -444,25 +444,24 @@ fun ClassicChannelScreen(
                 )
             }
         }
-
-        if (showPasswordDialog) {
-            PasswordDialog(
-                onConfirm = {
-                    pendingGroup?.let {
-                        focusedChannelGroup = it
-                        if (previewIptvSource == currentIptvSourceProvider()) {
-                            onChannelFavoriteListVisibleChange(it == ClassicPanelScreenFavoriteChannelGroup)
-                        }
+    }
+    Visibility({showPasswordDialog}, animateLevel = 5) {
+        PasswordDialog(
+            onConfirm = {
+                pendingGroup?.let {
+                    focusedChannelGroup = it
+                    if (previewIptvSource == currentIptvSourceProvider()) {
+                        onChannelFavoriteListVisibleChange(it == ClassicPanelScreenFavoriteChannelGroup)
                     }
-                    showPasswordDialog = false
-                },
-                onDismiss = {
-                    showPasswordDialog = false
-                    pendingGroup = null
-                },
-                password = pendingGroup?.name?.substringAfterLast("_") ?: "",
-            )
-        }
+                }
+                showPasswordDialog = false
+            },
+            onDismiss = {
+                showPasswordDialog = false
+                pendingGroup = null
+            },
+            password = pendingGroup?.name?.substringAfterLast("_") ?: "",
+        )
     }
 }
 

@@ -351,15 +351,11 @@ private fun LiveChannelsChannelInfoEpgProgramme(
 ) {
     val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
     val programme = programmeProvider()
-    val labelStyle = MaterialTheme.typography.labelLarge.copy(
-        color = LocalTextStyle.current.color,
-        shadow = LocalTextStyle.current.shadow
-    )
     val bodyStyle = MaterialTheme.typography.bodyLarge.copy(
         color = LocalTextStyle.current.color,
         shadow = LocalTextStyle.current.shadow
     )
-    val bodyMediumStyle = MaterialTheme.typography.bodyMedium.copy(
+    val bodyMediumStyle = MaterialTheme.typography.bodySmall.copy(
         color = LocalTextStyle.current.color,
         shadow = LocalTextStyle.current.shadow
     )
@@ -372,7 +368,7 @@ private fun LiveChannelsChannelInfoEpgProgramme(
             ) {
                 Text(
                     "00:00 — 23:59",
-                    style = labelStyle,
+                    style = bodyStyle,
                     modifier = Modifier.alpha(0.8f),
                     maxLines = 1,
                 )
@@ -396,7 +392,7 @@ private fun LiveChannelsChannelInfoEpgProgramme(
     ) {
         Text(
             "${timeFormat.format(programme.startAt)} — ${timeFormat.format(programme.endAt)}",
-            style = labelStyle,
+            style = bodyStyle,
             modifier = Modifier.alpha(0.8f),
             maxLines = 1,
         )
@@ -441,7 +437,7 @@ private fun LiveChannelsChannelInfoEpgProgramme(
 fun LiveChannelsChannelProgress(
     modifier: Modifier = Modifier,
     programmeProvider: () -> EpgProgramme? = { null },
-    labelStyle: TextStyle = MaterialTheme.typography.labelLarge.copy(
+    bodyStyle: TextStyle = MaterialTheme.typography.bodyLarge.copy(
         color = LocalTextStyle.current.color,
         shadow = LocalTextStyle.current.shadow
     )
@@ -455,7 +451,7 @@ fun LiveChannelsChannelProgress(
     ) {
         Text(
             "${programme.remainingMinutes()}${stringResource(R.string.ui_minutes)}",
-            style = labelStyle,
+            style = bodyStyle,
             modifier = Modifier
                 .alpha(0.8f),
         )

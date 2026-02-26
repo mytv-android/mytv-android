@@ -450,14 +450,14 @@ class VLCVideoPlayer(
     override fun setVolume(volume: Float) {
         mediaPlayer?.let {
             if (!it.isReleased)
-                it.setVolume(volume.toInt())
+                it.setVolume((volume.coerceIn(0f, 1f) * 100).roundToInt())
         }
     }
     
     override fun getVolume(): Float {
         mediaPlayer?.let {
             return if (!it.isReleased)
-                it.volume.toFloat() else 100f
+                it.volume.toFloat() / 100f else 1f
         }
         return 0f
     }
@@ -818,6 +818,7 @@ class VLCVideoPlayer(
             MediaPlayer.Event.EndReached -> {
                 triggerBuffering(false)
                 triggerIsPlayingChanged(false)
+                triggerPlaybackEnded()
             }
             MediaPlayer.Event.EncounteredError -> {
                 triggerError(PlaybackException("Play Failed", event.type))

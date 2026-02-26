@@ -56,6 +56,9 @@ fun MultiViewItem(
     onZoomIn: () -> Unit = {},
     onZoomOut: () -> Unit = {},
     onMoveTo: (Int) -> Unit = {},
+    onSaveScheme: () -> Unit = {},
+    onSaveSchemeWithName: () -> Unit = {},
+    onOpenSchemeList: () -> Unit = {},
 ) {
     val channel = channelProvider()
     val line = remember(channel) {
@@ -73,6 +76,7 @@ fun MultiViewItem(
 
     var channelInfoVisible by remember { mutableStateOf(false) }
     var isFocused by remember { mutableStateOf(false) }
+    var isMuted by remember { mutableStateOf(true) }
     val channelInfoHide =
         rememberDebounceState(Constants.UI_TEMP_CHANNEL_SCREEN_SHOW_DURATION) {
             channelInfoVisible = false
@@ -94,16 +98,23 @@ fun MultiViewItem(
 
     val isX5Available = com.tencent.smtt.sdk.QbSdk.canLoadX5(LocalContext.current)
 
+    fun applyVolume() {
+        player.volume = if (isMuted) 0f else 1f
+    }
+
     LaunchedEffect(channel) {
         channelInfoVisible = true
         player.prepare(line)
+        applyVolume()
     }
 
     LaunchedEffect(isFocused) {
         if (isFocused) channelInfoVisible = true
         channelInfoHide.send()
+    }
 
-        player.volume = if (isFocused) 1f else 0f
+    LaunchedEffect(isMuted) {
+        applyVolume()
     }
 
     Surface(
@@ -175,7 +186,7 @@ fun MultiViewItem(
             viewCountProvider = viewCountProvider,
             isZoomInProvider = { zoomInIndexProvider() == viewIndexProvider() },
             isPlayingProvider = { player.isPlaying },
-            isMutedProvider = { player.volume == 0f },
+            isMutedProvider = { isMuted },
             onAddChannel = {
                 addChannelVisible = true
                 actionsVisible = false
@@ -209,15 +220,27 @@ fun MultiViewItem(
                 actionsVisible = false
             },
             onVideoPlayerMute = {
-                player.volume = 0f
+                isMuted = true
                 actionsVisible = false
             },
             onVideoPlayerUnMute = {
-                player.volume = 1f
+                isMuted = false
                 actionsVisible = false
             },
             onVideoPlayerReload = {
                 player.prepare(line)
+                actionsVisible = false
+            },
+            onSaveScheme = {
+                onSaveScheme()
+                actionsVisible = false
+            },
+            onSaveSchemeWithName = {
+                onSaveSchemeWithName()
+                actionsVisible = false
+            },
+            onOpenSchemeList = {
+                onOpenSchemeList()
                 actionsVisible = false
             },
         )

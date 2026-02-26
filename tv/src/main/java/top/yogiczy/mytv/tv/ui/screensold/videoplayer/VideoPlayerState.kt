@@ -125,6 +125,7 @@ class VideoPlayerState(
     private val onReadyListeners = mutableListOf<() -> Unit>()
     private val onErrorListeners = mutableListOf<() -> Unit>()
     private val onInterruptListeners = mutableListOf<() -> Unit>()
+    private val onPlaybackEndedListeners = mutableListOf<() -> Unit>()
     private val onIsBufferingListeners = mutableListOf<(Boolean) -> Unit>()
 
     fun onReady(listener: () -> Unit) {
@@ -137,6 +138,10 @@ class VideoPlayerState(
 
     fun onInterrupt(listener: () -> Unit) {
         onInterruptListeners.add(listener)
+    }
+
+    fun onPlaybackEnded(listener: () -> Unit) {
+        onPlaybackEndedListeners.add(listener)
     }
 
     fun onIsBuffering(listener: (Boolean) -> Unit) {
@@ -178,6 +183,7 @@ class VideoPlayerState(
         instance.onCurrentPositionChanged { currentPosition = it }
         instance.onMetadata { metadata = it }
         instance.onInterrupt { onInterruptListeners.forEach { it.invoke() } }
+        instance.onPlaybackEnded { onPlaybackEndedListeners.forEach { it.invoke() } }
         setSpeed(1f)
     }
 
@@ -185,6 +191,7 @@ class VideoPlayerState(
         onReadyListeners.clear()
         onErrorListeners.clear()
         onInterruptListeners.clear()
+        onPlaybackEndedListeners.clear()
         onIsBufferingListeners.clear()
         instance.release()
     }

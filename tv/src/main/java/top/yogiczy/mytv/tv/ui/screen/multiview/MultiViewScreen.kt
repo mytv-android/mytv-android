@@ -1,5 +1,16 @@
 package top.yogiczy.mytv.tv.ui.screen.multiview
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -7,16 +18,48 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelFirstOrNull
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
+import top.yogiczy.mytv.core.designsystem.Icon.Outlined
 import top.yogiczy.mytv.tv.ui.material.Snackbar
+import top.yogiczy.mytv.tv.ui.material.Drawer
+import top.yogiczy.mytv.tv.ui.material.DrawerPosition
+import top.yogiczy.mytv.tv.ui.material.ListItem
+import top.yogiczy.mytv.tv.ui.material.SimplePopup
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
 import top.yogiczy.mytv.tv.ui.screen.multiview.components.MultiViewItem
 import top.yogiczy.mytv.tv.ui.screen.multiview.components.MultiViewLayout
+import top.yogiczy.mytv.tv.ui.screen.search.components.SearchKeyboard
+import top.yogiczy.mytv.tv.ui.utils.Configs
+import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
+import top.yogiczy.mytv.tv.ui.utils.gridColumns
+import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
+import top.yogiczy.mytv.tv.ui.utils.ifElse
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.platform.LocalContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.UUID
+import androidx.compose.ui.unit.dp
+
+private enum class MultiViewNameMode {
+    Save,
+    Rename,
+}
+
+private data class MultiViewNameDialogState(
+    val mode: MultiViewNameMode,
+    val schemeId: String? = null,
+    val initialName: String = "",
+)
 
 @Composable
 fun MultiViewScreen(
@@ -25,12 +68,84 @@ fun MultiViewScreen(
     epgListProvider: () -> EpgList = { EpgList() },
     onBackPressed: () -> Unit = {},
 ) {
-    val channelList =
-        remember {
-            mutableStateListOf(channelGroupListProvider().channelFirstOrNull() ?: Channel.EMPTY)
-        }
-    var zoomInIndex by remember { mutableStateOf<Int?>(null) }
     val context = LocalContext.current
+    val firstChannel = channelGroupListProvider().channelFirstOrNull() ?: Channel.EMPTY
+    val channelList = remember { mutableStateListOf(firstChannel) }
+    val schemeList = remember {
+        mutableStateListOf<Configs.MultiViewScheme>().apply { addAll(Configs.uiMultiViewSchemeList) }
+    }
+
+    var activeSchemeId by remember { mutableStateOf<String?>(null) }
+    var zoomInIndex by remember { mutableStateOf<Int?>(null) }
+    var schemeSelectorVisible by remember { mutableStateOf(false) }
+    var schemeActionsVisible by remember { mutableStateOf(false) }
+    var selectedScheme by remember { mutableStateOf<Configs.MultiViewScheme?>(null) }
+    var nameDialogState by remember { mutableStateOf<MultiViewNameDialogState?>(null) }
+
+    fun setChannels(channels: List<Channel>) {
+        val normalized = channels.distinct().take(MULTI_VIEW_MAX_COUNT)
+        channelList.clear()
+        channelList.addAll(if (normalized.isEmpty()) listOf(firstChannel) else normalized)
+        zoomInIndex = null
+    }
+
+    fun updateSchemes(list: List<Configs.MultiViewScheme>) {
+        val normalized = list
+            .sortedByDescending { it.updatedAt }
+            .take(MULTI_VIEW_SCHEME_MAX_SIZE)
+
+        schemeList.clear()
+        schemeList.addAll(normalized)
+        Configs.uiMultiViewSchemeList = Configs.MultiViewSchemeList(normalized)
+    }
+
+    fun touchScheme(scheme: Configs.MultiViewScheme) {
+        updateSchemes(
+            schemeList
+                .filterNot { it.id == scheme.id }
+                .toMutableList()
+                .apply { add(0, scheme.copy(updatedAt = System.currentTimeMillis())) },
+        )
+    }
+
+    fun createNewSchemeName(): String {
+        return context.getString(R.string.ui_multiview_scheme_default_name) +
+            SimpleDateFormat("yyyyMMddHHmm", Locale.getDefault()).format(Date())
+    }
+
+    fun saveCurrentScheme(name: String) {
+        val trimmedName = name.trim()
+        if (trimmedName.isEmpty()) {
+            Snackbar.show(context.getString(R.string.ui_multiview_scheme_name_empty))
+            return
+        }
+
+        val existing = activeSchemeId?.let { activeId -> schemeList.firstOrNull { it.id == activeId } }
+        val savingId = existing?.id ?: UUID.randomUUID().toString()
+        val savingScheme = Configs.MultiViewScheme(
+            id = savingId,
+            name = trimmedName,
+            channelList = channelList.toList(),
+            updatedAt = System.currentTimeMillis(),
+        )
+
+        updateSchemes(
+            schemeList
+                .filterNot { it.id == savingId }
+                .toMutableList()
+                .apply { add(0, savingScheme) },
+        )
+        activeSchemeId = savingId
+        Snackbar.show(context.getString(R.string.ui_multiview_scheme_save_success))
+    }
+
+    fun saveCurrentSchemeQuick() {
+        val name = activeSchemeId
+            ?.let { activeId -> schemeList.firstOrNull { it.id == activeId }?.name }
+            ?: createNewSchemeName()
+        saveCurrentScheme(name)
+    }
+
     AppScreen(
         modifier = modifier,
         onBackPressed = onBackPressed,
@@ -88,9 +203,340 @@ fun MultiViewScreen(
                     channelList[index] = channelList[newIndex]
                     channelList[newIndex] = temp
                 },
+                onSaveScheme = {
+                    saveCurrentSchemeQuick()
+                },
+                onSaveSchemeWithName = {
+                    val initialName =
+                        activeSchemeId
+                            ?.let { activeId -> schemeList.firstOrNull { it.id == activeId }?.name }
+                            ?: createNewSchemeName()
+                    nameDialogState = MultiViewNameDialogState(
+                        mode = MultiViewNameMode.Save,
+                        initialName = initialName,
+                    )
+                },
+                onOpenSchemeList = {
+                    schemeSelectorVisible = true
+                },
+            )
+        }
+    }
+
+    SimplePopup(
+        visibleProvider = { schemeSelectorVisible },
+        onDismissRequest = { schemeSelectorVisible = false },
+    ) {
+        MultiViewSchemeSelector(
+            schemeListProvider = { schemeList },
+            onDismissRequest = { schemeSelectorVisible = false },
+            onCreateNew = {
+                activeSchemeId = null
+                setChannels(listOf(firstChannel))
+                schemeSelectorVisible = false
+            },
+            onSelectScheme = { scheme ->
+                activeSchemeId = scheme.id
+                setChannels(scheme.channelList)
+                touchScheme(scheme)
+                schemeSelectorVisible = false
+            },
+            onLongSelectScheme = { scheme ->
+                selectedScheme = scheme
+                schemeActionsVisible = true
+            },
+        )
+    }
+
+    SimplePopup(
+        visibleProvider = { schemeActionsVisible && selectedScheme != null },
+        onDismissRequest = {
+            schemeActionsVisible = false
+            selectedScheme = null
+        },
+    ) {
+        val target = selectedScheme ?: return@SimplePopup
+        MultiViewSchemeActions(
+            schemeProvider = { target },
+            onDismissRequest = {
+                schemeActionsVisible = false
+                selectedScheme = null
+            },
+            onCopyAsNew = {
+                activeSchemeId = null
+                setChannels(target.channelList)
+                schemeActionsVisible = false
+                selectedScheme = null
+                schemeSelectorVisible = false
+                Snackbar.show(context.getString(R.string.ui_multiview_scheme_copy_as_new_success))
+            },
+            onRename = {
+                nameDialogState = MultiViewNameDialogState(
+                    mode = MultiViewNameMode.Rename,
+                    schemeId = target.id,
+                    initialName = target.name,
+                )
+                schemeActionsVisible = false
+            },
+            onDelete = {
+                updateSchemes(schemeList.filterNot { it.id == target.id })
+                if (activeSchemeId == target.id) activeSchemeId = null
+                schemeActionsVisible = false
+                selectedScheme = null
+            },
+        )
+    }
+
+    SimplePopup(
+        visibleProvider = { nameDialogState != null },
+        onDismissRequest = { nameDialogState = null },
+    ) {
+        val state = nameDialogState ?: return@SimplePopup
+        MultiViewSchemeNameDialog(
+            title = if (state.mode == MultiViewNameMode.Save) {
+                stringResource(R.string.ui_multiview_action_save_scheme)
+            } else {
+                stringResource(R.string.ui_multiview_scheme_rename)
+            },
+            initialName = state.initialName,
+            onDismissRequest = { nameDialogState = null },
+            onConfirm = { inputName ->
+                when (state.mode) {
+                    MultiViewNameMode.Save -> saveCurrentScheme(inputName)
+                    MultiViewNameMode.Rename -> {
+                        val trimmedName = inputName.trim()
+                        if (trimmedName.isEmpty()) {
+                            Snackbar.show(context.getString(R.string.ui_multiview_scheme_name_empty))
+                            return@MultiViewSchemeNameDialog
+                        }
+
+                        val targetId = state.schemeId ?: return@MultiViewSchemeNameDialog
+                        updateSchemes(
+                            schemeList.map {
+                                if (it.id == targetId) it.copy(name = trimmedName, updatedAt = System.currentTimeMillis()) else it
+                            }
+                        )
+                    }
+                }
+                nameDialogState = null
+                selectedScheme = null
+            },
+        )
+    }
+}
+
+@Composable
+private fun MultiViewSchemeSelector(
+    modifier: Modifier = Modifier,
+    schemeListProvider: () -> List<Configs.MultiViewScheme> = { emptyList() },
+    onDismissRequest: () -> Unit = {},
+    onCreateNew: () -> Unit = {},
+    onSelectScheme: (Configs.MultiViewScheme) -> Unit = {},
+    onLongSelectScheme: (Configs.MultiViewScheme) -> Unit = {},
+) {
+    val schemeList = schemeListProvider()
+
+    Drawer(
+        modifier = modifier.width(7.gridColumns()),
+        onDismissRequest = onDismissRequest,
+        position = DrawerPosition.Center,
+        header = {
+            Text(
+                stringResource(R.string.ui_multiview_scheme_recent),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+    ) {
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item {
+                ListItem(
+                    modifier = Modifier
+                        .focusOnLaunched()
+                        .handleKeyEvents(onSelect = onCreateNew),
+                    selected = false,
+                    leadingContent = { Icon(Outlined.Add, contentDescription = null) },
+                    headlineContent = { Text(stringResource(R.string.ui_multiview_scheme_create_new)) },
+                )
+            }
+
+            items(schemeList, key = { it.id }) { scheme ->
+                ListItem(
+                    modifier = Modifier.handleKeyEvents(
+                        onSelect = { onSelectScheme(scheme) },
+                        onLongSelect = { onLongSelectScheme(scheme) },
+                    ),
+                    selected = false,
+                    leadingContent = { Icon(Outlined.LibraryBooks, contentDescription = null) },
+                    headlineContent = { Text(scheme.name) },
+                    supportingContent = {
+                        Text(
+                            stringResource(
+                                R.string.ui_multiview_scheme_screen_count,
+                                scheme.channelList.size,
+                            )
+                        )
+                    },
+                )
+            }
+
+            if (schemeList.isEmpty()) {
+                item {
+                    ListItem(
+                        selected = false,
+                        enabled = false,
+                        headlineContent = { Text(stringResource(R.string.ui_multiview_scheme_empty)) },
+                    )
+                }
+            }
+
+            item {
+                ListItem(
+                    modifier = Modifier.handleKeyEvents(onSelect = onDismissRequest),
+                    selected = false,
+                    leadingContent = { Icon(Outlined.ArrowBackIosNew, contentDescription = null) },
+                    headlineContent = { Text(stringResource(R.string.ui_return)) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MultiViewSchemeActions(
+    modifier: Modifier = Modifier,
+    schemeProvider: () -> Configs.MultiViewScheme = { Configs.MultiViewScheme() },
+    onDismissRequest: () -> Unit = {},
+    onCopyAsNew: () -> Unit = {},
+    onRename: () -> Unit = {},
+    onDelete: () -> Unit = {},
+) {
+    val scheme = schemeProvider()
+
+    Drawer(
+        modifier = modifier.width(5.gridColumns()),
+        onDismissRequest = onDismissRequest,
+        position = DrawerPosition.Center,
+        header = {
+            Text(
+                scheme.name,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+    ) {
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(2),
+            contentPadding = PaddingValues(vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            item {
+                MultiViewSchemeActionItem(
+                    modifier = Modifier.focusOnLaunched(),
+                    title = stringResource(R.string.ui_multiview_scheme_copy_as_new),
+                    imageVector = Outlined.ContentCopy,
+                    onSelected = onCopyAsNew,
+                )
+            }
+
+            item {
+                MultiViewSchemeActionItem(
+                    title = stringResource(R.string.ui_multiview_scheme_rename),
+                    imageVector = Outlined.Topic,
+                    onSelected = onRename,
+                )
+            }
+
+            item {
+                MultiViewSchemeActionItem(
+                    title = stringResource(R.string.ui_multiview_action_delete),
+                    imageVector = Outlined.Delete,
+                    onSelected = onDelete,
+                )
+            }
+
+            item(span = { GridItemSpan(2) }) {
+                MultiViewSchemeActionItem(
+                    title = stringResource(R.string.ui_return),
+                    imageVector = Outlined.ArrowBackIosNew,
+                    onSelected = onDismissRequest,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MultiViewSchemeActionItem(
+    modifier: Modifier = Modifier,
+    title: String,
+    imageVector: ImageVector,
+    onSelected: () -> Unit = {},
+    disabled: Boolean = false,
+) {
+    ListItem(
+        modifier = modifier
+            .fillMaxWidth()
+            .ifElse(!disabled, Modifier.handleKeyEvents(onSelect = onSelected)),
+        selected = false,
+        leadingContent = { Icon(imageVector, contentDescription = null) },
+        headlineContent = { Text(title) },
+        enabled = !disabled,
+    )
+}
+
+@Composable
+private fun MultiViewSchemeNameDialog(
+    modifier: Modifier = Modifier,
+    title: String,
+    initialName: String = "",
+    onDismissRequest: () -> Unit = {},
+    onConfirm: (String) -> Unit = {},
+) {
+    var inputName by remember(initialName) { mutableStateOf(initialName) }
+
+    Drawer(
+        modifier = modifier.width(7.gridColumns()),
+        onDismissRequest = onDismissRequest,
+        position = DrawerPosition.Center,
+        header = {
+            Text(
+                title,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedTextField(
+                modifier = Modifier.fillMaxWidth(),
+                value = inputName,
+                onValueChange = { inputName = it },
+                singleLine = true,
+            )
+
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                MultiViewSchemeActionItem(
+                    modifier = Modifier.weight(1f),
+                    title = stringResource(R.string.ui_password_dialog_confirm),
+                    imageVector = Outlined.Check,
+                    onSelected = { onConfirm(inputName) },
+                )
+                MultiViewSchemeActionItem(
+                    modifier = Modifier.weight(1f),
+                    title = stringResource(R.string.ui_password_dialog_cancel),
+                    imageVector = Outlined.Close,
+                    onSelected = onDismissRequest,
+                )
+            }
+
+            SearchKeyboard(
+                modifier = Modifier.width(4.gridColumns()),
+                onInput = { inputName += it },
+                onDelete = { if (inputName.isNotEmpty()) inputName = inputName.dropLast(1) },
+                onClear = { inputName = "" },
             )
         }
     }
 }
 
-const val MULTI_VIEW_MAX_COUNT = 10
+private const val MULTI_VIEW_SCHEME_MAX_SIZE = 20
+const val MULTI_VIEW_MAX_COUNT = 9

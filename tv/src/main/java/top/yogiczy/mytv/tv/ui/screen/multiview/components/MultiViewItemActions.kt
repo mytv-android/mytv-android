@@ -48,6 +48,9 @@ fun MultiViewItemActions(
     onVideoPlayerMute: () -> Unit = {},
     onVideoPlayerUnMute: () -> Unit = {},
     onVideoPlayerReload: () -> Unit = {},
+    onSaveScheme: () -> Unit = {},
+    onSaveSchemeWithName: () -> Unit = {},
+    onOpenSchemeList: () -> Unit = {},
 ) {
     val viewIndex = viewIndexProvider()
     val viewCount = viewCountProvider()
@@ -154,6 +157,30 @@ fun MultiViewItemActions(
                 onSelected = onVideoPlayerMute,
                 )
             }
+            }
+
+            item {
+                MultiViewItemActionItem(
+                    title = stringResource(R.string.ui_multiview_action_save_scheme),
+                    imageVector = Outlined.Check,
+                    onSelected = onSaveScheme,
+                )
+            }
+
+            item {
+                MultiViewItemActionItem(
+                    title = stringResource(R.string.ui_multiview_action_save_scheme_with_name),
+                    imageVector = Outlined.Topic,
+                    onSelected = onSaveSchemeWithName,
+                )
+            }
+
+            item {
+                MultiViewItemActionItem(
+                    title = stringResource(R.string.ui_multiview_scheme_plan_list),
+                    imageVector = Outlined.LibraryBooks,
+                    onSelected = onOpenSchemeList,
+                )
             }
 
             item {

@@ -332,7 +332,7 @@ private fun ClassicChannelItem(
                     Text(
                         text = recentEpgProgramme?.now?.title ?: "",
                         maxLines = 1,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.ifElse(isFocused, Modifier.basicMarquee()),
                     )
                 },

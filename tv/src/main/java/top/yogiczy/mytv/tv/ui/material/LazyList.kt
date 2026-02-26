@@ -44,14 +44,12 @@ inline fun <T> LazyListScope.items(
                     .focusRequester(runtime.firstItemFocusRequester)
                     .onFocusChanged { state -> runtime.onFirstItemFocusChanged(state.isFocused) }
                     .handleKeyEvents(
-                        onLeft = {
-                            if (runtime.direction == LazyListDirection.Horizontal)
-                                runtime.scrollToLast()
-                        },
-                        onUp = {
-                            if (runtime.direction == LazyListDirection.Vertical)
-                                runtime.scrollToLast()
-                        },
+                        onLeft = if (runtime.direction == LazyListDirection.Horizontal) {
+                            { runtime.scrollToLast() }
+                        } else null,
+                        onUp = if (runtime.direction == LazyListDirection.Vertical) {
+                            { runtime.scrollToLast() }
+                        } else null,
                     )
             )
             .ifElse(
@@ -59,14 +57,12 @@ inline fun <T> LazyListScope.items(
                 Modifier
                     .focusRequester(runtime.lastItemFocusRequester)
                     .handleKeyEvents(
-                        onRight = {
-                            if (runtime.direction == LazyListDirection.Horizontal)
-                                runtime.scrollToFirst()
-                        },
-                        onDown = {
-                            if (runtime.direction == LazyListDirection.Vertical)
-                                runtime.scrollToFirst()
-                        },
+                        onRight = if (runtime.direction == LazyListDirection.Horizontal) {
+                            { runtime.scrollToFirst() }
+                        } else null,
+                        onDown = if (runtime.direction == LazyListDirection.Vertical) {
+                            { runtime.scrollToFirst() }
+                        } else null,
                     )
             ),
         items[it]
@@ -93,14 +89,12 @@ inline fun <T> LazyListScope.itemsFirstFocused(
                     .focusOnLaunched()
                     .onFocusChanged { state -> runtime.onFirstItemFocusChanged(state.isFocused) }
                     .handleKeyEvents(
-                        onLeft = {
-                            if (runtime.direction == LazyListDirection.Horizontal)
-                                runtime.scrollToLast()
-                        },
-                        onUp = {
-                            if (runtime.direction == LazyListDirection.Vertical)
-                                runtime.scrollToLast()
-                        },
+                        onLeft = if (runtime.direction == LazyListDirection.Horizontal) {
+                            { runtime.scrollToLast() }
+                        } else null,
+                        onUp = if (runtime.direction == LazyListDirection.Vertical) {
+                            { runtime.scrollToLast() }
+                        } else null,
                     )
             )
             .ifElse(
@@ -108,14 +102,12 @@ inline fun <T> LazyListScope.itemsFirstFocused(
                 Modifier
                     .focusRequester(runtime.lastItemFocusRequester)
                     .handleKeyEvents(
-                        onRight = {
-                            if (runtime.direction == LazyListDirection.Horizontal)
-                                runtime.scrollToFirst()
-                        },
-                        onDown = {
-                            if (runtime.direction == LazyListDirection.Vertical)
-                                runtime.scrollToFirst()
-                        },
+                        onRight = if (runtime.direction == LazyListDirection.Horizontal) {
+                            { runtime.scrollToFirst() }
+                        } else null,
+                        onDown = if (runtime.direction == LazyListDirection.Vertical) {
+                            { runtime.scrollToFirst() }
+                        } else null,
                     )
             ),
         items[it]
@@ -141,14 +133,12 @@ inline fun <T> LazyListScope.itemsIndexed(
                     .focusRequester(runtime.firstItemFocusRequester)
                     .onFocusChanged { state -> runtime.onFirstItemFocusChanged(state.isFocused) }
                     .handleKeyEvents(
-                        onLeft = {
-                            if (runtime.direction == LazyListDirection.Horizontal)
-                                runtime.scrollToLast()
-                        },
-                        onUp = {
-                            if (runtime.direction == LazyListDirection.Vertical)
-                                runtime.scrollToLast()
-                        },
+                        onLeft = if (runtime.direction == LazyListDirection.Horizontal) {
+                            { runtime.scrollToLast() }
+                        } else null,
+                        onUp = if (runtime.direction == LazyListDirection.Vertical) {
+                            { runtime.scrollToLast() }
+                        } else null,
                     )
             )
             .ifElse(
@@ -156,14 +146,12 @@ inline fun <T> LazyListScope.itemsIndexed(
                 Modifier
                     .focusRequester(runtime.lastItemFocusRequester)
                     .handleKeyEvents(
-                        onRight = {
-                            if (runtime.direction == LazyListDirection.Horizontal)
-                                runtime.scrollToFirst()
-                        },
-                        onDown = {
-                            if (runtime.direction == LazyListDirection.Vertical)
-                                runtime.scrollToFirst()
-                        },
+                        onRight = if (runtime.direction == LazyListDirection.Horizontal) {
+                            { runtime.scrollToFirst() }
+                        } else null,
+                        onDown = if (runtime.direction == LazyListDirection.Vertical) {
+                            { runtime.scrollToFirst() }
+                        } else null,
                     )
             ),
         it,

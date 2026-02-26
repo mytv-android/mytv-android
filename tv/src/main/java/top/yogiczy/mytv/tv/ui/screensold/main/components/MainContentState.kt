@@ -29,6 +29,7 @@ import top.yogiczy.mytv.core.data.entities.epg.EpgList
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeReserve
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeReserveList
+import top.yogiczy.mytv.core.data.entities.epg.EpgList.Companion.match
 import top.yogiczy.mytv.core.data.entities.epg.EpgList.Companion.recentProgramme
 import top.yogiczy.mytv.core.data.managers.VirtualEpgProgrammeManager
 import top.yogiczy.mytv.core.data.utils.ChannelUtil
@@ -59,6 +60,10 @@ class MainContentState(
     private val epgListProvider: () -> EpgList = { EpgList() },
     private val settingsViewModel: SettingsViewModel,
 ) : Loggable("MainContentState") {
+    companion object {
+        const val PLAYBACK_END_AUTO_NEXT_SECONDS = 5
+    }
+
     private var _currentChannel by mutableStateOf(Channel())
     val currentChannel get() = _currentChannel
 
@@ -155,6 +160,13 @@ class MainContentState(
             _isChannelLineScreenVisible = value
         }
 
+    private var _isPlaybackEndedOptionScreenVisible by mutableStateOf(false)
+    var isPlaybackEndedOptionScreenVisible
+        get() = _isPlaybackEndedOptionScreenVisible
+        set(value) {
+            _isPlaybackEndedOptionScreenVisible = value
+        }
+
     private var _isVideoPlayerDisplayModeScreenVisible by mutableStateOf(false)
     var isVideoPlayerDisplayModeScreenVisible
         get() = _isVideoPlayerDisplayModeScreenVisible
@@ -228,11 +240,17 @@ class MainContentState(
         }
 
         videoPlayerState.onInterrupt {
+            if (_isPlaybackEndedOptionScreenVisible) return@onInterrupt
             changeCurrentChannel(
                 _currentChannel,
                 _currentChannelLineIdx,
                 _currentPlaybackEpgProgramme
             )
+        }
+
+        videoPlayerState.onPlaybackEnded {
+            if (_currentPlaybackEpgProgramme == null) return@onPlaybackEnded
+            _isPlaybackEndedOptionScreenVisible = true
         }
 
         videoPlayerState.onIsBuffering { isBuffering ->
@@ -390,6 +408,7 @@ class MainContentState(
         playbackEpgProgramme: EpgProgramme? = null,
         isReplacePlaybackEpgProgramme: Boolean = true,
     ) {
+        _isPlaybackEndedOptionScreenVisible = false
         settingsViewModel.iptvChannelLastPlay = channel
         val realLineIdx = getLineIdx(channel.lineList, lineIdx)
         settingsViewModel.iptvChannelLastPlayLineIdx = realLineIdx
@@ -527,6 +546,31 @@ class MainContentState(
 
     fun changeCurrentChannelToNext() {
         changeCurrentChannel(getNextChannel())
+    }
+
+    private fun getNextPlaybackEpgProgramme(): EpgProgramme? {
+        val currentPlayback = _currentPlaybackEpgProgramme ?: return null
+        val epg = epgListProvider().match(_currentChannel, settingsViewModel.epgSourceFollowIptv) ?: return null
+        return epg.programmeList
+            .asSequence()
+            .filter { !it.isVirtual }
+            .firstOrNull { it.startAt >= currentPlayback.endAt }
+    }
+
+    fun playbackEndBackToLive() {
+        _isPlaybackEndedOptionScreenVisible = false
+        changeCurrentChannel(_currentChannel, _currentChannelLineIdx, null)
+    }
+
+    fun playbackEndPlayNextProgramme() {
+        _isPlaybackEndedOptionScreenVisible = false
+        val nextPlayback = getNextPlaybackEpgProgramme()
+        if (nextPlayback != null) {
+            changeCurrentChannel(_currentChannel, _currentChannelLineIdx, nextPlayback)
+        } else {
+            changeCurrentChannel(_currentChannel, _currentChannelLineIdx, null)
+            Snackbar.show("未找到下一个节目，已返回直播")
+        }
     }
 
     fun reverseEpgProgrammeOrNot(channel: Channel, programme: EpgProgramme) {

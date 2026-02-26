@@ -140,7 +140,7 @@ private fun ChannelItemContent(
     ) {
         Text(
             channel.name,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodySmall,
             maxLines = 1,
             modifier = Modifier.ifElse(isFocused, Modifier.basicMarquee()),
         )

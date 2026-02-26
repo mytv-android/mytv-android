@@ -219,6 +219,9 @@ object Configs {
 
         /** 自动关闭界面延时 */
         UI_SCREEN_AUTO_CLOSE_DELAY,
+
+        /** 多屏同播方案列表 */
+        UI_MULTI_VIEW_SCHEME_LIST,
         
         /** 经典选台界面显示订阅源列表 */
         UI_CLASSIC_SHOW_SOURCE_LIST,
@@ -696,6 +699,19 @@ object Configs {
         get() = SP.getLong(KEY.UI_SCREEN_AUTO_CLOSE_DELAY.name, Constants.UI_SCREEN_AUTO_CLOSE_DELAY)
         set(value) = SP.putLong(KEY.UI_SCREEN_AUTO_CLOSE_DELAY.name, value)
 
+    /** 多屏同播方案列表 */
+    var uiMultiViewSchemeList: MultiViewSchemeList
+        get() = Globals.json.decodeFromString(
+            SP.getString(
+                KEY.UI_MULTI_VIEW_SCHEME_LIST.name,
+                Globals.json.encodeToString(MultiViewSchemeList()),
+            )
+        )
+        set(value) = SP.putString(
+            KEY.UI_MULTI_VIEW_SCHEME_LIST.name,
+            Globals.json.encodeToString(value),
+        )
+
     /** ==================== 按键行为控制 ==================== */
     /** 按键行为上键 */
     var keyDownEventUp: KeyDownAction
@@ -1133,6 +1149,7 @@ object Configs {
             iptvSourceCurrentIdx = iptvSourceCurrentIdx,
             iptvSourceList = iptvSourceList,
             iptvChannelGroupHiddenList = iptvChannelGroupHiddenList,
+            iptvChannelGroupEncrypted = iptvChannelGroupEncrypted,
             iptvHybridMode = iptvHybridMode,
             iptvHybridYangshipinCookie = iptvHybridYangshipinCookie,
             iptvSimilarChannelMerge = iptvSimilarChannelMerge,
@@ -1173,6 +1190,7 @@ object Configs {
             uiTimeShowMode = uiTimeShowMode,
             uiFocusOptimize = uiFocusOptimize,
             uiScreenAutoCloseDelay = uiScreenAutoCloseDelay,
+            uiMultiViewSchemeList = uiMultiViewSchemeList,
             keyDownEventUp = keyDownEventUp,
             keyDownEventDown = keyDownEventDown,
             keyDownEventLeft = keyDownEventLeft,
@@ -1242,6 +1260,7 @@ object Configs {
         configs.iptvSourceCurrentIdx?.let { iptvSourceCurrentIdx = it }
         configs.iptvSourceList?.let { iptvSourceList = it }
         configs.iptvChannelGroupHiddenList?.let { iptvChannelGroupHiddenList = it }
+        configs.iptvChannelGroupEncrypted?.let { iptvChannelGroupEncrypted = it }
         configs.iptvHybridMode?.let { iptvHybridMode = it }
         configs.iptvHybridYangshipinCookie?.let { iptvHybridYangshipinCookie = it }
         configs.iptvSimilarChannelMerge?.let { iptvSimilarChannelMerge = it }
@@ -1284,6 +1303,7 @@ object Configs {
         configs.uiTimeShowMode?.let { uiTimeShowMode = it }
         configs.uiFocusOptimize?.let { uiFocusOptimize = it }
         configs.uiScreenAutoCloseDelay?.let { uiScreenAutoCloseDelay = it }
+        configs.uiMultiViewSchemeList?.let { uiMultiViewSchemeList = it }
         configs.keyDownEventUp?.let { keyDownEventUp = it }
         configs.keyDownEventDown?.let { keyDownEventDown = it }
         configs.keyDownEventLeft?.let { keyDownEventLeft = it }
@@ -1353,6 +1373,7 @@ object Configs {
         val iptvSourceCurrentIdx: Int? = null,
         val iptvSourceList: IptvSourceList? = null,
         val iptvChannelGroupHiddenList: Set<String>? = null,
+        val iptvChannelGroupEncrypted: Boolean? = null,
         val iptvHybridMode: IptvHybridMode? = null,
         val iptvHybridYangshipinCookie: String? = null,
         val iptvSimilarChannelMerge: Boolean? = null,
@@ -1393,6 +1414,7 @@ object Configs {
         val uiTimeShowMode: UiTimeShowMode? = null,
         val uiFocusOptimize: Boolean? = null,
         val uiScreenAutoCloseDelay: Long? = null,
+        val uiMultiViewSchemeList: MultiViewSchemeList? = null,
         val keyDownEventUp: KeyDownAction? = null,
         val keyDownEventDown: KeyDownAction? = null,
         val keyDownEventLeft: KeyDownAction? = null,
@@ -1474,4 +1496,18 @@ object Configs {
             iptvChannelLinePlayableUrlList = null,
         )
     }
+
+    @Serializable
+    data class MultiViewScheme(
+        val id: String = "",
+        val name: String = "",
+        val channelList: List<Channel> = emptyList(),
+        val updatedAt: Long = 0,
+    )
+
+    @Serializable
+    @Immutable
+    data class MultiViewSchemeList(
+        val value: List<MultiViewScheme> = emptyList(),
+    ) : List<MultiViewScheme> by value
 }

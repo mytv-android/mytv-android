@@ -34,12 +34,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.ui.res.stringResource
 import kotlinx.coroutines.flow.distinctUntilChanged
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelGroupIdx
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
+import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
@@ -110,7 +112,7 @@ fun ChannelItemGroupList(
                     style = MaterialTheme.typography.labelMedium
                 )
                 Text(
-                    "${channelGroup.channelList.size}个频道",
+                    stringResource(R.string.ui_channel_count_short, channelGroup.channelList.size),
                     style = MaterialTheme.typography.labelMedium,
                     color = LocalContentColor.current.copy(0.8f),
                 )
@@ -146,7 +148,10 @@ fun ChannelItemGroupList(
                         }),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("该分组已加密，点击解锁", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        stringResource(R.string.ui_channel_group_encrypted_unlock_tip),
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
             }
         }

@@ -252,8 +252,21 @@
     <string name="ui_multiview_action_play">تشغيل</string>
     <string name="ui_multiview_action_mute">كتم</string>
     <string name="ui_multiview_action_unmute">إلغاء الكتم</string>
+    <string name="ui_multiview_action_save_scheme">حفظ الخطة</string>
+    <string name="ui_multiview_action_save_scheme_with_name">حفظ مع التسمية</string>
     <string name="ui_multiview_action_move_screen">تحريك الشاشة</string>
     <string name="ui_multiview_action_move_to_screen">نقل إلى الشاشة</string>
+    <string name="ui_multiview_scheme_plan_list">قائمة الخطط</string>
+    <string name="ui_multiview_scheme_recent">الخطط الأخيرة</string>
+    <string name="ui_multiview_scheme_create_new">إنشاء خطة جديدة</string>
+    <string name="ui_multiview_scheme_copy_as_new">نسخ كخطة جديدة</string>
+    <string name="ui_multiview_scheme_rename">إعادة التسمية</string>
+    <string name="ui_multiview_scheme_empty">لا توجد خطط محفوظة</string>
+    <string name="ui_multiview_scheme_screen_count">%1$d شاشة</string>
+    <string name="ui_multiview_scheme_default_name">خطة</string>
+    <string name="ui_multiview_scheme_name_empty">لا يمكن أن يكون اسم الخطة فارغًا</string>
+    <string name="ui_multiview_scheme_save_success">تم حفظ الخطة</string>
+    <string name="ui_multiview_scheme_copy_as_new_success">تم النسخ كخطة جديدة، احفظها عند الحاجة</string>
     <string name="ui_close">إغلاق</string>
     <string name="ui_close_not">لا تغلق</string>
     <string name="ui_add_other_playlists">إضافة قوائم تشغيل أخرى</string>
@@ -402,4 +415,6 @@
     <string name="ui_dashboard_module_epg_guide">دليل البرامج</string>
     <string name="ui_no_program">لا توجد برامج</string>
     <string name="ui_epg_today">اليوم</string>
+    <string name="ui_channel_count_short">%1$d قناة</string>
+    <string name="ui_channel_group_encrypted_unlock_tip">هذه المجموعة مشفرة، انقر لإلغاء القفل</string>
 </resources>
