@@ -1,3 +1,5 @@
+警告！此版本修改了部分加载逻辑，尚未经过充分测试，可能存在未知的bug，请不要在需要稳定使用的设备上使用此版本，等待下一个版本。
+
 # 自上一预览版本以来更新的功能
 - 优化网页源体验
 - 支持“|UTC”后缀来指定时间格式为UTC时间，如${(b)yyyyMMddHHmmss|UTC}，${(e)yyyyMMddHHmmss|UTC}，${start:yyyyMMddHHmmss|UTC}
