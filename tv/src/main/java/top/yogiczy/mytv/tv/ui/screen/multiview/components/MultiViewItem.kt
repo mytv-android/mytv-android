@@ -14,7 +14,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -36,8 +35,6 @@ import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.screensold.channel.ChannelTempScreen
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerScreen
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.rememberVideoPlayerState
-import top.yogiczy.mytv.tv.ui.screensold.webview.WebViewScreen
-import top.yogiczy.mytv.tv.ui.screensold.webview.WebViewScreen_X5
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
@@ -89,14 +86,14 @@ fun MultiViewItem(
     var changeChannelVisible by remember { mutableStateOf(false) }
     val epgSourceFollowIptv = settingsVM.epgSourceFollowIptv
     
-    val player = rememberVideoPlayerState()
+    val player = rememberVideoPlayerState(
+        hybridTypeProvider = { if (isWebViewLine) ChannelLine.HybridType.WebView else ChannelLine.HybridType.None },
+    )
     player.onReady { channelInfoHide.send() }
     player.onIsBuffering { isBuffering ->
         if (isBuffering) channelInfoVisible = true
         channelInfoHide.send()
     }
-
-    val isX5Available = com.tencent.smtt.sdk.QbSdk.canLoadX5(LocalContext.current)
 
     fun applyVolume() {
         player.volume = if (isMuted) 0f else 1f
@@ -132,23 +129,14 @@ fun MultiViewItem(
         focusedBorder = BorderStroke(2.dp, MaterialTheme.colorScheme.onSurface),
         focusedShadowElevation = 8.dp,
     ) {
-        if (isWebViewLine) {
-            if (Configs.webViewCore == Configs.WebViewCore.X5 && isX5Available) {
-                WebViewScreen_X5(
-                    lineProvider = { line },
-                    state = player,
-                    closeTempChannelScreen = { channelInfoVisible = false },
-                )
-            } else {
-                WebViewScreen(
-                    lineProvider = { line },
-                    state = player,
-                    closeTempChannelScreen = { channelInfoVisible = false },
-                )
-            }
-        } else {
-            VideoPlayerScreen(state = player, forceTextureView = false)
-        }
+        VideoPlayerScreen(
+            state = player,
+            forceTextureView = false,
+            lineProvider = { line },
+            closeTempChannelScreen = { channelInfoVisible = false },
+            onSelect = { actionsVisible = true },
+            onLongSelect = { moveVisible = true },
+        )
 
         Row(
             modifier = Modifier

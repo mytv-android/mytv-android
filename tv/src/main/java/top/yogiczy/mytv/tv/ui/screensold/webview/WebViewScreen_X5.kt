@@ -37,6 +37,7 @@ import top.yogiczy.mytv.tv.ui.material.Visibility
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerState
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerScreenCover
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.WebViewVideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerDisplayMode
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.rememberVideoPlayerState
 import top.yogiczy.mytv.tv.ui.screensold.webview.components.WebViewPlaceholder
@@ -109,6 +110,8 @@ fun WebViewScreen_X5(
     val blacklist = readBlacklist(getContext(), urlHost)
     val WEBVIEW_TAG = "myWebViewTag"
     val backgroundArgb = MaterialTheme.colorScheme.background.toArgb()
+
+    val webViewPlayer = state.instance as WebViewVideoPlayer
     Box(modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
@@ -122,6 +125,7 @@ fun WebViewScreen_X5(
                     addView(
                         MyWebView_X5(it).apply {
                             tag = WEBVIEW_TAG
+                            webViewPlayer.setX5WebView(this)
                             setLayerType(View.LAYER_TYPE_HARDWARE, null)
                             webViewClient = MyClient_X5(
                                 onPageStarted = { 
@@ -192,20 +196,11 @@ fun WebViewScreen_X5(
                                 }
                             }
                             addJavascriptInterface(
-                                MyWebViewInterface(
-                                    onVideoResolutionChanged = { width, height ->
-                                        state.metadata = state.metadata.copy(
-                                            video = (state.metadata.video
-                                                ?: VideoPlayer.Metadata.Video()).copy(
-                                                width = width,
-                                                height = height,
-                                            ),
-                                        )
-                                        closeTempChannelScreen()
-                                    },
-                                    onUpdatePlaceholderVisible = onUpdatePlaceholderVisible,
-                                    onLog = { message, level -> onLog(logger, message, level) },
-                                ), "Android"
+                                webViewPlayer.jsInterface.also { jsIf ->
+                                    jsIf.onCloseTempChannelScreen = { closeTempChannelScreen() }
+                                    jsIf.onUpdatePlaceholderVisible = onUpdatePlaceholderVisible
+                                    jsIf.onLogCallback = { message, level -> onLog(logger, message, level) }
+                                }, "Android"
                             )
                         }
                     )

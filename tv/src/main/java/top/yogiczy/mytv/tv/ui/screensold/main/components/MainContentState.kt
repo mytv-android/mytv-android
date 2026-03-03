@@ -54,12 +54,20 @@ import kotlin.math.min
 @Stable
 class MainContentState(
     private val coroutineScope: CoroutineScope,
-    private val videoPlayerState: VideoPlayerState,
+    videoPlayerState: VideoPlayerState,
     private val channelGroupListProvider: () -> ChannelGroupList = { ChannelGroupList() },
     private val favoriteChannelListProvider: () -> ChannelList = { ChannelList() },
     private val epgListProvider: () -> EpgList = { EpgList() },
     private val settingsViewModel: SettingsViewModel,
 ) : Loggable("MainContentState") {
+
+    var videoPlayerState: VideoPlayerState = videoPlayerState
+        internal set(value) {
+            if (field !== value) {
+                field = value
+                registerPlayerListeners()
+            }
+        }
     companion object {
         const val PLAYBACK_END_AUTO_NEXT_SECONDS = 5
     }
@@ -213,16 +221,7 @@ class MainContentState(
             _isSubtitleTracksScreenVisible = value
         }
 
-    init {
-        val initialChannel = settingsViewModel.iptvChannelLastPlay.let{
-            if(it != Channel.EMPTY && it != Channel.EXAMPLE)
-                it
-            else
-                channelGroupListProvider().channelFirstOrNull() ?: Channel.EXAMPLE
-        }
-        val initialLineIdx = settingsViewModel.iptvChannelLastPlayLineIdx
-        changeCurrentChannel( initialChannel, initialLineIdx )
-
+    private fun registerPlayerListeners() {
         videoPlayerState.onReady {
             settingsViewModel.iptvChannelLinePlayableUrlList += currentChannelLine.url
             settingsViewModel.iptvChannelLinePlayableHostList += currentChannelLine.url.urlHost()
@@ -268,6 +267,19 @@ class MainContentState(
                 }
             }
         }
+    }
+
+    init {
+        val initialChannel = settingsViewModel.iptvChannelLastPlay.let{
+            if(it != Channel.EMPTY && it != Channel.EXAMPLE)
+                it
+            else
+                channelGroupListProvider().channelFirstOrNull() ?: Channel.EXAMPLE
+        }
+        val initialLineIdx = settingsViewModel.iptvChannelLastPlayLineIdx
+        changeCurrentChannel( initialChannel, initialLineIdx )
+
+        registerPlayerListeners()
     }
 
     private fun getPrevFavoriteChannel(): Channel? {

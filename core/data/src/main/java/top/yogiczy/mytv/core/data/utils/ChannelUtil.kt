@@ -378,6 +378,15 @@ object ChannelUtil {
             var targetTime: Long = starttime
             var isUtc = false
             var useIso8601 = false
+            var explicitUtc = false
+
+            if (formatString != null && formatString!!.endsWith("|UTC", ignoreCase = true)) {
+                explicitUtc = true
+                formatString = formatString!!.substring(0, formatString!!.length - 4)
+            } else if (key.endsWith("|UTC", ignoreCase = true)) {
+                explicitUtc = true
+                key = key.substring(0, key.length - 4)
+            }
 
             when (key) {
                 "utc", "start" -> {
@@ -419,6 +428,10 @@ object ChannelUtil {
                     if (formatString == null) formatString = key
                 }
                 else -> return@replace matchResult.value
+            }
+
+            if (explicitUtc) {
+                isUtc = true
             }
 
             if (formatString == "timestamp") {

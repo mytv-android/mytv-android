@@ -22,6 +22,7 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.IjkVideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.Media3VideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VLCVideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VideoPlayer
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.WebViewVideoPlayer
 import top.yogiczy.mytv.tv.ui.utils.Configs
 
 @Stable
@@ -200,29 +201,35 @@ class VideoPlayerState(
 @Composable
 fun rememberVideoPlayerState(
     defaultDisplayModeProvider: () -> VideoPlayerDisplayMode = { VideoPlayerDisplayMode.ORIGINAL },
+    hybridTypeProvider: () -> ChannelLine.HybridType = { ChannelLine.HybridType.None },
 ): VideoPlayerState {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val coroutineScope = rememberCoroutineScope()
 
+    val hybridType = hybridTypeProvider()
     val videoPlayerCore = settingsVM.videoPlayerCore
     val forceSoftDecode = settingsVM.videoPlayerForceSoftDecode 
-    val state = remember(videoPlayerCore, forceSoftDecode) {
-        val player = when (videoPlayerCore) {
-            Configs.VideoPlayerCore.MEDIA3 -> Media3VideoPlayer(context, coroutineScope)
-            Configs.VideoPlayerCore.IJK -> IjkVideoPlayer(context, coroutineScope)
-            Configs.VideoPlayerCore.VLC -> VLCVideoPlayer(context, coroutineScope)
+    val state = remember(videoPlayerCore, forceSoftDecode, hybridType) {
+        val player = if (hybridType == ChannelLine.HybridType.WebView) {
+            WebViewVideoPlayer(coroutineScope)
+        } else {
+            when (videoPlayerCore) {
+                Configs.VideoPlayerCore.MEDIA3 -> Media3VideoPlayer(context, coroutineScope)
+                Configs.VideoPlayerCore.IJK -> IjkVideoPlayer(context, coroutineScope)
+                Configs.VideoPlayerCore.VLC -> VLCVideoPlayer(context, coroutineScope)
+            }
         }
 
         VideoPlayerState(player, defaultDisplayModeProvider)
     }
 
-    DisposableEffect(videoPlayerCore, forceSoftDecode) {
+    DisposableEffect(videoPlayerCore, forceSoftDecode, hybridType) {
         state.initialize()
         onDispose { state.release() }
     }
 
-    DisposableEffect(lifecycleOwner, videoPlayerCore, forceSoftDecode) {
+    DisposableEffect(lifecycleOwner, videoPlayerCore, forceSoftDecode, hybridType) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) state.play()
             else if (event == Lifecycle.Event.ON_STOP) {

@@ -123,15 +123,13 @@ fun QuickOpBtnList(
             )
         }
 
-        if(videoPlayerIndicatorProvider()){
-            item {
-                QuickOpBtn(
-                    pos = 1,
-                    title = stringResource(R.string.ui_channel_view_playback_control),
-                    imageVector = Filled.ControlCamera,
-                    onSelect = onShowVideoPlayerController,
-                )
-            }
+        item {
+            QuickOpBtn(
+                pos = 1,
+                title = stringResource(R.string.ui_channel_view_playback_control),
+                imageVector = Filled.ControlCamera,
+                onSelect = onShowVideoPlayerController,
+            )
         }
 
         item {

@@ -4,8 +4,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -61,6 +66,7 @@ import top.yogiczy.mytv.tv.ui.screensold.subtitletracks.SubtitleTracksScreen
 import top.yogiczy.mytv.tv.ui.screensold.iptvsource.IptvSourceScreen
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerScreen
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.rememberVideoPlayerState
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.WebViewVideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayercontroller.VideoPlayerControllerScreen
 import top.yogiczy.mytv.tv.ui.screensold.videoplayerdiaplaymode.VideoPlayerDisplayModeScreen
 import top.yogiczy.mytv.tv.ui.screensold.videoplayercore.VideoPlayerCoreScreen
@@ -94,14 +100,43 @@ fun MainContent(
     val isLoading = isLoadingProvider()
     val coroutineScope = rememberCoroutineScope()
     val log = remember { Logger.create("MainContent")}
+    val initialHybridType = remember(
+        settingsViewModel.iptvChannelLastPlay,
+        settingsViewModel.iptvChannelLastPlayLineIdx,
+    ) {
+        settingsViewModel.iptvChannelLastPlay
+            .lineList
+            .getOrNull(settingsViewModel.iptvChannelLastPlayLineIdx)
+            ?.hybridType
+            ?: settingsViewModel.iptvChannelLastPlay.lineList.firstOrNull()?.hybridType
+            ?: ChannelLine.HybridType.None
+    }
+    var playerHybridType by remember { mutableStateOf(initialHybridType) }
     val videoPlayerState =
-        rememberVideoPlayerState(defaultDisplayModeProvider = { settingsViewModel.videoPlayerDisplayMode })
+        rememberVideoPlayerState(
+            defaultDisplayModeProvider = { settingsViewModel.videoPlayerDisplayMode },
+            hybridTypeProvider = { playerHybridType },
+        )
     val mainContentState = rememberMainContentState(
         videoPlayerState = videoPlayerState,
         channelGroupListProvider = filteredChannelGroupListProvider,
         favoriteChannelListProvider = favoriteChannelListProvider,
         epgListProvider = epgListProvider
     )
+
+    LaunchedEffect(mainContentState) {
+        snapshotFlow { mainContentState.currentChannelLine.hybridType }.collect { hybridType ->
+            if (playerHybridType != hybridType) {
+                log.i("同步播放器实例类型: $playerHybridType -> $hybridType")
+                playerHybridType = hybridType
+            }
+        }
+    }
+
+    // hybridType 变化时 videoPlayerState 会重建，同步到 mainContentState 避免过期引用
+    SideEffect {
+        mainContentState.videoPlayerState = videoPlayerState
+    }
 
     LaunchedEffect(uiState){
         if (uiState is MainUiState.Ready){
@@ -187,49 +222,16 @@ fun MainContent(
                     },
                 ),
         ) {
-            Visibility({ mainContentState.currentChannelLine?.hybridType != ChannelLine.HybridType.WebView }) {
+            key(mainContentState.triggerPlayerReinit) {
                 VideoPlayerScreen(
                     state = videoPlayerState,
                     showMetadataProvider = { settingsViewModel.debugShowVideoPlayerMetadata },
                     forceTextureView = false,
+                    lineProvider = { mainContentState.currentChannelLine },
+                    closeTempChannelScreen = { mainContentState.isTempChannelScreenVisible = false },
+                    onSelect = { mainContentState.isChannelScreenVisible = true },
+                    onLongSelect = { mainContentState.isQuickOpScreenVisible = true },
                 )
-            }
-            key(mainContentState.triggerPlayerReinit) {
-                Visibility({ mainContentState.currentChannelLine?.hybridType == ChannelLine.HybridType.WebView }) {
-                    mainContentState.currentChannelLine.let {
-                        log.i("当前频道$it, 播放链接: ${it.playableUrl}")
-                        val isX5Available = com.tencent.smtt.sdk.QbSdk.canLoadX5(LocalContext.current)
-                        if (settingsViewModel.webViewCore == Configs.WebViewCore.X5 && !isX5Available){
-                            settingsViewModel.webViewCore = Configs.WebViewCore.SYSTEM
-                            Toast.makeText(
-                                LocalContext.current,
-                                LocalContext.current.getString(R.string.ui_x5_core_preload_not_supported),
-                                Toast.LENGTH_LONG
-                            ).show()
-                            preInitX5Core(LocalContext.current)
-                        }
-                        when (settingsViewModel.webViewCore) {
-                            Configs.WebViewCore.SYSTEM -> {
-                                WebViewScreen(
-                                    lineProvider = { it },
-                                    state = videoPlayerState,
-                                    showMetadataProvider = { settingsViewModel.debugShowVideoPlayerMetadata },
-                                    closeTempChannelScreen = { mainContentState.isTempChannelScreenVisible = false },
-                                )
-                            }
-                            Configs.WebViewCore.X5 -> {
-                                WebViewScreen_X5(
-                                    lineProvider = { it },
-                                    state = videoPlayerState,
-                                    showMetadataProvider = { settingsViewModel.debugShowVideoPlayerMetadata },
-                                    closeTempChannelScreen = { mainContentState.isTempChannelScreenVisible = false },
-                                    onSelect = { mainContentState.isChannelScreenVisible = true },
-                                    onLongSelect = { mainContentState.isQuickOpScreenVisible = true },
-                                )
-                            } 
-                        }
-                    }
-                }
             }
         }
 

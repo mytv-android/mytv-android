@@ -1,6 +1,5 @@
 package top.yogiczy.mytv.tv.ui.screensold.main.components
 
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -85,7 +84,6 @@ fun PlaybackEndedOptionScreen(
                 ) {
                     Button(
                         modifier = Modifier
-                            .focusable()
                             .focusOnLaunched()
                             .handleKeyEvents(onSelect = onPlayNextProgramme),
                         onClick = onPlayNextProgramme,
@@ -95,7 +93,6 @@ fun PlaybackEndedOptionScreen(
 
                     Button(
                         modifier = Modifier
-                            .focusable()
                             .handleKeyEvents(onSelect = onBackToLive),
                         onClick = onBackToLive,
                     ) {

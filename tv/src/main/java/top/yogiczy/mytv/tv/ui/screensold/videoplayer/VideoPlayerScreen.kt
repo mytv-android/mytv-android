@@ -32,9 +32,23 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.Media3VideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.IjkVideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VLCVideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VideoPlayer
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.WebViewVideoPlayer
+import top.yogiczy.mytv.tv.ui.screensold.webview.WebViewScreen
+import top.yogiczy.mytv.tv.ui.screensold.webview.WebViewScreen_X5
+import top.yogiczy.mytv.core.data.entities.channel.ChannelLine
+import android.widget.Toast
+import android.content.Intent
+import android.content.Context
+import top.yogiczy.mytv.tv.X5CorePreLoadService
+import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 import top.yogiczy.mytv.tv.ui.utils.Configs
+
+private fun preInitX5Core(context: Context) {
+    val intent = Intent(context, X5CorePreLoadService::class.java)
+    X5CorePreLoadService.enqueueWork(context, intent)
+}
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -43,7 +57,46 @@ fun VideoPlayerScreen(
     state: VideoPlayerState = rememberVideoPlayerState(),
     showMetadataProvider: () -> Boolean = { false },
     forceTextureView: Boolean = false,
+    lineProvider: () -> ChannelLine = { ChannelLine() },
+    closeTempChannelScreen: () -> Unit = { },
+    onSelect: () -> Unit = { },
+    onLongSelect: () -> Unit = { },
 ) {
+    if (state.instance is WebViewVideoPlayer) {
+        val context = LocalContext.current
+        val isX5Available = com.tencent.smtt.sdk.QbSdk.canLoadX5(context)
+        if (settingsVM.webViewCore == Configs.WebViewCore.X5 && !isX5Available){
+            settingsVM.webViewCore = Configs.WebViewCore.SYSTEM
+            Toast.makeText(
+                context,
+                context.getString(R.string.ui_x5_core_preload_not_supported),
+                Toast.LENGTH_LONG
+            ).show()
+            preInitX5Core(context)
+        }
+        when (settingsVM.webViewCore) {
+            Configs.WebViewCore.SYSTEM -> {
+                WebViewScreen(
+                    lineProvider = lineProvider,
+                    state = state,
+                    showMetadataProvider = showMetadataProvider,
+                    closeTempChannelScreen = closeTempChannelScreen,
+                )
+            }
+            Configs.WebViewCore.X5 -> {
+                WebViewScreen_X5(
+                    lineProvider = lineProvider,
+                    state = state,
+                    showMetadataProvider = showMetadataProvider,
+                    closeTempChannelScreen = closeTempChannelScreen,
+                    onSelect = onSelect,
+                    onLongSelect = onLongSelect,
+                )
+            } 
+        }
+        return
+    }
+
     val context = LocalContext.current
     val useTextureView = forceTextureView || settingsVM.videoPlayerRenderMode == Configs.VideoPlayerRenderMode.TEXTURE_VIEW
     Box(

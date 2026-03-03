@@ -1,6 +1,7 @@
 let ___startTime = Date.now();
 let webviewPlayer = null;
 let __enableIntervalId = null;
+let __positionIntervalId = null;
 
 const LOG_DEBUG = 0;
 const LOG_INFO = 1;
@@ -66,8 +67,9 @@ function addVideoPlayerMask() {
     webviewPlayer.style.cssText = 'width: 100%; height: 100%; object-fit: fill;';
     document.body.style.cssText = 'width: 100vw; height: 100vh; margin: 0; min-width: 0; background: rgba(${(backgroundArgb >> 16) & 0xff}, ${(backgroundArgb >> 8) & 0xff}, ${backgroundArgb & 0xff}, 1); padding: 0!important;';
     Android.changeVideoResolution(webviewPlayer.videoWidth, webviewPlayer.videoHeight);
+    setupVideoEventListeners();
     if (__enableIntervalId) clearInterval(__enableIntervalId);
-    __enableIntervalId = setInterval(() => enableVideo(), 100); // 2秒后再看一下
+    __enableIntervalId = setInterval(() => enableVideo(), 100);
 }
 
 function enableVideo() {
@@ -123,3 +125,114 @@ function __initializetMain() {
     }
 }
 const my_pollingIntervalId = setInterval(__initializetMain, 100);
+
+// ============ Video Event Listeners ============
+let __eventListenersAttached = false;
+let __lastReportedDuration = 0;
+
+function setupVideoEventListeners() {
+    if (!webviewPlayer || __eventListenersAttached) return;
+    __eventListenersAttached = true;
+
+    webviewPlayer.addEventListener('playing', function() {
+        try { Android.onIsPlayingChanged(true); } catch(e) {}
+        try { Android.onBuffering(false); } catch(e) {}
+    });
+
+    webviewPlayer.addEventListener('pause', function() {
+        try { Android.onIsPlayingChanged(false); } catch(e) {}
+    });
+
+    webviewPlayer.addEventListener('waiting', function() {
+        try { Android.onBuffering(true); } catch(e) {}
+    });
+
+    webviewPlayer.addEventListener('canplay', function() {
+        try { Android.onBuffering(false); } catch(e) {}
+        reportDuration();
+    });
+
+    webviewPlayer.addEventListener('ended', function() {
+        try { Android.onPlaybackEnded(); } catch(e) {}
+    });
+
+    webviewPlayer.addEventListener('error', function() {
+        var msg = 'Unknown error';
+        if (webviewPlayer.error) {
+            msg = 'MediaError code=' + webviewPlayer.error.code + ' ' + (webviewPlayer.error.message || '');
+        }
+        try { Android.onError(msg, webviewPlayer.error ? webviewPlayer.error.code : -1); } catch(e) {}
+    });
+
+    webviewPlayer.addEventListener('durationchange', function() {
+        reportDuration();
+    });
+
+    webviewPlayer.addEventListener('resize', function() {
+        if (webviewPlayer.videoWidth > 0 && webviewPlayer.videoHeight > 0) {
+            try { Android.changeVideoResolution(webviewPlayer.videoWidth, webviewPlayer.videoHeight); } catch(e) {}
+        }
+    });
+
+    webviewPlayer.addEventListener('volumechange', function() {
+        try { Android.onVolumeChanged(webviewPlayer.muted ? 0 : webviewPlayer.volume); } catch(e) {}
+    });
+
+    webviewPlayer.addEventListener('ratechange', function() {
+        try { Android.onSpeedChanged(webviewPlayer.playbackRate); } catch(e) {}
+    });
+
+    // Start position reporting
+    if (__positionIntervalId) clearInterval(__positionIntervalId);
+    __positionIntervalId = setInterval(function() {
+        if (webviewPlayer && !webviewPlayer.paused) {
+            try { Android.onCurrentPositionChanged(Math.floor(webviewPlayer.currentTime * 1000)); } catch(e) {}
+        }
+    }, 500);
+}
+
+function reportDuration() {
+    if (!webviewPlayer) return;
+    var dur = webviewPlayer.duration;
+    if (dur && isFinite(dur) && dur > 0) {
+        var durMs = Math.floor(dur * 1000);
+        if (durMs !== __lastReportedDuration) {
+            __lastReportedDuration = durMs;
+            try { Android.onDurationChanged(durMs); } catch(e) {}
+        }
+    }
+}
+
+// ============ Control Commands (called from Kotlin via evaluateJavascript) ============
+window.__wvp_play = function() {
+    if (webviewPlayer) { try { webviewPlayer.play(); } catch(e) { Android.log('play error: ' + e, LOG_ERROR); } }
+};
+window.__wvp_pause = function() {
+    if (webviewPlayer) { try { webviewPlayer.pause(); } catch(e) { Android.log('pause error: ' + e, LOG_ERROR); } }
+};
+window.__wvp_seekTo = function(positionMs) {
+    if (webviewPlayer) { webviewPlayer.currentTime = positionMs / 1000.0; }
+};
+window.__wvp_stop = function() {
+    if (__positionIntervalId) clearInterval(__positionIntervalId);
+    if (webviewPlayer) {
+        try { webviewPlayer.pause(); } catch(e) {}
+    }
+};
+window.__wvp_setVolume = function(vol) {
+    if (webviewPlayer) {
+        webviewPlayer.volume = Math.max(0, Math.min(1, vol));
+        webviewPlayer.muted = (vol <= 0);
+    }
+};
+window.__wvp_getVolume = function() {
+    if (webviewPlayer) return webviewPlayer.muted ? 0 : webviewPlayer.volume;
+    return 1;
+};
+window.__wvp_setSpeed = function(rate) {
+    if (webviewPlayer) { webviewPlayer.playbackRate = rate; }
+};
+window.__wvp_getSpeed = function() {
+    if (webviewPlayer) return webviewPlayer.playbackRate;
+    return 1;
+};

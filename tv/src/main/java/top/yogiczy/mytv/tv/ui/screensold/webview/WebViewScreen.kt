@@ -38,6 +38,7 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerState
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerDisplayMode
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerScreenCover
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.WebViewVideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.rememberVideoPlayerState
 import top.yogiczy.mytv.tv.ui.screensold.webview.components.WebViewPlaceholder
 import top.yogiczy.mytv.tv.ui.utils.Configs
@@ -99,6 +100,8 @@ fun WebViewScreen(
     val blacklist = readBlacklist(getContext(), urlHost)
     val backgroundArgb = MaterialTheme.colorScheme.background.toArgb()
 
+    val webViewPlayer = state.instance as WebViewVideoPlayer
+
     val displayModeModifier = when (state.displayMode) {
         VideoPlayerDisplayMode.ORIGINAL -> Modifier.aspectRatio(state.aspectRatio)
         VideoPlayerDisplayMode.FILL -> Modifier.fillMaxSize()
@@ -121,6 +124,7 @@ fun WebViewScreen(
                 .then(displayModeModifier),
             factory = {
                 MyWebView(it).apply {
+                    webViewPlayer.setSystemWebView(this)
                     setLayerType(View.LAYER_TYPE_HARDWARE, null)
                     webViewClient = MyClient(
                         onPageStarted = { 
@@ -175,20 +179,11 @@ fun WebViewScreen(
                     isFocusableInTouchMode = false
 
                     addJavascriptInterface(
-                        MyWebViewInterface(
-                            onVideoResolutionChanged = { width, height ->
-                                state.metadata = state.metadata.copy(
-                                    video = (state.metadata.video
-                                        ?: VideoPlayer.Metadata.Video()).copy(
-                                        width = width,
-                                        height = height,
-                                    ),
-                                )
-                                closeTempChannelScreen()
-                            },
-                            onUpdatePlaceholderVisible = onUpdatePlaceholderVisible,
-                            onLog = { message, level -> onLog(logger, message, level) },
-                        ), "Android"
+                        webViewPlayer.jsInterface.also { jsIf ->
+                            jsIf.onCloseTempChannelScreen = { closeTempChannelScreen() }
+                            jsIf.onUpdatePlaceholderVisible = onUpdatePlaceholderVisible
+                            jsIf.onLogCallback = { message, level -> onLog(logger, message, level) }
+                        }, "Android"
                     )
                 }
             },
@@ -285,6 +280,14 @@ class MyWebViewInterface(
     private val onVideoResolutionChanged: (width: Int, height: Int) -> Unit = { _, _ -> },
     private val onUpdatePlaceholderVisible: (visible: Boolean, message: String) -> Unit,
     private val onLog: (message: String, level: Int) -> Unit = { _, _ -> },
+    private val onIsPlayingChangedCallback: (Boolean) -> Unit = {},
+    private val onBufferingCallback: (Boolean) -> Unit = {},
+    private val onPlaybackEndedCallback: () -> Unit = {},
+    private val onErrorCallback: (String, Int) -> Unit = { _, _ -> },
+    private val onDurationChangedCallback: (Long) -> Unit = {},
+    private val onCurrentPositionChangedCallback: (Long) -> Unit = {},
+    private val onVolumeChangedCallback: (Float) -> Unit = {},
+    private val onSpeedChangedCallback: (Float) -> Unit = {},
 ) {
     @JavascriptInterface
     fun changeVideoResolution(width: Int, height: Int) {
@@ -300,6 +303,46 @@ class MyWebViewInterface(
     @JavascriptInterface
     fun log(message: String, level: Int) {
         onLog(message, level)
+    }
+
+    @JavascriptInterface
+    fun onIsPlayingChanged(isPlaying: Boolean) {
+        onIsPlayingChangedCallback(isPlaying)
+    }
+
+    @JavascriptInterface
+    fun onBuffering(isBuffering: Boolean) {
+        onBufferingCallback(isBuffering)
+    }
+
+    @JavascriptInterface
+    fun onPlaybackEnded() {
+        onPlaybackEndedCallback()
+    }
+
+    @JavascriptInterface
+    fun onError(message: String, code: Int) {
+        onErrorCallback(message, code)
+    }
+
+    @JavascriptInterface
+    fun onDurationChanged(durationMs: Long) {
+        onDurationChangedCallback(durationMs)
+    }
+
+    @JavascriptInterface
+    fun onCurrentPositionChanged(positionMs: Long) {
+        onCurrentPositionChangedCallback(positionMs)
+    }
+
+    @JavascriptInterface
+    fun onVolumeChanged(volume: Float) {
+        onVolumeChangedCallback(volume)
+    }
+
+    @JavascriptInterface
+    fun onSpeedChanged(speed: Float) {
+        onSpeedChangedCallback(speed)
     }
 }
 
