@@ -23,6 +23,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import top.yogiczy.mytv.tv.ui.material.ProgressIndicator
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import top.yogiczy.mytv.core.util.utils.humanizeBytes
+import top.yogiczy.mytv.core.designsystem.Icon.Filled
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -39,8 +50,10 @@ import top.yogiczy.mytv.tv.ui.material.DrawerPosition
 import top.yogiczy.mytv.tv.ui.material.LocalPopupManager
 import top.yogiczy.mytv.tv.ui.material.SimplePopup
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
+import top.yogiczy.mytv.tv.ui.screen.components.AppScaffoldHeaderBtn
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
 import top.yogiczy.mytv.tv.ui.screen.push.PushContent
+import top.yogiczy.mytv.core.data.repositories.epg.EpgRepository
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
@@ -51,6 +64,9 @@ import top.yogiczy.mytv.tv.ui.utils.saveFocusRestorer
 import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.core.designsystem.Icon.Outlined
 import androidx.compose.ui.res.stringResource
+
+val LocalEpgSourceDetails = mutableStateMapOf<Int, EpgSourceDetail>()
+
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun SettingsEpgSourceScreen(
@@ -69,9 +85,81 @@ fun SettingsEpgSourceScreen(
     val firstItemFocusRequester = remember { FocusRequester() }
     var isFirstItemFocused by remember { mutableStateOf(false) }
 
+    val settingsViewModel = settingsVM
+    val coroutineScope = rememberCoroutineScope()
+    val epgSourceDetails = LocalEpgSourceDetails
+
+    LaunchedEffect(epgSourceList) {
+        withContext(Dispatchers.IO) {
+            epgSourceList.forEach { epgSource ->
+                // url blank logic is later below, but skip cache if blank
+                if (epgSource.url.isBlank()) return@forEach
+                if (epgSourceDetails[epgSource.hashCode()] == null) {
+                    val (cacheSize, lastModified) = settingsViewModel.getEpgFileCacheInfo(epgSource)
+                    if (cacheSize > 0) {
+                        try {
+                            val jsonFile = java.io.File(top.yogiczy.mytv.core.data.utils.Globals.cacheDir, epgSource.cacheFileName("json"))
+                            if (jsonFile.exists()) {
+                                val json = jsonFile.readText()
+                                val epgList = top.yogiczy.mytv.core.data.utils.Globals.json.decodeFromString<top.yogiczy.mytv.core.data.entities.epg.EpgList>(json)
+                                epgSourceDetails[epgSource.hashCode()] = EpgSourceDetail.Ready(
+                                    channelCount = epgList.size,
+                                    programCount = epgList.sumOf { it.programmeList.size },
+                                    cacheSize = cacheSize,
+                                    lastUpdate = lastModified,
+                                )
+                            }
+                        } catch (e: Exception) {
+                            // ignore
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    suspend fun refreshAll() {
+        if (epgSourceDetails.values.any { it == EpgSourceDetail.Loading }) return
+        epgSourceDetails.clear()
+        epgSourceList.forEach { source ->
+            if (source.url.isNotBlank()) {
+                epgSourceDetails[source.hashCode()] = EpgSourceDetail.Loading
+            }
+        }
+
+        epgSourceList.forEach { epgSource ->
+            if (epgSource.url.isNotBlank()) {
+                try {
+                    val epgList = EpgRepository(epgSource).getEpgList(false)
+                    val (cacheSize, lastModified) = settingsViewModel.getEpgFileCacheInfo(epgSource)
+                    
+                    epgSourceDetails[epgSource.hashCode()] = EpgSourceDetail.Ready(
+                        channelCount = epgList.size,
+                        programCount = epgList.sumOf { it.programmeList.size },
+                        cacheSize = cacheSize,
+                        lastUpdate = lastModified,
+                    )
+                } catch (_: Exception) {
+                    epgSourceDetails[epgSource.hashCode()] = EpgSourceDetail.Error
+                }
+            }
+        }
+    }
+
     AppScreen(
         modifier = modifier,
         header = { Text("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_epg)} / ${stringResource(R.string.ui_epg_source_custom)}") },
+        headerExtra = {
+            AppScaffoldHeaderBtn(
+                title = stringResource(R.string.ui_refresh_all),
+                imageVector = Filled.Refresh,
+                onSelect = {
+                    coroutineScope.launch {
+                        refreshAll()
+                    }
+                },
+            )
+        },
         canBack = true,
         onBackPressed = onBackPressed,
     ) {
@@ -98,6 +186,9 @@ fun SettingsEpgSourceScreen(
                                 .onFocusChanged { isFirstItemFocused = it.isFocused },
                         ),
                     epgSourceProvider = { epgSource },
+                    epgSourceDetailProvider = {
+                        epgSourceDetails[epgSource.hashCode()] ?: EpgSourceDetail.None
+                    },
                     isSelectedProvider = { currentEpgSourceProvider() == epgSource },
                     onSetCurrent = { onSetCurrent(epgSource) },
                     onDelete = { onDelete(epgSource) },
@@ -129,12 +220,14 @@ fun SettingsEpgSourceScreen(
 private fun EpgSourceItem(
     modifier: Modifier = Modifier,
     epgSourceProvider: () -> EpgSource = { EpgSource() },
+    epgSourceDetailProvider: () -> EpgSourceDetail = { EpgSourceDetail.Loading },
     isSelectedProvider: () -> Boolean = { false },
     onSetCurrent: () -> Unit = {},
     onDelete: () -> Unit = {},
     onClearCache: () -> Unit = {},
 ) {
     val epgSource = epgSourceProvider()
+    val epgSourceDetail = epgSourceDetailProvider()
     val isSelected = isSelectedProvider()
 
     val popupManager = LocalPopupManager.current
@@ -156,14 +249,43 @@ private fun EpgSourceItem(
                 },
             ),
         headlineContent = { Text(epgSource.name) },
-        supportingContent = { Text(epgSource.url) },
+        supportingContent = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(epgSource.url)
+
+                if (epgSourceDetail is EpgSourceDetail.Ready) {
+                    if (epgSourceDetail.lastUpdate > 0) {
+                        val time = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(epgSourceDetail.lastUpdate))
+                        val size = epgSourceDetail.cacheSize.humanizeBytes()
+                        val info = stringResource(R.string.ui_settings_epg_source_item_info, epgSourceDetail.channelCount, epgSourceDetail.programCount, size, time)
+                        Text(info)
+                    }
+                }
+            }
+        },
         trailingContent = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (isSelected) {
-                    Icon(Outlined.CheckCircle, contentDescription = null)
+                    Icon(Filled.CheckCircle, contentDescription = null)
+                }
+
+                when (epgSourceDetail) {
+                    is EpgSourceDetail.Loading -> ProgressIndicator(
+                        modifier = Modifier.width(24.dp),
+                        color = LocalContentColor.current,
+                    )
+                    is EpgSourceDetail.Error -> Icon(
+                        Filled.Error,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                    )
+
+                    else -> Unit
                 }
             }
         },
@@ -283,6 +405,18 @@ private fun SettingsEpgSourceActionItem(
         headlineContent = { Text(title) },
         enabled = !disabled,
     )
+}
+
+public sealed interface EpgSourceDetail {
+    data object None : EpgSourceDetail
+    data object Loading : EpgSourceDetail
+    data object Error : EpgSourceDetail
+    data class Ready(
+        val channelCount: Int,
+        val programCount: Int,
+        val cacheSize: Long = 0,
+        val lastUpdate: Long = 0,
+    ) : EpgSourceDetail
 }
 
 @Preview

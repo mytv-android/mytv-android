@@ -17,6 +17,7 @@ import kotlinx.coroutines.delay
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import java.text.SimpleDateFormat
 import java.util.Locale
+import androidx.compose.ui.unit.sp
 
 @Composable
 fun DashboardTime(modifier: Modifier = Modifier) {
@@ -33,7 +34,14 @@ fun DashboardTime(modifier: Modifier = Modifier) {
         onClick = { /* Handle click */ },
         modifier = modifier.focusable(false),
         label = {
-            Text(text = timeFormat.format(timestamp), modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            Text(
+                text = timeFormat.format(timestamp), 
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                style = androidx.compose.material3.MaterialTheme.typography.titleMedium.copy(
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                )
+            )
         }
     ) 
 }

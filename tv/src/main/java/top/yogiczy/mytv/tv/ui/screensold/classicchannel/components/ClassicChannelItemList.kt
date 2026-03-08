@@ -73,7 +73,6 @@ fun ClassicChannelItemList(
     channelGroupProvider: () -> ChannelGroup = { ChannelGroup() },
     channelListProvider: () -> ChannelList = { ChannelList() },
     initialChannelProvider: () -> Channel = { Channel() },
-    showChannelLogoProvider: () -> Boolean = { false },
     onChannelSelected: (Channel) -> Unit = {},
     onChannelFavoriteToggle: (Channel) -> Unit = {},
     onChannelFocused: (Channel) -> Unit = { },
@@ -151,7 +150,7 @@ fun ClassicChannelItemList(
     LazyColumn(
         modifier = modifier
             .fillMaxHeight()
-            .width(if (showChannelLogoProvider()) 280.dp else 220.dp)
+            .width(280.dp)
             .ifElse(
                 settingsVM.uiFocusOptimize,
                 Modifier.saveFocusRestorer {
@@ -211,7 +210,6 @@ fun ClassicChannelItemList(
                 initialFocusedProvider = { initialFocused },
                 onInitialFocused = { hasFocused = true },
                 isSelectedProvider = { channel == initialChannel },
-                showChannelLogoProvider = showChannelLogoProvider,
             )
         }
     }
@@ -221,7 +219,6 @@ fun ClassicChannelItemList(
 private fun ClassicChannelItem(
     modifier: Modifier = Modifier,
     channelProvider: () -> Channel = { Channel() },
-    showChannelLogoProvider: () -> Boolean = { false },
     onChannelSelected: () -> Unit = {},
     onChannelFavoriteToggle: () -> Unit = {},
     onChannelFocused: () -> Unit = {},
@@ -264,26 +261,24 @@ private fun ClassicChannelItem(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (showChannelLogoProvider()) {
-            Box(modifier = Modifier.width(60.dp).fillMaxHeight()) {
-                CompositionLocalProvider(LocalTextStyle provides MaterialTheme.typography.titleLarge) {
-                    ChannelsChannelItemLogo(
-                        modifier = Modifier.align(Alignment.Center),
-                        channelProvider = { channel },
+        Box(modifier = Modifier.width(60.dp).fillMaxHeight()) {
+            CompositionLocalProvider(LocalTextStyle provides MaterialTheme.typography.titleLarge) {
+                ChannelsChannelItemLogo(
+                    modifier = Modifier.align(Alignment.Center),
+                    channelProvider = { channel },
+                ) {
+                    Box(
+                        modifier = Modifier.fillMaxSize().background(
+                            color = MaterialTheme.colorScheme.tertiary.copy(0.5f),
+                            shape = MaterialTheme.shapes.small
+                        )
                     ) {
-                        Box(
-                            modifier = Modifier.fillMaxSize().background(
-                                color = MaterialTheme.colorScheme.tertiary.copy(0.5f),
-                                shape = MaterialTheme.shapes.small
-                            )
-                        ) {
-                            Text(
-                                channel.no,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onTertiary,
-                                modifier = Modifier.align(Alignment.Center).padding(vertical = 10.dp),
-                            )
-                        }
+                        Text(
+                            channel.no,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onTertiary,
+                            modifier = Modifier.align(Alignment.Center).padding(vertical = 10.dp),
+                        )
                     }
                 }
             }
@@ -380,7 +375,6 @@ private fun ClassicChannelItemListWithChannelLogoPreview() {
                 initialChannelProvider = { ChannelList.EXAMPLE.first() },
                 epgListProvider = { EpgList.example(ChannelList.EXAMPLE) },
                 showEpgProgrammeProgressProvider = { true },
-                showChannelLogoProvider = { true },
             )
         }
     }

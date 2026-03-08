@@ -164,7 +164,7 @@ class Media3VideoPlayer(
         prepare()
     }
 
-    private fun getDataSourceFactory(header: Map<String, String>, hosts: Map<String, String>): DefaultDataSource.Factory {
+    private fun getDataSourceFactory(url: String, header: Map<String, String>, hosts: Map<String, String>): DefaultDataSource.Factory {
         val dns = Dns { hostname ->
             var matchedIps: String? = null
             // 查找匹配的规则
@@ -187,14 +187,44 @@ class Media3VideoPlayer(
                     logger.e("Hosts规则解析异常: $hostname,", e)
                 }
             }
+            val customDns = Configs.videoPlayerDns
+            if (!customDns.isNullOrBlank()) {
+                try {
+                    val customAddresses = kotlinx.coroutines.runBlocking {
+                        top.yogiczy.mytv.tv.ui.utils.DnsUtils.resolve(hostname, customDns)
+                    }
+                    if (customAddresses.isNotEmpty()) {
+                        logger.i("应用自定义DNS($customDns): $hostname -> $customAddresses")
+                        return@Dns customAddresses
+                    }
+                } catch (e: Exception) {
+                    logger.e("自定义DNS解析异常: $hostname", e)
+                }
+            }
             return@Dns Dns.SYSTEM.lookup(hostname)
         }
         logger.i("iptvDataSourceHosts: $hosts")
-        val okHttpClient = OkHttpClient.Builder()
+        val builder = OkHttpClient.Builder()
             .dns(dns)
             .connectTimeout(Configs.videoPlayerLoadTimeout, TimeUnit.MILLISECONDS)
             .readTimeout(Configs.videoPlayerLoadTimeout, TimeUnit.MILLISECONDS)
-            .build()
+        
+        val effectiveProxy = resolveEffectiveProxy(url)
+        if (!effectiveProxy.isNullOrBlank()) {
+            try {
+                val proxyUri = Uri.parse(effectiveProxy)
+                val proxyHost = proxyUri.host
+                val proxyPort = proxyUri.port.takeIf { it > 0 } ?: if (proxyUri.scheme == "https") 443 else 80
+                if (proxyHost != null) {
+                    builder.proxy(java.net.Proxy(java.net.Proxy.Type.HTTP, java.net.InetSocketAddress(proxyHost, proxyPort)))
+                    logger.i("应用HTTP代理: $effectiveProxy")
+                }
+            } catch (e: Exception) {
+                logger.e("代理地址解析失败: $effectiveProxy", e)
+            }
+        }
+        
+        val okHttpClient = builder.build()
         val okHttpDataSourceFactory = OkHttpDataSource.Factory(okHttpClient)
 
         line?.let {currentChannelLine ->
@@ -232,7 +262,7 @@ class Media3VideoPlayer(
 
             logger.i("播放地址: ${uri}")
             val mediaItem = MediaItem.fromUri(uri)
-            val dataSourceFactory = getDataSourceFactory(headers, currentChannelLine.hosts)
+            val dataSourceFactory = getDataSourceFactory(playData.url, headers, currentChannelLine.hosts)
 
             if (!uri.toString().startsWith("rtmp://") && currentChannelLine.licenseKey == null) {
                 var mimeType = if (uri.toString().startsWith("rtp://") || uri.toString().startsWith("rtsp://")) {

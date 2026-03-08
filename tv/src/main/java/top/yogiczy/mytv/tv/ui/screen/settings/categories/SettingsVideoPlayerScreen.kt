@@ -220,6 +220,33 @@ fun SettingsVideoPlayerScreen(
             )
         }
 
+        item {
+            SettingsListItem(
+                headlineContent = stringResource(R.string.ui_player_view_dns),
+                supportingContent = settingsViewModel.videoPlayerDns.ifBlank { stringResource(R.string.ui_player_view_dns_desc) },
+                remoteConfig = true,
+            )
+        }
+
+        item {
+            SettingsListItem(
+                headlineContent = stringResource(R.string.ui_player_view_proxy),
+                supportingContent = settingsViewModel.videoPlayerProxy.ifBlank { null },
+                remoteConfig = true,
+            )
+        }
+
+        item {
+            SettingsListItem(
+                headlineContent = stringResource(R.string.ui_player_view_proxy_rules),
+                trailingContent = String.format(
+                    stringResource(R.string.ui_player_view_proxy_rules_count),
+                    settingsViewModel.videoPlayerProxyRuleList.list.size,
+                ),
+                remoteConfig = true,
+            )
+        }
+
         // item {
         //     SettingsListItem(
         //         headlineContent = stringResource(R.string.ui_player_view_volume_normalization),

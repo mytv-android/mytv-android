@@ -135,3 +135,41 @@ fun rememberReadExternalStoragePermission(): Pair<Boolean, () -> Unit> {
 
     return Pair(hasPermission, ::requestPermission)
 }
+
+@Composable
+fun rememberPostNotificationPermission(): Pair<Boolean, () -> Unit> {
+    val context = LocalContext.current
+    var hasPermission by remember { mutableStateOf(false) }
+
+    val launcher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        hasPermission = isGranted
+        if (!hasPermission) {
+            Snackbar.show("建议开启通知权限，以保证系统后台服务的稳定运行", type = SnackbarType.ERROR)
+        }
+    }
+
+    fun requestPermission() {
+        if (hasPermission) return
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            hasPermission = true
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        hasPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
+    }
+
+    return Pair(hasPermission, ::requestPermission)
+}

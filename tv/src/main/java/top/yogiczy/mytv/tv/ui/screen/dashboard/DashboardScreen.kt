@@ -34,6 +34,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import top.yogiczy.mytv.tv.ui.material.Surface
@@ -41,6 +43,7 @@ import androidx.compose.material3.Text
 import kotlinx.coroutines.launch
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelFavoriteList
+import androidx.compose.animation.togetherWith
 import top.yogiczy.mytv.core.data.entities.channel.ChannelList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
@@ -55,6 +58,7 @@ import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.ifElse
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
+import top.yogiczy.mytv.core.util.utils.urlHost
 @Composable
 fun DashboardScreen(
     modifier: Modifier = Modifier,
@@ -178,13 +182,21 @@ fun DashboardScreeIptvSource(
         focusedContentColor = MaterialTheme.colorScheme.onPrimary,
         focusedShadowElevation = 8.dp,
         isFocusable = true,
+        shape = androidx.compose.foundation.shape.CircleShape,
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(currentIptvSource.name)
+            Text(
+                text = currentIptvSource.name,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                style = androidx.compose.material3.MaterialTheme.typography.titleMedium.copy(
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                )
+            )
             if (isFocused) Icon(Filled.SyncAlt, contentDescription = null)
         }
     }

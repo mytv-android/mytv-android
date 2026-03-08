@@ -140,7 +140,15 @@ fun SearchScreen(
                     } else {
                         val channelList = ChannelGroupList(channelGroupListProvider().filter {
                             !Configs.iptvChannelGroupEncrypted || !it.name.matches(Regex(".*_\\d+$"))
-                        }).channelList
+                        }.map { group ->
+                            group.copy(
+                                channelList = ChannelList(group.channelList.filter { channel ->
+                                    Configs.iptvChannelHiddenList.none { regex ->
+                                        regex.toRegex().matches(channel.name)
+                                    }
+                                })
+                            )
+                        }.filter { it.channelList.isNotEmpty() }).channelList
                         ChannelList(channelList.filter { channel ->
                             val searchKey = keyWord.lowercase()
                             if (searchKey.any { it.code > 127 }) {

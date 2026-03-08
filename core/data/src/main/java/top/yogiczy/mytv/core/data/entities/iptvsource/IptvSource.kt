@@ -53,6 +53,11 @@ data class IptvSource(
      * 自定义UA
      */
     val httpUserAgent: String? = null,
+
+    /**
+     * HTTP代理
+     */
+    val httpProxy: String? = null,
 ) {
     fun cacheFileName(ext: String) =
         "${cacheDir.name}/iptv_source_${hashCode().toUInt().toString(16)}.$ext"

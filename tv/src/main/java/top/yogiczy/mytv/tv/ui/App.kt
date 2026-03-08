@@ -1,5 +1,6 @@
 package top.yogiczy.mytv.tv.ui
 
+import android.os.Build
 import android.util.Log
 import androidx.annotation.IntRange
 import androidx.compose.foundation.layout.PaddingValues
@@ -42,6 +43,7 @@ import top.yogiczy.mytv.tv.ui.theme.SAFE_AREA_HORIZONTAL_PADDING
 import top.yogiczy.mytv.tv.ui.theme.SAFE_AREA_VERTICAL_PADDING
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 import top.yogiczy.mytv.tv.ui.utils.rememberReadExternalStoragePermission
+import top.yogiczy.mytv.tv.ui.utils.rememberPostNotificationPermission
 import java.io.File
 import top.yogiczy.mytv.core.data.utils.Globals
 import top.yogiczy.mytv.tv.R
@@ -62,6 +64,8 @@ fun App(
     toWatchNextChannel: Boolean = false,
     toSettings: Boolean = false,
     settingsViewModel: SettingsViewModel = settingsVM,
+    voiceKeyword: String? = null,
+    onVoiceKeywordConsumed: () -> Unit = {},
     onBackPressed: () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -92,8 +96,10 @@ fun App(
         PopupHandleableApplication {
             MainScreen(
                 modifier = modifier,
-                forceToVideoPlay = toFavoriteChannel != null || toWatchNextChannel,
+                forceToVideoPlay = toFavoriteChannel != null || toWatchNextChannel || voiceKeyword != null,
                 toSettings = toSettings,
+                voiceKeyword = voiceKeyword,
+                onVoiceKeywordConsumed = onVoiceKeywordConsumed,
                 onBackPressed = {
                     if (doubleBackPressedExitState.allowExit) {
                         onBackPressed()
@@ -113,6 +119,11 @@ fun App(
     if (settingsViewModel.iptvSourceCurrent.needExternalStoragePermission()) {
         val (hasPermission, requestPermission) = rememberReadExternalStoragePermission()
         LaunchedEffect(Unit) { if (!hasPermission) requestPermission() }
+    }
+
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val (hasNotificationPermission, requestNotificationPermission) = rememberPostNotificationPermission()
+        LaunchedEffect(Unit) { if (!hasNotificationPermission) requestNotificationPermission() }
     }
     val latestFile = File(Globals.cacheDir, "latest.apk")
     if (latestFile.exists()) {

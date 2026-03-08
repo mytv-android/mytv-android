@@ -115,7 +115,15 @@ class MainViewModel : ViewModel() {
                 _uiState.value = MainUiState.Ready(
                     channelGroupList = groupList,
                     filteredChannelGroupList = withContext(Dispatchers.Default) {
-                        ChannelGroupList(groupList.filter { it.name !in Configs.iptvChannelGroupHiddenList })
+                        ChannelGroupList(groupList.filter { it.name !in Configs.iptvChannelGroupHiddenList }.map { group ->
+                            group.copy(
+                                channelList = ChannelList(group.channelList.filter { channel ->
+                                    Configs.iptvChannelHiddenList.none { regex ->
+                                        regex.toRegex().matches(channel.name)
+                                    }
+                                })
+                            )
+                        }.filter { it.channelList.isNotEmpty() })
                             .withMetadata()
                     }
                 )

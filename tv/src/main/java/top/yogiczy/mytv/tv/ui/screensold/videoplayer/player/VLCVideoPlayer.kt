@@ -382,6 +382,14 @@ class VLCVideoPlayer(
                         media.addOption(":rtsp-tcp")
                     }
                 }
+                
+                // HTTP代理
+                val effectiveProxy = resolveEffectiveProxy(playData.url)
+                if (!effectiveProxy.isNullOrBlank()) {
+                    media.addOption(":http-proxy=$effectiveProxy")
+                    logger.i("应用HTTP代理: $effectiveProxy")
+                }
+                
                 if (Configs.videoPlayerForceSoftDecode) {
                     media.setHWDecoderEnabled(false, false)
                 } else {

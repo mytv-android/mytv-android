@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.material3.Badge
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -183,6 +184,7 @@ fun ChannelsChannelImmersiveItem(
                 onLongSelect = onChannelFavoriteToggle,
             )
             .focusable(interactionSource = interactionSource)
+            .scale(if (isFocused) 1.1f else 1f)
             .clip(MaterialTheme.shapes.extraLargeIncreased)
             .background(
                 if (isFocused) MaterialTheme.colorScheme.surface.copy(0.9f)
@@ -260,7 +262,7 @@ fun ChannelsChannelItemImage(
             ChannelsChannelItemLogo(
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .fillMaxSize(0.6f),
+                    .fillMaxSize(0.8f),
                 channelProvider = channelProvider,
             ) { ChannelsChannelItemNo(channelProvider = channelProvider) }
         }
@@ -275,7 +277,26 @@ fun ChannelsChannelItemLogo(
     channelProvider: () -> Channel = { Channel() },
     placeholder: @Composable () -> Unit = {},
 ) {
+    if (!settingsVM.uiShowChannelLogo){
+        Box(modifier = modifier, contentAlignment = Alignment.Center) {
+            placeholder()
+        }
+        return
+    }
     val channel = channelProvider()
+    var shouldLoadImage by remember(channel) { mutableStateOf(false) }
+
+    LaunchedEffect(channel) {
+        delay(1000)
+        shouldLoadImage = true
+    }
+
+    if (!shouldLoadImage) {
+        Box(modifier = modifier, contentAlignment = Alignment.Center) {
+            placeholder()
+        }
+        return
+    }
 
     val logo = if (settingsVM.iptvChannelLogoOverride || channel.logo.isNullOrBlank()) {
         settingsVM.iptvChannelLogoProvider
@@ -345,13 +366,15 @@ fun ChannelsChannelItemContent(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 6.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.Center,
     ) {
         Text(
             channel.name,
             maxLines = 1,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            ),
             modifier = Modifier.ifElse(isFocused, Modifier.basicMarquee()),
         )
         recentEpgProgramme?.now?.title?.let {
@@ -423,19 +446,16 @@ private fun ChannelsChannelItemTag(
 ) {
     val isFocused = isFocusedProvider()
 
-    Surface(
-        modifier = modifier.height(20.dp),
-        color = if (isFocused) MaterialTheme.colorScheme.inverseSurface
+    Badge(
+        containerColor = if (isFocused) MaterialTheme.colorScheme.inverseSurface
             else MaterialTheme.colorScheme.surfaceContainerHigh,
-        shape = MaterialTheme.shapes.extraSmall,
+        contentColor = if (isFocused) MaterialTheme.colorScheme.inverseOnSurface
+            else MaterialTheme.colorScheme.onSurface,
     ) {
         Text(
             text,
             style = MaterialTheme.typography.labelSmall,
             lineHeight = TextUnit(12f, TextUnitType.Sp),
-            modifier = Modifier
-                .padding(horizontal = 8.dp, vertical = 2.dp)
-                .align(Alignment.Center),
         )
     }
 }
@@ -446,8 +466,6 @@ fun ChannelsChannelItemTagList(
     channelProvider: () -> Channel = { Channel() },
     isFocusedProvider: () -> Boolean = { false },
 ) {
-    if (!settingsVM.uiShowChannelLogo) return
-
     val channel = channelProvider()
 
     Row(
@@ -456,7 +474,7 @@ fun ChannelsChannelItemTagList(
     ) {
         if (channel.lineList.size > 1) {
             ChannelsChannelItemTag(
-                text = "${channel.lineList.size}订阅源",
+                text = "${channel.lineList.size}",
                 isFocusedProvider = isFocusedProvider,
             )
         }

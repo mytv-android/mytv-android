@@ -1,6 +1,6 @@
 [versions]
 agp = "9.0.0"
-coil = "3.3.0"
+coil = "3.4.0"
 desugar_jdk_libs = "2.1.5"
 coreKtx = "1.17.0"
 kotlin = "2.2.21"
@@ -34,10 +34,13 @@ zxing = "3.5.4"
 minSdk = "23"
 targetSdk = "36"
 compileSdk = "36"
+dnsjava = "3.6.4"
+androidxProfileinstaller = "1.4.1"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
+androidx-profileinstaller = { group = "androidx.profileinstaller", name = "profileinstaller", version.ref = "androidxProfileinstaller" }
 coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
 coil-svg = { module = "io.coil-kt.coil3:coil-svg", version.ref = "coil" }
 coil-okhttp= { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "coil" }
@@ -83,6 +86,7 @@ dev-chrisbanes-haze = { group = "dev.chrisbanes.haze", name = "haze-android", ve
 dev-chrisbanes-hazematerial = { group = "dev.chrisbanes.haze", name = "haze-materials-android", version.ref = "haze" }
 materialKolor = { module = "com.materialkolor:material-kolor", version.ref = "materialKolor" }
 zxing = { module = "com.google.zxing:core", version.ref = "zxing" }
+dnsjava = { module = "dnsjava:dnsjava", version.ref = "dnsjava" }
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }

@@ -145,6 +145,7 @@ android {
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
+    implementation(libs.androidx.profileinstaller)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.ui.tooling.preview)
     implementation(libs.androidx.compose.foundation.base)
@@ -197,6 +198,7 @@ dependencies {
     implementation(libs.quickjs.kt)
     implementation(libs.libvlc)
     implementation(libs.tinypinyin)
+    implementation(libs.dnsjava)
     implementation(libs.dev.chrisbanes.haze)
     implementation(libs.dev.chrisbanes.hazematerial)
 

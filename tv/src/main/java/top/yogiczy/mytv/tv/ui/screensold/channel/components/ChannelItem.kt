@@ -47,7 +47,6 @@ import top.yogiczy.mytv.tv.ui.utils.saveRequestFocus
 fun ChannelItem(
     modifier: Modifier = Modifier,
     channelProvider: () -> Channel = { Channel() },
-    showChannelLogoProvider: () -> Boolean = { false },
     onChannelSelected: () -> Unit = {},
     onChannelFavoriteToggle: () -> Unit = {},
     recentEpgProgrammeProvider: () -> EpgProgrammeRecent? = { null },
@@ -80,27 +79,25 @@ fun ChannelItem(
         focusedBorder = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface),
     ) {
         Column {
-            if (showChannelLogoProvider()) {
-                Box(
-                    modifier = Modifier
-                        .background(
-                            if (isFocused) MaterialTheme.colorScheme.surface.copy(0.9f)
-                            else MaterialTheme.colorScheme.surface.copy(0.7f)
-                        )
-                        .fillMaxWidth()
-                        .aspectRatio(16 / 9f)
-                        .padding(8.dp),
+            Box(
+                modifier = Modifier
+                    .background(
+                        if (isFocused) MaterialTheme.colorScheme.surface.copy(0.9f)
+                        else MaterialTheme.colorScheme.surface.copy(0.7f)
+                    )
+                    .fillMaxWidth()
+                    .aspectRatio(16 / 9f)
+                    .padding(8.dp),
+            ) {
+                ChannelsChannelItemLogo(
+                    modifier = Modifier.align(Alignment.Center),
+                    channelProvider = channelProvider,
                 ) {
-                    ChannelsChannelItemLogo(
-                        modifier = Modifier.align(Alignment.Center),
-                        channelProvider = channelProvider,
-                    ) {
-                        Text(
-                            channelProvider().no,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
+                    Text(
+                        channelProvider().no,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
                 }
             }
 
@@ -215,14 +212,12 @@ private fun ChannelItemPreview() {
 
             ChannelItem(
                 channelProvider = { Channel.EXAMPLE },
-                showChannelLogoProvider = { true },
                 recentEpgProgrammeProvider = { EpgProgrammeRecent.EXAMPLE },
                 showEpgProgrammeProgressProvider = { true },
             )
 
             ChannelItem(
                 channelProvider = { Channel.EXAMPLE },
-                showChannelLogoProvider = { true },
                 recentEpgProgrammeProvider = { EpgProgrammeRecent.EXAMPLE },
                 showEpgProgrammeProgressProvider = { true },
                 initialFocusedProvider = { true },

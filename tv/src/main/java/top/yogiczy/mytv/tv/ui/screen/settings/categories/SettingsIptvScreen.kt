@@ -33,6 +33,7 @@ fun SettingsIptvScreen(
     toIptvSourceScreen: () -> Unit = {},
     toIptvSourceCacheTimeScreen: () -> Unit = {},
     toChannelGroupVisibilityScreen: () -> Unit = {},
+    toChannelHiddenListScreen: () -> Unit = {},
     toIptvHybridModeScreen: () -> Unit = {},
     onBackPressed: () -> Unit = {},
 ) {
@@ -97,7 +98,24 @@ fun SettingsIptvScreen(
                         Text(stringResource(R.string.ui_channel_group_count_hidden, allCount, hiddenCount))
                     }
                 },
-                onSelect = toChannelGroupVisibilityScreen,
+                onSelect = { toChannelGroupVisibilityScreen() },
+                link = true,
+            )
+        }
+
+        item {
+            val hiddenCount = settingsViewModel.iptvChannelHiddenList.size
+            SettingsListItem(
+                headlineContent = stringResource(R.string.ui_channel_hidden_list),
+                supportingContent = stringResource(R.string.ui_channel_hidden_list_desc),
+                trailingContent = {
+                    if (hiddenCount == 0) {
+                        Text(stringResource(R.string.ui_channel_hidden_list_empty))
+                    } else {
+                        Text(stringResource(R.string.ui_channel_group_count, hiddenCount))
+                    }
+                },
+                onSelect = { toChannelHiddenListScreen() },
                 link = true,
             )
         }

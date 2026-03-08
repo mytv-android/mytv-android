@@ -465,6 +465,53 @@ fun Modifier.backHandler(
     }
 }
 
+/**
+ * 限制方向键重复按下速度，防止低性能设备上列表滚动过快导致卡顿。
+ * 当长按方向键产生的重复事件（repeatCount >= 2）间隔小于 [intervalMs] 时，
+ * 消费该事件，阻止焦点移动。
+ */
+fun Modifier.dpadSpeedLimit(intervalMs: Long = 150L): Modifier = composed {
+    val lastRepeatTimeMap = remember { mutableMapOf<Int, Long>() }
+    val directionKeyCodes = remember {
+        setOf(
+            KeyEvent.KEYCODE_DPAD_UP,
+            KeyEvent.KEYCODE_DPAD_DOWN,
+            KeyEvent.KEYCODE_DPAD_LEFT,
+            KeyEvent.KEYCODE_DPAD_RIGHT,
+            KeyEvent.KEYCODE_CHANNEL_UP,
+            KeyEvent.KEYCODE_CHANNEL_DOWN,
+        )
+    }
+
+    onPreviewKeyEvent {
+        val keyCode = it.nativeKeyEvent.keyCode
+        when {
+            it.nativeKeyEvent.action == KeyEvent.ACTION_DOWN
+                    && it.nativeKeyEvent.repeatCount >= 2
+                    && keyCode in directionKeyCodes -> {
+                val now = System.currentTimeMillis()
+                val lastTime = lastRepeatTimeMap[keyCode] ?: 0L
+                if (now - lastTime < intervalMs) {
+                    true // 消费事件，跳过本次焦点移动
+                } else {
+                    lastRepeatTimeMap[keyCode] = now
+                    false // 允许系统处理
+                }
+            }
+            it.nativeKeyEvent.action == KeyEvent.ACTION_DOWN
+                    && it.nativeKeyEvent.repeatCount == 0 -> {
+                lastRepeatTimeMap.remove(keyCode)
+                false
+            }
+            it.nativeKeyEvent.action == KeyEvent.ACTION_UP -> {
+                lastRepeatTimeMap.remove(keyCode)
+                false
+            }
+            else -> false
+        }
+    }
+}
+
 fun Modifier.visible(visible: Boolean) = alpha(if (visible) 1f else 0f)
 
 fun Int.gridColumns() = (LAYOUT_GRID_WIDTH * this + LAYOUT_GRID_SPACING * (this - 1)).dp

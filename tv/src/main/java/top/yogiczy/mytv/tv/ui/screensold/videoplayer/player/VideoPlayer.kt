@@ -232,6 +232,32 @@ abstract class VideoPlayer(
         return (min(sysAvailMemory, appAvailMemory) * 0.95f).toInt() // 返回可用内存的95%
     }
 
+    /**
+     * 解析有效的代理地址
+     * 优先级: 代理规则列表匹配 > 订阅源的全局代理 > 设置的全局代理
+     */
+    protected fun resolveEffectiveProxy(url: String): String? {
+        // 1. 尝试正则匹配代理规则列表
+        for (rule in Configs.videoPlayerProxyRuleList.list) {
+            try {
+                if (Regex(rule.pattern).containsMatchIn(url)) {
+                    return rule.proxy.ifBlank { null }
+                }
+            } catch (_: Exception) {
+                // 忽略无效的正则
+            }
+        }
+        
+        // 2. 订阅源的全局代理
+        val iptvSourceProxy = Configs.iptvSourceCurrent.httpProxy
+        if (!iptvSourceProxy.isNullOrBlank()) {
+            return iptvSourceProxy
+        }
+        
+        // 3. 回退全局代理
+        return Configs.videoPlayerProxy.ifBlank { null }
+    }
+
     open fun prepare(line: ChannelLine){
         this.line = line
     }

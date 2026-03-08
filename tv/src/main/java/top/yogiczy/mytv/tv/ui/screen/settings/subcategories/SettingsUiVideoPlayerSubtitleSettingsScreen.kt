@@ -298,7 +298,9 @@ fun ColorPicker(
                     },
                     trailingContent = {},
                     color = color,
-                    selected = false,
+                    focusedContainerColor = color,
+                    selectedContainerColor = color,
+                    selected = selectedColor == color.toArgb(),
                 )
             }
         }

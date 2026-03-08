@@ -83,13 +83,34 @@ suspend fun <T> String.request(
         }
     }
     return withContext(Dispatchers.IO) {
-        val client = OkHttpClient.Builder()
+        val builder = OkHttpClient.Builder()
             .sslSocketFactory(
                 TrustAllSSLSocketFactory.sslSocketFactory,
                 TrustAllSSLSocketFactory.trustManager
             )
             .hostnameVerifier { _, _ -> true }
-            .followRedirects(true).build()
+            .followRedirects(true)
+
+        val customDns = top.yogiczy.mytv.core.data.utils.SP.getString("VIDEO_PLAYER_DNS", "")
+        if (!customDns.isNullOrBlank()) {
+            builder.dns(okhttp3.Dns { hostname ->
+                try {
+                    val resolver = org.xbill.DNS.SimpleResolver(customDns)
+                    resolver.setTimeout(3)
+                    val lookup = org.xbill.DNS.Lookup(hostname, org.xbill.DNS.Type.A)
+                    lookup.setResolver(resolver)
+                    val records = lookup.run()
+                    if (lookup.result == org.xbill.DNS.Lookup.SUCCESSFUL && records != null) {
+                        val addresses = records.filterIsInstance<org.xbill.DNS.ARecord>().map { it.address }
+                        if (addresses.isNotEmpty()) return@Dns addresses
+                    }
+                } catch (e: Exception) {
+                    top.yogiczy.mytv.core.data.utils.Logger.create("OkHttpExtensions").e("DNS resolve exception", e)
+                }
+                okhttp3.Dns.SYSTEM.lookup(hostname)
+            })
+        }
+        val client = builder.build()
         val request = Request.Builder()
             .url(url)
             .let(effectiveBuilder)

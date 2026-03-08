@@ -48,7 +48,7 @@ class IjkVideoPlayer(
     private var cacheSurfaceTexture: Surface? = null
     private var updateJob: Job? = null
 
-    private fun setOption(userAgent: String = "okhttp") {
+    private fun setOption(userAgent: String = "okhttp", proxy: String? = null) {
         // IjkMediaPlayer.native_setLogLevel(IjkMediaPlayer.IJK_LOG_DEBUG)
         val file = File(context.cacheDir, "model.bin")
         try {
@@ -58,6 +58,7 @@ class IjkVideoPlayer(
                 }
             }
             player.setOption(IjkMediaPlayer.OPT_CATEGORY_CODEC, "av3a_model_path", file.absolutePath)
+
         } catch (e: IOException) {
             e.printStackTrace()
             logger.e("复制av3a模型文件失败: ${e.message}")
@@ -104,6 +105,10 @@ class IjkVideoPlayer(
             setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "framedrop", 5)
             setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "fast", 1)
             
+            if (!proxy.isNullOrBlank()) {
+                setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "http_proxy", proxy)
+            }
+
             // rtsp设置 https://ffmpeg.org/ffmpeg-protocols.html#rtsp
             val transport = if (Configs.videoPlayerRtspTransport == Configs.RtspTransport.TCP) "tcp" else "udp"
             setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "rtsp_transport", transport)
@@ -148,7 +153,13 @@ class IjkVideoPlayer(
                 uri,
                 headers
             )
-            setOption(userAgent)
+            
+            val effectiveProxy = resolveEffectiveProxy(uri)
+            if (!effectiveProxy.isNullOrBlank()) {
+                logger.i("应用HTTP代理: $effectiveProxy")
+            }
+            
+            setOption(userAgent, effectiveProxy)
             player.prepareAsync()
             triggerPrepared()
         }

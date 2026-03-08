@@ -40,6 +40,7 @@ import top.yogiczy.mytv.tv.ui.screen.settings.categories.SettingsWebViewPlayerSc
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsChannelGroupVisibilityScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsCloudSyncProviderScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsDecoderInfoScreen
+import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsChannelHiddenListScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsEpgRefreshTimeThresholdScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsEpgSourceScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsIptvHybridModeScreen
@@ -125,6 +126,9 @@ fun SettingsScreen(
                         },
                         toChannelGroupVisibilityScreen = {
                             navController.navigateSingleTop(SettingsSubCategories.CHANNEL_GROUP_VISIBILITY.name)
+                        },
+                        toChannelHiddenListScreen = {
+                            navController.navigateSingleTop(SettingsSubCategories.CHANNEL_HIDDEN_LIST.name)
                         },
                         toIptvHybridModeScreen = {
                             navController.navigateSingleTop(SettingsSubCategories.IPTV_HYBRID_MODE.name)
@@ -297,7 +301,6 @@ fun SettingsScreen(
                         iptvSourceListProvider = { settingsViewModel.iptvSourceList },
                         onSetCurrent = {
                             settingsViewModel.iptvSourceCurrent = it
-                            settingsViewModel.iptvChannelGroupHiddenList = emptySet()
                             settingsViewModel.iptvChannelLastPlay = Channel.EMPTY
                             settingsViewModel.iptvChannelLastPlayLineIdx = 0
                             onReload()
@@ -385,6 +388,21 @@ fun SettingsScreen(
                         channelGroupNameHiddenListProvider = { settingsViewModel.iptvChannelGroupHiddenList.toList() },
                         onChannelGroupNameHiddenListChange = {
                             settingsViewModel.iptvChannelGroupHiddenList = it.toSet()
+                            hasChanged = true
+                        },
+                        onBackPressed = {
+                            if (hasChanged) onReload()
+                            else navController.navigateUp()
+                        },
+                    )
+                }
+
+                composable(SettingsSubCategories.CHANNEL_HIDDEN_LIST.name) {
+                    var hasChanged by remember { mutableStateOf(false) }
+                    SettingsChannelHiddenListScreen(
+                        channelHiddenListProvider = { settingsViewModel.iptvChannelHiddenList.toList() },
+                        onChannelHiddenListChange = {
+                            settingsViewModel.iptvChannelHiddenList = it.toSet()
                             hasChanged = true
                         },
                         onBackPressed = {

@@ -617,7 +617,6 @@ fun MainContent(
                 favoriteChannelListProvider = favoriteChannelListProvider,
                 currentChannelProvider = { mainContentState.currentChannel },
                 currentChannelLineIdxProvider = { mainContentState.currentChannelLineIdx },
-                showChannelLogoProvider = { settingsViewModel.uiShowChannelLogo },
                 onChannelSelected = {
                     mainContentState.isChannelScreenVisible = false
                     mainContentState.changeCurrentChannel(it)
@@ -646,7 +645,6 @@ fun MainContent(
                 favoriteChannelListProvider = favoriteChannelListProvider,
                 currentChannelProvider = { mainContentState.currentChannel },
                 currentChannelLineIdxProvider = { mainContentState.currentChannelLineIdx },
-                showChannelLogoProvider = { settingsViewModel.uiShowChannelLogo },
                 onChannelSelected = {
                     mainContentState.isChannelScreenVisible = false
                     mainContentState.changeCurrentChannel(it)
@@ -682,6 +680,7 @@ fun MainContent(
                     mainContentState.isChannelScreenVisible = false
                     settingsViewModel.iptvSourceCurrent = source
                     settingsViewModel.iptvChannelGroupHiddenList = emptySet()
+                    settingsViewModel.iptvChannelHiddenList = emptySet()
                     settingsViewModel.iptvChannelLastPlay = Channel.EMPTY
                     settingsViewModel.iptvChannelLastPlayLineIdx = 0
                     onReload()

@@ -71,6 +71,7 @@ object Configs {
 
         /** 订阅源分组隐藏列表 */
         IPTV_CHANNEL_GROUP_HIDDEN_LIST,
+        IPTV_CHANNEL_HIDDEN_LIST,
 
         /** 订阅源分组加密 */
         IPTV_CHANNEL_GROUP_ENCRYPTED,
@@ -312,6 +313,15 @@ object Configs {
         /** 播放器 设备解码配置 */
         VIDEO_PLAYER_DECODER_CONFIG_DEVICE_LIST,
 
+        /** 播放器 自定义DNS */
+        VIDEO_PLAYER_DNS,
+
+        /** 播放器 HTTP代理 */
+        VIDEO_PLAYER_PROXY,
+
+        /** 播放器 代理规则列表 */
+        VIDEO_PLAYER_PROXY_RULE_LIST,
+
         /** ==================== 主题 ==================== */
         /** 当前应用主题 */
         THEME_APP_CURRENT,
@@ -440,6 +450,10 @@ object Configs {
     var iptvChannelGroupHiddenList: Set<String>
         get() = SP.getStringSet(KEY.IPTV_CHANNEL_GROUP_HIDDEN_LIST.name, emptySet())
         set(value) = SP.putStringSet(KEY.IPTV_CHANNEL_GROUP_HIDDEN_LIST.name, value)
+
+    var iptvChannelHiddenList: Set<String>
+        get() = SP.getStringSet(KEY.IPTV_CHANNEL_HIDDEN_LIST.name, emptySet())
+        set(value) = SP.putStringSet(KEY.IPTV_CHANNEL_HIDDEN_LIST.name, value)
 
     /** 订阅源分组加密 */
     var iptvChannelGroupEncrypted: Boolean
@@ -923,6 +937,30 @@ object Configs {
             KEY.VIDEO_PLAYER_DECODER_CONFIG_DEVICE_LIST.name,
             Globals.json.encodeToString(value)
         )
+    /** ==================== DNS与代理 ==================== */
+    /** 播放器 自定义DNS（仅Media3生效） */
+    var videoPlayerDns: String
+        get() = SP.getString(KEY.VIDEO_PLAYER_DNS.name, "")
+        set(value) = SP.putString(KEY.VIDEO_PLAYER_DNS.name, value)
+
+    /** 播放器 全局HTTP代理 */
+    var videoPlayerProxy: String
+        get() = SP.getString(KEY.VIDEO_PLAYER_PROXY.name, "")
+        set(value) = SP.putString(KEY.VIDEO_PLAYER_PROXY.name, value)
+
+    /** 播放器 代理规则列表 */
+    var videoPlayerProxyRuleList: VideoPlayerProxyRuleList
+        get() = Globals.json.decodeFromString(
+            SP.getString(
+                KEY.VIDEO_PLAYER_PROXY_RULE_LIST.name,
+                Globals.json.encodeToString(VideoPlayerProxyRuleList())
+            )
+        )
+        set(value) = SP.putString(
+            KEY.VIDEO_PLAYER_PROXY_RULE_LIST.name,
+            Globals.json.encodeToString(value)
+        )
+
     /** ==================== 主题 ==================== */
     /** 当前应用主题 */
     var themeAppCurrent: AppThemeDef?
@@ -1075,6 +1113,18 @@ object Configs {
         val forceSoftDecode: Boolean
     )
 
+    @Serializable
+    data class VideoPlayerProxyRule(
+        val pattern: String,
+        val proxy: String,
+    )
+
+    @Serializable
+    @Immutable
+    data class VideoPlayerProxyRuleList(
+        val list: List<VideoPlayerProxyRule> = emptyList()
+    )
+
     enum class VideoPlayerCore(val value: Int, val label: String) {
         /** Media3 */
         MEDIA3(0, "Media3"),
@@ -1149,6 +1199,7 @@ object Configs {
             iptvSourceCurrentIdx = iptvSourceCurrentIdx,
             iptvSourceList = iptvSourceList,
             iptvChannelGroupHiddenList = iptvChannelGroupHiddenList,
+            iptvChannelHiddenList = iptvChannelHiddenList,
             iptvChannelGroupEncrypted = iptvChannelGroupEncrypted,
             iptvHybridMode = iptvHybridMode,
             iptvHybridYangshipinCookie = iptvHybridYangshipinCookie,
@@ -1224,6 +1275,9 @@ object Configs {
             videoPlayerDecoderConfig = videoPlayerDecoderConfig,
             videoPlayerDecoderConfigRegexList = videoPlayerDecoderConfigRegexList,
             videoPlayerVolumeNormalization = videoPlayerVolumeNormalization,
+            videoPlayerDns = videoPlayerDns,
+            videoPlayerProxy = videoPlayerProxy,
+            videoPlayerProxyRuleList = videoPlayerProxyRuleList,
             themeAppCurrent = themeAppCurrent,
             themeMode = themeMode,
             themeColorProvider = themeColorProvider,
@@ -1260,6 +1314,7 @@ object Configs {
         configs.iptvSourceCurrentIdx?.let { iptvSourceCurrentIdx = it }
         configs.iptvSourceList?.let { iptvSourceList = it }
         configs.iptvChannelGroupHiddenList?.let { iptvChannelGroupHiddenList = it }
+        configs.iptvChannelHiddenList?.let { iptvChannelHiddenList = it }
         configs.iptvChannelGroupEncrypted?.let { iptvChannelGroupEncrypted = it }
         configs.iptvHybridMode?.let { iptvHybridMode = it }
         configs.iptvHybridYangshipinCookie?.let { iptvHybridYangshipinCookie = it }
@@ -1337,6 +1392,9 @@ object Configs {
         configs.videoPlayerDecoderConfig?.let { videoPlayerDecoderConfig = it }
         configs.videoPlayerDecoderConfigRegexList?.let { videoPlayerDecoderConfigRegexList = it }
         configs.videoPlayerVolumeNormalization?.let { videoPlayerVolumeNormalization = it }
+        configs.videoPlayerDns?.let { videoPlayerDns = it }
+        configs.videoPlayerProxy?.let { videoPlayerProxy = it }
+        configs.videoPlayerProxyRuleList?.let { videoPlayerProxyRuleList = it }
         configs.themeAppCurrent?.let { themeAppCurrent = it }
         configs.themeMode?.let { themeMode = it }
         // configs.themeColor?.let { themeColor = it }
@@ -1373,6 +1431,7 @@ object Configs {
         val iptvSourceCurrentIdx: Int? = null,
         val iptvSourceList: IptvSourceList? = null,
         val iptvChannelGroupHiddenList: Set<String>? = null,
+        val iptvChannelHiddenList: Set<String>? = null,
         val iptvChannelGroupEncrypted: Boolean? = null,
         val iptvHybridMode: IptvHybridMode? = null,
         val iptvHybridYangshipinCookie: String? = null,
@@ -1449,6 +1508,9 @@ object Configs {
         val videoPlayerDecoderConfig: Int? = null,
         val videoPlayerDecoderConfigRegexList: VideoPlayerDecoderConfigList? = null,
         val videoPlayerVolumeNormalization : Boolean? = null,
+        val videoPlayerDns: String? = null,
+        val videoPlayerProxy: String? = null,
+        val videoPlayerProxyRuleList: VideoPlayerProxyRuleList? = null,
         val themeAppCurrent: AppThemeDef? = null,
         val themeMode: Int? = null,
         // val themeColor: @Contextual Color? = null,

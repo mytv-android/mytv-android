@@ -26,6 +26,10 @@
     <uses-permission
         android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
         tools:ignore="ScopedStorage" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="com.peasun.aispeech.aiopen.control"/>
 
     <application
         android:name=".MyTVApplication"
@@ -41,6 +45,7 @@
         android:hardwareAccelerated="true" 
         android:largeHeap="true"
         android:directBootAware="false"
+        android:enableOnBackInvokedCallback="true"
         tools:targetApi="n">
         <property android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY" android:value="true" />
         <activity
@@ -106,7 +111,9 @@
             android:permission="android.permission.BIND_JOB_SERVICE"
         />
 
-        <service android:name=".HttpServerService" />
+        <service 
+            android:name=".HttpServerService" 
+            android:foregroundServiceType="dataSync" />
         <service 
             android:name=".X5CorePreLoadService"
             android:permission="android.permission.BIND_JOB_SERVICE"
@@ -120,7 +127,25 @@
             android:name="autoStoreLocales"
             android:value="true" />
         </service>
-        
+
+        <service
+            android:name=".SharJeckOpenService"
+            android:foregroundServiceType="shortService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.peasun.aispeech.action.app.register.require" />
+                <action android:name="com.peasun.aispeech.action.live" />
+            </intent-filter>
+        </service>
+
+        <receiver
+            android:name=".SharJeckOpenReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.peasun.aispeech.action.app.register.require" />
+                <action android:name="com.peasun.aispeech.action.live" />
+            </intent-filter>
+        </receiver>        
 
         <provider
             android:name="androidx.core.content.FileProvider"

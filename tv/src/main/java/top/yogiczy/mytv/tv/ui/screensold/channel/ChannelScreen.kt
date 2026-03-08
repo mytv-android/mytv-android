@@ -57,7 +57,6 @@ fun ChannelScreen(
     favoriteChannelListProvider: () -> ChannelList = { ChannelList() },
     currentChannelProvider: () -> Channel = { Channel() },
     currentChannelLineIdxProvider: () -> Int = { 0 },
-    showChannelLogoProvider: () -> Boolean = { false },
     onChannelSelected: (Channel) -> Unit = {},
     onChannelFavoriteToggle: (Channel) -> Unit = {},
     epgListProvider: () -> EpgList = { EpgList() },
@@ -96,7 +95,6 @@ fun ChannelScreen(
                 favoriteChannelListProvider = favoriteChannelListProvider,
                 currentChannelProvider = currentChannelProvider,
                 currentChannelLineIdxProvider = currentChannelLineIdxProvider,
-                showChannelLogoProvider = showChannelLogoProvider,
                 onChannelSelected = onChannelSelected,
                 onChannelFavoriteToggle = onChannelFavoriteToggle,
                 epgListProvider = epgListProvider,
@@ -162,7 +160,6 @@ private fun ChannelScreenBottom(
     favoriteChannelListProvider: () -> ChannelList = { ChannelList() },
     currentChannelProvider: () -> Channel = { Channel() },
     currentChannelLineIdxProvider: () -> Int = { 0 },
-    showChannelLogoProvider: () -> Boolean = { false },
     onChannelSelected: (Channel) -> Unit = {},
     onChannelFavoriteToggle: (Channel) -> Unit = {},
     epgListProvider: () -> EpgList = { EpgList() },
@@ -199,7 +196,6 @@ private fun ChannelScreenBottom(
                 channelGroupListProvider = channelGroupListProvider,
                 favoriteChannelListProvider = favoriteChannelListProvider,
                 currentChannelProvider = currentChannelProvider,
-                showChannelLogoProvider = showChannelLogoProvider,
                 onChannelSelected = onChannelSelected,
                 onChannelFavoriteToggle = onChannelFavoriteToggle,
                 epgListProvider = epgListProvider,
@@ -219,7 +215,6 @@ private fun ChannelScreenBottomChannelItemListAllAndFavorite(
     channelGroupListProvider: () -> ChannelGroupList = { ChannelGroupList() },
     favoriteChannelListProvider: () -> ChannelList = { ChannelList() },
     currentChannelProvider: () -> Channel = { Channel() },
-    showChannelLogoProvider: () -> Boolean = { false },
     onChannelSelected: (Channel) -> Unit = {},
     onChannelFavoriteToggle: (Channel) -> Unit = {},
     epgListProvider: () -> EpgList = { EpgList() },
@@ -233,18 +228,13 @@ private fun ChannelScreenBottomChannelItemListAllAndFavorite(
     val string_all = stringResource(R.string.ui_channel_group_all)
     val string_empty = stringResource(R.string.ui_favorites_empty)
     Box(
-        modifier = modifier.ifElse(
-            showChannelLogoProvider(),
-            Modifier.height(250.dp),
-            Modifier.height(150.dp),
-        ),
+        modifier = modifier.height(250.dp),
     ) {
         if (channelFavoriteListVisibleProvider()) {
             ChannelItemGrid(
                 title = string_favorites,
                 channelListProvider = favoriteChannelListProvider,
                 currentChannelProvider = currentChannelProvider,
-                showChannelLogoProvider = showChannelLogoProvider,
                 onChannelSelected = onChannelSelected,
                 onChannelFavoriteToggle = onChannelFavoriteToggle,
                 epgListProvider = epgListProvider,
@@ -258,7 +248,6 @@ private fun ChannelScreenBottomChannelItemListAllAndFavorite(
                 ChannelItemGroupList(
                     channelGroupListProvider = channelGroupListProvider,
                     currentChannelProvider = currentChannelProvider,
-                    showChannelLogoProvider = showChannelLogoProvider,
                     onChannelSelected = onChannelSelected,
                     onChannelFavoriteToggle = onChannelFavoriteToggle,
                     epgListProvider = epgListProvider,
@@ -279,7 +268,6 @@ private fun ChannelScreenBottomChannelItemListAllAndFavorite(
                     title = string_all,
                     channelListProvider = { channelGroupListProvider().channelList },
                     currentChannelProvider = currentChannelProvider,
-                    showChannelLogoProvider = showChannelLogoProvider,
                     onChannelSelected = onChannelSelected,
                     onChannelFavoriteToggle = onChannelFavoriteToggle,
                     epgListProvider = epgListProvider,
@@ -353,7 +341,6 @@ private fun ChannelScreenBottomFavoriteWithChannelLogoPreview() {
                 channelGroupListProvider = { ChannelGroupList.EXAMPLE },
                 currentChannelProvider = { ChannelGroupList.EXAMPLE.first().channelList.first() },
                 currentChannelLineIdxProvider = { 0 },
-                showChannelLogoProvider = { true },
                 epgListProvider = { EpgList.example(ChannelGroupList.EXAMPLE.channelList) },
                 showEpgProgrammeProgressProvider = { true },
                 channelFavoriteEnabledProvider = { true },

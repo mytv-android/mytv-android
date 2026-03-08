@@ -20,6 +20,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import top.yogiczy.mytv.tv.ui.utils.backHandler
+import top.yogiczy.mytv.tv.ui.utils.dpadSpeedLimit
 import top.yogiczy.mytv.tv.ui.utils.saveFocusRestorer
 import top.yogiczy.mytv.tv.ui.utils.saveRequestFocus
 
@@ -59,6 +60,7 @@ fun LazyColumn(
 
     androidx.compose.foundation.lazy.LazyColumn(
         modifier = modifier
+            .dpadSpeedLimit()
             .focusGroup()
             .saveFocusRestorer { initialFocusRequester ?: firstItemFocusRequester }
             .backHandler({ backHandler && !isFirstItemFocused }) {

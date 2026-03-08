@@ -1,5 +1,7 @@
 package top.yogiczy.mytv.tv
 
+import android.content.BroadcastReceiver
+import android.content.Intent
 import android.app.PictureInPictureParams
 import android.content.Context
 import android.content.pm.ActivityInfo
@@ -10,6 +12,7 @@ import android.view.WindowManager
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.mutableStateOf
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -25,7 +28,9 @@ import kotlin.system.exitProcess
 class MainActivity : AppCompatActivity() {
     
     private val log = Logger.create("MainActivity")
-
+    private var sharJeckOpenReceiver: SharJeckOpenReceiver? = null
+    private var sharJeckOpenService: Intent? = null
+    private val voiceKeywordState = mutableStateOf<String?>(null)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -48,6 +53,18 @@ class MainActivity : AppCompatActivity() {
 
         val toSettings = intent?.data?.host == "settings"
         
+        intent?.getStringExtra("voice_keyword")?.let {
+            voiceKeywordState.value = it
+        }
+
+        SharJeckOpenUtils.startAISpeech(this)
+        SharJeckOpenUtils.registerLiveTvApp(this)
+        sharJeckOpenReceiver = SharJeckOpenUtils.registerLiveTvReciver(this)
+        sharJeckOpenService = Intent(this, SharJeckOpenService::class.java)
+        sharJeckOpenService?.let{
+            startService(it)
+        }
+
         setContent {
             WindowCompat.setDecorFitsSystemWindows(window, false)
             WindowCompat.getInsetsController(window, window.decorView).let { insetsController ->
@@ -62,6 +79,10 @@ class MainActivity : AppCompatActivity() {
                     toFavoriteChannel = favoriteChannel,
                     toWatchNextChannel = watchNextChannel,
                     toSettings = toSettings,
+                    voiceKeyword = voiceKeywordState.value,
+                    onVoiceKeywordConsumed = {
+                        voiceKeywordState.value = null
+                    },
                     onBackPressed = {
                         startTVProcessJob(applicationContext)
                         finish()
@@ -71,8 +92,23 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        HttpServer.startService(applicationContext)
         startTVProcessJob(applicationContext)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.getStringExtra("voice_keyword")?.let {
+            voiceKeywordState.value = it
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        HttpServer.startService(applicationContext)
+        sharJeckOpenService?.let{
+            startService(it)
+        }
     }
 
     private fun startTVProcessJob(context: Context) {
@@ -82,6 +118,9 @@ class MainActivity : AppCompatActivity() {
     }
     override fun onDestroy() {
         HttpServer.stopService(applicationContext)
+        sharJeckOpenReceiver?.let{    
+            this.unregisterReceiver(it)
+        }
         super.onDestroy()
     }
 

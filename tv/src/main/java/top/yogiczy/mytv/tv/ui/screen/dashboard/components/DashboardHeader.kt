@@ -13,6 +13,8 @@ import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
 import top.yogiczy.mytv.core.data.repositories.iptv.IptvRepository
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.screen.dashboard.DashboardScreeIptvSource
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.padding
 
 @Composable
 fun DashboardHeader(
@@ -24,11 +26,12 @@ fun DashboardHeader(
     val coroutineScope = rememberCoroutineScope()
     Row(
         modifier = modifier
-            .fillMaxWidth(),
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
     ) {
         DashboardScreeIptvSource(
-            modifier = Modifier.height(48.dp),
             currentIptvSourceProvider = currentIptvSourceProvider,
             toSettingsIptvSourceScreen = toSettingsIptvSourceScreen,
             clearCurrentIptvSourceCache = {
@@ -38,6 +41,7 @@ fun DashboardHeader(
                 }
             },
         )
-        DashboardTime(modifier = Modifier.height(48.dp),)
+        
+        DashboardTime(modifier = Modifier.height(48.dp))
     }
 }

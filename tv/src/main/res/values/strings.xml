@@ -167,7 +167,16 @@
     <string name="ui_subscription_source_cache_time">订阅源缓存时间</string>
     <string name="ui_subscription_source_cache_time_none">不缓存</string>
     <string name="ui_subscription_source_cache_time_forever">永久</string>
-    <string name="ui_channel_group_manage">频道分组管理</string>
+    <!-- Subscription source subcategories -->
+    <string name="ui_channel_group_manage">分类隐藏</string>
+    <string name="ui_channel_group_manage_desc">开启后将不再显示此分组对应的频道列表</string>
+    
+    <string name="ui_channel_hidden_list">隐藏频道规则</string>
+    <string name="ui_channel_hidden_list_desc">频道名称匹配正则规则的频道将不会在列表中出现</string>
+    <string name="ui_channel_hidden_list_empty">暂无隐藏规则，点击\"添加\"配置</string>
+    <string name="ui_channel_hidden_list_add">添加隐藏规则</string>
+    <string name="ui_channel_hidden_list_add_desc">输入正则表达式（例如：.*测试.*）</string>
+    <string name="ui_channel_hidden_list_delete">删除隐藏规则</string>
     <string name="ui_channel_group_count">共%1$d个分组</string>
     <string name="ui_channel_group_count_hidden">共%1$d个分组，已隐藏%2$d个分组</string>
     <string name="ui_channel_alias">频道别名</string>
@@ -283,6 +292,8 @@
     <string name="ui_add_other_iptv_sources">添加其他订阅源</string>
     <string name="ui_convert_js">转换JS</string>
     <string name="ui_iptv_source_info">%1$d个分组,%2$d个频道,%3$d条源</string>
+    <string name="ui_settings_iptv_source_item_info">频道：%1$d | 缓存：%2$s | 更新：%3$s</string>
+    <string name="ui_settings_epg_source_item_info">频道：%1$d | 节目：%2$d | 缓存：%3$s | 更新：%4$s</string>
     <string name="ui_time_unit_seconds">秒</string>
     <string name="ui_time_unit_minutes">分钟</string>
     <string name="ui_time_unit_hours">小时</string>
@@ -437,4 +448,10 @@
     <string name="ui_player_view_player_config_host_desc">根据源的主机名区分记忆播放器和解码配置（更改选项会清空现有记忆设置）</string>
     <string name="ui_player_view_player_config_url">URL</string>
     <string name="ui_player_view_player_config_url_desc">根据源的链接区分记忆播放器和解码配置（更改选项会清空现有记忆设置）</string>
+    <string name="ui_player_view_dns">自定义DNS</string>
+    <string name="ui_player_view_dns_desc">仅Media3内核生效</string>
+    <string name="ui_player_view_proxy">HTTP代理</string>
+    <string name="ui_player_view_proxy_rules">代理规则</string>
+    <string name="ui_player_view_proxy_rules_count">共%1$d条规则</string>
+    <string name="ui_iptv_source_proxy">HTTP代理</string>
 </resources>

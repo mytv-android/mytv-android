@@ -29,6 +29,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.material3.Text
+import androidx.compose.ui.draw.scale
 import top.yogiczy.mytv.tv.ui.material.Slider
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import java.text.SimpleDateFormat
@@ -129,7 +130,7 @@ private fun VideoPlayerControllerPositionProgress(
             last = sliderLast * 1f,
             modifier = Modifier
                 .weight(1f)
-                .height(5.dp),
+                .scale(1f,0.5f),
             onProcessUpdate = { rel -> onProcessUpdate(startTimeMs + rel.toLong()) },
         )
 

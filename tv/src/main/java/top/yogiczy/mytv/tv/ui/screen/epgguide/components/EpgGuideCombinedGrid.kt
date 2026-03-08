@@ -5,6 +5,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -26,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -61,6 +63,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 import kotlin.math.max
+import kotlinx.coroutines.delay
 
 @Composable
 fun EpgGuideCombinedGrid(
@@ -69,7 +72,8 @@ fun EpgGuideCombinedGrid(
     epgListProvider: () -> EpgList = { EpgList() },
     selectedDateProvider: () -> Long = { System.currentTimeMillis() },
     onChannelSelected: (Channel) -> Unit = {},
-    onProgramFocused: (EpgProgramme?) -> Unit = {},
+    onProgramFocused: (Channel, EpgProgramme?) -> Unit = { _, _ -> },
+    onProgramSelected: (Channel, EpgProgramme) -> Unit = { _, _ -> },
     updateTopBarVisibility: (() -> Unit)? = null,
 ) {
     val childPadding = rememberChildPadding()
@@ -80,6 +84,11 @@ fun EpgGuideCombinedGrid(
     val channelList = channelGroupListProvider().channelList
     val epgList = epgListProvider()
     val selectedDate = selectedDateProvider()
+
+    // Pre-compute EPG match map to avoid per-item matching during recomposition
+    val epgMatchMap = remember(epgList, channelList) {
+        channelList.associateWith { channel -> epgList.match(channel) }
+    }
 
     val hourWidth = 260.dp
     val startPadding = 200.dp
@@ -100,7 +109,7 @@ fun EpgGuideCombinedGrid(
     }
 
     LaunchedEffect(focusedChannelIndex) {
-        listState.animateScrollToItem(focusedChannelIndex)
+        listState.scrollToItem(focusedChannelIndex)
     }
 
     Column(
@@ -162,7 +171,7 @@ fun EpgGuideCombinedGrid(
                         items = channelList,
                         key = { index, channel -> channel.hash * 31 + index },
                     ) { index, channel ->
-                        val channelEpg = epgList.match(channel)
+                        val channelEpg = epgMatchMap[channel]
                         
                         CombinedChannelRow(
                             modifier = Modifier
@@ -185,7 +194,9 @@ fun EpgGuideCombinedGrid(
                             scrollState = scrollState,
                             onChannelSelected = onChannelSelected,
                             onProgramFocused = onProgramFocused,
+                            onProgramSelected = onProgramSelected,
                             startPadding = startPadding,
+                            screenWidth = screenWidth,
                         )
                     }
                 }
@@ -262,8 +273,10 @@ private fun CombinedChannelRow(
     rowHeight: Dp,
     scrollState: androidx.compose.foundation.ScrollState,
     onChannelSelected: (Channel) -> Unit = {},
-    onProgramFocused: (EpgProgramme?) -> Unit = {},
+    onProgramFocused: (Channel, EpgProgramme?) -> Unit = { _, _ -> },
+    onProgramSelected: (Channel, EpgProgramme) -> Unit = { _, _ -> },
     startPadding: Dp,
+    screenWidth: Dp,
 ) {
     // Generate UI blocks
     val uiBlocks = remember(programs, dayStart, dayEnd) {
@@ -299,37 +312,102 @@ private fun CombinedChannelRow(
         modifier = modifier.height(rowHeight),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        val now = System.currentTimeMillis()
         ChannelNameBlock(
             modifier = Modifier
                 .width(startPadding)
                 .height(rowHeight)
+                .onFocusChanged { focusState ->
+                    if (focusState.isFocused || focusState.hasFocus) {
+                        val currentProgram = programs.firstOrNull { it.startAt <= now && it.endAt >= now }
+                            ?: programs.firstOrNull { it.startAt > now } // Or next program if currently nothing playing?
+                        onProgramFocused(channel, currentProgram)
+                    }
+                }
                 .handleKeyEvents(onSelect = { onChannelSelected(channel) }),
             channel = channel,
         )
         
         Row(
-            modifier = Modifier.horizontalScroll(scrollState)
+            modifier = Modifier.horizontalScroll(scrollState, enabled = false)
         ) {
-            uiBlocks.forEach { block ->
-                val durationMillis = block.end - block.start
-                val width = (durationMillis.toFloat() / 3600000f) * hourWidth.value
-                
-                when (block) {
-                    is EpgGridItem.Program -> {
-                        ProgramBlock(
-                            modifier = Modifier
-                                .width(width.dp)
-                                .height(rowHeight)
-                                .padding(end = 2.dp)
-                                .onFocusChanged { if (it.isFocused) onProgramFocused(block.program) }
-                                .handleKeyEvents(onSelect = { onProgramFocused(block.program) }),
-                            program = block.program,
-                        )
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            val densityValue = density.density
+            val screenWidthPx = with(density) { screenWidth.toPx() }
+            
+            val virtualizedRowData by androidx.compose.runtime.remember(uiBlocks, screenWidthPx, hourWidth, densityValue) {
+                androidx.compose.runtime.derivedStateOf {
+                    val viewStart = scrollState.value - 2500f
+                    val viewEnd = scrollState.value + screenWidthPx + 2500f
+                    
+                    var currentXPx = 0f
+                    var skippedPrefixDuration = 0L
+                    var skippedSuffixDuration = 0L
+                    val visibleList = mutableListOf<EpgGridItem>()
+                    
+                    for (block in uiBlocks) {
+                        val durationMillis = block.end - block.start
+                        val widthDp = (durationMillis.toFloat() / 3600000f) * hourWidth.value
+                        val widthPx = widthDp * densityValue
+                        
+                        val itemStartPx = currentXPx
+                        val itemEndPx = currentXPx + widthPx
+                        
+                        if (itemEndPx < viewStart) {
+                            skippedPrefixDuration += durationMillis
+                        } else if (itemStartPx > viewEnd) {
+                            skippedSuffixDuration += durationMillis
+                        } else {
+                            visibleList.add(block)
+                        }
+                        
+                        currentXPx += widthPx
                     }
-                    is EpgGridItem.Gap -> {
-                        Box(modifier = Modifier.width(width.dp).height(rowHeight))
+                    
+                    val prefixDp = (skippedPrefixDuration.toFloat() / 3600000f) * hourWidth.value
+                    val suffixDp = (skippedSuffixDuration.toFloat() / 3600000f) * hourWidth.value
+                    
+                    Triple(prefixDp, visibleList, suffixDp)
+                }
+            }
+
+            val (prefixDp, visibleBlocks, suffixDp) = virtualizedRowData
+
+            if (prefixDp > 0f) {
+                Spacer(modifier = Modifier.width(prefixDp.dp).height(rowHeight))
+            }
+
+            visibleBlocks.forEach { block ->
+                val durationMillis = block.end - block.start
+                val widthDp = (durationMillis.toFloat() / 3600000f) * hourWidth.value
+                
+                androidx.compose.runtime.key(block.start) {
+                    when (block) {
+                        is EpgGridItem.Program -> {
+                            ProgramBlock(
+                                modifier = Modifier
+                                    .width(widthDp.dp)
+                                    .height(rowHeight)
+                                    .padding(end = 2.dp)
+                                    .onFocusChanged { focusState ->
+                                        if (focusState.isFocused || focusState.hasFocus) {
+                                            onProgramFocused(channel, block.program)
+                                        }
+                                    },
+                                program = block.program,
+                                isFocusable = true,
+                                onSelect = { onProgramSelected(channel, block.program) },
+                            )
+                        }
+                        is EpgGridItem.Gap -> {
+                            Box(modifier = Modifier.width(widthDp.dp).height(rowHeight))
+                        }
                     }
                 }
+            }
+
+            if (suffixDp > 0f) {
+                Spacer(modifier = Modifier.width(suffixDp.dp).height(rowHeight))
             }
         }
     }
@@ -345,6 +423,14 @@ private fun ChannelNameBlock(
     modifier: Modifier = Modifier,
     channel: Channel,
 ) {
+    val isShowLogo = settingsVM.uiShowChannelLogo
+    var shouldLoadImage by remember(channel) { mutableStateOf(false) }
+
+    LaunchedEffect(channel) {
+        delay(1000)
+        shouldLoadImage = isShowLogo
+    }
+
     val logo = if (settingsVM.iptvChannelLogoOverride || channel.logo.isNullOrBlank()) {
         settingsVM.iptvChannelLogoProvider
             .replace("{name}", channel.standardName)
@@ -365,14 +451,16 @@ private fun ChannelNameBlock(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            AsyncImage(
-                model = logo,
-                contentDescription = channel.name,
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .aspectRatio(16/9f),
-                contentScale = ContentScale.Fit
-            )
+            if (shouldLoadImage){
+                AsyncImage(
+                    model = logo,
+                    contentDescription = channel.name,
+                    modifier = Modifier
+                        .fillMaxHeight(0.8f)
+                        .aspectRatio(16/9f),
+                    contentScale = ContentScale.Fit
+                )
+            }
             
             Text(
                 text = channel.name,
@@ -388,10 +476,13 @@ private fun ChannelNameBlock(
 private fun ProgramBlock(
     modifier: Modifier = Modifier,
     program: EpgProgramme?,
+    isFocusable: Boolean = true,
+    onSelect: () -> Unit = {},
 ) {
     Surface(
         modifier = modifier,
-        isFocusable = true,
+        onSelect = onSelect,
+        isFocusable = isFocusable,
         color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.6f),
         contentColor = MaterialTheme.colorScheme.onSurface,
         focusedColor = MaterialTheme.colorScheme.primaryContainer,

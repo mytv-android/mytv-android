@@ -97,7 +97,7 @@ fun VideoPlayerControllerStateCtrl(
                 ) {
                     if (isBuffering) {
                         ProgressIndicator(
-                            modifier = Modifier.size(32.dp),
+                            modifier = Modifier.size(30.dp),
                             color = LocalContentColor.current,
                         )
                     } else {

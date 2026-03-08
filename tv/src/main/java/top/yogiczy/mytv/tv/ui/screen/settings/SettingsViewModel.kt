@@ -14,6 +14,7 @@ import top.yogiczy.mytv.core.data.entities.actions.KeyDownAction
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelList
 import top.yogiczy.mytv.core.data.entities.channel.ChannelFavoriteList
+import top.yogiczy.mytv.core.data.entities.epg.EpgList
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeReserveList
 import top.yogiczy.mytv.core.data.entities.epgsource.EpgSource
 import top.yogiczy.mytv.core.data.entities.epgsource.EpgSourceList
@@ -21,12 +22,18 @@ import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSourceList
 import top.yogiczy.mytv.core.data.entities.subtitle.VideoPlayerSubtitleStyle
 import top.yogiczy.mytv.core.data.utils.Constants
+import top.yogiczy.mytv.core.data.utils.Globals
+import top.yogiczy.mytv.core.util.utils.humanizeBytes
 import top.yogiczy.mytv.tv.sync.CloudSyncProvider
 import top.yogiczy.mytv.tv.ui.screen.Screens
 import top.yogiczy.mytv.tv.ui.screen.components.AppThemeDef
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerDisplayMode
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerSeekToMode
 import top.yogiczy.mytv.tv.ui.utils.Configs
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class SettingsViewModel : ViewModel() {
     private var _appBootLaunch by mutableStateOf(false)
@@ -149,6 +156,15 @@ class SettingsViewModel : ViewModel() {
         set(value) {
             _iptvChannelGroupHiddenList = value
             Configs.iptvChannelGroupHiddenList = value
+            afterSetWhenCloudSyncAutoPull()
+        }
+
+    private var _iptvChannelHiddenList by mutableStateOf(emptySet<String>())
+    var iptvChannelHiddenList: Set<String>
+        get() = _iptvChannelHiddenList
+        set(value) {
+            _iptvChannelHiddenList = value
+            Configs.iptvChannelHiddenList = value
             afterSetWhenCloudSyncAutoPull()
         }
 
@@ -765,6 +781,33 @@ class SettingsViewModel : ViewModel() {
             _videoPlayerDecoderConfigDeviceList = value
             Configs.videoPlayerDecoderConfigDeviceList = value
         }
+
+    private var _videoPlayerDns by mutableStateOf("")
+    var videoPlayerDns: String
+        get() = _videoPlayerDns
+        set(value) {
+            _videoPlayerDns = value
+            Configs.videoPlayerDns = value
+            afterSetWhenCloudSyncAutoPull()
+        }
+
+    private var _videoPlayerProxy by mutableStateOf("")
+    var videoPlayerProxy: String
+        get() = _videoPlayerProxy
+        set(value) {
+            _videoPlayerProxy = value
+            Configs.videoPlayerProxy = value
+            afterSetWhenCloudSyncAutoPull()
+        }
+
+    private var _videoPlayerProxyRuleList by mutableStateOf(Configs.VideoPlayerProxyRuleList())
+    var videoPlayerProxyRuleList: Configs.VideoPlayerProxyRuleList
+        get() = _videoPlayerProxyRuleList
+        set(value) {
+            _videoPlayerProxyRuleList = value
+            Configs.videoPlayerProxyRuleList = value
+            afterSetWhenCloudSyncAutoPull()
+        }
     
     private var _networkRetryCount by mutableLongStateOf(Constants.NETWORK_RETRY_COUNT)
     var networkRetryCount: Long
@@ -1037,6 +1080,7 @@ class SettingsViewModel : ViewModel() {
         _iptvSourceCurrentIdx = Configs.iptvSourceCurrentIdx
         _iptvSourceList = Configs.iptvSourceList
         _iptvChannelGroupHiddenList = Configs.iptvChannelGroupHiddenList
+        _iptvChannelHiddenList = Configs.iptvChannelHiddenList
         _iptvChannelGroupEncrypted = Configs.iptvChannelGroupEncrypted
         _iptvHybridMode = Configs.iptvHybridMode
         _iptvHybridYangshipinCookie = Configs.iptvHybridYangshipinCookie
@@ -1128,6 +1172,35 @@ class SettingsViewModel : ViewModel() {
         _videoPlayerVolumeNormalization = Configs.videoPlayerVolumeNormalization
         _videoPlayerDecoderConfig = Configs.videoPlayerDecoderConfig
         _videoPlayerDecoderConfigRegexList = Configs.videoPlayerDecoderConfigRegexList
+        _videoPlayerDns = Configs.videoPlayerDns
+        _videoPlayerProxy = Configs.videoPlayerProxy
+        _videoPlayerProxyRuleList = Configs.videoPlayerProxyRuleList
+    }
+
+    fun getIptvFileCacheInfo(source: IptvSource): Pair<Long, Long> {
+        val jsonFile = File(Globals.cacheDir, source.cacheFileName("json"))
+        val txtFile = File(Globals.cacheDir, source.cacheFileName("txt"))
+
+        val size = (if (jsonFile.exists()) jsonFile.length() else 0L) +
+                (if (txtFile.exists()) txtFile.length() else 0L)
+        val lastModified = maxOf(
+            if (jsonFile.exists()) jsonFile.lastModified() else 0L,
+            if (txtFile.exists()) txtFile.lastModified() else 0L
+        )
+        return size to lastModified
+    }
+
+    fun getEpgFileCacheInfo(source: EpgSource): Pair<Long, Long> {
+        val jsonFile = File(Globals.cacheDir, source.cacheFileName("json"))
+        val xmlFile = File(Globals.cacheDir, source.cacheFileName("xml"))
+
+        val size = (if (jsonFile.exists()) jsonFile.length() else 0L) +
+                (if (xmlFile.exists()) xmlFile.length() else 0L)
+        val lastModified = maxOf(
+            if (jsonFile.exists()) jsonFile.lastModified() else 0L,
+            if (xmlFile.exists()) xmlFile.lastModified() else 0L
+        )
+        return size to lastModified
     }
 
     companion object {

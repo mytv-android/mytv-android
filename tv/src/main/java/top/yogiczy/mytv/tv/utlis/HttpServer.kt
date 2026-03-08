@@ -249,23 +249,24 @@ object HttpServer : Loggable("HttpServer") {
         val filePath = body.get("filePath").toString()
         val content = body.get("content").toString()
         val httpUserAgent = body.opt("httpUserAgent")?.toString()
+        val httpProxy = body.opt("httpProxy")?.toString()
 
         var newIptvSource: IptvSource? = null
 
         when (type) {
             "url" -> {
-                newIptvSource = IptvSource(name = name, url = url, sourceType = 0, httpUserAgent = httpUserAgent)
+                newIptvSource = IptvSource(name = name, url = url, sourceType = 0, httpUserAgent = httpUserAgent, httpProxy = httpProxy)
             }
 
             "file" -> {
-                newIptvSource = IptvSource(name = name, url = filePath, sourceType = 1, httpUserAgent = httpUserAgent)
+                newIptvSource = IptvSource(name = name, url = filePath, sourceType = 1, httpUserAgent = httpUserAgent, httpProxy = httpProxy)
             }
 
             "content" -> {
                 val file =
                     File(Globals.fileDir, "iptv_source_local_${System.currentTimeMillis()}.txt")
                 file.writeText(content)
-                newIptvSource = IptvSource(name = name, url = file.path, sourceType = 1, httpUserAgent = httpUserAgent)
+                newIptvSource = IptvSource(name = name, url = file.path, sourceType = 1, httpUserAgent = httpUserAgent, httpProxy = httpProxy)
             }
 
             "xtream" -> {
@@ -279,7 +280,8 @@ object HttpServer : Loggable("HttpServer") {
                     userName = userName,
                     password = password,
                     format = format,
-                    httpUserAgent = httpUserAgent
+                    httpUserAgent = httpUserAgent,
+                    httpProxy = httpProxy
                 )
             }
 
@@ -290,7 +292,8 @@ object HttpServer : Loggable("HttpServer") {
                     url = url.trimEnd('/'),
                     sourceType = 3,
                     mac = mac,
-                    httpUserAgent = httpUserAgent
+                    httpUserAgent = httpUserAgent,
+                    httpProxy = httpProxy
                 )
             }
 

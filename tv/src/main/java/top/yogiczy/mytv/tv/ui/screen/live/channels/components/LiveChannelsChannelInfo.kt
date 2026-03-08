@@ -75,7 +75,7 @@ fun LiveChannelsChannelInfo(
     currentPlaybackEpgProgrammeProvider: () -> EpgProgramme? = { null },
     playerMetadataProvider: () -> VideoPlayer.Metadata = { VideoPlayer.Metadata() },
     dense: Boolean = false,
-    showChannelLogo: Boolean = settingsVM.uiShowChannelLogo,
+    showChannelLogo: Boolean = true,
 ) {
     val currentPlaybackEpgProgramme = currentPlaybackEpgProgrammeProvider()
     Box(

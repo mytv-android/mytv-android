@@ -95,9 +95,11 @@ object EpgParser : Loggable("EpgParser") {
                                 }
                             }
 
-                            "icon" -> {
+                            "logo", "icon" -> {
                                 lastChannel?.let { ch ->
-                                    ch.icon = parser.getAttributeValue(null, "src")
+                                    parser.getAttributeValue(null, "src")?.let { src ->
+                                        if (src.isNotBlank()) ch.icon = src
+                                    }
                                 }
                             }
 

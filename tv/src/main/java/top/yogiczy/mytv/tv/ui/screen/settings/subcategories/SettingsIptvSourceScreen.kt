@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,7 +61,14 @@ import top.yogiczy.mytv.tv.ui.utils.TagName
 import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.core.designsystem.Icon.Outlined
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
+import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
+import top.yogiczy.mytv.core.util.utils.humanizeBytes
 import androidx.compose.ui.res.stringResource
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+val LocalIptvSourceDetails = mutableStateMapOf<Int, IptvSourceDetail>()
+
 @Composable
 fun SettingsIptvSourceScreen(
     modifier: Modifier = Modifier,
@@ -73,9 +81,38 @@ fun SettingsIptvSourceScreen(
     onBackPressed: () -> Unit = {},
 ) {
     val iptvSourceList = IptvSourceList(iptvSourceListProvider())
+    val settingsViewModel = settingsVM
 
     val coroutineScope = rememberCoroutineScope()
-    val iptvSourceDetails = remember { mutableStateMapOf<Int, IptvSourceDetail>() }
+    val iptvSourceDetails = LocalIptvSourceDetails
+    
+    LaunchedEffect(iptvSourceList) {
+        withContext(Dispatchers.IO) {
+            iptvSourceList.forEach { iptvSource ->
+                if (iptvSourceDetails[iptvSource.hashCode()] == null) {
+                    val (cacheSize, lastModified) = settingsViewModel.getIptvFileCacheInfo(iptvSource)
+                    if (cacheSize > 0) {
+                        try {
+                            val jsonFile = java.io.File(top.yogiczy.mytv.core.data.utils.Globals.cacheDir, iptvSource.cacheFileName("json"))
+                            if (jsonFile.exists()) {
+                                val json = jsonFile.readText()
+                                val groupList = top.yogiczy.mytv.core.data.utils.Globals.json.decodeFromString<top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList>(json)
+                                iptvSourceDetails[iptvSource.hashCode()] = IptvSourceDetail.Ready(
+                                    channelGroupCount = groupList.size,
+                                    channelCount = groupList.sumOf { it.channelList.size },
+                                    lineCount = groupList.sumOf { it.channelList.sumOf { c -> c.lineList.size } },
+                                    cacheSize = cacheSize,
+                                    lastUpdate = lastModified,
+                                )
+                            }
+                        } catch (e: Exception) {
+                            // ignore
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     suspend fun refreshAll() {
         if (iptvSourceDetails.values.any { it == IptvSourceDetail.Loading }) return
@@ -88,10 +125,14 @@ fun SettingsIptvSourceScreen(
         iptvSourceList.forEach { iptvSource ->
             try {
                 val channelGroupList = IptvRepository(iptvSource).getChannelGroupList(0)
+                val (cacheSize, lastModified) = settingsViewModel.getIptvFileCacheInfo(iptvSource)
+                
                 iptvSourceDetails[iptvSource.hashCode()] = IptvSourceDetail.Ready(
                     channelGroupCount = channelGroupList.size,
                     channelCount = channelGroupList.channelList.size,
                     lineCount = channelGroupList.channelList.sumOf { it.lineList.size },
+                    cacheSize = cacheSize,
+                    lastUpdate = lastModified,
                 )
             } catch (_: Exception) {
                 iptvSourceDetails[iptvSource.hashCode()] = IptvSourceDetail.Error
@@ -247,10 +288,20 @@ private fun IptvSourceItem(
                 }
 
                 if (iptvSourceDetail is IptvSourceDetail.Ready) {
-                    Text(stringResource(R.string.ui_iptv_source_info, 
-                        iptvSourceDetail.channelGroupCount, 
-                        iptvSourceDetail.channelCount, 
-                        iptvSourceDetail.lineCount))
+                    val info = StringBuilder().apply {
+                        append(stringResource(R.string.ui_iptv_source_info, 
+                            iptvSourceDetail.channelGroupCount, 
+                            iptvSourceDetail.channelCount, 
+                            iptvSourceDetail.lineCount))
+                        
+                        if (iptvSourceDetail.lastUpdate > 0) {
+                            val time = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(iptvSourceDetail.lastUpdate))
+                            val size = iptvSourceDetail.cacheSize.humanizeBytes()
+                            append("\n")
+                            append(stringResource(R.string.ui_settings_iptv_source_item_info, iptvSourceDetail.channelCount, size, time))
+                        }
+                    }.toString()
+                    Text(info)
                 }
             }
         },
@@ -404,6 +455,8 @@ public sealed interface IptvSourceDetail {
         val channelGroupCount: Int,
         val channelCount: Int,
         val lineCount: Int,
+        val cacheSize: Long = 0,
+        val lastUpdate: Long = 0,
     ) : IptvSourceDetail
 }
 

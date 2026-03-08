@@ -11,7 +11,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
-
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.navigation.NavType
@@ -22,10 +21,17 @@ import androidx.navigation.navArgument
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yogiczy.mytv.core.data.entities.channel.Channel
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import top.yogiczy.mytv.tv.SharJeckOpenConstant
+import top.yogiczy.mytv.tv.SharJeckOpenUtils
 import top.yogiczy.mytv.core.data.entities.channel.ChannelFavorite
 import top.yogiczy.mytv.core.data.entities.channel.ChannelFavoriteList
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelGroup
+import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelList
 import top.yogiczy.mytv.core.data.entities.channel.ChannelList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
 import top.yogiczy.mytv.tv.BuildConfig
@@ -64,6 +70,8 @@ fun MainScreen(
     settingsViewModel: SettingsViewModel = settingsVM,
     updateViewModel: UpdateViewModel = updateVM,
     mainViewModel: MainViewModel = mainVM,
+    voiceKeyword: String? = null,
+    onVoiceKeywordConsumed: () -> Unit = {},
     onBackPressed: () -> Unit = {},
 ) {
     val coroutineScope = rememberCoroutineScope()
@@ -176,6 +184,30 @@ fun MainScreen(
         navController.navigateUp()
         navController.navigateSingleTop(Screens.Loading())
     }
+
+    LaunchedEffect(voiceKeyword, uiState) {
+        if (voiceKeyword != null && uiState is MainUiState.Ready) {
+            val channelList = filteredChannelGroupListProvider().channelList
+            if (channelList.isNotEmpty()) {
+                val matchChannel = channelList.firstOrNull { 
+                    it.name.equals(voiceKeyword, ignoreCase = true) || 
+                    it.standardName.equals(voiceKeyword, ignoreCase = true) 
+                } ?: channelList.firstOrNull { 
+                    it.name.contains(voiceKeyword, ignoreCase = true) || 
+                    it.standardName.contains(voiceKeyword, ignoreCase = true) 
+                }
+                
+                if (matchChannel != null) {
+                    onChannelSelected(matchChannel)
+                    Snackbar.show("已为您切换至：${matchChannel.name}")
+                } else {
+                    Snackbar.show("未找到频道：$voiceKeyword", type = top.yogiczy.mytv.tv.ui.material.SnackbarType.ERROR)
+                }
+                onVoiceKeywordConsumed()
+            }
+        }
+    }
+    
     NavHost(
         modifier = Modifier.fillMaxSize(),
         navController = navController,

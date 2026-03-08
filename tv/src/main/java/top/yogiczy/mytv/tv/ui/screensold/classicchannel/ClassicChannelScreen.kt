@@ -89,7 +89,6 @@ fun ClassicChannelScreen(
     favoriteChannelListProvider: () -> ChannelList = { ChannelList() },
     currentChannelProvider: () -> Channel = { Channel() },
     currentChannelLineIdxProvider: () -> Int = { 0 },
-    showChannelLogoProvider: () -> Boolean = { false },
     onChannelSelected: (Channel) -> Unit = {},
     onChannelFavoriteToggle: (Channel) -> Unit = {},
     epgListProvider: () -> EpgList = { EpgList() },
@@ -357,7 +356,6 @@ fun ClassicChannelScreen(
                     previewIptvSource == currentIptvSourceProvider() && 
                     focusedChannelGroup == ClassicPanelScreenFavoriteChannelGroup 
                 },
-                showChannelLogoProvider = showChannelLogoProvider,
             )
 
             Visibility(
