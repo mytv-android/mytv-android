@@ -71,9 +71,9 @@ fun ListItem(
         derivedStateOf{
             when {
                 !enabled ->  Color.Transparent
-                isFocused -> focusedContainerColor.copy(alpha = 0.9f)
-                selected -> selectedContainerColor.copy(alpha = 0.9f)
-                else -> color.copy(alpha = 0.9f)
+                isFocused -> if (focusedContainerColor == Color.Transparent) Color.Transparent else focusedContainerColor.copy(alpha = 0.9f)
+                selected -> if (selectedContainerColor == Color.Transparent) Color.Transparent else selectedContainerColor.copy(alpha = 0.9f)
+                else -> if (color == Color.Transparent) Color.Transparent else color.copy(alpha = 0.9f)
             }
         }
     }

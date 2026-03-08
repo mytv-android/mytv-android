@@ -368,3 +368,9 @@
 # Compose Animation Tooling
 -dontwarn androidx.compose.animation.tooling.**
 
+# dnsjava referenced classes
+-dontwarn com.sun.jna.**
+-dontwarn javax.naming.**
+-dontwarn lombok.**
+-dontwarn org.slf4j.**
+-dontwarn sun.net.spi.nameservice.**
