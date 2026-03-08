@@ -107,7 +107,6 @@ android {
 
     packaging {
         jniLibs {
-            useLegacyPackaging = true
             keepDebugSymbols += "**/libtbs*.so"
         }
         resources {
