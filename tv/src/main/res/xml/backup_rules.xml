@@ -33,7 +33,7 @@
         排除 no_backup 目录
         该目录下的文件明确表示不需要备份
     -->
-    <exclude domain="no_backup" path="."/>
+    <exclude domain="file" path="no_backup"/>
     
     <!-- 
         排除数据库临时文件
