@@ -11,34 +11,4 @@
         备份用户设置和应用偏好设置
     -->
     <include domain="sharedpref" path="."/>
-    
-    <!-- 
-        应用内部存储的文件
-        备份用户数据和配置
-    -->
-    <include domain="file" path="."/>
-    
-    <!-- 
-        排除缓存目录
-        缓存数据不需要备份，重新生成即可
-    -->
-    <exclude domain="file" path="cache"/>
-    
-    <!-- 
-        排除临时文件
-    -->
-    <exclude domain="file" path="temp"/>
-    
-    <!-- 
-        排除 no_backup 目录
-        该目录下的文件明确表示不需要备份
-    -->
-    <exclude domain="file" path="no_backup"/>
-    
-    <!-- 
-        排除数据库临时文件
-    -->
-    <exclude domain="database" path="-journal"/>
-    <exclude domain="database" path="-shm"/>
-    <exclude domain="database" path="-wal"/>
 </full-backup-content>
