@@ -113,6 +113,8 @@
     <string name="ui_channel_view_boot_start">Boot Start</string>
     <string name="ui_channel_view_boot_start_support">Please ensure your device supports this feature</string>
     <string name="ui_channel_view_picture_in_picture">Picture-in-Picture</string>
+    <string name="ui_app_backup_enable">System Backup</string>
+    <string name="ui_app_backup_enable_desc">Allow system to backup app data (settings, favorites, etc.), restorable when switching devices</string>
     <string name="ui_channel_view_clear_cache_support">About</string>
     <string name="ui_channel_view_restore_initialization">Restore Initialization</string>
     <string name="ui_channel_view_restore_initialization_support">Initialization restored</string>
@@ -318,14 +320,10 @@
     <string name="ui_video_player_webview_core_x5_desc">Tencent X5 Core, only supports armv7 and arm64 architectures, requires initialization download on first use</string>
     <string name="ui_about_app_id">App ID</string>
     <string name="ui_about_repo">Project Repository</string>
-    <string name="ui_about_repo_qrcode_desc">Scan to visit the code repository</string>
+    <string name="ui_about_repo_qrcode_desc">Scan to visit the code repository, and this project also owes its existence to Tianguangyunying, you can learn more there.</string>
     <string name="ui_about_telegram">Discussion Telegram(Chinese language only)</string>
     <string name="ui_about_device_name">Device Name</string>
     <string name="ui_about_device_id">Device ID</string>
-    <string name="ui_about_origin_repo">Tianguangyunying Repo</string>
-    <string name="ui_about_origin_repo_qrcode_desc">This project owes its existence to Tianguangyunying. Scan to visit the project.</string>
-    <string name="ui_about_origin_reward">Reward Tianguangyunying Author</string>
-    <string name="ui_about_origin_reward_support">Only offer Weixin(WeChat China Version) reward code</string>
     <string name="ui_about_check_update">Check for Updates</string>
     <string name="ui_about_update_new">New Version: %1$s</string>
     <string name="ui_about_update_none">No Updates</string>

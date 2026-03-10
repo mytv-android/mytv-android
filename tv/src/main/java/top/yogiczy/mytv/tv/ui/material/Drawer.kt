@@ -97,7 +97,7 @@ enum class DrawerPosition {
     Start, End, Top, Bottom, Center
 }
 
-@Preview(device = "id:Android TV (720p)")
+@Preview(device = "id:automotive_1408p_landscape_with_play")
 @Composable
 private fun DrawerPreviewStart() {
     MyTvTheme {
@@ -110,7 +110,7 @@ private fun DrawerPreviewStart() {
     }
 }
 
-@Preview(device = "id:Android TV (720p)")
+@Preview(device = "id:automotive_1408p_landscape_with_play")
 @Composable
 private fun DrawerPreviewEnd() {
     MyTvTheme {
@@ -123,7 +123,7 @@ private fun DrawerPreviewEnd() {
     }
 }
 
-@Preview(device = "id:Android TV (720p)")
+@Preview(device = "id:automotive_1408p_landscape_with_play")
 @Composable
 private fun DrawerPreviewTop() {
     MyTvTheme {
@@ -136,7 +136,7 @@ private fun DrawerPreviewTop() {
     }
 }
 
-@Preview(device = "id:Android TV (720p)")
+@Preview(device = "id:automotive_1408p_landscape_with_play")
 @Composable
 private fun DrawerPreviewBottom() {
     MyTvTheme {
@@ -149,7 +149,7 @@ private fun DrawerPreviewBottom() {
     }
 }
 
-@Preview(device = "id:Android TV (720p)")
+@Preview(device = "id:automotive_1408p_landscape_with_play")
 @Composable
 private fun DrawerPreviewCenter() {
     MyTvTheme {
@@ -162,7 +162,7 @@ private fun DrawerPreviewCenter() {
     }
 }
 
-@Preview(device = "id:Android TV (720p)")
+@Preview(device = "id:automotive_1408p_landscape_with_play")
 @Composable
 private fun DrawerPreviewBottomNoHeader() {
     MyTvTheme {
@@ -176,7 +176,7 @@ private fun DrawerPreviewBottomNoHeader() {
     }
 }
 
-@Preview(device = "id:Android TV (720p)")
+@Preview(device = "id:automotive_1408p_landscape_with_play")
 @Composable
 private fun DrawerPreview() {
     MyTvTheme {

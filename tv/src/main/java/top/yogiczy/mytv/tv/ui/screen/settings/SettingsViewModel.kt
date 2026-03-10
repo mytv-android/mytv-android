@@ -54,6 +54,15 @@ class SettingsViewModel : ViewModel() {
             afterSetWhenCloudSyncAutoPull()
         }
 
+    private var _appBackupEnable by mutableStateOf(true)
+    var appBackupEnable: Boolean
+        get() = _appBackupEnable
+        set(value) {
+            _appBackupEnable = value
+            Configs.appBackupEnable = value
+            afterSetWhenCloudSyncAutoPull()
+        }
+
     private var _appLastLatestVersion by mutableStateOf("")
     var appLastLatestVersion: String
         get() = _appLastLatestVersion
@@ -1069,6 +1078,7 @@ class SettingsViewModel : ViewModel() {
     fun refresh() {
         _appBootLaunch = Configs.appBootLaunch
         _appPipEnable = Configs.appPipEnable
+        _appBackupEnable = Configs.appBackupEnable
         _appLastLatestVersion = Configs.appLastLatestVersion
         _appAgreementAgreed = Configs.appAgreementAgreed
         _appStartupScreen = Configs.appStartupScreen

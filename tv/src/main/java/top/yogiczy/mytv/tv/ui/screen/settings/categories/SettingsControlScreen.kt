@@ -85,7 +85,7 @@ fun SettingsControlScreen(
     }
 }
 
-@Preview(device = "id:Android TV (720p)")
+@Preview(device = "id:automotive_1408p_landscape_with_play")
 @Composable
 private fun SettingsControlScreenPreview() {
     MyTvTheme {

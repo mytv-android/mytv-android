@@ -113,6 +113,8 @@
     <string name="ui_channel_view_boot_start">开机自启</string>
     <string name="ui_channel_view_boot_start_support">请确保当前设备支持该功能</string>
     <string name="ui_channel_view_picture_in_picture">画中画</string>
+    <string name="ui_app_backup_enable">系统备份</string>
+    <string name="ui_app_backup_enable_desc">允许系统备份应用数据（设置、收藏等），换机时可恢复</string>
     <string name="ui_channel_view_clear_cache_support">约</string>
     <string name="ui_channel_view_restore_initialization">恢复初始化</string>
     <string name="ui_channel_view_restore_initialization_support">已恢复初始化</string>
@@ -329,14 +331,10 @@
     <string name="ui_video_player_webview_core_x5_desc">腾讯X5内核,仅支持armv7和arm64架构，第一次使用时需要初始化下载</string>
     <string name="ui_about_app_id">应用标识</string>
     <string name="ui_about_repo">本项目代码仓库</string>
-    <string name="ui_about_repo_qrcode_desc">扫码前往代码仓库</string>
+    <string name="ui_about_repo_qrcode_desc">扫码前往代码仓库，本项目的诞生亦离不开天光云影项目，您可在仓库中查看详情</string>
     <string name="ui_about_telegram">讨论交流 Telegram</string>
     <string name="ui_about_device_name">设备名称</string>
     <string name="ui_about_device_id">设备ID</string>
-    <string name="ui_about_origin_repo">天光云影仓库</string>
-    <string name="ui_about_origin_repo_qrcode_desc">本项目的诞生离不开天光云影项目，扫码以前往</string>
-    <string name="ui_about_origin_reward">向天光云影作者赞赏</string>
-    <string name="ui_about_origin_reward_support">仅支持微信赞赏码</string>
     <string name="ui_about_check_update">检查更新</string>
     <string name="ui_about_update_new">新版本: %1$s</string>
     <string name="ui_about_update_none">无更新</string>

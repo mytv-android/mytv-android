@@ -160,6 +160,19 @@ fun SettingsCloudSyncScreen(
 
         item {
             SettingsListItem(
+                headlineContent = stringResource(R.string.ui_app_backup_enable),
+                supportingContent = stringResource(R.string.ui_app_backup_enable_desc),
+                trailingContent = {
+                    Switch(settingsViewModel.appBackupEnable, null)
+                },
+                onSelect = {
+                    settingsViewModel.appBackupEnable = !settingsViewModel.appBackupEnable
+                },
+            )
+        }
+
+        item {
+            SettingsListItem(
                 headlineContent = stringResource(R.string.cloud_sync_provider),
                 trailingContent = settingsViewModel.cloudSyncProvider.label,
                 onSelect = toCloudSyncProviderScreen,
@@ -258,7 +271,7 @@ fun SettingsCloudSyncScreen(
     }
 }
 
-@Preview(device = "id:Android TV (720p)")
+@Preview(device = "id:automotive_1408p_landscape_with_play")
 @Composable
 private fun SettingsCloudSyncScreenPreview() {
     MyTvTheme {

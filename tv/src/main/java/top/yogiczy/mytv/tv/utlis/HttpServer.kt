@@ -562,44 +562,19 @@ object HttpServer : Loggable("HttpServer") {
 
     private fun getLocalIpAddress(): String {
         val defaultIp = "127.0.0.1"
-
-        return try {
-            val preferredIfaces = setOf("wlan0", "wifi0", "eth0", "eth1", "lan0", "ap0")
-            var fallback: String? = null
-
-            val en = NetworkInterface.getNetworkInterfaces()
-            while (en.hasMoreElements()) {
-                val intf = en.nextElement()
-
-                // 过滤不可用、回环、虚拟的网卡
-                if (!intf.isUp || intf.isLoopback || intf.isVirtual) continue
-
-                val enumIpAddr = intf.inetAddresses
-                while (enumIpAddr.hasMoreElements()) {
-                    val inetAddress = enumIpAddr.nextElement()
-
-                    // 仅考虑 IPv4，排除回环与链路本地地址；要求是私网地址
-                    if (inetAddress is Inet4Address &&
-                        !inetAddress.isLoopbackAddress &&
-                        !inetAddress.isLinkLocalAddress &&
-                        inetAddress.isSiteLocalAddress
-                    ) {
-                        val ip = inetAddress.hostAddress ?: continue
-                        // 优先返回常见物理网卡
-                        if (preferredIfaces.any { intf.name.equals(it, ignoreCase = true) }) {
-                            return ip
-                        }
-                        if (fallback == null) {
-                            fallback = ip
-                        }
+        try {
+            val interfaces = NetworkInterface.getNetworkInterfaces() ?: return defaultIp
+            for (intf in interfaces) {
+                if (!intf.isUp || intf.isLoopback) continue
+                for (addr in intf.inetAddresses) {
+                    if (addr is Inet4Address && !addr.isLoopbackAddress) {
+                        return addr.hostAddress ?: continue
                     }
                 }
             }
-            fallback ?: defaultIp
-        } catch (ex: SocketException) {
-            log.e("IP Address: ${ex.message}", ex)
-            defaultIp
+        } catch (e: Exception) {
         }
+        return defaultIp
     }
 
     fun startService(context: Context) {

@@ -295,7 +295,7 @@ fun PreviewMultiViewLayoutItem(modifier: Modifier = Modifier, index: Int) {
     }
 }
 
-@Preview(device = "id:Android TV (720p)")
+@Preview(device = "id:automotive_1408p_landscape_with_play")
 @Preview(device = "spec:width=2560px,height=1920px,dpi=320")
 @Preview(device = "spec:parent=pixel_9_pro,orientation=landscape")
 @Composable
@@ -305,7 +305,7 @@ private fun MultiViewLayout1Preview() {
     }
 }
 
-@Preview(device = "id:Android TV (720p)")
+@Preview(device = "id:automotive_1408p_landscape_with_play")
 @Preview(device = "spec:width=2560px,height=1920px,dpi=320")
 @Preview(device = "spec:parent=pixel_9_pro,orientation=landscape")
 @Composable
@@ -315,7 +315,7 @@ private fun MultiViewLayout2Preview() {
     }
 }
 
-@Preview(device = "id:Android TV (720p)")
+@Preview(device = "id:automotive_1408p_landscape_with_play")
 @Preview(device = "spec:width=2560px,height=1920px,dpi=320")
 @Preview(device = "spec:parent=pixel_9_pro,orientation=landscape")
 @Composable
@@ -325,7 +325,7 @@ private fun MultiViewLayout3Preview() {
     }
 }
 
-@Preview(device = "id:Android TV (720p)")
+@Preview(device = "id:automotive_1408p_landscape_with_play")
 @Preview(device = "spec:width=2560px,height=1920px,dpi=320")
 @Preview(device = "spec:parent=pixel_9_pro,orientation=landscape")
 @Composable
@@ -335,7 +335,7 @@ private fun MultiViewLayout4Preview() {
     }
 }
 
-@Preview(device = "id:Android TV (720p)")
+@Preview(device = "id:automotive_1408p_landscape_with_play")
 @Preview(device = "spec:width=2560px,height=1920px,dpi=320")
 @Preview(device = "spec:parent=pixel_9_pro,orientation=landscape")
 @Composable
@@ -345,7 +345,7 @@ private fun MultiViewLayout5Preview() {
     }
 }
 
-@Preview(device = "id:Android TV (720p)")
+@Preview(device = "id:automotive_1408p_landscape_with_play")
 @Preview(device = "spec:width=2560px,height=1920px,dpi=320")
 @Preview(device = "spec:parent=pixel_9_pro,orientation=landscape")
 @Composable
@@ -355,7 +355,7 @@ private fun MultiViewLayout6Preview() {
     }
 }
 
-@Preview(device = "id:Android TV (720p)")
+@Preview(device = "id:automotive_1408p_landscape_with_play")
 @Preview(device = "spec:width=2560px,height=1920px,dpi=320")
 @Preview(device = "spec:parent=pixel_9_pro,orientation=landscape")
 @Composable
@@ -365,7 +365,7 @@ private fun MultiViewLayout7Preview() {
     }
 }
 
-@Preview(device = "id:Android TV (720p)")
+@Preview(device = "id:automotive_1408p_landscape_with_play")
 @Preview(device = "spec:width=2560px,height=1920px,dpi=320")
 @Preview(device = "spec:parent=pixel_9_pro,orientation=landscape")
 @Composable
@@ -375,7 +375,7 @@ private fun MultiViewLayout8Preview() {
     }
 }
 
-@Preview(device = "id:Android TV (720p)")
+@Preview(device = "id:automotive_1408p_landscape_with_play")
 @Preview(device = "spec:width=2560px,height=1920px,dpi=320")
 @Preview(device = "spec:parent=pixel_9_pro,orientation=landscape")
 @Composable
@@ -385,7 +385,7 @@ private fun MultiViewLayout9Preview() {
     }
 }
 
-@Preview(device = "id:Android TV (720p)")
+@Preview(device = "id:automotive_1408p_landscape_with_play")
 @Preview(device = "spec:width=2560px,height=1920px,dpi=320")
 @Preview(device = "spec:parent=pixel_9_pro,orientation=landscape")
 @Composable
@@ -395,7 +395,7 @@ private fun MultiViewLayout10Preview() {
     }
 }
 
-@Preview(device = "id:Android TV (720p)")
+@Preview(device = "id:automotive_1408p_landscape_with_play")
 @Preview(device = "spec:width=2560px,height=1920px,dpi=320")
 @Preview(device = "spec:parent=pixel_9_pro,orientation=landscape")
 @Composable
@@ -405,7 +405,7 @@ private fun MultiViewLayout2ScalePreview() {
     }
 }
 
-@Preview(device = "id:Android TV (720p)")
+@Preview(device = "id:automotive_1408p_landscape_with_play")
 @Preview(device = "spec:width=2560px,height=1920px,dpi=320")
 @Preview(device = "spec:parent=pixel_9_pro,orientation=landscape")
 @Composable
@@ -415,7 +415,7 @@ private fun MultiViewLayout3ScalePreview() {
     }
 }
 
-@Preview(device = "id:Android TV (720p)")
+@Preview(device = "id:automotive_1408p_landscape_with_play")
 @Preview(device = "spec:width=2560px,height=1920px,dpi=320")
 @Preview(device = "spec:parent=pixel_9_pro,orientation=landscape")
 @Composable
@@ -425,7 +425,7 @@ private fun MultiViewLayout4ScalePreview() {
     }
 }
 
-@Preview(device = "id:Android TV (720p)")
+@Preview(device = "id:automotive_1408p_landscape_with_play")
 @Preview(device = "spec:width=2560px,height=1920px,dpi=320")
 @Preview(device = "spec:parent=pixel_9_pro,orientation=landscape")
 @Composable
@@ -435,7 +435,7 @@ private fun MultiViewLayout5ScalePreview() {
     }
 }
 
-@Preview(device = "id:Android TV (720p)")
+@Preview(device = "id:automotive_1408p_landscape_with_play")
 @Preview(device = "spec:width=2560px,height=1920px,dpi=320")
 @Preview(device = "spec:parent=pixel_9_pro,orientation=landscape")
 @Composable
@@ -445,7 +445,7 @@ private fun MultiViewLayout6ScalePreview() {
     }
 }
 
-@Preview(device = "id:Android TV (720p)")
+@Preview(device = "id:automotive_1408p_landscape_with_play")
 @Preview(device = "spec:width=2560px,height=1920px,dpi=320")
 @Preview(device = "spec:parent=pixel_9_pro,orientation=landscape")
 @Composable
@@ -455,7 +455,7 @@ private fun MultiViewLayout7ScalePreview() {
     }
 }
 
-@Preview(device = "id:Android TV (720p)")
+@Preview(device = "id:automotive_1408p_landscape_with_play")
 @Preview(device = "spec:width=2560px,height=1920px,dpi=320")
 @Preview(device = "spec:parent=pixel_9_pro,orientation=landscape")
 @Composable
@@ -465,7 +465,7 @@ private fun MultiViewLayout8ScalePreview() {
     }
 }
 
-@Preview(device = "id:Android TV (720p)")
+@Preview(device = "id:automotive_1408p_landscape_with_play")
 @Preview(device = "spec:width=2560px,height=1920px,dpi=320")
 @Preview(device = "spec:parent=pixel_9_pro,orientation=landscape")
 @Composable
@@ -475,7 +475,7 @@ private fun MultiViewLayout9ScalePreview() {
     }
 }
 
-@Preview(device = "id:Android TV (720p)")
+@Preview(device = "id:automotive_1408p_landscape_with_play")
 @Preview(device = "spec:width=2560px,height=1920px,dpi=320")
 @Preview(device = "spec:parent=pixel_9_pro,orientation=landscape")
 @Composable

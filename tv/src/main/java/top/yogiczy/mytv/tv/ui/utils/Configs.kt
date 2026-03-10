@@ -46,6 +46,9 @@ object Configs {
         /** 打开直接进入直播 */
         APP_STARTUP_SCREEN,
 
+        /** 启用系统备份 */
+        APP_BACKUP_ENABLE,
+
         /** ==================== 调试 ==================== */
         /** 开发者模式 */
         DEBUG_DEVELOPER_MODE,
@@ -395,6 +398,11 @@ object Configs {
     var appStartupScreen: String
         get() = SP.getString(KEY.APP_STARTUP_SCREEN.name, Screens.Dashboard.name)
         set(value) = SP.putString(KEY.APP_STARTUP_SCREEN.name, value)
+
+    /** 启用系统备份 */
+    var appBackupEnable: Boolean
+        get() = SP.getBoolean(KEY.APP_BACKUP_ENABLE.name, true)
+        set(value) = SP.putBoolean(KEY.APP_BACKUP_ENABLE.name, value)
 
     /** ==================== 调式 ==================== */
     /** 开发者模式 */

@@ -66,6 +66,7 @@ fun DashboardModuleList(
                     imageVector = Outlined.TvGuide,
                     title = stringResource(R.string.ui_dashboard_module_epg_guide),
                     onSelected = toEPGScreen,
+                    tag = "BETA",
                 )
             }
 
@@ -133,7 +134,7 @@ fun DashboardModuleList(
     }
 }
 
-@Preview(device = "id:Android TV (720p)")
+@Preview(device = "id:automotive_1408p_landscape_with_play")
 @Composable
 private fun DashboardModuleListPreview() {
     MyTvTheme {

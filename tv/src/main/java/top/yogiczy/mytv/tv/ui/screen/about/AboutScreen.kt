@@ -173,69 +173,6 @@ fun AboutScreen(
                     text = Globals.deviceId,
                 )
             }
-            item {
-                var visible by remember { mutableStateOf(false) }
-                ListItem(
-                    modifier = Modifier.handleKeyEvents(onSelect = { visible = true }),
-                    headlineContent = { Text(stringResource(R.string.ui_about_origin_repo)) },
-                    trailingContent = {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(Constants.ORIGIN_APP_REPO)
-
-                        Icon(
-                            Filled.OpenInNew,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
-                    },
-                    selected = false,
-                    index = 0,
-                )
-
-                QrcodePopup(
-                    visibleProvider = { visible },
-                    onDismissRequest = { visible = false },
-                    text = Constants.ORIGIN_APP_REPO,
-                    description = stringResource(R.string.ui_about_origin_repo_qrcode_desc),
-                )
-            }
-            item {
-                var visible by remember { mutableStateOf(false) }
-
-                ListItem(
-                    modifier = Modifier.handleKeyEvents(onSelect = { visible = true }),
-                    headlineContent = { Text(stringResource(R.string.ui_about_origin_reward)) },
-                    supportingContent = { Text(stringResource(R.string.ui_about_origin_reward_support)) },
-                    trailingContent = {
-                    Icon(
-                        Filled.OpenInNew,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    },
-                    selected = false,
-                    index = 0,
-                )
-
-                SimplePopup(
-                    visibleProvider = { visible },
-                    onDismissRequest = { visible = false },
-                ) {
-                    val painter = painterResource(R.drawable.mm_reward_qrcode)
-
-                    Image(
-                    painter,
-                    contentDescription = null,
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .size(300.dp),
-                    )
-                }
-            }
 
             item {
                 ListItem(
@@ -270,7 +207,7 @@ fun AboutScreen(
     }
 }
 
-@Preview(device = "id:Android TV (720p)")
+@Preview(device = "id:automotive_1408p_landscape_with_play")
 @Composable
 private fun AboutScreenPreview() {
     MyTvTheme {

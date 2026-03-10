@@ -52,7 +52,12 @@ object SharJeckOpenUtils {
         val filter = IntentFilter().apply {
             addAction(SharJeckOpenConstant.AI_OPEN_ACTION_LIVE)
         }
-        context.registerReceiver(receiver, filter)
+        // Android 14+ 需要明确指定 RECEIVER_NOT_EXPORTED 或 RECEIVER_EXPORTED
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            context.registerReceiver(receiver, filter)
+        }
         return receiver
     }
 

@@ -32,6 +32,8 @@ import top.yogiczy.mytv.core.data.repositories.iptv.IptvRepository
 import top.yogiczy.mytv.tv.ui.screensold.iptvsource.components.IptvSourceItemList
 import top.yogiczy.mytv.tv.ui.screensold.components.rememberScreenAutoCloseState
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.IptvSourceDetail
+import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.LocalIptvSourceDetails
+import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
 import androidx.compose.ui.res.stringResource
@@ -47,8 +49,9 @@ fun IptvSourceScreen(
 ) {
     val screenAutoCloseState = rememberScreenAutoCloseState(onTimeout = onClose)
     val iptvSourceList = IptvSourceList(iptvSourceListProvider())
-    val iptvSourceDetails = remember { mutableStateMapOf<Int, IptvSourceDetail>() }
+    val iptvSourceDetails = LocalIptvSourceDetails
     val coroutineScope = rememberCoroutineScope()
+    val settingsViewModel = settingsVM
 
     suspend fun refreshAll() {
         if (iptvSourceDetails.values.any { it == IptvSourceDetail.Loading }) return
@@ -61,10 +64,13 @@ fun IptvSourceScreen(
         iptvSourceList.forEach { iptvSource ->
             try {
                 val channelGroupList = IptvRepository(iptvSource).getChannelGroupList(0)
+                val (cacheSize, lastModified) = settingsViewModel.getIptvFileCacheInfo(iptvSource)
                 iptvSourceDetails[iptvSource.hashCode()] = IptvSourceDetail.Ready(
                     channelGroupCount = channelGroupList.size,
                     channelCount = channelGroupList.channelList.size,
                     lineCount = channelGroupList.channelList.sumOf { it.lineList.size },
+                    cacheSize = cacheSize,
+                    lastUpdate = lastModified,
                 )
             } catch (_: Exception) {
                 iptvSourceDetails[iptvSource.hashCode()] = IptvSourceDetail.Error
@@ -107,7 +113,7 @@ fun IptvSourceScreen(
     }
 }
 
-@Preview(device = "id:Android TV (720p)")
+@Preview(device = "id:automotive_1408p_landscape_with_play")
 @Composable
 private fun IptvSourceScreenPreview() {
     MyTvTheme {

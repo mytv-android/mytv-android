@@ -43,7 +43,6 @@ import top.yogiczy.mytv.tv.ui.theme.SAFE_AREA_HORIZONTAL_PADDING
 import top.yogiczy.mytv.tv.ui.theme.SAFE_AREA_VERTICAL_PADDING
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 import top.yogiczy.mytv.tv.ui.utils.rememberReadExternalStoragePermission
-import top.yogiczy.mytv.tv.ui.utils.rememberPostNotificationPermission
 import java.io.File
 import top.yogiczy.mytv.core.data.utils.Globals
 import top.yogiczy.mytv.tv.R
@@ -121,10 +120,6 @@ fun App(
         LaunchedEffect(Unit) { if (!hasPermission) requestPermission() }
     }
 
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        val (hasNotificationPermission, requestNotificationPermission) = rememberPostNotificationPermission()
-        LaunchedEffect(Unit) { if (!hasNotificationPermission) requestNotificationPermission() }
-    }
     val latestFile = File(Globals.cacheDir, "latest.apk")
     if (latestFile.exists()) {
         latestFile.delete()

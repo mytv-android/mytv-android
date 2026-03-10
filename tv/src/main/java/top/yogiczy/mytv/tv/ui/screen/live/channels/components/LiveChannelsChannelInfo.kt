@@ -504,7 +504,7 @@ private fun rememberNetSpeed(): Long {
     return netSpeed
 }
 
-@Preview(device = "id:Android TV (720p)")
+@Preview(device = "id:automotive_1408p_landscape_with_play")
 @Composable
 private fun LiveChannelsChannelInfoPreview() {
     MyTvTheme {
@@ -539,7 +539,7 @@ private fun LiveChannelsChannelInfoPreview() {
     }
 }
 
-@Preview(device = "id:Android TV (720p)")
+@Preview(device = "id:automotive_1408p_landscape_with_play")
 @Composable
 private fun LiveChannelsChannelInfoPlaybackPreview() {
     MyTvTheme {
@@ -552,7 +552,7 @@ private fun LiveChannelsChannelInfoPlaybackPreview() {
     }
 }
 
-@Preview(device = "id:Android TV (720p)")
+@Preview(device = "id:automotive_1408p_landscape_with_play")
 @Composable
 private fun LiveChannelsChannelInfoNoLogoPreview() {
     MyTvTheme {

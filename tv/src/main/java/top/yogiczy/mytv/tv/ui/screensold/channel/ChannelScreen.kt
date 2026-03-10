@@ -288,7 +288,7 @@ private fun ChannelScreenBottomChannelItemListAllAndFavorite(
     }
 }
 
-@Preview(device = "id:Android TV (720p)")
+@Preview(device = "id:automotive_1408p_landscape_with_play")
 @Composable
 private fun ChannelScreenTopRightPreview() {
     MyTvTheme {
@@ -298,7 +298,7 @@ private fun ChannelScreenTopRightPreview() {
     }
 }
 
-@Preview(device = "id:Android TV (720p)")
+@Preview(device = "id:automotive_1408p_landscape_with_play")
 @Composable
 private fun ChannelScreenBottomPreview() {
     MyTvTheme {
@@ -314,7 +314,7 @@ private fun ChannelScreenBottomPreview() {
     }
 }
 
-@Preview(device = "id:Android TV (720p)")
+@Preview(device = "id:automotive_1408p_landscape_with_play")
 @Composable
 private fun ChannelScreenBottomFavoritePreview() {
     MyTvTheme {
@@ -332,7 +332,7 @@ private fun ChannelScreenBottomFavoritePreview() {
     }
 }
 
-@Preview(device = "id:Android TV (720p)")
+@Preview(device = "id:automotive_1408p_landscape_with_play")
 @Composable
 private fun ChannelScreenBottomFavoriteWithChannelLogoPreview() {
     MyTvTheme {

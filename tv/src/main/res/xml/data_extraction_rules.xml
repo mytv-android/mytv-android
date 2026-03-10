@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 12+ 数据传输规则配置文件
+  用于设备间数据迁移（如换机）
+  
+  此文件配置在设备到设备(D2D)传输时哪些数据需要备份/恢复
+  文档参考: https://developer.android.com/identity/data/backup?hl=zh-cn
+-->
+<data-extraction-rules>
+    <!-- 
+        云备份规则
+        当用户使用云端备份时应用这些规则
+    -->
+    <cloud-backup>
+        <!-- 备份 SharedPreferences -->
+        <include domain="sharedpref" path="."/>
+        
+        <!-- 备份应用文件 -->
+        <include domain="file" path="."/>
+        
+        <!-- 排除缓存 -->
+        <exclude domain="file" path="cache"/>
+        <exclude domain="file" path="temp"/>
+        <exclude domain="no_backup" path="."/>
+        
+        <!-- 排除数据库临时文件 -->
+        <exclude domain="database" path="-journal"/>
+        <exclude domain="database" path="-shm"/>
+        <exclude domain="database" path="-wal"/>
+    </cloud-backup>
+    
+    <!-- 
+        设备到设备传输规则
+        当用户换机迁移数据时应用这些规则
+    -->
+    <device-transfer>
+        <!-- 备份 SharedPreferences -->
+        <include domain="sharedpref" path="."/>
+        
+        <!-- 备份应用文件 -->
+        <include domain="file" path="."/>
+        
+        <!-- 排除缓存 -->
+        <exclude domain="file" path="cache"/>
+        <exclude domain="file" path="temp"/>
+        <exclude domain="no_backup" path="."/>
+        
+        <!-- 排除数据库临时文件 -->
+        <exclude domain="database" path="-journal"/>
+        <exclude domain="database" path="-shm"/>
+        <exclude domain="database" path="-wal"/>
+    </device-transfer>
+</data-extraction-rules>

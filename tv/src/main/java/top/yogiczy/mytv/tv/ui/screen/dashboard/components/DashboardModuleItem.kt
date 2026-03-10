@@ -1,24 +1,19 @@
 package top.yogiczy.mytv.tv.ui.screen.dashboard.components
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Badge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
@@ -33,6 +28,8 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.toShape
 import top.yogiczy.mytv.tv.ui.material.Surface
 import androidx.compose.material3.Text
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.TextUnitType
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
 import top.yogiczy.mytv.tv.ui.utils.gridColumns
@@ -63,58 +60,58 @@ fun DashboardModuleItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Surface(
-            modifier = modifier
-                .handleKeyEvents(onSelect = onSelected)
-                .scale(scale)
-                .size(1.5f.gridColumns())
-                .onFocusEvent { focusState ->
-                    if (focusState.isFocused) {
-                        view.requestRectangleOnScreen(
-                            android.graphics.Rect(0, 0, view.width, view.height + with(density) { 30.dp.toPx().toInt() }),
-                            true
-                        )
-                    }
-                },
-            shape = MaterialShapes.Circle.toShape(),//MaterialTheme.shapes.extraLargeIncreased,
-            focusedShape = MaterialShapes.Square.toShape(),
-            interactionSource = interactionSource,
-            onClick = onSelected,
-            color = MaterialTheme.colorScheme.surfaceContainerHighest,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            focusedColor = MaterialTheme.colorScheme.primary,
-            focusedContentColor = MaterialTheme.colorScheme.onPrimary,
-        ) {
-            Icon(
-                imageVector = imageVector,
-                contentDescription = null,
-                modifier = Modifier.size(45.dp)
-                    .align(Alignment.Center),
-                // tint = MaterialTheme.colorScheme.onSurface
-            )
-            
-            // tag 标签
-            tag?.let { nnTag ->
-                Text(
-                    text = nnTag,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(4.dp)
-                        .background(
-                            MaterialTheme.colorScheme.primary,
-                            MaterialTheme.shapes.small,
-                        )
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        color = MaterialTheme.colorScheme.onPrimary
-                    ),
+        Box {
+            Surface(
+                modifier = modifier
+                    .handleKeyEvents(onSelect = onSelected)
+                    .scale(scale)
+                    .size(1.5f.gridColumns())
+                    .onFocusEvent { focusState ->
+                        if (focusState.isFocused) {
+                            view.requestRectangleOnScreen(
+                                android.graphics.Rect(
+                                    0,
+                                    0,
+                                    view.width,
+                                    view.height + with(density) { 30.dp.toPx().toInt() }),
+                                true
+                            )
+                        }
+                    },
+                shape = MaterialShapes.Circle.toShape(),//MaterialTheme.shapes.extraLargeIncreased,
+                focusedShape = MaterialShapes.Square.toShape(),
+                interactionSource = interactionSource,
+                onClick = onSelected,
+                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                focusedColor = MaterialTheme.colorScheme.primary,
+                focusedContentColor = MaterialTheme.colorScheme.onPrimary,
+            ) {
+                Icon(
+                    imageVector = imageVector,
+                    contentDescription = null,
+                    modifier = Modifier.size(45.dp)
+                        .align(Alignment.Center),
                 )
+            }
+            // tag 标签
+            tag?.let {
+                Badge(
+                    modifier = Modifier.align(Alignment.TopEnd),
+                    containerColor = MaterialTheme.colorScheme.tertiary,
+                    contentColor = MaterialTheme.colorScheme.onTertiary,
+                ) {
+                    Text(it)
+                }
             }
         }
         Text(
             text = title,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            style = MaterialTheme.typography.titleMediumEmphasized,
+            style = MaterialTheme.typography.titleMediumEmphasized.copy(
+                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            ),
         )
     }
 }

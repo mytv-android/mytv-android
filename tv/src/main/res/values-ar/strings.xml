@@ -113,6 +113,8 @@
     <string name="ui_channel_view_boot_start">بدء التشغيل التلقائي</string>
     <string name="ui_channel_view_boot_start_support">يرجى التأكد من أن الجهاز الحالي يدعم هذه الميزة</string>
     <string name="ui_channel_view_picture_in_picture">صورة داخل صورة</string>
+    <string name="ui_app_backup_enable">النسخ الاحتياطي للنظام</string>
+    <string name="ui_app_backup_enable_desc">السماح للنظام بعمل نسخة احتياطية من بيانات التطبيق (الإعدادات، المفضلة، إلخ)، قابلة للاستعادة عند تغيير الجهاز</string>
     <string name="ui_channel_view_clear_cache_support">حوالي</string>
     <string name="ui_channel_view_restore_initialization">استعادة التهيئة</string>
     <string name="ui_channel_view_restore_initialization_support">تم استعادة التهيئة</string>
@@ -318,10 +320,6 @@
     <string name="ui_about_telegram">Telegram للمناقشة</string>
     <string name="ui_about_device_name">اسم الجهاز</string>
     <string name="ui_about_device_id">معرف الجهاز</string>
-    <string name="ui_about_origin_repo">مستودع Tian Guang Yun Ying</string>
-    <string name="ui_about_origin_repo_qrcode_desc">لا يمكن إنشاء هذا المشروع بدون مشروع Tian Guang Yun Ying، مسح للذهاب</string>
-    <string name="ui_about_origin_reward">مكافأة مؤلف Tian Guang Yun Ying</string>
-    <string name="ui_about_origin_reward_support">يدعم رمز WeChat للمكافآت فقط</string>
     <string name="ui_about_check_update">التحقق من التحديثات</string>
     <string name="ui_about_update_new">إصدار جديد: %1$s</string>
     <string name="ui_about_update_none">لا توجد تحديثات</string>
