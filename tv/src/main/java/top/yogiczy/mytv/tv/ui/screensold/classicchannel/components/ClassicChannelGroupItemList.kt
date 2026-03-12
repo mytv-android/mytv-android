@@ -70,7 +70,7 @@ fun ClassicChannelGroupItemList(
     val channelGroupList = channelGroupListProvider()
     val channelSource = channelSourceProvider()
     val initialChannelGroup = initialChannelGroupProvider()
-    val itemFocusRequesterList = List(channelGroupList.size) { FocusRequester() }
+    val itemFocusRequesterList = remember(channelGroupList) { List(channelGroupList.size) { FocusRequester() } }
     var hasFocused by rememberSaveable { mutableStateOf(channelInCurrentSourceProvider()) }
     var focusedChannelGroup by remember(channelSource) {
         mutableStateOf(

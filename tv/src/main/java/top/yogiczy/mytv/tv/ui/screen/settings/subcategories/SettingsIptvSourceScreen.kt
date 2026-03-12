@@ -181,14 +181,20 @@ private fun SettingsIptvSourceContent(
     val iptvSourceList = iptvSourceListProvider()
 
     val childPadding = rememberChildPadding()
-
+    val listLen = iptvSourceList.size
     LazyColumn(
         modifier = modifier.padding(top = 10.dp),
         contentPadding = childPadding.copy(top = 10.dp).paddingValues,
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         items(iptvSourceList) { iptvSource ->
+            val index = iptvSourceList.indexOf(iptvSource)
             IptvSourceItem(
+                index = when (index) {
+                    0 -> 1
+                    listLen - 1 -> -1
+                    else -> 0
+                },
                 iptvSourceProvider = { iptvSource },
                 iptvSourceDetailProvider = {
                     iptvSourceDetailsProvider()[iptvSource.hashCode()] ?: IptvSourceDetail.None
@@ -222,6 +228,7 @@ private fun SettingsIptvSourceContent(
 @Composable
 private fun IptvSourceItem(
     modifier: Modifier = Modifier,
+    index : Int? = null,
     iptvSourceProvider: () -> IptvSource = { IptvSource() },
     iptvSourceDetailProvider: () -> IptvSourceDetail = { IptvSourceDetail.Loading },
     isSelectedProvider: () -> Boolean = { false },
@@ -239,6 +246,7 @@ private fun IptvSourceItem(
     var actionsVisible by remember { mutableStateOf(false) }
 
     ListItem(
+        index = index,
         modifier = modifier
             .focusRequester(focusRequester)
             .handleKeyEvents(
@@ -289,16 +297,11 @@ private fun IptvSourceItem(
 
                 if (iptvSourceDetail is IptvSourceDetail.Ready) {
                     val info = StringBuilder().apply {
-                        append(stringResource(R.string.ui_iptv_source_info, 
-                            iptvSourceDetail.channelGroupCount, 
-                            iptvSourceDetail.channelCount, 
-                            iptvSourceDetail.lineCount))
-                        
                         if (iptvSourceDetail.lastUpdate > 0) {
                             val time = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(iptvSourceDetail.lastUpdate))
                             val size = iptvSourceDetail.cacheSize.humanizeBytes()
                             append("\n")
-                            append(stringResource(R.string.ui_settings_iptv_source_item_info, iptvSourceDetail.channelCount, size, time))
+                            append(stringResource(R.string.ui_settings_iptv_source_item_info, iptvSourceDetail.channelGroupCount, iptvSourceDetail.channelCount, size, time))
                         }
                     }.toString()
                     Text(info)

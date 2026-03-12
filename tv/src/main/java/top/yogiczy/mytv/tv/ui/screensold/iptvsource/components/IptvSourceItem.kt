@@ -113,17 +113,12 @@ fun IptvSourceItem(
 
                 if (iptvSourceDetail is IptvSourceDetail.Ready) {
                     val info = StringBuilder().apply {
-                        append(stringResource(R.string.ui_iptv_source_info,
-                            iptvSourceDetail.channelGroupCount,
-                            iptvSourceDetail.channelCount,
-                            iptvSourceDetail.lineCount))
-
                         if (iptvSourceDetail.lastUpdate > 0) {
                             val time = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault())
                                 .format(java.util.Date(iptvSourceDetail.lastUpdate))
                             val size = iptvSourceDetail.cacheSize.humanizeBytes()
                             append("\n")
-                            append(stringResource(R.string.ui_settings_iptv_source_item_info, size, time))
+                            append(stringResource(R.string.ui_settings_iptv_source_item_info, iptvSourceDetail.channelGroupCount, iptvSourceDetail.channelCount, size, time))
                         }
                     }.toString()
                     Text(info)

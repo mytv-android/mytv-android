@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
@@ -66,6 +67,41 @@ fun SearchScreen(
     var keyWord by rememberSaveable { mutableStateOf("") }
 
     val (nextFieldFocus, prevFieldFocus) = remember { FocusRequester.createRefs() }
+
+    val channelGroupList by remember(channelGroupListProvider) {
+        derivedStateOf { channelGroupListProvider() }
+    }
+
+    val searchResult by remember(keyWord, channelGroupList) {
+        derivedStateOf {
+            if (keyWord.isEmpty()) {
+                ChannelList()
+            } else {
+                val channelList = ChannelGroupList(channelGroupList.filter {
+                    !Configs.iptvChannelGroupEncrypted || !it.name.matches(Regex(".*_\\d+$"))
+                }.map { group ->
+                    group.copy(
+                        channelList = ChannelList(group.channelList.filter { channel ->
+                            Configs.iptvChannelHiddenList.none { regex ->
+                                regex.toRegex().matches(channel.name)
+                            }
+                        })
+                    )
+                }.filter { it.channelList.isNotEmpty() }).channelList
+                ChannelList(channelList.filter { channel ->
+                    val searchKey = keyWord.lowercase()
+                    if (searchKey.any { it.code > 127 }) {
+                        channel.name.lowercase().contains(searchKey)
+                    } else {
+                        Pinyin.toPinyin(channel.name, ",")
+                            .split(",")
+                            .joinToString("") { it.firstOrNull()?.lowercase() ?: "" }
+                            .contains(searchKey)
+                    }
+                })
+            }
+        }
+    }
 
     AppScreen(
         modifier = modifier,
@@ -134,34 +170,7 @@ fun SearchScreen(
             SearchResult(
                 modifier = Modifier
                     .weight(2f),
-                channelListProvider = {
-                    if (keyWord.isEmpty()) {
-                        ChannelList()
-                    } else {
-                        val channelList = ChannelGroupList(channelGroupListProvider().filter {
-                            !Configs.iptvChannelGroupEncrypted || !it.name.matches(Regex(".*_\\d+$"))
-                        }.map { group ->
-                            group.copy(
-                                channelList = ChannelList(group.channelList.filter { channel ->
-                                    Configs.iptvChannelHiddenList.none { regex ->
-                                        regex.toRegex().matches(channel.name)
-                                    }
-                                })
-                            )
-                        }.filter { it.channelList.isNotEmpty() }).channelList
-                        ChannelList(channelList.filter { channel ->
-                            val searchKey = keyWord.lowercase()
-                            if (searchKey.any { it.code > 127 }) {
-                                channel.name.lowercase().contains(searchKey)
-                            } else {
-                                Pinyin.toPinyin(channel.name, ",")
-                                    .split(",")
-                                    .joinToString("") { it.firstOrNull()?.lowercase() ?: "" }
-                                    .contains(searchKey)
-                            }
-                        })
-                    }
-                },
+                channelListProvider = { searchResult },
                 onChannelSelected = onChannelSelected,
                 onChannelFavoriteToggle = onChannelFavoriteToggle,
                 epgListProvider = epgListProvider,

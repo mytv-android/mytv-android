@@ -280,7 +280,6 @@
     <string name="ui_refresh_all">تحديث الكل</string>
     <string name="ui_add_other_iptv_sources">إضافة مصادر IPTV أخرى</string>
     <string name="ui_convert_js">تحويل JS</string>
-    <string name="ui_iptv_source_info">%1$d مجموعة،%2$d قناة،%3$d مصدر</string>
     <string name="ui_time_unit_seconds">ثانية</string>
     <string name="ui_time_unit_minutes">دقيقة</string>
     <string name="ui_time_unit_hours">ساعة</string>

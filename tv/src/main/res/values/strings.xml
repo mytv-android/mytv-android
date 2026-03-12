@@ -293,8 +293,7 @@
     <string name="ui_refresh_all">刷新全部</string>
     <string name="ui_add_other_iptv_sources">添加其他订阅源</string>
     <string name="ui_convert_js">转换JS</string>
-    <string name="ui_iptv_source_info">%1$d个分组,%2$d个频道,%3$d条源</string>
-    <string name="ui_settings_iptv_source_item_info">频道：%1$d | 缓存：%2$s | 更新：%3$s</string>
+    <string name="ui_settings_iptv_source_item_info">分组：%1$d,频道：%2$d | 缓存：%3$s | 更新：%4$s</string>
     <string name="ui_settings_epg_source_item_info">频道：%1$d | 节目：%2$d | 缓存：%3$s | 更新：%4$s</string>
     <string name="ui_time_unit_seconds">秒</string>
     <string name="ui_time_unit_minutes">分钟</string>

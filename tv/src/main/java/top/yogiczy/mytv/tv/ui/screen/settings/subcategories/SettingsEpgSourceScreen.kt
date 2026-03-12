@@ -88,6 +88,7 @@ fun SettingsEpgSourceScreen(
     val settingsViewModel = settingsVM
     val coroutineScope = rememberCoroutineScope()
     val epgSourceDetails = LocalEpgSourceDetails
+    val listLen = epgSourceList.size
 
     LaunchedEffect(epgSourceList) {
         withContext(Dispatchers.IO) {
@@ -185,6 +186,11 @@ fun SettingsEpgSourceScreen(
                                 .focusRequester(firstItemFocusRequester)
                                 .onFocusChanged { isFirstItemFocused = it.isFocused },
                         ),
+                    index = when (index) {
+                        0 -> 1
+                        listLen - 1 -> -1
+                        else -> 0
+                    },
                     epgSourceProvider = { epgSource },
                     epgSourceDetailProvider = {
                         epgSourceDetails[epgSource.hashCode()] ?: EpgSourceDetail.None
@@ -219,6 +225,7 @@ fun SettingsEpgSourceScreen(
 @Composable
 private fun EpgSourceItem(
     modifier: Modifier = Modifier,
+    index: Int? = null,
     epgSourceProvider: () -> EpgSource = { EpgSource() },
     epgSourceDetailProvider: () -> EpgSourceDetail = { EpgSourceDetail.Loading },
     isSelectedProvider: () -> Boolean = { false },
@@ -248,6 +255,7 @@ private fun EpgSourceItem(
                     actionsVisible = true
                 },
             ),
+        index = index,
         headlineContent = { Text(epgSource.name) },
         supportingContent = {
             Column(

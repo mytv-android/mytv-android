@@ -284,7 +284,6 @@
     <string name="ui_refresh_all">Refresh All</string>
     <string name="ui_add_other_iptv_sources">Add Other Subscription Sources</string>
     <string name="ui_convert_js">Convert JS</string>
-    <string name="ui_iptv_source_info">%1$d groups, %2$d channels, %3$d sources</string>
     <string name="ui_time_unit_seconds">Seconds</string>
     <string name="ui_time_unit_minutes">Minutes</string>
     <string name="ui_time_unit_hours">Hours</string>

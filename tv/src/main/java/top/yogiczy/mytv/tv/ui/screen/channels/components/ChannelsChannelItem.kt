@@ -287,7 +287,7 @@ fun ChannelsChannelItemLogo(
     var shouldLoadImage by remember(channel) { mutableStateOf(false) }
 
     LaunchedEffect(channel) {
-        delay(1000)
+        delay(100)
         shouldLoadImage = true
     }
 

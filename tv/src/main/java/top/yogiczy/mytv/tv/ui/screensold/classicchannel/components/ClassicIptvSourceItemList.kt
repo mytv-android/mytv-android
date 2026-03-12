@@ -56,7 +56,7 @@ fun ClassicIptvSourceItemList(
 ) {
     val iptvSourceList = iptvSourceListProvider()
     val currentIptvSource = currentIptvSourceProvider()
-    val itemFocusRequesterList = List(iptvSourceList.size) { FocusRequester() }
+    val itemFocusRequesterList = remember(iptvSourceList) { List(iptvSourceList.size) { FocusRequester() } }
 
     var focusedIptvSource by remember { mutableStateOf(currentIptvSource) }
     

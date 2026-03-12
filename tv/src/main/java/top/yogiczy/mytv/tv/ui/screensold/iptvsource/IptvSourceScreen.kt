@@ -7,13 +7,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Arrangement
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 import androidx.compose.material3.Text
 
@@ -52,6 +55,34 @@ fun IptvSourceScreen(
     val iptvSourceDetails = LocalIptvSourceDetails
     val coroutineScope = rememberCoroutineScope()
     val settingsViewModel = settingsVM
+
+    LaunchedEffect(iptvSourceList) {
+        withContext(Dispatchers.IO) {
+            iptvSourceList.forEach { iptvSource ->
+                if (iptvSourceDetails[iptvSource.hashCode()] == null) {
+                    val (cacheSize, lastModified) = settingsViewModel.getIptvFileCacheInfo(iptvSource)
+                    if (cacheSize > 0) {
+                        try {
+                            val jsonFile = java.io.File(top.yogiczy.mytv.core.data.utils.Globals.cacheDir, iptvSource.cacheFileName("json"))
+                            if (jsonFile.exists()) {
+                                val json = jsonFile.readText()
+                                val groupList = top.yogiczy.mytv.core.data.utils.Globals.json.decodeFromString<top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList>(json)
+                                iptvSourceDetails[iptvSource.hashCode()] = IptvSourceDetail.Ready(
+                                    channelGroupCount = groupList.size,
+                                    channelCount = groupList.sumOf { it.channelList.size },
+                                    lineCount = groupList.sumOf { it.channelList.sumOf { c -> c.lineList.size } },
+                                    cacheSize = cacheSize,
+                                    lastUpdate = lastModified,
+                                )
+                            }
+                        } catch (e: Exception) {
+                            // ignore
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     suspend fun refreshAll() {
         if (iptvSourceDetails.values.any { it == IptvSourceDetail.Loading }) return

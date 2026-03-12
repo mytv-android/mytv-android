@@ -86,7 +86,7 @@ fun LiveChannelsChannelInfo(
                 .padding(horizontal = 25.dp, vertical = 15.dp)
                 .fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.Top,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             if (showChannelLogo) {
                 ChannelsChannelItemLogo(

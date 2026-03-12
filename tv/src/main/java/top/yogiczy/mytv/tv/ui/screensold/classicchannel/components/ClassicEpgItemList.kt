@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -44,8 +45,10 @@ fun ClassicEpgItemList(
     onUserAction: () -> Unit = {},
 ) {
     val epg = epgProvider() ?: return
-    val dateFormat = SimpleDateFormat("E MM-dd", Locale.getDefault())
-    val programDayGroup = epg.programmeList.groupBy { dateFormat.format(it.startAt) }
+    val dateFormat = remember { SimpleDateFormat("E MM-dd", Locale.getDefault()) }
+    val programDayGroup by remember(epg) {
+        derivedStateOf { epg.programmeList.groupBy { dateFormat.format(it.startAt) } }
+    }
     var currentDay by remember { mutableStateOf(dateFormat.format(System.currentTimeMillis())) }
 
 
