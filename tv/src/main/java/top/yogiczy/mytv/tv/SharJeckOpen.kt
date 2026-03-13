@@ -105,14 +105,17 @@ class SharJeckOpenReceiver : BroadcastReceiver() {
 class SharJeckOpenService : Service() {
     private val TAG = "SharJeckOpenService"
     private val Log = Logger.create(TAG)
+    private var mHandler: Handler? = null
 
     override fun onCreate() {
         super.onCreate()
+        mHandler = Handler(this.getMainLooper())
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startForce()
-
+        mHandler?.removeCallbacks(stopServiceTask)
+        mHandler?.postDelayed(stopServiceTask, 15000)
         intent?.let {
             val data = it.extras
             val action = it.action
@@ -169,6 +172,14 @@ class SharJeckOpenService : Service() {
                     startForeground(10, notification)
                 }
             }
+        } catch (e: Exception) {
+            Log.e(e.message ?: "Unknown error")
+        }
+    }
+
+    private val stopServiceTask = Runnable {
+        try {
+            stopSelf()
         } catch (e: Exception) {
             Log.e(e.message ?: "Unknown error")
         }

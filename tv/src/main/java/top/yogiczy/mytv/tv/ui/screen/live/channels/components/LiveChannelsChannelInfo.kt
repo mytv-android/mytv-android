@@ -50,6 +50,7 @@ import top.yogiczy.mytv.core.util.utils.isIPv6
 import top.yogiczy.mytv.tv.ui.material.ProgressBar
 import top.yogiczy.mytv.tv.ui.material.ProgressBarColors
 import top.yogiczy.mytv.tv.ui.material.Tag
+import top.yogiczy.mytv.tv.ui.material.TagSize
 import top.yogiczy.mytv.tv.ui.material.TagDefaults
 import top.yogiczy.mytv.tv.ui.screen.channels.components.ChannelsChannelItemLogo
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
@@ -180,32 +181,33 @@ private fun LiveChannelsChannelInfoTags(
         )
 
         if (isInTimeShift) {
-            Tag(stringResource(R.string.ui_channel_info_time_shift), colors = tagColors)
+            Tag(stringResource(R.string.ui_channel_info_time_shift), size = TagSize.Large, colors = tagColors)
         }
 
         if (line.playbackType != null || currentPlaybackEpgProgramme != null) {
-            Tag(stringResource(R.string.ui_channel_info_replay), colors = tagColors)
+            Tag(stringResource(R.string.ui_channel_info_replay), size = TagSize.Large, colors = tagColors)
         }
 
         if (channel.lineList.size > 1) {
-            Tag("${channelLineIdx + 1}/${channel.lineList.size}", colors = tagColors)
+            Tag("${channelLineIdx + 1}/${channel.lineList.size}", size = TagSize.Large, colors = tagColors)
         }
 
         if (line.hybridType == ChannelLine.HybridType.JavaScript) {
-            Tag(Outlined.JavaScript, colors = tagColors)
+            Tag(Outlined.JavaScript, size = TagSize.Large, colors = tagColors)
         }
 
         if (line.hybridType == ChannelLine.HybridType.StalkerPortal) {
-            Tag("Stalker Portal", colors = tagColors)
+            Tag("Stalker Portal", size = TagSize.Large, colors = tagColors)
         }
                 
         if (line.hybridType == ChannelLine.HybridType.WebView) {
             Tag(
                 getHybridWebViewUrlTagName(ChannelUtil.getHybridWebViewUrlProvider(line.url)),
+                size = TagSize.Large,
                 colors = tagColors
             )
         } else {
-            if (line.url.isIPv6()) Tag("IPv6", colors = tagColors)
+            if (line.url.isIPv6()) Tag("IPv6", size = TagSize.Large, colors = tagColors)
         }
 
         playerMetadata.video?.let { nnVideo ->
@@ -224,15 +226,16 @@ private fun LiveChannelsChannelInfoTags(
                 Tag(
                     tag,
                     isApplyAny = true,
+                    size = TagSize.Large,
                     colors = tagColors,
                 )
                 if ((nnVideo.height ?: 0) < 720) {
-                    Tag(Outlined.Sd, colors = tagColors)
+                    Tag(Outlined.Sd, size = TagSize.Large, colors = tagColors)
                 }
             }
 
             if ((nnVideo.frameRate ?: 0f) > 0f) {
-                Tag("${nnVideo.frameRate?.roundToInt()}FPS", colors = tagColors)
+                Tag("${nnVideo.frameRate?.roundToInt()}FPS", size = TagSize.Large, colors = tagColors)
             }
         }
 
@@ -240,6 +243,7 @@ private fun LiveChannelsChannelInfoTags(
             nnAudio.channels?.takeIf { it > 0 }?.let { nnChannels ->
                 Tag(
                     nnAudio.channelsLabel ?: nnChannels.humanizeAudioChannels(),
+                    size = TagSize.Large,
                     colors = tagColors,
                 )
             }

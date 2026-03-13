@@ -36,7 +36,7 @@ fun Tag(
         modifier = modifier
             .ifElse(
                 size == TagSize.Default,
-                Modifier.height(20.dp),
+                Modifier.height(22.dp),
                 Modifier.height(24.dp),
             )
             .ifElse(
@@ -50,10 +50,9 @@ fun Tag(
             text = text,
             modifier = Modifier.align(Alignment.Center),
             style = when (size) {
-                TagSize.Default -> MaterialTheme.typography.labelSmall
+                TagSize.Default -> MaterialTheme.typography.labelMedium
                 TagSize.Large -> MaterialTheme.typography.labelLarge
             },
-            lineHeight = TextUnit(12f, TextUnitType.Sp),
             color = colors.contentColor,
         )
     }
@@ -71,7 +70,7 @@ fun Tag(
         modifier = modifier
             .ifElse(
                 size == TagSize.Default,
-                Modifier.height(20.dp),
+                Modifier.height(22.dp),
                 Modifier.height(24.dp),
             )
             .ifElse(
