@@ -9,6 +9,7 @@ import android.view.SurfaceView
 import android.view.TextureView
 import androidx.annotation.OptIn
 import androidx.media3.common.C
+import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.DrmInitData
 import androidx.media3.common.DrmInitData.SchemeData
 import androidx.media3.common.Format
@@ -33,6 +34,8 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.dash.DashMediaSource
 import androidx.media3.exoplayer.dash.manifest.DashManifestParser
 import androidx.media3.exoplayer.drm.DefaultDrmSessionManager
@@ -84,6 +87,7 @@ class Media3VideoPlayer(
 
     private val logger = Logger.create("Media3VideoPlayer")
     private var videoPlayer = getPlayer()
+    private var volumeBalanceAudioProcessor: VolumeBalanceAudioProcessor? = null
 
     private var softDecode: Boolean? = null
     private var surfaceView: SurfaceView? = null
@@ -93,8 +97,28 @@ class Media3VideoPlayer(
     private var updatePositionJob: Job? = null
 
     private fun getPlayer(): ExoPlayer {
+        val audioBalanceLevel = Configs.videoPlayerVolumeBalanceLevel
+        volumeBalanceAudioProcessor = VolumeBalanceAudioProcessor(audioBalanceLevel)
+
         val renderersFactory =
-            DefaultRenderersFactory(context)
+            object : DefaultRenderersFactory(context) {
+                override fun buildAudioSink(
+                    context: Context,
+                    enableFloatOutput: Boolean,
+                    enableAudioOutputPlaybackParams: Boolean,
+                ): AudioSink {
+                    val audioProcessors =
+                        volumeBalanceAudioProcessor?.let { arrayOf<AudioProcessor>(it) } ?: emptyArray()
+
+                    return DefaultAudioSink.Builder(context)
+                        .setEnableFloatOutput(
+                            enableFloatOutput && audioBalanceLevel == Configs.AudioBalanceLevel.Off,
+                        )
+                        .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
+                        .setAudioProcessors(audioProcessors)
+                        .build()
+                }
+            }
                 .setExtensionRendererMode(
                     if (Configs.videoPlayerForceSoftDecode || softDecode ?: false)
                         DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
@@ -770,6 +794,7 @@ class Media3VideoPlayer(
 
     override fun prepare(line: ChannelLine) {
         super.prepare(line)
+        volumeBalanceAudioProcessor?.setLevel(Configs.videoPlayerVolumeBalanceLevel)
         if (Configs.videoPlayerStopPreviousMediaItem)
             videoPlayer.stop()
 

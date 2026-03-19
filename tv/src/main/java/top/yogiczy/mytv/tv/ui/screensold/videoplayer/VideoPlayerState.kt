@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
@@ -122,12 +123,22 @@ class VideoPlayerState(
     fun getSpeed(): Float {
         return instance.getSpeed()
     }
+    var isInitialized = false
+        private set
 
+    private val onInitedListeners = mutableListOf<(VideoPlayerState) -> Unit>()
     private val onReadyListeners = mutableListOf<() -> Unit>()
     private val onErrorListeners = mutableListOf<() -> Unit>()
     private val onInterruptListeners = mutableListOf<() -> Unit>()
     private val onPlaybackEndedListeners = mutableListOf<() -> Unit>()
     private val onIsBufferingListeners = mutableListOf<(Boolean) -> Unit>()
+
+    fun onInited(listener: (VideoPlayerState) -> Unit) {
+        onInitedListeners.add(listener)
+        if (isInitialized) {
+            listener.invoke(this)
+        }
+    }
 
     fun onReady(listener: () -> Unit) {
         onReadyListeners.add(listener)
@@ -186,9 +197,13 @@ class VideoPlayerState(
         instance.onInterrupt { onInterruptListeners.forEach { it.invoke() } }
         instance.onPlaybackEnded { onPlaybackEndedListeners.forEach { it.invoke() } }
         setSpeed(1f)
+        isInitialized = true
+        onInitedListeners.forEach { it.invoke(this) }
     }
 
     fun release() {
+        isInitialized = false
+        onInitedListeners.clear()
         onReadyListeners.clear()
         onErrorListeners.clear()
         onInterruptListeners.clear()
@@ -200,7 +215,6 @@ class VideoPlayerState(
 
 @Composable
 fun rememberVideoPlayerState(
-    defaultDisplayModeProvider: () -> VideoPlayerDisplayMode = { VideoPlayerDisplayMode.ORIGINAL },
     hybridTypeProvider: () -> ChannelLine.HybridType = { ChannelLine.HybridType.None },
 ): VideoPlayerState {
     val context = LocalContext.current
@@ -210,6 +224,7 @@ fun rememberVideoPlayerState(
     val hybridType = hybridTypeProvider()
     val videoPlayerCore = settingsVM.videoPlayerCore
     val forceSoftDecode = settingsVM.videoPlayerForceSoftDecode 
+    val defaultDisplayMode by rememberUpdatedState(settingsVM.videoPlayerDisplayMode)
     val state = remember(videoPlayerCore, forceSoftDecode, hybridType) {
         val player = if (hybridType == ChannelLine.HybridType.WebView) {
             WebViewVideoPlayer(coroutineScope)
@@ -221,7 +236,7 @@ fun rememberVideoPlayerState(
             }
         }
 
-        VideoPlayerState(player, defaultDisplayModeProvider)
+        VideoPlayerState(player, {defaultDisplayMode})
     }
 
     DisposableEffect(videoPlayerCore, forceSoftDecode, hybridType) {

@@ -23,7 +23,6 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayercontroller.components.VideoP
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 import top.yogiczy.mytv.tv.ui.utils.backHandler
-import top.yogiczy.mytv.tv.ui.utils.focusOnLaunchedSaveable
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.R
 import kotlinx.coroutines.FlowPreview
@@ -126,7 +125,6 @@ fun VideoPlayerControllerScreen(
                 seekTo = ::seekTo,
             )
             VideoPlayerControllerStateCtrl(
-                modifier = Modifier.focusOnLaunchedSaveable(),
                 isPlayingProvider = isVideoPlayerPlayingProvider,
                 isBufferingProvider = isVideoPlayerBufferingProvider,
                 videoPlayerSpeedProvider = videoPlayerSpeedProvider,

@@ -61,25 +61,13 @@ fun WebViewScreen(
     state.triggerInit()
     WebView.setWebContentsDebuggingEnabled(true)
     val line = lineProvider()
-    val url = line.playbackUrl ?: line.url
+    val url = line.playableUrl
     val httpUserAgent = line.httpUserAgent ?: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 Edg/126.0.0.0"
     var placeholderVisible by remember { mutableStateOf(true) }
     var placeholderMessage by remember { mutableStateOf("正在加载...") }
     val logger = remember { Logger.create("WebViewScreen") }
 
-    // 处理webview://前缀
-    val actualUrl = remember(url) {
-        val processedUrl = if (url.startsWith("webview://")) {
-            logger.i("检测到webview://前缀，正在处理WebView URL")
-            url.substring("webview://".length)
-        } else {
-            url
-        }
-        logger.i("WebView加载URL: $processedUrl")
-        processedUrl
-    }
-
-    LaunchedEffect(actualUrl) {
+    LaunchedEffect(url) {
         delay(Configs.webViewLoadTimeout)
         if (placeholderVisible) {
             logger.e("WebView加载超时")
@@ -93,10 +81,10 @@ fun WebViewScreen(
         placeholderMessage = message
     }
     var cookies:List<String> = emptyList()
-    if (actualUrl.contains("yangshipin.cn")){
+    if (url.contains("yangshipin.cn")){
         cookies = settingsVM.iptvHybridYangshipinCookie.split(";")
     }
-    val urlHost = getURLHost(actualUrl)
+    val urlHost = getURLHost(url)
     val blacklist = readBlacklist(getContext(), urlHost)
     val backgroundArgb = MaterialTheme.colorScheme.background.toArgb()
 
@@ -187,7 +175,7 @@ fun WebViewScreen(
                     )
                 }
             },
-            update = { it.loadUrl(actualUrl) },
+            update = { it.loadUrl(url) },
         )
 
         Visibility({ placeholderVisible }) {

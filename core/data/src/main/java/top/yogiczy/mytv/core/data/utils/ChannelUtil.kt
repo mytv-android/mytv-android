@@ -271,7 +271,7 @@ object ChannelUtil {
                                 playbackType = it.playbackType, 
                                 playbackFormat = it.playbackFormat, 
                                 httpUserAgent = it.httpUserAgent,
-                                playbackUrl = null,
+                                proceedUrl = null,
                                 hybridType = ChannelLine.HybridType.WebView) }
             ?: emptyList())
     }

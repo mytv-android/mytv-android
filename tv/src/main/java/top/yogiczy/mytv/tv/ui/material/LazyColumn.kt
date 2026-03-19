@@ -58,35 +58,37 @@ fun LazyColumn(
         }
     }
 
-    androidx.compose.foundation.lazy.LazyColumn(
-        modifier = modifier
-            .dpadSpeedLimit()
-            .focusGroup()
-            .saveFocusRestorer { initialFocusRequester ?: firstItemFocusRequester }
-            .backHandler({ backHandler && !isFirstItemFocused }) {
-                coroutineScope.launch {
-                    scrollToFirst()
-                    firstItemFocusRequester.saveRequestFocus()
-                }
-            },
-        state = state,
-        contentPadding = contentPadding,
-        reverseLayout = reverseLayout,
-        verticalArrangement = verticalArrangement,
-        horizontalAlignment = horizontalAlignment,
-        flingBehavior = flingBehavior,
-        userScrollEnabled = userScrollEnabled,
-        content = {
-            content(
-                LazyListRuntime(
-                    LazyListDirection.Vertical,
-                    firstItemFocusRequester,
-                    lastItemFocusRequester,
-                    { isFirstItemFocused = it },
-                    { scrollToFirst() },
-                    { scrollToLast() },
+    ProvideTvBringIntoViewSpec {
+        androidx.compose.foundation.lazy.LazyColumn(
+            modifier = modifier
+                .dpadSpeedLimit()
+                .focusGroup()
+                .saveFocusRestorer { initialFocusRequester ?: firstItemFocusRequester }
+                .backHandler({ backHandler && !isFirstItemFocused }) {
+                    coroutineScope.launch {
+                        scrollToFirst()
+                        firstItemFocusRequester.saveRequestFocus()
+                    }
+                },
+            state = state,
+            contentPadding = contentPadding,
+            reverseLayout = reverseLayout,
+            verticalArrangement = verticalArrangement,
+            horizontalAlignment = horizontalAlignment,
+            flingBehavior = flingBehavior,
+            userScrollEnabled = userScrollEnabled,
+            content = {
+                content(
+                    LazyListRuntime(
+                        LazyListDirection.Vertical,
+                        firstItemFocusRequester,
+                        lastItemFocusRequester,
+                        { isFirstItemFocused = it },
+                        { scrollToFirst() },
+                        { scrollToLast() },
+                    )
                 )
-            )
-        },
-    )
+            },
+        )
+    }
 }

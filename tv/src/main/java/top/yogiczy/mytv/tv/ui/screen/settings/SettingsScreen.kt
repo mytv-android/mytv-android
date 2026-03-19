@@ -58,6 +58,7 @@ import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsUiVideoPlaye
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsUpdateChannelScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerCoreScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerConfigScreen
+import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerVolumeBalanceScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsWebViewCoreScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerDisplayModeScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerSeekToModeScreen
@@ -198,6 +199,9 @@ fun SettingsScreen(
                         },
                         toVideoPlayerCoreScreen = {
                             navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_CORE.name)
+                        },
+                        toVideoPlayerVolumeBalanceScreen = {
+                            navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_VOLUME_BALANCE.name)
                         },
                         toVideoPlayerRenderModeScreen = {
                             navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_RENDER_MODE.name)
@@ -541,6 +545,17 @@ fun SettingsScreen(
                         coreProvider = { settingsViewModel.globalVideoPlayerCore },
                         onCoreChanged = {
                             settingsViewModel.globalVideoPlayerCore = it
+                            navController.navigateUp()
+                        },
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
+
+                composable(SettingsSubCategories.VIDEO_PLAYER_VOLUME_BALANCE.name) {
+                    SettingsVideoPlayerVolumeBalanceScreen(
+                        levelProvider = { settingsViewModel.videoPlayerVolumeBalanceLevel },
+                        onLevelChanged = {
+                            settingsViewModel.videoPlayerVolumeBalanceLevel = it
                             navController.navigateUp()
                         },
                         onBackPressed = { navController.navigateUp() },

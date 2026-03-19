@@ -278,7 +278,7 @@ fun MainScreen(
             composable(Screens.Live()) {
                 val doubleBackPressedExitState = rememberDoubleBackPressedExitState()
 
-                key(settingsViewModel.videoPlayerCore, settingsViewModel.videoPlayerForceSoftDecode) {
+                // key() {
                     top.yogiczy.mytv.tv.ui.screensold.main.components.MainContent(
                         uiState = uiState,
                         isLoadingProvider = { isLoading },
@@ -310,7 +310,7 @@ fun MainScreen(
                             }
                         },
                     )
-                }
+                // }
             }
 
             composable(Screens.Channels()) {

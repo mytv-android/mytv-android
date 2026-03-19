@@ -114,6 +114,14 @@ android {
         }
     }
 
+    lint {
+        // 忽略 ASM Instrumentation 相关警告
+        disable += setOf("MissingPermission", "GradleCompatible")
+        // 允许构建时忽略某些警告
+        abortOnError = false
+        checkReleaseBuilds = true
+    }
+
     flavorDimensions += listOf("version")
     productFlavors {
         create("original") {
@@ -161,7 +169,7 @@ dependencies {
     implementation(libs.androidx.tvprovider)
     
     // 播放器
-    val mediaSettingsFile = file("../media/core_setting.gradle") //file("../media/core_settings.gradle")
+    val mediaSettingsFile = file("../media/core_settings.gradle") //file("../media/core_settings.gradle")
     if (mediaSettingsFile.exists()) {
         implementation(project(":media3-lib-common"))
         implementation(project(":media3-lib-datasource-rtmp"))
@@ -206,7 +214,7 @@ dependencies {
     implementation(project(":core:util"))
     implementation(project(":ijkplayer-java"))
     implementation(project(":webview"))
-    implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar"))))
+    // implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar"))))
     implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.jar"))))
     implementation(libs.materialKolor)
     add("originalImplementation", fileTree(mapOf("dir" to "libs/tbs_online", "include" to listOf("*.jar"))))

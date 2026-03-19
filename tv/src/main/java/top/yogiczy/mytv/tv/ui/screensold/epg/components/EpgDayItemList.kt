@@ -55,7 +55,7 @@ fun EpgDayItemList(
         contentPadding = PaddingValues(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        itemsIndexed(dayList) { index, day ->
+        itemsIndexed(dayList, key = { _, day -> day }) { index, day ->
             EpgDayItem(
                 modifier = Modifier.focusRequester(itemFocusRequesterList[index]),
                 dayProvider = { day },

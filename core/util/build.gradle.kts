@@ -40,6 +40,7 @@ dependencies {
     implementation(libs.androidx.appcompat)
     implementation(project(":core:data"))
     implementation(libs.okhttp)
+    implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.foundation.base)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

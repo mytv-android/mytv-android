@@ -2,20 +2,28 @@ package top.yogiczy.mytv.tv.ui.screensold.channelline.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelLine
 import top.yogiczy.mytv.core.data.entities.channel.ChannelLineList
+import top.yogiczy.mytv.tv.ui.material.LazyColumn
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
+import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
+import top.yogiczy.mytv.tv.ui.utils.ifElse
+import top.yogiczy.mytv.tv.ui.utils.saveRequestFocus
 import kotlin.math.max
 
 @Composable
@@ -29,6 +37,23 @@ fun ChannelLineItemList(
     val lineList = lineListProvider()
 
     val listState = rememberLazyListState(max(0, lineList.indexOf(currentLineProvider()) - 2))
+    val coroutineScope = rememberCoroutineScope()
+    val firstFocusRequester = remember { FocusRequester() }
+    val lastFocusRequester = remember { FocusRequester() }
+
+    fun scrollToFirst() {
+        coroutineScope.launch {
+            listState.scrollToItem(0)
+            firstFocusRequester.saveRequestFocus()
+        }
+    }
+
+    fun scrollToLast() {
+        coroutineScope.launch {
+            listState.scrollToItem(lineList.lastIndex)
+            lastFocusRequester.saveRequestFocus()
+        }
+    }
 
     LaunchedEffect(listState) {
         snapshotFlow { listState.isScrollInProgress }
@@ -41,9 +66,22 @@ fun ChannelLineItemList(
         state = listState,
         contentPadding = PaddingValues(vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
+    ) { _ ->
         itemsIndexed(lineList) { index, line ->
             ChannelLineItem(
+                modifier = Modifier
+                    .ifElse(
+                        index == 0,
+                        Modifier
+                            .focusRequester(firstFocusRequester)
+                            .handleKeyEvents(onUp = { scrollToLast() })
+                    )
+                    .ifElse(
+                        index == lineList.lastIndex,
+                        Modifier
+                            .focusRequester(lastFocusRequester)
+                            .handleKeyEvents(onDown = { scrollToFirst() })
+                    ),
                 lineProvider = { line },
                 lineIdxProvider = { index },
                 isSelectedProvider = { line == currentLineProvider() },

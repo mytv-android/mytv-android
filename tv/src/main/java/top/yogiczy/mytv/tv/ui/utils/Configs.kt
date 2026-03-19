@@ -307,6 +307,9 @@ object Configs {
         /** 播放器音量均衡 */
         VIDEO_PLAYER_VOLUME_NORMALIZATION,
 
+        /** 播放器音量均衡等级 */
+        VIDEO_PLAYER_VOLUME_BALANCE_LEVEL,
+
         /** 播放器 解码配置 */
         VIDEO_PLAYER_DECODER_CONFIG,
 
@@ -910,10 +913,36 @@ object Configs {
         get() = SP.getBoolean(KEY.VIDEO_PLAYER_EXTRACT_HEADER_FROM_LINK.name, false)
         set(value) = SP.putBoolean(KEY.VIDEO_PLAYER_EXTRACT_HEADER_FROM_LINK.name, value)
 
-    /** 播放器音量均衡 */
+    /** 播放器音量均衡，保留旧布尔开关用于兼容 */
     var videoPlayerVolumeNormalization: Boolean
-        get() = SP.getBoolean(KEY.VIDEO_PLAYER_VOLUME_NORMALIZATION.name, false)
-        set(value) = SP.putBoolean(KEY.VIDEO_PLAYER_VOLUME_NORMALIZATION.name, value)
+        get() = videoPlayerVolumeBalanceLevel != AudioBalanceLevel.Off
+        set(value) {
+            videoPlayerVolumeBalanceLevel =
+                if (value) AudioBalanceLevel.Medium else AudioBalanceLevel.Off
+        }
+
+    /** 播放器音量均衡等级 */
+    var videoPlayerVolumeBalanceLevel: AudioBalanceLevel
+        get() {
+            if (SP.contains(KEY.VIDEO_PLAYER_VOLUME_BALANCE_LEVEL.name)) {
+                return AudioBalanceLevel.fromValue(
+                    SP.getInt(
+                        KEY.VIDEO_PLAYER_VOLUME_BALANCE_LEVEL.name,
+                        AudioBalanceLevel.Off.value,
+                    ),
+                )
+            }
+
+            return if (SP.getBoolean(KEY.VIDEO_PLAYER_VOLUME_NORMALIZATION.name, false)) {
+                AudioBalanceLevel.Medium
+            } else {
+                AudioBalanceLevel.Off
+            }
+        }
+        set(value) {
+            SP.putInt(KEY.VIDEO_PLAYER_VOLUME_BALANCE_LEVEL.name, value.value)
+            SP.putBoolean(KEY.VIDEO_PLAYER_VOLUME_NORMALIZATION.name, value != AudioBalanceLevel.Off)
+        }
     
     /** 播放器 解码配置 */
     var videoPlayerDecoderConfig: Int  // 0 不记忆 1 按Host记忆 2 按完整URL记忆
@@ -1150,6 +1179,19 @@ object Configs {
         }
     }
 
+    enum class AudioBalanceLevel(val value: Int) {
+        Off(0),
+        Low(1),
+        Medium(2),
+        High(3);
+
+        companion object {
+            fun fromValue(value: Int): AudioBalanceLevel {
+                return entries.firstOrNull { it.value == value } ?: Off
+            }
+        }
+    }
+
     enum class WebViewCore(val value: Int, val label: String) {
         /** 系统内核 */
         SYSTEM(0, "Android"),
@@ -1283,6 +1325,7 @@ object Configs {
             videoPlayerDecoderConfig = videoPlayerDecoderConfig,
             videoPlayerDecoderConfigRegexList = videoPlayerDecoderConfigRegexList,
             videoPlayerVolumeNormalization = videoPlayerVolumeNormalization,
+            videoPlayerVolumeBalanceLevel = videoPlayerVolumeBalanceLevel,
             videoPlayerDns = videoPlayerDns,
             videoPlayerProxy = videoPlayerProxy,
             videoPlayerProxyRuleList = videoPlayerProxyRuleList,
@@ -1399,7 +1442,10 @@ object Configs {
         configs.videoPlayerExtractHeaderFromLink?.let { videoPlayerExtractHeaderFromLink = it }
         configs.videoPlayerDecoderConfig?.let { videoPlayerDecoderConfig = it }
         configs.videoPlayerDecoderConfigRegexList?.let { videoPlayerDecoderConfigRegexList = it }
-        configs.videoPlayerVolumeNormalization?.let { videoPlayerVolumeNormalization = it }
+        configs.videoPlayerVolumeBalanceLevel?.let { videoPlayerVolumeBalanceLevel = it }
+        if (configs.videoPlayerVolumeBalanceLevel == null) {
+            configs.videoPlayerVolumeNormalization?.let { videoPlayerVolumeNormalization = it }
+        }
         configs.videoPlayerDns?.let { videoPlayerDns = it }
         configs.videoPlayerProxy?.let { videoPlayerProxy = it }
         configs.videoPlayerProxyRuleList?.let { videoPlayerProxyRuleList = it }
@@ -1516,6 +1562,7 @@ object Configs {
         val videoPlayerDecoderConfig: Int? = null,
         val videoPlayerDecoderConfigRegexList: VideoPlayerDecoderConfigList? = null,
         val videoPlayerVolumeNormalization : Boolean? = null,
+        val videoPlayerVolumeBalanceLevel: AudioBalanceLevel? = null,
         val videoPlayerDns: String? = null,
         val videoPlayerProxy: String? = null,
         val videoPlayerProxyRuleList: VideoPlayerProxyRuleList? = null,

@@ -88,6 +88,8 @@ class MainContentState(
     private var _currentPlaybackEpgProgramme by mutableStateOf<EpgProgramme?>(null)
     val currentPlaybackEpgProgramme get() = _currentPlaybackEpgProgramme
 
+    private var lastProcessedLine: ChannelLine? = null
+
     // 在VideoPlayerSeekToMode.RELOAD_URL模式下，播放器SeekTo会覆盖playbackEPG的startAt时间，在这种情况下，播放器中获取的seekto偏差需要加上这里的值
     private var _videoPlayerStartPosOnReloadMode by mutableStateOf(-1L)
     val videoPlayerStartPosOnReloadMode get() = _videoPlayerStartPosOnReloadMode
@@ -195,17 +197,6 @@ class MainContentState(
         set(value) {
             _isVideoTracksScreenVisible = value
         }
-    
-    private var _triggerPlayerReinit by mutableStateOf(false)
-    var triggerPlayerReinit
-        get() = _triggerPlayerReinit
-        set(value) {
-            _triggerPlayerReinit = value
-        }
-
-    private fun updatePlayerTrigger(){
-        _triggerPlayerReinit = !_triggerPlayerReinit
-    } 
 
     private var _isAudioTracksScreenVisible by mutableStateOf(false)
     var isAudioTracksScreenVisible
@@ -222,6 +213,11 @@ class MainContentState(
         }
 
     private fun registerPlayerListeners() {
+        videoPlayerState.onInited{ state->
+            lastProcessedLine?.let {
+                state.prepare(it)
+            }
+        }
         videoPlayerState.onReady {
             settingsViewModel.iptvChannelLinePlayableUrlList += currentChannelLine.url
             settingsViewModel.iptvChannelLinePlayableHostList += currentChannelLine.url.urlHost()
@@ -443,15 +439,14 @@ class MainContentState(
             _videoPlayerStartPosOnReloadMode = playbackEpgProgramme?.startAt ?: -1
         }
         
-        
-        currentChannelLine.playbackUrl = null
-        var url = currentChannelLine.url
+        val line = currentChannelLine
+        var url = line.url
 
         // 根据回放方式设置处理回放
         if (playbackEpgProgramme != null) {
-            val playbackType = currentChannelLine.playbackType
+            val playbackType = line.playbackType
             if (playbackType != null) {
-                var playbackFormat = currentChannelLine.playbackFormat ?: ""
+                var playbackFormat = line.playbackFormat ?: ""
                 if (playbackType <= 2) {
                     if (playbackType == 2) {
                         playbackFormat =  "?utc={utc}&lutc={lutc}"
@@ -529,25 +524,21 @@ class MainContentState(
                     url = ChannelUtil.urlToCanPlayback(url)
                 }
             }
-            currentChannelLine.playbackUrl = url
             log.d("重载URL回放模式: $url")
         }
-        
-        val line = currentChannelLine.copy(url = url)
-
+        line.proceedUrl = url
+        lastProcessedLine = line
         log.d("播放${_currentChannel.name}（${_currentChannelLineIdx + 1}/${_currentChannel.lineList.size}）: $line")
 
         if (line.hybridType == ChannelLine.HybridType.WebView) {
-            updatePlayerTrigger()
-            log.i("检测到WebView类型URL: ${line.url}")
+            log.i("检测到WebView类型URL: ${line.playableUrl}")
             log.i("正在使用WebView打开而不是视频播放器")
             videoPlayerState.metadata = VideoPlayer.Metadata()
             videoPlayerState.stop()
         } else {
-            currentChannelLine.playbackUrl = null
-            log.i("检测到普通视频URL: ${line.url}")
+            log.i("检测到普通视频URL: ${line.playableUrl}")
             log.i("hybridType: ${line.hybridType}, 使用视频播放器播放")
-            applyVideoPlayConfig(settingsViewModel, line.url)
+            applyVideoPlayConfig(settingsViewModel, line.playableUrl)
             videoPlayerState.prepare(line)
         }
     }
@@ -669,8 +660,6 @@ fun rememberMainContentState(
     val channelGroupListSnapshot = channelGroupListProviderUpdated()
 
     return remember(
-        settingsViewModel.videoPlayerCore,
-        settingsViewModel.videoPlayerForceSoftDecode,
         channelGroupListSnapshot
     ) {
         MainContentState(

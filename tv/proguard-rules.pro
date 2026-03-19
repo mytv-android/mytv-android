@@ -22,11 +22,19 @@
 
 -keep class tv.danmaku.ijk.media.player.** { *; }
 
+# 忽略 dnsjava 依赖的 javax.naming 类警告
+-dontwarn javax.naming.**
+-dontwarn javax.naming.directory.**
 -dontwarn java.awt.**
 -dontwarn java.beans.**
 -dontwarn javax.swing.**
 -dontwarn jdk.dynalink.**
 -dontwarn dalvik.system.VMStack
+
+# 忽略 androidx.window.extensions 可选 API 警告
+-dontwarn androidx.window.extensions.**
+-dontwarn androidx.window.sidecar.**
+
 -keep class com.tencent.smtt.** { *; }
 -keep class com.tencent.tbs.** { *; }
 

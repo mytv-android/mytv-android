@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
+import top.yogiczy.mytv.tv.ui.material.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -97,7 +97,7 @@ fun ChannelItemGroupList(
         flingBehavior = flingBehavior,
         verticalArrangement = Arrangement.spacedBy(20.dp),
         contentPadding = PaddingValues(bottom = childPadding.bottom),
-    ) {
+    ) { _ ->
         itemsIndexed(channelGroupList) { index, channelGroup ->
             val isEncrypted = Configs.iptvChannelGroupEncrypted && channelGroup.name.matches(Regex(".*_\\d+$"))
             val isUnlocked = !isEncrypted || unlockedGroups.contains(channelGroup.name)

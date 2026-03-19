@@ -114,7 +114,6 @@ fun MainContent(
     var playerHybridType by remember { mutableStateOf(initialHybridType) }
     val videoPlayerState =
         rememberVideoPlayerState(
-            defaultDisplayModeProvider = { settingsViewModel.videoPlayerDisplayMode },
             hybridTypeProvider = { playerHybridType },
         )
     val mainContentState = rememberMainContentState(
@@ -222,17 +221,15 @@ fun MainContent(
                     },
                 ),
         ) {
-            key(mainContentState.triggerPlayerReinit) {
-                VideoPlayerScreen(
-                    state = videoPlayerState,
-                    showMetadataProvider = { settingsViewModel.debugShowVideoPlayerMetadata },
-                    forceTextureView = false,
-                    lineProvider = { mainContentState.currentChannelLine },
-                    closeTempChannelScreen = { mainContentState.isTempChannelScreenVisible = false },
-                    onSelect = { mainContentState.isChannelScreenVisible = true },
-                    onLongSelect = { mainContentState.isQuickOpScreenVisible = true },
-                )
-            }
+            VideoPlayerScreen(
+                state = videoPlayerState,
+                showMetadataProvider = { settingsViewModel.debugShowVideoPlayerMetadata },
+                forceTextureView = false,
+                lineProvider = { mainContentState.currentChannelLine },
+                closeTempChannelScreen = { mainContentState.isTempChannelScreenVisible = false },
+                onSelect = { mainContentState.isChannelScreenVisible = true },
+                onLongSelect = { mainContentState.isQuickOpScreenVisible = true },
+            )
         }
 
         Visibility({ settingsViewModel.uiShowEpgProgrammePermanentProgress }) {

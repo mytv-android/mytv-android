@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import top.yogiczy.mytv.tv.ui.material.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
@@ -161,7 +161,7 @@ fun ClassicChannelItemList(
         state = listState,
         contentPadding = PaddingValues(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    ) { _ ->
         itemsIndexed(channelList, key = { index, channel -> channel.hash * 31 + index }) { index, channel ->
             val initialFocused by remember {
                 derivedStateOf { !hasFocused && channel.equals(initialChannel) }

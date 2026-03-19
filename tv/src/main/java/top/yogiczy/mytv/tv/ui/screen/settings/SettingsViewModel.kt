@@ -756,12 +756,12 @@ class SettingsViewModel : ViewModel() {
             afterSetWhenCloudSyncAutoPull()
         }
 
-    private var _videoPlayerVolumeNormalization by mutableStateOf(false)
-    var videoPlayerVolumeNormalization: Boolean
-        get() = _videoPlayerVolumeNormalization
+    private var _videoPlayerVolumeBalanceLevel by mutableStateOf(Configs.AudioBalanceLevel.Off)
+    var videoPlayerVolumeBalanceLevel: Configs.AudioBalanceLevel
+        get() = _videoPlayerVolumeBalanceLevel
         set(value) {
-            _videoPlayerVolumeNormalization = value
-            Configs.videoPlayerVolumeNormalization = value
+            _videoPlayerVolumeBalanceLevel = value
+            Configs.videoPlayerVolumeBalanceLevel = value
             afterSetWhenCloudSyncAutoPull()
         }
     
@@ -1179,7 +1179,7 @@ class SettingsViewModel : ViewModel() {
         _cloudSyncWebDavUrl = Configs.cloudSyncWebDavUrl
         _cloudSyncWebDavUsername = Configs.cloudSyncWebDavUsername
         _cloudSyncWebDavPassword = Configs.cloudSyncWebDavPassword
-        _videoPlayerVolumeNormalization = Configs.videoPlayerVolumeNormalization
+        _videoPlayerVolumeBalanceLevel = Configs.videoPlayerVolumeBalanceLevel
         _videoPlayerDecoderConfig = Configs.videoPlayerDecoderConfig
         _videoPlayerDecoderConfigRegexList = Configs.videoPlayerDecoderConfigRegexList
         _videoPlayerDns = Configs.videoPlayerDns

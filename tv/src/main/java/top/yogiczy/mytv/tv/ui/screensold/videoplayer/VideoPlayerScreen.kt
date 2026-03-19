@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -62,123 +63,125 @@ fun VideoPlayerScreen(
     onSelect: () -> Unit = { },
     onLongSelect: () -> Unit = { },
 ) {
-    if (state.instance is WebViewVideoPlayer) {
-        val context = LocalContext.current
-        val isX5Available = com.tencent.smtt.sdk.QbSdk.canLoadX5(context)
-        if (settingsVM.webViewCore == Configs.WebViewCore.X5 && !isX5Available){
-            settingsVM.webViewCore = Configs.WebViewCore.SYSTEM
-            Toast.makeText(
-                context,
-                context.getString(R.string.ui_x5_core_preload_not_supported),
-                Toast.LENGTH_LONG
-            ).show()
-            preInitX5Core(context)
+    key(state.instance){
+        if (state.instance is WebViewVideoPlayer) {
+            val context = LocalContext.current
+            val isX5Available = com.tencent.smtt.sdk.QbSdk.canLoadX5(context)
+            if (settingsVM.webViewCore == Configs.WebViewCore.X5 && !isX5Available){
+                settingsVM.webViewCore = Configs.WebViewCore.SYSTEM
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.ui_x5_core_preload_not_supported),
+                    Toast.LENGTH_LONG
+                ).show()
+                preInitX5Core(context)
+            }
+            when (settingsVM.webViewCore) {
+                Configs.WebViewCore.SYSTEM -> {
+                    WebViewScreen(
+                        lineProvider = lineProvider,
+                        state = state,
+                        showMetadataProvider = showMetadataProvider,
+                        closeTempChannelScreen = closeTempChannelScreen,
+                    )
+                }
+                Configs.WebViewCore.X5 -> {
+                    WebViewScreen_X5(
+                        lineProvider = lineProvider,
+                        state = state,
+                        showMetadataProvider = showMetadataProvider,
+                        closeTempChannelScreen = closeTempChannelScreen,
+                        onSelect = onSelect,
+                        onLongSelect = onLongSelect,
+                    )
+                } 
+            }
+            return
         }
-        when (settingsVM.webViewCore) {
-            Configs.WebViewCore.SYSTEM -> {
-                WebViewScreen(
-                    lineProvider = lineProvider,
-                    state = state,
-                    showMetadataProvider = showMetadataProvider,
-                    closeTempChannelScreen = closeTempChannelScreen,
+
+        val context = LocalContext.current
+        val useTextureView = forceTextureView || settingsVM.videoPlayerRenderMode == Configs.VideoPlayerRenderMode.TEXTURE_VIEW
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
+        ) {
+            val displayModeModifier = when (state.displayMode) {
+                VideoPlayerDisplayMode.ORIGINAL -> Modifier.aspectRatio(state.aspectRatio)
+                VideoPlayerDisplayMode.FILL -> Modifier.fillMaxSize()
+                VideoPlayerDisplayMode.CROP -> Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(state.aspectRatio)
+
+                VideoPlayerDisplayMode.FOUR_THREE -> Modifier.aspectRatio(4f / 3)
+                VideoPlayerDisplayMode.SIXTEEN_NINE -> Modifier.aspectRatio(16f / 9)
+                VideoPlayerDisplayMode.WIDE -> Modifier.aspectRatio(2.35f / 1)
+            }
+            if(useTextureView){
+                AndroidView(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .then(displayModeModifier),
+                    factory = { TextureView(context) },
+                    update = { state.setVideoView(it) },
+                )
+            }else{
+                AndroidView(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .then(displayModeModifier),
+                    factory = {
+                        SurfaceView(context).apply {
+                            // setZOrderMediaOverlay(true)
+                            holder.setFormat(PixelFormat.TRANSLUCENT)
+                        }
+                    },
+                    update = { state.setVideoView(it) },
                 )
             }
-            Configs.WebViewCore.X5 -> {
-                WebViewScreen_X5(
-                    lineProvider = lineProvider,
-                    state = state,
-                    showMetadataProvider = showMetadataProvider,
-                    closeTempChannelScreen = closeTempChannelScreen,
-                    onSelect = onSelect,
-                    onLongSelect = onLongSelect,
+            if (state.instance is Media3VideoPlayer || state.instance is IjkVideoPlayer) {
+                val useSystemDefault = settingsVM.uiVideoPlayerSubtitle.useSystemDefault
+                val isApplyEmbeddedStyles = settingsVM.uiVideoPlayerSubtitle.isApplyEmbeddedStyles
+                val textSize = settingsVM.uiVideoPlayerSubtitle.textSize
+                val style = settingsVM.uiVideoPlayerSubtitle.style
+                AndroidView(
+                    factory = { 
+                        SubtitleView(context).apply {
+                            if (useSystemDefault) {
+                                setUserDefaultStyle()
+                                setUserDefaultTextSize()
+                            } else {
+                                setFixedTextSize(TypedValue.COMPLEX_UNIT_DIP, textSize)
+                                setStyle(style)
+                            }
+                            if (isApplyEmbeddedStyles) {
+                                setApplyEmbeddedStyles(true)
+                                setApplyEmbeddedFontSizes(true)
+                            }else {
+                                setApplyEmbeddedStyles(false)
+                                setApplyEmbeddedFontSizes(false)
+                            }
+                        }
+                    },
+                    update = {
+                        state.instance.onCues { cues -> it.setCues(cues) }
+                    },
                 )
-            } 
-        }
-        return
-    }
-
-    val context = LocalContext.current
-    val useTextureView = forceTextureView || settingsVM.videoPlayerRenderMode == Configs.VideoPlayerRenderMode.TEXTURE_VIEW
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-    ) {
-        val displayModeModifier = when (state.displayMode) {
-            VideoPlayerDisplayMode.ORIGINAL -> Modifier.aspectRatio(state.aspectRatio)
-            VideoPlayerDisplayMode.FILL -> Modifier.fillMaxSize()
-            VideoPlayerDisplayMode.CROP -> Modifier
-                .fillMaxWidth()
-                .aspectRatio(state.aspectRatio)
-
-            VideoPlayerDisplayMode.FOUR_THREE -> Modifier.aspectRatio(4f / 3)
-            VideoPlayerDisplayMode.SIXTEEN_NINE -> Modifier.aspectRatio(16f / 9)
-            VideoPlayerDisplayMode.WIDE -> Modifier.aspectRatio(2.35f / 1)
-        }
-        if(useTextureView){
-            AndroidView(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .then(displayModeModifier),
-                factory = { TextureView(context) },
-                update = { state.setVideoView(it) },
-            )
-        }else{
-            AndroidView(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .then(displayModeModifier),
-                factory = {
-                    SurfaceView(context).apply {
-                        // setZOrderMediaOverlay(true)
+            }else if (state.instance is VLCVideoPlayer) {
+                AndroidView(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .fillMaxSize(),
+                    factory = { SurfaceView(context).apply {
+                        setZOrderMediaOverlay(true)
                         holder.setFormat(PixelFormat.TRANSLUCENT)
-                    }
-                },
-                update = { state.setVideoView(it) },
-            )
-        }
-        if (state.instance is Media3VideoPlayer || state.instance is IjkVideoPlayer) {
-            val useSystemDefault = settingsVM.uiVideoPlayerSubtitle.useSystemDefault
-            val isApplyEmbeddedStyles = settingsVM.uiVideoPlayerSubtitle.isApplyEmbeddedStyles
-            val textSize = settingsVM.uiVideoPlayerSubtitle.textSize
-            val style = settingsVM.uiVideoPlayerSubtitle.style
-            AndroidView(
-                factory = { 
-                    SubtitleView(context).apply {
-                        if (useSystemDefault) {
-                            setUserDefaultStyle()
-                            setUserDefaultTextSize()
-                        } else {
-                            setFixedTextSize(TypedValue.COMPLEX_UNIT_DIP, textSize)
-                            setStyle(style)
-                        }
-                        if (isApplyEmbeddedStyles) {
-                            setApplyEmbeddedStyles(true)
-                            setApplyEmbeddedFontSizes(true)
-                        }else {
-                            setApplyEmbeddedStyles(false)
-                            setApplyEmbeddedFontSizes(false)
-                        }
-                    }
-                },
-                update = {
-                    state.instance.onCues { cues -> it.setCues(cues) }
-                },
-            )
-        }else if (state.instance is VLCVideoPlayer) {
-            AndroidView(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .fillMaxSize(),
-                factory = { SurfaceView(context).apply {
-                    setZOrderMediaOverlay(true)
-                    holder.setFormat(PixelFormat.TRANSLUCENT)
-                } },
-                // factory = { TextureView(context).apply{
-                //     setOpaque(false)
-                // } },
-                update = { state.setSubtitleView(it) },
-            )
+                    } },
+                    // factory = { TextureView(context).apply{
+                    //     setOpaque(false)
+                    // } },
+                    update = { state.setSubtitleView(it) },
+                )
+            }
         }
     }
 

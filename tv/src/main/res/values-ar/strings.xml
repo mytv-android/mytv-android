@@ -244,6 +244,16 @@
     <string name="ui_player_view_user_agent">وكيل المستخدم العام</string>
     <string name="ui_player_view_rtsp_transport">طريقة تحويل RTSP</string>
     <string name="ui_player_view_custom_headers">رؤوس مخصصة</string>
+    <string name="ui_player_view_volume_normalization">موازنة الصوت</string>
+    <string name="ui_player_view_volume_normalization_desc">عند التفعيل، تتم موازنة مستوى الصوت أثناء التشغيل لتقليل تفاوت الصوت بين المصادر؛ مدعوم فقط في مشغل Media3</string>
+    <string name="ui_player_view_volume_balance_level_off">إيقاف</string>
+    <string name="ui_player_view_volume_balance_level_off_desc">بدون أي معالجة إضافية لمستوى الصوت؛ متاح فقط مع Media3</string>
+    <string name="ui_player_view_volume_balance_level_low">منخفض</string>
+    <string name="ui_player_view_volume_balance_level_low_desc">تعديل خفيف مع الحفاظ على أكبر قدر من الديناميكية الأصلية؛ متاح فقط مع Media3</string>
+    <string name="ui_player_view_volume_balance_level_medium">متوسط</string>
+    <string name="ui_player_view_volume_balance_level_medium_desc">الوضع الموصى به لتوازن جيد بين وضوح الكلام والطابع الطبيعي؛ متاح فقط مع Media3</string>
+    <string name="ui_player_view_volume_balance_level_high">مرتفع</string>
+    <string name="ui_player_view_volume_balance_level_high_desc">موازنة أقوى للمصادر ذات تفاوت الصوت الكبير؛ متاح فقط مع Media3</string>
     <string name="ui_multiview_action_operate_screen">تشغيل الشاشة</string>
     <string name="ui_multiview_action_add">إضافة</string>
     <string name="ui_multiview_action_switch">تبديل</string>

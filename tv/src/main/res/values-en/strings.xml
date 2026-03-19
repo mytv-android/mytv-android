@@ -244,10 +244,16 @@
     <string name="ui_player_view_user_agent">Global UA</string>
     <string name="ui_player_view_rtsp_transport">RTSP Transport</string>
     <string name="ui_player_view_custom_headers">Custom Headers</string>
-    <!--
     <string name="ui_player_view_volume_normalization">Volume Normalization</string>
     <string name="ui_player_view_volume_normalization_desc">When enabled, playback volume will be balanced to solve inconsistent volume in subscription sources; only supported by Media3 player</string>
-    -->
+    <string name="ui_player_view_volume_balance_level_off">Off</string>
+    <string name="ui_player_view_volume_balance_level_off_desc">Disable additional volume balancing; Media3 only</string>
+    <string name="ui_player_view_volume_balance_level_low">Low</string>
+    <string name="ui_player_view_volume_balance_level_low_desc">Light adjustment with more original dynamics preserved; Media3 only</string>
+    <string name="ui_player_view_volume_balance_level_medium">Medium</string>
+    <string name="ui_player_view_volume_balance_level_medium_desc">Recommended balance for stable dialogue and natural playback; Media3 only</string>
+    <string name="ui_player_view_volume_balance_level_high">High</string>
+    <string name="ui_player_view_volume_balance_level_high_desc">More aggressive balancing for sources with large volume swings; Media3 only</string>
     <string name="ui_multiview_action_operate_screen">Operate Screen</string>
     <string name="ui_multiview_action_add">Add</string>
     <string name="ui_multiview_action_switch">Switch</string>

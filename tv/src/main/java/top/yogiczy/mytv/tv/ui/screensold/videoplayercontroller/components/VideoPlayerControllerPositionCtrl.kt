@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.draw.scale
 import top.yogiczy.mytv.tv.ui.material.Slider
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
+import top.yogiczy.mytv.tv.ui.utils.focusOnLaunchedSaveable
 import java.text.SimpleDateFormat
 import java.util.Locale
 import kotlin.math.max
@@ -129,6 +130,7 @@ private fun VideoPlayerControllerPositionProgress(
             current = sliderCurrent * 1f,
             last = sliderLast * 1f,
             modifier = Modifier
+                .focusOnLaunchedSaveable()
                 .weight(1f)
                 .scale(1f,0.5f),
             onProcessUpdate = { rel -> onProcessUpdate(startTimeMs + rel.toLong()) },

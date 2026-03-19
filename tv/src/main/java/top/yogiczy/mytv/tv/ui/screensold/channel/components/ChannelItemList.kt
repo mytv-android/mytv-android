@@ -6,7 +6,7 @@ import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyRow
+import top.yogiczy.mytv.tv.ui.material.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -78,7 +78,7 @@ fun ChannelItemList(
             end = childPadding.end,
         ),
         horizontalArrangement = Arrangement.spacedBy(20.dp),
-    ) {
+    ) { _ ->
         itemsIndexed(
             items = channelList,
             key = { index, channel -> channel.hash * 31 + index },

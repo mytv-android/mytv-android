@@ -31,7 +31,7 @@ include(":tv")
 include(":ijkplayer-java")
 include(":webview")
 
-val mediaSettingsFile = file("./media/core_setting.gradle") //file("./media/core_settings.gradle")
+val mediaSettingsFile = file("./media/core_settings.gradle") //file("./media/core_settings.gradle")
 if (mediaSettingsFile.exists()) {
     (gradle as ExtensionAware).extra["androidxMediaModulePrefix"] = "media3-"
     apply(from = mediaSettingsFile)

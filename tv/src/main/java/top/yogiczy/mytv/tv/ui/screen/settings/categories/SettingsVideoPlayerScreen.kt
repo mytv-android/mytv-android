@@ -17,6 +17,7 @@ import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.core.designsystem.Icon.Outlined
 import androidx.compose.ui.res.stringResource
+import top.yogiczy.mytv.tv.ui.utils.Configs
 
 @Composable
 fun SettingsVideoPlayerScreen(
@@ -24,6 +25,7 @@ fun SettingsVideoPlayerScreen(
     settingsViewModel: SettingsViewModel = settingsVM,
     toVideoPlayerConfigScreen: () -> Unit = {},
     toVideoPlayerCoreScreen: () -> Unit = {},
+    toVideoPlayerVolumeBalanceScreen: () -> Unit = {},
     toVideoPlayerRenderModeScreen: () -> Unit = {},
     toVideoPlayerRtspTransportScreen: () -> Unit = {},
     toVideoPlayerDisplayModeScreen: () -> Unit = {},
@@ -67,6 +69,21 @@ fun SettingsVideoPlayerScreen(
                 headlineContent = stringResource(R.string.ui_player_view_player_core),
                 trailingContent = settingsViewModel.globalVideoPlayerCore.label,
                 onSelect = toVideoPlayerCoreScreen,
+                link = true,
+            )
+        }
+
+        item {
+            SettingsListItem(
+                headlineContent = stringResource(R.string.ui_player_view_volume_normalization),
+                supportingContent = stringResource(R.string.ui_player_view_volume_normalization_desc),
+                trailingContent = when (settingsViewModel.videoPlayerVolumeBalanceLevel) {
+                    Configs.AudioBalanceLevel.Off -> stringResource(R.string.ui_player_view_volume_balance_level_off)
+                    Configs.AudioBalanceLevel.Low -> stringResource(R.string.ui_player_view_volume_balance_level_low)
+                    Configs.AudioBalanceLevel.Medium -> stringResource(R.string.ui_player_view_volume_balance_level_medium)
+                    Configs.AudioBalanceLevel.High -> stringResource(R.string.ui_player_view_volume_balance_level_high)
+                },
+                onSelect = toVideoPlayerVolumeBalanceScreen,
                 link = true,
             )
         }
@@ -246,20 +263,6 @@ fun SettingsVideoPlayerScreen(
                 remoteConfig = true,
             )
         }
-
-        // item {
-        //     SettingsListItem(
-        //         headlineContent = stringResource(R.string.ui_player_view_volume_normalization),
-        //         supportingContent = stringResource(R.string.ui_player_view_volume_normalization_desc),
-        //         trailingContent = {
-        //             Switch(settingsViewModel.videoPlayerVolumeNormalization, null)
-        //         },
-        //         onSelect = {
-        //             settingsViewModel.videoPlayerVolumeNormalization =
-        //                 !settingsViewModel.videoPlayerVolumeNormalization
-        //         },
-        //     )
-        // }
     }
 }
 

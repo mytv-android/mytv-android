@@ -253,10 +253,16 @@
     <string name="ui_player_view_user_agent">全局UA</string>
     <string name="ui_player_view_rtsp_transport">RTSP 传输方式</string>
     <string name="ui_player_view_custom_headers">自定义headers</string>
-    <!--
     <string name="ui_player_view_volume_normalization">音量平衡</string>
     <string name="ui_player_view_volume_normalization_desc">启用后，将统一均衡输出播放音量，解决订阅源音量大小不一致的情况；仅支持Media3播放器</string>
-    -->
+    <string name="ui_player_view_volume_balance_level_off">关闭</string>
+    <string name="ui_player_view_volume_balance_level_off_desc">不进行额外音量均衡处理；仅支持Media3播放器</string>
+    <string name="ui_player_view_volume_balance_level_low">低</string>
+    <string name="ui_player_view_volume_balance_level_low_desc">轻度调节，尽量保留原始动态范围；仅支持Media3播放器</string>
+    <string name="ui_player_view_volume_balance_level_medium">中</string>
+    <string name="ui_player_view_volume_balance_level_medium_desc">推荐模式，兼顾人声稳定和整体听感；仅支持Media3播放器</string>
+    <string name="ui_player_view_volume_balance_level_high">高</string>
+    <string name="ui_player_view_volume_balance_level_high_desc">更积极地压平音量波动，适合音量差异很大的源；仅支持Media3播放器</string>
     <string name="ui_multiview_action_operate_screen">操作屏幕</string>
     <string name="ui_multiview_action_add">添加</string>
     <string name="ui_multiview_action_switch">切换</string>
