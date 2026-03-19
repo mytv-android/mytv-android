@@ -95,6 +95,11 @@ fun String.headersValid(): Boolean {
     }
 }
 
+fun String?.nullIfBlank(): String? = this?.takeIf { it.isNotBlank() }
+
+fun Map<String, String>.filterBlankValues(): Map<String, String> =
+    filterValues { it.isNotBlank() }
+
 fun Int.humanizeBitrate(base: Int = 1000): String {
     return when (val value = max(0, this)) {
         in 0..<base -> "${value}bps"
