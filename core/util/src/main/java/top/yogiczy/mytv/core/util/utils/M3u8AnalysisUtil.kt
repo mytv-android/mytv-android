@@ -35,10 +35,10 @@ object M3u8AnalysisUtil {
         }
         try {
             conn = (URL(line.url).openConnection() as HttpURLConnection).apply {
-                line.httpUserAgent?.let { setRequestProperty("User-Agent", it) }
-                line.httpReferrer?.let { setRequestProperty("Referer", it) }
-                line.httpOrigin?.let { setRequestProperty("Origin", it) }
-                line.httpCookie?.let { setRequestProperty("Cookie", it) }
+                line.httpUserAgent.nullIfBlank()?.let { setRequestProperty("User-Agent", it) }
+                line.httpReferrer.nullIfBlank()?.let { setRequestProperty("Referer", it) }
+                line.httpOrigin.nullIfBlank()?.let { setRequestProperty("Origin", it) }
+                line.httpCookie.nullIfBlank()?.let { setRequestProperty("Cookie", it) }
                 setRequestProperty("X-Request-Snapshot", "1")
                 instanceFollowRedirects = false
                 connectTimeout = 10_000
@@ -93,11 +93,11 @@ object M3u8AnalysisUtil {
                         try {
                             Log.d("M3u8AnalysisUtil", "getFirstFrame: ${line.url}")
                             val headers = mutableMapOf<String, String>().apply {
-                                line.httpUserAgent?.let { put("User-Agent", it) }
-                                line.httpReferrer?.let { put("Referer", it) }
-                                line.httpOrigin?.let { put("Origin", it) }
-                                line.httpCookie?.let { put("Cookie", it) }
-                            }
+                                line.httpUserAgent.nullIfBlank()?.let { put("User-Agent", it) }
+                                line.httpReferrer.nullIfBlank()?.let { put("Referer", it) }
+                                line.httpOrigin.nullIfBlank()?.let { put("Origin", it) }
+                                line.httpCookie.nullIfBlank()?.let { put("Cookie", it) }
+                            }.filterBlankValues()
                             retriever.setDataSource(line.url, headers)
                             retriever.getFrameAtTime(
                                 0,

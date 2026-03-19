@@ -1,7 +1,8 @@
 package top.yogiczy.mytv.tv.ui.screensold.classicchannel
 
-import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -179,13 +181,13 @@ fun ClassicChannelScreen(
     }
     val showSourceListFeature = settings.uiClassicShowSourceList
 
-    val offsetXPx by animateIntAsState(
-        targetValue = if (epgListVisible) {
+    val offsetXPx = remember { Animatable(0, Int.VectorConverter) }
+    LaunchedEffect(epgListVisible, epgListIsFocused, groupWidth, channelListWidth) {
+        val target = if (epgListVisible) {
             if (epgListIsFocused) -groupWidth - channelListWidth else -groupWidth
-        } else 0,
-        animationSpec = tween(),
-        label = "",
-    )
+        } else 0
+        offsetXPx.animateTo(target, tween())
+    }
 
     suspend fun loadPreviewIptvSourceData(iptvSource: IptvSource) {
         try {
@@ -205,7 +207,7 @@ fun ClassicChannelScreen(
     fun getLastSelectedGroupName(): String? = Configs.classicPanelLastSelectedGroupName
 
     ClassicChannelScreenWrapper(
-        modifier = modifier.offset { IntOffset(x = offsetXPx, y = 0) },
+        modifier = modifier.offset { IntOffset(x = offsetXPx.value, y = 0) },
         onClose = onClose,
     ) {
         Row {

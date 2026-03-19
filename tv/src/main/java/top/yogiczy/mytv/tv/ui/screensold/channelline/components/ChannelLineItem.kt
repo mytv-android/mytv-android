@@ -26,6 +26,7 @@ import top.yogiczy.mytv.core.data.entities.channel.ChannelLine
 import top.yogiczy.mytv.core.data.network.request
 import top.yogiczy.mytv.core.data.utils.ChannelUtil
 import top.yogiczy.mytv.core.util.utils.isIPv6
+import top.yogiczy.mytv.core.util.utils.nullIfBlank
 import top.yogiczy.mytv.tv.ui.material.Tag
 import top.yogiczy.mytv.tv.ui.material.TagDefaults
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
@@ -113,10 +114,10 @@ private fun rememberLineDelay(line: ChannelLine): Long {
                         line.url.request({ builder ->
                             builder
                                 .apply {
-                                    line.httpUserAgent?.let { header("User-Agent", it) }
-                                    line.httpReferrer?.let { header("Referer", it) } // 添加 Referer 请求头
-                                    line.httpOrigin?.let { header("Origin", it) } // 添加 Origin 请求头
-                                    line.httpCookie?.let { header("Cookie", it) } // 添加 Cookie 请求头
+                                    line.httpUserAgent.nullIfBlank()?.let { header("User-Agent", it) }
+                                    line.httpReferrer.nullIfBlank()?.let { header("Referer", it) } // 添加 Referer 请求头
+                                    line.httpOrigin.nullIfBlank()?.let { header("Origin", it) } // 添加 Origin 请求头
+                                    line.httpCookie.nullIfBlank()?.let { header("Cookie", it) } // 添加 Cookie 请求头
                                 }
                         }) { body -> body.string() }
                     } catch (_: IOException) {

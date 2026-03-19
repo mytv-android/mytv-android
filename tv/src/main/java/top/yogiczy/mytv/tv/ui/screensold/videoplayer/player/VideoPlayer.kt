@@ -26,6 +26,8 @@ import top.yogiczy.mytv.core.data.utils.Globals
 import top.yogiczy.mytv.core.util.utils.humanizeAudioChannels
 import top.yogiczy.mytv.core.util.utils.humanizeBitrate
 import top.yogiczy.mytv.core.util.utils.humanizeLanguage
+import top.yogiczy.mytv.core.util.utils.filterBlankValues
+import top.yogiczy.mytv.core.util.utils.nullIfBlank
 import top.yogiczy.mytv.core.util.utils.toHeaders
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import kotlin.math.roundToInt
@@ -62,15 +64,14 @@ abstract class VideoPlayer(
     suspend fun getPlayableData(): ExtractedPlayData? {
         line?.let { line ->
             var uri = line.playableUrl
-            var headers = Configs.videoPlayerHeaders.toHeaders() + mapOf(
-                "Referer" to (line.httpReferrer ?: "")
-                ) + mapOf(
-                "Origin" to (line.httpOrigin ?: "")
-                ) + mapOf(
-                "Cookie" to (line.httpCookie ?: "")
-                ) + mapOf(
-                "User-Agent" to (line.httpUserAgent ?: Configs.videoPlayerUserAgent ?: "")
-                ).filterValues { it.isNotEmpty() }
+            var headers = buildMap {
+                putAll(Configs.videoPlayerHeaders.toHeaders())
+                line.httpReferrer.nullIfBlank()?.let { put("Referer", it) }
+                line.httpOrigin.nullIfBlank()?.let { put("Origin", it) }
+                line.httpCookie.nullIfBlank()?.let { put("Cookie", it) }
+                (line.httpUserAgent.nullIfBlank() ?: Configs.videoPlayerUserAgent.nullIfBlank())
+                    ?.let { put("User-Agent", it) }
+            }.filterBlankValues()
                 
             if (line.hybridType == ChannelLine.HybridType.StalkerPortal) {
                 val streamCmd = uri
@@ -171,13 +172,14 @@ abstract class VideoPlayer(
                                     if (idx > 0) it.substring(0, idx) to it.substring(idx + 1) else null
                                 }
                                 .toMap()
+                                .filterBlankValues()
                         } else {
                             headers
                         }
                         url to headersMap
                     }
                     uri = newUri
-                    headers = headers + newHeaders
+                    headers = (headers + newHeaders).filterBlankValues()
                 } catch (e: Exception) { 
                     triggerError(PlaybackException("JavaScript execution failed: ${e.message}", 10088))
                     logger.e("JavaScript execution failed: ${e.message}", e)
@@ -202,7 +204,7 @@ abstract class VideoPlayer(
                 var flag_firstvaildgroup = false
                 if (groups.size > 1 && regex.find(groups[1]) != null) {
                     uri = groups[0]
-                    headers = headers + groups.drop(1).mapNotNull {
+                    headers = (headers + groups.drop(1).mapNotNull {
                         val match = regex.find(it)
                         if (match != null) {
                             val key = match.groupValues[1]
@@ -211,10 +213,10 @@ abstract class VideoPlayer(
                         } else {
                             null
                         }
-                    }.toMap()
+                    }.toMap()).filterBlankValues()
                 }
             }
-            return ExtractedPlayData(url = uri, headers = headers)
+            return ExtractedPlayData(url = uri, headers = headers.filterBlankValues())
         }
         return null
     }
