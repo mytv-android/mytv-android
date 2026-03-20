@@ -78,6 +78,8 @@ fun ClassicChannelItemList(
     onChannelFocused: (Channel) -> Unit = { },
     epgListProvider: () -> EpgList = { EpgList() },
     showEpgProgrammeProgressProvider: () -> Boolean = { false },
+    focusInCurrentPanelProvider: () -> Boolean = { false },
+    onInitFocusAssigned: () -> Unit = {},
     inFavoriteModeProvider: () -> Boolean = { false },
     onUserAction: () -> Unit = {},
 ) {
@@ -88,14 +90,11 @@ fun ClassicChannelItemList(
     val epgSourceFollowIptv = settingsVM.epgSourceFollowIptv
     val itemFocusRequesterList =
         remember(channelList) { List(channelList.size) { FocusRequester() } }
-
-    var hasFocused by rememberSaveable{
-        mutableStateOf((!channelList.contains(initialChannel)))
-    }
+    val focusInCurrentPanel = focusInCurrentPanelProvider()
     
     var focusedChannel by remember(channelList) {
         mutableStateOf(
-            if (hasFocused) channelList.firstOrNull() ?: Channel() else initialChannel
+            if (focusInCurrentPanel) channelList.firstOrNull() ?: Channel() else initialChannel
         )
     }
     val onChannelFocusedDebounce = rememberDebounceState(wait = 100L) {
@@ -104,7 +103,7 @@ fun ClassicChannelItemList(
 
     val listState = remember(channelGroup) {
         LazyListState(
-            if (hasFocused) 0
+            if (focusInCurrentPanel) 0
             else max(0, channelList.indexOf(initialChannel) - 2)
         )
     }
@@ -163,8 +162,8 @@ fun ClassicChannelItemList(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) { _ ->
         itemsIndexed(channelList, key = { index, channel -> channel.hash * 31 + index }) { index, channel ->
-            val initialFocused by remember {
-                derivedStateOf { !hasFocused && channel.equals(initialChannel) }
+            val initialFocused by remember(focusInCurrentPanel) {
+                derivedStateOf { focusInCurrentPanel && channel.equals(initialChannel) }
             }
             val recentEpgProgrammeProvider by rememberUpdatedState(
                 newValue = { epgListProvider().recentProgramme(channel, epgSourceFollowIptv) }
@@ -208,7 +207,7 @@ fun ClassicChannelItemList(
                 showEpgProgrammeProgressProvider = showEpgProgrammeProgressProvider,
                 focusRequesterProvider = { itemFocusRequesterList[index] },
                 initialFocusedProvider = { initialFocused },
-                onInitialFocused = { hasFocused = true },
+                onInitialFocused = onInitFocusAssigned,
                 isSelectedProvider = { channel == initialChannel },
             )
         }

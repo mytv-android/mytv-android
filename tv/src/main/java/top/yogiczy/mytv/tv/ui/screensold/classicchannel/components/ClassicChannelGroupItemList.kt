@@ -53,7 +53,7 @@ import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunchedSaveable
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.ifElse
-import top.yogiczy.mytv.tv.ui.utils.requestFocusRestorer
+import top.yogiczy.mytv.tv.ui.utils.saveFocusRestorer
 import top.yogiczy.mytv.tv.ui.utils.saveRequestFocus
 import kotlin.math.max
 
@@ -64,14 +64,15 @@ fun ClassicChannelGroupItemList(
     channelGroupListProvider: () -> ChannelGroupList = { ChannelGroupList() },
     initialChannelGroupProvider: () -> ChannelGroup = { ChannelGroup() },
     onChannelGroupFocused: (ChannelGroup) -> Unit = {},
-    channelInCurrentSourceProvider: () -> Boolean = { false },
+    focusInCurrentPanelProvider: () -> Boolean = { false },
+    onInitFocusAssigned: () -> Unit = {},
     onUserAction: () -> Unit = {},
 ) {
     val channelGroupList = channelGroupListProvider()
     val channelSource = channelSourceProvider()
     val initialChannelGroup = initialChannelGroupProvider()
     val itemFocusRequesterList = remember(channelGroupList) { List(channelGroupList.size) { FocusRequester() } }
-    var hasFocused by rememberSaveable { mutableStateOf(channelInCurrentSourceProvider()) }
+    val focusInCurrentPanel = focusInCurrentPanelProvider()
     var focusedChannelGroup by remember(channelSource) {
         mutableStateOf(
             initialChannelGroup
@@ -124,7 +125,7 @@ fun ClassicChannelGroupItemList(
             .fillMaxHeight()
             .ifElse(
                 settingsVM.uiFocusOptimize,
-                Modifier.requestFocusRestorer {
+                Modifier.saveFocusRestorer {
                     val index = channelGroupList.indexOf(focusedChannelGroup).takeIf { it >= 0 } ?: 0
                     itemFocusRequesterList.getOrElse(index) { FocusRequester.Default }
                 }
@@ -136,8 +137,8 @@ fun ClassicChannelGroupItemList(
     ) { _ ->
         itemsIndexed(channelGroupList, key = { index, channelGroup -> channelGroup.hashCode() * 31 + index }) { index, channelGroup ->
             val isSelected by remember { derivedStateOf { channelGroup == focusedChannelGroup } }
-            val initialFocused by remember {
-                derivedStateOf { !hasFocused && channelGroup == initialChannelGroup }
+            val initialFocused by remember(focusInCurrentPanel){
+                derivedStateOf { focusInCurrentPanel && channelGroup == initialChannelGroup }
             }
             ClassicChannelGroupItem(
                 modifier = Modifier
@@ -157,7 +158,7 @@ fun ClassicChannelGroupItemList(
                 isSelectedProvider = { isSelected },
                 focusRequesterProvider = { itemFocusRequesterList[index] },
                 initialFocusedProvider = { initialFocused },
-                onInitialFocused = { hasFocused = true },
+                onInitialFocused = onInitFocusAssigned,
                 onFocused = {
                     focusedChannelGroup = channelGroup
                     onChannelGroupFocused(channelGroup)

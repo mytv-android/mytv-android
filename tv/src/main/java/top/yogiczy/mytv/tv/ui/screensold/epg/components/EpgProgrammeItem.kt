@@ -22,6 +22,7 @@ import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunchedSaveable
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.ifElse
+import top.yogiczy.mytv.tv.ui.utils.saveFocusRestorer
 import java.text.SimpleDateFormat
 import java.util.Locale
 import top.yogiczy.mytv.tv.R
@@ -48,7 +49,7 @@ fun EpgProgrammeItem(
 
     DenseListItem(
         modifier = modifier
-            .ifElse(initialFocus && isSelected, Modifier.focusOnLaunchedSaveable())
+            .ifElse(initialFocus && isSelected, Modifier.saveFocusRestorer())
             .onFocusChanged { isFocused = it.isFocused || it.hasFocus }
             .handleKeyEvents(
                 onSelect = {

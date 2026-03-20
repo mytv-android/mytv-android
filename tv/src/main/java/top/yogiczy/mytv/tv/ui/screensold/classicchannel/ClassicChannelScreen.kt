@@ -23,6 +23,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -171,13 +172,15 @@ fun ClassicChannelScreen(
     var focusedChannel by remember { mutableStateOf(currentChannelProvider()) }
     var epgListVisible by remember { mutableStateOf(false) }
     var sourceListVisible by remember { mutableStateOf(false) }
-    var sourceWidth by remember { mutableIntStateOf(0) }
     var groupWidth by remember { mutableIntStateOf(0) }
     var channelListWidth by remember { mutableIntStateOf(0) }
     var epgListIsFocused by remember { mutableStateOf(false) }
-    var sourceListIsFocused by remember { mutableStateOf(false) }
-    var channelInCurrentSource by remember { 
-        mutableStateOf( initCurrentGroupIdx >= 0) 
+    var initFocus by rememberSaveable { 
+        when {
+            focusedChannelGroup.channelList.contains(focusedChannel) -> mutableStateOf(2) // for channel
+            initCurrentGroupIdx >= 0 -> mutableStateOf(1) // for group
+            else -> mutableStateOf(0) // no need to focus
+        }
     }
     val showSourceListFeature = settings.uiClassicShowSourceList
 
@@ -220,8 +223,6 @@ fun ClassicChannelScreen(
                         .hazeEffect(state = hazeState, style = hazeStyle){
                             inputScale = if(android.os.Build.VERSION.SDK_INT == android.os.Build.VERSION_CODES.TIRAMISU) HazeInputScale.None else HazeInputScale.Auto
                         }
-                        .onSizeChanged { sourceWidth = it.width }
-                        .onFocusChanged { sourceListIsFocused = it.hasFocus || it.hasFocus }
                         .focusProperties {
                             onExit = { 
                                 val direction = requestedFocusDirection
@@ -259,7 +260,6 @@ fun ClassicChannelScreen(
                     .hazeEffect(state = hazeState, style = hazeStyle){
                         inputScale = if(android.os.Build.VERSION.SDK_INT == android.os.Build.VERSION_CODES.TIRAMISU) HazeInputScale.None else HazeInputScale.Auto
                     }
-                    .onSizeChanged { groupWidth = it.width }
                     .focusProperties {
                         onExit = {
                             val direction = requestedFocusDirection
@@ -309,7 +309,8 @@ fun ClassicChannelScreen(
                         }
                     }
                 },
-                channelInCurrentSourceProvider = { channelInCurrentSource },
+                focusInCurrentPanelProvider = { initFocus == 1 },
+                onInitFocusAssigned = { initFocus = 0 },
                 onUserAction = { screenAutoCloseState.active() },
             )
 
@@ -358,6 +359,8 @@ fun ClassicChannelScreen(
                     previewIptvSource == currentIptvSourceProvider() && 
                     focusedChannelGroup == ClassicPanelScreenFavoriteChannelGroup 
                 },
+                focusInCurrentPanelProvider = { initFocus == 2 },
+                onInitFocusAssigned = { initFocus = 0 },
             )
 
             Visibility(

@@ -32,8 +32,8 @@ class MainActivity : AppCompatActivity() {
     private var sharJeckOpenService: Intent? = null
     private val voiceKeywordState = mutableStateOf<String?>(null)
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         intent?.data?.let {
