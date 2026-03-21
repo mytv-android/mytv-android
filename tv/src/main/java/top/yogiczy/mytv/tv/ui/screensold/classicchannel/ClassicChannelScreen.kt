@@ -169,19 +169,17 @@ fun ClassicChannelScreen(
                 emptyChannelGroup
         )
     }
-    var focusedChannel by remember { mutableStateOf(currentChannelProvider()) }
+    var focusedChannel by remember { mutableStateOf(
+        if (initCurrentGroupIdx >= 0)
+            currentChannelProvider()
+        else
+            focusedChannelGroup.channelList.firstOrNull() ?: Channel()
+    ) }
     var epgListVisible by remember { mutableStateOf(false) }
     var sourceListVisible by remember { mutableStateOf(false) }
     var groupWidth by remember { mutableIntStateOf(0) }
     var channelListWidth by remember { mutableIntStateOf(0) }
     var epgListIsFocused by remember { mutableStateOf(false) }
-    var initFocus by rememberSaveable { 
-        when {
-            focusedChannelGroup.channelList.contains(focusedChannel) -> mutableStateOf(2) // for channel
-            initCurrentGroupIdx >= 0 -> mutableStateOf(1) // for group
-            else -> mutableStateOf(0) // no need to focus
-        }
-    }
     val showSourceListFeature = settings.uiClassicShowSourceList
 
     val offsetXPx = remember { Animatable(0, Int.VectorConverter) }
@@ -309,8 +307,6 @@ fun ClassicChannelScreen(
                         }
                     }
                 },
-                focusInCurrentPanelProvider = { initFocus == 1 },
-                onInitFocusAssigned = { initFocus = 0 },
                 onUserAction = { screenAutoCloseState.active() },
             )
 
@@ -343,7 +339,7 @@ fun ClassicChannelScreen(
                     }
                 },
                 epgListProvider = epgListProvider,
-                initialChannelProvider = currentChannelProvider,
+                initialChannelProvider = {focusedChannel},
                 onChannelSelected = { channel ->
                     if (previewIptvSource != currentIptvSourceProvider()) {
                         onIptvSourceChanged(previewIptvSource)
@@ -359,8 +355,6 @@ fun ClassicChannelScreen(
                     previewIptvSource == currentIptvSourceProvider() && 
                     focusedChannelGroup == ClassicPanelScreenFavoriteChannelGroup 
                 },
-                focusInCurrentPanelProvider = { initFocus == 2 },
-                onInitFocusAssigned = { initFocus = 0 },
             )
 
             Visibility(

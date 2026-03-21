@@ -22,7 +22,7 @@ import kotlinx.coroutines.launch
 import top.yogiczy.mytv.tv.ui.utils.backHandler
 import top.yogiczy.mytv.tv.ui.utils.dpadSpeedLimit
 import top.yogiczy.mytv.tv.ui.utils.saveFocusRestorer
-import top.yogiczy.mytv.tv.ui.utils.saveRequestFocus
+import top.yogiczy.mytv.tv.ui.utils.tryRequestFocus
 
 @Composable
 fun LazyColumn(
@@ -67,7 +67,7 @@ fun LazyColumn(
                 .backHandler({ backHandler && !isFirstItemFocused }) {
                     coroutineScope.launch {
                         scrollToFirst()
-                        firstItemFocusRequester.saveRequestFocus()
+                        firstItemFocusRequester.tryRequestFocus()
                     }
                 },
             state = state,

@@ -64,7 +64,7 @@ import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.ifElse
 import top.yogiczy.mytv.tv.ui.utils.saveFocusRestorer
-import top.yogiczy.mytv.tv.ui.utils.saveRequestFocus
+import top.yogiczy.mytv.tv.ui.utils.tryRequestFocus
 import kotlin.math.max
 
 @Composable
@@ -78,8 +78,6 @@ fun ClassicChannelItemList(
     onChannelFocused: (Channel) -> Unit = { },
     epgListProvider: () -> EpgList = { EpgList() },
     showEpgProgrammeProgressProvider: () -> Boolean = { false },
-    focusInCurrentPanelProvider: () -> Boolean = { false },
-    onInitFocusAssigned: () -> Unit = {},
     inFavoriteModeProvider: () -> Boolean = { false },
     onUserAction: () -> Unit = {},
 ) {
@@ -90,11 +88,10 @@ fun ClassicChannelItemList(
     val epgSourceFollowIptv = settingsVM.epgSourceFollowIptv
     val itemFocusRequesterList =
         remember(channelList) { List(channelList.size) { FocusRequester() } }
-    val focusInCurrentPanel = focusInCurrentPanelProvider()
     
     var focusedChannel by remember(channelList) {
         mutableStateOf(
-            if (focusInCurrentPanel) channelList.firstOrNull() ?: Channel() else initialChannel
+            initialChannel
         )
     }
     val onChannelFocusedDebounce = rememberDebounceState(wait = 100L) {
@@ -103,8 +100,7 @@ fun ClassicChannelItemList(
 
     val listState = remember(channelGroup) {
         LazyListState(
-            if (focusInCurrentPanel) 0
-            else max(0, channelList.indexOf(initialChannel) - 2)
+            max(0, channelList.indexOf(initialChannel) - 2)
         )
     }
     LaunchedEffect(listState) {
@@ -117,8 +113,8 @@ fun ClassicChannelItemList(
     }
 
     val coroutineScope = rememberCoroutineScope()
-    val firstFocusRequester = remember { FocusRequester() }
-    val lastFocusRequester = remember { FocusRequester() }
+    val firstFocusRequester = remember(itemFocusRequesterList) { itemFocusRequesterList.firstOrNull() ?: FocusRequester.Default }
+    val lastFocusRequester = remember(itemFocusRequesterList) { itemFocusRequesterList.lastOrNull() ?: FocusRequester.Default }
     val baseFlingBehavior = ScrollableDefaults.flingBehavior()
     val flingBehavior = remember {
         object : FlingBehavior {
@@ -136,13 +132,13 @@ fun ClassicChannelItemList(
     fun scrollToFirst() {
         coroutineScope.launch {
             listState.scrollToItem(0)
-            firstFocusRequester.saveRequestFocus()
+            firstFocusRequester.tryRequestFocus()
         }
     }
     fun scrollToLast() {
         coroutineScope.launch {
             listState.scrollToItem(channelList.lastIndex)
-            lastFocusRequester.saveRequestFocus()
+            lastFocusRequester.tryRequestFocus()
         }
     }
 
@@ -162,8 +158,8 @@ fun ClassicChannelItemList(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) { _ ->
         itemsIndexed(channelList, key = { index, channel -> channel.hash * 31 + index }) { index, channel ->
-            val initialFocused by remember(focusInCurrentPanel) {
-                derivedStateOf { focusInCurrentPanel && channel.equals(initialChannel) }
+            val initialFocused by remember{
+                derivedStateOf { channel.equals(initialChannel) }
             }
             val recentEpgProgrammeProvider by rememberUpdatedState(
                 newValue = { epgListProvider().recentProgramme(channel, epgSourceFollowIptv) }
@@ -174,13 +170,11 @@ fun ClassicChannelItemList(
                     .ifElse(
                         index == 0,
                         Modifier
-                            .focusRequester(firstFocusRequester)
                             .handleKeyEvents(onUp = { scrollToLast() })
                     )
                     .ifElse(
                         index == channelList.lastIndex,
                         Modifier
-                            .focusRequester(lastFocusRequester)
                             .handleKeyEvents(onDown = { scrollToFirst() })
                     ),
                 channelProvider = { channel },
@@ -207,7 +201,6 @@ fun ClassicChannelItemList(
                 showEpgProgrammeProgressProvider = showEpgProgrammeProgressProvider,
                 focusRequesterProvider = { itemFocusRequesterList[index] },
                 initialFocusedProvider = { initialFocused },
-                onInitialFocused = onInitFocusAssigned,
                 isSelectedProvider = { channel == initialChannel },
             )
         }
@@ -225,7 +218,6 @@ private fun ClassicChannelItem(
     showEpgProgrammeProgressProvider: () -> Boolean = { false },
     focusRequesterProvider: () -> FocusRequester = { FocusRequester() },
     initialFocusedProvider: () -> Boolean = { false },
-    onInitialFocused: () -> Unit = {},
     isSelectedProvider: () -> Boolean = { false },
 ) {
     val channel = channelProvider()
@@ -251,8 +243,7 @@ private fun ClassicChannelItem(
 
     LaunchedEffect(Unit) {
         if (initialFocusedProvider()) {
-            onInitialFocused()
-            focusRequester.saveRequestFocus()
+            focusRequester.tryRequestFocus()
         }
     }
 

@@ -8,6 +8,14 @@ import java.util.Locale
 
 
 object ChannelUtil {
+    private fun stripExplicitUtcSuffix(value: String): Pair<String, Boolean> {
+        return when {
+            value.endsWith("|utc", ignoreCase = true) -> value.dropLast(4) to true
+            value.endsWith(":utc", ignoreCase = true) -> value.dropLast(4) to true
+            else -> value to false
+        }
+    }
+
     private val hybridWebViewUrl by lazy {
         mapOf(
             ChannelAlias.standardChannelName("cctv-1") to listOf(
@@ -380,12 +388,15 @@ object ChannelUtil {
             var useIso8601 = false
             var explicitUtc = false
 
-            if (formatString != null && formatString!!.endsWith("|UTC", ignoreCase = true)) {
-                explicitUtc = true
-                formatString = formatString!!.substring(0, formatString!!.length - 4)
-            } else if (key.endsWith("|UTC", ignoreCase = true)) {
-                explicitUtc = true
-                key = key.substring(0, key.length - 4)
+            if (formatString != null) {
+                val (normalizedFormatString, hasExplicitUtcSuffix) = stripExplicitUtcSuffix(formatString!!)
+                formatString = normalizedFormatString
+                explicitUtc = hasExplicitUtcSuffix
+            }
+            if (!explicitUtc) {
+                val (normalizedKey, hasExplicitUtcSuffix) = stripExplicitUtcSuffix(key)
+                key = normalizedKey
+                explicitUtc = hasExplicitUtcSuffix
             }
 
             when (key) {
