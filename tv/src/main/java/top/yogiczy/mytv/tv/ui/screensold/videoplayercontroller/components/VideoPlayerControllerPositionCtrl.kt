@@ -92,10 +92,20 @@ private fun VideoPlayerControllerPositionProgress(
     val (startMs, endMs) = frozenDuration ?: duration
     val displayEnd = max(displayPos, endMs)
 
+    // 防抖提交：用户停止拖拽后才执行seekTo，5秒超时保底清除
     LaunchedEffect(pendingSeek) {
-        delay(100)
         val pos = pendingSeek ?: return@LaunchedEffect
+        delay(500)
         onProcessUpdate(pos)
+        delay(5000)
+        if (pendingSeek == pos) pendingSeek = null
+    }
+
+    // 播放器位置接近目标后才清除pendingSeek，避免RELOAD_URL模式下滑块弹回
+    val target = pendingSeek
+    if (target != null && seekToPosition == null &&
+        kotlin.math.abs(currentPosition - target) < 3000L
+    ) {
         pendingSeek = null
     }
 
