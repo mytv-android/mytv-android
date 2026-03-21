@@ -64,7 +64,7 @@ fun Modifier.ifElse(
 fun Modifier.focusOnLaunched(key: Any = Unit): Modifier = composed {
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(key) {
-        focusRequester.saveRequestFocus()
+        focusRequester.tryRequestFocus()
     }
     focusRequester(focusRequester)
 }
@@ -74,7 +74,7 @@ fun Modifier.focusOnLaunchedSaveable(key: Any = Unit): Modifier = composed {
     var hasFocused by rememberSaveable(key) { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         if (!hasFocused) {
-            focusRequester.saveRequestFocus()
+            focusRequester.tryRequestFocus()
             hasFocused = true
         }
     }
@@ -430,18 +430,18 @@ fun Modifier.handleKeyEvents(
     onSettings: (() -> Unit)? = null,
     onNumber: ((Int) -> Unit)? = null,
 ) = handleKeyEvents(
-    onLeft = onLeft?.let { { if (isFocused()) it() else focusRequester.saveRequestFocus() } },
-    onLongLeft = onLongLeft?.let { { if (isFocused()) it() else focusRequester.saveRequestFocus() } },
-    onRight = onRight?.let { { if (isFocused()) it() else focusRequester.saveRequestFocus() } },
-    onLongRight = onLongRight?.let { { if (isFocused()) it() else focusRequester.saveRequestFocus() } },
-    onUp = onUp?.let { { if (isFocused()) it() else focusRequester.saveRequestFocus() } },
-    onLongUp = onLongUp?.let { { if (isFocused()) it() else focusRequester.saveRequestFocus() } },
-    onDown = onDown?.let { { if (isFocused()) it() else focusRequester.saveRequestFocus() } },
-    onLongDown = onLongDown?.let { { if (isFocused()) it() else focusRequester.saveRequestFocus() } },
-    onSelect = onSelect?.let { { if (isFocused()) it() else focusRequester.saveRequestFocus() } },
-    onLongSelect = onLongSelect?.let { { if (isFocused()) it() else focusRequester.saveRequestFocus() } },
-    onSettings = onSettings?.let { { if (isFocused()) it() else focusRequester.saveRequestFocus() } },
-    onNumber = onNumber?.let { { num -> if (isFocused()) it(num) else focusRequester.saveRequestFocus() } },
+    onLeft = onLeft?.let { { if (isFocused()) it() else focusRequester.tryRequestFocus() } },
+    onLongLeft = onLongLeft?.let { { if (isFocused()) it() else focusRequester.tryRequestFocus() } },
+    onRight = onRight?.let { { if (isFocused()) it() else focusRequester.tryRequestFocus() } },
+    onLongRight = onLongRight?.let { { if (isFocused()) it() else focusRequester.tryRequestFocus() } },
+    onUp = onUp?.let { { if (isFocused()) it() else focusRequester.tryRequestFocus() } },
+    onLongUp = onLongUp?.let { { if (isFocused()) it() else focusRequester.tryRequestFocus() } },
+    onDown = onDown?.let { { if (isFocused()) it() else focusRequester.tryRequestFocus() } },
+    onLongDown = onLongDown?.let { { if (isFocused()) it() else focusRequester.tryRequestFocus() } },
+    onSelect = onSelect?.let { { if (isFocused()) it() else focusRequester.tryRequestFocus() } },
+    onLongSelect = onLongSelect?.let { { if (isFocused()) it() else focusRequester.tryRequestFocus() } },
+    onSettings = onSettings?.let { { if (isFocused()) it() else focusRequester.tryRequestFocus() } },
+    onNumber = onNumber?.let { { num -> if (isFocused()) it(num) else focusRequester.tryRequestFocus() } },
 )
 
 fun Modifier.backHandler(onBackPressed: () -> Unit) = this.onPreviewKeyEvent {
@@ -566,7 +566,7 @@ fun Modifier.clearFocusOnKeyboardDismiss(): Modifier = composed {
     }
 }
 
-fun FocusRequester.saveRequestFocus() = runCatching { requestFocus() }
+fun FocusRequester.tryRequestFocus() = runCatching { requestFocus() }
 
 private fun getConstantForFocusDirection(direction: Int, repeating: Boolean): Int {
     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) { //API 31

@@ -5,6 +5,8 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.gestures.ScrollScope
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -43,6 +45,7 @@ import androidx.compose.ui.Alignment
 import top.yogiczy.mytv.tv.R
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroup
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
@@ -53,8 +56,8 @@ import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunchedSaveable
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.ifElse
-import top.yogiczy.mytv.tv.ui.utils.requestFocusRestorer
-import top.yogiczy.mytv.tv.ui.utils.saveRequestFocus
+import top.yogiczy.mytv.tv.ui.utils.saveFocusRestorer
+import top.yogiczy.mytv.tv.ui.utils.tryRequestFocus
 import kotlin.math.max
 
 @Composable
@@ -64,14 +67,12 @@ fun ClassicChannelGroupItemList(
     channelGroupListProvider: () -> ChannelGroupList = { ChannelGroupList() },
     initialChannelGroupProvider: () -> ChannelGroup = { ChannelGroup() },
     onChannelGroupFocused: (ChannelGroup) -> Unit = {},
-    channelInCurrentSourceProvider: () -> Boolean = { false },
     onUserAction: () -> Unit = {},
 ) {
     val channelGroupList = channelGroupListProvider()
     val channelSource = channelSourceProvider()
     val initialChannelGroup = initialChannelGroupProvider()
     val itemFocusRequesterList = remember(channelGroupList) { List(channelGroupList.size) { FocusRequester() } }
-    var hasFocused by rememberSaveable { mutableStateOf(channelInCurrentSourceProvider()) }
     var focusedChannelGroup by remember(channelSource) {
         mutableStateOf(
             initialChannelGroup
@@ -89,8 +90,8 @@ fun ClassicChannelGroupItemList(
     }
 
     val coroutineScope = rememberCoroutineScope()
-    val firstFocusRequester = remember { FocusRequester() }
-    val lastFocusRequester = remember { FocusRequester() }
+    val firstFocusRequester = remember(itemFocusRequesterList) { itemFocusRequesterList.firstOrNull() ?: FocusRequester.Default }
+    val lastFocusRequester = remember(itemFocusRequesterList) { itemFocusRequesterList.lastOrNull() ?: FocusRequester.Default }
     val baseFlingBehavior = ScrollableDefaults.flingBehavior()
     val flingBehavior = remember {
         object : FlingBehavior {
@@ -108,13 +109,13 @@ fun ClassicChannelGroupItemList(
     fun scrollToFirst() {
         coroutineScope.launch {
             listState.scrollToItem(0)
-            firstFocusRequester.saveRequestFocus()
+            firstFocusRequester.tryRequestFocus()
         }
     }
     fun scrollToLast() {
         coroutineScope.launch {
             listState.scrollToItem(channelGroupList.lastIndex)
-            lastFocusRequester.saveRequestFocus()
+            lastFocusRequester.tryRequestFocus()
         }
     }
 
@@ -124,7 +125,7 @@ fun ClassicChannelGroupItemList(
             .fillMaxHeight()
             .ifElse(
                 settingsVM.uiFocusOptimize,
-                Modifier.requestFocusRestorer {
+                Modifier.saveFocusRestorer {
                     val index = channelGroupList.indexOf(focusedChannelGroup).takeIf { it >= 0 } ?: 0
                     itemFocusRequesterList.getOrElse(index) { FocusRequester.Default }
                 }
@@ -136,28 +137,21 @@ fun ClassicChannelGroupItemList(
     ) { _ ->
         itemsIndexed(channelGroupList, key = { index, channelGroup -> channelGroup.hashCode() * 31 + index }) { index, channelGroup ->
             val isSelected by remember { derivedStateOf { channelGroup == focusedChannelGroup } }
-            val initialFocused by remember {
-                derivedStateOf { !hasFocused && channelGroup == initialChannelGroup }
-            }
             ClassicChannelGroupItem(
                 modifier = Modifier
                     .ifElse(
                         index == 0,
                         Modifier
-                            .focusRequester(firstFocusRequester)
                             .handleKeyEvents(onUp = { scrollToLast() })
                     )
                     .ifElse(
                         index == channelGroupList.lastIndex,
                         Modifier
-                            .focusRequester(lastFocusRequester)
                             .handleKeyEvents(onDown = { scrollToFirst() })
                     ),
                 channelGroupProvider = { channelGroup },
                 isSelectedProvider = { isSelected },
                 focusRequesterProvider = { itemFocusRequesterList[index] },
-                initialFocusedProvider = { initialFocused },
-                onInitialFocused = { hasFocused = true },
                 onFocused = {
                     focusedChannelGroup = channelGroup
                     onChannelGroupFocused(channelGroup)
@@ -174,27 +168,19 @@ private fun ClassicChannelGroupItem(
     channelGroupProvider: () -> ChannelGroup = { ChannelGroup() },
     isSelectedProvider: () -> Boolean = { false },
     focusRequesterProvider: () -> FocusRequester = { FocusRequester() },
-    initialFocusedProvider: () -> Boolean = { false },
-    onInitialFocused: () -> Unit = {},
     onFocused: () -> Unit = {},
 ) {
     val channelGroup = channelGroupProvider()
 
     val focusRequester = focusRequesterProvider()
-    var isFocused by remember { mutableStateOf(false) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused = interactionSource.collectIsFocusedAsState().value
 
-    LaunchedEffect(Unit) {
-        if (initialFocusedProvider()) {
-            onInitialFocused()
-            focusRequester.saveRequestFocus()
-        }
-    }
     DenseListItem(
         modifier = Modifier
             .focusRequester(focusRequester)
             .onFocusChanged {
-                isFocused = it.isFocused || it.hasFocus
-                if (isFocused) onFocused()
+                if (it.isFocused) onFocused()
             }
             .handleKeyEvents(
                 onSelect = onFocused,
@@ -227,6 +213,7 @@ private fun ClassicChannelGroupItem(
                 )
             }
         },
+        interactionSource = interactionSource,
     )
 }
 

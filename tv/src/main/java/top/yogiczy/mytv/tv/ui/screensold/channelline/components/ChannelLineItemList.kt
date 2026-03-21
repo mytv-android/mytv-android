@@ -23,7 +23,7 @@ import top.yogiczy.mytv.tv.ui.material.LazyColumn
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.ifElse
-import top.yogiczy.mytv.tv.ui.utils.saveRequestFocus
+import top.yogiczy.mytv.tv.ui.utils.tryRequestFocus
 import kotlin.math.max
 
 @Composable
@@ -44,14 +44,14 @@ fun ChannelLineItemList(
     fun scrollToFirst() {
         coroutineScope.launch {
             listState.scrollToItem(0)
-            firstFocusRequester.saveRequestFocus()
+            firstFocusRequester.tryRequestFocus()
         }
     }
 
     fun scrollToLast() {
         coroutineScope.launch {
             listState.scrollToItem(lineList.lastIndex)
-            lastFocusRequester.saveRequestFocus()
+            lastFocusRequester.tryRequestFocus()
         }
     }
 

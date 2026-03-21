@@ -37,7 +37,7 @@ import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 import top.yogiczy.mytv.tv.ui.utils.backHandler
 import top.yogiczy.mytv.tv.ui.utils.ifElse
 import top.yogiczy.mytv.tv.ui.utils.saveFocusRestorer
-import top.yogiczy.mytv.tv.ui.utils.saveRequestFocus
+import top.yogiczy.mytv.tv.ui.utils.tryRequestFocus
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -80,7 +80,7 @@ fun ChannelsChannelGrid(
                 if (!isFirstItemFocused) {
                     coroutineScope.launch {
                         gridState.scrollToItem(0)
-                        firstItemFocusRequester.saveRequestFocus()
+                        firstItemFocusRequester.tryRequestFocus()
                     }
                 } else {
                     focusManager.moveFocus(FocusDirection.Up)

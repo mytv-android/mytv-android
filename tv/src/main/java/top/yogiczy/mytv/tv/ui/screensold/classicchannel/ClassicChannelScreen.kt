@@ -1,7 +1,8 @@
 package top.yogiczy.mytv.tv.ui.screensold.classicchannel
 
-import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -16,11 +17,13 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -166,26 +169,26 @@ fun ClassicChannelScreen(
                 emptyChannelGroup
         )
     }
-    var focusedChannel by remember { mutableStateOf(currentChannelProvider()) }
+    var focusedChannel by remember { mutableStateOf(
+        if (initCurrentGroupIdx >= 0)
+            currentChannelProvider()
+        else
+            focusedChannelGroup.channelList.firstOrNull() ?: Channel()
+    ) }
     var epgListVisible by remember { mutableStateOf(false) }
     var sourceListVisible by remember { mutableStateOf(false) }
-    var sourceWidth by remember { mutableIntStateOf(0) }
     var groupWidth by remember { mutableIntStateOf(0) }
     var channelListWidth by remember { mutableIntStateOf(0) }
     var epgListIsFocused by remember { mutableStateOf(false) }
-    var sourceListIsFocused by remember { mutableStateOf(false) }
-    var channelInCurrentSource by remember { 
-        mutableStateOf( initCurrentGroupIdx >= 0) 
-    }
     val showSourceListFeature = settings.uiClassicShowSourceList
 
-    val offsetXPx by animateIntAsState(
-        targetValue = if (epgListVisible) {
+    val offsetXPx = remember { Animatable(0, Int.VectorConverter) }
+    LaunchedEffect(epgListVisible, epgListIsFocused, groupWidth, channelListWidth) {
+        val target = if (epgListVisible) {
             if (epgListIsFocused) -groupWidth - channelListWidth else -groupWidth
-        } else 0,
-        animationSpec = tween(),
-        label = "",
-    )
+        } else 0
+        offsetXPx.animateTo(target, tween())
+    }
 
     suspend fun loadPreviewIptvSourceData(iptvSource: IptvSource) {
         try {
@@ -205,7 +208,7 @@ fun ClassicChannelScreen(
     fun getLastSelectedGroupName(): String? = Configs.classicPanelLastSelectedGroupName
 
     ClassicChannelScreenWrapper(
-        modifier = modifier.offset { IntOffset(x = offsetXPx, y = 0) },
+        modifier = modifier.offset { IntOffset(x = offsetXPx.value, y = 0) },
         onClose = onClose,
     ) {
         Row {
@@ -218,8 +221,6 @@ fun ClassicChannelScreen(
                         .hazeEffect(state = hazeState, style = hazeStyle){
                             inputScale = if(android.os.Build.VERSION.SDK_INT == android.os.Build.VERSION_CODES.TIRAMISU) HazeInputScale.None else HazeInputScale.Auto
                         }
-                        .onSizeChanged { sourceWidth = it.width }
-                        .onFocusChanged { sourceListIsFocused = it.hasFocus || it.hasFocus }
                         .focusProperties {
                             onExit = { 
                                 val direction = requestedFocusDirection
@@ -257,7 +258,6 @@ fun ClassicChannelScreen(
                     .hazeEffect(state = hazeState, style = hazeStyle){
                         inputScale = if(android.os.Build.VERSION.SDK_INT == android.os.Build.VERSION_CODES.TIRAMISU) HazeInputScale.None else HazeInputScale.Auto
                     }
-                    .onSizeChanged { groupWidth = it.width }
                     .focusProperties {
                         onExit = {
                             val direction = requestedFocusDirection
@@ -307,7 +307,6 @@ fun ClassicChannelScreen(
                         }
                     }
                 },
-                channelInCurrentSourceProvider = { channelInCurrentSource },
                 onUserAction = { screenAutoCloseState.active() },
             )
 
@@ -340,7 +339,7 @@ fun ClassicChannelScreen(
                     }
                 },
                 epgListProvider = epgListProvider,
-                initialChannelProvider = currentChannelProvider,
+                initialChannelProvider = {focusedChannel},
                 onChannelSelected = { channel ->
                     if (previewIptvSource != currentIptvSourceProvider()) {
                         onIptvSourceChanged(previewIptvSource)

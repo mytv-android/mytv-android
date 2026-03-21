@@ -85,7 +85,7 @@ fun QuickOpBtnList(
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
         contentPadding = PaddingValues(start = childPadding.start, end = childPadding.end),
     ) {runtime ->
-        item {
+        item(key = 1) {
             QuickOpBtn(
                 modifier = Modifier
                     .focusOnLaunchedSaveable()
@@ -98,7 +98,7 @@ fun QuickOpBtnList(
             )
         }
 
-        item {
+        item(key = 2) {
             QuickOpBtn(
                 pos = 1,
                 title = stringResource(R.string.ui_channel_view_epg),
@@ -107,7 +107,7 @@ fun QuickOpBtnList(
             )
         }
 
-        item {
+        item(key = 3) {
             val lineName by remember {
                 derivedStateOf {
                     channelProvider().lineList.getOrNull(channelLineIdxProvider())?.name
@@ -123,7 +123,7 @@ fun QuickOpBtnList(
             )
         }
 
-        item {
+        item(key = 4) {
             QuickOpBtn(
                 pos = 1,
                 title = stringResource(R.string.ui_channel_view_playback_control),
@@ -132,7 +132,7 @@ fun QuickOpBtnList(
             )
         }
 
-        item {
+        item(key = 5) {
             QuickOpBtn(
                 pos = 1,
                 title = settingsViewModel.videoPlayerDisplayMode.label,
@@ -142,7 +142,7 @@ fun QuickOpBtnList(
         }
         
         if(videoPlayerIndicatorProvider()){
-            item {
+            item(key = 6) {
                 QuickOpBtn(
                     pos = 1,
                     title = "${stringResource(R.string.ui_channel_view_player1)}${settingsViewModel.videoPlayerCore.label}",
@@ -151,7 +151,7 @@ fun QuickOpBtnList(
                 )
             }
 
-            item {
+            item(key = 7) {
                 QuickOpBtn(
                     pos = 1,
                     title = ForceDecodeLabel(settingsViewModel.videoPlayerForceSoftDecode),
@@ -167,7 +167,7 @@ fun QuickOpBtnList(
             }
 
             if (playerMetadata.videoTracks.isNotEmpty()) {
-                item {
+                item(key = 8) {
                     QuickOpBtn(
                         pos = 1,
                         title = playerMetadataProvider().video?.shortLabel ?: stringResource(R.string.ui_channel_view_video_track),
@@ -178,7 +178,7 @@ fun QuickOpBtnList(
             }
 
             if (playerMetadata.audioTracks.isNotEmpty()) {
-                item {
+                item(key = 9) {
                     QuickOpBtn(
                         pos = 1,
                         title = playerMetadataProvider().audio?.shortLabel ?: stringResource(R.string.ui_channel_view_audio_track),
@@ -189,7 +189,7 @@ fun QuickOpBtnList(
             }
 
             if (playerMetadata.subtitleTracks.isNotEmpty()) {
-                item {
+                item(key = 10) {
                     QuickOpBtn(
                         pos = 1,
                         title = playerMetadataProvider().subtitle?.shortLabel ?: stringResource(R.string.ui_channel_view_subtitle),
@@ -200,7 +200,7 @@ fun QuickOpBtnList(
             }
         }
 
-        item {
+        item(key = 11) {
             QuickOpBtn(
                 pos = 1,
                 title = stringResource(R.string.ui_channel_view_clear_cache),
@@ -209,7 +209,7 @@ fun QuickOpBtnList(
             )
         }
 
-        item{
+        item(key = 12) {
             QuickOpBtn(
                 pos = 1,
                 title = stringResource(R.string.ui_channel_view_home),
@@ -218,7 +218,7 @@ fun QuickOpBtnList(
             )
         }
 
-        item {
+        item(key = 13) {
             QuickOpBtn(
                 modifier = Modifier
                     .focusRequester(runtime.lastItemFocusRequester)

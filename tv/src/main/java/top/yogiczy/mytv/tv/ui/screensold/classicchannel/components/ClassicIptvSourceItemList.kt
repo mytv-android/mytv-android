@@ -43,7 +43,7 @@ import top.yogiczy.mytv.tv.ui.utils.focusOnLaunchedSaveable
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.ifElse
 import top.yogiczy.mytv.tv.ui.utils.saveFocusRestorer
-import top.yogiczy.mytv.tv.ui.utils.saveRequestFocus
+import top.yogiczy.mytv.tv.ui.utils.tryRequestFocus
 import kotlin.math.max
 
 @Composable
@@ -70,8 +70,8 @@ fun ClassicIptvSourceItemList(
     }
 
     val coroutineScope = rememberCoroutineScope()
-    val firstFocusRequester = remember { FocusRequester() }
-    val lastFocusRequester = remember { FocusRequester() }
+    val firstFocusRequester = remember(itemFocusRequesterList) { itemFocusRequesterList.firstOrNull() ?: FocusRequester.Default }
+    val lastFocusRequester = remember(itemFocusRequesterList) { itemFocusRequesterList.lastOrNull() ?: FocusRequester.Default }
     val baseFlingBehavior = ScrollableDefaults.flingBehavior()
     val flingBehavior = remember {
         object : FlingBehavior {
@@ -89,13 +89,13 @@ fun ClassicIptvSourceItemList(
     fun scrollToFirst() {
         coroutineScope.launch {
             listState.scrollToItem(0)
-            firstFocusRequester.saveRequestFocus()
+            firstFocusRequester.tryRequestFocus()
         }
     }
     fun scrollToLast() {
         coroutineScope.launch {
             listState.scrollToItem(iptvSourceList.lastIndex)
-            lastFocusRequester.saveRequestFocus()
+            lastFocusRequester.tryRequestFocus()
         }
     }
 
@@ -123,13 +123,11 @@ fun ClassicIptvSourceItemList(
                     .ifElse(
                         index == 0,
                         Modifier
-                            .focusRequester(firstFocusRequester)
                             .handleKeyEvents(onUp = { scrollToLast() })
                     )
                     .ifElse(
                         index == iptvSourceList.lastIndex,
                         Modifier
-                            .focusRequester(lastFocusRequester)
                             .handleKeyEvents(onDown = { scrollToFirst() })
                     ),
                 iptvSourceProvider = { iptvSource },

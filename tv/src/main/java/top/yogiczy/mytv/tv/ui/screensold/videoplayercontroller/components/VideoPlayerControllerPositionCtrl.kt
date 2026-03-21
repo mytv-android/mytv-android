@@ -78,27 +78,26 @@ private fun VideoPlayerControllerPositionProgress(
     val duration = durationProvider()
     val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
     val focusManager = LocalFocusManager.current
-    val isSeeking = seekToPosition != null
 
-    val actualPosition = seekToPosition ?: currentPosition
+    // 拖拽防抖：拖动时立即更新UI，停止后延迟执行seekTo
+    var pendingSeek by remember { mutableStateOf<Long?>(null) }
+    val displayPos = pendingSeek ?: seekToPosition ?: currentPosition
+    val isInteracting = pendingSeek != null || seekToPosition != null
 
-    // 使用锚点来固定时间范围显示，避免拖动时时间跳跃
-    var timeRangeAnchor by remember { mutableStateOf<Pair<Long, Long>?>(null) }
-    
-    // 当开始seek时，固定时间范围
-    if (isSeeking && timeRangeAnchor == null) {
-        timeRangeAnchor = duration.first to duration.second
+    // 交互期间冻结时间范围，防止直播时滑块跳跃
+    var frozenDuration by remember { mutableStateOf<Pair<Long, Long>?>(null) }
+    if (isInteracting && frozenDuration == null) frozenDuration = duration
+    if (!isInteracting) frozenDuration = null
+
+    val (startMs, endMs) = frozenDuration ?: duration
+    val displayEnd = max(displayPos, endMs)
+
+    LaunchedEffect(pendingSeek) {
+        delay(100)
+        val pos = pendingSeek ?: return@LaunchedEffect
+        onProcessUpdate(pos)
+        pendingSeek = null
     }
-    
-    // 当停止seek时，清除锚点
-    if (!isSeeking && timeRangeAnchor != null) {
-        timeRangeAnchor = null
-    }
-    
-    val startTimeMs = timeRangeAnchor?.first ?: duration.first
-    val endTimeMs = timeRangeAnchor?.second ?: duration.second
-    
-    val displayEndTimeMs = max(actualPosition, endTimeMs)
 
     Row(
         modifier = modifier
@@ -107,7 +106,7 @@ private fun VideoPlayerControllerPositionProgress(
                     when (it.key) {
                         Key.DirectionUp -> {
                             focusManager.moveFocus(FocusDirection.Up)
-                            true 
+                            true
                         }
                         Key.DirectionDown -> {
                             focusManager.moveFocus(FocusDirection.Down)
@@ -115,29 +114,24 @@ private fun VideoPlayerControllerPositionProgress(
                         }
                         else -> false
                     }
-                } else {
-                    false
-                }
+                } else false
             },
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
-    ) {        
-        val sliderLast = max(1L, displayEndTimeMs - startTimeMs)
-        val sliderCurrent = max(1L, actualPosition - startTimeMs)
-        
+    ) {
         Slider(
             first = 0f,
-            current = sliderCurrent * 1f,
-            last = sliderLast * 1f,
+            current = max(1f, (displayPos - startMs).toFloat()),
+            last = max(1f, (displayEnd - startMs).toFloat()),
             modifier = Modifier
                 .focusOnLaunchedSaveable()
                 .weight(1f)
-                .scale(1f,0.5f),
-            onProcessUpdate = { rel -> onProcessUpdate(startTimeMs + rel.toLong()) },
+                .scale(1f, 0.5f),
+            onProcessUpdate = { pendingSeek = startMs + it.toLong() },
         )
 
         Text(
-            text = "${timeFormat.format(actualPosition)} / ${timeFormat.format(displayEndTimeMs)}",
+            text = "${timeFormat.format(displayPos)} / ${timeFormat.format(displayEnd)}",
         )
     }
 }
