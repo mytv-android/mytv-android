@@ -46,7 +46,7 @@
         android:hardwareAccelerated="true" 
         android:largeHeap="true"
         android:directBootAware="false"
-        android:enableOnBackInvokedCallback="true"
+        android:enableOnBackInvokedCallback="false"
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"
         tools:targetApi="s">
