@@ -85,17 +85,14 @@ class JSEngine(
         block: (QuickJSContext) -> String,
     ): String {
         val context = createContext()
-        var globalObject: JSObject? = null
-        var mytvBridge: JSObject? = null
-        var ku9Bridge: JSObject? = null
 
         try {
             if (registerBridge) {
-                globalObject = context.getGlobalObject()
-                mytvBridge = bridgeRegistrar.create(context, log)
-                ku9Bridge = bridgeRegistrar.create(context, log)
-                globalObject?.setProperty(MYTV_BRIDGE_NAME, mytvBridge)
-                globalObject?.setProperty(KU9_BRIDGE_NAME, ku9Bridge)
+                val globalObject = context.getGlobalObject()
+                val mytvBridge = bridgeRegistrar.create(context, log)
+                val ku9Bridge = bridgeRegistrar.create(context, log)
+                globalObject.setProperty(MYTV_BRIDGE_NAME, mytvBridge)
+                globalObject.setProperty(KU9_BRIDGE_NAME, ku9Bridge)
             }
             return block(context)
         } catch (exception: Exception) {
@@ -105,9 +102,8 @@ class JSEngine(
             log.e("执行JS代码失败: ${exception.message}", exception)
             throw exception
         } finally {
-            ku9Bridge.releaseSafely()
-            mytvBridge.releaseSafely()
-            globalObject.releaseSafely()
+            // 不手动释放 JSObject，让 context.destroy() 自动释放所有关联对象
+            // 手动释放可能导致引用计数问题
             destroyContext(context)
         }
     }
@@ -124,15 +120,6 @@ class JSEngine(
             context.destroy()
         }.onFailure {
             log.w("QuickJSContext.destroy() 异常: ${it.message}", it as? Exception ?: Exception(it))
-        }
-    }
-
-    private fun JSObject?.releaseSafely() {
-        if (this == null) return
-        runCatching {
-            release()
-        }.onFailure {
-            log.w("释放JS对象异常: ${it.message}", it as? Exception ?: Exception(it))
         }
     }
 
@@ -158,10 +145,12 @@ private class JsScriptAssembler {
             JsScriptMode.KU9 -> "item"
             JsScriptMode.MYTV -> "rawData"
         }
+        // 用户代码放在最上面，这样错误行号直接对应用户代码
         return """
+            $jsCode
+
             $cryptoScript
             $compatibilityScript
-            $jsCode
 
             (function () {
                 if (typeof main !== 'function') {

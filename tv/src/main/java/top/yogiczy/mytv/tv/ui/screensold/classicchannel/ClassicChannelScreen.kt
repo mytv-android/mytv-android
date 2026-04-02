@@ -258,6 +258,7 @@ fun ClassicChannelScreen(
                     .hazeEffect(state = hazeState, style = hazeStyle){
                         inputScale = if(android.os.Build.VERSION.SDK_INT == android.os.Build.VERSION_CODES.TIRAMISU) HazeInputScale.None else HazeInputScale.Auto
                     }
+                    .onSizeChanged { groupWidth = it.width }
                     .focusProperties {
                         onExit = {
                             val direction = requestedFocusDirection
