@@ -28,6 +28,7 @@ import top.yogiczy.mytv.tv.ui.utils.backHandler
 import top.yogiczy.mytv.tv.ui.screen.components.AppScaffoldHeaderBtn
 
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelList
+import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelListUnique
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSourceList
 import top.yogiczy.mytv.core.data.repositories.iptv.IptvRepository
@@ -69,7 +70,7 @@ fun IptvSourceScreen(
                                 val groupList = top.yogiczy.mytv.core.data.utils.Globals.json.decodeFromString<top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList>(json)
                                 iptvSourceDetails[iptvSource.hashCode()] = IptvSourceDetail.Ready(
                                     channelGroupCount = groupList.size,
-                                    channelCount = groupList.sumOf { it.channelList.size },
+                                    channelCount = groupList.channelListUnique.size,
                                     lineCount = groupList.sumOf { it.channelList.sumOf { c -> c.lineList.size } },
                                     cacheSize = cacheSize,
                                     lastUpdate = lastModified,
@@ -98,7 +99,7 @@ fun IptvSourceScreen(
                 val (cacheSize, lastModified) = settingsViewModel.getIptvFileCacheInfo(iptvSource)
                 iptvSourceDetails[iptvSource.hashCode()] = IptvSourceDetail.Ready(
                     channelGroupCount = channelGroupList.size,
-                    channelCount = channelGroupList.channelList.size,
+                    channelCount = channelGroupList.channelListUnique.size,
                     lineCount = channelGroupList.channelList.sumOf { it.lineList.size },
                     cacheSize = cacheSize,
                     lastUpdate = lastModified,

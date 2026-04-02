@@ -185,19 +185,19 @@ class MyTVApplication : Application(), SingletonImageLoader.Factory, InvocationH
                             1.0
                         }
                         "MainActivity" -> {
-                            0.5
+                            0.2
                         }
                         else -> {
-                            0.5
+                            0.2
                         }
                     }
                 } else {
-                    0.5
+                    0.2
                 }
             }
             options.sessionReplay.onErrorSampleRate = 1.0
             options.sessionReplay.sessionSampleRate = 0.1
-            options.profileSessionSampleRate = 0.5
+            options.profileSessionSampleRate = 0.1
             options.profileLifecycle = ProfileLifecycle.TRACE
             // Enable profiling on app start. The app start profile will be stopped automatically when the app start root span finishes
             options.isStartProfilerOnAppStart = true

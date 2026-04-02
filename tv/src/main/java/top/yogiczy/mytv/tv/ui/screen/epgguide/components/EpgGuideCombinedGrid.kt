@@ -44,14 +44,22 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
 import coil3.compose.AsyncImage
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
+import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelGroup
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList.Companion.match
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme
+import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme.Companion.isLive
+import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme.Companion.progress
+import top.yogiczy.mytv.core.designsystem.Icon.Filled
 import top.yogiczy.mytv.tv.R
+import top.yogiczy.mytv.tv.ui.material.ProgressBar
+import top.yogiczy.mytv.tv.ui.material.ProgressBarColors
 import top.yogiczy.mytv.tv.ui.material.Surface
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
@@ -71,6 +79,7 @@ fun EpgGuideCombinedGrid(
     channelGroupListProvider: () -> ChannelGroupList = { ChannelGroupList() },
     epgListProvider: () -> EpgList = { EpgList() },
     selectedDateProvider: () -> Long = { System.currentTimeMillis() },
+    favoriteChannelNamesProvider: () -> Set<String> = { emptySet() },
     onChannelSelected: (Channel) -> Unit = {},
     onProgramFocused: (Channel, EpgProgramme?) -> Unit = { _, _ -> },
     onProgramSelected: (Channel, EpgProgramme) -> Unit = { _, _ -> },
@@ -81,9 +90,11 @@ fun EpgGuideCombinedGrid(
     val scrollState = rememberScrollState()
     var focusedChannelIndex by remember { mutableIntStateOf(0) }
     
-    val channelList = channelGroupListProvider().channelList
+    val channelGroupList = channelGroupListProvider()
+    val channelList = channelGroupList.channelList
     val epgList = epgListProvider()
     val selectedDate = selectedDateProvider()
+    val favoriteChannelNames = favoriteChannelNamesProvider()
 
     // Pre-compute EPG match map to avoid per-item matching during recomposition
     val epgMatchMap = remember(epgList, channelList) {
@@ -91,8 +102,8 @@ fun EpgGuideCombinedGrid(
     }
 
     val hourWidth = 260.dp
-    val startPadding = 200.dp
-    val rowHeight = 48.dp
+    val startPadding = 220.dp
+    val rowHeight = 56.dp
     
     // Calculate day start and end
     val (dayStart, dayEnd) = remember(selectedDate) {
@@ -172,6 +183,12 @@ fun EpgGuideCombinedGrid(
                         key = { index, channel -> channel.hash * 31 + index },
                     ) { index, channel ->
                         val channelEpg = epgMatchMap[channel]
+                        val groupName = remember(channelGroupList, channel) {
+                            channelGroupList.channelGroup(channel).name
+                        }
+                        val isFavorite = remember(favoriteChannelNames, channel) {
+                            favoriteChannelNames.contains(channel.name)
+                        }
                         
                         CombinedChannelRow(
                             modifier = Modifier
@@ -187,6 +204,8 @@ fun EpgGuideCombinedGrid(
                                 },
                             channel = channel,
                             programs = channelEpg?.programmeList ?: emptyList(),
+                            groupName = groupName,
+                            isFavorite = isFavorite,
                             dayStart = dayStart,
                             dayEnd = dayEnd,
                             hourWidth = hourWidth,
@@ -207,6 +226,7 @@ fun EpgGuideCombinedGrid(
             if (now in dayStart..dayEnd) {
                 val progress = (now - dayStart).toFloat() / (dayEnd - dayStart)
                 
+                val indicatorColor = MaterialTheme.colorScheme.error
                 Canvas(modifier = Modifier.fillMaxHeight().fillMaxWidth()) {
                     val totalWidth = 24 * hourWidth.toPx()
                     val startOffset = (startPadding + 24.dp).toPx()
@@ -214,7 +234,7 @@ fun EpgGuideCombinedGrid(
                     
                     if (x >= startOffset && x <= size.width) {
                         drawLine(
-                            color = Color.Red,
+                            color = indicatorColor,
                             start = Offset(x, 0f),
                             end = Offset(x, size.height),
                             strokeWidth = 2.dp.toPx()
@@ -234,11 +254,12 @@ private fun TimeHeader(
     startPadding: Dp,
 ) {
     val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
+    val now = System.currentTimeMillis()
     
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(bottom = 12.dp),
+            .padding(bottom = 4.dp),
     ) {
         Box(modifier = Modifier.width(startPadding))
         
@@ -247,15 +268,30 @@ private fun TimeHeader(
         ) {
             (0..23).forEach { hour ->
                 val time = dayStart + hour * 3600000L
+                val isCurrentHour = now >= time && now < time + 3600000L
                 Box(
                     modifier = Modifier.width(hourWidth),
                     contentAlignment = Alignment.CenterStart
                 ) {
-                    Text(
-                        text = timeFormat.format(time),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Column {
+                        Text(
+                            text = timeFormat.format(time),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (isCurrentHour) FontWeight.Bold else FontWeight.Normal,
+                            color = if (isCurrentHour) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        // Tick mark
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(6.dp)
+                                .background(
+                                    if (isCurrentHour) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                                )
+                        )
+                    }
                 }
             }
         }
@@ -267,6 +303,8 @@ private fun CombinedChannelRow(
     modifier: Modifier = Modifier,
     channel: Channel,
     programs: List<EpgProgramme>,
+    groupName: String = "",
+    isFavorite: Boolean = false,
     dayStart: Long,
     dayEnd: Long,
     hourWidth: Dp,
@@ -320,17 +358,37 @@ private fun CombinedChannelRow(
                 .onFocusChanged { focusState ->
                     if (focusState.isFocused || focusState.hasFocus) {
                         val currentProgram = programs.firstOrNull { it.startAt <= now && it.endAt >= now }
-                            ?: programs.firstOrNull { it.startAt > now } // Or next program if currently nothing playing?
+                            ?: programs.firstOrNull { it.startAt > now }
                         onProgramFocused(channel, currentProgram)
                     }
                 }
                 .handleKeyEvents(onSelect = { onChannelSelected(channel) }),
             channel = channel,
+            groupName = groupName,
+            isFavorite = isFavorite,
         )
+
+        val hasPrograms = programs.any { it.endAt > dayStart && it.startAt < dayEnd }
         
-        Row(
-            modifier = Modifier.horizontalScroll(scrollState, enabled = false)
-        ) {
+        if (!hasPrograms) {
+            // Show "No EPG" when no programs available
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(rowHeight)
+                    .padding(start = 8.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Text(
+                    text = stringResource(R.string.ui_no_program),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                )
+            }
+        } else {
+            Row(
+                modifier = Modifier.horizontalScroll(scrollState, enabled = false)
+            ) {
             val density = androidx.compose.ui.platform.LocalDensity.current
             val densityValue = density.density
             val screenWidthPx = with(density) { screenWidth.toPx() }
@@ -409,6 +467,7 @@ private fun CombinedChannelRow(
             if (suffixDp > 0f) {
                 Spacer(modifier = Modifier.width(suffixDp.dp).height(rowHeight))
             }
+            }
         }
     }
 }
@@ -422,6 +481,8 @@ sealed class EpgGridItem(val start: Long, val end: Long) {
 private fun ChannelNameBlock(
     modifier: Modifier = Modifier,
     channel: Channel,
+    groupName: String = "",
+    isFavorite: Boolean = false,
 ) {
     val isShowLogo = settingsVM.uiShowChannelLogo
     var shouldLoadImage by remember(channel) { mutableStateOf(false) }
@@ -462,12 +523,45 @@ private fun ChannelNameBlock(
                 )
             }
             
-            Text(
-                text = channel.name,
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    if (isFavorite) {
+                        androidx.compose.material3.Icon(
+                            imageVector = Filled.Favorite,
+                            contentDescription = null,
+                            modifier = Modifier.size(12.dp),
+                            tint = MaterialTheme.colorScheme.tertiary,
+                        )
+                    }
+                    Text(
+                        text = channel.name,
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (groupName.isNotBlank() || channel.lineList.size > 1) {
+                    Text(
+                        text = buildString {
+                            if (groupName.isNotBlank()) append(groupName)
+                            if (channel.lineList.size > 1) {
+                                if (isNotEmpty()) append(" · ")
+                                append("${channel.lineList.size} streams")
+                            }
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
     }
 }
@@ -479,25 +573,41 @@ private fun ProgramBlock(
     isFocusable: Boolean = true,
     onSelect: () -> Unit = {},
 ) {
+    val isLive = remember(program) { program?.isLive() == true }
+    
     Surface(
         modifier = modifier,
         onSelect = onSelect,
         isFocusable = isFocusable,
-        color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.6f),
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        focusedColor = MaterialTheme.colorScheme.primaryContainer,
+        color = if (isLive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.6f),
+        contentColor = if (isLive) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+        focusedColor = if (isLive) MaterialTheme.colorScheme.inversePrimary else MaterialTheme.colorScheme.primaryContainer,
         shape = RoundedCornerShape(8.dp),
     ) {
-        Box(
+        Column(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            contentAlignment = Alignment.CenterStart,
+            verticalArrangement = Arrangement.Center,
         ) {
             Text(
                 text = program?.title ?: stringResource(R.string.ui_no_program),
                 style = MaterialTheme.typography.bodySmall,
+                fontWeight = if (isLive) FontWeight.Medium else FontWeight.Normal,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (isLive && program != null) {
+                ProgressBar(
+                    progress = program.progress(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .padding(top = 2.dp),
+                    colors = ProgressBarColors(
+                        barColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.3f),
+                        progressColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+                )
+            }
         }
     }
 }

@@ -233,6 +233,13 @@ sentry {
     authToken.set(getProperty("sentry.auth_token") ?: System.getenv("SENTRY_AUTH_TOKEN"))
     // autoUploadProguardMapping = false
     includeSourceContext.set(true)
+
+    tracingInstrumentation {
+        features.set(
+            io.sentry.android.gradle.extensions.InstrumentationFeature.values()
+                .filter { it != io.sentry.android.gradle.extensions.InstrumentationFeature.OKHTTP }
+        )
+    }
 }
 
 fun getProperty(key: String): String? {

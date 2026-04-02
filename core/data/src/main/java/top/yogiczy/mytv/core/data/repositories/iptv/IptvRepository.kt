@@ -4,6 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
+import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelListUnique
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
 import top.yogiczy.mytv.core.data.network.HttpException
 import top.yogiczy.mytv.core.data.network.request
@@ -100,7 +101,7 @@ class IptvRepository(private val source: IptvSource) :
             }
 
             return Globals.json.decodeFromString<ChannelGroupList>(json).also { groupList ->
-                log.i("加载订阅源（${source.name}）：${groupList.size}个分组，${groupList.sumOf { it.channelList.size }}个频道")
+                log.i("加载订阅源（${source.name}）：${groupList.size}个分组，${groupList.channelListUnique.size}个频道")
             }
         } catch (ex: Exception) {
             log.e("加载订阅源（${source.name}）失败", ex)

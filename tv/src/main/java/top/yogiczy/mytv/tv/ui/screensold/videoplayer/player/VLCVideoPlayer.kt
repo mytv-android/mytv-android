@@ -351,7 +351,17 @@ class VLCVideoPlayer(
                 return@launch
             }
             playData?.let{ playData ->
-                val uri = Uri.parse(playData.url.replace("rtp://","rtp://@").replace("udp://","udp://@"))
+                // 处理URL：本地文件需要添加file://协议头，网络URL处理rtp/udp协议
+                val processedUrl = playData.url.let { url ->
+                    if (url.startsWith("/") || url.startsWith("data/user") || !url.contains("://")) {
+                        // 本地文件路径，添加file://协议头
+                        "file://$url"
+                    } else {
+                        // 网络URL，处理rtp/udp协议
+                        url.replace("rtp://","rtp://@").replace("udp://","udp://@")
+                    }
+                }
+                val uri = Uri.parse(processedUrl)
                 val media = Media(libVLC, uri)
                 var headers: Map<String, String> = playData.headers ?: emptyMap()
                 
@@ -361,6 +371,14 @@ class VLCVideoPlayer(
                 // 使用应用内日志系统
                 logger.i("播放地址: ${uri.toString()}")
                 logger.i("请求头: UA = $userAgent, Referer = $referer")
+                
+                // 动态m3u8是本地文件，需要指定HTTP访问方式来加载切片
+                if (playData.isDynamicM3u8) {
+                    // 使用input-slave选项指定HTTP访问，VLC会使用HTTP来加载切片
+                    // 参考: https://wiki.videolan.org/VLC_command_line_help/
+                    media.addOption(":input-slave=http")
+                }
+                
                 if (userAgent.isNotEmpty()) {
                     media.addOption(":http-user-agent=$userAgent")
                 }

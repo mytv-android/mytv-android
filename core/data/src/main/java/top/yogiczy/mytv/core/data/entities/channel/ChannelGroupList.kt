@@ -12,6 +12,14 @@ data class ChannelGroupList(
     val value: List<ChannelGroup> = emptyList(),
 ) : List<ChannelGroup> by value {
     companion object {
+        private data class UniqueChannelKey(
+            val name: String,
+            val standardName: String,
+            val epgName: String,
+            val lineList: ChannelLineList,
+            val logo: String?,
+        )
+
         val EXAMPLE = ChannelGroupList(List(20) { groupIdx ->
             ChannelGroup(
                 name = "频道分组${groupIdx + 1}",
@@ -48,7 +56,20 @@ data class ChannelGroupList(
             get() = ChannelList(this.asSequence().flatMap { it.channelList.asSequence() }.toList())
 
         val ChannelGroupList.channelListUnique: ChannelList
-            get() = ChannelList(this.asSequence().flatMap { it.channelList.asSequence() }.distinct().toList())
+            get() = ChannelList(
+                this.asSequence()
+                    .flatMap { it.channelList.asSequence() }
+                    .distinctBy { channel ->
+                        UniqueChannelKey(
+                            name = channel.name,
+                            standardName = channel.standardName,
+                            epgName = channel.epgName,
+                            lineList = channel.lineList,
+                            logo = channel.logo,
+                        )
+                    }
+                    .toList()
+            )
     }
 
     fun withMetadata() = ChannelGroupList(map { group ->

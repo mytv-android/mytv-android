@@ -24,6 +24,7 @@ import top.yogiczy.mytv.core.data.repositories.iptv.IptvRepository
 import top.yogiczy.mytv.core.data.utils.ChannelAlias
 import top.yogiczy.mytv.core.data.utils.Constants
 import top.yogiczy.mytv.core.data.utils.Globals
+import top.yogiczy.mytv.core.data.utils.JSEngine
 import top.yogiczy.mytv.core.data.utils.Loggable
 import top.yogiczy.mytv.core.data.utils.Logger
 import top.yogiczy.mytv.core.util.utils.ApkInstaller
@@ -46,6 +47,9 @@ object HttpServer : Loggable("HttpServer") {
     private var server: AsyncHttpServer? = null
     private val uploadedApkFile by lazy {
         File(Globals.cacheDir, "uploaded_apk.apk").apply { deleteOnExit() }
+    }
+    private val ku9DebugDir by lazy {
+        File(Globals.cacheDir, "ku9_debug").apply { mkdirs() }
     }
 
     var serverUrl = "http://${getLocalIpAddress()}:${SERVER_PORT}"
@@ -106,6 +110,14 @@ object HttpServer : Loggable("HttpServer") {
                     }
 
                     handleAssets(response, context, contentType, "panel/" + request.path.removePrefix("/"))
+                }
+
+                server.get("/ku9/js/.*") { request, response ->
+                    handleKu9ScriptGet(request, response)
+                }
+
+                server.post("/ku9/js/debug") { request, response ->
+                    handleKu9Debug(request, response)
                 }
 
                 server.get("/api/info") { _, response ->
@@ -238,6 +250,79 @@ object HttpServer : Loggable("HttpServer") {
         }
     }
 
+    private fun handleKu9ScriptGet(
+        request: AsyncHttpServerRequest,
+        response: AsyncHttpServerResponse,
+    ) {
+        if (!Configs.debugDeveloperMode) {
+            wrapResponse(response).code(403).send("Ku9 debug is disabled")
+            return
+        }
+
+        val scriptId = normalizeKu9ScriptId(request.path.removePrefix("/ku9/js/"))
+        if (scriptId.isBlank() || scriptId == "debug") {
+            wrapResponse(response).code(400).send("Invalid script id")
+            return
+        }
+
+        val scriptFile = ku9ScriptFile(scriptId)
+        if (!scriptFile.exists()) {
+            wrapResponse(response).code(404).send("Script not found")
+            return
+        }
+
+        wrapResponse(response).apply {
+            setContentType("text/javascript")
+            send(scriptFile.readText())
+        }
+    }
+
+    private fun handleKu9Debug(
+        request: AsyncHttpServerRequest,
+        response: AsyncHttpServerResponse,
+    ) {
+        if (!Configs.debugDeveloperMode) {
+            wrapResponse(response).code(403).send("Ku9 debug is disabled")
+            return
+        }
+
+        val rawId = request.query.getString("id")
+        val scriptId = normalizeKu9ScriptId(rawId)
+        if (scriptId.isBlank()) {
+            wrapResponse(response).code(400).send("Missing id")
+            return
+        }
+
+        val scriptFile = ku9ScriptFile(scriptId)
+        val requestBody = request.getBody<StringBody>().get().orEmpty()
+        val scriptContent = requestBody.ifBlank {
+            scriptFile.takeIf { it.exists() }?.readText().orEmpty()
+        }
+        if (scriptContent.isBlank()) {
+            wrapResponse(response).code(400).send("JS content is empty")
+            return
+        }
+
+        scriptFile.parentFile?.mkdirs()
+        scriptFile.writeText(scriptContent)
+
+        val data = request.query.getString("data") ?: ""
+        val result = runCatching {
+            runBlocking {
+                JSEngine().executeJSString(scriptContent, data)
+            }
+        }.getOrElse {
+            log.e("Ku9 debug failed: ${it.message}", it as? Exception ?: Exception(it))
+            wrapResponse(response).code(500).send(it.message ?: "Ku9 debug failed")
+            return
+        }
+
+        wrapResponse(response).apply {
+            setContentType("text/plain")
+            send(result)
+        }
+    }
+
     private fun handleIptvSourcePush(
         request: AsyncHttpServerRequest,
         response: AsyncHttpServerResponse,
@@ -340,6 +425,7 @@ object HttpServer : Loggable("HttpServer") {
 
         ChannelAlias.aliasFile.writeText(alias)
         runBlocking {
+            ChannelAlias.refresh()
             IptvRepository.clearAllCache()
             EpgRepository.clearAllCache()
         }
@@ -558,6 +644,19 @@ object HttpServer : Loggable("HttpServer") {
         }
 
         wrapResponse(response).send(file.path)
+    }
+
+    private fun ku9ScriptFile(id: String): File {
+        return File(ku9DebugDir, normalizeKu9ScriptId(id) + ".js")
+    }
+
+    private fun normalizeKu9ScriptId(rawId: String?): String {
+        if (rawId.isNullOrBlank()) {
+            return ""
+        }
+        return rawId
+            .removeSuffix(".js")
+            .replace(Regex("[^A-Za-z0-9._-]"), "_")
     }
 
     private fun getLocalIpAddress(): String {

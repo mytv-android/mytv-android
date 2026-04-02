@@ -133,31 +133,26 @@ private fun QuickOpScreenTop(
     val childPadding = rememberChildPadding()
     val hazeState = hazeStateProvider()
     val hazeStyle = HazeMaterials.thin(MaterialTheme.colorScheme.tertiary)
-    Box(
-        modifier = modifier
-            .padding(top = childPadding.top, end = childPadding.end)
-            // .background(
-            //     color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f),
-            //     shape = MaterialTheme.shapes.medium
-            // )
-            .clip(MaterialTheme.shapes.medium)
-            .hazeEffect(state = hazeState, style = hazeStyle){
-                inputScale = if(android.os.Build.VERSION.SDK_INT == android.os.Build.VERSION_CODES.TIRAMISU) HazeInputScale.None else HazeInputScale.Auto
-            }
-            .padding(3.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    Box(modifier = modifier){
+        Row(
+            modifier = Modifier
+                .padding(top = childPadding.top, end = childPadding.end)
+                .clip(MaterialTheme.shapes.extraLarge)
+                .hazeEffect(state = hazeState, style = hazeStyle) {
+                    inputScale = if(android.os.Build.VERSION.SDK_INT == android.os.Build.VERSION_CODES.TIRAMISU) HazeInputScale.None else HazeInputScale.Auto
+                }
+                .padding(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             ChannelNumber(channelNumberProvider = channelNumberProvider)
-
-            Spacer(
+            Box(
                 modifier = Modifier
-                    .padding(horizontal = 8.dp)
-                    .background(MaterialTheme.colorScheme.onTertiary)
-                    .width(2.dp)
-                    .height(48.dp),
-            )
-
-            DateTimeDetail()
+                    .clip(MaterialTheme.shapes.extraLarge)
+                    .background(MaterialTheme.colorScheme.onTertiary.copy(alpha = 0.8f))
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            ) {
+                DateTimeDetail()
+            }
         }
     }
 }

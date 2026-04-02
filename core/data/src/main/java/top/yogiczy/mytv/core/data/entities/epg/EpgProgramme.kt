@@ -1,5 +1,6 @@
 package top.yogiczy.mytv.core.data.entities.epg
 
+import androidx.compose.runtime.Immutable
 import kotlinx.serialization.Serializable
 import java.util.Calendar
 import kotlin.math.ceil
@@ -8,6 +9,7 @@ import kotlin.math.roundToInt
 /**
  * 频道节目
  */
+@Immutable
 @Serializable
 data class EpgProgramme(
     /**

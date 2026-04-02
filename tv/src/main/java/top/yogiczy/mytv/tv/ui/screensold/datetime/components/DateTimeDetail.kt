@@ -40,12 +40,12 @@ fun DateTimeDetail(
             Text(
                 text = dateFormat.format(timestamp),
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onTertiary,
+                color = MaterialTheme.colorScheme.tertiary,
             )
             Text(
                 text = timeFormat.format(timestamp),
                 style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onTertiary,
+                color = MaterialTheme.colorScheme.tertiary,
             )
         }
     }

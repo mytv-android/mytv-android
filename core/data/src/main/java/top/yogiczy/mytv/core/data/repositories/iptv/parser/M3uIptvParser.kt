@@ -21,6 +21,7 @@ class M3uIptvParser : IptvParser {
             val channelList = mutableListOf<IptvParser.ChannelItem>()
             var globalPlaybackType: Int? = null
             var globalPlaybackFormat: String? = null
+            var globalHosts = mutableMapOf<String, String>()
             var groupNameList = listOf<String>()
             var addedChannel = IptvParser.ChannelItem(
                 name = "",
@@ -34,6 +35,7 @@ class M3uIptvParser : IptvParser {
                 httpCookie = null,
                 playbackType = null,
                 playbackFormat = null,
+                hosts = emptyMap(),
             )
             var acceptNewConfig = true
             lines.forEach { line ->
@@ -79,7 +81,14 @@ class M3uIptvParser : IptvParser {
                             globalPlaybackFormat = Regex("catchup-source=\"(.+?)\"").find(line)?.groupValues?.get(1)?.trim()
                             ?.ifBlank { null } ?: null
                         }
-                    } 
+                    }
+                    val hosts = Regex("host=(.+)").find(line)?.groupValues?.get(1)?.trim()
+                    hosts?.split(";")?.forEach { rule ->
+                        val parts = rule.split("=")
+                        if (parts.size == 2) {
+                            globalHosts[parts[0].trim().lowercase()] = parts[1].trim()
+                        }
+                    }
                 } else if (line.startsWith("#EXTINF")) {
                     val name = line.substringAfterLast(',').trim()
                     val epgName =
@@ -104,6 +113,13 @@ class M3uIptvParser : IptvParser {
                     val playbackTypeString =
                         Regex("catchup=\"(.+?)\"").find(line)?.groupValues?.get(1)?.trim()
                             ?.ifBlank { null } ?: null
+                    val hostValue = Regex("host=\"(.+?)\"").find(line)?.groupValues?.get(1)?.trim()
+                    val host = hostValue?.split(";")?.mapNotNull {
+                        val parts = it.split("=")
+                        if (parts.size == 2) {
+                            parts[0].trim().lowercase() to parts[1].trim()
+                        } else null
+                    }?.toMap() ?: emptyMap()
                     if (playbackTypeString != null) {
                         logger.i("检测到回放类型: $playbackType")
                         playbackType = when (playbackTypeString.lowercase()) {
@@ -135,7 +151,8 @@ class M3uIptvParser : IptvParser {
                         httpOrigin = httpOrigin ?: addedChannel.httpOrigin,
                         httpCookie = httpCookie ?: addedChannel.httpCookie,
                         playbackType = playbackType,
-                        playbackFormat = playbackFormat
+                        playbackFormat = playbackFormat,
+                        hosts = host + globalHosts,
                     )
                 } else {
                     if (line.startsWith("#KODIPROP:inputstream.adaptive.manifest_type")) {
@@ -170,7 +187,17 @@ class M3uIptvParser : IptvParser {
                     } else if (line.startsWith("#EXTVLCOPT:http-cookie")) {
                         addedChannel =
                             addedChannel.copy(httpCookie = line.split("#EXTVLCOPT:http-cookie=").last())
-                    } else if (line.startsWith("#") || line.startsWith("//")) {
+                    } else if (line.startsWith("#EXTVLCOPT:host")) {
+                        val hostValue = line.split("#EXTVLCOPT:host=").last()
+                        val host = hostValue.split(";").mapNotNull {
+                            val parts = it.split("=")
+                            if (parts.size == 2) {
+                                parts[0].trim().lowercase() to parts[1].trim()
+                            } else null
+                        }.toMap()
+                        addedChannel = addedChannel.copy(hosts = host + globalHosts)
+                    } 
+                    else if (line.startsWith("#") || line.startsWith("//")) {
                         return@forEach
                     } else{
                         // 记录URL行

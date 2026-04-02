@@ -100,7 +100,7 @@ class IjkVideoPlayer(
                 setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "mediacodec-hevc", 1)
                 setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "mediacodec-handle-resolution-change", 1)
             }
-            // setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "protocol_whitelist", "crypto,file,dash,http,https,rtp,tcp,tls,udp,rtmp,rtsp,data")
+            setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "protocol_whitelist", "async,cache,crypto,file,http,https,ijkhttphook,ijkinject,ijklivehook,ijklongurl,ijksegment,ijktcphook,pipe,rtp,tcp,tls,udp,rtmp,rtsp,data")
             setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "opensles", 0)
             setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "framedrop", 5)
             setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "fast", 1)
@@ -140,12 +140,17 @@ class IjkVideoPlayer(
                 return@launch
             }
             var uri = playData.url
+            if (uri.isBlank()) {
+                triggerError(PlaybackException("Empty URL for line: ${line.name}", 10087))
+                logger.e("Empty URL for line: ${line.name}")
+                return@launch
+            }
             var headers: Map<String, String> = playData.headers ?: emptyMap()
             
             val userAgent = headers["User-Agent"] ?: headers["user-agent"] ?: ""
             headers = headers - "User-Agent" - "user-agent" 
             // 使用应用内日志系统
-            logger.i("播放地址: ${uri.toString()}")
+            logger.i("播放地址: $uri")
             logger.i("请求头: $headers")
             logger.i("User-Agent: $userAgent")
             player.reset()

@@ -10,7 +10,6 @@ import android.graphics.drawable.Drawable
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -594,87 +593,72 @@ internal fun rememberMaterialShapeQrState(
         }
     }
 
-    val arrayOf1x1Shapes = remember { mutableStateListOf<Drawable>() }
-    val arrayOf1x1SemiCircleShapes = remember { mutableStateListOf<Drawable>() }
-    val arrayOf2x2Shapes = remember { mutableStateListOf<Drawable>() }
-    val arrayOf3x3Shapes = remember { mutableStateListOf<Drawable>() }
-    val arrayOf7x7Shapes = remember { mutableStateListOf<Drawable>() }
-    val arrayOfHorizontalBarShapes = remember { mutableStateListOf<Drawable>() }
-    val arrayOfHorizontalHalfCapsuleBarShapes = remember { mutableStateListOf<Drawable>() }
-    val arrayOfVerticalBarShapes = remember { mutableStateListOf<Drawable>() }
-    val arrayOfFinderPatternCenterShapes = remember { mutableStateListOf<Drawable>() }
-    val colorMap = remember { mutableStateMapOf<String, Int>() }
-
-    fun loadVectorDrawable(resId: Int): Drawable {
-        val drawable = AppCompatResources.getDrawable(context, resId)
-        return drawable as Drawable
-    }
-
-    fun loadDrawables() {
-        val s1Circle = loadVectorDrawable(R.drawable.qrcode_square_s1_circle)
-        val s1Drop = loadVectorDrawable(R.drawable.qrcode_square_s1_drop)
-        val s1SemiCircle = loadVectorDrawable(R.drawable.qrcode_square_s1_semi_circle)
-        val s1Square = loadVectorDrawable(R.drawable.qrcode_square_s1_square)
-
-        arrayOf1x1Shapes.addAll(listOf(s1Circle, s1Drop, s1Square))
-        arrayOf1x1SemiCircleShapes.addAll(listOf(s1SemiCircle))
-
-        arrayOf2x2Shapes.addAll(
-            listOf(
-                loadVectorDrawable(R.drawable.qrcode_square_s2_circle),
-                loadVectorDrawable(R.drawable.qrcode_square_s2_clover),
-                loadVectorDrawable(R.drawable.qrcode_square_s2_hexagonal),
-                loadVectorDrawable(R.drawable.qrcode_square_s2_meteroid),
-                loadVectorDrawable(R.drawable.qrcode_square_s2_wiggle_star)
-            )
-        )
-
-        val s3Circle = loadVectorDrawable(R.drawable.qrcode_square_s3_circle)
-        val s3Clover = loadVectorDrawable(R.drawable.qrcode_square_s3_clover)
-        val s3Hexagonal = loadVectorDrawable(R.drawable.qrcode_square_s3_hexagonal)
-        val s3Meteroid = loadVectorDrawable(R.drawable.qrcode_square_s3_meteroid)
-        val s3WiggleStar = loadVectorDrawable(R.drawable.qrcode_square_s3_wiggle_star)
-
-        arrayOf3x3Shapes.addAll(
-            listOf(s3Circle, s3Clover, s3Hexagonal, s3Meteroid, s3WiggleStar)
-        )
-        arrayOfFinderPatternCenterShapes.addAll(
-            listOf(s3Hexagonal, s3Meteroid, s3WiggleStar).shuffled()
-        )
-
-        arrayOf7x7Shapes.addAll(
-            listOf(loadVectorDrawable(R.drawable.qrcode_square_s7_ring))
-        )
-
-        val horBarS2Capsule = loadVectorDrawable(R.drawable.qrcode_hor_bar_s2_capsule)
-        val horBarS3Capsule = loadVectorDrawable(R.drawable.qrcode_hor_bar_s3_capsule)
-        val horBarS2HalfCapsule = loadVectorDrawable(R.drawable.qrcode_hor_bar_s2_half_capsule)
-        val horBarS3HalfCapsule = loadVectorDrawable(R.drawable.qrcode_hor_bar_s3_half_capsule)
-        val verBarS2Capsule = loadVectorDrawable(R.drawable.qrcode_ver_bar_s2_capsule)
-        val verBarS3Capsule = loadVectorDrawable(R.drawable.qrcode_ver_bar_s3_capsule)
-
-        arrayOfHorizontalBarShapes.addAll(
-            listOf(horBarS2Capsule, horBarS3Capsule)
-        )
-        arrayOfHorizontalHalfCapsuleBarShapes.addAll(
-            listOf(horBarS2HalfCapsule, horBarS3HalfCapsule)
-        )
-        arrayOfVerticalBarShapes.addAll(
-            listOf(verBarS2Capsule, verBarS3Capsule)
+    // 同步加载 Drawable，避免 LaunchedEffect 异步加载导致的竞态条件
+    // （重新打开时 updateContent 可能在 Drawable 加载前执行，访问空列表导致崩溃）
+    val arrayOf1x1Shapes = remember {
+        listOf(
+            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s1_circle)!!,
+            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s1_drop)!!,
+            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s1_square)!!
         )
     }
-
-    fun applyLottieDynamicColor() {
-        colorMap.clear()
-        colorMap[".bg"] = backgroundShapeColor
-        colorMap[".dot1"] = backgroundDotColor1
-        colorMap[".dot2"] = backgroundDotColor2
-        colorMap[".dot3"] = backgroundDotColor3
+    val arrayOf1x1SemiCircleShapes = remember {
+        listOf(AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s1_semi_circle)!!)
     }
-
-    LaunchedEffect(Unit) {
-        loadDrawables()
-        applyLottieDynamicColor()
+    val arrayOf2x2Shapes = remember {
+        listOf(
+            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s2_circle)!!,
+            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s2_clover)!!,
+            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s2_hexagonal)!!,
+            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s2_meteroid)!!,
+            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s2_wiggle_star)!!
+        )
+    }
+    val arrayOf3x3Shapes = remember {
+        listOf(
+            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s3_circle)!!,
+            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s3_clover)!!,
+            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s3_hexagonal)!!,
+            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s3_meteroid)!!,
+            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s3_wiggle_star)!!
+        )
+    }
+    val arrayOf7x7Shapes = remember {
+        listOf(AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s7_ring)!!)
+    }
+    val arrayOfHorizontalBarShapes = remember {
+        listOf(
+            AppCompatResources.getDrawable(context, R.drawable.qrcode_hor_bar_s2_capsule)!!,
+            AppCompatResources.getDrawable(context, R.drawable.qrcode_hor_bar_s3_capsule)!!
+        )
+    }
+    val arrayOfHorizontalHalfCapsuleBarShapes = remember {
+        listOf(
+            AppCompatResources.getDrawable(context, R.drawable.qrcode_hor_bar_s2_half_capsule)!!,
+            AppCompatResources.getDrawable(context, R.drawable.qrcode_hor_bar_s3_half_capsule)!!
+        )
+    }
+    val arrayOfVerticalBarShapes = remember {
+        listOf(
+            AppCompatResources.getDrawable(context, R.drawable.qrcode_ver_bar_s2_capsule)!!,
+            AppCompatResources.getDrawable(context, R.drawable.qrcode_ver_bar_s3_capsule)!!
+        )
+    }
+    val arrayOfFinderPatternCenterShapes = remember {
+        listOf(
+            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s3_hexagonal)!!,
+            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s3_meteroid)!!,
+            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s3_wiggle_star)!!
+        ).shuffled()
+    }
+    // 直接初始化 colorMap，避免初始为空时导致 Compose 动态调用数量变化
+    val colorMap = remember {
+        mutableStateMapOf(
+            ".bg" to backgroundShapeColor,
+            ".dot1" to backgroundDotColor1,
+            ".dot2" to backgroundDotColor2,
+            ".dot3" to backgroundDotColor3
+        )
     }
 
     return remember(

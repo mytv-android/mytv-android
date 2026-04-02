@@ -15,6 +15,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -40,6 +44,13 @@ abstract class VideoPlayer(
     protected var metadata = Metadata()
     protected var line: ChannelLine? = null
     private val logger = Logger.create("VideoPlayer")
+    
+    // 动态m3u8相关
+    protected var dynamicM3u8Job: Job? = null
+    protected var dynamicM3u8JsCode: String? = null
+    protected var dynamicM3u8JsData: String? = null
+    protected val dynamicM3u8FilePath: String = "${Globals.cacheDir.absolutePath}/js_dynamic.m3u8"
+    protected val dynamicM3u8RefreshInterval: Long = 2000L // 2秒刷新间隔
 
     protected val onCuesListeners = mutableListOf<(ImmutableList<Cue>) -> Unit>()
 
@@ -141,10 +152,15 @@ abstract class VideoPlayer(
                 // 解析JavaScript链接
                 val jsCode = try {
                     withContext(Dispatchers.IO) {
-                        uri.request { response, _ ->
-                            response.body?.string() ?: ""
+                        uri.request(Globals.context, { builder ->
+                            headers.forEach { (key, value) ->
+                                builder.addHeader(key, value)
+                            }
+                            builder
+                        }) { body ->
+                            body.string()
                         }
-                    }
+                    } ?: ""
                 }catch (e: Exception) {
                     triggerError(PlaybackException("Failed to fetch JavaScript code: ${e.message}", 10086))
                     logger.e("Failed to fetch JavaScript code: ${e.message}", e)
@@ -156,30 +172,48 @@ abstract class VideoPlayer(
                     return null
                 }
                 try {
-                    val (newUri, newHeaders) = withContext(Dispatchers.IO) {
+                    val playData = withContext(Dispatchers.IO) {
                         val jsonStr = JSEngine().executeJSString(jsCode, sdata).trim()
                         val json = Globals.json.parseToJsonElement(jsonStr).jsonObject
-                        val error = json.get("error")?.jsonPrimitive?.content ?: null
+                        val error = json.get("error")?.jsonPrimitive?.content
                         if (error != null) {
                             throw Exception("$error")
                         }
-                        val url = json.getValue("url").jsonPrimitive.content
-                        val headersStr = json["headers"]?.jsonPrimitive?.content
-                        val headersMap = if (!headersStr.isNullOrBlank()) {
-                            headersStr.split("\n")
-                                .mapNotNull {
-                                    val idx = it.indexOf(":")
-                                    if (idx > 0) it.substring(0, idx) to it.substring(idx + 1) else null
-                                }
-                                .toMap()
-                                .filterBlankValues()
+                        
+                        // 判断返回的是URL还是m3u8文本
+                        val m3u8Content = json["m3u8"]?.jsonPrimitive?.content
+                        if (!m3u8Content.isNullOrBlank()) {
+                            // 返回的是m3u8文本，写入固定文件
+                            logger.i("JS返回m3u8文本内容，写入固定文件: $dynamicM3u8FilePath")
+                            val file = java.io.File(dynamicM3u8FilePath)
+                            file.writeText(m3u8Content)
+                            
+                            // 启动动态m3u8刷新任务
+                            startDynamicM3u8Refresh(jsCode, sdata)
+                            
+                            ExtractedPlayData(
+                                url = file.absolutePath,
+                                headers = headers.filterBlankValues(),
+                                m3u8Content = m3u8Content,
+                                jsCode = jsCode,
+                                jsData = sdata,
+                                isDynamicM3u8 = true
+                            )
                         } else {
-                            headers
+                            // 返回的是URL
+                            val url = json["url"]?.jsonPrimitive?.content
+                            if (url.isNullOrBlank()) {
+                                throw Exception("JS返回结果缺少url或m3u8字段")
+                            }
+                            val headersMap = parseReturnedHeaders(json["headers"])
+                            ExtractedPlayData(
+                                url = url,
+                                headers = (headers + headersMap).filterBlankValues(),
+                                isDynamicM3u8 = false
+                            )
                         }
-                        url to headersMap
                     }
-                    uri = newUri
-                    headers = (headers + newHeaders).filterBlankValues()
+                    return playData
                 } catch (e: Exception) { 
                     triggerError(PlaybackException("JavaScript execution failed: ${e.message}", 10088))
                     logger.e("JavaScript execution failed: ${e.message}", e)
@@ -262,6 +296,8 @@ abstract class VideoPlayer(
 
     open fun prepare(line: ChannelLine){
         this.line = line
+        // 停止之前的动态m3u8刷新任务
+        stopDynamicM3u8Refresh()
     }
 
     abstract fun play()
@@ -282,6 +318,8 @@ abstract class VideoPlayer(
         loadTimeoutJob?.cancel()
         interruptJob?.cancel()
         currentPosition = 0L
+        // 停止动态m3u8刷新任务
+        stopDynamicM3u8Refresh()
     }
 
     abstract fun selectVideoTrack(track: Metadata.Video?)
@@ -475,6 +513,112 @@ abstract class VideoPlayer(
         }
     }
 
+    /**
+     * 启动动态m3u8刷新任务
+     * 定时请求JS生成新的m3u8内容并写入固定文件
+     */
+    protected fun startDynamicM3u8Refresh(jsCode: String, jsData: String) {
+        dynamicM3u8JsCode = jsCode
+        dynamicM3u8JsData = jsData
+        
+        // 先写入初始m3u8内容
+        refreshDynamicM3u8Content()
+        
+        // 启动定时刷新任务
+        dynamicM3u8Job?.cancel()
+        dynamicM3u8Job = coroutineScope.launch {
+            while (true) {
+                delay(dynamicM3u8RefreshInterval)
+                refreshDynamicM3u8Content()
+            }
+        }
+        logger.i("启动动态m3u8刷新任务，间隔${dynamicM3u8RefreshInterval}ms")
+    }
+    
+    /**
+     * 停止动态m3u8刷新任务
+     */
+    protected fun stopDynamicM3u8Refresh() {
+        dynamicM3u8Job?.cancel()
+        dynamicM3u8Job = null
+        dynamicM3u8JsCode = null
+        dynamicM3u8JsData = null
+        logger.i("停止动态m3u8刷新任务")
+    }
+    
+    /**
+     * 刷新动态m3u8内容
+     * 调用JS生成新的m3u8内容并写入固定文件
+     */
+    private fun refreshDynamicM3u8Content() {
+        val jsCode = dynamicM3u8JsCode
+        val jsData = dynamicM3u8JsData
+        
+        if (jsCode == null || jsData == null) {
+            logger.e("无法刷新动态m3u8：JS代码或数据为空")
+            return
+        }
+        
+        coroutineScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val jsonStr = JSEngine().executeJSString(jsCode, jsData).trim()
+                    val json = Globals.json.parseToJsonElement(jsonStr).jsonObject
+                    
+                    val m3u8Content = json["m3u8"]?.jsonPrimitive?.content
+                    if (!m3u8Content.isNullOrBlank()) {
+                        // 写入固定文件
+                        val file = java.io.File(dynamicM3u8FilePath)
+                        file.writeText(m3u8Content)
+                    } else {
+                        logger.e("JS返回结果缺少m3u8字段")
+                    }
+                }
+            } catch (e: Exception) {
+                logger.e("刷新动态m3u8内容失败: ${e.message}", e)
+            }
+        }
+    }
+
+    private fun parseReturnedHeaders(headersElement: JsonElement?): Map<String, String> {
+        val parsedHeaders = when (headersElement) {
+            is JsonObject -> headersElement.entries.mapNotNull { (key, value) ->
+                value.jsonPrimitive.contentOrNull?.let { key to it }
+            }.toMap()
+
+            is JsonPrimitive -> parseReturnedHeadersText(headersElement.contentOrNull)
+
+            else -> emptyMap()
+        }
+        return parsedHeaders.filterBlankValues()
+    }
+
+    private fun parseReturnedHeadersText(headersText: String?): Map<String, String> {
+        if (headersText.isNullOrBlank()) {
+            return emptyMap()
+        }
+
+        val trimmedText = headersText.trim()
+        if (trimmedText.startsWith("{") && trimmedText.endsWith("}")) {
+            val jsonHeaders = runCatching {
+                Globals.json.parseToJsonElement(trimmedText).jsonObject
+            }.getOrNull()
+            if (jsonHeaders != null) {
+                return jsonHeaders.entries.mapNotNull { (key, value) ->
+                    value.jsonPrimitive.contentOrNull?.let { key to it }
+                }.toMap().filterBlankValues()
+            }
+        }
+
+        return trimmedText.lineSequence()
+            .mapNotNull { line ->
+                val index = line.indexOf(":")
+                if (index > 0) line.substring(0, index) to line.substring(index + 1) else null
+            }
+            .toMap()
+            .filterBlankValues()
+    }
+
     /** 元数据 */
     data class Metadata(
         val video: Video? = null,
@@ -585,7 +729,20 @@ abstract class VideoPlayer(
     }
 }
 
+/**
+ * 提取的播放数据
+ * @param url 播放URL（如果是m3u8文本，则为临时文件路径）
+ * @param headers 请求头
+ * @param m3u8Content m3u8文本内容（如果JS返回的是m3u8而非URL）
+ * @param jsCode JavaScript代码（用于后续刷新m3u8片段）
+ * @param jsData JavaScript数据参数
+ * @param isDynamicM3u8 是否为动态m3u8（需要定期刷新）
+ */
 data class ExtractedPlayData(
     val url: String = "",
     val headers: Map<String, String> = emptyMap(),
+    val m3u8Content: String? = null,
+    val jsCode: String? = null,
+    val jsData: String? = null,
+    val isDynamicM3u8: Boolean = false,
 )

@@ -6,6 +6,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import android.content.Context
+import android.net.Uri
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.OkHttpClient
@@ -52,10 +53,12 @@ suspend fun <T> String.request(
     val url = this
     val assetPrefix = "file:///android_asset/"
     val filePrefix = "file://"
-    return if (url.startsWith(assetPrefix, ignoreCase = true)) {
-        request(url.substringAfter(assetPrefix), context, action)
-    } else {
-        url.substringAfter(filePrefix).request(builder, action)
+    val contentPrefix = "content://"
+    return when {
+        url.startsWith(assetPrefix, ignoreCase = true) -> requestAsset(url.substringAfter(assetPrefix), context, action)
+        url.startsWith(filePrefix, ignoreCase = true) -> requestFile(Uri.parse(url).path ?: url.substringAfter(filePrefix), action)
+        url.startsWith(contentPrefix, ignoreCase = true) -> requestContent(Uri.parse(url), context, action)
+        else -> url.request(builder, action)
     }
 }
 
@@ -124,7 +127,7 @@ suspend fun <T> String.request(
     }
 }
 
-private suspend fun <T> request(
+private suspend fun <T> requestAsset(
     url: String,
     context: Context,
     action: suspend CoroutineScope.(ResponseBody) -> T,
@@ -137,6 +140,40 @@ private suspend fun <T> request(
                 ?.toMediaTypeOrNull()
             bytes.toResponseBody(mediaType)
         } ?: ResponseBody.create(null, ByteArray(0))
+        action(body)
+    }
+}
+
+private suspend fun <T> requestFile(
+    path: String,
+    action: suspend CoroutineScope.(ResponseBody) -> T,
+): T {
+    return withContext(Dispatchers.IO) {
+        val body = java.io.File(path).inputStream().use { input ->
+            val bytes = input.readBytes()
+            val mediaType = URLConnection
+                .guessContentTypeFromName(path)
+                ?.toMediaTypeOrNull()
+            bytes.toResponseBody(mediaType)
+        }
+        action(body)
+    }
+}
+
+private suspend fun <T> requestContent(
+    uri: Uri,
+    context: Context,
+    action: suspend CoroutineScope.(ResponseBody) -> T,
+): T {
+    return withContext(Dispatchers.IO) {
+        val body = context.contentResolver.openInputStream(uri)?.use { input ->
+            val bytes = input.readBytes()
+            val mediaType = context.contentResolver.getType(uri)
+                ?.toMediaTypeOrNull()
+                ?: URLConnection.guessContentTypeFromName(uri.lastPathSegment)
+                    ?.toMediaTypeOrNull()
+            bytes.toResponseBody(mediaType)
+        } ?: throw IOException("Unable to open content uri: $uri")
         action(body)
     }
 }

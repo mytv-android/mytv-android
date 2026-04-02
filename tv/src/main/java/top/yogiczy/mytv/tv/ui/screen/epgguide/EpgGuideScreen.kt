@@ -22,10 +22,10 @@ import androidx.compose.runtime.setValue
 import java.util.Calendar
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import top.yogiczy.mytv.tv.R
@@ -39,6 +39,7 @@ import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
 import top.yogiczy.mytv.tv.ui.screen.epgguide.components.EpgGuideCombinedGrid
 import top.yogiczy.mytv.tv.ui.screen.epgguide.components.EpgGuideProgramDetail
 import top.yogiczy.mytv.tv.ui.screen.live.channels.components.LiveChannelsChannelInfo
+import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.gridColumns
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerScreen
@@ -54,12 +55,18 @@ fun EpgGuideScreen(
     onChannelSelected: (Channel) -> Unit = {},
     onBackPressed: () -> Unit = {},
 ) {
+    val settingsViewModel = settingsVM
     var selectedDate by rememberSaveable { mutableStateOf(System.currentTimeMillis()) }
     var focusedProgram by remember { mutableStateOf<EpgProgramme?>(null) }
     var focusedChannel by remember { mutableStateOf<Channel?>(null) }
     var showProgramDetail by remember { mutableStateOf(false) }
     var selectedProgram by remember { mutableStateOf<EpgProgramme?>(null) }
     var selectedChannel by remember { mutableStateOf<Channel?>(null) }
+
+    val favoriteChannelList = settingsViewModel.iptvChannelFavoriteList
+    val favoriteChannelNames = remember(favoriteChannelList) {
+        favoriteChannelList.map { it.channel.name }.toSet()
+    }
 
     val line = remember(focusedChannel) {
         focusedChannel?.lineList?.firstOrNull { line ->
@@ -104,12 +111,12 @@ fun EpgGuideScreen(
                     modifier = Modifier
                         .aspectRatio(1.778f)
                         .fillMaxHeight(),
-                    color = Color.Black,
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     if (focusedChannel == null) {
                         Box(contentAlignment = Alignment.Center) {
-                            Text("Video Preview", color = Color.Gray)
+                            Text("Video Preview", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     } else {
                         VideoPlayerScreen(
@@ -140,6 +147,7 @@ fun EpgGuideScreen(
                 channelGroupListProvider = channelGroupListProvider,
                 epgListProvider = epgListProvider,
                 selectedDateProvider = { selectedDate },
+                favoriteChannelNamesProvider = { favoriteChannelNames },
                 onChannelSelected = onChannelSelected,
                 onProgramFocused = { channel, program ->
                     focusedChannel = channel

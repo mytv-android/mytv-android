@@ -73,6 +73,13 @@ fun MaterialShapeQr(
             withFrameMillis {
                 state.frameElapsed = System.currentTimeMillis() - state.qrStartTime
             }
+            // 在动画循环中更新背景缩放和颜色，而非在 Canvas 绘制回调中修改状态
+            if (!state.hasFinalDataImage) {
+                state.drawAnimationBackground(state.frameElapsed)
+                if (state.frameElapsed > 3000L) {
+                    state.hasFinalDataImage = true
+                }
+            }
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && state.hasFinalDataImage) {
                 break
             }
@@ -114,11 +121,6 @@ fun MaterialShapeQr(
                 frameElapsedProvider = { nonFinderFrameElapsed },
                 dataModuleShapeList = state.dataModuleShapeList,
                 backgroundModuleShapeList = state.backgroundModuleShapeList,
-                hasFinalDataImage = state.hasFinalDataImage,
-                onHasFinalDataImageChange = { state.hasFinalDataImage = it },
-                onDrawAnimationBackground = { elapsedMs ->
-                    state.drawAnimationBackground(elapsedMs)
-                }
             )
             FinderPatternsCanvas(
                 qrcodeLineCount = state.qrcodeLineCount,
@@ -138,9 +140,6 @@ fun NonFinderPatternsCanvas(
     frameElapsedProvider: () -> Long,
     dataModuleShapeList: List<MaterialShapeRenderer>,
     backgroundModuleShapeList: List<MaterialShapeRenderer>,
-    hasFinalDataImage: Boolean = false,
-    onHasFinalDataImageChange: (Boolean) -> Unit,
-    onDrawAnimationBackground: (Long) -> Unit
 ) {
     Canvas(
         modifier = modifier.fillMaxSize()
@@ -160,19 +159,11 @@ fun NonFinderPatternsCanvas(
         val ty = (canvasHeight - scaledHeight) / 2f
 
         val elapsed = frameElapsedProvider()
-        if (elapsed > 3000L && !hasFinalDataImage) {
-            onHasFinalDataImageChange(true)
-        }
-        val drawElapsed = if (hasFinalDataImage) 3000L else elapsed
 
         native.withTranslation(tx, ty) {
             scale(scale, scale)
-            drawShapeListOnCanvas(dataModuleShapeList, this, drawElapsed)
-            drawShapeListOnCanvas(backgroundModuleShapeList, this, drawElapsed)
-        }
-
-        if (!hasFinalDataImage) {
-            onDrawAnimationBackground(drawElapsed)
+            drawShapeListOnCanvas(dataModuleShapeList, this, elapsed)
+            drawShapeListOnCanvas(backgroundModuleShapeList, this, elapsed)
         }
     }
 }

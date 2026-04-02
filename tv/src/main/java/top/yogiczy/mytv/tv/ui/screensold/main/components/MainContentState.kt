@@ -419,6 +419,19 @@ class MainContentState(
         _isPlaybackEndedOptionScreenVisible = false
         settingsViewModel.iptvChannelLastPlay = channel
         val realLineIdx = getLineIdx(channel.lineList, lineIdx)
+        val shouldResetSpeedForLivePlayback =
+            playbackEpgProgramme == null &&
+                videoPlayerState.currentSpeed != 1f &&
+                (
+                    _currentPlaybackEpgProgramme != null ||
+                        channel != _currentChannel ||
+                        realLineIdx != _currentChannelLineIdx
+                    )
+
+        if (shouldResetSpeedForLivePlayback) {
+            videoPlayerState.setSpeed(1f)
+        }
+
         settingsViewModel.iptvChannelLastPlayLineIdx = realLineIdx
         // if (channel == _currentChannel && realLineIdx == _currentChannelLineIdx && playbackEpgProgramme == _currentPlaybackEpgProgramme) return
         
