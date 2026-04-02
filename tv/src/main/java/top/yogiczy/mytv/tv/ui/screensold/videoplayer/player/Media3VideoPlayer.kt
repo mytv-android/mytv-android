@@ -294,36 +294,12 @@ class Media3VideoPlayer(
 
             logger.i("播放地址: ${uri}")
             
-            // 处理动态m3u8的情况
-            if (playData.isDynamicM3u8) {
-                logger.i("处理动态m3u8，使用HLS媒体源，headers: $headers")
-                val mediaItem = MediaItem.Builder()
-                    .setUri(uri)
-                    .setMimeType(MimeTypes.APPLICATION_M3U8)
-                    .build()
-                
-                // 动态m3u8是本地文件，但切片URL是HTTP的，需要配置HTTP DataSource的headers
-                val userAgent = headers["User-Agent"] ?: headers["user-agent"] ?: Configs.videoPlayerUserAgent
-                val filteredHeaders = headers - "User-Agent" - "user-agent"
-                
-                val okHttpClient = OkHttpClient.Builder()
-                    .connectTimeout(Configs.videoPlayerLoadTimeout, TimeUnit.MILLISECONDS)
-                    .readTimeout(Configs.videoPlayerLoadTimeout, TimeUnit.MILLISECONDS)
-                    .build()
-                
-                val okHttpDataSourceFactory = OkHttpDataSource.Factory(okHttpClient)
-                    .setUserAgent(userAgent)
-                    .setDefaultRequestProperties(filteredHeaders)
-                
-                // DefaultDataSource会自动处理: file://用FileDataSource, http://用baseDataSource
-                val dataSourceFactory = DefaultDataSource.Factory(context, okHttpDataSourceFactory)
-                
-                return HlsMediaSource.Factory(dataSourceFactory)
-                    .setExtractorFactory(DefaultHlsExtractorFactory())
-                    .createMediaSource(mediaItem)
-            }
-
-            val mediaItem = MediaItem.fromUri(uri)
+            val mediaItem = MediaItem.Builder().apply {
+                    setUri(uri)
+                    if (playData.isDynamicM3u8){
+                        setMimeType(MimeTypes.APPLICATION_M3U8)
+                    }
+                }.build()
             val dataSourceFactory = getDataSourceFactory(playData.url, headers, currentChannelLine.hosts)
 
             if (!uri.toString().startsWith("rtmp://") && currentChannelLine.licenseKey == null) {

@@ -41,9 +41,9 @@ class IjkVideoPlayer(
     IMediaPlayer.OnCompletionListener {
 
     private val logger = Logger.create("IjkVideoPlayer")
-    private val player by lazy {
-        IjkMediaPlayer()
-    }
+    private var _player: IjkMediaPlayer? = null
+    private val player: IjkMediaPlayer
+        get() = _player ?: IjkMediaPlayer().also { _player = it }
     private var cacheSurfaceView: SurfaceView? = null
     private var cacheSurfaceTexture: Surface? = null
     private var updateJob: Job? = null
@@ -316,12 +316,13 @@ class IjkVideoPlayer(
     }
 
     override fun release() {
-        player.setOnPreparedListener(null)
-        player.setOnVideoSizeChangedListener(null)
-        player.setOnErrorListener(null)
-        player.setOnCompletionListener(null)
-        player.stop()
-        player.release()
+        _player?.setOnPreparedListener(null)
+        _player?.setOnVideoSizeChangedListener(null)
+        _player?.setOnErrorListener(null)
+        _player?.setOnCompletionListener(null)
+        _player?.stop()
+        _player?.release()
+        _player = null
         cacheSurfaceTexture?.release()
         super.release()
     }
