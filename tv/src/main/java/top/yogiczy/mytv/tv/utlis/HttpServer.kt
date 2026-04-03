@@ -15,6 +15,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import top.yogiczy.mytv.core.data.entities.epgsource.EpgSource
 import top.yogiczy.mytv.core.data.entities.epgsource.EpgSourceList
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
@@ -711,7 +713,7 @@ object HttpServer : Loggable("HttpServer") {
         
         // 实时执行JS生成m3u8内容
         try {
-            val jsonStr = JSEngine().executeJSString(jsCode, jsData).trim()
+            val jsonStr = runBlocking { JSEngine().executeJSString(jsCode, jsData) }.trim()
             val json = Globals.json.parseToJsonElement(jsonStr).jsonObject
             val m3u8Content = json["m3u8"]?.jsonPrimitive?.content
             

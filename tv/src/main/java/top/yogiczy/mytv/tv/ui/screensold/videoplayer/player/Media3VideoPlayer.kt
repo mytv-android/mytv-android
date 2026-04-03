@@ -87,7 +87,7 @@ class Media3VideoPlayer(
 
     private val logger = Logger.create("Media3VideoPlayer")
     private var videoPlayer = getPlayer()
-    private var volumeBalanceAudioProcessor: VolumeBalanceAudioProcessor? = null
+    private var loudnessBalanceAudioProcessor: LoudnessBalanceAudioProcessor? = null
 
     private var softDecode: Boolean? = null
     private var surfaceView: SurfaceView? = null
@@ -98,7 +98,7 @@ class Media3VideoPlayer(
 
     private fun getPlayer(): ExoPlayer {
         val audioBalanceLevel = Configs.videoPlayerVolumeBalanceLevel
-        volumeBalanceAudioProcessor = VolumeBalanceAudioProcessor(audioBalanceLevel)
+        loudnessBalanceAudioProcessor = LoudnessBalanceAudioProcessor(audioBalanceLevel)
 
         val renderersFactory =
             object : DefaultRenderersFactory(context) {
@@ -108,7 +108,7 @@ class Media3VideoPlayer(
                     enableAudioOutputPlaybackParams: Boolean,
                 ): AudioSink {
                     val audioProcessors =
-                        volumeBalanceAudioProcessor?.let { arrayOf<AudioProcessor>(it) } ?: emptyArray()
+                        loudnessBalanceAudioProcessor?.let { arrayOf<AudioProcessor>(it) } ?: emptyArray()
 
                     return DefaultAudioSink.Builder(context)
                         .setEnableFloatOutput(
@@ -808,7 +808,7 @@ class Media3VideoPlayer(
 
     override fun prepare(line: ChannelLine) {
         super.prepare(line)
-        volumeBalanceAudioProcessor?.setLevel(Configs.videoPlayerVolumeBalanceLevel)
+        loudnessBalanceAudioProcessor?.setLevel(Configs.videoPlayerVolumeBalanceLevel)
         if (Configs.videoPlayerStopPreviousMediaItem)
             videoPlayer.stop()
 

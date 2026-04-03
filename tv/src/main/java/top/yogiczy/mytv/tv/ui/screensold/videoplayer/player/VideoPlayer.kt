@@ -183,7 +183,7 @@ abstract class VideoPlayer(
                             // 返回的是m3u8文本，存储JS代码和数据到HttpServer（请求时实时生成）
                             logger.i("JS返回m3u8文本内容，长度: ${m3u8Content.length}")
                             logger.i("m3u8内容前200字符: ${m3u8Content.take(200)}")
-                            HttpServer.setDynamicM3u8JsData(jsCode, sdata)
+                            HttpServer.setDynamicM3u8JsInfo(jsCode, sdata)
                             
                             val m3u8Url = HttpServer.getDynamicM3u8Url()
                             logger.i("动态m3u8播放URL: $m3u8Url")
