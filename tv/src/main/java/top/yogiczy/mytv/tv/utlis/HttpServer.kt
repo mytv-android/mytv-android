@@ -54,24 +54,17 @@ object HttpServer : Loggable("HttpServer") {
 
     var serverUrl = "http://${getLocalIpAddress()}:${SERVER_PORT}"
     
-    // 动态m3u8存储
-    private var dynamicM3u8Content: String? = null
+    // 动态m3u8存储（只存储JS代码和数据，内容在请求时实时生成）
     private var dynamicM3u8JsCode: String? = null
     private var dynamicM3u8JsData: String? = null
     
     /**
-     * 设置动态m3u8数据
+     * 设置动态m3u8的JS代码和数据
      */
-    fun setDynamicM3u8Data(content: String, jsCode: String?, jsData: String?) {
-        dynamicM3u8Content = content
+    fun setDynamicM3u8JsInfo(jsCode: String?, jsData: String?) {
         dynamicM3u8JsCode = jsCode
         dynamicM3u8JsData = jsData
     }
-    
-    /**
-     * 获取动态m3u8内容
-     */
-    fun getDynamicM3u8Content(): String? = dynamicM3u8Content
     
     /**
      * 获取动态m3u8的JS代码和数据
@@ -82,7 +75,6 @@ object HttpServer : Loggable("HttpServer") {
      * 清除动态m3u8数据
      */
     fun clearDynamicM3u8Data() {
-        dynamicM3u8Content = null
         dynamicM3u8JsCode = null
         dynamicM3u8JsData = null
     }
@@ -703,18 +695,45 @@ object HttpServer : Loggable("HttpServer") {
     }
 
     /**
-     * 处理动态m3u8请求
+     * 处理动态m3u8请求 - 实时执行JS生成内容
      */
     private fun handleDynamicM3u8Get(response: AsyncHttpServerResponse) {
-        val content = dynamicM3u8Content
-        if (content.isNullOrBlank()) {
-            wrapResponse(response).code(404).send("No dynamic m3u8 content available")
+        val jsCode = dynamicM3u8JsCode
+        val jsData = dynamicM3u8JsData
+        
+        log.i("收到动态m3u8请求")
+        
+        if (jsCode.isNullOrBlank() || jsData.isNullOrBlank()) {
+            log.e("动态m3u8 JS代码或数据为空，返回404错误")
+            wrapResponse(response).code(404).send("No dynamic m3u8 JS info available")
             return
         }
-        wrapResponse(response).apply {
-            setContentType("application/vnd.apple.mpegurl")
-            headers.set("Cache-Control", "no-cache")
-            send(content)
+        
+        // 实时执行JS生成m3u8内容
+        try {
+            val jsonStr = JSEngine().executeJSString(jsCode, jsData).trim()
+            val json = Globals.json.parseToJsonElement(jsonStr).jsonObject
+            val m3u8Content = json["m3u8"]?.jsonPrimitive?.content
+            
+            if (m3u8Content.isNullOrBlank()) {
+                log.e("JS返回结果缺少m3u8字段")
+                wrapResponse(response).code(500).send("JS execution returned empty m3u8")
+                return
+            }
+            
+            log.i("实时生成m3u8内容成功，长度: ${m3u8Content.length}")
+            log.i("m3u8内容前100字符: ${m3u8Content.take(100)}")
+            
+            wrapResponse(response).apply {
+                setContentType("application/vnd.apple.mpegurl")
+                headers.set("Cache-Control", "no-cache")
+                headers.set("Access-Control-Allow-Origin", "*")
+                headers.set("Content-Length", m3u8Content.length.toString())
+                send(m3u8Content)
+            }
+        } catch (e: Exception) {
+            log.e("实时生成m3u8内容失败: ${e.message}", e)
+            wrapResponse(response).code(500).send("JS execution failed: ${e.message}")
         }
     }
 

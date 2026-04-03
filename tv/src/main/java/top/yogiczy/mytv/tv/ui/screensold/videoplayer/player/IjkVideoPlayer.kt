@@ -72,6 +72,10 @@ class IjkVideoPlayer(
             setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "reconnect_streamed", 1)  // 流媒体重连
             setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "auto_reconnect", 1)  // 自动重连
             setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "multiple_requests", 1)  // 允许多次请求
+            // 禁用HTTP Range检测，避免某些服务器返回错误响应
+            setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "http-detect-range-support", 0)
+            // 禁用ICY metadata，避免某些HTTP流解析失败
+            setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "icy", 0)
             setOption(
                 IjkMediaPlayer.OPT_CATEGORY_FORMAT,
                 "timeout",

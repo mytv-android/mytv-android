@@ -46,11 +46,8 @@ abstract class VideoPlayer(
     protected var line: ChannelLine? = null
     private val logger = Logger.create("VideoPlayer")
     
-    // 动态m3u8相关
-    protected var dynamicM3u8Job: Job? = null
-    protected var dynamicM3u8JsCode: String? = null
-    protected var dynamicM3u8JsData: String? = null
-    protected val dynamicM3u8RefreshInterval: Long = 1000L // 1秒刷新间隔
+    // 动态m3u8相关（JS代码和数据存储在HttpServer，请求时实时生成）
+    protected var dynamicM3u8Job: Job? = null // 保留用于其他定时任务
 
     protected val onCuesListeners = mutableListOf<(ImmutableList<Cue>) -> Unit>()
 
@@ -183,15 +180,16 @@ abstract class VideoPlayer(
                         // 判断返回的是URL还是m3u8文本
                         val m3u8Content = json["m3u8"]?.jsonPrimitive?.content
                         if (!m3u8Content.isNullOrBlank()) {
-                            // 返回的是m3u8文本，存储到HttpServer内存中
-                            logger.i("JS返回m3u8文本内容，存储到HttpServer")
-                            HttpServer.setDynamicM3u8Data(m3u8Content, jsCode, sdata)
+                            // 返回的是m3u8文本，存储JS代码和数据到HttpServer（请求时实时生成）
+                            logger.i("JS返回m3u8文本内容，长度: ${m3u8Content.length}")
+                            logger.i("m3u8内容前200字符: ${m3u8Content.take(200)}")
+                            HttpServer.setDynamicM3u8JsData(jsCode, sdata)
                             
-                            // 启动动态m3u8刷新任务
-                            startDynamicM3u8Refresh(jsCode, sdata)
+                            val m3u8Url = HttpServer.getDynamicM3u8Url()
+                            logger.i("动态m3u8播放URL: $m3u8Url")
                             
                             ExtractedPlayData(
-                                url = HttpServer.getDynamicM3u8Url(),
+                                url = m3u8Url,
                                 headers = headers.filterBlankValues(),
                                 m3u8Content = m3u8Content,
                                 jsCode = jsCode,
@@ -513,70 +511,13 @@ abstract class VideoPlayer(
     }
 
     /**
-     * 启动动态m3u8刷新任务
-     * 定时请求JS生成新的m3u8内容并存储到HttpServer内存中
-     */
-    protected fun startDynamicM3u8Refresh(jsCode: String, jsData: String) {
-        dynamicM3u8JsCode = jsCode
-        dynamicM3u8JsData = jsData
-        
-        // 先刷新初始m3u8内容
-        refreshDynamicM3u8Content()
-        
-        // 启动定时刷新任务
-        dynamicM3u8Job?.cancel()
-        dynamicM3u8Job = coroutineScope.launch {
-            while (true) {
-                delay(dynamicM3u8RefreshInterval)
-                refreshDynamicM3u8Content()
-            }
-        }
-        logger.i("启动动态m3u8刷新任务，间隔${dynamicM3u8RefreshInterval}ms")
-    }
-    
-    /**
-     * 停止动态m3u8刷新任务
+     * 停止动态m3u8（清除HttpServer中的JS数据）
      */
     protected fun stopDynamicM3u8Refresh() {
         dynamicM3u8Job?.cancel()
         dynamicM3u8Job = null
-        dynamicM3u8JsCode = null
-        dynamicM3u8JsData = null
         HttpServer.clearDynamicM3u8Data()
-        logger.i("停止动态m3u8刷新任务")
-    }
-    
-    /**
-     * 刷新动态m3u8内容
-     * 调用JS生成新的m3u8内容并存储到HttpServer内存中
-     */
-    private fun refreshDynamicM3u8Content() {
-        val jsCode = dynamicM3u8JsCode
-        val jsData = dynamicM3u8JsData
-        
-        if (jsCode == null || jsData == null) {
-            logger.e("无法刷新动态m3u8：JS代码或数据为空")
-            return
-        }
-        
-        coroutineScope.launch {
-            try {
-                withContext(Dispatchers.IO) {
-                    val jsonStr = JSEngine().executeJSString(jsCode, jsData).trim()
-                    val json = Globals.json.parseToJsonElement(jsonStr).jsonObject
-                    
-                    val m3u8Content = json["m3u8"]?.jsonPrimitive?.content
-                    if (!m3u8Content.isNullOrBlank()) {
-                        // 存储到HttpServer内存中
-                        HttpServer.setDynamicM3u8Data(m3u8Content, jsCode, jsData)
-                    } else {
-                        logger.e("JS返回结果缺少m3u8字段")
-                    }
-                }
-            } catch (e: Exception) {
-                logger.e("刷新动态m3u8内容失败: ${e.message}", e)
-            }
-        }
+        logger.i("停止动态m3u8，清除JS数据")
     }
 
     private fun parseReturnedHeaders(headersElement: JsonElement?): Map<String, String> {
