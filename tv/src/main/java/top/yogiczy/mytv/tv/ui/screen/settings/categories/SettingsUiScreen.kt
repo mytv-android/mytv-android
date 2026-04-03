@@ -138,6 +138,19 @@ fun SettingsUiScreen(
         }
 
         item {
+            SettingsListItem(
+            headlineContent = stringResource(R.string.ui_channel_change_show_info_panel),
+            supportingContent = stringResource(R.string.ui_channel_change_show_info_panel_desc),
+            trailingContent = {
+                Switch(settingsViewModel.iptvChannelChangeShowInfoPanel, null)
+            },
+            onSelect = {
+                settingsViewModel.iptvChannelChangeShowInfoPanel = !settingsViewModel.iptvChannelChangeShowInfoPanel
+            },
+            )
+        }
+
+        item {
             val timeShowMode = settingsViewModel.uiTimeShowMode
 
             SettingsListItem(

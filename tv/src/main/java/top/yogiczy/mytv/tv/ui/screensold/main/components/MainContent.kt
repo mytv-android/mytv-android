@@ -271,6 +271,7 @@ fun MainContent(
 
         Visibility({
             mainContentState.isTempChannelScreenVisible
+                    && settingsViewModel.iptvChannelChangeShowInfoPanel
                     && !mainContentState.isChannelScreenVisible
                     && !mainContentState.isIptvSourceScreenVisible
                     && !mainContentState.isQuickOpScreenVisible

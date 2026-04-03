@@ -362,6 +362,15 @@ class SettingsViewModel : ViewModel() {
             afterSetWhenCloudSyncAutoPull()
         }
 
+    private var _iptvChannelChangeShowInfoPanel by mutableStateOf(true)
+    var iptvChannelChangeShowInfoPanel: Boolean
+        get() = _iptvChannelChangeShowInfoPanel
+        set(value) {
+            _iptvChannelChangeShowInfoPanel = value
+            Configs.iptvChannelChangeShowInfoPanel = value
+            afterSetWhenCloudSyncAutoPull()
+        }
+
 
     private var _epgEnable by mutableStateOf(false)
     var epgEnable: Boolean
@@ -1068,6 +1077,7 @@ class SettingsViewModel : ViewModel() {
 
         _iptvChannelChangeListLoop = Configs.iptvChannelChangeListLoop
         _iptvChannelChangeCrossGroup = Configs.iptvChannelChangeCrossGroup
+        _iptvChannelChangeShowInfoPanel = Configs.iptvChannelChangeShowInfoPanel
         _epgEnable = Configs.epgEnable
     }
 

@@ -149,6 +149,8 @@
     <string name="ui_channel_list_loop_desc">When enabled, reaching the end of the list will loop to the other end</string>
     <string name="ui_channel_change_cross_group">Channel Switch Across Groups</string>
     <string name="ui_channel_change_cross_group_desc">When enabled, up/down keys switch between all channels; when disabled, only within the current group</string>
+    <string name="ui_channel_change_show_info_panel">Show Channel Info on Switch</string>
+    <string name="ui_channel_change_show_info_panel_desc">Show detailed info of the current channel at the bottom of the screen when switching channels</string>
     <string name="ui_control_action_settings">Key (Gesture) Actions</string>
     <string name="ui_control_action_settings_desc">Customize key/gesture actions in the playback interface</string>
     <string name="ui_debug_show_fps">Show FPS</string>

@@ -133,6 +133,9 @@ object Configs {
         /** 换台跨分组切换 **/
         IPTV_CHANNEL_CHANGE_CROSS_GROUP,
 
+        /** 换台时显示频道信息面板 **/
+        IPTV_CHANNEL_CHANGE_SHOW_INFO_PANEL,
+
         /** ==================== 按键行为控制 ==================== */
 
         /** 按键行为上键 */
@@ -586,6 +589,11 @@ object Configs {
     var iptvChannelChangeCrossGroup: Boolean
         get() = SP.getBoolean(KEY.IPTV_CHANNEL_CHANGE_CROSS_GROUP.name, true)
         set(value) = SP.putBoolean(KEY.IPTV_CHANNEL_CHANGE_CROSS_GROUP.name, value)
+
+    /** 换台时显示频道信息面板 **/
+    var iptvChannelChangeShowInfoPanel: Boolean
+        get() = SP.getBoolean(KEY.IPTV_CHANNEL_CHANGE_SHOW_INFO_PANEL.name, true)
+        set(value) = SP.putBoolean(KEY.IPTV_CHANNEL_CHANGE_SHOW_INFO_PANEL.name, value)
 
     /** ==================== 节目单 ==================== */
     /** 启用节目单 */
@@ -1269,6 +1277,7 @@ object Configs {
             iptvChannelNoSelectEnable = iptvChannelNoSelectEnable,
             iptvChannelChangeListLoop = iptvChannelChangeListLoop,
             iptvChannelChangeCrossGroup = iptvChannelChangeCrossGroup,
+            iptvChannelChangeShowInfoPanel = iptvChannelChangeShowInfoPanel,
             epgEnable = epgEnable,
             epgSourceCurrent = epgSourceCurrent,
             epgSourceList = epgSourceList,
@@ -1385,6 +1394,7 @@ object Configs {
         configs.iptvChannelNoSelectEnable?.let { iptvChannelNoSelectEnable = it }
         configs.iptvChannelChangeListLoop?.let { iptvChannelChangeListLoop = it }
         configs.iptvChannelChangeCrossGroup?.let { iptvChannelChangeCrossGroup = it }
+        configs.iptvChannelChangeShowInfoPanel?.let { iptvChannelChangeShowInfoPanel = it }
         configs.epgEnable?.let { epgEnable = it }
         configs.epgSourceCurrent?.let { epgSourceCurrent = it }
         configs.epgSourceList?.let { epgSourceList = it }
@@ -1505,6 +1515,7 @@ object Configs {
         val iptvChannelNoSelectEnable: Boolean? = null,
         val iptvChannelChangeListLoop: Boolean? = null,
         val iptvChannelChangeCrossGroup: Boolean? = null,
+        val iptvChannelChangeShowInfoPanel: Boolean? = null,
         val epgEnable: Boolean? = null,
         val epgSourceCurrent: EpgSource? = null,
         val epgSourceList: EpgSourceList? = null,

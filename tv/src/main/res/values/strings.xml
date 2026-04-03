@@ -149,6 +149,8 @@
     <string name="ui_channel_list_loop_desc">启用后，到达列表首尾时将循环切换到另一端</string>
     <string name="ui_channel_change_cross_group">频道切换跨分组</string>
     <string name="ui_channel_change_cross_group_desc">启用后，上下键可在所有频道间切换；关闭则仅在当前分组内切换</string>
+    <string name="ui_channel_change_show_info_panel">换台时显示频道信息</string>
+    <string name="ui_channel_change_show_info_panel_desc">换台时在屏幕底部显示当前频道的详细信息</string>
     <string name="ui_control_action_settings">按键（手势）行为</string>
     <string name="ui_control_action_settings_desc">自定义播放界面的按键/手势行为</string>
     <string name="ui_debug_show_fps">显示FPS</string>
