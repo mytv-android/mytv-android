@@ -37,6 +37,7 @@ import top.yogiczy.mytv.tv.ui.utils.Configs
 import kotlin.math.roundToInt
 import kotlin.math.min
 import top.yogiczy.mytv.core.data.utils.Logger
+import top.yogiczy.mytv.tv.utlis.HttpServer
 
 abstract class VideoPlayer(
     private val coroutineScope: CoroutineScope,
@@ -49,8 +50,7 @@ abstract class VideoPlayer(
     protected var dynamicM3u8Job: Job? = null
     protected var dynamicM3u8JsCode: String? = null
     protected var dynamicM3u8JsData: String? = null
-    protected val dynamicM3u8FilePath: String = "${Globals.cacheDir.absolutePath}/js_dynamic.m3u8"
-    protected val dynamicM3u8RefreshInterval: Long = 2000L // 2秒刷新间隔
+    protected val dynamicM3u8RefreshInterval: Long = 1000L // 1秒刷新间隔
 
     protected val onCuesListeners = mutableListOf<(ImmutableList<Cue>) -> Unit>()
 
@@ -183,16 +183,15 @@ abstract class VideoPlayer(
                         // 判断返回的是URL还是m3u8文本
                         val m3u8Content = json["m3u8"]?.jsonPrimitive?.content
                         if (!m3u8Content.isNullOrBlank()) {
-                            // 返回的是m3u8文本，写入固定文件
-                            logger.i("JS返回m3u8文本内容，写入固定文件: $dynamicM3u8FilePath")
-                            val file = java.io.File(dynamicM3u8FilePath)
-                            file.writeText(m3u8Content)
+                            // 返回的是m3u8文本，存储到HttpServer内存中
+                            logger.i("JS返回m3u8文本内容，存储到HttpServer")
+                            HttpServer.setDynamicM3u8Data(m3u8Content, jsCode, sdata)
                             
                             // 启动动态m3u8刷新任务
                             startDynamicM3u8Refresh(jsCode, sdata)
                             
                             ExtractedPlayData(
-                                url = file.absolutePath,
+                                url = HttpServer.getDynamicM3u8Url(),
                                 headers = headers.filterBlankValues(),
                                 m3u8Content = m3u8Content,
                                 jsCode = jsCode,
@@ -515,13 +514,13 @@ abstract class VideoPlayer(
 
     /**
      * 启动动态m3u8刷新任务
-     * 定时请求JS生成新的m3u8内容并写入固定文件
+     * 定时请求JS生成新的m3u8内容并存储到HttpServer内存中
      */
     protected fun startDynamicM3u8Refresh(jsCode: String, jsData: String) {
         dynamicM3u8JsCode = jsCode
         dynamicM3u8JsData = jsData
         
-        // 先写入初始m3u8内容
+        // 先刷新初始m3u8内容
         refreshDynamicM3u8Content()
         
         // 启动定时刷新任务
@@ -543,12 +542,13 @@ abstract class VideoPlayer(
         dynamicM3u8Job = null
         dynamicM3u8JsCode = null
         dynamicM3u8JsData = null
+        HttpServer.clearDynamicM3u8Data()
         logger.i("停止动态m3u8刷新任务")
     }
     
     /**
      * 刷新动态m3u8内容
-     * 调用JS生成新的m3u8内容并写入固定文件
+     * 调用JS生成新的m3u8内容并存储到HttpServer内存中
      */
     private fun refreshDynamicM3u8Content() {
         val jsCode = dynamicM3u8JsCode
@@ -567,9 +567,8 @@ abstract class VideoPlayer(
                     
                     val m3u8Content = json["m3u8"]?.jsonPrimitive?.content
                     if (!m3u8Content.isNullOrBlank()) {
-                        // 写入固定文件
-                        val file = java.io.File(dynamicM3u8FilePath)
-                        file.writeText(m3u8Content)
+                        // 存储到HttpServer内存中
+                        HttpServer.setDynamicM3u8Data(m3u8Content, jsCode, jsData)
                     } else {
                         logger.e("JS返回结果缺少m3u8字段")
                     }

@@ -53,6 +53,44 @@ object HttpServer : Loggable("HttpServer") {
     }
 
     var serverUrl = "http://${getLocalIpAddress()}:${SERVER_PORT}"
+    
+    // 动态m3u8存储
+    private var dynamicM3u8Content: String? = null
+    private var dynamicM3u8JsCode: String? = null
+    private var dynamicM3u8JsData: String? = null
+    
+    /**
+     * 设置动态m3u8数据
+     */
+    fun setDynamicM3u8Data(content: String, jsCode: String?, jsData: String?) {
+        dynamicM3u8Content = content
+        dynamicM3u8JsCode = jsCode
+        dynamicM3u8JsData = jsData
+    }
+    
+    /**
+     * 获取动态m3u8内容
+     */
+    fun getDynamicM3u8Content(): String? = dynamicM3u8Content
+    
+    /**
+     * 获取动态m3u8的JS代码和数据
+     */
+    fun getDynamicM3u8JsInfo(): Pair<String?, String?> = Pair(dynamicM3u8JsCode, dynamicM3u8JsData)
+    
+    /**
+     * 清除动态m3u8数据
+     */
+    fun clearDynamicM3u8Data() {
+        dynamicM3u8Content = null
+        dynamicM3u8JsCode = null
+        dynamicM3u8JsData = null
+    }
+    
+    /**
+     * 获取动态m3u8的URL
+     */
+    fun getDynamicM3u8Url(): String = "$serverUrl/api/local.m3u8"
 
     fun stop() {
         try {
@@ -182,6 +220,11 @@ object HttpServer : Loggable("HttpServer") {
 
                 server.post("/api/file/content-with-dir") { request, response ->
                     handleFileContentWithDirPost(request, response)
+                }
+
+                // 动态m3u8 API
+                server.get("/api/local.m3u8") { _, response ->
+                    handleDynamicM3u8Get(response)
                 }
 
                 // server.post("/api/upload/allinone") { request, response ->
@@ -657,6 +700,22 @@ object HttpServer : Loggable("HttpServer") {
         return rawId
             .removeSuffix(".js")
             .replace(Regex("[^A-Za-z0-9._-]"), "_")
+    }
+
+    /**
+     * 处理动态m3u8请求
+     */
+    private fun handleDynamicM3u8Get(response: AsyncHttpServerResponse) {
+        val content = dynamicM3u8Content
+        if (content.isNullOrBlank()) {
+            wrapResponse(response).code(404).send("No dynamic m3u8 content available")
+            return
+        }
+        wrapResponse(response).apply {
+            setContentType("application/vnd.apple.mpegurl")
+            headers.set("Cache-Control", "no-cache")
+            send(content)
+        }
     }
 
     private fun getLocalIpAddress(): String {

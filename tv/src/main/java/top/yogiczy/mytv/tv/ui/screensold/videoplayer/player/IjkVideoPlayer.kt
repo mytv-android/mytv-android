@@ -68,6 +68,10 @@ class IjkVideoPlayer(
             // setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "dns_cache_timeout", 0)
             // setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "http-detect-range-support", 0)
             setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "reconnect", 1)
+            // HTTP连接相关优化，解决CDN重定向导致的连接复用失败
+            setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "reconnect_streamed", 1)  // 流媒体重连
+            setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "auto_reconnect", 1)  // 自动重连
+            setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "multiple_requests", 1)  // 允许多次请求
             setOption(
                 IjkMediaPlayer.OPT_CATEGORY_FORMAT,
                 "timeout",
