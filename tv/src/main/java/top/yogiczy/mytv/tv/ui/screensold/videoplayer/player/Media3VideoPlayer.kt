@@ -51,12 +51,15 @@ import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.exoplayer.util.EventLogger
+import okhttp3.ConnectionPool
 import okhttp3.Dns
 import okhttp3.OkHttpClient
 import top.yogiczy.mytv.core.data.utils.Globals
 import java.net.InetAddress
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES
@@ -84,6 +87,13 @@ class Media3VideoPlayer(
     private val context: Context,
     private val coroutineScope: CoroutineScope,
 ) : VideoPlayer(coroutineScope) {
+
+    companion object {
+        // Shared connection pool across player instances to reuse TCP/TLS connections
+        private val sharedConnectionPool = ConnectionPool(15, 5, TimeUnit.MINUTES)
+        // Regex cache to avoid recompilation on every DNS lookup
+        private val regexCache = ConcurrentHashMap<String, Regex>()
+    }
 
     private val logger = Logger.create("Media3VideoPlayer")
     private var videoPlayer = getPlayer()
@@ -149,16 +159,18 @@ class Media3VideoPlayer(
 
         // MediaCodecVideoRenderer.skipMultipleFramesOnSameVsync =
         //     Configs.videoPlayerSkipMultipleFramesOnSameVSync
+        // Ensure minimum buffer thresholds to handle host-switching latency in multi-CDN HLS
+        val minBufferMs = max(Configs.videoPlayerBufferTime.toInt(), 2000)
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
-                Configs.videoPlayerBufferTime.toInt(), // 最小缓冲时间（毫秒） minBufferMs
-                max(Configs.videoPlayerBufferTime.toInt() * 5, 60 * 1000), // maxBufferMs
-                Configs.videoPlayerBufferTime.toInt(), // bufferForPlaybackMs
-                Configs.videoPlayerBufferTime.toInt(), // bufferForPlaybackAfterRebufferMs
+                minBufferMs, // minBufferMs - at least 2s for multi-host HLS
+                max(minBufferMs * 5, 60 * 1000), // maxBufferMs
+                minBufferMs, // bufferForPlaybackMs
+                minBufferMs, // bufferForPlaybackAfterRebufferMs
             )
             .setPrioritizeTimeOverSizeThresholds(true) // 优先大小而非时间
             .setTargetBufferBytes(getAvailableMemory(context)) // 限制目标缓冲字节数
-            .setBackBuffer(Configs.videoPlayerBufferTime.toInt(), true)
+            .setBackBuffer(minBufferMs, true)
             .build()
 
         return ExoPlayer.Builder(context)
@@ -191,9 +203,10 @@ class Media3VideoPlayer(
     private fun getDataSourceFactory(url: String, header: Map<String, String>, hosts: Map<String, String>): DefaultDataSource.Factory {
         val dns = Dns { hostname ->
             var matchedIps: String? = null
-            // 查找匹配的规则
+            // 查找匹配的规则（使用缓存的 Regex 对象）
             for ((pattern, ips) in hosts) {
-                if (Regex(pattern).matches(hostname)) {
+                val regex = regexCache.getOrPut(pattern) { Regex(pattern) }
+                if (regex.matches(hostname)) {
                     matchedIps = ips
                     logger.i("应用Hosts规则: $hostname -> $pattern -> $ips")
                     break
@@ -214,6 +227,12 @@ class Media3VideoPlayer(
             val customDns = Configs.videoPlayerDns
             if (!customDns.isNullOrBlank()) {
                 try {
+                    // Fast path: check DNS cache first (no coroutine/blocking needed)
+                    val cached = top.yogiczy.mytv.tv.ui.utils.DnsUtils.lookupCached(hostname, customDns)
+                    if (cached != null && cached.isNotEmpty()) {
+                        return@Dns cached
+                    }
+                    // Cache miss: blocking resolve (will populate cache for next time)
                     val customAddresses = kotlinx.coroutines.runBlocking {
                         top.yogiczy.mytv.tv.ui.utils.DnsUtils.resolve(hostname, customDns)
                     }
@@ -229,6 +248,7 @@ class Media3VideoPlayer(
         }
         logger.i("iptvDataSourceHosts: $hosts")
         val builder = OkHttpClient.Builder()
+            .connectionPool(sharedConnectionPool)
             .dns(dns)
             .connectTimeout(Configs.videoPlayerLoadTimeout, TimeUnit.MILLISECONDS)
             .readTimeout(Configs.videoPlayerLoadTimeout, TimeUnit.MILLISECONDS)
@@ -449,6 +469,8 @@ class Media3VideoPlayer(
                         .apply {
                             setAllowChunklessPreparation(Configs.videoPlayerApplyBetterDetection != true)
                             setExtractorFactory(DefaultHlsExtractorFactory())
+                            // Retry IO errors at segment level (handles DNS/connection timeouts on host switches)
+                            setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(3))
                             if (drmSessionManager != null) {
                                 setDrmSessionManagerProvider { drmSessionManager }
                             }
