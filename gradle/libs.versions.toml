@@ -36,7 +36,7 @@ targetSdk = "36"
 compileSdk = "36"
 dnsjava = "3.6.4"
 androidxProfileinstaller = "1.4.1"
-
+newpipeExtractor = "0.24.6"
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
@@ -87,6 +87,7 @@ dev-chrisbanes-hazematerial = { group = "dev.chrisbanes.haze", name = "haze-mate
 materialKolor = { module = "com.materialkolor:material-kolor", version.ref = "materialKolor" }
 zxing = { module = "com.google.zxing:core", version.ref = "zxing" }
 dnsjava = { module = "dnsjava:dnsjava", version.ref = "dnsjava" }
+newpipe-extractor = { module = "com.github.TeamNewPipe:NewPipeExtractor", version.ref = "newpipeExtractor" }
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }

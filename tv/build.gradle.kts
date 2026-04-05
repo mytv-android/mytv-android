@@ -206,6 +206,7 @@ dependencies {
     implementation(libs.libvlc)
     implementation(libs.tinypinyin)
     implementation(libs.dnsjava)
+    implementation(libs.newpipe.extractor)
     implementation(libs.dev.chrisbanes.haze)
     implementation(libs.dev.chrisbanes.hazematerial)
 

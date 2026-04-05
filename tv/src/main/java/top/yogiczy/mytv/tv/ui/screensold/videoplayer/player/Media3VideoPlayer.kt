@@ -348,20 +348,14 @@ class Media3VideoPlayer(
                     val mediaItem = MediaItem.Builder().setUri(uri)
                                             .setMimeType(mimeType)
                                             .build()
-                    if(Configs.videoPlayerApplyBetterDetection){
-                        val extractorsFactory = DefaultExtractorsFactory()
-                            .setTsExtractorFlags(
-                                FLAG_DETECT_ACCESS_UNITS or
-                                FLAG_ALLOW_NON_IDR_KEYFRAMES
-                            )
-                        return DefaultMediaSourceFactory(context, extractorsFactory)
-                            .setDataSourceFactory(dataSourceFactory)
-                            .createMediaSource(mediaItem)
-                    }else{
-                        return DefaultMediaSourceFactory(context)
-                            .setDataSourceFactory(dataSourceFactory)
-                            .createMediaSource(mediaItem)
-                    }
+                    val extractorsFactory = DefaultExtractorsFactory()
+                        .setTsExtractorFlags(
+                            FLAG_DETECT_ACCESS_UNITS or
+                            FLAG_ALLOW_NON_IDR_KEYFRAMES
+                        )
+                    return DefaultMediaSourceFactory(context, extractorsFactory)
+                        .setDataSourceFactory(dataSourceFactory)
+                        .createMediaSource(mediaItem)
                 }
             }
             
@@ -468,7 +462,12 @@ class Media3VideoPlayer(
                     HlsMediaSource.Factory(dataSourceFactory)
                         .apply {
                             setAllowChunklessPreparation(Configs.videoPlayerApplyBetterDetection != true)
-                            setExtractorFactory(DefaultHlsExtractorFactory())
+                            setExtractorFactory(
+                                DefaultHlsExtractorFactory(
+                                    FLAG_DETECT_ACCESS_UNITS or FLAG_ALLOW_NON_IDR_KEYFRAMES,
+                                    true
+                                )
+                            )
                             // Retry IO errors at segment level (handles DNS/connection timeouts on host switches)
                             setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(3))
                             if (drmSessionManager != null) {
@@ -496,31 +495,20 @@ class Media3VideoPlayer(
                 }
 
                 C.CONTENT_TYPE_OTHER -> {
-                    if(Configs.videoPlayerApplyBetterDetection){
-                        val extractorsFactory = DefaultExtractorsFactory()
-                            .setTsExtractorFlags(
-                                FLAG_DETECT_ACCESS_UNITS or
-                                FLAG_ALLOW_NON_IDR_KEYFRAMES
-                            )
-                        if (uri.toString().startsWith("rtmp://")) {
-                            ProgressiveMediaSource.Factory(RtmpDataSource.Factory(), extractorsFactory).createMediaSource(mediaItem)
-                        }
-                        else{
-                            ProgressiveMediaSource.Factory(dataSourceFactory, extractorsFactory).createMediaSource(mediaItem)
-                        }
-                    }
-                    else{
-                        if (uri.toString().startsWith("rtmp://")) {
-                            ProgressiveMediaSource.Factory(RtmpDataSource.Factory()).createMediaSource(mediaItem)
-                        }
-                        else{
-                            ProgressiveMediaSource.Factory(dataSourceFactory)
-                                .apply {
-                                    if (drmSessionManager != null) {
-                                        setDrmSessionManagerProvider { drmSessionManager }
-                                    }
-                                }.createMediaSource(mediaItem)
-                        }
+                    val extractorsFactory = DefaultExtractorsFactory()
+                        .setTsExtractorFlags(
+                            FLAG_DETECT_ACCESS_UNITS or
+                            FLAG_ALLOW_NON_IDR_KEYFRAMES
+                        )
+                    if (uri.toString().startsWith("rtmp://")) {
+                        ProgressiveMediaSource.Factory(RtmpDataSource.Factory(), extractorsFactory).createMediaSource(mediaItem)
+                    } else {
+                        ProgressiveMediaSource.Factory(dataSourceFactory, extractorsFactory)
+                            .apply {
+                                if (drmSessionManager != null) {
+                                    setDrmSessionManagerProvider { drmSessionManager }
+                                }
+                            }.createMediaSource(mediaItem)
                     }
                 }
 

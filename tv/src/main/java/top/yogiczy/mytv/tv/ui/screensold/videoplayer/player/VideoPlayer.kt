@@ -247,6 +247,24 @@ abstract class VideoPlayer(
                     }.toMap()).filterBlankValues()
                 }
             }
+
+            // YouTube URL 自动提取可播放流地址
+            if (YoutubeExtractor.isYoutubeUrl(uri)) {
+                try {
+                    val playableUrl = YoutubeExtractor.extract(uri)
+                    if (playableUrl.isNotBlank()) {
+                        return ExtractedPlayData(url = playableUrl, headers = emptyMap())
+                    } else {
+                        triggerError(PlaybackException("YouTube: 未找到可播放的流", 10097))
+                        return null
+                    }
+                } catch (e: Exception) {
+                    triggerError(PlaybackException("YouTube 提取失败: ${e.message}", 10098))
+                    logger.e("YouTube 提取失败: ${e.message}", e)
+                    return null
+                }
+            }
+
             return ExtractedPlayData(url = uri, headers = headers.filterBlankValues())
         }
         return null
