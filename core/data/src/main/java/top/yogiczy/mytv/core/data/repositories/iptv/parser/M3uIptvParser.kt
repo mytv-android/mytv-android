@@ -215,6 +215,16 @@ class M3uIptvParser : IptvParser {
                                     hybridType = IptvParser.ChannelItem.HybridType.WebView
                                 )
                             })
+                        } else if (trimmedUrl.startsWith("video://")) {
+                            logger.i("检测到WebViewVideo链接: $trimmedUrl")
+                            logger.i("将URL的hybridType设置为WebViewVideo")
+                            channelList.addAll(groupNameList.map { groupName ->
+                                addedChannel.copy(
+                                    groupName = groupName,
+                                    url = trimmedUrl.removePrefix("video://"),
+                                    hybridType = IptvParser.ChannelItem.HybridType.WebViewVideo
+                                )
+                            })
                         } else if (trimmedUrl.startsWith("javascript://")) {
                             logger.i("检测到javascript链接: $trimmedUrl")
                             logger.i("将URL的hybridType设置为javascript")

@@ -132,6 +132,7 @@ class VideoPlayerState(
     private val onInterruptListeners = mutableListOf<() -> Unit>()
     private val onPlaybackEndedListeners = mutableListOf<() -> Unit>()
     private val onIsBufferingListeners = mutableListOf<(Boolean) -> Unit>()
+    private val onFallbackToWebViewListeners = mutableListOf<(String) -> Unit>()
 
     fun onInited(listener: (VideoPlayerState) -> Unit) {
         onInitedListeners.add(listener)
@@ -154,6 +155,10 @@ class VideoPlayerState(
 
     fun onPlaybackEnded(listener: () -> Unit) {
         onPlaybackEndedListeners.add(listener)
+    }
+
+    fun onFallbackToWebView(listener: (url: String) -> Unit) {
+        onFallbackToWebViewListeners.add(listener)
     }
 
     fun onIsBuffering(listener: (Boolean) -> Unit) {
@@ -196,6 +201,7 @@ class VideoPlayerState(
         instance.onMetadata { metadata = it }
         instance.onInterrupt { onInterruptListeners.forEach { it.invoke() } }
         instance.onPlaybackEnded { onPlaybackEndedListeners.forEach { it.invoke() } }
+        instance.onFallbackToWebView { url -> onFallbackToWebViewListeners.forEach { it.invoke(url) } }
         setSpeed(1f)
         isInitialized = true
         onInitedListeners.forEach { it.invoke(this) }
@@ -209,6 +215,7 @@ class VideoPlayerState(
         onInterruptListeners.clear()
         onPlaybackEndedListeners.clear()
         onIsBufferingListeners.clear()
+        onFallbackToWebViewListeners.clear()
         instance.release()
     }
 }

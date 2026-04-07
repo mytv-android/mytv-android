@@ -78,10 +78,19 @@ class MainContentState(
     private var _currentChannelLineIdx by mutableIntStateOf(0)
     val currentChannelLineIdx get() = _currentChannelLineIdx
 
+    private var _webViewVideoFallbackActive by mutableStateOf(false)
+
     val currentChannelLine
-        get() = _currentChannel.lineList.getOrNull(_currentChannelLineIdx)
-            ?: _currentChannel.lineList.firstOrNull()
-            ?: ChannelLine()
+        get() {
+            val line = _currentChannel.lineList.getOrNull(_currentChannelLineIdx)
+                ?: _currentChannel.lineList.firstOrNull()
+                ?: ChannelLine()
+            return if (_webViewVideoFallbackActive && line.hybridType == ChannelLine.HybridType.WebViewVideo) {
+                line.copy(hybridType = ChannelLine.HybridType.WebView)
+            } else {
+                line
+            }
+        }
 
     val currentEpgProgramme get() = epgListProvider().recentProgramme(_currentChannel, settingsViewModel.epgSourceFollowIptv)?.now
 
@@ -246,6 +255,11 @@ class MainContentState(
         videoPlayerState.onPlaybackEnded {
             if (_currentPlaybackEpgProgramme == null) return@onPlaybackEnded
             _isPlaybackEndedOptionScreenVisible = true
+        }
+
+        videoPlayerState.onFallbackToWebView { url ->
+            log.i("WebViewVideo回退到WebView模式: $url")
+            _webViewVideoFallbackActive = true
         }
 
         videoPlayerState.onIsBuffering { isBuffering ->
@@ -417,6 +431,7 @@ class MainContentState(
         isReplacePlaybackEpgProgramme: Boolean = true,
     ) {
         _isPlaybackEndedOptionScreenVisible = false
+        _webViewVideoFallbackActive = false
         settingsViewModel.iptvChannelLastPlay = channel
         val realLineIdx = getLineIdx(channel.lineList, lineIdx)
         val shouldResetSpeedForLivePlayback =
@@ -548,6 +563,11 @@ class MainContentState(
             log.i("正在使用WebView打开而不是视频播放器")
             videoPlayerState.metadata = VideoPlayer.Metadata()
             videoPlayerState.stop()
+        } else if (line.hybridType == ChannelLine.HybridType.WebViewVideo) {
+            log.i("检测到WebViewVideo类型URL: ${line.playableUrl}")
+            log.i("正在尝试从网页提取视频链接并播放")
+            applyVideoPlayConfig(settingsViewModel, line.playableUrl)
+            videoPlayerState.prepare(line)
         } else {
             log.i("检测到普通视频URL: ${line.playableUrl}")
             log.i("hybridType: ${line.hybridType}, 使用视频播放器播放")

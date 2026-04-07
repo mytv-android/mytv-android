@@ -64,6 +64,7 @@ data class ChannelLine(
     enum class HybridType {
         None,
         WebView,
+        WebViewVideo,
         JavaScript,
         StalkerPortal,
     }
@@ -71,6 +72,6 @@ data class ChannelLine(
         return this.substringBefore("$").let {
             // 修复部分链接无法播放，实际请求时?将去掉，导致链接无法访问，因此加上一个t
             if (this.endsWith("?")) "${it}t" else it
-        }.removePrefix("webview://")
+        }.removePrefix("webview://").removePrefix("video://")
     }
 }

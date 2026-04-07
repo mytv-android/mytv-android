@@ -77,6 +77,7 @@ interface IptvParser {
                                             hosts = it.hosts,
                                             hybridType = when (it.hybridType) {
                                                 HybridType.WebView -> ChannelLine.HybridType.WebView
+                                                HybridType.WebViewVideo -> ChannelLine.HybridType.WebViewVideo
                                                 HybridType.None -> ChannelLine.HybridType.None
                                                 HybridType.JavaScript -> ChannelLine.HybridType.JavaScript
                                                 HybridType.StalkerPortal -> ChannelLine.HybridType.StalkerPortal
@@ -111,6 +112,7 @@ interface IptvParser {
         enum class HybridType {
             None,
             WebView,
+            WebViewVideo,
             JavaScript,
             StalkerPortal,
         }

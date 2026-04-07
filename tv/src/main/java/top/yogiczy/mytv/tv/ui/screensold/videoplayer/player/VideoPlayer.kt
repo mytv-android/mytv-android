@@ -2,9 +2,16 @@ package top.yogiczy.mytv.tv.ui.screensold.videoplayer.player
 
 import android.app.ActivityManager
 import android.content.Context
+import android.graphics.Bitmap
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.view.SurfaceView
 import android.view.TextureView
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import java.net.URLEncoder
 import androidx.media3.common.text.Cue
 import com.google.common.collect.ImmutableList
@@ -15,6 +22,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -136,6 +144,58 @@ abstract class VideoPlayer(
                         logger.e("Stalker Portal create_link failed: ${e.message}", e)
                         return null
                     }
+                }
+            }
+            else if (line.hybridType == ChannelLine.HybridType.WebViewVideo) {
+                // WebViewVideo: 从网页中提取视频链接
+                val videoRegex = Regex(
+                    """http((?!http).){20,}\.(m3u8|mp4|avi|wmv|rm|rmvb|mkv|f4v|fiv)((\?|&.*)|$)""",
+                    RegexOption.IGNORE_CASE
+                )
+
+                // 第一步：尝试直接 fetch HTML 提取（适用于静态页面）
+                try {
+                    val htmlContent = withContext(Dispatchers.IO) {
+                        uri.request(Globals.context, { builder ->
+                            headers.forEach { (key, value) ->
+                                builder.addHeader(key, value)
+                            }
+                            builder
+                        }) { body ->
+                            body.string()
+                        }
+                    } ?: ""
+
+                    if (htmlContent.isNotBlank()) {
+                        val match = videoRegex.find(htmlContent)
+                        if (match != null) {
+                            val videoUrl = match.value
+                            logger.i("WebViewVideo: 从静态HTML中提取到视频链接: $videoUrl")
+                            return ExtractedPlayData(url = videoUrl, headers = headers.filterBlankValues())
+                        }
+                        logger.i("WebViewVideo: 静态HTML中未找到视频链接，尝试WebView加载提取")
+                    } else {
+                        logger.i("WebViewVideo: 网页内容为空，尝试WebView加载提取")
+                    }
+                } catch (e: Exception) {
+                    logger.i("WebViewVideo: 直接获取网页内容失败: ${e.message}，尝试WebView加载提取")
+                }
+
+                // 第二步：使用 WebView 加载页面并拦截网络请求提取视频链接
+                try {
+                    val webViewVideoUrl = extractVideoUrlWithWebView(uri, headers, videoRegex)
+                    if (webViewVideoUrl != null) {
+                        logger.i("WebViewVideo: 通过WebView加载提取到视频链接: $webViewVideoUrl")
+                        return ExtractedPlayData(url = webViewVideoUrl, headers = headers.filterBlankValues())
+                    } else {
+                        logger.i("WebViewVideo: WebView加载后仍未提取到视频链接，回退到WebView模式")
+                        triggerFallbackToWebView(uri)
+                        return null
+                    }
+                } catch (e: Exception) {
+                    logger.i("WebViewVideo: WebView加载提取失败: ${e.message}，回退到WebView模式")
+                    triggerFallbackToWebView(uri)
+                    return null
                 }
             }
             else if (line.hybridType == ChannelLine.HybridType.JavaScript) {
@@ -368,6 +428,7 @@ abstract class VideoPlayer(
     private val onMetadataListeners = mutableListOf<(metadata: Metadata) -> Unit>()
     private val onInterruptListeners = mutableListOf<() -> Unit>()
     private val onPlaybackEndedListeners = mutableListOf<() -> Unit>()
+    private val onFallbackToWebViewListeners = mutableListOf<(String) -> Unit>()
 
     private fun clearAllListeners() {
         onResolutionListeners.clear()
@@ -381,6 +442,7 @@ abstract class VideoPlayer(
         onMetadataListeners.clear()
         onInterruptListeners.clear()
         onPlaybackEndedListeners.clear()
+        onFallbackToWebViewListeners.clear()
     }
 
     protected fun triggerResolution(width: Int, height: Int) {
@@ -476,6 +538,212 @@ abstract class VideoPlayer(
         }
     }
 
+    protected fun triggerFallbackToWebView(url: String) {
+        coroutineScope.launch(Dispatchers.Main) {
+            loadTimeoutJob?.cancel()
+            interruptJob?.cancel()
+            interruptJob = null
+            onFallbackToWebViewListeners.forEach { it(url) }
+        }
+    }
+
+    /**
+     * 使用无头 WebView 加载页面，通过拦截网络请求和页面源码提取视频链接。
+     * 适用于需要 JavaScript 渲染才能显示视频 URL 的动态网页。
+     */
+    private suspend fun extractVideoUrlWithWebView(
+        url: String,
+        headers: Map<String, String>,
+        videoRegex: Regex
+    ): String? = withContext(Dispatchers.Main) {
+        suspendCancellableCoroutine { continuation ->
+            val context = Globals.context
+            val mainHandler = Handler(Looper.getMainLooper())
+            var webView: WebView? = null
+            var foundVideoUrl: String? = null
+            var isContinuationResumed = false
+            val timeoutMs = Configs.webViewLoadTimeout
+
+            fun resumeOnce(result: String?) {
+                if (isContinuationResumed) return
+                isContinuationResumed = true
+                webView?.let { wv ->
+                    wv.stopLoading()
+                    wv.destroy()
+                }
+                webView = null
+                continuation.resume(result) {}
+            }
+
+            try {
+                webView = WebView(context).apply {
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    settings.mediaPlaybackRequiresUserGesture = false
+                    settings.userAgentString = headers["User-Agent"]
+                        ?: settings.userAgentString
+
+                    webViewClient = object : WebViewClient() {
+                        override fun shouldInterceptRequest(
+                            view: WebView?,
+                            request: WebResourceRequest?
+                        ): WebResourceResponse? {
+                            val requestUrl = request?.url?.toString() ?: return super.shouldInterceptRequest(view, request)
+                            val match = videoRegex.find(requestUrl)
+                            if (match != null) {
+                                val videoUrl = match.value
+                                logger.i("WebViewVideo: 从网络请求中拦截到视频链接: $videoUrl")
+                                foundVideoUrl = videoUrl
+                                mainHandler.post { resumeOnce(videoUrl) }
+                            }
+                            return super.shouldInterceptRequest(view, request)
+                        }
+
+                        override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                            logger.i("WebViewVideo: WebView开始加载页面: $url")
+                        }
+
+                        override fun onPageFinished(view: WebView, pageUrl: String) {
+                            logger.i("WebViewVideo: WebView页面加载完成: $pageUrl")
+                            // 页面加载完成后，通过JS检查页面中的视频元素和源码
+                            view.evaluateJavascript("""
+                                (function() {
+                                    var urls = [];
+                                    // 检查 video/audio 元素的 src
+                                    var videos = document.querySelectorAll('video, audio, source');
+                                    for (var i = 0; i < videos.length; i++) {
+                                        var src = videos[i].src || videos[i].getAttribute('src');
+                                        if (src) urls.push(src);
+                                    }
+                                    // 检查页面上所有包含视频扩展名的链接
+                                    var allElements = document.querySelectorAll('[src], [href], [data-src], [data-url]');
+                                    for (var i = 0; i < allElements.length; i++) {
+                                        var el = allElements[i];
+                                        ['src', 'href', 'data-src', 'data-url'].forEach(function(attr) {
+                                            var val = el.getAttribute(attr);
+                                            if (val) urls.push(val);
+                                        });
+                                    }
+                                    // 检查页面innerHTML中的视频链接
+                                    var bodyHtml = document.body ? document.body.innerHTML : '';
+                                    return JSON.stringify({elements: urls, html: bodyHtml});
+                                })();
+                            """.trimIndent()) { result ->
+                                if (isContinuationResumed) return@evaluateJavascript
+                                try {
+                                    val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+                                    val jsonObj = json.parseToJsonElement(result ?: "{}").jsonObject
+                                    val elementUrls = jsonObj["elements"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull } ?: emptyList()
+                                    val bodyHtml = jsonObj["html"]?.jsonPrimitive?.contentOrNull ?: ""
+                                    
+                                    // 先检查元素中的URL
+                                    for (elemUrl in elementUrls) {
+                                        val match = videoRegex.find(elemUrl)
+                                        if (match != null) {
+                                            logger.i("WebViewVideo: 从页面元素中提取到视频链接: ${match.value}")
+                                            resumeOnce(match.value)
+                                            return@evaluateJavascript
+                                        }
+                                    }
+                                    // 再检查innerHTML
+                                    val htmlMatch = videoRegex.find(bodyHtml)
+                                    if (htmlMatch != null) {
+                                        logger.i("WebViewVideo: 从页面HTML中提取到视频链接: ${htmlMatch.value}")
+                                        resumeOnce(htmlMatch.value)
+                                        return@evaluateJavascript
+                                    }
+                                    // 没有找到视频链接，继续等待后续的网络请求
+                                    logger.i("WebViewVideo: 页面加载完成但未在页面内容中找到视频链接，等待后续网络请求...")
+                                } catch (e: Exception) {
+                                    logger.i("WebViewVideo: 解析页面内容失败: ${e.message}")
+                                }
+                            }
+                        }
+                    }
+
+                    // 设置请求头
+                    val extraHeaders = mutableMapOf<String, String>()
+                    headers.forEach { (key, value) ->
+                        when (key.lowercase()) {
+                            "referer" -> extraHeaders["Referer"] = value
+                            "cookie" -> {}
+                            "user-agent" -> {}
+                            else -> extraHeaders[key] = value
+                        }
+                    }
+                    loadUrl(url, extraHeaders)
+                }
+
+                // 设置超时
+                mainHandler.postDelayed({
+                    if (!isContinuationResumed) {
+                        logger.i("WebViewVideo: WebView加载超时(${timeoutMs}ms)，尝试最后一次提取")
+                        // 超时时再做一次JS检查
+                        webView?.evaluateJavascript("""
+                            (function() {
+                                var urls = [];
+                                var videos = document.querySelectorAll('video, audio, source');
+                                for (var i = 0; i < videos.length; i++) {
+                                    var src = videos[i].src || videos[i].getAttribute('src');
+                                    if (src) urls.push(src);
+                                }
+                                var allElements = document.querySelectorAll('[src], [href], [data-src], [data-url]');
+                                for (var i = 0; i < allElements.length; i++) {
+                                    var el = allElements[i];
+                                    ['src', 'href', 'data-src', 'data-url'].forEach(function(attr) {
+                                        var val = el.getAttribute(attr);
+                                        if (val) urls.push(val);
+                                    });
+                                }
+                                var bodyHtml = document.body ? document.body.innerHTML : '';
+                                return JSON.stringify({elements: urls, html: bodyHtml});
+                            })();
+                        """.trimIndent()) { result ->
+                            if (isContinuationResumed) return@evaluateJavascript
+                            try {
+                                val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+                                val jsonObj = json.parseToJsonElement(result ?: "{}").jsonObject
+                                val elementUrls = jsonObj["elements"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull } ?: emptyList()
+                                val bodyHtml = jsonObj["html"]?.jsonPrimitive?.contentOrNull ?: ""
+                                for (elemUrl in elementUrls) {
+                                    val match = videoRegex.find(elemUrl)
+                                    if (match != null) {
+                                        resumeOnce(match.value)
+                                        return@evaluateJavascript
+                                    }
+                                }
+                                val htmlMatch = videoRegex.find(bodyHtml)
+                                if (htmlMatch != null) {
+                                    resumeOnce(htmlMatch.value)
+                                    return@evaluateJavascript
+                                }
+                            } catch (_: Exception) {}
+                            resumeOnce(null)
+                        }
+                        // 如果JS评估也失败了，确保最终会resume
+                        mainHandler.postDelayed({
+                            resumeOnce(null)
+                        }, 3000)
+                    }
+                }, timeoutMs)
+
+            } catch (e: Exception) {
+                logger.e("WebViewVideo: 创建WebView失败: ${e.message}", e)
+                resumeOnce(null)
+            }
+
+            continuation.invokeOnCancellation {
+                mainHandler.post {
+                    webView?.let { wv ->
+                        wv.stopLoading()
+                        wv.destroy()
+                    }
+                    webView = null
+                }
+            }
+        }
+    }
+
     fun onResolution(listener: (width: Int, height: Int) -> Unit) {
         onResolutionListeners.add(listener)
     }
@@ -518,6 +786,10 @@ abstract class VideoPlayer(
 
     fun onPlaybackEnded(listener: () -> Unit) {
         onPlaybackEndedListeners.add(listener)
+    }
+
+    fun onFallbackToWebView(listener: (url: String) -> Unit) {
+        onFallbackToWebViewListeners.add(listener)
     }
 
     data class PlaybackException(val errorCodeName: String, val errorCode: Int) :

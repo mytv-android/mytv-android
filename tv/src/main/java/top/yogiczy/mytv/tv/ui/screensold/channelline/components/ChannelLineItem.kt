@@ -74,8 +74,11 @@ fun ChannelLineItem(
                 if (line.hybridType == ChannelLine.HybridType.WebView) {
                     Tag(stringResource(R.string.ui_hybrid_type))
                     Tag(getHybridWebViewUrlTagName(ChannelUtil.getHybridWebViewUrlProvider(line.url)))
-                } else {
-                    Tag(if (line.url.isIPv6()) "IPv6" else "IPv4")
+                }
+                if (line.hybridType == ChannelLine.HybridType.WebViewVideo) {
+                    Tag("WebView Video")
+                }
+                if (line.hybridType != ChannelLine.HybridType.WebView) {
                     if (lineDelay > 0L) {
                         if (lineDelay < 500) {
                             Tag(

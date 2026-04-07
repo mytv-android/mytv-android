@@ -93,6 +93,8 @@ fun ChannelInfo(
                         getHybridWebViewUrlTagName(ChannelUtil.getHybridWebViewUrlProvider(line.url)),
                         colors = tagColors
                     )
+                } else if (line.hybridType == ChannelLine.HybridType.WebViewVideo) {
+                    Tag("WebView Video", colors = tagColors)
                 } else {
                     Tag(if (line.url.isIPv6()) "IPV6" else "IPV4", colors = tagColors)
                 }

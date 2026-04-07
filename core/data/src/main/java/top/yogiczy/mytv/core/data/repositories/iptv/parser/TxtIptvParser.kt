@@ -51,6 +51,14 @@ class TxtIptvParser : IptvParser {
                                 hybridType = IptvParser.ChannelItem.HybridType.WebView,
                                 hosts = combinedHosts,
                             ) 
+                        } else if (url.startsWith("video://")) {
+                            IptvParser.ChannelItem(
+                                name = res[0].trim(),
+                                groupName = groupName ?: "其他",
+                                url = url.trim().removePrefix("video://"),
+                                hybridType = IptvParser.ChannelItem.HybridType.WebViewVideo,
+                                hosts = combinedHosts,
+                            )
                         }else if (url.startsWith("javascript://")) {
                             IptvParser.ChannelItem(
                                 name = res[0].trim(),

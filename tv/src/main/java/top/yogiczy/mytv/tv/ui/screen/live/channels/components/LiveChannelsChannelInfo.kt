@@ -206,6 +206,8 @@ private fun LiveChannelsChannelInfoTags(
                 size = TagSize.Large,
                 colors = tagColors
             )
+        } else if (line.hybridType == ChannelLine.HybridType.WebViewVideo) {
+            Tag("WebView Video", size = TagSize.Large, colors = tagColors)
         } else {
             if (line.url.isIPv6()) Tag("IPv6", size = TagSize.Large, colors = tagColors)
         }
