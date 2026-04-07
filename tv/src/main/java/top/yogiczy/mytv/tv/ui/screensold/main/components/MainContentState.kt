@@ -78,9 +78,9 @@ class MainContentState(
     private var _currentChannelLineIdx by mutableIntStateOf(0)
     val currentChannelLineIdx get() = _currentChannelLineIdx
 
-    private var _webViewVideoFallbackActive by mutableStateOf(false)
+    private var _webViewVideoFallbackActive: Boolean by mutableStateOf(false)
 
-    val currentChannelLine
+    val currentChannelLine: ChannelLine
         get() {
             val line = _currentChannel.lineList.getOrNull(_currentChannelLineIdx)
                 ?: _currentChannel.lineList.firstOrNull()
