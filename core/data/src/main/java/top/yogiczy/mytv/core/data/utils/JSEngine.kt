@@ -160,7 +160,11 @@ private class JsScriptAssembler {
                 const item = __ku9CreateItem(rawData);
                 globalThis.item = item;
                 globalThis.data = rawData;
-                return main($invocationArg);
+                const result = main($invocationArg);
+                if (typeof globalThis.__ku9NormalizeMainResult === 'function') {
+                    return globalThis.__ku9NormalizeMainResult(result);
+                }
+                return typeof result === 'string' ? result : JSON.stringify(result);
             })();
         """.trimIndent()
     }
@@ -1584,6 +1588,47 @@ private object Ku9CompatibilityScript {
                 }
             }
 
+            function normalizeMainResult(result) {
+                if (result == null) {
+                    return JSON.stringify({});
+                }
+
+                if (typeof result === 'string' || result instanceof String) {
+                    const text = String(result).trim();
+                    if (!text) {
+                        return JSON.stringify({});
+                    }
+
+                    try {
+                        const parsed = JSON.parse(text);
+                        if (parsed && typeof parsed === 'object') {
+                            return text;
+                        }
+                        if (typeof parsed === 'string' || typeof parsed === 'number' || typeof parsed === 'boolean') {
+                            return JSON.stringify({ url: String(parsed) });
+                        }
+                    } catch (error) {
+                    }
+
+                    if (text.startsWith('#EXTM3U') || text.includes('\n#EXTINF')) {
+                        return JSON.stringify({ m3u8: text });
+                    }
+
+                    return JSON.stringify({ url: text });
+                }
+
+                if (typeof result === 'number' || typeof result === 'boolean' || typeof result === 'bigint') {
+                    return JSON.stringify({ url: String(result) });
+                }
+
+                try {
+                    return JSON.stringify(result);
+                } catch (error) {
+                    const message = error && error.message ? error.message : String(error);
+                    return JSON.stringify({ error: message });
+                }
+            }
+
             function createItem(raw) {
                 const rawText = raw == null ? '' : String(raw);
                 const params = parseItems(rawText);
@@ -1595,6 +1640,7 @@ private object Ku9CompatibilityScript {
                 item.url = item.url || rawText;
                 item.id = item.id || '';
                 item.Params = params;
+                item.params = params;
                 return new Proxy(item, {
                     get(target, property, receiver) {
                         if (property === Symbol.toPrimitive) {
@@ -1614,6 +1660,7 @@ private object Ku9CompatibilityScript {
 
             global.parseItems = parseItems;
             global.__ku9CreateItem = createItem;
+            global.__ku9NormalizeMainResult = normalizeMainResult;
 
             global.console = global.console || {};
             global.console.log = function() {
@@ -1733,7 +1780,9 @@ private object Ku9CompatibilityScript {
             };
 
             bridge.getQuery = function(url, key) {
-                const query = String(url || '').split('?').slice(1).join('?');
+                const text = String(url || '');
+                const query = (text.includes('?') ? text.split('?').slice(1).join('?') : text.replace(/^\?/, ''))
+                    .split('#')[0];
                 const params = parseItems(query);
                 return Object.prototype.hasOwnProperty.call(params, key) ? params[key] : null;
             };
@@ -1744,6 +1793,7 @@ private object Ku9CompatibilityScript {
                 uri.FullPath = String(uri.Path || '') + String(uri.Query || '') + String(uri.Fragment || '');
                 uri.UserInfo = uri.RawUserInfo || '';
                 uri.Params = parseItems(query);
+                uri.params = uri.Params;
                 return uri;
             };
 
