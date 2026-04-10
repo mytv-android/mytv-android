@@ -82,7 +82,7 @@ class M3uIptvParser : IptvParser {
                             ?.ifBlank { null } ?: null
                         }
                     }
-                    val hosts = Regex("host=(.+)").find(line)?.groupValues?.get(1)?.trim()
+                    val hosts = Regex("host=\"(.+?)\"").find(line)?.groupValues?.get(1)?.trim()
                     hosts?.split(";")?.forEach { rule ->
                         val parts = rule.split("=")
                         if (parts.size == 2) {
@@ -188,7 +188,7 @@ class M3uIptvParser : IptvParser {
                         addedChannel =
                             addedChannel.copy(httpCookie = line.split("#EXTVLCOPT:http-cookie=").last())
                     } else if (line.startsWith("#EXTVLCOPT:host")) {
-                        val hostValue = line.split("#EXTVLCOPT:host=").last()
+                        val hostValue = line.split("#EXTVLCOPT:host=").last().trim()
                         val host = hostValue.split(";").mapNotNull {
                             val parts = it.split("=")
                             if (parts.size == 2) {
