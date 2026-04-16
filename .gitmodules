@@ -1,3 +1,6 @@
 [submodule "media"]
 	path = media
 	url = https://github.com/mytv-android/media
+[submodule ".agent-skills/ui-aesthetics"]
+	path = .agent-skills/ui-aesthetics
+	url = https://github.com/kasonye/ui-aesthetics-skill.git
