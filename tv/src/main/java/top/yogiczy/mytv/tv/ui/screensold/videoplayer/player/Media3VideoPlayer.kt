@@ -348,11 +348,14 @@ class Media3VideoPlayer(
                     val mediaItem = MediaItem.Builder().setUri(uri)
                                             .setMimeType(mimeType)
                                             .build()
-                    val extractorsFactory = DefaultExtractorsFactory()
-                        .setTsExtractorFlags(
-                            FLAG_DETECT_ACCESS_UNITS or
-                            FLAG_ALLOW_NON_IDR_KEYFRAMES
-                        )
+                    val extractorsFactory = DefaultExtractorsFactory().apply {
+                        if (Configs.videoPlayerApplyBetterDetection) {
+                            setTsExtractorFlags(
+                                FLAG_DETECT_ACCESS_UNITS or
+                                FLAG_ALLOW_NON_IDR_KEYFRAMES
+                            )
+                        }
+                    }
                     return DefaultMediaSourceFactory(context, extractorsFactory)
                         .setDataSourceFactory(dataSourceFactory)
                         .createMediaSource(mediaItem)
@@ -462,12 +465,14 @@ class Media3VideoPlayer(
                     HlsMediaSource.Factory(dataSourceFactory)
                         .apply {
                             setAllowChunklessPreparation(Configs.videoPlayerApplyBetterDetection != true)
-                            setExtractorFactory(
-                                DefaultHlsExtractorFactory(
-                                    FLAG_DETECT_ACCESS_UNITS or FLAG_ALLOW_NON_IDR_KEYFRAMES,
-                                    true
+                            if (Configs.videoPlayerApplyBetterDetection) {
+                                setExtractorFactory(
+                                    DefaultHlsExtractorFactory(
+                                        FLAG_DETECT_ACCESS_UNITS or FLAG_ALLOW_NON_IDR_KEYFRAMES,
+                                        true
+                                    )
                                 )
-                            )
+                            }
                             // Retry IO errors at segment level (handles DNS/connection timeouts on host switches)
                             setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(3))
                             if (drmSessionManager != null) {
@@ -495,11 +500,14 @@ class Media3VideoPlayer(
                 }
 
                 C.CONTENT_TYPE_OTHER -> {
-                    val extractorsFactory = DefaultExtractorsFactory()
-                        .setTsExtractorFlags(
-                            FLAG_DETECT_ACCESS_UNITS or
-                            FLAG_ALLOW_NON_IDR_KEYFRAMES
-                        )
+                    val extractorsFactory = DefaultExtractorsFactory().apply {
+                        if (Configs.videoPlayerApplyBetterDetection) {
+                            setTsExtractorFlags(
+                                FLAG_DETECT_ACCESS_UNITS or
+                                FLAG_ALLOW_NON_IDR_KEYFRAMES
+                            )
+                        }
+                    }
                     if (uri.toString().startsWith("rtmp://")) {
                         ProgressiveMediaSource.Factory(RtmpDataSource.Factory(), extractorsFactory).createMediaSource(mediaItem)
                     } else {
