@@ -36,6 +36,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import top.yogiczy.mytv.tv.ui.material.Surface
@@ -157,6 +158,7 @@ fun DashboardScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DashboardScreeIptvSource(
     modifier: Modifier = Modifier,
@@ -182,7 +184,7 @@ fun DashboardScreeIptvSource(
         focusedContentColor = MaterialTheme.colorScheme.onPrimary,
         focusedShadowElevation = 8.dp,
         isFocusable = true,
-        shape = androidx.compose.foundation.shape.CircleShape,
+        shape = MaterialTheme.shapes.extraExtraLarge,
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),

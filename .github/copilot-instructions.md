@@ -59,4 +59,5 @@ and source-code-backed guidance.
 ## 9. External Documentation
 When implementing unfamiliar functionality, refer to [Android Developer Documentation](https://developer.android.com) or [Kotlin Documentation](https://kotlinlang.org).
 
+Do not compile the project locally. Instead, rely on the agent's understanding of Android development and the provided reference files in `jetpack-compose-expert-skill/references/` for patterns and best practices.
 *Note to developers: Update this file whenever the project makes architectural shifts to ensure AI agents stay aligned with your conventions.*

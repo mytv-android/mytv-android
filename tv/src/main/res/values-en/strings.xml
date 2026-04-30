@@ -37,6 +37,10 @@
     <string name="ui_dashboard_module_push">Web Panel</string>
     <string name="ui_dashboard_module_settings">Settings</string>
     <string name="ui_dashboard_module_about">About</string>
+    <string name="ui_dashboard_featured_watch_now">Watch now</string>
+    <string name="ui_dashboard_featured_now_playing">Now</string>
+    <string name="ui_dashboard_featured_up_next">Up next</string>
+    <string name="ui_dashboard_featured_no_program">No program info</string>
     <string name="ui_dashboard_module_recently_watched">Recent Channel</string>
     <string name="ui_favorites_clear">Clear</string>
     <string name="ui_channel_group_all">All</string>
@@ -436,4 +440,18 @@
     <string name="ui_player_view_proxy_rules">Proxy Rules</string>
     <string name="ui_player_view_proxy_rules_count">%1$d rules in total</string>
     <string name="ui_iptv_source_proxy">HTTP Proxy</string>
+    <string name="ui_epg_guide_play_now">Play Now</string>
+    <string name="ui_epg_guide_reserve">Reserve</string>
+    <string name="ui_epg_guide_playback">Playback</string>
+    <string name="ui_epg_guide_playback_unsupported">Playback unsupported</string>
+    <string name="ui_epg_guide_close">Close</string>
+    <string name="ui_epg_guide_stream_count">%1$d streams</string>
+    <string name="ui_epg_guide_all_channels">All Channels ∨</string>
+    <string name="ui_epg_guide_search_channels">Search Channels</string>
+    <string name="ui_epg_guide_now">Now</string>
+    <string name="ui_epg_guide_video_preview">Video Preview</string>
+    <string name="ui_epg_guide_live">LIVE</string>
+    <string name="ui_epg_guide_select_program">Select a program</string>
+    <string name="ui_epg_guide_today_format">\'Today\' - EEEE</string>
+    <string name="ui_epg_guide_date_format">MMM d</string>
 </resources>

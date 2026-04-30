@@ -78,8 +78,8 @@ fun DashboardModuleItem(
                             )
                         }
                     },
-                shape = MaterialShapes.Circle.toShape(),//MaterialTheme.shapes.extraLargeIncreased,
-                focusedShape = MaterialShapes.Square.toShape(),
+                shape = MaterialShapes.Square.toShape(),
+                focusedShape = MaterialShapes.Circle.toShape(),
                 interactionSource = interactionSource,
                 onClick = onSelected,
                 color = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -98,8 +98,8 @@ fun DashboardModuleItem(
             tag?.let {
                 Badge(
                     modifier = Modifier.align(Alignment.TopEnd),
-                    containerColor = MaterialTheme.colorScheme.tertiary,
-                    contentColor = MaterialTheme.colorScheme.onTertiary,
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                 ) {
                     Text(it)
                 }

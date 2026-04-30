@@ -28,7 +28,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.toShape
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
@@ -53,6 +55,7 @@ import dev.chrisbanes.haze.HazeInputScale
 import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.materials.HazeMaterials
 
+@androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 @Composable
 fun QuickOpScreen(
     modifier: Modifier = Modifier,
@@ -125,6 +128,7 @@ fun QuickOpScreen(
 }
 
 @Composable
+@androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 private fun QuickOpScreenTop(
     modifier: Modifier = Modifier,
     hazeStateProvider: () -> HazeState = { HazeState() },
@@ -132,7 +136,7 @@ private fun QuickOpScreenTop(
 ) {
     val childPadding = rememberChildPadding()
     val hazeState = hazeStateProvider()
-    val hazeStyle = HazeMaterials.thin(MaterialTheme.colorScheme.tertiary)
+    val hazeStyle = HazeMaterials.thin(MaterialTheme.colorScheme.tertiaryContainer)
     Box(modifier = modifier){
         Row(
             modifier = Modifier
@@ -148,7 +152,7 @@ private fun QuickOpScreenTop(
             Box(
                 modifier = Modifier
                     .clip(MaterialTheme.shapes.extraLarge)
-                    .background(MaterialTheme.colorScheme.onTertiary.copy(alpha = 0.8f))
+                    .background(MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.8f))
                     .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
                 DateTimeDetail()
@@ -258,6 +262,7 @@ private fun QuickOpScreenBottom(
     }
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Preview(device = "id:automotive_1408p_landscape_with_play")
 @Composable
 private fun QuickOpScreenPreview() {

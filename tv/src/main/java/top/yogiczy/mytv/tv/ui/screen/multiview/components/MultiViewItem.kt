@@ -21,8 +21,14 @@ import top.yogiczy.mytv.tv.ui.material.Surface
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelLine
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
+import top.yogiczy.mytv.core.data.entities.epg.Epg
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
+import top.yogiczy.mytv.core.data.entities.epg.EpgList.Companion.match
 import top.yogiczy.mytv.core.data.entities.epg.EpgList.Companion.recentProgramme
+import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme
+import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeReserve
+import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeReserveList
+import top.yogiczy.mytv.core.data.utils.ChannelUtil
 import top.yogiczy.mytv.core.data.utils.Constants
 import top.yogiczy.mytv.core.util.utils.urlHost
 import top.yogiczy.mytv.tv.ui.material.SimplePopup
@@ -33,11 +39,17 @@ import top.yogiczy.mytv.tv.ui.screen.channels.ChannelsScreen
 import top.yogiczy.mytv.tv.ui.screen.search.SearchScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.screensold.channel.ChannelTempScreen
+import top.yogiczy.mytv.tv.ui.screensold.channelline.ChannelLineScreen
+import top.yogiczy.mytv.tv.ui.screensold.epg.EpgScreen
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerScreen
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.rememberVideoPlayerState
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
+import java.net.URI
+import java.text.SimpleDateFormat
+import java.util.Locale
+
 @Composable
 fun MultiViewItem(
     modifier: Modifier = Modifier,
@@ -58,17 +70,9 @@ fun MultiViewItem(
     onOpenSchemeList: () -> Unit = {},
 ) {
     val channel = channelProvider()
-    val line = remember(channel) {
-        channel.lineList.firstOrNull { line ->
-            Configs.iptvChannelLinePlayableUrlList.contains(line.url)
-        } ?: channel.lineList.firstOrNull { line ->
-            Configs.iptvChannelLinePlayableHostList.contains(line.url.urlHost())
-        } ?: channel.lineList.first()
-    }
-    val isWebViewLine = remember(line) {
-        line.hybridType == ChannelLine.HybridType.WebView
-    }
-        
+    val epgSourceFollowIptv = settingsVM.epgSourceFollowIptv
+    val settings = settingsVM
+
     val childPadding = rememberChildPadding()
 
     var channelInfoVisible by remember { mutableStateOf(false) }
@@ -79,13 +83,38 @@ fun MultiViewItem(
             channelInfoVisible = false
         }
 
+    var currentLineIdx by remember(channel) {
+        mutableStateOf(
+            channel.lineList.indexOfFirst { line ->
+                Configs.iptvChannelLinePlayableUrlList.contains(line.url)
+            }.let { idx ->
+                if (idx < 0) channel.lineList.indexOfFirst { line ->
+                    Configs.iptvChannelLinePlayableHostList.contains(line.url.urlHost())
+                } else idx
+            }.coerceAtLeast(0)
+        )
+    }
+    var currentPlaybackEpgProgramme by remember { mutableStateOf<EpgProgramme?>(null) }
+
+    val line = remember(channel, currentLineIdx) {
+        channel.lineList.getOrElse(currentLineIdx) { channel.lineList.first() }
+    }
+    val isWebViewLine = remember(line) {
+        line.hybridType == ChannelLine.HybridType.WebView
+    }
+
+    val supportPlayback = remember(line) {
+        line.playbackType != null || ChannelUtil.urlSupportPlayback(line.url)
+    }
+
     var actionsVisible by remember { mutableStateOf(false) }
     var moveVisible by remember { mutableStateOf(false) }
     var addChannelVisible by remember { mutableStateOf(false) }
     var searchAndAddChannelVisible by remember { mutableStateOf(false) }
     var changeChannelVisible by remember { mutableStateOf(false) }
-    val epgSourceFollowIptv = settingsVM.epgSourceFollowIptv
-    
+    var channelLineScreenVisible by remember { mutableStateOf(false) }
+    var epgScreenVisible by remember { mutableStateOf(false) }
+
     val player = rememberVideoPlayerState(
         hybridTypeProvider = { if (isWebViewLine) ChannelLine.HybridType.WebView else ChannelLine.HybridType.None },
     )
@@ -94,13 +123,22 @@ fun MultiViewItem(
         if (isBuffering) channelInfoVisible = true
         channelInfoHide.send()
     }
+    player.onError {
+        if (currentPlaybackEpgProgramme == null && channel.lineList.size > 1) {
+            Configs.iptvChannelLinePlayableUrlList -= line.url
+            Configs.iptvChannelLinePlayableHostList -= line.url.urlHost()
+            currentLineIdx = (currentLineIdx + 1) % channel.lineList.size
+        }
+    }
 
     fun applyVolume() {
         player.volume = if (isMuted) 0f else 1f
     }
 
-    LaunchedEffect(channel) {
+    LaunchedEffect(channel, currentLineIdx) {
+        currentPlaybackEpgProgramme = null
         channelInfoVisible = true
+        line.proceedUrl = null
         player.prepare(line)
         applyVolume()
     }
@@ -126,8 +164,8 @@ fun MultiViewItem(
         contentColor = MaterialTheme.colorScheme.onSurface,
         focusedColor = MaterialTheme.colorScheme.primary,
         focusedContentColor = MaterialTheme.colorScheme.onPrimary,
-        focusedBorder = BorderStroke(2.dp, MaterialTheme.colorScheme.onSurface),
-        focusedShadowElevation = 8.dp,
+        focusedBorder = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
+        focusedShadowElevation = 12.dp,
     ) {
         VideoPlayerScreen(
             state = player,
@@ -156,7 +194,7 @@ fun MultiViewItem(
         Visibility({ channelInfoVisible }) {
             ChannelTempScreen(
                 channelProvider = channelProvider,
-                channelLineIdxProvider = { channel.lineList.indexOf(line) },
+                channelLineIdxProvider = { currentLineIdx },
                 recentEpgProgrammeProvider = { epgListProvider().recentProgramme(channel, epgSourceFollowIptv) },
                 playerMetadataProvider = { player.metadata },
             )
@@ -217,6 +255,14 @@ fun MultiViewItem(
             },
             onVideoPlayerReload = {
                 player.prepare(line)
+                actionsVisible = false
+            },
+            onSwitchLine = {
+                channelLineScreenVisible = true
+                actionsVisible = false
+            },
+            onEpg = {
+                epgScreenVisible = true
                 actionsVisible = false
             },
             onSaveScheme = {
@@ -294,4 +340,164 @@ fun MultiViewItem(
             onBackPressed = { changeChannelVisible = false },
         )
     }
+
+    SimplePopup(
+        visibleProvider = { channelLineScreenVisible },
+        onDismissRequest = { channelLineScreenVisible = false },
+    ) {
+        ChannelLineScreen(
+            channelProvider = { channel },
+            currentLineProvider = { line },
+            onLineSelected = { selectedLine ->
+                channelLineScreenVisible = false
+                currentLineIdx = channel.lineList.indexOf(selectedLine).coerceAtLeast(0)
+            },
+            onClose = { channelLineScreenVisible = false },
+        )
+    }
+
+    SimplePopup(
+        visibleProvider = { epgScreenVisible },
+        onDismissRequest = { epgScreenVisible = false },
+    ) {
+        EpgScreen(
+            epgProvider = {
+                epgListProvider().match(channel, epgSourceFollowIptv) ?: Epg.empty(channel)
+            },
+            epgProgrammeReserveListProvider = {
+                EpgProgrammeReserveList(settings.epgChannelReserveList.filter {
+                    it.channel == channel.name
+                })
+            },
+            supportPlaybackProvider = { supportPlayback },
+            currentPlaybackEpgProgrammeProvider = { currentPlaybackEpgProgramme },
+            onEpgProgrammePlayback = { programme ->
+                epgScreenVisible = false
+                currentPlaybackEpgProgramme = programme
+                val playbackLine = channel.lineList.getOrElse(currentLineIdx) { channel.lineList.first() }
+                playbackLine.proceedUrl = buildPlaybackUrl(playbackLine.url, playbackLine, programme)
+                player.prepare(playbackLine)
+            },
+            onEpgProgrammeReserve = { programme ->
+                val reserve = settings.epgChannelReserveList.firstOrNull { it.test(channel, programme) }
+                if (reserve != null) {
+                    settings.epgChannelReserveList =
+                        EpgProgrammeReserveList(settings.epgChannelReserveList - reserve)
+                } else {
+                    settings.epgChannelReserveList =
+                        EpgProgrammeReserveList(
+                            settings.epgChannelReserveList + EpgProgrammeReserve(
+                                channel = channel.name,
+                                programme = programme.title,
+                                startAt = programme.startAt,
+                                endAt = programme.endAt,
+                            )
+                        )
+                }
+            },
+            onEpgProgrammeLive = {
+                epgScreenVisible = false
+                currentPlaybackEpgProgramme = null
+                val liveLine = channel.lineList.getOrElse(currentLineIdx) { channel.lineList.first() }
+                liveLine.proceedUrl = null
+                player.prepare(liveLine)
+            },
+            onClose = { epgScreenVisible = false },
+        )
+    }
+}
+
+private fun buildPlaybackUrl(originalUrl: String, line: ChannelLine, programme: EpgProgramme): String {
+    var url = originalUrl
+    val playbackType = line.playbackType
+
+    if (playbackType != null) {
+        var playbackFormat = line.playbackFormat ?: ""
+        if (playbackType <= 2) {
+            if (playbackType == 2) {
+                playbackFormat = "?utc={utc}&lutc={lutc}"
+            }
+            if (playbackType > 0) {
+                if (URI(url).query.isNullOrBlank()) {
+                    if (playbackFormat.startsWith("&")) {
+                        playbackFormat = playbackFormat.replaceFirst("&", "?")
+                    }
+                } else {
+                    if (playbackFormat.startsWith("?")) {
+                        playbackFormat = playbackFormat.replaceFirst("?", "&")
+                    }
+                }
+            }
+        } else if (playbackType == 3) {
+            try {
+                val flussonicRegex = Regex(
+                    "^(http[s]?://[^/]+)/([^/]+)/([^/]*)(mpegts|\\.m3u8)(\\?.+=.+)?$",
+                    RegexOption.IGNORE_CASE,
+                )
+                val matchResult = flussonicRegex.matchEntire(url)
+                    ?: throw IllegalArgumentException("Invalid Flussonic URL format: $url")
+                val (host, channelId, listType, streamType, urlAppend) = matchResult.destructured
+                val append = urlAppend
+                val isCatchupTsStream = streamType.equals("mpegts", ignoreCase = true)
+                playbackFormat = if (isCatchupTsStream) {
+                    "$host/$channelId/timeshift_abs-\${start}.ts$append"
+                } else {
+                    val suffix = if (listType == "index") {
+                        "timeshift_rel-{offset:1}.m3u8"
+                    } else {
+                        "$listType-timeshift_rel-{offset:1}.m3u8"
+                    }
+                    "$host/$channelId/$suffix$append"
+                }
+            } catch (_: Exception) {
+                playbackFormat = url
+            }
+        } else if (playbackType == 4) {
+            try {
+                val xcRegex = Regex(
+                    "^(http[s]?://[^/]+)/(?:live/)?([^/]+)/([^/]+)/([^/\\.]+)(\\.m3u[8]?)?$",
+                    RegexOption.IGNORE_CASE,
+                )
+                val match = xcRegex.matchEntire(url)
+                    ?: throw IllegalArgumentException("Invalid Xtream Codes URL format: $url")
+                val host = match.groupValues[1]
+                val username = match.groupValues[2]
+                val password = match.groupValues[3]
+                val channelId = match.groupValues[4]
+                var extension = match.groupValues[5]
+                if (extension.isBlank()) {
+                    extension = ".ts"
+                }
+                playbackFormat =
+                    "$host/timeshift/$username/$password/{duration:60}/{Y}-{m}-{d}:{H}-{M}/$channelId$extension"
+            } catch (_: Exception) {
+                playbackFormat = url
+            }
+        }
+        val nowTime = System.currentTimeMillis()
+        playbackFormat =
+            ChannelUtil.replacePlaybackFormat(playbackFormat, programme.startAt, nowTime, programme.endAt) ?: ""
+        url = when (playbackType) {
+            0 -> playbackFormat
+            1 -> "$url$playbackFormat"
+            2 -> "$url$playbackFormat"
+            3 -> playbackFormat
+            4 -> playbackFormat
+            else -> url
+        }
+    } else {
+        val timeFormat = SimpleDateFormat("yyyyMMddHHmmss", Locale.getDefault())
+        val query = listOf(
+            "playseek=",
+            timeFormat.format(programme.startAt),
+            "-",
+            timeFormat.format(programme.endAt),
+        ).joinToString("")
+        url = if (URI(url).query.isNullOrBlank()) "$url?$query" else "$url&$query"
+        if (Configs.iptvPLTVToTVOD) {
+            url = ChannelUtil.urlToCanPlayback(url)
+        }
+    }
+
+    return url
 }

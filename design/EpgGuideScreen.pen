@@ -1,0 +1,1788 @@
+{
+  "version": "2.11",
+  "children": [
+    {
+      "type": "frame",
+      "id": "D48jT",
+      "x": 0,
+      "y": 0,
+      "name": "EPG Guide Screen",
+      "theme": {
+        "theme": "dark"
+      },
+      "clip": true,
+      "width": 1120,
+      "height": 760,
+      "fill": "#0F0F14",
+      "layout": "vertical",
+      "children": [
+        {
+          "type": "frame",
+          "id": "zuVyC",
+          "name": "Main Content",
+          "width": "fill_container",
+          "height": "fill_container",
+          "layout": "vertical",
+          "gap": 8,
+          "padding": [
+            12,
+            36
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "SZl5y",
+              "name": "Hero Section",
+              "width": "fill_container",
+              "height": 170,
+              "fill": {
+                "type": "gradient",
+                "gradientType": "linear",
+                "enabled": true,
+                "rotation": 135,
+                "size": {
+                  "height": 1
+                },
+                "colors": [
+                  {
+                    "color": "$--hero-gradient-start",
+                    "position": 0
+                  },
+                  {
+                    "color": "$--hero-gradient-mid",
+                    "position": 0.35
+                  },
+                  {
+                    "color": "$--hero-gradient-end",
+                    "position": 1
+                  }
+                ]
+              },
+              "cornerRadius": [
+                24,
+                48,
+                48,
+                24
+              ],
+              "stroke": {
+                "align": "inside",
+                "thickness": 1,
+                "fill": "$--border-subtle"
+              },
+              "effect": {
+                "type": "shadow",
+                "shadowType": "outer",
+                "color": "#00000050",
+                "offset": {
+                  "x": 0,
+                  "y": 6
+                },
+                "blur": 28
+              },
+              "gap": 16,
+              "padding": 18,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "us1DW",
+                  "name": "Hero Info",
+                  "width": "fill_container",
+                  "height": "fill_container",
+                  "layout": "vertical",
+                  "gap": 1,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "zLCeD",
+                      "name": "Time Row",
+                      "gap": 6,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "ellipse",
+                          "id": "7O5rN",
+                          "name": "Time Dot",
+                          "fill": "$--accent-primary",
+                          "width": 6,
+                          "height": 6
+                        },
+                        {
+                          "type": "text",
+                          "id": "MS9Xs",
+                          "name": "Time Main",
+                          "fill": "$--foreground-primary",
+                          "content": "19:32",
+                          "fontFamily": "Inter",
+                          "fontSize": 14,
+                          "fontWeight": "700",
+                          "letterSpacing": -0.3
+                        },
+                        {
+                          "type": "text",
+                          "id": "mCydg",
+                          "name": "timeDotSep",
+                          "fill": "$--foreground-muted",
+                          "content": "·",
+                          "fontFamily": "Inter",
+                          "fontSize": 12,
+                          "fontWeight": "200"
+                        },
+                        {
+                          "type": "text",
+                          "id": "Nrum9",
+                          "name": "Time Weekday",
+                          "fill": "$--foreground-secondary",
+                          "content": "周四",
+                          "fontFamily": "Inter",
+                          "fontSize": 13,
+                          "fontWeight": "500"
+                        },
+                        {
+                          "type": "text",
+                          "id": "tvlEF",
+                          "name": "Time Date",
+                          "fill": "$--foreground-muted",
+                          "content": "4月18日",
+                          "fontFamily": "Inter",
+                          "fontSize": 12,
+                          "fontWeight": "300"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ylcYX",
+                      "name": "Tag Row",
+                      "gap": 8,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "wHh3L",
+                          "name": "Group Tag",
+                          "fill": "$--accent-secondary-container",
+                          "cornerRadius": [
+                            4,
+                            14,
+                            14,
+                            4
+                          ],
+                          "gap": 4,
+                          "padding": [
+                            5,
+                            12
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "3xPSk",
+                              "name": "Group Text",
+                              "fill": "$--accent-secondary",
+                              "content": "央视",
+                              "fontFamily": "Inter",
+                              "fontSize": 12,
+                              "fontWeight": "600"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "aojPR",
+                          "name": "Fav Tag",
+                          "fill": "$--accent-tertiary-container",
+                          "cornerRadius": 14,
+                          "padding": [
+                            5,
+                            8
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon_font",
+                              "id": "49WtR",
+                              "name": "favIcon",
+                              "width": 14,
+                              "height": 14,
+                              "iconFontName": "heart",
+                              "iconFontFamily": "lucide",
+                              "fill": "$--accent-tertiary"
+                            },
+                            {
+                              "type": "text",
+                              "id": "XHbcH",
+                              "name": "Fav Text",
+                              "fill": "$--accent-tertiary",
+                              "content": "收藏",
+                              "fontFamily": "Inter",
+                              "fontSize": 12,
+                              "fontWeight": "600"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "pNIXd",
+                      "name": "Channel Name",
+                      "fill": "$--foreground-secondary",
+                      "content": "CCTV-1 综合",
+                      "fontFamily": "Inter",
+                      "fontSize": 12,
+                      "letterSpacing": 0.3
+                    },
+                    {
+                      "type": "text",
+                      "id": "15mAz",
+                      "name": "Program Title",
+                      "fill": "$--foreground-primary",
+                      "content": "新闻联播",
+                      "fontFamily": "Inter",
+                      "fontSize": 26,
+                      "fontWeight": "800",
+                      "letterSpacing": -0.5
+                    },
+                    {
+                      "type": "frame",
+                      "id": "5E3Pm",
+                      "name": "Meta Row",
+                      "gap": 4,
+                      "justifyContent": "space_between",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "CYkkB",
+                          "name": "Time Chip",
+                          "fill": "$--surface-elevated",
+                          "cornerRadius": [
+                            4,
+                            12,
+                            12,
+                            4
+                          ],
+                          "stroke": {
+                            "align": "inside",
+                            "thickness": 1,
+                            "fill": "$--border-subtle"
+                          },
+                          "gap": 6,
+                          "padding": [
+                            4,
+                            10
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon_font",
+                              "id": "ZcgGi",
+                              "name": "timeIcon",
+                              "width": 14,
+                              "height": 14,
+                              "iconFontName": "calendar",
+                              "iconFontFamily": "lucide",
+                              "fill": "$--foreground-muted"
+                            },
+                            {
+                              "type": "text",
+                              "id": "GHX2g",
+                              "name": "Time Text",
+                              "fill": "$--foreground-secondary",
+                              "content": "19:00 - 19:30",
+                              "fontFamily": "Inter",
+                              "fontSize": 13,
+                              "fontWeight": "500"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "fLgX1",
+                          "name": "Play Button",
+                          "fill": "$--accent-primary",
+                          "cornerRadius": [
+                            6,
+                            20,
+                            20,
+                            20
+                          ],
+                          "effect": {
+                            "type": "shadow",
+                            "shadowType": "outer",
+                            "color": "#A084F848",
+                            "offset": {
+                              "x": 0,
+                              "y": 6
+                            },
+                            "blur": 20
+                          },
+                          "gap": 10,
+                          "padding": [
+                            6,
+                            16
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon_font",
+                              "id": "R3Nmq",
+                              "name": "playIcon",
+                              "width": 14,
+                              "height": 14,
+                              "iconFontName": "play",
+                              "iconFontFamily": "lucide",
+                              "fill": "#FFFFFF"
+                            },
+                            {
+                              "type": "text",
+                              "id": "vhHlI",
+                              "name": "Play Text",
+                              "fill": "#FFFFFF",
+                              "content": "立即播放",
+                              "fontFamily": "Inter",
+                              "fontSize": 11,
+                              "fontWeight": "700",
+                              "letterSpacing": 0.5
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "3uQna",
+                          "name": "Stream Chip",
+                          "fill": "$--surface-elevated",
+                          "cornerRadius": [
+                            4,
+                            12,
+                            12,
+                            4
+                          ],
+                          "stroke": {
+                            "align": "inside",
+                            "thickness": 1,
+                            "fill": "$--border-subtle"
+                          },
+                          "gap": 6,
+                          "padding": [
+                            4,
+                            8
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon_font",
+                              "id": "oN8w4",
+                              "name": "streamIcon",
+                              "width": 14,
+                              "height": 14,
+                              "iconFontName": "radio",
+                              "iconFontFamily": "lucide",
+                              "fill": "$--foreground-muted"
+                            },
+                            {
+                              "type": "text",
+                              "id": "e6Vrj",
+                              "name": "Stream Text",
+                              "fill": "$--foreground-secondary",
+                              "content": "3 路源",
+                              "fontFamily": "Inter",
+                              "fontSize": 13,
+                              "fontWeight": "500"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "1LON7",
+                  "name": "Preview Card",
+                  "clip": true,
+                  "width": 300,
+                  "height": "fill_container",
+                  "fill": "#0A0A0E",
+                  "cornerRadius": [
+                    10,
+                    32,
+                    32,
+                    10
+                  ],
+                  "stroke": {
+                    "align": "inside",
+                    "thickness": 2,
+                    "fill": "$--accent-primary"
+                  },
+                  "effect": {
+                    "type": "shadow",
+                    "shadowType": "outer",
+                    "color": "#00000050",
+                    "offset": {
+                      "x": 0,
+                      "y": 6
+                    },
+                    "blur": 20
+                  },
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "VNwH3",
+                      "name": "Preview Overlay",
+                      "width": "fill_container",
+                      "height": "fill_container",
+                      "layout": "none"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "GdWaL",
+              "name": "Date Filter Bar",
+              "width": "fill_container",
+              "height": 42,
+              "fill": "$--surface-elevated",
+              "cornerRadius": [
+                16,
+                36,
+                36,
+                16
+              ],
+              "stroke": {
+                "align": "inside",
+                "thickness": 1,
+                "fill": "$--border-subtle"
+              },
+              "effect": {
+                "type": "shadow",
+                "shadowType": "outer",
+                "color": "#00000030",
+                "offset": {
+                  "x": 0,
+                  "y": 2
+                },
+                "blur": 12
+              },
+              "gap": 8,
+              "padding": [
+                6,
+                14
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "3htHC",
+                  "name": "Date Info Column",
+                  "width": 110,
+                  "layout": "vertical",
+                  "gap": 4,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "JhkLx",
+                      "name": "Date Label",
+                      "fill": "$--foreground-muted",
+                      "content": "EPG GUIDE",
+                      "fontFamily": "Inter",
+                      "fontSize": 9,
+                      "fontWeight": "700",
+                      "letterSpacing": 1.5
+                    },
+                    {
+                      "type": "text",
+                      "id": "Ahi6j",
+                      "name": "Date Value",
+                      "fill": "$--foreground-primary",
+                      "content": "周四 4月18日",
+                      "fontFamily": "Inter",
+                      "fontSize": 14,
+                      "fontWeight": "700",
+                      "letterSpacing": -0.3
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "R7wyr",
+                  "name": "Date Chips",
+                  "width": "fill_container",
+                  "gap": 10,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "4G0OL",
+                      "name": "Date Chip 1",
+                      "fill": "$--accent-primary",
+                      "cornerRadius": [
+                        6,
+                        18,
+                        18,
+                        6
+                      ],
+                      "layout": "vertical",
+                      "gap": 3,
+                      "padding": [
+                        6,
+                        12
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "xnogt",
+                          "name": "Chip1 Day",
+                          "opacity": 0.75,
+                          "fill": "$--accent-on-primary",
+                          "content": "周四",
+                          "fontFamily": "Inter",
+                          "fontSize": 9
+                        },
+                        {
+                          "type": "text",
+                          "id": "sh8nl",
+                          "name": "Chip1 Date",
+                          "fill": "$--accent-on-primary",
+                          "content": "18日",
+                          "fontFamily": "Inter",
+                          "fontSize": 12,
+                          "fontWeight": "700"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "Jim51",
+                      "name": "Date Chip 2",
+                      "fill": "$--chip-surface",
+                      "cornerRadius": 14,
+                      "layout": "vertical",
+                      "gap": 3,
+                      "padding": [
+                        6,
+                        12
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "ih5D9",
+                          "name": "Chip2 Day",
+                          "fill": "$--foreground-muted",
+                          "content": "周五",
+                          "fontFamily": "Inter",
+                          "fontSize": 9
+                        },
+                        {
+                          "type": "text",
+                          "id": "H2Buz",
+                          "name": "Chip2 Date",
+                          "fill": "$--foreground-secondary",
+                          "content": "19日",
+                          "fontFamily": "Inter",
+                          "fontSize": 12,
+                          "fontWeight": "500"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "IZka1",
+                      "name": "Date Chip 3",
+                      "fill": "$--chip-surface",
+                      "cornerRadius": 14,
+                      "layout": "vertical",
+                      "gap": 3,
+                      "padding": [
+                        6,
+                        12
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "SI8PB",
+                          "name": "Chip3 Day",
+                          "fill": "$--foreground-muted",
+                          "content": "周六",
+                          "fontFamily": "Inter",
+                          "fontSize": 9
+                        },
+                        {
+                          "type": "text",
+                          "id": "hFaIj",
+                          "name": "Chip3 Date",
+                          "fill": "$--foreground-secondary",
+                          "content": "20日",
+                          "fontFamily": "Inter",
+                          "fontSize": 12,
+                          "fontWeight": "500"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "HX5to",
+              "name": "EPG Grid Section",
+              "clip": true,
+              "width": "fill_container",
+              "height": "fill_container",
+              "fill": "$--surface-container",
+              "cornerRadius": [
+                20,
+                40,
+                0,
+                0
+              ],
+              "stroke": {
+                "align": "inside",
+                "thickness": 1,
+                "fill": "$--border-subtle"
+              },
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "PnWQz",
+                  "name": "Grid Header",
+                  "width": "fill_container",
+                  "height": 32,
+                  "fill": "$--surface-elevated",
+                  "padding": [
+                    0,
+                    24,
+                    0,
+                    0
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "uoPyJ",
+                      "name": "Channel Col Header",
+                      "width": 180,
+                      "height": 32,
+                      "padding": [
+                        0,
+                        12
+                      ],
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "RPakP",
+                          "name": "Channel Header Text",
+                          "fill": "$--foreground-muted",
+                          "content": "频道",
+                          "fontFamily": "Inter",
+                          "fontSize": 9,
+                          "fontWeight": "700",
+                          "letterSpacing": 1.5
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "qfFUj",
+                      "name": "Time Headers",
+                      "width": "fill_container",
+                      "height": "fill_container",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "PLoJq",
+                          "name": "Time H1",
+                          "width": "fill_container",
+                          "height": "fill_container",
+                          "padding": [
+                            0,
+                            0,
+                            0,
+                            8
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "ks34R",
+                              "name": "timeH1Text",
+                              "fill": "$--foreground-muted",
+                              "content": "18:00",
+                              "fontFamily": "Inter",
+                              "fontSize": 10,
+                              "fontWeight": "500"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "EEAlV",
+                          "name": "Time H2",
+                          "width": "fill_container",
+                          "height": "fill_container",
+                          "padding": [
+                            0,
+                            0,
+                            0,
+                            8
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "2AtfM",
+                              "name": "timeH2Text",
+                              "fill": "$--foreground-muted",
+                              "content": "19:00",
+                              "fontFamily": "Inter",
+                              "fontSize": 10,
+                              "fontWeight": "500"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "aAZ2k",
+                          "name": "Time H3",
+                          "width": "fill_container",
+                          "height": "fill_container",
+                          "padding": [
+                            0,
+                            0,
+                            0,
+                            8
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "R8xtq",
+                              "name": "timeH3Text",
+                              "fill": "$--foreground-muted",
+                              "content": "20:00",
+                              "fontFamily": "Inter",
+                              "fontSize": 10,
+                              "fontWeight": "500"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "GaOpX",
+                          "name": "Time H4",
+                          "width": "fill_container",
+                          "height": "fill_container",
+                          "padding": [
+                            0,
+                            0,
+                            0,
+                            8
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "oCto6",
+                              "name": "timeH4Text",
+                              "fill": "$--foreground-muted",
+                              "content": "21:00",
+                              "fontFamily": "Inter",
+                              "fontSize": 10,
+                              "fontWeight": "500"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "HPam9",
+                  "name": "Grid Body",
+                  "width": "fill_container",
+                  "height": "fill_container",
+                  "layout": "vertical",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "tbfLq",
+                      "name": "Channel Row 1",
+                      "width": "fill_container",
+                      "height": 52,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "u5sNc",
+                          "name": "Channel Cell 1",
+                          "width": 180,
+                          "height": 52,
+                          "fill": "$--surface-elevated",
+                          "cornerRadius": [
+                            0,
+                            12,
+                            12,
+                            0
+                          ],
+                          "layout": "vertical",
+                          "gap": 2,
+                          "padding": [
+                            8,
+                            12
+                          ],
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "fKdg4",
+                              "name": "Ch Name",
+                              "fill": "$--foreground-primary",
+                              "content": "CCTV-1",
+                              "fontFamily": "Inter",
+                              "fontSize": 14,
+                              "fontWeight": "700"
+                            },
+                            {
+                              "type": "text",
+                              "id": "xFVut",
+                              "name": "Ch Desc",
+                              "fill": "$--foreground-muted",
+                              "content": "综合",
+                              "fontFamily": "Inter",
+                              "fontSize": 10,
+                              "fontWeight": "200"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "jFwrI",
+                          "name": "Programs 1",
+                          "width": "fill_container",
+                          "height": "fill_container",
+                          "gap": 4,
+                          "padding": 8,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "XBi5S",
+                              "name": "Program Early",
+                              "width": "fill_container",
+                              "height": "fill_container",
+                              "fill": "$--chip-surface",
+                              "cornerRadius": [
+                                8,
+                                18,
+                                18,
+                                8
+                              ],
+                              "padding": [
+                                8,
+                                14
+                              ],
+                              "justifyContent": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "s2EVR",
+                                  "name": "Prog Title",
+                                  "fill": "$--foreground-secondary",
+                                  "content": "动画大放映",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 12,
+                                  "fontWeight": "300"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "s89b3",
+                              "name": "Program Current (Highlighted)",
+                              "width": "fill_container",
+                              "height": "fill_container",
+                              "fill": "$--accent-primary-container",
+                              "cornerRadius": [
+                                16,
+                                24,
+                                24,
+                                16
+                              ],
+                              "stroke": {
+                                "align": "inside",
+                                "thickness": 2,
+                                "fill": "$--accent-primary"
+                              },
+                              "padding": [
+                                8,
+                                14
+                              ],
+                              "justifyContent": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "noScO",
+                                  "name": "Prog Title Live",
+                                  "fill": "$--accent-primary",
+                                  "content": "新闻联播",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 14,
+                                  "fontWeight": "700"
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "yMzDb",
+                                  "layoutPosition": "absolute",
+                                  "x": 0,
+                                  "y": 32,
+                                  "name": "Live Progress Bar",
+                                  "width": 200,
+                                  "height": 3,
+                                  "fill": "$--accent-primary",
+                                  "cornerRadius": 2
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "sJav3",
+                      "name": "Channel Row 2",
+                      "width": "fill_container",
+                      "height": 52,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "qh0wQ",
+                          "name": "Channel Cell 2",
+                          "width": 180,
+                          "height": 52,
+                          "fill": "$--surface-elevated",
+                          "cornerRadius": [
+                            0,
+                            12,
+                            12,
+                            0
+                          ],
+                          "layout": "vertical",
+                          "gap": 2,
+                          "padding": [
+                            8,
+                            12
+                          ],
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "cfGoQ",
+                              "name": "Ch Name 2",
+                              "fill": "$--foreground-primary",
+                              "content": "CCTV-2",
+                              "fontFamily": "Inter",
+                              "fontSize": 14,
+                              "fontWeight": "700"
+                            },
+                            {
+                              "type": "text",
+                              "id": "GfUyJ",
+                              "name": "Ch Desc 2",
+                              "fill": "$--foreground-muted",
+                              "content": "财经",
+                              "fontFamily": "Inter",
+                              "fontSize": 10,
+                              "fontWeight": "200"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "Wt1wE",
+                          "name": "Programs 2",
+                          "width": "fill_container",
+                          "height": "fill_container",
+                          "gap": 4,
+                          "padding": 8,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "FWViy",
+                              "name": "Program 2a",
+                              "width": "fill_container",
+                              "height": "fill_container",
+                              "fill": "$--chip-surface",
+                              "cornerRadius": [
+                                8,
+                                18,
+                                18,
+                                8
+                              ],
+                              "padding": [
+                                8,
+                                14
+                              ],
+                              "justifyContent": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "njMSx",
+                                  "name": "prog2aTitle",
+                                  "fill": "$--foreground-secondary",
+                                  "content": "经济信息联播",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 12,
+                                  "fontWeight": "300"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "gExrC",
+                              "name": "Program 2b",
+                              "width": "fill_container",
+                              "height": "fill_container",
+                              "fill": "$--surface-elevated",
+                              "cornerRadius": [
+                                8,
+                                18,
+                                18,
+                                8
+                              ],
+                              "padding": [
+                                8,
+                                14
+                              ],
+                              "justifyContent": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "rw9S7",
+                                  "name": "prog2bTitle",
+                                  "fill": "$--foreground-secondary",
+                                  "content": "央视财经评论",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 13,
+                                  "fontWeight": "500"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "C5Fi2",
+                      "name": "Channel Row 3",
+                      "width": "fill_container",
+                      "height": 52,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "9Ooeu",
+                          "name": "Channel Cell 3",
+                          "width": 180,
+                          "height": 52,
+                          "fill": "$--surface-elevated",
+                          "cornerRadius": [
+                            0,
+                            12,
+                            12,
+                            0
+                          ],
+                          "layout": "vertical",
+                          "gap": 2,
+                          "padding": [
+                            8,
+                            12
+                          ],
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "mR1VC",
+                              "name": "Ch Name 3",
+                              "fill": "$--foreground-primary",
+                              "content": "CCTV-3",
+                              "fontFamily": "Inter",
+                              "fontSize": 14,
+                              "fontWeight": "700"
+                            },
+                            {
+                              "type": "text",
+                              "id": "O5cYs",
+                              "name": "Ch Desc 3",
+                              "fill": "$--foreground-muted",
+                              "content": "综艺",
+                              "fontFamily": "Inter",
+                              "fontSize": 10,
+                              "fontWeight": "200"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ClzXB",
+                          "name": "Programs 3",
+                          "width": "fill_container",
+                          "height": "fill_container",
+                          "gap": 4,
+                          "padding": 8,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "HkfOU",
+                              "name": "Program 3a",
+                              "width": "fill_container",
+                              "height": "fill_container",
+                              "fill": "$--accent-secondary-container",
+                              "cornerRadius": [
+                                10,
+                                20,
+                                20,
+                                10
+                              ],
+                              "padding": [
+                                8,
+                                14
+                              ],
+                              "justifyContent": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "fnTAk",
+                                  "name": "prog3aTitle",
+                                  "fill": "$--accent-secondary",
+                                  "content": "欢乐喜剧人",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 14,
+                                  "fontWeight": "600"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "aQXFI",
+                      "name": "Channel Row 4",
+                      "width": "fill_container",
+                      "height": 52,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "S29g6",
+                          "name": "Channel Cell 4",
+                          "width": 180,
+                          "height": 52,
+                          "fill": "$--surface-elevated",
+                          "cornerRadius": [
+                            0,
+                            12,
+                            12,
+                            0
+                          ],
+                          "layout": "vertical",
+                          "gap": 2,
+                          "padding": [
+                            8,
+                            12
+                          ],
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "Mb389",
+                              "name": "Ch Name 4",
+                              "fill": "$--foreground-primary",
+                              "content": "CCTV-4",
+                              "fontFamily": "Inter",
+                              "fontSize": 14,
+                              "fontWeight": "700"
+                            },
+                            {
+                              "type": "text",
+                              "id": "XQgg6",
+                              "name": "Ch Desc 4",
+                              "fill": "$--foreground-muted",
+                              "content": "中文国际",
+                              "fontFamily": "Inter",
+                              "fontSize": 10,
+                              "fontWeight": "200"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "IUf6d",
+                          "name": "Programs 4",
+                          "width": "fill_container",
+                          "height": "fill_container",
+                          "gap": 4,
+                          "padding": 8,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "clVOK",
+                              "name": "Program 4a",
+                              "width": "fill_container",
+                              "height": "fill_container",
+                              "fill": "$--chip-surface",
+                              "cornerRadius": [
+                                8,
+                                18,
+                                18,
+                                8
+                              ],
+                              "padding": [
+                                8,
+                                14
+                              ],
+                              "justifyContent": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "qOaIF",
+                                  "name": "prog4aTitle",
+                                  "fill": "$--foreground-secondary",
+                                  "content": "中国新闻",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 12,
+                                  "fontWeight": "300"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "wGinn",
+                              "name": "Program 4b",
+                              "width": "fill_container",
+                              "height": "fill_container",
+                              "fill": "$--surface-elevated",
+                              "cornerRadius": [
+                                8,
+                                18,
+                                18,
+                                8
+                              ],
+                              "padding": [
+                                8,
+                                14
+                              ],
+                              "justifyContent": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "PmkUm",
+                                  "name": "prog4bTitle",
+                                  "fill": "$--foreground-muted",
+                                  "content": "海峡两岸",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 12,
+                                  "fontWeight": "200"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "c9xIW",
+                      "layoutPosition": "absolute",
+                      "x": 420,
+                      "y": 0,
+                      "name": "Now Time Line",
+                      "width": 3,
+                      "height": 460,
+                      "fill": "$--live-indicator",
+                      "cornerRadius": 2
+                    },
+                    {
+                      "type": "frame",
+                      "id": "3HhJ2",
+                      "layoutPosition": "absolute",
+                      "x": 416,
+                      "y": 2,
+                      "name": "Now Time Dot",
+                      "width": 10,
+                      "height": 10,
+                      "fill": "$--live-indicator",
+                      "cornerRadius": 5
+                    },
+                    {
+                      "type": "frame",
+                      "id": "yrqft",
+                      "name": "Channel Row 5",
+                      "width": "fill_container",
+                      "height": 52,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "Fa8RZ",
+                          "name": "Ch5",
+                          "width": 180,
+                          "height": 52,
+                          "fill": "$--surface-elevated",
+                          "cornerRadius": [
+                            0,
+                            12,
+                            12,
+                            0
+                          ],
+                          "layout": "vertical",
+                          "gap": 1,
+                          "padding": [
+                            6,
+                            12
+                          ],
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "SXROr",
+                              "name": "ch5n",
+                              "fill": "$--foreground-primary",
+                              "content": "CCTV-5",
+                              "fontFamily": "Inter",
+                              "fontSize": 14,
+                              "fontWeight": "700"
+                            },
+                            {
+                              "type": "text",
+                              "id": "xw06K",
+                              "name": "ch5d",
+                              "fill": "$--foreground-muted",
+                              "content": "体育",
+                              "fontFamily": "Inter",
+                              "fontSize": 10,
+                              "fontWeight": "200"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "YH3Vp",
+                          "name": "Progs 5",
+                          "width": "fill_container",
+                          "height": 52,
+                          "gap": 4,
+                          "padding": [
+                            6,
+                            8
+                          ],
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "Q4IEN",
+                              "name": "P5a",
+                              "width": "fill_container",
+                              "height": "fill_container",
+                              "fill": "$--chip-surface",
+                              "cornerRadius": [
+                                8,
+                                16,
+                                16,
+                                8
+                              ],
+                              "padding": [
+                                6,
+                                12
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "EsJu3",
+                                  "name": "p5at",
+                                  "fill": "$--foreground-secondary",
+                                  "content": "体育世界",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 12,
+                                  "fontWeight": "300"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "NuFWw",
+                              "name": "P5b",
+                              "width": "fill_container",
+                              "height": "fill_container",
+                              "fill": "$--accent-primary-container",
+                              "cornerRadius": 16,
+                              "stroke": {
+                                "align": "inside",
+                                "thickness": 2,
+                                "fill": "$--accent-primary"
+                              },
+                              "padding": [
+                                6,
+                                12
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "ShkYu",
+                                  "name": "p5bt",
+                                  "fill": "$--accent-primary",
+                                  "content": "天下足球",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 13,
+                                  "fontWeight": "700"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "scfEf",
+                      "name": "Channel Row 6",
+                      "width": "fill_container",
+                      "height": 52,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "dMa0T",
+                          "name": "Ch6",
+                          "width": 180,
+                          "height": 52,
+                          "fill": "$--surface-elevated",
+                          "cornerRadius": [
+                            0,
+                            12,
+                            12,
+                            0
+                          ],
+                          "layout": "vertical",
+                          "gap": 1,
+                          "padding": [
+                            6,
+                            12
+                          ],
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "3MYlc",
+                              "name": "ch6n",
+                              "fill": "$--foreground-primary",
+                              "content": "CCTV-6",
+                              "fontFamily": "Inter",
+                              "fontSize": 14,
+                              "fontWeight": "700"
+                            },
+                            {
+                              "type": "text",
+                              "id": "l1TfZ",
+                              "name": "ch6d",
+                              "fill": "$--foreground-muted",
+                              "content": "电影",
+                              "fontFamily": "Inter",
+                              "fontSize": 10,
+                              "fontWeight": "200"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "zyBiK",
+                          "name": "Progs 6",
+                          "width": "fill_container",
+                          "height": 52,
+                          "gap": 4,
+                          "padding": [
+                            6,
+                            8
+                          ],
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "6hisS",
+                              "name": "P6a",
+                              "width": "fill_container",
+                              "height": "fill_container",
+                              "fill": "$--chip-surface",
+                              "cornerRadius": 16,
+                              "padding": [
+                                6,
+                                12
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "TlfSh",
+                                  "name": "p6at",
+                                  "fill": "$--foreground-secondary",
+                                  "content": "光影星播客",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 12,
+                                  "fontWeight": "300"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "1snNd",
+                              "name": "P6b",
+                              "width": "fill_container",
+                              "height": "fill_container",
+                              "fill": "$--surface-elevated",
+                              "cornerRadius": [
+                                8,
+                                16,
+                                16,
+                                8
+                              ],
+                              "padding": [
+                                6,
+                                12
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "AGZ9U",
+                                  "name": "p6bt",
+                                  "fill": "$--foreground-muted",
+                                  "content": "中国电影报道",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 12,
+                                  "fontWeight": "300"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variables": {
+    "bg": {
+      "type": "color",
+      "value": "#1C1B1F"
+    },
+    "error": {
+      "type": "color",
+      "value": "#FFB4AB"
+    },
+    "errorContainer": {
+      "type": "color",
+      "value": "#93000A"
+    },
+    "gapColor": {
+      "type": "color",
+      "value": "#302D35"
+    },
+    "gapStroke": {
+      "type": "color",
+      "value": "#444149"
+    },
+    "liveRed": {
+      "type": "color",
+      "value": "#FF5449"
+    },
+    "onPrimaryContainer": {
+      "type": "color",
+      "value": "#EADDFF"
+    },
+    "onSecondaryContainer": {
+      "type": "color",
+      "value": "#E8DEF8"
+    },
+    "onSurface": {
+      "type": "color",
+      "value": "#E6E0E9"
+    },
+    "onSurfaceVariant": {
+      "type": "color",
+      "value": "#CAC4D0"
+    },
+    "onTertiaryContainer": {
+      "type": "color",
+      "value": "#FFD8E4"
+    },
+    "outline": {
+      "type": "color",
+      "value": "#938F99"
+    },
+    "outlineVariant": {
+      "type": "color",
+      "value": "#49454F"
+    },
+    "primary": {
+      "type": "color",
+      "value": "#D0BCFF"
+    },
+    "primaryContainer": {
+      "type": "color",
+      "value": "#4F3787"
+    },
+    "progressGreen": {
+      "type": "color",
+      "value": "#81C995"
+    },
+    "secondary": {
+      "type": "color",
+      "value": "#CCC2DC"
+    },
+    "secondaryContainer": {
+      "type": "color",
+      "value": "#4A4458"
+    },
+    "starGold": {
+      "type": "color",
+      "value": "#FFD666"
+    },
+    "surface": {
+      "type": "color",
+      "value": "#2B2930"
+    },
+    "surfaceContainer": {
+      "type": "color",
+      "value": "#363339"
+    },
+    "surfaceContainerHigh": {
+      "type": "color",
+      "value": "#3B3840"
+    },
+    "surfaceContainerLowest": {
+      "type": "color",
+      "value": "#1E1C21"
+    },
+    "tertiary": {
+      "type": "color",
+      "value": "#EFB8C8"
+    },
+    "tertiaryContainer": {
+      "type": "color",
+      "value": "#633B48"
+    },
+    "--accent-on-primary": {
+      "type": "color",
+      "value": "#FFFFFF"
+    },
+    "--accent-primary": {
+      "type": "color",
+      "value": "#A084F8"
+    },
+    "--accent-primary-container": {
+      "type": "color",
+      "value": "#2A1A5E"
+    },
+    "--accent-secondary": {
+      "type": "color",
+      "value": "#5EEAD4"
+    },
+    "--accent-secondary-container": {
+      "type": "color",
+      "value": "#0D2D26"
+    },
+    "--accent-tertiary": {
+      "type": "color",
+      "value": "#F8A064"
+    },
+    "--accent-tertiary-container": {
+      "type": "color",
+      "value": "#3D2310"
+    },
+    "--border-medium": {
+      "type": "color",
+      "value": "#FFFFFF28"
+    },
+    "--border-subtle": {
+      "type": "color",
+      "value": "#FFFFFF14"
+    },
+    "--chip-surface": {
+      "type": "color",
+      "value": "#2A2A3A"
+    },
+    "--chip-surface-selected": {
+      "type": "color",
+      "value": "#A084F8"
+    },
+    "--foreground-muted": {
+      "type": "color",
+      "value": "#6B6B78"
+    },
+    "--foreground-primary": {
+      "type": "color",
+      "value": "#EEEEF0"
+    },
+    "--foreground-secondary": {
+      "type": "color",
+      "value": "#9E9EA8"
+    },
+    "--hero-gradient-end": {
+      "type": "color",
+      "value": "#0F0F14F8"
+    },
+    "--hero-gradient-mid": {
+      "type": "color",
+      "value": "#22222EEE"
+    },
+    "--hero-gradient-start": {
+      "type": "color",
+      "value": "#A084F830"
+    },
+    "--live-indicator": {
+      "type": "color",
+      "value": "#FF5252"
+    },
+    "--surface-container": {
+      "type": "color",
+      "value": "#22222E"
+    },
+    "--surface-elevated": {
+      "type": "color",
+      "value": "#1A1A24"
+    },
+    "--surface-hero": {
+      "type": "color",
+      "value": "#1C1C2880"
+    },
+    "--surface-primary": {
+      "type": "color",
+      "value": "#0F0F14"
+    }
+  }
+}

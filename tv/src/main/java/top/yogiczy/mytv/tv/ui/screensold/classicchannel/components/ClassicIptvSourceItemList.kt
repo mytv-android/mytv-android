@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import top.yogiczy.mytv.tv.ui.material.DenseListItem
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -141,6 +142,7 @@ fun ClassicIptvSourceItemList(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ClassicIptvSourceItem(
     modifier: Modifier = Modifier,
@@ -165,6 +167,9 @@ private fun ClassicIptvSourceItem(
                 focusRequester = focusRequester,
                 onSelect = {},
             ),
+        shape = MaterialTheme.shapes.extraLarge,
+        selectedShape = MaterialTheme.shapes.large,
+        focusedShape = MaterialTheme.shapes.extraExtraLarge,
         color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0f),
         contentColor = MaterialTheme.colorScheme.onSurface,
         focusedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),

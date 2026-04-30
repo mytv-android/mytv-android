@@ -73,16 +73,17 @@ suspend fun <T> String.request(
 ): T {
     var url = this
     var effectiveBuilder = builder
-    if (url.contains("@")) {
-        val userInfo = url.substringAfter("://").substringBefore("@")
+    val authority = url.substringAfter("://").substringBefore("/")
+    if (authority.contains("@")) {
+        val userInfo = authority.substringBefore("@")
         if (userInfo.contains(":")) {
-            val credentials = userInfo.split(":")
+            val (user, pass) = userInfo.split(":", limit = 2)
             val auth = android.util.Base64.encodeToString(
-                "${credentials[0]}:${credentials[1]}".toByteArray(),
+                "$user:$pass".toByteArray(),
                 android.util.Base64.NO_WRAP
             )
             effectiveBuilder = { it: Request.Builder -> builder(it).addHeader("Authorization", "Basic $auth") }
-            url = url.replace("://$userInfo@", "://")
+            url = url.replace("$userInfo@", "")
         }
     }
     return withContext(Dispatchers.IO) {

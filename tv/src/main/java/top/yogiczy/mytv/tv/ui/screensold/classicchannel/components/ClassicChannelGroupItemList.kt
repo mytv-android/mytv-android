@@ -37,8 +37,8 @@ import top.yogiczy.mytv.tv.ui.material.DenseListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.res.stringResource
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Alignment
@@ -186,6 +186,9 @@ private fun ClassicChannelGroupItem(
                 onSelect = onFocused,
                 onLongSelect = onFocused
             ),
+        shape = MaterialTheme.shapes.extraLarge,
+        selectedShape = MaterialTheme.shapes.large,
+        focusedShape = MaterialTheme.shapes.extraExtraLarge,
         color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0f),
         contentColor = MaterialTheme.colorScheme.onSurface,
         focusedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),

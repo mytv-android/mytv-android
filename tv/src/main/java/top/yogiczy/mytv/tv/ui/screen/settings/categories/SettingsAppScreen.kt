@@ -13,8 +13,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import top.yogiczy.mytv.tv.ui.material.Switch
 import androidx.compose.material3.Text
 import kotlinx.coroutines.launch
-import top.yogiczy.mytv.core.data.repositories.epg.EpgRepository
-import top.yogiczy.mytv.core.data.repositories.iptv.IptvRepository
 import top.yogiczy.mytv.core.data.utils.Globals
 import top.yogiczy.mytv.core.data.utils.SP
 import top.yogiczy.mytv.core.util.utils.FsUtil
@@ -26,6 +24,7 @@ import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsCategoryScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsListItem
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
+import top.yogiczy.mytv.tv.ui.utils.AppCacheCleaner
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.res.stringResource
 @Composable
@@ -117,8 +116,7 @@ fun SettingsAppScreen(
                     settingsViewModel.iptvChannelLinePlayableHostList = emptySet()
                     settingsViewModel.iptvChannelLinePlayableUrlList = emptySet()
                     coroutineScope.launch {
-                        IptvRepository.clearAllCache()
-                        EpgRepository.clearAllCache()
+                        AppCacheCleaner.clearAllCaches()
 
                         Snackbar.show(string_cacheCleared)
                         onReload()

@@ -40,11 +40,13 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import top.yogiczy.mytv.tv.ui.material.DenseListItem
 import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -67,9 +69,11 @@ import top.yogiczy.mytv.tv.ui.utils.saveFocusRestorer
 import top.yogiczy.mytv.tv.ui.utils.tryRequestFocus
 import kotlin.math.max
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ClassicChannelItemList(
     modifier: Modifier = Modifier,
+    shape: Shape = MaterialTheme.shapes.extraExtraLarge,
     channelGroupProvider: () -> ChannelGroup = { ChannelGroup() },
     channelListProvider: () -> ChannelList = { ChannelList() },
     initialChannelProvider: () -> Channel = { Channel() },
@@ -177,6 +181,7 @@ fun ClassicChannelItemList(
                         Modifier
                             .handleKeyEvents(onDown = { scrollToFirst() })
                     ),
+                shape = shape,
                 channelProvider = { channel },
                 onChannelSelected = { onChannelSelected(channel) },
                 onChannelFavoriteToggle = {
@@ -207,9 +212,11 @@ fun ClassicChannelItemList(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ClassicChannelItem(
     modifier: Modifier = Modifier,
+    shape: Shape = MaterialTheme.shapes.extraExtraLarge,
     channelProvider: () -> Channel = { Channel() },
     onChannelSelected: () -> Unit = {},
     onChannelFavoriteToggle: () -> Unit = {},
@@ -260,7 +267,7 @@ private fun ClassicChannelItem(
                     Box(
                         modifier = Modifier.fillMaxSize().background(
                             color = MaterialTheme.colorScheme.tertiary.copy(0.5f),
-                            shape = MaterialTheme.shapes.small
+                            shape = MaterialTheme.shapes.large
                         )
                     ) {
                         Text(
@@ -274,7 +281,7 @@ private fun ClassicChannelItem(
             }
         }
 
-        Box(modifier = modifier.clip(MaterialTheme.shapes.large)) {
+        Box(modifier = modifier.clip(shape)) {
             Box(
                 modifier = Modifier
                     .matchParentSize()

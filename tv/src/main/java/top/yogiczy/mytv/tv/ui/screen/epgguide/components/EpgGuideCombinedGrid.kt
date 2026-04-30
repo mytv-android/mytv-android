@@ -1,5 +1,6 @@
 package top.yogiczy.mytv.tv.ui.screen.epgguide.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +23,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -65,7 +67,6 @@ import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
-import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -79,6 +80,8 @@ fun EpgGuideCombinedGrid(
     channelGroupListProvider: () -> ChannelGroupList = { ChannelGroupList() },
     epgListProvider: () -> EpgList = { EpgList() },
     selectedDateProvider: () -> Long = { System.currentTimeMillis() },
+    availableDatesProvider: () -> List<Long> = { emptyList() },
+    onDateSelected: (Long) -> Unit = {},
     favoriteChannelNamesProvider: () -> Set<String> = { emptySet() },
     onChannelSelected: (Channel) -> Unit = {},
     onProgramFocused: (Channel, EpgProgramme?) -> Unit = { _, _ -> },
@@ -88,11 +91,12 @@ fun EpgGuideCombinedGrid(
     val childPadding = rememberChildPadding()
     val listState = rememberLazyListState()
     val scrollState = rememberScrollState()
-    var focusedChannelIndex by remember { mutableIntStateOf(0) }
-    
+    var focusedChannelIndex by remember { mutableIntStateOf(-1) }
+
     val channelGroupList = channelGroupListProvider()
     val channelList = channelGroupList.channelList
     val epgList = epgListProvider()
+    val availableDates = availableDatesProvider()
     val selectedDate = selectedDateProvider()
     val favoriteChannelNames = favoriteChannelNamesProvider()
 
@@ -101,9 +105,9 @@ fun EpgGuideCombinedGrid(
         channelList.associateWith { channel -> epgList.match(channel) }
     }
 
-    val hourWidth = 260.dp
-    val startPadding = 220.dp
-    val rowHeight = 56.dp
+    val hourWidth = 280.dp
+    val startPadding = 256.dp
+    val rowHeight = 72.dp
     
     // Calculate day start and end
     val (dayStart, dayEnd) = remember(selectedDate) {
@@ -120,7 +124,7 @@ fun EpgGuideCombinedGrid(
     }
 
     LaunchedEffect(focusedChannelIndex) {
-        listState.scrollToItem(focusedChannelIndex)
+        if (focusedChannelIndex >= 0) listState.scrollToItem(focusedChannelIndex + 1)
     }
 
     Column(
@@ -176,8 +180,19 @@ fun EpgGuideCombinedGrid(
                         end = 24.dp,
                         bottom = childPadding.bottom,
                     ),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
+                    // Date filter bar as first item in the LazyColumn
+                    if (availableDates.isNotEmpty()) {
+                        item(key = "date_filter") {
+                            EpgDateFilterRow(
+                                dates = availableDates,
+                                selectedDate = selectedDate,
+                                onDateSelected = onDateSelected,
+                            )
+                        }
+                    }
+
                     itemsIndexed(
                         items = channelList,
                         key = { index, channel -> channel.hash * 31 + index },
@@ -192,10 +207,6 @@ fun EpgGuideCombinedGrid(
                         
                         CombinedChannelRow(
                             modifier = Modifier
-                                .let { m ->
-                                    if (index == 0) m.focusOnLaunched()
-                                    else m
-                                }
                                 .onFocusChanged { focusState ->
                                     if (focusState.isFocused || focusState.hasFocus) {
                                         focusedChannelIndex = index
@@ -234,10 +245,16 @@ fun EpgGuideCombinedGrid(
                     
                     if (x >= startOffset && x <= size.width) {
                         drawLine(
+                            color = indicatorColor.copy(alpha = 0.3f),
+                            start = Offset(x, 0f),
+                            end = Offset(x, size.height),
+                            strokeWidth = 3.dp.toPx()
+                        )
+                        drawLine(
                             color = indicatorColor,
                             start = Offset(x, 0f),
                             end = Offset(x, size.height),
-                            strokeWidth = 2.dp.toPx()
+                            strokeWidth = 1.dp.toPx()
                         )
                     }
                 }
@@ -255,43 +272,78 @@ private fun TimeHeader(
 ) {
     val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
     val now = System.currentTimeMillis()
-    
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(bottom = 4.dp),
+            .padding(bottom = 12.dp),
     ) {
         Box(modifier = Modifier.width(startPadding))
-        
+
         Row(
-            modifier = Modifier.horizontalScroll(scrollState)
+            modifier = Modifier.horizontalScroll(scrollState),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             (0..23).forEach { hour ->
                 val time = dayStart + hour * 3600000L
                 val isCurrentHour = now >= time && now < time + 3600000L
-                Box(
+                Column(
                     modifier = Modifier.width(hourWidth),
-                    contentAlignment = Alignment.CenterStart
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Column {
+                    if (isCurrentHour) {
+                        Surface(
+                            isFocusable = false,
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.94f),
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            border = BorderStroke(
+                                width = 1.dp,
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f),
+                            ),
+                            shape = RoundedCornerShape(18.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .background(
+                                            color = MaterialTheme.colorScheme.primary,
+                                            shape = RoundedCornerShape(50),
+                                        ),
+                                )
+                                Text(
+                                    text = timeFormat.format(time),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                    } else {
                         Text(
                             text = timeFormat.format(time),
                             style = MaterialTheme.typography.labelLarge,
-                            fontWeight = if (isCurrentHour) FontWeight.Bold else FontWeight.Normal,
-                            color = if (isCurrentHour) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        // Tick mark
-                        Box(
-                            modifier = Modifier
-                                .width(1.dp)
-                                .height(6.dp)
-                                .background(
-                                    if (isCurrentHour) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-                                )
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 6.dp),
                         )
                     }
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(if (isCurrentHour) 2.dp else 1.dp)
+                            .background(
+                                color = if (isCurrentHour) {
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                                },
+                                shape = RoundedCornerShape(50),
+                            ),
+                    )
                 }
             }
         }
@@ -362,7 +414,11 @@ private fun CombinedChannelRow(
                         onProgramFocused(channel, currentProgram)
                     }
                 }
-                .handleKeyEvents(onSelect = { onChannelSelected(channel) }),
+                .handleKeyEvents(onSelect = {
+                    val currentProgram = programs.firstOrNull { it.startAt <= now && it.endAt >= now }
+                        ?: programs.firstOrNull { it.startAt > now }
+                    onProgramFocused(channel, currentProgram)
+                }),
             channel = channel,
             groupName = groupName,
             isFavorite = isFavorite,
@@ -477,6 +533,109 @@ sealed class EpgGridItem(val start: Long, val end: Long) {
     class Gap(start: Long, end: Long) : EpgGridItem(start, end)
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun EpgDateFilterRow(
+    dates: List<Long>,
+    selectedDate: Long,
+    onDateSelected: (Long) -> Unit,
+) {
+    val now = remember { System.currentTimeMillis() }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        dates.forEach { date ->
+            EpgDateChip(
+                date = date,
+                selectedDate = selectedDate,
+                nowMillis = now,
+                onDateSelected = onDateSelected,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun EpgDateChip(
+    date: Long,
+    selectedDate: Long,
+    nowMillis: Long,
+    onDateSelected: (Long) -> Unit,
+) {
+    val dateCalendar = remember(date) {
+        Calendar.getInstance().apply { timeInMillis = date }
+    }
+    val selectedCalendar = remember(selectedDate) {
+        Calendar.getInstance().apply { timeInMillis = selectedDate }
+    }
+    val todayCalendar = remember(nowMillis) {
+        Calendar.getInstance().apply { timeInMillis = nowMillis }
+    }
+    val isSelected = remember(dateCalendar, selectedCalendar) {
+        dateCalendar.get(Calendar.YEAR) == selectedCalendar.get(Calendar.YEAR) &&
+            dateCalendar.get(Calendar.DAY_OF_YEAR) == selectedCalendar.get(Calendar.DAY_OF_YEAR)
+    }
+    val isToday = remember(dateCalendar, todayCalendar) {
+        dateCalendar.get(Calendar.YEAR) == todayCalendar.get(Calendar.YEAR) &&
+            dateCalendar.get(Calendar.DAY_OF_YEAR) == todayCalendar.get(Calendar.DAY_OF_YEAR)
+    }
+    val dayLabel = remember(date) {
+        SimpleDateFormat("EEE", Locale.getDefault()).format(date)
+    }
+    val dateLabel = remember(date) {
+        SimpleDateFormat("MM/dd", Locale.getDefault()).format(date)
+    }
+
+    val containerColor = when {
+        isSelected -> MaterialTheme.colorScheme.primaryContainer
+        isToday -> MaterialTheme.colorScheme.secondaryContainer
+        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+    val contentColor = when {
+        isSelected -> MaterialTheme.colorScheme.onPrimaryContainer
+        isToday -> MaterialTheme.colorScheme.onSecondaryContainer
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+
+    Surface(
+        onSelect = { onDateSelected(date) },
+        color = containerColor,
+        contentColor = contentColor,
+        focusedColor = MaterialTheme.colorScheme.primary,
+        focusedContentColor = MaterialTheme.colorScheme.onPrimary,
+        shape = RoundedCornerShape(16.dp),
+        focusedShape = RoundedCornerShape(16.dp),
+        focusedScale = 1.04f,
+        shadowElevation = 0.dp,
+        focusedShadowElevation = 4.dp,
+    ) {
+        Column(
+            modifier = Modifier
+                .width(80.dp)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = dayLabel,
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = dateLabel,
+                style = MaterialTheme.typography.titleSmallEmphasized,
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
 @Composable
 private fun ChannelNameBlock(
     modifier: Modifier = Modifier,
@@ -485,6 +644,11 @@ private fun ChannelNameBlock(
     isFavorite: Boolean = false,
 ) {
     val isShowLogo = settingsVM.uiShowChannelLogo
+    val streamCountLabel = if (channel.lineList.size > 1) {
+        stringResource(R.string.ui_epg_guide_stream_count, channel.lineList.size)
+    } else {
+        null
+    }
     var shouldLoadImage by remember(channel) { mutableStateOf(false) }
 
     LaunchedEffect(channel) {
@@ -501,14 +665,25 @@ private fun ChannelNameBlock(
     Surface(
         modifier = modifier,
         isFocusable = true,
-        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.8f),
+        color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.92f),
         contentColor = MaterialTheme.colorScheme.onSurface,
         focusedColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shape = RoundedCornerShape(8.dp),
-        focusedScale = 1.05f,
+        border = BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f),
+        ),
+        focusedBorder = BorderStroke(
+            width = 2.dp,
+            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.72f),
+        ),
+        shape = RoundedCornerShape(18.dp),
+        focusedShape = RoundedCornerShape(22.dp),
+        focusedScale = 1.03f,
+        shadowElevation = 0.dp,
+        focusedShadowElevation = 8.dp,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -517,8 +692,8 @@ private fun ChannelNameBlock(
                     model = logo,
                     contentDescription = channel.name,
                     modifier = Modifier
-                        .fillMaxHeight(0.8f)
-                        .aspectRatio(16/9f),
+                        .height(42.dp)
+                        .width(68.dp),
                     contentScale = ContentScale.Fit
                 )
             }
@@ -541,22 +716,23 @@ private fun ChannelNameBlock(
                     }
                     Text(
                         text = channel.name,
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                if (groupName.isNotBlank() || channel.lineList.size > 1) {
+                if (groupName.isNotBlank() || streamCountLabel != null) {
                     Text(
                         text = buildString {
                             if (groupName.isNotBlank()) append(groupName)
-                            if (channel.lineList.size > 1) {
+                            if (streamCountLabel != null) {
                                 if (isNotEmpty()) append(" · ")
-                                append("${channel.lineList.size} streams")
+                                append(streamCountLabel)
                             }
                         },
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -574,39 +750,82 @@ private fun ProgramBlock(
     onSelect: () -> Unit = {},
 ) {
     val isLive = remember(program) { program?.isLive() == true }
-    
+    val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+
     Surface(
         modifier = modifier,
         onSelect = onSelect,
         isFocusable = isFocusable,
-        color = if (isLive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.6f),
-        contentColor = if (isLive) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-        focusedColor = if (isLive) MaterialTheme.colorScheme.inversePrimary else MaterialTheme.colorScheme.primaryContainer,
-        shape = RoundedCornerShape(8.dp),
+        color = if (isLive) {
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.95f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.92f)
+        },
+        contentColor = if (isLive) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+        focusedColor = if (isLive) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+        focusedContentColor = if (isLive) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+        border = BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f),
+        ),
+        focusedBorder = BorderStroke(
+            width = 2.dp,
+            color = if (isLive) {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
+            } else {
+                MaterialTheme.colorScheme.secondary.copy(alpha = 0.55f)
+            },
+        ),
+        shape = if (isLive) RoundedCornerShape(22.dp) else RoundedCornerShape(18.dp),
+        focusedShape = if (isLive) RoundedCornerShape(26.dp) else RoundedCornerShape(22.dp),
+        focusedScale = 1.02f,
+        shadowElevation = 0.dp,
+        focusedShadowElevation = 8.dp,
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Text(
-                text = program?.title ?: stringResource(R.string.ui_no_program),
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = if (isLive) FontWeight.Medium else FontWeight.Normal,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (isLive && program != null) {
-                ProgressBar(
-                    progress = program.progress(),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(3.dp)
-                        .padding(top = 2.dp),
-                    colors = ProgressBarColors(
-                        barColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.3f),
-                        progressColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val showMeta = maxWidth >= 180.dp
+
+            Column(
+                modifier = Modifier.padding(
+                    horizontal = if (showMeta) 12.dp else 8.dp,
+                    vertical = 8.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (showMeta && program != null) {
+                    Text(
+                        text = "${timeFormat.format(program.startAt)} - ${timeFormat.format(program.endAt)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isLive) {
+                            MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f)
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                Text(
+                    text = program?.title ?: stringResource(R.string.ui_no_program),
+                    style = if (showMeta) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
+                    fontWeight = if (isLive) FontWeight.SemiBold else FontWeight.Medium,
+                    maxLines = if (showMeta) 2 else 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
+
+                if (isLive && program != null) {
+                    ProgressBar(
+                        progress = program.progress(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(4.dp),
+                        colors = ProgressBarColors(
+                            barColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.22f),
+                            progressColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        ),
+                    )
+                }
             }
         }
     }

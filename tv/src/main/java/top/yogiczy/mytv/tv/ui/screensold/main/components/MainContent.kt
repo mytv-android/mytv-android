@@ -21,6 +21,7 @@ import android.widget.Toast
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.remember
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LocalContentColor
 import top.yogiczy.mytv.core.data.utils.Constants
 import top.yogiczy.mytv.core.data.utils.Logger
@@ -38,8 +39,6 @@ import top.yogiczy.mytv.core.data.entities.epg.EpgList.Companion.recentProgramme
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeReserveList
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSourceList
-import top.yogiczy.mytv.core.data.repositories.epg.EpgRepository
-import top.yogiczy.mytv.core.data.repositories.iptv.IptvRepository
 import top.yogiczy.mytv.tv.ui.material.PopupContent
 import top.yogiczy.mytv.tv.ui.material.Snackbar
 import top.yogiczy.mytv.tv.ui.material.Visibility
@@ -73,6 +72,7 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayercore.VideoPlayerCoreScreen
 import top.yogiczy.mytv.tv.ui.screensold.videotracks.VideoTracksScreen
 import top.yogiczy.mytv.tv.ui.screensold.webview.WebViewScreen
 import top.yogiczy.mytv.tv.ui.screensold.webview.WebViewScreen_X5
+import top.yogiczy.mytv.tv.ui.utils.AppCacheCleaner
 import top.yogiczy.mytv.tv.ui.utils.backHandler
 import top.yogiczy.mytv.tv.ui.utils.handleDragGestures
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
@@ -82,6 +82,7 @@ import top.yogiczy.mytv.tv.R
 import java.util.TimeZone
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MainContent(
     uiState: MainUiState,
@@ -596,8 +597,10 @@ fun MainContent(
                     settingsViewModel.iptvChannelLinePlayableHostList = emptySet()
                     settingsViewModel.iptvChannelLinePlayableUrlList = emptySet()
                     coroutineScope.launch {
-                        IptvRepository(settingsViewModel.iptvSourceCurrent).clearCache()
-                        EpgRepository(settingsViewModel.epgSourceCurrent).clearCache()
+                        AppCacheCleaner.clearCurrentSourceCaches(
+                            settingsViewModel.iptvSourceCurrent,
+                            settingsViewModel.epgSourceCurrent,
+                        )
                         Snackbar.show("缓存已清除，请重启应用")
                     }
                 },

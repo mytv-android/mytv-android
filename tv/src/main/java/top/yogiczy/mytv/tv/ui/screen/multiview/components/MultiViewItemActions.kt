@@ -48,6 +48,8 @@ fun MultiViewItemActions(
     onVideoPlayerMute: () -> Unit = {},
     onVideoPlayerUnMute: () -> Unit = {},
     onVideoPlayerReload: () -> Unit = {},
+    onSwitchLine: () -> Unit = {},
+    onEpg: () -> Unit = {},
     onSaveScheme: () -> Unit = {},
     onSaveSchemeWithName: () -> Unit = {},
     onOpenSchemeList: () -> Unit = {},
@@ -125,6 +127,22 @@ fun MultiViewItemActions(
                 disabled = viewCount <= 1,
                 )
             }
+            }
+
+            item {
+                MultiViewItemActionItem(
+                    title = stringResource(R.string.ui_multiview_action_switch_line),
+                    imageVector = Outlined.SyncAlt,
+                    onSelected = onSwitchLine,
+                )
+            }
+
+            item {
+                MultiViewItemActionItem(
+                    title = stringResource(R.string.ui_multiview_action_epg),
+                    imageVector = Outlined.TvGuide,
+                    onSelected = onEpg,
+                )
             }
 
             item {

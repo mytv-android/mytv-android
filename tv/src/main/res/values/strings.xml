@@ -37,6 +37,10 @@
     <string name="ui_dashboard_module_push">推送</string>
     <string name="ui_dashboard_module_settings">设置</string>
     <string name="ui_dashboard_module_about">关于</string>
+    <string name="ui_dashboard_featured_watch_now">立即观看</string>
+    <string name="ui_dashboard_featured_now_playing">正在</string>
+    <string name="ui_dashboard_featured_up_next">接下来</string>
+    <string name="ui_dashboard_featured_no_program">暂无节目信息</string>
     <string name="ui_dashboard_module_recently_watched">最近观看</string>
     <string name="ui_favorites_clear">清空</string>
     <string name="ui_channel_group_all">全部</string>
@@ -277,6 +281,8 @@
     <string name="ui_multiview_action_unmute">取消静音</string>
     <string name="ui_multiview_action_save_scheme">保存方案</string>
     <string name="ui_multiview_action_save_scheme_with_name">保存并命名</string>
+    <string name="ui_multiview_action_switch_line">切换线路</string>
+    <string name="ui_multiview_action_epg">回看</string>
     <string name="ui_multiview_action_move_screen">移动屏幕</string>
     <string name="ui_multiview_action_move_to_screen">移动至屏幕</string>
     <string name="ui_multiview_scheme_plan_list">方案列表</string>
@@ -459,4 +465,18 @@
     <string name="ui_player_view_proxy_rules">代理规则</string>
     <string name="ui_player_view_proxy_rules_count">共%1$d条规则</string>
     <string name="ui_iptv_source_proxy">HTTP代理</string>
+    <string name="ui_epg_guide_play_now">立即观看</string>
+    <string name="ui_epg_guide_reserve">预约</string>
+    <string name="ui_epg_guide_playback">回看</string>
+    <string name="ui_epg_guide_playback_unsupported">暂不支持回看</string>
+    <string name="ui_epg_guide_close">关闭</string>
+    <string name="ui_epg_guide_stream_count">%1$d 路流</string>
+    <string name="ui_epg_guide_all_channels">全部频道 ∨</string>
+    <string name="ui_epg_guide_search_channels">搜索频道</string>
+    <string name="ui_epg_guide_now">当前</string>
+    <string name="ui_epg_guide_video_preview">实时预览</string>
+    <string name="ui_epg_guide_live">LIVE</string>
+    <string name="ui_epg_guide_select_program">请选择节目</string>
+    <string name="ui_epg_guide_today_format">\'今天\' - EEEE</string>
+    <string name="ui_epg_guide_date_format">M月d日</string>
 </resources>

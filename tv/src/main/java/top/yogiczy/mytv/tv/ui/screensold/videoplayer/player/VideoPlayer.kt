@@ -277,17 +277,18 @@ abstract class VideoPlayer(
                     return null
                 }
             }
-            if (uri.contains("@")) {
-                val userInfo = uri.substringAfter("://").substringBefore("@")
+            val authority = uri.substringAfter("://").substringBefore("/")
+            if (authority.contains("@")) {
+                val userInfo = authority.substringBefore("@")
                 if (userInfo.contains(":")) {
-                    val credentials = userInfo.split(":")
+                    val (user, pass) = userInfo.split(":", limit = 2)
                     val auth = android.util.Base64.encodeToString(
-                        "${credentials[0]}:${credentials[1]}".toByteArray(),
+                        "$user:$pass".toByteArray(),
                         android.util.Base64.NO_WRAP
                     )
                     headers = headers + mapOf("Authorization" to "Basic $auth")
                 }
-                uri = uri.replace("://$userInfo@", "://")
+                uri = uri.replace("$userInfo@", "")
             }
             if(Configs.videoPlayerExtractHeaderFromLink){
                 val regex = Regex("""([^=]+)=(?:"([^"]*)"|([^|]*))""")
