@@ -160,7 +160,7 @@ class Media3VideoPlayer(
         // MediaCodecVideoRenderer.skipMultipleFramesOnSameVsync =
         //     Configs.videoPlayerSkipMultipleFramesOnSameVSync
         // Ensure minimum buffer thresholds to handle host-switching latency in multi-CDN HLS
-        val minBufferMs = max(Configs.videoPlayerBufferTime.toInt(), 2000)
+        val minBufferMs = Configs.videoPlayerBufferTime.toInt()
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
                 minBufferMs, // minBufferMs - at least 2s for multi-host HLS
