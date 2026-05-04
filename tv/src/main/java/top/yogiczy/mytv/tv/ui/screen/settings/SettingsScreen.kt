@@ -9,9 +9,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yogiczy.mytv.core.data.utils.Constants
@@ -64,6 +69,8 @@ import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerD
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerSeekToModeScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerLoadTimeoutScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerBufferTimeScreen
+import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerASRScreen
+import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerTranslationScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerRenderModeScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerRtspTransportScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsWebViewPlayerLoadTimeoutScreen
@@ -100,6 +107,10 @@ fun SettingsScreen(
     AppScreen(modifier = modifier, onBackPressed = onBackPressed) {
         NavHost(
             navController = navController,
+            enterTransition = { fadeIn(animationSpec = tween(150)) },
+            exitTransition = { fadeOut(animationSpec = tween(150)) },
+            popEnterTransition = { fadeIn(animationSpec = tween(150)) },
+            popExitTransition = { fadeOut(animationSpec = tween(150)) },
             startDestination = startDestinationProvider() ?: "categories",
             builder = {
                 composable(route = "categories") {
@@ -220,6 +231,12 @@ fun SettingsScreen(
                         },
                         toVideoPlayerBufferTimeScreen = {
                             navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_BUFFER_TIME.name)
+                        },
+                        toVideoPlayerASRScreen = {
+                            navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_ASR.name)
+                        },
+                        toVideoPlayerTranslationScreen = {
+                            navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_TRANSLATION.name)
                         },
                         onBackPressed = { navController.navigateUp() },
                     )
@@ -649,7 +666,59 @@ fun SettingsScreen(
                         onBackPressed = { navController.navigateUp() },
                     )
                 }
-                
+
+                composable(SettingsSubCategories.VIDEO_PLAYER_ASR.name) {
+                    SettingsVideoPlayerASRScreen(
+                        asrEnabledProvider = { settingsViewModel.videoPlayerRealTimeASR },
+                        onASREnabledChanged = { enabled ->
+                            settingsViewModel.videoPlayerRealTimeASR = enabled
+                            if (enabled && !top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.SherpaNativeLoader.isLoaded()) {
+                                GlobalScope.launch(Dispatchers.IO) {
+                                    top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.SherpaNativeLoader.ensureLoaded()
+                                }
+                            }
+                        },
+                        selectedModelProvider = { settingsViewModel.videoPlayerASRModel },
+                        onSelectedModelChanged = {
+                            settingsViewModel.videoPlayerASRModel = it
+                        },
+                        onDownloadModel = { modelId ->
+                            val model = top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.ASRModels.findById(modelId) ?: return@SettingsVideoPlayerASRScreen
+                            GlobalScope.launch(Dispatchers.IO) {
+                                top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.ASRModelManager.downloadModel(model)
+                            }
+                        },
+                        onDeleteModel = { modelId ->
+                            val model = top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.ASRModels.findById(modelId) ?: return@SettingsVideoPlayerASRScreen
+                            if (settingsViewModel.videoPlayerASRModel == modelId) {
+                                settingsViewModel.videoPlayerASRModel = ""
+                            }
+                            top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.ASRModelManager.deleteModel(model)
+                        },
+                        asrModeProvider = { settingsViewModel.videoPlayerASRMode },
+                        onASRModeChanged = { settingsViewModel.videoPlayerASRMode = it },
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
+
+                composable(SettingsSubCategories.VIDEO_PLAYER_TRANSLATION.name) {
+                    SettingsVideoPlayerTranslationScreen(
+                        engineProvider = { settingsViewModel.videoPlayerASRTranslationEngine },
+                        onEngineChanged = { settingsViewModel.videoPlayerASRTranslationEngine = it },
+                        targetLangProvider = { settingsViewModel.videoPlayerASRTranslationTargetLang },
+                        onTargetLangChanged = { settingsViewModel.videoPlayerASRTranslationTargetLang = it },
+                        tencentSecretIdProvider = { settingsViewModel.videoPlayerASRTranslationTencentSecretId },
+                        onTencentSecretIdChanged = { settingsViewModel.videoPlayerASRTranslationTencentSecretId = it },
+                        tencentSecretKeyProvider = { settingsViewModel.videoPlayerASRTranslationTencentSecretKey },
+                        onTencentSecretKeyChanged = { settingsViewModel.videoPlayerASRTranslationTencentSecretKey = it },
+                        baiduAppIdProvider = { settingsViewModel.videoPlayerASRTranslationBaiduAppId },
+                        onBaiduAppIdChanged = { settingsViewModel.videoPlayerASRTranslationBaiduAppId = it },
+                        baiduSecretKeyProvider = { settingsViewModel.videoPlayerASRTranslationBaiduSecretKey },
+                        onBaiduSecretKeyChanged = { settingsViewModel.videoPlayerASRTranslationBaiduSecretKey = it },
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
+
                 composable(SettingsSubCategories.UPDATE_CHANNEL.name) {
                     SettingsUpdateChannelScreen(
                         updateChannelProvider = { settingsViewModel.updateChannel },

@@ -108,6 +108,11 @@ android {
     packaging {
         jniLibs {
             keepDebugSymbols += "**/libtbs*.so"
+            // sherpa-onnx 原生库改为运行时下载（见 SherpaNativeLoader），不打入 APK
+            excludes += listOf(
+                "**/libsherpa-onnx-jni.so",
+                "**/libonnxruntime.so",
+            )
         }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -139,11 +144,6 @@ android {
             ndk {
                 abiFilters += listOf("armeabi-v7a", "arm64-v8a")
             }
-            // sourceSets {
-            //     getByName("x5offline") {
-            //         jniLibs.srcDirs("jniLibs")
-            //     }
-            // }
         }
     }
 
@@ -207,6 +207,8 @@ dependencies {
     implementation(libs.tinypinyin)
     implementation(libs.dnsjava)
     implementation(libs.newpipe.extractor)
+    implementation(libs.commons.compress)
+    implementation(libs.sherpa.onnx)
     implementation(libs.dev.chrisbanes.haze)
     implementation(libs.dev.chrisbanes.hazematerial)
 

@@ -765,6 +765,78 @@ class SettingsViewModel : ViewModel() {
             afterSetWhenCloudSyncAutoPull()
         }
 
+    private var _videoPlayerRealTimeASR by mutableStateOf(false)
+    var videoPlayerRealTimeASR: Boolean
+        get() = _videoPlayerRealTimeASR
+        set(value) {
+            _videoPlayerRealTimeASR = value
+            Configs.videoPlayerRealTimeASR = value
+        }
+
+    private var _videoPlayerASRModel by mutableStateOf("")
+    var videoPlayerASRModel: String
+        get() = _videoPlayerASRModel
+        set(value) {
+            _videoPlayerASRModel = value
+            Configs.videoPlayerASRModel = value
+        }
+
+    private var _videoPlayerASRMode by mutableStateOf(Configs.ASRMode.RENDERER_ONLY)
+    var videoPlayerASRMode: Configs.ASRMode
+        get() = _videoPlayerASRMode
+        set(value) {
+            _videoPlayerASRMode = value
+            Configs.videoPlayerASRMode = value
+        }
+
+    private var _videoPlayerASRTranslationEngine by mutableStateOf("")
+    var videoPlayerASRTranslationEngine: String
+        get() = _videoPlayerASRTranslationEngine
+        set(value) {
+            _videoPlayerASRTranslationEngine = value
+            Configs.videoPlayerASRTranslationEngine = value
+        }
+
+    private var _videoPlayerASRTranslationTargetLang by mutableStateOf("en")
+    var videoPlayerASRTranslationTargetLang: String
+        get() = _videoPlayerASRTranslationTargetLang
+        set(value) {
+            _videoPlayerASRTranslationTargetLang = value
+            Configs.videoPlayerASRTranslationTargetLang = value
+        }
+
+    private var _videoPlayerASRTranslationTencentSecretId by mutableStateOf("")
+    var videoPlayerASRTranslationTencentSecretId: String
+        get() = _videoPlayerASRTranslationTencentSecretId
+        set(value) {
+            _videoPlayerASRTranslationTencentSecretId = value
+            Configs.videoPlayerASRTranslationTencentSecretId = value
+        }
+
+    private var _videoPlayerASRTranslationTencentSecretKey by mutableStateOf("")
+    var videoPlayerASRTranslationTencentSecretKey: String
+        get() = _videoPlayerASRTranslationTencentSecretKey
+        set(value) {
+            _videoPlayerASRTranslationTencentSecretKey = value
+            Configs.videoPlayerASRTranslationTencentSecretKey = value
+        }
+
+    private var _videoPlayerASRTranslationBaiduAppId by mutableStateOf("")
+    var videoPlayerASRTranslationBaiduAppId: String
+        get() = _videoPlayerASRTranslationBaiduAppId
+        set(value) {
+            _videoPlayerASRTranslationBaiduAppId = value
+            Configs.videoPlayerASRTranslationBaiduAppId = value
+        }
+
+    private var _videoPlayerASRTranslationBaiduSecretKey by mutableStateOf("")
+    var videoPlayerASRTranslationBaiduSecretKey: String
+        get() = _videoPlayerASRTranslationBaiduSecretKey
+        set(value) {
+            _videoPlayerASRTranslationBaiduSecretKey = value
+            Configs.videoPlayerASRTranslationBaiduSecretKey = value
+        }
+
     private var _videoPlayerVolumeBalanceLevel by mutableStateOf(Configs.AudioBalanceLevel.Off)
     var videoPlayerVolumeBalanceLevel: Configs.AudioBalanceLevel
         get() = _videoPlayerVolumeBalanceLevel
@@ -1172,6 +1244,15 @@ class SettingsViewModel : ViewModel() {
         _videoPlayerFitFrameRate = Configs.videoPlayerFitFrameRate
         _videoPlayerApplyBetterDetection = Configs.videoPlayerApplyBetterDetection
         _videoPlayerExtractHeaderFromLink = Configs.videoPlayerExtractHeaderFromLink
+        _videoPlayerRealTimeASR = Configs.videoPlayerRealTimeASR
+        _videoPlayerASRModel = Configs.videoPlayerASRModel
+        _videoPlayerASRMode = Configs.videoPlayerASRMode
+        _videoPlayerASRTranslationEngine = Configs.videoPlayerASRTranslationEngine
+        _videoPlayerASRTranslationTargetLang = Configs.videoPlayerASRTranslationTargetLang
+        _videoPlayerASRTranslationTencentSecretId = Configs.videoPlayerASRTranslationTencentSecretId
+        _videoPlayerASRTranslationTencentSecretKey = Configs.videoPlayerASRTranslationTencentSecretKey
+        _videoPlayerASRTranslationBaiduAppId = Configs.videoPlayerASRTranslationBaiduAppId
+        _videoPlayerASRTranslationBaiduSecretKey = Configs.videoPlayerASRTranslationBaiduSecretKey
         _networkRetryCount = Configs.networkRetryCount
         _networkRetryInterval = Configs.networkRetryInterval
         _themeAppCurrent = Configs.themeAppCurrent

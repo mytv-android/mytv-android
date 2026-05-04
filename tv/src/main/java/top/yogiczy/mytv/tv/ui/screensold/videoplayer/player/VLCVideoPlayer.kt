@@ -28,6 +28,8 @@ import org.videolan.libvlc.util.VLCUtil
 import top.yogiczy.mytv.core.data.entities.channel.ChannelLine
 import top.yogiczy.mytv.core.data.utils.Logger
 import top.yogiczy.mytv.core.util.utils.toHeaders
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AsrPipeline
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.VlcAudioOutputTap
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import kotlin.math.roundToInt
 import kotlin.math.absoluteValue
@@ -59,11 +61,21 @@ class VLCVideoPlayer(
     var audioTrackDisabledID: Int? = null
     var subtitleTrackDisabledID: Int? = null
 
+    private var asrPipeline: AsrPipeline? = null
+    private var vlcAudioTap: VlcAudioOutputTap? = null
+    private var asrSubtitleCollectJob: Job? = null
+    private var asrTapCollectJob: Job? = null
+
     override fun initialize() {
         super.initialize()
-        val textSize = Configs.uiVideoPlayerSubtitle.textSize
-        val style = Configs.uiVideoPlayerSubtitle.style
+        val cfg = Configs.uiVideoPlayerSubtitle
+        val s = cfg.style
         val deblocking = getDeblocking(-1)
+
+        // ARGB int → VLC RGB (0xRRGGBB) + opacity (0–255)
+        fun rgb(c: Int) = c and 0xFFFFFF
+        fun alpha(c: Int) = (c ushr 24) and 0xFF
+
         val options = ArrayList<String>().apply {
             // add("--http-reconnect")
             add("--preparse-timeout=${Configs.videoPlayerLoadTimeout}") // 网络超时
@@ -82,26 +94,37 @@ class VLCVideoPlayer(
             add("--audio-resampler")
             add("soxr")
 
-            if (isVLC4) add("--sub-text-scale=" + textSize!!) else add("--freetype-rel-fontsize=" + (1600 / textSize!!.toFloat()).toString())
-            // if (freetypeBold) add("--freetype-bold")
-            add("--freetype-color=${style.foregroundColor}")
-            // add("--freetype-opacity=$freetypeColorOpacity")
-            // if (freetypeBackgroundEnabled) {
-            add("--freetype-background-color={style.backgroundColor}")
-            //     add("--freetype-background-opacity=$freetypeBackgroundColorOpacity")
-            // } else add("--freetype-background-opacity=0")
+            // 字幕字号：设置中 70dp 视为 VLC 100%，等比换算
+            val vlcScale = ((cfg.textSize / 70f) * 100f).coerceIn(10f, 500f).roundToInt()
+            if (isVLC4) {
+                add("--sub-text-scale=$vlcScale")
+            } else {
+                // VLC 3 freetype-rel-fontsize 枚举: 10/12/14/16/18/20/24/28/32
+                val vlc3Sizes = listOf(10, 12, 14, 16, 18, 20, 24, 28, 32)
+                val target = (vlcScale / 100f * 16f).roundToInt()
+                val picked = vlc3Sizes.minBy { kotlin.math.abs(it - target) }
+                add("--freetype-rel-fontsize=$picked")
+            }
 
-            // if (freetypeShadowEnabled) {
-            //     add("--freetype-shadow-color=$freetypeShadowColor")
-            //     add("--freetype-shadow-opacity=$freetypeShadowOpacity")
-            // } else 
+            // 前景色
+            add("--freetype-color=${rgb(s.foregroundColor)}")
+            add("--freetype-opacity=${alpha(s.foregroundColor)}")
+
+            // 背景色
+            add("--freetype-background-color=${rgb(s.backgroundColor)}")
+            add("--freetype-background-opacity=${alpha(s.backgroundColor)}")
+
+            // 描边
+            add("--freetype-outline-color=${rgb(s.edgeColor)}")
+            add("--freetype-outline-opacity=${alpha(s.edgeColor)}")
+
+            // 阴影关闭
             add("--freetype-shadow-opacity=0")
 
-            // if (freetypeOutlineEnabled) {
-            //     add("--freetype-outline-thickness=$freetypeOutlineSize")
-            add("--freetype-outline-color={style.edgeColor}")
-            //     add("--freetype-outline-opacity=$freetypeOutlineOpacity")
-            // } else add("--freetype-outline-opacity=0")
+            // 字幕垂直位置：从底部偏移（按 1080p 估算像素）
+            val marginPx = (cfg.bottomPaddingFraction * 1080).roundToInt()
+            add("--sub-margin=$marginPx")
+
             if (Configs.videoPlayerForceSoftDecode) {
                 add("--vout=gles2,none")
             } else {
@@ -110,17 +133,11 @@ class VLCVideoPlayer(
                 else
                     add("--vout=android-display,gles2")
             }
-            // options.add("--keystore")
-            // options.add(if (AndroidUtil.isMarshMallowOrLater) "file_crypt,none" else "file_plaintext,none")
-            // options.add("--keystore-file")
-            // options.add(File(context.getDir("keystore", Context.MODE_PRIVATE), "file").absolutePath)
             add("-vv")
             add("--sout-keep")
 
             add("--no-lua")
             add("--stats")
-            // add("--fullscreen")
-
             add("--preferred-resolution=-1")
         }
         isMediaParsed = false
@@ -134,6 +151,32 @@ class VLCVideoPlayer(
         mediaPlayer?.setEventListener(this@VLCVideoPlayer)
         mediaPlayer?.setVideoScale(MediaPlayer.ScaleType.SURFACE_FILL)
         trackIDStringList = mutableListOf()
+
+        setupAsrPipelineIfNeeded()
+    }
+
+    private fun setupAsrPipelineIfNeeded() {
+        if (!Configs.videoPlayerRealTimeASR) return
+        if (asrPipeline != null) return
+        val modelId = Configs.videoPlayerASRModel
+        val model = ASRModels.findById(modelId) ?: return
+        coroutineScope.launch(Dispatchers.IO) {
+            if (!SherpaNativeLoader.ensureLoaded()) return@launch
+            val engine = SherpaOnnxASREngine(model)
+            if (!engine.initialize()) return@launch
+            val pipeline = AsrPipeline(engine, ptsStore, coroutineScope)
+            pipeline.start()
+            val tap = VlcAudioOutputTap()
+            tap.start()
+            asrPipeline = pipeline
+            vlcAudioTap = tap
+            asrTapCollectJob = launch {
+                tap.frames.collect { frame -> pipeline.feed(frame) }
+            }
+            asrSubtitleCollectJob = launch {
+                pipeline.subtitleFlow.collect { text -> triggerASRResult(text) }
+            }
+        }
     }
 
     private fun getDeblocking(deblocking: Int): Int {
@@ -334,6 +377,7 @@ class VLCVideoPlayer(
     override fun prepare(line: ChannelLine) {
         isMediaParsed = false
         super.prepare(line)
+        ptsStore.clear()
         if(mediaPlayer == null) initialize()
         
         coroutineScope.launch {
@@ -779,6 +823,14 @@ class VLCVideoPlayer(
     }
     
     override fun release() {
+        asrTapCollectJob?.cancel()
+        asrTapCollectJob = null
+        asrSubtitleCollectJob?.cancel()
+        asrSubtitleCollectJob = null
+        vlcAudioTap?.close()
+        vlcAudioTap = null
+        asrPipeline?.stop()
+        asrPipeline = null
         super.release()
         val player = mediaPlayer
         val vlc = libVLC

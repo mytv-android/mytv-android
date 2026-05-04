@@ -1245,6 +1245,56 @@ public final class IjkMediaPlayer extends AbstractMediaPlayer {
         return listener.onMediaCodecSelect(player, mimeType, profile, level);
     }
 
+    /*
+     * Native audio PCM frame (for real-time ASR / leading subtitle)
+     *
+     * Enable by:
+     *   setOption(OPT_CATEGORY_PLAYER, "asr-pcm-callback", 1);
+     *   setOnNativeAudioFrameListener(...);
+     *
+     * Native side (in audio_thread, after decoding): swresamples to 16kHz mono
+     * s16le and calls back through the static onNativeAudioFrame() entry point
+     * roughly every 50ms (~1600 byte chunks).
+     *
+     * NOTE: The listener is invoked on the native audio thread, not the
+     * Android main thread. Implementations must NOT block — push the bytes
+     * onto a Flow / Channel and let the consumer switch threads.
+     */
+    public interface OnNativeAudioFrameListener {
+        /**
+         * @param pcm   16kHz mono s16le bytes
+         * @param ptsUs presentation timestamp in microseconds (same time base as
+         *              {@link #getCurrentPosition()} * 1000)
+         */
+        void onAudioFrame(byte[] pcm, long ptsUs);
+    }
+
+    private OnNativeAudioFrameListener mOnNativeAudioFrameListener;
+
+    public void setOnNativeAudioFrameListener(OnNativeAudioFrameListener listener) {
+        mOnNativeAudioFrameListener = listener;
+    }
+
+    @CalledByNative
+    private static void onNativeAudioFrame(Object weakThiz, byte[] pcm, long ptsUs) {
+        if (weakThiz == null || pcm == null) return;
+        if (!(weakThiz instanceof WeakReference<?>)) return;
+
+        @SuppressWarnings("unchecked")
+        WeakReference<IjkMediaPlayer> weakPlayer = (WeakReference<IjkMediaPlayer>) weakThiz;
+        IjkMediaPlayer player = weakPlayer.get();
+        if (player == null) return;
+
+        OnNativeAudioFrameListener listener = player.mOnNativeAudioFrameListener;
+        if (listener == null) return;
+
+        try {
+            listener.onAudioFrame(pcm, ptsUs);
+        } catch (Throwable t) {
+            // Swallow — never let a Java exception unwind into native audio_thread.
+        }
+    }
+
     public static class DefaultMediaCodecSelector implements OnMediaCodecSelectListener {
         public static final DefaultMediaCodecSelector sInstance = new DefaultMediaCodecSelector();
 

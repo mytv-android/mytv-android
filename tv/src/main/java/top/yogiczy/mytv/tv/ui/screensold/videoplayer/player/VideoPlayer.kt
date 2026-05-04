@@ -41,7 +41,11 @@ import top.yogiczy.mytv.core.util.utils.humanizeLanguage
 import top.yogiczy.mytv.core.util.utils.filterBlankValues
 import top.yogiczy.mytv.core.util.utils.nullIfBlank
 import top.yogiczy.mytv.core.util.utils.toHeaders
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.translation.TranslationEngine
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.translation.TencentTranslationEngine
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.translation.BaiduTranslationEngine
 import top.yogiczy.mytv.tv.ui.utils.Configs
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.PtsSubtitleStore
 import kotlin.math.roundToInt
 import kotlin.math.min
 import top.yogiczy.mytv.core.data.utils.Logger
@@ -58,15 +62,102 @@ abstract class VideoPlayer(
     protected var dynamicM3u8Job: Job? = null // 保留用于其他定时任务
 
     protected val onCuesListeners = mutableListOf<(ImmutableList<Cue>) -> Unit>()
+    private val onASRResultListeners = mutableListOf<(String) -> Unit>()
+
+    protected var lastCues: ImmutableList<Cue> = ImmutableList.of()
+    protected var lastASRText: String? = null
+    protected val ptsStore = PtsSubtitleStore()
+
+    /**
+     * 当上游使用真正带 PTS 的 AudioTap（如 Media3 SourceTap、IJK 原生 PCM hook）时打开。
+     * 打开后，ASR 文本不再在识别完成时立即显示，而是按播放位置查 ptsStore 显示。
+     */
+    protected var asrUseGatedDisplay: Boolean = false
 
     protected fun triggerCues(cues: ImmutableList<Cue>) {
-        coroutineScope.launch(Dispatchers.Main) {
-            onCuesListeners.forEach { it(cues) }
+        lastCues = cues
+        val asrText = if (asrUseGatedDisplay) {
+            ptsStore.query(currentPosition * 1000L)
+        } else {
+            lastASRText
         }
+        val combined = if (asrText != null) {
+            ImmutableList.builder<Cue>().addAll(cues)
+                .add(Cue.Builder().setText(asrText).build())
+                .build()
+        } else cues
+        coroutineScope.launch(Dispatchers.Main) {
+            onCuesListeners.forEach { it(combined) }
+        }
+    }
+
+    fun queryPtsSubtitle(positionUs: Long): String? {
+        return ptsStore.query(positionUs)
     }
 
     public open fun onCues(listener: (ImmutableList<Cue>) -> Unit) {
         onCuesListeners.add(listener)
+    }
+
+    protected fun triggerASRResult(text: String) {
+        if (asrUseGatedDisplay) {
+            // 文本已由 AsrPipeline 写入 ptsStore；显示由 triggerCurrentPosition 按位置驱动。
+            // 仍通知外部监听者（如有）。
+            coroutineScope.launch(Dispatchers.Main) {
+                onASRResultListeners.forEach { it(text) }
+            }
+            return
+        }
+        lastASRText = text
+        coroutineScope.launch(Dispatchers.Main) {
+            onASRResultListeners.forEach { it(text) }
+            triggerCues(lastCues)
+        }
+        translateASRResult(text)
+    }
+
+    private var translationEngine: TranslationEngine? = null
+    private var translationJob: Job? = null
+
+    private fun getTranslationEngine(): TranslationEngine? {
+        translationEngine?.let { return it }
+        val engineType = Configs.videoPlayerASRTranslationEngine
+        if (engineType.isBlank()) return null
+        val engine = when (engineType) {
+            "tencent" -> {
+                val secretId = Configs.videoPlayerASRTranslationTencentSecretId
+                val secretKey = Configs.videoPlayerASRTranslationTencentSecretKey
+                if (secretId.isBlank() || secretKey.isBlank()) null
+                else TencentTranslationEngine(secretId, secretKey)
+            }
+            "baidu" -> {
+                val appId = Configs.videoPlayerASRTranslationBaiduAppId
+                val secretKey = Configs.videoPlayerASRTranslationBaiduSecretKey
+                if (appId.isBlank() || secretKey.isBlank()) null
+                else BaiduTranslationEngine(appId, secretKey)
+            }
+            else -> null
+        }
+        translationEngine = engine
+        return engine
+    }
+
+    private fun translateASRResult(text: String) {
+        val engine = getTranslationEngine() ?: return
+        val targetLang = Configs.videoPlayerASRTranslationTargetLang.ifBlank { return }
+        translationJob?.cancel()
+        translationJob = coroutineScope.launch(Dispatchers.IO) {
+            val translated = engine.translate(text, "auto", targetLang) ?: return@launch
+            lastASRText = "$text\n$translated"
+            withContext(Dispatchers.Main) {
+                onASRResultListeners.forEach { it(lastASRText!!) }
+                triggerCues(lastCues)
+            }
+        }
+    }
+
+    fun onASRResult(listener: (String) -> Unit) {
+        onASRResultListeners.add(listener)
     }
 
     open fun initialize() {
@@ -444,6 +535,7 @@ abstract class VideoPlayer(
         onInterruptListeners.clear()
         onPlaybackEndedListeners.clear()
         onFallbackToWebViewListeners.clear()
+        onASRResultListeners.clear()
     }
 
     protected fun triggerResolution(width: Int, height: Int) {
@@ -527,6 +619,10 @@ abstract class VideoPlayer(
             }
             currentPosition = position
             onCurrentPositionChanged.forEach { it(position) }
+            // 领先字幕：随播放位置刷新一次 cue，让 ptsStore 中已就绪的文本按时显示
+            if (asrUseGatedDisplay) {
+                triggerCues(lastCues)
+            }
         }
     }
 

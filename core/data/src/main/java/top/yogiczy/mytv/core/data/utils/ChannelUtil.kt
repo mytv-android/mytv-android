@@ -445,7 +445,7 @@ object ChannelUtil {
                 isUtc = true
             }
 
-            if (formatString == "timestamp") {
+            if (formatString == "timestamp" || formatString?.all { it.isDigit() } == true) {
                 return@replace (targetTime / 1000).toString()
             }
 

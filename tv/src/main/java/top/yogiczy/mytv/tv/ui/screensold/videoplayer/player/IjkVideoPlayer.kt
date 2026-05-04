@@ -14,6 +14,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yogiczy.mytv.core.data.entities.channel.ChannelLine
 import top.yogiczy.mytv.core.util.utils.toHeaders
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AsrPipeline
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.IjkNativePcmTap
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import tv.danmaku.ijk.media.player.misc.IjkTrackInfo
 import tv.danmaku.ijk.media.player.IMediaPlayer
@@ -22,6 +24,7 @@ import tv.danmaku.ijk.media.player.IjkMediaPlayer
 import tv.danmaku.ijk.media.player.IjkTimedText
 import top.yogiczy.mytv.core.data.utils.Logger
 import top.yogiczy.mytv.core.data.utils.Loggable
+import kotlinx.coroutines.Dispatchers
 import kotlin.math.max
 import kotlin.text.Regex
 import java.io.File
@@ -47,6 +50,11 @@ class IjkVideoPlayer(
     private var cacheSurfaceView: SurfaceView? = null
     private var cacheSurfaceTexture: Surface? = null
     private var updateJob: Job? = null
+
+    private var asrPipeline: AsrPipeline? = null
+    private var ijkAudioTap: IjkNativePcmTap? = null
+    private var asrTapCollectJob: Job? = null
+    private var asrSubtitleCollectJob: Job? = null
 
     private fun setOption(userAgent: String = "okhttp", proxy: String? = null) {
         // IjkMediaPlayer.native_setLogLevel(IjkMediaPlayer.IJK_LOG_DEBUG)
@@ -132,11 +140,77 @@ class IjkVideoPlayer(
             //  关闭播放器缓冲，这个必须关闭，否则会出现播放一段时间后，一直卡住，控制台打印 FFP_MSG_BUFFERING_START
             setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "packet-buffering", 0)
             setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "subtitle", 1)
+
+            // ASR PCM hook (only meaningful when the patched libijkplayer.so is in place)
+            if (Configs.videoPlayerRealTimeASR) {
+                setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "asr-pcm-callback", 1L)
+            }
+        }
+    }
+
+    /**
+     * Build (or rebuild) the ASR pipeline + native PCM tap and wire the tap
+     * onto the current `player` instance. Called from `prepare()`.
+     *
+     * The native side is expected to invoke
+     * `IjkMediaPlayer.OnNativeAudioFrameListener.onAudioFrame(pcm, ptsUs)`
+     * roughly every 50 ms once `asr-pcm-callback` is enabled. When the
+     * patched .so is not yet deployed the listener is simply never called
+     * and the rest of the pipeline stays idle (no leakage, no error).
+     */
+    private fun setupAsrPipelineIfNeeded() {
+        // Tear down any previous instance — prepare() may be called for a new stream.
+        asrTapCollectJob?.cancel()
+        asrTapCollectJob = null
+        asrSubtitleCollectJob?.cancel()
+        asrSubtitleCollectJob = null
+        ijkAudioTap?.close()
+        ijkAudioTap = null
+        asrPipeline?.stop()
+        asrPipeline = null
+        asrUseGatedDisplay = false
+        // Detach any prior listener on the native player to avoid stale weak refs.
+        _player?.setOnNativeAudioFrameListener(null)
+
+        if (!Configs.videoPlayerRealTimeASR) return
+        val modelId = Configs.videoPlayerASRModel
+        val model = ASRModels.findById(modelId) ?: return
+
+        // Touch `player` here so the IjkMediaPlayer instance exists synchronously
+        // before the IO coroutine below attempts to attach the native listener.
+        val targetPlayer: IjkMediaPlayer = player
+
+        coroutineScope.launch(Dispatchers.IO) {
+            if (!SherpaNativeLoader.ensureLoaded()) return@launch
+            val engine = SherpaOnnxASREngine(model)
+            if (!engine.initialize()) return@launch
+            val pipeline = AsrPipeline(engine, ptsStore, coroutineScope)
+            pipeline.start()
+            val tap = IjkNativePcmTap()
+            tap.start()
+            asrPipeline = pipeline
+            ijkAudioTap = tap
+            asrTapCollectJob = launch {
+                tap.frames.collect { frame -> pipeline.feed(frame) }
+            }
+            asrSubtitleCollectJob = launch {
+                pipeline.subtitleFlow.collect { text -> triggerASRResult(text) }
+            }
+            // Wire the listener last — only after the pipeline is ready to receive.
+            // Bind to the captured `targetPlayer`, not `_player`, so we don't race
+            // with a release() that nulled the field while the model was loading.
+            if (_player === targetPlayer) {
+                targetPlayer.setOnNativeAudioFrameListener { pcm, ptsUs ->
+                    tap.onFrame(pcm, ptsUs)
+                }
+            }
         }
     }
 
     override fun prepare(line: ChannelLine) {
         super.prepare(line)
+        ptsStore.clear()
+        setupAsrPipelineIfNeeded()
         if (Configs.videoPlayerStopPreviousMediaItem)
             player.stop()
         coroutineScope.launch {
@@ -324,6 +398,15 @@ class IjkVideoPlayer(
     }
 
     override fun release() {
+        asrTapCollectJob?.cancel()
+        asrTapCollectJob = null
+        asrSubtitleCollectJob?.cancel()
+        asrSubtitleCollectJob = null
+        ijkAudioTap?.close()
+        ijkAudioTap = null
+        asrPipeline?.stop()
+        asrPipeline = null
+        _player?.setOnNativeAudioFrameListener(null)
         _player?.setOnPreparedListener(null)
         _player?.setOnVideoSizeChangedListener(null)
         _player?.setOnErrorListener(null)

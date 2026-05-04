@@ -68,6 +68,7 @@ import androidx.media3.extractor.mp4.PsshAtomUtil
 import com.google.common.base.Ascii
 import com.google.common.collect.ImmutableList
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -81,6 +82,8 @@ import java.util.Locale
 import top.yogiczy.mytv.core.data.entities.channel.ChannelLine
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.core.data.utils.Logger
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AsrPipeline
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.Media3SourceTapAudioTap
 
 @OptIn(UnstableApi::class)
 class Media3VideoPlayer(
@@ -98,6 +101,9 @@ class Media3VideoPlayer(
     private val logger = Logger.create("Media3VideoPlayer")
     private var videoPlayer = getPlayer()
     private var loudnessBalanceAudioProcessor: LoudnessBalanceAudioProcessor? = null
+    private var realTimeASRProcessor: RealTimeASRProcessor? = null
+    private var asrPipeline: AsrPipeline? = null
+    private var sourceTap: Media3SourceTapAudioTap? = null
 
     private var softDecode: Boolean? = null
     private var surfaceView: SurfaceView? = null
@@ -117,8 +123,45 @@ class Media3VideoPlayer(
                     enableFloatOutput: Boolean,
                     enableAudioOutputPlaybackParams: Boolean,
                 ): AudioSink {
-                    val audioProcessors =
-                        loudnessBalanceAudioProcessor?.let { arrayOf<AudioProcessor>(it) } ?: emptyArray()
+                    val audioProcessors = buildList {
+                        if (Configs.videoPlayerRealTimeASR) {
+                            val modelId = Configs.videoPlayerASRModel
+                            val model = ASRModels.findById(modelId)
+                            val processor = RealTimeASRProcessor(
+                                coroutineScope,
+                                NoOpASREngine(),
+                            )
+                            realTimeASRProcessor = processor
+                            if (model != null) {
+                                coroutineScope.launch(Dispatchers.IO) {
+                                    if (!SherpaNativeLoader.ensureLoaded()) {
+                                        return@launch
+                                    }
+                                    val engine = SherpaOnnxASREngine(model)
+                                    if (engine.initialize()) {
+                                        processor.asrEngine = engine
+                                        val pipeline = AsrPipeline(
+                                            engine, ptsStore, coroutineScope,
+                                        )
+                                        pipeline.start()
+                                        asrPipeline = pipeline
+                                        // Default: attach renderer tap.
+                                        // SourceTap (HLS) will detach this later.
+                                        processor.onAudioFrame = { frame ->
+                                            pipeline.feed(frame)
+                                        }
+                                        launch {
+                                            pipeline.subtitleFlow.collect { text ->
+                                                triggerASRResult(text)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            add(realTimeASRProcessor!!)
+                        }
+                        loudnessBalanceAudioProcessor?.let { add(it) }
+                    }.toTypedArray()
 
                     return DefaultAudioSink.Builder(context)
                         .setEnableFloatOutput(
@@ -141,7 +184,6 @@ class Media3VideoPlayer(
                     else MediaCodecSelector.DEFAULT
                 )
                 // .experimentalSetEnableMediaCodecBufferDecodeOnlyFlag(Configs.videoPlayerApplyBetterDetection != true)
-                .setEnableAudioFloatOutput(Configs.videoPlayerApplyBetterDetection)
 
         val trackSelector = DefaultTrackSelector(context).apply {
             parameters = buildUponParameters()
@@ -182,6 +224,11 @@ class Media3VideoPlayer(
     }
 
     private fun reInitPlayer() {
+        sourceTap?.close()
+        sourceTap = null
+        asrPipeline?.stop()
+        asrPipeline = null
+        realTimeASRProcessor?.onAudioFrame = null
         onCuesListeners.clear()
         videoPlayer.removeListener(playerListener)
         videoPlayer.removeAnalyticsListener(metadataListener)
@@ -322,6 +369,36 @@ class Media3VideoPlayer(
                 }.build()
             val dataSourceFactory = getDataSourceFactory(playData.url, headers, currentChannelLine.hosts)
 
+            // Determine if SourceTap (leading path) should be used for this URL
+            val sourceTapAllowed = Configs.videoPlayerASRMode == Configs.ASRMode.SOURCE_TAP_PREFERRED
+            val isHlsOrHttp = run {
+                val scheme = uri.scheme?.lowercase()
+                val path = uri.path?.lowercase() ?: ""
+                scheme in listOf("http", "https") &&
+                    (path.contains(".m3u8") || path.contains(".ts") ||
+                        path.contains(".mpd") || path.contains(".m4s") ||
+                        path.endsWith(".mp4") || currentChannelLine.manifestType in listOf("hls", "mpd", "dash"))
+            }
+            val effectiveFactory = if (sourceTapAllowed && isHlsOrHttp && asrPipeline != null) {
+                // Use SourceTap for leading subtitle path
+                sourceTap?.close()
+                val tap = Media3SourceTapAudioTap(dataSourceFactory, coroutineScope)
+                tap.start()
+                coroutineScope.launch {
+                    tap.frames.collect { frame -> asrPipeline?.feed(frame) }
+                }
+                sourceTap = tap
+                // Disable renderer path to avoid double-feeding pipeline
+                realTimeASRProcessor?.onAudioFrame = null
+                // 启用 PTS 门控显示，让字幕按播放位置出现而不是识别完即显示
+                asrUseGatedDisplay = true
+                tap
+            } else {
+                // Fallback: renderer path already attached; 不门控（renderer PTS 不可靠）
+                asrUseGatedDisplay = false
+                dataSourceFactory
+            }
+
             if (!uri.toString().startsWith("rtmp://") && currentChannelLine.licenseKey == null) {
                 var mimeType = if (uri.toString().startsWith("rtp://") || uri.toString().startsWith("rtsp://")) {
                     MimeTypes.APPLICATION_RTSP
@@ -357,7 +434,7 @@ class Media3VideoPlayer(
                         }
                     }
                     return DefaultMediaSourceFactory(context, extractorsFactory)
-                        .setDataSourceFactory(dataSourceFactory)
+                        .setDataSourceFactory(effectiveFactory)
                         .createMediaSource(mediaItem)
                 }
             }
@@ -462,7 +539,7 @@ class Media3VideoPlayer(
             }
             return when (contentTypeInfer) {
                 C.CONTENT_TYPE_HLS -> {
-                    HlsMediaSource.Factory(dataSourceFactory)
+                    HlsMediaSource.Factory(effectiveFactory)
                         .apply {
                             setAllowChunklessPreparation(Configs.videoPlayerApplyBetterDetection != true)
                             if (Configs.videoPlayerApplyBetterDetection) {
@@ -483,7 +560,7 @@ class Media3VideoPlayer(
                 }
 
                 C.CONTENT_TYPE_DASH -> {
-                    DashMediaSource.Factory(dataSourceFactory)
+                    DashMediaSource.Factory(effectiveFactory)
                         .apply {
                             if (drmSessionManager != null) {
                                 setDrmSessionManagerProvider { drmSessionManager }
@@ -511,7 +588,7 @@ class Media3VideoPlayer(
                     if (uri.toString().startsWith("rtmp://")) {
                         ProgressiveMediaSource.Factory(RtmpDataSource.Factory(), extractorsFactory).createMediaSource(mediaItem)
                     } else {
-                        ProgressiveMediaSource.Factory(dataSourceFactory, extractorsFactory)
+                        ProgressiveMediaSource.Factory(effectiveFactory, extractorsFactory)
                             .apply {
                                 if (drmSessionManager != null) {
                                     setDrmSessionManagerProvider { drmSessionManager }
@@ -521,7 +598,7 @@ class Media3VideoPlayer(
                 }
 
                 C.CONTENT_TYPE_SS -> {
-                    SsMediaSource.Factory(dataSourceFactory).createMediaSource(mediaItem)
+                    SsMediaSource.Factory(effectiveFactory).createMediaSource(mediaItem)
                 }
                 else -> {
                     triggerError(PlaybackException.UNSUPPORTED_TYPE)
@@ -815,6 +892,11 @@ class Media3VideoPlayer(
     }
 
     override fun release() {
+        sourceTap?.close()
+        sourceTap = null
+        asrPipeline?.stop()
+        asrPipeline = null
+        realTimeASRProcessor?.onAudioFrame = null
         onCuesListeners.clear()
         videoPlayer.removeListener(playerListener)
         videoPlayer.removeAnalyticsListener(metadataListener)
@@ -826,6 +908,15 @@ class Media3VideoPlayer(
 
     override fun prepare(line: ChannelLine) {
         super.prepare(line)
+        ptsStore.clear()
+        sourceTap?.close()
+        sourceTap = null
+        // 重置门控；若 SourceTap 在本次 getMediaSource 中重新启用会再置为 true
+        asrUseGatedDisplay = false
+        // Re-attach renderer tap for new stream (SourceTap will detach if needed)
+        realTimeASRProcessor?.onAudioFrame = { frame ->
+            asrPipeline?.feed(frame)
+        }
         loudnessBalanceAudioProcessor?.setLevel(Configs.videoPlayerVolumeBalanceLevel)
         if (Configs.videoPlayerStopPreviousMediaItem)
             videoPlayer.stop()

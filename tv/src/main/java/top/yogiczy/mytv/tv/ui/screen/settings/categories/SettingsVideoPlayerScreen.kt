@@ -32,6 +32,8 @@ fun SettingsVideoPlayerScreen(
     toVideoPlayerSeekToModeScreen: () -> Unit = {},
     toVideoPlayerLoadTimeoutScreen: () -> Unit = {},
     toVideoPlayerBufferTimeScreen: () -> Unit = {},
+    toVideoPlayerASRScreen: () -> Unit = {},
+    toVideoPlayerTranslationScreen: () -> Unit = {},
     onBackPressed: () -> Unit = {},
 ) {
     SettingsCategoryScreen(
@@ -84,6 +86,32 @@ fun SettingsVideoPlayerScreen(
                     Configs.AudioBalanceLevel.High -> stringResource(R.string.ui_player_view_volume_balance_level_high)
                 },
                 onSelect = toVideoPlayerVolumeBalanceScreen,
+                link = true,
+            )
+        }
+
+        item {
+            SettingsListItem(
+                headlineContent = stringResource(R.string.ui_player_view_real_time_asr),
+                supportingContent = stringResource(R.string.ui_player_view_real_time_asr_desc),
+                trailingContent = if (settingsViewModel.videoPlayerRealTimeASR) {
+                    stringResource(R.string.ui_player_view_asr_status_on)
+                } else {
+                    stringResource(R.string.ui_player_view_asr_status_off)
+                },
+                onSelect = toVideoPlayerASRScreen,
+                link = true,
+            )
+        }
+
+        item {
+            SettingsListItem(
+                headlineContent = stringResource(R.string.ui_player_view_asr_translation),
+                supportingContent = stringResource(R.string.ui_player_view_asr_translation_desc),
+                trailingContent = settingsViewModel.videoPlayerASRTranslationEngine.ifBlank {
+                    stringResource(R.string.ui_player_view_asr_translation_not_configured)
+                },
+                onSelect = toVideoPlayerTranslationScreen,
                 link = true,
             )
         }

@@ -382,3 +382,7 @@
 -dontwarn lombok.**
 -dontwarn org.slf4j.**
 -dontwarn sun.net.spi.nameservice.**
+
+# sherpa-onnx (.so 运行时下载，类通过 SherpaOnnxASREngine 间接持有；保留所有符号以匹配 JNI)
+-keep class com.k2fsa.sherpa.onnx.** { *; }
+-keepclassmembers class com.k2fsa.sherpa.onnx.** { *; }

@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.material3.Icon
 import top.yogiczy.mytv.tv.ui.material.ListItem
+import top.yogiczy.mytv.tv.ui.material.Slider
 import androidx.compose.material3.Text
 import top.yogiczy.mytv.tv.ui.material.Switch
 import androidx.compose.ui.viewinterop.AndroidView
@@ -53,6 +54,7 @@ import top.yogiczy.mytv.core.designsystem.Icon.Filled
 import androidx.compose.foundation.lazy.LazyColumn
 
 import java.text.DecimalFormat
+import kotlin.math.roundToInt
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.res.stringResource
 
@@ -74,20 +76,27 @@ fun SettingsUiVideoPlayerSubtitleSettingsScreen(
     val backgroundColor = remember { mutableStateOf(currentSubtitleSettings.style.backgroundColor) }
     val edgeColor = remember { mutableStateOf(currentSubtitleSettings.style.edgeColor) }
     val windowColor = remember { mutableStateOf(currentSubtitleSettings.style.windowColor) }
+    val backgroundOpacity = remember { mutableStateOf(((currentSubtitleSettings.style.backgroundColor ushr 24) and 0xFF) / 255f) }
+    val bottomPaddingFraction = remember { mutableStateOf(currentSubtitleSettings.bottomPaddingFraction) }
     val demoText = stringResource(R.string.ui_video_player_subtitle_example)
-    
+
     fun updateSubtitleSettings() {
+        // 把 opacity slider (0..1) 合成进 backgroundColor 的 alpha 通道
+        val bgAlpha = (backgroundOpacity.value * 255f).roundToInt().coerceIn(0, 255)
+        val bgWithAlpha = (bgAlpha shl 24) or (backgroundColor.value and 0xFFFFFF)
+
         currentSubtitleSettings = VideoPlayerSubtitleStyle(
             useSystemDefault = useSystemDefault.value,
             isApplyEmbeddedStyles = isApplyEmbeddedStyles.value,
             textSize = textSize.value,
+            bottomPaddingFraction = bottomPaddingFraction.value,
             style = CaptionStyleCompat(
                 foregroundColor.value,
-                backgroundColor.value,
+                bgWithAlpha,
                 windowColor.value,
                 CaptionStyleCompat.EDGE_TYPE_OUTLINE,
                 edgeColor.value,
-                null // 字体类型可以设置为 null
+                null
             )
         )
         onSubtitleSettingsChanged(currentSubtitleSettings)
@@ -193,6 +202,30 @@ fun SettingsUiVideoPlayerSubtitleSettingsScreen(
                         }
                     )
                 }
+                item {
+                    SliderSection(
+                        modifier = Modifier.fillMaxWidth(),
+                        title = stringResource(R.string.ui_video_player_subtitle_background_opacity),
+                        value = backgroundOpacity.value,
+                        valueRange = 0f..1f,
+                        onValueChange = {
+                            backgroundOpacity.value = it
+                            updateSubtitleSettings()
+                        },
+                    )
+                }
+                item {
+                    SliderSection(
+                        modifier = Modifier.fillMaxWidth(),
+                        title = stringResource(R.string.ui_video_player_subtitle_position),
+                        value = bottomPaddingFraction.value,
+                        valueRange = 0f..0.5f,
+                        onValueChange = {
+                            bottomPaddingFraction.value = it
+                            updateSubtitleSettings()
+                        },
+                    )
+                }
             }
             AndroidView(
                 factory = { SubtitleView(it) },
@@ -207,6 +240,7 @@ fun SettingsUiVideoPlayerSubtitleSettingsScreen(
                     } else {
                         subtitleView.setStyle(currentSubtitleSettings.style)
                         subtitleView.setFixedTextSize(TypedValue.COMPLEX_UNIT_DIP, textSize.value)
+                        subtitleView.setBottomPaddingFraction(bottomPaddingFraction.value)
                     }
                     if (isApplyEmbeddedStyles.value) {
                         subtitleView.setApplyEmbeddedStyles(true)
@@ -352,5 +386,31 @@ fun SizePicker(
                 )
             }
         }
+    }
+}
+
+@Composable
+fun SliderSection(
+    modifier: Modifier = Modifier,
+    title: String,
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
+    onValueChange: (Float) -> Unit = {},
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            "$title: ${(value * 100).roundToInt()}%",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Slider(
+            first = valueRange.start,
+            current = value,
+            last = valueRange.endInclusive,
+            modifier = Modifier.fillMaxWidth(),
+            onProcessUpdate = onValueChange,
+        )
     }
 }

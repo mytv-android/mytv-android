@@ -12,7 +12,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -21,7 +25,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.material3.MaterialTheme
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.common.text.Cue
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
 import top.yogiczy.mytv.tv.ui.material.Visibility
@@ -144,8 +147,9 @@ fun VideoPlayerScreen(
                 val isApplyEmbeddedStyles = settingsVM.uiVideoPlayerSubtitle.isApplyEmbeddedStyles
                 val textSize = settingsVM.uiVideoPlayerSubtitle.textSize
                 val style = settingsVM.uiVideoPlayerSubtitle.style
+                val bottomPadding = settingsVM.uiVideoPlayerSubtitle.bottomPaddingFraction
                 AndroidView(
-                    factory = { 
+                    factory = {
                         SubtitleView(context).apply {
                             if (useSystemDefault) {
                                 setUserDefaultStyle()
@@ -161,10 +165,13 @@ fun VideoPlayerScreen(
                                 setApplyEmbeddedStyles(false)
                                 setApplyEmbeddedFontSizes(false)
                             }
+                            setBottomPaddingFraction(bottomPadding)
                         }
                     },
-                    update = {
-                        state.instance.onCues { cues -> it.setCues(cues) }
+                    update = { subtitleView ->
+                        state.instance.onCues { cues ->
+                            subtitleView.setCues(cues)
+                        }
                     },
                 )
             }else if (state.instance is VLCVideoPlayer) {
@@ -176,9 +183,6 @@ fun VideoPlayerScreen(
                         setZOrderMediaOverlay(true)
                         holder.setFormat(PixelFormat.TRANSLUCENT)
                     } },
-                    // factory = { TextureView(context).apply{
-                    //     setOpaque(false)
-                    // } },
                     update = { state.setSubtitleView(it) },
                 )
             }

@@ -19,10 +19,13 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.runtime.Composable
+
+private const val ANIM_DURATION = 150
 
 @Composable
 fun Visibility(
@@ -36,39 +39,39 @@ fun Visibility(
     val applyedAnimateLevel = if(android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) 0 else animateLevel // below Android 10 no animation
 
     if (applyedAnimateLevel > 0) {
-        var enter =  fadeIn()
-        var exit  = fadeOut()
+        var enter =  fadeIn(animationSpec = tween(ANIM_DURATION))
+        var exit  = fadeOut(animationSpec = tween(ANIM_DURATION))
 
         if (applyedAnimateLevel.contains(3)){
-            enter =  enter + slideIn(initialOffset = { fullSize -> initialOffset(fullSize) })
-            exit = exit + slideOut(targetOffset = { fullSize -> targetOffset(fullSize) })
+            enter =  enter + slideIn(animationSpec = tween(ANIM_DURATION), initialOffset = { fullSize -> initialOffset(fullSize) })
+            exit = exit + slideOut(animationSpec = tween(ANIM_DURATION), targetOffset = { fullSize -> targetOffset(fullSize) })
         }
 
         if (applyedAnimateLevel.contains(5)){
-            enter = enter + slideInHorizontally()
-            exit = exit + slideOutHorizontally()
+            enter = enter + slideInHorizontally(animationSpec = tween(ANIM_DURATION))
+            exit = exit + slideOutHorizontally(animationSpec = tween(ANIM_DURATION))
         }
 
         if (applyedAnimateLevel.contains(7)){
-            enter = enter + slideInVertically()
-            exit = exit + slideOutVertically()
+            enter = enter + slideInVertically(animationSpec = tween(ANIM_DURATION))
+            exit = exit + slideOutVertically(animationSpec = tween(ANIM_DURATION))
         }
 
         if (applyedAnimateLevel.contains(9)){
-            enter = enter +expandIn()
-            exit = exit +shrinkOut()
+            enter = enter +expandIn(animationSpec = tween(ANIM_DURATION))
+            exit = exit +shrinkOut(animationSpec = tween(ANIM_DURATION))
         }
 
         if (applyedAnimateLevel.contains(11)){
-            enter = enter +expandHorizontally()
-            exit = exit +shrinkHorizontally()
+            enter = enter +expandHorizontally(animationSpec = tween(ANIM_DURATION))
+            exit = exit +shrinkHorizontally(animationSpec = tween(ANIM_DURATION))
         }
 
         if (applyedAnimateLevel.contains(13)){
-            enter = enter +expandVertically()
-            exit = exit +shrinkVertically()
+            enter = enter +expandVertically(animationSpec = tween(ANIM_DURATION))
+            exit = exit +shrinkVertically(animationSpec = tween(ANIM_DURATION))
         }
-        
+
         AnimatedVisibility(
             visibleProvider(),
             modifier = modifier,

@@ -331,6 +331,33 @@ object Configs {
         /** 播放器 代理规则列表 */
         VIDEO_PLAYER_PROXY_RULE_LIST,
 
+        /** 播放器 实时ASR语音识别 */
+        VIDEO_PLAYER_REAL_TIME_ASR,
+
+        /** 播放器 ASR识别模型 */
+        VIDEO_PLAYER_ASR_MODEL,
+
+        /** 播放器 ASR翻译引擎 */
+        VIDEO_PLAYER_ASR_TRANSLATION_ENGINE,
+
+        /** 播放器 ASR翻译目标语言 */
+        VIDEO_PLAYER_ASR_TRANSLATION_TARGET_LANG,
+
+        /** 播放器 ASR翻译腾讯 SecretId */
+        VIDEO_PLAYER_ASR_TRANSLATION_TENCENT_SECRET_ID,
+
+        /** 播放器 ASR翻译腾讯 SecretKey */
+        VIDEO_PLAYER_ASR_TRANSLATION_TENCENT_SECRET_KEY,
+
+        /** 播放器 ASR翻译百度 AppId */
+        VIDEO_PLAYER_ASR_TRANSLATION_BAIDU_APP_ID,
+
+        /** 播放器 ASR翻译百度 SecretKey */
+        VIDEO_PLAYER_ASR_TRANSLATION_BAIDU_SECRET_KEY,
+
+        /** 播放器 ASR 模式 (OFF / RENDERER_ONLY / SOURCE_TAP_PREFERRED) */
+        VIDEO_PLAYER_ASR_MODE,
+
         /** ==================== 主题 ==================== */
         /** 当前应用主题 */
         THEME_APP_CURRENT,
@@ -1006,6 +1033,51 @@ object Configs {
             Globals.json.encodeToString(value)
         )
 
+    /** 播放器 实时ASR语音识别 */
+    var videoPlayerRealTimeASR: Boolean
+        get() = SP.getBoolean(KEY.VIDEO_PLAYER_REAL_TIME_ASR.name, false)
+        set(value) = SP.putBoolean(KEY.VIDEO_PLAYER_REAL_TIME_ASR.name, value)
+
+    /** 播放器 ASR识别模型 */
+    var videoPlayerASRModel: String
+        get() = SP.getString(KEY.VIDEO_PLAYER_ASR_MODEL.name, "")
+        set(value) = SP.putString(KEY.VIDEO_PLAYER_ASR_MODEL.name, value)
+
+    /** 播放器 ASR翻译引擎 */
+    var videoPlayerASRTranslationEngine: String
+        get() = SP.getString(KEY.VIDEO_PLAYER_ASR_TRANSLATION_ENGINE.name, "")
+        set(value) = SP.putString(KEY.VIDEO_PLAYER_ASR_TRANSLATION_ENGINE.name, value)
+
+    /** 播放器 ASR翻译目标语言 */
+    var videoPlayerASRTranslationTargetLang: String
+        get() = SP.getString(KEY.VIDEO_PLAYER_ASR_TRANSLATION_TARGET_LANG.name, "en")
+        set(value) = SP.putString(KEY.VIDEO_PLAYER_ASR_TRANSLATION_TARGET_LANG.name, value)
+
+    /** 播放器 ASR翻译腾讯 SecretId */
+    var videoPlayerASRTranslationTencentSecretId: String
+        get() = SP.getString(KEY.VIDEO_PLAYER_ASR_TRANSLATION_TENCENT_SECRET_ID.name, "")
+        set(value) = SP.putString(KEY.VIDEO_PLAYER_ASR_TRANSLATION_TENCENT_SECRET_ID.name, value)
+
+    /** 播放器 ASR翻译腾讯 SecretKey */
+    var videoPlayerASRTranslationTencentSecretKey: String
+        get() = SP.getString(KEY.VIDEO_PLAYER_ASR_TRANSLATION_TENCENT_SECRET_KEY.name, "")
+        set(value) = SP.putString(KEY.VIDEO_PLAYER_ASR_TRANSLATION_TENCENT_SECRET_KEY.name, value)
+
+    /** 播放器 ASR翻译百度 AppId */
+    var videoPlayerASRTranslationBaiduAppId: String
+        get() = SP.getString(KEY.VIDEO_PLAYER_ASR_TRANSLATION_BAIDU_APP_ID.name, "")
+        set(value) = SP.putString(KEY.VIDEO_PLAYER_ASR_TRANSLATION_BAIDU_APP_ID.name, value)
+
+    /** 播放器 ASR翻译百度 SecretKey */
+    var videoPlayerASRTranslationBaiduSecretKey: String
+        get() = SP.getString(KEY.VIDEO_PLAYER_ASR_TRANSLATION_BAIDU_SECRET_KEY.name, "")
+        set(value) = SP.putString(KEY.VIDEO_PLAYER_ASR_TRANSLATION_BAIDU_SECRET_KEY.name, value)
+
+    /** 播放器 ASR 模式 */
+    var videoPlayerASRMode: ASRMode
+        get() = ASRMode.fromValue(SP.getInt(KEY.VIDEO_PLAYER_ASR_MODE.name, ASRMode.RENDERER_ONLY.value))
+        set(value) = SP.putInt(KEY.VIDEO_PLAYER_ASR_MODE.name, value.value)
+
     /** ==================== 主题 ==================== */
     /** 当前应用主题 */
     var themeAppCurrent: AppThemeDef?
@@ -1238,6 +1310,21 @@ object Configs {
         companion object {
             fun fromValue(value: Int): RtspTransport {
                 return entries.firstOrNull { it.value == value } ?: TCP
+            }
+        }
+    }
+
+    /** ASR 字幕模式：决定是否启用领先式字幕 */
+    enum class ASRMode(val value: Int, val label: String) {
+        /** 仅使用渲染器路径（默认，行为与改动前一致） */
+        RENDERER_ONLY(0, "标准（渲染器）"),
+
+        /** 实验性：HLS/HTTP 走 SourceTap 领先路径，其他走渲染器路径 */
+        SOURCE_TAP_PREFERRED(1, "实验性领先（HLS）");
+
+        companion object {
+            fun fromValue(value: Int): ASRMode {
+                return entries.firstOrNull { it.value == value } ?: RENDERER_ONLY
             }
         }
     }

@@ -22,6 +22,8 @@ data class VideoPlayerSubtitleStyle(
     val useSystemDefault: Boolean = false,
     val isApplyEmbeddedStyles: Boolean = true,
     val textSize: Float = 70f,
+    /** 字幕底部留白占视频高度的比例 (0.0 = 贴底, 0.5 = 屏幕中部) */
+    val bottomPaddingFraction: Float = 0.08f,
     @Serializable(with = CaptionStyleCompatSerializer::class)
     val style: CaptionStyleCompat = CaptionStyleCompat(
                 Color.WHITE,
@@ -37,6 +39,7 @@ data class VideoPlayerSubtitleStyle(
             useSystemDefault = false,
             isApplyEmbeddedStyles = true,
             textSize = 70f,
+            bottomPaddingFraction = 0.08f,
             style = CaptionStyleCompat(
                 Color.WHITE,
                 Color.TRANSPARENT,

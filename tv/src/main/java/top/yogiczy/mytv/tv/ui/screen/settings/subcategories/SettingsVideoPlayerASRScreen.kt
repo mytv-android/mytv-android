@@ -1,0 +1,329 @@
+package top.yogiczy.mytv.tv.ui.screen.settings.subcategories
+
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import top.yogiczy.mytv.tv.R
+import top.yogiczy.mytv.tv.ui.material.Switch
+import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsCategoryScreen
+import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsListItem
+import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.ASRModelManager
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.ASRModels
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.SherpaNativeLoader
+import top.yogiczy.mytv.tv.ui.utils.Configs
+import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
+import androidx.compose.material3.Surface
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun SettingsVideoPlayerASRScreen(
+    modifier: Modifier = Modifier,
+    asrEnabledProvider: () -> Boolean = { false },
+    onASREnabledChanged: (Boolean) -> Unit = {},
+    selectedModelProvider: () -> String = { "" },
+    onSelectedModelChanged: (String) -> Unit = {},
+    onDownloadModel: (String) -> Unit = {},
+    onDeleteModel: (String) -> Unit = {},
+    asrModeProvider: () -> Configs.ASRMode = { Configs.ASRMode.RENDERER_ONLY },
+    onASRModeChanged: (Configs.ASRMode) -> Unit = {},
+    onBackPressed: () -> Unit = {},
+) {
+    val asrEnabled = asrEnabledProvider()
+    val selectedModelId = selectedModelProvider()
+    val asrMode = asrModeProvider()
+
+    var downloadState by remember { mutableStateOf<ASRModelManager.DownloadState>(ASRModelManager.DownloadState.Idle) }
+    var engineState by remember { mutableStateOf<SherpaNativeLoader.State>(SherpaNativeLoader.State.Idle) }
+    // Incremented each time a download finishes or a model is deleted, so the model list recomputes isDownloaded.
+    var modelListRevision by remember { mutableStateOf(0) }
+    var pendingDeleteModelId by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        ASRModelManager.downloadState.collect { state ->
+            downloadState = state
+            if (state is ASRModelManager.DownloadState.Done || state is ASRModelManager.DownloadState.Error) {
+                modelListRevision++
+            }
+        }
+    }
+    LaunchedEffect(Unit) {
+        SherpaNativeLoader.state.collect { engineState = it }
+    }
+
+    // Delete confirmation dialog
+    pendingDeleteModelId?.let { modelId ->
+        val model = ASRModels.findById(modelId)
+        AlertDialog(
+            onDismissRequest = { pendingDeleteModelId = null },
+            title = {
+                Text(
+                    text = "删除模型",
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                )
+            },
+            text = {
+                Text(
+                    text = "确定删除「${model?.name ?: modelId}」？",
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                )
+            },
+            confirmButton = {
+                Surface(
+                    modifier = Modifier.handleKeyEvents(onSelect = {
+                        onDeleteModel(modelId)
+                        pendingDeleteModelId = null
+                        modelListRevision++
+                    }),
+                ) {
+                    Text("删除", textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(12.dp))
+                }
+            },
+            dismissButton = {
+                Surface(
+                    modifier = Modifier.handleKeyEvents(onSelect = {
+                        pendingDeleteModelId = null
+                    }),
+                ) {
+                    Text("取消", textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(12.dp))
+                }
+            },
+        )
+    }
+
+    SettingsCategoryScreen(
+        modifier = modifier,
+        header = {
+            Text(
+                "${stringResource(R.string.ui_dashboard_module_settings)} / " +
+                    "${stringResource(R.string.ui_channel_view_player)} / " +
+                    "${stringResource(R.string.ui_player_view_asr_settings)}"
+            )
+        },
+        onBackPressed = onBackPressed,
+    ) { firstItemFocusRequester ->
+        item {
+            SettingsListItem(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(firstItemFocusRequester),
+                headlineContent = stringResource(R.string.ui_player_view_asr_enabled),
+                supportingContent = stringResource(R.string.ui_player_view_asr_enabled_desc),
+                trailingContent = {
+                    Switch(asrEnabled, null)
+                },
+                onSelect = {
+                    onASREnabledChanged(!asrEnabled)
+                },
+                index = 1,
+            )
+        }
+
+        item {
+            val isLeading = asrMode == Configs.ASRMode.SOURCE_TAP_PREFERRED
+            SettingsListItem(
+                modifier = Modifier.fillMaxWidth(),
+                headlineContent = "实验性领先字幕（HLS）",
+                supportingContent = "对 HLS / HTTP 流提前解码音频，让字幕在对白播出前显示。RTSP 等其他协议自动回退。",
+                trailingContent = {
+                    Switch(isLeading, null)
+                },
+                onSelect = {
+                    onASRModeChanged(
+                        if (isLeading) Configs.ASRMode.RENDERER_ONLY
+                        else Configs.ASRMode.SOURCE_TAP_PREFERRED
+                    )
+                },
+            )
+        }
+
+        // ASR 引擎运行时下载进度
+        when (val s = engineState) {
+            is SherpaNativeLoader.State.Downloading -> {
+                item {
+                    Text(
+                        text = stringResource(
+                            R.string.ui_player_view_asr_engine_downloading_fmt,
+                            (s.progress * 100).toInt(),
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 48.dp, vertical = 2.dp),
+                    )
+                    LinearProgressIndicator(
+                        progress = { s.progress },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 48.dp, vertical = 2.dp),
+                        strokeCap = StrokeCap.Round,
+                    )
+                }
+            }
+            SherpaNativeLoader.State.Extracting -> {
+                item {
+                    Text(
+                        text = stringResource(R.string.ui_player_view_asr_engine_extracting),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 48.dp, vertical = 4.dp),
+                    )
+                    LinearProgressIndicator(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 48.dp, vertical = 2.dp),
+                        strokeCap = StrokeCap.Round,
+                    )
+                }
+            }
+            SherpaNativeLoader.State.Loading -> {
+                item {
+                    Text(
+                        text = stringResource(R.string.ui_player_view_asr_engine_loading),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 48.dp, vertical = 4.dp),
+                    )
+                }
+            }
+            is SherpaNativeLoader.State.Error -> {
+                item {
+                    Text(
+                        text = stringResource(
+                            R.string.ui_player_view_asr_engine_error_fmt,
+                            s.message,
+                        ),
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 48.dp, vertical = 4.dp),
+                    )
+                }
+            }
+            SherpaNativeLoader.State.Idle, SherpaNativeLoader.State.Ready -> { /* no-op */ }
+        }
+
+        // 模型下载进度
+        when (val state = downloadState) {
+            is ASRModelManager.DownloadState.Downloading -> {
+                item {
+                    val model = ASRModels.findById(state.modelId)
+                    Text(
+                        text = "${model?.name ?: state.modelId}: ${(state.progress * 100).toInt()}%",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 48.dp, vertical = 2.dp),
+                    )
+                    LinearProgressIndicator(
+                        progress = { state.progress },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 48.dp, vertical = 2.dp),
+                        strokeCap = StrokeCap.Round,
+                    )
+                }
+            }
+            is ASRModelManager.DownloadState.Extracting -> {
+                item {
+                    val model = ASRModels.findById(state.modelId)
+                    Text(
+                        text = "${model?.name ?: state.modelId}: ${stringResource(R.string.ui_player_view_asr_extracting)}",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 48.dp, vertical = 4.dp),
+                    )
+                    LinearProgressIndicator(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 48.dp, vertical = 2.dp),
+                        strokeCap = StrokeCap.Round,
+                    )
+                }
+            }
+            is ASRModelManager.DownloadState.Error -> {
+                item {
+                    Text(
+                        text = stringResource(R.string.ui_player_view_asr_download_error, state.message),
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 48.dp, vertical = 4.dp),
+                    )
+                }
+            }
+            else -> { /* Idle or Done */ }
+        }
+
+        // 模型列表 — key includes revision so items re-compose when a download/deletion completes
+        for (model in ASRModels.available) {
+            item(key = "${model.id}-$modelListRevision") {
+                val isDownloaded = ASRModelManager.isModelDownloaded(model)
+                val isSelected = model.id == selectedModelId
+                val isDownloading = downloadState.let {
+                    (it is ASRModelManager.DownloadState.Downloading && it.modelId == model.id) ||
+                        (it is ASRModelManager.DownloadState.Extracting && it.modelId == model.id)
+                }
+
+                SettingsListItem(
+                    modifier = Modifier.fillMaxWidth(),
+                    headlineContent = model.name,
+                    supportingContent = buildString {
+                        append(model.language)
+                        append(" · ")
+                        append(model.size)
+                        if (model.description.isNotBlank()) {
+                            append(" · ")
+                            append(model.description)
+                        }
+                    },
+                    trailingContent = {
+                        Text(
+                            when {
+                                isSelected -> stringResource(R.string.ui_player_view_asr_status_on)
+                                isDownloaded -> stringResource(R.string.ui_player_view_asr_select)
+                                isDownloading -> stringResource(R.string.ui_player_view_asr_downloading)
+                                else -> stringResource(R.string.ui_player_view_asr_model_not_downloaded)
+                            }
+                        )
+                    },
+                    onSelect = {
+                        when {
+                            isSelected -> { /* already selected */ }
+                            isDownloaded -> onSelectedModelChanged(model.id)
+                            !isDownloading -> onDownloadModel(model.id)
+                        }
+                    },
+                    onLongSelect = {
+                        if (isDownloaded) pendingDeleteModelId = model.id
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Preview(device = "id:automotive_1408p_landscape_with_play")
+@Composable
+private fun SettingsVideoPlayerASRScreenPreview() {
+    MyTvTheme {
+        SettingsVideoPlayerASRScreen()
+    }
+}

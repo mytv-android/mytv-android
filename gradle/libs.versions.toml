@@ -37,6 +37,8 @@ compileSdk = "36"
 dnsjava = "3.6.4"
 androidxProfileinstaller = "1.4.1"
 newpipeExtractor = "0.24.6"
+commonsCompress = "1.27.1"
+sherpaOnnx = "v1.13.0"
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
@@ -88,6 +90,8 @@ materialKolor = { module = "com.materialkolor:material-kolor", version.ref = "ma
 zxing = { module = "com.google.zxing:core", version.ref = "zxing" }
 dnsjava = { module = "dnsjava:dnsjava", version.ref = "dnsjava" }
 newpipe-extractor = { module = "com.github.TeamNewPipe:NewPipeExtractor", version.ref = "newpipeExtractor" }
+commons-compress = { group = "org.apache.commons", name = "commons-compress", version.ref = "commonsCompress" }
+sherpa-onnx = { module = "com.github.k2-fsa:sherpa-onnx", version.ref = "sherpaOnnx" }
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
