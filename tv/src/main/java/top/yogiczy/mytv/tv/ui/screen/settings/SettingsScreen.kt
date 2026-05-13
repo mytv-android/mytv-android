@@ -71,6 +71,8 @@ import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerL
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerBufferTimeScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerASRScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerTranslationScreen
+import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerTranslationEngineScreen
+import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerTranslationTargetLangScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerRenderModeScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerRtspTransportScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsWebViewPlayerLoadTimeoutScreen
@@ -704,9 +706,13 @@ fun SettingsScreen(
                 composable(SettingsSubCategories.VIDEO_PLAYER_TRANSLATION.name) {
                     SettingsVideoPlayerTranslationScreen(
                         engineProvider = { settingsViewModel.videoPlayerASRTranslationEngine },
-                        onEngineChanged = { settingsViewModel.videoPlayerASRTranslationEngine = it },
+                        toTranslationEngineScreen = {
+                            navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_TRANSLATION_ENGINE.name)
+                        },
                         targetLangProvider = { settingsViewModel.videoPlayerASRTranslationTargetLang },
-                        onTargetLangChanged = { settingsViewModel.videoPlayerASRTranslationTargetLang = it },
+                        toTranslationTargetLangScreen = {
+                            navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_TRANSLATION_TARGET_LANG.name)
+                        },
                         tencentSecretIdProvider = { settingsViewModel.videoPlayerASRTranslationTencentSecretId },
                         onTencentSecretIdChanged = { settingsViewModel.videoPlayerASRTranslationTencentSecretId = it },
                         tencentSecretKeyProvider = { settingsViewModel.videoPlayerASRTranslationTencentSecretKey },
@@ -715,6 +721,28 @@ fun SettingsScreen(
                         onBaiduAppIdChanged = { settingsViewModel.videoPlayerASRTranslationBaiduAppId = it },
                         baiduSecretKeyProvider = { settingsViewModel.videoPlayerASRTranslationBaiduSecretKey },
                         onBaiduSecretKeyChanged = { settingsViewModel.videoPlayerASRTranslationBaiduSecretKey = it },
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
+
+                composable(SettingsSubCategories.VIDEO_PLAYER_TRANSLATION_ENGINE.name) {
+                    SettingsVideoPlayerTranslationEngineScreen(
+                        engineProvider = { settingsViewModel.videoPlayerASRTranslationEngine },
+                        onEngineChanged = {
+                            settingsViewModel.videoPlayerASRTranslationEngine = it
+                            navController.navigateUp()
+                        },
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
+
+                composable(SettingsSubCategories.VIDEO_PLAYER_TRANSLATION_TARGET_LANG.name) {
+                    SettingsVideoPlayerTranslationTargetLangScreen(
+                        targetLangProvider = { settingsViewModel.videoPlayerASRTranslationTargetLang },
+                        onTargetLangChanged = {
+                            settingsViewModel.videoPlayerASRTranslationTargetLang = it
+                            navController.navigateUp()
+                        },
                         onBackPressed = { navController.navigateUp() },
                     )
                 }

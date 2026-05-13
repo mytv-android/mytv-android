@@ -201,6 +201,7 @@ dependencies {
     implementation(libs.coil.svg)
 
     implementation(libs.okhttp)
+    implementation(libs.okhttp.urlconnection)
     implementation(libs.androidasync)
     implementation(libs.quickjs.kt)
     implementation(libs.libvlc)

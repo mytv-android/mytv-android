@@ -164,7 +164,7 @@ class VLCVideoPlayer(
             if (!SherpaNativeLoader.ensureLoaded()) return@launch
             val engine = SherpaOnnxASREngine(model)
             if (!engine.initialize()) return@launch
-            val pipeline = AsrPipeline(engine, ptsStore, coroutineScope)
+            val pipeline = AsrPipeline(engine, coroutineScope)
             pipeline.start()
             val tap = VlcAudioOutputTap()
             tap.start()
@@ -174,7 +174,7 @@ class VLCVideoPlayer(
                 tap.frames.collect { frame -> pipeline.feed(frame) }
             }
             asrSubtitleCollectJob = launch {
-                pipeline.subtitleFlow.collect { text -> triggerASRResult(text) }
+                pipeline.subtitleFlow.collect { result -> triggerASRResult(result) }
             }
         }
     }
@@ -378,6 +378,8 @@ class VLCVideoPlayer(
         isMediaParsed = false
         super.prepare(line)
         ptsStore.clear()
+        translationStore.clear()
+        sentenceBuffer?.clear()
         if(mediaPlayer == null) initialize()
         
         coroutineScope.launch {

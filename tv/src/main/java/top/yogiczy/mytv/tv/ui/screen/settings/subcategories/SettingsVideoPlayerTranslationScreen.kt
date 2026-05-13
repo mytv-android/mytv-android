@@ -16,9 +16,9 @@ import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 fun SettingsVideoPlayerTranslationScreen(
     modifier: Modifier = Modifier,
     engineProvider: () -> String = { "" },
-    onEngineChanged: (String) -> Unit = {},
+    toTranslationEngineScreen: () -> Unit = {},
     targetLangProvider: () -> String = { "en" },
-    onTargetLangChanged: (String) -> Unit = {},
+    toTranslationTargetLangScreen: () -> Unit = {},
     tencentSecretIdProvider: () -> String = { "" },
     onTencentSecretIdChanged: (String) -> Unit = {},
     tencentSecretKeyProvider: () -> String = { "" },
@@ -30,6 +30,25 @@ fun SettingsVideoPlayerTranslationScreen(
     onBackPressed: () -> Unit = {},
 ) {
     val engine = engineProvider()
+
+    val langOptions = listOf(
+        "en" to "English",
+        "zh" to "中文",
+        "ja" to "日本語",
+        "ko" to "한국어",
+        "fr" to "Français",
+        "de" to "Deutsch",
+        "es" to "Español",
+        "ru" to "Русский",
+        "pt" to "Português",
+        "it" to "Italiano",
+        "th" to "ไทย",
+        "vi" to "Tiếng Việt",
+        "id" to "Bahasa Indonesia",
+        "ms" to "Bahasa Melayu",
+        "ar" to "العربية",
+        "yue" to "粤语",
+    )
 
     SettingsCategoryScreen(
         modifier = modifier,
@@ -53,49 +72,21 @@ fun SettingsVideoPlayerTranslationScreen(
                     "baidu" -> stringResource(R.string.ui_player_view_asr_translation_engine_baidu)
                     else -> stringResource(R.string.ui_player_view_asr_translation_not_configured)
                 },
-                onSelect = {
-                    onEngineChanged(
-                        when (engine) {
-                            "" -> "tencent"
-                            "tencent" -> "baidu"
-                            else -> ""
-                        }
-                    )
-                },
+                onSelect = toTranslationEngineScreen,
+                link = true,
                 index = 1,
             )
         }
 
         item {
             val currentLang = targetLangProvider().ifBlank { "en" }
-            val langOptions = listOf(
-                "en" to "English",
-                "zh" to "中文",
-                "ja" to "日本語",
-                "ko" to "한국어",
-                "fr" to "Français",
-                "de" to "Deutsch",
-                "es" to "Español",
-                "ru" to "Русский",
-                "pt" to "Português",
-                "it" to "Italiano",
-                "th" to "ไทย",
-                "vi" to "Tiếng Việt",
-                "id" to "Bahasa Indonesia",
-                "ms" to "Bahasa Melayu",
-                "ar" to "العربية",
-                "yue" to "粤语",
-            )
             SettingsListItem(
                 modifier = Modifier.fillMaxWidth(),
                 headlineContent = stringResource(R.string.ui_player_view_asr_translation_target_lang),
                 supportingContent = stringResource(R.string.ui_player_view_asr_translation_target_lang_desc),
                 trailingContent = langOptions.find { it.first == currentLang }?.second ?: currentLang,
-                onSelect = {
-                    val nextIndex = langOptions.indexOfFirst { it.first == currentLang }
-                    val newIndex = if (nextIndex < 0) 0 else (nextIndex + 1) % langOptions.size
-                    onTargetLangChanged(langOptions[newIndex].first)
-                },
+                onSelect = toTranslationTargetLangScreen,
+                link = true,
             )
         }
 

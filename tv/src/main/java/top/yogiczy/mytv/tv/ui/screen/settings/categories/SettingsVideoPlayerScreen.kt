@@ -101,6 +101,7 @@ fun SettingsVideoPlayerScreen(
                 },
                 onSelect = toVideoPlayerASRScreen,
                 link = true,
+                beta = true,
             )
         }
 
@@ -113,6 +114,7 @@ fun SettingsVideoPlayerScreen(
                 },
                 onSelect = toVideoPlayerTranslationScreen,
                 link = true,
+                beta = true,
             )
         }
 

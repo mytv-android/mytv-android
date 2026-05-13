@@ -45,7 +45,10 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.translation.Translat
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.translation.TencentTranslationEngine
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.translation.BaiduTranslationEngine
 import top.yogiczy.mytv.tv.ui.utils.Configs
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AsrResult
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.PtsSubtitleStore
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.SentenceBuffer
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.TranslationSentenceStore
 import kotlin.math.roundToInt
 import kotlin.math.min
 import top.yogiczy.mytv.core.data.utils.Logger
@@ -67,6 +70,10 @@ abstract class VideoPlayer(
     protected var lastCues: ImmutableList<Cue> = ImmutableList.of()
     protected var lastASRText: String? = null
     protected val ptsStore = PtsSubtitleStore()
+    protected val translationStore = TranslationSentenceStore()
+
+    protected var sentenceBuffer: SentenceBuffer? = null
+    private var sentenceCollectJob: Job? = null
 
     /**
      * 当上游使用真正带 PTS 的 AudioTap（如 Media3 SourceTap、IJK 原生 PCM hook）时打开。
@@ -77,7 +84,10 @@ abstract class VideoPlayer(
     protected fun triggerCues(cues: ImmutableList<Cue>) {
         lastCues = cues
         val asrText = if (asrUseGatedDisplay) {
-            ptsStore.query(currentPosition * 1000L)
+            val original = ptsStore.query(currentPosition * 1000L)
+            val translation = translationStore.query(currentPosition * 1000L)
+            if (original != null && translation != null) "$original\n$translation"
+            else original
         } else {
             lastASRText
         }
@@ -99,21 +109,33 @@ abstract class VideoPlayer(
         onCuesListeners.add(listener)
     }
 
-    protected fun triggerASRResult(text: String) {
-        if (asrUseGatedDisplay) {
-            // 文本已由 AsrPipeline 写入 ptsStore；显示由 triggerCurrentPosition 按位置驱动。
-            // 仍通知外部监听者（如有）。
-            coroutineScope.launch(Dispatchers.Main) {
-                onASRResultListeners.forEach { it(text) }
+    protected fun triggerASRResult(result: AsrResult) {
+        ensureSentenceBuffer().feed(result.text, result.ptsUs)
+    }
+
+    private fun ensureSentenceBuffer(): SentenceBuffer {
+        sentenceBuffer?.let { return it }
+        val buffer = SentenceBuffer(coroutineScope)
+        sentenceCollectJob = coroutineScope.launch {
+            buffer.sentenceFlow.collect { (sentence, ptsUs) ->
+                onSentenceComplete(sentence, ptsUs)
             }
-            return
         }
-        lastASRText = text
+        sentenceBuffer = buffer
+        return buffer
+    }
+
+    private fun onSentenceComplete(sentence: String, startPtsUs: Long) {
+        if (asrUseGatedDisplay && startPtsUs >= 0) {
+            ptsStore.put(startPtsUs, sentence)
+        } else if (!asrUseGatedDisplay) {
+            lastASRText = sentence
+        }
         coroutineScope.launch(Dispatchers.Main) {
-            onASRResultListeners.forEach { it(text) }
-            triggerCues(lastCues)
+            onASRResultListeners.forEach { it(sentence) }
+            if (!asrUseGatedDisplay) triggerCues(lastCues)
         }
-        translateASRResult(text)
+        translateCompleteSentence(sentence, startPtsUs)
     }
 
     private var translationEngine: TranslationEngine? = null
@@ -142,16 +164,20 @@ abstract class VideoPlayer(
         return engine
     }
 
-    private fun translateASRResult(text: String) {
+    private fun translateCompleteSentence(sentence: String, startPtsUs: Long) {
         val engine = getTranslationEngine() ?: return
         val targetLang = Configs.videoPlayerASRTranslationTargetLang.ifBlank { return }
         translationJob?.cancel()
         translationJob = coroutineScope.launch(Dispatchers.IO) {
-            val translated = engine.translate(text, "auto", targetLang) ?: return@launch
-            lastASRText = "$text\n$translated"
-            withContext(Dispatchers.Main) {
-                onASRResultListeners.forEach { it(lastASRText!!) }
-                triggerCues(lastCues)
+            val translated = engine.translate(sentence, "auto", targetLang) ?: return@launch
+            if (asrUseGatedDisplay && startPtsUs >= 0) {
+                translationStore.put(startPtsUs, translated)
+            } else {
+                lastASRText = "$sentence\n$translated"
+                withContext(Dispatchers.Main) {
+                    onASRResultListeners.forEach { it(lastASRText!!) }
+                    triggerCues(lastCues)
+                }
             }
         }
     }
@@ -166,6 +192,11 @@ abstract class VideoPlayer(
 
     open fun release() {
         clearAllListeners()
+        sentenceCollectJob?.cancel()
+        sentenceCollectJob = null
+        sentenceBuffer?.clear()
+        sentenceBuffer = null
+        translationStore.clear()
     }
     
     suspend fun getPlayableData(): ExtractedPlayData? {
@@ -487,6 +518,8 @@ abstract class VideoPlayer(
         currentPosition = 0L
         // 停止动态m3u8刷新任务
         stopDynamicM3u8Refresh()
+        // 清理句子缓冲
+        sentenceBuffer?.clear()
     }
 
     abstract fun selectVideoTrack(track: Metadata.Video?)

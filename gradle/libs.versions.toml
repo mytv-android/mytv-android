@@ -71,6 +71,7 @@ androidx-media3-datasource-okhttp = { group = "androidx.media3", name = "media3-
 kotlinx-collections-immutable = { module = "org.jetbrains.kotlinx:kotlinx-collections-immutable", version.ref = "kotlinxCollectionsImmutable" }
 kotlinx-serialization = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
+okhttp-urlconnection = { module = "com.squareup.okhttp3:okhttp-urlconnection", version.ref = "okhttp" }
 qrose = { module = "io.github.alexzhirkevich:qrose", version.ref = "qrose" }
 androidasync = { module = "com.koushikdutta.async:androidasync", version.ref = "androidasync" }
 # androidx-material-icons-extended = { module = "androidx.compose.material:material-icons-extended" }

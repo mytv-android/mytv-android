@@ -135,6 +135,7 @@ fun SettingsVideoPlayerASRScreen(
                     onASREnabledChanged(!asrEnabled)
                 },
                 index = 1,
+                beta = true,
             )
         }
 
@@ -153,6 +154,7 @@ fun SettingsVideoPlayerASRScreen(
                         else Configs.ASRMode.SOURCE_TAP_PREFERRED
                     )
                 },
+                beta = true,
             )
         }
 

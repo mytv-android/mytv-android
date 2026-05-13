@@ -11,14 +11,15 @@ import kotlinx.coroutines.launch
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.ASREngine
 import java.io.ByteArrayOutputStream
 
+data class AsrResult(val text: String, val ptsUs: Long)
+
 class AsrPipeline(
     private val engine: ASREngine,
-    val ptsStore: PtsSubtitleStore,
     private val scope: CoroutineScope,
     private val chunkDurationMs: Long = 2000L,
 ) {
-    private val _subtitleFlow = MutableSharedFlow<String>(extraBufferCapacity = 8)
-    val subtitleFlow: SharedFlow<String> = _subtitleFlow.asSharedFlow()
+    private val _subtitleFlow = MutableSharedFlow<AsrResult>(extraBufferCapacity = 8)
+    val subtitleFlow: SharedFlow<AsrResult> = _subtitleFlow.asSharedFlow()
 
     private val frameFlow = MutableSharedFlow<AudioFrame>(extraBufferCapacity = 64)
 
@@ -71,9 +72,8 @@ class AsrPipeline(
         asrJob?.cancel()
         asrJob = scope.launch(Dispatchers.Default) {
             val result = engine.recognize(audioData, sr, ch, enc)
-            if (result != null && startPts >= 0) {
-                ptsStore.put(startPts, result)
-                _subtitleFlow.tryEmit(result)
+            if (result != null) {
+                _subtitleFlow.tryEmit(AsrResult(result, startPts))
             }
         }
 
@@ -94,6 +94,5 @@ class AsrPipeline(
         chunkBuffer = ByteArrayOutputStream()
         accumulatedFrames = 0L
         chunkStartPtsUs = -1L
-        ptsStore.clear()
     }
 }

@@ -184,7 +184,7 @@ class IjkVideoPlayer(
             if (!SherpaNativeLoader.ensureLoaded()) return@launch
             val engine = SherpaOnnxASREngine(model)
             if (!engine.initialize()) return@launch
-            val pipeline = AsrPipeline(engine, ptsStore, coroutineScope)
+            val pipeline = AsrPipeline(engine, coroutineScope)
             pipeline.start()
             val tap = IjkNativePcmTap()
             tap.start()
@@ -194,7 +194,7 @@ class IjkVideoPlayer(
                 tap.frames.collect { frame -> pipeline.feed(frame) }
             }
             asrSubtitleCollectJob = launch {
-                pipeline.subtitleFlow.collect { text -> triggerASRResult(text) }
+                pipeline.subtitleFlow.collect { result -> triggerASRResult(result) }
             }
             // Wire the listener last — only after the pipeline is ready to receive.
             // Bind to the captured `targetPlayer`, not `_player`, so we don't race
@@ -210,6 +210,8 @@ class IjkVideoPlayer(
     override fun prepare(line: ChannelLine) {
         super.prepare(line)
         ptsStore.clear()
+        translationStore.clear()
+        sentenceBuffer?.clear()
         setupAsrPipelineIfNeeded()
         if (Configs.videoPlayerStopPreviousMediaItem)
             player.stop()

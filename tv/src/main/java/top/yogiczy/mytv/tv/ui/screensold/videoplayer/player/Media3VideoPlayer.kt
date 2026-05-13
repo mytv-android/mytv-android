@@ -141,7 +141,7 @@ class Media3VideoPlayer(
                                     if (engine.initialize()) {
                                         processor.asrEngine = engine
                                         val pipeline = AsrPipeline(
-                                            engine, ptsStore, coroutineScope,
+                                            engine, coroutineScope,
                                         )
                                         pipeline.start()
                                         asrPipeline = pipeline
@@ -151,8 +151,8 @@ class Media3VideoPlayer(
                                             pipeline.feed(frame)
                                         }
                                         launch {
-                                            pipeline.subtitleFlow.collect { text ->
-                                                triggerASRResult(text)
+                                            pipeline.subtitleFlow.collect { result ->
+                                                triggerASRResult(result)
                                             }
                                         }
                                     }
@@ -297,6 +297,7 @@ class Media3VideoPlayer(
         val builder = OkHttpClient.Builder()
             .connectionPool(sharedConnectionPool)
             .dns(dns)
+            .cookieJar(okhttp3.JavaNetCookieJar(java.net.CookieManager()))
             .connectTimeout(Configs.videoPlayerLoadTimeout, TimeUnit.MILLISECONDS)
             .readTimeout(Configs.videoPlayerLoadTimeout, TimeUnit.MILLISECONDS)
         
@@ -909,6 +910,8 @@ class Media3VideoPlayer(
     override fun prepare(line: ChannelLine) {
         super.prepare(line)
         ptsStore.clear()
+        translationStore.clear()
+        sentenceBuffer?.clear()
         sourceTap?.close()
         sourceTap = null
         // 重置门控；若 SourceTap 在本次 getMediaSource 中重新启用会再置为 true

@@ -19,6 +19,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Badge
 import androidx.compose.material3.Icon
 import top.yogiczy.mytv.tv.ui.material.ListItem
 import androidx.compose.material3.Text
@@ -42,6 +43,7 @@ fun SettingsListItem(
     locK: Boolean = false,
     remoteConfig: Boolean = false,
     link: Boolean = false,
+    beta: Boolean = false,
 ) {
     val popupManager = LocalPopupManager.current
     val focusRequester = remember { FocusRequester() }
@@ -50,7 +52,22 @@ fun SettingsListItem(
 
     ListItem(
         selected = false,
-        headlineContent = { Text(text = headlineContent) },
+        headlineContent = {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            ) {
+                Text(text = headlineContent)
+                if (beta) {
+                    Badge(
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    ) {
+                        Text("Beta", style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+        },
         trailingContent = {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -132,6 +149,7 @@ fun SettingsListItem(
     locK: Boolean = false,
     remoteConfig: Boolean = false,
     link: Boolean = false,
+    beta: Boolean = false,
 ) {
     SettingsListItem(
         modifier = modifier,
@@ -157,6 +175,7 @@ fun SettingsListItem(
         locK = locK,
         remoteConfig = remoteConfig,
         link = link,
+        beta = beta,
     )
 }
 

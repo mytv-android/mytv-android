@@ -570,6 +570,7 @@ private class JsHttpBridge {
 
     private fun createRemoteClient(followRedirects: Boolean): OkHttpClient {
         val builder = OkHttpClient.Builder()
+            .cookieJar(okhttp3.JavaNetCookieJar(java.net.CookieManager()))
             .sslSocketFactory(
                 TrustAllSSLSocketFactory.sslSocketFactory,
                 TrustAllSSLSocketFactory.trustManager,

@@ -49,6 +49,7 @@ dependencies {
     }
 
     implementation(libs.okhttp)
+    implementation(libs.okhttp.urlconnection)
     implementation(libs.kotlinx.serialization)
     implementation(libs.quickjs.kt)
 
