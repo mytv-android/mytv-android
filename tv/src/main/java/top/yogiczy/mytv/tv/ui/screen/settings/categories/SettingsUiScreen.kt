@@ -125,6 +125,19 @@ fun SettingsUiScreen(
 
             item {
             SettingsListItem(
+                headlineContent = stringResource(R.string.ui_classic_show_channel_no),
+                supportingContent = stringResource(R.string.ui_classic_show_channel_no_desc),
+                trailingContent = {
+                Switch(settingsViewModel.uiClassicShowChannelNo, null)
+                },
+                onSelect = {
+                settingsViewModel.uiClassicShowChannelNo = !settingsViewModel.uiClassicShowChannelNo
+                },
+            )
+            }
+
+            item {
+            SettingsListItem(
                 headlineContent = stringResource(R.string.ui_classic_show_all_channels),
                 supportingContent = stringResource(R.string.ui_classic_show_all_channels_desc),
                 trailingContent = {

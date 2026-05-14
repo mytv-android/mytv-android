@@ -64,6 +64,7 @@ import top.yogiczy.mytv.tv.ui.screensold.quickop.QuickOpScreen
 import top.yogiczy.mytv.tv.ui.screensold.subtitletracks.SubtitleTracksScreen
 import top.yogiczy.mytv.tv.ui.screensold.iptvsource.IptvSourceScreen
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerScreen
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerSeekToMode
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.rememberVideoPlayerState
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.WebViewVideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayercontroller.VideoPlayerControllerScreen
@@ -186,24 +187,54 @@ fun MainContent(
                     onRight = {
                         getKeyDownEvent(settingsViewModel.keyDownEventRight, settingsViewModel, mainContentState, isLoading)
                     },
-                    onLongUp = { 
+                    onLongUp = {
                         getKeyDownEvent(settingsViewModel.keyDownEventLongUp, settingsViewModel, mainContentState, isLoading)
                     },
-                    onSelect = { 
+                    onContinuousLongUp = {
+                        val action = settingsViewModel.keyDownEventLongUp
+                        if (action == KeyDownAction.SeekForward || action == KeyDownAction.SeekBackward) {
+                            getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading)
+                        }
+                    },
+                    onSelect = {
                         getKeyDownEvent(settingsViewModel.keyDownEventSelect, settingsViewModel, mainContentState, isLoading)
                     },
-                    onLongSelect = {  
+                    onLongSelect = {
                         getKeyDownEvent(settingsViewModel.keyDownEventLongSelect, settingsViewModel, mainContentState, isLoading)
                     },
+                    onContinuousLongSelect = {
+                        val action = settingsViewModel.keyDownEventLongSelect
+                        if (action == KeyDownAction.SeekForward || action == KeyDownAction.SeekBackward) {
+                            getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading)
+                        }
+                    },
                     onSettings = { mainContentState.isQuickOpScreenVisible = true },
-                    onLongLeft = {  
+                    onLongLeft = {
                         getKeyDownEvent(settingsViewModel.keyDownEventLongLeft, settingsViewModel, mainContentState, isLoading)
                     },
-                    onLongRight = {  
+                    onContinuousLongLeft = {
+                        val action = settingsViewModel.keyDownEventLongLeft
+                        if (action == KeyDownAction.SeekForward || action == KeyDownAction.SeekBackward) {
+                            getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading)
+                        }
+                    },
+                    onLongRight = {
                         getKeyDownEvent(settingsViewModel.keyDownEventLongRight, settingsViewModel, mainContentState, isLoading)
                     },
-                    onLongDown = {  
+                    onContinuousLongRight = {
+                        val action = settingsViewModel.keyDownEventLongRight
+                        if (action == KeyDownAction.SeekForward || action == KeyDownAction.SeekBackward) {
+                            getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading)
+                        }
+                    },
+                    onLongDown = {
                         getKeyDownEvent(settingsViewModel.keyDownEventLongDown, settingsViewModel, mainContentState, isLoading)
+                    },
+                    onContinuousLongDown = {
+                        val action = settingsViewModel.keyDownEventLongDown
+                        if (action == KeyDownAction.SeekForward || action == KeyDownAction.SeekBackward) {
+                            getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading)
+                        }
                     },
                     onNumber = { channelNumberSelectState.input(it) },
                 )
@@ -787,6 +818,46 @@ private fun getKeyDownEvent(actionEvent: KeyDownAction,
         KeyDownAction.ToEpgScreen -> { mainContentState.isEpgScreenVisible = true }
         KeyDownAction.ToChannelLineScreen -> { mainContentState.isChannelLineScreenVisible = true }
         KeyDownAction.ToVideoPlayerControllerScreen -> { mainContentState.isVideoPlayerControllerScreenVisible = true }
+        KeyDownAction.SeekForward -> {
+            val playerState = mainContentState.videoPlayerState
+            val mode = settingsViewModel.videoPlayerSeekToMode
+            if (mode == VideoPlayerSeekToMode.RELOAD_URL && mainContentState.supportPlayback) {
+                val playback = mainContentState.currentPlaybackEpgProgramme
+                if (playback != null) {
+                    val updatedEnd = if (playback.isVirtual) System.currentTimeMillis() else playback.endAt
+                    val newStart = (playback.startAt + 10000L).coerceAtMost(updatedEnd)
+                    val updatedPlayback = playback.copy(startAt = newStart, endAt = updatedEnd)
+                    mainContentState.changeCurrentChannel(
+                        mainContentState.currentChannel,
+                        mainContentState.currentChannelLineIdx,
+                        updatedPlayback,
+                        isReplacePlaybackEpgProgramme = false,
+                    )
+                }
+            } else {
+                playerState.seekTo(playerState.currentPosition + 10000L)
+            }
+        }
+        KeyDownAction.SeekBackward -> {
+            val playerState = mainContentState.videoPlayerState
+            val mode = settingsViewModel.videoPlayerSeekToMode
+            if (mode == VideoPlayerSeekToMode.RELOAD_URL && mainContentState.supportPlayback) {
+                val playback = mainContentState.currentPlaybackEpgProgramme
+                if (playback != null) {
+                    val newStart = (playback.startAt - 10000L).coerceAtLeast(0L)
+                    val updatedEnd = if (playback.isVirtual) System.currentTimeMillis() else playback.endAt
+                    val updatedPlayback = playback.copy(startAt = newStart, endAt = updatedEnd)
+                    mainContentState.changeCurrentChannel(
+                        mainContentState.currentChannel,
+                        mainContentState.currentChannelLineIdx,
+                        updatedPlayback,
+                        isReplacePlaybackEpgProgramme = false,
+                    )
+                }
+            } else {
+                playerState.seekTo((playerState.currentPosition - 10000L).coerceAtLeast(0L))
+            }
+        }
         KeyDownAction.NoAction -> {}
     }
 }

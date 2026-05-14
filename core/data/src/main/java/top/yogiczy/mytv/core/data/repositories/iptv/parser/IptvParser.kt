@@ -41,6 +41,7 @@ interface IptvParser {
         val groupName: String,
         val name: String,
         val epgName: String = name,
+        val epgID: String = "",
         val url: String,
         val logo: String? = null,
         val httpUserAgent: String? = null,
@@ -65,6 +66,7 @@ interface IptvParser {
                             name = channelName,
                             standardName = ChannelAlias.standardChannelName(channelName),
                             epgName = first.epgName,
+                            epgID = first.epgID,
                             lineList = ChannelLineList(
                                 channelList.distinctBy { it.url }
                                     .map {

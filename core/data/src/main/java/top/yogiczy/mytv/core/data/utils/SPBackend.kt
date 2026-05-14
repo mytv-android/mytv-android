@@ -89,6 +89,9 @@ internal class RemoteSPBackend(context: Context) : SPBackend {
         "${context.applicationContext.packageName}${SPContentProvider.AUTHORITY_SUFFIX}"
     private val baseUri: Uri = Uri.parse("content://$authority")
 
+    /** 当其他进程修改 SP 时触发，用于通知上层刷新缓存状态。 */
+    var onRemoteChange: (() -> Unit)? = null
+
     @Volatile
     private var cache: HashMap<String, Any?>? = null
     private val cacheLock = Any()
@@ -107,6 +110,7 @@ internal class RemoteSPBackend(context: Context) : SPBackend {
                             cache?.remove(key)
                         }
                     }
+                    onRemoteChange?.invoke()
                 }
             },
         )

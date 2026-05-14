@@ -55,6 +55,7 @@ class StalkerPortalJsonParser : IptvParser {
                     var addedChannel = IptvParser.ChannelItem(
                         name = rawName,
                         epgName = xmltvId.ifBlank { rawName },
+                        epgID = xmltvId,
                         groupName = groupName,
                         url = "",
                         logo = logo,

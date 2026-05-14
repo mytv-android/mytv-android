@@ -23,6 +23,7 @@ import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSourceList
 import top.yogiczy.mytv.core.data.entities.subtitle.VideoPlayerSubtitleStyle
 import top.yogiczy.mytv.core.data.utils.Constants
 import top.yogiczy.mytv.core.data.utils.Globals
+import top.yogiczy.mytv.core.data.utils.SP
 import top.yogiczy.mytv.core.util.utils.humanizeBytes
 import top.yogiczy.mytv.tv.sync.CloudSyncProvider
 import top.yogiczy.mytv.tv.ui.screen.Screens
@@ -513,6 +514,15 @@ class SettingsViewModel : ViewModel() {
         set(value) {
             _uiClassicShowChannelInfo = value
             Configs.uiClassicShowChannelInfo = value
+            afterSetWhenCloudSyncAutoPull()
+        }
+
+    private var _uiClassicShowChannelNo by mutableStateOf(Configs.uiClassicShowChannelNo)
+    var uiClassicShowChannelNo: Boolean
+        get() = _uiClassicShowChannelNo
+        set(value) {
+            _uiClassicShowChannelNo = value
+            Configs.uiClassicShowChannelNo = value
             afterSetWhenCloudSyncAutoPull()
         }
 
@@ -1137,6 +1147,8 @@ class SettingsViewModel : ViewModel() {
         // if (_cloudSyncAutoPull) Snackbar.show("云同步：自动拉取已启用")
     }
 
+    private var _lastRemoteRefreshTime = 0L
+
     init {
         runCatching { refresh() }
 
@@ -1151,6 +1163,15 @@ class SettingsViewModel : ViewModel() {
         _iptvChannelChangeCrossGroup = Configs.iptvChannelChangeCrossGroup
         _iptvChannelChangeShowInfoPanel = Configs.iptvChannelChangeShowInfoPanel
         _epgEnable = Configs.epgEnable
+
+        // 跨进程 SP 变更时自动刷新 Compose 状态（带防抖）
+        SP.setOnRemoteChangeListener {
+            val now = System.currentTimeMillis()
+            if (now - _lastRemoteRefreshTime > 500) {
+                _lastRemoteRefreshTime = now
+                refresh()
+            }
+        }
     }
 
     fun onThemeColorGenerated(color: Color) {
@@ -1206,6 +1227,7 @@ class SettingsViewModel : ViewModel() {
         _uiClassicShowSourceList = Configs.uiClassicShowSourceList
         _uiClassicShowAllChannels = Configs.uiClassicShowAllChannels
         _uiClassicShowChannelInfo = Configs.uiClassicShowChannelInfo
+        _uiClassicShowChannelNo = Configs.uiClassicShowChannelNo
         _uiDensityScaleRatio = Configs.uiDensityScaleRatio
         _uiFontScaleRatio = Configs.uiFontScaleRatio
         _uiVideoPlayerSubtitle = Configs.uiVideoPlayerSubtitle

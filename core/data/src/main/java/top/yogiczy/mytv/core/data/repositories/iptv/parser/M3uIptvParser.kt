@@ -26,6 +26,7 @@ class M3uIptvParser : IptvParser {
             var addedChannel = IptvParser.ChannelItem(
                 name = "",
                 epgName = "",
+                epgID = "",
                 groupName = "",
                 url = "",
                 logo = null,
@@ -48,6 +49,7 @@ class M3uIptvParser : IptvParser {
                     addedChannel = IptvParser.ChannelItem(
                         name = "",
                         epgName = "",
+                        epgID = "",
                         groupName = "",
                         url = "",
                         logo = null,
@@ -91,9 +93,9 @@ class M3uIptvParser : IptvParser {
                     }
                 } else if (line.startsWith("#EXTINF")) {
                     val name = line.substringAfterLast(',').trim()
+                    val epgID = REGEX_TVG_ID.find(line)?.groupValues?.get(1)?.trim() ?: ""
                     val epgName =
-                        REGEX_TVG_ID.find(line)?.groupValues?.get(1)?.trim()
-                            ?: REGEX_TVG_NAME.find(line)?.groupValues?.get(1)?.trim()
+                        REGEX_TVG_NAME.find(line)?.groupValues?.get(1)?.trim()
                             ?: name
                     val groupNames =
                         REGEX_GROUP_TITLE.find(line)?.groupValues?.get(1)?.split(";")
@@ -144,6 +146,7 @@ class M3uIptvParser : IptvParser {
                     addedChannel = addedChannel.copy(
                         name = name,
                         epgName = epgName,
+                        epgID = epgID,
                         groupName = "其他",
                         logo = logo,
                         httpUserAgent = httpUserAgent ?: addedChannel.httpUserAgent,

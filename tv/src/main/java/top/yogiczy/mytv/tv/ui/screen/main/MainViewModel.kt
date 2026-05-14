@@ -251,7 +251,7 @@ class MainViewModel : ViewModel() {
             (channelGroupList.channelList + Configs.iptvChannelFavoriteList.map { it.channel })
                 .asSequence()
                 .flatMap { channel ->
-                    sequenceOf<String?>(channel.epgName, channel.name, channel.standardName).asSequence()
+                    sequenceOf<String?>(channel.epgID, channel.epgName, channel.name, channel.standardName).asSequence()
                 }
                 .filterNotNull()
                 .map { it.trim() }

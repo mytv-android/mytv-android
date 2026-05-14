@@ -210,6 +210,8 @@
     <string name="ui_classic_show_source_list_desc">تمكين ميزة \"اسحب لليسار لعرض مصدر الاشتراك\" في واجهة اختيار القناة الكلاسيكية</string>
     <string name="ui_classic_show_channel_info">عرض معلومات القناة</string>
     <string name="ui_classic_show_channel_info_desc">عرض معلومات مفصلة عن القناة الحالية في واجهة اختيار القناة الكلاسيكية</string>
+    <string name="ui_classic_show_channel_no">عرض رقم القناة</string>
+    <string name="ui_classic_show_channel_no_desc">عند التفعيل، تعرض واجهة اختيار القناة الكلاسيكية رقم القناة والشعار معًا؛ وفي حالة عدم وجود شعار، يتم عرض الحرف الأول من اسم القناة</string>
     <string name="ui_classic_show_all_channels">عرض جميع القنوات</string>
     <string name="ui_classic_show_all_channels_desc">ما إذا كان سيتم عرض جميع قنوات مصدر الاشتراك الحالي</string>
     <string name="ui_time_show_mode">عرض الوقت</string>
@@ -362,6 +364,8 @@
     <string name="ui_keydown_action_line_list">قائمة الخطوط</string>
     <string name="ui_keydown_action_playback_control">تحكم التشغيل</string>
     <string name="ui_keydown_action_no_action">لا يوجد إجراء</string>
+    <string name="ui_keydown_action_seek_forward">تقدم سريع</string>
+    <string name="ui_keydown_action_seek_backward">ترجيع</string>
     <string name="ui_x5_core_preload_success">تم تحميل نواة X5 بنجاح، أعد تشغيل التطبيق لتفعيلها</string>
     <string name="ui_x5_core_preload_failure">فشل في تحميل نواة X5Webview</string>
     <string name="ui_x5_core_preload_downloading">جارٍ التنزيل عن بُعد لـ X5Core، يرجى عدم إغلاق التطبيق حتى اكتمال التنزيل</string>

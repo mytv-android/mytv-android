@@ -11,11 +11,23 @@ import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import top.yogiczy.mytv.tv.ui.material.Snackbar
+import top.yogiczy.mytv.tv.ui.material.SnackbarUI
+import top.yogiczy.mytv.tv.ui.material.Visibility
+import top.yogiczy.mytv.tv.ui.rememberDoubleBackPressedExitState
+import top.yogiczy.mytv.tv.ui.screen.monitor.MonitorPopup
 import top.yogiczy.mytv.tv.ui.screen.player.PlayerScreen
+import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
+import top.yogiczy.mytv.tv.ui.theme.DESIGN_WIDTH
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
+import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 import top.yogiczy.mytv.tv.ui.utils.Configs
 
 /**
@@ -44,9 +56,37 @@ class PlayerActivity : AppCompatActivity() {
 
         setContent {
             MyTvTheme {
-                PlayerScreen(
-                    onExitToHome = { target -> handleExit(target, exitOnBack) },
-                )
+                val settingsViewModel = settingsVM
+                val configuration = LocalConfiguration.current
+                val doubleBackState = rememberDoubleBackPressedExitState()
+                val exitString = getString(R.string.ui_app_exit)
+                CompositionLocalProvider(
+                    LocalDensity provides Density(
+                        density = LocalDensity.current.density * when (settingsViewModel.uiDensityScaleRatio) {
+                            0f -> configuration.screenWidthDp.toFloat() / DESIGN_WIDTH
+                            else -> settingsViewModel.uiDensityScaleRatio
+                        },
+                        fontScale = LocalDensity.current.fontScale * settingsViewModel.uiFontScaleRatio,
+                    ),
+                ) {
+                    PlayerScreen(
+                        onExitToHome = { target ->
+                            when {
+                                target is PlayerExitTarget.Back && exitOnBack -> {
+                                    if (doubleBackState.allowExit) handleExit(target, exitOnBack)
+                                    else {
+                                        doubleBackState.backPress()
+                                        Snackbar.show(exitString)
+                                    }
+                                }
+                                else -> handleExit(target, exitOnBack)
+                            }
+                        },
+                    )
+                    SnackbarUI()
+                    Visibility({ settingsViewModel.debugShowFps }) { MonitorPopup() }
+                    Visibility({ settingsViewModel.debugShowLayoutGrids }) { PreviewWithLayoutGrids { } }
+                }
             }
         }
     }

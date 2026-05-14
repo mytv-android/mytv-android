@@ -14,7 +14,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import top.yogiczy.mytv.tv.ui.material.LazyColumn
@@ -259,23 +260,55 @@ private fun ClassicChannelItem(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(modifier = Modifier.width(60.dp).fillMaxHeight()) {
+            val showChannelNo = settingsVM.uiClassicShowChannelNo
             CompositionLocalProvider(LocalTextStyle provides MaterialTheme.typography.titleLarge) {
-                ChannelsChannelItemLogo(
-                    modifier = Modifier.align(Alignment.Center),
-                    channelProvider = { channel },
-                ) {
-                    Box(
-                        modifier = Modifier.fillMaxSize().background(
-                            color = MaterialTheme.colorScheme.tertiary.copy(0.5f),
-                            shape = MaterialTheme.shapes.large
-                        )
+                if (showChannelNo) {
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
+                        ChannelsChannelItemLogo(
+                            modifier = Modifier.weight(1f),
+                            channelProvider = { channel },
+                        ) {
+                            Box(
+                                modifier = Modifier.fillMaxSize().background(
+                                    color = MaterialTheme.colorScheme.tertiary.copy(0.5f),
+                                    shape = MaterialTheme.shapes.large
+                                )
+                            ) {
+                                Text(
+                                    channel.name.take(1),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onTertiary,
+                                    modifier = Modifier.align(Alignment.Center),
+                                )
+                            }
+                        }
                         Text(
                             channel.no,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onTertiary,
-                            modifier = Modifier.align(Alignment.Center).padding(vertical = 10.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                    }
+                } else {
+                    ChannelsChannelItemLogo(
+                        modifier = Modifier.align(Alignment.Center),
+                        channelProvider = { channel },
+                    ) {
+                        Box(
+                            modifier = Modifier.fillMaxSize().background(
+                                color = MaterialTheme.colorScheme.tertiary.copy(0.5f),
+                                shape = MaterialTheme.shapes.large
+                            )
+                        ) {
+                            Text(
+                                channel.no,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onTertiary,
+                                modifier = Modifier.align(Alignment.Center).padding(vertical = 10.dp),
+                            )
+                        }
                     }
                 }
             }

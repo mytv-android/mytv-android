@@ -239,6 +239,9 @@ object Configs {
         /** 经典选台界面显示频道信息 */
         UI_CLASSIC_SHOW_CHANNEL_INFO,
 
+        /** 经典选台界面单独显示频道号 */
+        UI_CLASSIC_SHOW_CHANNEL_NO,
+
         /** ==================== 更新 ==================== */
         /** 更新强提醒 */
         UPDATE_FORCE_REMIND,
@@ -718,6 +721,11 @@ object Configs {
     var uiClassicShowChannelInfo: Boolean
         get() = SP.getBoolean(KEY.UI_CLASSIC_SHOW_CHANNEL_INFO.name, false)
         set(value) = SP.putBoolean(KEY.UI_CLASSIC_SHOW_CHANNEL_INFO.name, value)
+
+    /** 经典选台界面单独显示频道号 */
+    var uiClassicShowChannelNo: Boolean
+        get() = SP.getBoolean(KEY.UI_CLASSIC_SHOW_CHANNEL_NO.name, false)
+        set(value) = SP.putBoolean(KEY.UI_CLASSIC_SHOW_CHANNEL_NO.name, value)
 
     /** 界面密度缩放比例 */
     var uiDensityScaleRatio: Float
@@ -1380,6 +1388,7 @@ object Configs {
             uiUseClassicPanelScreen = uiUseClassicPanelScreen,
             uiClassicShowSourceList = uiClassicShowSourceList,
             uiClassicShowChannelInfo = uiClassicShowChannelInfo,
+            uiClassicShowChannelNo = uiClassicShowChannelNo,
             uiClassicShowAllChannels = uiClassicShowAllChannels,
             uiDensityScaleRatio = uiDensityScaleRatio,
             uiFontScaleRatio = uiFontScaleRatio,
@@ -1499,6 +1508,7 @@ object Configs {
         configs.uiUseClassicPanelScreen?.let { uiUseClassicPanelScreen = it }
         configs.uiClassicShowSourceList?.let { uiClassicShowSourceList = it }
         configs.uiClassicShowChannelInfo?.let { uiClassicShowChannelInfo = it }
+        configs.uiClassicShowChannelNo?.let { uiClassicShowChannelNo = it }
         configs.uiClassicShowAllChannels?.let { uiClassicShowAllChannels = it }
         configs.uiDensityScaleRatio?.let { uiDensityScaleRatio = it }
         configs.uiFontScaleRatio?.let { uiFontScaleRatio = it }
@@ -1618,6 +1628,7 @@ object Configs {
         val uiUseClassicPanelScreen: Boolean? = null,
         val uiClassicShowSourceList: Boolean? = null,
         val uiClassicShowChannelInfo: Boolean? = null,
+        val uiClassicShowChannelNo: Boolean? = null,
         val uiClassicShowAllChannels: Boolean? = null,
         val uiDensityScaleRatio: Float? = null,
         val uiFontScaleRatio: Float? = null,

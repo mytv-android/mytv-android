@@ -16,6 +16,7 @@ data class ChannelGroupList(
             val name: String,
             val standardName: String,
             val epgName: String,
+            val epgID: String,
             val lineList: ChannelLineList,
             val logo: String?,
         )
@@ -64,6 +65,7 @@ data class ChannelGroupList(
                             name = channel.name,
                             standardName = channel.standardName,
                             epgName = channel.epgName,
+                            epgID = channel.epgID,
                             lineList = channel.lineList,
                             logo = channel.logo,
                         )

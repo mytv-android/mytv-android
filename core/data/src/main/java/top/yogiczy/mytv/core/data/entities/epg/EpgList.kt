@@ -33,21 +33,20 @@ data class EpgList(
 
         fun EpgList.match(channel: Channel, epgSourceFollowIptv: Boolean = false): Epg? {
             if (isEmpty()) return null
-            val epgName = if(epgSourceFollowIptv) {
-                channel.epgName
-            } else {
-                channel.standardName
-            }
+            val epgID = channel.epgID
+            val epgName = channel.epgName
+            val standardName = channel.standardName
             val displayName = channel.name
-            return matchCache.getOrPut(epgName) {
+            return matchCache.getOrPut(standardName) {
                 val t = measureTimedValue {
                     firstOrNull { epg ->
-                        epg.id.equals(epgName, ignoreCase = true) ||
+                        epg.id.equals(epgID, ignoreCase = true) ||
                         epg.channelList.any { it.equals(epgName, ignoreCase = true)
+                                        || it.equals(standardName, ignoreCase = true)
                                         || it.equals(displayName, ignoreCase = true) }
                     } ?: Epg()
                 }
-                log.v("match(${matchCache.size()}): ${epgName} ", null, t.duration)
+                log.v("match(${matchCache.size()}): ${standardName} ", null, t.duration)
 
                 t.value
             }

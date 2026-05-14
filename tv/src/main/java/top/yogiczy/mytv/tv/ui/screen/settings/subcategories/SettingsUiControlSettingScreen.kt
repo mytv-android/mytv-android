@@ -279,6 +279,8 @@ fun SettingsUiControlSettingSubMenu(
         KeyDownAction.ChangeCurrentChannelToNext,
         KeyDownAction.ChangeCurrentChannelLineIdxToPrev,
         KeyDownAction.ChangeCurrentChannelLineIdxToNext,
+        KeyDownAction.SeekForward,
+        KeyDownAction.SeekBackward,
         KeyDownAction.ToIptvSourceScreen,
         KeyDownAction.ToChannelScreen,
         KeyDownAction.ToQuickOpScreen,
@@ -349,6 +351,8 @@ val KeyDownAction.label: String
         KeyDownAction.ToChannelLineScreen -> stringResource(R.string.ui_keydown_action_line_list)
         KeyDownAction.ToVideoPlayerControllerScreen -> stringResource(R.string.ui_keydown_action_playback_control)
         KeyDownAction.NoAction -> stringResource(R.string.ui_keydown_action_no_action)
+        KeyDownAction.SeekForward -> stringResource(R.string.ui_keydown_action_seek_forward)
+        KeyDownAction.SeekBackward -> stringResource(R.string.ui_keydown_action_seek_backward)
         else -> ""
     }
 data class KeyActionConfig(

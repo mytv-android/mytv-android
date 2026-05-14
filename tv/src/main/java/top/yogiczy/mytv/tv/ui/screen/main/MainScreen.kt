@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -244,16 +246,24 @@ fun MainScreen(
         onNavRequestConsumed()
     }
 
-    NavHost(
-        modifier = Modifier.fillMaxSize(),
-        navController = navController,
-        // 移除 fadeIn/fadeOut(150ms)：渐变期间新旧 Screen 同时存在，GPU 双倍合成、焦点系统竞争，
-        // 在 TV 设备上是切屏掉帧的主因。改为瞬时切换，体感更顺。
-        enterTransition = { EnterTransition.None },
-        exitTransition = { ExitTransition.None },
-        popEnterTransition = { EnterTransition.None },
-        popExitTransition = { ExitTransition.None },
-        startDestination = if (settingsViewModel.appAgreementAgreed) Screens.Loading() else Screens.Agreement(),
+    val currentRoute = navController.currentDestination?.route
+    val hideContentForSettings = toSettings
+        && uiState is MainUiState.Ready
+        && currentRoute != null
+        && !currentRoute.startsWith(Screens.Loading.name)
+        && !currentRoute.startsWith(Screens.Agreement.name)
+
+    Box(Modifier.fillMaxSize()) {
+        NavHost(
+            modifier = Modifier.fillMaxSize(),
+            navController = navController,
+            // 移除 fadeIn/fadeOut(150ms)：渐变期间新旧 Screen 同时存在，GPU 双倍合成、焦点系统竞争，
+            // 在 TV 设备上是切屏掉帧的主因。改为瞬时切换，体感更顺。
+            enterTransition = { EnterTransition.None },
+            exitTransition = { ExitTransition.None },
+            popEnterTransition = { EnterTransition.None },
+            popExitTransition = { ExitTransition.None },
+            startDestination = if (settingsViewModel.appAgreementAgreed) Screens.Loading() else Screens.Agreement(),
         builder = {
             composable(Screens.Agreement()) {
                 AgreementScreen(
@@ -425,4 +435,12 @@ fun MainScreen(
         mainUiState = uiState,
         visibleProvider = { isLoading },
     )
-}
+
+    if (hideContentForSettings) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black),
+        )
+    }
+    }

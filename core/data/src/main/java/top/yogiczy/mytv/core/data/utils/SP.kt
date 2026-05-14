@@ -74,4 +74,9 @@ object SP {
 
     fun remove(key: String) = runCatching { backend.remove(key) }.getOrElse {}
     fun clear() = runCatching { backend.clear() }.getOrElse {}
+
+    /** 设置跨进程 SP 变更回调（仅非主进程生效，主进程无 RemoteSPBackend）。 */
+    fun setOnRemoteChangeListener(listener: (() -> Unit)?) {
+        (backend as? RemoteSPBackend)?.onRemoteChange = listener
+    }
 }

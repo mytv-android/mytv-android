@@ -25,6 +25,11 @@ data class Channel(
     val epgName: String = "",
 
     /**
+     * 节目单ID，用于查询节目单
+     */
+    val epgID: String = "",
+
+    /**
      * 线路列表
      */
     val lineList: ChannelLineList = ChannelLineList(listOf(ChannelLine.EXAMPLE)),

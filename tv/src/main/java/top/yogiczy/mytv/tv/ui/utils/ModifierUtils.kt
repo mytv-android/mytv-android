@@ -110,6 +110,7 @@ private val toDirection = mapOf(
 fun Modifier.handleKeyEvents(
     onKeyTap: Map<Int, (() -> Unit)?> = emptyMap(),
     onKeyLongTap: Map<Int, (() -> Unit)?> = emptyMap(),
+    onKeyContinuousLongTap: Map<Int, (() -> Unit)?> = emptyMap(),
 ): Modifier = composed {
     val keyDownMap = remember { mutableMapOf<Int, Boolean>() }
     val keyDownLongMap = remember { mutableMapOf<Int, Boolean>() }
@@ -145,7 +146,8 @@ fun Modifier.handleKeyEvents(
                     onKeyLongTap[it.nativeKeyEvent.keyCode] != null
                 }else if(it.nativeKeyEvent.repeatCount >= 2 &&
                     keyDownLongMap[it.nativeKeyEvent.keyCode] == true) {
-                    true // 此抬起关联到长按事件，应该消费该事件
+                    onKeyContinuousLongTap[it.nativeKeyEvent.keyCode]?.invoke()
+                    true
                 }else{
                     false
                 }
@@ -302,14 +304,19 @@ fun Modifier.clickableNoIndication(
 fun Modifier.handleKeyEvents(
     onLeft: (() -> Unit)? = null,
     onLongLeft: (() -> Unit)? = null,
+    onContinuousLongLeft: (() -> Unit)? = null,
     onRight: (() -> Unit)? = null,
     onLongRight: (() -> Unit)? = null,
+    onContinuousLongRight: (() -> Unit)? = null,
     onUp: (() -> Unit)? = null,
     onLongUp: (() -> Unit)? = null,
+    onContinuousLongUp: (() -> Unit)? = null,
     onDown: (() -> Unit)? = null,
     onLongDown: (() -> Unit)? = null,
+    onContinuousLongDown: (() -> Unit)? = null,
     onSelect: (() -> Unit)? = null,
     onLongSelect: (() -> Unit)? = null,
+    onContinuousLongSelect: (() -> Unit)? = null,
     onSettings: (() -> Unit)? = null,
     onNumber: ((Int) -> Unit)? = null,
     clickableNoIndication: Boolean = true,
@@ -397,6 +404,18 @@ fun Modifier.handleKeyEvents(
             KeyEvent.KEYCODE_ENTER to onLongSelect,
             KeyEvent.KEYCODE_NUMPAD_ENTER to onLongSelect,
             KeyEvent.KEYCODE_DPAD_CENTER to onLongSelect,
+        ),
+        onKeyContinuousLongTap = mapOf(
+            KeyEvent.KEYCODE_DPAD_LEFT to onContinuousLongLeft,
+            KeyEvent.KEYCODE_DPAD_RIGHT to onContinuousLongRight,
+            KeyEvent.KEYCODE_DPAD_UP to onContinuousLongUp,
+            KeyEvent.KEYCODE_CHANNEL_UP to onContinuousLongUp,
+            KeyEvent.KEYCODE_DPAD_DOWN to onContinuousLongDown,
+            KeyEvent.KEYCODE_CHANNEL_DOWN to onContinuousLongDown,
+
+            KeyEvent.KEYCODE_ENTER to onContinuousLongSelect,
+            KeyEvent.KEYCODE_NUMPAD_ENTER to onContinuousLongSelect,
+            KeyEvent.KEYCODE_DPAD_CENTER to onContinuousLongSelect,
         ),
     ).ifElse(clickableNoIndication,
         Modifier.clickableNoIndication(
