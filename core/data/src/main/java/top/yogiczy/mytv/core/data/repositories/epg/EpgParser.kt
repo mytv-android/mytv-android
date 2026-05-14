@@ -58,6 +58,9 @@ object EpgParser : Loggable("EpgParser") {
             var lastChannel: ChannelItem? = null
             var lastProgramme: ProgrammeItem? = null
             val channelList = mutableListOf<ChannelItem>()
+            // 与 channelList 同步维护的 id 集合：programme 阶段需要按 channel id 过滤，
+            // 用 HashSet 把 O(N) 线性查找降到 O(1)。大 EPG (5k 频道 × 100k programme) 单这一项就能省去数亿次字符串比较。
+            val channelIdSet = HashSet<String>()
             val programmeList = mutableListOf<ProgrammeItem>()
 
             val currentLang = AppCompatDelegate.getApplicationLocales().get(0)
@@ -106,7 +109,7 @@ object EpgParser : Loggable("EpgParser") {
                             "programme" -> {
                                 runCatching {
                                     val channel = parser.getAttributeValue(null, "channel")
-                                    if (channel != null && channelList.any { it.id == channel }) {
+                                    if (channel != null && channel in channelIdSet) {
                                         val start = parser.getAttributeValue(null, "start")
                                         val stop = parser.getAttributeValue(null, "stop")
                                         lastProgramme = ProgrammeItem(
@@ -151,6 +154,7 @@ object EpgParser : Loggable("EpgParser") {
                                 lastChannel?.let {
                                     if (it.displayNames.isNotEmpty()) {
                                         channelList.add(it)
+                                        channelIdSet.add(it.id)
                                     }
                                 }
                                 lastChannel = null

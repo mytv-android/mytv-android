@@ -1,0 +1,283 @@
+package top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr
+
+import android.util.Log
+import com.k2fsa.sherpa.onnx.SileroVadModelConfig
+import com.k2fsa.sherpa.onnx.Vad
+import com.k2fsa.sherpa.onnx.VadModelConfig
+import com.k2fsa.sherpa.onnx.SpeechSegment as SherpaSpeechSegment
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import top.yogiczy.mytv.core.data.utils.Globals
+import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * 基于 Silero VAD 的语音活动检测器
+ *
+ * 将 PCM 音频帧送入 VAD，在检测到语音段结束时
+ * 输出完整的语音段音频数据（16kHz mono PCM16），用于 ASR 识别。
+ *
+ * VAD 内部管理语音段缓冲，输出时每个 segment 已是完整语音段，
+ * 无需外部再积累。
+ */
+class VadDetector(
+    private val threshold: Float = 0.5f,
+    private val minSilenceDuration: Float = 0.35f,
+    private val minSpeechDuration: Float = 0.25f,
+    private val maxSpeechDuration: Float = 3.0f,
+) {
+    private val TAG = "VadDetector"
+
+    private var vad: Vad? = null
+    var isInitialized = false
+
+    /** FIFO of start PTS values, one entry per detected rising edge of speech.
+     *  Each entry is consumed when a corresponding segment is popped from VAD. */
+    private val pendingStartPtsQueue: ArrayDeque<Long> = ArrayDeque()
+    /** 上一次 acceptWaveform 后的 isSpeechDetected 状态 */
+    private var wasSpeech: Boolean = false
+
+    data class SpeechSegment(
+        val pcmData: ByteArray,
+        val sampleRate: Int,
+        val channelCount: Int,
+        val encoding: Int,
+        val startPtsUs: Long,
+        val endPtsUs: Long,
+    )
+
+    /**
+     * 初始化 VAD，自动下载并加载 silero_vad.onnx 模型。
+     * 必须在 SherpaNativeLoader.ensureLoaded() 之后调用。
+     */
+    suspend fun initialize(): Boolean {
+        if (isInitialized) return true
+
+        val modelFile = ensureVadModel()
+        if (modelFile == null) {
+            Log.e(TAG, "Failed to obtain silero_vad.onnx")
+            return false
+        }
+
+        return try {
+            val config = VadModelConfig(
+                sileroVadModelConfig = SileroVadModelConfig(
+                    model = modelFile.absolutePath,
+                    threshold = threshold,
+                    minSilenceDuration = minSilenceDuration,
+                    minSpeechDuration = minSpeechDuration,
+                    windowSize = 512,
+                    maxSpeechDuration = maxSpeechDuration,
+                ),
+                sampleRate = 16000,
+                numThreads = 1,
+                provider = "cpu",
+            )
+            vad = Vad(assetManager = null, config = config)
+            isInitialized = true
+            Log.i(TAG, "VAD initialized: threshold=$threshold, minSilence=${minSilenceDuration}s")
+            true
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to init VAD: ${e.message}", e)
+            false
+        }
+    }
+
+    fun release() {
+        vad?.release()
+        vad = null
+        isInitialized = false
+        pendingStartPtsQueue.clear()
+        wasSpeech = false
+    }
+
+    /**
+     * 喂入一帧音频，返回检测到的完整语音段列表。
+     *
+     * 每个语音段是 VAD 内部检测到的完整语音片段，
+     * 音频为 16kHz mono PCM16 格式，可直接送入 ASR。
+     */
+    fun feed(frame: AudioFrame): List<SpeechSegment> {
+        if (!isInitialized) return emptyList()
+        val detector = vad ?: return emptyList()
+
+        // 转换为 16kHz mono float 送入 VAD
+        val samples = pcmToFloatSamples(frame.data)
+        val mono = mixToMono(samples, frame.channelCount)
+        val resampled = resampleTo16k(mono, frame.sampleRate)
+        detector.acceptWaveform(resampled)
+
+        // 检测语音起始：isSpeechDetected 从 false→true 时入队
+        val isSpeechNow = detector.isSpeechDetected()
+        if (!wasSpeech && isSpeechNow) {
+            pendingStartPtsQueue.addLast(frame.ptsUs)
+        }
+        wasSpeech = isSpeechNow
+
+        // 取出 VAD 输出的完整语音段，按 FIFO 配对起始 PTS
+        val segments = mutableListOf<SpeechSegment>()
+        while (!detector.empty()) {
+            val seg: SherpaSpeechSegment = detector.front()
+            val pcmBytes = floatToPcm16(seg.samples)
+            val startPts = pendingStartPtsQueue.removeFirstOrNull() ?: -1L
+            val durationUs = seg.samples.size.toLong() * 1_000_000L / 16000
+            val endPts = if (startPts >= 0) startPts + durationUs else -1L
+
+            segments.add(
+                SpeechSegment(
+                    pcmData = pcmBytes,
+                    sampleRate = 16000,
+                    channelCount = 1,
+                    encoding = 2,
+                    startPtsUs = startPts,
+                    endPtsUs = endPts,
+                )
+            )
+            detector.pop()
+        }
+
+        return segments
+    }
+
+    /**
+     * 刷出 VAD 内部缓冲的残余语音段（流结束时调用）。
+     */
+    fun flush(): List<SpeechSegment> {
+        if (!isInitialized) return emptyList()
+        val detector = vad ?: return emptyList()
+
+        detector.flush()
+
+        val segments = mutableListOf<SpeechSegment>()
+        while (!detector.empty()) {
+            val seg: SherpaSpeechSegment = detector.front()
+            val pcmBytes = floatToPcm16(seg.samples)
+            val startPts = pendingStartPtsQueue.removeFirstOrNull() ?: -1L
+            val durationUs = seg.samples.size.toLong() * 1_000_000L / 16000
+            val endPts = if (startPts >= 0) startPts + durationUs else -1L
+
+            segments.add(
+                SpeechSegment(
+                    pcmData = pcmBytes,
+                    sampleRate = 16000,
+                    channelCount = 1,
+                    encoding = 2,
+                    startPtsUs = startPts,
+                    endPtsUs = endPts,
+                )
+            )
+            detector.pop()
+        }
+
+        return segments
+    }
+
+    fun reset() {
+        vad?.reset()
+        pendingStartPtsQueue.clear()
+        wasSpeech = false
+    }
+
+    private suspend fun ensureVadModel(): File? = withContext(Dispatchers.IO) {
+        val vadDir = File(Globals.fileDir, "asr_models/vad")
+        val modelFile = File(vadDir, "silero_vad.onnx")
+        if (modelFile.exists()) return@withContext modelFile
+
+        vadDir.mkdirs()
+        val url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx"
+        try {
+            downloadFile(url, modelFile)
+            if (modelFile.exists()) modelFile else null
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to download VAD model: ${e.message}", e)
+            null
+        }
+    }
+
+    private fun downloadFile(urlStr: String, dest: File) {
+        var connection: HttpURLConnection? = null
+        var redirectCount = 0
+        var currentUrl = urlStr
+        while (redirectCount < 5) {
+            connection = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 30_000
+                readTimeout = 120_000
+                instanceFollowRedirects = true
+            }
+            val code = connection.responseCode
+            if (code == HttpURLConnection.HTTP_MOVED_PERM ||
+                code == HttpURLConnection.HTTP_MOVED_TEMP ||
+                code == 307
+            ) {
+                val location = connection.getHeaderField("Location") ?: break
+                connection.disconnect()
+                currentUrl = location
+                redirectCount++
+                continue
+            }
+            break
+        }
+        connection ?: throw Exception("Failed to establish connection")
+
+        try {
+            connection.inputStream.use { input ->
+                FileOutputStream(dest).use { output ->
+                    val buf = ByteArray(8192)
+                    var n: Int
+                    while (input.read(buf).also { n = it } != -1) {
+                        output.write(buf, 0, n)
+                    }
+                }
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun pcmToFloatSamples(data: ByteArray): FloatArray {
+        val n = data.size / 2
+        return FloatArray(n) { i ->
+            val low = data[i * 2].toInt() and 0xFF
+            val high = data[i * 2 + 1].toInt()
+            ((high shl 8) or low).toFloat() / 32768.0f
+        }
+    }
+
+    private fun mixToMono(samples: FloatArray, channelCount: Int): FloatArray {
+        if (channelCount <= 1) return samples
+        val frames = samples.size / channelCount
+        return FloatArray(frames) { f ->
+            var sum = 0.0f
+            for (ch in 0 until channelCount) sum += samples[f * channelCount + ch]
+            sum / channelCount
+        }
+    }
+
+    private fun resampleTo16k(samples: FloatArray, originalRate: Int): FloatArray {
+        if (originalRate == 16000) return samples
+        val ratio = 16000.0 / originalRate
+        val newLen = (samples.size * ratio).toInt()
+        return FloatArray(newLen) { i ->
+            val srcPos = i / ratio
+            val idx = srcPos.toInt()
+            val frac = srcPos - idx
+            if (idx + 1 < samples.size) {
+                samples[idx] * (1f - frac.toFloat()) + samples[idx + 1] * frac.toFloat()
+            } else {
+                samples[idx.coerceAtMost(samples.lastIndex)]
+            }
+        }
+    }
+
+    private fun floatToPcm16(samples: FloatArray): ByteArray {
+        val result = ByteArray(samples.size * 2)
+        for (i in samples.indices) {
+            val s = (samples[i] * 32768.0f).toInt().coerceIn(-32768, 32767)
+            result[i * 2] = (s and 0xFF).toByte()
+            result[i * 2 + 1] = (s shr 8).toByte()
+        }
+        return result
+    }
+}

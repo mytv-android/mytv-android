@@ -157,8 +157,8 @@
     <string name="ui_channel_change_show_info_panel_desc">Show detailed info of the current channel at the bottom of the screen when switching channels</string>
     <string name="ui_control_action_settings">Key (Gesture) Actions</string>
     <string name="ui_control_action_settings_desc">Customize key/gesture actions in the playback interface</string>
-    <string name="ui_debug_show_fps">Show FPS</string>
-    <string name="ui_debug_show_fps_desc">Display FPS and bar chart at the top left corner</string>
+    <string name="ui_debug_show_fps">Show Performance Info</string>
+    <string name="ui_debug_show_fps_desc">Display FPS, frame time, jank count, PSS memory at the corner</string>
     <string name="ui_debug_show_player_metadata">Show Player Info</string>
     <string name="ui_debug_show_player_metadata_desc">Show detailed player info (codec, decoder, sample rate, etc.)</string>
     <string name="ui_debug_show_layout_grids">Show Layout Grids</string>

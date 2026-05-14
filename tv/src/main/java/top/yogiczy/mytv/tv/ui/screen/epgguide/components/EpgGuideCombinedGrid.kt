@@ -565,29 +565,28 @@ private fun EpgDateChip(
     nowMillis: Long,
     onDateSelected: (Long) -> Unit,
 ) {
-    val dateCalendar = remember(date) {
-        Calendar.getInstance().apply { timeInMillis = date }
+    // 之前每个日期 item 都创建 3 个 Calendar + 2 个 SimpleDateFormat（5 对象/item），
+    // 日期较多时是 LazyRow 测量阶段的内存抖动来源。
+    // 复用单个 Calendar trim 到日起始后直接比较 Long；格式化器用 file-level 单例。
+    val (isSelected, isToday) = remember(date, selectedDate, nowMillis) {
+        val cal = Calendar.getInstance()
+        cal.timeInMillis = selectedDate
+        cal.set(Calendar.HOUR_OF_DAY, 0)
+        cal.set(Calendar.MINUTE, 0)
+        cal.set(Calendar.SECOND, 0)
+        cal.set(Calendar.MILLISECOND, 0)
+        val selStart = cal.timeInMillis
+
+        cal.timeInMillis = nowMillis
+        cal.set(Calendar.HOUR_OF_DAY, 0)
+        cal.set(Calendar.MINUTE, 0)
+        cal.set(Calendar.SECOND, 0)
+        cal.set(Calendar.MILLISECOND, 0)
+        val todayStart = cal.timeInMillis
+        (date == selStart) to (date == todayStart)
     }
-    val selectedCalendar = remember(selectedDate) {
-        Calendar.getInstance().apply { timeInMillis = selectedDate }
-    }
-    val todayCalendar = remember(nowMillis) {
-        Calendar.getInstance().apply { timeInMillis = nowMillis }
-    }
-    val isSelected = remember(dateCalendar, selectedCalendar) {
-        dateCalendar.get(Calendar.YEAR) == selectedCalendar.get(Calendar.YEAR) &&
-            dateCalendar.get(Calendar.DAY_OF_YEAR) == selectedCalendar.get(Calendar.DAY_OF_YEAR)
-    }
-    val isToday = remember(dateCalendar, todayCalendar) {
-        dateCalendar.get(Calendar.YEAR) == todayCalendar.get(Calendar.YEAR) &&
-            dateCalendar.get(Calendar.DAY_OF_YEAR) == todayCalendar.get(Calendar.DAY_OF_YEAR)
-    }
-    val dayLabel = remember(date) {
-        SimpleDateFormat("EEE", Locale.getDefault()).format(date)
-    }
-    val dateLabel = remember(date) {
-        SimpleDateFormat("MM/dd", Locale.getDefault()).format(date)
-    }
+    val dayLabel = remember(date) { EPG_DAY_LABEL_FMT.format(date) }
+    val dateLabel = remember(date) { EPG_DATE_LABEL_FMT.format(date) }
 
     val containerColor = when {
         isSelected -> MaterialTheme.colorScheme.primaryContainer
@@ -843,3 +842,8 @@ private fun EpgGuideCombinedGridPreview() {
         }
     }
 }
+
+// SimpleDateFormat 提到文件级单例：每个 EpgDateChip 重复 new 实例代价高（含 Locale 查询、Pattern 解析）。
+// Compose 在主线程运行，主线程上的 SimpleDateFormat 是安全的；Locale 取应用启动时的设置。
+private val EPG_DAY_LABEL_FMT = SimpleDateFormat("EEE", Locale.getDefault())
+private val EPG_DATE_LABEL_FMT = SimpleDateFormat("MM/dd", Locale.getDefault())

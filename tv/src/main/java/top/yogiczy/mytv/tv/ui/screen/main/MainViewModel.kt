@@ -49,6 +49,7 @@ class MainViewModel : ViewModel() {
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
 
     private var _lastJob: Job? = null
+    private var _epgJob: Job? = null
 
     var needRefresh: () -> Unit = {}
 
@@ -63,11 +64,17 @@ class MainViewModel : ViewModel() {
 
     fun init() {
         _lastJob?.cancel()
+        _epgJob?.cancel()
         _lastJob = viewModelScope.launch {
             ChannelAlias.refresh()
             refreshChannel()
-            refreshEpg()
-            mergeEpgMetadata()
+            // refreshChannel 完成后 _uiState 已是 Ready，主界面可立即使用。
+            // EPG 网络+解析较慢（XML 可达几十MB），后台异步加载、完成后增量合并到 _uiState，不阻塞主链路与 refreshOtherIptvSource。
+            // 用 viewModelScope（而非 launch 当前协程）启动，避免成为 _lastJob 的子协程，让 _lastJob.join() 不必等 EPG。
+            _epgJob = viewModelScope.launch {
+                refreshEpg()
+                mergeEpgMetadata()
+            }
         }
     }
 

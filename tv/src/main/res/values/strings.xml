@@ -157,8 +157,8 @@
     <string name="ui_channel_change_show_info_panel_desc">换台时在屏幕底部显示当前频道的详细信息</string>
     <string name="ui_control_action_settings">按键（手势）行为</string>
     <string name="ui_control_action_settings_desc">自定义播放界面的按键/手势行为</string>
-    <string name="ui_debug_show_fps">显示FPS</string>
-    <string name="ui_debug_show_fps_desc">在屏幕左上角显示fps和柱状图</string>
+    <string name="ui_debug_show_fps">显示性能信息</string>
+    <string name="ui_debug_show_fps_desc">在屏幕角落显示 FPS、帧时间、Jank、PSS 内存等性能信息</string>
     <string name="ui_debug_show_player_metadata">显示播放器信息</string>
     <string name="ui_debug_show_player_metadata_desc">显示播放器详细信息（编码、解码器、采样率等）</string>
     <string name="ui_debug_show_layout_grids">显示布局网格</string>

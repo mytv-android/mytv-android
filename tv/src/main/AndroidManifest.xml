@@ -57,7 +57,6 @@
             android:exported="true"
             android:resizeableActivity="true"
             android:screenOrientation="sensorLandscape"
-            android:supportsPictureInPicture="true"
             tools:ignore="DiscouragedApi">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -74,6 +73,16 @@
                 />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".PlayerActivity"
+            android:process=":player"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|screenLayout|keyboardHidden"
+            android:exported="false"
+            android:resizeableActivity="true"
+            android:screenOrientation="sensorLandscape"
+            android:supportsPictureInPicture="true"
+            tools:ignore="DiscouragedApi" />
 
         <activity android:name=".CrashHandlerActivity" />
         <receiver
@@ -159,6 +168,12 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+
+        <provider
+            android:name="top.yogiczy.mytv.core.data.utils.SPContentProvider"
+            android:authorities="${applicationId}.sp"
+            android:exported="false"
+            android:multiprocess="false" />
 
         <meta-data
             android:name="io.sentry.auto-init"

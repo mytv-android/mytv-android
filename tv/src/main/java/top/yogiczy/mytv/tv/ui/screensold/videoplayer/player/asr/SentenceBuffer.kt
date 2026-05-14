@@ -1,15 +1,22 @@
 package top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr
 
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 
-data class SentenceResult(val sentence: String, val ptsUs: Long)
+data class SentenceResult(
+    val sentence: String,
+    val ptsUs: Long,
+    /** 流式增量结果置 false，最终化结果置 true；下游据此决定是否触发翻译 */
+    val isFinal: Boolean = true,
+)
 
 class SentenceBuffer(
-    private val scope: CoroutineScope,
     private val maxLength: Int = DEFAULT_MAX_LENGTH,
+    /** 上游一次 feed 即一段完整语音单元（VAD 段或流式 endpoint 句子）。
+     *  true → 在 feed 内部按标点拆分并按字符占比分配 PTS。
+     *  false → 走老的 chunk 缓冲逻辑（定长非 VAD 离线分块）。*/
+    private val segmentMode: Boolean = false,
 ) {
     private val _sentenceFlow = MutableSharedFlow<SentenceResult>(extraBufferCapacity = 8)
     val sentenceFlow: SharedFlow<SentenceResult> = _sentenceFlow.asSharedFlow()
@@ -17,9 +24,35 @@ class SentenceBuffer(
     private val buffer = StringBuilder()
     private var firstPtsUs: Long = -1L
 
-    fun feed(text: String, ptsUs: Long) {
+    fun feed(text: String, ptsUs: Long, endPtsUs: Long = -1L, isFinal: Boolean = true) {
         if (text.isBlank()) return
 
+        if (!isFinal) {
+            // 流式增量：保持同一 PTS，让 ptsStore 自然覆盖之前的局部文本
+            _sentenceFlow.tryEmit(SentenceResult(text.trim(), ptsUs, isFinal = false))
+            return
+        }
+
+        if (segmentMode) {
+            // 段已完整：按标点拆分；缺 endPts 时所有子句共享同一 PTS（后到的覆盖前者）
+            val pieces = splitSentences(text.trim())
+            if (pieces.isEmpty()) return
+            val durationUs = (endPtsUs - ptsUs).takeIf { it > 0 } ?: 0L
+            val totalChars = pieces.sumOf { it.length }.coerceAtLeast(1)
+            var consumedChars = 0
+            for (piece in pieces) {
+                val subPts = if (ptsUs < 0 || durationUs == 0L) {
+                    ptsUs
+                } else {
+                    ptsUs + consumedChars.toLong() * durationUs / totalChars
+                }
+                _sentenceFlow.tryEmit(SentenceResult(piece, subPts, isFinal = true))
+                consumedChars += piece.length
+            }
+            return
+        }
+
+        // 非段模式（离线定长分块）：跨 chunk 累积直到遇到标点或超长
         if (buffer.isEmpty() && ptsUs >= 0) firstPtsUs = ptsUs
         buffer.append(text)
 
@@ -27,7 +60,6 @@ class SentenceBuffer(
         val lastEnd = findLastSentenceEnd(content)
 
         if (lastEnd >= 0) {
-            // 有句末标点：拆分输出完整句子，剩余继续缓冲
             val complete = content.substring(0, lastEnd + 1).trim()
             val remaining = content.substring(lastEnd + 1).trim()
             emitAndReset(complete)
@@ -36,10 +68,8 @@ class SentenceBuffer(
                 firstPtsUs = ptsUs
             }
         } else if (buffer.length >= maxLength) {
-            // 超长无标点：强制输出
             emitAndReset(content.trim())
         } else {
-            // 无标点且未超长：直接输出当前内容，不跨chunk累积
             emitAndReset(content.trim())
         }
     }
@@ -64,6 +94,23 @@ class SentenceBuffer(
             if (text[i] in SENTENCE_END_CHARS) last = i
         }
         return last
+    }
+
+    private fun splitSentences(text: String): List<String> {
+        if (text.isBlank()) return emptyList()
+        val result = mutableListOf<String>()
+        val current = StringBuilder()
+        for (ch in text) {
+            current.append(ch)
+            if (ch in SENTENCE_END_CHARS) {
+                val s = current.toString().trim()
+                if (s.isNotBlank()) result.add(s)
+                current.clear()
+            }
+        }
+        val tail = current.toString().trim()
+        if (tail.isNotBlank()) result.add(tail)
+        return result
     }
 
     companion object {

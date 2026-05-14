@@ -18,15 +18,12 @@ class Logger private constructor(
     }
 
     fun v(message: String, throwable: Throwable? = null, duration: Duration? = null) {
-        val messageWithDuration = messageWithDuration(message, duration)
-        Log.v(tag, messageWithDuration, throwable)
-        addHistoryItem(HistoryItem(LevelType.DEBUG, tag, messageWithDuration, throwable?.message))
+        Log.v(tag, messageWithDuration(message, duration), throwable)
+        // v/d 级别不写入 history（addHistoryItem 本就会过滤掉 DEBUG），跳过 HistoryItem 对象分配以保护热路径。
     }
 
     fun d(message: String, throwable: Throwable? = null, duration: Duration? = null) {
-        val messageWithDuration = messageWithDuration(message, duration)
-        Log.d(tag, messageWithDuration, throwable)
-        addHistoryItem(HistoryItem(LevelType.DEBUG, tag, messageWithDuration, throwable?.message))
+        Log.d(tag, messageWithDuration(message, duration), throwable)
     }
 
     fun i(message: String, throwable: Throwable? = null, duration: Duration? = null) {
@@ -56,15 +53,20 @@ class Logger private constructor(
     companion object {
         fun create(tag: String) = Logger(tag)
 
-        private var _history = mutableListOf<HistoryItem>()
+        // ArrayDeque + synchronized 替代 mutableList + takeLast：
+        // - 多协程并发写不再 ConcurrentModificationException
+        // - 容量满时 removeFirst 是 O(1)，避免 takeLast(N).toMutableList() 每次重新分配整个数组
+        private val _history = ArrayDeque<HistoryItem>()
+        private val historyLock = Any()
+
         val history: List<HistoryItem>
-            get() = _history
+            get() = synchronized(historyLock) { _history.toList() }
 
         fun addHistoryItem(item: HistoryItem) {
-            if (listOf(LevelType.INFO, LevelType.WARN, LevelType.ERROR).contains(item.level)) {
-                _history.add(item)
-                if (_history.size > Constants.LOG_HISTORY_MAX_SIZE) {
-                    _history = _history.takeLast(Constants.LOG_HISTORY_MAX_SIZE).toMutableList()
+            synchronized(historyLock) {
+                _history.addLast(item)
+                while (_history.size > Constants.LOG_HISTORY_MAX_SIZE) {
+                    _history.removeFirst()
                 }
             }
         }

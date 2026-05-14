@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -36,6 +37,7 @@ import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 import top.yogiczy.mytv.tv.ui.utils.backHandler
 import top.yogiczy.mytv.tv.ui.utils.ifElse
+import top.yogiczy.mytv.tv.ui.utils.LocalListScrolling
 import top.yogiczy.mytv.tv.ui.utils.saveFocusRestorer
 import top.yogiczy.mytv.tv.ui.utils.tryRequestFocus
 
@@ -74,7 +76,13 @@ fun ChannelsChannelGrid(
         updateTopBarVisibility(shouldShowTopBar)
     }
 
-    LazyVerticalGrid(
+    // 把"是否在滚动"以闭包形式提供给子树。AsyncImage 的 LaunchedEffect 用 snapshotFlow
+    // 观察这个闭包返回值，列表停下来再开始加载图片。lambda 通过 remember(gridState)
+    // 缓存，保持稳定引用，避免无谓的 CompositionLocal 重置。
+    val isScrollingProvider = remember(gridState) { { gridState.isScrollInProgress } }
+
+    CompositionLocalProvider(LocalListScrolling provides isScrollingProvider) {
+        LazyVerticalGrid(
         modifier = modifier
             .backHandler {
                 if (!isFirstItemFocused) {
@@ -98,7 +106,12 @@ fun ChannelsChannelGrid(
     ) {
         itemsIndexed(
             items = channelList,
-            key = { index, channel -> channel.hash * 31 + index },
+            // key 只用 channel.hash：之前 hash * 31 + index 在列表重排或筛选时会让相同 channel 的 key 变化，
+            // 导致 LazyGrid 复用错误、item 重建、焦点丢失、图片重新加载。
+            key = { _, channel -> channel.hash },
+            // 显式 contentType 让 LazyGrid 知道所有 item 同类型，可在测量缓存中复用 slot，
+            // 首次进入时一次性测量大量 item 的开销显著降低。
+            contentType = { _, _ -> "channel" },
         ) { index, channel ->
             val recentEpgProgrammeProvider by rememberUpdatedState(
                 newValue = { epgListProvider().recentProgramme(channel, epgSourceFollowIptv) }
@@ -124,6 +137,7 @@ fun ChannelsChannelGrid(
                 recentEpgProgrammeProvider = recentEpgProgrammeProvider,
             )
         }
+    }
     }
 }
 

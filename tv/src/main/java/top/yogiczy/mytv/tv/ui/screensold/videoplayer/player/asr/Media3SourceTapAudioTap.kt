@@ -22,6 +22,7 @@ import kotlin.coroutines.coroutineContext
 class Media3SourceTapAudioTap(
     private val baseFactory: DataSource.Factory,
     private val scope: CoroutineScope,
+    private val playerPositionUsProvider: () -> Long = { 0L },
 ) : DataSource.Factory, AudioTap {
 
     private val logger = Logger.create("Media3SourceTapAudioTap")
@@ -32,6 +33,20 @@ class Media3SourceTapAudioTap(
 
     private val segmentChannel = Channel<ByteArray>(Channel.UNLIMITED)
     private var decodeJob: Job? = null
+
+    // PTS rebasing: MediaExtractor returns raw PES PTS (per-segment baseline),
+    // which doesn't match the player's currentPosition timebase. Learn an offset
+    // on first frame so the rebased PTS lives in the same space as the values
+    // passed to triggerCurrentPosition (player position in microseconds).
+    @Volatile
+    private var ptsOffsetUs: Long = Long.MIN_VALUE
+
+    private fun rebasePts(rawPts: Long): Long {
+        if (ptsOffsetUs == Long.MIN_VALUE) {
+            ptsOffsetUs = rawPts - playerPositionUsProvider()
+        }
+        return rawPts - ptsOffsetUs
+    }
 
     override fun createDataSource(): DataSource =
         TeeDataSource(baseFactory.createDataSource()) { segmentBytes ->
@@ -165,7 +180,7 @@ class Media3SourceTapAudioTap(
                                 data = pcm,
                                 sampleRate = sampleRate,
                                 channelCount = channelCount,
-                                ptsUs = info.presentationTimeUs,
+                                ptsUs = rebasePts(info.presentationTimeUs),
                             ))
                         }
                         codec.releaseOutputBuffer(outIdx, false)

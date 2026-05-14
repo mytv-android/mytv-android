@@ -30,7 +30,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -59,8 +61,10 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import top.yogiczy.mytv.tv.ui.material.Surface
 import androidx.compose.material3.Text
-import coil3.compose.SubcomposeAsyncImage
+import coil3.compose.AsyncImage
+import coil3.compose.AsyncImagePainter
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -79,6 +83,7 @@ import top.yogiczy.mytv.tv.ui.material.Visibility
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.Configs
+import top.yogiczy.mytv.tv.ui.utils.LocalListScrolling
 import top.yogiczy.mytv.tv.ui.utils.gridColumns
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.ifElse
@@ -285,9 +290,13 @@ fun ChannelsChannelItemLogo(
     }
     val channel = channelProvider()
     var shouldLoadImage by remember(channel) { mutableStateOf(false) }
+    val isScrollingProvider = LocalListScrolling.current
 
     LaunchedEffect(channel) {
-        delay(100)
+        // 等到外层列表停止滚动再触发加载。snapshotFlow 读取 provider 闭包持有的滚动状态，
+        // 仅影响这里的 LaunchedEffect，不会让本 Composable 因滚动状态变化而重组。
+        // 没有 LocalListScrolling 包裹的调用方拿到默认 { false }，行为等同立即加载。
+        snapshotFlow { isScrollingProvider() }.first { !it }
         shouldLoadImage = true
     }
 
@@ -298,31 +307,48 @@ fun ChannelsChannelItemLogo(
         return
     }
 
-    val logo = if (settingsVM.iptvChannelLogoOverride || channel.logo.isNullOrBlank()) {
+    val primaryLogo = if (settingsVM.iptvChannelLogoOverride || channel.logo.isNullOrBlank()) {
         settingsVM.iptvChannelLogoProvider
             .replace("{name}", channel.standardName)
             .replace("{name|lowercase}", channel.standardName.lowercase())
             .replace("{name|uppercase}", channel.standardName.uppercase())
     } else channel.logo
 
-    SubcomposeAsyncImage(
-        modifier = modifier,
-        model = logo?.let { if (it.startsWith("file://")) Uri.parse(it) else it },
-        contentDescription = null,
-        loading = { placeholder() },
-        error = {
-            if (channel.logo != null) {
-                val fallbackLogo = channel.logo
-                val fallbackModel = fallbackLogo?.let { if (it.startsWith("file://")) Uri.parse(it) else it }
-                SubcomposeAsyncImage(
-                    model = fallbackModel,
-                    contentDescription = null,
-                    loading = { placeholder() },
-                    error = { placeholder() },
-                )
-            } else placeholder()
-        },
-    )
+    val fallbackLogo = channel.logo
+
+    // 之前嵌套 SubcomposeAsyncImage 实现 primary -> fallback 兜底，子组合会叠加。
+    // 改成同一个 AsyncImage：onState 拿到 Error 时切换到 fallback URL；
+    // 占位层放在 AsyncImage 之下，成功后被覆盖，避免再多一层子组合。
+    var useFallback by remember(primaryLogo) { mutableStateOf(false) }
+    val activeLogo = if (useFallback) fallbackLogo else primaryLogo
+    val activeModel = activeLogo?.let { if (it.startsWith("file://")) Uri.parse(it) else it }
+
+    var imageState by remember(activeLogo) {
+        mutableStateOf<AsyncImagePainter.State>(AsyncImagePainter.State.Empty)
+    }
+
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        if (imageState !is AsyncImagePainter.State.Success) {
+            placeholder()
+        }
+        if (activeModel != null) {
+            AsyncImage(
+                model = activeModel,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                onState = { state ->
+                    imageState = state
+                    if (state is AsyncImagePainter.State.Error
+                        && !useFallback
+                        && !fallbackLogo.isNullOrBlank()
+                        && fallbackLogo != primaryLogo
+                    ) {
+                        useFallback = true
+                    }
+                },
+            )
+        }
+    }
 }
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -428,9 +454,12 @@ fun BoxScope.ChannelsChannelItemProgress(
 @Composable
 fun rememberEpgProgrammeRecent(provider: () -> EpgProgrammeRecent? = { null }): EpgProgrammeRecent? {
     var recentEpgProgramme by remember { mutableStateOf<EpgProgrammeRecent?>(null) }
-    LaunchedEffect(provider) {
+    // provider 是调用方每次重组都新建的 lambda；用 rememberUpdatedState 持有最新引用，
+    // 避免把它当 LaunchedEffect 的 key 导致每次重组重启轮询协程。
+    val currentProvider by rememberUpdatedState(provider)
+    LaunchedEffect(Unit) {
         while (isActive && recentEpgProgramme == null) {
-            recentEpgProgramme = EpgList.action(provider)
+            recentEpgProgramme = EpgList.action(currentProvider)
             if (recentEpgProgramme == null) delay(300)
         }
     }

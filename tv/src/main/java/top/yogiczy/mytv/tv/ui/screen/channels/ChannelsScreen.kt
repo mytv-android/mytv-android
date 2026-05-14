@@ -25,6 +25,7 @@ import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.res.stringResource
 import top.yogiczy.mytv.tv.ui.utils.Configs
+import top.yogiczy.mytv.tv.ui.utils.TrackScreen
 import androidx.compose.runtime.mutableStateOf
 import top.yogiczy.mytv.tv.ui.screen.components.PasswordDialog
 
@@ -37,6 +38,7 @@ fun ChannelsScreen(
     epgListProvider: () -> EpgList = { EpgList() },
     onBackPressed: () -> Unit = {},
 ) {
+    TrackScreen("channels")
     var currentChannelGroupIdx by rememberSaveable { mutableIntStateOf(0) }
     val currentChannelGroup = remember(currentChannelGroupIdx) {
         channelGroupListProvider().getOrElse(currentChannelGroupIdx) { ChannelGroup() }

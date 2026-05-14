@@ -1,6 +1,7 @@
 package top.yogiczy.mytv.core.data.utils
 
 import android.util.Base64
+import com.whl.quickjs.android.QuickJSLoader
 import com.whl.quickjs.wrapper.JSArray
 import com.whl.quickjs.wrapper.JSCallFunction
 import com.whl.quickjs.wrapper.JSObject
@@ -109,6 +110,9 @@ class JSEngine(
     }
 
     private fun createContext(): QuickJSContext = try {
+        // 触发 lazy 首次访问 → 同步加载 quickjs-android .so（仅一次）。
+        // 之前在 Application.onCreate 里同步 init，会让没有 JS 解析需求的用户也付出 native 加载开销。
+        quickJSReady
         QuickJSContext.create()
     } catch (exception: Exception) {
         log.e("QuickJSContext.create() 异常: ${exception.message}", exception)
@@ -126,6 +130,9 @@ class JSEngine(
     private companion object {
         const val MYTV_BRIDGE_NAME = "mytv"
         const val KU9_BRIDGE_NAME = "ku9"
+
+        // by lazy 默认 SYNCHRONIZED；多线程并发 createContext 时只会 init 一次。
+        private val quickJSReady: Unit by lazy { QuickJSLoader.init() }
     }
 }
 

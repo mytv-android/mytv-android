@@ -24,6 +24,7 @@ import top.yogiczy.mytv.tv.ui.screen.channels.components.ChannelsChannelGroupLis
 import top.yogiczy.mytv.tv.ui.screen.components.AppScaffoldHeaderBtn
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
+import top.yogiczy.mytv.tv.ui.utils.TrackScreen
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.res.stringResource
 import top.yogiczy.mytv.core.designsystem.Icon.Outlined
@@ -37,22 +38,28 @@ fun FavoritesScreen(
     epgListProvider: () -> EpgList = { EpgList() },
     onBackPressed: () -> Unit = {},
 ) {
-    val channelFavoriteGroupList =
-        ChannelGroupList(channelFavoriteListProvider().let { channelFavoriteList ->
-            val groupAll = ChannelGroup(
-                name = stringResource(R.string.ui_channel_group_all),
-                channelList = ChannelList(channelFavoriteList.map { it.channel.copy(index = -1) })
-            )
-
+    TrackScreen("favorites")
+    val channelFavoriteList = channelFavoriteListProvider()
+    val groupAllName = stringResource(R.string.ui_channel_group_all)
+    // 用 remember 缓存分组结果：之前每次外层重组（settingsVM 字段变化、Snackbar 弹出等）都会重新执行
+    // groupBy + map + listOf 链并产生全新的 ChannelGroupList/ChannelGroup/ChannelList 实例，
+    // 下游 ChannelsChannelGroupList、ChannelsChannelGrid 因引用变化整体重组。
+    val channelFavoriteGroupList = remember(channelFavoriteList, groupAllName) {
+        val groupAll = ChannelGroup(
+            name = groupAllName,
+            channelList = ChannelList(channelFavoriteList.map { it.channel.copy(index = -1) }),
+        )
+        ChannelGroupList(
             listOf(groupAll) + channelFavoriteList
                 .groupBy { it.iptvSourceName }
-                .map { (iptvSourceName, channelFavoriteList) ->
+                .map { (iptvSourceName, list) ->
                     ChannelGroup(
                         name = iptvSourceName,
-                        channelList = ChannelList(channelFavoriteList.map { it.channel.copy(index = -1) }),
+                        channelList = ChannelList(list.map { it.channel.copy(index = -1) }),
                     )
                 }
-        })
+        )
+    }
 
     var currentChannelGroupIdx by rememberSaveable { mutableIntStateOf(0) }
     val currentChannelGroup = remember(currentChannelGroupIdx, channelFavoriteGroupList) {

@@ -16,6 +16,7 @@ import top.yogiczy.mytv.core.data.entities.channel.ChannelLine
 import top.yogiczy.mytv.core.util.utils.toHeaders
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AsrPipeline
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.IjkNativePcmTap
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.VadDetector
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import tv.danmaku.ijk.media.player.misc.IjkTrackInfo
 import tv.danmaku.ijk.media.player.IMediaPlayer
@@ -182,9 +183,21 @@ class IjkVideoPlayer(
 
         coroutineScope.launch(Dispatchers.IO) {
             if (!SherpaNativeLoader.ensureLoaded()) return@launch
-            val engine = SherpaOnnxASREngine(model)
-            if (!engine.initialize()) return@launch
-            val pipeline = AsrPipeline(engine, coroutineScope)
+            val pipeline = if (model.isStreaming) {
+                val streamEng = SherpaOnnxStreamingASREngine(model)
+                if (!streamEng.initialize()) return@launch
+                asrUseStreaming = true
+                asrUseVad = false
+                AsrPipeline(streamEng, coroutineScope)
+            } else {
+                val engine = SherpaOnnxASREngine(model)
+                if (!engine.initialize()) return@launch
+                val vad = VadDetector()
+                val vadOk = vad.initialize()
+                asrUseVad = vadOk
+                asrUseStreaming = false
+                AsrPipeline(engine, coroutineScope, if (vadOk) vad else null)
+            }
             pipeline.start()
             val tap = IjkNativePcmTap()
             tap.start()

@@ -80,6 +80,9 @@ abstract class VideoPlayer(
      * 打开后，ASR 文本不再在识别完成时立即显示，而是按播放位置查 ptsStore 显示。
      */
     protected var asrUseGatedDisplay: Boolean = false
+    protected var asrUseVad: Boolean = false
+    /** 流式 ASR：true 时一次 feed 即整句结果，SentenceBuffer 走段模式拆分 */
+    protected var asrUseStreaming: Boolean = false
 
     protected fun triggerCues(cues: ImmutableList<Cue>) {
         lastCues = cues
@@ -110,22 +113,22 @@ abstract class VideoPlayer(
     }
 
     protected fun triggerASRResult(result: AsrResult) {
-        ensureSentenceBuffer().feed(result.text, result.ptsUs)
+        ensureSentenceBuffer().feed(result.text, result.ptsUs, result.endPtsUs, result.isFinal)
     }
 
     private fun ensureSentenceBuffer(): SentenceBuffer {
         sentenceBuffer?.let { return it }
-        val buffer = SentenceBuffer(coroutineScope)
+        val buffer = SentenceBuffer(segmentMode = asrUseVad || asrUseStreaming)
         sentenceCollectJob = coroutineScope.launch {
-            buffer.sentenceFlow.collect { (sentence, ptsUs) ->
-                onSentenceComplete(sentence, ptsUs)
+            buffer.sentenceFlow.collect { (sentence, ptsUs, isFinal) ->
+                onSentenceComplete(sentence, ptsUs, isFinal)
             }
         }
         sentenceBuffer = buffer
         return buffer
     }
 
-    private fun onSentenceComplete(sentence: String, startPtsUs: Long) {
+    private fun onSentenceComplete(sentence: String, startPtsUs: Long, isFinal: Boolean) {
         if (asrUseGatedDisplay && startPtsUs >= 0) {
             ptsStore.put(startPtsUs, sentence)
         } else if (!asrUseGatedDisplay) {
@@ -135,11 +138,40 @@ abstract class VideoPlayer(
             onASRResultListeners.forEach { it(sentence) }
             if (!asrUseGatedDisplay) triggerCues(lastCues)
         }
-        translateCompleteSentence(sentence, startPtsUs)
+        // 翻译只对终态结果做：流式 partial 句子还会继续变化，没必要烧 API
+        if (isFinal) {
+            translateCompleteSentence(sentence, startPtsUs)
+        }
     }
 
     private var translationEngine: TranslationEngine? = null
-    private var translationJob: Job? = null
+
+    private data class TranslationTask(val sentence: String, val startPtsUs: Long)
+    private val translationChannel = kotlinx.coroutines.channels.Channel<TranslationTask>(
+        capacity = kotlinx.coroutines.channels.Channel.UNLIMITED,
+    )
+    private var translationWorkerJob: Job? = null
+
+    private fun ensureTranslationWorker() {
+        if (translationWorkerJob != null) return
+        translationWorkerJob = coroutineScope.launch(Dispatchers.IO) {
+            for (task in translationChannel) {
+                val engine = getTranslationEngine() ?: continue
+                val targetLang = Configs.videoPlayerASRTranslationTargetLang
+                if (targetLang.isBlank()) continue
+                val translated = engine.translate(task.sentence, "auto", targetLang) ?: continue
+                if (asrUseGatedDisplay && task.startPtsUs >= 0) {
+                    translationStore.put(task.startPtsUs, translated)
+                } else {
+                    lastASRText = "${task.sentence}\n$translated"
+                    withContext(Dispatchers.Main) {
+                        onASRResultListeners.forEach { it(lastASRText!!) }
+                        triggerCues(lastCues)
+                    }
+                }
+            }
+        }
+    }
 
     private fun getTranslationEngine(): TranslationEngine? {
         translationEngine?.let { return it }
@@ -165,21 +197,10 @@ abstract class VideoPlayer(
     }
 
     private fun translateCompleteSentence(sentence: String, startPtsUs: Long) {
-        val engine = getTranslationEngine() ?: return
-        val targetLang = Configs.videoPlayerASRTranslationTargetLang.ifBlank { return }
-        translationJob?.cancel()
-        translationJob = coroutineScope.launch(Dispatchers.IO) {
-            val translated = engine.translate(sentence, "auto", targetLang) ?: return@launch
-            if (asrUseGatedDisplay && startPtsUs >= 0) {
-                translationStore.put(startPtsUs, translated)
-            } else {
-                lastASRText = "$sentence\n$translated"
-                withContext(Dispatchers.Main) {
-                    onASRResultListeners.forEach { it(lastASRText!!) }
-                    triggerCues(lastCues)
-                }
-            }
-        }
+        if (Configs.videoPlayerASRTranslationEngine.isBlank()) return
+        if (Configs.videoPlayerASRTranslationTargetLang.isBlank()) return
+        ensureTranslationWorker()
+        translationChannel.trySend(TranslationTask(sentence, startPtsUs))
     }
 
     fun onASRResult(listener: (String) -> Unit) {
@@ -197,6 +218,9 @@ abstract class VideoPlayer(
         sentenceBuffer?.clear()
         sentenceBuffer = null
         translationStore.clear()
+        translationChannel.close()
+        translationWorkerJob?.cancel()
+        translationWorkerJob = null
     }
     
     suspend fun getPlayableData(): ExtractedPlayData? {
@@ -518,8 +542,11 @@ abstract class VideoPlayer(
         currentPosition = 0L
         // 停止动态m3u8刷新任务
         stopDynamicM3u8Refresh()
-        // 清理句子缓冲
+        // 清理句子缓冲，下一路（可能切换 segmentMode 的模型）重新创建
+        sentenceCollectJob?.cancel()
+        sentenceCollectJob = null
         sentenceBuffer?.clear()
+        sentenceBuffer = null
     }
 
     abstract fun selectVideoTrack(track: Metadata.Video?)

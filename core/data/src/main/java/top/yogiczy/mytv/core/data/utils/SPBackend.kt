@@ -1,0 +1,218 @@
+package top.yogiczy.mytv.core.data.utils
+
+import android.content.Context
+import android.content.SharedPreferences
+import android.database.ContentObserver
+import android.net.Uri
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+
+/**
+ * SP 后端抽象：主进程走 [DirectSPBackend]，其他进程走 [RemoteSPBackend]。
+ *
+ * [SP] 对外的 API 通过 backend 分发，调用方无感知。
+ */
+internal interface SPBackend {
+    fun preload() {}
+    fun getString(key: String, def: String?): String?
+    fun putString(key: String, value: String?)
+    fun getStringSet(key: String, def: Set<String>?): Set<String>?
+    fun putStringSet(key: String, value: Set<String>?)
+    fun getInt(key: String, def: Int): Int
+    fun putInt(key: String, value: Int)
+    fun getLong(key: String, def: Long): Long
+    fun putLong(key: String, value: Long)
+    fun getFloat(key: String, def: Float): Float
+    fun putFloat(key: String, value: Float)
+    fun getBoolean(key: String, def: Boolean): Boolean
+    fun putBoolean(key: String, value: Boolean)
+    fun contains(key: String): Boolean
+    fun remove(key: String)
+    fun clear()
+}
+
+internal class DirectSPBackend(private val sp: SharedPreferences) : SPBackend {
+    override fun getString(key: String, def: String?): String? = sp.getString(key, def)
+    override fun putString(key: String, value: String?) {
+        sp.edit().putString(key, value).apply()
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    override fun getStringSet(key: String, def: Set<String>?): Set<String>? =
+        sp.getStringSet(key, def)
+
+    override fun putStringSet(key: String, value: Set<String>?) {
+        sp.edit().putStringSet(key, value).apply()
+    }
+
+    override fun getInt(key: String, def: Int): Int = sp.getInt(key, def)
+    override fun putInt(key: String, value: Int) {
+        sp.edit().putInt(key, value).apply()
+    }
+
+    override fun getLong(key: String, def: Long): Long = sp.getLong(key, def)
+    override fun putLong(key: String, value: Long) {
+        sp.edit().putLong(key, value).apply()
+    }
+
+    override fun getFloat(key: String, def: Float): Float = sp.getFloat(key, def)
+    override fun putFloat(key: String, value: Float) {
+        sp.edit().putFloat(key, value).apply()
+    }
+
+    override fun getBoolean(key: String, def: Boolean): Boolean = sp.getBoolean(key, def)
+    override fun putBoolean(key: String, value: Boolean) {
+        sp.edit().putBoolean(key, value).apply()
+    }
+
+    override fun contains(key: String): Boolean = sp.contains(key)
+    override fun remove(key: String) {
+        sp.edit().remove(key).apply()
+    }
+
+    override fun clear() {
+        sp.edit().clear().apply()
+    }
+}
+
+/**
+ * 非主进程通过 ContentResolver.call() 走 [SPContentProvider] 读写 SP。
+ *
+ * 读路径：首次访问拉一次全量快照进本地 HashMap；后续命中本地。
+ * 写路径：透传给 provider；同时乐观更新本地缓存以避免短时不一致。
+ * 失效：ContentObserver 监听其它进程的 notifyChange，按 key（或全量）失效缓存。
+ */
+internal class RemoteSPBackend(context: Context) : SPBackend {
+    private val resolver = context.applicationContext.contentResolver
+    private val authority =
+        "${context.applicationContext.packageName}${SPContentProvider.AUTHORITY_SUFFIX}"
+    private val baseUri: Uri = Uri.parse("content://$authority")
+
+    @Volatile
+    private var cache: HashMap<String, Any?>? = null
+    private val cacheLock = Any()
+
+    init {
+        resolver.registerContentObserver(
+            baseUri,
+            true,
+            object : ContentObserver(Handler(Looper.getMainLooper())) {
+                override fun onChange(selfChange: Boolean, uri: Uri?) {
+                    synchronized(cacheLock) {
+                        val key = uri?.lastPathSegment
+                        if (key.isNullOrEmpty() || key == authority) {
+                            cache = null
+                        } else {
+                            cache?.remove(key)
+                        }
+                    }
+                }
+            },
+        )
+    }
+
+    override fun preload() {
+        ensureCache()
+    }
+
+    private fun ensureCache(): HashMap<String, Any?> {
+        synchronized(cacheLock) {
+            cache?.let { return it }
+            val snapshot = runCatching {
+                resolver.call(baseUri, SPContentProvider.METHOD_GET_ALL, null, null)
+            }.getOrNull() ?: Bundle()
+            val map = HashMap<String, Any?>()
+            for (k in snapshot.keySet()) {
+                @Suppress("DEPRECATION")
+                map[k] = snapshot.get(k)
+            }
+            cache = map
+            return map
+        }
+    }
+
+    private fun callPut(key: String, extras: Bundle, optimistic: Any?) {
+        runCatching { resolver.call(baseUri, SPContentProvider.METHOD_PUT, key, extras) }
+        synchronized(cacheLock) { cache?.set(key, optimistic) }
+    }
+
+    override fun getString(key: String, def: String?): String? =
+        ensureCache()[key] as? String ?: def
+
+    override fun putString(key: String, value: String?) {
+        val extras = Bundle().apply {
+            putString(SPContentProvider.KEY_TYPE, SPContentProvider.TYPE_STRING)
+            putString(SPContentProvider.KEY_VALUE, value)
+        }
+        callPut(key, extras, value)
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    override fun getStringSet(key: String, def: Set<String>?): Set<String>? {
+        val v = ensureCache()[key] ?: return def
+        return when (v) {
+            is Set<*> -> v.filterIsInstance<String>().toSet()
+            is ArrayList<*> -> v.filterIsInstance<String>().toSet()
+            else -> def
+        }
+    }
+
+    override fun putStringSet(key: String, value: Set<String>?) {
+        val extras = Bundle().apply {
+            putString(SPContentProvider.KEY_TYPE, SPContentProvider.TYPE_STRING_SET)
+            putStringArrayList(SPContentProvider.KEY_VALUE, value?.let { ArrayList(it) })
+        }
+        callPut(key, extras, value)
+    }
+
+    override fun getInt(key: String, def: Int): Int = (ensureCache()[key] as? Int) ?: def
+    override fun putInt(key: String, value: Int) {
+        val extras = Bundle().apply {
+            putString(SPContentProvider.KEY_TYPE, SPContentProvider.TYPE_INT)
+            putInt(SPContentProvider.KEY_VALUE, value)
+        }
+        callPut(key, extras, value)
+    }
+
+    override fun getLong(key: String, def: Long): Long = (ensureCache()[key] as? Long) ?: def
+    override fun putLong(key: String, value: Long) {
+        val extras = Bundle().apply {
+            putString(SPContentProvider.KEY_TYPE, SPContentProvider.TYPE_LONG)
+            putLong(SPContentProvider.KEY_VALUE, value)
+        }
+        callPut(key, extras, value)
+    }
+
+    override fun getFloat(key: String, def: Float): Float = (ensureCache()[key] as? Float) ?: def
+    override fun putFloat(key: String, value: Float) {
+        val extras = Bundle().apply {
+            putString(SPContentProvider.KEY_TYPE, SPContentProvider.TYPE_FLOAT)
+            putFloat(SPContentProvider.KEY_VALUE, value)
+        }
+        callPut(key, extras, value)
+    }
+
+    override fun getBoolean(key: String, def: Boolean): Boolean =
+        (ensureCache()[key] as? Boolean) ?: def
+
+    override fun putBoolean(key: String, value: Boolean) {
+        val extras = Bundle().apply {
+            putString(SPContentProvider.KEY_TYPE, SPContentProvider.TYPE_BOOLEAN)
+            putBoolean(SPContentProvider.KEY_VALUE, value)
+        }
+        callPut(key, extras, value)
+    }
+
+    override fun contains(key: String): Boolean = ensureCache().containsKey(key)
+
+    override fun remove(key: String) {
+        runCatching { resolver.call(baseUri, SPContentProvider.METHOD_REMOVE, key, null) }
+        synchronized(cacheLock) { cache?.remove(key) }
+    }
+
+    override fun clear() {
+        runCatching { resolver.call(baseUri, SPContentProvider.METHOD_CLEAR, null, null) }
+        synchronized(cacheLock) { cache?.clear() }
+    }
+}

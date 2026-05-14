@@ -22,6 +22,9 @@ data class ASRModel(
     val modelDir: String,
     /** 描述 */
     val description: String = "",
+    /** true 表示走 OnlineRecognizer 流式管线（实时增量识别，可作为真正的领先字幕）；
+     *  false 走 OfflineRecognizer 段尾识别 */
+    val isStreaming: Boolean = false,
 )
 
 /**
@@ -94,13 +97,47 @@ object ASRModels {
         ),
         ASRModel(
             id = "streaming-zipformer-en",
-            name = "Streaming Zipformer 英文",
+            name = "Streaming Zipformer 英文 (流式)",
             language = "英文",
             size = "~70 MB",
             downloadUrl = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-en-2023-06-26.tar.bz2",
             modelType = "zipformer2",
             modelDir = "sherpa-onnx-streaming-zipformer-en-2023-06-26",
-            description = "流式英文识别，延迟低，适合实时字幕",
+            description = "流式英文识别，延迟低，可作为真正的领先字幕",
+            isStreaming = true,
+        ),
+        ASRModel(
+            id = "streaming-zipformer-bilingual-zh-en",
+            name = "Streaming Zipformer 中英双语 (流式)",
+            language = "中文/英文",
+            size = "~339 MB",
+            downloadUrl = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-bilingual-zh-en-2023-02-20.tar.bz2",
+            modelType = "zipformer2",
+            modelDir = "sherpa-onnx-streaming-zipformer-bilingual-zh-en-2023-02-20",
+            description = "中英双语流式 transducer，边说边出字幕",
+            isStreaming = true,
+        ),
+        ASRModel(
+            id = "streaming-zipformer-small-ctc-zh-int8",
+            name = "Streaming Zipformer 小型中文 CTC (流式, int8)",
+            language = "中文",
+            size = "~40 MB",
+            downloadUrl = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-small-ctc-zh-int8-2025-04-01.tar.bz2",
+            modelType = "zipformer2-ctc",
+            modelDir = "sherpa-onnx-streaming-zipformer-small-ctc-zh-int8-2025-04-01",
+            description = "极小流式中文 CTC，int8 量化，适合低内存设备做实时字幕",
+            isStreaming = true,
+        ),
+        ASRModel(
+            id = "streaming-paraformer-bilingual-zh-en",
+            name = "Streaming Paraformer 中英双语 (流式)",
+            language = "中文/英文",
+            size = "~252 MB",
+            downloadUrl = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-paraformer-bilingual-zh-en.tar.bz2",
+            modelType = "paraformer",
+            modelDir = "sherpa-onnx-streaming-paraformer-bilingual-zh-en",
+            description = "中英双语流式 Paraformer，识别精度较高",
+            isStreaming = true,
         ),
         ASRModel(
             id = "paraformer-zh",

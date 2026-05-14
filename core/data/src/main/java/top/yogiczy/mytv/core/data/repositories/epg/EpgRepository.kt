@@ -2,7 +2,9 @@ package top.yogiczy.mytv.core.data.repositories.epg
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.encodeToString
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.json.decodeFromStream
+import kotlinx.serialization.json.encodeToStream
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
 import top.yogiczy.mytv.core.data.entities.epgsource.EpgSource
 import top.yogiczy.mytv.core.data.network.HttpException
@@ -11,6 +13,8 @@ import top.yogiczy.mytv.core.data.repositories.FileCacheRepository
 import top.yogiczy.mytv.core.data.repositories.epg.fetcher.EpgFetcher
 import top.yogiczy.mytv.core.data.utils.Globals
 import top.yogiczy.mytv.core.data.utils.Logger
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -31,24 +35,33 @@ class EpgRepository(private val source: EpgSource) :
         return dateFormat.format(System.currentTimeMillis()) != dateFormat.format(lastModified)
     }
 
-    private suspend fun refresh(): String {
+    @OptIn(ExperimentalSerializationApi::class)
+    private suspend fun refreshAsStream(): InputStream {
         val xml = epgXmlRepository.getXml()
         val epgList = EpgParser.fromXml(xml)
         if (epgList.isEmpty()) throw Exception("获取节目单为空")
-
-        return Globals.json.encodeToString(epgList)
+        // 直接通过流编码到 byte[]，避免中间 String 分配（大 EPG 可达几十 MB）。
+        val baos = ByteArrayOutputStream()
+        Globals.json.encodeToStream(epgList, baos)
+        return ByteArrayInputStream(baos.toByteArray())
     }
 
     /**
      * 获取节目单列表
      */
+    @OptIn(ExperimentalSerializationApi::class)
     suspend fun getEpgList(noCache: Boolean): EpgList = withContext(Dispatchers.Default) {
         try {
-            val xmlJson = getOrRefresh({ lastModified, _ -> isExpired(lastModified, noCache) }) { refresh() }
-
-            return@withContext Globals.json.decodeFromString<EpgList>(xmlJson).also { epgList ->
-                log.i("加载节目单（${source.name}）：${epgList.size}个频道，${epgList.sumOf { it.programmeList.size }}个节目")
-            }
+            // 走 InputStream 路径：FileCacheRepository.getOrRefreshInputStream 内部用流读写文件，
+            // decodeFromStream 直接对接缓存文件流，省掉一次完整 JSON 字符串的内存分配与 GC。
+            val stream = getOrRefreshInputStream(
+                { lastModified, _ -> isExpired(lastModified, noCache) },
+                { refreshAsStream() }
+            )
+            return@withContext stream.use { Globals.json.decodeFromStream<EpgList>(it) }
+                .also { epgList ->
+                    log.i("加载节目单（${source.name}）：${epgList.size}个频道，${epgList.sumOf { it.programmeList.size }}个节目")
+                }
         } catch (ex: Exception) {
             log.e("加载节目单（${source.name}）失败", ex)
             throw ex

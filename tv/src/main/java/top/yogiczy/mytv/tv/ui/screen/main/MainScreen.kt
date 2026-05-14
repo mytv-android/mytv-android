@@ -13,9 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -40,7 +39,6 @@ import top.yogiczy.mytv.core.data.entities.epg.EpgList
 import top.yogiczy.mytv.tv.BuildConfig
 import top.yogiczy.mytv.tv.ui.material.Snackbar
 import top.yogiczy.mytv.tv.ui.material.PopupContent
-import top.yogiczy.mytv.tv.ui.rememberDoubleBackPressedExitState
 import top.yogiczy.mytv.tv.ui.material.Visibility
 import top.yogiczy.mytv.tv.ui.screen.Screens
 import top.yogiczy.mytv.tv.ui.screen.about.AboutScreen
@@ -63,34 +61,42 @@ import top.yogiczy.mytv.tv.ui.screen.update.UpdateViewModel
 import top.yogiczy.mytv.tv.ui.screen.update.updateVM
 import top.yogiczy.mytv.tv.ui.utils.navigateSingleTop
 import top.yogiczy.mytv.tv.R
+import top.yogiczy.mytv.tv.PlayerActivity
 import androidx.compose.ui.platform.LocalContext
 
 @Composable
 fun MainScreen(
     modifier: Modifier = Modifier,
-    forceToVideoPlay: Boolean = false,
     toSettings: Boolean = false,
+    toSettingsSub: String? = null,
+    toDashboard: Boolean = false,
     settingsViewModel: SettingsViewModel = settingsVM,
     updateViewModel: UpdateViewModel = updateVM,
     mainViewModel: MainViewModel = mainVM,
     voiceKeyword: String? = null,
     onVoiceKeywordConsumed: () -> Unit = {},
+    onNavRequestConsumed: () -> Unit = {},
     onBackPressed: () -> Unit = {},
 ) {
     val coroutineScope = rememberCoroutineScope()
     val uiState by mainViewModel.uiState.collectAsState()
-    
+
     mainViewModel.needRefresh = { settingsViewModel.refresh() }
 
-    val channelGroupListProvider = {
-        (uiState as? MainUiState.Ready)?.channelGroupList ?: ChannelGroupList()
+    // provider lambdas 用 remember 稳定下来：之前每次 MainScreen 重组都生成新 lambda 实例，
+    // 通过 NavHost 传递给所有 Screen 时让 Compose 把它们视为不稳定参数，外层 uiState 一变所有 Screen 都跟着重组。
+    // Remember 后引用稳定，下游只有在真正读 provider() 时才订阅 uiState 变化。
+    val channelGroupListProvider = remember<() -> ChannelGroupList> {
+        { (uiState as? MainUiState.Ready)?.channelGroupList ?: ChannelGroupList() }
     }
-    val filteredChannelGroupListProvider = {
-        (uiState as? MainUiState.Ready)?.filteredChannelGroupList ?: ChannelGroupList()
+    val filteredChannelGroupListProvider = remember<() -> ChannelGroupList> {
+        { (uiState as? MainUiState.Ready)?.filteredChannelGroupList ?: ChannelGroupList() }
     }
-    val epgListProvider = { (uiState as? MainUiState.Ready)?.epgList ?: EpgList() }
-    val favoriteChannelListProvider = {
-        ChannelList(settingsViewModel.iptvChannelFavoriteList.map { it.channel.copy(index = -1) })
+    val epgListProvider = remember<() -> EpgList> {
+        { (uiState as? MainUiState.Ready)?.epgList ?: EpgList() }
+    }
+    val favoriteChannelListProvider = remember<() -> ChannelList> {
+        { ChannelList(settingsViewModel.iptvChannelFavoriteList.map { it.channel.copy(index = -1) }) }
     }
     val context = LocalContext.current
     val navController = rememberNavController()
@@ -98,14 +104,9 @@ fun MainScreen(
     var isLoading by remember { mutableStateOf(false) }
 
     LaunchedEffect(uiState) {
-        if(!isLoading)
-            return@LaunchedEffect
-        if (uiState is MainUiState.Loading)
-            return@LaunchedEffect
-        if (uiState is MainUiState.Ready)
-            isLoading = false
-        if (uiState is MainUiState.Error) {
-            kotlinx.coroutines.delay(2000) // 延迟2秒
+        if (!isLoading) return@LaunchedEffect
+        // Error 状态下立即解除 isLoading：之前的 delay(2000) 会让 LoadingBar 多停 2 秒，错误提示走 Snackbar 即可。
+        if (uiState is MainUiState.Ready || uiState is MainUiState.Error) {
             isLoading = false
         }
     }
@@ -113,11 +114,11 @@ fun MainScreen(
     fun onChannelSelected(channel: Channel) {
         settingsViewModel.iptvChannelLastPlay = channel
         settingsViewModel.iptvChannelLastPlayLineIdx = 0
-        navController.navigateSingleTop(Screens.Live())
+        context.startActivity(PlayerActivity.intent(context))
     }
 
     fun onChannelFavoriteToggle(channel: Channel) {
-        
+
         if (!settingsViewModel.iptvChannelFavoriteEnable) return
         if (settingsViewModel.iptvChannelFavoriteList.any { it.channel == channel }) {
             settingsViewModel.iptvChannelFavoriteList =
@@ -150,6 +151,12 @@ fun MainScreen(
         settingsViewModel.iptvChannelFavoriteList = ChannelFavoriteList()
         Snackbar.show("${context.getString(R.string.ui_channel_info_favorite_clear)}")
     }
+
+    // 把 3 个高频回调包装成 stable lambda 引用：之前调用站点的 `{ onChannelSelected(it) }` 等 wrapper lambda
+    // 每次重组都是新实例，导致下游 Screen 把 onChannelSelected 视为不稳定参数而无谓重组。
+    val onChannelSelectedCb: (Channel) -> Unit = remember { { onChannelSelected(it) } }
+    val onChannelFavoriteToggleCb: (Channel) -> Unit = remember { { onChannelFavoriteToggle(it) } }
+    val onChannelFavoriteClearCb: () -> Unit = remember { { onChannelFavoriteClear() } }
 
     fun checkUpdate(quiet: Boolean = true) {
         coroutineScope.launch {
@@ -192,14 +199,14 @@ fun MainScreen(
         if (voiceKeyword != null && uiState is MainUiState.Ready) {
             val channelList = filteredChannelGroupListProvider().channelList
             if (channelList.isNotEmpty()) {
-                val matchChannel = channelList.firstOrNull { 
-                    it.name.equals(voiceKeyword, ignoreCase = true) || 
-                    it.standardName.equals(voiceKeyword, ignoreCase = true) 
-                } ?: channelList.firstOrNull { 
-                    it.name.contains(voiceKeyword, ignoreCase = true) || 
-                    it.standardName.contains(voiceKeyword, ignoreCase = true) 
+                val matchChannel = channelList.firstOrNull {
+                    it.name.equals(voiceKeyword, ignoreCase = true) ||
+                    it.standardName.equals(voiceKeyword, ignoreCase = true)
+                } ?: channelList.firstOrNull {
+                    it.name.contains(voiceKeyword, ignoreCase = true) ||
+                    it.standardName.contains(voiceKeyword, ignoreCase = true)
                 }
-                
+
                 if (matchChannel != null) {
                     onChannelSelected(matchChannel)
                     Snackbar.show("已为您切换至：${matchChannel.name}")
@@ -210,14 +217,42 @@ fun MainScreen(
             }
         }
     }
-    
+
+    // 处理 MainActivity onNewIntent 带来的导航请求（PlayerActivity 退出回 Settings/Dashboard）。
+    // 初始加载时由 Loading.toDashboardScreen 处理；这里只负责"已经过了 Loading 之后"再收到的 intent。
+    LaunchedEffect(toSettings, toSettingsSub, toDashboard, uiState) {
+        if (!toSettings && !toDashboard) return@LaunchedEffect
+        if (uiState !is MainUiState.Ready) return@LaunchedEffect
+        val route = navController.currentDestination?.route
+        if (route == null || route.startsWith(Screens.Loading.name) || route.startsWith(Screens.Agreement.name)) {
+            return@LaunchedEffect
+        }
+        when {
+            toSettings -> {
+                if (toSettingsSub != null) {
+                    navController.navigateSingleTop(Screens.Settings.withArgs(toSettingsSub))
+                } else {
+                    navController.navigateSingleTop(Screens.Settings())
+                }
+            }
+            toDashboard -> {
+                if (!navController.popBackStack(Screens.Dashboard.name, false)) {
+                    navController.navigateSingleTop(Screens.Dashboard.name)
+                }
+            }
+        }
+        onNavRequestConsumed()
+    }
+
     NavHost(
         modifier = Modifier.fillMaxSize(),
         navController = navController,
-        enterTransition = { fadeIn(animationSpec = tween(150)) },
-        exitTransition = { fadeOut(animationSpec = tween(150)) },
-        popEnterTransition = { fadeIn(animationSpec = tween(150)) },
-        popExitTransition = { fadeOut(animationSpec = tween(150)) },
+        // 移除 fadeIn/fadeOut(150ms)：渐变期间新旧 Screen 同时存在，GPU 双倍合成、焦点系统竞争，
+        // 在 TV 设备上是切屏掉帧的主因。改为瞬时切换，体感更顺。
+        enterTransition = { EnterTransition.None },
+        exitTransition = { ExitTransition.None },
+        popEnterTransition = { EnterTransition.None },
+        popExitTransition = { ExitTransition.None },
         startDestination = if (settingsViewModel.appAgreementAgreed) Screens.Loading() else Screens.Agreement(),
         builder = {
             composable(Screens.Agreement()) {
@@ -239,17 +274,22 @@ fun MainScreen(
                     },
                     toDashboardScreen = {
                         navController.navigateUp()
+                        // 启动起点：appStartupScreen=Live 已由 MainActivity 直接 startActivity(PlayerActivity)，
+                        // MainScreen 这里只负责非播放器的着陆页。
+                        val startup = settingsViewModel.appStartupScreen
                         if (toSettings) {
                             navController.navigateSingleTop(Screens.Dashboard.name)
-                            navController.navigateSingleTop(Screens.Settings())
-                        } else {
-                            if (!forceToVideoPlay &&
-                                settingsViewModel.appStartupScreen != Screens.Live.name &&
-                                settingsViewModel.appStartupScreen != Screens.Dashboard.name
-                            ) {
-                                navController.navigateSingleTop(Screens.Dashboard.name)
+                            if (toSettingsSub != null) {
+                                navController.navigateSingleTop(Screens.Settings.withArgs(toSettingsSub))
+                            } else {
+                                navController.navigateSingleTop(Screens.Settings())
                             }
-                            navController.navigateSingleTop(if (forceToVideoPlay) Screens.Live.name else settingsViewModel.appStartupScreen)
+                            onNavRequestConsumed()
+                        } else if (startup != Screens.Dashboard.name && startup != Screens.Live.name) {
+                            navController.navigateSingleTop(Screens.Dashboard.name)
+                            navController.navigateSingleTop(startup)
+                        } else {
+                            navController.navigateSingleTop(Screens.Dashboard.name)
                         }
                         checkUpdate()
                     },
@@ -261,9 +301,9 @@ fun MainScreen(
                     currentIptvSourceProvider = { settingsViewModel.iptvSourceCurrent },
                     channelFavoriteListProvider = { settingsViewModel.iptvChannelFavoriteList },
                     channelHistoryListProvider = { settingsViewModel.iptvChannelHistoryList },
-                    onChannelSelected = { onChannelSelected(it) },
+                    onChannelSelected = onChannelSelectedCb,
                     epgListProvider = epgListProvider,
-                    toLiveScreen = { navController.navigateSingleTop(Screens.Live()) },
+                    toLiveScreen = { context.startActivity(PlayerActivity.intent(context)) },
                     toChannelsScreen = { navController.navigateSingleTop(Screens.Channels()) },
                     toEPGScreen = { navController.navigateSingleTop(Screens.EpgGuide()) },
                     toFavoritesScreen = { navController.navigateSingleTop(Screens.Favorites()) },
@@ -282,49 +322,11 @@ fun MainScreen(
                 )
             }
 
-            composable(Screens.Live()) {
-                val doubleBackPressedExitState = rememberDoubleBackPressedExitState()
-
-                // key() {
-                    top.yogiczy.mytv.tv.ui.screensold.main.components.MainContent(
-                        uiState = uiState,
-                        isLoadingProvider = { isLoading },
-                        filteredChannelGroupListProvider = filteredChannelGroupListProvider,
-                        favoriteChannelListProvider = favoriteChannelListProvider,
-                        epgListProvider = epgListProvider,
-                        onChannelFavoriteToggle = { onChannelFavoriteToggle(it) },
-                        toSettingsScreen = {
-                            if (it != null) {
-                                navController.navigateSingleTop(Screens.Settings.withArgs(it))
-                            } else {
-                                navController.navigateSingleTop(Screens.Settings())
-                            }
-                        },
-                        toDashboardScreen = {
-                            navController.navigateSingleTop(Screens.Dashboard())
-                        },
-                        onReload = { reloadMainViewModelOnly() },
-                        onBackPressed = {
-                            if (settingsViewModel.appStartupScreen == Screens.Live.name) {
-                                onBackPressed()
-                            } else {
-                                if (doubleBackPressedExitState.allowExit) {
-                                    navController.navigateUp()
-                                } else {
-                                    doubleBackPressedExitState.backPress()
-                                    Snackbar.show("${context.getString(R.string.ui_channel_info_exit_live)}")
-                                }
-                            }
-                        },
-                    )
-                // }
-            }
-
             composable(Screens.Channels()) {
                 ChannelsScreen(
                     channelGroupListProvider = filteredChannelGroupListProvider,
-                    onChannelSelected = { onChannelSelected(it) },
-                    onChannelFavoriteToggle = { onChannelFavoriteToggle(it) },
+                    onChannelSelected = onChannelSelectedCb,
+                    onChannelFavoriteToggle = onChannelFavoriteToggleCb,
                     epgListProvider = epgListProvider,
                     onBackPressed = { navController.navigateUp() },
                 )
@@ -333,9 +335,9 @@ fun MainScreen(
             composable(Screens.Favorites()) {
                 FavoritesScreen(
                     channelFavoriteListProvider = { settingsViewModel.iptvChannelFavoriteList },
-                    onChannelSelected = { onChannelSelected(it) },
-                    onChannelFavoriteToggle = { onChannelFavoriteToggle(it) },
-                    onChannelFavoriteClear = { onChannelFavoriteClear() },
+                    onChannelSelected = onChannelSelectedCb,
+                    onChannelFavoriteToggle = onChannelFavoriteToggleCb,
+                    onChannelFavoriteClear = onChannelFavoriteClearCb,
                     epgListProvider = epgListProvider,
                     onBackPressed = { navController.navigateUp() },
                 )
@@ -344,8 +346,8 @@ fun MainScreen(
             composable(Screens.Search()) {
                 SearchScreen(
                     channelGroupListProvider = filteredChannelGroupListProvider,
-                    onChannelSelected = { onChannelSelected(it) },
-                    onChannelFavoriteToggle = { onChannelFavoriteToggle(it) },
+                    onChannelSelected = onChannelSelectedCb,
+                    onChannelFavoriteToggle = onChannelFavoriteToggleCb,
                     epgListProvider = epgListProvider,
                     onBackPressed = { navController.navigateUp() },
                 )
@@ -361,7 +363,7 @@ fun MainScreen(
                 EpgGuideScreen(
                     channelGroupListProvider = filteredChannelGroupListProvider,
                     epgListProvider = epgListProvider,
-                    onChannelSelected = { onChannelSelected(it) },
+                    onChannelSelected = onChannelSelectedCb,
                     onBackPressed = { navController.navigateUp() },
                 )
             }

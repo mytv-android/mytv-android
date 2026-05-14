@@ -3,7 +3,6 @@ package top.yogiczy.mytv.tv
 import android.app.Application
 import android.content.Intent
 import android.content.Context
-import android.os.Looper
 import android.util.Log
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
@@ -18,17 +17,15 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import okio.Path.Companion.toOkioPath
 import okhttp3.OkHttpClient
 import io.sentry.Hint
-import io.sentry.ProfileLifecycle
 import io.sentry.Sentry
 import io.sentry.SentryEvent
 import io.sentry.SentryLevel
 import io.sentry.SentryOptions
 import io.sentry.android.core.SentryAndroid
-import io.sentry.SentryOptions.TracesSamplerCallback
 import top.yogiczy.mytv.core.data.AppData
 import top.yogiczy.mytv.core.data.utils.Globals
+import top.yogiczy.mytv.core.data.utils.ProcessUtil
 import kotlin.system.exitProcess
-import com.whl.quickjs.android.QuickJSLoader
 import java.lang.reflect.InvocationHandler
 import java.lang.reflect.Method
 import java.lang.reflect.Proxy
@@ -39,15 +36,26 @@ class MyTVApplication : Application(), SingletonImageLoader.Factory, InvocationH
     private lateinit var realPackageName: String
     private var targetPackageName: String = ""
 
+    // Coil 网络层共用一个 OkHttpClient。之前每次请求 new 一个 client，连接池/线程池都各自独立，
+    // 列表滚动时 keep-alive 失效，TLS 反复握手，磁盘 miss 的延迟会被放大。
+    private val sharedOkHttp: OkHttpClient by lazy { OkHttpClient() }
+
     override fun onCreate() {
         super.onCreate()
 
         targetPackageName = generatePackageName()
-        initSentry()
-        crashHandle()
-        QuickJSLoader.init()
+
+        // 进程隔离后，:player 进程不需要 Sentry session/crash handler（避免与主进程二次崩溃 race）；
+        // 也不重启 BootReceiver 之类的主进程注册。AppData/UnsafeTrustManager/Coil 仍要跑（播放器自己读 SP、HTTPS）。
+        val isMain = ProcessUtil.isMainProcess(applicationContext)
+        if (isMain) {
+            initSentry()
+            crashHandle()
+        }
+        // QuickJSLoader.init() 已下沉到 JSEngine.createContext() 的 by lazy，
+        // 没有 JS 解析需求的频道源不再付出 native .so 加载开销。
         AppData.init(applicationContext)
-        
+
         UnsafeTrustManager.enableUnsafeTrustManager()
     }
 
@@ -63,19 +71,19 @@ class MyTVApplication : Application(), SingletonImageLoader.Factory, InvocationH
     }
 
     override fun getPackageName(): String {
-        // 检查主线程调用栈是否包含 Chromium 的 BuildInfo 相关方法
-        val stack = Looper.getMainLooper().thread.stackTrace
-        for (trace in stack) {
+        // 用当前线程的 Throwable 取栈比 Looper.getMainLooper().thread.stackTrace 快很多（后者会跨线程 dump 整个主线程），
+        // 且只需检查最近若干帧即可判定是否来自 Chromium 内部调用。
+        val stack = Throwable().stackTrace
+        val limit = minOf(stack.size, 15)
+        for (i in 0 until limit) {
+            val trace = stack[i]
             if (trace.className.equals("org.chromium.base.BuildInfo", ignoreCase = true)) {
                 val m = trace.methodName
-                // 判断当前调用是否来自 Chromium（BuildInfo 类的方法）
-                // 在部分旧版是 getAll 或 getPackageName 在较新版本是 <init>
                 if (m.equals("getAll", true) || m.equals("getPackageName", true) || m.equals("<init>", true)) {
                     return targetPackageName
                 }
             }
         }
-        // 默认返回默认包名
         return super.getPackageName()
     }
 
@@ -140,22 +148,26 @@ class MyTVApplication : Application(), SingletonImageLoader.Factory, InvocationH
 
     override fun newImageLoader(context: PlatformContext): ImageLoader {
         return ImageLoader(this).newBuilder()
-            .logger(DebugLogger())
+            .apply {
+                // DebugLogger 在 release 走也会对每次加载做格式化和 Log.d，对 TV 滚动有明显累积开销。
+                if (BuildConfig.DEBUG) logger(DebugLogger())
+            }
             .components {
                 add(SvgDecoder.Factory())
                 add(
                     OkHttpNetworkFetcherFactory(
-                        callFactory = {
-                            OkHttpClient()
-                        }
+                        callFactory = { sharedOkHttp }
                     )
                 )
             }
-            .crossfade(true)
+            // crossfade 在列表里会让每张图额外多一帧动画驱动，TV 列表关闭收益明显。
+            .crossfade(false)
             .memoryCachePolicy(CachePolicy.ENABLED)
             .memoryCache {
+                // TV 场景以频道台标为主，单张 30-80KB；64MB 可装 ~1000+ 张，足够覆盖任何频道列表。
+                // 之前 maxSizePercent 0.25 在 1GB TV 上限到 256MB，会随浏览不断增长占满 PSS。
                 MemoryCache.Builder()
-                    .maxSizePercent(this, 0.25)
+                    .maxSizeBytes(1024L * 1024L * 64L)
                     .build()
             }
             .diskCachePolicy(CachePolicy.ENABLED)
@@ -172,35 +184,21 @@ class MyTVApplication : Application(), SingletonImageLoader.Factory, InvocationH
         SentryAndroid.init(this) { options ->
             options.environment = BuildConfig.BUILD_TYPE
             options.dsn = BuildConfig.SENTRY_DSN
-            // options.tracesSampleRate = 1.0
-            options.tracesSampler = TracesSamplerCallback { context ->
-                if (context.transactionContext.isForNextAppStart) {
-                // These refer to app start (if app start profiling is enabled), and are important - take a big sample
-                    return@TracesSamplerCallback 1.0
-                }
-                val ctx = context.customSamplingContext
-                if (ctx != null) {
-                    when (ctx.get("ActivityName")) {
-                        "CrashHandlerActivity" -> {
-                            1.0
-                        }
-                        "MainActivity" -> {
-                            0.2
-                        }
-                        else -> {
-                            0.2
-                        }
-                    }
-                } else {
-                    0.2
-                }
-            }
-            options.sessionReplay.onErrorSampleRate = 1.0
-            options.sessionReplay.sessionSampleRate = 0.1
-            options.profileSessionSampleRate = 0.1
-            options.profileLifecycle = ProfileLifecycle.TRACE
-            // Enable profiling on app start. The app start profile will be stopped automatically when the app start root span finishes
-            options.isStartProfilerOnAppStart = true
+
+            // 仅保留：崩溃/ANR 自动捕获 + Release Health（Sessions）用于 DAU 统计。
+            // 关闭以下高频/低价值数据通道：
+            // - Performance traces（每次启动/导航都上报性能数据）
+            // - Session Replay（屏幕录制，流量大、隐私敏感）
+            // - Continuous Profiling（采样栈数据）
+            options.tracesSampleRate = 0.0
+            options.sessionReplay.sessionSampleRate = 0.0
+            options.sessionReplay.onErrorSampleRate = 0.0
+            options.profileSessionSampleRate = 0.0
+            options.isStartProfilerOnAppStart = false
+
+            // Auto Session Tracking 默认开启，是 DAU/MAU 来源；显式写明避免后续误关。
+            options.isEnableAutoSessionTracking = true
+
             options.beforeSend =
                 SentryOptions.BeforeSendCallback { event: SentryEvent, _: Hint ->
                     if (event.level == null) event.level = SentryLevel.FATAL

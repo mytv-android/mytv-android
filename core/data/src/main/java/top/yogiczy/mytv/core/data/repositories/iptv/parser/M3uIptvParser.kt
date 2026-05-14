@@ -41,9 +41,9 @@ class M3uIptvParser : IptvParser {
             lines.forEach { line ->
                 if (line.isBlank()) return@forEach
                 if(!acceptNewConfig && (
-                    line.startsWith("#EXTINF") 
-                    || line.startsWith("#EXTM3U") 
-                    || line.startsWith("#EXTVLCOPT") 
+                    line.startsWith("#EXTINF")
+                    || line.startsWith("#EXTM3U")
+                    || line.startsWith("#EXTVLCOPT")
                     || line.startsWith("#KODIPROP"))){
                     addedChannel = IptvParser.ChannelItem(
                         name = "",
@@ -63,10 +63,10 @@ class M3uIptvParser : IptvParser {
                 if (line.startsWith("#EXTM3U")) {
                     // 解析扩展信息
                     val playbackTypeString =
-                        Regex("catchup=\"(.+?)\"").find(line)?.groupValues?.get(1)?.trim()
+                        REGEX_CATCHUP.find(line)?.groupValues?.get(1)?.trim()
                             ?.ifBlank { null } ?: null
                     if (playbackTypeString != null) {
-                        logger.i("检测到全局回放类型: $globalPlaybackType")
+                        logger.d("检测到全局回放类型: $globalPlaybackType")
                         globalPlaybackType = when (playbackTypeString.lowercase()) {
                             "disabled" -> null
                             "default" -> 0
@@ -78,11 +78,11 @@ class M3uIptvParser : IptvParser {
                             else -> null
                         }
                         if (globalPlaybackType != null) {
-                            globalPlaybackFormat = Regex("catchup-source=\"(.+?)\"").find(line)?.groupValues?.get(1)?.trim()
+                            globalPlaybackFormat = REGEX_CATCHUP_SOURCE.find(line)?.groupValues?.get(1)?.trim()
                             ?.ifBlank { null } ?: null
                         }
                     }
-                    val hosts = Regex("host=\"(.+?)\"").find(line)?.groupValues?.get(1)?.trim()
+                    val hosts = REGEX_HOST.find(line)?.groupValues?.get(1)?.trim()
                     hosts?.split(";")?.forEach { rule ->
                         val parts = rule.split("=")
                         if (parts.size == 2) {
@@ -92,28 +92,28 @@ class M3uIptvParser : IptvParser {
                 } else if (line.startsWith("#EXTINF")) {
                     val name = line.substringAfterLast(',').trim()
                     val epgName =
-                        Regex("tvg-id=\"(.*?)\"").find(line)?.groupValues?.get(1)?.trim()
-                            ?: Regex("tvg-name=\"(.*?)\"").find(line)?.groupValues?.get(1)?.trim()
+                        REGEX_TVG_ID.find(line)?.groupValues?.get(1)?.trim()
+                            ?: REGEX_TVG_NAME.find(line)?.groupValues?.get(1)?.trim()
                             ?: name
                     val groupNames =
-                        Regex("group-title=\"(.+?)\"").find(line)?.groupValues?.get(1)?.split(";")
+                        REGEX_GROUP_TITLE.find(line)?.groupValues?.get(1)?.split(";")
                             ?.map { it.trim() }
                             ?: listOf("其他")
-                    val logo = Regex("tvg-logo=\"(.+?)\"").find(line)?.groupValues?.get(1)?.trim()
+                    val logo = REGEX_TVG_LOGO.find(line)?.groupValues?.get(1)?.trim()
                     val httpUserAgent =
-                        Regex("http-user-agent=\"(.+?)\"").find(line)?.groupValues?.get(1)?.trim()
+                        REGEX_HTTP_USER_AGENT.find(line)?.groupValues?.get(1)?.trim()
                     val httpReferrer =
-                        Regex("http-referrer=\"(.+?)\"").find(line)?.groupValues?.get(1)?.trim()
+                        REGEX_HTTP_REFERRER.find(line)?.groupValues?.get(1)?.trim()
                     val httpOrigin =
-                        Regex("http-origin=\"(.+?)\"").find(line)?.groupValues?.get(1)?.trim()
+                        REGEX_HTTP_ORIGIN.find(line)?.groupValues?.get(1)?.trim()
                     val httpCookie =
-                        Regex("http-cookie=\"(.+?)\"").find(line)?.groupValues?.get(1)?.trim()
+                        REGEX_HTTP_COOKIE.find(line)?.groupValues?.get(1)?.trim()
                     var playbackType: Int? = globalPlaybackType
                     var playbackFormat: String? = globalPlaybackFormat
                     val playbackTypeString =
-                        Regex("catchup=\"(.+?)\"").find(line)?.groupValues?.get(1)?.trim()
+                        REGEX_CATCHUP.find(line)?.groupValues?.get(1)?.trim()
                             ?.ifBlank { null } ?: null
-                    val hostValue = Regex("host=\"(.+?)\"").find(line)?.groupValues?.get(1)?.trim()
+                    val hostValue = REGEX_HOST.find(line)?.groupValues?.get(1)?.trim()
                     val host = hostValue?.split(";")?.mapNotNull {
                         val parts = it.split("=")
                         if (parts.size == 2) {
@@ -121,7 +121,7 @@ class M3uIptvParser : IptvParser {
                         } else null
                     }?.toMap() ?: emptyMap()
                     if (playbackTypeString != null) {
-                        logger.i("检测到回放类型: $playbackType")
+                        logger.d("检测到回放类型: $playbackType")
                         playbackType = when (playbackTypeString.lowercase()) {
                             "disabled" -> null
                             "default" -> 0
@@ -133,12 +133,12 @@ class M3uIptvParser : IptvParser {
                             else -> null
                         }
                         if (playbackType != null) {
-                            playbackFormat = Regex("catchup-source=\"(.+?)\"").find(line)?.groupValues?.get(1)?.trim()
+                            playbackFormat = REGEX_CATCHUP_SOURCE.find(line)?.groupValues?.get(1)?.trim()
                             ?.ifBlank { null } ?: null
                         }
-                    } 
-                    // 记录解析结果
-                    logger.i("解析结果: name=$name, epgName=$epgName, groupNames=$groupNames, logo=$logo, httpUserAgent=$httpUserAgent, httpReferrer=$httpReferrer, httpOrigin=$httpOrigin, httpCookie=$httpCookie, playbackType=$playbackType, playbackFormat=$playbackFormat")
+                    }
+                    // 大列表（数千频道）热路径：每行 INFO 日志会触发 Logger history 的 add+takeLast 重分配。降级到 d。
+                    logger.d("解析结果: name=$name, epgName=$epgName, groupNames=$groupNames, logo=$logo, httpUserAgent=$httpUserAgent, httpReferrer=$httpReferrer, httpOrigin=$httpOrigin, httpCookie=$httpCookie, playbackType=$playbackType, playbackFormat=$playbackFormat")
 
                     groupNameList = groupNames
                     addedChannel = addedChannel.copy(
@@ -196,18 +196,17 @@ class M3uIptvParser : IptvParser {
                             } else null
                         }.toMap()
                         addedChannel = addedChannel.copy(hosts = host + globalHosts)
-                    } 
+                    }
                     else if (line.startsWith("#") || line.startsWith("//")) {
                         return@forEach
                     } else{
-                        // 记录URL行
-                        logger.i("解析URL行: $line")
+                        // 大列表热路径：URL 行日志降级到 d，避免 history 写入开销。
+                        logger.d("解析URL行: $line")
                         val trimmedUrl = line.trim()
-                        
+
                         // 检查是否是webview链接
                         if (trimmedUrl.startsWith("webview://")) {
-                            logger.i("检测到WebView链接: $trimmedUrl")
-                            logger.i("将URL的hybridType设置为WebView")
+                            logger.d("检测到WebView链接: $trimmedUrl")
                             channelList.addAll(groupNameList.map { groupName ->
                                 addedChannel.copy(
                                     groupName = groupName,
@@ -216,8 +215,7 @@ class M3uIptvParser : IptvParser {
                                 )
                             })
                         } else if (trimmedUrl.startsWith("video://")) {
-                            logger.i("检测到WebViewVideo链接: $trimmedUrl")
-                            logger.i("将URL的hybridType设置为WebViewVideo")
+                            logger.d("检测到WebViewVideo链接: $trimmedUrl")
                             channelList.addAll(groupNameList.map { groupName ->
                                 addedChannel.copy(
                                     groupName = groupName,
@@ -226,8 +224,7 @@ class M3uIptvParser : IptvParser {
                                 )
                             })
                         } else if (trimmedUrl.startsWith("javascript://")) {
-                            logger.i("检测到javascript链接: $trimmedUrl")
-                            logger.i("将URL的hybridType设置为javascript")
+                            logger.d("检测到javascript链接: $trimmedUrl")
                             channelList.addAll(groupNameList.map { groupName ->
                                 addedChannel.copy(
                                     groupName = groupName,
@@ -236,7 +233,6 @@ class M3uIptvParser : IptvParser {
                                 )
                             })
                         } else {
-                            logger.i("普通URL: $trimmedUrl, hybridType=None")
                             channelList.addAll(groupNameList.map { groupName ->
                                 addedChannel.copy(
                                     groupName = groupName,
@@ -256,12 +252,29 @@ class M3uIptvParser : IptvParser {
     override suspend fun getEpgUrls(data: String): List<String> {
         val lines = data.split("\r\n", "\n")
         return lines.firstOrNull { it.startsWith("#EXTM3U") }?.let { defLine ->
-            (Regex("x-tvg-url=\"(.*?)\"").find(defLine)?.groupValues?.get(1)
+            (REGEX_X_TVG_URL.find(defLine)?.groupValues?.get(1)
                 ?.split(",")
-                ?: Regex("url-tvg=\"(.*?)\"").find(defLine)?.groupValues?.get(1)
+                ?: REGEX_URL_TVG.find(defLine)?.groupValues?.get(1)
                     ?.split(","))
                 ?.map { it.trim() }
                 ?.filter { it.isNotBlank() }
         } ?: emptyList()
+    }
+
+    companion object {
+        // Regex 在 #EXTINF 热路径上每行调用 8-10 次，预编译为常量避免每次都重新构造 Pattern。
+        private val REGEX_CATCHUP = Regex("catchup=\"(.+?)\"")
+        private val REGEX_CATCHUP_SOURCE = Regex("catchup-source=\"(.+?)\"")
+        private val REGEX_HOST = Regex("host=\"(.+?)\"")
+        private val REGEX_TVG_ID = Regex("tvg-id=\"(.*?)\"")
+        private val REGEX_TVG_NAME = Regex("tvg-name=\"(.*?)\"")
+        private val REGEX_GROUP_TITLE = Regex("group-title=\"(.+?)\"")
+        private val REGEX_TVG_LOGO = Regex("tvg-logo=\"(.+?)\"")
+        private val REGEX_HTTP_USER_AGENT = Regex("http-user-agent=\"(.+?)\"")
+        private val REGEX_HTTP_REFERRER = Regex("http-referrer=\"(.+?)\"")
+        private val REGEX_HTTP_ORIGIN = Regex("http-origin=\"(.+?)\"")
+        private val REGEX_HTTP_COOKIE = Regex("http-cookie=\"(.+?)\"")
+        private val REGEX_X_TVG_URL = Regex("x-tvg-url=\"(.*?)\"")
+        private val REGEX_URL_TVG = Regex("url-tvg=\"(.*?)\"")
     }
 }

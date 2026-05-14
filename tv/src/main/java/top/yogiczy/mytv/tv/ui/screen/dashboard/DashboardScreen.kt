@@ -14,12 +14,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -57,6 +56,7 @@ import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.ifElse
+import top.yogiczy.mytv.tv.ui.utils.TrackScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
 import top.yogiczy.mytv.core.util.utils.urlHost
@@ -82,6 +82,7 @@ fun DashboardScreen(
     onReload: () -> Unit = {},
     onBackPressed: () -> Unit = {},
 ) {
+    TrackScreen("dashboard")
     val childPadding = rememberChildPadding()
 
     val favoriteEnable = settingsVM.iptvChannelFavoriteEnable
@@ -89,16 +90,15 @@ fun DashboardScreen(
     var preview by remember { mutableStateOf<Bitmap?>(null) }
 
     val lazyListState = rememberLazyListState()
-    var isModuleListVisible by remember { mutableStateOf(false) }
-    LaunchedEffect(lazyListState) {
-        snapshotFlow { 
+    // 之前用 snapshotFlow + collect 写 var isModuleListVisible，每次滚动 layoutInfo 变化都 emit + 写 state；
+    // 改为 derivedStateOf：若无消费者读取该值则 Compose 不会计算，目前没有读取方=零开销。
+    // 后续若需要消费可在调用处直接读 isModuleListVisible，Compose 会自动建立订阅并按需重算。
+    val isModuleListVisible by remember {
+        derivedStateOf {
             val layoutInfo = lazyListState.layoutInfo
-            val visibleItems = layoutInfo.visibleItemsInfo
-            val viewportEndOffset = layoutInfo.viewportEndOffset
-
-            visibleItems.any { it.index == 1 && (it.offset + it.size / 2) <= viewportEndOffset }
-        }.collect { visible ->
-            isModuleListVisible = visible
+            layoutInfo.visibleItemsInfo.any {
+                it.index == 1 && (it.offset + it.size / 2) <= layoutInfo.viewportEndOffset
+            }
         }
     }
     AppScreen(
@@ -110,7 +110,9 @@ fun DashboardScreen(
             contentPadding = PaddingValues(bottom = childPadding.bottom),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            item {
+            // 为 LazyColumn 的 item 添加显式 key：historyEnable 切换会改变 item 数量，
+            // 没有 key 时 index 位移会让 Compose 把不同 item 当成同一项做内容替换，引发额外重组、焦点丢失。
+            item(key = "favorites") {
                 DashboardImmersiveFavoriteList(
                     modifier = Modifier.padding(
                         start = childPadding.start,
@@ -127,9 +129,9 @@ fun DashboardScreen(
                     onPreviewChanged = { preview = it }
                 )
             }
-            
-            
-            item {
+
+
+            item(key = "modules") {
                 DashboardModuleList(
                     modifier = Modifier.focusOnLaunched(),
                     toLiveScreen = toLiveScreen,
@@ -146,7 +148,7 @@ fun DashboardScreen(
 
 
             if (historyEnable) {
-                item {
+                item(key = "history") {
                     DashboardHistoryList(
                         channelHistoryListProvider = channelHistoryListProvider,
                         onChannelSelected = onChannelSelected,

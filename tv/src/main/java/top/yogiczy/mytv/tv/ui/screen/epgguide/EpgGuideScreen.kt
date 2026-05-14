@@ -69,6 +69,7 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerScreen
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.rememberVideoPlayerState
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
+import top.yogiczy.mytv.tv.ui.utils.TrackScreen
 import top.yogiczy.mytv.core.util.utils.urlHost
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
 import java.text.SimpleDateFormat
@@ -84,6 +85,7 @@ fun EpgGuideScreen(
     onChannelSelected: (Channel) -> Unit = {},
     onBackPressed: () -> Unit = {},
 ) {
+    TrackScreen("epgguide")
     val settingsViewModel = settingsVM
     val channelGroupList = channelGroupListProvider()
     val epgList = epgListProvider()
@@ -95,27 +97,26 @@ fun EpgGuideScreen(
     var selectedChannel by remember { mutableStateOf<Channel?>(null) }
 
     val availableDates = remember(epgList) {
+        // 之前为每个 programme 都调用 Calendar.getInstance() + 5 次 set()，N=100k programme 时主要开销。
+        // 改为复用同一个 Calendar 实例：仅 1 次 getInstance()，循环内只 set 字段。
         val dates = mutableSetOf<Long>()
+        val cal = Calendar.getInstance()
         epgList.forEach { epg ->
             epg.programmeList.forEach { program ->
-                val cal = Calendar.getInstance().apply {
-                    timeInMillis = program.startAt
-                    set(Calendar.HOUR_OF_DAY, 0)
-                    set(Calendar.MINUTE, 0)
-                    set(Calendar.SECOND, 0)
-                    set(Calendar.MILLISECOND, 0)
-                }
+                cal.timeInMillis = program.startAt
+                cal.set(Calendar.HOUR_OF_DAY, 0)
+                cal.set(Calendar.MINUTE, 0)
+                cal.set(Calendar.SECOND, 0)
+                cal.set(Calendar.MILLISECOND, 0)
                 dates.add(cal.timeInMillis)
             }
         }
         if (dates.isEmpty()) {
-            val cal = Calendar.getInstance().apply {
-                timeInMillis = System.currentTimeMillis()
-                set(Calendar.HOUR_OF_DAY, 0)
-                set(Calendar.MINUTE, 0)
-                set(Calendar.SECOND, 0)
-                set(Calendar.MILLISECOND, 0)
-            }
+            cal.timeInMillis = System.currentTimeMillis()
+            cal.set(Calendar.HOUR_OF_DAY, 0)
+            cal.set(Calendar.MINUTE, 0)
+            cal.set(Calendar.SECOND, 0)
+            cal.set(Calendar.MILLISECOND, 0)
             listOf(cal.timeInMillis)
         } else {
             dates.sorted()

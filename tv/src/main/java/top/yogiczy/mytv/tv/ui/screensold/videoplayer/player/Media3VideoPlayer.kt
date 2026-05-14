@@ -84,6 +84,7 @@ import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.core.data.utils.Logger
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AsrPipeline
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.Media3SourceTapAudioTap
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.VadDetector
 
 @OptIn(UnstableApi::class)
 class Media3VideoPlayer(
@@ -137,23 +138,32 @@ class Media3VideoPlayer(
                                     if (!SherpaNativeLoader.ensureLoaded()) {
                                         return@launch
                                     }
-                                    val engine = SherpaOnnxASREngine(model)
-                                    if (engine.initialize()) {
+                                    val pipeline = if (model.isStreaming) {
+                                        val streamEng = SherpaOnnxStreamingASREngine(model)
+                                        if (!streamEng.initialize()) return@launch
+                                        asrUseStreaming = true
+                                        asrUseVad = false
+                                        AsrPipeline(streamEng, coroutineScope)
+                                    } else {
+                                        val engine = SherpaOnnxASREngine(model)
+                                        if (!engine.initialize()) return@launch
                                         processor.asrEngine = engine
-                                        val pipeline = AsrPipeline(
-                                            engine, coroutineScope,
-                                        )
-                                        pipeline.start()
-                                        asrPipeline = pipeline
-                                        // Default: attach renderer tap.
-                                        // SourceTap (HLS) will detach this later.
-                                        processor.onAudioFrame = { frame ->
-                                            pipeline.feed(frame)
-                                        }
-                                        launch {
-                                            pipeline.subtitleFlow.collect { result ->
-                                                triggerASRResult(result)
-                                            }
+                                        val vad = VadDetector()
+                                        val vadOk = vad.initialize()
+                                        asrUseVad = vadOk
+                                        asrUseStreaming = false
+                                        AsrPipeline(engine, coroutineScope, if (vadOk) vad else null)
+                                    }
+                                    pipeline.start()
+                                    asrPipeline = pipeline
+                                    // Default: attach renderer tap.
+                                    // SourceTap (HLS) will detach this later.
+                                    processor.onAudioFrame = { frame ->
+                                        pipeline.feed(frame)
+                                    }
+                                    launch {
+                                        pipeline.subtitleFlow.collect { result ->
+                                            triggerASRResult(result)
                                         }
                                     }
                                 }
@@ -383,7 +393,18 @@ class Media3VideoPlayer(
             val effectiveFactory = if (sourceTapAllowed && isHlsOrHttp && asrPipeline != null) {
                 // Use SourceTap for leading subtitle path
                 sourceTap?.close()
-                val tap = Media3SourceTapAudioTap(dataSourceFactory, coroutineScope)
+                val tap = Media3SourceTapAudioTap(
+                    dataSourceFactory,
+                    coroutineScope,
+                    playerPositionUsProvider = {
+                        // Mirror the value reported by triggerCurrentPosition so
+                        // the rebased PTS lives in the same time space as the
+                        // query made in PtsSubtitleStore.
+                        val livePosMs = System.currentTimeMillis() - videoPlayer.currentLiveOffset
+                        val posMs = if (livePosMs > 0) livePosMs else videoPlayer.currentPosition
+                        posMs * 1000L
+                    },
+                )
                 tap.start()
                 coroutineScope.launch {
                     tap.frames.collect { frame -> asrPipeline?.feed(frame) }

@@ -7,54 +7,71 @@ object SP {
     private val log = Logger.create("SP")
     private const val SP_NAME = "mytv-android"
     private const val SP_MODE = Context.MODE_PRIVATE
-    private lateinit var sp: SharedPreferences
 
+    private lateinit var backend: SPBackend
+
+    /**
+     * 直接拿 SharedPreferences，仅供主进程消费方使用（BackupAgent / BootReceiver）。
+     * 跨进程访问请走 [SP] 自身 API。
+     */
     fun getInstance(context: Context): SharedPreferences =
-        context.getSharedPreferences(SP_NAME, SP_MODE)
+        context.applicationContext.getSharedPreferences(SP_NAME, SP_MODE)
 
     fun init(context: Context) {
-        sp = getInstance(context)
-    }
-
-    private fun <T> safeGet(key: String, defValue: T, op: (key: String, defValue: T) -> T): T {
-        try {
-            return op(key, defValue)
-        } catch (ex: Exception) {
-            log.e("SP", ex)
-            sp.edit().remove(key).commit()
-            return defValue
+        val app = context.applicationContext
+        backend = if (ProcessUtil.isMainProcess(app)) {
+            DirectSPBackend(app.getSharedPreferences(SP_NAME, SP_MODE))
+        } else {
+            RemoteSPBackend(app).also { it.preload() }
         }
     }
 
-    fun getString(key: String, defValue: String) = safeGet(key, defValue, sp::getString)!!
+    private inline fun <T> safe(key: String, default: T, op: () -> T): T = try {
+        op()
+    } catch (ex: Exception) {
+        log.e("SP", ex)
+        runCatching { backend.remove(key) }
+        default
+    }
+
+    fun getString(key: String, defValue: String): String =
+        safe(key, defValue) { backend.getString(key, defValue) ?: defValue }
+
     fun putString(key: String, value: String) =
-        runCatching { sp.edit().putString(key, value).apply() }.getOrElse { }
+        runCatching { backend.putString(key, value) }.getOrElse {}
 
     fun getStringSet(key: String, defValue: Set<String>): Set<String> =
-        safeGet(key, defValue, sp::getStringSet)!!
+        safe(key, defValue) { backend.getStringSet(key, defValue) ?: defValue }
 
     fun putStringSet(key: String, value: Set<String>) =
-        runCatching { sp.edit().putStringSet(key, value).apply() }.getOrElse { }
+        runCatching { backend.putStringSet(key, value) }.getOrElse {}
 
-    fun getInt(key: String, defValue: Int) = safeGet(key, defValue, sp::getInt)
+    fun getInt(key: String, defValue: Int): Int =
+        safe(key, defValue) { backend.getInt(key, defValue) }
+
     fun putInt(key: String, value: Int) =
-        runCatching { sp.edit().putInt(key, value).apply() }.getOrElse { }
+        runCatching { backend.putInt(key, value) }.getOrElse {}
 
-    fun getLong(key: String, defValue: Long) = safeGet(key, defValue, sp::getLong)
+    fun getLong(key: String, defValue: Long): Long =
+        safe(key, defValue) { backend.getLong(key, defValue) }
+
     fun putLong(key: String, value: Long) =
-        runCatching { sp.edit().putLong(key, value).apply() }.getOrElse { }
+        runCatching { backend.putLong(key, value) }.getOrElse {}
 
-    fun getFloat(key: String, defValue: Float) = safeGet(key, defValue, sp::getFloat)
+    fun getFloat(key: String, defValue: Float): Float =
+        safe(key, defValue) { backend.getFloat(key, defValue) }
+
     fun putFloat(key: String, value: Float) =
-        runCatching { sp.edit().putFloat(key, value).apply() }.getOrElse { }
+        runCatching { backend.putFloat(key, value) }.getOrElse {}
 
-    fun getBoolean(key: String, defValue: Boolean) = safeGet(key, defValue, sp::getBoolean)
+    fun getBoolean(key: String, defValue: Boolean): Boolean =
+        safe(key, defValue) { backend.getBoolean(key, defValue) }
+
     fun putBoolean(key: String, value: Boolean) =
-        runCatching { sp.edit().putBoolean(key, value).apply() }.getOrElse { }
+        runCatching { backend.putBoolean(key, value) }.getOrElse {}
 
-    fun contains(key: String) = runCatching { sp.contains(key) }.getOrDefault(false)
-        
-    fun remove(key: String) =
-        runCatching { sp.edit().remove(key).apply() }.getOrElse { }
-    fun clear() = runCatching { sp.edit().clear().apply() }.getOrElse { }
+    fun contains(key: String) = runCatching { backend.contains(key) }.getOrDefault(false)
+
+    fun remove(key: String) = runCatching { backend.remove(key) }.getOrElse {}
+    fun clear() = runCatching { backend.clear() }.getOrElse {}
 }

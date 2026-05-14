@@ -39,3 +39,32 @@ class NoOpASREngine : ASREngine {
         encoding: Int,
     ): String? = null
 }
+
+/**
+ * 流式（增量）识别引擎接口
+ *
+ * 与 [ASREngine] 不同，流式引擎不需要等待整段语音结束，可以边收音边吐增量文本。
+ * 这是实现真正"领先字幕"的关键：识别滞后只取决于编码器 chunk 长度（数百毫秒），
+ * 而不是 VAD 段尾 + 整段离线识别耗时（数秒）。
+ *
+ * 调用约定：
+ *  1. 持续调用 [acceptWaveform] 投递最新音频；
+ *  2. 调用 [pollResult] 拿当前 utterance 的最新文本；
+ *  3. [StreamingAsrResult.isEndpoint] 为 true 时表示句子结束，
+ *     调用方应记录这一句为 final 并继续给下一句喂音；引擎内部已自动重置流。
+ */
+interface ASRStreamingEngine {
+    /** 投递一段单通道 16kHz float PCM（[-1,1]）。引擎自己处理增量解码。 */
+    fun acceptWaveform(samples: FloatArray, sampleRate: Int)
+
+    /**
+     * 取当前累积文本。仅当文本相对上一次轮询发生变化、或本次轮询触发了 endpoint 时返回非 null。
+     */
+    fun pollResult(): StreamingAsrResult?
+
+    /** 释放底层资源（recognizer + stream）。 */
+    fun release()
+}
+
+data class StreamingAsrResult(val text: String, val isEndpoint: Boolean)
+

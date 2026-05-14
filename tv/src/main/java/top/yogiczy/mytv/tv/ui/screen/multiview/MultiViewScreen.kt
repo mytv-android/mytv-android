@@ -42,6 +42,7 @@ import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
 import top.yogiczy.mytv.tv.ui.utils.gridColumns
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.ifElse
+import top.yogiczy.mytv.tv.ui.utils.TrackScreen
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.platform.LocalContext
 import java.text.SimpleDateFormat
@@ -68,6 +69,7 @@ fun MultiViewScreen(
     epgListProvider: () -> EpgList = { EpgList() },
     onBackPressed: () -> Unit = {},
 ) {
+    TrackScreen("multiview")
     val context = LocalContext.current
     val firstChannel = channelGroupListProvider().channelFirstOrNull() ?: Channel.EMPTY
     val channelList = remember { mutableStateListOf(firstChannel) }

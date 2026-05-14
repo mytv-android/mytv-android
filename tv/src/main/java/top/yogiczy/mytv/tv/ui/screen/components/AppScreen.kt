@@ -81,14 +81,21 @@ fun AppScreen(
     var topBarHeightPx by rememberSaveable {
         mutableIntStateOf(with(density) { 64.dp.toPx().roundToInt() })
     }
+    // 用 remember 锁定 provider 调用结果：
+    // - 默认 lambda `{ FocusRequester() }` 每次重组都新建 FocusRequester，引起焦点系统反复重建
+    // - 外部显式传入的 lambda（如 `{ prevFieldFocus }`）虽返回同一对象但 lambda 本身每次新建，破坏下游稳定性
+    // 这里强制只调用一次 provider，下游拿到的 provider 引用与返回值都稳定。
+    val resolvedFocusRequester = remember { focusRequesterProvider() }
+    val stableFocusRequesterProvider = remember(resolvedFocusRequester) { { resolvedFocusRequester } }
+    // tween() 默认 300ms 会让进入屏幕时 topBar 长时间在动，收紧到 150ms。
     val topBarYOffsetPx by animateIntAsState(
         targetValue = if (isTopBarVisible) 0 else -topBarHeightPx,
-        animationSpec = tween(),
+        animationSpec = tween(durationMillis = 150),
         label = "",
     )
     val contentPaddingPx by animateIntAsState(
         targetValue = if (isTopBarVisible) topBarHeightPx else 0,
-        animationSpec = tween(),
+        animationSpec = tween(durationMillis = 150),
         label = "",
     )
 
@@ -105,7 +112,7 @@ fun AppScreen(
                         modifier = Modifier
                             .height(64.dp)
                             .onSizeChanged { topBarHeightPx = it.height },
-                        focusRequesterProvider = focusRequesterProvider,
+                        focusRequesterProvider = stableFocusRequesterProvider,
                         header = header,
                         headerExtra = headerExtra,
                         canBack = canBack,
@@ -121,7 +128,7 @@ fun AppScreen(
                 Column {
                     AppScaffoldTopBar(
                         modifier = Modifier.height(64.dp),
-                        focusRequesterProvider = focusRequesterProvider,
+                        focusRequesterProvider = stableFocusRequesterProvider,
                         header = header,
                         headerExtra = headerExtra,
                         canBack = canBack,

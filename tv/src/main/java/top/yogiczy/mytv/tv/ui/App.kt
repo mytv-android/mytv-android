@@ -50,7 +50,6 @@ import androidx.compose.ui.res.stringResource
 import android.widget.Toast
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.core.data.utils.Constants
-import top.yogiczy.mytv.core.data.entities.channel.ChannelFavorite
 import top.yogiczy.mytv.core.data.utils.Logger
 import com.norman.webviewup.lib.WebViewUpgrade
 import com.norman.webviewup.lib.source.UpgradePackageSource
@@ -59,29 +58,30 @@ import com.norman.webviewup.lib.util.VersionUtils
 @Composable
 fun App(
     modifier: Modifier = Modifier,
-    toFavoriteChannel: ChannelFavorite? = null,
-    toWatchNextChannel: Boolean = false,
     toSettings: Boolean = false,
+    toSettingsSub: String? = null,
+    toDashboard: Boolean = false,
     settingsViewModel: SettingsViewModel = settingsVM,
     voiceKeyword: String? = null,
     onVoiceKeywordConsumed: () -> Unit = {},
+    onNavRequestConsumed: () -> Unit = {},
     onBackPressed: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
     val doubleBackPressedExitState = rememberDoubleBackPressedExitState()
     val exitString = stringResource(R.string.ui_app_exit)
-    var onfirstLaunch by remember { mutableStateOf(true) }
-    initReplaceWebView()
-    applyThemeAppColor(context, settingsViewModel)
-    if (onfirstLaunch && toFavoriteChannel != null) {
-        onfirstLaunch = false
-        Logger.create("initFavoriteChannel").i(
-            "从外部启动，跳转至收藏频道: ${toFavoriteChannel.channel.name}"
-        )
-        settingsViewModel.iptvChannelLastPlay = toFavoriteChannel.channel
-        settingsViewModel.iptvChannelLastPlayLineIdx = 0
+
+    // initReplaceWebView 内部的 WebViewUpgrade.upgrade 是同步阻塞调用；放在 Composable body 顶端意味着
+    // 父组件每次重组都会触发一次。这里用 LaunchedEffect(Unit) 保证仅执行一次，并切到 IO 线程。
+    if (Configs.replaceSystemWebView) {
+        LaunchedEffect(Unit) {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { initReplaceWebView(context) }
+            }
+        }
     }
+    applyThemeAppColor(context, settingsViewModel)
 
     CompositionLocalProvider(
         LocalDensity provides Density(
@@ -95,10 +95,12 @@ fun App(
         PopupHandleableApplication {
             MainScreen(
                 modifier = modifier,
-                forceToVideoPlay = toFavoriteChannel != null || toWatchNextChannel || voiceKeyword != null,
                 toSettings = toSettings,
+                toSettingsSub = toSettingsSub,
+                toDashboard = toDashboard,
                 voiceKeyword = voiceKeyword,
                 onVoiceKeywordConsumed = onVoiceKeywordConsumed,
+                onNavRequestConsumed = onNavRequestConsumed,
                 onBackPressed = {
                     if (doubleBackPressedExitState.allowExit) {
                         onBackPressed()
@@ -121,34 +123,40 @@ fun App(
     }
 
     val latestFile = File(Globals.cacheDir, "latest.apk")
-    if (latestFile.exists()) {
-        latestFile.delete()
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            if (latestFile.exists()) latestFile.delete()
+        }
     }
 }
 
-@Composable
-fun initReplaceWebView(packageName: String = "com.google.android.webview") {
+private fun initReplaceWebView(
+    context: android.content.Context,
+    packageName: String = "com.google.android.webview",
+) {
     val log = Logger.create("initReplaceWebView")
-    if (Configs.replaceSystemWebView) {
-        val version = WebViewUpgrade.getSystemWebViewPackageVersion()
-        log.i("当前系统WebView版本: $version")
-        WebViewUpgrade.upgrade(
-            UpgradePackageSource(
-                LocalContext.current, packageName
-            )
-        )
-        if (WebViewUpgrade.isFailed()) {
-            val err = WebViewUpgrade.getUpgradeError()
-            if(err != null) {
-                log.e("系统WebView ${packageName} 替换失败: ${err.message}, ${Log.getStackTraceString(err)}")
-            }else {
-                log.e("系统WebView ${packageName} 替换失败")
+    if (!Configs.replaceSystemWebView) return
+    val version = WebViewUpgrade.getSystemWebViewPackageVersion()
+    log.i("当前系统WebView版本: $version")
+    WebViewUpgrade.upgrade(UpgradePackageSource(context, packageName))
+    if (WebViewUpgrade.isFailed()) {
+        val err = WebViewUpgrade.getUpgradeError()
+        if (err != null) {
+            log.e("系统WebView $packageName 替换失败: ${err.message}, ${Log.getStackTraceString(err)}")
+        } else {
+            log.e("系统WebView $packageName 替换失败")
+        }
+        if (packageName == "com.android.webview") {
+            // Toast 必须切回主线程：本函数从 LaunchedEffect 的 IO Dispatcher 调用。
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                Toast.makeText(
+                    context,
+                    "Replace system WebView failed: ${err?.message ?: "Unknown error"}",
+                    Toast.LENGTH_SHORT,
+                ).show()
             }
-            if (packageName == "com.android.webview") {
-                Toast.makeText(LocalContext.current, "Replace system WebView failed: ${err?.message ?: "Unknown error"}", Toast.LENGTH_SHORT).show()
-            }else{
-                initReplaceWebView("com.android.webview")
-            }
+        } else {
+            initReplaceWebView(context, "com.android.webview")
         }
     }
 }

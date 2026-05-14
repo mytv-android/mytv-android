@@ -1,61 +1,161 @@
 package top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr
 
-import androidx.media3.common.C
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.ASREngine
-import java.io.ByteArrayOutputStream
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.ASRStreamingEngine
 
-data class AsrResult(val text: String, val ptsUs: Long)
+data class AsrResult(
+    val text: String,
+    val ptsUs: Long,
+    val endPtsUs: Long = -1L,
+    /** 流式管线的增量结果置 false，终态置 true；离线管线始终 true。
+     *  下游据此决定是否进入翻译、是否最终化当前句。 */
+    val isFinal: Boolean = true,
+)
 
-class AsrPipeline(
-    private val engine: ASREngine,
+class AsrPipeline private constructor(
+    private val engine: ASREngine?,
+    private val streamingEngine: ASRStreamingEngine?,
     private val scope: CoroutineScope,
-    private val chunkDurationMs: Long = 2000L,
+    private val vadDetector: VadDetector?,
 ) {
+    private val TAG = "AsrPipeline"
+
+    /** 离线管线：engine + 可选 VAD */
+    constructor(
+        engine: ASREngine,
+        scope: CoroutineScope,
+        vadDetector: VadDetector? = null,
+    ) : this(engine = engine, streamingEngine = null, scope = scope, vadDetector = vadDetector)
+
+    /** 流式管线：streamingEngine，无 VAD（由 OnlineRecognizer 内置 endpoint） */
+    constructor(
+        streamingEngine: ASRStreamingEngine,
+        scope: CoroutineScope,
+    ) : this(engine = null, streamingEngine = streamingEngine, scope = scope, vadDetector = null)
+
     private val _subtitleFlow = MutableSharedFlow<AsrResult>(extraBufferCapacity = 8)
     val subtitleFlow: SharedFlow<AsrResult> = _subtitleFlow.asSharedFlow()
 
     private val frameFlow = MutableSharedFlow<AudioFrame>(extraBufferCapacity = 64)
 
-    private var chunkBuffer = ByteArrayOutputStream()
+    /** VAD 未启用时的固定分块参数 */
+    private var chunkBuffer = ByteArrayBuilder()
     private var accumulatedFrames: Long = 0L
     private var chunkStartPtsUs: Long = -1L
     private var currentSampleRate: Int = 16000
     private var currentChannelCount: Int = 1
-    private var currentEncoding: Int = C.ENCODING_PCM_16BIT
-    private var asrJob: Job? = null
+    private var currentEncoding: Int = 2 // ENCODING_PCM_16BIT
+
+    private data class AsrTask(
+        val audioData: ByteArray,
+        val sampleRate: Int,
+        val channelCount: Int,
+        val encoding: Int,
+        val startPtsUs: Long,
+        val endPtsUs: Long,
+    )
+
+    /** 串行处理离线识别任务，避免连续语音段互相取消导致丢句 */
+    private val asrTaskChannel = Channel<AsrTask>(capacity = Channel.UNLIMITED)
+    private var asrWorkerJob: Job? = null
     private var collectJob: Job? = null
+
+    private val useVad: Boolean get() = vadDetector != null
+    private val useStreaming: Boolean get() = streamingEngine != null
+
+    /** 流式：当前一句的锚定 PTS。-1 = 还没听到内容；命中 endpoint 后归 -1。 */
+    private var utteranceStartPtsUs: Long = -1L
+    private var lastEmittedText: String = ""
 
     fun start() {
         collectJob = scope.launch(Dispatchers.Default) {
             frameFlow.collect { frame ->
-                accumulate(frame)
+                when {
+                    useStreaming -> processStreaming(frame)
+                    useVad -> processWithVad(frame)
+                    else -> accumulateFixed(frame)
+                }
+            }
+        }
+        if (!useStreaming) {
+            asrWorkerJob = scope.launch(Dispatchers.Default) {
+                for (task in asrTaskChannel) {
+                    val result = engine!!.recognize(
+                        task.audioData, task.sampleRate, task.channelCount, task.encoding,
+                    )
+                    if (result != null) {
+                        _subtitleFlow.tryEmit(
+                            AsrResult(result, task.startPtsUs, task.endPtsUs, isFinal = true),
+                        )
+                    }
+                }
             }
         }
     }
 
-    private fun accumulate(frame: AudioFrame) {
+    private fun processStreaming(frame: AudioFrame) {
+        val eng = streamingEngine ?: return
+        // Convert to 16k mono float, then feed engine
+        val samples = pcm16ToFloat(frame.data)
+        val mono = mixToMono(samples, frame.channelCount)
+        val resampled = resampleTo16k(mono, frame.sampleRate)
+        eng.acceptWaveform(resampled, 16000)
+
+        val poll = eng.pollResult() ?: return
+
+        // 锚定当前句的 PTS：在引擎首次吐出非空文本时记下"这段音频会被播到哪个时刻"
+        if (utteranceStartPtsUs < 0 && poll.text.isNotEmpty()) {
+            utteranceStartPtsUs = frame.ptsUs
+        }
+        val pts = if (utteranceStartPtsUs >= 0) utteranceStartPtsUs else frame.ptsUs
+
+        if (poll.text != lastEmittedText || poll.isEndpoint) {
+            _subtitleFlow.tryEmit(
+                AsrResult(poll.text, pts, endPtsUs = -1L, isFinal = poll.isEndpoint),
+            )
+            lastEmittedText = if (poll.isEndpoint) "" else poll.text
+        }
+        if (poll.isEndpoint) {
+            utteranceStartPtsUs = -1L
+        }
+    }
+
+    private fun processWithVad(frame: AudioFrame) {
+        val detector = vadDetector ?: return
+        val segments = detector.feed(frame)
+
+        for (seg in segments) {
+            submitToAsr(
+                seg.pcmData, seg.sampleRate, seg.channelCount, seg.encoding,
+                seg.startPtsUs, seg.endPtsUs,
+            )
+        }
+    }
+
+    private fun accumulateFixed(frame: AudioFrame) {
         currentSampleRate = frame.sampleRate
         currentChannelCount = frame.channelCount
-        currentEncoding = C.ENCODING_PCM_16BIT
+        currentEncoding = 2
 
         if (chunkStartPtsUs < 0) {
             chunkStartPtsUs = frame.ptsUs
         }
 
-        chunkBuffer.write(frame.data)
+        chunkBuffer.append(frame.data)
 
         val bytesPerSample = 2
         val frames = frame.data.size.toLong() / (bytesPerSample * frame.channelCount)
         accumulatedFrames += frames
 
-        val chunkFrames = currentSampleRate.toLong() * chunkDurationMs / 1000L
+        val chunkFrames = currentSampleRate.toLong() * CHUNK_DURATION_MS / 1000L
         if (accumulatedFrames >= chunkFrames) {
             submitChunk()
         }
@@ -69,17 +169,29 @@ class AsrPipeline(
         val ch = currentChannelCount
         val enc = currentEncoding
 
-        asrJob?.cancel()
-        asrJob = scope.launch(Dispatchers.Default) {
-            val result = engine.recognize(audioData, sr, ch, enc)
-            if (result != null) {
-                _subtitleFlow.tryEmit(AsrResult(result, startPts))
-            }
-        }
+        // 固定分块没有 VAD 闭合时刻，按已积累帧数估算 endPts
+        val bytesPerSample = 2
+        val totalFrames = audioData.size.toLong() / (bytesPerSample * ch)
+        val durationUs = if (sr > 0) totalFrames * 1_000_000L / sr else 0L
+        val endPts = if (startPts >= 0) startPts + durationUs else -1L
 
-        chunkBuffer = ByteArrayOutputStream()
+        asrTaskChannel.trySend(AsrTask(audioData, sr, ch, enc, startPts, endPts))
+
+        chunkBuffer.reset()
         accumulatedFrames = 0L
         chunkStartPtsUs = -1L
+    }
+
+    private fun submitToAsr(
+        audioData: ByteArray,
+        sampleRate: Int,
+        channelCount: Int,
+        encoding: Int,
+        startPtsUs: Long,
+        endPtsUs: Long,
+    ) {
+        if (audioData.isEmpty()) return
+        asrTaskChannel.trySend(AsrTask(audioData, sampleRate, channelCount, encoding, startPtsUs, endPtsUs))
     }
 
     fun feed(frame: AudioFrame) {
@@ -89,10 +201,94 @@ class AsrPipeline(
     fun stop() {
         collectJob?.cancel()
         collectJob = null
-        asrJob?.cancel()
-        asrJob = null
-        chunkBuffer = ByteArrayOutputStream()
+
+        if (useStreaming) {
+            streamingEngine?.release()
+            return
+        }
+
+        // VAD 模式：刷出残余语音段，仍走 channel 由 worker 串行消费
+        if (useVad) {
+            val segments = vadDetector?.flush().orEmpty()
+            for (seg in segments) {
+                submitToAsr(
+                    seg.pcmData, seg.sampleRate, seg.channelCount, seg.encoding,
+                    seg.startPtsUs, seg.endPtsUs,
+                )
+            }
+            vadDetector?.release()
+        }
+
+        // 关闭 channel 后 worker 会消费完队列再退出，无需 cancel
+        asrTaskChannel.close()
+        asrWorkerJob = null
+
+        chunkBuffer.reset()
         accumulatedFrames = 0L
         chunkStartPtsUs = -1L
     }
+
+    private fun pcm16ToFloat(data: ByteArray): FloatArray {
+        val n = data.size / 2
+        return FloatArray(n) { i ->
+            val low = data[i * 2].toInt() and 0xFF
+            val high = data[i * 2 + 1].toInt()
+            ((high shl 8) or low).toFloat() / 32768.0f
+        }
+    }
+
+    private fun mixToMono(samples: FloatArray, channelCount: Int): FloatArray {
+        if (channelCount <= 1) return samples
+        val frames = samples.size / channelCount
+        return FloatArray(frames) { f ->
+            var sum = 0.0f
+            for (ch in 0 until channelCount) sum += samples[f * channelCount + ch]
+            sum / channelCount
+        }
+    }
+
+    private fun resampleTo16k(samples: FloatArray, originalRate: Int): FloatArray {
+        if (originalRate == 16000) return samples
+        val ratio = 16000.0 / originalRate
+        val newLen = (samples.size * ratio).toInt()
+        return FloatArray(newLen) { i ->
+            val srcPos = i / ratio
+            val idx = srcPos.toInt()
+            val frac = srcPos - idx
+            if (idx + 1 < samples.size) {
+                samples[idx] * (1f - frac.toFloat()) + samples[idx + 1] * frac.toFloat()
+            } else {
+                samples[idx.coerceAtMost(samples.lastIndex)]
+            }
+        }
+    }
+
+    companion object {
+        private const val CHUNK_DURATION_MS = 2000L
+    }
+
+    private class ByteArrayBuilder {
+        private var buffer = ByteArray(4096)
+        private var size = 0
+
+        fun append(data: ByteArray) {
+            ensureCapacity(size + data.size)
+            System.arraycopy(data, 0, buffer, size, data.size)
+            size += data.size
+        }
+
+        fun toByteArray(): ByteArray = buffer.copyOf(size)
+
+        fun reset() {
+            size = 0
+        }
+
+        private fun ensureCapacity(minCap: Int) {
+            if (minCap <= buffer.size) return
+            var newCap = buffer.size
+            while (newCap < minCap) newCap *= 2
+            buffer = buffer.copyOf(newCap)
+        }
+    }
 }
+

@@ -1,6 +1,9 @@
 package top.yogiczy.mytv.tv.sync
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import top.yogiczy.mytv.core.data.utils.ChannelAlias
@@ -41,14 +44,22 @@ object CloudSync : Loggable("CloudSync") {
 
     suspend fun getData(): CloudSyncData = withContext(Dispatchers.IO) {
         val configs = Configs.toPartial()
+        // 本地文件并行读取：之前 associate 串行 readText() 多个文件，文件数多/单文件大时累计延迟显著。
+        val localIptvSourceMap = configs.iptvSourceList
+            ?.filter { it.sourceType == 1 && it.url.startsWith(Globals.fileDir.path) }
+            ?.let { sources ->
+                coroutineScope {
+                    sources.map { source ->
+                        async { source.url to runCatching { File(source.url).readText() }.getOrDefault("") }
+                    }.awaitAll().toMap()
+                }
+            }
         CloudSyncData(
             version = BuildConfig.VERSION_NAME,
             syncAt = System.currentTimeMillis(),
             syncFrom = Globals.deviceName,
             configs = configs.desensitized(),
-            extraLocalIptvSourceList = configs.iptvSourceList
-                ?.filter { it.sourceType == 1 && it.url.startsWith(Globals.fileDir.path) }
-                ?.associate { it.url to runCatching { File(it.url).readText() }.getOrDefault("") },
+            extraLocalIptvSourceList = localIptvSourceMap,
             extraChannelNameAlias = runCatching { ChannelAlias.aliasFile.readText() }.getOrDefault(""),
         )
     }
