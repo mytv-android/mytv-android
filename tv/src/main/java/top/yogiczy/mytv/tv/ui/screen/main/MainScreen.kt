@@ -264,183 +264,184 @@ fun MainScreen(
             popEnterTransition = { EnterTransition.None },
             popExitTransition = { ExitTransition.None },
             startDestination = if (settingsViewModel.appAgreementAgreed) Screens.Loading() else Screens.Agreement(),
-        builder = {
-            composable(Screens.Agreement()) {
-                AgreementScreen(
-                    onAgree = {
-                        settingsViewModel.appAgreementAgreed = true
-                        navController.navigateSingleTop(Screens.Loading())
-                    },
-                    onDisagree = onBackPressed,
-                    onTouchTested = { settingsViewModel.uiFocusOptimize = false },
-                )
-            }
+            builder = {
+                composable(Screens.Agreement()) {
+                    AgreementScreen(
+                        onAgree = {
+                            settingsViewModel.appAgreementAgreed = true
+                            navController.navigateSingleTop(Screens.Loading())
+                        },
+                        onDisagree = onBackPressed,
+                        onTouchTested = { settingsViewModel.uiFocusOptimize = false },
+                    )
+                }
 
-            composable(Screens.Loading()) {
-                LoadingScreen(
-                    onShowDialog = {
-                        if (uiState is MainUiState.Loading)
-                            isLoading = true
-                    },
-                    toDashboardScreen = {
-                        navController.navigateUp()
-                        // 启动起点：appStartupScreen=Live 已由 MainActivity 直接 startActivity(PlayerActivity)，
-                        // MainScreen 这里只负责非播放器的着陆页。
-                        val startup = settingsViewModel.appStartupScreen
-                        if (toSettings) {
-                            navController.navigateSingleTop(Screens.Dashboard.name)
-                            if (toSettingsSub != null) {
-                                navController.navigateSingleTop(Screens.Settings.withArgs(toSettingsSub))
+                composable(Screens.Loading()) {
+                    LoadingScreen(
+                        onShowDialog = {
+                            if (uiState is MainUiState.Loading)
+                                isLoading = true
+                        },
+                        toDashboardScreen = {
+                            navController.navigateUp()
+                            // 启动起点：appStartupScreen=Live 已由 MainActivity 直接 startActivity(PlayerActivity)，
+                            // MainScreen 这里只负责非播放器的着陆页。
+                            val startup = settingsViewModel.appStartupScreen
+                            if (toSettings) {
+                                navController.navigateSingleTop(Screens.Dashboard.name)
+                                if (toSettingsSub != null) {
+                                    navController.navigateSingleTop(Screens.Settings.withArgs(toSettingsSub))
+                                } else {
+                                    navController.navigateSingleTop(Screens.Settings())
+                                }
+                                onNavRequestConsumed()
+                            } else if (startup != Screens.Dashboard.name && startup != Screens.Live.name) {
+                                navController.navigateSingleTop(Screens.Dashboard.name)
+                                navController.navigateSingleTop(startup)
                             } else {
-                                navController.navigateSingleTop(Screens.Settings())
+                                navController.navigateSingleTop(Screens.Dashboard.name)
                             }
-                            onNavRequestConsumed()
-                        } else if (startup != Screens.Dashboard.name && startup != Screens.Live.name) {
-                            navController.navigateSingleTop(Screens.Dashboard.name)
-                            navController.navigateSingleTop(startup)
-                        } else {
-                            navController.navigateSingleTop(Screens.Dashboard.name)
-                        }
-                        checkUpdate()
-                    },
-                )
-            }
+                            checkUpdate()
+                        },
+                    )
+                }
 
-            composable(Screens.Dashboard()) {
-                DashboardScreen(
-                    currentIptvSourceProvider = { settingsViewModel.iptvSourceCurrent },
-                    channelFavoriteListProvider = { settingsViewModel.iptvChannelFavoriteList },
-                    channelHistoryListProvider = { settingsViewModel.iptvChannelHistoryList },
-                    onChannelSelected = onChannelSelectedCb,
-                    epgListProvider = epgListProvider,
-                    toLiveScreen = { context.startActivity(PlayerActivity.intent(context)) },
-                    toChannelsScreen = { navController.navigateSingleTop(Screens.Channels()) },
-                    toEPGScreen = { navController.navigateSingleTop(Screens.EpgGuide()) },
-                    toFavoritesScreen = { navController.navigateSingleTop(Screens.Favorites()) },
-                    toSearchScreen = { navController.navigateSingleTop(Screens.Search()) },
-                    toMultiViewScreen = { navController.navigateSingleTop(Screens.MultiView()) },
-                    toPushScreen = { navController.navigateSingleTop(Screens.Push()) },
-                    toSettingsScreen = { navController.navigateSingleTop(Screens.Settings()) },
-                    toAboutScreen = { navController.navigateSingleTop(Screens.About()) },
-                    toSettingsIptvSourceScreen = {
-                        navController.navigateSingleTop(
-                            Screens.Settings.withArgs(SettingsSubCategories.IPTV_SOURCE)
-                        )
-                    },
-                    onReload = { reload() },
-                    onBackPressed = onBackPressed,
-                )
-            }
+                composable(Screens.Dashboard()) {
+                    DashboardScreen(
+                        currentIptvSourceProvider = { settingsViewModel.iptvSourceCurrent },
+                        channelFavoriteListProvider = { settingsViewModel.iptvChannelFavoriteList },
+                        channelHistoryListProvider = { settingsViewModel.iptvChannelHistoryList },
+                        onChannelSelected = onChannelSelectedCb,
+                        epgListProvider = epgListProvider,
+                        toLiveScreen = { context.startActivity(PlayerActivity.intent(context)) },
+                        toChannelsScreen = { navController.navigateSingleTop(Screens.Channels()) },
+                        toEPGScreen = { navController.navigateSingleTop(Screens.EpgGuide()) },
+                        toFavoritesScreen = { navController.navigateSingleTop(Screens.Favorites()) },
+                        toSearchScreen = { navController.navigateSingleTop(Screens.Search()) },
+                        toMultiViewScreen = { navController.navigateSingleTop(Screens.MultiView()) },
+                        toPushScreen = { navController.navigateSingleTop(Screens.Push()) },
+                        toSettingsScreen = { navController.navigateSingleTop(Screens.Settings()) },
+                        toAboutScreen = { navController.navigateSingleTop(Screens.About()) },
+                        toSettingsIptvSourceScreen = {
+                            navController.navigateSingleTop(
+                                Screens.Settings.withArgs(SettingsSubCategories.IPTV_SOURCE)
+                            )
+                        },
+                        onReload = { reload() },
+                        onBackPressed = onBackPressed,
+                    )
+                }
 
-            composable(Screens.Channels()) {
-                ChannelsScreen(
-                    channelGroupListProvider = filteredChannelGroupListProvider,
-                    onChannelSelected = onChannelSelectedCb,
-                    onChannelFavoriteToggle = onChannelFavoriteToggleCb,
-                    epgListProvider = epgListProvider,
-                    onBackPressed = { navController.navigateUp() },
-                )
-            }
+                composable(Screens.Channels()) {
+                    ChannelsScreen(
+                        channelGroupListProvider = filteredChannelGroupListProvider,
+                        onChannelSelected = onChannelSelectedCb,
+                        onChannelFavoriteToggle = onChannelFavoriteToggleCb,
+                        epgListProvider = epgListProvider,
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
 
-            composable(Screens.Favorites()) {
-                FavoritesScreen(
-                    channelFavoriteListProvider = { settingsViewModel.iptvChannelFavoriteList },
-                    onChannelSelected = onChannelSelectedCb,
-                    onChannelFavoriteToggle = onChannelFavoriteToggleCb,
-                    onChannelFavoriteClear = onChannelFavoriteClearCb,
-                    epgListProvider = epgListProvider,
-                    onBackPressed = { navController.navigateUp() },
-                )
-            }
+                composable(Screens.Favorites()) {
+                    FavoritesScreen(
+                        channelFavoriteListProvider = { settingsViewModel.iptvChannelFavoriteList },
+                        onChannelSelected = onChannelSelectedCb,
+                        onChannelFavoriteToggle = onChannelFavoriteToggleCb,
+                        onChannelFavoriteClear = onChannelFavoriteClearCb,
+                        epgListProvider = epgListProvider,
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
 
-            composable(Screens.Search()) {
-                SearchScreen(
-                    channelGroupListProvider = filteredChannelGroupListProvider,
-                    onChannelSelected = onChannelSelectedCb,
-                    onChannelFavoriteToggle = onChannelFavoriteToggleCb,
-                    epgListProvider = epgListProvider,
-                    onBackPressed = { navController.navigateUp() },
-                )
-            }
+                composable(Screens.Search()) {
+                    SearchScreen(
+                        channelGroupListProvider = filteredChannelGroupListProvider,
+                        onChannelSelected = onChannelSelectedCb,
+                        onChannelFavoriteToggle = onChannelFavoriteToggleCb,
+                        epgListProvider = epgListProvider,
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
 
-            composable(Screens.Push()) {
-                PushScreen(
-                    onBackPressed = { navController.navigateUp() },
-                )
-            }
+                composable(Screens.Push()) {
+                    PushScreen(
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
 
-            composable(Screens.EpgGuide()) {
-                EpgGuideScreen(
-                    channelGroupListProvider = filteredChannelGroupListProvider,
-                    epgListProvider = epgListProvider,
-                    onChannelSelected = onChannelSelectedCb,
-                    onBackPressed = { navController.navigateUp() },
-                )
-            }
+                composable(Screens.EpgGuide()) {
+                    EpgGuideScreen(
+                        channelGroupListProvider = filteredChannelGroupListProvider,
+                        epgListProvider = epgListProvider,
+                        onChannelSelected = onChannelSelectedCb,
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
 
-            composable(
-                Screens.Settings(),
-                arguments = listOf(
-                    navArgument(SettingsScreen.START_DESTINATION) { type = NavType.StringType }
-                ),
-            ) { backStackEntry ->
-                SettingsScreen(
-                    startDestinationProvider = {
-                        val startDestination =
-                            backStackEntry.arguments?.getString(SettingsScreen.START_DESTINATION)
+                composable(
+                    Screens.Settings(),
+                    arguments = listOf(
+                        navArgument(SettingsScreen.START_DESTINATION) { type = NavType.StringType }
+                    ),
+                ) { backStackEntry ->
+                    SettingsScreen(
+                        startDestinationProvider = {
+                            val startDestination =
+                                backStackEntry.arguments?.getString(SettingsScreen.START_DESTINATION)
 
-                        if (startDestination == "{${SettingsScreen.START_DESTINATION}}") null
-                        else startDestination
-                    },
-                    channelGroupListProvider = channelGroupListProvider,
-                    onCheckUpdate = { checkUpdate(false) },
-                    onReload = { reload() },
-                    onBackPressed = { navController.navigateUp() },
-                )
-            }
+                            if (startDestination == "{${SettingsScreen.START_DESTINATION}}") null
+                            else startDestination
+                        },
+                        channelGroupListProvider = channelGroupListProvider,
+                        onCheckUpdate = { checkUpdate(false) },
+                        onReload = { reload() },
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
 
-            composable(Screens.About()) {
-                AboutScreen(
-                    latestVersionProvider = { updateViewModel.latestRelease.version },
-                    toUpdateScreen = { navController.navigateSingleTop(Screens.Update()) },
-                    onBackPressed = { navController.navigateUp() },
-                )
-            }
+                composable(Screens.About()) {
+                    AboutScreen(
+                        latestVersionProvider = { updateViewModel.latestRelease.version },
+                        toUpdateScreen = { navController.navigateSingleTop(Screens.Update()) },
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
 
-            composable(Screens.Update()) {
-                UpdateScreen(
-                    onBackPressed = { navController.navigateUp() },
-                )
-            }
+                composable(Screens.Update()) {
+                    UpdateScreen(
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
 
-            composable(Screens.MultiView()) {
-                MultiViewScreen(
-                    channelGroupListProvider = filteredChannelGroupListProvider,
-                    epgListProvider = epgListProvider,
-                    onBackPressed = { navController.navigateUp() },
-                )
-            }
-        },
-    )
-    // PopupContent(
-    //     visibleProvider = { isLoading },
-    //     requestFocus = false,
-    // ) {
-    //     LoadingBar(
-    //         mainUiState = uiState,
-    //         visibleProvider = { isLoading },
-    //     )
-    // }
-    LoadingBar(
-        mainUiState = uiState,
-        visibleProvider = { isLoading },
-    )
-
-    if (hideContentForSettings) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black),
+                composable(Screens.MultiView()) {
+                    MultiViewScreen(
+                        channelGroupListProvider = filteredChannelGroupListProvider,
+                        epgListProvider = epgListProvider,
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
+            },
         )
+        // PopupContent(
+        //     visibleProvider = { isLoading },
+        //     requestFocus = false,
+        // ) {
+        //     LoadingBar(
+        //         mainUiState = uiState,
+        //         visibleProvider = { isLoading },
+        //     )
+        // }
+        LoadingBar(
+            mainUiState = uiState,
+            visibleProvider = { isLoading },
+        )
+
+        if (hideContentForSettings) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black),
+            )
+        }
     }
-    }
+}
