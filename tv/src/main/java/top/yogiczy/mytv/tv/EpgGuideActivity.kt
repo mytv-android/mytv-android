@@ -1,0 +1,114 @@
+package top.yogiczy.mytv.tv
+
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.os.Bundle
+import android.view.WindowManager
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
+import top.yogiczy.mytv.core.data.entities.epg.EpgList
+import top.yogiczy.mytv.tv.ui.material.SnackbarUI
+import top.yogiczy.mytv.tv.ui.material.Visibility
+import top.yogiczy.mytv.tv.ui.screen.epgguide.EpgGuideScreen
+import top.yogiczy.mytv.tv.ui.screen.main.MainUiState
+import top.yogiczy.mytv.tv.ui.screen.main.mainVM
+import top.yogiczy.mytv.tv.ui.screen.monitor.MonitorPopup
+import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
+import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
+import top.yogiczy.mytv.tv.ui.theme.DESIGN_WIDTH
+import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
+import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
+
+/**
+ * 节目单独立 Activity（主进程）。
+ *
+ * 设计目标：让 [PlayerActivity] 能直接 startActivity 进入 EpgGuide，而不必先经过
+ * [MainActivity] 的 Compose NavHost。Back 自然回到 PlayerActivity，不再绕道 Dashboard。
+ *
+ * 频道选择：用 [Intent.FLAG_ACTIVITY_CLEAR_TOP] 启动 PlayerActivity——standard launchMode 下
+ * 这会**销毁并重建** PlayerActivity（同时清掉本 Activity），新实例 onCreate 时从 SP 读到刚写入
+ * 的新频道并播放。如果不重建，已存在的 PlayerActivity 的 MainContent 不会响应 SP 变化（其
+ * `LaunchedEffect(uiState)` 只在 uiState 首次 Ready 时跑一次）。
+ */
+class EpgGuideActivity : AppCompatActivity() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowCompat.getInsetsController(window, window.decorView).let { controller ->
+            controller.hide(WindowInsetsCompat.Type.statusBars())
+            controller.hide(WindowInsetsCompat.Type.navigationBars())
+            controller.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+
+        setContent {
+            MyTvTheme {
+                val settingsViewModel = settingsVM
+                val mainViewModel = mainVM
+                val configuration = LocalConfiguration.current
+                val uiState by mainViewModel.uiState.collectAsState()
+
+                CompositionLocalProvider(
+                    LocalDensity provides Density(
+                        density = LocalDensity.current.density * when (settingsViewModel.uiDensityScaleRatio) {
+                            0f -> configuration.screenWidthDp.toFloat() / DESIGN_WIDTH
+                            else -> settingsViewModel.uiDensityScaleRatio
+                        },
+                        fontScale = LocalDensity.current.fontScale * settingsViewModel.uiFontScaleRatio,
+                    ),
+                ) {
+                    EpgGuideScreen(
+                        channelGroupListProvider = {
+                            (uiState as? MainUiState.Ready)?.filteredChannelGroupList
+                                ?: ChannelGroupList()
+                        },
+                        epgListProvider = {
+                            (uiState as? MainUiState.Ready)?.epgList ?: EpgList()
+                        },
+                        onChannelSelected = { channel ->
+                            settingsViewModel.iptvChannelLastPlay = channel
+                            settingsViewModel.iptvChannelLastPlayLineIdx = 0
+                            // FLAG_ACTIVITY_CLEAR_TOP（standard launchMode）：把 EpgGuideActivity（本 Activity）
+                            // 以及栈中已存在的 PlayerActivity 一并清掉，重建一个全新的 PlayerActivity——
+                            // 新实例 onCreate 时会从 SP 读到刚写入的新频道。
+                            val intent = PlayerActivity.intent(this@EpgGuideActivity).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                            }
+                            startActivity(intent)
+                        },
+                        onBackPressed = { finish() },
+                    )
+                    SnackbarUI()
+                    Visibility({ settingsViewModel.debugShowFps }) { MonitorPopup() }
+                    Visibility({ settingsViewModel.debugShowLayoutGrids }) { PreviewWithLayoutGrids { } }
+                }
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        SettingsViewModel.instance?.refresh()
+    }
+
+    companion object {
+        fun intent(context: Context): Intent = Intent(context, EpgGuideActivity::class.java)
+    }
+}

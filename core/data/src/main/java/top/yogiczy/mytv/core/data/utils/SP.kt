@@ -20,7 +20,7 @@ object SP {
     fun init(context: Context) {
         val app = context.applicationContext
         backend = if (ProcessUtil.isMainProcess(app)) {
-            DirectSPBackend(app.getSharedPreferences(SP_NAME, SP_MODE))
+            DirectSPBackend(app.getSharedPreferences(SP_NAME, SP_MODE), app)
         } else {
             RemoteSPBackend(app).also { it.preload() }
         }

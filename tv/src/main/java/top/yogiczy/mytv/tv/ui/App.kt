@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.navigation.NavHostController
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -61,11 +62,13 @@ fun App(
     toSettings: Boolean = false,
     toSettingsSub: String? = null,
     toDashboard: Boolean = false,
+    toEpgGuide: Boolean = false,
     settingsViewModel: SettingsViewModel = settingsVM,
     voiceKeyword: String? = null,
     onVoiceKeywordConsumed: () -> Unit = {},
     onNavRequestConsumed: () -> Unit = {},
     onBackPressed: () -> Unit = {},
+    onNavControllerReady: (NavHostController) -> Unit = {},
 ) {
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
@@ -98,6 +101,7 @@ fun App(
                 toSettings = toSettings,
                 toSettingsSub = toSettingsSub,
                 toDashboard = toDashboard,
+                toEpgGuide = toEpgGuide,
                 voiceKeyword = voiceKeyword,
                 onVoiceKeywordConsumed = onVoiceKeywordConsumed,
                 onNavRequestConsumed = onNavRequestConsumed,
@@ -109,6 +113,7 @@ fun App(
                         Snackbar.show(exitString)
                     }
                 },
+                onNavControllerReady = onNavControllerReady,
             )
         }
 

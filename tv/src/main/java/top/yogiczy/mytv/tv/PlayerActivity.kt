@@ -24,6 +24,7 @@ import top.yogiczy.mytv.tv.ui.material.Visibility
 import top.yogiczy.mytv.tv.ui.rememberDoubleBackPressedExitState
 import top.yogiczy.mytv.tv.ui.screen.monitor.MonitorPopup
 import top.yogiczy.mytv.tv.ui.screen.player.PlayerScreen
+import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.theme.DESIGN_WIDTH
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
@@ -98,7 +99,16 @@ class PlayerActivity : AppCompatActivity() {
             }
 
             PlayerExitTarget.Dashboard -> launchMain(MainActivity.NAV_DASHBOARD, null)
-            is PlayerExitTarget.Settings -> launchMain(MainActivity.NAV_SETTINGS, target.sub)
+            PlayerExitTarget.EpgGuide -> {
+                // 走独立 EpgGuideActivity（主进程），叠加在 PlayerActivity 之上。Back 自然回到 Player；
+                // 选频道则用 FLAG_ACTIVITY_CLEAR_TOP 重建 PlayerActivity 以读取新频道。
+                startActivity(EpgGuideActivity.intent(this))
+            }
+            is PlayerExitTarget.Settings -> {
+                // 走独立 SettingsActivity（主进程），叠加在 PlayerActivity 之上。Back 自然回到 Player，
+                // 不再绕道 MainActivity 的 NavHost → 不会闪现 Dashboard，也不会回到 Dashboard。
+                startActivity(SettingsActivity.intent(this, target.sub))
+            }
         }
     }
 
@@ -126,6 +136,13 @@ class PlayerActivity : AppCompatActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        // 从 SettingsActivity 返回时，:player 进程的 SettingsViewModel 是缓存值，
+        // 必须强制刷新让 PlayerScreen 看到最新设置（与 MainActivity.onResume 一致）。
+        SettingsViewModel.instance?.refresh()
+    }
+
     companion object {
         /** 播放器 Back 时直接 `finishAffinity()` 退出应用（用于 `appStartupScreen == Live` 直进直播）。 */
         const val EXTRA_EXIT_ON_BACK = "exit_on_back"
@@ -140,5 +157,6 @@ class PlayerActivity : AppCompatActivity() {
 sealed interface PlayerExitTarget {
     data object Back : PlayerExitTarget
     data object Dashboard : PlayerExitTarget
+    data object EpgGuide : PlayerExitTarget
     data class Settings(val sub: String?) : PlayerExitTarget
 }

@@ -12,7 +12,7 @@ import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
 import coil3.request.CachePolicy
 import coil3.request.crossfade
-import coil3.util.DebugLogger
+import coil3.util.Logger
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import okio.Path.Companion.toOkioPath
 import okhttp3.OkHttpClient
@@ -148,10 +148,6 @@ class MyTVApplication : Application(), SingletonImageLoader.Factory, InvocationH
 
     override fun newImageLoader(context: PlatformContext): ImageLoader {
         return ImageLoader(this).newBuilder()
-            .apply {
-                // DebugLogger 在 release 走也会对每次加载做格式化和 Log.d，对 TV 滚动有明显累积开销。
-                if (BuildConfig.DEBUG) logger(DebugLogger())
-            }
             .components {
                 add(SvgDecoder.Factory())
                 add(
@@ -164,17 +160,17 @@ class MyTVApplication : Application(), SingletonImageLoader.Factory, InvocationH
             .crossfade(false)
             .memoryCachePolicy(CachePolicy.ENABLED)
             .memoryCache {
-                // TV 场景以频道台标为主，单张 30-80KB；64MB 可装 ~1000+ 张，足够覆盖任何频道列表。
+                // TV 场景以频道台标为主，单张最大估计100KB；内存缓存500张，足够覆盖任何频道列表。
                 // 之前 maxSizePercent 0.25 在 1GB TV 上限到 256MB，会随浏览不断增长占满 PSS。
                 MemoryCache.Builder()
-                    .maxSizeBytes(1024L * 1024L * 64L)
+                    .maxSizeBytes(1024L * 100L * 500L)
                     .build()
             }
             .diskCachePolicy(CachePolicy.ENABLED)
             .diskCache {
                 DiskCache.Builder()
                     .directory(cacheDir.resolve("image_cache").toOkioPath())
-                    .maxSizeBytes(1024 * 1024 * 100)
+                    .maxSizeBytes(1024L * 100L * 1000L)
                     .build()
             }
             .build()

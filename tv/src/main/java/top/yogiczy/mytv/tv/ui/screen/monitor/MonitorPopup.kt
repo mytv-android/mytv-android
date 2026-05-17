@@ -331,8 +331,6 @@ private class FrameRingBuffer {
         )
     }
 
-    val size: Int get() = synchronized(lock) { startNanos.size }
-
     class Snapshot(val start: LongArray, val duration: LongArray, val jank: BooleanArray)
 }
 
@@ -387,10 +385,12 @@ fun rememberPerfMonitorState(): PerfMonitorState {
     LaunchedEffect(Unit) {
         while (isActive) {
             delay(FpsBucketIntervalMs)
-            if (frameBuf.size < 2) continue
 
             val snap = frameBuf.snapshot()
             val startArr = snap.start
+            // 必须用 snap 而非 frameBuf.size：size 检查与 snapshot 不原子，
+            // 两次锁之间 JankStats 回调可能 trimBefore 清空 deque，导致 last() 崩溃
+            if (startArr.size < 2) continue
             val durArr = snap.duration
             val jankArr = snap.jank
             val nowNs = startArr.last()

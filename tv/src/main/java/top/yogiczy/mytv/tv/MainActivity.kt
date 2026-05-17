@@ -14,11 +14,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.navigation.NavHostController
 import top.yogiczy.mytv.tv.ui.App
 import top.yogiczy.mytv.tv.ui.screen.Screens
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.Configs
+import top.yogiczy.mytv.tv.ui.utils.navigateSingleTop
 import top.yogiczy.mytv.tv.utlis.HttpServer
 import top.yogiczy.mytv.core.data.utils.Logger
 import top.yogiczy.mytv.core.data.utils.PROGRAM_QUERY
@@ -34,6 +36,8 @@ class MainActivity : AppCompatActivity() {
     private val toSettingsState = mutableStateOf(false)
     private val toSettingsSubState = mutableStateOf<String?>(null)
     private val toDashboardState = mutableStateOf(false)
+    private val toEpgGuideState = mutableStateOf(false)
+    private var navController: NavHostController? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -88,18 +92,21 @@ class MainActivity : AppCompatActivity() {
                     toSettings = toSettingsState.value,
                     toSettingsSub = toSettingsSubState.value,
                     toDashboard = toDashboardState.value,
+                    toEpgGuide = toEpgGuideState.value,
                     voiceKeyword = voiceKeywordState.value,
                     onVoiceKeywordConsumed = { voiceKeywordState.value = null },
                     onNavRequestConsumed = {
                         toSettingsState.value = false
                         toSettingsSubState.value = null
                         toDashboardState.value = false
+                        toEpgGuideState.value = false
                     },
                     onBackPressed = {
                         startTVProcessJob(applicationContext)
                         finish()
                         exitProcess(0)
                     },
+                    onNavControllerReady = { nc -> navController = nc },
                 )
             }
         }
@@ -126,18 +133,44 @@ class MainActivity : AppCompatActivity() {
     private fun applyNavIntent(intent: Intent?) {
         intent ?: return
         if (intent.data?.host == "settings") {
-            toSettingsState.value = true
-            toSettingsSubState.value = null
+            navigateToSettings(null)
             return
         }
         when (intent.getStringExtra(EXTRA_NAV_TARGET)) {
-            NAV_SETTINGS -> {
-                toSettingsState.value = true
-                toSettingsSubState.value = intent.getStringExtra(EXTRA_NAV_SUB)
+            NAV_SETTINGS -> navigateToSettings(intent.getStringExtra(EXTRA_NAV_SUB))
+            NAV_DASHBOARD -> navigateToDashboard()
+            NAV_EPG_GUIDE -> navigateToEpgGuide()
+        }
+    }
+
+    private fun navigateToSettings(sub: String?) {
+        val nc = navController
+        if (nc != null) {
+            val route = if (sub != null) Screens.Settings.withArgs(sub) else Screens.Settings()
+            nc.navigateSingleTop(route)
+        } else {
+            toSettingsState.value = true
+            toSettingsSubState.value = sub
+        }
+    }
+
+    private fun navigateToDashboard() {
+        val nc = navController
+        if (nc != null) {
+            if (!nc.popBackStack(Screens.Dashboard.name, false)) {
+                nc.navigateSingleTop(Screens.Dashboard.name)
             }
-            NAV_DASHBOARD -> {
-                toDashboardState.value = true
-            }
+        } else {
+            toDashboardState.value = true
+        }
+    }
+
+    private fun navigateToEpgGuide() {
+        val nc = navController
+        if (nc != null) {
+            nc.navigateSingleTop(Screens.EpgGuide())
+        } else {
+            toEpgGuideState.value = true
         }
     }
 
@@ -170,5 +203,6 @@ class MainActivity : AppCompatActivity() {
         const val EXTRA_NAV_SUB = "nav_sub"
         const val NAV_DASHBOARD = "dashboard"
         const val NAV_SETTINGS = "settings"
+        const val NAV_EPG_GUIDE = "epg_guide"
     }
 }

@@ -46,7 +46,7 @@ data class EpgList(
                                         || it.equals(displayName, ignoreCase = true) }
                     } ?: Epg()
                 }
-                log.v("match(${matchCache.size()}): ${standardName} ", null, t.duration)
+                log.v("match(${matchCache.size()}): standardName:${standardName}, epgID:${epgID}, epgName:${epgName}, displayName:${displayName}", null, t.duration)
 
                 t.value
             }

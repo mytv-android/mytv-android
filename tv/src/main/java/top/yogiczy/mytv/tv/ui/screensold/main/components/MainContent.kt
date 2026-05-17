@@ -75,6 +75,7 @@ import top.yogiczy.mytv.tv.ui.screensold.webview.WebViewScreen
 import top.yogiczy.mytv.tv.ui.screensold.webview.WebViewScreen_X5
 import top.yogiczy.mytv.tv.ui.utils.AppCacheCleaner
 import top.yogiczy.mytv.tv.ui.utils.backHandler
+import top.yogiczy.mytv.tv.ui.utils.handleAppRemoteKeys
 import top.yogiczy.mytv.tv.ui.utils.handleDragGestures
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.Configs
@@ -96,6 +97,7 @@ fun MainContent(
     onChannelFavoriteToggle: (Channel) -> Unit = {},
     toSettingsScreen: (SettingsSubCategories?) -> Unit = {},
     toDashboardScreen: () -> Unit = {},
+    toEpgGuideScreen: () -> Unit = {},
     onReload: () -> Unit = {},
     onBackPressed: () -> Unit = {},
 ) {
@@ -155,6 +157,12 @@ fun MainContent(
             if (initCurrentChannel != null){
                 log.i("加载就绪，切换至当前源的对应频道: ${initCurrentChannel.name}")
                 mainContentState.changeCurrentChannel( initCurrentChannel, lastLineIdx )
+            } else {
+                val firstChannel = channelGroupList.channelFirstOrNull()
+                if (firstChannel != null) {
+                    log.i("首次启动，选择第一个频道: ${firstChannel.name}")
+                    mainContentState.changeCurrentChannel(firstChannel)
+                }
             }
         }
     }
@@ -251,6 +259,30 @@ fun MainContent(
                     onSwipeLeft = {
                         getKeyDownEvent(settingsViewModel.keyDownEventLeft, settingsViewModel, mainContentState, isLoading)
                     },
+                )
+                .handleAppRemoteKeys(
+                    onChannelLine = {
+                        mainContentState.isChannelLineScreenVisible =
+                            !mainContentState.isChannelLineScreenVisible
+                    },
+                    onAudioTracks = {
+                        mainContentState.isAudioTracksScreenVisible =
+                            !mainContentState.isAudioTracksScreenVisible
+                    },
+                    onSubtitleTracks = {
+                        mainContentState.isSubtitleTracksScreenVisible =
+                            !mainContentState.isSubtitleTracksScreenVisible
+                    },
+                    onInfo = {
+                        settingsViewModel.debugShowVideoPlayerMetadata =
+                            !settingsViewModel.debugShowVideoPlayerMetadata
+                    },
+                    onDashboardToggle = { toDashboardScreen() },
+                    onProgrammeGuide = {
+                        mainContentState.isEpgScreenVisible =
+                            !mainContentState.isEpgScreenVisible
+                    },
+                    onGlobalEpgToggle = { toEpgGuideScreen() },
                 ),
         ) {
             VideoPlayerScreen(

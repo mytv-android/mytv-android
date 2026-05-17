@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -17,6 +18,7 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Color
+import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -61,6 +63,7 @@ import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.screen.update.UpdateScreen
 import top.yogiczy.mytv.tv.ui.screen.update.UpdateViewModel
 import top.yogiczy.mytv.tv.ui.screen.update.updateVM
+import top.yogiczy.mytv.tv.ui.utils.handleAppRemoteKeys
 import top.yogiczy.mytv.tv.ui.utils.navigateSingleTop
 import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.tv.PlayerActivity
@@ -72,6 +75,7 @@ fun MainScreen(
     toSettings: Boolean = false,
     toSettingsSub: String? = null,
     toDashboard: Boolean = false,
+    toEpgGuide: Boolean = false,
     settingsViewModel: SettingsViewModel = settingsVM,
     updateViewModel: UpdateViewModel = updateVM,
     mainViewModel: MainViewModel = mainVM,
@@ -79,6 +83,7 @@ fun MainScreen(
     onVoiceKeywordConsumed: () -> Unit = {},
     onNavRequestConsumed: () -> Unit = {},
     onBackPressed: () -> Unit = {},
+    onNavControllerReady: (NavHostController) -> Unit = {},
 ) {
     val coroutineScope = rememberCoroutineScope()
     val uiState by mainViewModel.uiState.collectAsState()
@@ -102,6 +107,7 @@ fun MainScreen(
     }
     val context = LocalContext.current
     val navController = rememberNavController()
+    SideEffect { onNavControllerReady(navController) }
 
     var isLoading by remember { mutableStateOf(false) }
 
@@ -220,10 +226,10 @@ fun MainScreen(
         }
     }
 
-    // 处理 MainActivity onNewIntent 带来的导航请求（PlayerActivity 退出回 Settings/Dashboard）。
+    // 处理 MainActivity onNewIntent 带来的导航请求（PlayerActivity 退出回 Settings/Dashboard/EpgGuide）。
     // 初始加载时由 Loading.toDashboardScreen 处理；这里只负责"已经过了 Loading 之后"再收到的 intent。
-    LaunchedEffect(toSettings, toSettingsSub, toDashboard, uiState) {
-        if (!toSettings && !toDashboard) return@LaunchedEffect
+    LaunchedEffect(toSettings, toSettingsSub, toDashboard, toEpgGuide, uiState) {
+        if (!toSettings && !toDashboard && !toEpgGuide) return@LaunchedEffect
         if (uiState !is MainUiState.Ready) return@LaunchedEffect
         val route = navController.currentDestination?.route
         if (route == null || route.startsWith(Screens.Loading.name) || route.startsWith(Screens.Agreement.name)) {
@@ -241,6 +247,9 @@ fun MainScreen(
                 if (!navController.popBackStack(Screens.Dashboard.name, false)) {
                     navController.navigateSingleTop(Screens.Dashboard.name)
                 }
+            }
+            toEpgGuide -> {
+                navController.navigateSingleTop(Screens.EpgGuide())
             }
         }
         onNavRequestConsumed()
@@ -288,11 +297,15 @@ fun MainScreen(
                             // MainScreen 这里只负责非播放器的着陆页。
                             val startup = settingsViewModel.appStartupScreen
                             if (toSettings) {
-                                navController.navigateSingleTop(Screens.Dashboard.name)
-                                if (toSettingsSub != null) {
-                                    navController.navigateSingleTop(Screens.Settings.withArgs(toSettingsSub))
-                                } else {
-                                    navController.navigateSingleTop(Screens.Settings())
+                                // 直接导航到设置，Dashboard 静默入栈保证 Back 键可退回
+                                navController.navigate(Screens.Dashboard.name)
+                                navController.navigate(
+                                    if (toSettingsSub != null)
+                                        Screens.Settings.withArgs(toSettingsSub)
+                                    else
+                                        Screens.Settings()
+                                ) {
+                                    launchSingleTop = true
                                 }
                                 onNavRequestConsumed()
                             } else if (startup != Screens.Dashboard.name && startup != Screens.Live.name) {
@@ -307,29 +320,42 @@ fun MainScreen(
                 }
 
                 composable(Screens.Dashboard()) {
-                    DashboardScreen(
-                        currentIptvSourceProvider = { settingsViewModel.iptvSourceCurrent },
-                        channelFavoriteListProvider = { settingsViewModel.iptvChannelFavoriteList },
-                        channelHistoryListProvider = { settingsViewModel.iptvChannelHistoryList },
-                        onChannelSelected = onChannelSelectedCb,
-                        epgListProvider = epgListProvider,
-                        toLiveScreen = { context.startActivity(PlayerActivity.intent(context)) },
-                        toChannelsScreen = { navController.navigateSingleTop(Screens.Channels()) },
-                        toEPGScreen = { navController.navigateSingleTop(Screens.EpgGuide()) },
-                        toFavoritesScreen = { navController.navigateSingleTop(Screens.Favorites()) },
-                        toSearchScreen = { navController.navigateSingleTop(Screens.Search()) },
-                        toMultiViewScreen = { navController.navigateSingleTop(Screens.MultiView()) },
-                        toPushScreen = { navController.navigateSingleTop(Screens.Push()) },
-                        toSettingsScreen = { navController.navigateSingleTop(Screens.Settings()) },
-                        toAboutScreen = { navController.navigateSingleTop(Screens.About()) },
-                        toSettingsIptvSourceScreen = {
-                            navController.navigateSingleTop(
-                                Screens.Settings.withArgs(SettingsSubCategories.IPTV_SOURCE)
-                            )
-                        },
-                        onReload = { reload() },
-                        onBackPressed = onBackPressed,
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .handleAppRemoteKeys(
+                                onDashboardToggle = {
+                                    context.startActivity(PlayerActivity.intent(context))
+                                },
+                                onGlobalEpgToggle = {
+                                    navController.navigateSingleTop(Screens.EpgGuide())
+                                },
+                            ),
+                    ) {
+                        DashboardScreen(
+                            currentIptvSourceProvider = { settingsViewModel.iptvSourceCurrent },
+                            channelFavoriteListProvider = { settingsViewModel.iptvChannelFavoriteList },
+                            channelHistoryListProvider = { settingsViewModel.iptvChannelHistoryList },
+                            onChannelSelected = onChannelSelectedCb,
+                            epgListProvider = epgListProvider,
+                            toLiveScreen = { context.startActivity(PlayerActivity.intent(context)) },
+                            toChannelsScreen = { navController.navigateSingleTop(Screens.Channels()) },
+                            toEPGScreen = { navController.navigateSingleTop(Screens.EpgGuide()) },
+                            toFavoritesScreen = { navController.navigateSingleTop(Screens.Favorites()) },
+                            toSearchScreen = { navController.navigateSingleTop(Screens.Search()) },
+                            toMultiViewScreen = { navController.navigateSingleTop(Screens.MultiView()) },
+                            toPushScreen = { navController.navigateSingleTop(Screens.Push()) },
+                            toSettingsScreen = { navController.navigateSingleTop(Screens.Settings()) },
+                            toAboutScreen = { navController.navigateSingleTop(Screens.About()) },
+                            toSettingsIptvSourceScreen = {
+                                navController.navigateSingleTop(
+                                    Screens.Settings.withArgs(SettingsSubCategories.IPTV_SOURCE)
+                                )
+                            },
+                            onReload = { reload() },
+                            onBackPressed = onBackPressed,
+                        )
+                    }
                 }
 
                 composable(Screens.Channels()) {
@@ -370,12 +396,22 @@ fun MainScreen(
                 }
 
                 composable(Screens.EpgGuide()) {
-                    EpgGuideScreen(
-                        channelGroupListProvider = filteredChannelGroupListProvider,
-                        epgListProvider = epgListProvider,
-                        onChannelSelected = onChannelSelectedCb,
-                        onBackPressed = { navController.navigateUp() },
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .handleAppRemoteKeys(
+                                onGlobalEpgToggle = {
+                                    context.startActivity(PlayerActivity.intent(context))
+                                },
+                            ),
+                    ) {
+                        EpgGuideScreen(
+                            channelGroupListProvider = filteredChannelGroupListProvider,
+                            epgListProvider = epgListProvider,
+                            onChannelSelected = onChannelSelectedCb,
+                            onBackPressed = { navController.navigateUp() },
+                        )
+                    }
                 }
 
                 composable(

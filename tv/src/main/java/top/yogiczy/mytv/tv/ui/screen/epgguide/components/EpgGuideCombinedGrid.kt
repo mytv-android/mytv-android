@@ -721,21 +721,21 @@ private fun ChannelNameBlock(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                if (groupName.isNotBlank() || streamCountLabel != null) {
-                    Text(
-                        text = buildString {
-                            if (groupName.isNotBlank()) append(groupName)
-                            if (streamCountLabel != null) {
-                                if (isNotEmpty()) append(" · ")
-                                append(streamCountLabel)
-                            }
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                // if (groupName.isNotBlank() || streamCountLabel != null) {
+                //     Text(
+                //         text = buildString {
+                //             if (groupName.isNotBlank()) append(groupName)
+                //             if (streamCountLabel != null) {
+                //                 if (isNotEmpty()) append(" · ")
+                //                 append(streamCountLabel)
+                //             }
+                //         },
+                //         style = MaterialTheme.typography.labelSmall,
+                //         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                //         maxLines = 1,
+                //         overflow = TextOverflow.Ellipsis,
+                //     )
+                // }
             }
         }
     }

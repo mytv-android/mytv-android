@@ -87,6 +87,7 @@ fun PlayerScreen(
         onChannelFavoriteToggle = onChannelFavoriteToggleCb,
         toSettingsScreen = { sub -> onExitToHome(PlayerExitTarget.Settings(sub?.name)) },
         toDashboardScreen = { onExitToHome(PlayerExitTarget.Dashboard) },
+        toEpgGuideScreen = { onExitToHome(PlayerExitTarget.EpgGuide) },
         onReload = {
             settingsViewModel.refresh()
             mainViewModel.init()

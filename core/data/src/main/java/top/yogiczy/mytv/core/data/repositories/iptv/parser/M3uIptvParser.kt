@@ -96,7 +96,7 @@ class M3uIptvParser : IptvParser {
                     val epgID = REGEX_TVG_ID.find(line)?.groupValues?.get(1)?.trim() ?: ""
                     val epgName =
                         REGEX_TVG_NAME.find(line)?.groupValues?.get(1)?.trim()
-                            ?: name
+                            ?: ""
                     val groupNames =
                         REGEX_GROUP_TITLE.find(line)?.groupValues?.get(1)?.split(";")
                             ?.map { it.trim() }
@@ -140,7 +140,7 @@ class M3uIptvParser : IptvParser {
                         }
                     }
                     // 大列表（数千频道）热路径：每行 INFO 日志会触发 Logger history 的 add+takeLast 重分配。降级到 d。
-                    logger.d("解析结果: name=$name, epgName=$epgName, groupNames=$groupNames, logo=$logo, httpUserAgent=$httpUserAgent, httpReferrer=$httpReferrer, httpOrigin=$httpOrigin, httpCookie=$httpCookie, playbackType=$playbackType, playbackFormat=$playbackFormat")
+                    logger.d("解析结果: name=$name, epgID=$epgID, epgName=$epgName, groupNames=$groupNames, logo=$logo, httpUserAgent=$httpUserAgent, httpReferrer=$httpReferrer, httpOrigin=$httpOrigin, httpCookie=$httpCookie, playbackType=$playbackType, playbackFormat=$playbackFormat")
 
                     groupNameList = groupNames
                     addedChannel = addedChannel.copy(

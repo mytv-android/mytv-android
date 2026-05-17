@@ -8,13 +8,13 @@ import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -259,37 +259,37 @@ private fun ClassicChannelItem(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(modifier = Modifier.width(60.dp).fillMaxHeight()) {
-            val showChannelNo = settingsVM.uiClassicShowChannelNo
+        val showChannelNo = settingsVM.uiClassicShowChannelNo
+        Box(modifier = Modifier.width(if (showChannelNo) 120.dp else 60.dp).fillMaxHeight()) {
             CompositionLocalProvider(LocalTextStyle provides MaterialTheme.typography.titleLarge) {
                 if (showChannelNo) {
-                    Column(
+                    Row(
                         modifier = Modifier.fillMaxSize(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        Text(
+                            channel.no,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
                         ChannelsChannelItemLogo(
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).fillMaxHeight().aspectRatio(16 / 9f),
                             channelProvider = { channel },
                         ) {
                             Box(
                                 modifier = Modifier.fillMaxSize().background(
                                     color = MaterialTheme.colorScheme.tertiary.copy(0.5f),
                                     shape = MaterialTheme.shapes.large
-                                )
+                                ),
+                                contentAlignment = Alignment.Center,
                             ) {
                                 Text(
                                     channel.name.take(1),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.onTertiary,
-                                    modifier = Modifier.align(Alignment.Center),
                                 )
                             }
                         }
-                        Text(
-                            channel.no,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
                     }
                 } else {
                     ChannelsChannelItemLogo(

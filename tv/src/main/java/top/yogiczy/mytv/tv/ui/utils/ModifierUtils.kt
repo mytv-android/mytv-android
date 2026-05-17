@@ -360,6 +360,17 @@ fun Modifier.handleKeyEvents(
             KeyEvent.KEYCODE_DPAD_DOWN to onDown,
             KeyEvent.KEYCODE_CHANNEL_DOWN to onDown,
 
+            // 外接遥控器/USB 遥控器：频道+ 与 CHANNEL_UP 同走 onUp
+            KeyEvent.KEYCODE_MEDIA_PREVIOUS to onUp,
+            KeyEvent.KEYCODE_PAGE_UP to onUp,
+            KeyEvent.KEYCODE_PLUS to onUp,
+            KeyEvent.KEYCODE_NUMPAD_ADD to onUp,
+            // 外接遥控器/USB 遥控器：频道- 与 CHANNEL_DOWN 同走 onDown
+            KeyEvent.KEYCODE_MEDIA_NEXT to onDown,
+            KeyEvent.KEYCODE_PAGE_DOWN to onDown,
+            KeyEvent.KEYCODE_MINUS to onDown,
+            KeyEvent.KEYCODE_NUMPAD_SUBTRACT to onDown,
+
             KeyEvent.KEYCODE_DPAD_CENTER to onSelect,
             KeyEvent.KEYCODE_ENTER to onSelect,
             KeyEvent.KEYCODE_NUMPAD_ENTER to onSelect,
@@ -401,6 +412,16 @@ fun Modifier.handleKeyEvents(
             KeyEvent.KEYCODE_DPAD_DOWN to onLongDown,
             KeyEvent.KEYCODE_CHANNEL_DOWN to onLongDown,
 
+            // 外接遥控器/USB 遥控器：长按对齐 CHANNEL_UP/DOWN 现有行为
+            KeyEvent.KEYCODE_MEDIA_PREVIOUS to onLongUp,
+            KeyEvent.KEYCODE_PAGE_UP to onLongUp,
+            KeyEvent.KEYCODE_PLUS to onLongUp,
+            KeyEvent.KEYCODE_NUMPAD_ADD to onLongUp,
+            KeyEvent.KEYCODE_MEDIA_NEXT to onLongDown,
+            KeyEvent.KEYCODE_PAGE_DOWN to onLongDown,
+            KeyEvent.KEYCODE_MINUS to onLongDown,
+            KeyEvent.KEYCODE_NUMPAD_SUBTRACT to onLongDown,
+
             KeyEvent.KEYCODE_ENTER to onLongSelect,
             KeyEvent.KEYCODE_NUMPAD_ENTER to onLongSelect,
             KeyEvent.KEYCODE_DPAD_CENTER to onLongSelect,
@@ -412,6 +433,16 @@ fun Modifier.handleKeyEvents(
             KeyEvent.KEYCODE_CHANNEL_UP to onContinuousLongUp,
             KeyEvent.KEYCODE_DPAD_DOWN to onContinuousLongDown,
             KeyEvent.KEYCODE_CHANNEL_DOWN to onContinuousLongDown,
+
+            // 外接遥控器/USB 遥控器：连按对齐 CHANNEL_UP/DOWN 现有行为
+            KeyEvent.KEYCODE_MEDIA_PREVIOUS to onContinuousLongUp,
+            KeyEvent.KEYCODE_PAGE_UP to onContinuousLongUp,
+            KeyEvent.KEYCODE_PLUS to onContinuousLongUp,
+            KeyEvent.KEYCODE_NUMPAD_ADD to onContinuousLongUp,
+            KeyEvent.KEYCODE_MEDIA_NEXT to onContinuousLongDown,
+            KeyEvent.KEYCODE_PAGE_DOWN to onContinuousLongDown,
+            KeyEvent.KEYCODE_MINUS to onContinuousLongDown,
+            KeyEvent.KEYCODE_NUMPAD_SUBTRACT to onContinuousLongDown,
 
             KeyEvent.KEYCODE_ENTER to onContinuousLongSelect,
             KeyEvent.KEYCODE_NUMPAD_ENTER to onContinuousLongSelect,
@@ -461,6 +492,42 @@ fun Modifier.handleKeyEvents(
     onLongSelect = onLongSelect?.let { { if (isFocused()) it() else focusRequester.tryRequestFocus() } },
     onSettings = onSettings?.let { { if (isFocused()) it() else focusRequester.tryRequestFocus() } },
     onNumber = onNumber?.let { { num -> if (isFocused()) it(num) else focusRequester.tryRequestFocus() } },
+)
+
+/**
+ * 处理外接遥控器/USB 遥控器上的专用功能键。
+ * - 空回调的键码不入 map，事件继续冒泡。
+ * - 重复键（颜色键 + 媒体键）走同一回调。
+ * - 单次点按语义（toggle 由调用方在回调里实现）。
+ */
+fun Modifier.handleAppRemoteKeys(
+    onChannelLine: (() -> Unit)? = null,
+    onAudioTracks: (() -> Unit)? = null,
+    onSubtitleTracks: (() -> Unit)? = null,
+    onInfo: (() -> Unit)? = null,
+    onDashboardToggle: (() -> Unit)? = null,
+    onProgrammeGuide: (() -> Unit)? = null,
+    onGlobalEpgToggle: (() -> Unit)? = null,
+): Modifier = handleKeyEvents(
+    onKeyTap = buildMap<Int, (() -> Unit)?> {
+        onChannelLine?.let { put(KeyEvent.KEYCODE_PROG_RED, it) }
+
+        onAudioTracks?.let {
+            put(KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK, it)
+            put(KeyEvent.KEYCODE_PROG_GREEN, it)
+        }
+        onSubtitleTracks?.let {
+            put(KeyEvent.KEYCODE_CAPTIONS, it)
+            put(KeyEvent.KEYCODE_PROG_YELLOW, it)
+        }
+        onInfo?.let { put(KeyEvent.KEYCODE_INFO, it) }
+        onDashboardToggle?.let {
+            put(KeyEvent.KEYCODE_F2, it)
+            put(KeyEvent.KEYCODE_PROG_BLUE, it)
+        }
+        onProgrammeGuide?.let { put(KeyEvent.KEYCODE_GUIDE, it) }
+        onGlobalEpgToggle?.let { put(KeyEvent.KEYCODE_LAST_CHANNEL, it) }
+    },
 )
 
 fun Modifier.backHandler(onBackPressed: () -> Unit) = this.onPreviewKeyEvent {

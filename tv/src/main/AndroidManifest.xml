@@ -84,6 +84,22 @@
             android:supportsPictureInPicture="true"
             tools:ignore="DiscouragedApi" />
 
+        <activity
+            android:name=".SettingsActivity"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|screenLayout|keyboardHidden"
+            android:exported="false"
+            android:resizeableActivity="true"
+            android:screenOrientation="sensorLandscape"
+            tools:ignore="DiscouragedApi" />
+
+        <activity
+            android:name=".EpgGuideActivity"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|screenLayout|keyboardHidden"
+            android:exported="false"
+            android:resizeableActivity="true"
+            android:screenOrientation="sensorLandscape"
+            tools:ignore="DiscouragedApi" />
+
         <activity android:name=".CrashHandlerActivity" />
         <receiver
             android:name=".BootReceiver"

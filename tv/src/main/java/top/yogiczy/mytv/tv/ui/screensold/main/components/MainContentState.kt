@@ -287,7 +287,10 @@ class MainContentState(
                 channelGroupListProvider().channelFirstOrNull() ?: Channel.EXAMPLE
         }
         val initialLineIdx = settingsViewModel.iptvChannelLastPlayLineIdx
-        changeCurrentChannel( initialChannel, initialLineIdx )
+
+        if (initialChannel != Channel.EMPTY && initialChannel != Channel.EXAMPLE && initialChannel.lineList.isNotEmpty()) {
+            changeCurrentChannel(initialChannel, initialLineIdx)
+        }
 
         registerPlayerListeners()
     }
@@ -448,7 +451,7 @@ class MainContentState(
         }
 
         settingsViewModel.iptvChannelLastPlayLineIdx = realLineIdx
-        // if (channel == _currentChannel && realLineIdx == _currentChannelLineIdx && playbackEpgProgramme == _currentPlaybackEpgProgramme) return
+        if (channel == _currentChannel && realLineIdx == _currentChannelLineIdx && playbackEpgProgramme == _currentPlaybackEpgProgramme) return
         
         if (channel == _currentChannel && realLineIdx != _currentChannelLineIdx) {
             settingsViewModel.iptvChannelLinePlayableUrlList -= currentChannelLine.url
@@ -686,15 +689,10 @@ fun rememberMainContentState(
     epgListProvider: () -> EpgList = { EpgList() },
     settingsViewModel: SettingsViewModel = settingsVM,
 ): MainContentState {
-    val channelGroupListProviderUpdated by rememberUpdatedState(channelGroupListProvider)
     val favoriteChannelListProviderUpdated by rememberUpdatedState(favoriteChannelListProvider)
     val epgListProviderUpdated by rememberUpdatedState(epgListProvider)
 
-    val channelGroupListSnapshot = channelGroupListProviderUpdated()
-
-    return remember(
-        channelGroupListSnapshot
-    ) {
+    return remember {
         MainContentState(
             coroutineScope = coroutineScope,
             videoPlayerState = videoPlayerState,

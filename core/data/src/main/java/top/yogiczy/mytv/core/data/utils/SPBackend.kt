@@ -32,10 +32,27 @@ internal interface SPBackend {
     fun clear()
 }
 
-internal class DirectSPBackend(private val sp: SharedPreferences) : SPBackend {
+internal class DirectSPBackend(
+    private val sp: SharedPreferences,
+    private val context: Context,
+) : SPBackend {
+    private val authority =
+        "${context.applicationContext.packageName}${SPContentProvider.AUTHORITY_SUFFIX}"
+    private val baseUri: Uri = Uri.parse("content://$authority")
+
+    private fun notifyKey(key: String) {
+        val uri = Uri.parse("content://$authority/$key")
+        context.applicationContext.contentResolver.notifyChange(uri, null)
+    }
+
+    private fun notifyAllKeys() {
+        context.applicationContext.contentResolver.notifyChange(baseUri, null)
+    }
+
     override fun getString(key: String, def: String?): String? = sp.getString(key, def)
     override fun putString(key: String, value: String?) {
         sp.edit().putString(key, value).apply()
+        notifyKey(key)
     }
 
     @Suppress("UNCHECKED_CAST")
@@ -44,35 +61,42 @@ internal class DirectSPBackend(private val sp: SharedPreferences) : SPBackend {
 
     override fun putStringSet(key: String, value: Set<String>?) {
         sp.edit().putStringSet(key, value).apply()
+        notifyKey(key)
     }
 
     override fun getInt(key: String, def: Int): Int = sp.getInt(key, def)
     override fun putInt(key: String, value: Int) {
         sp.edit().putInt(key, value).apply()
+        notifyKey(key)
     }
 
     override fun getLong(key: String, def: Long): Long = sp.getLong(key, def)
     override fun putLong(key: String, value: Long) {
         sp.edit().putLong(key, value).apply()
+        notifyKey(key)
     }
 
     override fun getFloat(key: String, def: Float): Float = sp.getFloat(key, def)
     override fun putFloat(key: String, value: Float) {
         sp.edit().putFloat(key, value).apply()
+        notifyKey(key)
     }
 
     override fun getBoolean(key: String, def: Boolean): Boolean = sp.getBoolean(key, def)
     override fun putBoolean(key: String, value: Boolean) {
         sp.edit().putBoolean(key, value).apply()
+        notifyKey(key)
     }
 
     override fun contains(key: String): Boolean = sp.contains(key)
     override fun remove(key: String) {
         sp.edit().remove(key).apply()
+        notifyKey(key)
     }
 
     override fun clear() {
         sp.edit().clear().apply()
+        notifyAllKeys()
     }
 }
 
