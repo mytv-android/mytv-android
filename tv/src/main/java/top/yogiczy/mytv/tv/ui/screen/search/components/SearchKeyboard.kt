@@ -29,10 +29,10 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.toShape
+import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.material.Surface
 import androidx.compose.material3.Text
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
-import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.ifElse
@@ -71,7 +71,7 @@ fun SearchKeyboard(
                     modifier = deleteModifier.
                         focusRequester(firstItemFocusRequester)
                         .ifElse(
-                            settingsVM.uiFocusOptimize,
+                            Configs.uiFocusOptimize,
                             Modifier.saveFocusRestorer { firstItemFocusRequester },
                         ),
                     imageVector = Outlined.Backspace,

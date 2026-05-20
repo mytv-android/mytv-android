@@ -41,6 +41,7 @@ import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.ch
 import top.yogiczy.mytv.core.data.entities.channel.ChannelList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
 import top.yogiczy.mytv.tv.BuildConfig
+import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.material.Snackbar
 import top.yogiczy.mytv.tv.ui.material.PopupContent
 import top.yogiczy.mytv.tv.ui.material.Visibility
@@ -127,7 +128,7 @@ fun MainScreen(
 
     fun onChannelFavoriteToggle(channel: Channel) {
 
-        if (!settingsViewModel.iptvChannelFavoriteEnable) return
+        if (!Configs.iptvChannelFavoriteEnable) return
         if (settingsViewModel.iptvChannelFavoriteList.any { it.channel == channel }) {
             settingsViewModel.iptvChannelFavoriteList =
                 ChannelFavoriteList(settingsViewModel.iptvChannelFavoriteList.filter {
@@ -135,8 +136,8 @@ fun MainScreen(
                 })
             Snackbar.show("${context.getString(R.string.ui_channel_info_favorite_cancel)}${channel.name}")
         } else {
-            val logo = if (settingsViewModel.iptvChannelLogoOverride || channel.logo.isNullOrBlank()) {
-                settingsViewModel.iptvChannelLogoProvider
+            val logo = if (Configs.iptvChannelLogoOverride || channel.logo.isNullOrBlank()) {
+                Configs.iptvChannelLogoProvider
                     .replace("{name}", channel.standardName)
                     .replace("{name|lowercase}", channel.standardName.lowercase())
                     .replace("{name|uppercase}", channel.standardName.uppercase())
@@ -155,7 +156,7 @@ fun MainScreen(
     }
 
     fun onChannelFavoriteClear() {
-        if (!settingsViewModel.iptvChannelFavoriteEnable) return
+        if (!Configs.iptvChannelFavoriteEnable) return
         settingsViewModel.iptvChannelFavoriteList = ChannelFavoriteList()
         Snackbar.show("${context.getString(R.string.ui_channel_info_favorite_clear)}")
     }
@@ -171,7 +172,7 @@ fun MainScreen(
             if (!quiet) Snackbar.show("${context.getString(R.string.ui_channel_info_update_checking)}", leadingLoading = true, duration = 5000)
 
             delay(3000)
-            updateViewModel.checkUpdate(BuildConfig.VERSION_NAME, settingsViewModel.updateChannel)
+            updateViewModel.checkUpdate(BuildConfig.VERSION_NAME, Configs.updateChannel)
 
             if (!quiet) {
                 if (updateViewModel.isUpdateAvailable) Snackbar.show("${context.getString(R.string.ui_channel_info_update_found)}v${updateViewModel.latestRelease.version}")
@@ -179,10 +180,10 @@ fun MainScreen(
             }
 
             if (!updateViewModel.isUpdateAvailable) return@launch
-            if (settingsViewModel.appLastLatestVersion == updateViewModel.latestRelease.version) return@launch
+            if (Configs.appLastLatestVersion == updateViewModel.latestRelease.version) return@launch
 
-            settingsViewModel.appLastLatestVersion = updateViewModel.latestRelease.version
-            if (settingsViewModel.updateForceRemind) {
+            Configs.appLastLatestVersion = updateViewModel.latestRelease.version
+            if (Configs.updateForceRemind) {
                 navController.navigateSingleTop(Screens.Update())
             } else {
                 if (quiet) Snackbar.show("${context.getString(R.string.ui_channel_info_update_found)}v${updateViewModel.latestRelease.version}")
@@ -272,16 +273,16 @@ fun MainScreen(
             exitTransition = { ExitTransition.None },
             popEnterTransition = { EnterTransition.None },
             popExitTransition = { ExitTransition.None },
-            startDestination = if (settingsViewModel.appAgreementAgreed) Screens.Loading() else Screens.Agreement(),
+            startDestination = if (Configs.appAgreementAgreed) Screens.Loading() else Screens.Agreement(),
             builder = {
                 composable(Screens.Agreement()) {
                     AgreementScreen(
                         onAgree = {
-                            settingsViewModel.appAgreementAgreed = true
+                            Configs.appAgreementAgreed = true
                             navController.navigateSingleTop(Screens.Loading())
                         },
                         onDisagree = onBackPressed,
-                        onTouchTested = { settingsViewModel.uiFocusOptimize = false },
+                        onTouchTested = { Configs.uiFocusOptimize = false },
                     )
                 }
 
@@ -295,7 +296,7 @@ fun MainScreen(
                             navController.navigateUp()
                             // 启动起点：appStartupScreen=Live 已由 MainActivity 直接 startActivity(PlayerActivity)，
                             // MainScreen 这里只负责非播放器的着陆页。
-                            val startup = settingsViewModel.appStartupScreen
+                            val startup = Configs.appStartupScreen
                             if (toSettings) {
                                 // 直接导航到设置，Dashboard 静默入栈保证 Back 键可退回
                                 navController.navigate(Screens.Dashboard.name)

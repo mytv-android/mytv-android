@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.material.Surface
 import androidx.compose.material3.Text
 import kotlinx.coroutines.delay
@@ -53,7 +54,6 @@ import top.yogiczy.mytv.tv.ui.material.Tag
 import top.yogiczy.mytv.tv.ui.material.TagSize
 import top.yogiczy.mytv.tv.ui.material.TagDefaults
 import top.yogiczy.mytv.tv.ui.screen.channels.components.ChannelsChannelItemLogo
-import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VideoPlayer
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.gridColumns
@@ -562,7 +562,7 @@ private fun LiveChannelsChannelInfoPlaybackPreview() {
 @Composable
 private fun LiveChannelsChannelInfoNoLogoPreview() {
     MyTvTheme {
-        settingsVM.uiShowChannelLogo = false
+        Configs.uiShowChannelLogo = false
         LiveChannelsChannelInfo(
             modifier = Modifier.width(5.gridColumns()),
             channelProvider = { Channel.EXAMPLE.copy(name = "中文".repeat(10)) },

@@ -114,7 +114,7 @@ internal class RemoteSPBackend(context: Context) : SPBackend {
     private val baseUri: Uri = Uri.parse("content://$authority")
 
     /** 当其他进程修改 SP 时触发，用于通知上层刷新缓存状态。 */
-    var onRemoteChange: (() -> Unit)? = null
+    var onRemoteChange: ((changedKey: String?) -> Unit)? = null
 
     @Volatile
     private var cache: HashMap<String, Any?>? = null
@@ -134,7 +134,10 @@ internal class RemoteSPBackend(context: Context) : SPBackend {
                             cache?.remove(key)
                         }
                     }
-                    onRemoteChange?.invoke()
+                    val changedKey = uri?.lastPathSegment?.let {
+                        if (it == authority) null else it
+                    }
+                    onRemoteChange?.invoke(changedKey)
                 }
             },
         )

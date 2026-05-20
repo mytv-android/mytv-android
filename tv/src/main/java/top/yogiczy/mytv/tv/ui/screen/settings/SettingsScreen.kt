@@ -310,9 +310,9 @@ fun SettingsScreen(
 
                 composable(SettingsSubCategories.APP_STARTUP_PAGE.name) {
                     SettingsStartupScreen(
-                        currentStartupPage = settingsViewModel.appStartupScreen,
+                        currentStartupPage = Configs.appStartupScreen,
                         onSelect = {
-                            settingsViewModel.appStartupScreen = it
+                            Configs.appStartupScreen = it
                         },
                         onBackPressed = { navController.navigateUp() },
                     )
@@ -349,9 +349,9 @@ fun SettingsScreen(
 
                 composable(SettingsSubCategories.IPTV_SOURCE_CACHE_TIME.name) {
                     SettingsIptvSourceCacheTimeScreen(
-                        cacheTimeProvider = { settingsViewModel.iptvSourceCacheTime },
+                        cacheTimeProvider = { Configs.iptvSourceCacheTime },
                         onCacheTimeChanged = {
-                            settingsViewModel.iptvSourceCacheTime = it
+                            Configs.iptvSourceCacheTime = it
                             navController.navigateUp()
                         },
                         onBackPressed = { navController.navigateUp() },
@@ -360,45 +360,45 @@ fun SettingsScreen(
 
                 composable(SettingsSubCategories.UI_CONTROL_ACTION.name) {
                     SettingsUiControlSettingScreen(
-                        keyDownEventUpProvider = { settingsViewModel.keyDownEventUp },
+                        keyDownEventUpProvider = { Configs.keyDownEventUp },
                         onkeyDownEventUpChanged = {
-                            settingsViewModel.keyDownEventUp = it
+                            Configs.keyDownEventUp = it
                         },
-                        keyDownEventDownProvider = { settingsViewModel.keyDownEventDown },
+                        keyDownEventDownProvider = { Configs.keyDownEventDown },
                         onkeyDownEventDownChanged = {
-                            settingsViewModel.keyDownEventDown = it
+                            Configs.keyDownEventDown = it
                         },
-                        keyDownEventLeftProvider = { settingsViewModel.keyDownEventLeft },
+                        keyDownEventLeftProvider = { Configs.keyDownEventLeft },
                         onkeyDownEventLeftChanged = {
-                            settingsViewModel.keyDownEventLeft = it
+                            Configs.keyDownEventLeft = it
                         },
-                        keyDownEventRightProvider = { settingsViewModel.keyDownEventRight },
+                        keyDownEventRightProvider = { Configs.keyDownEventRight },
                         onkeyDownEventRightChanged = {
-                            settingsViewModel.keyDownEventRight = it
+                            Configs.keyDownEventRight = it
                         },
-                        keyDownEventSelectProvider = { settingsViewModel.keyDownEventSelect },
+                        keyDownEventSelectProvider = { Configs.keyDownEventSelect },
                         onkeyDownEventSelectChanged = {
-                            settingsViewModel.keyDownEventSelect = it
+                            Configs.keyDownEventSelect = it
                         },
-                        keyDownEventLongSelectProvider = { settingsViewModel.keyDownEventLongSelect },
+                        keyDownEventLongSelectProvider = { Configs.keyDownEventLongSelect },
                         onkeyDownEventLongSelectChanged = {
-                            settingsViewModel.keyDownEventLongSelect = it
+                            Configs.keyDownEventLongSelect = it
                         },
-                        keyDownEventLongUpProvider = { settingsViewModel.keyDownEventLongUp },
+                        keyDownEventLongUpProvider = { Configs.keyDownEventLongUp },
                         onkeyDownEventLongUpChanged = {
-                            settingsViewModel.keyDownEventLongUp = it
+                            Configs.keyDownEventLongUp = it
                         },
-                        keyDownEventLongDownProvider = { settingsViewModel.keyDownEventLongDown },
+                        keyDownEventLongDownProvider = { Configs.keyDownEventLongDown },
                         onkeyDownEventLongDownChanged = {
-                            settingsViewModel.keyDownEventLongDown = it
+                            Configs.keyDownEventLongDown = it
                         },
-                        keyDownEventLongLeftProvider = { settingsViewModel.keyDownEventLongLeft },
+                        keyDownEventLongLeftProvider = { Configs.keyDownEventLongLeft },
                         onkeyDownEventLongLeftChanged = {
-                            settingsViewModel.keyDownEventLongLeft = it
+                            Configs.keyDownEventLongLeft = it
                         },
-                        keyDownEventLongRightProvider = { settingsViewModel.keyDownEventLongRight },
+                        keyDownEventLongRightProvider = { Configs.keyDownEventLongRight },
                         onkeyDownEventLongRightChanged = {
-                            settingsViewModel.keyDownEventLongRight = it
+                            Configs.keyDownEventLongRight = it
                         },
                         onBackPressed = { navController.navigateUp() },
                     )
@@ -408,9 +408,9 @@ fun SettingsScreen(
                     var hasChanged by remember { mutableStateOf(false) }
                     SettingsChannelGroupVisibilityScreen(
                         channelGroupListProvider = channelGroupListProvider,
-                        channelGroupNameHiddenListProvider = { settingsViewModel.iptvChannelGroupHiddenList.toList() },
+                        channelGroupNameHiddenListProvider = { Configs.iptvChannelGroupHiddenList.toList() },
                         onChannelGroupNameHiddenListChange = {
-                            settingsViewModel.iptvChannelGroupHiddenList = it.toSet()
+                            Configs.iptvChannelGroupHiddenList = it.toSet()
                             hasChanged = true
                         },
                         onBackPressed = {
@@ -423,9 +423,9 @@ fun SettingsScreen(
                 composable(SettingsSubCategories.CHANNEL_HIDDEN_LIST.name) {
                     var hasChanged by remember { mutableStateOf(false) }
                     SettingsChannelHiddenListScreen(
-                        channelHiddenListProvider = { settingsViewModel.iptvChannelHiddenList.toList() },
+                        channelHiddenListProvider = { Configs.iptvChannelHiddenList.toList() },
                         onChannelHiddenListChange = {
-                            settingsViewModel.iptvChannelHiddenList = it.toSet()
+                            Configs.iptvChannelHiddenList = it.toSet()
                             hasChanged = true
                         },
                         onBackPressed = {
@@ -437,9 +437,9 @@ fun SettingsScreen(
 
                 composable(SettingsSubCategories.IPTV_HYBRID_MODE.name) {
                     SettingsIptvHybridModeScreen(
-                        hybridModeProvider = { settingsViewModel.iptvHybridMode },
+                        hybridModeProvider = { Configs.iptvHybridMode },
                         onHybridModeChanged = {
-                            settingsViewModel.iptvHybridMode = it
+                            Configs.iptvHybridMode = it
                             navController.navigateUp()
                         },
                         onBackPressed = { navController.navigateUp() },
@@ -470,17 +470,17 @@ fun SettingsScreen(
 
                 composable(SettingsSubCategories.EPG_REFRESH_TIME_THRESHOLD.name) {
                     SettingsEpgRefreshTimeThresholdScreen(
-                        timeThresholdProvider = { settingsViewModel.epgRefreshTimeThreshold },
-                        onTimeThresholdChanged = { settingsViewModel.epgRefreshTimeThreshold = it },
+                        timeThresholdProvider = { Configs.epgRefreshTimeThreshold },
+                        onTimeThresholdChanged = { Configs.epgRefreshTimeThreshold = it },
                         onBackPressed = { navController.navigateUp() },
                     )
                 }
 
                 composable(SettingsSubCategories.UI_TIME_SHOW_MODE.name) {
                     SettingsUiTimeShowModeScreen(
-                        timeShowModeProvider = { settingsViewModel.uiTimeShowMode },
+                        timeShowModeProvider = { Configs.uiTimeShowMode },
                         onTimeShowModeChanged = {
-                            settingsViewModel.uiTimeShowMode = it
+                            Configs.uiTimeShowMode = it
                             navController.navigateUp()
                         },
                         onBackPressed = { navController.navigateUp() },
@@ -489,9 +489,9 @@ fun SettingsScreen(
 
                 composable(SettingsSubCategories.UI_SCREEN_AUTO_CLOSE_DELAY.name) {
                     SettingsUiScreenAutoCloseScreen(
-                        delayProvider = { settingsViewModel.uiScreenAutoCloseDelay },
+                        delayProvider = { Configs.uiScreenAutoCloseDelay },
                         onDelayChanged = {
-                            settingsViewModel.uiScreenAutoCloseDelay = it
+                            Configs.uiScreenAutoCloseDelay = it
                             navController.navigateUp()
                         },
                         onBackPressed = { navController.navigateUp() },
@@ -500,16 +500,16 @@ fun SettingsScreen(
 
                 composable(SettingsSubCategories.UI_DENSITY_SCALE_RATIO.name) {
                     SettingsUiDensityScaleRatioScreen(
-                        scaleRatioProvider = { settingsViewModel.uiDensityScaleRatio },
-                        onScaleRatioChanged = { settingsViewModel.uiDensityScaleRatio = it },
+                        scaleRatioProvider = { Configs.uiDensityScaleRatio },
+                        onScaleRatioChanged = { Configs.uiDensityScaleRatio = it },
                         onBackPressed = { navController.navigateUp() },
                     )
                 }
 
                 composable(SettingsSubCategories.UI_FONT_SCALE_RATIO.name) {
                     SettingsUiFontScaleRatioScreen(
-                        scaleRatioProvider = { settingsViewModel.uiFontScaleRatio },
-                        onScaleRatioChanged = { settingsViewModel.uiFontScaleRatio = it },
+                        scaleRatioProvider = { Configs.uiFontScaleRatio },
+                        onScaleRatioChanged = { Configs.uiFontScaleRatio = it },
                         onBackPressed = { navController.navigateUp() },
                     )
                 }
@@ -527,9 +527,9 @@ fun SettingsScreen(
 
                 composable(SettingsSubCategories.NETWORK_RETRY_COUNT.name) {
                     SettingsNetworkRetryCountScreen(
-                        countProvider = { settingsViewModel.networkRetryCount },
+                        countProvider = { Configs.networkRetryCount },
                         onCountChanged = { count ->
-                            settingsViewModel.networkRetryCount = count
+                            Configs.networkRetryCount = count
                             navController.navigateUp()
                         },
                         onBackPressed = { navController.navigateUp() },
@@ -538,9 +538,9 @@ fun SettingsScreen(
 
                 composable(SettingsSubCategories.NETWORK_RETRY_INTERVAL.name) {
                     SettingsNetworkRetryIntervalScreen(
-                        intervalProvider = { settingsViewModel.networkRetryInterval },
+                        intervalProvider = { Configs.networkRetryInterval },
                         onIntervalChanged = { interval ->
-                            settingsViewModel.networkRetryInterval = interval
+                            Configs.networkRetryInterval = interval
                             navController.navigateUp()
                         },
                         onBackPressed = { navController.navigateUp() },
@@ -549,10 +549,10 @@ fun SettingsScreen(
 
                 composable(SettingsSubCategories.VIDEO_PLAYER_CONFIG.name) {
                     SettingsVideoPlayerConfigScreen(
-                        configProvider = { settingsViewModel.videoPlayerDecoderConfig },
+                        configProvider = { Configs.videoPlayerDecoderConfig },
                         onConfigChanged = {
-                            settingsViewModel.videoPlayerDecoderConfig = it
-                            settingsViewModel.videoPlayerDecoderConfigDeviceList = Configs.VideoPlayerDecoderConfigList()
+                            Configs.videoPlayerDecoderConfig = it
+                            Configs.videoPlayerDecoderConfigDeviceList = Configs.VideoPlayerDecoderConfigList()
                             navController.navigateUp()
                         },
                         onBackPressed = { navController.navigateUp() },
@@ -561,9 +561,9 @@ fun SettingsScreen(
 
                 composable(SettingsSubCategories.VIDEO_PLAYER_CORE.name) {
                     SettingsVideoPlayerCoreScreen(
-                        coreProvider = { settingsViewModel.globalVideoPlayerCore },
+                        coreProvider = { Configs.globalVideoPlayerCore },
                         onCoreChanged = {
-                            settingsViewModel.globalVideoPlayerCore = it
+                            Configs.globalVideoPlayerCore = it
                             navController.navigateUp()
                         },
                         onBackPressed = { navController.navigateUp() },
@@ -583,9 +583,9 @@ fun SettingsScreen(
 
                 composable(SettingsSubCategories.WEBVIEW_CORE.name) {
                     SettingsWebViewCoreScreen(
-                        coreProvider = { settingsViewModel.webViewCore },
+                        coreProvider = { Configs.webViewCore },
                         onCoreChanged = {
-                            settingsViewModel.webViewCore = it
+                            Configs.webViewCore = it
                             navController.navigateUp()
                         },
                         onBackPressed = { navController.navigateUp() },
@@ -594,9 +594,9 @@ fun SettingsScreen(
 
                 composable(SettingsSubCategories.VIDEO_PLAYER_RENDER_MODE.name) {
                     SettingsVideoPlayerRenderModeScreen(
-                        renderModeProvider = { settingsViewModel.videoPlayerRenderMode },
+                        renderModeProvider = { Configs.videoPlayerRenderMode },
                         onRenderModeChanged = {
-                            settingsViewModel.videoPlayerRenderMode = it
+                            Configs.videoPlayerRenderMode = it
                             navController.navigateUp()
                         },
                         onBackPressed = { navController.navigateUp() },
@@ -605,9 +605,9 @@ fun SettingsScreen(
 
                 composable(SettingsSubCategories.VIDEO_PLAYER_RTSP_TRANSPORT.name) {
                     SettingsVideoPlayerRtspTransportScreen(
-                        transportProvider = { settingsViewModel.videoPlayerRtspTransport },
+                        transportProvider = { Configs.videoPlayerRtspTransport },
                         onTransportChanged = {
-                            settingsViewModel.videoPlayerRtspTransport = it
+                            Configs.videoPlayerRtspTransport = it
                             navController.navigateUp()
                         },
                         onBackPressed = { navController.navigateUp() },
@@ -616,9 +616,9 @@ fun SettingsScreen(
 
                 composable(SettingsSubCategories.VIDEO_PLAYER_DISPLAY_MODE.name) {
                     SettingsVideoPlayerDisplayModeScreen(
-                        displayModeProvider = { settingsViewModel.videoPlayerDisplayMode },
+                        displayModeProvider = { Configs.videoPlayerDisplayMode },
                         onDisplayModeChanged = {
-                            settingsViewModel.videoPlayerDisplayMode = it
+                            Configs.videoPlayerDisplayMode = it
                             navController.navigateUp()
                         },
                         onBackPressed = { navController.navigateUp() },
@@ -627,9 +627,9 @@ fun SettingsScreen(
 
                 composable(SettingsSubCategories.VIDEO_PLAYER_SEEKTO_MODE.name) {
                     SettingsVideoPlayerSeekToModeScreen(
-                        seekToModeProvider = { settingsViewModel.videoPlayerSeekToMode },
+                        seekToModeProvider = { Configs.videoPlayerSeekToMode },
                         onSeekToModeChanged = {
-                            settingsViewModel.videoPlayerSeekToMode = it
+                            Configs.videoPlayerSeekToMode = it
                             navController.navigateUp()
                         },
                         onBackPressed = { navController.navigateUp() },
@@ -638,9 +638,9 @@ fun SettingsScreen(
 
                 composable(SettingsSubCategories.VIDEO_PLAYER_LOAD_TIMEOUT.name) {
                     SettingsVideoPlayerLoadTimeoutScreen(
-                        timeoutProvider = { settingsViewModel.videoPlayerLoadTimeout },
+                        timeoutProvider = { Configs.videoPlayerLoadTimeout },
                         onTimeoutChanged = {
-                            settingsViewModel.videoPlayerLoadTimeout = it
+                            Configs.videoPlayerLoadTimeout = it
                             navController.navigateUp()
                         },
                         onBackPressed = { navController.navigateUp() },
@@ -649,9 +649,9 @@ fun SettingsScreen(
 
                 composable(SettingsSubCategories.WEBVIEW_PLAYER_LOAD_TIMEOUT.name) {
                     SettingsWebViewPlayerLoadTimeoutScreen(
-                        timeoutProvider = { settingsViewModel.webViewLoadTimeout },
+                        timeoutProvider = { Configs.webViewLoadTimeout },
                         onTimeoutChanged = {
-                            settingsViewModel.webViewLoadTimeout = it
+                            Configs.webViewLoadTimeout = it
                             navController.navigateUp()
                         },
                         onBackPressed = { navController.navigateUp() },
@@ -660,9 +660,9 @@ fun SettingsScreen(
 
                 composable(SettingsSubCategories.VIDEO_PLAYER_BUFFER_TIME.name) {
                     SettingsVideoPlayerBufferTimeScreen(
-                        bufferTimeProvider = { settingsViewModel.videoPlayerBufferTime },
+                        bufferTimeProvider = { Configs.videoPlayerBufferTime },
                         onBufferTimeChanged = {
-                            settingsViewModel.videoPlayerBufferTime = it
+                            Configs.videoPlayerBufferTime = it
                             navController.navigateUp()
                         },
                         onBackPressed = { navController.navigateUp() },
@@ -671,18 +671,18 @@ fun SettingsScreen(
 
                 composable(SettingsSubCategories.VIDEO_PLAYER_ASR.name) {
                     SettingsVideoPlayerASRScreen(
-                        asrEnabledProvider = { settingsViewModel.videoPlayerRealTimeASR },
+                        asrEnabledProvider = { Configs.videoPlayerRealTimeASR },
                         onASREnabledChanged = { enabled ->
-                            settingsViewModel.videoPlayerRealTimeASR = enabled
+                            Configs.videoPlayerRealTimeASR = enabled
                             if (enabled && !top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.SherpaNativeLoader.isLoaded()) {
                                 GlobalScope.launch(Dispatchers.IO) {
                                     top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.SherpaNativeLoader.ensureLoaded()
                                 }
                             }
                         },
-                        selectedModelProvider = { settingsViewModel.videoPlayerASRModel },
+                        selectedModelProvider = { Configs.videoPlayerASRModel },
                         onSelectedModelChanged = {
-                            settingsViewModel.videoPlayerASRModel = it
+                            Configs.videoPlayerASRModel = it
                         },
                         onDownloadModel = { modelId ->
                             val model = top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.ASRModels.findById(modelId) ?: return@SettingsVideoPlayerASRScreen
@@ -692,44 +692,44 @@ fun SettingsScreen(
                         },
                         onDeleteModel = { modelId ->
                             val model = top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.ASRModels.findById(modelId) ?: return@SettingsVideoPlayerASRScreen
-                            if (settingsViewModel.videoPlayerASRModel == modelId) {
-                                settingsViewModel.videoPlayerASRModel = ""
+                            if (Configs.videoPlayerASRModel == modelId) {
+                                Configs.videoPlayerASRModel = ""
                             }
                             top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.ASRModelManager.deleteModel(model)
                         },
-                        asrModeProvider = { settingsViewModel.videoPlayerASRMode },
-                        onASRModeChanged = { settingsViewModel.videoPlayerASRMode = it },
+                        asrModeProvider = { Configs.videoPlayerASRMode },
+                        onASRModeChanged = { Configs.videoPlayerASRMode = it },
                         onBackPressed = { navController.navigateUp() },
                     )
                 }
 
                 composable(SettingsSubCategories.VIDEO_PLAYER_TRANSLATION.name) {
                     SettingsVideoPlayerTranslationScreen(
-                        engineProvider = { settingsViewModel.videoPlayerASRTranslationEngine },
+                        engineProvider = { Configs.videoPlayerASRTranslationEngine },
                         toTranslationEngineScreen = {
                             navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_TRANSLATION_ENGINE.name)
                         },
-                        targetLangProvider = { settingsViewModel.videoPlayerASRTranslationTargetLang },
+                        targetLangProvider = { Configs.videoPlayerASRTranslationTargetLang },
                         toTranslationTargetLangScreen = {
                             navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_TRANSLATION_TARGET_LANG.name)
                         },
-                        tencentSecretIdProvider = { settingsViewModel.videoPlayerASRTranslationTencentSecretId },
-                        onTencentSecretIdChanged = { settingsViewModel.videoPlayerASRTranslationTencentSecretId = it },
-                        tencentSecretKeyProvider = { settingsViewModel.videoPlayerASRTranslationTencentSecretKey },
-                        onTencentSecretKeyChanged = { settingsViewModel.videoPlayerASRTranslationTencentSecretKey = it },
-                        baiduAppIdProvider = { settingsViewModel.videoPlayerASRTranslationBaiduAppId },
-                        onBaiduAppIdChanged = { settingsViewModel.videoPlayerASRTranslationBaiduAppId = it },
-                        baiduSecretKeyProvider = { settingsViewModel.videoPlayerASRTranslationBaiduSecretKey },
-                        onBaiduSecretKeyChanged = { settingsViewModel.videoPlayerASRTranslationBaiduSecretKey = it },
+                        tencentSecretIdProvider = { Configs.videoPlayerASRTranslationTencentSecretId },
+                        onTencentSecretIdChanged = { Configs.videoPlayerASRTranslationTencentSecretId = it },
+                        tencentSecretKeyProvider = { Configs.videoPlayerASRTranslationTencentSecretKey },
+                        onTencentSecretKeyChanged = { Configs.videoPlayerASRTranslationTencentSecretKey = it },
+                        baiduAppIdProvider = { Configs.videoPlayerASRTranslationBaiduAppId },
+                        onBaiduAppIdChanged = { Configs.videoPlayerASRTranslationBaiduAppId = it },
+                        baiduSecretKeyProvider = { Configs.videoPlayerASRTranslationBaiduSecretKey },
+                        onBaiduSecretKeyChanged = { Configs.videoPlayerASRTranslationBaiduSecretKey = it },
                         onBackPressed = { navController.navigateUp() },
                     )
                 }
 
                 composable(SettingsSubCategories.VIDEO_PLAYER_TRANSLATION_ENGINE.name) {
                     SettingsVideoPlayerTranslationEngineScreen(
-                        engineProvider = { settingsViewModel.videoPlayerASRTranslationEngine },
+                        engineProvider = { Configs.videoPlayerASRTranslationEngine },
                         onEngineChanged = {
-                            settingsViewModel.videoPlayerASRTranslationEngine = it
+                            Configs.videoPlayerASRTranslationEngine = it
                             navController.navigateUp()
                         },
                         onBackPressed = { navController.navigateUp() },
@@ -738,9 +738,9 @@ fun SettingsScreen(
 
                 composable(SettingsSubCategories.VIDEO_PLAYER_TRANSLATION_TARGET_LANG.name) {
                     SettingsVideoPlayerTranslationTargetLangScreen(
-                        targetLangProvider = { settingsViewModel.videoPlayerASRTranslationTargetLang },
+                        targetLangProvider = { Configs.videoPlayerASRTranslationTargetLang },
                         onTargetLangChanged = {
-                            settingsViewModel.videoPlayerASRTranslationTargetLang = it
+                            Configs.videoPlayerASRTranslationTargetLang = it
                             navController.navigateUp()
                         },
                         onBackPressed = { navController.navigateUp() },
@@ -749,9 +749,9 @@ fun SettingsScreen(
 
                 composable(SettingsSubCategories.UPDATE_CHANNEL.name) {
                     SettingsUpdateChannelScreen(
-                        updateChannelProvider = { settingsViewModel.updateChannel },
+                        updateChannelProvider = { Configs.updateChannel },
                         onUpdateChannelChanged = {
-                            settingsViewModel.updateChannel = it
+                            Configs.updateChannel = it
                             navController.navigateUp()
                             onCheckUpdate()
                         },
@@ -761,9 +761,9 @@ fun SettingsScreen(
 
                 composable(SettingsSubCategories.CLOUD_SYNC_PROVIDER.name) {
                     SettingsCloudSyncProviderScreen(
-                        providerProvider = { settingsViewModel.cloudSyncProvider },
+                        providerProvider = { Configs.cloudSyncProvider },
                         onProviderChanged = {
-                            settingsViewModel.cloudSyncProvider = it
+                            Configs.cloudSyncProvider = it
                             navController.navigateUp()
                         },
                         onBackPressed = { navController.navigateUp() },

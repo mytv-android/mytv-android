@@ -24,8 +24,6 @@ import top.yogiczy.mytv.tv.ui.material.Visibility
 import top.yogiczy.mytv.tv.ui.rememberDoubleBackPressedExitState
 import top.yogiczy.mytv.tv.ui.screen.monitor.MonitorPopup
 import top.yogiczy.mytv.tv.ui.screen.player.PlayerScreen
-import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
-import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.theme.DESIGN_WIDTH
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
@@ -57,17 +55,16 @@ class PlayerActivity : AppCompatActivity() {
 
         setContent {
             MyTvTheme {
-                val settingsViewModel = settingsVM
                 val configuration = LocalConfiguration.current
                 val doubleBackState = rememberDoubleBackPressedExitState()
                 val exitString = getString(R.string.ui_app_exit)
                 CompositionLocalProvider(
                     LocalDensity provides Density(
-                        density = LocalDensity.current.density * when (settingsViewModel.uiDensityScaleRatio) {
+                        density = LocalDensity.current.density * when (Configs.uiDensityScaleRatio) {
                             0f -> configuration.screenWidthDp.toFloat() / DESIGN_WIDTH
-                            else -> settingsViewModel.uiDensityScaleRatio
+                            else -> Configs.uiDensityScaleRatio
                         },
-                        fontScale = LocalDensity.current.fontScale * settingsViewModel.uiFontScaleRatio,
+                        fontScale = LocalDensity.current.fontScale * Configs.uiFontScaleRatio,
                     ),
                 ) {
                     PlayerScreen(
@@ -85,8 +82,8 @@ class PlayerActivity : AppCompatActivity() {
                         },
                     )
                     SnackbarUI()
-                    Visibility({ settingsViewModel.debugShowFps }) { MonitorPopup() }
-                    Visibility({ settingsViewModel.debugShowLayoutGrids }) { PreviewWithLayoutGrids { } }
+                    Visibility({ Configs.debugShowFps }) { MonitorPopup() }
+                    Visibility({ Configs.debugShowLayoutGrids }) { PreviewWithLayoutGrids { } }
                 }
             }
         }
@@ -134,13 +131,6 @@ class PlayerActivity : AppCompatActivity() {
                 // ignore
             }
         }
-    }
-
-    override fun onResume() {
-        super.onResume()
-        // 从 SettingsActivity 返回时，:player 进程的 SettingsViewModel 是缓存值，
-        // 必须强制刷新让 PlayerScreen 看到最新设置（与 MainActivity.onResume 一致）。
-        SettingsViewModel.instance?.refresh()
     }
 
     companion object {

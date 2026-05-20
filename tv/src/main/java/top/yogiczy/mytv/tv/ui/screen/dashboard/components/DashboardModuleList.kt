@@ -12,13 +12,13 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.material.LazyRow
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.R
-import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.core.designsystem.Icon.Outlined
 @Composable
 fun DashboardModuleList(
@@ -34,7 +34,7 @@ fun DashboardModuleList(
     toAboutScreen: () -> Unit = {},
 ) {
     val childPadding = rememberChildPadding()
-    val favoriteEnable = settingsVM.iptvChannelFavoriteEnable
+    val favoriteEnable = Configs.iptvChannelFavoriteEnable
 
     Column(
         modifier = modifier,

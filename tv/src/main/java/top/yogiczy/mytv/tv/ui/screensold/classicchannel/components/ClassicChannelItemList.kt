@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.material.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -62,7 +63,6 @@ import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeRecent
 import top.yogiczy.mytv.tv.ui.material.rememberDebounceState
 import top.yogiczy.mytv.tv.ui.screen.channels.components.ChannelsChannelItemLogo
 import top.yogiczy.mytv.tv.ui.screen.channels.components.rememberEpgProgrammeRecent
-import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.ifElse
@@ -90,7 +90,7 @@ fun ClassicChannelItemList(
     val channelGroup = channelGroupProvider()
     val channelList = channelListProvider()
     val initialChannel = initialChannelProvider()
-    val epgSourceFollowIptv = settingsVM.epgSourceFollowIptv
+    val epgSourceFollowIptv = Configs.epgSourceFollowIptv
     val itemFocusRequesterList =
         remember(channelList) { List(channelList.size) { FocusRequester() } }
     
@@ -152,7 +152,7 @@ fun ClassicChannelItemList(
             .fillMaxHeight()
             .width(280.dp)
             .ifElse(
-                settingsVM.uiFocusOptimize,
+                Configs.uiFocusOptimize,
                 Modifier.saveFocusRestorer {
                     val index = channelList.indexOf(focusedChannel).takeIf { it >= 0 } ?: 0
                     itemFocusRequesterList.getOrElse(index) { FocusRequester.Default }
@@ -259,7 +259,7 @@ private fun ClassicChannelItem(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val showChannelNo = settingsVM.uiClassicShowChannelNo
+        val showChannelNo = Configs.uiClassicShowChannelNo
         Box(modifier = Modifier.width(if (showChannelNo) 120.dp else 60.dp).fillMaxHeight()) {
             CompositionLocalProvider(LocalTextStyle provides MaterialTheme.typography.titleLarge) {
                 if (showChannelNo) {

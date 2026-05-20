@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.distinctUntilChanged
-import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
+import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.ifElse
 import top.yogiczy.mytv.tv.ui.utils.saveFocusRestorer
@@ -48,7 +48,7 @@ fun EpgDayItemList(
 
     LazyColumn(
         modifier = modifier.ifElse(
-            settingsVM.uiFocusOptimize,
+            Configs.uiFocusOptimize,
             Modifier.saveFocusRestorer { itemFocusRequesterList.getOrElse(dayList.indexOf(currentDay)) { FocusRequester.Default } },
         ),
         state = listState,

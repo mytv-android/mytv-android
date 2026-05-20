@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.tooling.preview.Preview
+import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.material.Switch
 import androidx.compose.material3.Text
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
@@ -27,7 +28,7 @@ fun SettingsUpdateScreen(
         onBackPressed = onBackPressed,
     ) { firstItemFocusRequester ->
         item {
-            val channel = settingsViewModel.updateChannel
+            val channel = Configs.updateChannel
 
             SettingsListItem(
             modifier = Modifier.focusRequester(firstItemFocusRequester),
@@ -45,7 +46,7 @@ fun SettingsUpdateScreen(
         }
 
         item {
-            val forceRemind = settingsViewModel.updateForceRemind
+            val forceRemind = Configs.updateForceRemind
 
             SettingsListItem(
                 headlineContent = stringResource(R.string.ui_channel_view_force_remind),
@@ -58,7 +59,7 @@ fun SettingsUpdateScreen(
                 },
                 index = -1,
                 onSelect = {
-                    settingsViewModel.updateForceRemind = !settingsViewModel.updateForceRemind
+                    Configs.updateForceRemind = !Configs.updateForceRemind
                 },
             )
         }

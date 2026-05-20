@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.material.Surface
 import androidx.compose.material3.Text
 import kotlinx.coroutines.launch
@@ -85,7 +86,7 @@ fun DashboardScreen(
     TrackScreen("dashboard")
     val childPadding = rememberChildPadding()
 
-    val favoriteEnable = settingsVM.iptvChannelFavoriteEnable
+    val favoriteEnable = Configs.iptvChannelFavoriteEnable
     val historyEnable = settingsVM.iptvChannelHistoryEnable
     var preview by remember { mutableStateOf<Bitmap?>(null) }
 

@@ -27,6 +27,7 @@ import top.yogiczy.mytv.tv.ui.screen.main.mainVM
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.screensold.main.components.MainContent
+import top.yogiczy.mytv.tv.ui.utils.Configs
 
 /**
  * 播放器进程的 Compose 入口。复用 [MainContent]，但所有路由出口都通过 [onExitToHome] 回到主进程的
@@ -65,7 +66,7 @@ fun PlayerScreen(
 
     val onChannelFavoriteToggleCb: (Channel) -> Unit = remember {
         { channel ->
-            if (settingsViewModel.iptvChannelFavoriteEnable) {
+            if (Configs.iptvChannelFavoriteEnable) {
                 togglePlayerFavorite(
                     channel = channel,
                     settingsViewModel = settingsViewModel,
@@ -112,8 +113,8 @@ private fun togglePlayerFavorite(
             ChannelFavoriteList(current.filter { it.channel != channel })
         Snackbar.show("$favoriteCancelText${channel.name}")
     } else {
-        val logo = if (settingsViewModel.iptvChannelLogoOverride || channel.logo.isNullOrBlank()) {
-            settingsViewModel.iptvChannelLogoProvider
+        val logo = if (Configs.iptvChannelLogoOverride || channel.logo.isNullOrBlank()) {
+            Configs.iptvChannelLogoProvider
                 .replace("{name}", channel.standardName)
                 .replace("{name|lowercase}", channel.standardName.lowercase())
                 .replace("{name|uppercase}", channel.standardName.uppercase())

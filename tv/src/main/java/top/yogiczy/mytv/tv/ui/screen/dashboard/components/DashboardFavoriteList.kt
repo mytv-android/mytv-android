@@ -55,11 +55,11 @@ import top.yogiczy.mytv.core.data.entities.epg.EpgList.Companion.recentProgramme
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeRecent
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
 import top.yogiczy.mytv.tv.R
+import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.material.Surface
 import top.yogiczy.mytv.tv.ui.screen.channels.components.ChannelsChannelItemImage
 import top.yogiczy.mytv.tv.ui.screen.channels.components.rememberEpgProgrammeRecent
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
-import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
@@ -165,7 +165,7 @@ private fun FeaturedHeroCard(
     onRight: (() -> Unit)?,
     onCtaFocusChanged: (Boolean) -> Unit,
 ) {
-    val epgSourceFollowIptv = settingsVM.epgSourceFollowIptv
+    val epgSourceFollowIptv = Configs.epgSourceFollowIptv
     val recent = rememberEpgProgrammeRecent {
         epgListProvider().recentProgramme(channel, epgSourceFollowIptv)
     }

@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
+import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.material.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -26,7 +27,6 @@ import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList.Companion.recentProgramme
-import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import kotlin.math.max
@@ -48,7 +48,7 @@ fun ChannelItemList(
     val childPadding = rememberChildPadding()
     val listState = rememberLazyListState(max(0, channelList.indexOf(currentChannel) - 2))
     var hasItemFocused by rememberSaveable { mutableStateOf(false) }
-    val epgSourceFollowIptv = settingsVM.epgSourceFollowIptv
+    val epgSourceFollowIptv = Configs.epgSourceFollowIptv
 
     LaunchedEffect(listState) {
         snapshotFlow { listState.isScrollInProgress }

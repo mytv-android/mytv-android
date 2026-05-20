@@ -27,6 +27,7 @@ import top.yogiczy.mytv.tv.ui.screen.main.mainVM
 import top.yogiczy.mytv.tv.ui.screen.monitor.MonitorPopup
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
+import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.theme.DESIGN_WIDTH
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
@@ -67,11 +68,11 @@ class EpgGuideActivity : AppCompatActivity() {
 
                 CompositionLocalProvider(
                     LocalDensity provides Density(
-                        density = LocalDensity.current.density * when (settingsViewModel.uiDensityScaleRatio) {
+                        density = LocalDensity.current.density * when (Configs.uiDensityScaleRatio) {
                             0f -> configuration.screenWidthDp.toFloat() / DESIGN_WIDTH
-                            else -> settingsViewModel.uiDensityScaleRatio
+                            else -> Configs.uiDensityScaleRatio
                         },
-                        fontScale = LocalDensity.current.fontScale * settingsViewModel.uiFontScaleRatio,
+                        fontScale = LocalDensity.current.fontScale * Configs.uiFontScaleRatio,
                     ),
                 ) {
                     EpgGuideScreen(
@@ -96,16 +97,11 @@ class EpgGuideActivity : AppCompatActivity() {
                         onBackPressed = { finish() },
                     )
                     SnackbarUI()
-                    Visibility({ settingsViewModel.debugShowFps }) { MonitorPopup() }
-                    Visibility({ settingsViewModel.debugShowLayoutGrids }) { PreviewWithLayoutGrids { } }
+                    Visibility({ Configs.debugShowFps }) { MonitorPopup() }
+                    Visibility({ Configs.debugShowLayoutGrids }) { PreviewWithLayoutGrids { } }
                 }
             }
         }
-    }
-
-    override fun onResume() {
-        super.onResume()
-        SettingsViewModel.instance?.refresh()
     }
 
     companion object {

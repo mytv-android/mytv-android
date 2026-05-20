@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.tooling.preview.Preview
+import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.material.Switch
 import androidx.compose.material3.Text
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
@@ -27,7 +28,7 @@ fun SettingsControlScreen(
         onBackPressed = onBackPressed,
     ) { firstItemFocusRequester ->
         item {
-            val enable = settingsViewModel.iptvChannelNoSelectEnable
+            val enable = Configs.iptvChannelNoSelectEnable
 
             SettingsListItem(
                 modifier = Modifier.focusRequester(firstItemFocusRequester),
@@ -38,13 +39,13 @@ fun SettingsControlScreen(
                     Switch(enable, null)
                 },
                 onSelect = {
-                    settingsViewModel.iptvChannelNoSelectEnable = !settingsViewModel.iptvChannelNoSelectEnable
+                    Configs.iptvChannelNoSelectEnable = !Configs.iptvChannelNoSelectEnable
                 },
             )
         }
 
         item {
-            val loop = settingsViewModel.iptvChannelChangeListLoop
+            val loop = Configs.iptvChannelChangeListLoop
 
             SettingsListItem(
                 headlineContent = stringResource(R.string.ui_channel_list_loop),
@@ -53,13 +54,13 @@ fun SettingsControlScreen(
                     Switch(loop, null)
                 },
                 onSelect = {
-                    settingsViewModel.iptvChannelChangeListLoop = !settingsViewModel.iptvChannelChangeListLoop
+                    Configs.iptvChannelChangeListLoop = !Configs.iptvChannelChangeListLoop
                 },
             )
         }
         
         item {
-            val crossGroup = settingsViewModel.iptvChannelChangeCrossGroup
+            val crossGroup = Configs.iptvChannelChangeCrossGroup
 
             SettingsListItem(
                 headlineContent = stringResource(R.string.ui_channel_change_cross_group),
@@ -68,7 +69,7 @@ fun SettingsControlScreen(
                     Switch(crossGroup, null)
                 },
                 onSelect = {
-                    settingsViewModel.iptvChannelChangeCrossGroup = !settingsViewModel.iptvChannelChangeCrossGroup
+                    Configs.iptvChannelChangeCrossGroup = !Configs.iptvChannelChangeCrossGroup
                 },
             )
         }

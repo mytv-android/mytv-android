@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.tooling.preview.Preview
+import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.material.Switch
 import androidx.compose.material3.Text
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
@@ -34,8 +35,8 @@ fun SettingsEpgScreen(
                 headlineContent = stringResource(R.string.ui_epg_enable),
                 supportingContent = stringResource(R.string.ui_epg_enable_desc),
                 index = 1,
-                trailingContent = { Switch(settingsViewModel.epgEnable, null) },
-                onSelect = { settingsViewModel.epgEnable = !settingsViewModel.epgEnable },
+                trailingContent = { Switch(Configs.epgEnable, null) },
+                onSelect = { Configs.epgEnable = !Configs.epgEnable },
             )
         }
 
@@ -43,9 +44,9 @@ fun SettingsEpgScreen(
             SettingsListItem(
                 headlineContent = stringResource(R.string.ui_epg_source_follow_iptv),
                 supportingContent = stringResource(R.string.ui_epg_source_follow_iptv_desc),
-                trailingContent = { Switch(settingsViewModel.epgSourceFollowIptv, null) },
+                trailingContent = { Switch(Configs.epgSourceFollowIptv, null) },
                 onSelect = {
-                    settingsViewModel.epgSourceFollowIptv = !settingsViewModel.epgSourceFollowIptv
+                    Configs.epgSourceFollowIptv = !Configs.epgSourceFollowIptv
                 },
             )
         }
@@ -54,20 +55,20 @@ fun SettingsEpgScreen(
             SettingsListItem(
                 headlineContent = stringResource(R.string.ui_epg_source_load_all),
                 supportingContent = stringResource(R.string.ui_epg_source_load_all_desc),
-                trailingContent = { Switch(settingsViewModel.epgSourceLoadAll, null) },
+                trailingContent = { Switch(Configs.epgSourceLoadAll, null) },
                 onSelect = {
-                    settingsViewModel.epgSourceLoadAll = !settingsViewModel.epgSourceLoadAll
+                    Configs.epgSourceLoadAll = !Configs.epgSourceLoadAll
                 },
             )
         }
-        if (settingsViewModel.uiUseClassicPanelScreen) {
+        if (Configs.uiUseClassicPanelScreen) {
             item{
                 SettingsListItem(
                     headlineContent = stringResource(R.string.ui_epg_always_show_in_classic_channel_screen),
                     supportingContent = stringResource(R.string.ui_epg_always_show_in_classic_channel_screen_desc),
-                    trailingContent = { Switch(settingsViewModel.alwaysShowEPGInClassicChannelScreen, null) },
+                    trailingContent = { Switch(Configs.alwaysShowEPGInClassicChannelScreen, null) },
                     onSelect = {
-                        settingsViewModel.alwaysShowEPGInClassicChannelScreen = !settingsViewModel.alwaysShowEPGInClassicChannelScreen
+                        Configs.alwaysShowEPGInClassicChannelScreen = !Configs.alwaysShowEPGInClassicChannelScreen
                     },
                 )
             }
@@ -85,7 +86,7 @@ fun SettingsEpgScreen(
         }
 
         item {
-            val epgRefreshTimeThreshold = settingsViewModel.epgRefreshTimeThreshold
+            val epgRefreshTimeThreshold = Configs.epgRefreshTimeThreshold
             val epgRefreshTimeThresholdText = if (epgRefreshTimeThreshold < 0) {
                 epgLoadedOnStartupOptions
             } else {

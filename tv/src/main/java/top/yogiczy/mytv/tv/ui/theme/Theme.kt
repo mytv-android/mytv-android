@@ -17,14 +17,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
+import top.yogiczy.mytv.tv.ui.utils.Configs
 import com.materialkolor.DynamicMaterialExpressiveTheme
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MyTvTheme(
     content: @Composable () -> Unit,
 ) {
-    val themeMode = settingsVM.themeMode
-    val themeColorProvider = settingsVM.themeColorProvider
+    val themeMode = Configs.themeMode
+    val themeColorProvider = Configs.themeColorProvider
     val themeColor = settingsVM.themeColor
     val systemInDarkTheme = isSystemInDarkTheme()
     val isInDarkTheme = remember(themeMode) {

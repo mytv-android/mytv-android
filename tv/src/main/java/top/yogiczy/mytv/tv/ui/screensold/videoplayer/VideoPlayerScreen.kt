@@ -70,8 +70,8 @@ fun VideoPlayerScreen(
         if (state.instance is WebViewVideoPlayer) {
             val context = LocalContext.current
             val isX5Available = com.tencent.smtt.sdk.QbSdk.canLoadX5(context)
-            if (settingsVM.webViewCore == Configs.WebViewCore.X5 && !isX5Available){
-                settingsVM.webViewCore = Configs.WebViewCore.SYSTEM
+            if (Configs.webViewCore == Configs.WebViewCore.X5 && !isX5Available){
+                Configs.webViewCore = Configs.WebViewCore.SYSTEM
                 Toast.makeText(
                     context,
                     context.getString(R.string.ui_x5_core_preload_not_supported),
@@ -79,7 +79,7 @@ fun VideoPlayerScreen(
                 ).show()
                 preInitX5Core(context)
             }
-            when (settingsVM.webViewCore) {
+            when (Configs.webViewCore) {
                 Configs.WebViewCore.SYSTEM -> {
                     WebViewScreen(
                         lineProvider = lineProvider,
@@ -103,7 +103,7 @@ fun VideoPlayerScreen(
         }
 
         val context = LocalContext.current
-        val useTextureView = forceTextureView || settingsVM.videoPlayerRenderMode == Configs.VideoPlayerRenderMode.TEXTURE_VIEW
+        val useTextureView = forceTextureView || Configs.videoPlayerRenderMode == Configs.VideoPlayerRenderMode.TEXTURE_VIEW
         Box(
             modifier = modifier
                 .fillMaxSize()

@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.tooling.preview.Preview
+import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.material.Switch
 import androidx.compose.material3.Text
 import top.yogiczy.mytv.core.util.utils.headersValid
@@ -34,7 +35,7 @@ fun SettingsWebViewPlayerScreen(
             SettingsListItem(
                 modifier = Modifier.focusRequester(firstItemFocusRequester),
                 headlineContent = stringResource(R.string.ui_player_view_webview_core),
-                trailingContent = settingsViewModel.webViewCore.label,
+                trailingContent = Configs.webViewCore.label,
                 index = 1,
                 onSelect = toWebViewCoreScreen,
                 link = true,
@@ -46,10 +47,10 @@ fun SettingsWebViewPlayerScreen(
                 headlineContent = stringResource(R.string.ui_replace_system_webview),
                 supportingContent = stringResource(R.string.ui_replace_system_webview_desc),
                 trailingContent = {
-                    Switch(settingsViewModel.replaceSystemWebView, null)
+                    Switch(Configs.replaceSystemWebView, null)
                 },
                 onSelect = {
-                    settingsViewModel.replaceSystemWebView = !settingsViewModel.replaceSystemWebView
+                    Configs.replaceSystemWebView = !Configs.replaceSystemWebView
                 },
             )
         }
@@ -58,7 +59,7 @@ fun SettingsWebViewPlayerScreen(
             SettingsListItem(
                 headlineContent = stringResource(R.string.ui_webview_load_timeout),
                 supportingContent = stringResource(R.string.ui_webview_load_timeout_desc),
-                trailingContent = settingsViewModel.webViewLoadTimeout.humanizeMs(),
+                trailingContent = Configs.webViewLoadTimeout.humanizeMs(),
                 index = -1,
                 onSelect = toWebViewLoadTimeoutScreen,
                 link = true,

@@ -50,7 +50,6 @@ import top.yogiczy.mytv.core.data.entities.channel.ChannelGroup
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
 import top.yogiczy.mytv.tv.ui.material.rememberDebounceState
-import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunchedSaveable
@@ -124,7 +123,7 @@ fun ClassicChannelGroupItemList(
             .width(140.dp)
             .fillMaxHeight()
             .ifElse(
-                settingsVM.uiFocusOptimize,
+                Configs.uiFocusOptimize,
                 Modifier.saveFocusRestorer {
                     val index = channelGroupList.indexOf(focusedChannelGroup).takeIf { it >= 0 } ?: 0
                     itemFocusRequesterList.getOrElse(index) { FocusRequester.Default }

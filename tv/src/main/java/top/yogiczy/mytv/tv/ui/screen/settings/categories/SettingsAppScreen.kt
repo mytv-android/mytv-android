@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.tooling.preview.Preview
+import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.material.Switch
 import androidx.compose.material3.Text
 import kotlinx.coroutines.launch
@@ -60,17 +61,17 @@ fun SettingsAppScreen(
                 headlineContent = stringResource(R.string.ui_channel_view_boot_start),
                 supportingContent = stringResource(R.string.ui_channel_view_boot_start_support),
                 trailingContent = {
-                    Switch(settingsViewModel.appBootLaunch, null)
+                    Switch(Configs.appBootLaunch, null)
                 },
                 onSelect = {
-                    settingsViewModel.appBootLaunch = !settingsViewModel.appBootLaunch
+                    Configs.appBootLaunch = !Configs.appBootLaunch
                 },
             )
         }
 
         item {
 
-            val startupScreenLabel = when (settingsViewModel.appStartupScreen) {
+            val startupScreenLabel = when (Configs.appStartupScreen) {
                 Screens.Dashboard.name -> stringResource(R.string.ui_dashboard_module_dashboard)
                 Screens.Live.name -> stringResource(R.string.ui_dashboard_module_live)
                 Screens.Favorites.name -> stringResource(R.string.ui_dashboard_module_favorites)
@@ -95,10 +96,10 @@ fun SettingsAppScreen(
             SettingsListItem(
                 headlineContent = stringResource(R.string.ui_channel_view_picture_in_picture),
                 trailingContent = {
-                    Switch(settingsViewModel.appPipEnable, null)
+                    Switch(Configs.appPipEnable, null)
                 },
                 onSelect = {
-                    settingsViewModel.appPipEnable = !settingsViewModel.appPipEnable
+                    Configs.appPipEnable = !Configs.appPipEnable
                 },
             )
         }

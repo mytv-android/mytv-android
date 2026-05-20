@@ -39,7 +39,6 @@ import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.live.channels.components.LiveChannelsChannelInfo
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsSubCategories
-import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.screensold.channel.components.ChannelNumber
 import top.yogiczy.mytv.tv.ui.screensold.components.rememberScreenAutoCloseState
 import top.yogiczy.mytv.tv.ui.screensold.datetime.components.DateTimeDetail
@@ -188,7 +187,7 @@ private fun QuickOpScreenBottom(
     onUserAction: () -> Unit = {},
 ) {
     val childPadding = rememberChildPadding()
-    val epgSourceFollowIptv = settingsVM.epgSourceFollowIptv
+    val epgSourceFollowIptv = Configs.epgSourceFollowIptv
     val colorScheme = MaterialTheme.colorScheme
     val currentStyle = LocalTextStyle.current
     val textStyle = remember(colorScheme, currentStyle) { 

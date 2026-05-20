@@ -21,7 +21,7 @@ import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme.Companion.isLive
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeList
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeReserveList
-import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
+import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.ifElse
 import top.yogiczy.mytv.tv.ui.utils.saveFocusRestorer
@@ -74,7 +74,7 @@ fun EpgProgrammeItemList(
                 onReserve = { onReserve(programme) },
                 onLive = onLive,
                 isSelected = index == initialFocusIndex,
-                initialFocus = focusOnLive && settingsVM.uiFocusOptimize,
+                initialFocus = focusOnLive && Configs.uiFocusOptimize,
             )
         }
     }

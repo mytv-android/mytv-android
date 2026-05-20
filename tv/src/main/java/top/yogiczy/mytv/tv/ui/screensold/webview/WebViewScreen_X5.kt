@@ -43,7 +43,6 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayer.rememberVideoPlayerState
 import top.yogiczy.mytv.tv.ui.screensold.webview.components.WebViewPlaceholder
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.core.data.utils.Logger
-import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.delay
 
@@ -93,7 +92,7 @@ fun WebViewScreen_X5(
     }
     var cookies:List<String> = emptyList()
     if (url.contains("yangshipin.cn")){
-        cookies = settingsVM.iptvHybridYangshipinCookie.split(";")
+        cookies = Configs.iptvHybridYangshipinCookie.split(";")
     }
     val urlHost = getURLHost(url)
     val blacklist = readBlacklist(getContext(), urlHost)

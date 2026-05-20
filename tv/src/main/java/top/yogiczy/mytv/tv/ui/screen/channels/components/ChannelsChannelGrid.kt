@@ -30,9 +30,9 @@ import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList.Companion.recentProgramme
+import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
-import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 import top.yogiczy.mytv.tv.ui.utils.backHandler
@@ -71,7 +71,7 @@ fun ChannelsChannelGrid(
             gridState.firstVisibleItemIndex == 0 && gridState.firstVisibleItemScrollOffset < 10
         }
     }
-    val epgSourceFollowIptv = settingsVM.epgSourceFollowIptv
+    val epgSourceFollowIptv = Configs.epgSourceFollowIptv
     LaunchedEffect(shouldShowTopBar) {
         updateTopBarVisibility(shouldShowTopBar)
     }
@@ -95,7 +95,7 @@ fun ChannelsChannelGrid(
                 }
             }
             .ifElse(
-                settingsVM.uiFocusOptimize && channelList.isNotEmpty(),
+                Configs.uiFocusOptimize && channelList.isNotEmpty(),
                 Modifier.saveFocusRestorer { firstItemFocusRequester }
             ),
         state = gridState,

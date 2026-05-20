@@ -46,6 +46,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.toShape
+import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.material.Surface
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -84,7 +85,7 @@ fun SettingsCategoriesScreen(
 
         LazyVerticalGrid(
             modifier = Modifier.ifElse(
-                settingsVM.uiFocusOptimize,
+                Configs.uiFocusOptimize,
                 Modifier.requestFocusRestorer { firstItemFocusRequester },
             ),
             columns = GridCells.Fixed(6),

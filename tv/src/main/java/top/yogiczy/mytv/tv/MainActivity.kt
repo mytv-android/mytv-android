@@ -17,7 +17,6 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.navigation.NavHostController
 import top.yogiczy.mytv.tv.ui.App
 import top.yogiczy.mytv.tv.ui.screen.Screens
-import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.navigateSingleTop
@@ -180,9 +179,6 @@ class MainActivity : AppCompatActivity() {
         sharJeckOpenService?.let{
             startService(it)
         }
-        // 播放器进程可能在退出前修改了 SP（收藏、上次播放、播放器设置等）；主进程的 SettingsViewModel
-        // Compose state 是缓存值，必须强制刷新让 Dashboard / Settings 等界面看到最新值。
-        SettingsViewModel.instance?.refresh()
     }
 
     private fun startTVProcessJob(context: Context) {

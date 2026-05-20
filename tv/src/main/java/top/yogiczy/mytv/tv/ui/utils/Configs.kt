@@ -411,61 +411,39 @@ object Configs {
 
     /** ==================== 应用 ==================== */
     /** 开机自启 */
-    var appBootLaunch: Boolean
-        get() = SP.getBoolean(KEY.APP_BOOT_LAUNCH.name, false)
-        set(value) = SP.putBoolean(KEY.APP_BOOT_LAUNCH.name, value)
+    var appBootLaunch by SpState.boolean(KEY.APP_BOOT_LAUNCH.name, false)
 
     /** 画中画启用 */
-    var appPipEnable: Boolean
-        get() = SP.getBoolean(KEY.APP_PIP_ENABLE.name, false)
-        set(value) = SP.putBoolean(KEY.APP_PIP_ENABLE.name, value)
+    var appPipEnable by SpState.boolean(KEY.APP_PIP_ENABLE.name, false)
 
     /** 上一次最新版本 */
-    var appLastLatestVersion: String
-        get() = SP.getString(KEY.APP_LAST_LATEST_VERSION.name, "")
-        set(value) = SP.putString(KEY.APP_LAST_LATEST_VERSION.name, value)
+    var appLastLatestVersion by SpState.string(KEY.APP_LAST_LATEST_VERSION.name, "")
 
     /** 协议已同意 */
-    var appAgreementAgreed: Boolean
-        get() = SP.getBoolean(KEY.APP_AGREEMENT_AGREED.name, false)
-        set(value) = SP.putBoolean(KEY.APP_AGREEMENT_AGREED.name, value)
+    var appAgreementAgreed by SpState.boolean(KEY.APP_AGREEMENT_AGREED.name, false)
 
     /** 起始界面 */
-    var appStartupScreen: String
-        get() = SP.getString(KEY.APP_STARTUP_SCREEN.name, Screens.Dashboard.name)
-        set(value) = SP.putString(KEY.APP_STARTUP_SCREEN.name, value)
+    var appStartupScreen by SpState.string(KEY.APP_STARTUP_SCREEN.name, Screens.Dashboard.name)
 
     /** 启用系统备份 */
-    var appBackupEnable: Boolean
-        get() = SP.getBoolean(KEY.APP_BACKUP_ENABLE.name, true)
-        set(value) = SP.putBoolean(KEY.APP_BACKUP_ENABLE.name, value)
+    var appBackupEnable by SpState.boolean(KEY.APP_BACKUP_ENABLE.name, true)
 
     /** ==================== 调式 ==================== */
     /** 开发者模式 */
-    var debugDeveloperMode: Boolean
-        get() = SP.getBoolean(KEY.DEBUG_DEVELOPER_MODE.name, false)
-        set(value) = SP.putBoolean(KEY.DEBUG_DEVELOPER_MODE.name, value)
+    var debugDeveloperMode by SpState.boolean(KEY.DEBUG_DEVELOPER_MODE.name, false)
 
     /** 显示fps */
-    var debugShowFps: Boolean
-        get() = SP.getBoolean(KEY.DEBUG_SHOW_FPS.name, false)
-        set(value) = SP.putBoolean(KEY.DEBUG_SHOW_FPS.name, value)
+    var debugShowFps by SpState.boolean(KEY.DEBUG_SHOW_FPS.name, false)
 
     /** 播放器详细信息 */
-    var debugShowVideoPlayerMetadata: Boolean
-        get() = SP.getBoolean(KEY.DEBUG_SHOW_VIDEO_PLAYER_METADATA.name, false)
-        set(value) = SP.putBoolean(KEY.DEBUG_SHOW_VIDEO_PLAYER_METADATA.name, value)
+    var debugShowVideoPlayerMetadata by SpState.boolean(KEY.DEBUG_SHOW_VIDEO_PLAYER_METADATA.name, false)
 
     /** 显示布局网格 */
-    var debugShowLayoutGrids: Boolean
-        get() = SP.getBoolean(KEY.DEBUG_SHOW_LAYOUT_GRIDS.name, false)
-        set(value) = SP.putBoolean(KEY.DEBUG_SHOW_LAYOUT_GRIDS.name, value)
+    var debugShowLayoutGrids by SpState.boolean(KEY.DEBUG_SHOW_LAYOUT_GRIDS.name, false)
 
     /** ==================== 订阅源 ==================== */
     /** 当前订阅源 */
-    var iptvSourceCurrentIdx: Int
-        get() = SP.getInt(KEY.IPTV_SOURCE_CURRENT_IDX.name, 0)
-        set(value) = SP.putInt(KEY.IPTV_SOURCE_CURRENT_IDX.name, value)
+    var iptvSourceCurrentIdx by SpState.int(KEY.IPTV_SOURCE_CURRENT_IDX.name, 0)
 
     /** 当前订阅源 */
     var iptvSourceCurrent: IptvSource
@@ -486,60 +464,41 @@ object Configs {
         }
 
     /** 订阅源缓存时间（毫秒） */
-    var iptvSourceCacheTime: Long
-        get() = SP.getLong(KEY.IPTV_SOURCE_CACHE_TIME.name, Constants.IPTV_SOURCE_CACHE_TIME)
-        set(value) = SP.putLong(KEY.IPTV_SOURCE_CACHE_TIME.name, value)
+    var iptvSourceCacheTime by SpState.long(KEY.IPTV_SOURCE_CACHE_TIME.name, Constants.IPTV_SOURCE_CACHE_TIME)
 
     /** 订阅源分组隐藏列表 */
-    var iptvChannelGroupHiddenList: Set<String>
-        get() = SP.getStringSet(KEY.IPTV_CHANNEL_GROUP_HIDDEN_LIST.name, emptySet())
-        set(value) = SP.putStringSet(KEY.IPTV_CHANNEL_GROUP_HIDDEN_LIST.name, value)
+    var iptvChannelGroupHiddenList by SpState.stringSet(KEY.IPTV_CHANNEL_GROUP_HIDDEN_LIST.name, emptySet())
 
-    var iptvChannelHiddenList: Set<String>
-        get() = SP.getStringSet(KEY.IPTV_CHANNEL_HIDDEN_LIST.name, emptySet())
-        set(value) = SP.putStringSet(KEY.IPTV_CHANNEL_HIDDEN_LIST.name, value)
+    var iptvChannelHiddenList by SpState.stringSet(KEY.IPTV_CHANNEL_HIDDEN_LIST.name, emptySet())
 
     /** 订阅源分组加密 */
-    var iptvChannelGroupEncrypted: Boolean
-        get() = SP.getBoolean(KEY.IPTV_CHANNEL_GROUP_ENCRYPTED.name, false)
-        set(value) = SP.putBoolean(KEY.IPTV_CHANNEL_GROUP_ENCRYPTED.name, value)
+    var iptvChannelGroupEncrypted by SpState.boolean(KEY.IPTV_CHANNEL_GROUP_ENCRYPTED.name, false)
 
     /** 网页源 */
-    var iptvHybridMode: IptvHybridMode
-        get() = IptvHybridMode.fromValue(
-            SP.getInt(KEY.IPTV_HYBRID_MODE.name, IptvHybridMode.IPTV_FIRST.value)
-        )
-        set(value) = SP.putInt(KEY.IPTV_HYBRID_MODE.name, value.value)
-    
+    var iptvHybridMode by SpState.enumInt(
+        KEY.IPTV_HYBRID_MODE.name,
+        IptvHybridMode.IPTV_FIRST,
+        { it.value },
+        { IptvHybridMode.fromValue(it) }
+    )
+
     /** 网页源央视频Cookie */
-    var iptvHybridYangshipinCookie: String
-        get() = SP.getString(KEY.IPTV_HYBRID_YANGSHIPIN_COOKIE.name, Constants.HYBRID_YANGSHIPIN_COOKIE)
-        set(value) = SP.putString(KEY.IPTV_HYBRID_YANGSHIPIN_COOKIE.name, value)
+    var iptvHybridYangshipinCookie by SpState.string(KEY.IPTV_HYBRID_YANGSHIPIN_COOKIE.name, Constants.HYBRID_YANGSHIPIN_COOKIE)
 
     /** 相似频道合并 */
-    var iptvSimilarChannelMerge: Boolean
-        get() = SP.getBoolean(KEY.IPTV_SIMILAR_CHANNEL_MERGE.name, true)
-        set(value) = SP.putBoolean(KEY.IPTV_SIMILAR_CHANNEL_MERGE.name, value)
+    var iptvSimilarChannelMerge by SpState.boolean(KEY.IPTV_SIMILAR_CHANNEL_MERGE.name, true)
 
     /** 频道图标提供 */
-    var iptvChannelLogoProvider: String
-        get() = SP.getString(KEY.IPTV_CHANNEL_LOGO_PROVIDER.name, Constants.CHANNEL_LOGO_PROVIDER)
-        set(value) = SP.putString(KEY.IPTV_CHANNEL_LOGO_PROVIDER.name, value)
+    var iptvChannelLogoProvider by SpState.string(KEY.IPTV_CHANNEL_LOGO_PROVIDER.name, Constants.CHANNEL_LOGO_PROVIDER)
 
     /** 频道图标覆盖 */
-    var iptvChannelLogoOverride: Boolean
-        get() = SP.getBoolean(KEY.IPTV_CHANNEL_LOGO_OVERRIDE.name, true)
-        set(value) = SP.putBoolean(KEY.IPTV_CHANNEL_LOGO_OVERRIDE.name, value)
+    var iptvChannelLogoOverride by SpState.boolean(KEY.IPTV_CHANNEL_LOGO_OVERRIDE.name, true)
 
     /** PLTV转换至TVOD */
-    var iptvPLTVToTVOD: Boolean
-        get() = SP.getBoolean(KEY.IPTV_PLTV_TO_TVOD.name, true)
-        set(value) = SP.putBoolean(KEY.IPTV_PLTV_TO_TVOD.name, value)
+    var iptvPLTVToTVOD by SpState.boolean(KEY.IPTV_PLTV_TO_TVOD.name, true)
 
     /** 是否启用订阅源频道收藏 */
-    var iptvChannelFavoriteEnable: Boolean
-        get() = SP.getBoolean(KEY.IPTV_CHANNEL_FAVORITE_ENABLE.name, true)
-        set(value) = SP.putBoolean(KEY.IPTV_CHANNEL_FAVORITE_ENABLE.name, value)
+    var iptvChannelFavoriteEnable by SpState.boolean(KEY.IPTV_CHANNEL_FAVORITE_ENABLE.name, true)
 
     /** 是否启用订阅源频道最近观看 */
     var iptvChannelHistoryEnable: Boolean
@@ -547,9 +506,7 @@ object Configs {
         set(value) = SP.putBoolean(KEY.IPTV_CHANNEL_HISTORY_ENABLE.name, value)
 
     /** 显示订阅源频道收藏列表 */
-    var iptvChannelFavoriteListVisible: Boolean
-        get() = SP.getBoolean(KEY.IPTV_CHANNEL_FAVORITE_LIST_VISIBLE.name, false)
-        set(value) = SP.putBoolean(KEY.IPTV_CHANNEL_FAVORITE_LIST_VISIBLE.name, value)
+    var iptvChannelFavoriteListVisible by SpState.boolean(KEY.IPTV_CHANNEL_FAVORITE_LIST_VISIBLE.name, false)
 
     /** 订阅源频道收藏列表 */
     var iptvChannelFavoriteList: ChannelFavoriteList
@@ -595,41 +552,27 @@ object Configs {
         set(value) = SP.putInt(KEY.IPTV_CHANNEL_LAST_PLAY_LINE_IDX.name, value)
 
     /** 订阅源线路可播放host列表 */
-    var iptvChannelLinePlayableHostList: Set<String>
-        get() = SP.getStringSet(KEY.IPTV_CHANNEL_LINE_PLAYABLE_HOST_LIST.name, emptySet())
-        set(value) = SP.putStringSet(KEY.IPTV_CHANNEL_LINE_PLAYABLE_HOST_LIST.name, value)
+    var iptvChannelLinePlayableHostList by SpState.stringSet(KEY.IPTV_CHANNEL_LINE_PLAYABLE_HOST_LIST.name, emptySet())
 
     /** 订阅源线路可播放地址列表 */
     // IPTV_CHANNEL_LINE_PLAYABLE_URL_LIST,
-    var iptvChannelLinePlayableUrlList: Set<String>
-        get() = SP.getStringSet(KEY.IPTV_CHANNEL_LINE_PLAYABLE_URL_LIST.name, emptySet())
-        set(value) = SP.putStringSet(KEY.IPTV_CHANNEL_LINE_PLAYABLE_URL_LIST.name, value)
+    var iptvChannelLinePlayableUrlList by SpState.stringSet(KEY.IPTV_CHANNEL_LINE_PLAYABLE_URL_LIST.name, emptySet())
 
     /** 是否启用数字选台 */
-    var iptvChannelNoSelectEnable: Boolean
-        get() = SP.getBoolean(KEY.IPTV_CHANNEL_NO_SELECT_ENABLE.name, true)
-        set(value) = SP.putBoolean(KEY.IPTV_CHANNEL_NO_SELECT_ENABLE.name, value)
+    var iptvChannelNoSelectEnable by SpState.boolean(KEY.IPTV_CHANNEL_NO_SELECT_ENABLE.name, true)
 
     /** 换台列表首尾循环 **/
-    var iptvChannelChangeListLoop: Boolean
-        get() = SP.getBoolean(KEY.IPTV_CHANNEL_CHANGE_LIST_LOOP.name, true)
-        set(value) = SP.putBoolean(KEY.IPTV_CHANNEL_CHANGE_LIST_LOOP.name, value)
+    var iptvChannelChangeListLoop by SpState.boolean(KEY.IPTV_CHANNEL_CHANGE_LIST_LOOP.name, true)
 
     /** 换台跨分组切换 **/
-    var iptvChannelChangeCrossGroup: Boolean
-        get() = SP.getBoolean(KEY.IPTV_CHANNEL_CHANGE_CROSS_GROUP.name, true)
-        set(value) = SP.putBoolean(KEY.IPTV_CHANNEL_CHANGE_CROSS_GROUP.name, value)
+    var iptvChannelChangeCrossGroup by SpState.boolean(KEY.IPTV_CHANNEL_CHANGE_CROSS_GROUP.name, true)
 
     /** 换台时显示频道信息面板 **/
-    var iptvChannelChangeShowInfoPanel: Boolean
-        get() = SP.getBoolean(KEY.IPTV_CHANNEL_CHANGE_SHOW_INFO_PANEL.name, true)
-        set(value) = SP.putBoolean(KEY.IPTV_CHANNEL_CHANGE_SHOW_INFO_PANEL.name, value)
+    var iptvChannelChangeShowInfoPanel by SpState.boolean(KEY.IPTV_CHANNEL_CHANGE_SHOW_INFO_PANEL.name, true)
 
     /** ==================== 节目单 ==================== */
     /** 启用节目单 */
-    var epgEnable: Boolean
-        get() = SP.getBoolean(KEY.EPG_ENABLE.name, true)
-        set(value) = SP.putBoolean(KEY.EPG_ENABLE.name, value)
+    var epgEnable by SpState.boolean(KEY.EPG_ENABLE.name, true)
 
     /** 当前节目单来源 */
     var epgSourceCurrent: EpgSource
@@ -651,23 +594,15 @@ object Configs {
         set(value) = SP.putString(KEY.EPG_SOURCE_LIST.name, Globals.json.encodeToString(value))
 
     /** 节目单刷新时间阈值（小时） */
-    var epgRefreshTimeThreshold: Int
-        get() = SP.getInt(KEY.EPG_REFRESH_TIME_THRESHOLD.name, Constants.EPG_REFRESH_TIME_THRESHOLD)
-        set(value) = SP.putInt(KEY.EPG_REFRESH_TIME_THRESHOLD.name, value)
+    var epgRefreshTimeThreshold by SpState.int(KEY.EPG_REFRESH_TIME_THRESHOLD.name, Constants.EPG_REFRESH_TIME_THRESHOLD)
 
     /** 节目单跟随订阅源 */
-    var epgSourceFollowIptv: Boolean
-        get() = SP.getBoolean(KEY.EPG_SOURCE_FOLLOW_IPTV.name, false)
-        set(value) = SP.putBoolean(KEY.EPG_SOURCE_FOLLOW_IPTV.name, value)
+    var epgSourceFollowIptv by SpState.boolean(KEY.EPG_SOURCE_FOLLOW_IPTV.name, false)
 
     /** 节目单加载全部 */
-    var epgSourceLoadAll: Boolean
-        get() = SP.getBoolean(KEY.EPG_SOURCE_LOAD_ALL.name, false)
-        set(value) = SP.putBoolean(KEY.EPG_SOURCE_LOAD_ALL.name, value)
+    var epgSourceLoadAll by SpState.boolean(KEY.EPG_SOURCE_LOAD_ALL.name, false)
 
-    var alwaysShowEPGInClassicChannelScreen:Boolean
-        get() = SP.getBoolean(KEY.ALWAYS_SHOW_EPG_IN_CLASSIC_CHANNEL_SCREEN.name, false)
-        set(value) = SP.putBoolean(KEY.ALWAYS_SHOW_EPG_IN_CLASSIC_CHANNEL_SCREEN.name, value)
+    var alwaysShowEPGInClassicChannelScreen by SpState.boolean(KEY.ALWAYS_SHOW_EPG_IN_CLASSIC_CHANNEL_SCREEN.name, false)
     /** 节目预约列表 */
     var epgChannelReserveList: EpgProgrammeReserveList
         get() = Globals.json.decodeFromString(
@@ -683,59 +618,37 @@ object Configs {
 
     /** ==================== 界面 ==================== */
     /** 显示节目进度 */
-    var uiShowEpgProgrammeProgress: Boolean
-        get() = SP.getBoolean(KEY.UI_SHOW_EPG_PROGRAMME_PROGRESS.name, true)
-        set(value) = SP.putBoolean(KEY.UI_SHOW_EPG_PROGRAMME_PROGRESS.name, value)
+    var uiShowEpgProgrammeProgress by SpState.boolean(KEY.UI_SHOW_EPG_PROGRAMME_PROGRESS.name, true)
 
     /** 显示常驻节目进度 */
-    var uiShowEpgProgrammePermanentProgress: Boolean
-        get() = SP.getBoolean(KEY.UI_SHOW_EPG_PROGRAMME_PERMANENT_PROGRESS.name, false)
-        set(value) = SP.putBoolean(KEY.UI_SHOW_EPG_PROGRAMME_PERMANENT_PROGRESS.name, value)
+    var uiShowEpgProgrammePermanentProgress by SpState.boolean(KEY.UI_SHOW_EPG_PROGRAMME_PERMANENT_PROGRESS.name, false)
 
     /** 显示台标 */
-    var uiShowChannelLogo: Boolean
-        get() = SP.getBoolean(KEY.UI_SHOW_CHANNEL_LOGO.name, true)
-        set(value) = SP.putBoolean(KEY.UI_SHOW_CHANNEL_LOGO.name, value)
+    var uiShowChannelLogo by SpState.boolean(KEY.UI_SHOW_CHANNEL_LOGO.name, true)
 
     /** 显示频道预览 */
-    var uiShowChannelPreview: Boolean
-        get() = SP.getBoolean(KEY.UI_SHOW_CHANNEL_PREVIEW.name, true)
-        set(value) = SP.putBoolean(KEY.UI_SHOW_CHANNEL_PREVIEW.name, value)
+    var uiShowChannelPreview by SpState.boolean(KEY.UI_SHOW_CHANNEL_PREVIEW.name, true)
 
     /** 使用经典选台界面 */
-    var uiUseClassicPanelScreen: Boolean
-        get() = SP.getBoolean(KEY.UI_USE_CLASSIC_PANEL_SCREEN.name, true)
-        set(value) = SP.putBoolean(KEY.UI_USE_CLASSIC_PANEL_SCREEN.name, value)
+    var uiUseClassicPanelScreen by SpState.boolean(KEY.UI_USE_CLASSIC_PANEL_SCREEN.name, true)
 
     /** 经典选台界面显示订阅源列表 */
-    var uiClassicShowSourceList: Boolean
-        get() = SP.getBoolean(KEY.UI_CLASSIC_SHOW_SOURCE_LIST.name, true)
-        set(value) = SP.putBoolean(KEY.UI_CLASSIC_SHOW_SOURCE_LIST.name, value)
+    var uiClassicShowSourceList by SpState.boolean(KEY.UI_CLASSIC_SHOW_SOURCE_LIST.name, true)
 
     /** 经典选台界面显示全部频道 */
-    var uiClassicShowAllChannels: Boolean
-        get() = SP.getBoolean(KEY.UI_CLASSIC_SHOW_ALL_CHANNELS.name, false)
-        set(value) = SP.putBoolean(KEY.UI_CLASSIC_SHOW_ALL_CHANNELS.name, value)
+    var uiClassicShowAllChannels by SpState.boolean(KEY.UI_CLASSIC_SHOW_ALL_CHANNELS.name, false)
 
     /** 经典选台界面显示频道信息 */
-    var uiClassicShowChannelInfo: Boolean
-        get() = SP.getBoolean(KEY.UI_CLASSIC_SHOW_CHANNEL_INFO.name, false)
-        set(value) = SP.putBoolean(KEY.UI_CLASSIC_SHOW_CHANNEL_INFO.name, value)
+    var uiClassicShowChannelInfo by SpState.boolean(KEY.UI_CLASSIC_SHOW_CHANNEL_INFO.name, false)
 
     /** 经典选台界面单独显示频道号 */
-    var uiClassicShowChannelNo: Boolean
-        get() = SP.getBoolean(KEY.UI_CLASSIC_SHOW_CHANNEL_NO.name, false)
-        set(value) = SP.putBoolean(KEY.UI_CLASSIC_SHOW_CHANNEL_NO.name, value)
+    var uiClassicShowChannelNo by SpState.boolean(KEY.UI_CLASSIC_SHOW_CHANNEL_NO.name, false)
 
     /** 界面密度缩放比例 */
-    var uiDensityScaleRatio: Float
-        get() = SP.getFloat(KEY.UI_DENSITY_SCALE_RATIO.name, 0f)
-        set(value) = SP.putFloat(KEY.UI_DENSITY_SCALE_RATIO.name, value)
+    var uiDensityScaleRatio by SpState.float(KEY.UI_DENSITY_SCALE_RATIO.name, 0f)
 
     /** 界面字体缩放比例 */
-    var uiFontScaleRatio: Float
-        get() = SP.getFloat(KEY.UI_FONT_SCALE_RATIO.name, 1f)
-        set(value) = SP.putFloat(KEY.UI_FONT_SCALE_RATIO.name, value)
+    var uiFontScaleRatio by SpState.float(KEY.UI_FONT_SCALE_RATIO.name, 1f)
 
     /** 播放器字幕样式 */
     var uiVideoPlayerSubtitle: VideoPlayerSubtitleStyle
@@ -751,21 +664,18 @@ object Configs {
         )
         
     /** 时间显示模式 */
-    var uiTimeShowMode: UiTimeShowMode
-        get() = UiTimeShowMode.fromValue(
-            SP.getInt(KEY.UI_TIME_SHOW_MODE.name, UiTimeShowMode.EVERY_HOUR.value)
-        )
-        set(value) = SP.putInt(KEY.UI_TIME_SHOW_MODE.name, value.value)
+    var uiTimeShowMode by SpState.enumInt(
+        KEY.UI_TIME_SHOW_MODE.name,
+        UiTimeShowMode.EVERY_HOUR,
+        { it.value },
+        { UiTimeShowMode.fromValue(it) }
+    )
 
     /** 焦点优化 */
-    var uiFocusOptimize: Boolean
-        get() = SP.getBoolean(KEY.UI_FOCUS_OPTIMIZE.name, true)
-        set(value) = SP.putBoolean(KEY.UI_FOCUS_OPTIMIZE.name, value)
+    var uiFocusOptimize by SpState.boolean(KEY.UI_FOCUS_OPTIMIZE.name, true)
 
     /** 自动关闭界面延时 */
-    var uiScreenAutoCloseDelay: Long
-        get() = SP.getLong(KEY.UI_SCREEN_AUTO_CLOSE_DELAY.name, Constants.UI_SCREEN_AUTO_CLOSE_DELAY)
-        set(value) = SP.putLong(KEY.UI_SCREEN_AUTO_CLOSE_DELAY.name, value)
+    var uiScreenAutoCloseDelay by SpState.long(KEY.UI_SCREEN_AUTO_CLOSE_DELAY.name, Constants.UI_SCREEN_AUTO_CLOSE_DELAY)
 
     /** 多屏同播方案列表 */
     var uiMultiViewSchemeList: MultiViewSchemeList
@@ -782,179 +692,184 @@ object Configs {
 
     /** ==================== 按键行为控制 ==================== */
     /** 按键行为上键 */
-    var keyDownEventUp: KeyDownAction
-        get() = KeyDownAction.fromValue(SP.getInt(KEY.KEYDOWN_EVENT_UP.name, KeyDownAction.ChangeCurrentChannelToPrev.value))
-        set(value) = SP.putInt(KEY.KEYDOWN_EVENT_UP.name, value.value)
+    var keyDownEventUp by SpState.enumInt(
+        KEY.KEYDOWN_EVENT_UP.name,
+        KeyDownAction.ChangeCurrentChannelToPrev,
+        { it.value },
+        { KeyDownAction.fromValue(it) }
+    )
 
     /** 按键行为下键 */
-    var keyDownEventDown: KeyDownAction
-        get() = KeyDownAction.fromValue(SP.getInt(KEY.KEYDOWN_EVENT_DOWN.name, KeyDownAction.ChangeCurrentChannelToNext.value))
-        set(value) = SP.putInt(KEY.KEYDOWN_EVENT_DOWN.name, value.value)
+    var keyDownEventDown by SpState.enumInt(
+        KEY.KEYDOWN_EVENT_DOWN.name,
+        KeyDownAction.ChangeCurrentChannelToNext,
+        { it.value },
+        { KeyDownAction.fromValue(it) }
+    )
 
     /** 按键行为左键 */
-    var keyDownEventLeft: KeyDownAction
-        get() = KeyDownAction.fromValue(SP.getInt(KEY.KEYDOWN_EVENT_LEFT.name, KeyDownAction.ChangeCurrentChannelLineIdxToPrev.value))
-        set(value) = SP.putInt(KEY.KEYDOWN_EVENT_LEFT.name, value.value)
+    var keyDownEventLeft by SpState.enumInt(
+        KEY.KEYDOWN_EVENT_LEFT.name,
+        KeyDownAction.ChangeCurrentChannelLineIdxToPrev,
+        { it.value },
+        { KeyDownAction.fromValue(it) }
+    )
 
     /** 按键行为右键 */
-    var keyDownEventRight: KeyDownAction
-        get() = KeyDownAction.fromValue(SP.getInt(KEY.KEYDOWN_EVENT_RIGHT.name, KeyDownAction.ChangeCurrentChannelLineIdxToNext.value))
-        set(value) = SP.putInt(KEY.KEYDOWN_EVENT_RIGHT.name, value.value)
+    var keyDownEventRight by SpState.enumInt(
+        KEY.KEYDOWN_EVENT_RIGHT.name,
+        KeyDownAction.ChangeCurrentChannelLineIdxToNext,
+        { it.value },
+        { KeyDownAction.fromValue(it) }
+    )
 
     /** 按键行为选择键 */
-    var keyDownEventSelect: KeyDownAction
-        get() = KeyDownAction.fromValue(SP.getInt(KEY.KEYDOWN_EVENT_SELECT.name, KeyDownAction.ToChannelScreen.value))
-        set(value) = SP.putInt(KEY.KEYDOWN_EVENT_SELECT.name, value.value)
+    var keyDownEventSelect by SpState.enumInt(
+        KEY.KEYDOWN_EVENT_SELECT.name,
+        KeyDownAction.ToChannelScreen,
+        { it.value },
+        { KeyDownAction.fromValue(it) }
+    )
 
     /** 按键行为长按上键 */
-    var keyDownEventLongUp: KeyDownAction
-        get() = KeyDownAction.fromValue(SP.getInt(KEY.KEYDOWN_EVENT_LONG_UP.name, KeyDownAction.ToIptvSourceScreen.value))
-        set(value) = SP.putInt(KEY.KEYDOWN_EVENT_LONG_UP.name, value.value)
+    var keyDownEventLongUp by SpState.enumInt(
+        KEY.KEYDOWN_EVENT_LONG_UP.name,
+        KeyDownAction.ToIptvSourceScreen,
+        { it.value },
+        { KeyDownAction.fromValue(it) }
+    )
 
     /** 按键行为长按下键 */
-    var keyDownEventLongDown: KeyDownAction
-        get() = KeyDownAction.fromValue(SP.getInt(KEY.KEYDOWN_EVENT_LONG_DOWN.name, KeyDownAction.ToVideoPlayerControllerScreen.value))
-        set(value) = SP.putInt(KEY.KEYDOWN_EVENT_LONG_DOWN.name, value.value)
+    var keyDownEventLongDown by SpState.enumInt(
+        KEY.KEYDOWN_EVENT_LONG_DOWN.name,
+        KeyDownAction.ToVideoPlayerControllerScreen,
+        { it.value },
+        { KeyDownAction.fromValue(it) }
+    )
 
     /** 按键行为长按左键 */
-    var keyDownEventLongLeft: KeyDownAction
-        get() = KeyDownAction.fromValue(SP.getInt(KEY.KEYDOWN_EVENT_LONG_LEFT.name, KeyDownAction.ToEpgScreen.value))
-        set(value) = SP.putInt(KEY.KEYDOWN_EVENT_LONG_LEFT.name, value.value)
+    var keyDownEventLongLeft by SpState.enumInt(
+        KEY.KEYDOWN_EVENT_LONG_LEFT.name,
+        KeyDownAction.ToEpgScreen,
+        { it.value },
+        { KeyDownAction.fromValue(it) }
+    )
 
     /** 按键行为长按右键 */
-    var keyDownEventLongRight: KeyDownAction
-        get() = KeyDownAction.fromValue(SP.getInt(KEY.KEYDOWN_EVENT_LONG_RIGHT.name, KeyDownAction.ToChannelLineScreen.value))
-        set(value) = SP.putInt(KEY.KEYDOWN_EVENT_LONG_RIGHT.name, value.value)
+    var keyDownEventLongRight by SpState.enumInt(
+        KEY.KEYDOWN_EVENT_LONG_RIGHT.name,
+        KeyDownAction.ToChannelLineScreen,
+        { it.value },
+        { KeyDownAction.fromValue(it) }
+    )
 
     /** 按键行为长按选择键 */
-    var keyDownEventLongSelect: KeyDownAction
-        get() = KeyDownAction.fromValue(SP.getInt(KEY.KEYDOWN_EVENT_LONG_SELECT.name, KeyDownAction.ToQuickOpScreen.value))
-        set(value) = SP.putInt(KEY.KEYDOWN_EVENT_LONG_SELECT.name, value.value)
+    var keyDownEventLongSelect by SpState.enumInt(
+        KEY.KEYDOWN_EVENT_LONG_SELECT.name,
+        KeyDownAction.ToQuickOpScreen,
+        { it.value },
+        { KeyDownAction.fromValue(it) }
+    )
 
     /** ==================== 更新 ==================== */
     /** 更新强提醒 */
-    var updateForceRemind: Boolean
-        get() = SP.getBoolean(KEY.UPDATE_FORCE_REMIND.name, false)
-        set(value) = SP.putBoolean(KEY.UPDATE_FORCE_REMIND.name, value)
+    var updateForceRemind by SpState.boolean(KEY.UPDATE_FORCE_REMIND.name, false)
 
     /** 更新通道 */
-    var updateChannel: String
-        get() = SP.getString(KEY.UPDATE_CHANNEL.name, "stable")
-        set(value) = SP.putString(KEY.UPDATE_CHANNEL.name, value)
+    var updateChannel by SpState.string(KEY.UPDATE_CHANNEL.name, "stable")
 
     /** ==================== 播放器 ==================== */
     /** 播放器 内核 */
-    var videoPlayerCore: VideoPlayerCore
-        get() = VideoPlayerCore.fromValue(
-            SP.getInt(KEY.VIDEO_PLAYER_CORE.name, VideoPlayerCore.MEDIA3.value)
-        )
-        set(value) = SP.putInt(KEY.VIDEO_PLAYER_CORE.name, value.value)
+    var videoPlayerCore by SpState.enumInt(
+        KEY.VIDEO_PLAYER_CORE.name,
+        VideoPlayerCore.MEDIA3,
+        { it.value },
+        { VideoPlayerCore.fromValue(it) }
+    )
 
-    var globalVideoPlayerCore: VideoPlayerCore
-        get() = VideoPlayerCore.fromValue(
-            SP.getInt(KEY.GLOBAL_VIDEO_PLAYER_CORE.name, VideoPlayerCore.MEDIA3.value)
-        )
-        set(value) = SP.putInt(KEY.GLOBAL_VIDEO_PLAYER_CORE.name, value.value)
+    var globalVideoPlayerCore by SpState.enumInt(
+        KEY.GLOBAL_VIDEO_PLAYER_CORE.name,
+        VideoPlayerCore.MEDIA3,
+        { it.value },
+        { VideoPlayerCore.fromValue(it) }
+    )
 
     /** WebView 内核 */
-    var webViewCore: WebViewCore
-        get() = WebViewCore.fromValue(
-            SP.getInt(KEY.WEBVIEW_CORE.name, WebViewCore.SYSTEM.value)
-        )
-        set(value) = SP.putInt(KEY.WEBVIEW_CORE.name, value.value)
+    var webViewCore by SpState.enumInt(
+        KEY.WEBVIEW_CORE.name,
+        WebViewCore.SYSTEM,
+        { it.value },
+        { WebViewCore.fromValue(it) }
+    )
 
     /** 替换系统WebView 内核 */
-    var replaceSystemWebView: Boolean
-        get() = SP.getBoolean(KEY.REPLACE_SYSTEM_WEBVIEW.name, false)
-        set(value) = SP.putBoolean(KEY.REPLACE_SYSTEM_WEBVIEW.name, value)
+    var replaceSystemWebView by SpState.boolean(KEY.REPLACE_SYSTEM_WEBVIEW.name, false)
 
     /** 播放器 渲染方式 */
-    var videoPlayerRenderMode: VideoPlayerRenderMode
-        get() = VideoPlayerRenderMode.fromValue(
-            SP.getInt(KEY.VIDEO_PLAYER_RENDER_MODE.name, VideoPlayerRenderMode.SURFACE_VIEW.value)
-        )
-        set(value) = SP.putInt(KEY.VIDEO_PLAYER_RENDER_MODE.name, value.value)
+    var videoPlayerRenderMode by SpState.enumInt(
+        KEY.VIDEO_PLAYER_RENDER_MODE.name,
+        VideoPlayerRenderMode.SURFACE_VIEW,
+        { it.value },
+        { VideoPlayerRenderMode.fromValue(it) }
+    )
 
     /** 播放器 RTSP 传输方式 */
-    var videoPlayerRtspTransport: RtspTransport
-        get() = RtspTransport.fromValue(
-            SP.getInt(KEY.VIDEO_PLAYER_RTSP_TRANSPORT.name, RtspTransport.TCP.value)
-        )
-        set(value) = SP.putInt(KEY.VIDEO_PLAYER_RTSP_TRANSPORT.name, value.value)
+    var videoPlayerRtspTransport by SpState.enumInt(
+        KEY.VIDEO_PLAYER_RTSP_TRANSPORT.name,
+        RtspTransport.TCP,
+        { it.value },
+        { RtspTransport.fromValue(it) }
+    )
 
     /** 播放器 自定义ua */
-    var videoPlayerUserAgent: String
-        get() = SP.getString(KEY.VIDEO_PLAYER_USER_AGENT.name, "").ifBlank {
-            Constants.VIDEO_PLAYER_USER_AGENT
-        }
-        set(value) = SP.putString(KEY.VIDEO_PLAYER_USER_AGENT.name, value)
+    var videoPlayerUserAgent by SpState.string(KEY.VIDEO_PLAYER_USER_AGENT.name, Constants.VIDEO_PLAYER_USER_AGENT)
 
     /** 播放器 自定义headers */
-    var videoPlayerHeaders: String
-        get() = SP.getString(KEY.VIDEO_PLAYER_HEADERS.name, "")
-        set(value) = SP.putString(KEY.VIDEO_PLAYER_HEADERS.name, value)
+    var videoPlayerHeaders by SpState.string(KEY.VIDEO_PLAYER_HEADERS.name, "")
 
     /** 播放器 加载超时 */
-    var videoPlayerLoadTimeout: Long
-        get() = SP.getLong(KEY.VIDEO_PLAYER_LOAD_TIMEOUT.name, Constants.VIDEO_PLAYER_LOAD_TIMEOUT)
-        set(value) = SP.putLong(KEY.VIDEO_PLAYER_LOAD_TIMEOUT.name, value)
+    var videoPlayerLoadTimeout by SpState.long(KEY.VIDEO_PLAYER_LOAD_TIMEOUT.name, Constants.VIDEO_PLAYER_LOAD_TIMEOUT)
 
     /** WebView 加载超时 */
-    var webViewLoadTimeout: Long
-        get() = SP.getLong(KEY.WEBVIEW_LOAD_TIMEOUT.name, Constants.WEBVIEW_LOAD_TIMEOUT)
-        set(value) = SP.putLong(KEY.WEBVIEW_LOAD_TIMEOUT.name, value)
+    var webViewLoadTimeout by SpState.long(KEY.WEBVIEW_LOAD_TIMEOUT.name, Constants.WEBVIEW_LOAD_TIMEOUT)
 
     /** 播放器 缓存加载时间 */
-    var videoPlayerBufferTime: Long
-        get() = SP.getLong(KEY.VIDEO_PLAYER_BUFFER_TIME.name, Constants.VIDEO_PLAYER_BUFFER_TIME)
-        set(value) = SP.putLong(KEY.VIDEO_PLAYER_BUFFER_TIME.name, value)
+    var videoPlayerBufferTime by SpState.long(KEY.VIDEO_PLAYER_BUFFER_TIME.name, Constants.VIDEO_PLAYER_BUFFER_TIME)
 
     /** 播放器 显示模式 */
-    var videoPlayerDisplayMode: VideoPlayerDisplayMode
-        get() = VideoPlayerDisplayMode.fromValue(
-            SP.getInt(KEY.VIDEO_PLAYER_DISPLAY_MODE.name, VideoPlayerDisplayMode.SIXTEEN_NINE.value)
-        )
-        set(value) = SP.putInt(KEY.VIDEO_PLAYER_DISPLAY_MODE.name, value.value)
+    var videoPlayerDisplayMode by SpState.enumInt(
+        KEY.VIDEO_PLAYER_DISPLAY_MODE.name,
+        VideoPlayerDisplayMode.SIXTEEN_NINE,
+        { it.value },
+        { VideoPlayerDisplayMode.fromValue(it) }
+    )
 
     /** 播放器 强制音频软解 */
-    var videoPlayerForceSoftDecode: Boolean
-        get() = SP.getBoolean(KEY.VIDEO_PLAYER_FORCE_SOFT_DECODE.name, false)
-        set(value) = SP.putBoolean(KEY.VIDEO_PLAYER_FORCE_SOFT_DECODE.name, value)
+    var videoPlayerForceSoftDecode by SpState.boolean(KEY.VIDEO_PLAYER_FORCE_SOFT_DECODE.name, false)
 
-    var globalVideoPlayerForceSoftDecode: Boolean
-        get() = SP.getBoolean(KEY.GLOBAL_VIDEO_PLAYER_FORCE_SOFT_DECODE.name, false)
-        set(value) = SP.putBoolean(KEY.GLOBAL_VIDEO_PLAYER_FORCE_SOFT_DECODE.name, value)
+    var globalVideoPlayerForceSoftDecode by SpState.boolean(KEY.GLOBAL_VIDEO_PLAYER_FORCE_SOFT_DECODE.name, false)
     /** 播放器 停止上一媒体项 */
-    var videoPlayerStopPreviousMediaItem: Boolean
-        get() = SP.getBoolean(KEY.VIDEO_PLAYER_STOP_PREVIOUS_MEDIA_ITEM.name, false)
-        set(value) = SP.putBoolean(KEY.VIDEO_PLAYER_STOP_PREVIOUS_MEDIA_ITEM.name, value)
+    var videoPlayerStopPreviousMediaItem by SpState.boolean(KEY.VIDEO_PLAYER_STOP_PREVIOUS_MEDIA_ITEM.name, false)
 
     /** 播放器 跳转方式 */
-    var videoPlayerSeekToMode: VideoPlayerSeekToMode
-        get() = VideoPlayerSeekToMode.fromValue(
-            SP.getInt(KEY.VIDEO_PLAYER_SEEKTO_MODE.name, VideoPlayerSeekToMode.RELOAD_URL.value)
-        )
-        set(value) = SP.putInt(KEY.VIDEO_PLAYER_SEEKTO_MODE.name, value.value)
+    var videoPlayerSeekToMode by SpState.enumInt(
+        KEY.VIDEO_PLAYER_SEEKTO_MODE.name,
+        VideoPlayerSeekToMode.RELOAD_URL,
+        { it.value },
+        { VideoPlayerSeekToMode.fromValue(it) }
+    )
 
     /** 播放器 跳过同一VSync渲染多帧 */
-    var videoPlayerSkipMultipleFramesOnSameVSync: Boolean
-        get() = SP.getBoolean(KEY.VIDEO_PLAYER_SKIP_MULTIPLE_FRAMES_ON_SAME_VSYNC.name, true)
-        set(value) = SP.putBoolean(KEY.VIDEO_PLAYER_SKIP_MULTIPLE_FRAMES_ON_SAME_VSYNC.name, value)
+    var videoPlayerSkipMultipleFramesOnSameVSync by SpState.boolean(KEY.VIDEO_PLAYER_SKIP_MULTIPLE_FRAMES_ON_SAME_VSYNC.name, true)
 
     /** 播放器 匹配内容的帧率 */
-    var videoPlayerFitFrameRate: Boolean
-        get() = SP.getBoolean(KEY.VIDEO_PLAYER_FIT_FRAME_RATE.name, false)
-        set(value) = SP.putBoolean(KEY.VIDEO_PLAYER_FIT_FRAME_RATE.name, value)
+    var videoPlayerFitFrameRate by SpState.boolean(KEY.VIDEO_PLAYER_FIT_FRAME_RATE.name, false)
 
     /** 播放器 应用更好的检测 */
-    var videoPlayerApplyBetterDetection: Boolean
-        get() = SP.getBoolean(KEY.VIDEO_PLAYER_APPLY_BETTER_DETECTION.name, true)
-        set(value) = SP.putBoolean(KEY.VIDEO_PLAYER_APPLY_BETTER_DETECTION.name, value)
+    var videoPlayerApplyBetterDetection by SpState.boolean(KEY.VIDEO_PLAYER_APPLY_BETTER_DETECTION.name, true)
 
     /** 播放器 支持在链接中提取 Header 信息 */
-    var videoPlayerExtractHeaderFromLink: Boolean
-        get() = SP.getBoolean(KEY.VIDEO_PLAYER_EXTRACT_HEADER_FROM_LINK.name, false)
-        set(value) = SP.putBoolean(KEY.VIDEO_PLAYER_EXTRACT_HEADER_FROM_LINK.name, value)
+    var videoPlayerExtractHeaderFromLink by SpState.boolean(KEY.VIDEO_PLAYER_EXTRACT_HEADER_FROM_LINK.name, false)
 
     /** 播放器音量均衡，保留旧布尔开关用于兼容 */
     var videoPlayerVolumeNormalization: Boolean
@@ -988,9 +903,7 @@ object Configs {
         }
     
     /** 播放器 解码配置 */
-    var videoPlayerDecoderConfig: Int  // 0 不记忆 1 按Host记忆 2 按完整URL记忆
-        get() = SP.getInt(KEY.VIDEO_PLAYER_DECODER_CONFIG.name, 0)
-        set(value) = SP.putInt(KEY.VIDEO_PLAYER_DECODER_CONFIG.name, value)
+    var videoPlayerDecoderConfig by SpState.int(KEY.VIDEO_PLAYER_DECODER_CONFIG.name, 0)  // 0 不记忆 1 按Host记忆 2 按完整URL记忆
     
     /** 播放器 正则解码配置列表 */
     var videoPlayerDecoderConfigRegexList: VideoPlayerDecoderConfigList
@@ -1019,14 +932,10 @@ object Configs {
         )
     /** ==================== DNS与代理 ==================== */
     /** 播放器 自定义DNS（仅Media3生效） */
-    var videoPlayerDns: String
-        get() = SP.getString(KEY.VIDEO_PLAYER_DNS.name, "")
-        set(value) = SP.putString(KEY.VIDEO_PLAYER_DNS.name, value)
+    var videoPlayerDns by SpState.string(KEY.VIDEO_PLAYER_DNS.name, "")
 
     /** 播放器 全局HTTP代理 */
-    var videoPlayerProxy: String
-        get() = SP.getString(KEY.VIDEO_PLAYER_PROXY.name, "")
-        set(value) = SP.putString(KEY.VIDEO_PLAYER_PROXY.name, value)
+    var videoPlayerProxy by SpState.string(KEY.VIDEO_PLAYER_PROXY.name, "")
 
     /** 播放器 代理规则列表 */
     var videoPlayerProxyRuleList: VideoPlayerProxyRuleList
@@ -1042,49 +951,36 @@ object Configs {
         )
 
     /** 播放器 实时ASR语音识别 */
-    var videoPlayerRealTimeASR: Boolean
-        get() = SP.getBoolean(KEY.VIDEO_PLAYER_REAL_TIME_ASR.name, false)
-        set(value) = SP.putBoolean(KEY.VIDEO_PLAYER_REAL_TIME_ASR.name, value)
+    var videoPlayerRealTimeASR by SpState.boolean(KEY.VIDEO_PLAYER_REAL_TIME_ASR.name, false)
 
     /** 播放器 ASR识别模型 */
-    var videoPlayerASRModel: String
-        get() = SP.getString(KEY.VIDEO_PLAYER_ASR_MODEL.name, "")
-        set(value) = SP.putString(KEY.VIDEO_PLAYER_ASR_MODEL.name, value)
+    var videoPlayerASRModel by SpState.string(KEY.VIDEO_PLAYER_ASR_MODEL.name, "")
 
     /** 播放器 ASR翻译引擎 */
-    var videoPlayerASRTranslationEngine: String
-        get() = SP.getString(KEY.VIDEO_PLAYER_ASR_TRANSLATION_ENGINE.name, "")
-        set(value) = SP.putString(KEY.VIDEO_PLAYER_ASR_TRANSLATION_ENGINE.name, value)
+    var videoPlayerASRTranslationEngine by SpState.string(KEY.VIDEO_PLAYER_ASR_TRANSLATION_ENGINE.name, "")
 
     /** 播放器 ASR翻译目标语言 */
-    var videoPlayerASRTranslationTargetLang: String
-        get() = SP.getString(KEY.VIDEO_PLAYER_ASR_TRANSLATION_TARGET_LANG.name, "en")
-        set(value) = SP.putString(KEY.VIDEO_PLAYER_ASR_TRANSLATION_TARGET_LANG.name, value)
+    var videoPlayerASRTranslationTargetLang by SpState.string(KEY.VIDEO_PLAYER_ASR_TRANSLATION_TARGET_LANG.name, "en")
 
     /** 播放器 ASR翻译腾讯 SecretId */
-    var videoPlayerASRTranslationTencentSecretId: String
-        get() = SP.getString(KEY.VIDEO_PLAYER_ASR_TRANSLATION_TENCENT_SECRET_ID.name, "")
-        set(value) = SP.putString(KEY.VIDEO_PLAYER_ASR_TRANSLATION_TENCENT_SECRET_ID.name, value)
+    var videoPlayerASRTranslationTencentSecretId by SpState.string(KEY.VIDEO_PLAYER_ASR_TRANSLATION_TENCENT_SECRET_ID.name, "")
 
     /** 播放器 ASR翻译腾讯 SecretKey */
-    var videoPlayerASRTranslationTencentSecretKey: String
-        get() = SP.getString(KEY.VIDEO_PLAYER_ASR_TRANSLATION_TENCENT_SECRET_KEY.name, "")
-        set(value) = SP.putString(KEY.VIDEO_PLAYER_ASR_TRANSLATION_TENCENT_SECRET_KEY.name, value)
+    var videoPlayerASRTranslationTencentSecretKey by SpState.string(KEY.VIDEO_PLAYER_ASR_TRANSLATION_TENCENT_SECRET_KEY.name, "")
 
     /** 播放器 ASR翻译百度 AppId */
-    var videoPlayerASRTranslationBaiduAppId: String
-        get() = SP.getString(KEY.VIDEO_PLAYER_ASR_TRANSLATION_BAIDU_APP_ID.name, "")
-        set(value) = SP.putString(KEY.VIDEO_PLAYER_ASR_TRANSLATION_BAIDU_APP_ID.name, value)
+    var videoPlayerASRTranslationBaiduAppId by SpState.string(KEY.VIDEO_PLAYER_ASR_TRANSLATION_BAIDU_APP_ID.name, "")
 
     /** 播放器 ASR翻译百度 SecretKey */
-    var videoPlayerASRTranslationBaiduSecretKey: String
-        get() = SP.getString(KEY.VIDEO_PLAYER_ASR_TRANSLATION_BAIDU_SECRET_KEY.name, "")
-        set(value) = SP.putString(KEY.VIDEO_PLAYER_ASR_TRANSLATION_BAIDU_SECRET_KEY.name, value)
+    var videoPlayerASRTranslationBaiduSecretKey by SpState.string(KEY.VIDEO_PLAYER_ASR_TRANSLATION_BAIDU_SECRET_KEY.name, "")
 
     /** 播放器 ASR 模式 */
-    var videoPlayerASRMode: ASRMode
-        get() = ASRMode.fromValue(SP.getInt(KEY.VIDEO_PLAYER_ASR_MODE.name, ASRMode.RENDERER_ONLY.value))
-        set(value) = SP.putInt(KEY.VIDEO_PLAYER_ASR_MODE.name, value.value)
+    var videoPlayerASRMode by SpState.enumInt(
+        KEY.VIDEO_PLAYER_ASR_MODE.name,
+        ASRMode.RENDERER_ONLY,
+        { it.value },
+        { ASRMode.fromValue(it) }
+    )
 
     /** ==================== 主题 ==================== */
     /** 当前应用主题 */
@@ -1096,13 +992,9 @@ object Configs {
             KEY.THEME_APP_CURRENT.name,
             value?.let { Globals.json.encodeToString(value) } ?: "")
     
-    var themeMode: Int
-        get() = SP.getInt(KEY.THEME_MODE.name, 2)
-        set(value) = SP.putInt(KEY.THEME_MODE.name, value)
+    var themeMode by SpState.int(KEY.THEME_MODE.name, 2)
 
-    var themeColorProvider: Int
-        get() = SP.getInt(KEY.THEME_COLOR_PROVIDER.name, 0)
-        set(value) = SP.putInt(KEY.THEME_COLOR_PROVIDER.name, value)
+    var themeColorProvider by SpState.int(KEY.THEME_COLOR_PROVIDER.name, 0)
 
     var themeColor: Color
         get() = Color(
@@ -1112,62 +1004,43 @@ object Configs {
 
     /** ==================== 云同步 ==================== */
     /** 云同步 自动拉取 */
-    var cloudSyncAutoPull: Boolean
-        get() = SP.getBoolean(KEY.CLOUD_SYNC_AUTO_PULL.name, false)
-        set(value) = SP.putBoolean(KEY.CLOUD_SYNC_AUTO_PULL.name, value)
+    var cloudSyncAutoPull by SpState.boolean(KEY.CLOUD_SYNC_AUTO_PULL.name, false)
 
     /** 云同步 提供商 */
-    var cloudSyncProvider: CloudSyncProvider
-        get() = CloudSyncProvider.fromValue(
-            SP.getInt(KEY.CLOUD_SYNC_PROVIDER.name, CloudSyncProvider.GITHUB_GIST.value)
-        )
-        set(value) = SP.putInt(KEY.CLOUD_SYNC_PROVIDER.name, value.value)
+    var cloudSyncProvider by SpState.enumInt(
+        KEY.CLOUD_SYNC_PROVIDER.name,
+        CloudSyncProvider.GITHUB_GIST,
+        { it.value },
+        { CloudSyncProvider.fromValue(it) }
+    )
 
     /** 云同步 github gist id */
-    var cloudSyncGithubGistId: String
-        get() = SP.getString(KEY.CLOUD_SYNC_GITHUB_GIST_ID.name, "")
-        set(value) = SP.putString(KEY.CLOUD_SYNC_GITHUB_GIST_ID.name, value)
+    var cloudSyncGithubGistId by SpState.string(KEY.CLOUD_SYNC_GITHUB_GIST_ID.name, "")
 
     /** 云同步 github gist token */
-    var cloudSyncGithubGistToken: String
-        get() = SP.getString(KEY.CLOUD_SYNC_GITHUB_GIST_TOKEN.name, "")
-        set(value) = SP.putString(KEY.CLOUD_SYNC_GITHUB_GIST_TOKEN.name, value)
+    var cloudSyncGithubGistToken by SpState.string(KEY.CLOUD_SYNC_GITHUB_GIST_TOKEN.name, "")
 
     /** 云同步 gitee gist id */
-    var cloudSyncGiteeGistId: String
-        get() = SP.getString(KEY.CLOUD_SYNC_GITEE_GIST_ID.name, "")
-        set(value) = SP.putString(KEY.CLOUD_SYNC_GITEE_GIST_ID.name, value)
+    var cloudSyncGiteeGistId by SpState.string(KEY.CLOUD_SYNC_GITEE_GIST_ID.name, "")
 
     /** 云同步 gitee gist token */
-    var cloudSyncGiteeGistToken: String
-        get() = SP.getString(KEY.CLOUD_SYNC_GITEE_GIST_TOKEN.name, "")
-        set(value) = SP.putString(KEY.CLOUD_SYNC_GITEE_GIST_TOKEN.name, value)
+    var cloudSyncGiteeGistToken by SpState.string(KEY.CLOUD_SYNC_GITEE_GIST_TOKEN.name, "")
 
     /** 云同步 网络链接 */
-    var cloudSyncNetworkUrl: String
-        get() = SP.getString(KEY.CLOUD_SYNC_NETWORK_URL.name, "")
-        set(value) = SP.putString(KEY.CLOUD_SYNC_NETWORK_URL.name, value)
+    var cloudSyncNetworkUrl by SpState.string(KEY.CLOUD_SYNC_NETWORK_URL.name, "")
 
     /** 云同步 本地文件 */
-    var cloudSyncLocalFilePath: String
-        get() = SP.getString(KEY.CLOUD_SYNC_LOCAL_FILE.name, Constants.DEFAULT_LOCAL_SYNC_FILE_PATH)
-        set(value) = SP.putString(KEY.CLOUD_SYNC_LOCAL_FILE.name, value)
+    var cloudSyncLocalFilePath by SpState.string(KEY.CLOUD_SYNC_LOCAL_FILE.name, Constants.DEFAULT_LOCAL_SYNC_FILE_PATH)
 
     /** 云同步 webdav url */
-    var cloudSyncWebDavUrl: String
-        get() = SP.getString(KEY.CLOUD_SYNC_WEBDAV_URL.name, "")
-        set(value) = SP.putString(KEY.CLOUD_SYNC_WEBDAV_URL.name, value)
+    var cloudSyncWebDavUrl by SpState.string(KEY.CLOUD_SYNC_WEBDAV_URL.name, "")
 
     /** 云同步 webdav 用户名 */
     // CLOUD_SYNC_WEBDAV_USERNAME,
-    var cloudSyncWebDavUsername: String
-        get() = SP.getString(KEY.CLOUD_SYNC_WEBDAV_USERNAME.name, "")
-        set(value) = SP.putString(KEY.CLOUD_SYNC_WEBDAV_USERNAME.name, value)
+    var cloudSyncWebDavUsername by SpState.string(KEY.CLOUD_SYNC_WEBDAV_USERNAME.name, "")
 
     /** 云同步 webdav 密码 */
-    var cloudSyncWebDavPassword: String
-        get() = SP.getString(KEY.CLOUD_SYNC_WEBDAV_PASSWORD.name, "")
-        set(value) = SP.putString(KEY.CLOUD_SYNC_WEBDAV_PASSWORD.name, value)
+    var cloudSyncWebDavPassword by SpState.string(KEY.CLOUD_SYNC_WEBDAV_PASSWORD.name, "")
 
     // /** 肥羊 AllInOne 文件路径 */
     // var feiyangAllInOneFilePath: String
@@ -1175,18 +1048,12 @@ object Configs {
     //     set(value) = SP.putString(KEY.FEIYANG_ALLINONE_FILE_PATH.name, value)
 
     // 添加网络重试次数和间隔时间
-    var networkRetryCount: Long
-        get() = SP.getLong("network_retry_count", Constants.NETWORK_RETRY_COUNT)
-        set(value) = SP.putLong("network_retry_count", value)
+    var networkRetryCount by SpState.long("network_retry_count", Constants.NETWORK_RETRY_COUNT)
 
-    var networkRetryInterval: Long
-        get() = SP.getLong("network_retry_interval", Constants.NETWORK_RETRY_INTERVAL)
-        set(value) = SP.putLong("network_retry_interval", value)
+    var networkRetryInterval by SpState.long("network_retry_interval", Constants.NETWORK_RETRY_INTERVAL)
 
     /** 经典选台界面上次选中分组名 */
-    var classicPanelLastSelectedGroupName: String?
-        get() = SP.getString("classicPanelLastSelectedGroupName", "").ifBlank { null }
-        set(value) = SP.putString("classicPanelLastSelectedGroupName", value ?: "")
+    var classicPanelLastSelectedGroupName by SpState.string("classicPanelLastSelectedGroupName", "")
 
     enum class UiTimeShowMode(val value: Int) {
         /** 隐藏 */

@@ -171,7 +171,7 @@ fun MainContent(
         channelGroupListProvider = filteredChannelGroupListProvider,
         mainContentState = mainContentState,
     )
-    val epgSourceFollowIptv = settingsViewModel.epgSourceFollowIptv
+    val epgSourceFollowIptv = Configs.epgSourceFollowIptv
     val hazeState = rememberHazeState()
 
     CompositionLocalProvider(
@@ -184,62 +184,62 @@ fun MainContent(
                 .hazeSource(state = hazeState)
                 .handleKeyEvents(
                     onUp = {
-                        getKeyDownEvent(settingsViewModel.keyDownEventUp, settingsViewModel, mainContentState, isLoading)
+                        getKeyDownEvent(Configs.keyDownEventUp, settingsViewModel, mainContentState, isLoading)
                     },
                     onDown = {
-                        getKeyDownEvent(settingsViewModel.keyDownEventDown, settingsViewModel, mainContentState, isLoading)
+                        getKeyDownEvent(Configs.keyDownEventDown, settingsViewModel, mainContentState, isLoading)
                     },
                     onLeft = {
-                        getKeyDownEvent(settingsViewModel.keyDownEventLeft, settingsViewModel, mainContentState, isLoading)
+                        getKeyDownEvent(Configs.keyDownEventLeft, settingsViewModel, mainContentState, isLoading)
                     },
                     onRight = {
-                        getKeyDownEvent(settingsViewModel.keyDownEventRight, settingsViewModel, mainContentState, isLoading)
+                        getKeyDownEvent(Configs.keyDownEventRight, settingsViewModel, mainContentState, isLoading)
                     },
                     onLongUp = {
-                        getKeyDownEvent(settingsViewModel.keyDownEventLongUp, settingsViewModel, mainContentState, isLoading)
+                        getKeyDownEvent(Configs.keyDownEventLongUp, settingsViewModel, mainContentState, isLoading)
                     },
                     onContinuousLongUp = {
-                        val action = settingsViewModel.keyDownEventLongUp
+                        val action = Configs.keyDownEventLongUp
                         if (action == KeyDownAction.SeekForward || action == KeyDownAction.SeekBackward) {
                             getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading)
                         }
                     },
                     onSelect = {
-                        getKeyDownEvent(settingsViewModel.keyDownEventSelect, settingsViewModel, mainContentState, isLoading)
+                        getKeyDownEvent(Configs.keyDownEventSelect, settingsViewModel, mainContentState, isLoading)
                     },
                     onLongSelect = {
-                        getKeyDownEvent(settingsViewModel.keyDownEventLongSelect, settingsViewModel, mainContentState, isLoading)
+                        getKeyDownEvent(Configs.keyDownEventLongSelect, settingsViewModel, mainContentState, isLoading)
                     },
                     onContinuousLongSelect = {
-                        val action = settingsViewModel.keyDownEventLongSelect
+                        val action = Configs.keyDownEventLongSelect
                         if (action == KeyDownAction.SeekForward || action == KeyDownAction.SeekBackward) {
                             getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading)
                         }
                     },
                     onSettings = { mainContentState.isQuickOpScreenVisible = true },
                     onLongLeft = {
-                        getKeyDownEvent(settingsViewModel.keyDownEventLongLeft, settingsViewModel, mainContentState, isLoading)
+                        getKeyDownEvent(Configs.keyDownEventLongLeft, settingsViewModel, mainContentState, isLoading)
                     },
                     onContinuousLongLeft = {
-                        val action = settingsViewModel.keyDownEventLongLeft
+                        val action = Configs.keyDownEventLongLeft
                         if (action == KeyDownAction.SeekForward || action == KeyDownAction.SeekBackward) {
                             getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading)
                         }
                     },
                     onLongRight = {
-                        getKeyDownEvent(settingsViewModel.keyDownEventLongRight, settingsViewModel, mainContentState, isLoading)
+                        getKeyDownEvent(Configs.keyDownEventLongRight, settingsViewModel, mainContentState, isLoading)
                     },
                     onContinuousLongRight = {
-                        val action = settingsViewModel.keyDownEventLongRight
+                        val action = Configs.keyDownEventLongRight
                         if (action == KeyDownAction.SeekForward || action == KeyDownAction.SeekBackward) {
                             getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading)
                         }
                     },
                     onLongDown = {
-                        getKeyDownEvent(settingsViewModel.keyDownEventLongDown, settingsViewModel, mainContentState, isLoading)
+                        getKeyDownEvent(Configs.keyDownEventLongDown, settingsViewModel, mainContentState, isLoading)
                     },
                     onContinuousLongDown = {
-                        val action = settingsViewModel.keyDownEventLongDown
+                        val action = Configs.keyDownEventLongDown
                         if (action == KeyDownAction.SeekForward || action == KeyDownAction.SeekBackward) {
                             getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading)
                         }
@@ -248,16 +248,16 @@ fun MainContent(
                 )
                 .handleDragGestures(
                     onSwipeDown = {
-                        getKeyDownEvent(settingsViewModel.keyDownEventDown, settingsViewModel, mainContentState, isLoading)
+                        getKeyDownEvent(Configs.keyDownEventDown, settingsViewModel, mainContentState, isLoading)
                     },
                     onSwipeUp = {
-                        getKeyDownEvent(settingsViewModel.keyDownEventUp, settingsViewModel, mainContentState, isLoading)
+                        getKeyDownEvent(Configs.keyDownEventUp, settingsViewModel, mainContentState, isLoading)
                     },
                     onSwipeRight = {
-                        getKeyDownEvent(settingsViewModel.keyDownEventRight, settingsViewModel, mainContentState, isLoading)
+                        getKeyDownEvent(Configs.keyDownEventRight, settingsViewModel, mainContentState, isLoading)
                     },
                     onSwipeLeft = {
-                        getKeyDownEvent(settingsViewModel.keyDownEventLeft, settingsViewModel, mainContentState, isLoading)
+                        getKeyDownEvent(Configs.keyDownEventLeft, settingsViewModel, mainContentState, isLoading)
                     },
                 )
                 .handleAppRemoteKeys(
@@ -274,8 +274,8 @@ fun MainContent(
                             !mainContentState.isSubtitleTracksScreenVisible
                     },
                     onInfo = {
-                        settingsViewModel.debugShowVideoPlayerMetadata =
-                            !settingsViewModel.debugShowVideoPlayerMetadata
+                        Configs.debugShowVideoPlayerMetadata =
+                            !Configs.debugShowVideoPlayerMetadata
                     },
                     onDashboardToggle = { toDashboardScreen() },
                     onProgrammeGuide = {
@@ -287,7 +287,7 @@ fun MainContent(
         ) {
             VideoPlayerScreen(
                 state = videoPlayerState,
-                showMetadataProvider = { settingsViewModel.debugShowVideoPlayerMetadata },
+                showMetadataProvider = { Configs.debugShowVideoPlayerMetadata },
                 forceTextureView = false,
                 lineProvider = { mainContentState.currentChannelLine },
                 closeTempChannelScreen = { mainContentState.isTempChannelScreenVisible = false },
@@ -296,7 +296,7 @@ fun MainContent(
             )
         }
 
-        Visibility({ settingsViewModel.uiShowEpgProgrammePermanentProgress }) {
+        Visibility({ Configs.uiShowEpgProgrammePermanentProgress }) {
             EpgProgrammeProgressScreen(
                 currentEpgProgrammeProvider = {
                     mainContentState.currentPlaybackEpgProgramme ?: mainContentState.currentEpgProgramme
@@ -328,14 +328,14 @@ fun MainContent(
                     && !mainContentState.isChannelLineScreenVisible
                     && channelNumberSelectState.channelNumber.isEmpty()
         }) {
-            DatetimeScreen(hazeStateProvider = { hazeState }, showModeProvider = { settingsViewModel.uiTimeShowMode })
+            DatetimeScreen(hazeStateProvider = { hazeState }, showModeProvider = { Configs.uiTimeShowMode })
         }
 
         ChannelNumberSelectScreen(hazeStateProvider = { hazeState },channelNumberProvider = { channelNumberSelectState.channelNumber })
 
         Visibility({
             mainContentState.isTempChannelScreenVisible
-                    && settingsViewModel.iptvChannelChangeShowInfoPanel
+                    && Configs.iptvChannelChangeShowInfoPanel
                     && !mainContentState.isChannelScreenVisible
                     && !mainContentState.isIptvSourceScreenVisible
                     && !mainContentState.isQuickOpScreenVisible
@@ -362,7 +362,7 @@ fun MainContent(
         ) {
             EpgScreen(
                 epgProvider = {
-                    epgListProvider().match(mainContentState.currentChannel, settingsViewModel.epgSourceFollowIptv) ?: Epg.empty(
+                    epgListProvider().match(mainContentState.currentChannel, Configs.epgSourceFollowIptv) ?: Epg.empty(
                         mainContentState.currentChannel
                     )
                 },
@@ -408,7 +408,7 @@ fun MainContent(
                 onIptvSourceChanged = {
                     mainContentState.isIptvSourceScreenVisible = false
                     settingsViewModel.iptvSourceCurrent = it
-                    settingsViewModel.iptvChannelGroupHiddenList = emptySet()
+                    Configs.iptvChannelGroupHiddenList = emptySet()
                     settingsViewModel.iptvChannelLastPlay = Channel.EMPTY
                     settingsViewModel.iptvChannelLastPlayLineIdx = 0
                     onReload()
@@ -442,14 +442,14 @@ fun MainContent(
             visibleProvider = { mainContentState.isVideoPlayerControllerScreenVisible },
             onDismissRequest = { mainContentState.isVideoPlayerControllerScreenVisible = false },
         ) {
-            val epgSourceFollowIptv = settingsViewModel.epgSourceFollowIptv
+            val epgSourceFollowIptv = Configs.epgSourceFollowIptv
             val hour0 = 0L - TimeZone.getDefault().getRawOffset().toLong() // 用于调整时区偏移，避免进度条显示异常
             VideoPlayerControllerScreen(
                 isVideoPlayerPlayingProvider = { videoPlayerState.isPlaying },
                 isVideoPlayerBufferingProvider = { videoPlayerState.isBuffering },
                 videoPlayerCurrentPositionProvider = {
                     val playback = mainContentState.currentPlaybackEpgProgramme
-                    val mode = settingsViewModel.videoPlayerSeekToMode
+                    val mode = Configs.videoPlayerSeekToMode
                     if (mode == top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerSeekToMode.RELOAD_URL 
                         && mainContentState.supportPlayback) {
                         if(playback != null){
@@ -468,7 +468,7 @@ fun MainContent(
                     }
                 },
                 videoPlayerDurationProvider = {
-                    val mode = settingsViewModel.videoPlayerSeekToMode
+                    val mode = Configs.videoPlayerSeekToMode
                     if (mode == top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerSeekToMode.RELOAD_URL 
                         && mainContentState.supportPlayback) {
                         val playback = mainContentState.currentPlaybackEpgProgramme
@@ -494,7 +494,7 @@ fun MainContent(
                 onVideoPlayerPlay = { videoPlayerState.play() },
                 onVideoPlayerPause = { videoPlayerState.pause() },
                 onVideoPlayerSeekTo = { deltaMs ->
-                    val mode = settingsViewModel.videoPlayerSeekToMode
+                    val mode = Configs.videoPlayerSeekToMode
                     if (mode == top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerSeekToMode.RELOAD_URL && mainContentState.supportPlayback) {
                         val playback = mainContentState.currentPlaybackEpgProgramme
                         if (playback != null) {
@@ -529,7 +529,7 @@ fun MainContent(
                 onDisplayModeChanged = { videoPlayerState.displayMode = it },
                 onApplyToGlobal = {
                     mainContentState.isVideoPlayerDisplayModeScreenVisible = false
-                    settingsViewModel.videoPlayerDisplayMode = videoPlayerState.displayMode
+                    Configs.videoPlayerDisplayMode = videoPlayerState.displayMode
                     Snackbar.show("已应用到全局")
                 },
                 onClose = { mainContentState.isVideoPlayerDisplayModeScreenVisible = false },
@@ -541,10 +541,12 @@ fun MainContent(
             onDismissRequest = { mainContentState.isVideoPlayerCoreScreenVisible = false },
         ) {
             VideoPlayerCoreScreen(
-                currentCoreProvider = { settingsViewModel.videoPlayerCore },
+                currentCoreProvider = { Configs.videoPlayerCore },
                 onCoreChanged = {
-                    val deviceList = settingsViewModel.videoPlayerDecoderConfigDeviceList
-                    settingsViewModel.videoPlayerCore = it
+                    Configs.videoPlayerCore = it
+                    if (Configs.videoPlayerDecoderConfig == 0) {
+                        Configs.globalVideoPlayerCore = it
+                    }
                     coroutineScope.launch { changeVideoPlayerConfig(settingsViewModel, mainContentState.currentChannelLine?.url) }
                     mainContentState.isVideoPlayerCoreScreenVisible = false
                 },
@@ -672,7 +674,7 @@ fun MainContent(
         }
 
         PopupContent(
-            visibleProvider = { mainContentState.isChannelScreenVisible && !settingsViewModel.uiUseClassicPanelScreen },
+            visibleProvider = { mainContentState.isChannelScreenVisible && !Configs.uiUseClassicPanelScreen },
             onDismissRequest = { mainContentState.isChannelScreenVisible = false },
         ) {
             ChannelScreen(
@@ -687,20 +689,20 @@ fun MainContent(
                 },
                 onChannelFavoriteToggle = onChannelFavoriteToggle,
                 epgListProvider = epgListProvider,
-                showEpgProgrammeProgressProvider = { settingsViewModel.uiShowEpgProgrammeProgress },
+                showEpgProgrammeProgressProvider = { Configs.uiShowEpgProgrammeProgress },
                 currentPlaybackEpgProgrammeProvider = { mainContentState.currentPlaybackEpgProgramme },
                 videoPlayerMetadataProvider = { videoPlayerState.metadata },
-                channelFavoriteEnabledProvider = { settingsViewModel.iptvChannelFavoriteEnable },
-                channelFavoriteListVisibleProvider = { settingsViewModel.iptvChannelFavoriteListVisible },
+                channelFavoriteEnabledProvider = { Configs.iptvChannelFavoriteEnable },
+                channelFavoriteListVisibleProvider = { Configs.iptvChannelFavoriteListVisible },
                 onChannelFavoriteListVisibleChange = {
-                    settingsViewModel.iptvChannelFavoriteListVisible = it
+                    Configs.iptvChannelFavoriteListVisible = it
                 },
                 onClose = { mainContentState.isChannelScreenVisible = false },
             )
         }
 
         PopupContent(
-            visibleProvider = { mainContentState.isChannelScreenVisible && settingsViewModel.uiUseClassicPanelScreen },
+            visibleProvider = { mainContentState.isChannelScreenVisible && Configs.uiUseClassicPanelScreen },
             onDismissRequest = { mainContentState.isChannelScreenVisible = false },
         ) {
             ClassicChannelScreen(
@@ -718,7 +720,7 @@ fun MainContent(
                 epgProgrammeReserveListProvider = {
                     EpgProgrammeReserveList(settingsViewModel.epgChannelReserveList)
                 },
-                showEpgProgrammeProgressProvider = { settingsViewModel.uiShowEpgProgrammeProgress },
+                showEpgProgrammeProgressProvider = { Configs.uiShowEpgProgrammeProgress },
                 supportPlaybackProvider = { mainContentState.isSupportPlayback(it, null) },
                 currentPlaybackEpgProgrammeProvider = { mainContentState.currentPlaybackEpgProgramme },
                 onEpgProgrammePlayback = { channel, programme ->
@@ -733,18 +735,18 @@ fun MainContent(
                     mainContentState.changeCurrentChannel(channel, null, null) // null 表示回到直播
                 },
                 videoPlayerMetadataProvider = { videoPlayerState.metadata },
-                channelFavoriteEnabledProvider = { settingsViewModel.iptvChannelFavoriteEnable },
-                channelFavoriteListVisibleProvider = { settingsViewModel.iptvChannelFavoriteListVisible },
+                channelFavoriteEnabledProvider = { Configs.iptvChannelFavoriteEnable },
+                channelFavoriteListVisibleProvider = { Configs.iptvChannelFavoriteListVisible },
                 onChannelFavoriteListVisibleChange = {
-                    settingsViewModel.iptvChannelFavoriteListVisible = it
+                    Configs.iptvChannelFavoriteListVisible = it
                 },
                 iptvSourceListProvider = { settingsViewModel.iptvSourceList },
                 currentIptvSourceProvider = { settingsViewModel.iptvSourceCurrent },
                 onIptvSourceChanged = { source ->
                     mainContentState.isChannelScreenVisible = false
                     settingsViewModel.iptvSourceCurrent = source
-                    settingsViewModel.iptvChannelGroupHiddenList = emptySet()
-                    settingsViewModel.iptvChannelHiddenList = emptySet()
+                    Configs.iptvChannelGroupHiddenList = emptySet()
+                    Configs.iptvChannelHiddenList = emptySet()
                     settingsViewModel.iptvChannelLastPlay = Channel.EMPTY
                     settingsViewModel.iptvChannelLastPlayLineIdx = 0
                     onReload()
@@ -779,12 +781,12 @@ fun MainContent(
 private suspend fun changeVideoPlayerConfig(settingsViewModel: SettingsViewModel, url: String?) = withContext(Dispatchers.IO) {
     if (url.isNullOrBlank()) return@withContext
 
-    if (settingsViewModel.videoPlayerDecoderConfig == 0) {
-        settingsViewModel.globalVideoPlayerCore = settingsViewModel.videoPlayerCore
-        settingsViewModel.globalVideoPlayerForceSoftDecode = settingsViewModel.videoPlayerForceSoftDecode
+    if (Configs.videoPlayerDecoderConfig == 0) {
+        Configs.globalVideoPlayerCore = Configs.videoPlayerCore
+        Configs.globalVideoPlayerForceSoftDecode = Configs.videoPlayerForceSoftDecode
     } else {
-        val configList = settingsViewModel.videoPlayerDecoderConfigDeviceList.list.toMutableList()
-        val pattern = if (settingsViewModel.videoPlayerDecoderConfig == 1) {
+        val configList = Configs.videoPlayerDecoderConfigDeviceList.list.toMutableList()
+        val pattern = if (Configs.videoPlayerDecoderConfig == 1) {
             try {
                 java.net.URI(url).host
             } catch (e: Exception) {
@@ -799,11 +801,11 @@ private suspend fun changeVideoPlayerConfig(settingsViewModel: SettingsViewModel
             configList.add(
                 Configs.VideoPlayerDecoderConfig(
                     pattern = pattern,
-                    core = settingsViewModel.videoPlayerCore,
-                    forceSoftDecode = settingsViewModel.videoPlayerForceSoftDecode
+                    core = Configs.videoPlayerCore,
+                    forceSoftDecode = Configs.videoPlayerForceSoftDecode
                 )
             )
-            settingsViewModel.videoPlayerDecoderConfigDeviceList =
+            Configs.videoPlayerDecoderConfigDeviceList =
                 Configs.VideoPlayerDecoderConfigList(configList)
         }
     }
@@ -852,7 +854,7 @@ private fun getKeyDownEvent(actionEvent: KeyDownAction,
         KeyDownAction.ToVideoPlayerControllerScreen -> { mainContentState.isVideoPlayerControllerScreenVisible = true }
         KeyDownAction.SeekForward -> {
             val playerState = mainContentState.videoPlayerState
-            val mode = settingsViewModel.videoPlayerSeekToMode
+            val mode = Configs.videoPlayerSeekToMode
             if (mode == VideoPlayerSeekToMode.RELOAD_URL && mainContentState.supportPlayback) {
                 val playback = mainContentState.currentPlaybackEpgProgramme
                 if (playback != null) {
@@ -872,7 +874,7 @@ private fun getKeyDownEvent(actionEvent: KeyDownAction,
         }
         KeyDownAction.SeekBackward -> {
             val playerState = mainContentState.videoPlayerState
-            val mode = settingsViewModel.videoPlayerSeekToMode
+            val mode = Configs.videoPlayerSeekToMode
             if (mode == VideoPlayerSeekToMode.RELOAD_URL && mainContentState.supportPlayback) {
                 val playback = mainContentState.currentPlaybackEpgProgramme
                 if (playback != null) {

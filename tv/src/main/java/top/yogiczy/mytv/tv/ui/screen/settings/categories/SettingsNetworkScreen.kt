@@ -6,6 +6,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.material3.Text
 import top.yogiczy.mytv.core.util.utils.humanizeMs
+import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
 import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsCategoryScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsListItem
@@ -32,7 +33,7 @@ fun SettingsNetworkScreen(
             modifier = Modifier.focusRequester(firstItemFocusRequester),
             headlineContent = stringResource(R.string.ui_network_retry_count),
             supportingContent = stringResource(R.string.ui_network_retry_count_desc),
-            trailingContent = settingsViewModel.networkRetryCount.toString(),
+            trailingContent = Configs.networkRetryCount.toString(),
             index = 1,
             onSelect = toNetworkRetryCountScreen,
             link = true,
@@ -43,7 +44,7 @@ fun SettingsNetworkScreen(
             SettingsListItem(
             headlineContent = stringResource(R.string.ui_network_retry_interval),
             supportingContent = stringResource(R.string.ui_network_retry_interval_desc),
-            trailingContent = settingsViewModel.networkRetryInterval.humanizeMs(),
+            trailingContent = Configs.networkRetryInterval.humanizeMs(),
             index = -1,
             onSelect = toNetworkRetryIntervalScreen,
             link = true,

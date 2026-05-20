@@ -17,6 +17,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.material.Switch
 import androidx.compose.material3.Text
 import kotlinx.coroutines.launch
@@ -67,7 +68,7 @@ fun SettingsCloudSyncScreen(
         header = { Text("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_cloud_sync)}") },
         headerExtra = {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (settingsViewModel.cloudSyncProvider.supportPull) {
+                if (Configs.cloudSyncProvider.supportPull) {
                     AppScaffoldHeaderBtn(
                         title = stringResource(R.string.cloud_sync_pull),
                         imageVector = Outlined.CloudDownload,
@@ -76,7 +77,7 @@ fun SettingsCloudSyncScreen(
                     )
                 }
 
-                if (settingsViewModel.cloudSyncProvider.supportPush) {
+                if (Configs.cloudSyncProvider.supportPush) {
                     var pushLoading by remember { mutableStateOf(false) }
                     AppScaffoldHeaderBtn(
                         title = stringResource(R.string.cloud_sync_push),
@@ -150,10 +151,10 @@ fun SettingsCloudSyncScreen(
                 headlineContent = stringResource(R.string.cloud_sync_auto_pull),
                 supportingContent = stringResource(R.string.cloud_sync_auto_pull_desc),
                 trailingContent = {
-                    Switch(settingsViewModel.cloudSyncAutoPull, null)
+                    Switch(Configs.cloudSyncAutoPull, null)
                 },
                 onSelect = {
-                    settingsViewModel.cloudSyncAutoPull = !settingsViewModel.cloudSyncAutoPull
+                    Configs.cloudSyncAutoPull = !Configs.cloudSyncAutoPull
                 },
             )
         }
@@ -163,10 +164,10 @@ fun SettingsCloudSyncScreen(
                 headlineContent = stringResource(R.string.ui_app_backup_enable),
                 supportingContent = stringResource(R.string.ui_app_backup_enable_desc),
                 trailingContent = {
-                    Switch(settingsViewModel.appBackupEnable, null)
+                    Switch(Configs.appBackupEnable, null)
                 },
                 onSelect = {
-                    settingsViewModel.appBackupEnable = !settingsViewModel.appBackupEnable
+                    Configs.appBackupEnable = !Configs.appBackupEnable
                 },
             )
         }
@@ -174,18 +175,18 @@ fun SettingsCloudSyncScreen(
         item {
             SettingsListItem(
                 headlineContent = stringResource(R.string.cloud_sync_provider),
-                trailingContent = settingsViewModel.cloudSyncProvider.label,
+                trailingContent = Configs.cloudSyncProvider.label,
                 onSelect = toCloudSyncProviderScreen,
                 link = true,
             )
         }
 
-        when (settingsViewModel.cloudSyncProvider) {
+        when (Configs.cloudSyncProvider) {
             CloudSyncProvider.GITHUB_GIST -> {
                 item {
                     SettingsListItem(
                         headlineContent = stringResource(R.string.cloud_sync_github_gist_id),
-                        trailingContent = settingsViewModel.cloudSyncGithubGistId,
+                        trailingContent = Configs.cloudSyncGithubGistId,
                         remoteConfig = true,
                     )
                 }
@@ -193,7 +194,7 @@ fun SettingsCloudSyncScreen(
                 item {
                     SettingsListItem(
                         headlineContent = stringResource(R.string.cloud_sync_github_gist_token),
-                        trailingContent = settingsViewModel.cloudSyncGithubGistToken,
+                        trailingContent = Configs.cloudSyncGithubGistToken,
                         index = -1,
                         remoteConfig = true,
                     )
@@ -204,7 +205,7 @@ fun SettingsCloudSyncScreen(
                 item {
                     SettingsListItem(
                         headlineContent = stringResource(R.string.cloud_sync_gitee_gist_id),
-                        trailingContent = settingsViewModel.cloudSyncGiteeGistId,
+                        trailingContent = Configs.cloudSyncGiteeGistId,
                         remoteConfig = true,
                     )
                 }
@@ -213,7 +214,7 @@ fun SettingsCloudSyncScreen(
                     SettingsListItem(
                         headlineContent = stringResource(R.string.cloud_sync_gitee_gist_token),
                         index = -1,
-                        trailingContent = settingsViewModel.cloudSyncGiteeGistToken,
+                        trailingContent = Configs.cloudSyncGiteeGistToken,
                         remoteConfig = true,
                     )
                 }
@@ -224,7 +225,7 @@ fun SettingsCloudSyncScreen(
                     SettingsListItem(
                         headlineContent = stringResource(R.string.cloud_sync_network_url),
                         index = -1,
-                        trailingContent = settingsViewModel.cloudSyncNetworkUrl,
+                        trailingContent = Configs.cloudSyncNetworkUrl,
                         remoteConfig = true,
                     )
                 }
@@ -235,7 +236,7 @@ fun SettingsCloudSyncScreen(
                     SettingsListItem(
                         headlineContent = stringResource(R.string.cloud_sync_local_file_path),
                         index = -1,
-                        trailingContent = settingsViewModel.cloudSyncLocalFilePath,
+                        trailingContent = Configs.cloudSyncLocalFilePath,
                         remoteConfig = true,
                     )
                 }
@@ -245,7 +246,7 @@ fun SettingsCloudSyncScreen(
                 item {
                     SettingsListItem(
                         headlineContent = stringResource(R.string.cloud_sync_webdav_url),
-                        trailingContent = settingsViewModel.cloudSyncWebDavUrl,
+                        trailingContent = Configs.cloudSyncWebDavUrl,
                         remoteConfig = true,
                     )
                 }
@@ -253,7 +254,7 @@ fun SettingsCloudSyncScreen(
                 item {
                     SettingsListItem(
                         headlineContent = stringResource(R.string.cloud_sync_webdav_username),
-                        trailingContent = settingsViewModel.cloudSyncWebDavUsername,
+                        trailingContent = Configs.cloudSyncWebDavUsername,
                         remoteConfig = true,
                     )
                 }
@@ -262,7 +263,7 @@ fun SettingsCloudSyncScreen(
                     SettingsListItem(
                         headlineContent = stringResource(R.string.cloud_sync_webdav_password),
                         index = -1,
-                        trailingContent = settingsViewModel.cloudSyncWebDavPassword,
+                        trailingContent = Configs.cloudSyncWebDavPassword,
                         remoteConfig = true,
                     )
                 }

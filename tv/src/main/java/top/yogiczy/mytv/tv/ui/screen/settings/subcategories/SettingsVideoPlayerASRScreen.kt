@@ -274,49 +274,60 @@ fun SettingsVideoPlayerASRScreen(
             else -> { /* Idle or Done */ }
         }
 
-        // 模型列表 — key includes revision so items re-compose when a download/deletion completes
-        for (model in ASRModels.available) {
-            item(key = "${model.id}-$modelListRevision") {
-                val isDownloaded = ASRModelManager.isModelDownloaded(model)
-                val isSelected = model.id == selectedModelId
-                val isDownloading = downloadState.let {
-                    (it is ASRModelManager.DownloadState.Downloading && it.modelId == model.id) ||
-                        (it is ASRModelManager.DownloadState.Extracting && it.modelId == model.id)
-                }
-
-                SettingsListItem(
-                    modifier = Modifier.fillMaxWidth(),
-                    headlineContent = model.name,
-                    supportingContent = buildString {
-                        append(model.language)
-                        append(" · ")
-                        append(model.size)
-                        if (model.description.isNotBlank()) {
-                            append(" · ")
-                            append(model.description)
-                        }
-                    },
-                    trailingContent = {
-                        Text(
-                            when {
-                                isSelected -> stringResource(R.string.ui_player_view_asr_status_on)
-                                isDownloaded -> stringResource(R.string.ui_player_view_asr_select)
-                                isDownloading -> stringResource(R.string.ui_player_view_asr_downloading)
-                                else -> stringResource(R.string.ui_player_view_asr_model_not_downloaded)
-                            }
-                        )
-                    },
-                    onSelect = {
-                        when {
-                            isSelected -> { /* already selected */ }
-                            isDownloaded -> onSelectedModelChanged(model.id)
-                            !isDownloading -> onDownloadModel(model.id)
-                        }
-                    },
-                    onLongSelect = {
-                        if (isDownloaded) pendingDeleteModelId = model.id
-                    },
+        // 模型列表 — 按分类分组展示
+        for ((category, models) in ASRModels.grouped) {
+            item(key = "category-${category.name}") {
+                Text(
+                    text = category.displayName,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 48.dp, vertical = 8.dp),
                 )
+            }
+            for (model in models) {
+                item(key = "${model.id}-$modelListRevision") {
+                    val isDownloaded = ASRModelManager.isModelDownloaded(model)
+                    val isSelected = model.id == selectedModelId
+                    val isDownloading = downloadState.let {
+                        (it is ASRModelManager.DownloadState.Downloading && it.modelId == model.id) ||
+                            (it is ASRModelManager.DownloadState.Extracting && it.modelId == model.id)
+                    }
+
+                    SettingsListItem(
+                        modifier = Modifier.fillMaxWidth(),
+                        headlineContent = model.name,
+                        supportingContent = buildString {
+                            append(model.language)
+                            append(" · ")
+                            append(model.size)
+                            if (model.description.isNotBlank()) {
+                                append(" · ")
+                                append(model.description)
+                            }
+                        },
+                        trailingContent = {
+                            Text(
+                                when {
+                                    isSelected -> stringResource(R.string.ui_player_view_asr_status_on)
+                                    isDownloaded -> stringResource(R.string.ui_player_view_asr_select)
+                                    isDownloading -> stringResource(R.string.ui_player_view_asr_downloading)
+                                    else -> stringResource(R.string.ui_player_view_asr_model_not_downloaded)
+                                }
+                            )
+                        },
+                        onSelect = {
+                            when {
+                                isSelected -> { /* already selected */ }
+                                isDownloaded -> onSelectedModelChanged(model.id)
+                                !isDownloading -> onDownloadModel(model.id)
+                            }
+                        },
+                        onLongSelect = {
+                            if (isDownloaded) pendingDeleteModelId = model.id
+                        },
+                    )
+                }
             }
         }
     }

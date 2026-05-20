@@ -20,6 +20,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
+import top.yogiczy.mytv.tv.ui.material.PopupHandleableApplication
 import top.yogiczy.mytv.tv.ui.material.Snackbar
 import top.yogiczy.mytv.tv.ui.material.SnackbarUI
 import top.yogiczy.mytv.tv.ui.material.Visibility
@@ -29,6 +30,8 @@ import top.yogiczy.mytv.tv.ui.screen.monitor.MonitorPopup
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
+import top.yogiczy.mytv.tv.ui.utils.SpStateRegistry
+import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.screen.update.updateVM
 import top.yogiczy.mytv.tv.ui.theme.DESIGN_WIDTH
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
@@ -70,63 +73,57 @@ class SettingsActivity : AppCompatActivity() {
 
                 CompositionLocalProvider(
                     LocalDensity provides Density(
-                        density = LocalDensity.current.density * when (settingsViewModel.uiDensityScaleRatio) {
+                        density = LocalDensity.current.density * when (Configs.uiDensityScaleRatio) {
                             0f -> configuration.screenWidthDp.toFloat() / DESIGN_WIDTH
-                            else -> settingsViewModel.uiDensityScaleRatio
+                            else -> Configs.uiDensityScaleRatio
                         },
-                        fontScale = LocalDensity.current.fontScale * settingsViewModel.uiFontScaleRatio,
+                        fontScale = LocalDensity.current.fontScale * Configs.uiFontScaleRatio,
                     ),
                 ) {
-                    SettingsScreen(
-                        startDestinationProvider = { sub },
-                        channelGroupListProvider = {
-                            (mainViewModel.uiState.value as? MainUiState.Ready)?.channelGroupList
-                                ?: ChannelGroupList()
-                        },
-                        onCheckUpdate = {
-                            // SettingsActivity 没有 NavHost，发现更新时只 Snackbar 提示；
-                            // 用户要安装更新可回到 Dashboard → 关于 → 检查更新。
-                            coroutineScope.launch {
-                                Snackbar.show(
-                                    context.getString(R.string.ui_channel_info_update_checking),
-                                    leadingLoading = true,
-                                    duration = 5000,
-                                )
-                                delay(3000)
-                                updateViewModel.checkUpdate(
-                                    BuildConfig.VERSION_NAME,
-                                    settingsViewModel.updateChannel,
-                                )
-                                if (updateViewModel.isUpdateAvailable) {
+                    PopupHandleableApplication {
+                        SettingsScreen(
+                            startDestinationProvider = { sub },
+                            channelGroupListProvider = {
+                                (mainViewModel.uiState.value as? MainUiState.Ready)?.channelGroupList
+                                    ?: ChannelGroupList()
+                            },
+                            onCheckUpdate = {
+                                // SettingsActivity 没有 NavHost，发现更新时只 Snackbar 提示；
+                                // 用户要安装更新可回到 Dashboard → 关于 → 检查更新。
+                                coroutineScope.launch {
                                     Snackbar.show(
-                                        "${context.getString(R.string.ui_channel_info_update_found)}v${updateViewModel.latestRelease.version}",
+                                        context.getString(R.string.ui_channel_info_update_checking),
+                                        leadingLoading = true,
+                                        duration = 5000,
                                     )
-                                } else {
-                                    Snackbar.show(context.getString(R.string.ui_channel_info_update_latest))
+                                    delay(3000)
+                                    updateViewModel.checkUpdate(
+                                        BuildConfig.VERSION_NAME,
+                                        Configs.updateChannel,
+                                    )
+                                    if (updateViewModel.isUpdateAvailable) {
+                                        Snackbar.show(
+                                            "${context.getString(R.string.ui_channel_info_update_found)}v${updateViewModel.latestRelease.version}",
+                                        )
+                                    } else {
+                                        Snackbar.show(context.getString(R.string.ui_channel_info_update_latest))
+                                    }
                                 }
-                            }
-                        },
-                        onReload = {
-                            // 用户在 Settings 内触发的"重载"：刷新 SP 缓存 + 重新拉取频道。
-                            // 没有 NavHost 可跳 Loading 页；用户留在 Settings，返回 PlayerActivity 时
-                            // 数据已经更新（PlayerActivity.onResume 也会强制刷新 settingsVM）。
-                            settingsViewModel.refresh()
-                            mainViewModel.init()
-                        },
-                        onBackPressed = { finish() },
-                    )
+                            },
+                            onReload = {
+                                SpStateRegistry.refreshAll()
+                                settingsViewModel.refresh()
+                                mainViewModel.init()
+                            },
+                            onBackPressed = { finish() },
+                        )
+                    }
                     SnackbarUI()
-                    Visibility({ settingsViewModel.debugShowFps }) { MonitorPopup() }
-                    Visibility({ settingsViewModel.debugShowLayoutGrids }) { PreviewWithLayoutGrids { } }
+                    Visibility({ Configs.debugShowFps }) { MonitorPopup() }
+                    Visibility({ Configs.debugShowLayoutGrids }) { PreviewWithLayoutGrids { } }
                 }
             }
         }
-    }
-
-    override fun onResume() {
-        super.onResume()
-        // 子页面（如 IPTV 源选择）可能在退出前修改了 SP；强制刷新让 Settings UI 立即看到最新值。
-        SettingsViewModel.instance?.refresh()
     }
 
     companion object {

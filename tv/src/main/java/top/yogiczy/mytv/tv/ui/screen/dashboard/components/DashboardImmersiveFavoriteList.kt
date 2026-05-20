@@ -34,7 +34,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelFavoriteList
 import top.yogiczy.mytv.core.data.entities.channel.ChannelLine
@@ -81,7 +80,7 @@ fun DashboardImmersiveFavoriteList(
             onReload = onReload,
         )
         Spacer(modifier = Modifier.height(8.dp))
-        if (settingsVM.iptvChannelFavoriteEnable && channelFavoriteList.isNotEmpty()) {
+        if (Configs.iptvChannelFavoriteEnable && channelFavoriteList.isNotEmpty()) {
             DashboardFavoriteList(
                 // modifier = Modifier.align(Alignment.Bottom),
                 channelFavoriteListProvider = channelFavoriteListProvider,

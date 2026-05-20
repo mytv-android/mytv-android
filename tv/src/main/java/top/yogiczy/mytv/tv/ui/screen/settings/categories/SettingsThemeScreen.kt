@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.lifecycle.viewModelScope
+import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.material.Surface
 import androidx.compose.material3.Text
 import kotlinx.coroutines.Dispatchers
@@ -102,15 +103,15 @@ fun SettingsThemeScreen(
         ) {
             item{
                 AppThemeMode(
-                    currentAppThemeMode = settingsViewModel.themeMode,
-                    onSelected = { settingsViewModel.themeMode = it },
+                    currentAppThemeMode = Configs.themeMode,
+                    onSelected = { Configs.themeMode = it },
                 )
             }
 
             item{
                 AppThemeColorProvider(
-                    currentAppThemeColorProvider = settingsViewModel.themeColorProvider,
-                    onSelected = { settingsViewModel.themeColorProvider = it },
+                    currentAppThemeColorProvider = Configs.themeColorProvider,
+                    onSelected = { Configs.themeColorProvider = it },
                 )
             }
 

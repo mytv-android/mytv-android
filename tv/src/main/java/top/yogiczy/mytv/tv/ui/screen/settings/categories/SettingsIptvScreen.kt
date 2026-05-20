@@ -71,7 +71,7 @@ fun SettingsIptvScreen(
         }
 
         item {
-            val cacheTime = settingsViewModel.iptvSourceCacheTime
+            val cacheTime = Configs.iptvSourceCacheTime
 
             SettingsListItem(
                 headlineContent = stringResource(R.string.ui_subscription_source_cache_time),
@@ -87,7 +87,7 @@ fun SettingsIptvScreen(
 
         item {
             val allCount = channelGroupListProvider().size
-            val hiddenCount = settingsViewModel.iptvChannelGroupHiddenList.size
+            val hiddenCount = Configs.iptvChannelGroupHiddenList.size
 
             SettingsListItem(
                 headlineContent = stringResource(R.string.ui_channel_group_manage),
@@ -104,7 +104,7 @@ fun SettingsIptvScreen(
         }
 
         item {
-            val hiddenCount = settingsViewModel.iptvChannelHiddenList.size
+            val hiddenCount = Configs.iptvChannelHiddenList.size
             SettingsListItem(
                 headlineContent = stringResource(R.string.ui_channel_hidden_list),
                 supportingContent = stringResource(R.string.ui_channel_hidden_list_desc),
@@ -126,12 +126,12 @@ fun SettingsIptvScreen(
                 supportingContent = stringResource(R.string.ui_support_encrypted_channel_groups_desc),
                 trailingContent = {
                     Switch(
-                        checked = settingsViewModel.iptvChannelGroupEncrypted,
+                        checked = Configs.iptvChannelGroupEncrypted,
                         onCheckedChange = null,
                     )
                 },
                 onSelect = {
-                    settingsViewModel.iptvChannelGroupEncrypted = !settingsViewModel.iptvChannelGroupEncrypted
+                    Configs.iptvChannelGroupEncrypted = !Configs.iptvChannelGroupEncrypted
                 },
             )
         }
@@ -153,11 +153,11 @@ fun SettingsIptvScreen(
                 headlineContent = stringResource(R.string.ui_similar_channel_merge),
                 supportingContent = stringResource(R.string.ui_similar_channel_merge_desc),
                 trailingContent = {
-                    Switch(settingsViewModel.iptvSimilarChannelMerge, null)
+                    Switch(Configs.iptvSimilarChannelMerge, null)
                 },
                 onSelect = {
-                    settingsViewModel.iptvSimilarChannelMerge =
-                        !settingsViewModel.iptvSimilarChannelMerge
+                    Configs.iptvSimilarChannelMerge =
+                        !Configs.iptvSimilarChannelMerge
                 },
             )
         }
@@ -165,7 +165,7 @@ fun SettingsIptvScreen(
         item {
             SettingsListItem(
                 headlineContent = stringResource(R.string.ui_channel_logo_provider),
-                trailingContent = settingsViewModel.iptvChannelLogoProvider,
+                trailingContent = Configs.iptvChannelLogoProvider,
                 remoteConfig = true,
             )
         }
@@ -175,11 +175,11 @@ fun SettingsIptvScreen(
                 headlineContent = stringResource(R.string.ui_channel_logo_override),
                 supportingContent = stringResource(R.string.ui_channel_logo_override_desc),
                 trailingContent = {
-                    Switch(settingsViewModel.iptvChannelLogoOverride, null)
+                    Switch(Configs.iptvChannelLogoOverride, null)
                 },
                 onSelect = {
-                    settingsViewModel.iptvChannelLogoOverride =
-                        !settingsViewModel.iptvChannelLogoOverride
+                    Configs.iptvChannelLogoOverride =
+                        !Configs.iptvChannelLogoOverride
                 },
             )
         }
@@ -189,17 +189,17 @@ fun SettingsIptvScreen(
                 headlineContent = stringResource(R.string.ui_iptv_pltv_to_tvod),
                 supportingContent = stringResource(R.string.ui_iptv_pltv_to_tvod_desc),
                 trailingContent = {
-                    Switch(settingsViewModel.iptvPLTVToTVOD, null)
+                    Switch(Configs.iptvPLTVToTVOD, null)
                 },
                 onSelect = {
-                    settingsViewModel.iptvPLTVToTVOD =
-                        !settingsViewModel.iptvPLTVToTVOD
+                    Configs.iptvPLTVToTVOD =
+                        !Configs.iptvPLTVToTVOD
                 },
             )
         }
 
         item {
-            val hybridMode = settingsViewModel.iptvHybridMode
+            val hybridMode = Configs.iptvHybridMode
 
             SettingsListItem(
                 headlineContent = stringResource(R.string.ui_auto_add_web_source),
@@ -220,7 +220,7 @@ fun SettingsIptvScreen(
             SettingsListItem(
                 headlineContent = stringResource(R.string.ui_iptv_hybrid_yangshipin_cookie),
                 supportingContent = stringResource(R.string.ui_iptv_hybrid_yangshipin_cookie_desc),
-                trailingContent = settingsViewModel.iptvHybridYangshipinCookie.take(50)+"...",
+                trailingContent = Configs.iptvHybridYangshipinCookie.take(50)+"...",
                 index = -1,
                 remoteConfig = true,
             )

@@ -92,7 +92,7 @@ class MainContentState(
             }
         }
 
-    val currentEpgProgramme get() = epgListProvider().recentProgramme(_currentChannel, settingsViewModel.epgSourceFollowIptv)?.now
+    val currentEpgProgramme get() = epgListProvider().recentProgramme(_currentChannel, Configs.epgSourceFollowIptv)?.now
 
     private var _currentPlaybackEpgProgramme by mutableStateOf<EpgProgramme?>(null)
     val currentPlaybackEpgProgramme get() = _currentPlaybackEpgProgramme
@@ -296,7 +296,7 @@ class MainContentState(
     }
 
     private fun getPrevFavoriteChannel(): Channel? {
-        if (!settingsViewModel.iptvChannelFavoriteListVisible) return null
+        if (!Configs.iptvChannelFavoriteListVisible) return null
 
         val channelGroupList = channelGroupListProvider()
         val favoriteChannelList = favoriteChannelListProvider()
@@ -306,13 +306,13 @@ class MainContentState(
         val currentIdx = favoriteChannelList.indexOf(_currentChannel)
 
         return favoriteChannelList.getOrElse(currentIdx - 1) {
-            if (settingsViewModel.iptvChannelChangeListLoop) favoriteChannelList.lastOrNull()
+            if (Configs.iptvChannelChangeListLoop) favoriteChannelList.lastOrNull()
             else channelGroupList.channelLastOrNull()
         }
     }
 
     private fun getNextFavoriteChannel(): Channel? {
-        if (!settingsViewModel.iptvChannelFavoriteListVisible) return null
+        if (!Configs.iptvChannelFavoriteListVisible) return null
 
         val channelGroupList = channelGroupListProvider()
         val favoriteChannelList = favoriteChannelListProvider()
@@ -322,7 +322,7 @@ class MainContentState(
         val currentIdx = favoriteChannelList.indexOf(_currentChannel)
 
         return favoriteChannelList.getOrElse(currentIdx + 1) {
-            if (settingsViewModel.iptvChannelChangeListLoop) favoriteChannelList.firstOrNull()
+            if (Configs.iptvChannelChangeListLoop) favoriteChannelList.firstOrNull()
             else channelGroupList.channelFirstOrNull()
         }
     }
@@ -331,11 +331,11 @@ class MainContentState(
         return getPrevFavoriteChannel() ?: run {
             val channelGroupList = channelGroupListProvider()
             
-            if (settingsViewModel.iptvChannelChangeCrossGroup) {
+            if (Configs.iptvChannelChangeCrossGroup) {
                 // 跨分组切换逻辑
                 val currentIdx = channelGroupList.channelIdx(_currentChannel)
                 val prevIdx = if (currentIdx <= 0) {
-                    if (settingsViewModel.iptvChannelChangeListLoop) 
+                    if (Configs.iptvChannelChangeListLoop) 
                         channelGroupList.channelList.size - 1 
                     else 
                         0
@@ -354,7 +354,7 @@ class MainContentState(
                 val currentIdx = group.channelList.indexOf(_currentChannel)
                 if (currentIdx <= 0) {
                     // 当前是分组内第一个
-                    if (settingsViewModel.iptvChannelChangeListLoop) {
+                    if (Configs.iptvChannelChangeListLoop) {
                         // 循环开启时，返回分组内最后一个
                         group.channelList.last()
                     } else {
@@ -373,11 +373,11 @@ class MainContentState(
         return getNextFavoriteChannel() ?: run {
             val channelGroupList = channelGroupListProvider()
             
-            if (settingsViewModel.iptvChannelChangeCrossGroup) {
+            if (Configs.iptvChannelChangeCrossGroup) {
                 // 跨分组切换逻辑
                 val currentIdx = channelGroupList.channelIdx(_currentChannel)
                 val nextIdx = if (currentIdx >= channelGroupList.channelList.size - 1 || currentIdx < 0) {
-                    if (settingsViewModel.iptvChannelChangeListLoop) 
+                    if (Configs.iptvChannelChangeListLoop) 
                         0 
                     else 
                         channelGroupList.channelList.size - 1
@@ -396,7 +396,7 @@ class MainContentState(
                 val currentIdx = group.channelList.indexOf(_currentChannel)
                 if (currentIdx >= group.channelList.size - 1) {
                     // 当前是分组内最后一个
-                    if (settingsViewModel.iptvChannelChangeListLoop) {
+                    if (Configs.iptvChannelChangeListLoop) {
                         // 循环开启时，返回分组内第一个
                         group.channelList.first()
                     } else {
@@ -589,7 +589,7 @@ class MainContentState(
 
     private fun getNextPlaybackEpgProgramme(): EpgProgramme? {
         val currentPlayback = _currentPlaybackEpgProgramme ?: return null
-        val epg = epgListProvider().match(_currentChannel, settingsViewModel.epgSourceFollowIptv) ?: return null
+        val epg = epgListProvider().match(_currentChannel, Configs.epgSourceFollowIptv) ?: return null
         return epg.programmeList
             .asSequence()
             .filter { !it.isVirtual }
@@ -648,9 +648,9 @@ class MainContentState(
         settingsViewModel: SettingsViewModel,
         url: String,
     ) {
-        val regexList = settingsViewModel.videoPlayerDecoderConfigRegexList
-        val deviceList = settingsViewModel.videoPlayerDecoderConfigDeviceList
-        val decoderConfig = settingsViewModel.videoPlayerDecoderConfig
+        val regexList = Configs.videoPlayerDecoderConfigRegexList
+        val deviceList = Configs.videoPlayerDecoderConfigDeviceList
+        val decoderConfig = Configs.videoPlayerDecoderConfig
         var matchedConfig: Configs.VideoPlayerDecoderConfig? = null
         if (decoderConfig != 0){
             matchedConfig = deviceList.list.firstOrNull { config ->
@@ -670,12 +670,12 @@ class MainContentState(
         }
         if(matchedConfig != null){
             log.i("应用视频播放器解码配置: ${matchedConfig.pattern} -> 核心: ${matchedConfig.core}, 软解: ${matchedConfig.forceSoftDecode}")
-            settingsViewModel.videoPlayerCore = matchedConfig.core
-            settingsViewModel.videoPlayerForceSoftDecode = matchedConfig.forceSoftDecode
+            Configs.videoPlayerCore = matchedConfig.core
+            Configs.videoPlayerForceSoftDecode = matchedConfig.forceSoftDecode
         }else{
-            log.i("未匹配到视频播放器解码配置，使用全局设置: 核心: ${settingsViewModel.globalVideoPlayerCore}, 软解: ${settingsViewModel.globalVideoPlayerForceSoftDecode}")
-            settingsViewModel.videoPlayerCore = settingsViewModel.globalVideoPlayerCore
-            settingsViewModel.videoPlayerForceSoftDecode = settingsViewModel.globalVideoPlayerForceSoftDecode
+            log.i("未匹配到视频播放器解码配置，使用全局设置: 核心: ${Configs.globalVideoPlayerCore}, 软解: ${Configs.globalVideoPlayerForceSoftDecode}")
+            Configs.videoPlayerCore = Configs.globalVideoPlayerCore
+            Configs.videoPlayerForceSoftDecode = Configs.globalVideoPlayerForceSoftDecode
         }
     }
 }

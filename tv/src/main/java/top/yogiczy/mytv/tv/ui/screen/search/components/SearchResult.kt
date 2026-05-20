@@ -28,9 +28,9 @@ import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList.Companion.recentProgramme
+import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.channels.components.ChannelsChannelItem
-import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.backHandler
 import top.yogiczy.mytv.tv.ui.utils.ifElse
@@ -51,7 +51,7 @@ fun SearchResult(
     val childPadding = rememberChildPadding()
     val coroutineScope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
-    val epgSourceFollowIptv = settingsVM.epgSourceFollowIptv
+    val epgSourceFollowIptv = Configs.epgSourceFollowIptv
 
     val gridState = rememberLazyGridState()
     val firstItemFocusRequester = remember { FocusRequester() }
@@ -91,7 +91,7 @@ fun SearchResult(
                             .focusRequester(firstItemFocusRequester)
                             .onFocusChanged { isFirstItemFocused = it.isFocused }
                             .ifElse(
-                                settingsVM.uiFocusOptimize,
+                                Configs.uiFocusOptimize,
                                 Modifier.saveFocusRestorer { firstItemFocusRequester },
                             ),
                     ),

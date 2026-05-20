@@ -135,7 +135,7 @@ fun QuickOpBtnList(
         item(key = 5) {
             QuickOpBtn(
                 pos = 1,
-                title = settingsViewModel.videoPlayerDisplayMode.label,
+                title = Configs.videoPlayerDisplayMode.label,
                 imageVector = Filled.AspectRatio,
                 onSelect = onShowVideoPlayerDisplayMode,
             )
@@ -145,7 +145,7 @@ fun QuickOpBtnList(
             item(key = 6) {
                 QuickOpBtn(
                     pos = 1,
-                    title = "${stringResource(R.string.ui_channel_view_player1)}${settingsViewModel.videoPlayerCore.label}",
+                    title = "${stringResource(R.string.ui_channel_view_player1)}${Configs.videoPlayerCore.label}",
                     imageVector = Filled.PlayCircle,
                     onSelect = onShowVideoPlayerCore,
                 )
@@ -154,10 +154,10 @@ fun QuickOpBtnList(
             item(key = 7) {
                 QuickOpBtn(
                     pos = 1,
-                    title = ForceDecodeLabel(settingsViewModel.videoPlayerForceSoftDecode),
+                    title = ForceDecodeLabel(Configs.videoPlayerForceSoftDecode),
                     imageVector = Filled.SettingsInputSvideo,
                     onSelect = {
-                        settingsViewModel.videoPlayerForceSoftDecode = when (settingsViewModel.videoPlayerForceSoftDecode) {
+                        Configs.videoPlayerForceSoftDecode = when (Configs.videoPlayerForceSoftDecode) {
                             true -> false
                             false -> true
                         }

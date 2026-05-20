@@ -80,7 +80,6 @@ import top.yogiczy.mytv.core.util.utils.urlHost
 import top.yogiczy.mytv.tv.ui.material.ProgressBar
 import top.yogiczy.mytv.tv.ui.material.ProgressBarColors
 import top.yogiczy.mytv.tv.ui.material.Visibility
-import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.LocalListScrolling
@@ -224,11 +223,11 @@ fun ChannelsChannelItemImage(
     isShowPreviewProvider: () -> Boolean = { true },
     content: @Composable BoxScope.() -> Unit = { },
 ) {
-    if (!settingsVM.uiShowChannelLogo) return
+    if (!Configs.uiShowChannelLogo) return
 
     val channel = channelProvider()
 
-    val showChannelPreview = isShowPreviewProvider() && settingsVM.uiShowChannelPreview
+    val showChannelPreview = isShowPreviewProvider() && Configs.uiShowChannelPreview
 
     var preview by remember { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(channel) {
@@ -282,7 +281,7 @@ fun ChannelsChannelItemLogo(
     channelProvider: () -> Channel = { Channel() },
     placeholder: @Composable () -> Unit = {},
 ) {
-    if (!settingsVM.uiShowChannelLogo){
+    if (!Configs.uiShowChannelLogo){
         Box(modifier = modifier, contentAlignment = Alignment.Center) {
             placeholder()
         }
@@ -307,8 +306,8 @@ fun ChannelsChannelItemLogo(
         return
     }
 
-    val primaryLogo = if (settingsVM.iptvChannelLogoOverride || channel.logo.isNullOrBlank()) {
-        settingsVM.iptvChannelLogoProvider
+    val primaryLogo = if (Configs.iptvChannelLogoOverride || channel.logo.isNullOrBlank()) {
+        Configs.iptvChannelLogoProvider
             .replace("{name}", channel.standardName)
             .replace("{name|lowercase}", channel.standardName.lowercase())
             .replace("{name|uppercase}", channel.standardName.uppercase())
@@ -427,7 +426,7 @@ fun BoxScope.ChannelsChannelItemProgress(
     val recentEpgProgramme = rememberEpgProgrammeRecent(recentEpgProgrammeProvider)
 
     recentEpgProgramme?.now?.let { nowProgramme ->
-        if (settingsVM.uiShowEpgProgrammeProgress) {
+        if (Configs.uiShowEpgProgrammeProgress) {
             if (useBar) {
                 ProgressBar(
                     progress = nowProgramme.progress(),

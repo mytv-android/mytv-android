@@ -11,6 +11,10 @@ import com.k2fsa.sherpa.onnx.OfflineWhisperModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig
 import com.k2fsa.sherpa.onnx.OfflineZipformerCtcModelConfig
 import com.k2fsa.sherpa.onnx.OfflineNemoEncDecCtcModelConfig
+import com.k2fsa.sherpa.onnx.OfflineMoonshineModelConfig
+import com.k2fsa.sherpa.onnx.OfflineDolphinModelConfig
+import com.k2fsa.sherpa.onnx.OfflineWenetCtcModelConfig
+import com.k2fsa.sherpa.onnx.OfflineMedAsrCtcModelConfig
 import java.io.File
 
 /**
@@ -193,6 +197,122 @@ class SherpaOnnxASREngine(
                     ),
                     tokens = File(modelDir, "tokens.txt").absolutePath,
                     modelType = "nemo_ctc",
+                    numThreads = 2,
+                    provider = "cpu",
+                )
+            }
+
+            "moonshine" -> {
+                // Moonshine: preprocess.onnx + encode.onnx + uncached_decode.onnx + cached_decode.onnx
+                val preprocessor = modelDir.listFiles()
+                    ?.firstOrNull { it.name.startsWith("preprocess") && it.name.endsWith(".onnx") }
+                val encoder = modelDir.listFiles()
+                    ?.firstOrNull { it.name.startsWith("encode") && it.name.endsWith(".onnx") }
+                val uncachedDecoder = modelDir.listFiles()
+                    ?.firstOrNull { it.name.startsWith("uncached_decode") && it.name.endsWith(".onnx") }
+                val cachedDecoder = modelDir.listFiles()
+                    ?.firstOrNull { it.name.startsWith("cached_decode") && it.name.endsWith(".onnx") }
+                if (preprocessor == null || encoder == null || uncachedDecoder == null || cachedDecoder == null) {
+                    throw IllegalArgumentException(
+                        "Moonshine model files not found in ${modelDir.absolutePath}"
+                    )
+                }
+                OfflineModelConfig(
+                    moonshine = OfflineMoonshineModelConfig(
+                        preprocessor = preprocessor.absolutePath,
+                        encoder = encoder.absolutePath,
+                        uncachedDecoder = uncachedDecoder.absolutePath,
+                        cachedDecoder = cachedDecoder.absolutePath,
+                    ),
+                    tokens = File(modelDir, "tokens.txt").absolutePath,
+                    modelType = "moonshine",
+                    numThreads = 2,
+                    provider = "cpu",
+                )
+            }
+
+            "dolphin" -> {
+                val modelFile = modelDir.listFiles()
+                    ?.firstOrNull { it.name.endsWith(".int8.onnx") }
+                    ?: modelDir.listFiles()
+                        ?.firstOrNull { it.name.endsWith(".onnx") }
+                if (modelFile == null) {
+                    throw IllegalArgumentException(
+                        "Dolphin model file not found in ${modelDir.absolutePath}"
+                    )
+                }
+                OfflineModelConfig(
+                    dolphin = OfflineDolphinModelConfig(
+                        model = modelFile.absolutePath,
+                    ),
+                    tokens = File(modelDir, "tokens.txt").absolutePath,
+                    modelType = "dolphin",
+                    numThreads = 2,
+                    provider = "cpu",
+                )
+            }
+
+            "wenet-ctc" -> {
+                val modelFile = modelDir.listFiles()
+                    ?.firstOrNull { it.name.endsWith(".int8.onnx") }
+                    ?: modelDir.listFiles()
+                        ?.firstOrNull { it.name.endsWith(".onnx") }
+                val tokensFile = modelDir.listFiles()
+                    ?.firstOrNull { it.name == "tokens.txt" }
+                    ?: modelDir.listFiles()
+                        ?.firstOrNull { it.name == "units.txt" }
+                if (modelFile == null || tokensFile == null) {
+                    throw IllegalArgumentException(
+                        "Wenet CTC model files not found in ${modelDir.absolutePath}"
+                    )
+                }
+                OfflineModelConfig(
+                    wenetCtc = OfflineWenetCtcModelConfig(
+                        model = modelFile.absolutePath,
+                    ),
+                    tokens = tokensFile.absolutePath,
+                    modelType = "wenet_ctc",
+                    numThreads = 2,
+                    provider = "cpu",
+                )
+            }
+
+            "medasr" -> {
+                val modelFile = modelDir.listFiles()
+                    ?.firstOrNull { it.name.endsWith(".int8.onnx") }
+                    ?: modelDir.listFiles()
+                        ?.firstOrNull { it.name.endsWith(".onnx") }
+                if (modelFile == null) {
+                    throw IllegalArgumentException(
+                        "MedASR model file not found in ${modelDir.absolutePath}"
+                    )
+                }
+                OfflineModelConfig(
+                    medasr = OfflineMedAsrCtcModelConfig(
+                        model = modelFile.absolutePath,
+                    ),
+                    tokens = File(modelDir, "tokens.txt").absolutePath,
+                    modelType = "medasr",
+                    numThreads = 2,
+                    provider = "cpu",
+                )
+            }
+
+            "telespeech" -> {
+                // TeleSpeech CTC: single model file, set teleSpeech path directly on OfflineModelConfig.
+                val modelFile = modelDir.listFiles()
+                    ?.firstOrNull { it.name.endsWith(".int8.onnx") }
+                    ?: modelDir.listFiles()
+                        ?.firstOrNull { it.name.endsWith(".onnx") }
+                if (modelFile == null) {
+                    throw IllegalArgumentException(
+                        "TeleSpeech model file not found in ${modelDir.absolutePath}"
+                    )
+                }
+                OfflineModelConfig(
+                    teleSpeech = modelFile.absolutePath,
+                    tokens = File(modelDir, "tokens.txt").absolutePath,
+                    modelType = "telespeech_ctc",
                     numThreads = 2,
                     provider = "cpu",
                 )

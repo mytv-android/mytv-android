@@ -70,7 +70,7 @@ fun MultiViewItem(
     onOpenSchemeList: () -> Unit = {},
 ) {
     val channel = channelProvider()
-    val epgSourceFollowIptv = settingsVM.epgSourceFollowIptv
+    val epgSourceFollowIptv = Configs.epgSourceFollowIptv
     val settings = settingsVM
 
     val childPadding = rememberChildPadding()

@@ -18,7 +18,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import top.yogiczy.mytv.core.data.entities.channel.ChannelLine
-import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.IjkVideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.Media3VideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VLCVideoPlayer
@@ -229,10 +228,11 @@ fun rememberVideoPlayerState(
     val coroutineScope = rememberCoroutineScope()
 
     val hybridType = hybridTypeProvider()
-    val videoPlayerCore = settingsVM.videoPlayerCore
-    val forceSoftDecode = settingsVM.videoPlayerForceSoftDecode 
-    val defaultDisplayMode by rememberUpdatedState(settingsVM.videoPlayerDisplayMode)
-    val state = remember(videoPlayerCore, forceSoftDecode, hybridType) {
+    val videoPlayerCore = Configs.videoPlayerCore
+    val globalVideoPlayerCore = Configs.globalVideoPlayerCore
+    val forceSoftDecode = Configs.videoPlayerForceSoftDecode
+    val defaultDisplayMode by rememberUpdatedState(Configs.videoPlayerDisplayMode)
+    val state = remember(videoPlayerCore, globalVideoPlayerCore, forceSoftDecode, hybridType) {
         val player = if (hybridType == ChannelLine.HybridType.WebView) {
             WebViewVideoPlayer(coroutineScope)
         } else {
@@ -246,12 +246,12 @@ fun rememberVideoPlayerState(
         VideoPlayerState(player, {defaultDisplayMode})
     }
 
-    DisposableEffect(videoPlayerCore, forceSoftDecode, hybridType) {
+    DisposableEffect(videoPlayerCore, globalVideoPlayerCore, forceSoftDecode, hybridType) {
         state.initialize()
         onDispose { state.release() }
     }
 
-    DisposableEffect(lifecycleOwner, videoPlayerCore, forceSoftDecode, hybridType) {
+    DisposableEffect(lifecycleOwner, videoPlayerCore, globalVideoPlayerCore, forceSoftDecode, hybridType) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) state.play()
             else if (event == Lifecycle.Event.ON_STOP) {

@@ -14,9 +14,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
-import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
 import top.yogiczy.mytv.tv.ui.utils.ifElse
@@ -47,7 +47,7 @@ fun SettingsCategoryScreen(
 
         LazyColumn(
             modifier = Modifier.ifElse(
-                settingsVM.uiFocusOptimize,
+                Configs.uiFocusOptimize,
                 Modifier.saveFocusRestorer {
                     if (listState.firstVisibleItemIndex == 0) firstItemFocusRequester
                     else FocusRequester.Default

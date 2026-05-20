@@ -46,7 +46,7 @@ fun SettingsVideoPlayerScreen(
             SettingsListItem(
                 modifier = Modifier.focusRequester(firstItemFocusRequester),
                 headlineContent = stringResource(R.string.ui_player_view_render_mode),
-                trailingContent = settingsViewModel.videoPlayerRenderMode.label,
+                trailingContent = Configs.videoPlayerRenderMode.label,
                 onSelect = toVideoPlayerRenderModeScreen,
                 link = true,
                 index = 1,
@@ -56,7 +56,7 @@ fun SettingsVideoPlayerScreen(
         item {
             SettingsListItem(
                 headlineContent = stringResource(R.string.ui_player_view_player_config),
-                trailingContent = when (settingsViewModel.videoPlayerDecoderConfig) {
+                trailingContent = when (Configs.videoPlayerDecoderConfig) {
                     0 -> stringResource(R.string.ui_player_view_player_config_none)
                     1 -> stringResource(R.string.ui_player_view_player_config_host)
                     else -> stringResource(R.string.ui_player_view_player_config_url)
@@ -69,7 +69,7 @@ fun SettingsVideoPlayerScreen(
         item {
             SettingsListItem(
                 headlineContent = stringResource(R.string.ui_player_view_player_core),
-                trailingContent = settingsViewModel.globalVideoPlayerCore.label,
+                trailingContent = Configs.globalVideoPlayerCore.label,
                 onSelect = toVideoPlayerCoreScreen,
                 link = true,
             )
@@ -94,7 +94,7 @@ fun SettingsVideoPlayerScreen(
             SettingsListItem(
                 headlineContent = stringResource(R.string.ui_player_view_real_time_asr),
                 supportingContent = stringResource(R.string.ui_player_view_real_time_asr_desc),
-                trailingContent = if (settingsViewModel.videoPlayerRealTimeASR) {
+                trailingContent = if (Configs.videoPlayerRealTimeASR) {
                     stringResource(R.string.ui_player_view_asr_status_on)
                 } else {
                     stringResource(R.string.ui_player_view_asr_status_off)
@@ -109,7 +109,7 @@ fun SettingsVideoPlayerScreen(
             SettingsListItem(
                 headlineContent = stringResource(R.string.ui_player_view_asr_translation),
                 supportingContent = stringResource(R.string.ui_player_view_asr_translation_desc),
-                trailingContent = settingsViewModel.videoPlayerASRTranslationEngine.ifBlank {
+                trailingContent = Configs.videoPlayerASRTranslationEngine.ifBlank {
                     stringResource(R.string.ui_player_view_asr_translation_not_configured)
                 },
                 onSelect = toVideoPlayerTranslationScreen,
@@ -123,11 +123,11 @@ fun SettingsVideoPlayerScreen(
                 headlineContent = stringResource(R.string.ui_player_view_force_soft_decode),
                 supportingContent = stringResource(R.string.ui_player_view_force_soft_decode_desc),
                 trailingContent = {
-                    Switch(settingsViewModel.globalVideoPlayerForceSoftDecode, null)
+                    Switch(Configs.globalVideoPlayerForceSoftDecode, null)
                 },
                 onSelect = {
-                    settingsViewModel.globalVideoPlayerForceSoftDecode =
-                        !settingsViewModel.globalVideoPlayerForceSoftDecode
+                    Configs.globalVideoPlayerForceSoftDecode =
+                        !Configs.globalVideoPlayerForceSoftDecode
                 },
             )
         }
@@ -136,11 +136,11 @@ fun SettingsVideoPlayerScreen(
             SettingsListItem(
                 headlineContent = stringResource(R.string.ui_player_view_stop_previous_media_item),
                 trailingContent = {
-                    Switch(settingsViewModel.videoPlayerStopPreviousMediaItem, null)
+                    Switch(Configs.videoPlayerStopPreviousMediaItem, null)
                 },
                 onSelect = {
-                    settingsViewModel.videoPlayerStopPreviousMediaItem =
-                        !settingsViewModel.videoPlayerStopPreviousMediaItem
+                    Configs.videoPlayerStopPreviousMediaItem =
+                        !Configs.videoPlayerStopPreviousMediaItem
                 },
             )
         }
@@ -149,11 +149,11 @@ fun SettingsVideoPlayerScreen(
         //     SettingsListItem(
         //         headlineContent = stringResource(R.string.ui_player_view_skip_multiple_frames_on_same_vsync),
         //         trailingContent = {
-        //             Switch(settingsViewModel.videoPlayerSkipMultipleFramesOnSameVSync, null)
+        //             Switch(Configs.videoPlayerSkipMultipleFramesOnSameVSync, null)
         //         },
         //         onSelect = {
-        //             settingsViewModel.videoPlayerSkipMultipleFramesOnSameVSync =
-        //                 !settingsViewModel.videoPlayerSkipMultipleFramesOnSameVSync
+        //             Configs.videoPlayerSkipMultipleFramesOnSameVSync =
+        //                 !Configs.videoPlayerSkipMultipleFramesOnSameVSync
         //         },
         //     )
         // }
@@ -163,11 +163,11 @@ fun SettingsVideoPlayerScreen(
                 headlineContent = stringResource(R.string.ui_player_view_fit_frame_rate),
                 supportingContent = stringResource(R.string.ui_player_view_fit_frame_rate_desc),
                 trailingContent = {
-                    Switch(settingsViewModel.videoPlayerFitFrameRate, null)
+                    Switch(Configs.videoPlayerFitFrameRate, null)
                 },
                 onSelect = {
-                    settingsViewModel.videoPlayerFitFrameRate =
-                        !settingsViewModel.videoPlayerFitFrameRate
+                    Configs.videoPlayerFitFrameRate =
+                        !Configs.videoPlayerFitFrameRate
                 },
             )
         }
@@ -177,11 +177,11 @@ fun SettingsVideoPlayerScreen(
                 headlineContent = stringResource(R.string.video_player_support_better_detection),
                 supportingContent = stringResource(R.string.video_player_support_better_detection_desc),
                 trailingContent = {
-                    Switch(settingsViewModel.videoPlayerApplyBetterDetection, null)
+                    Switch(Configs.videoPlayerApplyBetterDetection, null)
                 },
                 onSelect = {
-                    settingsViewModel.videoPlayerApplyBetterDetection =
-                        !settingsViewModel.videoPlayerApplyBetterDetection
+                    Configs.videoPlayerApplyBetterDetection =
+                        !Configs.videoPlayerApplyBetterDetection
                 },
             )
         }
@@ -191,11 +191,11 @@ fun SettingsVideoPlayerScreen(
                 headlineContent = stringResource(R.string.ui_player_view_extract_header_from_link),
                 supportingContent = stringResource(R.string.ui_player_view_extract_header_from_link_desc),
                 trailingContent = {
-                    Switch(settingsViewModel.videoPlayerExtractHeaderFromLink, null)
+                    Switch(Configs.videoPlayerExtractHeaderFromLink, null)
                 },
                 onSelect = {
-                    settingsViewModel.videoPlayerExtractHeaderFromLink =
-                        !settingsViewModel.videoPlayerExtractHeaderFromLink
+                    Configs.videoPlayerExtractHeaderFromLink =
+                        !Configs.videoPlayerExtractHeaderFromLink
                 },
             )
         }
@@ -203,7 +203,7 @@ fun SettingsVideoPlayerScreen(
         item {
             SettingsListItem(
                 headlineContent = stringResource(R.string.ui_player_view_display_mode),
-                trailingContent = settingsViewModel.videoPlayerDisplayMode.label,
+                trailingContent = Configs.videoPlayerDisplayMode.label,
                 onSelect = toVideoPlayerDisplayModeScreen,
                 link = true,
             )
@@ -212,7 +212,7 @@ fun SettingsVideoPlayerScreen(
         item {
             SettingsListItem(
                 headlineContent = stringResource(R.string.ui_player_view_seekto_mode),
-                trailingContent = settingsViewModel.videoPlayerSeekToMode.label,
+                trailingContent = Configs.videoPlayerSeekToMode.label,
                 onSelect = toVideoPlayerSeekToModeScreen,
                 link = true,
             )
@@ -222,7 +222,7 @@ fun SettingsVideoPlayerScreen(
             SettingsListItem(
                 headlineContent = stringResource(R.string.ui_player_view_load_timeout),
                 supportingContent = stringResource(R.string.ui_player_view_load_timeout_desc),
-                trailingContent = settingsViewModel.videoPlayerLoadTimeout.humanizeMs(),
+                trailingContent = Configs.videoPlayerLoadTimeout.humanizeMs(),
                 onSelect = toVideoPlayerLoadTimeoutScreen,
                 link = true,
             )
@@ -232,7 +232,7 @@ fun SettingsVideoPlayerScreen(
             SettingsListItem(
                 headlineContent = stringResource(R.string.ui_player_view_buffer_time),
                 supportingContent = stringResource(R.string.ui_player_view_buffer_time_desc),
-                trailingContent = settingsViewModel.videoPlayerBufferTime.humanizeBufferNum(),
+                trailingContent = Configs.videoPlayerBufferTime.humanizeBufferNum(),
                 onSelect = toVideoPlayerBufferTimeScreen,
                 link = true,
             )
@@ -241,7 +241,7 @@ fun SettingsVideoPlayerScreen(
         item {
             SettingsListItem(
                 headlineContent = stringResource(R.string.ui_player_view_rtsp_transport),
-                trailingContent = settingsViewModel.videoPlayerRtspTransport.label,
+                trailingContent = Configs.videoPlayerRtspTransport.label,
                 onSelect = toVideoPlayerRtspTransportScreen,
                 link = true,
             )
@@ -250,17 +250,17 @@ fun SettingsVideoPlayerScreen(
         item {
             SettingsListItem(
                 headlineContent = stringResource(R.string.ui_player_view_user_agent),
-                trailingContent = settingsViewModel.videoPlayerUserAgent,
+                trailingContent = Configs.videoPlayerUserAgent,
                 remoteConfig = true,
             )
         }
 
         item {
-            val isValid = settingsViewModel.videoPlayerHeaders.headersValid()
+            val isValid = Configs.videoPlayerHeaders.headersValid()
 
             SettingsListItem(
                 headlineContent = stringResource(R.string.ui_player_view_custom_headers),
-                supportingContent = settingsViewModel.videoPlayerHeaders,
+                supportingContent = Configs.videoPlayerHeaders,
                 index = -1,
                 remoteConfig = true,
                 trailingIcon = if (!isValid) Outlined.Error else null,
@@ -270,7 +270,7 @@ fun SettingsVideoPlayerScreen(
         item {
             SettingsListItem(
                 headlineContent = stringResource(R.string.ui_player_view_dns),
-                supportingContent = settingsViewModel.videoPlayerDns.ifBlank { stringResource(R.string.ui_player_view_dns_desc) },
+                supportingContent = Configs.videoPlayerDns.ifBlank { stringResource(R.string.ui_player_view_dns_desc) },
                 remoteConfig = true,
             )
         }
@@ -278,7 +278,7 @@ fun SettingsVideoPlayerScreen(
         item {
             SettingsListItem(
                 headlineContent = stringResource(R.string.ui_player_view_proxy),
-                supportingContent = settingsViewModel.videoPlayerProxy.ifBlank { null },
+                supportingContent = Configs.videoPlayerProxy.ifBlank { null },
                 remoteConfig = true,
             )
         }
@@ -288,7 +288,7 @@ fun SettingsVideoPlayerScreen(
                 headlineContent = stringResource(R.string.ui_player_view_proxy_rules),
                 trailingContent = String.format(
                     stringResource(R.string.ui_player_view_proxy_rules_count),
-                    settingsViewModel.videoPlayerProxyRuleList.list.size,
+                    Configs.videoPlayerProxyRuleList.list.size,
                 ),
                 remoteConfig = true,
             )

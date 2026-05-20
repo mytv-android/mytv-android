@@ -60,12 +60,12 @@ import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme.Companion.isLive
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme.Companion.progress
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
 import top.yogiczy.mytv.tv.R
+import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.material.ProgressBar
 import top.yogiczy.mytv.tv.ui.material.ProgressBarColors
 import top.yogiczy.mytv.tv.ui.material.Surface
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
-import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import java.text.SimpleDateFormat
@@ -642,7 +642,7 @@ private fun ChannelNameBlock(
     groupName: String = "",
     isFavorite: Boolean = false,
 ) {
-    val isShowLogo = settingsVM.uiShowChannelLogo
+    val isShowLogo = Configs.uiShowChannelLogo
     val streamCountLabel = if (channel.lineList.size > 1) {
         stringResource(R.string.ui_epg_guide_stream_count, channel.lineList.size)
     } else {
@@ -655,8 +655,8 @@ private fun ChannelNameBlock(
         shouldLoadImage = isShowLogo
     }
 
-    val logo = if (settingsVM.iptvChannelLogoOverride || channel.logo.isNullOrBlank()) {
-        settingsVM.iptvChannelLogoProvider
+    val logo = if (Configs.iptvChannelLogoOverride || channel.logo.isNullOrBlank()) {
+        Configs.iptvChannelLogoProvider
             .replace("{name}", channel.standardName)
             .replace("{name|lowercase}", channel.standardName.lowercase())
             .replace("{name|uppercase}", channel.standardName.uppercase())

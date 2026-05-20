@@ -29,6 +29,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.material.ProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -167,7 +168,7 @@ fun SettingsEpgSourceScreen(
         LazyColumn(
             modifier = Modifier
                 .ifElse(
-                    settingsVM.uiFocusOptimize && epgSourceList.isNotEmpty(),
+                    Configs.uiFocusOptimize && epgSourceList.isNotEmpty(),
                     Modifier.saveFocusRestorer { firstItemFocusRequester }
                 )
                 .padding(top = 10.dp),

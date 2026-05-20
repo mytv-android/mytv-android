@@ -38,10 +38,10 @@ fun SettingsUiScreen(
             modifier = Modifier.focusRequester(firstItemFocusRequester),
             headlineContent = stringResource(R.string.ui_show_epg_programme_progress),
             supportingContent = stringResource(R.string.ui_show_epg_programme_progress_desc),
-            trailingContent = { Switch(settingsViewModel.uiShowEpgProgrammeProgress, null) },
+            trailingContent = { Switch(Configs.uiShowEpgProgrammeProgress, null) },
             index = 1,
             onSelect = {
-                settingsViewModel.uiShowEpgProgrammeProgress = !settingsViewModel.uiShowEpgProgrammeProgress
+                Configs.uiShowEpgProgrammeProgress = !Configs.uiShowEpgProgrammeProgress
             },
             )
         }
@@ -51,10 +51,10 @@ fun SettingsUiScreen(
             headlineContent = stringResource(R.string.ui_show_epg_programme_permanent_progress),
             supportingContent = stringResource(R.string.ui_show_epg_programme_permanent_progress_desc),
             trailingContent = {
-                Switch(settingsViewModel.uiShowEpgProgrammePermanentProgress, null)
+                Switch(Configs.uiShowEpgProgrammePermanentProgress, null)
             },
             onSelect = {
-                settingsViewModel.uiShowEpgProgrammePermanentProgress = !settingsViewModel.uiShowEpgProgrammePermanentProgress
+                Configs.uiShowEpgProgrammePermanentProgress = !Configs.uiShowEpgProgrammePermanentProgress
             },
             )
         }
@@ -63,10 +63,10 @@ fun SettingsUiScreen(
             SettingsListItem(
             headlineContent = stringResource(R.string.ui_show_channel_logo),
             trailingContent = {
-                Switch(settingsViewModel.uiShowChannelLogo, null)
+                Switch(Configs.uiShowChannelLogo, null)
             },
             onSelect = {
-                settingsViewModel.uiShowChannelLogo = !settingsViewModel.uiShowChannelLogo
+                Configs.uiShowChannelLogo = !Configs.uiShowChannelLogo
             },
             )
         }
@@ -75,10 +75,10 @@ fun SettingsUiScreen(
             SettingsListItem(
             headlineContent = stringResource(R.string.ui_show_channel_preview),
             trailingContent = {
-                Switch(settingsViewModel.uiShowChannelPreview, null)
+                Switch(Configs.uiShowChannelPreview, null)
             },
             onSelect = {
-                settingsViewModel.uiShowChannelPreview = !settingsViewModel.uiShowChannelPreview
+                Configs.uiShowChannelPreview = !Configs.uiShowChannelPreview
             },
             )
         }
@@ -88,24 +88,24 @@ fun SettingsUiScreen(
             headlineContent = stringResource(R.string.ui_use_classic_panel_screen),
             supportingContent = stringResource(R.string.ui_use_classic_panel_screen_desc),
             trailingContent = {
-                Switch(settingsViewModel.uiUseClassicPanelScreen, null)
+                Switch(Configs.uiUseClassicPanelScreen, null)
             },
             onSelect = {
-                settingsViewModel.uiUseClassicPanelScreen = !settingsViewModel.uiUseClassicPanelScreen
+                Configs.uiUseClassicPanelScreen = !Configs.uiUseClassicPanelScreen
             },
             )
         }
 
-        if (settingsViewModel.uiUseClassicPanelScreen) {
+        if (Configs.uiUseClassicPanelScreen) {
             item {
             SettingsListItem(
                 headlineContent = stringResource(R.string.ui_classic_show_source_list),
                 supportingContent = stringResource(R.string.ui_classic_show_source_list_desc),
                 trailingContent = {
-                Switch(settingsViewModel.uiClassicShowSourceList, null)
+                Switch(Configs.uiClassicShowSourceList, null)
                 },
                 onSelect = {
-                settingsViewModel.uiClassicShowSourceList = !settingsViewModel.uiClassicShowSourceList
+                Configs.uiClassicShowSourceList = !Configs.uiClassicShowSourceList
                 },
             )
             }
@@ -115,10 +115,10 @@ fun SettingsUiScreen(
                 headlineContent = stringResource(R.string.ui_classic_show_channel_info),
                 supportingContent = stringResource(R.string.ui_classic_show_channel_info_desc),
                 trailingContent = {
-                Switch(settingsViewModel.uiClassicShowChannelInfo, null)
+                Switch(Configs.uiClassicShowChannelInfo, null)
                 },
                 onSelect = {
-                settingsViewModel.uiClassicShowChannelInfo = !settingsViewModel.uiClassicShowChannelInfo
+                Configs.uiClassicShowChannelInfo = !Configs.uiClassicShowChannelInfo
                 },
             )
             }
@@ -128,10 +128,10 @@ fun SettingsUiScreen(
                 headlineContent = stringResource(R.string.ui_classic_show_channel_no),
                 supportingContent = stringResource(R.string.ui_classic_show_channel_no_desc),
                 trailingContent = {
-                Switch(settingsViewModel.uiClassicShowChannelNo, null)
+                Switch(Configs.uiClassicShowChannelNo, null)
                 },
                 onSelect = {
-                settingsViewModel.uiClassicShowChannelNo = !settingsViewModel.uiClassicShowChannelNo
+                Configs.uiClassicShowChannelNo = !Configs.uiClassicShowChannelNo
                 },
             )
             }
@@ -141,10 +141,10 @@ fun SettingsUiScreen(
                 headlineContent = stringResource(R.string.ui_classic_show_all_channels),
                 supportingContent = stringResource(R.string.ui_classic_show_all_channels_desc),
                 trailingContent = {
-                Switch(settingsViewModel.uiClassicShowAllChannels, null)
+                Switch(Configs.uiClassicShowAllChannels, null)
                 },
                 onSelect = {
-                settingsViewModel.uiClassicShowAllChannels = !settingsViewModel.uiClassicShowAllChannels
+                Configs.uiClassicShowAllChannels = !Configs.uiClassicShowAllChannels
                 },
             )
             }
@@ -155,16 +155,16 @@ fun SettingsUiScreen(
             headlineContent = stringResource(R.string.ui_channel_change_show_info_panel),
             supportingContent = stringResource(R.string.ui_channel_change_show_info_panel_desc),
             trailingContent = {
-                Switch(settingsViewModel.iptvChannelChangeShowInfoPanel, null)
+                Switch(Configs.iptvChannelChangeShowInfoPanel, null)
             },
             onSelect = {
-                settingsViewModel.iptvChannelChangeShowInfoPanel = !settingsViewModel.iptvChannelChangeShowInfoPanel
+                Configs.iptvChannelChangeShowInfoPanel = !Configs.iptvChannelChangeShowInfoPanel
             },
             )
         }
 
         item {
-            val timeShowMode = settingsViewModel.uiTimeShowMode
+            val timeShowMode = Configs.uiTimeShowMode
 
             SettingsListItem(
             headlineContent = stringResource(R.string.ui_time_show_mode),
@@ -182,7 +182,7 @@ fun SettingsUiScreen(
         }
 
         item {
-            val delay = settingsViewModel.uiScreenAutoCloseDelay
+            val delay = Configs.uiScreenAutoCloseDelay
 
             SettingsListItem(
             headlineContent = stringResource(R.string.ui_screen_auto_close_delay),
@@ -196,7 +196,7 @@ fun SettingsUiScreen(
         }
 
         item {
-            val scaleRatio = settingsViewModel.uiDensityScaleRatio
+            val scaleRatio = Configs.uiDensityScaleRatio
 
             SettingsListItem(
             headlineContent = stringResource(R.string.ui_density_scale_ratio),
@@ -210,7 +210,7 @@ fun SettingsUiScreen(
         }
 
         item {
-            val scaleRatio = settingsViewModel.uiFontScaleRatio
+            val scaleRatio = Configs.uiFontScaleRatio
 
             SettingsListItem(
             headlineContent = stringResource(R.string.ui_font_scale_ratio),
@@ -234,10 +234,10 @@ fun SettingsUiScreen(
             headlineContent = stringResource(R.string.ui_focus_optimize),
             supportingContent = stringResource(R.string.ui_focus_optimize_desc),
             trailingContent = {
-                Switch(settingsViewModel.uiFocusOptimize, null)
+                Switch(Configs.uiFocusOptimize, null)
             },
             onSelect = {
-                settingsViewModel.uiFocusOptimize = !settingsViewModel.uiFocusOptimize
+                Configs.uiFocusOptimize = !Configs.uiFocusOptimize
             },
             )
         }
@@ -247,10 +247,10 @@ fun SettingsUiScreen(
             headlineContent = stringResource(R.string.iptv_channel_favorite_enable),
             supportingContent = stringResource(R.string.iptv_channel_favorite_enable_desc),
             trailingContent = {
-                Switch(settingsViewModel.iptvChannelFavoriteEnable, null)
+                Switch(Configs.iptvChannelFavoriteEnable, null)
             },
             onSelect = {
-                settingsViewModel.iptvChannelFavoriteEnable = !settingsViewModel.iptvChannelFavoriteEnable
+                Configs.iptvChannelFavoriteEnable = !Configs.iptvChannelFavoriteEnable
             },
             )
         }
@@ -260,11 +260,11 @@ fun SettingsUiScreen(
             headlineContent = stringResource(R.string.iptv_channel_recent_enable),
             supportingContent = stringResource(R.string.iptv_channel_recent_enable_desc),
             trailingContent = {
-                Switch(settingsViewModel.iptvChannelHistoryEnable, null)
+                Switch(Configs.iptvChannelHistoryEnable, null)
             },
             index = -1,
             onSelect = {
-                settingsViewModel.iptvChannelHistoryEnable = !settingsViewModel.iptvChannelHistoryEnable
+                Configs.iptvChannelHistoryEnable = !Configs.iptvChannelHistoryEnable
 
             },
             )

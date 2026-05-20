@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.tooling.preview.Preview
+import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.material.Switch
 import androidx.compose.material3.Text
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
@@ -31,10 +32,10 @@ fun SettingsDebugScreen(
         //         modifier = Modifier.focusRequester(firstItemFocusRequester),
         //         headlineContent = "开发者模式",
         //         trailingContent = {
-        //             Switch(settingsViewModel.debugDeveloperMode, null)
+        //             Switch(Configs.debugDeveloperMode, null)
         //         },
         //         onSelect = {
-        //             settingsViewModel.debugDeveloperMode = !settingsViewModel.debugDeveloperMode
+        //             Configs.debugDeveloperMode = !Configs.debugDeveloperMode
         //         },
         //     )
         // }
@@ -46,10 +47,10 @@ fun SettingsDebugScreen(
                 supportingContent = stringResource(R.string.ui_debug_show_fps_desc),
                 index = 1,
                 trailingContent = {
-                    Switch(settingsViewModel.debugShowFps, null)
+                    Switch(Configs.debugShowFps, null)
                 },
                 onSelect = {
-                    settingsViewModel.debugShowFps = !settingsViewModel.debugShowFps
+                    Configs.debugShowFps = !Configs.debugShowFps
                 },
             )
         }
@@ -59,11 +60,11 @@ fun SettingsDebugScreen(
                 headlineContent = stringResource(R.string.ui_debug_show_player_metadata),
                 supportingContent = stringResource(R.string.ui_debug_show_player_metadata_desc),
                 trailingContent = {
-                    Switch(settingsViewModel.debugShowVideoPlayerMetadata, null)
+                    Switch(Configs.debugShowVideoPlayerMetadata, null)
                 },
                 onSelect = {
-                    settingsViewModel.debugShowVideoPlayerMetadata =
-                        !settingsViewModel.debugShowVideoPlayerMetadata
+                    Configs.debugShowVideoPlayerMetadata =
+                        !Configs.debugShowVideoPlayerMetadata
                 },
             )
         }
@@ -72,11 +73,11 @@ fun SettingsDebugScreen(
             SettingsListItem(
                 headlineContent = stringResource(R.string.ui_debug_show_layout_grids),
                 trailingContent = {
-                    Switch(settingsViewModel.debugShowLayoutGrids, null)
+                    Switch(Configs.debugShowLayoutGrids, null)
                 },
                 onSelect = {
-                    settingsViewModel.debugShowLayoutGrids =
-                        !settingsViewModel.debugShowLayoutGrids
+                    Configs.debugShowLayoutGrids =
+                        !Configs.debugShowLayoutGrids
                 },
             )
         }
