@@ -116,6 +116,7 @@ fun MainContent(
             ?: ChannelLine.HybridType.None
     }
     var playerHybridType by remember { mutableStateOf(initialHybridType) }
+    val currentVideoPlayerCore = Configs.videoPlayerCore
     val videoPlayerState =
         rememberVideoPlayerState(
             hybridTypeProvider = { playerHybridType },
