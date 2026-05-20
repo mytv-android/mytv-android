@@ -77,11 +77,11 @@ class SettingsActivity : AppCompatActivity() {
 
                 CompositionLocalProvider(
                     LocalDensity provides Density(
-                        density = LocalDensity.current.density * when (settingsViewModel.uiDensityScaleRatio) {
+                        density = LocalDensity.current.density * when (Configs.uiDensityScaleRatio) {
                             0f -> configuration.screenWidthDp.toFloat() / DESIGN_WIDTH
-                            else -> settingsViewModel.uiDensityScaleRatio
+                            else -> Configs.uiDensityScaleRatio
                         },
-                        fontScale = LocalDensity.current.fontScale * settingsViewModel.uiFontScaleRatio,
+                        fontScale = LocalDensity.current.fontScale * Configs.uiFontScaleRatio,
                     ),
                 ) {
                     AppThemeWrapper {

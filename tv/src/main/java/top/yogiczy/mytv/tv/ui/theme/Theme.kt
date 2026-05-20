@@ -8,14 +8,14 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.LocalShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -44,12 +44,13 @@ fun MyTvTheme(
     val performanceMode = Configs.uiPerformanceMode
     val shapes = remember(performanceMode) {
         if (performanceMode) {
+            val rect = RoundedCornerShape(0.dp)
             Shapes(
-                extraSmall = RectangleShape,
-                small = RectangleShape,
-                medium = RectangleShape,
-                large = RectangleShape,
-                extraLarge = RectangleShape,
+                extraSmall = rect,
+                small = rect,
+                medium = rect,
+                large = rect,
+                extraLarge = rect,
             )
         } else {
             Shapes()
@@ -66,32 +67,31 @@ fun MyTvTheme(
         }
     }
 
-    CompositionLocalProvider(LocalShapes provides shapes) {
-        if(themeColorProvider == 1){
-            DynamicMaterialExpressiveTheme(
-                seedColor = themeColor,
-                motionScheme = MotionScheme.expressive(),
-                isDark = isInDarkTheme,
-                animate = true,
+    if(themeColorProvider == 1){
+        DynamicMaterialExpressiveTheme(
+            seedColor = themeColor,
+            shapes = shapes,
+            motionScheme = MotionScheme.expressive(),
+            isDark = isInDarkTheme,
+            animate = true,
+        ) {
+            CompositionLocalProvider(
+                LocalContentColor provides MaterialTheme.colorScheme.onSurface,
             ) {
-                CompositionLocalProvider(
-                    LocalContentColor provides MaterialTheme.colorScheme.onSurface,
-                ) {
-                    content()
-                }
+                content()
             }
-        }else{
-            MaterialExpressiveTheme(
-                colorScheme = colorScheme,
-                motionScheme = MotionScheme.expressive(),
-                shapes = shapes,
-                typography = Typography,
+        }
+    }else{
+        MaterialExpressiveTheme(
+            colorScheme = colorScheme,
+            motionScheme = MotionScheme.expressive(),
+            shapes = shapes,
+            typography = Typography,
+        ) {
+            CompositionLocalProvider(
+                LocalContentColor provides MaterialTheme.colorScheme.onSurface,
             ) {
-                CompositionLocalProvider(
-                    LocalContentColor provides MaterialTheme.colorScheme.onSurface,
-                ) {
-                    content()
-                }
+                content()
             }
         }
     }
