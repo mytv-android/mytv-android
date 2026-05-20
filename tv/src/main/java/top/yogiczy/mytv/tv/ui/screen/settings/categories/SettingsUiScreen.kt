@@ -244,6 +244,19 @@ fun SettingsUiScreen(
 
         item {
             SettingsListItem(
+            headlineContent = stringResource(R.string.ui_performance_mode),
+            supportingContent = stringResource(R.string.ui_performance_mode_desc),
+            trailingContent = {
+                Switch(Configs.uiPerformanceMode, null)
+            },
+            onSelect = {
+                Configs.uiPerformanceMode = !Configs.uiPerformanceMode
+            },
+            )
+        }
+
+        item {
+            SettingsListItem(
             headlineContent = stringResource(R.string.iptv_channel_favorite_enable),
             supportingContent = stringResource(R.string.iptv_channel_favorite_enable_desc),
             trailingContent = {

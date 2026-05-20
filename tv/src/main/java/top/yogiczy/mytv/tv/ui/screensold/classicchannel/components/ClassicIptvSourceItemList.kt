@@ -114,7 +114,7 @@ fun ClassicIptvSourceItemList(
         contentPadding = PaddingValues(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        itemsIndexed(iptvSourceList) { index, iptvSource ->
+        itemsIndexed(iptvSourceList, key = { index, source -> source.hashCode() * 31 + index }) { index, iptvSource ->
             val isSelected by remember { derivedStateOf { iptvSource == focusedIptvSource } }
 
             ClassicIptvSourceItem(

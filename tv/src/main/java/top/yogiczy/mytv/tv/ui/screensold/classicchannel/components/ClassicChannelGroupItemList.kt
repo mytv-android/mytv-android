@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,6 +57,8 @@ import top.yogiczy.mytv.tv.ui.utils.ifElse
 import top.yogiczy.mytv.tv.ui.utils.saveFocusRestorer
 import top.yogiczy.mytv.tv.ui.utils.tryRequestFocus
 import kotlin.math.max
+
+private val ENCRYPTED_GROUP_REGEX = Regex(".*_\\d+$")
 
 @Composable
 fun ClassicChannelGroupItemList(
@@ -135,7 +136,7 @@ fun ClassicChannelGroupItemList(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) { _ ->
         itemsIndexed(channelGroupList, key = { index, channelGroup -> channelGroup.hashCode() * 31 + index }) { index, channelGroup ->
-            val isSelected by remember { derivedStateOf { channelGroup == focusedChannelGroup } }
+            val isSelected = channelGroup == focusedChannelGroup
             ClassicChannelGroupItem(
                 modifier = Modifier
                     .ifElse(
@@ -202,7 +203,7 @@ private fun ClassicChannelGroupItem(
                 }
             } else {
                 Text(
-                    text = if (Configs.iptvChannelGroupEncrypted && channelGroup.name.matches(Regex(".*_\\d+$"))) {
+                    text = if (Configs.iptvChannelGroupEncrypted && channelGroup.name.matches(ENCRYPTED_GROUP_REGEX)) {
                         channelGroup.name.substringBeforeLast("_")
                     } else {
                         channelGroup.name

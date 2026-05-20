@@ -10,9 +10,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.Shapes
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -38,6 +41,21 @@ fun MyTvTheme(
     val supportsDynamic = remember { Build.VERSION.SDK_INT >= Build.VERSION_CODES.S }
     val context = LocalContext.current
 
+    val performanceMode = Configs.uiPerformanceMode
+    val shapes = remember(performanceMode) {
+        if (performanceMode) {
+            Shapes(
+                extraSmall = RectangleShape,
+                small = RectangleShape,
+                medium = RectangleShape,
+                large = RectangleShape,
+                extraLarge = RectangleShape,
+            )
+        } else {
+            Shapes()
+        }
+    }
+
     val colorScheme = remember(isInDarkTheme, themeColorProvider) {
         if(themeColorProvider == 2){
             if (isInDarkTheme) pureDarkScheme else pureLightScheme
@@ -47,34 +65,37 @@ fun MyTvTheme(
             if (isInDarkTheme) darkScheme else lightExpressiveScheme
         }
     }
-    
-    if(themeColorProvider == 1){
-        DynamicMaterialExpressiveTheme(
-            seedColor = themeColor,
-            motionScheme = MotionScheme.expressive(),
-            isDark = isInDarkTheme,
-            animate = true,
-        ) {
-            CompositionLocalProvider(
-                LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+
+    CompositionLocalProvider(LocalShapes provides shapes) {
+        if(themeColorProvider == 1){
+            DynamicMaterialExpressiveTheme(
+                seedColor = themeColor,
+                motionScheme = MotionScheme.expressive(),
+                isDark = isInDarkTheme,
+                animate = true,
             ) {
-                content()
+                CompositionLocalProvider(
+                    LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+                ) {
+                    content()
+                }
             }
-        }
-    }else{
-        MaterialExpressiveTheme(
-            colorScheme = colorScheme,
-            motionScheme = MotionScheme.expressive(),
-            typography = Typography,
-        ) {
-            CompositionLocalProvider(
-                LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+        }else{
+            MaterialExpressiveTheme(
+                colorScheme = colorScheme,
+                motionScheme = MotionScheme.expressive(),
+                shapes = shapes,
+                typography = Typography,
             ) {
-                content()
+                CompositionLocalProvider(
+                    LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+                ) {
+                    content()
+                }
             }
         }
     }
-    
+
 }
 
 const val SAFE_AREA_HORIZONTAL_PADDING = 58

@@ -224,6 +224,8 @@
     <string name="ui_video_player_subtitle_settings_desc">Subtitle style adjustment</string>
     <string name="ui_focus_optimize">Focus Optimization</string>
     <string name="ui_focus_optimize_desc">Disable to fix crashes on touch devices in some scenarios</string>
+    <string name="ui_performance_mode">Performance Mode</string>
+    <string name="ui_performance_mode_desc">Disable rounded corners and blur effects to improve UI smoothness</string>
     <string name="iptv_channel_favorite_enable">Enable Favorites</string>
     <string name="iptv_channel_favorite_enable_desc">Show favorite channel list for the current subscription source</string>
     <string name="ui_channel_view_update_channel">Update Channel</string>

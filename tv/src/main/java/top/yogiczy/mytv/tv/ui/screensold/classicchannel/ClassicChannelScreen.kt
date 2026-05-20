@@ -82,6 +82,8 @@ import dev.chrisbanes.haze.HazeInputScale
 import dev.chrisbanes.haze.materials.HazeMaterials
 import top.yogiczy.mytv.tv.ui.screen.components.PasswordDialog
 
+private val ENCRYPTED_GROUP_REGEX = Regex(".*_\\d+$")
+
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun ClassicChannelScreen(
@@ -112,7 +114,8 @@ fun ClassicChannelScreen(
     onClose: () -> Unit = {},
 ) {
     val hazeState = hazeStateProvider()
-    val hazeStyle = HazeMaterials.thin(MaterialTheme.colorScheme.surfaceContainerHighest)
+    val performanceMode = Configs.uiPerformanceMode
+    val panelBg = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f)
 
     var showPasswordDialog by remember { mutableStateOf(false) }
     var pendingGroup by remember { mutableStateOf<ChannelGroup?>(null) }
@@ -121,7 +124,7 @@ fun ClassicChannelScreen(
         if (!showPasswordDialog) onClose()
     })
     val channelGroupList = channelGroupListProvider()
-    val channelFavoriteListVisible = remember { channelFavoriteListVisibleProvider() }
+    val channelFavoriteListVisible = channelFavoriteListVisibleProvider()
     val coroutineScope = rememberCoroutineScope()
     val channel_empty_string = stringResource(R.string.ui_channel_empty)
     val all_channels_string = stringResource(R.string.ui_dashboard_module_all_channels)
@@ -145,7 +148,7 @@ fun ClassicChannelScreen(
                     name = all_channels_string,
                     channelList = ChannelList(
                         ChannelGroupList(channelGroupList.filter {
-                            !Configs.iptvChannelGroupEncrypted || !it.name.matches(Regex(".*_\\d+$"))
+                            !Configs.iptvChannelGroupEncrypted || !it.name.matches(ENCRYPTED_GROUP_REGEX)
                         }).channelListUnique
                     )
                 )
@@ -188,18 +191,6 @@ fun ClassicChannelScreen(
         offsetXPx.animateTo(target, tween())
     }
 
-    suspend fun loadPreviewIptvSourceData(iptvSource: IptvSource) {
-        try {
-            if (previewIptvSource != iptvSource) {
-                previewIptvSource = iptvSource
-                previewChannelGroupList = emptyChannelGroupList
-                previewChannelGroupList = IptvRepository(iptvSource).getChannelGroupList(Configs.iptvSourceCacheTime)
-            }
-        } catch (e: Exception) {
-            previewChannelGroupList = emptyChannelGroupList
-        }
-    }
-
     fun saveLastSelectedGroupName(name: String) {
         Configs.classicPanelLastSelectedGroupName = name
     }
@@ -216,9 +207,7 @@ fun ClassicChannelScreen(
             ) {
                 ClassicIptvSourceItemList(
                     modifier = Modifier
-                        .hazeEffect(state = hazeState, style = hazeStyle){
-                            inputScale = if(android.os.Build.VERSION.SDK_INT == android.os.Build.VERSION_CODES.TIRAMISU) HazeInputScale.None else HazeInputScale.Auto
-                        }
+                        .background(panelBg)
                         .focusProperties {
                             onExit = { 
                                 val direction = requestedFocusDirection
@@ -231,7 +220,15 @@ fun ClassicChannelScreen(
                     currentIptvSourceProvider = currentIptvSourceProvider,
                     onIptvSourceFocused = { source ->
                         coroutineScope.launch {
-                            loadPreviewIptvSourceData(source)
+                            try {
+                                if (previewIptvSource != source) {
+                                    previewIptvSource = source
+                                    previewChannelGroupList = emptyChannelGroupList
+                                    previewChannelGroupList = IptvRepository(source).getChannelGroupList(Configs.iptvSourceCacheTime)
+                                }
+                            } catch (e: Exception) {
+                                previewChannelGroupList = emptyChannelGroupList
+                            }
                         }
                     },
                     onUserAction = { screenAutoCloseState.active() },
@@ -253,9 +250,7 @@ fun ClassicChannelScreen(
 
             ClassicChannelGroupItemList(
                 modifier = Modifier
-                    .hazeEffect(state = hazeState, style = hazeStyle){
-                        inputScale = if(android.os.Build.VERSION.SDK_INT == android.os.Build.VERSION_CODES.TIRAMISU) HazeInputScale.None else HazeInputScale.Auto
-                    }
+                    .background(panelBg)
                     .onSizeChanged { groupWidth = it.width }
                     .focusProperties {
                         onExit = {
@@ -296,7 +291,7 @@ fun ClassicChannelScreen(
                 },
                 initialChannelGroupProvider = { focusedChannelGroup },
                 onChannelGroupFocused = { group ->
-                    if (Configs.iptvChannelGroupEncrypted && group.name.matches(Regex(".*_\\d+$"))) {
+                    if (Configs.iptvChannelGroupEncrypted && group.name.matches(ENCRYPTED_GROUP_REGEX)) {
                         pendingGroup = group
                         showPasswordDialog = true
                     } else {
@@ -311,9 +306,12 @@ fun ClassicChannelScreen(
 
             ClassicChannelItemList(
                 modifier = Modifier
-                    .hazeEffect(state = hazeState, style = hazeStyle){
-                        inputScale = if(android.os.Build.VERSION.SDK_INT == android.os.Build.VERSION_CODES.TIRAMISU) HazeInputScale.None else HazeInputScale.Auto
-                    }
+                    .then(
+                        if (performanceMode) Modifier.background(panelBg)
+                        else Modifier.hazeEffect(state = hazeState, style = HazeMaterials.thin(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+                            inputScale = if (android.os.Build.VERSION.SDK_INT == android.os.Build.VERSION_CODES.TIRAMISU) HazeInputScale.None else HazeInputScale.Auto
+                        }
+                    )
                     .onSizeChanged { channelListWidth = it.width }
                     .focusProperties {
                         onExit = {
@@ -366,10 +364,8 @@ fun ClassicChannelScreen(
                 ) {
                     ClassicEpgItemList(
                         modifier = Modifier
-                            .hazeEffect(state = hazeState, style = hazeStyle){
-                                inputScale = if(android.os.Build.VERSION.SDK_INT == android.os.Build.VERSION_CODES.TIRAMISU) HazeInputScale.None else HazeInputScale.Auto
-                            }
-                            .onFocusChanged { epgListIsFocused = it.hasFocus || it.hasFocus },
+                            .background(panelBg)
+                            .onFocusChanged { epgListIsFocused = it.hasFocus },
                         programmeListModifier = Modifier
                             .width(if (epgListIsFocused) 5.gridColumns() else 4.gridColumns()),
                         epgProvider = { epgListProvider().match(focusedChannel, Configs.epgSourceFollowIptv) },
@@ -424,9 +420,7 @@ fun ClassicChannelScreen(
             ) {
                 LiveChannelsChannelInfo(
                     modifier = Modifier
-                        .hazeEffect(state = hazeState, style = hazeStyle){
-                            inputScale = if(android.os.Build.VERSION.SDK_INT == android.os.Build.VERSION_CODES.TIRAMISU) HazeInputScale.None else HazeInputScale.Auto
-                        },
+                        .background(panelBg),
                     channelProvider = currentChannelProvider,
                     channelLineIdxProvider = currentChannelLineIdxProvider,
                     recentEpgProgrammeProvider = {
