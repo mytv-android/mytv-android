@@ -73,7 +73,6 @@ import top.yogiczy.mytv.tv.ui.theme.SAFE_AREA_VERTICAL_PADDING
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 import top.yogiczy.mytv.tv.ui.utils.gridColumns
 import kotlin.math.max
-import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.res.stringResource
@@ -124,7 +123,6 @@ fun ClassicChannelScreen(
     val channelGroupList = channelGroupListProvider()
     val channelFavoriteListVisible = remember { channelFavoriteListVisibleProvider() }
     val coroutineScope = rememberCoroutineScope()
-    val settings = settingsVM
     val channel_empty_string = stringResource(R.string.ui_channel_empty)
     val all_channels_string = stringResource(R.string.ui_dashboard_module_all_channels)
     val channel_favorite_string = stringResource(R.string.ui_dashboard_module_favorites)
@@ -136,13 +134,13 @@ fun ClassicChannelScreen(
     val emptyChannelGroupList = remember {
         ChannelGroupList(listOf(emptyChannelGroup))
     }
-    val epgAlways = settings.alwaysShowEPGInClassicChannelScreen
+    val epgAlways = Configs.alwaysShowEPGInClassicChannelScreen
 
     val ClassicPanelScreenFavoriteChannelGroup = ChannelGroup(name = channel_favorite_string)
 
-    var allChannelsGroup by remember(settings.uiClassicShowAllChannels, previewIptvSource) {
+    var allChannelsGroup by remember(Configs.uiClassicShowAllChannels, previewIptvSource) {
         mutableStateOf(
-            if (settings.uiClassicShowAllChannels) {
+            if (Configs.uiClassicShowAllChannels) {
                 ChannelGroup(
                     name = all_channels_string,
                     channelList = ChannelList(
@@ -180,7 +178,7 @@ fun ClassicChannelScreen(
     var groupWidth by remember { mutableIntStateOf(0) }
     var channelListWidth by remember { mutableIntStateOf(0) }
     var epgListIsFocused by remember { mutableStateOf(false) }
-    val showSourceListFeature = settings.uiClassicShowSourceList
+    val showSourceListFeature = Configs.uiClassicShowSourceList
 
     val offsetXPx = remember { Animatable(0, Int.VectorConverter) }
     LaunchedEffect(epgListVisible, epgListIsFocused, groupWidth, channelListWidth) {
@@ -287,7 +285,7 @@ fun ClassicChannelScreen(
                             listOf(ClassicPanelScreenFavoriteChannelGroup) + channelGroupList
                         else
                             channelGroupList
-                        if (settings.uiClassicShowAllChannels) {
+                        if (Configs.uiClassicShowAllChannels) {
                             ChannelGroupList(listOf(allChannelsGroup) + baseList)
                         } else {
                             ChannelGroupList(baseList)
@@ -374,7 +372,7 @@ fun ClassicChannelScreen(
                             .onFocusChanged { epgListIsFocused = it.hasFocus || it.hasFocus },
                         programmeListModifier = Modifier
                             .width(if (epgListIsFocused) 5.gridColumns() else 4.gridColumns()),
-                        epgProvider = { epgListProvider().match(focusedChannel, settings.epgSourceFollowIptv) },
+                        epgProvider = { epgListProvider().match(focusedChannel, Configs.epgSourceFollowIptv) },
                         epgProgrammeReserveListProvider = {
                             EpgProgrammeReserveList(
                                 epgProgrammeReserveListProvider().filter { it.channel == focusedChannel.name }
@@ -410,8 +408,8 @@ fun ClassicChannelScreen(
         ChannelScreenTopRight(hazeStateProvider = hazeStateProvider,channelNumberProvider = { currentChannelProvider().no })
     }
 
-    val showChannelInfoFeature = settings.uiClassicShowChannelInfo
-    val epgSourceFollowIptv = settings.epgSourceFollowIptv
+    val showChannelInfoFeature = Configs.uiClassicShowChannelInfo
+    val epgSourceFollowIptv = Configs.epgSourceFollowIptv
     
     Visibility(
         { !epgAlways && !sourceListVisible && !epgListVisible && showChannelInfoFeature },

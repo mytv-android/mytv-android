@@ -277,10 +277,7 @@ fun SettingsCloudSyncScreen(
 private fun SettingsCloudSyncScreenPreview() {
     MyTvTheme {
         SettingsCloudSyncScreen(
-            settingsViewModel = SettingsViewModel().apply {
-                cloudSyncGithubGistId = "GistId".repeat(3)
-                cloudSyncGithubGistToken = "sjdoiasjidosjd".repeat(10)
-            },
+            settingsViewModel = SettingsViewModel(),
             debugInitialSyncData = CloudSyncData(
                 version = "9.9.9",
                 syncFrom = "客厅的电视",
