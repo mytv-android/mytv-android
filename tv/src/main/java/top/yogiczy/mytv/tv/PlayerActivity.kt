@@ -12,6 +12,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -33,6 +34,7 @@ import top.yogiczy.mytv.tv.ui.theme.DESIGN_WIDTH
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 import top.yogiczy.mytv.tv.ui.utils.Configs
+import top.yogiczy.mytv.core.data.utils.SP
 
 /**
  * 播放器独立 Activity。运行在 `:player` 进程（见 Manifest），与主进程共享数据但内存/崩溃隔离。
@@ -61,7 +63,14 @@ class PlayerActivity : AppCompatActivity() {
         setContent {
             MyTvTheme {
                 val settingsViewModel = settingsVM
-                applyThemeAppColor(LocalContext.current, settingsViewModel)
+                val ctx = LocalContext.current
+                val currentThemeName = settingsViewModel.themeAppCurrent?.name
+                LaunchedEffect(currentThemeName) {
+                    val theme = settingsViewModel.themeAppCurrent
+                    if (theme != null) {
+                        applyThemeAppColor(ctx, settingsViewModel, theme)
+                    }
+                }
                 val configuration = LocalConfiguration.current
                 val doubleBackState = rememberDoubleBackPressedExitState()
                 val exitString = getString(R.string.ui_app_exit)
@@ -130,6 +139,7 @@ class PlayerActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        SP.invalidateRemoteCache()
         SettingsViewModel.instance?.refresh()
     }
 

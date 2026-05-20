@@ -84,7 +84,13 @@ fun App(
             }
         }
     }
-    applyThemeAppColor(context, settingsViewModel)
+    val currentThemeName = settingsViewModel.themeAppCurrent?.name
+    LaunchedEffect(currentThemeName) {
+        val theme = settingsViewModel.themeAppCurrent
+        if (theme != null) {
+            applyThemeAppColor(context, settingsViewModel, theme)
+        }
+    }
 
     CompositionLocalProvider(
         LocalDensity provides Density(

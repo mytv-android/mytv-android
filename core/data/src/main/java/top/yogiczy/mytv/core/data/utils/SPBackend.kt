@@ -120,6 +120,11 @@ internal class RemoteSPBackend(context: Context) : SPBackend {
     private var cache: HashMap<String, Any?>? = null
     private val cacheLock = Any()
 
+    /** 强制下次读取时从 ContentProvider 重新拉取全量数据。 */
+    fun invalidateCache() {
+        synchronized(cacheLock) { cache = null }
+    }
+
     init {
         resolver.registerContentObserver(
             baseUri,

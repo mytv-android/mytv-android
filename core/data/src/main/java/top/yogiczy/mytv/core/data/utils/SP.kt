@@ -79,4 +79,11 @@ object SP {
     fun setOnRemoteChangeListener(listener: ((changedKey: String?) -> Unit)?) {
         (backend as? RemoteSPBackend)?.onRemoteChange = listener
     }
+
+    /** 强制 RemoteSPBackend 清空缓存，下次读取时从 ContentProvider 重新拉取。仅非主进程有效。 */
+    fun invalidateRemoteCache() {
+        if (::backend.isInitialized && backend is RemoteSPBackend) {
+            (backend as RemoteSPBackend).invalidateCache()
+        }
+    }
 }

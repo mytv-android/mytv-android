@@ -9,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalConfiguration
@@ -70,7 +71,13 @@ class EpgGuideActivity : AppCompatActivity() {
                 val context = LocalContext.current
                 val uiState by mainViewModel.uiState.collectAsState()
 
-                applyThemeAppColor(context, settingsViewModel)
+                val currentThemeName = settingsViewModel.themeAppCurrent?.name
+                LaunchedEffect(currentThemeName) {
+                    val theme = settingsViewModel.themeAppCurrent
+                    if (theme != null) {
+                        applyThemeAppColor(context, settingsViewModel, theme)
+                    }
+                }
 
                 CompositionLocalProvider(
                     LocalDensity provides Density(

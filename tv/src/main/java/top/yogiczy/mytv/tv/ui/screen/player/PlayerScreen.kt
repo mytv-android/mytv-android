@@ -45,7 +45,7 @@ fun PlayerScreen(
 
     mainViewModel.needRefresh = { settingsViewModel.refresh() }
 
-    var isLoading by remember { mutableStateOf(false) }
+    var isLoading by remember { mutableStateOf(uiState is MainUiState.Loading) }
 
     LaunchedEffect(uiState) {
         if (!isLoading) return@LaunchedEffect

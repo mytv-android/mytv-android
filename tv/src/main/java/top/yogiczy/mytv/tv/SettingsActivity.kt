@@ -9,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -73,7 +74,13 @@ class SettingsActivity : AppCompatActivity() {
                 val context = LocalContext.current
                 val coroutineScope = rememberCoroutineScope()
 
-                applyThemeAppColor(context, settingsViewModel)
+                val currentThemeName = settingsViewModel.themeAppCurrent?.name
+                LaunchedEffect(currentThemeName) {
+                    val theme = settingsViewModel.themeAppCurrent
+                    if (theme != null) {
+                        applyThemeAppColor(context, settingsViewModel, theme)
+                    }
+                }
 
                 CompositionLocalProvider(
                     LocalDensity provides Density(
