@@ -77,9 +77,32 @@ class ChannelNumberSelectState(
     private var _channelNumber by mutableStateOf(initialChannelNumber)
     val channelNumber get() = _channelNumber
 
+    @Volatile
+    private var _cancelled = false
+
     fun input(no: Int) {
         _channelNumber += no.toString()
         channel.trySend(_channelNumber)
+    }
+
+    fun cancel() {
+        _channelNumber = ""
+        _cancelled = true
+    }
+
+    fun confirm() {
+        val number = _channelNumber
+        if (number.isEmpty()) return
+        switchToChannel(number)
+        _channelNumber = ""
+        _cancelled = true
+    }
+
+    private fun switchToChannel(number: String) {
+        val idx = number.toIntOrNull()?.let { it - 1 } ?: return
+        channelGroupList.channelList.getOrNull(idx)?.let { channel ->
+            mainContentState.changeCurrentChannel(channel)
+        }
     }
 
     private val channel = Channel<String>(Channel.CONFLATED)
@@ -87,10 +110,11 @@ class ChannelNumberSelectState(
     @OptIn(FlowPreview::class)
     suspend fun observe() {
         channel.consumeAsFlow().debounce { (4 - it.length) * 1000L }.collect {
-            val idx = it.toInt() - 1
-            channelGroupList.channelList.getOrNull(idx)?.let { channel ->
-                mainContentState.changeCurrentChannel(channel)
+            if (_cancelled) {
+                _cancelled = false
+                return@collect
             }
+            switchToChannel(it)
             _channelNumber = ""
         }
     }

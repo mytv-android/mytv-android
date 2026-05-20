@@ -181,6 +181,9 @@ fun MainContent(
         Box(
             modifier = modifier
                 .popupable()
+                .backHandler(
+                    condition = { channelNumberSelectState.channelNumber.isNotEmpty() },
+                ) { channelNumberSelectState.cancel() }
                 .backHandler { onBackPressed() }
                 .hazeSource(state = hazeState)
                 .handleKeyEvents(
@@ -206,6 +209,10 @@ fun MainContent(
                         }
                     },
                     onSelect = {
+                        if (channelNumberSelectState.channelNumber.isNotEmpty()) {
+                            channelNumberSelectState.confirm()
+                            return@handleKeyEvents
+                        }
                         getKeyDownEvent(Configs.keyDownEventSelect, settingsViewModel, mainContentState, isLoading)
                     },
                     onLongSelect = {
