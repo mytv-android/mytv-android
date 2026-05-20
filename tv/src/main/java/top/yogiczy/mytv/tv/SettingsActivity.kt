@@ -27,8 +27,10 @@ import top.yogiczy.mytv.tv.ui.material.Visibility
 import top.yogiczy.mytv.tv.ui.screen.main.MainUiState
 import top.yogiczy.mytv.tv.ui.screen.main.mainVM
 import top.yogiczy.mytv.tv.ui.screen.monitor.MonitorPopup
+import top.yogiczy.mytv.tv.ui.screen.components.AppThemeWrapper
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
+import top.yogiczy.mytv.tv.ui.screen.settings.categories.applyThemeAppColor
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.utils.SpStateRegistry
 import top.yogiczy.mytv.tv.ui.utils.Configs
@@ -71,52 +73,56 @@ class SettingsActivity : AppCompatActivity() {
                 val context = LocalContext.current
                 val coroutineScope = rememberCoroutineScope()
 
+                applyThemeAppColor(context, settingsViewModel)
+
                 CompositionLocalProvider(
                     LocalDensity provides Density(
-                        density = LocalDensity.current.density * when (Configs.uiDensityScaleRatio) {
+                        density = LocalDensity.current.density * when (settingsViewModel.uiDensityScaleRatio) {
                             0f -> configuration.screenWidthDp.toFloat() / DESIGN_WIDTH
-                            else -> Configs.uiDensityScaleRatio
+                            else -> settingsViewModel.uiDensityScaleRatio
                         },
-                        fontScale = LocalDensity.current.fontScale * Configs.uiFontScaleRatio,
+                        fontScale = LocalDensity.current.fontScale * settingsViewModel.uiFontScaleRatio,
                     ),
                 ) {
-                    PopupHandleableApplication {
-                        SettingsScreen(
-                            startDestinationProvider = { sub },
-                            channelGroupListProvider = {
-                                (mainViewModel.uiState.value as? MainUiState.Ready)?.channelGroupList
-                                    ?: ChannelGroupList()
-                            },
-                            onCheckUpdate = {
-                                // SettingsActivity 没有 NavHost，发现更新时只 Snackbar 提示；
-                                // 用户要安装更新可回到 Dashboard → 关于 → 检查更新。
-                                coroutineScope.launch {
-                                    Snackbar.show(
-                                        context.getString(R.string.ui_channel_info_update_checking),
-                                        leadingLoading = true,
-                                        duration = 5000,
-                                    )
-                                    delay(3000)
-                                    updateViewModel.checkUpdate(
-                                        BuildConfig.VERSION_NAME,
-                                        Configs.updateChannel,
-                                    )
-                                    if (updateViewModel.isUpdateAvailable) {
+                    AppThemeWrapper {
+                        PopupHandleableApplication {
+                            SettingsScreen(
+                                startDestinationProvider = { sub },
+                                channelGroupListProvider = {
+                                    (mainViewModel.uiState.value as? MainUiState.Ready)?.channelGroupList
+                                        ?: ChannelGroupList()
+                                },
+                                onCheckUpdate = {
+                                    // SettingsActivity 没有 NavHost，发现更新时只 Snackbar 提示；
+                                    // 用户要安装更新可回到 Dashboard → 关于 → 检查更新。
+                                    coroutineScope.launch {
                                         Snackbar.show(
-                                            "${context.getString(R.string.ui_channel_info_update_found)}v${updateViewModel.latestRelease.version}",
+                                            context.getString(R.string.ui_channel_info_update_checking),
+                                            leadingLoading = true,
+                                            duration = 5000,
                                         )
-                                    } else {
-                                        Snackbar.show(context.getString(R.string.ui_channel_info_update_latest))
+                                        delay(3000)
+                                        updateViewModel.checkUpdate(
+                                            BuildConfig.VERSION_NAME,
+                                            Configs.updateChannel,
+                                        )
+                                        if (updateViewModel.isUpdateAvailable) {
+                                            Snackbar.show(
+                                                "${context.getString(R.string.ui_channel_info_update_found)}v${updateViewModel.latestRelease.version}",
+                                            )
+                                        } else {
+                                            Snackbar.show(context.getString(R.string.ui_channel_info_update_latest))
+                                        }
                                     }
-                                }
-                            },
-                            onReload = {
-                                SpStateRegistry.refreshAll()
-                                settingsViewModel.refresh()
-                                mainViewModel.init()
-                            },
-                            onBackPressed = { finish() },
-                        )
+                                },
+                                onReload = {
+                                    SpStateRegistry.refreshAll()
+                                    settingsViewModel.refresh()
+                                    mainViewModel.init()
+                                },
+                                onBackPressed = { finish() },
+                            )
+                        }
                     }
                     SnackbarUI()
                     Visibility({ Configs.debugShowFps }) { MonitorPopup() }

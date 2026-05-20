@@ -13,6 +13,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.core.view.WindowCompat
@@ -22,8 +23,12 @@ import top.yogiczy.mytv.tv.ui.material.Snackbar
 import top.yogiczy.mytv.tv.ui.material.SnackbarUI
 import top.yogiczy.mytv.tv.ui.material.Visibility
 import top.yogiczy.mytv.tv.ui.rememberDoubleBackPressedExitState
+import top.yogiczy.mytv.tv.ui.screen.components.AppThemeWrapper
 import top.yogiczy.mytv.tv.ui.screen.monitor.MonitorPopup
 import top.yogiczy.mytv.tv.ui.screen.player.PlayerScreen
+import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
+import top.yogiczy.mytv.tv.ui.screen.settings.categories.applyThemeAppColor
+import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.theme.DESIGN_WIDTH
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
@@ -55,35 +60,39 @@ class PlayerActivity : AppCompatActivity() {
 
         setContent {
             MyTvTheme {
+                val settingsViewModel = settingsVM
+                applyThemeAppColor(LocalContext.current, settingsViewModel)
                 val configuration = LocalConfiguration.current
                 val doubleBackState = rememberDoubleBackPressedExitState()
                 val exitString = getString(R.string.ui_app_exit)
                 CompositionLocalProvider(
                     LocalDensity provides Density(
-                        density = LocalDensity.current.density * when (Configs.uiDensityScaleRatio) {
+                        density = LocalDensity.current.density * when (settingsViewModel.uiDensityScaleRatio) {
                             0f -> configuration.screenWidthDp.toFloat() / DESIGN_WIDTH
-                            else -> Configs.uiDensityScaleRatio
+                            else -> settingsViewModel.uiDensityScaleRatio
                         },
-                        fontScale = LocalDensity.current.fontScale * Configs.uiFontScaleRatio,
+                        fontScale = LocalDensity.current.fontScale * settingsViewModel.uiFontScaleRatio,
                     ),
                 ) {
-                    PlayerScreen(
-                        onExitToHome = { target ->
-                            when {
-                                target is PlayerExitTarget.Back && exitOnBack -> {
-                                    if (doubleBackState.allowExit) handleExit(target, exitOnBack)
-                                    else {
-                                        doubleBackState.backPress()
-                                        Snackbar.show(exitString)
+                    AppThemeWrapper {
+                        PlayerScreen(
+                            onExitToHome = { target ->
+                                when {
+                                    target is PlayerExitTarget.Back && exitOnBack -> {
+                                        if (doubleBackState.allowExit) handleExit(target, exitOnBack)
+                                        else {
+                                            doubleBackState.backPress()
+                                            Snackbar.show(exitString)
+                                        }
                                     }
+                                    else -> handleExit(target, exitOnBack)
                                 }
-                                else -> handleExit(target, exitOnBack)
-                            }
-                        },
-                    )
+                            },
+                        )
+                    }
                     SnackbarUI()
-                    Visibility({ Configs.debugShowFps }) { MonitorPopup() }
-                    Visibility({ Configs.debugShowLayoutGrids }) { PreviewWithLayoutGrids { } }
+                    Visibility({ settingsViewModel.debugShowFps }) { MonitorPopup() }
+                    Visibility({ settingsViewModel.debugShowLayoutGrids }) { PreviewWithLayoutGrids { } }
                 }
             }
         }
@@ -117,6 +126,11 @@ class PlayerActivity : AppCompatActivity() {
         }
         startActivity(intent)
         finish()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        SettingsViewModel.instance?.refresh()
     }
 
     override fun onUserLeaveHint() {

@@ -12,6 +12,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.core.view.WindowCompat
@@ -25,7 +26,9 @@ import top.yogiczy.mytv.tv.ui.screen.epgguide.EpgGuideScreen
 import top.yogiczy.mytv.tv.ui.screen.main.MainUiState
 import top.yogiczy.mytv.tv.ui.screen.main.mainVM
 import top.yogiczy.mytv.tv.ui.screen.monitor.MonitorPopup
+import top.yogiczy.mytv.tv.ui.screen.components.AppThemeWrapper
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
+import top.yogiczy.mytv.tv.ui.screen.settings.categories.applyThemeAppColor
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.theme.DESIGN_WIDTH
@@ -64,38 +67,43 @@ class EpgGuideActivity : AppCompatActivity() {
                 val settingsViewModel = settingsVM
                 val mainViewModel = mainVM
                 val configuration = LocalConfiguration.current
+                val context = LocalContext.current
                 val uiState by mainViewModel.uiState.collectAsState()
+
+                applyThemeAppColor(context, settingsViewModel)
 
                 CompositionLocalProvider(
                     LocalDensity provides Density(
-                        density = LocalDensity.current.density * when (Configs.uiDensityScaleRatio) {
+                        density = LocalDensity.current.density * when (settingsViewModel.uiDensityScaleRatio) {
                             0f -> configuration.screenWidthDp.toFloat() / DESIGN_WIDTH
-                            else -> Configs.uiDensityScaleRatio
+                            else -> settingsViewModel.uiDensityScaleRatio
                         },
-                        fontScale = LocalDensity.current.fontScale * Configs.uiFontScaleRatio,
+                        fontScale = LocalDensity.current.fontScale * settingsViewModel.uiFontScaleRatio,
                     ),
                 ) {
-                    EpgGuideScreen(
-                        channelGroupListProvider = {
-                            (uiState as? MainUiState.Ready)?.filteredChannelGroupList
-                                ?: ChannelGroupList()
-                        },
-                        epgListProvider = {
-                            (uiState as? MainUiState.Ready)?.epgList ?: EpgList()
-                        },
-                        onChannelSelected = { channel ->
-                            settingsViewModel.iptvChannelLastPlay = channel
-                            settingsViewModel.iptvChannelLastPlayLineIdx = 0
-                            // FLAG_ACTIVITY_CLEAR_TOP（standard launchMode）：把 EpgGuideActivity（本 Activity）
-                            // 以及栈中已存在的 PlayerActivity 一并清掉，重建一个全新的 PlayerActivity——
-                            // 新实例 onCreate 时会从 SP 读到刚写入的新频道。
-                            val intent = PlayerActivity.intent(this@EpgGuideActivity).apply {
-                                addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                            }
-                            startActivity(intent)
-                        },
-                        onBackPressed = { finish() },
-                    )
+                    AppThemeWrapper {
+                        EpgGuideScreen(
+                            channelGroupListProvider = {
+                                (uiState as? MainUiState.Ready)?.filteredChannelGroupList
+                                    ?: ChannelGroupList()
+                            },
+                            epgListProvider = {
+                                (uiState as? MainUiState.Ready)?.epgList ?: EpgList()
+                            },
+                            onChannelSelected = { channel ->
+                                settingsViewModel.iptvChannelLastPlay = channel
+                                settingsViewModel.iptvChannelLastPlayLineIdx = 0
+                                // FLAG_ACTIVITY_CLEAR_TOP（standard launchMode）：把 EpgGuideActivity（本 Activity）
+                                // 以及栈中已存在的 PlayerActivity 一并清掉，重建一个全新的 PlayerActivity——
+                                // 新实例 onCreate 时会从 SP 读到刚写入的新频道。
+                                val intent = PlayerActivity.intent(this@EpgGuideActivity).apply {
+                                    addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                                }
+                                startActivity(intent)
+                            },
+                            onBackPressed = { finish() },
+                        )
+                    }
                     SnackbarUI()
                     Visibility({ Configs.debugShowFps }) { MonitorPopup() }
                     Visibility({ Configs.debugShowLayoutGrids }) { PreviewWithLayoutGrids { } }
