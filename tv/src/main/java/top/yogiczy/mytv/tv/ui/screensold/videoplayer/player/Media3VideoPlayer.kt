@@ -182,7 +182,6 @@ class Media3VideoPlayer(
                         .build()
                 }
             }
-                .setTunneledAudioPlayback(Configs.videoPlayerTunnelingEnabled)
                 .setExtensionRendererMode(
                     if (Configs.videoPlayerForceSoftDecode || softDecode ?: false)
                         DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
