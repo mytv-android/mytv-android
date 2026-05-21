@@ -17,6 +17,7 @@ import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelGroup
 import top.yogiczy.mytv.core.data.entities.channel.ChannelList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
+import top.yogiczy.mytv.core.data.utils.SP
 import top.yogiczy.mytv.tv.PlayerExitTarget
 import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.tv.ui.material.Snackbar
@@ -90,6 +91,7 @@ fun PlayerScreen(
         toDashboardScreen = { onExitToHome(PlayerExitTarget.Dashboard) },
         toEpgGuideScreen = { onExitToHome(PlayerExitTarget.EpgGuide) },
         onReload = {
+            SP.invalidateRemoteCache()
             settingsViewModel.refresh()
             mainViewModel.init()
             isLoading = true

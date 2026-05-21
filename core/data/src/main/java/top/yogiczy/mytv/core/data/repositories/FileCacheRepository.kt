@@ -88,14 +88,23 @@ abstract class FileCacheRepository(
         refreshOp: suspend () -> String,
     ): String {
         var data = getCacheData()
+        val cachedData = data
 
         if (isExpired(getCacheFile().lastModified(), data)) {
             data = null
         }
 
         if (data.isNullOrBlank()) {
-            data = refreshOp()
-            setCacheData(data)
+            try {
+                data = refreshOp()
+                setCacheData(data)
+            } catch (ex: Exception) {
+                if (!cachedData.isNullOrBlank()) {
+                    data = cachedData
+                } else {
+                    throw ex
+                }
+            }
         }
 
         return data

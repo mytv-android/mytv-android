@@ -15,8 +15,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import android.widget.Toast
 import android.content.Context
 import android.content.Intent
@@ -551,11 +549,13 @@ fun MainContent(
             VideoPlayerCoreScreen(
                 currentCoreProvider = { Configs.videoPlayerCore },
                 onCoreChanged = {
-                    Configs.videoPlayerCore = it
                     if (Configs.videoPlayerDecoderConfig == 0) {
                         Configs.globalVideoPlayerCore = it
+                        Configs.globalVideoPlayerForceSoftDecode = Configs.videoPlayerForceSoftDecode
+                    } else {
+                        saveVideoPlayerConfigSync(mainContentState.currentChannelLine?.url, it)
                     }
-                    coroutineScope.launch { changeVideoPlayerConfig(settingsViewModel, mainContentState.currentChannelLine?.url) }
+                    Configs.videoPlayerCore = it
                     mainContentState.isVideoPlayerCoreScreenVisible = false
                 },
                 onClose = { mainContentState.isVideoPlayerCoreScreenVisible = false },
@@ -644,7 +644,11 @@ fun MainContent(
                     mainContentState.isVideoPlayerCoreScreenVisible = true
                 },
                 onVideoPlayerForceSoftDecodeModified ={
-                    coroutineScope.launch { changeVideoPlayerConfig(settingsViewModel, mainContentState.currentChannelLine?.url) }
+                    if (Configs.videoPlayerDecoderConfig == 0) {
+                        Configs.globalVideoPlayerForceSoftDecode = Configs.videoPlayerForceSoftDecode
+                    } else {
+                        saveVideoPlayerConfigSync(mainContentState.currentChannelLine?.url, Configs.videoPlayerCore)
+                    }
                 },
                 onShowVideoTracks = {
                     mainContentState.isQuickOpScreenVisible = false
@@ -786,36 +790,25 @@ fun MainContent(
     }
 }
 
-private suspend fun changeVideoPlayerConfig(settingsViewModel: SettingsViewModel, url: String?) = withContext(Dispatchers.IO) {
-    if (url.isNullOrBlank()) return@withContext
-
-    if (Configs.videoPlayerDecoderConfig == 0) {
-        Configs.globalVideoPlayerCore = Configs.videoPlayerCore
-        Configs.globalVideoPlayerForceSoftDecode = Configs.videoPlayerForceSoftDecode
+private fun saveVideoPlayerConfigSync(url: String?, core: Configs.VideoPlayerCore) {
+    if (url.isNullOrBlank()) return
+    val configList = Configs.videoPlayerDecoderConfigDeviceList.list.toMutableList()
+    val pattern = if (Configs.videoPlayerDecoderConfig == 1) {
+        try { java.net.URI(url).host } catch (_: Exception) { null }
     } else {
-        val configList = Configs.videoPlayerDecoderConfigDeviceList.list.toMutableList()
-        val pattern = if (Configs.videoPlayerDecoderConfig == 1) {
-            try {
-                java.net.URI(url).host
-            } catch (e: Exception) {
-                null
-            }
-        } else {
-            url
-        }
-
-        if (!pattern.isNullOrBlank()) {
-            configList.removeAll { it.pattern == pattern }
-            configList.add(
-                Configs.VideoPlayerDecoderConfig(
-                    pattern = pattern,
-                    core = Configs.videoPlayerCore,
-                    forceSoftDecode = Configs.videoPlayerForceSoftDecode
-                )
+        url
+    }
+    if (!pattern.isNullOrBlank()) {
+        configList.removeAll { it.pattern == pattern }
+        configList.add(
+            Configs.VideoPlayerDecoderConfig(
+                pattern = pattern,
+                core = core,
+                forceSoftDecode = Configs.videoPlayerForceSoftDecode
             )
-            Configs.videoPlayerDecoderConfigDeviceList =
-                Configs.VideoPlayerDecoderConfigList(configList)
-        }
+        )
+        Configs.videoPlayerDecoderConfigDeviceList =
+            Configs.VideoPlayerDecoderConfigList(configList)
     }
 }
 /**
