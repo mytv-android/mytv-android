@@ -132,12 +132,12 @@ internal class RemoteSPBackend(context: Context) : SPBackend {
             object : ContentObserver(Handler(Looper.getMainLooper())) {
                 override fun onChange(selfChange: Boolean, uri: Uri?) {
                     synchronized(cacheLock) {
-                        val key = uri?.lastPathSegment
-                        if (key.isNullOrEmpty() || key == authority) {
-                            cache = null
-                        } else {
-                            cache?.remove(key)
-                        }
+                        // Always invalidate the entire cache to guarantee consistency.
+                        // Per-key remove caused a race: a local callPut() optimistically sets
+                        // cache[key], then this async callback removes it, and the next
+                        // ensureCache() finds a non-null cache missing that key and returns
+                        // the stale/default value instead of re-fetching from the provider.
+                        cache = null
                     }
                     val changedKey = uri?.lastPathSegment?.let {
                         if (it == authority) null else it
