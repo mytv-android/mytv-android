@@ -42,6 +42,10 @@ fun EpgProgrammeItemList(
 ) {
     val epgProgrammeList = epgProgrammeListProvider()
 
+    val itemFocusRequesterList = remember(epgProgrammeList.size) {
+        List(epgProgrammeList.size) { FocusRequester() }
+    }
+
     val currentPlayback = currentPlaybackProvider()
     val initialFocusIndex = remember(epgProgrammeList, currentPlayback) {
         val playbackIndex = if (currentPlayback != null) epgProgrammeList.indexOf(currentPlayback) else -1
@@ -56,7 +60,12 @@ fun EpgProgrammeItemList(
     }
 
     LazyColumn(
-        modifier = modifier,
+        modifier = modifier.ifElse(
+            Configs.uiFocusOptimize,
+            Modifier.saveFocusRestorer {
+                itemFocusRequesterList.getOrElse(initialFocusIndex) { FocusRequester.Default }
+            },
+        ),
         state = listState,
         contentPadding = PaddingValues(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -66,6 +75,7 @@ fun EpgProgrammeItemList(
             key = { index, programme -> programme.hashCode() * 31 + index},
         ) { index, programme ->
             EpgProgrammeItem(
+                modifier = Modifier.focusRequester(itemFocusRequesterList[index]),
                 epgProgrammeProvider = { programme },
                 supportPlaybackProvider = supportPlaybackProvider,
                 isPlaybackProvider = { currentPlayback == programme },
@@ -74,7 +84,6 @@ fun EpgProgrammeItemList(
                 onReserve = { onReserve(programme) },
                 onLive = onLive,
                 isSelected = index == initialFocusIndex,
-                initialFocus = focusOnLive && Configs.uiFocusOptimize,
             )
         }
     }
