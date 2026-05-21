@@ -80,7 +80,7 @@ fun ClassicEpgItemList(
             onPlayback = onEpgProgrammePlayback,
             onReserve = onEpgProgrammeReserve,
             onLive = onEpgProgrammeLive,
-            focusOnLive = false,
+            focusOnLive = Configs.uiFocusOptimize,
             onUserAction = onUserAction,
         )
     }
