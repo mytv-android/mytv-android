@@ -134,6 +134,20 @@ fun SettingsVideoPlayerScreen(
 
         item {
             SettingsListItem(
+                headlineContent = stringResource(R.string.ui_player_view_tunneling_mode),
+                supportingContent = stringResource(R.string.ui_player_view_tunneling_mode_desc),
+                trailingContent = {
+                    Switch(Configs.videoPlayerTunnelingEnabled, null)
+                },
+                onSelect = {
+                    Configs.videoPlayerTunnelingEnabled =
+                        !Configs.videoPlayerTunnelingEnabled
+                },
+            )
+        }
+
+        item {
+            SettingsListItem(
                 headlineContent = stringResource(R.string.ui_player_view_stop_previous_media_item),
                 trailingContent = {
                     Switch(Configs.videoPlayerStopPreviousMediaItem, null)

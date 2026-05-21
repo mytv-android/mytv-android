@@ -240,6 +240,8 @@
     <string name="ui_player_view_render_mode">Render Mode</string>
     <string name="ui_player_view_force_soft_decode">Force Software Decode</string>
     <string name="ui_player_view_force_soft_decode_desc">For Media3, use device and extension software decoders;\n For IJK and VLC, disable MediaCodec decoding (use ffmpeg)</string>
+    <string name="ui_player_view_tunneling_mode">Tunneling Mode</string>
+    <string name="ui_player_view_tunneling_mode_desc">If you experience frame stuttering with hardware decoding on Android 14, try enabling this option. Enabling this may cause the player to malfunction, use with caution.</string>
     <string name="ui_player_view_stop_previous_media_item">Stop Previous Media Item</string>
     <string name="ui_player_view_skip_multiple_frames_on_same_vsync">Skip Multiple Frames</string>
     <string name="ui_player_view_extract_header_from_link">Extract Header from Link</string>
