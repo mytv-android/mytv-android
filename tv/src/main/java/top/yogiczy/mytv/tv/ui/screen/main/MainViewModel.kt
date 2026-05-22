@@ -98,46 +98,50 @@ class MainViewModel : ViewModel() {
             context?.getString(R.string.ui_iptv_source_loading) ?: ""
         )
 
-        flow {
-            emit(
-                IptvRepository(Configs.iptvSourceCurrent)
-                    .getChannelGroupList(Configs.iptvSourceCacheTime)
-            )
-        }
-            .retryWhen { e, attempt ->
-                if (attempt >= Configs.networkRetryCount) return@retryWhen false
-                if (e !is HttpException) return@retryWhen false
-
-                _uiState.value =
-                    MainUiState.Loading("${context?.getString(R.string.ui_iptv_source_loading)  ?: ""}(${attempt + 1}/${Configs.networkRetryCount})...")
-                delay(Configs.networkRetryInterval)
-                true
-            }
-            .catch {
-                _uiState.value = MainUiState.Error(it.message)
-            }
-            .map { mergeSimilarChannel(it) }
-            .map { hybridChannel(it) }
-            .map { groupList ->
-                _uiState.value = MainUiState.Ready(
-                    channelGroupList = groupList,
-                    filteredChannelGroupList = withContext(Dispatchers.Default) {
-                        ChannelGroupList(groupList.filter { it.name !in Configs.iptvChannelGroupHiddenList }.map { group ->
-                            group.copy(
-                                channelList = ChannelList(group.channelList.filter { channel ->
-                                    Configs.iptvChannelHiddenList.none { regex ->
-                                        regex.toRegex().matches(channel.name)
-                                    }
-                                })
-                            )
-                        }.filter { it.channelList.isNotEmpty() })
-                            .withMetadata()
-                    }
+        try {
+            flow {
+                emit(
+                    IptvRepository(Configs.iptvSourceCurrent)
+                        .getChannelGroupList(Configs.iptvSourceCacheTime)
                 )
-                groupList
             }
-            .map { refreshChannelFavoriteList(Configs.iptvSourceCurrent, it) }
-            .collect()
+                .retryWhen { e, attempt ->
+                    if (attempt >= Configs.networkRetryCount) return@retryWhen false
+                    if (e !is HttpException) return@retryWhen false
+
+                    _uiState.value =
+                        MainUiState.Loading("${context?.getString(R.string.ui_iptv_source_loading)  ?: ""}(${attempt + 1}/${Configs.networkRetryCount})...")
+                    delay(Configs.networkRetryInterval)
+                    true
+                }
+                .map { mergeSimilarChannel(it) }
+                .map { hybridChannel(it) }
+                .map { groupList ->
+                    _uiState.value = MainUiState.Ready(
+                        channelGroupList = groupList,
+                        filteredChannelGroupList = withContext(Dispatchers.Default) {
+                            ChannelGroupList(groupList.filter { it.name !in Configs.iptvChannelGroupHiddenList }.map { group ->
+                                group.copy(
+                                    channelList = ChannelList(group.channelList.filter { channel ->
+                                        Configs.iptvChannelHiddenList.none { regex ->
+                                            regex.toRegex().matches(channel.name)
+                                        }
+                                    })
+                                )
+                            }.filter { it.channelList.isNotEmpty() })
+                                .withMetadata()
+                        }
+                    )
+                    groupList
+                }
+                .map { refreshChannelFavoriteList(Configs.iptvSourceCurrent, it) }
+                .collect()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            log.e("加载订阅源失败", e)
+            _uiState.value = MainUiState.Error(e.message)
+        }
     }
 
     private suspend fun mergeSimilarChannel(channelGroupList: ChannelGroupList): ChannelGroupList =

@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -47,8 +48,9 @@ fun PlayerScreen(
     mainViewModel.needRefresh = { settingsViewModel.refresh() }
 
     var isLoading by remember { mutableStateOf(uiState is MainUiState.Loading) }
+    var reloadTrigger by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(uiState) {
+    LaunchedEffect(uiState, reloadTrigger) {
         if (!isLoading) return@LaunchedEffect
         if (uiState is MainUiState.Ready || uiState is MainUiState.Error) {
             isLoading = false
@@ -93,8 +95,9 @@ fun PlayerScreen(
         onReload = {
             SP.invalidateRemoteCache()
             settingsViewModel.refresh()
-            mainViewModel.init()
             isLoading = true
+            mainViewModel.init()
+            reloadTrigger++
         },
         onBackPressed = { onExitToHome(PlayerExitTarget.Back) },
     )
