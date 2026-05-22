@@ -129,10 +129,10 @@ fun MainScreen(
     fun onChannelFavoriteToggle(channel: Channel) {
 
         if (!Configs.iptvChannelFavoriteEnable) return
-        if (settingsViewModel.iptvChannelFavoriteList.any { it.channel == channel }) {
+        if (settingsViewModel.iptvChannelFavoriteList.any { it.channel.name == channel.name }) {
             settingsViewModel.iptvChannelFavoriteList =
                 ChannelFavoriteList(settingsViewModel.iptvChannelFavoriteList.filter {
-                    it.channel != channel
+                    it.channel.name != channel.name
                 })
             Snackbar.show("${context.getString(R.string.ui_channel_info_favorite_cancel)}${channel.name}")
         } else {

@@ -113,9 +113,9 @@ private fun togglePlayerFavorite(
     favoriteCancelText: String,
 ) {
     val current = settingsViewModel.iptvChannelFavoriteList
-    if (current.any { it.channel == channel }) {
+    if (current.any { it.channel.name == channel.name }) {
         settingsViewModel.iptvChannelFavoriteList =
-            ChannelFavoriteList(current.filter { it.channel != channel })
+            ChannelFavoriteList(current.filter { it.channel.name != channel.name })
         Snackbar.show("$favoriteCancelText${channel.name}")
     } else {
         val logo = if (Configs.iptvChannelLogoOverride || channel.logo.isNullOrBlank()) {
