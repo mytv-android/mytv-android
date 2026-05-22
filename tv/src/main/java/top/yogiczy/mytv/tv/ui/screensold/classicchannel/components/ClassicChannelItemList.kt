@@ -261,14 +261,31 @@ private fun ClassicChannelItem(
             CompositionLocalProvider(LocalTextStyle provides MaterialTheme.typography.titleLarge) {
                 if (showChannelNo) {
                     Row(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.35f),
+                                shape = MaterialTheme.shapes.large,
+                            )
+                            .padding(horizontal = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            channel.no,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
+                        Box(
+                            modifier = Modifier
+                                .background(
+                                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                                    shape = MaterialTheme.shapes.extraLarge,
+                                )
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                channel.no,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
                         ChannelsChannelItemLogo(
                             modifier = Modifier.weight(1f).fillMaxHeight().aspectRatio(16 / 9f),
                             channelProvider = { channel },
