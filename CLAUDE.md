@@ -131,4 +131,8 @@ After completing code changes, always perform a static error check by re-reading
 - No `@Composable` context violations (calling composable functions from non-composable lambdas/callbacks)
 - All new parameters/callbacks are properly wired between caller and callee
 - No unused imports or variables introduced by the changes
+
+## 11. Commit Workflow
+After modifying files, run the appropriate self-check first. If the check passes, stage the relevant files and create a descriptive git commit immediately without waiting for a separate commit request.
+
 *Note to developers: Update this file whenever the project makes architectural shifts to ensure AI agents stay aligned with your conventions.*
