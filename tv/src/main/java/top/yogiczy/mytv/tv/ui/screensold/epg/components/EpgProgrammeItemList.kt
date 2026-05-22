@@ -10,8 +10,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -21,10 +19,7 @@ import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme.Companion.isLive
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeList
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeReserveList
-import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
-import top.yogiczy.mytv.tv.ui.utils.ifElse
-import top.yogiczy.mytv.tv.ui.utils.saveFocusRestorer
 import kotlin.math.max
 
 @Composable
@@ -37,14 +32,9 @@ fun EpgProgrammeItemList(
     onPlayback: (EpgProgramme) -> Unit = {},
     onReserve: (EpgProgramme) -> Unit = {},
     onLive: () -> Unit = {},
-    focusOnLive: Boolean = true,
     onUserAction: () -> Unit = {},
 ) {
     val epgProgrammeList = epgProgrammeListProvider()
-
-    val itemFocusRequesterList = remember(epgProgrammeList.size) {
-        List(epgProgrammeList.size) { FocusRequester() }
-    }
 
     val currentPlayback = currentPlaybackProvider()
     val initialFocusIndex = remember(epgProgrammeList, currentPlayback) {
@@ -60,12 +50,7 @@ fun EpgProgrammeItemList(
     }
 
     LazyColumn(
-        modifier = modifier.ifElse(
-            Configs.uiFocusOptimize,
-            Modifier.saveFocusRestorer {
-                itemFocusRequesterList.getOrElse(initialFocusIndex) { FocusRequester.Default }
-            },
-        ),
+        modifier = modifier,
         state = listState,
         contentPadding = PaddingValues(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -75,7 +60,6 @@ fun EpgProgrammeItemList(
             key = { index, programme -> programme.hashCode() * 31 + index},
         ) { index, programme ->
             EpgProgrammeItem(
-                modifier = Modifier.focusRequester(itemFocusRequesterList[index]),
                 epgProgrammeProvider = { programme },
                 supportPlaybackProvider = supportPlaybackProvider,
                 isPlaybackProvider = { currentPlayback == programme },

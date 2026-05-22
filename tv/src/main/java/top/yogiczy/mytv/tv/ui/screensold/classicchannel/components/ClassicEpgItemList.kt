@@ -27,7 +27,6 @@ import top.yogiczy.mytv.tv.ui.screensold.epg.components.EpgProgrammeItemList
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
-import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.gridColumns
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -81,7 +80,6 @@ fun ClassicEpgItemList(
             onPlayback = onEpgProgrammePlayback,
             onReserve = onEpgProgrammeReserve,
             onLive = onEpgProgrammeLive,
-            focusOnLive = Configs.uiFocusOptimize,
             onUserAction = onUserAction,
         )
     }
