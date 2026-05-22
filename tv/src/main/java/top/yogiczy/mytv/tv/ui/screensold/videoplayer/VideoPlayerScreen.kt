@@ -6,12 +6,16 @@ import android.view.TextureView
 import androidx.annotation.OptIn
 import android.util.TypedValue
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -22,11 +26,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
+import top.yogiczy.mytv.tv.ui.material.ProgressIndicator
 import top.yogiczy.mytv.tv.ui.material.Visibility
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
@@ -34,6 +42,7 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayer.components.VideoPlayerError
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.components.VideoPlayerMetadata
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.Media3VideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.IjkVideoPlayer
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VLCNativeLoader
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VLCVideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.WebViewVideoPlayer
@@ -189,10 +198,19 @@ fun VideoPlayerScreen(
         }
     }
 
+    val vlcLoadState by VLCNativeLoader.state.collectAsState()
+
     VideoPlayerScreenCover(
         showMetadataProvider = showMetadataProvider,
         metadataProvider = state::metadata,
         errorProvider = state::error,
+        loadingMessageProvider = {
+            if (state.error != null) null
+            else videoPlayerLoadingMessage(
+                isBuffering = state.isBuffering,
+                vlcLoadState = if (state.instance is VLCVideoPlayer) vlcLoadState else null,
+            )
+        },
     )
 }
 
@@ -202,6 +220,7 @@ fun VideoPlayerScreenCover(
     showMetadataProvider: () -> Boolean = { false },
     metadataProvider: () -> VideoPlayer.Metadata = { VideoPlayer.Metadata() },
     errorProvider: () -> String? = { null },
+    loadingMessageProvider: () -> String? = { null },
 ) {
     val childPadding = rememberChildPadding()
 
@@ -213,10 +232,59 @@ fun VideoPlayerScreenCover(
             )
         }
 
+        VideoPlayerLoading(
+            modifier = Modifier.align(Alignment.Center),
+            messageProvider = loadingMessageProvider,
+        )
+
         VideoPlayerError(
             modifier = Modifier.align(Alignment.Center),
             errorProvider = errorProvider,
         )
+    }
+}
+
+@Composable
+private fun VideoPlayerLoading(
+    modifier: Modifier = Modifier,
+    messageProvider: () -> String? = { null },
+) {
+    val message = messageProvider() ?: return
+
+    Column(
+        modifier = modifier
+            .background(
+                color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.8f),
+                shape = MaterialTheme.shapes.medium,
+            )
+            .padding(horizontal = 24.dp, vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        ProgressIndicator(
+            modifier = Modifier.size(36.dp),
+            color = LocalContentColor.current,
+        )
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodyLarge,
+            color = LocalContentColor.current.copy(alpha = 0.9f),
+        )
+    }
+}
+
+private fun videoPlayerLoadingMessage(
+    isBuffering: Boolean,
+    vlcLoadState: VLCNativeLoader.State?,
+): String? {
+    return when (vlcLoadState) {
+        is VLCNativeLoader.State.Downloading -> "正在下载 VLC 组件 ${(vlcLoadState.progress * 100).toInt()}%"
+        VLCNativeLoader.State.Extracting -> "正在解压 VLC 组件…"
+        VLCNativeLoader.State.Loading -> "正在加载 VLC 组件…"
+        VLCNativeLoader.State.Idle -> if (isBuffering) "正在缓冲…" else null
+        VLCNativeLoader.State.Ready -> if (isBuffering) "正在缓冲…" else null
+        is VLCNativeLoader.State.Error -> null
+        null -> if (isBuffering) "正在缓冲…" else null
     }
 }
 

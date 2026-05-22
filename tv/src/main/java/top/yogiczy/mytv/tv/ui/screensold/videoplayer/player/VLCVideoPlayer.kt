@@ -911,7 +911,7 @@ class VLCVideoPlayer(
                 updateMetadata()
             }
             MediaPlayer.Event.Opening -> {
-                triggerBuffering(false)
+                triggerBuffering(true)
             }
             MediaPlayer.Event.Buffering -> {
                 if (event.getBuffering() < 100f) {
@@ -939,6 +939,7 @@ class VLCVideoPlayer(
                 triggerPlaybackEnded()
             }
             MediaPlayer.Event.EncounteredError -> {
+                triggerBuffering(false)
                 triggerError(PlaybackException("Play Failed", event.type))
             }
             MediaPlayer.Event.TimeChanged -> {
