@@ -112,6 +112,13 @@ android {
             excludes += listOf(
                 "**/libsherpa-onnx-jni.so",
                 "**/libonnxruntime.so",
+                "**/libsherpa-onnx-c-api.so",
+                "**/libsherpa-onnx-cxx-api.so",
+            )
+            // VLC 原生库改为运行时下载（见 VLCNativeLoader），不打入 APK
+            excludes += listOf(
+                "**/libvlc.so",
+                "**/libvlcjni.so",
             )
         }
         resources {

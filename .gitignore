@@ -26,3 +26,4 @@ keystore.jks
 .kotlin
 /release
 .vscode
+output

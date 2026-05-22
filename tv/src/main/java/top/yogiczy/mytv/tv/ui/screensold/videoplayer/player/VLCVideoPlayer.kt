@@ -67,8 +67,30 @@ class VLCVideoPlayer(
     private var asrSubtitleCollectJob: Job? = null
     private var asrTapCollectJob: Job? = null
 
+    /** VLC native libs 加载完成后才创建 LibVLC，此 Job 完成表示初始化就绪 */
+    private var initJob: Job? = null
+
     override fun initialize() {
         super.initialize()
+        initJob = coroutineScope.launch(Dispatchers.IO) {
+            if (!VLCNativeLoader.ensureLoaded()) {
+                triggerError(PlaybackException("VLC native libs download failed", 10099))
+                return@launch
+            }
+            withContext(Dispatchers.Main) {
+                createLibVLC()
+            }
+        }
+    }
+
+    private fun createLibVLC() {
+        isMediaParsed = false
+        subtitleTrack = null
+        audioTrack = null
+        videoTrackDisabledID = null
+        audioTrackDisabledID = null
+        subtitleTrackDisabledID = null
+
         val cfg = Configs.uiVideoPlayerSubtitle
         val s = cfg.style
         val deblocking = getDeblocking(-1)
@@ -141,12 +163,6 @@ class VLCVideoPlayer(
             add("--stats")
             add("--preferred-resolution=-1")
         }
-        isMediaParsed = false
-        subtitleTrack = null
-        audioTrack = null
-        videoTrackDisabledID = null
-        audioTrackDisabledID = null
-        subtitleTrackDisabledID = null
         libVLC = LibVLC(context, options)
         mediaPlayer = MediaPlayer(libVLC)
         mediaPlayer?.setEventListener(this@VLCVideoPlayer)
@@ -393,9 +409,16 @@ class VLCVideoPlayer(
         ptsStore.clear()
         translationStore.clear()
         sentenceBuffer?.clear()
-        if(mediaPlayer == null) initialize()
-        
+        if(mediaPlayer == null && initJob == null) initialize()
+
         coroutineScope.launch {
+            // 等待 native libs 加载和 LibVLC 创建完成
+            initJob?.join()
+            if (mediaPlayer == null) {
+                logger.e("LibVLC unavailable after init, skip prepare")
+                return@launch
+            }
+
             if (Configs.videoPlayerStopPreviousMediaItem) {
                 withContext(Dispatchers.IO) {
                     mediaPlayer?.let {
@@ -838,6 +861,8 @@ class VLCVideoPlayer(
     }
     
     override fun release() {
+        initJob?.cancel()
+        initJob = null
         asrTapCollectJob?.cancel()
         asrTapCollectJob = null
         asrSubtitleCollectJob?.cancel()
