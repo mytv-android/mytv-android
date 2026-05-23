@@ -281,7 +281,7 @@ private fun videoPlayerLoadingMessage(
         is VLCNativeLoader.State.Downloading -> "正在下载 VLC 组件 ${(vlcLoadState.progress * 100).toInt()}%"
         VLCNativeLoader.State.Extracting -> "正在解压 VLC 组件…"
         VLCNativeLoader.State.Loading -> "正在加载 VLC 组件…"
-        VLCNativeLoader.State.Idle -> if (isBuffering) "正在缓冲…" else null
+        VLCNativeLoader.State.Idle -> "正在加载 VLC 组件…"
         VLCNativeLoader.State.Ready -> if (isBuffering) "正在缓冲…" else null
         is VLCNativeLoader.State.Error -> null
         null -> if (isBuffering) "正在缓冲…" else null

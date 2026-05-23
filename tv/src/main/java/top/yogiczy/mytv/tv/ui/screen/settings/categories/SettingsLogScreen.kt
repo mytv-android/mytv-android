@@ -2,6 +2,11 @@ package top.yogiczy.mytv.tv.ui.screen.settings.categories
 
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.tooling.preview.Preview
@@ -17,13 +22,22 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.res.stringResource
+import kotlinx.coroutines.delay
 
 @Composable
 fun SettingsLogScreen(
     modifier: Modifier = Modifier,
-    historyItemList: List<Logger.HistoryItem> = Logger.history,
+    historyItemList: List<Logger.HistoryItem> = emptyList(),
     onBackPressed: () -> Unit = {},
 ) {
+    var logItems by remember { mutableStateOf(Logger.history) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            logItems = Logger.history
+            delay(1000)
+        }
+    }
     val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
     
     SettingsCategoryScreen(
@@ -31,7 +45,7 @@ fun SettingsLogScreen(
         header = { Text("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_log)}") },
         onBackPressed = onBackPressed,
     ) { firstItemFocusRequester ->
-        itemsIndexed(historyItemList.reversed()) { index, log ->
+        itemsIndexed(logItems.reversed()) { index, log ->
             ListItem(
                 modifier = Modifier.ifElse(
                     index == 0,
@@ -43,7 +57,7 @@ fun SettingsLogScreen(
                 trailingContent = { Text(timeFormat.format(log.time)) },
                 tonalElevation = 5.dp,
                 selected = false,
-                index = if (index == 0) 1 else if (index == historyItemList.size - 1) -1 else 0,
+                index = if (index == 0) 1 else if (index == logItems.size - 1) -1 else 0,
             )
         }
     }
