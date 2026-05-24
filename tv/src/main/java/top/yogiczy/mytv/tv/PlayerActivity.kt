@@ -13,6 +13,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -43,6 +44,8 @@ import top.yogiczy.mytv.core.data.utils.SP
  * 播放器进程通过 [top.yogiczy.mytv.core.data.utils.RemoteSPBackend] 读到同一值。
  */
 class PlayerActivity : AppCompatActivity() {
+
+    private val voiceKeywordState = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -85,6 +88,8 @@ class PlayerActivity : AppCompatActivity() {
                 ) {
                     AppThemeWrapper {
                         PlayerScreen(
+                            voiceKeyword = voiceKeywordState.value,
+                            onVoiceKeywordConsumed = { voiceKeywordState.value = null },
                             onExitToHome = { target ->
                                 when {
                                     target is PlayerExitTarget.Back && exitOnBack -> {
@@ -141,6 +146,10 @@ class PlayerActivity : AppCompatActivity() {
         super.onResume()
         SP.invalidateRemoteCache()
         SettingsViewModel.instance?.refresh()
+        Configs.voiceKeyword?.let {
+            voiceKeywordState.value = it
+            Configs.voiceKeyword = null
+        }
     }
 
     override fun onUserLeaveHint() {
