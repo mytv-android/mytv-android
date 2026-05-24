@@ -179,6 +179,10 @@ class MainActivity : AppCompatActivity() {
         sharJeckOpenService?.let{
             startService(it)
         }
+        Configs.voiceKeyword?.let {
+            voiceKeywordState.value = it
+            Configs.voiceKeyword = null
+        }
     }
 
     private fun startTVProcessJob(context: Context) {
