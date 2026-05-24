@@ -39,6 +39,8 @@ import top.yogiczy.mytv.tv.ui.utils.Configs
 @Composable
 fun PlayerScreen(
     onExitToHome: (PlayerExitTarget) -> Unit,
+    voiceKeyword: String? = null,
+    onVoiceKeywordConsumed: () -> Unit = {},
     settingsViewModel: SettingsViewModel = settingsVM,
     mainViewModel: MainViewModel = mainVM,
 ) {
@@ -83,6 +85,8 @@ fun PlayerScreen(
 
     MainContent(
         modifier = Modifier.fillMaxSize(),
+        voiceKeyword = voiceKeyword,
+        onVoiceKeywordConsumed = onVoiceKeywordConsumed,
         uiState = uiState,
         isLoadingProvider = { isLoading },
         filteredChannelGroupListProvider = filteredChannelGroupListProvider,
