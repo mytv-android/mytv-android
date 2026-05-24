@@ -39,6 +39,7 @@ import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeReserveList
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSourceList
 import top.yogiczy.mytv.tv.ui.material.PopupContent
 import top.yogiczy.mytv.tv.ui.material.Snackbar
+import top.yogiczy.mytv.tv.ui.material.SnackbarType
 import top.yogiczy.mytv.tv.ui.material.Visibility
 import top.yogiczy.mytv.tv.ui.material.popupable
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsSubCategories
@@ -98,6 +99,8 @@ fun MainContent(
     toEpgGuideScreen: () -> Unit = {},
     onReload: () -> Unit = {},
     onBackPressed: () -> Unit = {},
+    voiceKeyword: String? = null,
+    onVoiceKeywordConsumed: () -> Unit = {},
 ) {
     val isLoading = isLoadingProvider()
     val coroutineScope = rememberCoroutineScope()
@@ -162,6 +165,29 @@ fun MainContent(
                     log.i("首次启动，选择第一个频道: ${firstChannel.name}")
                     mainContentState.changeCurrentChannel(firstChannel)
                 }
+            }
+        }
+    }
+
+    LaunchedEffect(voiceKeyword, uiState) {
+        if (voiceKeyword != null && uiState is MainUiState.Ready) {
+            val channelList = filteredChannelGroupListProvider().channelList
+            if (channelList.isNotEmpty()) {
+                val matchChannel = channelList.firstOrNull {
+                    it.name.equals(voiceKeyword, ignoreCase = true) ||
+                    it.standardName.equals(voiceKeyword, ignoreCase = true)
+                } ?: channelList.firstOrNull {
+                    it.name.contains(voiceKeyword, ignoreCase = true) ||
+                    it.standardName.contains(voiceKeyword, ignoreCase = true)
+                }
+
+                if (matchChannel != null) {
+                    mainContentState.changeCurrentChannel(matchChannel)
+                    Snackbar.show("已为您切换至：${matchChannel.name}")
+                } else {
+                    Snackbar.show("未找到频道：$voiceKeyword", type = SnackbarType.ERROR)
+                }
+                onVoiceKeywordConsumed()
             }
         }
     }
