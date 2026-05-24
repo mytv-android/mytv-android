@@ -1069,7 +1069,7 @@ object Configs {
 
     /** 语音控制关键词（跨进程传递，用于夏杰语音切台） */
     var voiceKeyword: String?
-        get() = SP.getString("voice_keyword", null)
+        get() = SP.getString("voice_keyword", "").ifEmpty { null }
         set(value) { if (value != null) SP.putString("voice_keyword", value) else SP.remove("voice_keyword") }
 
     enum class UiTimeShowMode(val value: Int) {
