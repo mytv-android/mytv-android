@@ -172,23 +172,21 @@ fun MainContent(
     LaunchedEffect(voiceKeyword, uiState) {
         if (voiceKeyword != null && uiState is MainUiState.Ready) {
             val channelList = filteredChannelGroupListProvider().channelList
-            if (channelList.isNotEmpty()) {
-                val matchChannel = channelList.firstOrNull {
-                    it.name.equals(voiceKeyword, ignoreCase = true) ||
-                    it.standardName.equals(voiceKeyword, ignoreCase = true)
-                } ?: channelList.firstOrNull {
-                    it.name.contains(voiceKeyword, ignoreCase = true) ||
-                    it.standardName.contains(voiceKeyword, ignoreCase = true)
-                }
-
-                if (matchChannel != null) {
-                    mainContentState.changeCurrentChannel(matchChannel)
-                    Snackbar.show("已为您切换至：${matchChannel.name}")
-                } else {
-                    Snackbar.show("未找到频道：$voiceKeyword", type = SnackbarType.ERROR)
-                }
-                onVoiceKeywordConsumed()
+            val matchChannel = channelList.firstOrNull {
+                it.name.equals(voiceKeyword, ignoreCase = true) ||
+                it.standardName.equals(voiceKeyword, ignoreCase = true)
+            } ?: channelList.firstOrNull {
+                it.name.contains(voiceKeyword, ignoreCase = true) ||
+                it.standardName.contains(voiceKeyword, ignoreCase = true)
             }
+
+            if (matchChannel != null) {
+                mainContentState.changeCurrentChannel(matchChannel)
+                Snackbar.show("已为您切换至：${matchChannel.name}")
+            } else {
+                Snackbar.show("未找到频道：$voiceKeyword", type = SnackbarType.ERROR)
+            }
+            onVoiceKeywordConsumed()
         }
     }
 
