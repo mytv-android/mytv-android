@@ -45,7 +45,7 @@ fun SettingsLogScreen(
         header = { Text("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_log)}") },
         onBackPressed = onBackPressed,
     ) { firstItemFocusRequester ->
-        itemsIndexed(logItems.reversed()) { index, log ->
+        itemsIndexed(logItems) { index, log ->
             ListItem(
                 modifier = Modifier.ifElse(
                     index == 0,
