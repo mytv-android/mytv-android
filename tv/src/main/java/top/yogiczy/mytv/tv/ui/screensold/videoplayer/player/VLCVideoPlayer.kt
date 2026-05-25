@@ -72,6 +72,7 @@ class VLCVideoPlayer(
 
     override fun initialize() {
         super.initialize()
+        if (initJob?.isActive == true) return
         initJob = coroutineScope.launch(Dispatchers.IO) {
             if (!VLCNativeLoader.ensureLoaded()) {
                 triggerError(PlaybackException("VLC native libs download failed", 10099))
@@ -168,6 +169,12 @@ class VLCVideoPlayer(
         mediaPlayer?.setEventListener(this@VLCVideoPlayer)
         mediaPlayer?.setVideoScale(MediaPlayer.ScaleType.SURFACE_FILL)
         trackIDStringList = mutableListOf()
+
+        // Surface views may have been set before mediaPlayer was created;
+        // retry attachment now that mediaPlayer is available.
+        if ((currentSurfaceView?.holder?.surface?.isValid == true) || currentTextureView != null) {
+            setVideoView()
+        }
 
         setupAsrPipelineIfNeeded()
     }
