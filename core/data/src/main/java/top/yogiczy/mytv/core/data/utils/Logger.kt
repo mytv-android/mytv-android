@@ -92,6 +92,27 @@ class Logger private constructor(
             appendToLogFile(item)
         }
 
+        /**
+         * Clear all log history (in-memory and cross-process files).
+         * Called on app startup to start with a fresh log session.
+         */
+        fun clearHistory() {
+            synchronized(historyLock) {
+                _history.clear()
+            }
+            // Clear cross-process log files
+            try {
+                val dir = logFile.parentFile
+                dir?.listFiles()?.forEach { file ->
+                    if (file.name.startsWith("history_")) {
+                        file.delete()
+                    }
+                }
+            } catch (_: Exception) {
+                // Silently ignore file deletion errors
+            }
+        }
+
         /** 将日志追加到本进程的 jsonl 文件，供其他进程读取 */
         private fun appendToLogFile(item: HistoryItem) {
             try {
