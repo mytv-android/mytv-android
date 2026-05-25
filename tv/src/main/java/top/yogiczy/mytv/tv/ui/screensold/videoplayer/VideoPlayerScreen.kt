@@ -106,10 +106,12 @@ fun VideoPlayerScreen(
                         onSelect = onSelect,
                         onLongSelect = onLongSelect,
                     )
-                } 
+                }
             }
             return
         }
+
+        val vlcLoadState by VLCNativeLoader.state.collectAsState()
 
         val context = LocalContext.current
         val useTextureView = forceTextureView || Configs.videoPlayerRenderMode == Configs.VideoPlayerRenderMode.TEXTURE_VIEW
@@ -196,22 +198,20 @@ fun VideoPlayerScreen(
                 )
             }
         }
+
+        VideoPlayerScreenCover(
+            showMetadataProvider = showMetadataProvider,
+            metadataProvider = state::metadata,
+            errorProvider = state::error,
+            loadingMessageProvider = {
+                if (state.error != null) null
+                else videoPlayerLoadingMessage(
+                    isBuffering = state.isBuffering,
+                    vlcLoadState = if (state.instance is VLCVideoPlayer) vlcLoadState else null,
+                )
+            },
+        )
     }
-
-    val vlcLoadState by VLCNativeLoader.state.collectAsState()
-
-    VideoPlayerScreenCover(
-        showMetadataProvider = showMetadataProvider,
-        metadataProvider = state::metadata,
-        errorProvider = state::error,
-        loadingMessageProvider = {
-            if (state.error != null) null
-            else videoPlayerLoadingMessage(
-                isBuffering = state.isBuffering,
-                vlcLoadState = if (state.instance is VLCVideoPlayer) vlcLoadState else null,
-            )
-        },
-    )
 }
 
 @Composable
