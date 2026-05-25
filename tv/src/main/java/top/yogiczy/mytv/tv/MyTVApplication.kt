@@ -56,6 +56,9 @@ class MyTVApplication : Application(), SingletonImageLoader.Factory, InvocationH
         // 没有 JS 解析需求的频道源不再付出 native .so 加载开销。
         AppData.init(applicationContext)
 
+        // Clear logs on app startup for fresh session
+        top.yogiczy.mytv.core.data.utils.Logger.clearHistory()
+
         UnsafeTrustManager.enableUnsafeTrustManager()
     }
 
