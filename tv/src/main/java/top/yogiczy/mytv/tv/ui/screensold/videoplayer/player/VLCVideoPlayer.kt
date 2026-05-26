@@ -74,8 +74,12 @@ class VLCVideoPlayer(
         super.initialize()
         if (initJob?.isActive == true) return
         initJob = coroutineScope.launch(Dispatchers.IO) {
-            if (!VLCNativeLoader.ensureLoaded()) {
-                triggerError(PlaybackException("VLC native libs download failed", 10099))
+            if (!NativeLibraryManager.ensureLoaded(NativeComponent.VLC)) {
+                triggerError(PlaybackException.COMPONENT_NOT_READY)
+                return@launch
+            }
+            if (!NativeLibraryManager.loadSoFiles(NativeComponent.VLC)) {
+                triggerError(PlaybackException("VLC native libs load failed", 10099))
                 return@launch
             }
             withContext(Dispatchers.Main) {
