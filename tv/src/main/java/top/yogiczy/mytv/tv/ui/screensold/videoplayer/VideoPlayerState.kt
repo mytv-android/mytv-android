@@ -192,7 +192,9 @@ class VideoPlayerState(
         instance.onError { ex ->
             error = ex?.let { "${it.errorCodeName}(${it.errorCode})" }
                 ?.apply { onErrorListeners.forEach { it.invoke() } }
-            componentNotReady = null
+            if (ex?.errorCode != VideoPlayer.PlaybackException.COMPONENT_NOT_READY.errorCode) {
+                componentNotReady = null
+            }
         }
         instance.onReady {
             onReadyListeners.forEach { it.invoke() }
