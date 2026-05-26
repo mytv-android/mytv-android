@@ -166,6 +166,18 @@ object NativeLibraryManager {
             }
         }
 
+    fun delete(component: NativeComponent) {
+        val abi = try {
+            pickAbi(component)
+        } catch (_: Exception) {
+            return
+        }
+        cleanComponentDir(component, abi)
+        loadedFlags[component] = false
+        setState(component, ComponentState.NotDownloaded)
+        Log.i(TAG, "Deleted ${component.displayName}")
+    }
+
     fun loadSoFiles(component: NativeComponent): Boolean {
         val abi = pickAbi(component)
         val abiDir = File(baseDir(component), abi)
