@@ -6,7 +6,6 @@ import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -174,12 +173,13 @@ private fun ClassicChannelGroupItem(
 
     val focusRequester = focusRequesterProvider()
     val interactionSource = remember { MutableInteractionSource() }
-    val isFocused = interactionSource.collectIsFocusedAsState().value
+    var isFocused by remember { mutableStateOf(false) }
 
     DenseListItem(
         modifier = Modifier
             .focusRequester(focusRequester)
             .onFocusChanged {
+                isFocused = it.isFocused
                 if (it.isFocused) onFocused()
             }
             .handleKeyEvents(
@@ -217,6 +217,7 @@ private fun ClassicChannelGroupItem(
             }
         },
         interactionSource = interactionSource,
+        isFocused = isFocused,
     )
 }
 
