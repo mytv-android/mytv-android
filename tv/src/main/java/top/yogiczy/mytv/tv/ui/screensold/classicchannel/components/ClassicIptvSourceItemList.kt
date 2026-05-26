@@ -187,6 +187,7 @@ private fun ClassicIptvSourceItem(
                     .ifElse(isFocused, Modifier.basicMarquee()),
             )
         },
+        isFocused = isFocused,
     )
 }
 

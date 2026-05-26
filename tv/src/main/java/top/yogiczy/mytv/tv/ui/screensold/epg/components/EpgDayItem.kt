@@ -79,6 +79,7 @@ fun EpgDayItem(
             )
         },
         interactionSource = interactionSource,
+        isFocused = isFocused,
     )
 }
 

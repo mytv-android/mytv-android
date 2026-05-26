@@ -86,7 +86,8 @@ fun EpgProgrammeItem(
             programme.description?.let {
                 Text(it, maxLines = if (isFocused) Int.MAX_VALUE else 1)
             }
-        }
+        },
+        isFocused = isFocused,
     )
 }
 
