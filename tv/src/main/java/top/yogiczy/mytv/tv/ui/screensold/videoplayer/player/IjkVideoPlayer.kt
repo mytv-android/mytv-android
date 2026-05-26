@@ -466,6 +466,7 @@ class IjkVideoPlayer(
     override fun release() {
         initJob?.cancel()
         initJob = null
+        initialized = false
         asrTapCollectJob?.cancel()
         asrTapCollectJob = null
         asrSubtitleCollectJob?.cancel()

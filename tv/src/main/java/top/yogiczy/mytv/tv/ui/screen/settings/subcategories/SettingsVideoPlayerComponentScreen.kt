@@ -83,7 +83,9 @@ fun SettingsVideoPlayerComponentScreen(
             confirmButton = {
                 Surface(
                     modifier = Modifier.handleKeyEvents(onSelect = {
-                        NativeLibraryManager.delete(component)
+                        coroutineScope.launch {
+                            NativeLibraryManager.delete(component)
+                        }
                         pendingDeleteComponent = null
                     }),
                 ) {
@@ -169,7 +171,6 @@ private fun ComponentItem(
                             Spacer(modifier = Modifier.width(8.dp))
                             TextButton(
                                 modifier = Modifier.handleKeyEvents(onSelect = { onDownload() }),
-                                onClick = onDownload,
                             ) { Text("下载") }
                         }
                     }
@@ -210,7 +211,6 @@ private fun ComponentItem(
                             Spacer(modifier = Modifier.width(8.dp))
                             TextButton(
                                 modifier = Modifier.handleKeyEvents(onSelect = { onDownload() }),
-                                onClick = onDownload,
                             ) { Text("重新下载") }
                         }
                     }
@@ -221,7 +221,6 @@ private fun ComponentItem(
             if (componentState is ComponentState.Ready) {
                 TextButton(
                     modifier = Modifier.handleKeyEvents(onSelect = { onDelete() }),
-                    onClick = onDelete,
                 ) { Text("删除") }
             }
         },

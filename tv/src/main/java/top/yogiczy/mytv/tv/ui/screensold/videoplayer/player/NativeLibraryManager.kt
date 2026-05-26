@@ -166,11 +166,11 @@ object NativeLibraryManager {
             }
         }
 
-    fun delete(component: NativeComponent) {
+    suspend fun delete(component: NativeComponent) = mutex(component).withLock {
         val abi = try {
             pickAbi(component)
         } catch (_: Exception) {
-            return
+            return@withLock
         }
         cleanComponentDir(component, abi)
         loadedFlags[component] = false
