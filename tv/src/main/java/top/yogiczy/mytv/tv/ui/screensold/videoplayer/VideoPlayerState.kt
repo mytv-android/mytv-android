@@ -21,6 +21,7 @@ import top.yogiczy.mytv.core.data.entities.channel.ChannelLine
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.IjkVideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.Media3VideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VLCVideoPlayer
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.NativeComponent
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.WebViewVideoPlayer
 import top.yogiczy.mytv.tv.ui.utils.Configs
@@ -38,6 +39,9 @@ class VideoPlayerState(
 
     /** 错误 */
     var error by mutableStateOf<String?>(null)
+
+    /** 未就绪的原生组件 */
+    var componentNotReady by mutableStateOf<NativeComponent?>(null)
 
     /** 正在缓冲 */
     var isBuffering by mutableStateOf(false)
@@ -166,6 +170,13 @@ class VideoPlayerState(
 
     fun triggerError(error: String) {
         this.error = error
+        this.componentNotReady = null
+        onErrorListeners.forEach { it.invoke() }
+    }
+
+    fun triggerComponentNotReady(component: NativeComponent) {
+        this.error = "${VideoPlayer.PlaybackException.COMPONENT_NOT_READY.errorCodeName}(${VideoPlayer.PlaybackException.COMPONENT_NOT_READY.errorCode})"
+        this.componentNotReady = component
         onErrorListeners.forEach { it.invoke() }
     }
 
@@ -181,7 +192,7 @@ class VideoPlayerState(
         instance.onError { ex ->
             error = ex?.let { "${it.errorCodeName}(${it.errorCode})" }
                 ?.apply { onErrorListeners.forEach { it.invoke() } }
-
+            componentNotReady = null
         }
         instance.onReady {
             onReadyListeners.forEach { it.invoke() }

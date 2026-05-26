@@ -954,6 +954,7 @@ abstract class VideoPlayer(
         companion object {
             val UNSUPPORTED_TYPE = PlaybackException("ERROR_UNSUPPORTED_TYPE", 10002)
             val LOAD_TIMEOUT = PlaybackException("ERROR_LOAD_TIMEOUT", 10003)
+            val COMPONENT_NOT_READY = PlaybackException("ERROR_COMPONENT_NOT_READY", 10004)
         }
     }
 
