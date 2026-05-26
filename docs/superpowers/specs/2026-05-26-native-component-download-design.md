@@ -128,7 +128,7 @@ Removing IJK .so (especially `libijkffmpeg.so` ~10-20MB per ABI) reduces APK siz
 ### On every ensureLoaded() call
 
 1. Check if .so files exist in target directory
-2. If files exist, verify SHA-256 of the extracted files (or re-verify the archive hash if stored)
+2. If files exist, check that the archive's SHA-256 matches the expected hash (archive is re-downloaded for verification if needed; alternatively, store the verified hash alongside extracted files)
 3. If verification fails → delete all files in the component directory → fall back to download
 4. If files don't exist → download, verify archive hash, extract, then verify extracted files exist
 
@@ -149,10 +149,10 @@ Every failure path deletes the problematic files so the user always has a clean 
 
 Add to `VideoPlayer`:
 ```kotlin
-val COMPONENT_NOT_READY = 10004  // new error code
+const val COMPONENT_NOT_READY = 10004  // new error code for PlaybackException
 ```
 
-`VideoPlayerState.triggerError()` can carry the component info so the UI knows which component to reference.
+The `PlaybackException` for this case carries `errorCodeName = "COMPONENT_NOT_READY"` and `errorCode = 10004`. Additionally, `VideoPlayerState` stores the associated `NativeComponent` so the UI knows which component to reference in the guidance card.
 
 ## Files to Create/Modify
 
