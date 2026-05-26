@@ -69,6 +69,7 @@ class VLCVideoPlayer(
 
     /** VLC native libs 加载完成后才创建 LibVLC，此 Job 完成表示初始化就绪 */
     private var initJob: Job? = null
+    private var initialized = false
 
     override fun initialize() {
         super.initialize()
@@ -78,13 +79,10 @@ class VLCVideoPlayer(
                 triggerError(PlaybackException.COMPONENT_NOT_READY)
                 return@launch
             }
-            if (!NativeLibraryManager.loadSoFiles(NativeComponent.VLC)) {
-                triggerError(PlaybackException("VLC native libs load failed", 10099))
-                return@launch
-            }
             withContext(Dispatchers.Main) {
                 createLibVLC()
             }
+            initialized = true
         }
     }
 
@@ -536,10 +534,12 @@ class VLCVideoPlayer(
         }
     }
     override fun play() {
+        if (!initialized) return
         setPlay()
     }
     
     override fun pause() {
+        if (!initialized) return
         val player = mediaPlayer
         coroutineScope.launch(Dispatchers.IO) {
             player?.let {
@@ -550,6 +550,7 @@ class VLCVideoPlayer(
     }
     
     override fun stop() {
+        if (!initialized) return
         val player = mediaPlayer
         coroutineScope.launch(Dispatchers.IO) {
             player?.let {
@@ -560,6 +561,7 @@ class VLCVideoPlayer(
     }
     
     override fun seekTo(position: Long) {
+        if (!initialized) return
         mediaPlayer?.let {
             if (!it.isReleased)
                 it.setTime(position)
@@ -567,6 +569,7 @@ class VLCVideoPlayer(
     }
     
     override fun setVolume(volume: Float) {
+        if (!initialized) return
         mediaPlayer?.let {
             if (!it.isReleased)
                 it.setVolume((volume.coerceIn(0f, 1f) * 100).roundToInt())
@@ -574,6 +577,7 @@ class VLCVideoPlayer(
     }
     
     override fun getVolume(): Float {
+        if (!initialized) return 0f
         mediaPlayer?.let {
             return if (!it.isReleased)
                 it.volume.toFloat() / 100f else 1f
@@ -582,6 +586,7 @@ class VLCVideoPlayer(
     }
 
     override fun setSpeed(speed: Float) {
+        if (!initialized) return
         mediaPlayer?.let {
             if (!it.isReleased)
                 it.setRate(speed)
@@ -589,6 +594,7 @@ class VLCVideoPlayer(
     }
 
     override fun getSpeed(): Float {
+        if (!initialized) return 1f
         mediaPlayer?.let {
             return if (!it.isReleased)
                 it.rate else 1f
@@ -597,6 +603,7 @@ class VLCVideoPlayer(
     }
     
     override fun selectVideoTrack(track: Metadata.Video?) {
+        if (!initialized) return
         mediaPlayer?.let {
             if (isVLC4) {
                 // it.unselectTrackType(IMedia.Track.Type.Video)
@@ -610,6 +617,7 @@ class VLCVideoPlayer(
     }
     
     override fun selectAudioTrack(track: Metadata.Audio?) {
+        if (!initialized) return
         mediaPlayer?.let {
             if (isVLC4) {
                 // it.unselectTrackType(IMedia.Track.Type.Audio)
@@ -630,6 +638,7 @@ class VLCVideoPlayer(
     }
     
     override fun selectSubtitleTrack(track: Metadata.Subtitle?) {
+        if (!initialized) return
         mediaPlayer?.let {
             if (isVLC4) {
                 // it.unselectTrackType(IMedia.Track.Type.Text)
