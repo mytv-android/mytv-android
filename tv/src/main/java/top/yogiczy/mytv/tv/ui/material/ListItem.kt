@@ -155,9 +155,9 @@ fun DenseListItem(
     selectedShape:Shape = MaterialTheme.shapes.medium,
     focusedShape:Shape = MaterialTheme.shapes.large,
     interactionSource: MutableInteractionSource? =  null,
+    isFocused: Boolean = false,
 ){
     val applyInteractionSource = interactionSource ?: remember { MutableInteractionSource() }
-    val isFocused = applyInteractionSource.collectIsFocusedAsState().value
     val containerColor by remember(selected, isFocused, enabled) {
         derivedStateOf{
             when {
