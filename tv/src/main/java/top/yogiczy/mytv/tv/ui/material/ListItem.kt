@@ -1,6 +1,5 @@
 package top.yogiczy.mytv.tv.ui.material
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -30,7 +29,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -66,7 +64,6 @@ fun ListItem(
 ){
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused = interactionSource.collectIsFocusedAsState().value
-    val scale by animateFloatAsState(if (isFocused) 1.02f else 1f, label = "scale")
     val containerColor by remember(selected, isFocused, enabled) {
         derivedStateOf{
             when {
@@ -125,7 +122,7 @@ fun ListItem(
                 Modifier.focusable(
                     interactionSource = interactionSource,
                 ),
-            ).scale(scale),
+            ),
             overlineContent = overlineContent,
             supportingContent = supportingContent,
             leadingContent = leadingContent,
@@ -161,7 +158,6 @@ fun DenseListItem(
 ){
     val applyInteractionSource = interactionSource ?: remember { MutableInteractionSource() }
     val isFocused = applyInteractionSource.collectIsFocusedAsState().value
-    val scale by animateFloatAsState(if (isFocused) 1.02f else 1f, label = "scale")
     val containerColor by remember(selected, isFocused, enabled) {
         derivedStateOf{
             when {
@@ -199,7 +195,6 @@ fun DenseListItem(
                 interactionSource = applyInteractionSource,
             )
         )
-        .scale(scale)
         .fillMaxWidth()
         .background(containerColor, shapes)
         .defaultMinSize(minHeight = 48.dp)
