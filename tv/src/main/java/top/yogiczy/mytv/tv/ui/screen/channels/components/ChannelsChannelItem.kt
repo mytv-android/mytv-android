@@ -459,7 +459,7 @@ fun rememberEpgProgrammeRecent(
     // provider 是调用方每次重组都新建的 lambda；用 rememberUpdatedState 持有最新引用，
     // 避免把它当 LaunchedEffect 的 key 导致每次重组重启轮询协程。
     val currentProvider by rememberUpdatedState(provider)
-    LaunchedEffect(Unit) {
+    LaunchedEffect(enabled) {
         if (!enabled) return@LaunchedEffect
         while (isActive && recentEpgProgramme == null) {
             recentEpgProgramme = EpgList.action(currentProvider)
