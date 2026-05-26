@@ -51,6 +51,7 @@ class IjkVideoPlayer(
     private val logger = Logger.create("IjkVideoPlayer")
     private var ijkLibLoader: IjkLibLoader? = null
     private var initJob: Job? = null
+    private var initialized = false
 
     private fun createIjkLibLoader(): IjkLibLoader {
         val abi = Build.SUPPORTED_ABIS.firstOrNull { it in NativeComponent.IJK.sha256ByAbi }
@@ -61,13 +62,20 @@ class IjkVideoPlayer(
             if (!soFile.exists()) {
                 throw UnsatisfiedLinkError("IJK native lib not found: $soFile")
             }
-            System.load(soFile.absolutePath)
+            // .so already loaded by NativeLibraryManager.ensureLoaded() — just verify existence
         }
     }
 
     private var _player: IjkMediaPlayer? = null
     private val player: IjkMediaPlayer
-        get() = _player ?: IjkMediaPlayer(ijkLibLoader ?: throw UnsatisfiedLinkError("IJK native libs not loaded")).also { _player = it }
+        get() = _player ?: run {
+            val loader = ijkLibLoader
+            if (loader == null || !initialized) {
+                logger.w("Player accessed before initialization completed")
+                throw IllegalStateException("IJK player not initialized")
+            }
+            IjkMediaPlayer(loader).also { _player = it }
+        }
     private var cacheSurfaceView: SurfaceView? = null
     private var cacheSurfaceTexture: Surface? = null
     private var updateJob: Job? = null
@@ -193,7 +201,7 @@ class IjkVideoPlayer(
         // Detach any prior listener on the native player to avoid stale weak refs.
         _player?.setOnNativeAudioFrameListener(null)
 
-        if (!Configs.videoPlayerRealTimeASR) return
+        if (!initialized || !Configs.videoPlayerRealTimeASR) return
         val modelId = Configs.videoPlayerASRModel
         val model = ASRModels.findById(modelId) ?: return
 
@@ -241,6 +249,7 @@ class IjkVideoPlayer(
     }
 
     override fun prepare(line: ChannelLine) {
+        if (!initialized) return
         super.prepare(line)
         ptsStore.clear()
         translationStore.clear()
@@ -288,14 +297,17 @@ class IjkVideoPlayer(
     }
 
     override fun play() {
+        if (!initialized) return
         player.start()
     }
 
     override fun pause() {
+        if (!initialized) return
         player.pause()
     }
 
     override fun seekTo(position: Long) {
+        if (!initialized) return
         player.seekTo(position)
     }
 
@@ -307,20 +319,24 @@ class IjkVideoPlayer(
     }
 
     override fun setSpeed(speed: Float) {
+        if (!initialized) return
         player.setSpeed(speed)
     }
 
     override fun getSpeed(): Float {
+        if (!initialized) return 1f
         return player.getSpeed()
     }
 
     override fun stop() {
+        if (!initialized) { updateJob?.cancel(); return }
         player.stop()
         updateJob?.cancel()
         super.stop()
     }
 
     override fun selectVideoTrack(track: Metadata.Video?) {
+        if (!initialized) return
         if (track?.index == null)
             metadata.video?.index?.let { player.deselectTrack(it) }
         else
@@ -339,6 +355,7 @@ class IjkVideoPlayer(
     }
 
     override fun selectAudioTrack(track: Metadata.Audio?) {
+        if (!initialized) return
         if (track?.index == null)
             metadata.audio?.index?.let { player.deselectTrack(it) }
         else
@@ -358,6 +375,7 @@ class IjkVideoPlayer(
     }
 
     override fun selectSubtitleTrack(track: Metadata.Subtitle?) {
+        if (!initialized) return
         if (track?.index == null)
             metadata.subtitle?.index?.let { player.deselectTrack(it) }
         else
@@ -405,7 +423,9 @@ class IjkVideoPlayer(
                 height: Int
             ) {
                 cacheSurfaceTexture = Surface(surfaceTexture)
-                player.setSurface(cacheSurfaceTexture)
+                if (initialized) {
+                    player.setSurface(cacheSurfaceTexture)
+                }
             }
 
             override fun onSurfaceTextureSizeChanged(
@@ -432,11 +452,8 @@ class IjkVideoPlayer(
                 triggerError(PlaybackException.COMPONENT_NOT_READY)
                 return@launch
             }
-            if (!NativeLibraryManager.loadSoFiles(NativeComponent.IJK)) {
-                triggerError(PlaybackException("IJK native libs load failed", 10099))
-                return@launch
-            }
             ijkLibLoader = createIjkLibLoader()
+            initialized = true
             withContext(Dispatchers.Main) {
                 player.setOnPreparedListener(this@IjkVideoPlayer)
                 player.setOnVideoSizeChangedListener(this@IjkVideoPlayer)
