@@ -226,12 +226,16 @@ private fun ClassicChannelItem(
     isSelectedProvider: () -> Boolean = { false },
 ) {
     val channel = channelProvider()
-    val recentEpgProgramme = rememberEpgProgrammeRecent(recentEpgProgrammeProvider)
+    val isSelected = isSelectedProvider()
     val showEpgProgrammeProgress = showEpgProgrammeProgressProvider()
     val focusRequester = focusRequesterProvider()
     val interactionSource = remember { MutableInteractionSource() }
-    val isFocused = interactionSource.collectIsFocusedAsState().value
-    val isSelected = isSelectedProvider()
+    var isFocused by remember { mutableStateOf(false) }
+    val recentEpgProgramme = rememberEpgProgrammeRecent(
+        provider = recentEpgProgrammeProvider,
+        enabled = isFocused || isSelected,
+    )
+    val showFullItem = isFocused || isSelected
     val progress = recentEpgProgramme?.now?.progress() ?: 0f
     val colorScheme = MaterialTheme.colorScheme
     val backgroundColor = remember(isFocused, isSelected, colorScheme) {
@@ -286,43 +290,54 @@ private fun ClassicChannelItem(
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                         }
+                        if (showFullItem) {
+                            ChannelsChannelItemLogo(
+                                modifier = Modifier.weight(1f).fillMaxHeight().aspectRatio(16 / 9f),
+                                channelProvider = { channel },
+                            ) {
+                                Box(
+                                    modifier = Modifier.fillMaxSize().background(
+                                        color = MaterialTheme.colorScheme.tertiary.copy(0.5f),
+                                        shape = MaterialTheme.shapes.large
+                                    ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        channel.name.take(1),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onTertiary,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    if (showFullItem) {
                         ChannelsChannelItemLogo(
-                            modifier = Modifier.weight(1f).fillMaxHeight().aspectRatio(16 / 9f),
+                            modifier = Modifier.align(Alignment.Center),
                             channelProvider = { channel },
                         ) {
                             Box(
                                 modifier = Modifier.fillMaxSize().background(
                                     color = MaterialTheme.colorScheme.tertiary.copy(0.5f),
                                     shape = MaterialTheme.shapes.large
-                                ),
-                                contentAlignment = Alignment.Center,
+                                )
                             ) {
                                 Text(
-                                    channel.name.take(1),
+                                    channel.no,
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.onTertiary,
+                                    modifier = Modifier.align(Alignment.Center).padding(vertical = 10.dp),
                                 )
                             }
                         }
-                    }
-                } else {
-                    ChannelsChannelItemLogo(
-                        modifier = Modifier.align(Alignment.Center),
-                        channelProvider = { channel },
-                    ) {
-                        Box(
-                            modifier = Modifier.fillMaxSize().background(
-                                color = MaterialTheme.colorScheme.tertiary.copy(0.5f),
-                                shape = MaterialTheme.shapes.large
-                            )
-                        ) {
-                            Text(
-                                channel.no,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onTertiary,
-                                modifier = Modifier.align(Alignment.Center).padding(vertical = 10.dp),
-                            )
-                        }
+                    } else {
+                        Text(
+                            channel.no,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onTertiary,
+                            modifier = Modifier.align(Alignment.Center).padding(vertical = 10.dp),
+                        )
                     }
                 }
             }
@@ -346,6 +361,7 @@ private fun ClassicChannelItem(
                 modifier = Modifier
                     .focusRequester(focusRequester)
                     .onFocusChanged {
+                        isFocused = it.isFocused
                         if (it.isFocused) onChannelFocused()
                     }
                     .handleKeyEvents(
@@ -376,6 +392,7 @@ private fun ClassicChannelItem(
                     )
                 },
                 interactionSource = interactionSource,
+                isFocused = isFocused,
             )
             // if (showEpgProgrammeProgress) {
             //     recentEpgProgramme?.now?.let { nnNowEpgProgramme ->
