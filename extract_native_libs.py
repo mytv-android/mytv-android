@@ -154,6 +154,45 @@ def extract_sherpa(aar_path: Path, output_dir: Path, version: str) -> dict[str, 
     return sha256_map
 
 
+def extract_ijk(version: str, output_dir: Path) -> dict[str, str]:
+    """从本地 ijkplayer-java/jniLibs/ 提取 .so，按 ABI 打包 tar.bz2，返回 {abi: sha256}"""
+    script_dir = Path(__file__).resolve().parent
+    ijk_jni_dir = script_dir / "ijkplayer-java" / "jniLibs"
+    if not ijk_jni_dir.exists():
+        print(f"\n=== 跳过 IJK（未找到 {ijk_jni_dir}）===")
+        return {}
+
+    print(f"\n=== 提取 IJK {version} ===")
+    sha256_map = {}
+
+    for abi in ABIS:
+        abi_src = ijk_jni_dir / abi
+        if not abi_src.exists():
+            print(f"  跳过 {abi}（目录不存在）")
+            continue
+
+        so_files = list(abi_src.glob("*.so"))
+        if not so_files:
+            print(f"  跳过 {abi}（无 .so 文件）")
+            continue
+
+        print(f"  打包 {abi}: {[f.name for f in so_files]}")
+
+        archive_name = f"ijk-libs-{version}-{abi}.tar.bz2"
+        archive_path = output_dir / archive_name
+
+        with tarfile.open(archive_path, "w:bz2") as tf:
+            for so_file in so_files:
+                tf.add(so_file, arcname=f"{abi}/{so_file.name}")
+
+        sha = sha256_file(archive_path)
+        sha256_map[abi] = sha
+        size_mb = archive_path.stat().st_size / (1024 * 1024)
+        print(f"  -> {archive_name} ({size_mb:.1f} MB) SHA256: {sha}")
+
+    return sha256_map
+
+
 def main():
     parser = argparse.ArgumentParser(description="提取 VLC / sherpa-onnx 原生库并打包")
     parser.add_argument("--vlc", default="3.7.0", help="VLC 版本 (默认 3.7.0)")
@@ -161,6 +200,7 @@ def main():
                         help="sherpa-onnx 版本 (默认 v1.13.1)")
     parser.add_argument("--output", default="output", help="输出目录 (默认 output)")
     parser.add_argument("--skip-download", action="store_true", help="跳过下载，使用已有的 AAR")
+    parser.add_argument("--ijk", default="0.8.8", help="IJK 版本 (默认 0.8.8)")
     args = parser.parse_args()
 
     output_dir = Path(args.output).resolve()
@@ -191,6 +231,11 @@ def main():
         all_sha256[f"sherpa-onnx-runtime-{sherpa_ver}"] = sherpa_sha
     else:
         print(f"sherpa-onnx AAR 不存在: {sherpa_aar}")
+
+    # --- IJK ---
+    ijk_sha = extract_ijk(args.ijk, output_dir)
+    if ijk_sha:
+        all_sha256[f"ijk-libs-{args.ijk}"] = ijk_sha
 
     # --- 写 SHA256 JSON ---
     sha_file = output_dir / "sha256.json"
