@@ -166,9 +166,11 @@ private fun FeaturedHeroCard(
     onCtaFocusChanged: (Boolean) -> Unit,
 ) {
     val epgSourceFollowIptv = Configs.epgSourceFollowIptv
-    val recent = rememberEpgProgrammeRecent {
-        epgListProvider().recentProgramme(channel, epgSourceFollowIptv)
-    }
+    val recent = rememberEpgProgrammeRecent(
+        provider = {
+            epgListProvider().recentProgramme(channel, epgSourceFollowIptv)
+        }
+    )
 
     Surface(
         modifier = Modifier

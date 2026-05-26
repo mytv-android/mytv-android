@@ -37,7 +37,6 @@ fun LazyColumn(
     userScrollEnabled: Boolean = true,
     backHandler: Boolean = false,
     initialFocusRequester: FocusRequester? = null,
-    beyondBoundsItemCount: Int = 0,
     content: LazyListScope.(LazyListRuntime) -> Unit,
 ) {
     val coroutineScope = rememberCoroutineScope()
@@ -78,7 +77,6 @@ fun LazyColumn(
             horizontalAlignment = horizontalAlignment,
             flingBehavior = flingBehavior,
             userScrollEnabled = userScrollEnabled,
-            beyondBoundsItemCount = beyondBoundsItemCount,
             content = {
                 content(
                     LazyListRuntime(

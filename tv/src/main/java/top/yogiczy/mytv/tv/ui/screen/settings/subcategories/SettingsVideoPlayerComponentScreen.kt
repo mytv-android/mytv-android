@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -37,6 +38,7 @@ import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.focus.focusRequester
 
 @Composable
 fun SettingsVideoPlayerComponentScreen(
@@ -151,6 +153,7 @@ fun SettingsVideoPlayerComponentScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ComponentItem(
     component: NativeComponent,
@@ -170,6 +173,7 @@ private fun ComponentItem(
                             Text("未下载", style = MaterialTheme.typography.bodySmall)
                             Spacer(modifier = Modifier.width(8.dp))
                             TextButton(
+                                onClick = { onDownload() },
                                 modifier = Modifier.handleKeyEvents(onSelect = { onDownload() }),
                             ) { Text("下载") }
                         }
@@ -210,6 +214,7 @@ private fun ComponentItem(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             TextButton(
+                                onClick = { onDownload() },
                                 modifier = Modifier.handleKeyEvents(onSelect = { onDownload() }),
                             ) { Text("重新下载") }
                         }
@@ -220,6 +225,7 @@ private fun ComponentItem(
         trailingContent = {
             if (componentState is ComponentState.Ready) {
                 TextButton(
+                    onClick = { onDelete() },
                     modifier = Modifier.handleKeyEvents(onSelect = { onDelete() }),
                 ) { Text("删除") }
             }
