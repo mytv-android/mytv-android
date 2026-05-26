@@ -120,6 +120,12 @@ android {
                 "**/libvlc.so",
                 "**/libvlcjni.so",
             )
+            // IJK 原生库改为运行时下载（见 NativeLibraryManager），不打入 APK
+            excludes += listOf(
+                "**/libijkffmpeg.so",
+                "**/libijksdl.so",
+                "**/libijkplayer.so",
+            )
         }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
