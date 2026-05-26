@@ -2,6 +2,7 @@ package top.yogiczy.mytv.tv.ui.screensold.videoplayer.player
 
 import android.content.Context
 import android.graphics.SurfaceTexture
+import android.os.Build
 import android.view.Surface
 import android.view.SurfaceView
 import android.view.TextureView
@@ -12,7 +13,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import top.yogiczy.mytv.core.data.entities.channel.ChannelLine
+import top.yogiczy.mytv.core.data.utils.Globals
+import top.yogiczy.mytv.core.data.utils.Logger
+import top.yogiczy.mytv.core.data.utils.Loggable
 import top.yogiczy.mytv.core.util.utils.toHeaders
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AsrPipeline
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.IjkNativePcmTap
@@ -20,11 +25,10 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.VadDetector
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import tv.danmaku.ijk.media.player.misc.IjkTrackInfo
 import tv.danmaku.ijk.media.player.IMediaPlayer
+import tv.danmaku.ijk.media.player.IjkLibLoader
 import tv.danmaku.ijk.media.player.IjkMediaMeta
 import tv.danmaku.ijk.media.player.IjkMediaPlayer
 import tv.danmaku.ijk.media.player.IjkTimedText
-import top.yogiczy.mytv.core.data.utils.Logger
-import top.yogiczy.mytv.core.data.utils.Loggable
 import kotlinx.coroutines.Dispatchers
 import kotlin.math.max
 import kotlin.text.Regex
@@ -45,9 +49,25 @@ class IjkVideoPlayer(
     IMediaPlayer.OnCompletionListener {
 
     private val logger = Logger.create("IjkVideoPlayer")
+    private var ijkLibLoader: IjkLibLoader? = null
+    private var initJob: Job? = null
+
+    private fun createIjkLibLoader(): IjkLibLoader {
+        val abi = Build.SUPPORTED_ABIS.firstOrNull { it in NativeComponent.IJK.sha256ByAbi }
+            ?: throw UnsatisfiedLinkError("No supported ABI for IJK")
+        val abiDir = File(File(Globals.fileDir, NativeComponent.IJK.dirName), abi)
+        return IjkLibLoader { libName ->
+            val soFile = File(abiDir, "lib${libName}.so")
+            if (!soFile.exists()) {
+                throw UnsatisfiedLinkError("IJK native lib not found: $soFile")
+            }
+            System.load(soFile.absolutePath)
+        }
+    }
+
     private var _player: IjkMediaPlayer? = null
     private val player: IjkMediaPlayer
-        get() = _player ?: IjkMediaPlayer().also { _player = it }
+        get() = _player ?: IjkMediaPlayer(ijkLibLoader ?: throw UnsatisfiedLinkError("IJK native libs not loaded")).also { _player = it }
     private var cacheSurfaceView: SurfaceView? = null
     private var cacheSurfaceTexture: Surface? = null
     private var updateJob: Job? = null
@@ -406,13 +426,29 @@ class IjkVideoPlayer(
 
     override fun initialize() {
         super.initialize()
-        player.setOnPreparedListener(this)
-        player.setOnVideoSizeChangedListener(this)
-        player.setOnErrorListener(this)
-        player.setOnCompletionListener(this)
+        if (initJob?.isActive == true) return
+        initJob = coroutineScope.launch(Dispatchers.IO) {
+            if (!NativeLibraryManager.ensureLoaded(NativeComponent.IJK)) {
+                triggerError(PlaybackException.COMPONENT_NOT_READY)
+                return@launch
+            }
+            if (!NativeLibraryManager.loadSoFiles(NativeComponent.IJK)) {
+                triggerError(PlaybackException("IJK native libs load failed", 10099))
+                return@launch
+            }
+            ijkLibLoader = createIjkLibLoader()
+            withContext(Dispatchers.Main) {
+                player.setOnPreparedListener(this@IjkVideoPlayer)
+                player.setOnVideoSizeChangedListener(this@IjkVideoPlayer)
+                player.setOnErrorListener(this@IjkVideoPlayer)
+                player.setOnCompletionListener(this@IjkVideoPlayer)
+            }
+        }
     }
 
     override fun release() {
+        initJob?.cancel()
+        initJob = null
         asrTapCollectJob?.cancel()
         asrTapCollectJob = null
         asrSubtitleCollectJob?.cancel()
