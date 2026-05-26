@@ -12,6 +12,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LocalTextStyle
@@ -30,6 +31,9 @@ fun Drawer(
     showProvider: () -> Boolean = { true },
     onDismissRequest: (() -> Unit)? = null,
     position: DrawerPosition = DrawerPosition.End,
+    outerPadding: Dp = 24.dp,
+    contentPadding: Dp = 20.dp,
+    backgroundAlpha: Float = 0.90f,
     header: @Composable (() -> Unit)? = null,
     content: @Composable () -> Unit = {},
 ) {
@@ -54,7 +58,7 @@ fun Drawer(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp)
+            .padding(outerPadding)
             .clickableNoIndication { onDismissRequest?.invoke() },
     ) {
         Box(
@@ -62,11 +66,11 @@ fun Drawer(
                 .align(alignment)
                 .then(positionModifier)
                 .background(
-                    MaterialTheme.colorScheme.surfaceContainer.copy(0.90f),
+                    MaterialTheme.colorScheme.surfaceContainer.copy(backgroundAlpha),
                     MaterialTheme.shapes.large,
                 )
                 .clickableNoIndication { }
-                .padding(20.dp),
+                .padding(contentPadding),
         ) {
             Column {
                 header?.let { nnHeader ->

@@ -112,10 +112,12 @@ fun VideoPlayerControllerScreen(
         modifier = modifier.backHandler { onClose() },
         onDismissRequest = onClose,
         position = DrawerPosition.Bottom,
+        outerPadding = 6.dp,
+        contentPadding = 6.dp,
+        backgroundAlpha = 0.50f,
     ) {
         Column(
-            modifier = Modifier.padding(top = 3.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             VideoPlayerControllerPositionCtrl(
