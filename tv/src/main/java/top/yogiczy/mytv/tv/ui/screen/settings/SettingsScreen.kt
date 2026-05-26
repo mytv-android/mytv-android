@@ -61,6 +61,7 @@ import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsUiTimeShowMo
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsUiVideoPlayerSubtitleSettingsScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsUpdateChannelScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerCoreScreen
+import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerComponentScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerConfigScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerVolumeBalanceScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsWebViewCoreScreen
@@ -208,6 +209,9 @@ fun SettingsScreen(
                         },
                         toVideoPlayerCoreScreen = {
                             navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_CORE.name)
+                        },
+                        toVideoPlayerComponentScreen = {
+                            navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_COMPONENT.name)
                         },
                         toVideoPlayerVolumeBalanceScreen = {
                             navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_VOLUME_BALANCE.name)
@@ -562,6 +566,12 @@ fun SettingsScreen(
                             Configs.globalVideoPlayerCore = it
                             navController.navigateUp()
                         },
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
+
+                composable(SettingsSubCategories.VIDEO_PLAYER_COMPONENT.name) {
+                    SettingsVideoPlayerComponentScreen(
                         onBackPressed = { navController.navigateUp() },
                     )
                 }
