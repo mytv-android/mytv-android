@@ -74,6 +74,7 @@ private fun getErrorCodeDesc(error: String): String? {
     return when (error.substringBefore("(")) {
         "ERROR_UNSUPPORTED_TYPE" -> "不支持的视频类型，请检查视频源。"
         "ERROR_LOAD_TIMEOUT" -> "加载超时，请检查网络连接或视频源。"
+        "ERROR_COMPONENT_NOT_READY" -> "播放组件未就绪，请前往设置下载。"
         "MEDIA3_ERROR_UNSPECIFIED" -> "未知错误，请稍后再试。"
         "MEDIA3_ERROR_REMOTE_ERROR" -> "远程错误，请稍后再试。"
         "MEDIA3_ERROR_BEHIND_LIVE_WINDOW" -> "实时窗口错误，请稍后再试。"

@@ -38,11 +38,14 @@ import top.yogiczy.mytv.tv.ui.material.ProgressIndicator
 import top.yogiczy.mytv.tv.ui.material.Visibility
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.components.VideoPlayerComponentNotReady
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.components.VideoPlayerError
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.components.VideoPlayerMetadata
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.ComponentState
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.Media3VideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.IjkVideoPlayer
-import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VLCNativeLoader
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.NativeComponent
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.NativeLibraryManager
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VLCVideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.WebViewVideoPlayer
@@ -110,8 +113,6 @@ fun VideoPlayerScreen(
             }
             return
         }
-
-        val vlcLoadState by VLCNativeLoader.state.collectAsState()
 
         val context = LocalContext.current
         val useTextureView = forceTextureView || Configs.videoPlayerRenderMode == Configs.VideoPlayerRenderMode.TEXTURE_VIEW
@@ -203,11 +204,20 @@ fun VideoPlayerScreen(
             showMetadataProvider = showMetadataProvider,
             metadataProvider = state::metadata,
             errorProvider = state::error,
+            componentNotReadyProvider = { state.componentNotReady },
+            onGoToSettings = {
+                val intent = top.yogiczy.mytv.tv.SettingsActivity.intent(context)
+                context.startActivity(intent)
+            },
             loadingMessageProvider = {
                 if (state.error != null) null
                 else videoPlayerLoadingMessage(
                     isBuffering = state.isBuffering,
-                    vlcLoadState = if (state.instance is VLCVideoPlayer) vlcLoadState else null,
+                    componentState = when (state.instance) {
+                        is VLCVideoPlayer -> NativeLibraryManager.currentState(NativeComponent.VLC)
+                        is IjkVideoPlayer -> NativeLibraryManager.currentState(NativeComponent.IJK)
+                        else -> null
+                    },
                 )
             },
         )
@@ -220,6 +230,8 @@ fun VideoPlayerScreenCover(
     showMetadataProvider: () -> Boolean = { false },
     metadataProvider: () -> VideoPlayer.Metadata = { VideoPlayer.Metadata() },
     errorProvider: () -> String? = { null },
+    componentNotReadyProvider: () -> NativeComponent? = { null },
+    onGoToSettings: () -> Unit = {},
     loadingMessageProvider: () -> String? = { null },
 ) {
     val childPadding = rememberChildPadding()
@@ -237,10 +249,19 @@ fun VideoPlayerScreenCover(
             messageProvider = loadingMessageProvider,
         )
 
-        VideoPlayerError(
-            modifier = Modifier.align(Alignment.Center),
-            errorProvider = errorProvider,
-        )
+        val componentNotReady = componentNotReadyProvider()
+        if (componentNotReady != null) {
+            VideoPlayerComponentNotReady(
+                modifier = Modifier.align(Alignment.Center),
+                component = componentNotReady,
+                onGoToSettings = onGoToSettings,
+            )
+        } else {
+            VideoPlayerError(
+                modifier = Modifier.align(Alignment.Center),
+                errorProvider = errorProvider,
+            )
+        }
     }
 }
 
@@ -275,16 +296,16 @@ private fun VideoPlayerLoading(
 
 private fun videoPlayerLoadingMessage(
     isBuffering: Boolean,
-    vlcLoadState: VLCNativeLoader.State?,
+    componentState: ComponentState?,
 ): String? {
-    return when (vlcLoadState) {
-        is VLCNativeLoader.State.Downloading -> "正在下载 VLC 组件 ${(vlcLoadState.progress * 100).toInt()}%"
-        VLCNativeLoader.State.Extracting -> "正在解压 VLC 组件…"
-        VLCNativeLoader.State.Loading -> "正在加载 VLC 组件…"
-        VLCNativeLoader.State.Idle -> "正在加载 VLC 组件…"
-        VLCNativeLoader.State.Ready -> null  // Never show buffering for VLC
-        is VLCNativeLoader.State.Error -> null
-        null -> null  // Never show buffering for non-VLC players (Media3/IJK)
+    return when (componentState) {
+        is ComponentState.Downloading -> "正在下载组件 ${(componentState.progress * 100).toInt()}%"
+        is ComponentState.Verifying -> "正在校验组件…"
+        is ComponentState.Extracting -> "正在解压组件…"
+        is ComponentState.NotDownloaded -> null
+        ComponentState.Ready -> null
+        is ComponentState.Error -> null
+        null -> null
     }
 }
 

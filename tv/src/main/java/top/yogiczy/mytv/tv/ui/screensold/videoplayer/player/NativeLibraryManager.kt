@@ -79,7 +79,7 @@ object NativeLibraryManager {
     private fun mutex(component: NativeComponent): Mutex =
         mutexes.getOrPut(component) { Mutex() }
 
-    private fun isLoaded(component: NativeComponent): Boolean =
+    fun isLoaded(component: NativeComponent): Boolean =
         loadedFlags[component] == true
 
     fun state(component: NativeComponent): StateFlow<ComponentState> =
