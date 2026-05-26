@@ -133,6 +133,7 @@ fun ClassicChannelGroupItemList(
         flingBehavior = flingBehavior,
         contentPadding = PaddingValues(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
+        beyondBoundsItemCount = 2,
     ) { _ ->
         itemsIndexed(channelGroupList, key = { index, channelGroup -> channelGroup.hashCode() * 31 + index }) { index, channelGroup ->
             val isSelected = channelGroup == focusedChannelGroup

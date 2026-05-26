@@ -160,6 +160,7 @@ fun ClassicChannelItemList(
         state = listState,
         contentPadding = PaddingValues(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
+        beyondBoundsItemCount = 2,
     ) { _ ->
         itemsIndexed(channelList, key = { index, channel -> channel.hash * 31 + index }) { index, channel ->
             val initialFocused = channel == initialChannel
