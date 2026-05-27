@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import top.yogiczy.mytv.tv.ui.material.Surface as TvSurface
 import top.yogiczy.mytv.tv.R
+import kotlinx.coroutines.delay
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroup
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
@@ -92,6 +93,7 @@ fun EpgGuideScreen(
     var selectedDate by rememberSaveable { mutableStateOf(System.currentTimeMillis()) }
     var focusedProgram by remember { mutableStateOf<EpgProgramme?>(null) }
     var focusedChannel by remember { mutableStateOf<Channel?>(null) }
+    var previewChannel by remember { mutableStateOf<Channel?>(null) }
     var showProgramDetail by remember { mutableStateOf(false) }
     var selectedProgram by remember { mutableStateOf<EpgProgramme?>(null) }
     var selectedChannel by remember { mutableStateOf<Channel?>(null) }
@@ -172,24 +174,29 @@ fun EpgGuideScreen(
         focusedChannel?.name?.let(favoriteChannelNames::contains) == true
     }
 
-    val line = remember(focusedChannel) {
-        focusedChannel?.lineList?.firstOrNull { line ->
+    val previewLine = remember(previewChannel) {
+        previewChannel?.lineList?.firstOrNull { line ->
             Configs.iptvChannelLinePlayableUrlList.contains(line.url)
-        } ?: focusedChannel?.lineList?.firstOrNull { line ->
+        } ?: previewChannel?.lineList?.firstOrNull { line ->
             Configs.iptvChannelLinePlayableHostList.contains(line.url.urlHost())
-        } ?: focusedChannel?.lineList?.firstOrNull()
+        } ?: previewChannel?.lineList?.firstOrNull()
     }
-    val isWebViewLine = remember(line) {
-        line?.hybridType == ChannelLine.HybridType.WebView
+    val isWebViewLine = remember(previewLine) {
+        previewLine?.hybridType == ChannelLine.HybridType.WebView
     }
 
     val player = rememberVideoPlayerState(
         hybridTypeProvider = { if (isWebViewLine) ChannelLine.HybridType.WebView else ChannelLine.HybridType.None },
     )
 
-    LaunchedEffect(line) {
-        if (line != null) {
-            player.prepare(line)
+    LaunchedEffect(focusedChannel) {
+        delay(600L)
+        previewChannel = focusedChannel
+    }
+
+    LaunchedEffect(previewLine) {
+        if (previewLine != null) {
+            player.prepare(previewLine)
         }
     }
 
@@ -255,7 +262,7 @@ fun EpgGuideScreen(
                         isFavorite = isFocusedFavorite,
                         onPrimaryAction = { focusedChannel?.let(onChannelSelected) },
                         previewContent = {
-                            if (focusedChannel == null || line == null) {
+                            if (focusedChannel == null || previewLine == null) {
                                 Box(
                                     modifier = Modifier.fillMaxSize(),
                                     contentAlignment = Alignment.Center,
@@ -267,10 +274,11 @@ fun EpgGuideScreen(
                                     )
                                 }
                             } else {
+                                val line = previewLine
                                 VideoPlayerScreen(
                                     state = player,
                                     forceTextureView = false,
-                                    lineProvider = { line!! },
+                                    lineProvider = { line },
                                 )
                             }
                         },
