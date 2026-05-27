@@ -213,16 +213,27 @@ class MainViewModel : ViewModel() {
             }
         }
 
-    private suspend fun refreshSingleEpg(epgSource: EpgSource, filteredChannels: Set<String>): EpgList =
+    private suspend fun refreshSingleEpg(
+        epgSource: EpgSource,
+        filteredChannels: Set<String>,
+        cacheOnly: Boolean = false,
+    ): EpgList =
         flow {
+            val repository = EpgRepository(epgSource)
+            val sourceEpgList = if (cacheOnly) {
+                repository.getCachedEpgListOrNull() ?: EpgList()
+            } else {
+                repository.getEpgList(Configs.epgRefreshTimeThreshold < 0)
+            }
             emit(
                 EpgList(
-                    EpgRepository(epgSource).getEpgList(Configs.epgRefreshTimeThreshold < 0).filter { epg ->
+                    sourceEpgList.filter { epg ->
                         epg.id in filteredChannels || epg.channelList.any { it in filteredChannels }
                     }
                 )
             )
         }.retryWhen { e, attempt ->
+            if (cacheOnly) return@retryWhen false
             if (attempt >= Configs.networkRetryCount) return@retryWhen false
             if (e !is HttpException) return@retryWhen false
             delay(Configs.networkRetryInterval)
@@ -230,24 +241,28 @@ class MainViewModel : ViewModel() {
         }
             .catch {
                 emit(EpgList())
-                Snackbar.show(
-                    context?.getString(R.string.ui_iptv_channel_epg_failed) ?: "",
-                    type = SnackbarType.ERROR
-                )
+                if (!cacheOnly) {
+                    Snackbar.show(
+                        context?.getString(R.string.ui_iptv_channel_epg_failed) ?: "",
+                        type = SnackbarType.ERROR
+                    )
+                }
             }
             .first()
 
     private suspend fun refreshEpg() {
         if (!Configs.epgEnable) return
 
-        if (Configs.epgRefreshTimeThreshold >= 0 && Calendar.getInstance().get(Calendar.HOUR_OF_DAY) < Configs.epgRefreshTimeThreshold) {
-            val threshold = Configs.epgRefreshTimeThreshold.toString().padStart(2, '0') + ":00"
-            log.i("当前时间未到${threshold}，不获取节目单")
-            return
-        }
-
         val state = _uiState.value
         if (state !is MainUiState.Ready) return
+
+        val refreshThreshold = Configs.epgRefreshTimeThreshold
+        val cacheOnly = refreshThreshold >= 0 &&
+            Calendar.getInstance().get(Calendar.HOUR_OF_DAY) < refreshThreshold
+        if (cacheOnly) {
+            val threshold = refreshThreshold.toString().padStart(2, '0') + ":00"
+            log.i("当前时间未到${threshold}，不刷新节目单，仅读取缓存")
+        }
 
         EpgList.clearCache()
         val channelGroupList = state.channelGroupList
@@ -276,7 +291,7 @@ class MainViewModel : ViewModel() {
         val epgList = if (Configs.epgSourceLoadAll) {
             var mergedEpgList = EpgList()
             epgSources.forEach { epgSourceItem ->
-                mergedEpgList = EpgList.merge(mergedEpgList, refreshSingleEpg(epgSourceItem, filteredChannels))
+                mergedEpgList = EpgList.merge(mergedEpgList, refreshSingleEpg(epgSourceItem, filteredChannels, cacheOnly))
             }
             mergedEpgList
         } else {
@@ -284,7 +299,7 @@ class MainViewModel : ViewModel() {
                 .takeIf { it }
                 ?.let { epgSources.firstOrNull() }
                 ?: Configs.epgSourceCurrent
-            refreshSingleEpg(epgSource, filteredChannels)
+            refreshSingleEpg(epgSource, filteredChannels, cacheOnly)
         }
         val currentState = _uiState.value
         if (currentState is MainUiState.Ready) {
