@@ -132,7 +132,9 @@ fun SettingsVideoPlayerComponentScreen(
                     .focusRequester(firstItemFocusRequester),
                 onDownload = {
                     coroutineScope.launch {
-                        NativeLibraryManager.download(NativeComponent.VLC)
+                        if (NativeLibraryManager.download(NativeComponent.VLC)) {
+                            NativeLibraryManager.checkStatus(NativeComponent.VLC)
+                        }
                     }
                 },
                 onDelete = { pendingDeleteComponent = NativeComponent.VLC },
@@ -146,7 +148,9 @@ fun SettingsVideoPlayerComponentScreen(
                 modifier = Modifier.fillMaxWidth(),
                 onDownload = {
                     coroutineScope.launch {
-                        NativeLibraryManager.download(NativeComponent.IJK)
+                        if (NativeLibraryManager.download(NativeComponent.IJK)) {
+                            NativeLibraryManager.checkStatus(NativeComponent.IJK)
+                        }
                     }
                 },
                 onDelete = { pendingDeleteComponent = NativeComponent.IJK },
