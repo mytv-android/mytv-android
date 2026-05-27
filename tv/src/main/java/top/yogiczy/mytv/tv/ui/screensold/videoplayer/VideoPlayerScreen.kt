@@ -205,10 +205,6 @@ fun VideoPlayerScreen(
             metadataProvider = state::metadata,
             errorProvider = state::error,
             componentNotReadyProvider = { state.componentNotReady },
-            onGoToSettings = {
-                val intent = top.yogiczy.mytv.tv.SettingsActivity.intent(context)
-                context.startActivity(intent)
-            },
             loadingMessageProvider = {
                 if (state.error != null) null
                 else videoPlayerLoadingMessage(
@@ -231,7 +227,6 @@ fun VideoPlayerScreenCover(
     metadataProvider: () -> VideoPlayer.Metadata = { VideoPlayer.Metadata() },
     errorProvider: () -> String? = { null },
     componentNotReadyProvider: () -> NativeComponent? = { null },
-    onGoToSettings: () -> Unit = {},
     loadingMessageProvider: () -> String? = { null },
 ) {
     val childPadding = rememberChildPadding()
@@ -254,7 +249,6 @@ fun VideoPlayerScreenCover(
             VideoPlayerComponentNotReady(
                 modifier = Modifier.align(Alignment.Center),
                 component = componentNotReady,
-                onGoToSettings = onGoToSettings,
             )
         } else {
             VideoPlayerError(

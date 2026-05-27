@@ -12,15 +12,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.NativeComponent
-import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 
 @Composable
 fun VideoPlayerComponentNotReady(
     modifier: Modifier = Modifier,
     component: NativeComponent,
-    onGoToSettings: () -> Unit = {},
 ) {
     Column(
         modifier = modifier
@@ -44,14 +41,5 @@ fun VideoPlayerComponentNotReady(
             style = MaterialTheme.typography.bodyMedium,
             color = LocalContentColor.current.copy(alpha = 0.8f),
         )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        TextButton(
-            modifier = Modifier.handleKeyEvents(onSelect = { onGoToSettings() }),
-            onClick = {},
-        ) {
-            Text("前往设置下载")
-        }
     }
 }
