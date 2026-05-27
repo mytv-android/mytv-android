@@ -187,7 +187,7 @@ private fun ComponentStateContent(
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("未下载", style = MaterialTheme.typography.bodySmall)
                 Button(
-                    onClick = onDownload,
+                    onClick = {},
                     modifier = Modifier.handleKeyEvents(onSelect = onDownload),
                 ) { Text("下载") }
             }
@@ -223,11 +223,11 @@ private fun ComponentStateContent(
                     )
                 }
                 OutlinedButton(
-                    onClick = onDownload,
+                    onClick = {},
                     modifier = Modifier.handleKeyEvents(onSelect = onDownload),
                 ) { Text("重新下载") }
                 TextButton(
-                    onClick = onDelete,
+                    onClick = {},
                     colors = ButtonDefaults.textButtonColors(
                         contentColor = MaterialTheme.colorScheme.error,
                     ),
@@ -245,7 +245,7 @@ private fun ComponentStateContent(
                     ),
                 )
                 Button(
-                    onClick = onDownload,
+                    onClick = {},
                     modifier = Modifier.handleKeyEvents(onSelect = onDownload),
                 ) { Text("重新下载") }
             }
