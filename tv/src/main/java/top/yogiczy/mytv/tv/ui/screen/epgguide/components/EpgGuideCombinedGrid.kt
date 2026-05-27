@@ -30,7 +30,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -91,7 +90,6 @@ fun EpgGuideCombinedGrid(
     val childPadding = rememberChildPadding()
     val listState = rememberLazyListState()
     val scrollState = rememberScrollState()
-    var focusedChannelIndex by remember { mutableIntStateOf(-1) }
 
     val channelGroupList = channelGroupListProvider()
     val channelList = channelGroupList.channelList
@@ -121,10 +119,6 @@ fun EpgGuideCombinedGrid(
         val start = calendar.timeInMillis
         val end = start + 24 * 60 * 60 * 1000L
         start to end
-    }
-
-    LaunchedEffect(focusedChannelIndex) {
-        if (focusedChannelIndex >= 0) listState.scrollToItem(focusedChannelIndex + 1)
     }
 
     Column(
@@ -196,7 +190,8 @@ fun EpgGuideCombinedGrid(
                     itemsIndexed(
                         items = channelList,
                         key = { index, channel -> channel.hash * 31 + index },
-                    ) { index, channel ->
+                        contentType = { _, _ -> "channel" },
+                    ) { _, channel ->
                         val channelEpg = epgMatchMap[channel]
                         val groupName = remember(channelGroupList, channel) {
                             channelGroupList.channelGroup(channel).name
@@ -209,7 +204,6 @@ fun EpgGuideCombinedGrid(
                             modifier = Modifier
                                 .onFocusChanged { focusState ->
                                     if (focusState.isFocused || focusState.hasFocus) {
-                                        focusedChannelIndex = index
                                         updateTopBarVisibility?.invoke()
                                     }
                                 },
