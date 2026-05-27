@@ -240,6 +240,7 @@ class MainViewModel : ViewModel() {
             true
         }
             .catch {
+                if (it is kotlinx.coroutines.CancellationException) throw it
                 emit(EpgList())
                 if (!cacheOnly) {
                     Snackbar.show(
