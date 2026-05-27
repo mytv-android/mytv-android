@@ -46,7 +46,17 @@ abstract class FileCacheRepository(
 
     protected suspend fun setCacheInputStream(data: InputStream) = withContext(Dispatchers.IO) {
         val file = getCacheFile()
-        file.outputStream().use { data.copyTo(it) }
+        val tempPrefix = file.name.takeIf { it.length >= 3 } ?: "cache"
+        val tempFile = File.createTempFile(tempPrefix, ".tmp", file.absoluteFile.parentFile)
+        try {
+            tempFile.outputStream().use { data.copyTo(it) }
+            if (!tempFile.renameTo(file)) {
+                if (file.exists()) file.delete()
+                check(tempFile.renameTo(file)) { "Failed to replace cache file: ${file.absolutePath}" }
+            }
+        } finally {
+            if (tempFile.exists()) tempFile.delete()
+        }
     }
 
     protected suspend fun getOrRefreshInputStream(
