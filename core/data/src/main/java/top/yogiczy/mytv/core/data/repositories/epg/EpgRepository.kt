@@ -1,5 +1,6 @@
 package top.yogiczy.mytv.core.data.repositories.epg
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -76,6 +77,7 @@ class EpgRepository(private val source: EpgSource) :
         }.onSuccess { epgList ->
             log.i("加载节目单缓存（${source.name}）：${epgList.size}个频道，${epgList.sumOf { it.programmeList.size }}个节目")
         }.onFailure { ex ->
+            if (ex is CancellationException) throw ex
             log.e("加载节目单缓存（${source.name}）失败", ex)
         }.getOrNull()
     }
