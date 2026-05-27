@@ -1,16 +1,18 @@
 package top.yogiczy.mytv.tv.ui.screen.settings.subcategories
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -164,74 +166,99 @@ private fun ComponentItem(
 ) {
     ListItem(
         modifier = modifier,
-        headlineContent = { Text(component.displayName) },
+        headlineContent = { Text("${component.displayName}组件") },
         supportingContent = {
-            Column {
-                when (componentState) {
-                    is ComponentState.NotDownloaded -> {
-                        Row {
-                            Text("未下载", style = MaterialTheme.typography.bodySmall)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            TextButton(
-                                onClick = { onDownload() },
-                                modifier = Modifier.handleKeyEvents(onSelect = { onDownload() }),
-                            ) { Text("下载") }
-                        }
-                    }
-                    is ComponentState.Downloading -> {
-                        Text(
-                            "下载中 ${(componentState.progress * 100).toInt()}%",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                        LinearProgressIndicator(
-                            progress = { componentState.progress },
-                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                        )
-                    }
-                    is ComponentState.Verifying -> {
-                        Text("校验中…", style = MaterialTheme.typography.bodySmall)
-                    }
-                    is ComponentState.Extracting -> {
-                        Text("解压中…", style = MaterialTheme.typography.bodySmall)
-                    }
-                    is ComponentState.Ready -> {
-                        Row {
-                            Text("已就绪", style = MaterialTheme.typography.bodySmall)
-                            Icon(
-                                Filled.CheckCircle,
-                                contentDescription = null,
-                                modifier = Modifier.padding(start = 4.dp),
-                            )
-                        }
-                    }
-                    is ComponentState.Error -> {
-                        Row {
-                            Text(
-                                "下载失败",
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    color = MaterialTheme.colorScheme.error,
-                                ),
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            TextButton(
-                                onClick = { onDownload() },
-                                modifier = Modifier.handleKeyEvents(onSelect = { onDownload() }),
-                            ) { Text("重新下载") }
-                        }
-                    }
-                }
-            }
-        },
-        trailingContent = {
-            if (componentState is ComponentState.Ready) {
-                TextButton(
-                    onClick = { onDelete() },
-                    modifier = Modifier.handleKeyEvents(onSelect = { onDelete() }),
-                ) { Text("删除") }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "用于${component.displayName}播放内核，需要手动下载后使用。",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                ComponentStateContent(
+                    componentState = componentState,
+                    onDownload = onDownload,
+                    onDelete = onDelete,
+                )
             }
         },
         selected = false,
     )
+}
+
+@Composable
+private fun ComponentStateContent(
+    componentState: ComponentState,
+    onDownload: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    when (componentState) {
+        is ComponentState.NotDownloaded -> {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("未下载", style = MaterialTheme.typography.bodySmall)
+                Button(
+                    onClick = onDownload,
+                    modifier = Modifier.handleKeyEvents(onSelect = onDownload),
+                ) { Text("下载") }
+            }
+        }
+
+        is ComponentState.Downloading -> {
+            Text(
+                "下载中 ${(componentState.progress * 100).toInt()}%",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            LinearProgressIndicator(
+                progress = { componentState.progress },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
+        is ComponentState.Verifying -> {
+            Text("校验中…", style = MaterialTheme.typography.bodySmall)
+        }
+
+        is ComponentState.Extracting -> {
+            Text("解压中…", style = MaterialTheme.typography.bodySmall)
+        }
+
+        is ComponentState.Ready -> {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row {
+                    Text("已安装", style = MaterialTheme.typography.bodySmall)
+                    Icon(
+                        Filled.CheckCircle,
+                        contentDescription = null,
+                        modifier = Modifier.padding(start = 4.dp),
+                    )
+                }
+                OutlinedButton(
+                    onClick = onDownload,
+                    modifier = Modifier.handleKeyEvents(onSelect = onDownload),
+                ) { Text("重新下载") }
+                TextButton(
+                    onClick = onDelete,
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error,
+                    ),
+                    modifier = Modifier.handleKeyEvents(onSelect = onDelete),
+                ) { Text("删除") }
+            }
+        }
+
+        is ComponentState.Error -> {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "下载失败：${componentState.message}",
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        color = MaterialTheme.colorScheme.error,
+                    ),
+                )
+                Button(
+                    onClick = onDownload,
+                    modifier = Modifier.handleKeyEvents(onSelect = onDownload),
+                ) { Text("重新下载") }
+            }
+        }
+    }
 }
 
 @Preview(device = "id:automotive_1408p_landscape_with_play")
