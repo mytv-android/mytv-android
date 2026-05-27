@@ -133,17 +133,13 @@ object NativeLibraryManager {
                 return@withLock false
             }
 
-            return@withLock try {
-                loadSoFiles(component)
+            val loaded = loadSoFiles(component)
+            if (loaded) {
                 loadedFlags[component] = true
                 setState(component, ComponentState.Ready)
                 Log.i(TAG, "Loaded ${component.displayName} from $abiDir")
-                true
-            } catch (e: Throwable) {
-                Log.e(TAG, "Failed to load ${component.displayName}: ${e.message}", e)
-                setState(component, ComponentState.Error(e.message ?: "Unknown error"))
-                false
             }
+            return@withLock loaded
         }
 
     suspend fun download(component: NativeComponent): Boolean =
