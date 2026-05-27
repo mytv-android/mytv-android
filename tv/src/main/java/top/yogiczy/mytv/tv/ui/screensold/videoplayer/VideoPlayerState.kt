@@ -70,6 +70,7 @@ class VideoPlayerState(
 
     fun prepare(line: ChannelLine) {
         error = null
+        componentNotReady = null
         metadata = VideoPlayer.Metadata()
         instance.prepare(line)
     }
@@ -190,15 +191,27 @@ class VideoPlayerState(
             if (width > 0 && height > 0) aspectRatio = width.toFloat() / height
         }
         instance.onError { ex ->
-            error = ex?.let { "${it.errorCodeName}(${it.errorCode})" }
-                ?.apply { onErrorListeners.forEach { it.invoke() } }
-            if (ex?.errorCode != VideoPlayer.PlaybackException.COMPONENT_NOT_READY.errorCode) {
+            if (ex?.errorCode == VideoPlayer.PlaybackException.COMPONENT_NOT_READY.errorCode) {
+                val component = when (instance) {
+                    is VLCVideoPlayer -> NativeComponent.VLC
+                    is IjkVideoPlayer -> NativeComponent.IJK
+                    else -> null
+                }
+                if (component != null) {
+                    error = "${ex.errorCodeName}(${ex.errorCode})"
+                    componentNotReady = component
+                    onErrorListeners.forEach { it.invoke() }
+                }
+            } else {
+                error = ex?.let { "${it.errorCodeName}(${it.errorCode})" }
+                    ?.apply { onErrorListeners.forEach { it.invoke() } }
                 componentNotReady = null
             }
         }
         instance.onReady {
             onReadyListeners.forEach { it.invoke() }
             error = null
+            componentNotReady = null
             displayMode = defaultDisplayModeProvider()
         }
         instance.onBuffering {

@@ -249,15 +249,20 @@ class IjkVideoPlayer(
     }
 
     override fun prepare(line: ChannelLine) {
-        if (!initialized) return
         super.prepare(line)
         ptsStore.clear()
         translationStore.clear()
         sentenceBuffer?.clear()
-        setupAsrPipelineIfNeeded()
-        if (Configs.videoPlayerStopPreviousMediaItem)
-            player.stop()
+        if (!initialized && initJob == null) initialize()
         coroutineScope.launch {
+            initJob?.join()
+            if (!initialized) {
+                triggerError(PlaybackException.COMPONENT_NOT_READY)
+                return@launch
+            }
+            setupAsrPipelineIfNeeded()
+            if (Configs.videoPlayerStopPreviousMediaItem)
+                player.stop()
             val playData = getPlayableData()
             if (playData == null)
             {
