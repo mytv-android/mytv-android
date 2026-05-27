@@ -68,6 +68,18 @@ class EpgRepository(private val source: EpgSource) :
         }
     }
 
+    @OptIn(ExperimentalSerializationApi::class)
+    suspend fun getCachedEpgListOrNull(): EpgList? = withContext(Dispatchers.Default) {
+        val stream = getCacheInputStream() ?: return@withContext null
+        runCatching {
+            stream.use { Globals.json.decodeFromStream<EpgList>(it) }
+        }.onSuccess { epgList ->
+            log.i("加载节目单缓存（${source.name}）：${epgList.size}个频道，${epgList.sumOf { it.programmeList.size }}个节目")
+        }.onFailure { ex ->
+            log.e("加载节目单缓存（${source.name}）失败", ex)
+        }.getOrNull()
+    }
+
     override suspend fun clearCache() {
         epgXmlRepository.clearCache()
         super.clearCache()
