@@ -80,10 +80,14 @@ fun SettingsVideoPlayerCoreScreen(
                     Configs.VideoPlayerCore.MEDIA3 -> null
                 }
 
+                val itemModifier = if (component == null || componentState is ComponentState.Ready) {
+                    Modifier.handleKeyEvents(onSelect = { onCoreChanged(core) })
+                } else {
+                    Modifier
+                }
+
                 ListItem(
-                    modifier = Modifier.handleKeyEvents(
-                        onSelect = { onCoreChanged(core) },
-                    ),
+                    modifier = itemModifier,
                     headlineContent = { Text(core.label) },
                     supportingContent = {
                         Column {

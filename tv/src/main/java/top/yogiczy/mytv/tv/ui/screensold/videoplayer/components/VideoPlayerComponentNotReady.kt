@@ -49,7 +49,7 @@ fun VideoPlayerComponentNotReady(
 
         TextButton(
             modifier = Modifier.handleKeyEvents(onSelect = { onGoToSettings() }),
-            onClick = onGoToSettings,
+            onClick = {},
         ) {
             Text("前往设置下载")
         }
