@@ -253,7 +253,7 @@ class IjkVideoPlayer(
         ptsStore.clear()
         translationStore.clear()
         sentenceBuffer?.clear()
-        if (!initialized && initJob?.isActive != true) initialize()
+        if (!initialized && initJob?.isActive != true) startNativeInitIfNeeded()
         coroutineScope.launch {
             initJob?.join()
             if (!initialized) {
@@ -451,6 +451,10 @@ class IjkVideoPlayer(
 
     override fun initialize() {
         super.initialize()
+        startNativeInitIfNeeded()
+    }
+
+    private fun startNativeInitIfNeeded() {
         if (initJob?.isActive == true) return
         initJob = coroutineScope.launch(Dispatchers.IO) {
             if (!NativeLibraryManager.ensureLoaded(NativeComponent.IJK)) {

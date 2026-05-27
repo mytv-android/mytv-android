@@ -73,6 +73,10 @@ class VLCVideoPlayer(
 
     override fun initialize() {
         super.initialize()
+        startNativeInitIfNeeded()
+    }
+
+    private fun startNativeInitIfNeeded() {
         if (initJob?.isActive == true) return
         initJob = coroutineScope.launch(Dispatchers.IO) {
             if (!NativeLibraryManager.ensureLoaded(NativeComponent.VLC)) {
@@ -418,7 +422,7 @@ class VLCVideoPlayer(
         ptsStore.clear()
         translationStore.clear()
         sentenceBuffer?.clear()
-        if(mediaPlayer == null && initJob?.isActive != true) initialize()
+        if(mediaPlayer == null && initJob?.isActive != true) startNativeInitIfNeeded()
 
         coroutineScope.launch {
             // 等待 native libs 加载和 LibVLC 创建完成
