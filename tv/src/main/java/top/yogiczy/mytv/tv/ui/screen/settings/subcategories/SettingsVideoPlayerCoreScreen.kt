@@ -100,7 +100,9 @@ fun SettingsVideoPlayerCoreScreen(
                                     componentState = componentState,
                                     onDownload = {
                                         coroutineScope.launch {
-                                            NativeLibraryManager.download(component)
+                                            if (NativeLibraryManager.download(component)) {
+                                                NativeLibraryManager.checkStatus(component)
+                                            }
                                         }
                                     },
                                 )
@@ -133,7 +135,7 @@ private fun ComponentDownloadStatus(
                     Spacer(modifier = Modifier.width(8.dp))
                     TextButton(
                         modifier = Modifier.handleKeyEvents(onSelect = { onDownload() }),
-                        onClick = onDownload,
+                        onClick = {},
                     ) { Text("下载") }
                 }
             }
@@ -162,7 +164,7 @@ private fun ComponentDownloadStatus(
                     Spacer(modifier = Modifier.width(8.dp))
                     TextButton(
                         modifier = Modifier.handleKeyEvents(onSelect = { onDownload() }),
-                        onClick = onDownload,
+                        onClick = {},
                     ) { Text("重新下载") }
                 }
             }
