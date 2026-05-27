@@ -196,6 +196,35 @@ fun MainContent(
     )
     val epgSourceFollowIptv = Configs.epgSourceFollowIptv
     val hazeState = rememberHazeState()
+    val componentNotReady = videoPlayerState.componentNotReady != null
+    val parentSelectHandler: (() -> Unit)? =
+        if (componentNotReady && channelNumberSelectState.channelNumber.isEmpty()) null
+        else {
+            {
+                if (channelNumberSelectState.channelNumber.isNotEmpty()) {
+                    channelNumberSelectState.confirm()
+                } else {
+                    getKeyDownEvent(Configs.keyDownEventSelect, settingsViewModel, mainContentState, isLoading)
+                }
+            }
+        }
+    val parentLongSelectHandler: (() -> Unit)? =
+        if (componentNotReady) null
+        else {
+            {
+                getKeyDownEvent(Configs.keyDownEventLongSelect, settingsViewModel, mainContentState, isLoading)
+            }
+        }
+    val parentContinuousLongSelectHandler: (() -> Unit)? =
+        if (componentNotReady) null
+        else {
+            {
+                val action = Configs.keyDownEventLongSelect
+                if (action == KeyDownAction.SeekForward || action == KeyDownAction.SeekBackward) {
+                    getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading)
+                }
+            }
+        }
 
     CompositionLocalProvider(
         LocalContentColor provides MaterialTheme.colorScheme.onSurface,
@@ -230,22 +259,9 @@ fun MainContent(
                             getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading)
                         }
                     },
-                    onSelect = {
-                        if (channelNumberSelectState.channelNumber.isNotEmpty()) {
-                            channelNumberSelectState.confirm()
-                            return@handleKeyEvents
-                        }
-                        getKeyDownEvent(Configs.keyDownEventSelect, settingsViewModel, mainContentState, isLoading)
-                    },
-                    onLongSelect = {
-                        getKeyDownEvent(Configs.keyDownEventLongSelect, settingsViewModel, mainContentState, isLoading)
-                    },
-                    onContinuousLongSelect = {
-                        val action = Configs.keyDownEventLongSelect
-                        if (action == KeyDownAction.SeekForward || action == KeyDownAction.SeekBackward) {
-                            getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading)
-                        }
-                    },
+                    onSelect = parentSelectHandler,
+                    onLongSelect = parentLongSelectHandler,
+                    onContinuousLongSelect = parentContinuousLongSelectHandler,
                     onSettings = { mainContentState.isQuickOpScreenVisible = true },
                     onLongLeft = {
                         getKeyDownEvent(Configs.keyDownEventLongLeft, settingsViewModel, mainContentState, isLoading)
