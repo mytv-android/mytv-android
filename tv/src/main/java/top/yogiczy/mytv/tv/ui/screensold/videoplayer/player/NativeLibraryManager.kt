@@ -117,30 +117,30 @@ object NativeLibraryManager {
         mutex(component).withLock {
             if (isLoaded(component)) return@withLock true
 
-            try {
-                val abi = pickAbi(component)
-                val abiDir = File(baseDir(component), abi)
-                val allFilesExist = component.soFiles.all { File(abiDir, it).exists() }
+            val abi = try {
+                pickAbi(component)
+            } catch (e: Throwable) {
+                Log.e(TAG, "Failed to resolve ABI for ${component.displayName}: ${e.message}", e)
+                setState(component, ComponentState.Error(e.message ?: "No supported ABI"))
+                return@withLock false
+            }
 
-                if (!allFilesExist) {
-                    downloadAndExtract(component, abi, abiDir)
-                }
+            val abiDir = File(baseDir(component), abi)
+            val allFilesExist = component.soFiles.all { File(abiDir, it).exists() }
+            if (!allFilesExist) {
+                setState(component, ComponentState.NotDownloaded)
+                Log.w(TAG, "${component.displayName} libs missing: $abiDir")
+                return@withLock false
+            }
 
-                if (!component.soFiles.all { File(abiDir, it).exists() }) {
-                    throw IllegalStateException(
-                        "${component.displayName} libs missing after extract: $abiDir"
-                    )
-                }
-
+            return@withLock try {
                 loadSoFiles(component)
-
                 loadedFlags[component] = true
                 setState(component, ComponentState.Ready)
                 Log.i(TAG, "Loaded ${component.displayName} from $abiDir")
                 true
             } catch (e: Throwable) {
                 Log.e(TAG, "Failed to load ${component.displayName}: ${e.message}", e)
-                cleanComponentDir(component, pickAbi(component))
                 setState(component, ComponentState.Error(e.message ?: "Unknown error"))
                 false
             }
