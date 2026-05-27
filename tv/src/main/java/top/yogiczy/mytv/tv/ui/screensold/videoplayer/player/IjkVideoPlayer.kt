@@ -253,7 +253,7 @@ class IjkVideoPlayer(
         ptsStore.clear()
         translationStore.clear()
         sentenceBuffer?.clear()
-        if (!initialized && initJob == null) initialize()
+        if (!initialized && initJob?.isActive != true) initialize()
         coroutineScope.launch {
             initJob?.join()
             if (!initialized) {

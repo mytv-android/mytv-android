@@ -178,7 +178,6 @@ class VideoPlayerState(
     fun triggerComponentNotReady(component: NativeComponent) {
         this.error = "${VideoPlayer.PlaybackException.COMPONENT_NOT_READY.errorCodeName}(${VideoPlayer.PlaybackException.COMPONENT_NOT_READY.errorCode})"
         this.componentNotReady = component
-        onErrorListeners.forEach { it.invoke() }
     }
 
     fun triggerInit(){
@@ -200,7 +199,6 @@ class VideoPlayerState(
                 if (component != null) {
                     error = "${ex.errorCodeName}(${ex.errorCode})"
                     componentNotReady = component
-                    onErrorListeners.forEach { it.invoke() }
                 }
             } else {
                 error = ex?.let { "${it.errorCodeName}(${it.errorCode})" }

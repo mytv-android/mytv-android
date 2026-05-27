@@ -418,7 +418,7 @@ class VLCVideoPlayer(
         ptsStore.clear()
         translationStore.clear()
         sentenceBuffer?.clear()
-        if(mediaPlayer == null && initJob == null) initialize()
+        if(mediaPlayer == null && initJob?.isActive != true) initialize()
 
         coroutineScope.launch {
             // 等待 native libs 加载和 LibVLC 创建完成
