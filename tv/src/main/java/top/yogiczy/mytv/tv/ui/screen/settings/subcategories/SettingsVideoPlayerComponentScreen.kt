@@ -13,7 +13,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,7 +35,6 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.ComponentState
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.NativeComponent
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.NativeLibraryManager
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
-import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.res.stringResource
@@ -59,33 +57,30 @@ fun SettingsVideoPlayerComponentScreen(
 
     // Delete confirmation dialog
     pendingDeleteComponent?.let { component ->
-        val currentCore = Configs.videoPlayerCore
-        val isCurrentCore = when (component) {
-            NativeComponent.VLC -> currentCore == Configs.VideoPlayerCore.VLC
-            NativeComponent.IJK -> currentCore == Configs.VideoPlayerCore.IJK
-        }
-
         AlertDialog(
             onDismissRequest = { pendingDeleteComponent = null },
             title = {
                 Text(
-                    text = "删除${component.displayName}",
+                    text = "删除${component.displayName}组件？",
+                    style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.fillMaxWidth(),
                     textAlign = TextAlign.Center,
                 )
             },
             text = {
-                Text(
-                    text = if (isCurrentCore)
-                        "当前正在使用${component.displayName}，删除后播放器将无法正常工作。确定删除？"
-                    else
-                        "确定删除${component.displayName}？",
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center,
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("删除后播放界面不会自动重新下载。")
+                    Text("如需继续使用，请回到设置页手动下载。")
+                    Text("如果当前进程已加载该组件，可能需要重启应用后完全生效。")
+                }
             },
             confirmButton = {
-                Surface(
+                Button(
+                    onClick = {},
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
                     modifier = Modifier.handleKeyEvents(onSelect = {
                         coroutineScope.launch {
                             NativeLibraryManager.delete(component)
@@ -93,24 +88,17 @@ fun SettingsVideoPlayerComponentScreen(
                         pendingDeleteComponent = null
                     }),
                 ) {
-                    Text(
-                        "删除",
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().padding(12.dp),
-                    )
+                    Text("删除")
                 }
             },
             dismissButton = {
-                Surface(
+                OutlinedButton(
+                    onClick = {},
                     modifier = Modifier.handleKeyEvents(onSelect = {
                         pendingDeleteComponent = null
                     }),
                 ) {
-                    Text(
-                        "取消",
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().padding(12.dp),
-                    )
+                    Text("取消")
                 }
             },
         )
