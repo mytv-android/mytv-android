@@ -209,20 +209,14 @@ fun MainContent(
             }
         }
     val parentLongSelectHandler: (() -> Unit)? =
-        if (componentNotReady) null
-        else {
-            {
-                getKeyDownEvent(Configs.keyDownEventLongSelect, settingsViewModel, mainContentState, isLoading)
-            }
+        {
+            getKeyDownEvent(Configs.keyDownEventLongSelect, settingsViewModel, mainContentState, isLoading)
         }
     val parentContinuousLongSelectHandler: (() -> Unit)? =
-        if (componentNotReady) null
-        else {
-            {
-                val action = Configs.keyDownEventLongSelect
-                if (action == KeyDownAction.SeekForward || action == KeyDownAction.SeekBackward) {
-                    getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading)
-                }
+        {
+            val action = Configs.keyDownEventLongSelect
+            if (action == KeyDownAction.SeekForward || action == KeyDownAction.SeekBackward) {
+                getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading)
             }
         }
 
