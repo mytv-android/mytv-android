@@ -224,8 +224,6 @@
     <string name="ui_video_player_subtitle_settings_desc">ضبط نمط الترجمة</string>
     <string name="ui_focus_optimize">تحسين التركيز</string>
     <string name="ui_focus_optimize_desc">يمكن إيقاف التشغيل لحل مشكلة تعطل الأجهزة التي تعمل باللمس في بعض السيناريوهات</string>
-    <string name="ui_performance_mode">وضع الأداء</string>
-    <string name="ui_performance_mode_desc">تعطيل الزوايا المستديرة وتأثيرات الضبابية لتحسين سلاسة الواجهة</string>
     <string name="iptv_channel_favorite_enable">تمكين المفضلة</string>
     <string name="iptv_channel_favorite_enable_desc">ما إذا كان سيتم عرض قائمة القنوات المفضلة لمصدر الاشتراك الحالي</string>
     <string name="ui_channel_view_update_channel">قناة التحديث</string>
