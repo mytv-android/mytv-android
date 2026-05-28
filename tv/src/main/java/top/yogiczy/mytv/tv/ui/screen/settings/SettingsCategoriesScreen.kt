@@ -47,6 +47,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.toShape
 import top.yogiczy.mytv.tv.ui.utils.Configs
+import top.yogiczy.mytv.tv.ui.utils.DevicePerformance
 import top.yogiczy.mytv.tv.ui.material.Surface
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -118,10 +119,14 @@ private fun SettingsCategoryItem(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (isFocused) 1.05f else 1.0f,
-        label = "scale"
-    )
+    val scale = if (DevicePerformance.isLowPerformance) {
+        if (isFocused) 1.05f else 1.0f
+    } else {
+        animateFloatAsState(
+            targetValue = if (isFocused) 1.05f else 1.0f,
+            label = "scale"
+        ).value
+    }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -169,16 +174,20 @@ private fun SettingsCategoryItemThemeBackground() {
         Color(0xFFFFECC0),
     )
 
-    val infiniteTransition = rememberInfiniteTransition(label = "")
-    val animatedOffset = infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3000, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "",
-    )
+    val animatedOffsetValue = if (DevicePerformance.isLowPerformance) {
+        0.5f
+    } else {
+        val infiniteTransition = rememberInfiniteTransition(label = "")
+        infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 3000, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "",
+        ).value
+    }
 
     var size by remember { mutableStateOf(IntSize(0, 0)) }
 
@@ -190,12 +199,12 @@ private fun SettingsCategoryItemThemeBackground() {
                 Brush.linearGradient(
                     colors = colors,
                     start = Offset(
-                        -animatedOffset.value * size.width / 2,
-                        -animatedOffset.value * size.height / 2
+                        -animatedOffsetValue * size.width / 2,
+                        -animatedOffsetValue * size.height / 2
                     ),
                     end = Offset(
-                        -animatedOffset.value * size.width + size.width * 2,
-                        -animatedOffset.value * size.height + size.height * 2
+                        -animatedOffsetValue * size.width + size.width * 2,
+                        -animatedOffsetValue * size.height + size.height * 2
                     ),
                 )
             )

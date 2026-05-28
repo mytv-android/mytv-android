@@ -4,6 +4,7 @@ import android.graphics.BitmapFactory
 import android.util.Base64
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -44,6 +45,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import top.yogiczy.mytv.tv.ui.material.Button
+import top.yogiczy.mytv.tv.ui.utils.DevicePerformance
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -88,14 +90,15 @@ fun AppScreen(
     val resolvedFocusRequester = remember { focusRequesterProvider() }
     val stableFocusRequesterProvider = remember(resolvedFocusRequester) { { resolvedFocusRequester } }
     // tween() 默认 300ms 会让进入屏幕时 topBar 长时间在动，收紧到 150ms。
+    val lowPerf = DevicePerformance.isLowPerformance
     val topBarYOffsetPx by animateIntAsState(
         targetValue = if (isTopBarVisible) 0 else -topBarHeightPx,
-        animationSpec = tween(durationMillis = 150),
+        animationSpec = if (lowPerf) snap() else tween(durationMillis = 150),
         label = "",
     )
     val contentPaddingPx by animateIntAsState(
         targetValue = if (isTopBarVisible) topBarHeightPx else 0,
-        animationSpec = tween(durationMillis = 150),
+        animationSpec = if (lowPerf) snap() else tween(durationMillis = 150),
         label = "",
     )
 

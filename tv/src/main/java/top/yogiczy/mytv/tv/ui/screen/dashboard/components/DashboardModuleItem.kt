@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.TextUnitType
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
+import top.yogiczy.mytv.tv.ui.utils.DevicePerformance
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
 import top.yogiczy.mytv.tv.ui.utils.gridColumns
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
@@ -48,10 +49,14 @@ fun DashboardModuleItem(
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
     
-    val scale by animateFloatAsState(
-        targetValue = if (isFocused) 1.05f else 1.0f,
-        label = "scale"
-    )
+    val scale = if (DevicePerformance.isLowPerformance) {
+        if (isFocused) 1.05f else 1.0f
+    } else {
+        animateFloatAsState(
+            targetValue = if (isFocused) 1.05f else 1.0f,
+            label = "scale"
+        ).value
+    }
 
     val view = LocalView.current
     val density = LocalDensity.current
