@@ -55,6 +55,7 @@ import top.yogiczy.mytv.core.data.entities.epg.EpgList.Companion.recentProgramme
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeRecent
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
 import top.yogiczy.mytv.tv.R
+import top.yogiczy.mytv.tv.ui.utils.DevicePerformance
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.material.Surface
 import top.yogiczy.mytv.tv.ui.screen.channels.components.ChannelsChannelItemImage
@@ -105,18 +106,8 @@ fun DashboardFavoriteList(
         )
 
         Box(modifier = Modifier.fillMaxWidth()) {
-            AnimatedContent(
-                targetState = currentItem,
-                transitionSpec = {
-                    val dir = direction
-                    (slideInHorizontally(animationSpec = tween(360)) { full -> full * dir } +
-                            fadeIn(tween(360))) togetherWith
-                            (slideOutHorizontally(animationSpec = tween(360)) { full -> -full * dir } +
-                                    fadeOut(tween(360)))
-                },
-                label = "dashboard-featured-hero",
-            ) { idx ->
-                val safeIdx = idx.coerceIn(0, count - 1)
+            if (DevicePerformance.isLowPerformance) {
+                val safeIdx = currentItem.coerceIn(0, count - 1)
                 val favorite = channelFavoriteList[safeIdx]
                 FeaturedHeroCard(
                     channel = favorite.channel,
@@ -138,6 +129,41 @@ fun DashboardFavoriteList(
                     } else null,
                     onCtaFocusChanged = { isCtaFocused = it },
                 )
+            } else {
+                AnimatedContent(
+                    targetState = currentItem,
+                    transitionSpec = {
+                        val dir = direction
+                        (slideInHorizontally(animationSpec = tween(360)) { full -> full * dir } +
+                                fadeIn(tween(360))) togetherWith
+                                (slideOutHorizontally(animationSpec = tween(360)) { full -> -full * dir } +
+                                        fadeOut(tween(360)))
+                    },
+                    label = "dashboard-featured-hero",
+                ) { idx ->
+                    val safeIdx = idx.coerceIn(0, count - 1)
+                    val favorite = channelFavoriteList[safeIdx]
+                    FeaturedHeroCard(
+                        channel = favorite.channel,
+                        groupName = favorite.groupName,
+                        epgListProvider = epgListProvider,
+                        onPlay = { onChannelSelected(favorite.channel.copy(index = -1)) },
+                        onUnFavorite = { onChannelUnFavorite(favorite.channel.copy(index = -1)) },
+                        onLeft = if (count > 1) {
+                            {
+                                direction = -1
+                                currentItem = (currentItem - 1 + count) % count
+                            }
+                        } else null,
+                        onRight = if (count > 1) {
+                            {
+                                direction = 1
+                                currentItem = (currentItem + 1) % count
+                            }
+                        } else null,
+                        onCtaFocusChanged = { isCtaFocused = it },
+                    )
+                }
             }
 
             if (count > 1) {
