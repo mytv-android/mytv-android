@@ -242,18 +242,6 @@ fun SettingsUiScreen(
             )
         }
 
-        item {
-            SettingsListItem(
-            headlineContent = stringResource(R.string.ui_performance_mode),
-            supportingContent = stringResource(R.string.ui_performance_mode_desc),
-            trailingContent = {
-                Switch(Configs.uiPerformanceMode, null)
-            },
-            onSelect = {
-                Configs.uiPerformanceMode = !Configs.uiPerformanceMode
-            },
-            )
-        }
 
         item {
             SettingsListItem(

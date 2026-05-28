@@ -142,19 +142,6 @@ fun SettingsVideoPlayerScreen(
             )
         }
 
-        item {
-            SettingsListItem(
-                headlineContent = stringResource(R.string.ui_player_view_tunneling_mode),
-                supportingContent = stringResource(R.string.ui_player_view_tunneling_mode_desc),
-                trailingContent = {
-                    Switch(Configs.videoPlayerTunnelingEnabled, null)
-                },
-                onSelect = {
-                    Configs.videoPlayerTunnelingEnabled =
-                        !Configs.videoPlayerTunnelingEnabled
-                },
-            )
-        }
 
         item {
             SettingsListItem(

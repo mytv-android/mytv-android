@@ -206,7 +206,6 @@ class Media3VideoPlayer(
                 .setPreferredVideoLanguage(Locale.getDefault().language)
                 .setPreferredAudioLanguage(Locale.getDefault().language)
                 .setPreferredTextLanguage(Locale.getDefault().language)
-                .apply { if (Configs.videoPlayerTunnelingEnabled) setTunnelingEnabled(true) }
                 .build()
         }
 
