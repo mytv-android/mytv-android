@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -184,12 +184,17 @@ fun ClassicChannelScreen(
     var epgListIsFocused by remember { mutableStateOf(false) }
     val showSourceListFeature = Configs.uiClassicShowSourceList
 
-    val offsetXPx = remember { Animatable(0, Int.VectorConverter) }
-    LaunchedEffect(epgListVisible, epgListIsFocused, groupWidth, channelListWidth) {
-        val target = if (epgListVisible) {
-            if (epgListIsFocused) -groupWidth - channelListWidth else -groupWidth
-        } else 0
-        offsetXPx.animateTo(target, tween())
+    val targetOffset = if (epgListVisible) {
+        if (epgListIsFocused) -groupWidth - channelListWidth else -groupWidth
+    } else 0
+    val offsetXPx by if (performanceMode) {
+        mutableIntStateOf(targetOffset)
+    } else {
+        val animatable = remember { Animatable(0, Int.VectorConverter) }
+        LaunchedEffect(targetOffset) {
+            animatable.animateTo(targetOffset, tween())
+        }
+        derivedStateOf { animatable.value }
     }
 
     fun saveLastSelectedGroupName(name: String) {
@@ -198,7 +203,7 @@ fun ClassicChannelScreen(
     fun getLastSelectedGroupName(): String? = Configs.classicPanelLastSelectedGroupName
 
     ClassicChannelScreenWrapper(
-        modifier = modifier.offset { IntOffset(x = offsetXPx.value, y = 0) },
+        modifier = modifier.offset { IntOffset(x = offsetXPx, y = 0) },
         onClose = onClose,
     ) {
         Row {
