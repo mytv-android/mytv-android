@@ -224,9 +224,6 @@ object Configs {
         /** 焦点优化 */
         UI_FOCUS_OPTIMIZE,
 
-        /** 界面性能模式 */
-        UI_PERFORMANCE_MODE,
-
         /** 自动关闭界面延时 */
         UI_SCREEN_AUTO_CLOSE_DELAY,
 
@@ -291,9 +288,6 @@ object Configs {
 
         /** 播放器 强制音频软解 */
         VIDEO_PLAYER_FORCE_SOFT_DECODE,
-
-        /** 播放器 隧道模式 */
-        VIDEO_PLAYER_TUNNELING_ENABLED,
 
         /** 全局播放器 强制音频软解 */
         GLOBAL_VIDEO_PLAYER_FORCE_SOFT_DECODE,
@@ -680,9 +674,6 @@ object Configs {
     /** 焦点优化 */
     var uiFocusOptimize by SpState.boolean(KEY.UI_FOCUS_OPTIMIZE.name, true)
 
-    /** 界面性能模式 */
-    var uiPerformanceMode by SpState.boolean(KEY.UI_PERFORMANCE_MODE.name, false)
-
     /** 自动关闭界面延时 */
     var uiScreenAutoCloseDelay by SpState.long(KEY.UI_SCREEN_AUTO_CLOSE_DELAY.name, Constants.UI_SCREEN_AUTO_CLOSE_DELAY)
 
@@ -855,9 +846,6 @@ object Configs {
 
     /** 播放器 强制音频软解 */
     var videoPlayerForceSoftDecode by SpState.boolean(KEY.VIDEO_PLAYER_FORCE_SOFT_DECODE.name, false)
-
-    /** 播放器 隧道模式 */
-    var videoPlayerTunnelingEnabled by SpState.boolean(KEY.VIDEO_PLAYER_TUNNELING_ENABLED.name, false)
 
     var globalVideoPlayerForceSoftDecode by SpState.boolean(KEY.GLOBAL_VIDEO_PLAYER_FORCE_SOFT_DECODE.name, false)
     /** 播放器 停止上一媒体项 */
@@ -1279,7 +1267,6 @@ object Configs {
             uiVideoPlayerSubtitle = uiVideoPlayerSubtitle,
             uiTimeShowMode = uiTimeShowMode,
             uiFocusOptimize = uiFocusOptimize,
-            uiPerformanceMode = uiPerformanceMode,
             uiScreenAutoCloseDelay = uiScreenAutoCloseDelay,
             uiMultiViewSchemeList = uiMultiViewSchemeList,
             keyDownEventUp = keyDownEventUp,
@@ -1306,7 +1293,6 @@ object Configs {
             videoPlayerBufferTime = videoPlayerBufferTime,
             videoPlayerDisplayMode = videoPlayerDisplayMode,
             globalVideoPlayerForceSoftDecode = globalVideoPlayerForceSoftDecode,
-            videoPlayerTunnelingEnabled = videoPlayerTunnelingEnabled,
             videoPlayerStopPreviousMediaItem = videoPlayerStopPreviousMediaItem,
             videoPlayerSeekToMode = videoPlayerSeekToMode,
             videoPlayerSkipMultipleFramesOnSameVSync = videoPlayerSkipMultipleFramesOnSameVSync,
@@ -1401,7 +1387,6 @@ object Configs {
         configs.uiVideoPlayerSubtitle?.let { uiVideoPlayerSubtitle = it }
         configs.uiTimeShowMode?.let { uiTimeShowMode = it }
         configs.uiFocusOptimize?.let { uiFocusOptimize = it }
-        configs.uiPerformanceMode?.let { uiPerformanceMode = it }
         configs.uiScreenAutoCloseDelay?.let { uiScreenAutoCloseDelay = it }
         configs.uiMultiViewSchemeList?.let { uiMultiViewSchemeList = it }
         configs.keyDownEventUp?.let { keyDownEventUp = it }
@@ -1428,7 +1413,6 @@ object Configs {
         configs.videoPlayerBufferTime?.let { videoPlayerBufferTime = it }
         configs.videoPlayerDisplayMode?.let { videoPlayerDisplayMode = it }
         configs.globalVideoPlayerForceSoftDecode?.let { globalVideoPlayerForceSoftDecode = it }
-        configs.videoPlayerTunnelingEnabled?.let { videoPlayerTunnelingEnabled = it }
         configs.videoPlayerStopPreviousMediaItem?.let { videoPlayerStopPreviousMediaItem = it }
         configs.videoPlayerSeekToMode?.let { videoPlayerSeekToMode = it }
         configs.videoPlayerSkipMultipleFramesOnSameVSync?.let { videoPlayerSkipMultipleFramesOnSameVSync = it }
@@ -1523,7 +1507,6 @@ object Configs {
         val uiVideoPlayerSubtitle: @Contextual VideoPlayerSubtitleStyle? = null,
         val uiTimeShowMode: UiTimeShowMode? = null,
         val uiFocusOptimize: Boolean? = null,
-        val uiPerformanceMode: Boolean? = null,
         val uiScreenAutoCloseDelay: Long? = null,
         val uiMultiViewSchemeList: MultiViewSchemeList? = null,
         val keyDownEventUp: KeyDownAction? = null,
@@ -1540,7 +1523,6 @@ object Configs {
         val updateChannel: String? = null,
         val globalVideoPlayerCore: VideoPlayerCore? = null,
         val globalVideoPlayerForceSoftDecode: Boolean? = null,
-        val videoPlayerTunnelingEnabled: Boolean? = null,
         val webViewCore: WebViewCore? = null,
         val replaceSystemWebView: Boolean? = null,
         val videoPlayerRenderMode: VideoPlayerRenderMode? = null,
@@ -1589,7 +1571,6 @@ object Configs {
             cloudSyncAutoPull = null,
             cloudSyncProvider = null,
             uiFocusOptimize = null,
-            uiPerformanceMode = null,
             globalVideoPlayerCore = null,
             webViewCore = null,
             replaceSystemWebView = null,
