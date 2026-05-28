@@ -233,8 +233,6 @@
     <string name="ui_video_player_subtitle_settings_desc">字幕样式调整</string>
     <string name="ui_focus_optimize">焦点优化</string>
     <string name="ui_focus_optimize_desc">关闭后可解决触摸设备在部分场景下闪退</string>
-    <string name="ui_performance_mode">性能模式</string>
-    <string name="ui_performance_mode_desc">关闭圆角和模糊效果，提升界面流畅度</string>
     <string name="iptv_channel_favorite_enable">启用收藏</string>
     <string name="iptv_channel_favorite_enable_desc">是否显示当前订阅源频道收藏列表</string>
     <string name="ui_channel_view_update_channel">更新通道</string>
@@ -249,8 +247,6 @@
     <string name="ui_player_view_render_mode">渲染方式</string>
     <string name="ui_player_view_force_soft_decode">强制软解</string>
     <string name="ui_player_view_force_soft_decode_desc">对于Media3，使用设备和扩展软解码器;\n对于IJK和VLC，将禁用MediaCodec解码（使用ffmpeg）</string>
-    <string name="ui_player_view_tunneling_mode">隧道模式</string>
-    <string name="ui_player_view_tunneling_mode_desc">当在Android 14设备上硬解播放遇到卡帧问题，可尝试开启此选项，此选项开启可能会导致播放器无法正常工作，请慎用</string>
     <string name="ui_player_view_stop_previous_media_item">停止上一媒体项</string>
     <string name="ui_player_view_skip_multiple_frames_on_same_vsync">跳过多帧渲染</string>
     <string name="ui_player_view_extract_header_from_link">在链接中提取 Header</string>
