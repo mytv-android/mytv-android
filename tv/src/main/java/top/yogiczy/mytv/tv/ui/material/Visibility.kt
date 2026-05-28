@@ -23,6 +23,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import top.yogiczy.mytv.tv.ui.utils.DevicePerformance
 import androidx.compose.runtime.Composable
 
 private const val ANIM_DURATION = 150
@@ -36,7 +37,7 @@ fun Visibility(
     targetOffset: (fullSize: IntSize) -> IntOffset = { IntOffset(-180, 50) },
     content: @Composable () -> Unit,
 ) {
-    val applyedAnimateLevel = if(android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) 0 else animateLevel // below Android 10 no animation
+    val applyedAnimateLevel = if(android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q || DevicePerformance.isLowPerformance) 0 else animateLevel
 
     if (applyedAnimateLevel > 0) {
         var enter =  fadeIn(animationSpec = tween(ANIM_DURATION))
