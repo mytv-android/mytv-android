@@ -888,6 +888,7 @@ private fun getKeyDownEvent(actionEvent: KeyDownAction,
         KeyDownAction.ToChannelLineScreen -> { mainContentState.isChannelLineScreenVisible = true }
         KeyDownAction.ToVideoPlayerControllerScreen -> { mainContentState.isVideoPlayerControllerScreenVisible = true }
         KeyDownAction.SeekForward -> {
+            if (mainContentState.videoPlayerState.componentNotReady != null) return
             val playerState = mainContentState.videoPlayerState
             val mode = Configs.videoPlayerSeekToMode
             if (mode == VideoPlayerSeekToMode.RELOAD_URL && mainContentState.supportPlayback) {
@@ -908,6 +909,7 @@ private fun getKeyDownEvent(actionEvent: KeyDownAction,
             }
         }
         KeyDownAction.SeekBackward -> {
+            if (mainContentState.videoPlayerState.componentNotReady != null) return
             val playerState = mainContentState.videoPlayerState
             val mode = Configs.videoPlayerSeekToMode
             if (mode == VideoPlayerSeekToMode.RELOAD_URL && mainContentState.supportPlayback) {
