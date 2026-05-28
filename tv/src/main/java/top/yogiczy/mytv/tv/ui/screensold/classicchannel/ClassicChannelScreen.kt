@@ -74,6 +74,7 @@ import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 import top.yogiczy.mytv.tv.ui.utils.gridColumns
 import kotlin.math.max
 import top.yogiczy.mytv.tv.ui.utils.Configs
+import top.yogiczy.mytv.tv.ui.utils.DevicePerformance
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.res.stringResource
 import dev.chrisbanes.haze.HazeState
@@ -114,7 +115,7 @@ fun ClassicChannelScreen(
     onClose: () -> Unit = {},
 ) {
     val hazeState = hazeStateProvider()
-    val performanceMode = Configs.uiPerformanceMode
+    val performanceMode = DevicePerformance.isLowPerformance
     val panelBg = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f)
 
     var showPasswordDialog by remember { mutableStateOf(false) }

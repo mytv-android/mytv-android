@@ -21,6 +21,7 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.utils.Configs
+import top.yogiczy.mytv.tv.ui.utils.DevicePerformance
 import com.materialkolor.DynamicMaterialExpressiveTheme
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -41,7 +42,7 @@ fun MyTvTheme(
     val supportsDynamic = remember { Build.VERSION.SDK_INT >= Build.VERSION_CODES.S }
     val context = LocalContext.current
 
-    val performanceMode = Configs.uiPerformanceMode
+    val performanceMode = DevicePerformance.isLowPerformance
     val shapes = remember(performanceMode) {
         if (performanceMode) {
             val rect = RoundedCornerShape(0.dp)
