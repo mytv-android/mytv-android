@@ -94,7 +94,7 @@ fun ChannelItem(
                     channelProvider = channelProvider,
                 ) {
                     Text(
-                        channelProvider().name.take(1),
+                        channelProvider().no,
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
