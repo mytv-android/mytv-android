@@ -289,24 +289,22 @@ private fun ClassicChannelItem(
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                         }
-                        if (showFullItem) {
-                            ChannelsChannelItemLogo(
-                                modifier = Modifier.weight(1f).fillMaxHeight().aspectRatio(16 / 9f),
-                                channelProvider = { channel },
+                        ChannelsChannelItemLogo(
+                            modifier = Modifier.weight(1f).fillMaxHeight().aspectRatio(16 / 9f),
+                            channelProvider = { channel },
+                        ) {
+                            Box(
+                                modifier = Modifier.fillMaxSize().background(
+                                    color = MaterialTheme.colorScheme.tertiary.copy(0.5f),
+                                    shape = MaterialTheme.shapes.large
+                                ),
+                                contentAlignment = Alignment.Center,
                             ) {
-                                Box(
-                                    modifier = Modifier.fillMaxSize().background(
-                                        color = MaterialTheme.colorScheme.tertiary.copy(0.5f),
-                                        shape = MaterialTheme.shapes.large
-                                    ),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        channel.name.take(1),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = MaterialTheme.colorScheme.onTertiary,
-                                    )
-                                }
+                                Text(
+                                    channel.name.take(1),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onTertiary,
+                                )
                             }
                         }
                     }
