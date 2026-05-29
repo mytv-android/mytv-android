@@ -147,7 +147,7 @@ private fun LiveChannelsChannelInfoNo(
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             Text(
-                channel.no,
+                channel.name.take(1),
                 style = style,
                 modifier = Modifier.align(Alignment.Center),
             )

@@ -323,7 +323,7 @@ private fun ClassicChannelItem(
                                 )
                             ) {
                                 Text(
-                                    channel.no,
+                                    channel.name.take(1),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.onTertiary,
                                     modifier = Modifier.align(Alignment.Center).padding(vertical = 10.dp),
@@ -332,7 +332,7 @@ private fun ClassicChannelItem(
                         }
                     } else {
                         Text(
-                            channel.no,
+                            channel.name.take(1),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onTertiary,
                             modifier = Modifier.align(Alignment.Center).padding(vertical = 10.dp),

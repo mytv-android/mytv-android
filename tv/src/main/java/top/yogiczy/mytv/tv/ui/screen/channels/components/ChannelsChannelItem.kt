@@ -368,7 +368,7 @@ fun ChannelsChannelItemNo(
             contentAlignment = Alignment.Center
         ) {
             Text(
-                channel.no,
+                channel.name.take(1),
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
