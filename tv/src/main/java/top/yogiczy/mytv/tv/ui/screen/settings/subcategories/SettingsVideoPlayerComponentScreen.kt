@@ -1,20 +1,11 @@
 package top.yogiczy.mytv.tv.ui.screen.settings.subcategories
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -24,22 +15,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import top.yogiczy.mytv.core.designsystem.Icon.Filled
-import top.yogiczy.mytv.tv.ui.material.ListItem
+import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsCategoryScreen
+import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsListItem
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.ComponentState
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.NativeComponent
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.NativeLibraryManager
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
-import top.yogiczy.mytv.tv.R
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.focus.focusRequester
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SettingsVideoPlayerComponentScreen(
     modifier: Modifier = Modifier,
@@ -55,32 +46,25 @@ fun SettingsVideoPlayerComponentScreen(
         NativeLibraryManager.checkStatus(NativeComponent.IJK)
     }
 
-    // Delete confirmation dialog
     pendingDeleteComponent?.let { component ->
         AlertDialog(
             onDismissRequest = { pendingDeleteComponent = null },
             title = {
                 Text(
-                    text = "删除${component.displayName}组件？",
-                    style = MaterialTheme.typography.titleLarge,
+                    text = "删除组件",
                     modifier = Modifier.fillMaxWidth(),
                     textAlign = TextAlign.Center,
                 )
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("删除后播放界面不会自动重新下载。")
-                    Text("如需继续使用，请回到设置页手动下载。")
-                    Text("如果当前进程已加载该组件，可能需要重启应用后完全生效。")
-                }
+                Text(
+                    text = "确定删除「${component.displayName}」组件？删除后需重新下载才能使用。",
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                )
             },
             confirmButton = {
-                Button(
-                    onClick = {},
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError,
-                    ),
+                Surface(
                     modifier = Modifier.handleKeyEvents(onSelect = {
                         coroutineScope.launch {
                             NativeLibraryManager.delete(component)
@@ -88,17 +72,16 @@ fun SettingsVideoPlayerComponentScreen(
                         pendingDeleteComponent = null
                     }),
                 ) {
-                    Text("删除")
+                    Text("删除", textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(12.dp))
                 }
             },
             dismissButton = {
-                OutlinedButton(
-                    onClick = {},
+                Surface(
                     modifier = Modifier.handleKeyEvents(onSelect = {
                         pendingDeleteComponent = null
                     }),
                 ) {
-                    Text("取消")
+                    Text("取消", textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(12.dp))
                 }
             },
         )
@@ -112,143 +95,81 @@ fun SettingsVideoPlayerComponentScreen(
         onBackPressed = onBackPressed,
     ) { firstItemFocusRequester ->
         item {
-            ComponentItem(
-                component = NativeComponent.VLC,
-                componentState = vlcState,
+            val state = vlcState
+            val isReady = state is ComponentState.Ready
+            val canDownload = state is ComponentState.NotDownloaded || state is ComponentState.Error
+
+            SettingsListItem(
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(firstItemFocusRequester),
-                onDownload = {
-                    coroutineScope.launch {
-                        if (NativeLibraryManager.download(NativeComponent.VLC)) {
-                            NativeLibraryManager.checkStatus(NativeComponent.VLC)
+                headlineContent = "${NativeComponent.VLC.displayName}组件",
+                supportingContent = "用于VLC播放内核，需下载后使用",
+                trailingContent = {
+                    Text(
+                        when (state) {
+                            is ComponentState.Ready -> "已安装"
+                            is ComponentState.NotDownloaded -> "未下载"
+                            is ComponentState.Downloading -> "下载中 ${(state.progress * 100).toInt()}%"
+                            is ComponentState.Verifying -> "校验中…"
+                            is ComponentState.Extracting -> "解压中…"
+                            is ComponentState.Error -> "下载失败"
+                        }
+                    )
+                },
+                onSelect = {
+                    if (canDownload) {
+                        coroutineScope.launch {
+                            if (NativeLibraryManager.download(NativeComponent.VLC)) {
+                                NativeLibraryManager.checkStatus(NativeComponent.VLC)
+                            }
                         }
                     }
                 },
-                onDelete = { pendingDeleteComponent = NativeComponent.VLC },
+                onLongSelect = {
+                    if (isReady) {
+                        pendingDeleteComponent = NativeComponent.VLC
+                    }
+                },
             )
         }
 
         item {
-            ComponentItem(
-                component = NativeComponent.IJK,
-                componentState = ijkState,
+            val state = ijkState
+            val isReady = state is ComponentState.Ready
+            val canDownload = state is ComponentState.NotDownloaded || state is ComponentState.Error
+
+            SettingsListItem(
                 modifier = Modifier.fillMaxWidth(),
-                onDownload = {
-                    coroutineScope.launch {
-                        if (NativeLibraryManager.download(NativeComponent.IJK)) {
-                            NativeLibraryManager.checkStatus(NativeComponent.IJK)
+                headlineContent = "${NativeComponent.IJK.displayName}组件",
+                supportingContent = "用于IjkPlayer播放内核，需下载后使用",
+                trailingContent = {
+                    Text(
+                        when (state) {
+                            is ComponentState.Ready -> "已安装"
+                            is ComponentState.NotDownloaded -> "未下载"
+                            is ComponentState.Downloading -> "下载中 ${(state.progress * 100).toInt()}%"
+                            is ComponentState.Verifying -> "校验中…"
+                            is ComponentState.Extracting -> "解压中…"
+                            is ComponentState.Error -> "下载失败"
+                        }
+                    )
+                },
+                onSelect = {
+                    if (canDownload) {
+                        coroutineScope.launch {
+                            if (NativeLibraryManager.download(NativeComponent.IJK)) {
+                                NativeLibraryManager.checkStatus(NativeComponent.IJK)
+                            }
                         }
                     }
                 },
-                onDelete = { pendingDeleteComponent = NativeComponent.IJK },
+                onLongSelect = {
+                    if (isReady) {
+                        pendingDeleteComponent = NativeComponent.IJK
+                    }
+                },
             )
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun ComponentItem(
-    component: NativeComponent,
-    componentState: ComponentState,
-    modifier: Modifier = Modifier,
-    onDownload: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    ListItem(
-        modifier = modifier,
-        headlineContent = { Text("${component.displayName}组件") },
-        supportingContent = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "用于${component.displayName}播放内核，需要手动下载后使用。",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                ComponentStateContent(
-                    componentState = componentState,
-                    onDownload = onDownload,
-                    onDelete = onDelete,
-                )
-            }
-        },
-        selected = false,
-    )
-}
-
-@Composable
-private fun ComponentStateContent(
-    componentState: ComponentState,
-    onDownload: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    when (componentState) {
-        is ComponentState.NotDownloaded -> {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("未下载", style = MaterialTheme.typography.bodySmall)
-                Button(
-                    onClick = {},
-                    modifier = Modifier.handleKeyEvents(onSelect = onDownload),
-                ) { Text("下载") }
-            }
-        }
-
-        is ComponentState.Downloading -> {
-            Text(
-                "下载中 ${(componentState.progress * 100).toInt()}%",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            LinearProgressIndicator(
-                progress = { componentState.progress },
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-
-        is ComponentState.Verifying -> {
-            Text("校验中…", style = MaterialTheme.typography.bodySmall)
-        }
-
-        is ComponentState.Extracting -> {
-            Text("解压中…", style = MaterialTheme.typography.bodySmall)
-        }
-
-        is ComponentState.Ready -> {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row {
-                    Text("已安装", style = MaterialTheme.typography.bodySmall)
-                    Icon(
-                        Filled.CheckCircle,
-                        contentDescription = null,
-                        modifier = Modifier.padding(start = 4.dp),
-                    )
-                }
-                OutlinedButton(
-                    onClick = {},
-                    modifier = Modifier.handleKeyEvents(onSelect = onDownload),
-                ) { Text("重新下载") }
-                TextButton(
-                    onClick = {},
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error,
-                    ),
-                    modifier = Modifier.handleKeyEvents(onSelect = onDelete),
-                ) { Text("删除") }
-            }
-        }
-
-        is ComponentState.Error -> {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    "下载失败：${componentState.message}",
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        color = MaterialTheme.colorScheme.error,
-                    ),
-                )
-                Button(
-                    onClick = {},
-                    modifier = Modifier.handleKeyEvents(onSelect = onDownload),
-                ) { Text("重新下载") }
-            }
         }
     }
 }
