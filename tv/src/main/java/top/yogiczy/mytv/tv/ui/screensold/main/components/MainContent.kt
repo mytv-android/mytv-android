@@ -196,16 +196,12 @@ fun MainContent(
     )
     val epgSourceFollowIptv = Configs.epgSourceFollowIptv
     val hazeState = rememberHazeState()
-    val componentNotReady = videoPlayerState.componentNotReady != null
     val parentSelectHandler: (() -> Unit)? =
-        if (componentNotReady && channelNumberSelectState.channelNumber.isEmpty()) null
-        else {
-            {
-                if (channelNumberSelectState.channelNumber.isNotEmpty()) {
-                    channelNumberSelectState.confirm()
-                } else {
-                    getKeyDownEvent(Configs.keyDownEventSelect, settingsViewModel, mainContentState, isLoading)
-                }
+        {
+            if (channelNumberSelectState.channelNumber.isNotEmpty()) {
+                channelNumberSelectState.confirm()
+            } else {
+                getKeyDownEvent(Configs.keyDownEventSelect, settingsViewModel, mainContentState, isLoading)
             }
         }
     val parentLongSelectHandler: (() -> Unit)? =
