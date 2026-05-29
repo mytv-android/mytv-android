@@ -9,7 +9,7 @@ object DevicePerformance {
     val isLowPerformance: Boolean by lazy { detect() }
 
     private fun detect(): Boolean {
-        val context: Context = Globals.applicationContext
+        val context: Context = Globals.context
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
 
         if (am.isLowRamDevice) return true
