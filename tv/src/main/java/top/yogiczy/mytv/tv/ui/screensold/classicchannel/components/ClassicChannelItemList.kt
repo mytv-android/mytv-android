@@ -309,32 +309,23 @@ private fun ClassicChannelItem(
                         }
                     }
                 } else {
-                    if (showFullItem) {
-                        ChannelsChannelItemLogo(
-                            modifier = Modifier.align(Alignment.Center),
-                            channelProvider = { channel },
+                    ChannelsChannelItemLogo(
+                        modifier = Modifier.align(Alignment.Center),
+                        channelProvider = { channel },
+                    ) {
+                        Box(
+                            modifier = Modifier.fillMaxSize().background(
+                                color = MaterialTheme.colorScheme.tertiary.copy(0.5f),
+                                shape = MaterialTheme.shapes.large
+                            )
                         ) {
-                            Box(
-                                modifier = Modifier.fillMaxSize().background(
-                                    color = MaterialTheme.colorScheme.tertiary.copy(0.5f),
-                                    shape = MaterialTheme.shapes.large
-                                )
-                            ) {
-                                Text(
-                                    channel.no,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onTertiary,
-                                    modifier = Modifier.align(Alignment.Center).padding(vertical = 10.dp),
-                                )
-                            }
+                            Text(
+                                channel.no,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onTertiary,
+                                modifier = Modifier.align(Alignment.Center).padding(vertical = 10.dp),
+                            )
                         }
-                    } else {
-                        Text(
-                            channel.no,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onTertiary,
-                            modifier = Modifier.align(Alignment.Center).padding(vertical = 10.dp),
-                        )
                     }
                 }
             }
