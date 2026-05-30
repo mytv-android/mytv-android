@@ -73,6 +73,19 @@ fun SettingsUiScreen(
 
         item {
             SettingsListItem(
+            headlineContent = stringResource(R.string.ui_show_replay_badge),
+            supportingContent = stringResource(R.string.ui_show_replay_badge_desc),
+            trailingContent = {
+                Switch(Configs.uiShowReplayBadge, null)
+            },
+            onSelect = {
+                Configs.uiShowReplayBadge = !Configs.uiShowReplayBadge
+            },
+            )
+        }
+
+        item {
+            SettingsListItem(
             headlineContent = stringResource(R.string.ui_show_channel_preview),
             trailingContent = {
                 Switch(Configs.uiShowChannelPreview, null)

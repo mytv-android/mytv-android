@@ -203,6 +203,9 @@ object Configs {
         /** 显示台标 */
         UI_SHOW_CHANNEL_LOGO,
 
+        /** 显示回放标志 */
+        UI_SHOW_REPLAY_BADGE,
+
         /** 显示频道预览 */
         UI_SHOW_CHANNEL_PREVIEW,
 
@@ -625,6 +628,9 @@ object Configs {
 
     /** 显示台标 */
     var uiShowChannelLogo by SpState.boolean(KEY.UI_SHOW_CHANNEL_LOGO.name, true)
+
+    /** 显示回放标志 */
+    var uiShowReplayBadge by SpState.boolean(KEY.UI_SHOW_REPLAY_BADGE.name, true)
 
     /** 显示频道预览 */
     var uiShowChannelPreview by SpState.boolean(KEY.UI_SHOW_CHANNEL_PREVIEW.name, true)
