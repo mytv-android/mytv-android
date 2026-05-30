@@ -14,6 +14,7 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Locale
 
 /**
  * ASR 模型下载与存储管理
@@ -26,8 +27,14 @@ object ASRModelManager {
     private const val TAG = "ASRModelManager"
     private const val ASR_DIR = "asr_models"
 
+    /** GitHub 下载代理前缀，检测到中国大陆环境时自动使用 */
+    private const val GH_PROXY_PREFIX = "https://ghfast.top/"
+
     private val modelsDir: File
         get() = File(Globals.fileDir, ASR_DIR)
+
+    /** 缓存中国大陆检测结果，null 表示未检测 */
+    private var isChineseMainland: Boolean? = null
 
     sealed class DownloadState {
         data object Idle : DownloadState()
@@ -81,7 +88,8 @@ object ASRModelManager {
 
         try {
             _downloadState.value = DownloadState.Downloading(0f, model.id)
-            downloadFile(model.downloadUrl, tmpFile) { progress ->
+            val url = proxiedUrl(model.downloadUrl)
+            downloadFile(url, tmpFile) { progress ->
                 _downloadState.value = DownloadState.Downloading(progress, model.id)
             }
 
@@ -96,6 +104,32 @@ object ASRModelManager {
             Log.e(TAG, "Failed to download model ${model.id}: ${e.message}", e)
             _downloadState.value = DownloadState.Error(model.id, e.message ?: "Unknown error")
         }
+    }
+
+    /**
+     * 对 GitHub URL 施加代理（仅中国大陆环境）。
+     * 非 GitHub 链接（如 Gitee）原样返回。
+     */
+    private fun proxiedUrl(url: String): String {
+        if (!url.startsWith("https://github.com/")) return url
+        if (checkChineseMainland()) {
+            Log.i(TAG, "Using GitHub proxy for: $url")
+            return GH_PROXY_PREFIX + url
+        }
+        return url
+    }
+
+    /**
+     * 检测当前是否在中国大陆环境。
+     * 通过 Locale 判断，缓存结果避免重复计算。
+     */
+    private fun checkChineseMainland(): Boolean {
+        isChineseMainland?.let { return it }
+        val locale = Locale.getDefault()
+        val result = locale.country == "CN"
+        isChineseMainland = result
+        Log.i(TAG, "Chinese mainland detected: $result (locale=${locale.country})")
+        return result
     }
 
     private fun downloadFile(urlStr: String, dest: File, onProgress: (Float) -> Unit) {
