@@ -65,9 +65,13 @@ class MainViewModel : ViewModel() {
     fun init() {
         _lastJob?.cancel()
         _epgJob?.cancel()
+        val source = Configs.iptvSourceCurrent
+        _uiState.value = MainUiState.Loading(
+            context?.getString(R.string.ui_iptv_source_loading) ?: ""
+        )
         _lastJob = viewModelScope.launch {
             ChannelAlias.refresh()
-            refreshChannel()
+            refreshChannel(source)
             // refreshChannel 完成后 _uiState 已是 Ready，主界面可立即使用。
             // EPG 网络+解析较慢（XML 可达几十MB），后台异步加载、完成后增量合并到 _uiState，不阻塞主链路与 refreshOtherIptvSource。
             // 用 viewModelScope（而非 launch 当前协程）启动，避免成为 _lastJob 的子协程，让 _lastJob.join() 不必等 EPG。
@@ -93,15 +97,11 @@ class MainViewModel : ViewModel() {
         }
     }
 
-    private suspend fun refreshChannel() {
-        _uiState.value = MainUiState.Loading(
-            context?.getString(R.string.ui_iptv_source_loading) ?: ""
-        )
-
+    private suspend fun refreshChannel(source: IptvSource = Configs.iptvSourceCurrent) {
         try {
             flow {
                 emit(
-                    IptvRepository(Configs.iptvSourceCurrent)
+                    IptvRepository(source)
                         .getChannelGroupList(Configs.iptvSourceCacheTime)
                 )
             }
@@ -134,7 +134,7 @@ class MainViewModel : ViewModel() {
                     )
                     groupList
                 }
-                .map { refreshChannelFavoriteList(Configs.iptvSourceCurrent, it) }
+                .map { refreshChannelFavoriteList(source, it) }
                 .collect()
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
