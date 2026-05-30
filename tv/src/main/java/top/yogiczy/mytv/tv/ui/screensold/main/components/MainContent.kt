@@ -16,7 +16,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
 import android.widget.Toast
@@ -335,6 +334,15 @@ fun MainContent(
                 onSelect = { mainContentState.isChannelScreenVisible = true },
                 onLongSelect = { mainContentState.isQuickOpScreenVisible = true },
             )
+
+            Visibility({ Configs.uiShowReplayBadge && mainContentState.currentPlaybackEpgProgramme != null }) {
+                Tag(
+                    text = "回放",
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(start = 16.dp, bottom = 16.dp),
+                )
+            }
         }
 
         Visibility({ Configs.uiShowEpgProgrammePermanentProgress }) {
@@ -358,16 +366,6 @@ fun MainContent(
                     }
                 },
             )
-        }
-
-        Visibility({ Configs.uiShowReplayBadge && mainContentState.currentPlaybackEpgProgramme != null }) {
-            Tag(
-                text = "回放",
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(start = 16.dp, bottom = 16.dp),
-            )
-        }
 
         Visibility({
             !mainContentState.isTempChannelScreenVisible
