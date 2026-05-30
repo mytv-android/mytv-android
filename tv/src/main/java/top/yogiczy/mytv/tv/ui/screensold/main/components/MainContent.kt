@@ -367,6 +367,8 @@ fun MainContent(
                 },
             )
 
+        }
+
         Visibility({
             !mainContentState.isTempChannelScreenVisible
                     && !mainContentState.isChannelScreenVisible
