@@ -39,10 +39,11 @@ object SherpaNativeLoader {
 
     /** 与 Gitee 上 sherpa-onnx-runtime-v1.13.1.sha256 一致 */
     private val sha256ByAbi = mapOf(
-        "arm64-v8a" to "ab5adf05ee510c2bb5120aacfb497f82ec3eee88db5854dbf217badc5c0d4e95",
-        "armeabi-v7a" to "e909ba4a2ad130d663e1fdc81f46eb0d03afb5be547b692a2198a4d06901d6f9",
-        "x86" to "203dd06d5a97e4f9de821956f7b10423bbc22dbdac4959acbc01bad01443ca12",
-        "x86_64" to "e7ff904d00d6bb0e288ee1f4a48b7f489ca5c354dbebc3a0cc026dea4ccb8ac9",
+                "arm64-v8a": "0209096c581ef0ca7f82e2366afd49699df6221f36d9faa8f8d16c12ca77c122",
+        "armeabi-v7a": "f574d9d7fcc9198ecfe49d15e2cd1d974bb18bd64c17398147bfed3dd6a4aaef",
+        "x86": "3723203de1500cc70df02459ba97a842933c725570320ee909c3efd06b66c265",
+        "x86_64": "2f6d1661467885e9b224b2d04c358d228d1ff51431f5132a5ead6aa9e656f0f9"
+
     )
 
     sealed class State {
