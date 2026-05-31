@@ -1,4 +1,4 @@
-package top.yogiczy.mytv.tv.ui.material
+﻿package top.yogiczy.mytv.tv.ui.material
 
 import androidx.compose.animation.animateColor
 import androidx.compose.animation.core.animateFloat
@@ -208,8 +208,8 @@ fun Surface(
         1 -> effectiveFocusedBorder
         else -> border
     }
-    val animatedScale by if (lowPerf) derivedStateOf {
-        when(buttonState) { 2 -> effectivePressedScale; 1 -> effectiveFocusedScale; else -> 1f }
+    val animatedScale by if (lowPerf || !dynamicCinema.motion.enableScale) derivedStateOf {
+        1f
     } else transition.animateFloat(transitionSpec = { tween(focusDuration) }, label = "scale") {
         when(it) { 2 -> effectivePressedScale; 1 -> effectiveFocusedScale; else -> 1f }
     }
