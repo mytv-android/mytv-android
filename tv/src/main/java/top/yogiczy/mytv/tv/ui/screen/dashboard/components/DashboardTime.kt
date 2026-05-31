@@ -9,7 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.ElevatedSuggestionChip
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import kotlinx.coroutines.delay
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
@@ -29,16 +29,16 @@ fun DashboardTime(modifier: Modifier = Modifier) {
         }
     }
 
-    ElevatedSuggestionChip(
-        onClick = { /* Handle click */ },
+    SuggestionChip(
+        onClick = { },
         modifier = modifier.focusable(false),
         label = {
             Text(
                 text = formatted,
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                style = androidx.compose.material3.MaterialTheme.typography.titleMedium.copy(
+                style = androidx.compose.material3.MaterialTheme.typography.bodyMedium.copy(
                     fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Normal,
                 )
             )
         }

@@ -47,12 +47,15 @@ import top.yogiczy.mytv.core.data.entities.channel.ChannelFavoriteList
 import androidx.compose.animation.togetherWith
 import top.yogiczy.mytv.core.data.entities.channel.ChannelList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
+import top.yogiczy.mytv.core.data.entities.epg.EpgList.Companion.recentProgramme
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
+import top.yogiczy.mytv.tv.ui.screen.dashboard.components.DashboardHero
 import top.yogiczy.mytv.tv.ui.screen.dashboard.components.DashboardImmersiveFavoriteList
 import top.yogiczy.mytv.tv.ui.screen.dashboard.components.DashboardHistoryList
 import top.yogiczy.mytv.tv.ui.screen.dashboard.components.DashboardModuleList
+import top.yogiczy.mytv.tv.ui.screen.channels.components.rememberEpgProgrammeRecent
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
@@ -90,15 +93,33 @@ fun DashboardScreen(
     val historyEnable = settingsVM.iptvChannelHistoryEnable
     var preview by remember { mutableStateOf<Bitmap?>(null) }
 
+    // Derive hero channel in priority order: first favorite -> first history -> null
+    val channelFavoriteList = channelFavoriteListProvider()
+    val channelHistoryList = channelHistoryListProvider()
+    val epgSourceFollowIptv = Configs.epgSourceFollowIptv
+    val epgList = epgListProvider()
+    val heroChannel = remember(channelFavoriteList, channelHistoryList, favoriteEnable, historyEnable) {
+        when {
+            favoriteEnable && channelFavoriteList.isNotEmpty() -> channelFavoriteList.first().channel
+            historyEnable && channelHistoryList.isNotEmpty() -> channelHistoryList.first()
+            else -> null
+        }
+    }
+    val heroRecent = rememberEpgProgrammeRecent(
+        provider = { heroChannel?.let { epgList.recentProgramme(it, epgSourceFollowIptv) } },
+        enabled = heroChannel != null,
+    )
+
     val lazyListState = rememberLazyListState()
     // 之前用 snapshotFlow + collect 写 var isModuleListVisible，每次滚动 layoutInfo 变化都 emit + 写 state；
     // 改为 derivedStateOf：若无消费者读取该值则 Compose 不会计算，目前没有读取方=零开销。
     // 后续若需要消费可在调用处直接读 isModuleListVisible，Compose 会自动建立订阅并按需重算。
+    // Note: index 2 is now modules (0=hero, 1=favorites, 2=modules)
     val isModuleListVisible by remember {
         derivedStateOf {
             val layoutInfo = lazyListState.layoutInfo
             layoutInfo.visibleItemsInfo.any {
-                it.index == 1 && (it.offset + it.size / 2) <= layoutInfo.viewportEndOffset
+                it.index == 2 && (it.offset + it.size / 2) <= layoutInfo.viewportEndOffset
             }
         }
     }
@@ -111,13 +132,28 @@ fun DashboardScreen(
             contentPadding = PaddingValues(bottom = childPadding.bottom),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
+            // Hero: the single Transformative moment, first LazyColumn item
+            item(key = "hero") {
+                DashboardHero(
+                    modifier = Modifier.padding(
+                        start = childPadding.start,
+                        top = 30.dp,
+                        end = childPadding.end,
+                    ),
+                    channel = heroChannel,
+                    currentProgramme = heroRecent,
+                    onPlay = onChannelSelected,
+                    onShowGuide = toEPGScreen,
+                    onFavoriteToggle = onChannelFavoriteToggle,
+                )
+            }
+
             // 为 LazyColumn 的 item 添加显式 key：historyEnable 切换会改变 item 数量，
             // 没有 key 时 index 位移会让 Compose 把不同 item 当成同一项做内容替换，引发额外重组、焦点丢失。
             item(key = "favorites") {
                 DashboardImmersiveFavoriteList(
                     modifier = Modifier.padding(
                         start = childPadding.start,
-                        top = 30.dp,
                         end = childPadding.end,
                     ),
                     channelFavoriteListProvider = channelFavoriteListProvider,
@@ -197,9 +233,9 @@ fun DashboardScreeIptvSource(
             Text(
                 text = currentIptvSource.name,
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                style = androidx.compose.material3.MaterialTheme.typography.titleMedium.copy(
+                style = androidx.compose.material3.MaterialTheme.typography.bodyMedium.copy(
                     fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Normal,
                 )
             )
             if (isFocused) Icon(Filled.SyncAlt, contentDescription = null)
