@@ -73,16 +73,22 @@ fun MyTvTheme(
             seedColor = themeColor,
             shapes = shapes,
             motionScheme = MotionScheme.expressive(),
+            typography = Typography,
             isDark = isInDarkTheme,
             animate = true,
         ) {
+            val dynamicCinemaTokens = dynamicCinemaTokens(MaterialTheme.colorScheme, performanceMode)
             CompositionLocalProvider(
                 LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+                LocalDynamicCinemaTokens provides dynamicCinemaTokens,
             ) {
                 content()
             }
         }
     }else{
+        val dynamicCinemaTokens = remember(colorScheme, performanceMode) {
+            dynamicCinemaTokens(colorScheme, performanceMode)
+        }
         MaterialExpressiveTheme(
             colorScheme = colorScheme,
             motionScheme = MotionScheme.expressive(),
@@ -91,6 +97,7 @@ fun MyTvTheme(
         ) {
             CompositionLocalProvider(
                 LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+                LocalDynamicCinemaTokens provides dynamicCinemaTokens,
             ) {
                 content()
             }

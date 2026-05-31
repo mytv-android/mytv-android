@@ -9,13 +9,13 @@ import top.yogiczy.mytv.core.designsystem.theme.HarmonyOSSans
 val Typography = Typography(
     displayLarge = TextStyle(
         fontFamily = HarmonyOSSans,
-        fontWeight = FontWeight.Normal,
+        fontWeight = FontWeight.Bold,
         fontSize = 57.sp,
         lineHeight = 64.sp,
     ),
     displayMedium = TextStyle(
         fontFamily = HarmonyOSSans,
-        fontWeight = FontWeight.Normal,
+        fontWeight = FontWeight.Bold,
         fontSize = 42.sp,
         lineHeight = 52.sp,
     ),
@@ -27,7 +27,7 @@ val Typography = Typography(
     ),
     headlineLarge = TextStyle(
         fontFamily = HarmonyOSSans,
-        fontWeight = FontWeight.Normal,
+        fontWeight = FontWeight.Bold,
         fontSize = 32.sp,
         lineHeight = 40.sp,
     ),
@@ -45,25 +45,25 @@ val Typography = Typography(
     ),
     titleLarge = TextStyle(
         fontFamily = HarmonyOSSans,
-        fontWeight = FontWeight.Normal,
+        fontWeight = FontWeight.Bold,
         fontSize = 22.sp,
         lineHeight = 28.sp,
     ),
     titleMedium = TextStyle(
         fontFamily = HarmonyOSSans,
-        fontWeight = FontWeight.Normal,
+        fontWeight = FontWeight.Medium,
         fontSize = 16.sp,
         lineHeight = 24.sp,
     ),
     titleSmall = TextStyle(
         fontFamily = HarmonyOSSans,
-        fontWeight = FontWeight.Normal,
+        fontWeight = FontWeight.Medium,
         fontSize = 14.sp,
         lineHeight = 20.sp,
     ),
     labelLarge = TextStyle(
         fontFamily = HarmonyOSSans,
-        fontWeight = FontWeight.Normal,
+        fontWeight = FontWeight.Medium,
         fontSize = 14.sp,
         lineHeight = 20.sp,
     ),
