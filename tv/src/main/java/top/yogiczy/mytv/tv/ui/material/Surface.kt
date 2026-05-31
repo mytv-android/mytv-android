@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.view.HapticFeedbackConstantsCompat
 import android.view.SoundEffectConstants
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.utils.DevicePerformance
 import top.yogiczy.mytv.tv.ui.utils.ifElse
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
@@ -64,6 +65,9 @@ fun Surface(
     interactionSource: MutableInteractionSource? = null,
     content: @Composable BoxScope.() -> Unit
 ){
+    val dynamicCinema = LocalDynamicCinemaTokens.current
+    val focusDuration = dynamicCinema.motion.focusDurationMillis
+
     val applyedInteractionSource = interactionSource ?: remember { MutableInteractionSource() }
     val isFocused by applyedInteractionSource.collectIsFocusedAsState()
     val isPressed by applyedInteractionSource.collectIsPressedAsState()
@@ -81,17 +85,17 @@ fun Surface(
     val transition: Transition<Int> = updateTransition(targetState = buttonState, label = "SurfaceFocusTransition")
     val animatedColor by if (lowPerf) derivedStateOf {
         when(buttonState) { 2 -> pressedColor; 1 -> focusedColor; else -> color }
-    } else transition.animateColor(transitionSpec = { tween(200) }, label = "bgColor") {
+    } else transition.animateColor(transitionSpec = { tween(focusDuration) }, label = "bgColor") {
         when(it) { 2 -> pressedColor; 1 -> focusedColor; else -> color }
     }
     val animatedContentColor by if (lowPerf) derivedStateOf {
         when(buttonState) { 2 -> pressedContentColor; 1 -> focusedContentColor; else -> contentColor }
-    } else transition.animateColor(transitionSpec = { tween(200) }, label = "fgColor") {
+    } else transition.animateColor(transitionSpec = { tween(focusDuration) }, label = "fgColor") {
         when(it) { 2 -> pressedContentColor; 1 -> focusedContentColor; else -> contentColor }
     }
     val animatedShadowElevation by if (lowPerf) derivedStateOf {
         when(buttonState) { 2 -> pressedShadowElevation; 1 -> focusedShadowElevation; else -> shadowElevation }
-    } else transition.animateDp(transitionSpec = { tween(200) }, label = "shadow") {
+    } else transition.animateDp(transitionSpec = { tween(focusDuration) }, label = "shadow") {
         when(it) { 2 -> pressedShadowElevation; 1 -> focusedShadowElevation; else -> shadowElevation }
     }
     val targetShape = when (buttonState) {
@@ -155,6 +159,15 @@ fun Surface(
     interactionSource: MutableInteractionSource? = null,
     content: @Composable BoxScope.() -> Unit
 ){
+    val dynamicCinema = LocalDynamicCinemaTokens.current
+    val focusDuration = dynamicCinema.motion.focusDurationMillis
+
+    val effectiveFocusedColor = if (focusedColor == color) dynamicCinema.focus.container else focusedColor
+    val effectiveFocusedContentColor = if (focusedContentColor == contentColorFor(focusedColor)) dynamicCinema.focus.content else focusedContentColor
+    val effectiveFocusedBorder = focusedBorder ?: dynamicCinema.focus.borderStroke
+    val effectiveFocusedScale = if (focusedScale == 1f) dynamicCinema.focus.scale else focusedScale
+    val effectivePressedScale = if (pressedScale == 1f) dynamicCinema.focus.pressedScale else pressedScale
+
     val applyedInteractionSource = interactionSource ?: remember { MutableInteractionSource() }
     val isFocused by applyedInteractionSource.collectIsFocusedAsState()
     val isPressed by applyedInteractionSource.collectIsPressedAsState()
@@ -167,22 +180,22 @@ fun Surface(
             }
         )
     }
-    
+
     val lowPerf = DevicePerformance.isLowPerformance
     val transition: Transition<Int> = updateTransition(targetState = buttonState, label = "SurfaceFocusTransition")
     val animatedColor by if (lowPerf) derivedStateOf {
-        when(buttonState) { 2 -> pressedColor; 1 -> focusedColor; else -> color }
-    } else transition.animateColor(transitionSpec = { tween(200) }, label = "bgColor") {
-        when(it) { 2 -> pressedColor; 1 -> focusedColor; else -> color }
+        when(buttonState) { 2 -> pressedColor; 1 -> effectiveFocusedColor; else -> color }
+    } else transition.animateColor(transitionSpec = { tween(focusDuration) }, label = "bgColor") {
+        when(it) { 2 -> pressedColor; 1 -> effectiveFocusedColor; else -> color }
     }
     val animatedContentColor by if (lowPerf) derivedStateOf {
-        when(buttonState) { 2 -> pressedContentColor; 1 -> focusedContentColor; else -> contentColor }
-    } else transition.animateColor(transitionSpec = { tween(200) }, label = "fgColor") {
-        when(it) { 2 -> pressedContentColor; 1 -> focusedContentColor; else -> contentColor }
+        when(buttonState) { 2 -> pressedContentColor; 1 -> effectiveFocusedContentColor; else -> contentColor }
+    } else transition.animateColor(transitionSpec = { tween(focusDuration) }, label = "fgColor") {
+        when(it) { 2 -> pressedContentColor; 1 -> effectiveFocusedContentColor; else -> contentColor }
     }
     val animatedShadowElevation by if (lowPerf) derivedStateOf {
         when(buttonState) { 2 -> pressedShadowElevation; 1 -> focusedShadowElevation; else -> shadowElevation }
-    } else transition.animateDp(transitionSpec = { tween(200) }, label = "shadow") {
+    } else transition.animateDp(transitionSpec = { tween(focusDuration) }, label = "shadow") {
         when(it) { 2 -> pressedShadowElevation; 1 -> focusedShadowElevation; else -> shadowElevation }
     }
     val targetShape = when(buttonState) {
@@ -192,13 +205,13 @@ fun Surface(
     }
     val targetBorder = when(buttonState) {
         2 -> pressedBorder
-        1 -> focusedBorder
+        1 -> effectiveFocusedBorder
         else -> border
     }
     val animatedScale by if (lowPerf) derivedStateOf {
-        when(buttonState) { 2 -> pressedScale; 1 -> focusedScale; else -> 1f }
-    } else transition.animateFloat(transitionSpec = { tween(200) }, label = "scale") {
-        when(it) { 2 -> pressedScale; 1 -> focusedScale; else -> 1f }
+        when(buttonState) { 2 -> effectivePressedScale; 1 -> effectiveFocusedScale; else -> 1f }
+    } else transition.animateFloat(transitionSpec = { tween(focusDuration) }, label = "scale") {
+        when(it) { 2 -> effectivePressedScale; 1 -> effectiveFocusedScale; else -> 1f }
     }
     M3Surface(
         modifier = modifier.scale(animatedScale).ifElse(isFocusable, Modifier.focusable(interactionSource = applyedInteractionSource)),
