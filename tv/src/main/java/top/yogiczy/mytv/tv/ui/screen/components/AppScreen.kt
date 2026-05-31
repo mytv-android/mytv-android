@@ -33,8 +33,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -60,6 +58,7 @@ import kotlinx.serialization.Serializable
 import top.yogiczy.mytv.tv.ui.material.ProgressIndicator
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
@@ -241,19 +240,12 @@ fun AppThemeWrapper(
     appThemeDef: AppThemeDef? = settingsVM.themeAppCurrent,
     content: @Composable () -> Unit,
 ) {
+    val tokens = LocalDynamicCinemaTokens.current
     if (appThemeDef == null) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(
-                    brush = Brush.linearGradient(
-                        colors = listOf(
-                            Color(0xFF141E30),
-                            Color(0xFF243B55),
-                            Color(0xFF141E30)
-                        ),
-                    )
-                )
+                .background(tokens.surfaces.background)
         )
     } else {
         AppThemeWrapperImage(
@@ -276,7 +268,7 @@ fun AppThemeWrapper(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.4f)),
+            .background(tokens.surfaces.content.copy(alpha = 0.4f)),
     ) {}
 
     content()
