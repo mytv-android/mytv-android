@@ -504,9 +504,7 @@ object Configs {
     var iptvChannelFavoriteEnable by SpState.boolean(KEY.IPTV_CHANNEL_FAVORITE_ENABLE.name, true)
 
     /** 是否启用订阅源频道最近观看 */
-    var iptvChannelHistoryEnable: Boolean
-        get() = SP.getBoolean(KEY.IPTV_CHANNEL_HISTORY_ENABLE.name, true)
-        set(value) = SP.putBoolean(KEY.IPTV_CHANNEL_HISTORY_ENABLE.name, value)
+    var iptvChannelHistoryEnable by SpState.boolean(KEY.IPTV_CHANNEL_HISTORY_ENABLE.name, true)
 
     /** 显示订阅源频道收藏列表 */
     var iptvChannelFavoriteListVisible by SpState.boolean(KEY.IPTV_CHANNEL_FAVORITE_LIST_VISIBLE.name, false)
