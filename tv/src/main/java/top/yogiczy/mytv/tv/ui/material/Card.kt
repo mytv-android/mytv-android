@@ -14,17 +14,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.material3.Card
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 
 @Composable
 fun Card(
     modifier: Modifier = Modifier,
-    shape: Shape = CardDefaults.shape,
-    containerColor: Color = CardDefaults.cardColors().containerColor,
+    shape: Shape = LocalDynamicCinemaTokens.current.shapes.content,
+    containerColor: Color = LocalDynamicCinemaTokens.current.surfaces.content,
     contentColor: Color = contentColorFor(containerColor),
-    focusedContainerColor: Color = containerColor,
-    focusedContentColor: Color = contentColorFor(focusedContainerColor),
+    focusedContainerColor: Color = LocalDynamicCinemaTokens.current.focus.container,
+    focusedContentColor: Color = LocalDynamicCinemaTokens.current.focus.content,
     border: BorderStroke? = null,
-    focusedBorder: BorderStroke? = null,
+    focusedBorder: BorderStroke? = LocalDynamicCinemaTokens.current.focus.borderStroke,
     elevation: CardElevation = CardDefaults.cardElevation(),
     content: @Composable ColumnScope.() -> Unit
 ){

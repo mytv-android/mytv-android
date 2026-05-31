@@ -20,6 +20,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 import top.yogiczy.mytv.tv.ui.utils.clickableNoIndication
@@ -39,6 +40,7 @@ fun Drawer(
 ) {
     if (!showProvider()) return
 
+    val dynamicCinema = LocalDynamicCinemaTokens.current
     val alignment = when (position) {
         DrawerPosition.Start -> Alignment.TopStart
         DrawerPosition.End -> Alignment.TopEnd
@@ -66,8 +68,8 @@ fun Drawer(
                 .align(alignment)
                 .then(positionModifier)
                 .background(
-                    MaterialTheme.colorScheme.surfaceContainer.copy(backgroundAlpha),
-                    MaterialTheme.shapes.large,
+                    dynamicCinema.surfaces.overlay.copy(backgroundAlpha),
+                    dynamicCinema.shapes.utility,
                 )
                 .clickableNoIndication { }
                 .padding(contentPadding),
@@ -75,7 +77,7 @@ fun Drawer(
             Column {
                 header?.let { nnHeader ->
                     CompositionLocalProvider(
-                        LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+                        LocalContentColor provides dynamicCinema.surfaces.overlayContent,
                         LocalTextStyle provides MaterialTheme.typography.titleLargeEmphasized
                     ) {
                         Box(

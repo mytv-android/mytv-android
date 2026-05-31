@@ -16,7 +16,7 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.material3.MaterialTheme
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.utils.backHandler
 import top.yogiczy.mytv.tv.ui.utils.clickableNoIndication
 import top.yogiczy.mytv.tv.ui.utils.ifElse
@@ -77,6 +77,8 @@ fun PopupContent(
 ) {
     if (!visibleProvider()) return
 
+    val dynamicCinema = LocalDynamicCinemaTokens.current
+
     Box(
         modifier
             .fillMaxSize()
@@ -85,7 +87,7 @@ fun PopupContent(
             .backHandler { onDismissRequest?.invoke() }
             .ifElse(
                 withBackground,
-                Modifier.background(MaterialTheme.colorScheme.background.copy(alpha = 0.8f)),
+                Modifier.background(dynamicCinema.surfaces.overlay.copy(alpha = 0.8f)),
             ),
     ) {
         content()

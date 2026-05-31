@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.Button
 import top.yogiczy.mytv.tv.ui.material.Visibility
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
@@ -116,10 +117,11 @@ private fun SnackbarContent(
     trailingLoading: Boolean = false,
     type: SnackbarType = SnackbarType.DEFAULT,
 ) {
+    val dynamicCinema = LocalDynamicCinemaTokens.current
     val color = when (type) {
         SnackbarType.DEFAULT -> SnackbarColorData(
-            containerColors = MaterialTheme.colorScheme.inverseSurface,
-            contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+            containerColors = dynamicCinema.surfaces.overlay,
+            contentColor = dynamicCinema.surfaces.overlayContent,
             iconContainerColors = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
@@ -153,7 +155,7 @@ private fun SnackbarContent(
     Box(
         modifier = modifier
             .sizeIn(maxWidth = 556.dp)
-            .background(color.containerColors, MaterialTheme.shapes.medium)
+            .background(color.containerColors, dynamicCinema.shapes.utility)
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         Row(

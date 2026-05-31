@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.utils.ifElse
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -50,11 +51,11 @@ fun ListItem(
     trailingContent: (@Composable () -> Unit)? = null,
     tonalElevation: Dp = M3ListItemDefaults.Elevation,
     shadowElevation: Dp = M3ListItemDefaults.Elevation,
-    color: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
+    color: Color = LocalDynamicCinemaTokens.current.surfaces.content,
     contentColor: Color = contentColorFor(color),
-    focusedContainerColor: Color = MaterialTheme.colorScheme.primary,
-    focusedContentColor: Color = contentColorFor(focusedContainerColor),
-    selectedContainerColor: Color = MaterialTheme.colorScheme.secondary,
+    focusedContainerColor: Color = LocalDynamicCinemaTokens.current.focus.container,
+    focusedContentColor: Color = LocalDynamicCinemaTokens.current.focus.content,
+    selectedContainerColor: Color = LocalDynamicCinemaTokens.current.surfaces.contentHigh,
     selectedContentColor: Color = contentColorFor(selectedContainerColor),
     shape:Shape = MaterialTheme.shapes.extraExtraLarge,
     selectedShape:Shape = MaterialTheme.shapes.medium,
@@ -145,11 +146,11 @@ fun DenseListItem(
     supportingContent: (@Composable () -> Unit)? = null,
     leadingContent: (@Composable () -> Unit)? = null,
     trailingContent: (@Composable () -> Unit)? = null,
-    color: Color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0f),
+    color: Color = LocalDynamicCinemaTokens.current.surfaces.content.copy(alpha = 0f),
     contentColor: Color = contentColorFor(color),
-    focusedContainerColor: Color = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
-    focusedContentColor: Color = contentColorFor(focusedContainerColor),
-    selectedContainerColor: Color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.9f),
+    focusedContainerColor: Color = LocalDynamicCinemaTokens.current.focus.container.copy(alpha = 0.9f),
+    focusedContentColor: Color = LocalDynamicCinemaTokens.current.focus.content,
+    selectedContainerColor: Color = LocalDynamicCinemaTokens.current.surfaces.contentHigh.copy(alpha = 0.9f),
     selectedContentColor: Color = contentColorFor(selectedContainerColor),
     shape:Shape = MaterialTheme.shapes.extraExtraLarge,
     selectedShape:Shape = MaterialTheme.shapes.medium,
