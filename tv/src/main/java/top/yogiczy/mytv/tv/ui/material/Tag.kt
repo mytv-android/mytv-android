@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.contentColorFor
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.ifElse
 
@@ -32,6 +33,7 @@ fun Tag(
     size: TagSize = TagSize.Default,
     colors: TagColors = TagDefaults.colors(),
 ) {
+    val tagShape = LocalDynamicCinemaTokens.current.shapes.utility
     Box(
         modifier = modifier
             .ifElse(
@@ -41,8 +43,8 @@ fun Tag(
             )
             .ifElse(
                 outline,
-                Modifier.border(1.dp, colors.containerColor, MaterialTheme.shapes.medium),
-                Modifier.background(colors.containerColor, MaterialTheme.shapes.medium),
+                Modifier.border(1.dp, colors.containerColor, tagShape),
+                Modifier.background(colors.containerColor, tagShape),
             )
             .padding(horizontal = 8.dp, vertical = 2.dp),
     ) {
@@ -66,6 +68,7 @@ fun Tag(
     size: TagSize = TagSize.Default,
     colors: TagColors = TagDefaults.colors(),
 ) {
+    val tagShape = LocalDynamicCinemaTokens.current.shapes.utility
     Box(
         modifier = modifier
             .ifElse(
@@ -75,8 +78,8 @@ fun Tag(
             )
             .ifElse(
                 outline,
-                Modifier.border(1.dp, colors.containerColor, MaterialTheme.shapes.medium),
-                Modifier.background(colors.containerColor, MaterialTheme.shapes.medium),
+                Modifier.border(1.dp, colors.containerColor, tagShape),
+                Modifier.background(colors.containerColor, tagShape),
             )
             .padding(horizontal = 4.dp, vertical = 1.dp),
     ) {
@@ -131,14 +134,9 @@ data class TagColors(
 object TagDefaults {
     @Composable
     fun colors(
-        containerColor: Color = MaterialTheme.colorScheme.surfaceVariant,
-        contentColor: Color = MaterialTheme.colorScheme.contentColorFor(containerColor),
-    ): TagColors {
-        return TagColors(
-            containerColor,
-            contentColor,
-        )
-    }
+        containerColor: Color = LocalDynamicCinemaTokens.current.surfaces.content,
+        contentColor: Color = contentColorFor(containerColor),
+    ): TagColors = TagColors(containerColor, contentColor)
 }
 
 @Preview

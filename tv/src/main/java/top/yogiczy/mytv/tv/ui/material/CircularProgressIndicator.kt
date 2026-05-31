@@ -26,8 +26,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.MaterialTheme
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
+import top.yogiczy.mytv.tv.ui.utils.DevicePerformance
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.max
@@ -36,20 +37,34 @@ import kotlin.math.max
 @Composable
 fun ProgressIndicator(
     modifier: Modifier = Modifier,
-    color: Color = MaterialTheme.colorScheme.primary,
+    color: Color = LocalDynamicCinemaTokens.current.focus.container,
 ) {
-    LoadingIndicator(
-        modifier = modifier,
-        color = color,
-    )
+    if (DevicePerformance.isLowPerformance) {
+        // Static 270-degree arc for low-performance — no infinite animation
+        val trackColor = LocalDynamicCinemaTokens.current.surfaces.content
+        Canvas(
+            modifier
+                .progressSemantics()
+                .size(CircularIndicatorDiameter)
+        ) {
+            val stroke = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round)
+            drawCircularIndicatorTrack(trackColor, stroke)
+            drawCircularIndicator(-90f, 270f, color, stroke)
+        }
+    } else {
+        LoadingIndicator(
+            modifier = modifier,
+            color = color,
+        )
+    }
 }
 
 @Composable
 fun CircularProgressIndicator(
     modifier: Modifier = Modifier,
-    color: Color = MaterialTheme.colorScheme.primary,
+    color: Color = LocalDynamicCinemaTokens.current.focus.container,
     strokeWidth: Dp = 4.dp,
-    trackColor: Color = MaterialTheme.colorScheme.surface,
+    trackColor: Color = LocalDynamicCinemaTokens.current.surfaces.content,
     strokeCap: StrokeCap = StrokeCap.Round,
 ) {
     val transition = rememberInfiniteTransition("loading")

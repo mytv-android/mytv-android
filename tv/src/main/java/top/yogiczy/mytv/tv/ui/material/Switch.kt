@@ -10,6 +10,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
+
 @Composable
 fun Switch(
     checked: Boolean,
@@ -17,18 +19,20 @@ fun Switch(
     modifier: Modifier = Modifier,
     thumbContent: (@Composable () -> Unit)? = null,
     enabled: Boolean = true,
-    colors: SwitchColors = SwitchDefaults.colors().copy(
-        checkedThumbColor = MaterialTheme.colorScheme.primaryContainer,
-        checkedTrackColor = MaterialTheme.colorScheme.onTertiaryContainer,
-        checkedBorderColor = MaterialTheme.colorScheme.tertiaryContainer,
-        checkedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        uncheckedThumbColor = MaterialTheme.colorScheme.secondaryContainer,
-        uncheckedTrackColor = MaterialTheme.colorScheme.onSurface,
-        uncheckedBorderColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-        uncheckedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
-    ),
+    colors: SwitchColors? = null,
     interactionSource: MutableInteractionSource? = null
 ) {
+    val dynamicCinema = LocalDynamicCinemaTokens.current
+    val effectiveColors = colors ?: SwitchDefaults.colors().copy(
+        checkedThumbColor = dynamicCinema.focus.content,
+        checkedTrackColor = dynamicCinema.focus.container,
+        checkedBorderColor = dynamicCinema.focus.border,
+        checkedIconColor = dynamicCinema.focus.content,
+        uncheckedThumbColor = MaterialTheme.colorScheme.onSurface,
+        uncheckedTrackColor = dynamicCinema.surfaces.content,
+        uncheckedBorderColor = MaterialTheme.colorScheme.outline,
+        uncheckedIconColor = MaterialTheme.colorScheme.onSurface,
+    )
     Switch(
         checked = checked,
         onCheckedChange = onCheckedChange,
@@ -49,7 +53,7 @@ fun Switch(
             }
         },
         enabled = enabled,
-        colors = colors,
+        colors = effectiveColors,
         interactionSource = interactionSource
     )
 }

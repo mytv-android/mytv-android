@@ -32,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ShapeDefaults
 import androidx.core.view.HapticFeedbackConstantsCompat
 import android.view.SoundEffectConstants
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.utils.ifElse
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import kotlinx.coroutines.launch
@@ -41,12 +42,12 @@ fun Button(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     onClick: () -> Unit = {},
-    containerColor: Color = ButtonDefaults.buttonColors().containerColor,
+    containerColor: Color = LocalDynamicCinemaTokens.current.surfaces.content,
     contentColor: Color = contentColorFor(containerColor),
-    focusedContainerColor: Color = MaterialTheme.colorScheme.secondary,
-    focusedContentColor: Color = contentColorFor(focusedContainerColor),
-    shape: Shape = ButtonDefaults.shape,
-    focusedShape: Shape = shape,
+    focusedContainerColor: Color = LocalDynamicCinemaTokens.current.focus.container,
+    focusedContentColor: Color = LocalDynamicCinemaTokens.current.focus.content,
+    shape: Shape = LocalDynamicCinemaTokens.current.shapes.utility,
+    focusedShape: Shape = LocalDynamicCinemaTokens.current.shapes.utilityFocused,
     disabledContainerColor: Color = ButtonDefaults.buttonColors().disabledContainerColor,
     disabledContentColor: Color = contentColorFor(disabledContainerColor),
     disabledShape: Shape = shape,
@@ -56,6 +57,7 @@ fun Button(
     interactionSource: MutableInteractionSource? = null,
     content: @Composable RowScope.() -> Unit
 ) {
+    val dynamicCinema = LocalDynamicCinemaTokens.current
     val interactionSourceFocused = interactionSource ?: remember { MutableInteractionSource() }
     val isFocused = interactionSourceFocused.collectIsFocusedAsState().value
     val colors = ButtonDefaults.buttonColors(
@@ -64,6 +66,7 @@ fun Button(
         disabledContainerColor = disabledContainerColor,
         disabledContentColor = disabledContentColor,
     )
+    val effectiveBorder = border ?: if (isFocused) dynamicCinema.focus.borderStroke else null
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     Button(
@@ -79,7 +82,7 @@ fun Button(
         colors = colors,
         shape = if(!enabled) disabledShape else if (isFocused) focusedShape else shape,
         elevation = elevation,
-        border = border,
+        border = effectiveBorder,
         contentPadding = contentPadding,
         interactionSource = interactionSourceFocused,
         content = content
@@ -93,12 +96,12 @@ fun Button(
     onClick: () -> Unit = {},
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    containerColor: Color = MaterialTheme.colorScheme.tertiary,
+    containerColor: Color = LocalDynamicCinemaTokens.current.surfaces.content,
     contentColor: Color = contentColorFor(containerColor),
-    focusedContainerColor: Color = MaterialTheme.colorScheme.secondary,
-    focusedContentColor: Color = contentColorFor(focusedContainerColor),
-    shape: Shape = ButtonDefaults.shape,
-    focusedShape: Shape = shape,
+    focusedContainerColor: Color = LocalDynamicCinemaTokens.current.focus.container,
+    focusedContentColor: Color = LocalDynamicCinemaTokens.current.focus.content,
+    shape: Shape = LocalDynamicCinemaTokens.current.shapes.utility,
+    focusedShape: Shape = LocalDynamicCinemaTokens.current.shapes.utilityFocused,
     disabledShape: Shape = shape,
     disabledContainerColor: Color = ButtonDefaults.buttonColors().disabledContainerColor,
     disabledContentColor: Color = contentColorFor(disabledContainerColor),
@@ -108,6 +111,7 @@ fun Button(
     interactionSource: MutableInteractionSource? = null,
     content: @Composable RowScope.() -> Unit
 ) {
+    val dynamicCinema = LocalDynamicCinemaTokens.current
     val interactionSourceFocused = interactionSource ?: remember { MutableInteractionSource() }
     val isFocused = interactionSourceFocused.collectIsFocusedAsState().value
     val colors = ButtonDefaults.buttonColors(
@@ -120,6 +124,7 @@ fun Button(
         shape = if(!enabled) disabledShape else if (isFocused) focusedShape else shape,
         pressedShape = pressedShape,
     )
+    val effectiveBorder = border ?: if (isFocused) dynamicCinema.focus.borderStroke else null
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     Button(
@@ -135,7 +140,7 @@ fun Button(
         colors = colors,
         shapes = shapes,
         elevation = elevation,
-        border = border,
+        border = effectiveBorder,
         contentPadding = contentPadding,
         interactionSource = interactionSourceFocused,
         content = content
@@ -149,10 +154,10 @@ fun GroupedButton(
     modifier: Modifier = Modifier,
     onSelect: () -> Unit,
     onLongSelect: () -> Unit = {},
-    containerColor: Color = MaterialTheme.colorScheme.tertiary,
+    containerColor: Color = LocalDynamicCinemaTokens.current.surfaces.content,
     contentColor: Color = contentColorFor(containerColor),
-    focusedContainerColor: Color = MaterialTheme.colorScheme.secondary,
-    focusedContentColor: Color = contentColorFor(focusedContainerColor),
+    focusedContainerColor: Color = LocalDynamicCinemaTokens.current.focus.container,
+    focusedContentColor: Color = LocalDynamicCinemaTokens.current.focus.content,
     pressedContainerColor: Color = containerColor,
     pressedContentColor: Color = contentColorFor(pressedContainerColor),
     border: BorderStroke? = null,
@@ -196,6 +201,7 @@ fun GroupedButton(
             focusedShadowElevation = ElevationTokens.Level2,
             pressedShadowElevation = ElevationTokens.Level0,
             border = border,
+            focusedBorder = border ?: LocalDynamicCinemaTokens.current.focus.borderStroke,
             focusedScale = focusedScale,
             pressedScale = pressedScale,
             interactionSource = interactionSource,

@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.HapticFeedbackConstantsCompat
 import android.view.SoundEffectConstants
 import kotlinx.coroutines.launch
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 
 @Composable
 fun <T> SingleChoiceSegmentedButton(
@@ -38,6 +39,7 @@ fun <T> SingleChoiceSegmentedButton(
     onSelectedChange: (T) -> Unit,
     label: @Composable (T) -> Unit,
 ) {
+    val dynamicCinema = LocalDynamicCinemaTokens.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     SingleChoiceSegmentedButtonRow(modifier = modifier) {
@@ -48,6 +50,10 @@ fun <T> SingleChoiceSegmentedButton(
                 shape = SegmentedButtonDefaults.itemShape(
                     index = index,
                     count = items.size
+                ),
+                colors = SegmentedButtonDefaults.colors(
+                    activeContainerColor = dynamicCinema.focus.container,
+                    activeContentColor = dynamicCinema.focus.content,
                 ),
                 onClick = { 
                     scope.launch {
@@ -72,6 +78,7 @@ fun  <T> MultiChoiceSegmentedButton(
     onSelectedChange: (List<T>) -> Unit,
     label: @Composable (T) -> Unit,
 ) {
+    val dynamicCinema = LocalDynamicCinemaTokens.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     MultiChoiceSegmentedButtonRow {
@@ -82,6 +89,10 @@ fun  <T> MultiChoiceSegmentedButton(
                 shape = SegmentedButtonDefaults.itemShape(
                     index = index,
                     count = items.size
+                ),
+                colors = SegmentedButtonDefaults.colors(
+                    activeContainerColor = dynamicCinema.focus.container,
+                    activeContentColor = dynamicCinema.focus.content,
                 ),
                 checked = selectedItems.contains(item),
                 onCheckedChange = {
