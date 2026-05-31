@@ -77,7 +77,9 @@ fun MyTvTheme(
             isDark = isInDarkTheme,
             animate = true,
         ) {
-            val dynamicCinemaTokens = dynamicCinemaTokens(MaterialTheme.colorScheme, performanceMode)
+            val dynamicCinemaTokens = remember(themeColor, isInDarkTheme, performanceMode) {
+                dynamicCinemaTokens(MaterialTheme.colorScheme, performanceMode)
+            }
             CompositionLocalProvider(
                 LocalContentColor provides MaterialTheme.colorScheme.onSurface,
                 LocalDynamicCinemaTokens provides dynamicCinemaTokens,
