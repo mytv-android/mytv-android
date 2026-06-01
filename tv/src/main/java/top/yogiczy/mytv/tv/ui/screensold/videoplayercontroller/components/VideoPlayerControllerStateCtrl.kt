@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import top.yogiczy.mytv.tv.ui.material.ProgressIndicator
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
 
@@ -40,6 +41,7 @@ fun VideoPlayerControllerStateCtrl(
     val isPlaying = isPlayingProvider()
     val isBuffering = isBufferingProvider()
     val speedText = "${String.format("%.2f", videoPlayerSpeedProvider())}x"
+    val dynamicCinema = LocalDynamicCinemaTokens.current
 
     VideoPlayerControllerStateCtrlLayout(
         modifier = modifier.fillMaxWidth(),
@@ -50,44 +52,39 @@ fun VideoPlayerControllerStateCtrl(
             ) {
                 VideoPlayerControllerBtn(
                     modifier = Modifier.size(40.dp),
-                    shape = MaterialShapes.Cookie9Sided.toShape(),
-                    focusedShape = MaterialShapes.Cookie12Sided.toShape(),
-                    pressedShape = MaterialShapes.Clover4Leaf.toShape(),
+                    shape = dynamicCinema.shapes.utility,
+                    focusedShape = dynamicCinema.shapes.utilityFocused,
                     imageVector = Filled.KeyboardDoubleArrowDown,
                     onSelect = { onSetSpeed(-1f) },
                 )
 
                 VideoPlayerControllerBtn(
                     modifier = Modifier.size(40.dp),
-                    shape = MaterialShapes.Cookie9Sided.toShape(),
-                    focusedShape = MaterialShapes.Cookie12Sided.toShape(),
-                    pressedShape = MaterialShapes.Clover4Leaf.toShape(),
+                    shape = dynamicCinema.shapes.utility,
+                    focusedShape = dynamicCinema.shapes.utilityFocused,
                     imageVector = Filled.KeyboardDoubleArrowLeft,
                     onSelect = { seekForward(1000L * 60) },
                 )
 
                 VideoPlayerControllerBtn(
                     modifier = Modifier.size(35.dp),
-                    shape = MaterialShapes.Cookie9Sided.toShape(),
-                    focusedShape = MaterialShapes.Cookie12Sided.toShape(),
-                    pressedShape = MaterialShapes.Clover4Leaf.toShape(),
+                    shape = dynamicCinema.shapes.utility,
+                    focusedShape = dynamicCinema.shapes.utilityFocused,
                     imageVector = Filled.KeyboardArrowDown,
                     onSelect = { onSetSpeed(-0.1f) },
                 )
 
                 VideoPlayerControllerBtn(
                     modifier = Modifier.size(35.dp),
-                    shape = MaterialShapes.Cookie6Sided.toShape(),
-                    focusedShape = MaterialShapes.Cookie12Sided.toShape(),
-                    pressedShape = MaterialShapes.Clover4Leaf.toShape(),
+                    shape = dynamicCinema.shapes.utility,
+                    focusedShape = dynamicCinema.shapes.utilityFocused,
                     imageVector = Filled.ChevronLeft,
                     onSelect = { seekForward(1000L * 10) },
                 )
                 VideoPlayerControllerBtn(
                     modifier = modifier.size(45.dp),
                     shape = MaterialShapes.Circle.toShape(),
-                    focusedShape = MaterialShapes.Sunny.toShape(),
-                    pressedShape = MaterialShapes.VerySunny.toShape(),
+                    focusedShape = dynamicCinema.shapes.utilityFocused,
                     onSelect = {
                         if (!isBuffering) {
                             if (isPlaying) onPause()
@@ -109,36 +106,32 @@ fun VideoPlayerControllerStateCtrl(
                 }
                 VideoPlayerControllerBtn(
                     modifier = Modifier.size(35.dp),
-                    shape = MaterialShapes.Cookie6Sided.toShape(),
-                    focusedShape = MaterialShapes.Cookie12Sided.toShape(),
-                    pressedShape = MaterialShapes.Clover4Leaf.toShape(),
+                    shape = dynamicCinema.shapes.utility,
+                    focusedShape = dynamicCinema.shapes.utilityFocused,
                     imageVector = Filled.ChevronRight,
                     onSelect = { seekNext(1000L * 10) },
                 )
 
                 VideoPlayerControllerBtn(
                     modifier = Modifier.size(35.dp),
-                    shape = MaterialShapes.Cookie6Sided.toShape(),
-                    focusedShape = MaterialShapes.Cookie12Sided.toShape(),
-                    pressedShape = MaterialShapes.Clover4Leaf.toShape(),
+                    shape = dynamicCinema.shapes.utility,
+                    focusedShape = dynamicCinema.shapes.utilityFocused,
                     imageVector = Filled.KeyboardArrowUp,
                     onSelect = { onSetSpeed(0.1f) },
                 )
 
                 VideoPlayerControllerBtn(
                     modifier = Modifier.size(40.dp),
-                    shape = MaterialShapes.Cookie9Sided.toShape(),
-                    focusedShape = MaterialShapes.Cookie12Sided.toShape(),
-                    pressedShape = MaterialShapes.Clover4Leaf.toShape(),
+                    shape = dynamicCinema.shapes.utility,
+                    focusedShape = dynamicCinema.shapes.utilityFocused,
                     imageVector = Filled.KeyboardDoubleArrowRight,
                     onSelect = { seekNext(1000L * 60) },
                 )
 
                 VideoPlayerControllerBtn(
                     modifier = Modifier.size(40.dp),
-                    shape = MaterialShapes.Cookie9Sided.toShape(),
-                    focusedShape = MaterialShapes.Cookie12Sided.toShape(),
-                    pressedShape = MaterialShapes.Clover4Leaf.toShape(),
+                    shape = dynamicCinema.shapes.utility,
+                    focusedShape = dynamicCinema.shapes.utilityFocused,
                     imageVector = Filled.KeyboardDoubleArrowUp,
                     onSelect = { onSetSpeed(1f) },
                 )

@@ -1,7 +1,8 @@
 package top.yogiczy.mytv.tv.ui.screensold.videoplayer.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -15,9 +16,10 @@ import kotlinx.coroutines.delay
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import top.yogiczy.mytv.tv.ui.material.Surface
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 
 @Composable
@@ -39,32 +41,44 @@ fun VideoPlayerError(
 
     val error = displayedError ?: return
 
-    Column(
-        modifier = modifier
-            .background(
-                color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.8f),
-                shape = MaterialTheme.shapes.medium,
-            )
-            .padding(horizontal = 20.dp, vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    val dynamicCinema = LocalDynamicCinemaTokens.current
+
+    Surface(
+        modifier = modifier,
+        color = dynamicCinema.surfaces.overlay,
+        contentColor = dynamicCinema.surfaces.overlayContent,
+        shape = dynamicCinema.shapes.utility,
     ) {
-        Text(
-            text = "播放失败",
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.error,
-        )
-
-        Text(
-            text = error,
-            style = MaterialTheme.typography.bodyMedium,
-            color = LocalContentColor.current.copy(alpha = 0.8f),
-        )
-
-        getErrorCodeDesc(error)?.let { nnDesc ->
+        Column(
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             Text(
-                text = nnDesc,
+                text = "播放失败",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.error,
+            )
+
+            Text(
+                text = error,
                 style = MaterialTheme.typography.bodyMedium,
-                color = LocalContentColor.current.copy(alpha = 0.8f),
+                color = dynamicCinema.surfaces.overlayContent.copy(alpha = 0.8f),
+            )
+
+            getErrorCodeDesc(error)?.let { nnDesc ->
+                Text(
+                    text = nnDesc,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = dynamicCinema.surfaces.overlayContent.copy(alpha = 0.8f),
+                )
+            }
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Text(
+                text = "请尝试切换线路或返回",
+                style = MaterialTheme.typography.labelLarge,
+                color = dynamicCinema.surfaces.overlayContent.copy(alpha = 0.6f),
             )
         }
     }

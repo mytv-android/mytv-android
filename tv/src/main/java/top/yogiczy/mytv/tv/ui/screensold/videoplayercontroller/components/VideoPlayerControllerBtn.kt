@@ -14,7 +14,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconButtonShapes
-import androidx.compose.material3.MaterialTheme
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -29,21 +29,22 @@ fun VideoPlayerControllerBtn(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused = interactionSource.collectIsFocusedAsState().value
+    val dynamicCinema = LocalDynamicCinemaTokens.current
     val shapes = if (isFocused) {
         IconButtonShapes(focusedShape, pressedShape)
     } else {
         IconButtonShapes(shape, pressedShape)
     }
-    
+
     val colors = if (isFocused) {
         IconButtonDefaults.iconButtonColors().copy(
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
+            containerColor = dynamicCinema.focus.container,
+            contentColor = dynamicCinema.focus.content,
         )
     } else {
         IconButtonDefaults.iconButtonColors().copy(
-            containerColor = MaterialTheme.colorScheme.surface,
-            contentColor = MaterialTheme.colorScheme.onSurface,
+            containerColor = dynamicCinema.surfaces.content,
+            contentColor = dynamicCinema.surfaces.overlayContent,
         )
     }
     IconButton(

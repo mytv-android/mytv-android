@@ -1,6 +1,5 @@
 package top.yogiczy.mytv.tv.ui.screensold.videoplayer.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -14,7 +13,9 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import top.yogiczy.mytv.core.util.utils.humanizeBitrate
+import top.yogiczy.mytv.tv.ui.material.Surface
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VideoPlayer
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 
 @Composable
@@ -23,21 +24,23 @@ fun VideoPlayerMetadata(
     metadataProvider: () -> VideoPlayer.Metadata = { VideoPlayer.Metadata() },
 ) {
     val metadata = metadataProvider()
+    val dynamicCinema = LocalDynamicCinemaTokens.current
 
     CompositionLocalProvider(
         LocalTextStyle provides MaterialTheme.typography.bodySmall,
-        LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+        LocalContentColor provides dynamicCinema.surfaces.overlayContent,
     ) {
-        Column(
-            modifier = modifier
-                .background(
-                    MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.5f),
-                    MaterialTheme.shapes.medium,
-                )
-                .padding(8.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+        Surface(
+            modifier = modifier,
+            color = dynamicCinema.surfaces.overlay,
+            contentColor = dynamicCinema.surfaces.overlayContent,
+            shape = dynamicCinema.shapes.utility,
         ) {
-            metadata.video?.let { nnVideo ->
+            Column(
+                modifier = Modifier.padding(8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                metadata.video?.let { nnVideo ->
                 Column {
                     Text("视频", style = MaterialTheme.typography.titleMedium)
                     Column(modifier = Modifier.padding(start = 10.dp)) {
@@ -75,6 +78,7 @@ fun VideoPlayerMetadata(
                         }
                     }
                 }
+            }
             }
         }
     }

@@ -28,13 +28,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
 import top.yogiczy.mytv.tv.ui.material.ProgressIndicator
+import top.yogiczy.mytv.tv.ui.material.Surface
 import top.yogiczy.mytv.tv.ui.material.Visibility
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
@@ -57,6 +57,7 @@ import android.content.Intent
 import android.content.Context
 import top.yogiczy.mytv.tv.X5CorePreLoadService
 import top.yogiczy.mytv.tv.R
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 import top.yogiczy.mytv.tv.ui.utils.Configs
@@ -119,7 +120,7 @@ fun VideoPlayerScreen(
         Box(
             modifier = modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background),
+                .background(MaterialTheme.colorScheme.surfaceDim),
         ) {
             val displayModeModifier = when (state.displayMode) {
                 VideoPlayerDisplayMode.ORIGINAL -> Modifier.aspectRatio(state.aspectRatio)
@@ -265,26 +266,29 @@ private fun VideoPlayerLoading(
     messageProvider: () -> String? = { null },
 ) {
     val message = messageProvider() ?: return
+    val dynamicCinema = LocalDynamicCinemaTokens.current
 
-    Column(
-        modifier = modifier
-            .background(
-                color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.8f),
-                shape = MaterialTheme.shapes.medium,
-            )
-            .padding(horizontal = 24.dp, vertical = 14.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+    Surface(
+        modifier = modifier,
+        color = dynamicCinema.surfaces.overlay,
+        contentColor = dynamicCinema.surfaces.overlayContent,
+        shape = dynamicCinema.shapes.utility,
     ) {
-        ProgressIndicator(
-            modifier = Modifier.size(36.dp),
-            color = LocalContentColor.current,
-        )
-        Text(
-            text = message,
-            style = MaterialTheme.typography.bodyLarge,
-            color = LocalContentColor.current.copy(alpha = 0.9f),
-        )
+        Column(
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            ProgressIndicator(
+                modifier = Modifier.size(36.dp),
+                color = dynamicCinema.surfaces.overlayContent,
+            )
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyLarge,
+                color = dynamicCinema.surfaces.overlayContent.copy(alpha = 0.9f),
+            )
+        }
     }
 }
 

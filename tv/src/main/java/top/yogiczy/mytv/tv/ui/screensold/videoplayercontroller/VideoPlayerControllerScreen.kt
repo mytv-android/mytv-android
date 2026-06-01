@@ -114,7 +114,7 @@ fun VideoPlayerControllerScreen(
         position = DrawerPosition.Bottom,
         outerPadding = 6.dp,
         contentPadding = 6.dp,
-        backgroundAlpha = 0.50f,
+        backgroundAlpha = 0.60f,
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(0.dp),
