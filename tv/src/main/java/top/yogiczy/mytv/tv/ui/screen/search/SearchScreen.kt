@@ -5,9 +5,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.OutlinedTextField
@@ -27,12 +25,8 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import com.github.promeg.pinyinhelper.Pinyin
 import kotlinx.coroutines.Dispatchers
@@ -46,14 +40,15 @@ import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelList
 import top.yogiczy.mytv.core.data.entities.channel.ChannelList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
+import top.yogiczy.mytv.tv.ui.material.Surface
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
 import top.yogiczy.mytv.tv.ui.screen.search.components.SearchKeyboard
 import top.yogiczy.mytv.tv.ui.screen.search.components.SearchResult
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 import top.yogiczy.mytv.tv.ui.utils.gridColumns
-import top.yogiczy.mytv.tv.ui.utils.clearFocusOnKeyboardDismiss
 import top.yogiczy.mytv.tv.ui.utils.TrackScreen
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.res.stringResource
@@ -70,6 +65,7 @@ fun SearchScreen(
     onBackPressed: () -> Unit = {},
 ) {
     TrackScreen("search")
+    val dynamicCinema = LocalDynamicCinemaTokens.current
     val childPadding = rememberChildPadding()
     val focusManager = LocalFocusManager.current
     var keyWord by rememberSaveable { mutableStateOf("") }
@@ -128,54 +124,64 @@ fun SearchScreen(
         onBackPressed = onBackPressed,
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-            Column(
+            // Input + keyboard in a tonal container, visually separated from results
+            Surface(
                 modifier = Modifier
                     .padding(start = childPadding.start)
                     .width(4.gridColumns())
                     .weight(1f),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                color = dynamicCinema.surfaces.content,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                shape = dynamicCinema.shapes.content,
             ) {
-                OutlinedTextField(
-                    value = keyWord,
-                    onValueChange = { keyWord = it },
-                    label = { Text(stringResource(R.string.ui_search_keyword_hint)) },
-                    modifier = Modifier.width(4.gridColumns())
-                        // .clearFocusOnKeyboardDismiss()
-                        .focusProperties {
-                            previous = prevFieldFocus
-                            next = nextFieldFocus
-                        },
-                    singleLine = true,
-                    maxLines = 1,
-                    keyboardOptions = KeyboardOptions(
-                        imeAction = ImeAction.Search,
-                        showKeyboardOnFocus = true
-                    ),
-                    keyboardActions = KeyboardActions(
-                        onNext = {
-                            focusManager.moveFocus(
-                                FocusDirection.Next
-                            )
-                        },
-                        onPrevious = {
-                            focusManager.moveFocus(
-                                FocusDirection.Previous
-                            )
-                        },
+                Column(
+                    modifier = Modifier
+                        .padding(16.dp)
+                        .fillMaxHeight(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    OutlinedTextField(
+                        value = keyWord,
+                        onValueChange = { keyWord = it },
+                        label = { Text(stringResource(R.string.ui_search_keyword_hint)) },
+                        modifier = Modifier.width(4.gridColumns() - 32.dp)
+                            .focusProperties {
+                                previous = prevFieldFocus
+                                next = nextFieldFocus
+                            },
+                        singleLine = true,
+                        maxLines = 1,
+                        keyboardOptions = KeyboardOptions(
+                            imeAction = ImeAction.Search,
+                            showKeyboardOnFocus = true
+                        ),
+                        keyboardActions = KeyboardActions(
+                            onNext = {
+                                focusManager.moveFocus(
+                                    FocusDirection.Next
+                                )
+                            },
+                            onPrevious = {
+                                focusManager.moveFocus(
+                                    FocusDirection.Previous
+                                )
+                            },
+                        )
                     )
-                )
-                SearchKeyboard(
-                    modifier = Modifier.width(4.gridColumns()),
-                    focusRequesterProvider = { nextFieldFocus },
-                    onInput = { keyWord += it },
-                    onDelete = { if (keyWord.isNotEmpty()) keyWord = keyWord.dropLast(1) },
-                    onClear = { keyWord = "" },
-                )
+                    SearchKeyboard(
+                        modifier = Modifier.width(4.gridColumns() - 32.dp),
+                        focusRequesterProvider = { nextFieldFocus },
+                        onInput = { keyWord += it },
+                        onDelete = { if (keyWord.isNotEmpty()) keyWord = keyWord.dropLast(1) },
+                        onClear = { keyWord = "" },
+                    )
+                }
             }
 
             SearchResult(
                 modifier = Modifier
                     .weight(2f),
+                keywordProvider = { keyWord },
                 channelListProvider = { searchResult },
                 onChannelSelected = onChannelSelected,
                 onChannelFavoriteToggle = onChannelFavoriteToggle,
@@ -193,4 +199,3 @@ private fun SearchScreenPreview() {
         PreviewWithLayoutGrids { }
     }
 }
-

@@ -86,6 +86,9 @@
     <string name="ui_excellent_program">精彩节目</string>
     <string name="ui_minutes">分钟</string>
     <string name="ui_favorites_empty">没有收藏的频道</string>
+    <string name="ui_favorites_empty_hint">长按频道可添加收藏</string>
+    <string name="ui_search_no_result">没有找到匹配的频道</string>
+    <string name="ui_search_no_result_hint">尝试其他关键词或拼音首字母</string>
     <string name="ui_channel_empty">尚未加载列表</string>
     <string name="ui_channel_view_schedule">向右查看节目单</string>
     <string name="ui_channel_view_subscription_left">向左查看订阅源</string>

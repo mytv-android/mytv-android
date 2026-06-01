@@ -1,7 +1,11 @@
 package top.yogiczy.mytv.tv.ui.screen.favorites
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -9,9 +13,11 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelFavoriteList
@@ -19,15 +25,18 @@ import top.yogiczy.mytv.core.data.entities.channel.ChannelGroup
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
 import top.yogiczy.mytv.core.data.entities.channel.ChannelList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
+import top.yogiczy.mytv.tv.ui.material.Surface
 import top.yogiczy.mytv.tv.ui.screen.channels.components.ChannelsChannelGrid
 import top.yogiczy.mytv.tv.ui.screen.channels.components.ChannelsChannelGroupList
 import top.yogiczy.mytv.tv.ui.screen.components.AppScaffoldHeaderBtn
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.TrackScreen
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.res.stringResource
 import top.yogiczy.mytv.core.designsystem.Icon.Outlined
+
 @Composable
 fun FavoritesScreen(
     modifier: Modifier = Modifier,
@@ -39,6 +48,7 @@ fun FavoritesScreen(
     onBackPressed: () -> Unit = {},
 ) {
     TrackScreen("favorites")
+    val dynamicCinema = LocalDynamicCinemaTokens.current
     val channelFavoriteList = channelFavoriteListProvider()
     val groupAllName = stringResource(R.string.ui_channel_group_all)
     // 用 remember 缓存分组结果：之前每次外层重组（settingsVM 字段变化、Snackbar 弹出等）都会重新执行
@@ -66,6 +76,8 @@ fun FavoritesScreen(
         channelFavoriteGroupList.getOrElse(currentChannelGroupIdx) { ChannelGroup() }
     }
 
+    val hasFavorites = channelFavoriteList.isNotEmpty()
+
     AppScreen(
         modifier = modifier.padding(top = 10.dp),
         header = { Text(stringResource(R.string.ui_dashboard_module_favorites)) },
@@ -80,25 +92,57 @@ fun FavoritesScreen(
         enableTopBarHidden = true,
         onBackPressed = onBackPressed,
     ) { updateTopBarVisibility ->
-        Column(
-            modifier = Modifier.padding(top = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            ChannelsChannelGroupList(
-                channelGroupListProvider = { channelFavoriteGroupList },
-                currentChannelGroupProvider = { currentChannelGroup },
-                onChannelGroupSelected = {
-                    currentChannelGroupIdx = channelFavoriteGroupList.indexOf(it)
-                },
-            )
+        if (hasFavorites) {
+            Column(
+                modifier = Modifier.padding(top = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                ChannelsChannelGroupList(
+                    channelGroupListProvider = { channelFavoriteGroupList },
+                    currentChannelGroupProvider = { currentChannelGroup },
+                    onChannelGroupSelected = {
+                        currentChannelGroupIdx = channelFavoriteGroupList.indexOf(it)
+                    },
+                )
 
-            ChannelsChannelGrid(
-                channelListProvider = { currentChannelGroup.channelList },
-                onChannelSelected = onChannelSelected,
-                onChannelFavoriteToggle = onChannelFavoriteToggle,
-                epgListProvider = epgListProvider,
-                updateTopBarVisibility = updateTopBarVisibility,
-            )
+                ChannelsChannelGrid(
+                    channelListProvider = { currentChannelGroup.channelList },
+                    onChannelSelected = onChannelSelected,
+                    onChannelFavoriteToggle = onChannelFavoriteToggle,
+                    epgListProvider = epgListProvider,
+                    inFavoriteMode = true,
+                    updateTopBarVisibility = updateTopBarVisibility,
+                )
+            }
+        } else {
+            // Calm empty state: non-error tone, clear next-step guidance
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                Surface(
+                    color = dynamicCinema.surfaces.content,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    shape = dynamicCinema.shapes.content,
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 40.dp, vertical = 32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.ui_favorites_empty),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = stringResource(R.string.ui_favorites_empty_hint),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
         }
     }
 }

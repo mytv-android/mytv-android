@@ -1,7 +1,12 @@
 package top.yogiczy.mytv.tv.ui.screen.search.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -14,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
@@ -28,78 +34,131 @@ import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList.Companion.recentProgramme
+import top.yogiczy.mytv.tv.ui.material.Surface
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.channels.components.ChannelsChannelItem
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.backHandler
 import top.yogiczy.mytv.tv.ui.utils.ifElse
 import top.yogiczy.mytv.tv.ui.utils.saveFocusRestorer
 import top.yogiczy.mytv.tv.ui.utils.tryRequestFocus
+import top.yogiczy.mytv.tv.R
+import androidx.compose.ui.res.stringResource
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun SearchResult(
     modifier: Modifier = Modifier,
+    keywordProvider: () -> String = { "" },
     channelListProvider: () -> ChannelList = { ChannelList() },
     onChannelSelected: (Channel) -> Unit = {},
     onChannelFavoriteToggle: (Channel) -> Unit = {},
     epgListProvider: () -> EpgList = { EpgList() },
 ) {
     val channelList = channelListProvider()
+    val keyword = keywordProvider()
+    val dynamicCinema = LocalDynamicCinemaTokens.current
 
     val childPadding = rememberChildPadding()
     val coroutineScope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     val epgSourceFollowIptv = Configs.epgSourceFollowIptv
 
-    val gridState = rememberLazyGridState()
-    val firstItemFocusRequester = remember { FocusRequester() }
-    var isFirstItemFocused by remember { mutableStateOf(false) }
-
-    LazyVerticalGrid(
-        modifier = modifier
-            .backHandler {
-                if (!isFirstItemFocused) {
-                    coroutineScope.launch {
-                        gridState.scrollToItem(0)
-                        firstItemFocusRequester.tryRequestFocus()
+    if (channelList.isEmpty()) {
+        // Empty/no-result state: calm, with next-step guidance
+        Box(
+            modifier = modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Surface(
+                color = dynamicCinema.surfaces.content,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                shape = dynamicCinema.shapes.content,
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 40.dp, vertical = 32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    if (keyword.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.ui_dashboard_module_search),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = stringResource(R.string.ui_search_keyword_hint),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        Text(
+                            text = stringResource(R.string.ui_search_no_result),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = stringResource(R.string.ui_search_no_result_hint),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
-                } else {
-                    focusManager.moveFocus(FocusDirection.Left)
                 }
-            },
-        state = gridState,
-        columns = GridCells.Fixed(3),
-        contentPadding = PaddingValues(
-            top = 20.dp,
-            end = childPadding.end,
-            bottom = childPadding.bottom,
-        ),
-        horizontalArrangement = Arrangement.spacedBy(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        itemsIndexed(items = channelList, key = { index, channel -> channel.hash * 31 + index }) { index, channel ->
-            val recentEpgProgrammeProvider by rememberUpdatedState(
-                newValue = { epgListProvider().recentProgramme(channel, epgSourceFollowIptv) }
-            )
-            ChannelsChannelItem(
-                modifier = Modifier
-                    .ifElse(
-                        index == 0,
-                        Modifier
-                            .focusRequester(firstItemFocusRequester)
-                            .onFocusChanged { isFirstItemFocused = it.isFocused }
-                            .ifElse(
-                                Configs.uiFocusOptimize,
-                                Modifier.saveFocusRestorer { firstItemFocusRequester },
-                            ),
-                    ),
-                channelProvider = { channel },
-                onChannelSelected = { onChannelSelected(channel) },
-                onChannelFavoriteToggle = { onChannelFavoriteToggle(channel) },
-                recentEpgProgrammeProvider = recentEpgProgrammeProvider,
-            )
+            }
+        }
+    } else {
+        val gridState = rememberLazyGridState()
+        val firstItemFocusRequester = remember { FocusRequester() }
+        var isFirstItemFocused by remember { mutableStateOf(false) }
+
+        LazyVerticalGrid(
+            modifier = modifier
+                .backHandler {
+                    if (!isFirstItemFocused) {
+                        coroutineScope.launch {
+                            gridState.scrollToItem(0)
+                            firstItemFocusRequester.tryRequestFocus()
+                        }
+                    } else {
+                        focusManager.moveFocus(FocusDirection.Left)
+                    }
+                },
+            state = gridState,
+            columns = GridCells.Fixed(3),
+            contentPadding = PaddingValues(
+                top = 20.dp,
+                end = childPadding.end,
+                bottom = childPadding.bottom,
+            ),
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            itemsIndexed(items = channelList, key = { index, channel -> channel.hash * 31 + index }) { index, channel ->
+                val recentEpgProgrammeProvider by rememberUpdatedState(
+                    newValue = { epgListProvider().recentProgramme(channel, epgSourceFollowIptv) }
+                )
+                ChannelsChannelItem(
+                    modifier = Modifier
+                        .ifElse(
+                            index == 0,
+                            Modifier
+                                .focusRequester(firstItemFocusRequester)
+                                .onFocusChanged { isFirstItemFocused = it.isFocused }
+                                .ifElse(
+                                    Configs.uiFocusOptimize,
+                                    Modifier.saveFocusRestorer { firstItemFocusRequester },
+                                ),
+                        ),
+                    channelProvider = { channel },
+                    onChannelSelected = { onChannelSelected(channel) },
+                    onChannelFavoriteToggle = { onChannelFavoriteToggle(channel) },
+                    recentEpgProgrammeProvider = recentEpgProgrammeProvider,
+                )
+            }
         }
     }
 }

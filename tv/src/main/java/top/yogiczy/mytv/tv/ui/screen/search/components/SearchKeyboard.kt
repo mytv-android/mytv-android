@@ -33,6 +33,7 @@ import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.material.Surface
 import androidx.compose.material3.Text
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.ifElse
@@ -57,7 +58,7 @@ fun SearchKeyboard(
             addAll((0..9).map { it.toString() })
         }
     }
-    val eleWidth = (4.gridColumns() - 5.dp * 5) / 6
+    val eleWidth = (4.gridColumns() - 32.dp - 5.dp * 5) / 6
     LazyColumn(
         modifier = modifier
             .padding(top = 20.dp, bottom = childPadding.bottom),
@@ -149,22 +150,24 @@ private fun SearchKeyboardKey(
     onSelected: () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
+    val dynamicCinema = LocalDynamicCinemaTokens.current
     Surface(
         modifier = modifier
             .aspectRatio(1.2f)
             .handleKeyEvents(
-                onSelect = onSelected, 
+                onSelect = onSelected,
                 interactionSource = interactionSource,
                 clickableNoIndication = false
             ),
         shape = MaterialShapes.Circle.toShape(),
         focusedShape = MaterialShapes.Square.toShape(),
         pressedShape = MaterialShapes.Square.toShape(),
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = dynamicCinema.surfaces.content,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        focusedColor = MaterialTheme.colorScheme.primary,
-        focusedContentColor = MaterialTheme.colorScheme.onPrimary,
-        pressedColor = MaterialTheme.colorScheme.primary,
+        focusedColor = dynamicCinema.focus.container,
+        focusedContentColor = dynamicCinema.focus.content,
+        focusedBorder = dynamicCinema.focus.borderStroke,
+        pressedColor = dynamicCinema.focus.container,
         interactionSource = interactionSource,
         isFocusable = true,
     ) {
@@ -173,28 +176,6 @@ private fun SearchKeyboardKey(
         }
     }
 }
-// @Composable
-// private fun SearchKeyboardKey(
-//     modifier: Modifier = Modifier,
-//     onSelected: () -> Unit = {},
-//     content: @Composable () -> Unit,
-// ) {
-//     Surface(
-//         modifier = modifier
-//             .aspectRatio(1f)
-//             .handleKeyEvents(onSelect = onSelected),
-//         shape = MaterialTheme.shapes.small,
-//         color = MaterialTheme.colorScheme.surfaceContainer,
-//         contentColor = MaterialTheme.colorScheme.onSurface,
-//         focusedColor = MaterialTheme.colorScheme.primary,
-//         focusedContentColor = MaterialTheme.colorScheme.onPrimary,
-//         isFocusable = true,
-//     ) {
-//         Box(modifier = Modifier.align(Alignment.Center)) {
-//             content()
-//         }
-//     }
-// }
 
 @Preview
 @Composable

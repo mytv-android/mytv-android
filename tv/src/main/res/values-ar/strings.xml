@@ -86,6 +86,9 @@
     <string name="ui_excellent_program"> البرامج المفضلة</string>
     <string name="ui_minutes">دقيقة</string>
     <string name="ui_favorites_empty">لا توجد قنوات مفضلة</string>
+    <string name="ui_favorites_empty_hint">اضغط مطولاً على قناة لإضافتها إلى المفضلة</string>
+    <string name="ui_search_no_result">لم يتم العثور على قنوات مطابقة</string>
+    <string name="ui_search_no_result_hint">جرّب كلمة مختلفة أو الأحرف الأولى للبينيين</string>
     <string name="ui_channel_empty">لم يتم تحميل القائمة بعد</string>
     <string name="ui_channel_view_schedule">اسحب لليمين لعرض دليل البرامج</string>
     <string name="ui_channel_view_subscription_left">اسحب لليسار لعرض مصدر الاشتراك</string>
