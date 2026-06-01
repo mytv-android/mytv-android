@@ -65,6 +65,7 @@ import top.yogiczy.mytv.tv.ui.material.ProgressBarColors
 import top.yogiczy.mytv.tv.ui.material.Surface
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import java.text.SimpleDateFormat
@@ -264,6 +265,7 @@ private fun TimeHeader(
     hourWidth: Dp,
     startPadding: Dp,
 ) {
+    val dynamicCinema = LocalDynamicCinemaTokens.current
     val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
     val now = System.currentTimeMillis()
 
@@ -286,13 +288,14 @@ private fun TimeHeader(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (isCurrentHour) {
+                        // Current hour uses focus container role + border + dot + Bold type = multi-channel affordance
                         Surface(
                             isFocusable = false,
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.94f),
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            color = dynamicCinema.focus.container,
+                            contentColor = dynamicCinema.focus.content,
                             border = BorderStroke(
                                 width = 1.dp,
-                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f),
+                                color = dynamicCinema.focus.border.copy(alpha = 0.28f),
                             ),
                             shape = RoundedCornerShape(18.dp),
                         ) {
@@ -305,7 +308,7 @@ private fun TimeHeader(
                                     modifier = Modifier
                                         .size(8.dp)
                                         .background(
-                                            color = MaterialTheme.colorScheme.primary,
+                                            color = dynamicCinema.focus.border,
                                             shape = RoundedCornerShape(50),
                                         ),
                                 )
@@ -559,6 +562,7 @@ private fun EpgDateChip(
     nowMillis: Long,
     onDateSelected: (Long) -> Unit,
 ) {
+    val dynamicCinema = LocalDynamicCinemaTokens.current
     // 之前每个日期 item 都创建 3 个 Calendar + 2 个 SimpleDateFormat（5 对象/item），
     // 日期较多时是 LazyRow 测量阶段的内存抖动来源。
     // 复用单个 Calendar trim 到日起始后直接比较 Long；格式化器用 file-level 单例。
@@ -582,26 +586,39 @@ private fun EpgDateChip(
     val dayLabel = remember(date) { EPG_DAY_LABEL_FMT.format(date) }
     val dateLabel = remember(date) { EPG_DATE_LABEL_FMT.format(date) }
 
+    // Use token roles: selected uses focus container, today uses contentHigh, routine uses content
     val containerColor = when {
-        isSelected -> MaterialTheme.colorScheme.primaryContainer
-        isToday -> MaterialTheme.colorScheme.secondaryContainer
-        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+        isSelected -> dynamicCinema.focus.container
+        isToday -> dynamicCinema.surfaces.contentHigh
+        else -> dynamicCinema.surfaces.content
     }
     val contentColor = when {
-        isSelected -> MaterialTheme.colorScheme.onPrimaryContainer
-        isToday -> MaterialTheme.colorScheme.onSecondaryContainer
+        isSelected -> dynamicCinema.focus.content
+        isToday -> MaterialTheme.colorScheme.onSurface
         else -> MaterialTheme.colorScheme.onSurface
+    }
+
+    // Non-color-only cues: border + typography weight + shape for selected/today
+    val chipBorder = when {
+        isSelected -> BorderStroke(1.dp, dynamicCinema.focus.border.copy(alpha = 0.28f))
+        isToday -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        else -> null
+    }
+    val chipShape = when {
+        isSelected -> RoundedCornerShape(20.dp)
+        else -> RoundedCornerShape(16.dp)
     }
 
     Surface(
         onSelect = { onDateSelected(date) },
         color = containerColor,
         contentColor = contentColor,
-        focusedColor = MaterialTheme.colorScheme.primary,
-        focusedContentColor = MaterialTheme.colorScheme.onPrimary,
-        shape = RoundedCornerShape(16.dp),
-        focusedShape = RoundedCornerShape(16.dp),
-        focusedScale = 1.04f,
+        border = chipBorder,
+        focusedColor = dynamicCinema.focus.container,
+        focusedContentColor = dynamicCinema.focus.content,
+        shape = chipShape,
+        focusedShape = RoundedCornerShape(20.dp),
+        focusedScale = dynamicCinema.focus.scale,
         shadowElevation = 0.dp,
         focusedShadowElevation = 4.dp,
     ) {
@@ -636,6 +653,7 @@ private fun ChannelNameBlock(
     groupName: String = "",
     isFavorite: Boolean = false,
 ) {
+    val dynamicCinema = LocalDynamicCinemaTokens.current
     val isShowLogo = Configs.uiShowChannelLogo
     val streamCountLabel = if (channel.lineList.size > 1) {
         stringResource(R.string.ui_epg_guide_stream_count, channel.lineList.size)
@@ -658,20 +676,17 @@ private fun ChannelNameBlock(
     Surface(
         modifier = modifier,
         isFocusable = true,
-        color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.92f),
+        color = dynamicCinema.surfaces.content,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        focusedColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        focusedColor = dynamicCinema.surfaces.contentHigh,
         border = BorderStroke(
             width = 1.dp,
             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f),
         ),
-        focusedBorder = BorderStroke(
-            width = 2.dp,
-            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.72f),
-        ),
+        focusedBorder = dynamicCinema.focus.borderStroke,
         shape = RoundedCornerShape(18.dp),
         focusedShape = RoundedCornerShape(22.dp),
-        focusedScale = 1.03f,
+        focusedScale = dynamicCinema.focus.scale,
         shadowElevation = 0.dp,
         focusedShadowElevation = 8.dp,
     ) {
@@ -742,36 +757,34 @@ private fun ProgramBlock(
     isFocusable: Boolean = true,
     onSelect: () -> Unit = {},
 ) {
+    val dynamicCinema = LocalDynamicCinemaTokens.current
     val isLive = remember(program) { program?.isLive() == true }
     val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
 
+    // Use Dynamic Cinema hierarchy roles:
+    // Live programme: contentHigh surface (emphasis layer)
+    // Routine programme: content surface (content layer)
+    // Focused: focus container (focus layer)
     Surface(
         modifier = modifier,
         onSelect = onSelect,
         isFocusable = isFocusable,
         color = if (isLive) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.95f)
+            dynamicCinema.surfaces.contentHigh
         } else {
-            MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.92f)
+            dynamicCinema.surfaces.content
         },
-        contentColor = if (isLive) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-        focusedColor = if (isLive) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-        focusedContentColor = if (isLive) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+        contentColor = if (isLive) dynamicCinema.focus.content else MaterialTheme.colorScheme.onSurface,
+        focusedColor = dynamicCinema.surfaces.contentHigh,
+        focusedContentColor = MaterialTheme.colorScheme.onSurface,
         border = BorderStroke(
             width = 1.dp,
             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f),
         ),
-        focusedBorder = BorderStroke(
-            width = 2.dp,
-            color = if (isLive) {
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
-            } else {
-                MaterialTheme.colorScheme.secondary.copy(alpha = 0.55f)
-            },
-        ),
+        focusedBorder = dynamicCinema.focus.borderStroke,
         shape = if (isLive) RoundedCornerShape(22.dp) else RoundedCornerShape(18.dp),
-        focusedShape = if (isLive) RoundedCornerShape(26.dp) else RoundedCornerShape(22.dp),
-        focusedScale = 1.02f,
+        focusedShape = RoundedCornerShape(22.dp),
+        focusedScale = dynamicCinema.focus.scale,
         shadowElevation = 0.dp,
         focusedShadowElevation = 8.dp,
     ) {

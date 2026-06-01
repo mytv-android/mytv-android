@@ -31,6 +31,7 @@ import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme.Companion.isLive
 import top.yogiczy.mytv.tv.ui.material.Tag
 import top.yogiczy.mytv.tv.ui.material.TagDefaults
 import top.yogiczy.mytv.tv.ui.material.TagSize
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
 import top.yogiczy.mytv.tv.ui.material.Surface
@@ -55,14 +56,15 @@ fun EpgGuideProgramDetail(
         // Simple heuristic: if it's past and the channel has playback lines
         isPast && channel?.lineList?.any { it.playbackType != null } == true
     }
+    val dynamicCinema = LocalDynamicCinemaTokens.current
 
     MaterialSurface(
         modifier = modifier
             .fillMaxWidth(0.85f)
             .padding(horizontal = 24.dp, vertical = 16.dp),
         shape = RoundedCornerShape(32.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f),
-        tonalElevation = 3.dp,
+        color = dynamicCinema.surfaces.overlay,
+        tonalElevation = 0.dp,
         shadowElevation = 18.dp,
         border = BorderStroke(
             width = 1.dp,
@@ -89,12 +91,13 @@ fun EpgGuideProgramDetail(
                     }
 
                     if (isLive) {
+                        // Live uses focus container role — current/active signal
                         Tag(
                             text = stringResource(R.string.ui_epg_guide_live),
                             size = TagSize.Large,
                             colors = TagDefaults.colors(
-                                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                containerColor = dynamicCinema.focus.container,
+                                contentColor = dynamicCinema.focus.content,
                             ),
                         )
                     } else if (isFuture) {
@@ -144,9 +147,10 @@ fun EpgGuideProgramDetail(
                 }
 
                 if (!program.description.isNullOrBlank()) {
+                    // Description uses content surface role for tonal grouping
                     MaterialSurface(
                         shape = RoundedCornerShape(24.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.9f),
+                        color = dynamicCinema.surfaces.content,
                         border = BorderStroke(
                             width = 1.dp,
                             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.32f),
@@ -218,9 +222,10 @@ fun EpgGuideProgramDetail(
 private fun DetailMetaChip(
     text: String,
 ) {
+    val dynamicCinema = LocalDynamicCinemaTokens.current
     MaterialSurface(
         shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.92f),
+        color = dynamicCinema.surfaces.content,
         border = BorderStroke(
             width = 1.dp,
             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
@@ -243,23 +248,21 @@ private fun MenuButton(
     containerColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     contentColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface
 ) {
+    val dynamicCinema = LocalDynamicCinemaTokens.current
     Surface(
         onSelect = onClick,
         color = containerColor,
         contentColor = contentColor,
-        focusedColor = MaterialTheme.colorScheme.primary,
-        focusedContentColor = MaterialTheme.colorScheme.onPrimary,
+        focusedColor = dynamicCinema.focus.container,
+        focusedContentColor = dynamicCinema.focus.content,
         border = BorderStroke(
             width = 1.dp,
             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
         ),
-        focusedBorder = BorderStroke(
-            width = 2.dp,
-            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.2f),
-        ),
+        focusedBorder = dynamicCinema.focus.borderStroke,
         shape = RoundedCornerShape(20.dp),
         focusedShape = RoundedCornerShape(24.dp),
-        focusedScale = 1.03f,
+        focusedScale = dynamicCinema.focus.scale,
         shadowElevation = 0.dp,
         focusedShadowElevation = 8.dp,
     ) {

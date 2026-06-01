@@ -65,6 +65,7 @@ import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
 import top.yogiczy.mytv.tv.ui.screen.epgguide.components.EpgGuideCombinedGrid
 import top.yogiczy.mytv.tv.ui.screen.epgguide.components.EpgGuideProgramDetail
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerScreen
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.rememberVideoPlayerState
@@ -362,12 +363,15 @@ private fun HeroSection(
 ) {
     // Height kept at 200dp so the EPG grid below gets adequate room on ~540dp TV.
     // Previous 280dp starved EpgGuideCombinedGrid (TimeHeader + rows need ≥200dp).
+    // EPG hero uses content role (below Dashboard hero intensity).
+    val dynamicCinema = LocalDynamicCinemaTokens.current
+
     MaterialSurface(
         modifier = Modifier
             .fillMaxWidth()
             .height(200.dp),
         shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = dynamicCinema.surfaces.content,
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
     ) {
@@ -589,6 +593,7 @@ private fun EpgHeroInfo(
 private fun PlayPrimaryButton(
     onClick: () -> Unit,
 ) {
+    val dynamicCinema = LocalDynamicCinemaTokens.current
     TvSurface(
         onSelect = onClick,
         color = MaterialTheme.colorScheme.primaryContainer,
@@ -598,7 +603,7 @@ private fun PlayPrimaryButton(
         shape = RoundedCornerShape(24.dp),
         focusedShape = MaterialShapes.Pill.toShape(),
         pressedShape = MaterialShapes.Cookie9Sided.toShape(),
-        focusedScale = 1.04f,
+        focusedScale = dynamicCinema.focus.scale,
         shadowElevation = 0.dp,
         focusedShadowElevation = 6.dp,
     ) {
@@ -625,9 +630,10 @@ private fun PlayPrimaryButton(
 private fun HeroMetaChip(
     text: String,
 ) {
+    val dynamicCinema = LocalDynamicCinemaTokens.current
     MaterialSurface(
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = dynamicCinema.surfaces.contentHigh,
         tonalElevation = 0.dp,
     ) {
         Text(
@@ -711,13 +717,20 @@ private fun EpgGroupSidebarItem(
     isSelected: Boolean,
     onFocused: () -> Unit,
 ) {
-    // Selected state uses inverseSurface to mirror the "white pill" in the reference —
+    // Selected state uses inverseSurface + border to mirror the "white pill" in the reference —
     // a theme-aware way to get a light pill in dark theme and dark pill in light theme.
+    // Border added as a non-color-only cue for selected state.
+    val dynamicCinema = LocalDynamicCinemaTokens.current
     val restColor = if (isSelected) MaterialTheme.colorScheme.inverseSurface else Color.Transparent
     val restContent = if (isSelected) {
         MaterialTheme.colorScheme.inverseOnSurface
     } else {
         MaterialTheme.colorScheme.onSurface
+    }
+    val selectedBorder = if (isSelected) {
+        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    } else {
+        null
     }
 
     TvSurface(
@@ -729,9 +742,10 @@ private fun EpgGroupSidebarItem(
         contentColor = restContent,
         focusedColor = MaterialTheme.colorScheme.inverseSurface,
         focusedContentColor = MaterialTheme.colorScheme.inverseOnSurface,
+        border = selectedBorder,
         shape = RoundedCornerShape(24.dp),
         focusedShape = RoundedCornerShape(24.dp),
-        focusedScale = 1.02f,
+        focusedScale = dynamicCinema.focus.scale,
         shadowElevation = 0.dp,
         focusedShadowElevation = 4.dp,
     ) {
