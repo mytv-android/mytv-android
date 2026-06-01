@@ -24,9 +24,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.utils.ifElse
 import kotlin.math.ceil
 import kotlin.math.max
@@ -41,6 +41,9 @@ fun MultiViewLayout(
     zoomInIndex: Int? = null,
     content: @Composable BoxScope.(Int) -> Unit = { PreviewMultiViewLayoutItem(index = it) },
 ) {
+    val dynamicCinema = LocalDynamicCinemaTokens.current
+    val gridGap = dynamicCinema.spacing.compact
+
     Box(modifier = modifier.fillMaxSize()) {
         Layout(
             modifier = Modifier.align(Alignment.Center),
@@ -49,7 +52,7 @@ fun MultiViewLayout(
                     key(keyList.getOrElse(index) { index }) {
                         Box(
                             modifier = Modifier
-                                .padding(2.dp)
+                                .padding(gridGap / 2)
                                 .ifElse(zoomInIndex == index, Modifier.layoutId("zoomInItem")),
                         ) {
                             val scaleRatio =
@@ -273,18 +276,19 @@ private const val DEFAULT_ASPECT_RATIO = 16f / 9
 
 @Composable
 fun PreviewMultiViewLayoutItem(modifier: Modifier = Modifier, index: Int) {
+    val dynamicCinema = LocalDynamicCinemaTokens.current
     Box(
         modifier = modifier
             .fillMaxSize()
             .fillMaxWidth()
             .aspectRatio(16f / 9)
-            .background(MaterialTheme.colorScheme.onSurface.copy(0.2f))
+            .background(dynamicCinema.surfaces.content)
     ) {
         Box(
             Modifier
                 .align(Alignment.Center)
                 .fillMaxSize(0.8f)
-                .background(MaterialTheme.colorScheme.onSurface.copy(0.1f))
+                .background(dynamicCinema.surfaces.contentHigh)
         ) {
             Text(
                 "Screen $index", modifier = Modifier

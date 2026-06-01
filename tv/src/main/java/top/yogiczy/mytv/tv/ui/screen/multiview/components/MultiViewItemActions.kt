@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import top.yogiczy.mytv.tv.ui.material.Drawer
 import top.yogiczy.mytv.tv.ui.material.DrawerPosition
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.screen.multiview.MULTI_VIEW_MAX_COUNT
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
@@ -56,6 +57,12 @@ fun MultiViewItemActions(
 ) {
     val viewIndex = viewIndexProvider()
     val viewCount = viewCountProvider()
+    val dynamicCinema = LocalDynamicCinemaTokens.current
+
+    val stateLabel = buildList {
+        if (isZoomInProvider()) add(stringResource(R.string.ui_multiview_action_zoom_in))
+        if (isMutedProvider()) add(stringResource(R.string.ui_multiview_action_mute))
+    }.takeIf { it.isNotEmpty() }?.joinToString(" · ")
 
     Drawer(
         modifier = modifier.width(5.gridColumns()),
@@ -63,9 +70,18 @@ fun MultiViewItemActions(
         position = DrawerPosition.Center,
         header = {
             Text(
-            "${stringResource(R.string.ui_multiview_action_operate_screen)}${viewIndex + 1}",
-            modifier = Modifier.fillMaxWidth(),
-            textAlign = TextAlign.Center,
+                buildString {
+                    append(stringResource(R.string.ui_multiview_action_operate_screen))
+                    append(viewIndex + 1)
+                    if (stateLabel != null) {
+                        append(" · ")
+                        append(stateLabel)
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center,
+                color = if (stateLabel != null) dynamicCinema.focus.content
+                    else MaterialTheme.colorScheme.onSurface,
             )
         },
         ) {

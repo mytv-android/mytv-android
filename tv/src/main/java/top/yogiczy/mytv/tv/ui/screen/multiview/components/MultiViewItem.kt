@@ -43,6 +43,7 @@ import top.yogiczy.mytv.tv.ui.screensold.channelline.ChannelLineScreen
 import top.yogiczy.mytv.tv.ui.screensold.epg.EpgScreen
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerScreen
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.rememberVideoPlayerState
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
@@ -152,6 +153,8 @@ fun MultiViewItem(
         applyVolume()
     }
 
+    val dynamicCinema = LocalDynamicCinemaTokens.current
+
     Surface(
         modifier = modifier
             .onFocusChanged { isFocused = it.isFocused || it.hasFocus }
@@ -160,12 +163,11 @@ fun MultiViewItem(
                 onLongSelect = { moveVisible = true },
             ),
         isFocusable = true,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = dynamicCinema.surfaces.content,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        focusedColor = MaterialTheme.colorScheme.primary,
-        focusedContentColor = MaterialTheme.colorScheme.onPrimary,
-        focusedBorder = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
-        focusedShadowElevation = 12.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shape = dynamicCinema.shapes.utility,
+        focusedShadowElevation = 8.dp,
     ) {
         VideoPlayerScreen(
             state = player,
