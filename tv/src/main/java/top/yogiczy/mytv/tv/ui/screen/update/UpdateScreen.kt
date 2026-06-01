@@ -29,6 +29,7 @@ import top.yogiczy.mytv.core.data.entities.git.GitRelease
 import top.yogiczy.mytv.core.data.utils.Globals
 import top.yogiczy.mytv.core.util.utils.ApkInstaller
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.theme.SAFE_AREA_HORIZONTAL_PADDING
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
@@ -55,6 +56,7 @@ fun UpdateScreen(
     val coroutineScope = rememberCoroutineScope()
     val latestRelease = updateViewModel.latestRelease
     val descriptionScrollState = rememberScrollState()
+    val dynamicCinema = LocalDynamicCinemaTokens.current
 
     val (hasPermission, requestPermission) = rememberCanRequestPackageInstallsPermission()
 
@@ -87,6 +89,7 @@ fun UpdateScreen(
                     Text(
                         stringResource(R.string.ui_update_latest_version, latestRelease.version),
                         style = MaterialTheme.typography.headlineMedium,
+                        color = dynamicCinema.surfaces.overlayContent,
                     )
                     Box(
                         modifier = Modifier
@@ -127,7 +130,8 @@ fun UpdateScreen(
                     ) {
                         Text(
                             latestRelease.description,
-                            style = MaterialTheme.typography.bodyLarge
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = dynamicCinema.surfaces.overlayContent.copy(alpha = 0.8f),
                         )
                     }
                 }

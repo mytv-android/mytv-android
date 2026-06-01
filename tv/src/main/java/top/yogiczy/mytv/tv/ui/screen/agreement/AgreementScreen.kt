@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import top.yogiczy.mytv.core.data.utils.Constants
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 import top.yogiczy.mytv.tv.ui.utils.clickableNoIndication
@@ -43,6 +44,7 @@ fun AgreementScreen(
     onTouchTested: () -> Unit = {},
 ) {
     val childPadding = rememberChildPadding()
+    val dynamicCinema = LocalDynamicCinemaTokens.current
 
     val messages = listOf(
         "${stringResource(R.string.ui_welcome_sentence0)}${stringResource(R.string.app_name)}${stringResource(R.string.ui_welcome_sentence1)}",
@@ -91,7 +93,8 @@ fun AgreementScreen(
                                 onClick = {
                                     onAgree()
                                 },
-                                containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f),
+                                containerColor = dynamicCinema.focus.container,
+                                contentColor = dynamicCinema.focus.content,
                             ) {
                                 Text(stringResource(R.string.ui_agreement_agree))
                             }
@@ -102,7 +105,7 @@ fun AgreementScreen(
                                 modifier = Modifier
                                     .handleKeyEvents(onSelect = onDisagree),
                                 onClick = onDisagree,
-                                containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
+                                containerColor = dynamicCinema.surfaces.content,
                             ) {
                                 Text(stringResource(R.string.ui_agreement_disagree))
                             }

@@ -18,6 +18,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Icon
 import top.yogiczy.mytv.tv.ui.material.ListItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import top.yogiczy.mytv.core.data.utils.Constants
 import top.yogiczy.mytv.core.data.utils.Globals
@@ -28,6 +29,7 @@ import top.yogiczy.mytv.tv.ui.material.SimplePopup
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
 import top.yogiczy.mytv.tv.ui.screen.components.QrcodePopup
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import androidx.compose.ui.res.stringResource
@@ -40,6 +42,7 @@ fun AboutScreen(
     onBackPressed: () -> Unit = {},
 ) {
     val childPadding = rememberChildPadding()
+    val dynamicCinema = LocalDynamicCinemaTokens.current
 
     AppScreen(
         modifier = modifier,
@@ -187,7 +190,11 @@ fun AboutScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (latestVersion.compareVersion(currentVersion) > 0) {
-                        Text(stringResource(R.string.ui_about_update_new, latestVersion))
+                        Text(
+                            stringResource(R.string.ui_about_update_new, latestVersion),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = dynamicCinema.focus.content,
+                        )
                         } else {
                         Text(stringResource(R.string.ui_about_update_none))
                         }

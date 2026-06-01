@@ -43,6 +43,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 
 /**
@@ -74,11 +75,12 @@ private fun PerfMonitorPanel(
     state: PerfMonitorState,
     modifier: Modifier = Modifier,
 ) {
+    val dynamicCinema = LocalDynamicCinemaTokens.current
     Column(
         modifier = modifier
             .width(320.dp)
             .background(
-                MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.85f),
+                dynamicCinema.surfaces.overlay,
                 MaterialTheme.shapes.medium,
             )
             .padding(horizontal = 10.dp, vertical = 8.dp),
@@ -132,7 +134,7 @@ private fun PerfMonitorPanel(
         Text(
             text = "min/avg/max · window ${PerfMonitorWindowSec}s · JankStats · target ${state.targetFps}fps",
             style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+            color = dynamicCinema.surfaces.overlayContent.copy(alpha = 0.55f),
         )
     }
 }
@@ -145,6 +147,7 @@ private fun MetricRow(
     valueColor: Color,
     chart: (@Composable () -> Unit)? = null,
 ) {
+    val dynamicCinema = LocalDynamicCinemaTokens.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -154,7 +157,7 @@ private fun MetricRow(
             modifier = Modifier.width(40.dp),
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+            color = dynamicCinema.surfaces.overlayContent.copy(alpha = 0.85f),
         )
         Text(
             text = current,
@@ -170,7 +173,7 @@ private fun MetricRow(
                 text = stats,
                 style = MaterialTheme.typography.labelSmall,
                 fontFamily = FontFamily.Monospace,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                color = dynamicCinema.surfaces.overlayContent.copy(alpha = 0.65f),
             )
         }
     }
@@ -186,7 +189,7 @@ private fun MetricRow(
                 text = stats,
                 style = MaterialTheme.typography.labelSmall,
                 fontFamily = FontFamily.Monospace,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                color = dynamicCinema.surfaces.overlayContent.copy(alpha = 0.65f),
             )
         }
     }
