@@ -48,7 +48,6 @@ fun DashboardModuleList(
             modifier = Modifier.padding(horizontal = childPadding.start),
         )
         LazyRow(
-            modifier = modifier,
             horizontalArrangement = Arrangement.spacedBy(15.dp),
             contentPadding = PaddingValues(start = childPadding.start, end = childPadding.end),
         ) { runtime ->

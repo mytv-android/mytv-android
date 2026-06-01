@@ -63,7 +63,6 @@ fun DashboardHistoryList(
             )
         } else {
             LazyRow(
-                modifier = modifier,
                 horizontalArrangement = Arrangement.spacedBy(24.dp),
                 contentPadding = PaddingValues(start = childPadding.start, end = childPadding.end),
             ) { runtime ->
