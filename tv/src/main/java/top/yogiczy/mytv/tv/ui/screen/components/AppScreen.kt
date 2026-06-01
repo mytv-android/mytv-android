@@ -203,7 +203,7 @@ fun AppScaffoldHeaderBtn(
         contentColor = MaterialTheme.colorScheme.onSurface,
         focusedContainerColor = MaterialTheme.colorScheme.primary,
         focusedContentColor = MaterialTheme.colorScheme.onPrimary,
-        onClick = { if (!loading) onSelect() },
+        onClick = {},
     ) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),

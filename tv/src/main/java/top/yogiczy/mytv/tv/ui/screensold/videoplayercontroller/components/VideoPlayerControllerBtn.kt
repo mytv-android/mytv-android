@@ -53,7 +53,7 @@ fun VideoPlayerControllerBtn(
             .handleKeyEvents(onSelect = onSelect),
         shapes = shapes,
         colors = colors,
-        onClick = onSelect,
+        onClick = {},
     ) {
         content()
     }
