@@ -38,6 +38,7 @@ import top.yogiczy.mytv.tv.ui.material.ProgressBar
 import top.yogiczy.mytv.tv.ui.material.ProgressBarColors
 import top.yogiczy.mytv.tv.ui.screen.channels.components.ChannelsChannelItemLogo
 import top.yogiczy.mytv.tv.ui.screen.channels.components.rememberEpgProgrammeRecent
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.ifElse
@@ -66,24 +67,26 @@ fun ChannelItem(
         }
     }
 
+    val dynamicCinema = LocalDynamicCinemaTokens.current
+
     Card(
         modifier = modifier
             .width(124.dp)
             .focusRequester(focusRequester)
             .onFocusChanged { isFocused = it.isFocused || it.hasFocus }
             .handleKeyEvents(onSelect = onChannelSelected, onLongSelect = onChannelFavoriteToggle),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
+        containerColor = dynamicCinema.surfaces.content,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        focusedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
-        focusedContentColor = MaterialTheme.colorScheme.onPrimary,
-        focusedBorder = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface),
+        focusedContainerColor = dynamicCinema.focus.container,
+        focusedContentColor = dynamicCinema.focus.content,
+        focusedBorder = dynamicCinema.focus.borderStroke,
     ) {
         Column {
             Box(
                 modifier = Modifier
                     .background(
-                        if (isFocused) MaterialTheme.colorScheme.surface.copy(0.9f)
-                        else MaterialTheme.colorScheme.surface.copy(0.7f)
+                        if (isFocused) dynamicCinema.surfaces.contentHigh
+                        else dynamicCinema.surfaces.content
                     )
                     .fillMaxWidth()
                     .aspectRatio(16 / 9f)

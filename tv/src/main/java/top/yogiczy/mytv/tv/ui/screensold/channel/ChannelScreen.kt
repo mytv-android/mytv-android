@@ -45,9 +45,7 @@ import top.yogiczy.mytv.tv.ui.utils.ifElse
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.res.stringResource
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeEffect
-import dev.chrisbanes.haze.HazeInputScale
-import dev.chrisbanes.haze.materials.HazeMaterials
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 
 @Composable
 fun ChannelScreen(
@@ -70,24 +68,21 @@ fun ChannelScreen(
     onClose: () -> Unit = {},
 ) {
     val screenAutoCloseState = rememberScreenAutoCloseState(onTimeout = onClose)
-    val hazeState = hazeStateProvider()
-    val hazeStyle = HazeMaterials.thin(MaterialTheme.colorScheme.surfaceContainerHighest)
+    val dynamicCinema = LocalDynamicCinemaTokens.current
+    val scrimColor = dynamicCinema.surfaces.overlay
     Box(
         modifier = modifier
             .fillMaxSize()
+            .background(scrimColor)
             .pointerInput(Unit) { detectTapGestures { onClose() } }
-            .hazeEffect(state = hazeState, style = hazeStyle){
-                inputScale = if(android.os.Build.VERSION.SDK_INT == android.os.Build.VERSION_CODES.TIRAMISU) HazeInputScale.None else HazeInputScale.Auto
-            }
     ) {
-        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+        CompositionLocalProvider(LocalContentColor provides dynamicCinema.surfaces.overlayContent) {
             ChannelScreenTopRight(
                 channelNumberProvider = {
                     (channelGroupListProvider().channelIdx(currentChannelProvider()) + 1)
                         .toString()
                         .padStart(2, '0')
                 },
-                hazeStateProvider = hazeStateProvider,
             )
 
             ChannelScreenBottom(
@@ -114,12 +109,10 @@ fun ChannelScreen(
 @Composable
 fun ChannelScreenTopRight(
     modifier: Modifier = Modifier,
-    hazeStateProvider: () -> HazeState = { HazeState() },
     channelNumberProvider: () -> String = { "" },
 ) {
     val childPadding = rememberChildPadding()
-    val hazeState = hazeStateProvider()
-    val hazeStyle = HazeMaterials.thin(MaterialTheme.colorScheme.tertiary)
+    val dynamicCinema = LocalDynamicCinemaTokens.current
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -128,9 +121,7 @@ fun ChannelScreenTopRight(
         Row(
             modifier = Modifier.align(Alignment.TopEnd)
                 .clip(MaterialTheme.shapes.extraLarge)
-                .hazeEffect(state = hazeState, style = hazeStyle) {
-                    inputScale = if(android.os.Build.VERSION.SDK_INT == android.os.Build.VERSION_CODES.TIRAMISU) HazeInputScale.None else HazeInputScale.Auto
-                }
+                .background(dynamicCinema.surfaces.content)
                 .padding(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -143,7 +134,7 @@ fun ChannelScreenTopRight(
             Box(
                 modifier = Modifier
                     .clip(MaterialTheme.shapes.extraLarge)
-                    .background(MaterialTheme.colorScheme.onTertiary.copy(alpha = 0.8f))
+                    .background(dynamicCinema.surfaces.contentHigh)
                     .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
                 DateTimeDetail()
