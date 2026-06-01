@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,7 +32,6 @@ fun DashboardHero(
     channel: Channel?,
     currentProgramme: EpgProgrammeRecent? = null,
     onPlay: (Channel) -> Unit,
-    onShowGuide: () -> Unit,
     onFavoriteToggle: (Channel) -> Unit,
 ) {
     val dynamicCinema = LocalDynamicCinemaTokens.current
@@ -75,12 +73,6 @@ fun DashboardHero(
                     style = MaterialTheme.typography.labelLarge.copy(
                         fontWeight = FontWeight.SemiBold,
                     ),
-                )
-                Spacer(modifier = Modifier.width(20.dp))
-                Text(
-                    text = "查看节目单",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }

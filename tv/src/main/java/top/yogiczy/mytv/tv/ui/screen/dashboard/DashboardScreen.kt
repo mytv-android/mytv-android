@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -105,10 +106,12 @@ fun DashboardScreen(
             else -> null
         }
     }
-    val heroRecent = rememberEpgProgrammeRecent(
-        provider = { heroChannel?.let { epgList.recentProgramme(it, epgSourceFollowIptv) } },
-        enabled = heroChannel != null,
-    )
+    val heroRecent = key(heroChannel) {
+        rememberEpgProgrammeRecent(
+            provider = { heroChannel?.let { epgList.recentProgramme(it, epgSourceFollowIptv) } },
+            enabled = heroChannel != null,
+        )
+    }
 
     val lazyListState = rememberLazyListState()
     // 之前用 snapshotFlow + collect 写 var isModuleListVisible，每次滚动 layoutInfo 变化都 emit + 写 state；
@@ -143,7 +146,6 @@ fun DashboardScreen(
                     channel = heroChannel,
                     currentProgramme = heroRecent,
                     onPlay = onChannelSelected,
-                    onShowGuide = toEPGScreen,
                     onFavoriteToggle = onChannelFavoriteToggle,
                 )
             }
