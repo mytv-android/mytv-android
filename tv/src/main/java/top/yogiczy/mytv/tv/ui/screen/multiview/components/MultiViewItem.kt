@@ -166,6 +166,7 @@ fun MultiViewItem(
         color = dynamicCinema.surfaces.content,
         contentColor = MaterialTheme.colorScheme.onSurface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        focusedBorder = dynamicCinema.focus.borderStroke,
         shape = dynamicCinema.shapes.utility,
         focusedShadowElevation = 8.dp,
     ) {
