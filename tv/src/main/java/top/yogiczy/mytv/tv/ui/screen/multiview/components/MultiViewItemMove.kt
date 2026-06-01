@@ -20,7 +20,6 @@ import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
 import top.yogiczy.mytv.tv.ui.utils.gridColumns
-import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -78,10 +77,8 @@ fun MultiViewItemMove(
                 }
             } else {
                 Surface(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .handleKeyEvents(onSelect = { onMoveTo(index) }),
-                    onClick = { onMoveTo(index) },
+                    modifier = Modifier.fillMaxSize(),
+                    onSelect = { onMoveTo(index) },
                     color = dynamicCinema.surfaces.content,
                     contentColor = MaterialTheme.colorScheme.onSurface,
                     shape = dynamicCinema.shapes.utility,
