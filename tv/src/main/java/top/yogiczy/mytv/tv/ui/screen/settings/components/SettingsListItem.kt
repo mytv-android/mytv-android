@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import top.yogiczy.mytv.tv.ui.material.LocalPopupManager
 import top.yogiczy.mytv.tv.ui.material.SimplePopup
 import top.yogiczy.mytv.tv.ui.screen.push.PushContent
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
@@ -47,6 +48,7 @@ fun SettingsListItem(
 ) {
     val popupManager = LocalPopupManager.current
     val focusRequester = remember { FocusRequester() }
+    val dynamicCinema = LocalDynamicCinemaTokens.current
 
     var showPush by remember { mutableStateOf(false) }
 
@@ -103,12 +105,12 @@ fun SettingsListItem(
                 }
             }
         },
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        focusedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
-        focusedContentColor = MaterialTheme.colorScheme.onPrimary,
-        selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
-        selectedContentColor = MaterialTheme.colorScheme.onPrimary,
+        color = dynamicCinema.surfaces.content,
+        contentColor = dynamicCinema.surfaces.overlayContent,
+        focusedContainerColor = dynamicCinema.focus.container,
+        focusedContentColor = dynamicCinema.focus.content,
+        selectedContainerColor = dynamicCinema.surfaces.contentHigh,
+        selectedContentColor = dynamicCinema.surfaces.overlayContent,
         supportingContent = { supportingContent?.let { Text(it) } },
         modifier = modifier
             .focusRequester(focusRequester)

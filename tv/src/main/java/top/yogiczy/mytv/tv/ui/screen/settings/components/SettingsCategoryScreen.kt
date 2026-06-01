@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
 import top.yogiczy.mytv.tv.ui.utils.ifElse
@@ -32,6 +33,7 @@ fun SettingsCategoryScreen(
     content: LazyListScope.(FocusRequester) -> Unit,
 ) {
     val childPadding = rememberChildPadding()
+    val dynamicCinema = LocalDynamicCinemaTokens.current
 
     AppScreen(
         modifier = modifier
@@ -55,7 +57,7 @@ fun SettingsCategoryScreen(
             ),
             state = listState,
             contentPadding = childPadding.copy(top = 10.dp).paddingValues,
-            verticalArrangement = Arrangement.spacedBy(3.dp),
+            verticalArrangement = Arrangement.spacedBy(dynamicCinema.spacing.compact),
         ) {
             content(firstItemFocusRequester)
         }

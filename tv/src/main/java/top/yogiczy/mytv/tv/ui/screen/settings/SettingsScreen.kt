@@ -82,6 +82,7 @@ import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.DevicePerformance
 import top.yogiczy.mytv.tv.ui.utils.navigateSingleTop
 import top.yogiczy.mytv.tv.R
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import androidx.compose.ui.platform.LocalContext
 
 object SettingsScreen {
@@ -105,14 +106,16 @@ fun SettingsScreen(
     }
     val context = LocalContext.current
     val navController = rememberNavController()
+    val dynamicCinema = LocalDynamicCinemaTokens.current
+    val panelDuration = dynamicCinema.motion.panelDurationMillis
 
     AppScreen(modifier = modifier, onBackPressed = onBackPressed) {
         NavHost(
             navController = navController,
-            enterTransition = { if (DevicePerformance.isLowPerformance) EnterTransition.None else fadeIn(animationSpec = tween(150)) },
-            exitTransition = { if (DevicePerformance.isLowPerformance) ExitTransition.None else fadeOut(animationSpec = tween(150)) },
-            popEnterTransition = { if (DevicePerformance.isLowPerformance) EnterTransition.None else fadeIn(animationSpec = tween(150)) },
-            popExitTransition = { if (DevicePerformance.isLowPerformance) ExitTransition.None else fadeOut(animationSpec = tween(150)) },
+            enterTransition = { if (DevicePerformance.isLowPerformance) EnterTransition.None else fadeIn(animationSpec = tween(panelDuration)) },
+            exitTransition = { if (DevicePerformance.isLowPerformance) ExitTransition.None else fadeOut(animationSpec = tween(panelDuration)) },
+            popEnterTransition = { if (DevicePerformance.isLowPerformance) EnterTransition.None else fadeIn(animationSpec = tween(panelDuration)) },
+            popExitTransition = { if (DevicePerformance.isLowPerformance) ExitTransition.None else fadeOut(animationSpec = tween(panelDuration)) },
             startDestination = startDestinationProvider() ?: "categories",
             builder = {
                 composable(route = "categories") {

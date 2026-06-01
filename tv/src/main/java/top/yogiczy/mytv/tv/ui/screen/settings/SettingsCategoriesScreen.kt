@@ -42,10 +42,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MaterialShapes
-import androidx.compose.material3.toShape
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.DevicePerformance
 import top.yogiczy.mytv.tv.ui.material.Surface
@@ -53,6 +50,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
@@ -109,7 +107,6 @@ fun SettingsCategoriesScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SettingsCategoryItem(
     modifier: Modifier = Modifier,
@@ -117,13 +114,15 @@ private fun SettingsCategoryItem(
     imageVector: Int,
     onSelected: () -> Unit = {},
 ) {
+    val dynamicCinema = LocalDynamicCinemaTokens.current
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
+    val focusScale = dynamicCinema.focus.scale
     val scale = if (DevicePerformance.isLowPerformance) {
-        if (isFocused) 1.05f else 1.0f
+        if (isFocused) focusScale else 1.0f
     } else {
         animateFloatAsState(
-            targetValue = if (isFocused) 1.05f else 1.0f,
+            targetValue = if (isFocused) focusScale else 1.0f,
             label = "scale"
         ).value
     }
@@ -136,12 +135,12 @@ private fun SettingsCategoryItem(
                 .scale(scale)
                 .size(1.5f.gridColumns())
                 .handleKeyEvents(onSelect = onSelected),
-            shape = MaterialShapes.Square.toShape(),
-            focusedShape = MaterialShapes.Circle.toShape(),
-            color = MaterialTheme.colorScheme.surfaceContainerHighest,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            focusedColor = MaterialTheme.colorScheme.primary,
-            focusedContentColor = MaterialTheme.colorScheme.onPrimary,
+            shape = dynamicCinema.shapes.utility,
+            focusedShape = dynamicCinema.shapes.utilityFocused,
+            color = dynamicCinema.surfaces.content,
+            contentColor = dynamicCinema.surfaces.overlayContent,
+            focusedColor = dynamicCinema.focus.container,
+            focusedContentColor = dynamicCinema.focus.content,
             isFocusable = true,
             interactionSource = interactionSource,
         ) {
@@ -149,15 +148,15 @@ private fun SettingsCategoryItem(
                 SettingsCategoryItemThemeBackground()
             }
             Icon(
-                imageVector.asImageVector(), 
-                contentDescription = null, 
+                imageVector.asImageVector(),
+                contentDescription = null,
                 modifier = Modifier.size(45.dp).align(Alignment.Center),
             )
         }
         Text(
-            stringResource(title), 
+            stringResource(title),
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            style = MaterialTheme.typography.titleLargeEmphasized
+            style = MaterialTheme.typography.titleMedium
         )
     }
 }
