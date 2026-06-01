@@ -18,7 +18,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import top.yogiczy.mytv.tv.ui.material.DenseListItem
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
@@ -53,12 +52,6 @@ fun EpgDayItem(
         modifier = modifier
             .handleKeyEvents(onSelect = onDaySelected),
         selected = isSelectedProvider(),
-        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0f),
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        focusedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.8f),//primary.copy(alpha = 0.8f),
-        focusedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,//onPrimary,
-        selectedContainerColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.8f),
-        selectedContentColor = MaterialTheme.colorScheme.onSecondary,
         headlineContent = {
             val lines = day.split(" ")
 

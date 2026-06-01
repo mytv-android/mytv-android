@@ -14,7 +14,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import top.yogiczy.mytv.tv.ui.material.DenseListItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme.Companion.isLive
@@ -64,12 +63,6 @@ fun EpgProgrammeItem(
         headlineContent = {
             Text("${timeFormat.format(programme.startAt)}    ${programme.title}", maxLines = if (isFocused) Int.MAX_VALUE else 1)
         },
-        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0f),
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        focusedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
-        focusedContentColor = MaterialTheme.colorScheme.onPrimary,
-        selectedContainerColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.8f),
-        selectedContentColor = MaterialTheme.colorScheme.onSecondary,
         trailingContent = {
             if (programme.isLive()) {
                 Icon(Filled.PlayArrow, contentDescription = null)
