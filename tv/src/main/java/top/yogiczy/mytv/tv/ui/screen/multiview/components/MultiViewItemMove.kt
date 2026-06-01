@@ -88,7 +88,7 @@ fun MultiViewItemMove(
                     focusedShadowElevation = 8.dp,
                 ) {
                     Text(
-                        stringResource(R.string.ui_multiview_action_move_screen) + "${index + 1}",
+                        stringResource(R.string.ui_multiview_action_move_to_screen) + "${index + 1}",
                         modifier = Modifier.align(Alignment.Center),
                         style = MaterialTheme.typography.headlineLarge,
                     )
