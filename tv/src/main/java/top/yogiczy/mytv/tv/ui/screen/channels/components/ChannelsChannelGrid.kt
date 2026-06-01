@@ -51,6 +51,8 @@ fun ChannelsChannelGrid(
     epgListProvider: () -> EpgList = { EpgList() },
     inFavoriteMode: Boolean = false,
     updateTopBarVisibility: (Boolean) -> Unit = {},
+    currentPlayingChannelProvider: () -> Channel? = { null },
+    favoriteChannelNameListProvider: () -> List<String> = { emptyList() },
 ) {
     val channelList = channelListProvider()
 
@@ -135,6 +137,8 @@ fun ChannelsChannelGrid(
                     onChannelFavoriteToggle(channel)
                 },
                 recentEpgProgrammeProvider = recentEpgProgrammeProvider,
+                isCurrentPlaying = currentPlayingChannelProvider()?.name == channel.name,
+                isFavorite = channel.name in favoriteChannelNameListProvider(),
             )
         }
     }

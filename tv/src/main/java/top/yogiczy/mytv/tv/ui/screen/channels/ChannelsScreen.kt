@@ -17,6 +17,7 @@ import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroup
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelList
+import top.yogiczy.mytv.core.data.entities.channel.ChannelFavoriteList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
 import top.yogiczy.mytv.tv.ui.screen.channels.components.ChannelsChannelGrid
 import top.yogiczy.mytv.tv.ui.screen.channels.components.ChannelsChannelGroupList
@@ -37,6 +38,8 @@ fun ChannelsScreen(
     onChannelFavoriteToggle: (Channel) -> Unit = {},
     epgListProvider: () -> EpgList = { EpgList() },
     onBackPressed: () -> Unit = {},
+    currentPlayingChannelProvider: () -> Channel? = { null },
+    channelFavoriteListProvider: () -> ChannelFavoriteList = { ChannelFavoriteList() },
 ) {
     TrackScreen("channels")
     var currentChannelGroupIdx by rememberSaveable { mutableIntStateOf(0) }
@@ -77,6 +80,10 @@ fun ChannelsScreen(
                 onChannelFavoriteToggle = onChannelFavoriteToggle,
                 epgListProvider = epgListProvider,
                 updateTopBarVisibility = updateTopBarVisibility,
+                currentPlayingChannelProvider = currentPlayingChannelProvider,
+                favoriteChannelNameListProvider = {
+                    channelFavoriteListProvider().map { it.channel.name }
+                },
             )
         }
 

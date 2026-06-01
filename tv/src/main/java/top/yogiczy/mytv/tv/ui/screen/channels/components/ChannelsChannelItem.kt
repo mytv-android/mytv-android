@@ -3,7 +3,6 @@ package top.yogiczy.mytv.tv.ui.screen.channels.components
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -80,12 +79,14 @@ import top.yogiczy.mytv.core.util.utils.urlHost
 import top.yogiczy.mytv.tv.ui.material.ProgressBar
 import top.yogiczy.mytv.tv.ui.material.ProgressBarColors
 import top.yogiczy.mytv.tv.ui.material.Visibility
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.LocalListScrolling
 import top.yogiczy.mytv.tv.ui.utils.gridColumns
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.ifElse
+import top.yogiczy.mytv.core.designsystem.Icon.Filled
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -96,13 +97,20 @@ fun ChannelsChannelItem(
     onChannelSelected: () -> Unit = {},
     onChannelFavoriteToggle: () -> Unit = {},
     recentEpgProgrammeProvider: () -> EpgProgrammeRecent? = { null },
+    isCurrentPlaying: Boolean = false,
+    isFavorite: Boolean = false,
 ) {
+    val dynamicCinema = LocalDynamicCinemaTokens.current
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
 
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
     val scope = rememberCoroutineScope()
     var coords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+
+    val cardColor = if (isCurrentPlaying) dynamicCinema.surfaces.contentHigh
+        else dynamicCinema.surfaces.content
+    val cardContentColor = MaterialTheme.colorScheme.onSurface
 
     Surface(
         modifier = modifier
@@ -131,13 +139,14 @@ fun ChannelsChannelItem(
                     onChannelFocused()
                 }
             },
-        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(0.6f),
-        focusedColor = MaterialTheme.colorScheme.onSurface,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        focusedContentColor = MaterialTheme.colorScheme.surface,
-        shape = MaterialTheme.shapes.large,
-        focusedShape = MaterialTheme.shapes.extraLarge,
-        focusedScale = 1.05f,
+        color = cardColor,
+        focusedColor = dynamicCinema.focus.container,
+        contentColor = cardContentColor,
+        focusedContentColor = dynamicCinema.focus.content,
+        shape = dynamicCinema.shapes.content,
+        focusedShape = dynamicCinema.shapes.contentFocused,
+        focusedBorder = dynamicCinema.focus.borderStroke,
+        focusedScale = dynamicCinema.focus.scale,
         isFocusable = true,
         interactionSource = interactionSource,
     ) {
@@ -156,6 +165,7 @@ fun ChannelsChannelItem(
                     channelProvider = channelProvider,
                     recentEpgProgrammeProvider = recentEpgProgrammeProvider,
                     isFocusedProvider = { isFocused },
+                    isCurrentPlaying = isCurrentPlaying,
                 )
             }
         }
@@ -165,6 +175,8 @@ fun ChannelsChannelItem(
                 .padding(8.dp),
             channelProvider = channelProvider,
             isFocusedProvider = { isFocused },
+            isFavorite = isFavorite,
+            isCurrentPlaying = isCurrentPlaying,
         )
     }
 }
@@ -382,6 +394,7 @@ fun ChannelsChannelItemContent(
     channelProvider: () -> Channel = { Channel() },
     recentEpgProgrammeProvider: () -> EpgProgrammeRecent? = { null },
     isFocusedProvider: () -> Boolean = { false },
+    isCurrentPlaying: Boolean = false,
 ) {
     val isFocused = isFocusedProvider()
 
@@ -394,14 +407,26 @@ fun ChannelsChannelItemContent(
             .padding(horizontal = 6.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(
-            channel.name,
-            maxLines = 1,
-            style = MaterialTheme.typography.titleMedium.copy(
-                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-            ),
-            modifier = Modifier.ifElse(isFocused, Modifier.basicMarquee()),
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            if (isCurrentPlaying) {
+                ChannelsChannelItemTag(
+                    text = "LIVE",
+                    isFocusedProvider = isFocusedProvider,
+                )
+            }
+            Text(
+                channel.name,
+                maxLines = 1,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = if (isCurrentPlaying) androidx.compose.ui.text.font.FontWeight.Bold
+                        else androidx.compose.ui.text.font.FontWeight.Medium,
+                ),
+                modifier = Modifier.ifElse(isFocused, Modifier.basicMarquee()),
+            )
+        }
         recentEpgProgramme?.now?.title?.let {
             Text(
                 it,
@@ -497,6 +522,8 @@ fun ChannelsChannelItemTagList(
     modifier: Modifier = Modifier,
     channelProvider: () -> Channel = { Channel() },
     isFocusedProvider: () -> Boolean = { false },
+    isFavorite: Boolean = false,
+    isCurrentPlaying: Boolean = false,
 ) {
     val channel = channelProvider()
 
@@ -504,6 +531,14 @@ fun ChannelsChannelItemTagList(
         modifier,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        if (isFavorite) {
+            Icon(
+                Filled.Favorite,
+                contentDescription = "Favorite",
+                modifier = Modifier.size(14.dp),
+            )
+        }
+
         if (channel.lineList.size > 1) {
             ChannelsChannelItemTag(
                 text = "${channel.lineList.size}",
