@@ -1,6 +1,5 @@
 package top.yogiczy.mytv.tv.ui.screensold.channel.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
