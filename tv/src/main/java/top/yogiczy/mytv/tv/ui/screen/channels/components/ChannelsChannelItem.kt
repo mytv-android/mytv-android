@@ -178,7 +178,6 @@ fun ChannelsChannelItem(
             channelProvider = channelProvider,
             isFocusedProvider = { isFocused },
             isFavorite = isFavorite,
-            isCurrentPlaying = isCurrentPlaying,
         )
     }
 }
@@ -525,7 +524,6 @@ fun ChannelsChannelItemTagList(
     channelProvider: () -> Channel = { Channel() },
     isFocusedProvider: () -> Boolean = { false },
     isFavorite: Boolean = false,
-    isCurrentPlaying: Boolean = false,
 ) {
     val channel = channelProvider()
 
