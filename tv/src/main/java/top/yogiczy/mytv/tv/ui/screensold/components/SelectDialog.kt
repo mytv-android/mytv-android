@@ -1,6 +1,5 @@
 package top.yogiczy.mytv.tv.ui.screensold.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,17 +15,16 @@ import androidx.compose.ui.unit.dp
 import top.yogiczy.mytv.tv.ui.material.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import top.yogiczy.mytv.core.util.utils.humanizeMs
 import top.yogiczy.mytv.tv.ui.material.Drawer
 import top.yogiczy.mytv.tv.ui.material.DrawerPosition
 import top.yogiczy.mytv.tv.ui.material.PopupHandleableApplication
 import top.yogiczy.mytv.tv.ui.material.SimplePopup
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunchedSaveable
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.ifElse
-import kotlin.math.max
 
 @Composable
 fun <T> SelectDialog(
@@ -59,12 +57,14 @@ fun <T> SelectDialog(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 itemsIndexed(dataList) { index, data ->
+                    val isCurrent = data == currentData
                     SelectDialogItem(
                         modifier = Modifier.ifElse(
-                            index == max(0, dataList.indexOf(currentData)),
+                            isCurrent,
                             Modifier.focusOnLaunchedSaveable(),
                         ),
                         text = dataText(data),
+                        isCurrent = isCurrent,
                         onSelected = { onDataSelected(data) },
                     )
                 }
@@ -77,18 +77,22 @@ fun <T> SelectDialog(
 private fun SelectDialogItem(
     modifier: Modifier = Modifier,
     text: String,
+    isCurrent: Boolean = false,
     onSelected: () -> Unit = {},
 ) {
+    val dynamicCinema = LocalDynamicCinemaTokens.current
     Card(
         modifier = modifier
             .handleKeyEvents(onSelect = onSelected),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        focusedContainerColor = MaterialTheme.colorScheme.onSurface,
-        focusedBorder = BorderStroke(width = 1.dp, color = MaterialTheme.colorScheme.onSurface),
+        shape = dynamicCinema.shapes.utility,
+        containerColor = if (isCurrent) dynamicCinema.surfaces.contentHigh else dynamicCinema.surfaces.content,
+        focusedContainerColor = dynamicCinema.focus.container,
+        focusedContentColor = dynamicCinema.focus.content,
+        focusedBorder = dynamicCinema.focus.borderStroke,
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.bodyMedium,
+            style = if (isCurrent) MaterialTheme.typography.labelLarge else MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .fillMaxWidth()

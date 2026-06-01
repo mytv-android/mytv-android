@@ -28,7 +28,7 @@ fun SubtitleTrackItem(
         modifier = modifier
             .ifElse(track.isSelected == true, Modifier.focusOnLaunchedSaveable())
             .handleKeyEvents(onSelect = onSelected),
-        selected = false,
+        selected = track.isSelected == true,
         headlineContent = { Text(track.shortLabel) },
         trailingContent = {
             RadioButton(selected = track.isSelected == true, onClick = {})

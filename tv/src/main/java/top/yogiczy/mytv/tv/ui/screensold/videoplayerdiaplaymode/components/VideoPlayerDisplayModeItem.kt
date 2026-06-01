@@ -30,7 +30,7 @@ fun VideoPlayerDisplayModeItem(
         modifier = modifier
             .ifElse(isSelected, Modifier.focusOnLaunchedSaveable())
             .handleKeyEvents(onSelect = onSelected),
-        selected = false,
+        selected = isSelected,
         headlineContent = { Text(displayMode.label) },
         trailingContent = {
             RadioButton(selected = isSelected, onClick = {})

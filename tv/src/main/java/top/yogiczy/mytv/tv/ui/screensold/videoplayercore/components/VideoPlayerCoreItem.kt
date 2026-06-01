@@ -30,7 +30,7 @@ fun VideoPlayerCoreItem(
         modifier = modifier
             .ifElse(isSelected, Modifier.focusOnLaunchedSaveable())
             .handleKeyEvents(onSelect = onSelected),
-        selected = false,
+        selected = isSelected,
         headlineContent = { Text(core.label) },
         trailingContent = {
             RadioButton(selected = isSelected, onClick = {})

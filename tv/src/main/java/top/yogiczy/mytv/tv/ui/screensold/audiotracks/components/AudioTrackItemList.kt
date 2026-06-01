@@ -47,17 +47,18 @@ fun AudioTrackItemList(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
+            val noTrackSelected = trackList.none { it.isSelected == true }
             ListItem(
                 modifier = modifier
                     .ifElse(
-                        trackList.all { it.isSelected != true },
+                        noTrackSelected,
                         Modifier.focusOnLaunchedSaveable()
                     )
                     .handleKeyEvents(onSelect = { onSelected(null) }),
-                selected = false,
+                selected = noTrackSelected,
                 headlineContent = { Text("关闭") },
                 trailingContent = {
-                    RadioButton(selected = trackList.all { it.isSelected != true }, onClick = {})
+                    RadioButton(selected = noTrackSelected, onClick = {})
                 },
             )
         }

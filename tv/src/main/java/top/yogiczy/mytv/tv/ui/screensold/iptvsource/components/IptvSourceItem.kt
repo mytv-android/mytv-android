@@ -81,7 +81,7 @@ fun IptvSourceItem(
         modifier = modifier
             .ifElse(isSelected, Modifier.focusOnLaunched())
             .handleKeyEvents(onSelect = onSelected),
-        selected = false,
+        selected = isSelected,
         headlineContent = { Text(line.name ?: "${stringResource(R.string.ui_channel_view_source)}${lineIdx + 1}", maxLines = 1) },
         overlineContent = {
             Row(
