@@ -100,7 +100,7 @@ fun DashboardModuleItem(
                 shape = itemShape,
                 focusedShape = itemFocusedShape,
                 interactionSource = interactionSource,
-                onClick = onSelected,
+                isFocusable = true,
                 color = itemColor,
                 contentColor = itemContentColor,
                 focusedColor = itemFocusedColor,
