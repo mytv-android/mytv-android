@@ -80,7 +80,7 @@ fun DashboardImmersiveFavoriteList(
             onReload = onReload,
         )
         Spacer(modifier = Modifier.height(8.dp))
-        if (Configs.iptvChannelFavoriteEnable && channelFavoriteList.isNotEmpty()) {
+        if (Configs.iptvChannelFavoriteEnable) {
             DashboardFavoriteList(
                 // modifier = Modifier.align(Alignment.Bottom),
                 channelFavoriteListProvider = channelFavoriteListProvider,

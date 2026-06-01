@@ -57,6 +57,7 @@ import top.yogiczy.mytv.tv.ui.screen.dashboard.components.DashboardImmersiveFavo
 import top.yogiczy.mytv.tv.ui.screen.dashboard.components.DashboardHistoryList
 import top.yogiczy.mytv.tv.ui.screen.dashboard.components.DashboardModuleList
 import top.yogiczy.mytv.tv.ui.screen.channels.components.rememberEpgProgrammeRecent
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
@@ -208,6 +209,7 @@ fun DashboardScreeIptvSource(
     clearCurrentIptvSourceCache: () -> Unit = {},
 ) {
     val currentIptvSource = currentIptvSourceProvider()
+    val dynamicCinema = LocalDynamicCinemaTokens.current
 
     var isFocused by remember { mutableStateOf(false) }
 
@@ -219,13 +221,13 @@ fun DashboardScreeIptvSource(
                 onLongSelect = clearCurrentIptvSourceCache,
                 clickableNoIndication = false,
             ),
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = dynamicCinema.surfaces.content,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        focusedColor = MaterialTheme.colorScheme.primary,
-        focusedContentColor = MaterialTheme.colorScheme.onPrimary,
+        focusedColor = dynamicCinema.focus.container,
+        focusedContentColor = dynamicCinema.focus.content,
         focusedShadowElevation = 8.dp,
         isFocusable = true,
-        shape = MaterialTheme.shapes.extraExtraLarge,
+        shape = dynamicCinema.shapes.utility,
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),

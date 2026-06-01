@@ -20,6 +20,7 @@ import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.core.designsystem.Icon.Outlined
+
 @Composable
 fun DashboardModuleList(
     modifier: Modifier = Modifier,
@@ -42,7 +43,8 @@ fun DashboardModuleList(
     ) {
         Text(
             text = stringResource(R.string.ui_dashboard_module_list_title),
-            style = MaterialTheme.typography.titleLarge,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = childPadding.start),
         )
         LazyRow(
@@ -50,6 +52,7 @@ fun DashboardModuleList(
             horizontalArrangement = Arrangement.spacedBy(15.dp),
             contentPadding = PaddingValues(start = childPadding.start, end = childPadding.end),
         ) { runtime ->
+            // Primary destinations: visually stronger
             item {
                 DashboardModuleItem(
                     modifier = Modifier
@@ -57,6 +60,7 @@ fun DashboardModuleList(
                         .handleKeyEvents(onLeft = { runtime.scrollToLast() }),
                     imageVector = Outlined.LiveTv,
                     title = stringResource(R.string.ui_dashboard_module_live),
+                    isPrimary = true,
                     onSelected = toLiveScreen,
                 )
             }
@@ -65,6 +69,7 @@ fun DashboardModuleList(
                 DashboardModuleItem(
                     imageVector = Outlined.TvGuide,
                     title = stringResource(R.string.ui_dashboard_module_epg_guide),
+                    isPrimary = true,
                     onSelected = toEPGScreen,
                     tag = "BETA",
                 )
@@ -74,6 +79,7 @@ fun DashboardModuleList(
                 DashboardModuleItem(
                     imageVector = Outlined.GridView,
                     title = stringResource(R.string.ui_dashboard_module_all_channels),
+                    isPrimary = true,
                     onSelected = toChannelsScreen,
                 )
             }
@@ -83,15 +89,17 @@ fun DashboardModuleList(
                     DashboardModuleItem(
                         imageVector = Outlined.Favorite,
                         title = stringResource(R.string.ui_dashboard_module_favorites),
+                        isPrimary = true,
                         onSelected = toFavoritesScreen,
                     )
                 }
-            }        
+            }
 
             item {
                 DashboardModuleItem(
                     imageVector = Outlined.Search,
                     title = stringResource(R.string.ui_dashboard_module_search),
+                    isPrimary = true,
                     onSelected = toSearchScreen,
                 )
             }
@@ -100,14 +108,17 @@ fun DashboardModuleList(
                 DashboardModuleItem(
                     imageVector = Outlined.Cards,
                     title = stringResource(R.string.ui_dashboard_module_multi_view),
+                    isPrimary = true,
                     onSelected = toMultiViewScreen,
                 )
             }
 
+            // Utility destinations: visually quieter
             item {
                 DashboardModuleItem(
                     imageVector = Outlined.CloudUpload,
                     title = stringResource(R.string.ui_dashboard_module_push),
+                    isPrimary = false,
                     onSelected = toPushScreen,
                 )
             }
@@ -116,6 +127,7 @@ fun DashboardModuleList(
                 DashboardModuleItem(
                     imageVector = Outlined.Settings,
                     title = stringResource(R.string.ui_dashboard_module_settings),
+                    isPrimary = false,
                     onSelected = toSettingsScreen,
                 )
             }
@@ -127,6 +139,7 @@ fun DashboardModuleList(
                         .handleKeyEvents(onRight = { runtime.scrollToFirst() }),
                     imageVector = Outlined.Info,
                     title = stringResource(R.string.ui_dashboard_module_about),
+                    isPrimary = false,
                     onSelected = toAboutScreen,
                 )
             }

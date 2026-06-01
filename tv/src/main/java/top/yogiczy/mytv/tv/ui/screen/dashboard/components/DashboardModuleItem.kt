@@ -24,12 +24,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MaterialShapes
-import androidx.compose.material3.toShape
 import top.yogiczy.mytv.tv.ui.material.Surface
 import androidx.compose.material3.Text
-import androidx.compose.ui.unit.TextUnit
-import androidx.compose.ui.unit.TextUnitType
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.DevicePerformance
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
@@ -43,24 +40,41 @@ fun DashboardModuleItem(
     imageVector: ImageVector,
     title: String,
     tag: String? = null,
+    isPrimary: Boolean = true,
     onSelected: () -> Unit = {},
 ) {
+    val dynamicCinema = LocalDynamicCinemaTokens.current
 
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
-    
+
+    val targetScale = if (isFocused) {
+        if (isPrimary) dynamicCinema.focus.scale else 1.02f
+    } else 1.0f
+
     val scale = if (DevicePerformance.isLowPerformance) {
-        if (isFocused) 1.05f else 1.0f
+        targetScale
     } else {
         animateFloatAsState(
-            targetValue = if (isFocused) 1.05f else 1.0f,
+            targetValue = targetScale,
             label = "scale"
         ).value
     }
 
     val view = LocalView.current
     val density = LocalDensity.current
-    
+
+    // Primary modules use content shape and stronger tonal lift;
+    // utility modules use utility shape and quieter surface.
+    val itemShape = if (isPrimary) dynamicCinema.shapes.content else dynamicCinema.shapes.utility
+    val itemFocusedShape = if (isPrimary) dynamicCinema.shapes.contentFocused else dynamicCinema.shapes.utilityFocused
+    val itemColor = if (isPrimary) dynamicCinema.surfaces.contentHigh else dynamicCinema.surfaces.content
+    val itemFocusedColor = dynamicCinema.focus.container
+    val itemContentColor = MaterialTheme.colorScheme.onSurface
+    val itemFocusedContentColor = dynamicCinema.focus.content
+    val itemSize = if (isPrimary) 1.5f.gridColumns() else 1.1f.gridColumns()
+    val iconSize = if (isPrimary) 45.dp else 32.dp
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -70,7 +84,7 @@ fun DashboardModuleItem(
                 modifier = modifier
                     .handleKeyEvents(onSelect = onSelected)
                     .scale(scale)
-                    .size(1.5f.gridColumns())
+                    .size(itemSize)
                     .onFocusEvent { focusState ->
                         if (focusState.isFocused) {
                             view.requestRectangleOnScreen(
@@ -83,23 +97,23 @@ fun DashboardModuleItem(
                             )
                         }
                     },
-                shape = MaterialShapes.Square.toShape(),
-                focusedShape = MaterialShapes.Circle.toShape(),
+                shape = itemShape,
+                focusedShape = itemFocusedShape,
                 interactionSource = interactionSource,
                 onClick = onSelected,
-                color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                focusedColor = MaterialTheme.colorScheme.primary,
-                focusedContentColor = MaterialTheme.colorScheme.onPrimary,
+                color = itemColor,
+                contentColor = itemContentColor,
+                focusedColor = itemFocusedColor,
+                focusedContentColor = itemFocusedContentColor,
             ) {
                 Icon(
                     imageVector = imageVector,
                     contentDescription = null,
-                    modifier = Modifier.size(45.dp)
+                    modifier = Modifier.size(iconSize)
                         .align(Alignment.Center),
                 )
             }
-            // tag 标签
+            // tag badge
             tag?.let {
                 Badge(
                     modifier = Modifier.align(Alignment.TopEnd),
@@ -113,10 +127,17 @@ fun DashboardModuleItem(
         Text(
             text = title,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            style = MaterialTheme.typography.titleMediumEmphasized.copy(
-                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-            ),
+            style = if (isPrimary) {
+                MaterialTheme.typography.titleMediumEmphasized.copy(
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                )
+            } else {
+                MaterialTheme.typography.labelLarge.copy(
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+                )
+            },
         )
     }
 }

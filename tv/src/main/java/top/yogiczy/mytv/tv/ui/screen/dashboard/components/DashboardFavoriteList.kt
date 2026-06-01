@@ -22,9 +22,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -61,6 +61,7 @@ import top.yogiczy.mytv.tv.ui.material.Surface
 import top.yogiczy.mytv.tv.ui.screen.channels.components.ChannelsChannelItemImage
 import top.yogiczy.mytv.tv.ui.screen.channels.components.rememberEpgProgrammeRecent
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
@@ -80,7 +81,24 @@ fun DashboardFavoriteList(
 ) {
     val channelFavoriteList = channelFavoriteListProvider()
     val count = channelFavoriteList.count()
-    if (count == 0) return
+
+    // Calm empty state when favorites feature is enabled but list is empty
+    if (count == 0) {
+        Column(modifier = modifier) {
+            Text(
+                text = stringResource(R.string.ui_dashboard_module_favorites),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = "还没有收藏的频道，浏览频道列表后可添加收藏",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        return
+    }
 
     var currentItem by remember(channelFavoriteList) { mutableIntStateOf(0) }
     var direction by remember { mutableIntStateOf(1) }
@@ -191,6 +209,7 @@ private fun FeaturedHeroCard(
     onRight: (() -> Unit)?,
     onCtaFocusChanged: (Boolean) -> Unit,
 ) {
+    val dynamicCinema = LocalDynamicCinemaTokens.current
     val epgSourceFollowIptv = Configs.epgSourceFollowIptv
     val recent = rememberEpgProgrammeRecent(
         provider = {
@@ -205,8 +224,9 @@ private fun FeaturedHeroCard(
                 onLeft = onLeft,
                 onRight = onRight,
             ),
-        shape = MaterialTheme.shapes.extraLargeIncreased,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = dynamicCinema.shapes.content,
+        focusedShape = dynamicCinema.shapes.contentFocused,
+        color = dynamicCinema.surfaces.content,
         contentColor = MaterialTheme.colorScheme.onSurface,
         border = BorderStroke(
             1.dp,
@@ -297,6 +317,7 @@ private fun FeaturedCtaButton(
     onRight: (() -> Unit)?,
     onFocusChanged: (Boolean) -> Unit,
 ) {
+    val dynamicCinema = LocalDynamicCinemaTokens.current
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
 
@@ -311,14 +332,14 @@ private fun FeaturedCtaButton(
             ),
         onSelect = onPlay,
         onLongSelect = onUnFavorite,
-        shape = RoundedCornerShape(50),
-        focusedShape = RoundedCornerShape(50),
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-        focusedColor = MaterialTheme.colorScheme.primary,
+        shape = dynamicCinema.shapes.utility,
+        focusedShape = dynamicCinema.shapes.utilityFocused,
+        color = dynamicCinema.surfaces.contentHigh,
+        focusedColor = dynamicCinema.focus.container,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        focusedContentColor = MaterialTheme.colorScheme.onPrimary,
+        focusedContentColor = dynamicCinema.focus.content,
         focusedShadowElevation = 8.dp,
-        focusedScale = 1.04f,
+        focusedScale = dynamicCinema.focus.scale,
         interactionSource = interactionSource,
     ) {
         Row(
