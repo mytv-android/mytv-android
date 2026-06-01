@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import kotlinx.coroutines.delay
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -27,6 +28,7 @@ fun DateTimeDetail(
     modifier: Modifier = Modifier,
     timestamp: Long = rememberTimestamp(),
 ) {
+    val dynamicCinema = LocalDynamicCinemaTokens.current
     val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
     val dateFormat = SimpleDateFormat("MM/dd EEE", Locale.getDefault())
     Box(
@@ -40,12 +42,12 @@ fun DateTimeDetail(
             Text(
                 text = dateFormat.format(timestamp),
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.tertiary,
+                color = dynamicCinema.surfaces.overlayContent,
             )
             Text(
                 text = timeFormat.format(timestamp),
                 style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.tertiary,
+                color = dynamicCinema.surfaces.overlayContent,
             )
         }
     }

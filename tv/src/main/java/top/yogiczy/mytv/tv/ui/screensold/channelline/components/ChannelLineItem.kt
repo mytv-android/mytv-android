@@ -29,6 +29,7 @@ import top.yogiczy.mytv.core.util.utils.isIPv6
 import top.yogiczy.mytv.core.util.utils.nullIfBlank
 import top.yogiczy.mytv.tv.ui.material.Tag
 import top.yogiczy.mytv.tv.ui.material.TagDefaults
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunchedSaveable
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
@@ -53,6 +54,7 @@ fun ChannelLineItem(
     val isSelected = isSelectedProvider()
 
     val lineDelay = rememberLineDelay(line)
+    val dynamicCinema = LocalDynamicCinemaTokens.current
 
     ListItem(
         modifier = modifier
@@ -83,7 +85,7 @@ fun ChannelLineItem(
                         if (lineDelay < 500) {
                             Tag(
                                 "$lineDelay ms",
-                                colors = TagDefaults.colors(containerColor = MaterialTheme.colorScheme.tertiary),
+                                colors = TagDefaults.colors(containerColor = dynamicCinema.surfaces.contentHigh),
                             )
                         } else {
                             Tag("$lineDelay ms")

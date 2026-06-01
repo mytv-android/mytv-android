@@ -15,10 +15,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.MaterialTheme
 import kotlinx.coroutines.delay
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme.Companion.progress
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 
 @Composable
@@ -39,19 +39,20 @@ fun EpgProgrammeProgressScreen(
 
     val currentEpgProgramme = remember(realPosition) { currentEpgProgrammeProvider() } ?: return
 
+    val dynamicCinema = LocalDynamicCinemaTokens.current
     Box(modifier = modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .height(3.dp)
                 .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surface.copy(0.8f)),
+                .background(dynamicCinema.surfaces.overlay),
         ) {
             Box(
                 modifier = Modifier
                     .height(3.dp)
                     .fillMaxWidth(currentEpgProgramme.progress(realPosition))
-                    .background(MaterialTheme.colorScheme.inverseSurface),
+                    .background(dynamicCinema.focus.container),
             ) {}
         }
     }

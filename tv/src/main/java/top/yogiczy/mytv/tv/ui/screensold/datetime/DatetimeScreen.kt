@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -12,8 +11,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -23,16 +22,13 @@ import androidx.core.view.HapticFeedbackConstantsCompat
 import kotlinx.coroutines.delay
 import top.yogiczy.mytv.core.data.utils.Constants
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 import top.yogiczy.mytv.tv.ui.utils.Configs
+import dev.chrisbanes.haze.HazeState
 import java.text.SimpleDateFormat
 import java.util.Locale
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeEffect
-import dev.chrisbanes.haze.HazeInputScale
-import dev.chrisbanes.haze.materials.HazeMaterials
-import kotlinx.coroutines.launch
 
 @Composable
 fun DatetimeScreen(
@@ -44,9 +40,8 @@ fun DatetimeScreen(
 
     var timeText by remember { mutableStateOf("") }
     var visible by remember { mutableStateOf(false) }
-    val hazeState = hazeStateProvider()
-    val hazeStyle = HazeMaterials.thin(MaterialTheme.colorScheme.tertiary)
     val view = LocalView.current
+    val dynamicCinema = LocalDynamicCinemaTokens.current
     LaunchedEffect(Unit) {
         while (true) {
             val timestamp = System.currentTimeMillis()
@@ -86,19 +81,12 @@ fun DatetimeScreen(
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    // .background(
-                    //     color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f),
-                    //     shape = MaterialTheme.shapes.medium
-                    // )
-                    .clip(MaterialTheme.shapes.medium)
-                    .hazeEffect(state = hazeState, style = hazeStyle){
-                        inputScale = if(android.os.Build.VERSION.SDK_INT == android.os.Build.VERSION_CODES.TIRAMISU) HazeInputScale.None else HazeInputScale.Auto
-                    }
+                    .clip(dynamicCinema.shapes.utility)
+                    .background(dynamicCinema.surfaces.overlay)
             ) {
-                
                 Text(
                     text = timeText,
-                    color = MaterialTheme.colorScheme.onTertiary,
+                    color = dynamicCinema.surfaces.overlayContent,
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier
                         .align(Alignment.Center)
