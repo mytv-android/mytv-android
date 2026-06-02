@@ -1,13 +1,17 @@
 package top.yogiczy.mytv.tv.ui.screen.dashboard
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -16,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -33,7 +38,8 @@ import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
 import top.yogiczy.mytv.tv.ui.screen.dashboard.components.DashboardHero
-import top.yogiczy.mytv.tv.ui.screen.dashboard.components.DashboardImmersiveFavoriteList
+import top.yogiczy.mytv.tv.ui.screen.dashboard.components.DashboardFavoriteList
+import top.yogiczy.mytv.tv.ui.screen.dashboard.components.DashboardHeader
 import top.yogiczy.mytv.tv.ui.screen.dashboard.components.DashboardHistoryList
 import top.yogiczy.mytv.tv.ui.screen.dashboard.components.DashboardModuleList
 import top.yogiczy.mytv.tv.ui.screen.channels.components.rememberEpgProgrammeRecent
@@ -44,6 +50,7 @@ import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.TrackScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
+
 @Composable
 fun DashboardScreen(
     modifier: Modifier = Modifier,
@@ -91,85 +98,98 @@ fun DashboardScreen(
         )
     }
 
-    val lazyListState = rememberLazyListState()
-    // 之前用 snapshotFlow + collect 写 var isModuleListVisible，每次滚动 layoutInfo 变化都 emit + 写 state；
-    // 改为 derivedStateOf：若无消费者读取该值则 Compose 不会计算，目前没有读取方=零开销。
-    // 后续若需要消费可在调用处直接读 isModuleListVisible，Compose 会自动建立订阅并按需重算。
-    // Note: index 2 is now modules (0=hero, 1=favorites, 2=modules)
-    val isModuleListVisible by remember {
-        derivedStateOf {
-            val layoutInfo = lazyListState.layoutInfo
-            layoutInfo.visibleItemsInfo.any {
-                it.index == 2 && (it.offset + it.size / 2) <= layoutInfo.viewportEndOffset
-            }
-        }
-    }
     AppScreen(
         modifier = modifier,
         onBackPressed = onBackPressed,
     ) {
-        LazyColumn(
-            state = lazyListState,
-            contentPadding = PaddingValues(bottom = childPadding.bottom),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0f to MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.12f),
+                        0.5f to MaterialTheme.colorScheme.surface.copy(alpha = 0.05f),
+                        1f to MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.08f),
+                    )
+                )
         ) {
-            // Hero: the single Transformative moment, first LazyColumn item
-            item(key = "hero") {
-                DashboardHero(
-                    modifier = Modifier.padding(
-                        start = childPadding.start,
-                        top = 30.dp,
-                        end = childPadding.end,
-                    ),
-                    channel = heroChannel,
-                    currentProgramme = heroRecent,
-                    onPlay = onChannelSelected,
-                    onFavoriteToggle = onChannelFavoriteToggle,
-                )
-            }
+            LazyColumn(
+                contentPadding = PaddingValues(bottom = childPadding.bottom),
+                verticalArrangement = Arrangement.spacedBy(22.dp),
+            ) {
+                item(key = "header") {
+                    DashboardHeader(
+                        modifier = Modifier.padding(
+                            start = childPadding.start,
+                            top = 20.dp,
+                            end = childPadding.end,
+                        ),
+                        currentIptvSourceProvider = currentIptvSourceProvider,
+                        toSettingsIptvSourceScreen = toSettingsIptvSourceScreen,
+                        onReload = onReload,
+                    )
+                }
 
-            // 为 LazyColumn 的 item 添加显式 key：historyEnable 切换会改变 item 数量，
-            // 没有 key 时 index 位移会让 Compose 把不同 item 当成同一项做内容替换，引发额外重组、焦点丢失。
-            item(key = "favorites") {
-                DashboardImmersiveFavoriteList(
-                    modifier = Modifier.padding(
-                        start = childPadding.start,
-                        end = childPadding.end,
-                    ),
-                    channelFavoriteListProvider = channelFavoriteListProvider,
-                    onChannelSelected = onChannelSelected,
-                    onChannelUnFavorite = onChannelFavoriteToggle,
-                    epgListProvider = epgListProvider,
-                    currentIptvSourceProvider = currentIptvSourceProvider,
-                    toSettingsIptvSourceScreen = toSettingsIptvSourceScreen,
-                    onReload = onReload,
-                )
-            }
+                item(key = "feature") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                start = childPadding.start,
+                                end = childPadding.end,
+                            ),
+                        horizontalArrangement = Arrangement.spacedBy(20.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        DashboardHero(
+                            modifier = Modifier.weight(1.35f),
+                            channel = heroChannel,
+                            currentProgramme = heroRecent,
+                            onPlay = onChannelSelected,
+                            onFavoriteToggle = onChannelFavoriteToggle,
+                        )
+                        DashboardModuleList(
+                            modifier = Modifier
+                                .weight(1f)
+                                .focusOnLaunched(),
+                            toLiveScreen = toLiveScreen,
+                            toChannelsScreen = toChannelsScreen,
+                            toFavoritesScreen = toFavoritesScreen,
+                            toSearchScreen = toSearchScreen,
+                            toEPGScreen = toEPGScreen,
+                            toMultiViewScreen = toMultiViewScreen,
+                            toPushScreen = toPushScreen,
+                            toSettingsScreen = toSettingsScreen,
+                            toAboutScreen = toAboutScreen,
+                        )
+                    }
+                }
 
-
-            item(key = "modules") {
-                DashboardModuleList(
-                    modifier = Modifier.focusOnLaunched(),
-                    toLiveScreen = toLiveScreen,
-                    toChannelsScreen = toChannelsScreen,
-                    toFavoritesScreen = toFavoritesScreen,
-                    toSearchScreen = toSearchScreen,
-                    toEPGScreen = toEPGScreen,
-                    toMultiViewScreen = toMultiViewScreen,
-                    toPushScreen = toPushScreen,
-                    toSettingsScreen = toSettingsScreen,
-                    toAboutScreen = toAboutScreen,
-                )
-            }
-
-
-            if (historyEnable) {
-                item(key = "history") {
-                    DashboardHistoryList(
-                        channelHistoryListProvider = channelHistoryListProvider,
+                item(key = "favorites") {
+                    DashboardFavoriteList(
+                        modifier = Modifier.padding(
+                            start = childPadding.start,
+                            end = childPadding.end,
+                        ),
+                        channelFavoriteListProvider = channelFavoriteListProvider,
                         onChannelSelected = onChannelSelected,
+                        onChannelUnFavorite = onChannelFavoriteToggle,
                         epgListProvider = epgListProvider,
                     )
+                }
+
+                if (historyEnable) {
+                    item(key = "history") {
+                        DashboardHistoryList(
+                            channelHistoryListProvider = channelHistoryListProvider,
+                            onChannelSelected = onChannelSelected,
+                            epgListProvider = epgListProvider,
+                        )
+                    }
+                }
+
+                item(key = "bottom-spacer") {
+                    Spacer(modifier = Modifier.height(8.dp))
                 }
             }
         }
@@ -232,6 +252,5 @@ private fun DashboardScreenScreen() {
             channelFavoriteListProvider = { ChannelFavoriteList.EXAMPLE },
             epgListProvider = { EpgList.example(ChannelList.EXAMPLE) },
         )
-        // PreviewWithLayoutGrids { }
     }
 }
