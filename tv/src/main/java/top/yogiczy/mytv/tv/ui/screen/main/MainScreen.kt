@@ -64,6 +64,7 @@ import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.screen.update.UpdateScreen
 import top.yogiczy.mytv.tv.ui.screen.update.UpdateViewModel
 import top.yogiczy.mytv.tv.ui.screen.update.updateVM
+import top.yogiczy.mytv.tv.ui.utils.AppRefreshCoordinator
 import top.yogiczy.mytv.tv.ui.utils.handleAppRemoteKeys
 import top.yogiczy.mytv.tv.ui.utils.navigateSingleTop
 import top.yogiczy.mytv.tv.R
@@ -89,7 +90,7 @@ fun MainScreen(
     val coroutineScope = rememberCoroutineScope()
     val uiState by mainViewModel.uiState.collectAsState()
 
-    mainViewModel.needRefresh = { settingsViewModel.refresh() }
+    mainViewModel.needRefresh = { AppRefreshCoordinator.requestSettingsRefresh(settingsViewModel) }
 
     // provider lambdas 用 remember 稳定下来：之前每次 MainScreen 重组都生成新 lambda 实例，
     // 通过 NavHost 传递给所有 Screen 时让 Compose 把它们视为不稳定参数，外层 uiState 一变所有 Screen 都跟着重组。
@@ -192,14 +193,14 @@ fun MainScreen(
     }
 
     fun reload() {
-        settingsViewModel.refresh()
-        mainViewModel.init()
+        AppRefreshCoordinator.requestSettingsRefresh(settingsViewModel)
+        AppRefreshCoordinator.requestInit(mainViewModel, AppRefreshCoordinator.Reason.UserReload)
         navController.navigateUp()
         navController.navigateSingleTop(Screens.Loading())
     }
 
     fun reloadMainViewModelOnly() {
-        mainViewModel.init()
+        AppRefreshCoordinator.requestInit(mainViewModel, AppRefreshCoordinator.Reason.UserReload)
         navController.navigateUp()
         navController.navigateSingleTop(Screens.Loading())
     }

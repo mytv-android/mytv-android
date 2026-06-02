@@ -38,6 +38,7 @@ import top.yogiczy.mytv.tv.sync.CloudSync
 import top.yogiczy.mytv.tv.sync.CloudSyncData
 import top.yogiczy.mytv.tv.ui.material.Snackbar
 import top.yogiczy.mytv.tv.ui.material.SnackbarType
+import top.yogiczy.mytv.tv.ui.utils.AppRefreshCoordinator
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import java.util.Calendar
 import top.yogiczy.mytv.tv.R
@@ -56,9 +57,28 @@ class MainViewModel : ViewModel() {
     init {
         viewModelScope.launch {
             pullCloudSyncData()
-            init()
+            AppRefreshCoordinator.requestInit(this@MainViewModel, AppRefreshCoordinator.Reason.SessionStart)
             _lastJob?.join()
             refreshOtherIptvSource()
+        }
+    }
+
+    /**
+     * Internal init called by [AppRefreshCoordinator] for session-start deduplication.
+     * Does not cancel existing jobs — the coordinator decides whether to run it.
+     */
+    fun initInternal() {
+        val source = Configs.iptvSourceCurrent
+        _uiState.value = MainUiState.Loading(
+            context?.getString(R.string.ui_iptv_source_loading) ?: ""
+        )
+        _lastJob = viewModelScope.launch {
+            ChannelAlias.refresh()
+            refreshChannel(source)
+            _epgJob = viewModelScope.launch {
+                refreshEpg()
+                mergeEpgMetadata()
+            }
         }
     }
 

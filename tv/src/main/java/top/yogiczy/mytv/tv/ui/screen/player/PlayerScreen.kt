@@ -28,6 +28,7 @@ import top.yogiczy.mytv.tv.ui.screen.main.mainVM
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.screensold.main.components.MainContent
+import top.yogiczy.mytv.tv.ui.utils.AppRefreshCoordinator
 import top.yogiczy.mytv.tv.ui.utils.Configs
 
 /**
@@ -46,7 +47,7 @@ fun PlayerScreen(
     val context = LocalContext.current
     val uiState by mainViewModel.uiState.collectAsState()
 
-    mainViewModel.needRefresh = { settingsViewModel.refresh() }
+    mainViewModel.needRefresh = { AppRefreshCoordinator.requestSettingsRefresh(settingsViewModel) }
 
     var isLoading by remember { mutableStateOf(uiState is MainUiState.Loading) }
 
@@ -96,9 +97,9 @@ fun PlayerScreen(
         toEpgGuideScreen = { onExitToHome(PlayerExitTarget.EpgGuide) },
         onReload = {
             SP.invalidateRemoteCache()
-            settingsViewModel.refresh()
+            AppRefreshCoordinator.requestSettingsRefresh(settingsViewModel)
             isLoading = true
-            mainViewModel.init()
+            AppRefreshCoordinator.requestInit(mainViewModel, AppRefreshCoordinator.Reason.UserReload)
         },
         onBackPressed = { onExitToHome(PlayerExitTarget.Back) },
     )

@@ -33,6 +33,7 @@ import top.yogiczy.mytv.tv.ui.screen.settings.SettingsScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
 import top.yogiczy.mytv.tv.ui.screen.settings.categories.applyThemeAppColor
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
+import top.yogiczy.mytv.tv.ui.utils.AppRefreshCoordinator
 import top.yogiczy.mytv.tv.ui.utils.SpStateRegistry
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.screen.update.updateVM
@@ -124,8 +125,8 @@ class SettingsActivity : AppCompatActivity() {
                                 },
                                 onReload = {
                                     SpStateRegistry.refreshAll()
-                                    settingsViewModel.refresh()
-                                    mainViewModel.init()
+                                    AppRefreshCoordinator.requestSettingsRefresh(settingsViewModel)
+                                    AppRefreshCoordinator.requestInit(mainViewModel, AppRefreshCoordinator.Reason.UserReload)
                                 },
                                 onBackPressed = { finish() },
                             )
