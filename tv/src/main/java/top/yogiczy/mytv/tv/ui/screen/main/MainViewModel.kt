@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -30,6 +31,7 @@ import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
 import top.yogiczy.mytv.core.data.network.HttpException
 import top.yogiczy.mytv.core.data.repositories.epg.EpgRepository
 import top.yogiczy.mytv.core.data.repositories.iptv.IptvRepository
+import top.yogiczy.mytv.core.data.stores.AppStores
 import top.yogiczy.mytv.core.data.utils.ChannelAlias
 import top.yogiczy.mytv.core.data.utils.ChannelUtil
 import top.yogiczy.mytv.core.data.utils.Constants
@@ -153,6 +155,16 @@ class MainViewModel : ViewModel() {
                         }
                     )
                     groupList
+                }
+                .onEach { groupList ->
+                    // Persist channel indexes to Room asynchronously — do not block UI.
+                    if (AppStores.initialized) {
+                        viewModelScope.launch(Dispatchers.IO) {
+                            runCatching {
+                                AppStores.roomLibraryStore.persistChannels(source, groupList)
+                            }
+                        }
+                    }
                 }
                 .map { refreshChannelFavoriteList(source, it) }
                 .collect()
@@ -325,6 +337,26 @@ class MainViewModel : ViewModel() {
         val currentState = _uiState.value
         if (currentState is MainUiState.Ready) {
             _uiState.value = currentState.copy(epgList = epgList)
+
+            // Persist EPG indexes to Room asynchronously — do not block UI.
+            if (AppStores.initialized) {
+                val currentSource = Configs.iptvSourceCurrent
+                val currentEpgSource = if (Configs.epgSourceFollowIptv) {
+                    epgSources.firstOrNull() ?: Configs.epgSourceCurrent
+                } else {
+                    Configs.epgSourceCurrent
+                }
+                viewModelScope.launch(Dispatchers.IO) {
+                    runCatching {
+                        AppStores.roomLibraryStore.persistEpg(
+                            epgSource = currentEpgSource,
+                            epgList = epgList,
+                            channelGroupList = currentState.channelGroupList,
+                            iptvSource = currentSource,
+                        )
+                    }
+                }
+            }
         }
     }
 

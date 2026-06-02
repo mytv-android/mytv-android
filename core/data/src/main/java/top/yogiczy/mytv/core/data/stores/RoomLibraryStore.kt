@@ -11,11 +11,21 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.withContext
+import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
+import top.yogiczy.mytv.core.data.entities.epg.EpgList
+import top.yogiczy.mytv.core.data.entities.epgsource.EpgSource
+import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
 import top.yogiczy.mytv.core.data.local.AppDatabase
 import top.yogiczy.mytv.core.data.local.dao.EpgDao
 import top.yogiczy.mytv.core.data.local.dao.LibraryDao
 import top.yogiczy.mytv.core.data.local.entities.ChannelEntity
 import top.yogiczy.mytv.core.data.local.entities.ChannelGroupEntity
+import top.yogiczy.mytv.core.data.local.toChannelEntities
+import top.yogiczy.mytv.core.data.local.toEpgEntities
+import top.yogiczy.mytv.core.data.local.toEpgSourceId
+import top.yogiczy.mytv.core.data.local.toMatchEntities
+import top.yogiczy.mytv.core.data.local.toSourceId
 
 class RoomLibraryStore(
     private val database: AppDatabase,
@@ -56,6 +66,62 @@ class RoomLibraryStore(
         if (channelIds.isEmpty()) return kotlinx.coroutines.flow.flowOf(emptyMap())
         return epgDao.observeRecentProgrammes(channelIds, System.currentTimeMillis())
             .map { list -> list.associateBy { it.channelId } }
+    }
+
+    // --- Persist functions (not in LibraryStore interface) ---
+
+    /**
+     * Persist channel data (groups, channels, lines) to Room after a successful refresh.
+     * Replaces all existing data for the given source.
+     */
+    suspend fun persistChannels(source: IptvSource, channelGroupList: ChannelGroupList) {
+        withContext(Dispatchers.IO) {
+            val sourceId = source.toSourceId()
+            val (groups, channels, lines) = channelGroupList.toChannelEntities(source)
+
+            libraryDao.deleteLinesForSource(sourceId)
+            libraryDao.deleteChannelsForSource(sourceId)
+            libraryDao.deleteGroupsForSource(sourceId)
+            libraryDao.insertGroups(groups)
+            libraryDao.insertChannels(channels)
+            libraryDao.insertLines(lines)
+
+            _libraryState.value = _libraryState.value.copy(
+                channels = DataLoadState.Ready,
+                lastSourceRefreshAt = System.currentTimeMillis(),
+                channelDataVersion = _libraryState.value.channelDataVersion + 1,
+            )
+        }
+    }
+
+    /**
+     * Persist EPG data (channels, programmes, matches) to Room after a successful EPG refresh.
+     * Replaces all existing data for the given EPG source.
+     */
+    suspend fun persistEpg(
+        epgSource: EpgSource,
+        epgList: EpgList,
+        channelGroupList: ChannelGroupList,
+        iptvSource: IptvSource,
+    ) {
+        withContext(Dispatchers.IO) {
+            val epgSourceId = epgSource.toEpgSourceId()
+            val (epgChannels, programmes) = epgList.toEpgEntities(epgSource)
+            val matches = channelGroupList.toMatchEntities(iptvSource, epgList, epgSource)
+
+            epgDao.deleteMatchesForSource(epgSourceId)
+            epgDao.deleteProgrammesForSource(epgSourceId)
+            epgDao.deleteEpgChannelsForSource(epgSourceId)
+            epgDao.insertEpgChannels(epgChannels)
+            epgDao.insertProgrammes(programmes)
+            epgDao.insertMatches(matches)
+
+            _libraryState.value = _libraryState.value.copy(
+                epg = DataLoadState.Ready,
+                lastEpgRefreshAt = System.currentTimeMillis(),
+                epgDataVersion = _libraryState.value.epgDataVersion + 1,
+            )
+        }
     }
 }
 

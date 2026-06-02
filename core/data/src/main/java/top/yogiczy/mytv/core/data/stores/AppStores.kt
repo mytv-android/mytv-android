@@ -11,6 +11,13 @@ object AppStores {
     lateinit var library: LibraryStore
         private set
 
+    /**
+     * Exposes the concrete [RoomLibraryStore] type for persist operations
+     * that are not part of the [LibraryStore] interface.
+     */
+    val roomLibraryStore: RoomLibraryStore
+        get() = library as RoomLibraryStore
+
     var initialized: Boolean = false
         private set
 
