@@ -11,6 +11,9 @@ object AppStores {
     lateinit var library: LibraryStore
         private set
 
+    lateinit var dataChangeNotifier: DataChangeNotifier
+        private set
+
     /**
      * Exposes the concrete [RoomLibraryStore] type for persist operations
      * that are not part of the [LibraryStore] interface.
@@ -33,6 +36,9 @@ object AppStores {
                 "mytv-data.db",
             ).build()
             library = RoomLibraryStore(database)
+        }
+        if (!::dataChangeNotifier.isInitialized) {
+            dataChangeNotifier = ContentProviderDataChangeNotifier()
         }
         initialized = true
     }
