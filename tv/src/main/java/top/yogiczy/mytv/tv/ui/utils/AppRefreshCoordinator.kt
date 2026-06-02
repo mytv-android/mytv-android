@@ -21,7 +21,7 @@ object AppRefreshCoordinator {
     enum class Reason {
         /**
          * Initial refresh at session start. Will be skipped if already done
-         * or if a refresh is running and current state is Ready.
+         * or if a refresh is running and Ready was previously reached.
          */
         SessionStart,
 
@@ -33,6 +33,7 @@ object AppRefreshCoordinator {
     }
 
     private var sessionInitialRefreshDone = false
+    private var wasEverReady = false
     private var settingsRefreshJob: Job? = null
     private val settingsRefreshScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -41,7 +42,7 @@ object AppRefreshCoordinator {
      *
      * For [Reason.SessionStart]:
      * - Skips if [sessionInitialRefreshDone] is true
-     * - Skips if a refresh is running (state is Loading) and current state is Ready
+     * - Skips if a refresh is running (state is Loading) and Ready was previously reached
      * - Still allows init if state is Error/Loading and no successful Ready was reached
      *
      * For [Reason.UserReload]:
@@ -56,9 +57,14 @@ object AppRefreshCoordinator {
                 val currentState = mainViewModel.uiState.value
                 val isRefreshRunning = currentState is MainUiState.Loading
 
-                // Skip if refresh is running and we already have a successful Ready state
+                // Track whether Ready was ever reached
+                if (currentState is MainUiState.Ready) {
+                    wasEverReady = true
+                }
+
+                // Skip if refresh is running AND Ready was previously reached
                 // (meaning we've successfully loaded data before, so another refresh is redundant)
-                if (isRefreshRunning && currentState is MainUiState.Ready) return
+                if (isRefreshRunning && wasEverReady) return
 
                 // Perform the init
                 mainViewModel.initInternal()
@@ -90,5 +96,6 @@ object AppRefreshCoordinator {
      */
     fun resetSessionState() {
         sessionInitialRefreshDone = false
+        wasEverReady = false
     }
 }
