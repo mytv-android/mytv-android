@@ -10,6 +10,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -75,6 +78,17 @@ class SettingsActivity : AppCompatActivity() {
                 val context = LocalContext.current
                 val coroutineScope = rememberCoroutineScope()
 
+                // Collect uiState so recomposition is driven by StateFlow emissions,
+                // not by raw .value reads that bypass Compose's observation.
+                val uiState by mainViewModel.uiState.collectAsState()
+
+                // provider lambda 用 remember 稳定下来：之前每次重组都生成新 lambda 实例，
+                // 传递给 SettingsScreen 时让 Compose 把它们视为不稳定参数而触发无谓重组。
+                // Remember 后引用稳定，下游只有在真正读 provider() 时才订阅 uiState 变化。
+                val channelGroupListProvider = remember<() -> ChannelGroupList> {
+                    { (uiState as? MainUiState.Ready)?.channelGroupList ?: ChannelGroupList() }
+                }
+
                 val currentThemeName = settingsViewModel.themeAppCurrent?.name
                 LaunchedEffect(currentThemeName) {
                     val theme = settingsViewModel.themeAppCurrent
@@ -96,10 +110,7 @@ class SettingsActivity : AppCompatActivity() {
                         PopupHandleableApplication {
                             SettingsScreen(
                                 startDestinationProvider = { sub },
-                                channelGroupListProvider = {
-                                    (mainViewModel.uiState.value as? MainUiState.Ready)?.channelGroupList
-                                        ?: ChannelGroupList()
-                                },
+                                channelGroupListProvider = channelGroupListProvider,
                                 onCheckUpdate = {
                                     // SettingsActivity 没有 NavHost，发现更新时只 Snackbar 提示；
                                     // 用户要安装更新可回到 Dashboard → 关于 → 检查更新。

@@ -12,6 +12,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -79,6 +80,16 @@ class EpgGuideActivity : AppCompatActivity() {
                     }
                 }
 
+                // provider lambdas 用 remember 稳定下来：之前每次重组都生成新 lambda 实例，
+                // 传递给 EpgGuideScreen 时让 Compose 把它们视为不稳定参数，外层 uiState 一变就触发无谓重组。
+                // Remember 后引用稳定，下游只有在真正读 provider() 时才订阅 uiState 变化。
+                val channelGroupListProvider = remember<() -> ChannelGroupList> {
+                    { (uiState as? MainUiState.Ready)?.filteredChannelGroupList ?: ChannelGroupList() }
+                }
+                val epgListProvider = remember<() -> EpgList> {
+                    { (uiState as? MainUiState.Ready)?.epgList ?: EpgList() }
+                }
+
                 CompositionLocalProvider(
                     LocalDensity provides Density(
                         density = LocalDensity.current.density * when (Configs.uiDensityScaleRatio) {
@@ -90,13 +101,8 @@ class EpgGuideActivity : AppCompatActivity() {
                 ) {
                     AppThemeWrapper {
                         EpgGuideScreen(
-                            channelGroupListProvider = {
-                                (uiState as? MainUiState.Ready)?.filteredChannelGroupList
-                                    ?: ChannelGroupList()
-                            },
-                            epgListProvider = {
-                                (uiState as? MainUiState.Ready)?.epgList ?: EpgList()
-                            },
+                            channelGroupListProvider = channelGroupListProvider,
+                            epgListProvider = epgListProvider,
                             onChannelSelected = { channel ->
                                 settingsViewModel.iptvChannelLastPlay = channel
                                 settingsViewModel.iptvChannelLastPlayLineIdx = 0

@@ -144,6 +144,10 @@ class PlayerActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        // SP invalidation fallback: re-read cross-process SP changes into Compose state.
+        // This only refreshes local SettingsViewModel mutableState fields from SP — it does NOT
+        // trigger MainViewModel.init(), source refresh, or EPG refresh. That coordination is
+        // handled exclusively by AppRefreshCoordinator in the main process Activities.
         SP.invalidateRemoteCache()
         SettingsViewModel.instance?.refresh()
         Configs.voiceKeyword?.let {
