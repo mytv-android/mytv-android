@@ -41,6 +41,7 @@ fun DashboardModuleItem(
     title: String,
     tag: String? = null,
     isPrimary: Boolean = true,
+    compact: Boolean = false,
     onSelected: () -> Unit = {},
 ) {
     val dynamicCinema = LocalDynamicCinemaTokens.current
@@ -72,8 +73,8 @@ fun DashboardModuleItem(
     val itemFocusedColor = dynamicCinema.focus.container
     val itemContentColor = MaterialTheme.colorScheme.onSurface
     val itemFocusedContentColor = dynamicCinema.focus.content
-    val itemSize = if (isPrimary) 1.5f.gridColumns() else 1.1f.gridColumns()
-    val iconSize = if (isPrimary) 45.dp else 32.dp
+    val itemSize = when { compact -> 0.95f.gridColumns(); isPrimary -> 1.5f.gridColumns(); else -> 1.1f.gridColumns() }
+    val iconSize = when { compact -> 30.dp; isPrimary -> 45.dp; else -> 32.dp }
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -127,7 +128,7 @@ fun DashboardModuleItem(
         Text(
             text = title,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            style = if (isPrimary) {
+            style = if (isPrimary && !compact) {
                 MaterialTheme.typography.titleMediumEmphasized.copy(
                     fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
