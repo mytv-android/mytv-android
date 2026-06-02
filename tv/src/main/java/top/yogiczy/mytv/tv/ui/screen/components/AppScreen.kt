@@ -197,13 +197,17 @@ fun AppScaffoldHeaderBtn(
     loading: Boolean = false,
     onSelect: () -> Unit = {},
 ) {
+    fun selectIfReady() {
+        if (!loading) onSelect()
+    }
+
     Button(
-        modifier = modifier.handleKeyEvents(onSelect = { if (!loading) onSelect() }),
+        modifier = modifier.handleKeyEvents(onSelect = ::selectIfReady),
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         contentColor = MaterialTheme.colorScheme.onSurface,
         focusedContainerColor = MaterialTheme.colorScheme.primary,
         focusedContentColor = MaterialTheme.colorScheme.onPrimary,
-        onClick = {},
+        onClick = ::selectIfReady,
     ) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
