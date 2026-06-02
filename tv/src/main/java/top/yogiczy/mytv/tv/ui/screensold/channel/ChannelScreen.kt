@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
@@ -18,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.CompositionLocalProvider
 import top.yogiczy.mytv.core.data.entities.channel.Channel
@@ -120,9 +119,9 @@ fun ChannelScreenTopRight(
     ) {
         Row(
             modifier = Modifier.align(Alignment.TopEnd)
-                .clip(MaterialTheme.shapes.extraLarge)
-                .background(dynamicCinema.surfaces.content)
-                .padding(4.dp),
+                .clip(CircleShape)
+                .background(dynamicCinema.surfaces.content.copy(alpha = 0.82f))
+                .padding(5.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
 
@@ -133,9 +132,9 @@ fun ChannelScreenTopRight(
             // 右侧日期时间区域
             Box(
                 modifier = Modifier
-                    .clip(MaterialTheme.shapes.extraLarge)
-                    .background(dynamicCinema.surfaces.contentHigh)
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .clip(CircleShape)
+                    .background(dynamicCinema.surfaces.contentHigh.copy(alpha = 0.88f))
+                    .padding(horizontal = 18.dp, vertical = 8.dp)
             ) {
                 DateTimeDetail()
             }

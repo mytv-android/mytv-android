@@ -78,8 +78,10 @@ import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.DevicePerformance
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.res.stringResource
+import dev.chrisbanes.haze.HazeInputScale
 import dev.chrisbanes.haze.HazeState
-import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.materials.HazeMaterials
 import top.yogiczy.mytv.tv.ui.screen.components.PasswordDialog
 
 private val ENCRYPTED_GROUP_REGEX = Regex(".*_\\d+$")
@@ -113,9 +115,9 @@ fun ClassicChannelScreen(
     onIptvSourceChanged: (IptvSource) -> Unit = {},
     onClose: () -> Unit = {},
 ) {
-    val dynamicCinema = LocalDynamicCinemaTokens.current
-    val panelBg = dynamicCinema.surfaces.overlay
+    val hazeState = hazeStateProvider()
     val performanceMode = DevicePerformance.isLowPerformance
+    val panelBg = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f)
 
     var showPasswordDialog by remember { mutableStateOf(false) }
     var pendingGroup by remember { mutableStateOf<ChannelGroup?>(null) }
@@ -258,7 +260,7 @@ fun ClassicChannelScreen(
             ) {
                 ClassicPanelScreenShowSourceTip(
                     modifier = Modifier
-                        .background(dynamicCinema.surfaces.content)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.75f))
                         .padding(horizontal = 4.dp)
                         .focusable(),
                     onTap = { sourceListVisible = true },
@@ -324,7 +326,22 @@ fun ClassicChannelScreen(
 
             ClassicChannelItemList(
                 modifier = Modifier
-                    .background(panelBg)
+                    .then(
+                        if (performanceMode) {
+                            Modifier.background(panelBg)
+                        } else {
+                            Modifier.hazeEffect(
+                                state = hazeState,
+                                style = HazeMaterials.thin(MaterialTheme.colorScheme.surfaceContainerHighest),
+                            ) {
+                                inputScale = if (android.os.Build.VERSION.SDK_INT == android.os.Build.VERSION_CODES.TIRAMISU) {
+                                    HazeInputScale.None
+                                } else {
+                                    HazeInputScale.Auto
+                                }
+                            }
+                        }
+                    )
                     .onSizeChanged { channelListWidth = it.width }
                     .focusProperties {
                         onExit = {
@@ -401,7 +418,7 @@ fun ClassicChannelScreen(
                 ) {
                     ClassicPanelScreenShowEpgTip(
                         modifier = Modifier
-                            .background(dynamicCinema.surfaces.content)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.75f))
                             .padding(horizontal = 4.dp)
                             .focusable(),
                         onTap = { epgListVisible = true },
