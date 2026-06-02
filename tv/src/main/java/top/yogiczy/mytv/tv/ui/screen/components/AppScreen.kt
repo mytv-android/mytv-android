@@ -2,6 +2,7 @@ package top.yogiczy.mytv.tv.ui.screen.components
 
 import android.graphics.BitmapFactory
 import android.util.Base64
+import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.snap
@@ -203,8 +204,11 @@ fun AppScaffoldHeaderBtn(
 
     Button(
         modifier = modifier.handleKeyEvents(
-            onSelect = ::selectIfReady,
-            clickableNoIndication = false,
+            onKeyTap = mapOf(
+                KeyEvent.KEYCODE_DPAD_CENTER to ::selectIfReady,
+                KeyEvent.KEYCODE_ENTER to ::selectIfReady,
+                KeyEvent.KEYCODE_NUMPAD_ENTER to ::selectIfReady,
+            ),
         ),
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         contentColor = MaterialTheme.colorScheme.onSurface,
