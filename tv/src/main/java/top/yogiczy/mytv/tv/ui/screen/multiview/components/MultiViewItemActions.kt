@@ -81,7 +81,7 @@ fun MultiViewItemActions(
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = TextAlign.Center,
                 color = if (stateLabel != null) dynamicCinema.focus.content
-                    else MaterialTheme.colorScheme.onSurface,
+                    else dynamicCinema.surfaces.overlayContent,
             )
         },
         ) {
