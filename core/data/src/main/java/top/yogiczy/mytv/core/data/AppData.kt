@@ -3,6 +3,7 @@ package top.yogiczy.mytv.core.data
 import android.content.Context
 import android.os.Build
 import android.provider.Settings
+import top.yogiczy.mytv.core.data.stores.AppStores
 import top.yogiczy.mytv.core.data.utils.Globals
 import top.yogiczy.mytv.core.data.utils.SP
 import java.io.File
@@ -29,5 +30,6 @@ object AppData {
             .getOrDefault("未知设备")
 
         SP.init(context)
+        AppStores.init(context)
     }
 }
