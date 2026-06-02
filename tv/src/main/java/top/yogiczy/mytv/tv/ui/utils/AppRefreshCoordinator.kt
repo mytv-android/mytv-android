@@ -57,8 +57,8 @@ object AppRefreshCoordinator {
                 val isRefreshRunning = currentState is MainUiState.Loading
 
                 // Skip if refresh is running and we already have a successful Ready state
-                // (meaning we've successfully loaded data before)
-                if (isRefreshRunning && sessionInitialRefreshDone) return
+                // (meaning we've successfully loaded data before, so another refresh is redundant)
+                if (isRefreshRunning && currentState is MainUiState.Ready) return
 
                 // Perform the init
                 mainViewModel.initInternal()

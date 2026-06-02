@@ -78,6 +78,7 @@ import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerT
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerRenderModeScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerRtspTransportScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsWebViewPlayerLoadTimeoutScreen
+import top.yogiczy.mytv.tv.ui.utils.AppRefreshCoordinator
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.DevicePerformance
 import top.yogiczy.mytv.tv.ui.utils.navigateSingleTop
@@ -102,7 +103,7 @@ fun SettingsScreen(
     val coroutineScope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
-        settingsViewModel.refresh()
+        AppRefreshCoordinator.requestSettingsRefresh(settingsViewModel)
     }
     val context = LocalContext.current
     val navController = rememberNavController()

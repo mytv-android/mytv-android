@@ -17,6 +17,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import top.yogiczy.mytv.tv.ui.utils.AppRefreshCoordinator
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.material.Switch
 import androidx.compose.material3.Text
@@ -136,7 +137,7 @@ fun SettingsCloudSyncScreen(
                         if (syncData != CloudSyncData.EMPTY) {
                             coroutineScope.launch {
                                 nnSyncData.apply()
-                                settingsViewModel.refresh()
+                                AppRefreshCoordinator.requestSettingsRefresh(settingsViewModel)
                                 Snackbar.show(string_applySuccess)
                                 onReload()
                             }

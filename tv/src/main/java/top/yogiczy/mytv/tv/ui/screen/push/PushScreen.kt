@@ -21,6 +21,7 @@ import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
 import top.yogiczy.mytv.tv.ui.screen.components.Qrcode
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
+import top.yogiczy.mytv.tv.ui.utils.AppRefreshCoordinator
 import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.clickableNoIndication
@@ -35,7 +36,7 @@ fun PushScreen(
 ) {
     LaunchedEffect(Unit) {
         while (true) {
-            settingsViewModel.refresh()
+            AppRefreshCoordinator.requestSettingsRefresh(settingsViewModel)
             delay(1000)
         }
     }
