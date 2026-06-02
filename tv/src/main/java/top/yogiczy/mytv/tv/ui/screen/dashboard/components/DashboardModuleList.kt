@@ -39,6 +39,7 @@ fun DashboardModuleList(
     val childPadding = rememberChildPadding()
     val dynamicCinema = LocalDynamicCinemaTokens.current
     val modules = dashboardModules(
+        favoriteEnable = Configs.iptvChannelFavoriteEnable,
         toLiveScreen = toLiveScreen,
         toChannelsScreen = toChannelsScreen,
         toFavoritesScreen = toFavoritesScreen,
@@ -101,6 +102,7 @@ private data class DashboardModuleSpec(
 
 @Composable
 private fun dashboardModules(
+    favoriteEnable: Boolean,
     toLiveScreen: () -> Unit,
     toChannelsScreen: () -> Unit,
     toFavoritesScreen: () -> Unit,
@@ -123,7 +125,7 @@ private fun dashboardModules(
         isPrimary = true,
         onSelected = toChannelsScreen,
     ))
-    if (Configs.iptvChannelFavoriteEnable) {
+    if (favoriteEnable) {
         add(DashboardModuleSpec(
             imageVector = Outlined.Favorite,
             title = R.string.ui_dashboard_module_favorites,
@@ -153,7 +155,7 @@ private fun dashboardModules(
     add(DashboardModuleSpec(
         imageVector = Outlined.Cards,
         title = R.string.ui_dashboard_module_multi_view,
-        isPrimary = true,
+        isPrimary = false,
         onSelected = toMultiViewScreen,
     ))
     add(DashboardModuleSpec(
