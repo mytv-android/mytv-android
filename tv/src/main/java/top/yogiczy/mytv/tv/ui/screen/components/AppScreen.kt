@@ -202,7 +202,10 @@ fun AppScaffoldHeaderBtn(
     }
 
     Button(
-        modifier = modifier.handleKeyEvents(onSelect = ::selectIfReady),
+        modifier = modifier.handleKeyEvents(
+            onSelect = ::selectIfReady,
+            clickableNoIndication = false,
+        ),
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         contentColor = MaterialTheme.colorScheme.onSurface,
         focusedContainerColor = MaterialTheme.colorScheme.primary,
