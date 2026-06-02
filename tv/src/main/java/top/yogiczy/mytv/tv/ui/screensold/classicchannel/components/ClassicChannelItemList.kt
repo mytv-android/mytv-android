@@ -88,22 +88,29 @@ fun ClassicChannelItemList(
     val channelGroup = channelGroupProvider()
     val channelList = channelListProvider()
     val initialChannel = initialChannelProvider()
+    val resolvedInitialChannel = remember(channelList, initialChannel) {
+        if (channelList.contains(initialChannel)) {
+            initialChannel
+        } else {
+            channelList.firstOrNull() ?: Channel()
+        }
+    }
     val epgSourceFollowIptv = Configs.epgSourceFollowIptv
     val itemFocusRequesterList =
         remember(channelList) { List(channelList.size) { FocusRequester() } }
     
     var focusedChannel by remember(channelList) {
         mutableStateOf(
-            initialChannel
+            resolvedInitialChannel
         )
     }
     val onChannelFocusedDebounce = rememberDebounceState(wait = 100L) {
         onChannelFocused(focusedChannel)
     }
 
-    val listState = remember(channelGroup) {
+    val listState = remember(channelGroup, resolvedInitialChannel) {
         LazyListState(
-            max(0, channelList.indexOf(initialChannel) - 2)
+            max(0, channelList.indexOf(resolvedInitialChannel) - 2)
         )
     }
     LaunchedEffect(listState) {
@@ -161,7 +168,7 @@ fun ClassicChannelItemList(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) { _ ->
         itemsIndexed(channelList, key = { index, channel -> channel.hash * 31 + index }) { index, channel ->
-            val initialFocused = channel == initialChannel
+            val initialFocused = channel == resolvedInitialChannel
             val recentEpgProgrammeProvider by rememberUpdatedState(
                 newValue = { epgListProvider().recentProgramme(channel, epgSourceFollowIptv) }
             )
@@ -203,7 +210,7 @@ fun ClassicChannelItemList(
                 showEpgProgrammeProgressProvider = showEpgProgrammeProgressProvider,
                 focusRequesterProvider = { itemFocusRequesterList[index] },
                 initialFocusedProvider = { initialFocused },
-                isSelectedProvider = { channel == initialChannel },
+                isSelectedProvider = { channel == resolvedInitialChannel },
             )
         }
     }

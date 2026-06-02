@@ -200,6 +200,18 @@ fun ClassicChannelScreen(
         Configs.classicPanelLastSelectedGroupName = name
     }
     fun getLastSelectedGroupName(): String? = Configs.classicPanelLastSelectedGroupName
+    fun channelListForGroup(group: ChannelGroup): ChannelList =
+        if (previewIptvSource == currentIptvSourceProvider() && group == ClassicPanelScreenFavoriteChannelGroup) {
+            favoriteChannelListProvider()
+        } else {
+            group.channelList
+        }
+    fun focusFirstAvailableChannel(group: ChannelGroup) {
+        val channels = channelListForGroup(group)
+        focusedChannel = channels.firstOrNull { it == currentChannelProvider() }
+            ?: channels.firstOrNull()
+            ?: Channel()
+    }
 
     ClassicChannelScreenWrapper(
         modifier = modifier.offset { IntOffset(x = offsetXPx, y = 0) },
@@ -301,6 +313,7 @@ fun ClassicChannelScreen(
                         showPasswordDialog = true
                     } else {
                         focusedChannelGroup = group
+                        focusFirstAvailableChannel(group)
                         if (previewIptvSource == currentIptvSourceProvider()) {
                             onChannelFavoriteListVisibleChange(group == ClassicPanelScreenFavoriteChannelGroup)
                         }
@@ -440,6 +453,7 @@ fun ClassicChannelScreen(
             onConfirm = {
                 pendingGroup?.let {
                     focusedChannelGroup = it
+                    focusFirstAvailableChannel(it)
                     if (previewIptvSource == currentIptvSourceProvider()) {
                         onChannelFavoriteListVisibleChange(it == ClassicPanelScreenFavoriteChannelGroup)
                     }
