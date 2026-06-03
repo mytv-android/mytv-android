@@ -26,8 +26,13 @@ object AppStores {
 
     fun init(context: Context) {
         val appContext = context.applicationContext
+        // DataChangeNotifier must be initialized first so that DataStoreSettingsStore
+        // and RoomLibraryStore can emit events during their write operations.
+        if (!::dataChangeNotifier.isInitialized) {
+            dataChangeNotifier = ContentProviderDataChangeNotifier()
+        }
         if (!::settings.isInitialized) {
-            settings = DataStoreSettingsStore(appContext)
+            settings = DataStoreSettingsStore(appContext, dataChangeNotifier = dataChangeNotifier)
         }
         if (!::library.isInitialized) {
             val database = Room.databaseBuilder(
@@ -35,10 +40,7 @@ object AppStores {
                 AppDatabase::class.java,
                 "mytv-data.db",
             ).build()
-            library = RoomLibraryStore(database)
-        }
-        if (!::dataChangeNotifier.isInitialized) {
-            dataChangeNotifier = ContentProviderDataChangeNotifier()
+            library = RoomLibraryStore(database, dataChangeNotifier = dataChangeNotifier)
         }
         initialized = true
     }

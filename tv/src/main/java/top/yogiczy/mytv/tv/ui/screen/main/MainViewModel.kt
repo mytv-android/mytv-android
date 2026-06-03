@@ -69,7 +69,7 @@ class MainViewModel : ViewModel() {
      * Internal init called by [AppRefreshCoordinator] for session-start deduplication.
      * Does not cancel existing jobs — the coordinator decides whether to run it.
      */
-    fun initInternal() {
+    internal fun initInternal() {
         val source = Configs.iptvSourceCurrent
         _uiState.value = MainUiState.Loading(
             context?.getString(R.string.ui_iptv_source_loading) ?: ""

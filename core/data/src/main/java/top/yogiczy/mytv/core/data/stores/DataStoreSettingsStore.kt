@@ -1,6 +1,7 @@
 package top.yogiczy.mytv.core.data.stores
 
 import android.content.Context
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
@@ -21,49 +22,56 @@ private val Context.appSettingsDataStore by preferencesDataStore(name = "app_set
 class DataStoreSettingsStore(
     context: Context,
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    private val dataChangeNotifier: DataChangeNotifier? = null,
 ) : SettingsStore {
     private val dataStore = context.applicationContext.appSettingsDataStore
 
+    /**
+     * Maps a [Preferences] object to [AppSettings]. Shared between the read path
+     * (dataStore.data.map) and the write path (dataStore.edit) so that the current
+     * settings inside edit{} are always derived from the same Preferences snapshot,
+     * eliminating the concurrent-update race that occurred when reading settings.value.
+     */
+    private fun Preferences.toAppSettings(): AppSettings = AppSettings(
+        ui = UiSettings(
+            densityScaleRatio = this[KEY_UI_DENSITY] ?: 0f,
+            fontScaleRatio = this[KEY_UI_FONT_SCALE] ?: 1f,
+            debugShowFps = this[KEY_DEBUG_FPS] ?: false,
+            debugShowLayoutGrids = this[KEY_DEBUG_GRIDS] ?: false,
+        ),
+        source = SourceSettings(
+            currentSourceId = this[KEY_SOURCE_CURRENT_ID] ?: "",
+            cacheTimeMillis = this[KEY_SOURCE_CACHE_TIME] ?: 0L,
+            hiddenGroupNames = this[KEY_SOURCE_HIDDEN_GROUPS]?.toSetValue() ?: emptySet(),
+            hiddenChannelPatterns = this[KEY_SOURCE_HIDDEN_CHANNELS]?.toSetValue() ?: emptySet(),
+            similarChannelMerge = this[KEY_SOURCE_SIMILAR_MERGE] ?: true,
+        ),
+        epg = EpgSettings(
+            enabled = this[KEY_EPG_ENABLED] ?: true,
+            currentEpgSourceId = this[KEY_EPG_SOURCE_ID] ?: "",
+            followIptvSource = this[KEY_EPG_FOLLOW_IPTV] ?: false,
+            loadAll = this[KEY_EPG_LOAD_ALL] ?: false,
+            refreshTimeThresholdHour = this[KEY_EPG_REFRESH_THRESHOLD] ?: 2,
+        ),
+        playback = PlaybackSettings(
+            currentChannelId = this[KEY_PLAYBACK_CHANNEL_ID] ?: "",
+            currentLineIndex = this[KEY_PLAYBACK_LINE_INDEX] ?: 0,
+            playerCore = this[KEY_PLAYBACK_CORE] ?: 0,
+        ),
+        cloudSync = CloudSyncSettings(
+            autoPull = this[KEY_CLOUD_AUTO_PULL] ?: false,
+            provider = this[KEY_CLOUD_PROVIDER] ?: "",
+        ),
+        version = this[KEY_VERSION] ?: 0L,
+    )
+
     override val settings: StateFlow<AppSettings> = dataStore.data
-        .map { preferences ->
-            AppSettings(
-                ui = UiSettings(
-                    densityScaleRatio = preferences[KEY_UI_DENSITY] ?: 0f,
-                    fontScaleRatio = preferences[KEY_UI_FONT_SCALE] ?: 1f,
-                    debugShowFps = preferences[KEY_DEBUG_FPS] ?: false,
-                    debugShowLayoutGrids = preferences[KEY_DEBUG_GRIDS] ?: false,
-                ),
-                source = SourceSettings(
-                    currentSourceId = preferences[KEY_SOURCE_CURRENT_ID] ?: "",
-                    cacheTimeMillis = preferences[KEY_SOURCE_CACHE_TIME] ?: 0L,
-                    hiddenGroupNames = preferences[KEY_SOURCE_HIDDEN_GROUPS]?.toSetValue() ?: emptySet(),
-                    hiddenChannelPatterns = preferences[KEY_SOURCE_HIDDEN_CHANNELS]?.toSetValue() ?: emptySet(),
-                    similarChannelMerge = preferences[KEY_SOURCE_SIMILAR_MERGE] ?: true,
-                ),
-                epg = EpgSettings(
-                    enabled = preferences[KEY_EPG_ENABLED] ?: true,
-                    currentEpgSourceId = preferences[KEY_EPG_SOURCE_ID] ?: "",
-                    followIptvSource = preferences[KEY_EPG_FOLLOW_IPTV] ?: false,
-                    loadAll = preferences[KEY_EPG_LOAD_ALL] ?: false,
-                    refreshTimeThresholdHour = preferences[KEY_EPG_REFRESH_THRESHOLD] ?: 2,
-                ),
-                playback = PlaybackSettings(
-                    currentChannelId = preferences[KEY_PLAYBACK_CHANNEL_ID] ?: "",
-                    currentLineIndex = preferences[KEY_PLAYBACK_LINE_INDEX] ?: 0,
-                    playerCore = preferences[KEY_PLAYBACK_CORE] ?: 0,
-                ),
-                cloudSync = CloudSyncSettings(
-                    autoPull = preferences[KEY_CLOUD_AUTO_PULL] ?: false,
-                    provider = preferences[KEY_CLOUD_PROVIDER] ?: "",
-                ),
-                version = preferences[KEY_VERSION] ?: 0L,
-            )
-        }
+        .map { preferences -> preferences.toAppSettings() }
         .stateIn(scope, SharingStarted.Eagerly, AppSettings())
 
     override suspend fun update(transform: (AppSettings) -> AppSettings) {
         dataStore.edit { preferences ->
-            val current = settings.value
+            val current = preferences.toAppSettings()
             val next = transform(current).copy(version = current.version + 1)
             preferences[KEY_UI_DENSITY] = next.ui.densityScaleRatio
             preferences[KEY_UI_FONT_SCALE] = next.ui.fontScaleRatio
@@ -85,6 +93,10 @@ class DataStoreSettingsStore(
             preferences[KEY_CLOUD_AUTO_PULL] = next.cloudSync.autoPull
             preferences[KEY_CLOUD_PROVIDER] = next.cloudSync.provider
             preferences[KEY_VERSION] = next.version
+
+            dataChangeNotifier?.notifyChanged(
+                DataChangeEvent(domain = DataChangeDomain.SETTINGS, version = next.version)
+            )
         }
     }
 

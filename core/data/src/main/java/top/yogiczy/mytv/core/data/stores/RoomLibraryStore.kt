@@ -30,6 +30,7 @@ import top.yogiczy.mytv.core.data.local.toSourceId
 class RoomLibraryStore(
     private val database: AppDatabase,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    private val dataChangeNotifier: DataChangeNotifier? = null,
 ) : LibraryStore {
 
     private val libraryDao: LibraryDao = database.libraryDao()
@@ -86,10 +87,19 @@ class RoomLibraryStore(
             libraryDao.insertChannels(channels)
             libraryDao.insertLines(lines)
 
+            val newVersion = _libraryState.value.channelDataVersion + 1
             _libraryState.value = _libraryState.value.copy(
                 channels = DataLoadState.Ready,
                 lastSourceRefreshAt = System.currentTimeMillis(),
-                channelDataVersion = _libraryState.value.channelDataVersion + 1,
+                channelDataVersion = newVersion,
+            )
+
+            dataChangeNotifier?.notifyChanged(
+                DataChangeEvent(
+                    domain = DataChangeDomain.CHANNELS,
+                    version = newVersion,
+                    changedIds = setOf(sourceId),
+                )
             )
         }
     }
@@ -116,10 +126,19 @@ class RoomLibraryStore(
             epgDao.insertProgrammes(programmes)
             epgDao.insertMatches(matches)
 
+            val newVersion = _libraryState.value.epgDataVersion + 1
             _libraryState.value = _libraryState.value.copy(
                 epg = DataLoadState.Ready,
                 lastEpgRefreshAt = System.currentTimeMillis(),
-                epgDataVersion = _libraryState.value.epgDataVersion + 1,
+                epgDataVersion = newVersion,
+            )
+
+            dataChangeNotifier?.notifyChanged(
+                DataChangeEvent(
+                    domain = DataChangeDomain.EPG,
+                    version = newVersion,
+                    changedIds = setOf(epgSourceId),
+                )
             )
         }
     }
