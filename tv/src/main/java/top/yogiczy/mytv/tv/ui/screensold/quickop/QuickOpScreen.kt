@@ -3,13 +3,13 @@ package top.yogiczy.mytv.tv.ui.screensold.quickop
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import top.yogiczy.mytv.core.data.entities.channel.Channel
@@ -17,15 +17,12 @@ import top.yogiczy.mytv.core.data.entities.channel.ChannelList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList.Companion.recentProgramme
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme
-import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.live.channels.components.LiveChannelsChannelInfo
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsSubCategories
-import top.yogiczy.mytv.tv.ui.screensold.channel.components.ChannelNumber
+import top.yogiczy.mytv.tv.ui.screensold.channel.ChannelScreenTopRight
 import top.yogiczy.mytv.tv.ui.screensold.components.rememberScreenAutoCloseState
-import top.yogiczy.mytv.tv.ui.screensold.datetime.components.DateTimeDetail
 import top.yogiczy.mytv.tv.ui.screensold.quickop.components.QuickOpBtnList
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VideoPlayer
-import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 import top.yogiczy.mytv.tv.ui.utils.backHandler
@@ -107,28 +104,10 @@ private fun QuickOpScreenTop(
     modifier: Modifier = Modifier,
     channelNumberProvider: () -> String = { "" },
 ) {
-    val childPadding = rememberChildPadding()
-    val dynamicCinema = LocalDynamicCinemaTokens.current
-    Box(modifier = modifier){
-        Row(
-            modifier = Modifier
-                .padding(top = childPadding.top, end = childPadding.end)
-                .clip(dynamicCinema.shapes.utility)
-                .background(dynamicCinema.surfaces.overlay)
-                .padding(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ChannelNumber(channelNumberProvider = channelNumberProvider)
-            Box(
-                modifier = Modifier
-                    .clip(dynamicCinema.shapes.utility)
-                    .background(dynamicCinema.surfaces.contentHigh)
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-            ) {
-                DateTimeDetail()
-            }
-        }
-    }
+    ChannelScreenTopRight(
+        modifier = modifier,
+        channelNumberProvider = channelNumberProvider,
+    )
 }
 
 @Composable
@@ -156,30 +135,31 @@ private fun QuickOpScreenBottom(
     onClearCache: () -> Unit = {},
     onUserAction: () -> Unit = {},
 ) {
-    val childPadding = rememberChildPadding()
     val epgSourceFollowIptv = Configs.epgSourceFollowIptv
-    val dynamicCinema = LocalDynamicCinemaTokens.current
+    val panelBg = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f)
     Box(modifier = modifier.fillMaxSize()) {
         Column(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .background(
-                    dynamicCinema.surfaces.overlay,
-                    dynamicCinema.shapes.utility,
-                )
-                .padding(bottom = childPadding.end / 4),
+            modifier = Modifier.align(Alignment.BottomStart),
         ) {
-            LiveChannelsChannelInfo(
-                modifier = Modifier.padding(start = childPadding.start, end = childPadding.end / 4),
-                channelProvider = currentChannelProvider,
-                channelLineIdxProvider = currentChannelLineIdxProvider,
-                recentEpgProgrammeProvider = {
-                    epgListProvider().recentProgramme(currentChannelProvider(), epgSourceFollowIptv)
-                },
-                isInTimeShiftProvider = isInTimeShiftProvider,
-                currentPlaybackEpgProgrammeProvider = currentPlaybackEpgProgrammeProvider,
-                playerMetadataProvider = videoPlayerMetadataProvider,
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.5f)
+                    .padding(start = 24.dp, end = 24.dp)
+                    .background(panelBg, MaterialTheme.shapes.medium),
+            ) {
+                LiveChannelsChannelInfo(
+                    channelProvider = currentChannelProvider,
+                    channelLineIdxProvider = currentChannelLineIdxProvider,
+                    recentEpgProgrammeProvider = {
+                        epgListProvider().recentProgramme(currentChannelProvider(), epgSourceFollowIptv)
+                    },
+                    isInTimeShiftProvider = isInTimeShiftProvider,
+                    currentPlaybackEpgProgrammeProvider = currentPlaybackEpgProgrammeProvider,
+                    playerMetadataProvider = videoPlayerMetadataProvider,
+                    dense = true,
+                    showChannelLogo = false,
+                )
+            }
 
             QuickOpBtnList(
                 channelProvider = currentChannelProvider,

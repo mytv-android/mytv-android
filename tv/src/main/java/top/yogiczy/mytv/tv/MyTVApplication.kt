@@ -3,7 +3,9 @@ package top.yogiczy.mytv.tv
 import android.app.Application
 import android.content.Intent
 import android.content.Context
+import android.os.Build
 import android.util.Log
+import android.webkit.WebView
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.PlatformContext
@@ -48,6 +50,9 @@ class MyTVApplication : Application(), SingletonImageLoader.Factory, InvocationH
         // 进程隔离后，:player 进程不需要 Sentry session/crash handler（避免与主进程二次崩溃 race）；
         // 也不重启 BootReceiver 之类的主进程注册。AppData/UnsafeTrustManager/Coil 仍要跑（播放器自己读 SP、HTTPS）。
         val isMain = ProcessUtil.isMainProcess(applicationContext)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && !isMain) {
+            WebView.setDataDirectorySuffix(ProcessUtil.currentProcessName(applicationContext)?.substringAfter(':') ?: "player")
+        }
         if (isMain) {
             initSentry()
             crashHandle()

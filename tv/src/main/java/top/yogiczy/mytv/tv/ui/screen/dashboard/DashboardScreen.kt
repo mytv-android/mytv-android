@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -26,23 +25,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.material.Surface
 import androidx.compose.material3.Text
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelFavoriteList
 import top.yogiczy.mytv.core.data.entities.channel.ChannelList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
-import top.yogiczy.mytv.core.data.entities.epg.EpgList.Companion.recentProgramme
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
-import top.yogiczy.mytv.tv.ui.screen.dashboard.components.DashboardHero
 import top.yogiczy.mytv.tv.ui.screen.dashboard.components.DashboardFavoriteList
 import top.yogiczy.mytv.tv.ui.screen.dashboard.components.DashboardHeader
 import top.yogiczy.mytv.tv.ui.screen.dashboard.components.DashboardHistoryList
 import top.yogiczy.mytv.tv.ui.screen.dashboard.components.DashboardModuleList
-import top.yogiczy.mytv.tv.ui.screen.channels.components.rememberEpgProgrammeRecent
 import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
@@ -76,27 +71,7 @@ fun DashboardScreen(
     TrackScreen("dashboard")
     val childPadding = rememberChildPadding()
 
-    val favoriteEnable = Configs.iptvChannelFavoriteEnable
     val historyEnable = settingsVM.iptvChannelHistoryEnable
-
-    // Derive hero channel in priority order: first favorite -> first history -> null
-    val channelFavoriteList = channelFavoriteListProvider()
-    val channelHistoryList = channelHistoryListProvider()
-    val epgSourceFollowIptv = Configs.epgSourceFollowIptv
-    val epgList = epgListProvider()
-    val heroChannel = remember(channelFavoriteList, channelHistoryList, favoriteEnable, historyEnable) {
-        when {
-            favoriteEnable && channelFavoriteList.isNotEmpty() -> channelFavoriteList.first().channel
-            historyEnable && channelHistoryList.isNotEmpty() -> channelHistoryList.first()
-            else -> null
-        }
-    }
-    val heroRecent = key(heroChannel) {
-        rememberEpgProgrammeRecent(
-            provider = { heroChannel?.let { epgList.recentProgramme(it, epgSourceFollowIptv) } },
-            enabled = heroChannel != null,
-        )
-    }
 
     AppScreen(
         modifier = modifier,
@@ -141,12 +116,12 @@ fun DashboardScreen(
                         horizontalArrangement = Arrangement.spacedBy(20.dp),
                         verticalAlignment = Alignment.Top,
                     ) {
-                        DashboardHero(
+                        DashboardFavoriteList(
                             modifier = Modifier.weight(1.35f),
-                            channel = heroChannel,
-                            currentProgramme = heroRecent,
-                            onPlay = onChannelSelected,
-                            onFavoriteToggle = onChannelFavoriteToggle,
+                            channelFavoriteListProvider = channelFavoriteListProvider,
+                            onChannelSelected = onChannelSelected,
+                            onChannelUnFavorite = onChannelFavoriteToggle,
+                            epgListProvider = epgListProvider,
                         )
                         DashboardModuleList(
                             modifier = Modifier
@@ -163,19 +138,6 @@ fun DashboardScreen(
                             toAboutScreen = toAboutScreen,
                         )
                     }
-                }
-
-                item(key = "favorites") {
-                    DashboardFavoriteList(
-                        modifier = Modifier.padding(
-                            start = childPadding.start,
-                            end = childPadding.end,
-                        ),
-                        channelFavoriteListProvider = channelFavoriteListProvider,
-                        onChannelSelected = onChannelSelected,
-                        onChannelUnFavorite = onChannelFavoriteToggle,
-                        epgListProvider = epgListProvider,
-                    )
                 }
 
                 if (historyEnable) {

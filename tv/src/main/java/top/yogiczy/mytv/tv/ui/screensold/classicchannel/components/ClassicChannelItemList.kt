@@ -239,7 +239,7 @@ private fun ClassicChannelItem(
     var isFocused by remember { mutableStateOf(false) }
     val recentEpgProgramme = rememberEpgProgrammeRecent(
         provider = recentEpgProgrammeProvider,
-        enabled = isFocused || isSelected,
+        enabled = true,
     )
     val showFullItem = isFocused || isSelected
     val progress = recentEpgProgramme?.now?.progress() ?: 0f
