@@ -6,7 +6,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import top.yogiczy.mytv.tv.ui.screen.main.MainUiState
 import top.yogiczy.mytv.tv.ui.screen.main.MainViewModel
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
 
@@ -20,9 +19,7 @@ object AppRefreshCoordinator {
      */
     enum class Reason {
         /**
-         * Initial refresh at session start. Will be skipped if already done
-         * this process session. If a refresh is already running, it will not
-         * start another.
+         * Initial refresh at session start. It runs at most once in this process session.
          */
         SessionStart,
 
@@ -41,9 +38,8 @@ object AppRefreshCoordinator {
      * Requests a MainViewModel initialization refresh.
      *
      * For [Reason.SessionStart]:
-     * - Skips if [sessionInitialRefreshDone] is true (already ran this session)
-     * - Skips if a refresh is already running (state is Loading)
-     * - Otherwise performs init and marks session done
+     * - Runs only once in this process session
+     * - Marks the session refresh as started before calling init to prevent re-entry
      *
      * For [Reason.UserReload]:
      * - Always calls mainViewModel.init() which handles its own cancellation
@@ -51,19 +47,11 @@ object AppRefreshCoordinator {
     fun requestInit(mainViewModel: MainViewModel, reason: Reason) {
         when (reason) {
             Reason.SessionStart -> {
-                // Skip if already done this process session
                 if (sessionInitialRefreshDone) return
-
-                // Skip if a refresh is already running
-                val currentState = mainViewModel.uiState.value
-                if (currentState is MainUiState.Loading) return
-
-                // Perform the init
-                mainViewModel.initInternal()
                 sessionInitialRefreshDone = true
+                mainViewModel.initInternal()
             }
             Reason.UserReload -> {
-                // User reload always triggers init, which handles its own cancellation
                 mainViewModel.init()
             }
         }

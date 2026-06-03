@@ -1,8 +1,7 @@
 package top.yogiczy.mytv.core.data.stores
 
-import kotlinx.coroutines.CoroutineScope
+import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -10,7 +9,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
@@ -29,7 +27,6 @@ import top.yogiczy.mytv.core.data.local.toSourceId
 
 class RoomLibraryStore(
     private val database: AppDatabase,
-    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     private val dataChangeNotifier: DataChangeNotifier? = null,
 ) : LibraryStore {
 
@@ -80,12 +77,14 @@ class RoomLibraryStore(
             val sourceId = source.toSourceId()
             val (groups, channels, lines) = channelGroupList.toChannelEntities(source)
 
-            libraryDao.deleteLinesForSource(sourceId)
-            libraryDao.deleteChannelsForSource(sourceId)
-            libraryDao.deleteGroupsForSource(sourceId)
-            libraryDao.insertGroups(groups)
-            libraryDao.insertChannels(channels)
-            libraryDao.insertLines(lines)
+            database.withTransaction {
+                libraryDao.deleteLinesForSource(sourceId)
+                libraryDao.deleteChannelsForSource(sourceId)
+                libraryDao.deleteGroupsForSource(sourceId)
+                libraryDao.insertGroups(groups)
+                libraryDao.insertChannels(channels)
+                libraryDao.insertLines(lines)
+            }
 
             val newVersion = _libraryState.value.channelDataVersion + 1
             _libraryState.value = _libraryState.value.copy(
@@ -119,12 +118,14 @@ class RoomLibraryStore(
             val (epgChannels, programmes) = epgList.toEpgEntities(epgSource)
             val matches = channelGroupList.toMatchEntities(iptvSource, epgList, epgSource)
 
-            epgDao.deleteMatchesForSource(epgSourceId)
-            epgDao.deleteProgrammesForSource(epgSourceId)
-            epgDao.deleteEpgChannelsForSource(epgSourceId)
-            epgDao.insertEpgChannels(epgChannels)
-            epgDao.insertProgrammes(programmes)
-            epgDao.insertMatches(matches)
+            database.withTransaction {
+                epgDao.deleteMatchesForSource(epgSourceId)
+                epgDao.deleteProgrammesForSource(epgSourceId)
+                epgDao.deleteEpgChannelsForSource(epgSourceId)
+                epgDao.insertEpgChannels(epgChannels)
+                epgDao.insertProgrammes(programmes)
+                epgDao.insertMatches(matches)
+            }
 
             val newVersion = _libraryState.value.epgDataVersion + 1
             _libraryState.value = _libraryState.value.copy(

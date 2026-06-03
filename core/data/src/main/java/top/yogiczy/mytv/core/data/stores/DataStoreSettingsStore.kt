@@ -26,12 +26,6 @@ class DataStoreSettingsStore(
 ) : SettingsStore {
     private val dataStore = context.applicationContext.appSettingsDataStore
 
-    /**
-     * Maps a [Preferences] object to [AppSettings]. Shared between the read path
-     * (dataStore.data.map) and the write path (dataStore.edit) so that the current
-     * settings inside edit{} are always derived from the same Preferences snapshot,
-     * eliminating the concurrent-update race that occurred when reading settings.value.
-     */
     private fun Preferences.toAppSettings(): AppSettings = AppSettings(
         ui = UiSettings(
             densityScaleRatio = this[KEY_UI_DENSITY] ?: 0f,
@@ -70,34 +64,36 @@ class DataStoreSettingsStore(
         .stateIn(scope, SharingStarted.Eagerly, AppSettings())
 
     override suspend fun update(transform: (AppSettings) -> AppSettings) {
+        var next: AppSettings? = null
         dataStore.edit { preferences ->
             val current = preferences.toAppSettings()
-            val next = transform(current).copy(version = current.version + 1)
-            preferences[KEY_UI_DENSITY] = next.ui.densityScaleRatio
-            preferences[KEY_UI_FONT_SCALE] = next.ui.fontScaleRatio
-            preferences[KEY_DEBUG_FPS] = next.ui.debugShowFps
-            preferences[KEY_DEBUG_GRIDS] = next.ui.debugShowLayoutGrids
-            preferences[KEY_SOURCE_CURRENT_ID] = next.source.currentSourceId
-            preferences[KEY_SOURCE_CACHE_TIME] = next.source.cacheTimeMillis
-            preferences[KEY_SOURCE_HIDDEN_GROUPS] = next.source.hiddenGroupNames.toStoredSet()
-            preferences[KEY_SOURCE_HIDDEN_CHANNELS] = next.source.hiddenChannelPatterns.toStoredSet()
-            preferences[KEY_SOURCE_SIMILAR_MERGE] = next.source.similarChannelMerge
-            preferences[KEY_EPG_ENABLED] = next.epg.enabled
-            preferences[KEY_EPG_SOURCE_ID] = next.epg.currentEpgSourceId
-            preferences[KEY_EPG_FOLLOW_IPTV] = next.epg.followIptvSource
-            preferences[KEY_EPG_LOAD_ALL] = next.epg.loadAll
-            preferences[KEY_EPG_REFRESH_THRESHOLD] = next.epg.refreshTimeThresholdHour
-            preferences[KEY_PLAYBACK_CHANNEL_ID] = next.playback.currentChannelId
-            preferences[KEY_PLAYBACK_LINE_INDEX] = next.playback.currentLineIndex
-            preferences[KEY_PLAYBACK_CORE] = next.playback.playerCore
-            preferences[KEY_CLOUD_AUTO_PULL] = next.cloudSync.autoPull
-            preferences[KEY_CLOUD_PROVIDER] = next.cloudSync.provider
-            preferences[KEY_VERSION] = next.version
-
-            dataChangeNotifier?.notifyChanged(
-                DataChangeEvent(domain = DataChangeDomain.SETTINGS, version = next.version)
-            )
+            val updated = transform(current).copy(version = current.version + 1)
+            preferences[KEY_UI_DENSITY] = updated.ui.densityScaleRatio
+            preferences[KEY_UI_FONT_SCALE] = updated.ui.fontScaleRatio
+            preferences[KEY_DEBUG_FPS] = updated.ui.debugShowFps
+            preferences[KEY_DEBUG_GRIDS] = updated.ui.debugShowLayoutGrids
+            preferences[KEY_SOURCE_CURRENT_ID] = updated.source.currentSourceId
+            preferences[KEY_SOURCE_CACHE_TIME] = updated.source.cacheTimeMillis
+            preferences[KEY_SOURCE_HIDDEN_GROUPS] = updated.source.hiddenGroupNames.toStoredSet()
+            preferences[KEY_SOURCE_HIDDEN_CHANNELS] = updated.source.hiddenChannelPatterns.toStoredSet()
+            preferences[KEY_SOURCE_SIMILAR_MERGE] = updated.source.similarChannelMerge
+            preferences[KEY_EPG_ENABLED] = updated.epg.enabled
+            preferences[KEY_EPG_SOURCE_ID] = updated.epg.currentEpgSourceId
+            preferences[KEY_EPG_FOLLOW_IPTV] = updated.epg.followIptvSource
+            preferences[KEY_EPG_LOAD_ALL] = updated.epg.loadAll
+            preferences[KEY_EPG_REFRESH_THRESHOLD] = updated.epg.refreshTimeThresholdHour
+            preferences[KEY_PLAYBACK_CHANNEL_ID] = updated.playback.currentChannelId
+            preferences[KEY_PLAYBACK_LINE_INDEX] = updated.playback.currentLineIndex
+            preferences[KEY_PLAYBACK_CORE] = updated.playback.playerCore
+            preferences[KEY_CLOUD_AUTO_PULL] = updated.cloudSync.autoPull
+            preferences[KEY_CLOUD_PROVIDER] = updated.cloudSync.provider
+            preferences[KEY_VERSION] = updated.version
+            next = updated
         }
+        val version = next?.version ?: return
+        dataChangeNotifier?.notifyChanged(
+            DataChangeEvent(domain = DataChangeDomain.SETTINGS, version = version)
+        )
     }
 
     private fun Set<String>.toStoredSet(): String = joinToString("\n")
