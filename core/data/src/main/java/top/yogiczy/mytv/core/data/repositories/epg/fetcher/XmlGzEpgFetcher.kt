@@ -3,6 +3,9 @@ package top.yogiczy.mytv.core.data.repositories.epg.fetcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.ResponseBody
+import java.io.BufferedInputStream
+import java.io.FilterInputStream
+import java.io.InputStream
 import java.util.zip.GZIPInputStream
 
 /**
@@ -15,6 +18,11 @@ class XmlGzEpgFetcher : EpgFetcher {
     }
 
     override suspend fun fetch(body: ResponseBody) = withContext(Dispatchers.IO) {
-        GZIPInputStream(body.byteStream())
+        val gzip = GZIPInputStream(BufferedInputStream(body.byteStream(), 8192))
+        object : FilterInputStream(gzip) {
+            override fun close() {
+                try { `in`.close() } finally { body.close() }
+            }
+        }
     }
 }

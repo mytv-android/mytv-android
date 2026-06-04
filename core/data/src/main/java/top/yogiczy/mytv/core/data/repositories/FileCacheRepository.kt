@@ -49,7 +49,7 @@ abstract class FileCacheRepository(
         val tempPrefix = file.name.takeIf { it.length >= 3 } ?: "cache"
         val tempFile = File.createTempFile(tempPrefix, ".tmp", file.absoluteFile.parentFile)
         try {
-            tempFile.outputStream().use { data.copyTo(it) }
+            data.use { input -> tempFile.outputStream().use { output -> input.copyTo(output) } }
             if (!tempFile.renameTo(file)) {
                 if (file.exists()) file.delete()
                 check(tempFile.renameTo(file)) { "Failed to replace cache file: ${file.absolutePath}" }
@@ -79,7 +79,7 @@ abstract class FileCacheRepository(
             data = null
         }
 
-        if (data == null || data.available() == 0) {
+        if (data == null || getCacheFile().length() == 0L) {
             setCacheInputStream(refreshOp())
         }
 
