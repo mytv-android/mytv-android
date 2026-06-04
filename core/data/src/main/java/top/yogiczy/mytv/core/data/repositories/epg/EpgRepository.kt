@@ -14,8 +14,8 @@ import top.yogiczy.mytv.core.data.repositories.FileCacheRepository
 import top.yogiczy.mytv.core.data.repositories.epg.fetcher.EpgFetcher
 import top.yogiczy.mytv.core.data.utils.Globals
 import top.yogiczy.mytv.core.data.utils.Logger
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FilterInputStream
 import java.io.InputStream
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -41,10 +41,20 @@ class EpgRepository(private val source: EpgSource) :
         val xml = epgXmlRepository.getXml()
         val epgList = EpgParser.fromXml(xml)
         if (epgList.isEmpty()) throw Exception("获取节目单为空")
-        // 直接通过流编码到 byte[]，避免中间 String 分配（大 EPG 可达几十 MB）。
-        val baos = ByteArrayOutputStream()
-        Globals.json.encodeToStream(epgList, baos)
-        return ByteArrayInputStream(baos.toByteArray())
+        // 写入临时文件后返回流，避免 ByteArrayOutputStream 将完整 JSON 驻留堆内存。
+        val tempFile = File.createTempFile("epg_", ".json", Globals.cacheDir)
+        try {
+            tempFile.outputStream().use { fos -> Globals.json.encodeToStream(epgList, fos) }
+        } catch (ex: Exception) {
+            tempFile.delete()
+            throw ex
+        }
+        val fis = tempFile.inputStream()
+        return object : FilterInputStream(fis) {
+            override fun close() {
+                try { super.close() } finally { tempFile.delete() }
+            }
+        }
     }
 
     /**

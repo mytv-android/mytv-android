@@ -2,7 +2,10 @@ package top.yogiczy.mytv.core.data.repositories.iptv
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.decodeFromStream
+import kotlinx.serialization.json.encodeToStream
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelListUnique
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
@@ -14,6 +17,9 @@ import top.yogiczy.mytv.core.data.repositories.iptv.parser.IptvParser.ChannelIte
 import top.yogiczy.mytv.core.data.repositories.iptv.parser.StalkerPortalJsonParser
 import top.yogiczy.mytv.core.data.utils.Globals
 import top.yogiczy.mytv.core.data.utils.Logger
+import java.io.File
+import java.io.FilterInputStream
+import java.io.InputStream
 import kotlin.time.measureTimedValue
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -39,15 +45,16 @@ class IptvRepository(private val source: IptvSource) :
         return timeout || rawChanged
     }
 
-    private suspend fun refresh(
+    @OptIn(ExperimentalSerializationApi::class)
+    private suspend fun refreshAsStream(
         transform: suspend ((List<IptvParser.ChannelItem>) -> List<IptvParser.ChannelItem>) = { it -> it },
-    ): String {
+    ): InputStream {
         val raw = rawRepository.getRaw()
         val parser = if(source.sourceType == 3) IptvParser.instances.first { it is StalkerPortalJsonParser }
             else IptvParser.instances.first { it.isSupport(source.url, raw) }
 
         log.d("开始解析订阅源（${source.name}）...")
-        return measureTimedValue {
+        val epgList = measureTimedValue {
             val list = parser.parse(raw)
             val processedList = list.map { item ->
                 var newItem = item
@@ -59,14 +66,26 @@ class IptvRepository(private val source: IptvSource) :
                 }
                 newItem
             }
-            Globals.json.encodeToString(withContext(Dispatchers.Default) {
+            withContext(Dispatchers.Default) {
                 runCatching { transform(processedList) }
                     .getOrDefault(processedList)
                     .toChannelGroupList()
-            })
-        }.let {
-            log.i("解析订阅源（${source.name}）完成", null, it.duration)
-            it.value
+            }
+        }
+        log.i("解析订阅源（${source.name}）完成", null, epgList.duration)
+
+        val tempFile = File.createTempFile("iptv_", ".json", Globals.cacheDir)
+        try {
+            tempFile.outputStream().use { fos -> Globals.json.encodeToStream(epgList.value, fos) }
+        } catch (ex: Exception) {
+            tempFile.delete()
+            throw ex
+        }
+        val fis = tempFile.inputStream()
+        return object : FilterInputStream(fis) {
+            override fun close() {
+                try { super.close() } finally { tempFile.delete() }
+            }
         }
     }
 
@@ -94,13 +113,16 @@ class IptvRepository(private val source: IptvSource) :
     /**
      * 获取订阅源分组列表
      */
+    @OptIn(ExperimentalSerializationApi::class)
     suspend fun getChannelGroupList(cacheTime: Long): ChannelGroupList {
         try {
-            val json = getOrRefresh({ lastModified, _ -> isExpired(lastModified, cacheTime) }) {
-                refresh { transform(it) }
+            val stream = getOrRefreshInputStream(
+                { lastModified, _ -> isExpired(lastModified, cacheTime) }
+            ) {
+                refreshAsStream { transform(it) }
             }
 
-            return Globals.json.decodeFromString<ChannelGroupList>(json).also { groupList ->
+            return stream.use { Globals.json.decodeFromStream<ChannelGroupList>(it) }.also { groupList ->
                 log.i("加载订阅源（${source.name}）：${groupList.size}个分组，${groupList.channelListUnique.size}个频道")
             }
         } catch (ex: Exception) {
