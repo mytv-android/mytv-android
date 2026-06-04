@@ -32,13 +32,13 @@ class WebViewVideoPlayer(
     val jsInterface = WebViewJSInterface()
 
     /** 绑定系统 WebView（android.webkit.WebView） */
-    fun setSystemWebView(webView: android.webkit.WebView) {
-        evaluateJs = { js -> webView.evaluateJavascript(js, null) }
+    fun setSystemWebView(webView: android.webkit.WebView?) {
+        evaluateJs = webView?.let { wv -> { js -> wv.evaluateJavascript(js, null) } }
     }
 
     /** 绑定 X5 WebView（com.tencent.smtt.sdk.WebView） */
-    fun setX5WebView(webView: com.tencent.smtt.sdk.WebView) {
-        evaluateJs = { js -> webView.evaluateJavascript(js, null) }
+    fun setX5WebView(webView: com.tencent.smtt.sdk.WebView?) {
+        evaluateJs = webView?.let { wv -> { js -> wv.evaluateJavascript(js, null) } }
     }
 
     // ==================== VideoPlayer 抽象方法实现 ====================
@@ -87,6 +87,9 @@ class WebViewVideoPlayer(
     override fun release() {
         super.release()
         evaluateJs = null
+        jsInterface.onCloseTempChannelScreen = null
+        jsInterface.onUpdatePlaceholderVisible = null
+        jsInterface.onLogCallback = null
     }
 
     // ==================== JS Bridge 接口 ====================

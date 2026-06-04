@@ -44,6 +44,7 @@ import top.yogiczy.mytv.tv.ui.screensold.webview.components.WebViewPlaceholder
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.core.data.utils.Logger
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import kotlinx.coroutines.delay
 
 @SuppressLint("SetJavaScriptEnabled")
@@ -100,6 +101,9 @@ fun WebViewScreen_X5(
     val backgroundArgb = MaterialTheme.colorScheme.background.toArgb()
 
     val webViewPlayer = state.instance as WebViewVideoPlayer
+
+    var webViewRef by remember { mutableStateOf<MyWebView_X5?>(null) }
+
     Box(modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
@@ -112,6 +116,7 @@ fun WebViewScreen_X5(
                 FrameLayout(it).apply {
                     addView(
                         MyWebView_X5(it).apply {
+                            webViewRef = this
                             tag = WEBVIEW_TAG
                             webViewPlayer.setX5WebView(this)
                             setLayerType(View.LAYER_TYPE_HARDWARE, null)
@@ -194,8 +199,19 @@ fun WebViewScreen_X5(
                     )
                 }
             },
-            update = { it.findViewWithTag<WebView>(WEBVIEW_TAG).loadUrl(url) },
+            update = { frameLayout ->
+                val webView = frameLayout.findViewWithTag<WebView>(WEBVIEW_TAG)
+                if (webView != null && webView.url != url) webView.loadUrl(url)
+            },
         )
+
+        DisposableEffect(Unit) {
+            onDispose {
+                webViewPlayer.setX5WebView(null)
+                webViewRef?.releaseForCompose()
+                webViewRef = null
+            }
+        }
 
         Visibility({ placeholderVisible }) {
             WebViewPlaceholder(message = placeholderMessage)
@@ -278,4 +294,12 @@ class MyWebView_X5(context: Context) : WebView(context) {
         return false
     }
 
+}
+
+private fun MyWebView_X5.releaseForCompose() {
+    runCatching { stopLoading() }
+    runCatching { loadUrl("about:blank") }
+    runCatching { clearHistory() }
+    runCatching { (parent as? ViewGroup)?.removeView(this) }
+    runCatching { destroy() }
 }

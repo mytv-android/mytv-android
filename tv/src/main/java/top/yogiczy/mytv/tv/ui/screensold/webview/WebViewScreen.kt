@@ -43,9 +43,11 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayer.rememberVideoPlayerState
 import top.yogiczy.mytv.tv.ui.screensold.webview.components.WebViewPlaceholder
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.core.data.utils.Logger
+import top.yogiczy.mytv.tv.BuildConfig
 import java.net.URI
 import org.json.JSONObject
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import kotlinx.coroutines.delay
 
 @SuppressLint("SetJavaScriptEnabled")
@@ -58,7 +60,7 @@ fun WebViewScreen(
     closeTempChannelScreen: () -> Unit = { },
 ) {
     state.triggerInit()
-    WebView.setWebContentsDebuggingEnabled(true)
+    if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
     val line = lineProvider()
     val url = line.playableUrl
     val httpUserAgent = line.httpUserAgent ?: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 Edg/126.0.0.0"
@@ -89,6 +91,8 @@ fun WebViewScreen(
 
     val webViewPlayer = state.instance as WebViewVideoPlayer
 
+    var webViewRef by remember { mutableStateOf<MyWebView?>(null) }
+
     val displayModeModifier = when (state.displayMode) {
         VideoPlayerDisplayMode.ORIGINAL -> Modifier.aspectRatio(state.aspectRatio)
         VideoPlayerDisplayMode.FILL -> Modifier.fillMaxSize()
@@ -111,6 +115,7 @@ fun WebViewScreen(
                 .then(displayModeModifier),
             factory = {
                 MyWebView(it).apply {
+                    webViewRef = this
                     webViewPlayer.setSystemWebView(this)
                     setLayerType(View.LAYER_TYPE_HARDWARE, null)
                     webViewClient = MyClient(
@@ -174,8 +179,18 @@ fun WebViewScreen(
                     )
                 }
             },
-            update = { it.loadUrl(url) },
+            update = { webView ->
+                if (webView.url != url) webView.loadUrl(url)
+            },
         )
+
+        DisposableEffect(Unit) {
+            onDispose {
+                webViewPlayer.setSystemWebView(null)
+                webViewRef?.releaseForCompose()
+                webViewRef = null
+            }
+        }
 
         Visibility({ placeholderVisible }) {
             WebViewPlaceholder(message = placeholderMessage)
@@ -196,6 +211,14 @@ fun onLog(logger: Logger, message: String, level: Int) {
         3 -> logger.e("WebViewLog: $message")
         else -> logger.i("WebViewLog: $message")
     }
+}
+
+private fun WebView.releaseForCompose() {
+    runCatching { stopLoading() }
+    runCatching { loadUrl("about:blank") }
+    runCatching { clearHistory() }
+    runCatching { (parent as? ViewGroup)?.removeView(this) }
+    runCatching { destroy() }
 }
 
 class MyClient(
