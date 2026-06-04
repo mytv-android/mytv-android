@@ -301,6 +301,129 @@ fun Modifier.clickableNoIndication(
     }
 }
 
+private fun buildDirectionalKeyTapMap(
+    onLeft: (() -> Unit)?,
+    onRight: (() -> Unit)?,
+    onUp: (() -> Unit)?,
+    onDown: (() -> Unit)?,
+    onSelect: (() -> Unit)?,
+    onLongLeft: (() -> Unit)?,
+    onLongRight: (() -> Unit)?,
+    onLongUp: (() -> Unit)?,
+    onLongDown: (() -> Unit)?,
+    onLongSelect: (() -> Unit)?,
+    onSettings: (() -> Unit)?,
+    onNumber: ((Int) -> Unit)?,
+): Map<Int, (() -> Unit)?> = buildMap {
+    put(KeyEvent.KEYCODE_DPAD_LEFT, onLeft)
+    put(KeyEvent.KEYCODE_DPAD_RIGHT, onRight)
+    put(KeyEvent.KEYCODE_DPAD_UP, onUp)
+    put(KeyEvent.KEYCODE_CHANNEL_UP, onUp)
+    put(KeyEvent.KEYCODE_DPAD_DOWN, onDown)
+    put(KeyEvent.KEYCODE_CHANNEL_DOWN, onDown)
+
+    // 外接遥控器/USB 遥控器：频道+ 与 CHANNEL_UP 同走 onUp
+    put(KeyEvent.KEYCODE_MEDIA_PREVIOUS, onUp)
+    put(KeyEvent.KEYCODE_PAGE_UP, onUp)
+    put(KeyEvent.KEYCODE_PLUS, onUp)
+    put(KeyEvent.KEYCODE_NUMPAD_ADD, onUp)
+    // 外接遥控器/USB 遥控器：频道- 与 CHANNEL_DOWN 同走 onDown
+    put(KeyEvent.KEYCODE_MEDIA_NEXT, onDown)
+    put(KeyEvent.KEYCODE_PAGE_DOWN, onDown)
+    put(KeyEvent.KEYCODE_MINUS, onDown)
+    put(KeyEvent.KEYCODE_NUMPAD_SUBTRACT, onDown)
+
+    put(KeyEvent.KEYCODE_DPAD_CENTER, onSelect)
+    put(KeyEvent.KEYCODE_ENTER, onSelect)
+    put(KeyEvent.KEYCODE_NUMPAD_ENTER, onSelect)
+
+    put(KeyEvent.KEYCODE_MENU, onSettings)
+    put(KeyEvent.KEYCODE_SETTINGS, onSettings)
+    put(KeyEvent.KEYCODE_HELP, onSettings)
+    put(KeyEvent.KEYCODE_H, onSettings)
+
+    put(KeyEvent.KEYCODE_L, onLongSelect)
+    put(KeyEvent.KEYCODE_W, onLongUp)
+    put(KeyEvent.KEYCODE_S, onLongDown)
+    put(KeyEvent.KEYCODE_A, onLongLeft)
+    put(KeyEvent.KEYCODE_D, onLongRight)
+
+    put(KeyEvent.KEYCODE_0, onNumber?.let { { it(0) } })
+    put(KeyEvent.KEYCODE_1, onNumber?.let { { it(1) } })
+    put(KeyEvent.KEYCODE_2, onNumber?.let { { it(2) } })
+    put(KeyEvent.KEYCODE_3, onNumber?.let { { it(3) } })
+    put(KeyEvent.KEYCODE_4, onNumber?.let { { it(4) } })
+    put(KeyEvent.KEYCODE_5, onNumber?.let { { it(5) } })
+    put(KeyEvent.KEYCODE_6, onNumber?.let { { it(6) } })
+    put(KeyEvent.KEYCODE_7, onNumber?.let { { it(7) } })
+    put(KeyEvent.KEYCODE_8, onNumber?.let { { it(8) } })
+    put(KeyEvent.KEYCODE_9, onNumber?.let { { it(9) } })
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N_MR1) {
+        put(KeyEvent.KEYCODE_SYSTEM_NAVIGATION_LEFT, onLeft)
+        put(KeyEvent.KEYCODE_SYSTEM_NAVIGATION_RIGHT, onRight)
+        put(KeyEvent.KEYCODE_SYSTEM_NAVIGATION_UP, onUp)
+        put(KeyEvent.KEYCODE_SYSTEM_NAVIGATION_DOWN, onDown)
+    }
+}
+
+private fun buildDirectionalKeyLongTapMap(
+    onLongLeft: (() -> Unit)?,
+    onLongRight: (() -> Unit)?,
+    onLongUp: (() -> Unit)?,
+    onLongDown: (() -> Unit)?,
+    onLongSelect: (() -> Unit)?,
+): Map<Int, (() -> Unit)?> = buildMap {
+    put(KeyEvent.KEYCODE_DPAD_LEFT, onLongLeft)
+    put(KeyEvent.KEYCODE_DPAD_RIGHT, onLongRight)
+    put(KeyEvent.KEYCODE_DPAD_UP, onLongUp)
+    put(KeyEvent.KEYCODE_CHANNEL_UP, onLongUp)
+    put(KeyEvent.KEYCODE_DPAD_DOWN, onLongDown)
+    put(KeyEvent.KEYCODE_CHANNEL_DOWN, onLongDown)
+
+    // 外接遥控器/USB 遥控器：长按对齐 CHANNEL_UP/DOWN 现有行为
+    put(KeyEvent.KEYCODE_MEDIA_PREVIOUS, onLongUp)
+    put(KeyEvent.KEYCODE_PAGE_UP, onLongUp)
+    put(KeyEvent.KEYCODE_PLUS, onLongUp)
+    put(KeyEvent.KEYCODE_NUMPAD_ADD, onLongUp)
+    put(KeyEvent.KEYCODE_MEDIA_NEXT, onLongDown)
+    put(KeyEvent.KEYCODE_PAGE_DOWN, onLongDown)
+    put(KeyEvent.KEYCODE_MINUS, onLongDown)
+    put(KeyEvent.KEYCODE_NUMPAD_SUBTRACT, onLongDown)
+
+    put(KeyEvent.KEYCODE_ENTER, onLongSelect)
+    put(KeyEvent.KEYCODE_NUMPAD_ENTER, onLongSelect)
+    put(KeyEvent.KEYCODE_DPAD_CENTER, onLongSelect)
+}
+
+private fun buildDirectionalKeyContinuousLongTapMap(
+    onContinuousLongLeft: (() -> Unit)?,
+    onContinuousLongRight: (() -> Unit)?,
+    onContinuousLongUp: (() -> Unit)?,
+    onContinuousLongDown: (() -> Unit)?,
+    onContinuousLongSelect: (() -> Unit)?,
+): Map<Int, (() -> Unit)?> = buildMap {
+    put(KeyEvent.KEYCODE_DPAD_LEFT, onContinuousLongLeft)
+    put(KeyEvent.KEYCODE_DPAD_RIGHT, onContinuousLongRight)
+    put(KeyEvent.KEYCODE_DPAD_UP, onContinuousLongUp)
+    put(KeyEvent.KEYCODE_CHANNEL_UP, onContinuousLongUp)
+    put(KeyEvent.KEYCODE_DPAD_DOWN, onContinuousLongDown)
+    put(KeyEvent.KEYCODE_CHANNEL_DOWN, onContinuousLongDown)
+
+    // 外接遥控器/USB 遥控器：连按对齐 CHANNEL_UP/DOWN 现有行为
+    put(KeyEvent.KEYCODE_MEDIA_PREVIOUS, onContinuousLongUp)
+    put(KeyEvent.KEYCODE_PAGE_UP, onContinuousLongUp)
+    put(KeyEvent.KEYCODE_PLUS, onContinuousLongUp)
+    put(KeyEvent.KEYCODE_NUMPAD_ADD, onContinuousLongUp)
+    put(KeyEvent.KEYCODE_MEDIA_NEXT, onContinuousLongDown)
+    put(KeyEvent.KEYCODE_PAGE_DOWN, onContinuousLongDown)
+    put(KeyEvent.KEYCODE_MINUS, onContinuousLongDown)
+    put(KeyEvent.KEYCODE_NUMPAD_SUBTRACT, onContinuousLongDown)
+
+    put(KeyEvent.KEYCODE_ENTER, onContinuousLongSelect)
+    put(KeyEvent.KEYCODE_NUMPAD_ENTER, onContinuousLongSelect)
+    put(KeyEvent.KEYCODE_DPAD_CENTER, onContinuousLongSelect)
+}
+
 fun Modifier.handleKeyEvents(
     onLeft: (() -> Unit)? = null,
     onLongLeft: (() -> Unit)? = null,
@@ -351,103 +474,47 @@ fun Modifier.handleKeyEvents(
             }
         }
     }
+    val onKeyTap = remember(
+        onLeft, onRight, onUp, onDown, onSelect, onLongLeft, onLongRight,
+        onLongUp, onLongDown, onLongSelect, onSettings, onNumber,
+    ) {
+        buildDirectionalKeyTapMap(
+            onLeft = onLeft,
+            onRight = onRight,
+            onUp = onUp,
+            onDown = onDown,
+            onSelect = onSelect,
+            onLongLeft = onLongLeft,
+            onLongRight = onLongRight,
+            onLongUp = onLongUp,
+            onLongDown = onLongDown,
+            onLongSelect = onLongSelect,
+            onSettings = onSettings,
+            onNumber = onNumber,
+        )
+    }
+    val onKeyLongTap = remember(onLongLeft, onLongRight, onLongUp, onLongDown, onLongSelect) {
+        buildDirectionalKeyLongTapMap(onLongLeft, onLongRight, onLongUp, onLongDown, onLongSelect)
+    }
+    val onKeyContinuousLongTap = remember(
+        onContinuousLongLeft,
+        onContinuousLongRight,
+        onContinuousLongUp,
+        onContinuousLongDown,
+        onContinuousLongSelect,
+    ) {
+        buildDirectionalKeyContinuousLongTapMap(
+            onContinuousLongLeft,
+            onContinuousLongRight,
+            onContinuousLongUp,
+            onContinuousLongDown,
+            onContinuousLongSelect,
+        )
+    }
     Modifier.handleKeyEvents(
-        onKeyTap = mapOf(
-            KeyEvent.KEYCODE_DPAD_LEFT to onLeft,
-            KeyEvent.KEYCODE_DPAD_RIGHT to onRight,
-            KeyEvent.KEYCODE_DPAD_UP to onUp,
-            KeyEvent.KEYCODE_CHANNEL_UP to onUp,
-            KeyEvent.KEYCODE_DPAD_DOWN to onDown,
-            KeyEvent.KEYCODE_CHANNEL_DOWN to onDown,
-
-            // 外接遥控器/USB 遥控器：频道+ 与 CHANNEL_UP 同走 onUp
-            KeyEvent.KEYCODE_MEDIA_PREVIOUS to onUp,
-            KeyEvent.KEYCODE_PAGE_UP to onUp,
-            KeyEvent.KEYCODE_PLUS to onUp,
-            KeyEvent.KEYCODE_NUMPAD_ADD to onUp,
-            // 外接遥控器/USB 遥控器：频道- 与 CHANNEL_DOWN 同走 onDown
-            KeyEvent.KEYCODE_MEDIA_NEXT to onDown,
-            KeyEvent.KEYCODE_PAGE_DOWN to onDown,
-            KeyEvent.KEYCODE_MINUS to onDown,
-            KeyEvent.KEYCODE_NUMPAD_SUBTRACT to onDown,
-
-            KeyEvent.KEYCODE_DPAD_CENTER to onSelect,
-            KeyEvent.KEYCODE_ENTER to onSelect,
-            KeyEvent.KEYCODE_NUMPAD_ENTER to onSelect,
-
-            KeyEvent.KEYCODE_MENU to onSettings,
-            KeyEvent.KEYCODE_SETTINGS to onSettings,
-            KeyEvent.KEYCODE_HELP to onSettings,
-            KeyEvent.KEYCODE_H to onSettings,
-
-            KeyEvent.KEYCODE_L to onLongSelect,
-            KeyEvent.KEYCODE_W to onLongUp,
-            KeyEvent.KEYCODE_S to onLongDown,
-            KeyEvent.KEYCODE_A to onLongLeft,
-            KeyEvent.KEYCODE_D to onLongRight,
-
-            KeyEvent.KEYCODE_0 to onNumber?.let<(Int) -> Unit, () -> Unit> { { it(0) } },
-            KeyEvent.KEYCODE_1 to onNumber?.let<(Int) -> Unit, () -> Unit> { { it(1) } },
-            KeyEvent.KEYCODE_2 to onNumber?.let<(Int) -> Unit, () -> Unit> { { it(2) } },
-            KeyEvent.KEYCODE_3 to onNumber?.let<(Int) -> Unit, () -> Unit> { { it(3) } },
-            KeyEvent.KEYCODE_4 to onNumber?.let<(Int) -> Unit, () -> Unit> { { it(4) } },
-            KeyEvent.KEYCODE_5 to onNumber?.let<(Int) -> Unit, () -> Unit> { { it(5) } },
-            KeyEvent.KEYCODE_6 to onNumber?.let<(Int) -> Unit, () -> Unit> { { it(6) } },
-            KeyEvent.KEYCODE_7 to onNumber?.let<(Int) -> Unit, () -> Unit> { { it(7) } },
-            KeyEvent.KEYCODE_8 to onNumber?.let<(Int) -> Unit, () -> Unit> { { it(8) } },
-            KeyEvent.KEYCODE_9 to onNumber?.let<(Int) -> Unit, () -> Unit> { { it(9) } },
-        ).apply {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N_MR1) {
-                KeyEvent.KEYCODE_SYSTEM_NAVIGATION_LEFT to onLeft
-                KeyEvent.KEYCODE_SYSTEM_NAVIGATION_RIGHT to onRight
-                KeyEvent.KEYCODE_SYSTEM_NAVIGATION_UP to onUp
-                KeyEvent.KEYCODE_SYSTEM_NAVIGATION_DOWN to onDown
-            }
-        },
-        onKeyLongTap = mapOf(
-            KeyEvent.KEYCODE_DPAD_LEFT to onLongLeft,
-            KeyEvent.KEYCODE_DPAD_RIGHT to onLongRight,
-            KeyEvent.KEYCODE_DPAD_UP to onLongUp,
-            KeyEvent.KEYCODE_CHANNEL_UP to onLongUp,
-            KeyEvent.KEYCODE_DPAD_DOWN to onLongDown,
-            KeyEvent.KEYCODE_CHANNEL_DOWN to onLongDown,
-
-            // 外接遥控器/USB 遥控器：长按对齐 CHANNEL_UP/DOWN 现有行为
-            KeyEvent.KEYCODE_MEDIA_PREVIOUS to onLongUp,
-            KeyEvent.KEYCODE_PAGE_UP to onLongUp,
-            KeyEvent.KEYCODE_PLUS to onLongUp,
-            KeyEvent.KEYCODE_NUMPAD_ADD to onLongUp,
-            KeyEvent.KEYCODE_MEDIA_NEXT to onLongDown,
-            KeyEvent.KEYCODE_PAGE_DOWN to onLongDown,
-            KeyEvent.KEYCODE_MINUS to onLongDown,
-            KeyEvent.KEYCODE_NUMPAD_SUBTRACT to onLongDown,
-
-            KeyEvent.KEYCODE_ENTER to onLongSelect,
-            KeyEvent.KEYCODE_NUMPAD_ENTER to onLongSelect,
-            KeyEvent.KEYCODE_DPAD_CENTER to onLongSelect,
-        ),
-        onKeyContinuousLongTap = mapOf(
-            KeyEvent.KEYCODE_DPAD_LEFT to onContinuousLongLeft,
-            KeyEvent.KEYCODE_DPAD_RIGHT to onContinuousLongRight,
-            KeyEvent.KEYCODE_DPAD_UP to onContinuousLongUp,
-            KeyEvent.KEYCODE_CHANNEL_UP to onContinuousLongUp,
-            KeyEvent.KEYCODE_DPAD_DOWN to onContinuousLongDown,
-            KeyEvent.KEYCODE_CHANNEL_DOWN to onContinuousLongDown,
-
-            // 外接遥控器/USB 遥控器：连按对齐 CHANNEL_UP/DOWN 现有行为
-            KeyEvent.KEYCODE_MEDIA_PREVIOUS to onContinuousLongUp,
-            KeyEvent.KEYCODE_PAGE_UP to onContinuousLongUp,
-            KeyEvent.KEYCODE_PLUS to onContinuousLongUp,
-            KeyEvent.KEYCODE_NUMPAD_ADD to onContinuousLongUp,
-            KeyEvent.KEYCODE_MEDIA_NEXT to onContinuousLongDown,
-            KeyEvent.KEYCODE_PAGE_DOWN to onContinuousLongDown,
-            KeyEvent.KEYCODE_MINUS to onContinuousLongDown,
-            KeyEvent.KEYCODE_NUMPAD_SUBTRACT to onContinuousLongDown,
-
-            KeyEvent.KEYCODE_ENTER to onContinuousLongSelect,
-            KeyEvent.KEYCODE_NUMPAD_ENTER to onContinuousLongSelect,
-            KeyEvent.KEYCODE_DPAD_CENTER to onContinuousLongSelect,
-        ),
+        onKeyTap = onKeyTap,
+        onKeyLongTap = onKeyLongTap,
+        onKeyContinuousLongTap = onKeyContinuousLongTap,
     ).ifElse(clickableNoIndication,
         Modifier.clickableNoIndication(
             onClick = onSelect,
