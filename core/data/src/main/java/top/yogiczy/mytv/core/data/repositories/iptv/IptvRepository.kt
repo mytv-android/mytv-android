@@ -116,10 +116,21 @@ class IptvRepository(private val source: IptvSource) :
     @OptIn(ExperimentalSerializationApi::class)
     suspend fun getChannelGroupList(cacheTime: Long): ChannelGroupList {
         try {
-            val stream = getOrRefreshInputStream(
-                { lastModified, _ -> isExpired(lastModified, cacheTime) }
-            ) {
-                refreshAsStream { transform(it) }
+            val stream = try {
+                getOrRefreshInputStream(
+                    { lastModified, _ -> isExpired(lastModified, cacheTime) }
+                ) {
+                    refreshAsStream { transform(it) }
+                }
+            } catch (refreshEx: Exception) {
+                // Fallback to existing cache if refresh fails (preserves old getOrRefresh behavior)
+                val cached = getCacheInputStream()
+                if (cached != null && getCacheFile().length() > 0L) {
+                    log.w("刷新订阅源（${source.name}）失败，使用缓存", refreshEx)
+                    cached
+                } else {
+                    throw refreshEx
+                }
             }
 
             return stream.use { Globals.json.decodeFromStream<ChannelGroupList>(it) }.also { groupList ->
