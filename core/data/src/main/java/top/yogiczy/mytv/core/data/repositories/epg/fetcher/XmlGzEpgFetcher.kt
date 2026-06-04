@@ -5,7 +5,6 @@ import kotlinx.coroutines.withContext
 import okhttp3.ResponseBody
 import java.io.BufferedInputStream
 import java.io.FilterInputStream
-import java.io.InputStream
 import java.util.zip.GZIPInputStream
 
 /**
@@ -18,7 +17,12 @@ class XmlGzEpgFetcher : EpgFetcher {
     }
 
     override suspend fun fetch(body: ResponseBody) = withContext(Dispatchers.IO) {
-        val gzip = GZIPInputStream(BufferedInputStream(body.byteStream(), 8192))
+        val gzip = try {
+            GZIPInputStream(BufferedInputStream(body.byteStream(), 8192))
+        } catch (e: Exception) {
+            body.close()
+            throw e
+        }
         object : FilterInputStream(gzip) {
             override fun close() {
                 try { `in`.close() } finally { body.close() }
