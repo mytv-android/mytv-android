@@ -245,27 +245,30 @@ class SettingsViewModel : ViewModel() {
         themeColor = color
     }
 
+    private inline fun <T> updateIfChanged(current: T, next: T, update: (T) -> Unit) {
+        if (current != next) update(next)
+    }
+
     fun refresh() {
         SpStateRegistry.refreshAll()
-        // Refresh complex manual properties
-        _iptvSourceList = Configs.iptvSourceList
-        _iptvChannelFavoriteList = Configs.iptvChannelFavoriteList
-        _iptvChannelHistoryList = Configs.iptvChannelHistoryList
-        _iptvChannelLastPlay = Configs.iptvChannelLastPlay
-        _iptvChannelLastPlayLineIdx = Configs.iptvChannelLastPlayLineIdx
-        _iptvChannelLinePlayableHostList = Configs.iptvChannelLinePlayableHostList
-        _iptvChannelLinePlayableUrlList = Configs.iptvChannelLinePlayableUrlList
-        _epgSourceCurrent = Configs.epgSourceCurrent
-        _epgSourceList = Configs.epgSourceList
-        _epgChannelReserveList = Configs.epgChannelReserveList
-        _uiVideoPlayerSubtitle = Configs.uiVideoPlayerSubtitle
-        _videoPlayerVolumeBalanceLevel = Configs.videoPlayerVolumeBalanceLevel
-        _videoPlayerDecoderConfigRegexList = Configs.videoPlayerDecoderConfigRegexList
-        _videoPlayerDecoderConfigDeviceList = Configs.videoPlayerDecoderConfigDeviceList
-        _videoPlayerProxyRuleList = Configs.videoPlayerProxyRuleList
-        _themeAppCurrent = Configs.themeAppCurrent
-        _themeColor = Configs.themeColor
-        _iptvChannelHistoryEnable = Configs.iptvChannelHistoryEnable
+        updateIfChanged(_iptvSourceList, Configs.iptvSourceList) { _iptvSourceList = it }
+        updateIfChanged(_iptvChannelFavoriteList, Configs.iptvChannelFavoriteList) { _iptvChannelFavoriteList = it }
+        updateIfChanged(_iptvChannelHistoryList, Configs.iptvChannelHistoryList) { _iptvChannelHistoryList = it }
+        updateIfChanged(_iptvChannelLastPlay, Configs.iptvChannelLastPlay) { _iptvChannelLastPlay = it }
+        updateIfChanged(_iptvChannelLastPlayLineIdx, Configs.iptvChannelLastPlayLineIdx) { _iptvChannelLastPlayLineIdx = it }
+        updateIfChanged(_iptvChannelLinePlayableHostList, Configs.iptvChannelLinePlayableHostList) { _iptvChannelLinePlayableHostList = it }
+        updateIfChanged(_iptvChannelLinePlayableUrlList, Configs.iptvChannelLinePlayableUrlList) { _iptvChannelLinePlayableUrlList = it }
+        updateIfChanged(_epgSourceCurrent, Configs.epgSourceCurrent) { _epgSourceCurrent = it }
+        updateIfChanged(_epgSourceList, Configs.epgSourceList) { _epgSourceList = it }
+        updateIfChanged(_epgChannelReserveList, Configs.epgChannelReserveList) { _epgChannelReserveList = it }
+        updateIfChanged(_uiVideoPlayerSubtitle, Configs.uiVideoPlayerSubtitle) { _uiVideoPlayerSubtitle = it }
+        updateIfChanged(_videoPlayerVolumeBalanceLevel, Configs.videoPlayerVolumeBalanceLevel) { _videoPlayerVolumeBalanceLevel = it }
+        updateIfChanged(_videoPlayerDecoderConfigRegexList, Configs.videoPlayerDecoderConfigRegexList) { _videoPlayerDecoderConfigRegexList = it }
+        updateIfChanged(_videoPlayerDecoderConfigDeviceList, Configs.videoPlayerDecoderConfigDeviceList) { _videoPlayerDecoderConfigDeviceList = it }
+        updateIfChanged(_videoPlayerProxyRuleList, Configs.videoPlayerProxyRuleList) { _videoPlayerProxyRuleList = it }
+        updateIfChanged(_themeAppCurrent, Configs.themeAppCurrent) { _themeAppCurrent = it }
+        updateIfChanged(_themeColor, Configs.themeColor) { _themeColor = it }
+        updateIfChanged(_iptvChannelHistoryEnable, Configs.iptvChannelHistoryEnable) { _iptvChannelHistoryEnable = it }
     }
 
     fun getIptvFileCacheInfo(source: IptvSource): Pair<Long, Long> {

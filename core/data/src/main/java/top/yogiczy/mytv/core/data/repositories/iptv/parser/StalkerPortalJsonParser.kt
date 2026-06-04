@@ -16,6 +16,10 @@ class StalkerPortalJsonParser : IptvParser {
 
     private val logger = Logger.create("StalkerPortalJsonParser")
 
+    companion object {
+        private val FFMPEG_COMMAND_REGEX = Regex("""(?i)^ffmpeg\s*(.*)""")
+    }
+
     override fun isSupport(url: String, data: String): Boolean {
         return false
     }
@@ -26,7 +30,7 @@ class StalkerPortalJsonParser : IptvParser {
             val groupRoot = root["groupName"]?.jsonObject
             val channelRoot = root["channel"]?.jsonObject
             // group
-            var groupMapping  = emptyMap<String, String>()
+            val groupMapping = mutableMapOf<String, String>()
 
             groupRoot.let{ root ->
                 val dataArray = root?.get("js")?.jsonArray
@@ -34,10 +38,9 @@ class StalkerPortalJsonParser : IptvParser {
                     val item = element.jsonObject
                     val id = item["id"]?.jsonPrimitive?.contentOrNull ?: ""
                     val name = item["title"]?.jsonPrimitive?.contentOrNull ?: ""
-                    groupMapping = groupMapping + mapOf(id to name )
+                    if (name.isNotEmpty()) groupMapping[id] = name
                 }
             }
-            groupMapping = groupMapping.filterValues { it.isNotEmpty() }
             // channel
             val channelList = mutableListOf<IptvParser.ChannelItem>()
             var groupNameList = listOf<String>()
@@ -76,8 +79,7 @@ class StalkerPortalJsonParser : IptvParser {
                         }
                         url?.let {
                             var streamCmd = it
-                            val ffmpegRegex = Regex("""(?i)^ffmpeg\s*(.*)""")
-                            val match = ffmpegRegex.find(streamCmd)
+                            val match = FFMPEG_COMMAND_REGEX.find(streamCmd)
                             if (match != null) {
                                 streamCmd = match.groupValues[1].trim()
                             }
