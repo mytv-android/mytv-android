@@ -14,11 +14,34 @@ object ChannelAlias : Loggable("ChannelAlias") {
 
     private val nameCache = LruMutableCache<String, String>(128)
 
+    private var _aliasLookupMap: Map<String, String>? = null
+    private val aliasLookupMap: Map<String, String>
+        get() = _aliasLookupMap ?: buildAliasLookupMap().also { _aliasLookupMap = it }
+
+    private var _cachedSuffixes: List<String>? = null
+
+    private fun buildAliasLookupMap(): Map<String, String> {
+        val map = mutableMapOf<String, String>()
+        for ((key, values) in defaultAlias) {
+            if (key == "__suffix") continue
+            map.putIfAbsent(key.lowercase(), key)
+            for (v in values) map.putIfAbsent(v.lowercase(), key)
+        }
+        for ((key, values) in _aliasMap) {
+            if (key == "__suffix") continue
+            map[key.lowercase()] = key
+            for (v in values) map[v.lowercase()] = key
+        }
+        return map
+    }
+
     suspend fun refresh() = withContext(Dispatchers.IO) {
         nameCache.evictAll()
         _aliasMap = runCatching {
             Globals.json.decodeFromString<Map<String, List<String>>>(aliasFile.readText())
         }.getOrElse { emptyMap() }
+        _aliasLookupMap = null
+        _cachedSuffixes = null
         log.d("加载自定义频道名映射表完成，共 ${_aliasMap.values.sumOf { it.size }} 个映射")
     }
 
@@ -45,18 +68,11 @@ object ChannelAlias : Loggable("ChannelAlias") {
     }
 
     private fun getNormalizedSuffixes(): List<String> {
-        return _aliasMap.getOrElse("__suffix") { emptyList() } + defaultAlias.getOrElse("__suffix") { emptyList() }
+        return _cachedSuffixes ?: (_aliasMap.getOrElse("__suffix") { emptyList() } + defaultAlias.getOrElse("__suffix") { emptyList() }).also { _cachedSuffixes = it }
     }
 
     private fun findAliasName(name: String): String? {
-        return aliasMap.keys.firstOrNull { it.equals(name, ignoreCase = true) }
-            ?: aliasMap.entries.firstOrNull { entry ->
-                entry.value.any { it.equals(name, ignoreCase = true) }
-            }?.key
-            ?: defaultAlias.keys.firstOrNull { it.equals(name, ignoreCase = true) }
-            ?: defaultAlias.entries.firstOrNull { entry ->
-                entry.value.any { it.equals(name, ignoreCase = true) }
-            }?.key
+        return aliasLookupMap[name.lowercase()]
     }
 
     private val defaultAlias by lazy {

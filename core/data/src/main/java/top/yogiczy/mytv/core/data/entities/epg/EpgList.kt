@@ -6,6 +6,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelList
 import top.yogiczy.mytv.core.data.entities.epg.Epg.Companion.recentProgramme
@@ -21,6 +22,31 @@ import kotlin.time.measureTimedValue
 data class EpgList(
     val value: List<Epg> = emptyList(),
 ) : List<Epg> by value {
+
+    @Transient
+    private val matchIndex: Map<String, Epg> by lazy {
+        val map = mutableMapOf<String, Epg>()
+        for (epg in value) {
+            map.putIfAbsent(epg.id.lowercase(), epg)
+            for (name in epg.channelList) {
+                map.putIfAbsent(name.lowercase(), epg)
+            }
+        }
+        map
+    }
+
+    private fun matchIndexed(channel: Channel): Epg? {
+        val epgID = channel.epgID
+        val epgName = channel.epgName
+        val standardName = channel.standardName
+        val displayName = channel.name
+        if (epgID.isNotEmpty()) matchIndex[epgID.lowercase()]?.let { return it }
+        if (epgName.isNotEmpty()) matchIndex[epgName.lowercase()]?.let { return it }
+        if (standardName.isNotEmpty()) matchIndex[standardName.lowercase()]?.let { return it }
+        if (displayName.isNotEmpty()) matchIndex[displayName.lowercase()]?.let { return it }
+        return null
+    }
+
     companion object {
         private val log = Logger.create("EpgList")
         private val matchCache = LruMutableCache<String, Epg>(64)
@@ -39,12 +65,13 @@ data class EpgList(
             val displayName = channel.name
             return matchCache.getOrPut(standardName) {
                 val t = measureTimedValue {
-                    firstOrNull { epg ->
-                        epg.id.equals(epgID, ignoreCase = true) ||
-                        epg.channelList.any { it.equals(epgName, ignoreCase = true)
-                                        || it.equals(standardName, ignoreCase = true)
-                                        || it.equals(displayName, ignoreCase = true) }
-                    } ?: Epg()
+                    matchIndexed(channel)
+                        ?: firstOrNull { epg ->
+                            epg.id.equals(epgID, ignoreCase = true) ||
+                            epg.channelList.any { it.equals(epgName, ignoreCase = true)
+                                            || it.equals(standardName, ignoreCase = true)
+                                            || it.equals(displayName, ignoreCase = true) }
+                        } ?: Epg()
                 }
                 log.v("match(${matchCache.size()}): standardName:${standardName}, epgID:${epgID}, epgName:${epgName}, displayName:${displayName}", null, t.duration)
 
