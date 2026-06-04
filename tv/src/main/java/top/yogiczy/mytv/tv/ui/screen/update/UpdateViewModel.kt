@@ -95,6 +95,11 @@ class UpdateViewModel(
         }
     }
 
+    override fun onCleared() {
+        if (instance === this) instance = null
+        super.onCleared()
+    }
+
     companion object {
         var instance: UpdateViewModel? = null
     }

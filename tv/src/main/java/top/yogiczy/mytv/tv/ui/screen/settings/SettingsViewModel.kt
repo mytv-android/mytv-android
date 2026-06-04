@@ -294,6 +294,12 @@ class SettingsViewModel : ViewModel() {
         return size to lastModified
     }
 
+    override fun onCleared() {
+        SP.setOnRemoteChangeListener(null)
+        if (instance === this) instance = null
+        super.onCleared()
+    }
+
     companion object {
         var instance: SettingsViewModel? = null
     }

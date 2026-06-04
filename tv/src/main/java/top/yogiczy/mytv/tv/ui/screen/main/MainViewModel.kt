@@ -414,6 +414,12 @@ class MainViewModel : ViewModel() {
         needRefresh()
     }
 
+    override fun onCleared() {
+        context = null
+        if (instance === this) instance = null
+        super.onCleared()
+    }
+
     companion object {
         var instance: MainViewModel? = null
     }
@@ -432,5 +438,5 @@ sealed interface MainUiState {
 val mainVM: MainViewModel
     @Composable get() = MainViewModel.instance ?: viewModel<MainViewModel>().also {
         MainViewModel.instance = it
-        it.context = LocalContext.current
+        it.context = LocalContext.current.applicationContext
     }
