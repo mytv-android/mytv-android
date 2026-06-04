@@ -9,16 +9,77 @@ import android.content.Context
 import android.net.Uri
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.Dns
 import okhttp3.OkHttpClient
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
-import okhttp3.ResponseBody.Companion.toResponseBody
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody
 import okhttp3.internal.closeQuietly
 import java.io.IOException
+import java.net.CookieManager
+import java.net.InetAddress
 import java.net.URLConnection
 import kotlin.coroutines.resumeWithException
+
+private val sharedOkHttpClient: OkHttpClient by lazy {
+    OkHttpClient.Builder()
+        .cookieJar(okhttp3.JavaNetCookieJar(CookieManager()))
+        .sslSocketFactory(
+            TrustAllSSLSocketFactory.sslSocketFactory,
+            TrustAllSSLSocketFactory.trustManager,
+        )
+        .hostnameVerifier { _, _ -> true }
+        .followRedirects(true)
+        .dns(DynamicDns)
+        .build()
+}
+
+private object DynamicDns : Dns {
+    override fun lookup(hostname: String): List<InetAddress> {
+        val customDns = top.yogiczy.mytv.core.data.utils.SP.getString("VIDEO_PLAYER_DNS", "")
+        if (!customDns.isNullOrBlank()) {
+            try {
+                val resolver = org.xbill.DNS.SimpleResolver(customDns)
+                resolver.setTimeout(3)
+                val lookup = org.xbill.DNS.Lookup(hostname, org.xbill.DNS.Type.A)
+                lookup.setResolver(resolver)
+                val records = lookup.run()
+                if (lookup.result == org.xbill.DNS.Lookup.SUCCESSFUL && records != null) {
+                    val addresses = records.filterIsInstance<org.xbill.DNS.ARecord>().map { it.address }
+                    if (addresses.isNotEmpty()) return addresses
+                }
+            } catch (ex: Exception) {
+                top.yogiczy.mytv.core.data.utils.Logger.create("OkHttpExtensions")
+                    .e("DNS resolve exception", ex)
+            }
+        }
+        return Dns.SYSTEM.lookup(hostname)
+    }
+}
+
+private fun streamingResponseBody(
+    contentType: okhttp3.MediaType?,
+    contentLength: Long = -1L,
+    openStream: () -> java.io.InputStream,
+): ResponseBody = object : ResponseBody() {
+    private var cachedStream: java.io.InputStream? = null
+
+    override fun contentType() = contentType
+    override fun contentLength() = contentLength
+
+    override fun byteStream(): java.io.InputStream {
+        cachedStream?.let { return it }
+        val stream = openStream()
+        cachedStream = stream
+        return stream
+    }
+
+    override fun close() {
+        cachedStream?.closeQuietly()
+        cachedStream = null
+    }
+}
 
 @OptIn(ExperimentalCoroutinesApi::class)
 suspend fun Call.await(): Response = suspendCancellableCoroutine { continuation ->
@@ -87,41 +148,12 @@ suspend fun <T> String.request(
         }
     }
     return withContext(Dispatchers.IO) {
-        val builder = OkHttpClient.Builder()
-            .cookieJar(okhttp3.JavaNetCookieJar(java.net.CookieManager()))
-            .sslSocketFactory(
-                TrustAllSSLSocketFactory.sslSocketFactory,
-                TrustAllSSLSocketFactory.trustManager
-            )
-            .hostnameVerifier { _, _ -> true }
-            .followRedirects(true)
-
-        val customDns = top.yogiczy.mytv.core.data.utils.SP.getString("VIDEO_PLAYER_DNS", "")
-        if (!customDns.isNullOrBlank()) {
-            builder.dns(okhttp3.Dns { hostname ->
-                try {
-                    val resolver = org.xbill.DNS.SimpleResolver(customDns)
-                    resolver.setTimeout(3)
-                    val lookup = org.xbill.DNS.Lookup(hostname, org.xbill.DNS.Type.A)
-                    lookup.setResolver(resolver)
-                    val records = lookup.run()
-                    if (lookup.result == org.xbill.DNS.Lookup.SUCCESSFUL && records != null) {
-                        val addresses = records.filterIsInstance<org.xbill.DNS.ARecord>().map { it.address }
-                        if (addresses.isNotEmpty()) return@Dns addresses
-                    }
-                } catch (e: Exception) {
-                    top.yogiczy.mytv.core.data.utils.Logger.create("OkHttpExtensions").e("DNS resolve exception", e)
-                }
-                okhttp3.Dns.SYSTEM.lookup(hostname)
-            })
-        }
-        val client = builder.build()
         val request = Request.Builder()
             .url(url)
             .let(effectiveBuilder)
             .build()
 
-        val response = client.newCall(request).await()
+        val response = sharedOkHttpClient.newCall(request).await()
 
         if (!response.isSuccessful) throw Exception("${response.code}: ${response.message}")
 
@@ -135,14 +167,11 @@ private suspend fun <T> requestAsset(
     action: suspend CoroutineScope.(ResponseBody) -> T,
 ): T {
     return withContext(Dispatchers.IO) {
-        val body = context.assets.open(url).use { input ->
-            val bytes = input.readBytes()
-            val mediaType = URLConnection
-                .guessContentTypeFromName(url)
-                ?.toMediaTypeOrNull()
-            bytes.toResponseBody(mediaType)
-        } ?: ResponseBody.create(null, ByteArray(0))
-        action(body)
+        val body = streamingResponseBody(
+            contentType = URLConnection.guessContentTypeFromName(url)?.toMediaTypeOrNull(),
+            contentLength = -1L,
+        ) { context.assets.open(url) }
+        body.use { action(it) }
     }
 }
 
@@ -151,14 +180,12 @@ private suspend fun <T> requestFile(
     action: suspend CoroutineScope.(ResponseBody) -> T,
 ): T {
     return withContext(Dispatchers.IO) {
-        val body = java.io.File(path).inputStream().use { input ->
-            val bytes = input.readBytes()
-            val mediaType = URLConnection
-                .guessContentTypeFromName(path)
-                ?.toMediaTypeOrNull()
-            bytes.toResponseBody(mediaType)
-        }
-        action(body)
+        val file = java.io.File(path)
+        val body = streamingResponseBody(
+            contentType = URLConnection.guessContentTypeFromName(path)?.toMediaTypeOrNull(),
+            contentLength = file.length(),
+        ) { file.inputStream() }
+        body.use { action(it) }
     }
 }
 
@@ -168,14 +195,14 @@ private suspend fun <T> requestContent(
     action: suspend CoroutineScope.(ResponseBody) -> T,
 ): T {
     return withContext(Dispatchers.IO) {
-        val body = context.contentResolver.openInputStream(uri)?.use { input ->
-            val bytes = input.readBytes()
-            val mediaType = context.contentResolver.getType(uri)
+        val mediaType = context.contentResolver.getType(uri)
+            ?.toMediaTypeOrNull()
+            ?: URLConnection.guessContentTypeFromName(uri.lastPathSegment)
                 ?.toMediaTypeOrNull()
-                ?: URLConnection.guessContentTypeFromName(uri.lastPathSegment)
-                    ?.toMediaTypeOrNull()
-            bytes.toResponseBody(mediaType)
-        } ?: throw IOException("Unable to open content uri: $uri")
-        action(body)
+        val length = context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
+        val body = streamingResponseBody(mediaType, length) {
+            context.contentResolver.openInputStream(uri) ?: throw IOException("Unable to open content uri: $uri")
+        }
+        body.use { action(it) }
     }
 }
