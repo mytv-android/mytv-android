@@ -38,6 +38,7 @@ object DnsUtils {
                 val fresh = resolveInternal(hostname, customDns)
                 if (fresh.isNotEmpty()) {
                     cache[key] = CacheEntry(fresh, System.currentTimeMillis() + CACHE_TTL_MS)
+                    cleanupCache()
                 }
             } catch (_: Exception) {}
         }
