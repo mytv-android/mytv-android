@@ -90,6 +90,8 @@ import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.ifElse
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
 
+private class ValueRef<T>(var value: T? = null)
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ChannelsChannelItem(
@@ -108,7 +110,7 @@ fun ChannelsChannelItem(
 
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
     val scope = rememberCoroutineScope()
-    var coords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val coords = remember { ValueRef<LayoutCoordinates>() }
 
     val cardColor = if (isCurrentPlaying) dynamicCinema.surfaces.contentHigh
         else dynamicCinema.surfaces.content
@@ -122,11 +124,11 @@ fun ChannelsChannelItem(
                 onLongSelect = onChannelFavoriteToggle,
             )
             .bringIntoViewRequester(bringIntoViewRequester)
-            .onGloballyPositioned { coords = it }
+            .onGloballyPositioned { coords.value = it }
             .onFocusEvent { focusState ->
                 if (focusState.isFocused) {
                     scope.launch {
-                        val c = coords
+                        val c = coords.value
                         if (c != null) {
                             val w = c.size.width.toFloat()
                             val h = c.size.height.toFloat()
@@ -156,6 +158,7 @@ fun ChannelsChannelItem(
             ChannelsChannelItemImage(
                 modifier = Modifier.aspectRatio(16 / 9f),
                 channelProvider = channelProvider,
+                isShowPreviewProvider = { isFocused || isCurrentPlaying },
             )
             Box(modifier = Modifier.height(60.dp)) {
                 ChannelsChannelItemProgress(
@@ -213,6 +216,7 @@ fun ChannelsChannelImmersiveItem(
                 }
             },
         channelProvider = channelProvider,
+        isShowPreviewProvider = { isFocused },
     ){
         Box(modifier = Modifier.align(Alignment.BottomStart).height(64.dp)) {
             ChannelsChannelItemContent(
@@ -243,7 +247,7 @@ fun ChannelsChannelItemImage(
     val showChannelPreview = isShowPreviewProvider() && Configs.uiShowChannelPreview
 
     var preview by remember { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(channel) {
+    LaunchedEffect(channel, showChannelPreview) {
         preview = null
 
         if (showChannelPreview) {
