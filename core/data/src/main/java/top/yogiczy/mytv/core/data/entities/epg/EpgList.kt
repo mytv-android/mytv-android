@@ -6,7 +6,6 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.Transient
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelList
 import top.yogiczy.mytv.core.data.entities.epg.Epg.Companion.recentProgramme
@@ -23,7 +22,6 @@ data class EpgList(
     val value: List<Epg> = emptyList(),
 ) : List<Epg> by value {
 
-    @Transient
     private val matchIndex: Map<String, Epg> by lazy {
         val map = mutableMapOf<String, Epg>()
         for (epg in value) {
@@ -33,18 +31,6 @@ data class EpgList(
             }
         }
         map
-    }
-
-    private fun matchIndexed(channel: Channel): Epg? {
-        val epgID = channel.epgID
-        val epgName = channel.epgName
-        val standardName = channel.standardName
-        val displayName = channel.name
-        if (epgID.isNotEmpty()) matchIndex[epgID.lowercase()]?.let { return it }
-        if (epgName.isNotEmpty()) matchIndex[epgName.lowercase()]?.let { return it }
-        if (standardName.isNotEmpty()) matchIndex[standardName.lowercase()]?.let { return it }
-        if (displayName.isNotEmpty()) matchIndex[displayName.lowercase()]?.let { return it }
-        return null
     }
 
     companion object {
@@ -63,9 +49,15 @@ data class EpgList(
             val epgName = channel.epgName
             val standardName = channel.standardName
             val displayName = channel.name
+
+            // Indexed lookups by epgID/epgName bypass the standardName-keyed cache.
+            if (epgID.isNotEmpty()) matchIndex[epgID.lowercase()]?.let { return it }
+            if (epgName.isNotEmpty()) matchIndex[epgName.lowercase()]?.let { return it }
+
             return matchCache.getOrPut(standardName) {
                 val t = measureTimedValue {
-                    matchIndexed(channel)
+                    matchIndex[standardName.lowercase()]
+                        ?: matchIndex[displayName.lowercase()]
                         ?: firstOrNull { epg ->
                             epg.id.equals(epgID, ignoreCase = true) ||
                             epg.channelList.any { it.equals(epgName, ignoreCase = true)

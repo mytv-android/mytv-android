@@ -14,10 +14,12 @@ object ChannelAlias : Loggable("ChannelAlias") {
 
     private val nameCache = LruMutableCache<String, String>(128)
 
+    @Volatile
     private var _aliasLookupMap: Map<String, String>? = null
     private val aliasLookupMap: Map<String, String>
         get() = _aliasLookupMap ?: buildAliasLookupMap().also { _aliasLookupMap = it }
 
+    @Volatile
     private var _cachedSuffixes: List<String>? = null
 
     private fun buildAliasLookupMap(): Map<String, String> {
