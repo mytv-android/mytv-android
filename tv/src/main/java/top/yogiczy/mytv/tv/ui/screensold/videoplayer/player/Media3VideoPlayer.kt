@@ -55,8 +55,8 @@ import okhttp3.ConnectionPool
 import okhttp3.Dns
 import okhttp3.OkHttpClient
 import top.yogiczy.mytv.core.data.utils.Globals
+import top.yogiczy.mytv.core.data.utils.LruMutableCache
 import java.net.InetAddress
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
@@ -96,7 +96,7 @@ class Media3VideoPlayer(
         // Shared connection pool across player instances to reuse TCP/TLS connections
         private val sharedConnectionPool = ConnectionPool(15, 5, TimeUnit.MINUTES)
         // Regex cache to avoid recompilation on every DNS lookup
-        private val regexCache = ConcurrentHashMap<String, Regex>()
+        private val regexCache = LruMutableCache<String, Regex>(64)
     }
 
     private val logger = Logger.create("Media3VideoPlayer")
