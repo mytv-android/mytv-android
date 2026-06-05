@@ -22,10 +22,10 @@
 
 覆盖点：
 
-- Lazy list/grid 使用稳定唯一 key，避免 `hash * 31 + index` 导致过滤/重排后全部 item 被视为新节点。
+- Lazy list/grid 使用稳定唯一 key，避免 `hash * 31 + index` 导致过滤/重排后全部 item 被视为新节点。但要注意某些地方hash可能不唯一，看怎么处理比较好。
 - 为同质列表补充 `contentType`，让 Lazy layout 更好复用测量/布局结果。
 - 减少 `handleKeyEvents` 等 TV 焦点工具在重组时构建大型对象/Map 的分配。
-- 避免每个频道 item 都启动 EPG 轮询或预览抓帧造成并发压力。
+- 避免每个频道 item 都启动 EPG 轮询或预览抓帧造成并发压力，可以考虑一次性预加载策略，但要注意列表是需要都显示EPG的。
 - 避免 layout 回调写入 observable state 造成额外重组。
 
 ### 2. 生命周期/内存域
