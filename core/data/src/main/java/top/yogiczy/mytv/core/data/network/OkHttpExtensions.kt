@@ -16,6 +16,9 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody
 import okhttp3.internal.closeQuietly
+import okio.BufferedSource
+import okio.buffer
+import okio.source
 import java.io.IOException
 import java.net.CookieManager
 import java.net.InetAddress
@@ -63,21 +66,21 @@ private fun streamingResponseBody(
     contentLength: Long = -1L,
     openStream: () -> java.io.InputStream,
 ): ResponseBody = object : ResponseBody() {
-    private var cachedStream: java.io.InputStream? = null
+    private var cachedSource: BufferedSource? = null
 
     override fun contentType() = contentType
     override fun contentLength() = contentLength
 
-    override fun byteStream(): java.io.InputStream {
-        cachedStream?.let { return it }
-        val stream = openStream()
-        cachedStream = stream
-        return stream
+    override fun source(): BufferedSource {
+        cachedSource?.let { return it }
+        val source = openStream().source().buffer()
+        cachedSource = source
+        return source
     }
 
     override fun close() {
-        cachedStream?.closeQuietly()
-        cachedStream = null
+        cachedSource?.closeQuietly()
+        cachedSource = null
     }
 }
 
