@@ -63,9 +63,7 @@ fun DashboardModuleList(
             modifier = Modifier.padding(horizontal = childPadding.start),
         )
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = childPadding.start),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             modules.chunked(3).forEachIndexed { chunkIndex, chunk ->
