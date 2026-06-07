@@ -3,6 +3,7 @@ package top.yogiczy.mytv.tv.ui.screen.dashboard.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -69,14 +70,16 @@ fun DashboardModuleList(
             modules.chunked(3).forEachIndexed { chunkIndex, chunk ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     chunk.forEachIndexed { indexInChunk, module ->
                         val globalIndex = chunkIndex * 3 + indexInChunk
                         DashboardModuleItem(
-                            modifier = Modifier.then(
-                                if (globalIndex == 0) Modifier.focusOnLaunched() else Modifier
-                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .then(
+                                    if (globalIndex == 0) Modifier.focusOnLaunched() else Modifier
+                                ),
                             imageVector = module.imageVector,
                             title = stringResource(module.title),
                             tag = module.tag,
@@ -84,6 +87,10 @@ fun DashboardModuleList(
                             compact = true,
                             onSelected = module.onSelected,
                         )
+                    }
+                    // Fill empty slots to maintain grid alignment
+                    repeat(3 - chunk.size) {
+                        Spacer(modifier = Modifier.weight(1f))
                     }
                 }
             }
