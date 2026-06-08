@@ -87,8 +87,10 @@ abstract class VideoPlayer(
     protected fun triggerCues(cues: ImmutableList<Cue>) {
         lastCues = cues
         val asrText = if (asrUseGatedDisplay) {
-            val original = ptsStore.query(currentPosition * 1000L)
-            val translation = translationStore.query(currentPosition * 1000L)
+            val queryPositionMs = currentPosition + Configs.videoPlayerASRLeadTimeMs
+            val queryPtsUs = queryPositionMs * 1000L
+            val original = ptsStore.query(queryPtsUs)
+            val translation = translationStore.query(queryPtsUs)
             if (original != null && translation != null) "$original\n$translation"
             else original
         } else {
