@@ -711,6 +711,8 @@ fun SettingsScreen(
                         },
                         asrModeProvider = { Configs.videoPlayerASRMode },
                         onASRModeChanged = { Configs.videoPlayerASRMode = it },
+                        leadTimeMsProvider = { Configs.videoPlayerASRLeadTimeMs },
+                        onLeadTimeMsChanged = { Configs.videoPlayerASRLeadTimeMs = it },
                         onBackPressed = { navController.navigateUp() },
                     )
                 }

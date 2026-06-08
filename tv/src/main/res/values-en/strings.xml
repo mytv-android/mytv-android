@@ -367,6 +367,11 @@
     <string name="ui_player_view_asr_translation_baidu_secret_key">Baidu Translation Secret Key</string>
     <string name="ui_player_view_asr_translation_not_configured">Not configured</string>
     <string name="ui_player_view_asr_translation_configured">Configured</string>
+    <string name="ui_player_view_asr_leading_subtitles">Experimental leading subtitles (HLS)</string>
+    <string name="ui_player_view_asr_leading_subtitles_desc">Pre-decodes audio from HLS / HTTP streams so subtitles can appear before dialogue playback. Other protocols such as RTSP fall back automatically.</string>
+    <string name="ui_player_view_asr_lead_time">Leading subtitle lead time</string>
+    <string name="ui_player_view_asr_lead_time_desc">Only affects experimental leading subtitles; shifts subtitle lookup ahead of playback position</string>
+    <string name="ui_player_view_asr_lead_time_value">%d ms</string>
     <string name="ui_video_player_core_media3_desc">Supports all features except RTSP unicast</string>
     <string name="ui_video_player_core_ijk_desc">Some videos (such as encrypted dash) may not work properly</string>
     <string name="ui_video_player_webview_core_system_desc">System WebView Core</string>

@@ -1,5 +1,7 @@
 package top.yogiczy.mytv.tv.ui.screen.settings.subcategories
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
@@ -21,6 +23,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import top.yogiczy.mytv.tv.R
+import top.yogiczy.mytv.tv.ui.material.Slider
 import top.yogiczy.mytv.tv.ui.material.Switch
 import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsCategoryScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsListItem
@@ -31,6 +34,7 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.SherpaNativeLoader
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import androidx.compose.material3.Surface
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -44,11 +48,14 @@ fun SettingsVideoPlayerASRScreen(
     onDeleteModel: (String) -> Unit = {},
     asrModeProvider: () -> Configs.ASRMode = { Configs.ASRMode.RENDERER_ONLY },
     onASRModeChanged: (Configs.ASRMode) -> Unit = {},
+    leadTimeMsProvider: () -> Int = { 500 },
+    onLeadTimeMsChanged: (Int) -> Unit = {},
     onBackPressed: () -> Unit = {},
 ) {
     val asrEnabled = asrEnabledProvider()
     val selectedModelId = selectedModelProvider()
     val asrMode = asrModeProvider()
+    val leadTimeMs = leadTimeMsProvider().coerceIn(0, 10_000)
 
     var downloadState by remember { mutableStateOf<ASRModelManager.DownloadState>(ASRModelManager.DownloadState.Idle) }
     var engineState by remember { mutableStateOf<SherpaNativeLoader.State>(SherpaNativeLoader.State.Idle) }
@@ -143,8 +150,8 @@ fun SettingsVideoPlayerASRScreen(
             val isLeading = asrMode == Configs.ASRMode.SOURCE_TAP_PREFERRED
             SettingsListItem(
                 modifier = Modifier.fillMaxWidth(),
-                headlineContent = "实验性领先字幕（HLS）",
-                supportingContent = "对 HLS / HTTP 流提前解码音频，让字幕在对白播出前显示。RTSP 等其他协议自动回退。",
+                headlineContent = stringResource(R.string.ui_player_view_asr_leading_subtitles),
+                supportingContent = stringResource(R.string.ui_player_view_asr_leading_subtitles_desc),
                 trailingContent = {
                     Switch(isLeading, null)
                 },
@@ -156,6 +163,38 @@ fun SettingsVideoPlayerASRScreen(
                 },
                 beta = true,
             )
+        }
+
+        item {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 48.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = stringResource(
+                        R.string.ui_player_view_asr_lead_time_value,
+                        leadTimeMs,
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    text = stringResource(R.string.ui_player_view_asr_lead_time_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Slider(
+                    first = 0f,
+                    current = leadTimeMs.toFloat(),
+                    last = 10_000f,
+                    modifier = Modifier.fillMaxWidth(),
+                    onProcessUpdate = { value ->
+                        val rounded = (value / 100f).roundToInt() * 100
+                        onLeadTimeMsChanged(rounded.coerceIn(0, 10_000))
+                    },
+                )
+            }
         }
 
         // ASR 引擎运行时下载进度

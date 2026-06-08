@@ -382,6 +382,11 @@
     <string name="ui_player_view_asr_translation_baidu_secret_key">百度翻译 密钥</string>
     <string name="ui_player_view_asr_translation_not_configured">未配置</string>
     <string name="ui_player_view_asr_translation_configured">已配置</string>
+    <string name="ui_player_view_asr_leading_subtitles">实验性领先字幕（HLS）</string>
+    <string name="ui_player_view_asr_leading_subtitles_desc">对 HLS / HTTP 流提前解码音频，让字幕在对白播出前显示。RTSP 等其他协议自动回退。</string>
+    <string name="ui_player_view_asr_lead_time">领先字幕提前量</string>
+    <string name="ui_player_view_asr_lead_time_desc">仅影响实验性领先字幕，设置字幕相对播放进度提前显示的时间</string>
+    <string name="ui_player_view_asr_lead_time_value">%d ms</string>
     <string name="ui_video_player_core_media3_desc">除RTSP单播以外基本支持全部功能</string>
     <string name="ui_video_player_core_ijk_desc">部分视频（如加密的dash）可能无法正常使用</string>
     <string name="ui_video_player_webview_core_system_desc">系统自带内核</string>
