@@ -1,6 +1,7 @@
 package top.yogiczy.mytv.tv.ui.screen.dashboard.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -74,19 +75,20 @@ fun DashboardModuleList(
                 ) {
                     chunk.forEachIndexed { indexInChunk, module ->
                         val globalIndex = chunkIndex * 3 + indexInChunk
-                        DashboardModuleItem(
-                            modifier = Modifier
-                                .weight(1f)
-                                .then(
-                                    if (globalIndex == 0) Modifier.focusOnLaunched() else Modifier
-                                ),
-                            imageVector = module.imageVector,
-                            title = stringResource(module.title),
-                            tag = module.tag,
-                            isPrimary = module.isPrimary,
-                            compact = true,
-                            onSelected = module.onSelected,
-                        )
+                        Box(
+                            modifier = Modifier.weight(1f),
+                            contentAlignment = Alignment.TopCenter,
+                        ) {
+                            DashboardModuleItem(
+                                modifier = if (globalIndex == 0) Modifier.focusOnLaunched() else Modifier,
+                                imageVector = module.imageVector,
+                                title = stringResource(module.title),
+                                tag = module.tag,
+                                isPrimary = module.isPrimary,
+                                compact = true,
+                                onSelected = module.onSelected,
+                            )
+                        }
                     }
                     // Fill empty slots to maintain grid alignment
                     repeat(3 - chunk.size) {

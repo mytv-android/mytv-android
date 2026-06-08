@@ -4,14 +4,17 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
@@ -30,6 +33,8 @@ import top.yogiczy.mytv.tv.ui.utils.Configs
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import dev.chrisbanes.haze.HazeState
+import top.yogiczy.mytv.tv.ui.rememberChildPadding
+import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 
 @Composable
 fun QuickOpScreen(
@@ -136,18 +141,36 @@ private fun QuickOpScreenBottom(
     onUserAction: () -> Unit = {},
 ) {
     val epgSourceFollowIptv = Configs.epgSourceFollowIptv
-    val panelBg = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f)
+    val childPadding = rememberChildPadding()
+    val offset = Offset(0f, 0f)
+    val dynamicCinema = LocalDynamicCinemaTokens.current
+    val currentStyle = LocalTextStyle.current
+    val textStyle = remember(dynamicCinema, currentStyle) {
+        currentStyle.copy(
+            color = dynamicCinema.surfaces.overlayContent,
+            shadow = Shadow(
+                color = dynamicCinema.surfaces.overlay, offset = offset, blurRadius = 3f
+            )
+        )
+    }
+    val columnModifier = Modifier
+        .background(
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    dynamicCinema.surfaces.overlay.copy(alpha = 0f),
+                    dynamicCinema.surfaces.overlay.copy(alpha = 0.7f),
+                    dynamicCinema.surfaces.overlay,
+                ),
+            )
+        )
     Box(modifier = modifier.fillMaxSize()) {
         Column(
             modifier = Modifier.align(Alignment.BottomStart),
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(0.5f)
-                    .padding(start = 24.dp, end = 24.dp)
-                    .background(panelBg, MaterialTheme.shapes.medium),
-            ) {
+            CompositionLocalProvider(LocalTextStyle provides textStyle) {
                 LiveChannelsChannelInfo(
+                    modifier = columnModifier
+                        .padding(childPadding.copy(bottom = childPadding.bottom / 4).paddingValues),
                     channelProvider = currentChannelProvider,
                     channelLineIdxProvider = currentChannelLineIdxProvider,
                     recentEpgProgrammeProvider = {
@@ -156,8 +179,6 @@ private fun QuickOpScreenBottom(
                     isInTimeShiftProvider = isInTimeShiftProvider,
                     currentPlaybackEpgProgrammeProvider = currentPlaybackEpgProgrammeProvider,
                     playerMetadataProvider = videoPlayerMetadataProvider,
-                    dense = true,
-                    showChannelLogo = false,
                 )
             }
 

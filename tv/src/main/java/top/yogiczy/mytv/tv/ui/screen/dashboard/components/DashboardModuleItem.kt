@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Badge
 import androidx.compose.runtime.Composable
@@ -127,7 +128,9 @@ fun DashboardModuleItem(
         }
         Text(
             text = title,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            modifier = Modifier
+                .width(itemSize)
+                .padding(horizontal = 8.dp, vertical = 4.dp),
             style = if (isPrimary && !compact) {
                 MaterialTheme.typography.titleMediumEmphasized.copy(
                     fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
