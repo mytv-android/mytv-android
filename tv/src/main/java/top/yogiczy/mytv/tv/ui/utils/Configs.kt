@@ -364,6 +364,9 @@ object Configs {
         /** 播放器 ASR 模式 (OFF / RENDERER_ONLY / SOURCE_TAP_PREFERRED) */
         VIDEO_PLAYER_ASR_MODE,
 
+        /** 播放器 ASR 领先字幕显示提前量（毫秒） */
+        VIDEO_PLAYER_ASR_LEAD_TIME_MS,
+
         /** ==================== 主题 ==================== */
         /** 当前应用主题 */
         THEME_APP_CURRENT,
@@ -986,6 +989,12 @@ object Configs {
         { ASRMode.fromValue(it) }
     )
 
+    /** 播放器 ASR 领先字幕显示提前量（毫秒） */
+    var videoPlayerASRLeadTimeMs by SpState.int(
+        KEY.VIDEO_PLAYER_ASR_LEAD_TIME_MS.name,
+        500,
+    )
+
     /** ==================== 主题 ==================== */
     /** 当前应用主题 */
     var themeAppCurrent: AppThemeDef?
@@ -1295,6 +1304,7 @@ object Configs {
             videoPlayerLoadTimeout = videoPlayerLoadTimeout,
             webViewLoadTimeout = webViewLoadTimeout,
             videoPlayerBufferTime = videoPlayerBufferTime,
+            videoPlayerASRLeadTimeMs = videoPlayerASRLeadTimeMs,
             videoPlayerDisplayMode = videoPlayerDisplayMode,
             globalVideoPlayerForceSoftDecode = globalVideoPlayerForceSoftDecode,
             videoPlayerStopPreviousMediaItem = videoPlayerStopPreviousMediaItem,
@@ -1415,6 +1425,7 @@ object Configs {
         configs.videoPlayerLoadTimeout?.let { videoPlayerLoadTimeout = it }
         configs.webViewLoadTimeout?.let { webViewLoadTimeout = it }
         configs.videoPlayerBufferTime?.let { videoPlayerBufferTime = it }
+        configs.videoPlayerASRLeadTimeMs?.let { videoPlayerASRLeadTimeMs = it.coerceIn(0, 10_000) }
         configs.videoPlayerDisplayMode?.let { videoPlayerDisplayMode = it }
         configs.globalVideoPlayerForceSoftDecode?.let { globalVideoPlayerForceSoftDecode = it }
         configs.videoPlayerStopPreviousMediaItem?.let { videoPlayerStopPreviousMediaItem = it }
@@ -1536,6 +1547,7 @@ object Configs {
         val videoPlayerLoadTimeout: Long? = null,
         val webViewLoadTimeout: Long? = null,
         val videoPlayerBufferTime: Long? = null,
+        val videoPlayerASRLeadTimeMs: Int? = null,
         val videoPlayerDisplayMode: VideoPlayerDisplayMode? = null,
         val videoPlayerForceSoftDecode: Boolean? = null,
         val videoPlayerStopPreviousMediaItem: Boolean? = null,
