@@ -204,9 +204,9 @@ class SherpaOnnxStreamingASREngine(
             modelConfig = modelConfig,
             endpointConfig = EndpointConfig(
                 // rule1: 静音 N s 立即闭合（说话还没开始也算）
-                rule1 = EndpointRule(false, 2.0f, 0.0f),
+                rule1 = EndpointRule(false, 1.5f, 0.0f),
                 // rule2: 检测到语音后，静音 N s 闭合
-                rule2 = EndpointRule(true, 1.0f, 0.0f),
+                rule2 = EndpointRule(true, 0.65f, 0.0f),
                 // rule3: 一句话最长 N s 强制闭合
                 rule3 = EndpointRule(false, 0.0f, 15.0f),
             ),
