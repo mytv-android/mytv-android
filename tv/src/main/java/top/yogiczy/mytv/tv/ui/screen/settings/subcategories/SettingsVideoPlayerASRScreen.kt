@@ -173,11 +173,16 @@ fun SettingsVideoPlayerASRScreen(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
+                    text = stringResource(R.string.ui_player_view_asr_lead_time),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
                     text = stringResource(
                         R.string.ui_player_view_asr_lead_time_value,
                         leadTimeMs,
                     ),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
                     text = stringResource(R.string.ui_player_view_asr_lead_time_desc),
