@@ -153,7 +153,7 @@ private fun QuickOpScreenBottom(
             )
         )
     }
-    val columnModifier = Modifier
+    val bottomGradientModifier = Modifier
         .background(
             brush = Brush.verticalGradient(
                 colors = listOf(
@@ -165,11 +165,11 @@ private fun QuickOpScreenBottom(
         )
     Box(modifier = modifier.fillMaxSize()) {
         Column(
-            modifier = Modifier.align(Alignment.BottomStart),
+            modifier = bottomGradientModifier.align(Alignment.BottomStart),
         ) {
             CompositionLocalProvider(LocalTextStyle provides textStyle) {
                 LiveChannelsChannelInfo(
-                    modifier = columnModifier
+                    modifier = Modifier
                         .padding(childPadding.copy(bottom = childPadding.bottom / 4).paddingValues),
                     channelProvider = currentChannelProvider,
                     channelLineIdxProvider = currentChannelLineIdxProvider,

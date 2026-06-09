@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
@@ -18,10 +19,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import top.yogiczy.mytv.tv.ui.utils.Configs
-import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
-import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
+import top.yogiczy.mytv.tv.ui.utils.gridColumns
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
 import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.core.designsystem.Icon.Outlined
@@ -39,8 +39,6 @@ fun DashboardModuleList(
     toSettingsScreen: () -> Unit = {},
     toAboutScreen: () -> Unit = {},
 ) {
-    val childPadding = rememberChildPadding()
-    val dynamicCinema = LocalDynamicCinemaTokens.current
     val modules = dashboardModules(
         favoriteEnable = Configs.iptvChannelFavoriteEnable,
         toLiveScreen = toLiveScreen,
@@ -54,24 +52,27 @@ fun DashboardModuleList(
         toAboutScreen = toAboutScreen,
     )
 
-    Column(
+    Row(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(dynamicCinema.spacing.compact),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.Top,
     ) {
         Text(
             text = stringResource(R.string.ui_dashboard_module_list_title),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = childPadding.start),
+            modifier = Modifier
+                .width(0.75f.gridColumns())
+                .padding(top = 10.dp),
         )
         Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             modules.chunked(3).forEachIndexed { chunkIndex, chunk ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     chunk.forEachIndexed { indexInChunk, module ->
                         val globalIndex = chunkIndex * 3 + indexInChunk
