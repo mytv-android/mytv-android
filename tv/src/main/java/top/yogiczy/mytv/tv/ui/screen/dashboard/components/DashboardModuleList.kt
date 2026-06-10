@@ -64,12 +64,12 @@ fun DashboardModuleList(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(start = 0.75f.gridColumns()),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             modules.chunked(3).forEachIndexed { chunkIndex, chunk ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     chunk.forEachIndexed { indexInChunk, module ->
                         val globalIndex = chunkIndex * 3 + indexInChunk
