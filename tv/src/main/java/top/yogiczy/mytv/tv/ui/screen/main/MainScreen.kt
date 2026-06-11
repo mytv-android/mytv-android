@@ -78,6 +78,7 @@ fun MainScreen(
     toSettingsSub: String? = null,
     toDashboard: Boolean = false,
     toEpgGuide: Boolean = false,
+    toReload: Boolean = false,
     settingsViewModel: SettingsViewModel = settingsVM,
     updateViewModel: UpdateViewModel = updateVM,
     mainViewModel: MainViewModel = mainVM,
@@ -203,6 +204,12 @@ fun MainScreen(
         AppRefreshCoordinator.requestInit(mainViewModel, AppRefreshCoordinator.Reason.UserReload)
         navController.navigateUp()
         navController.navigateSingleTop(Screens.Loading())
+    }
+
+    LaunchedEffect(toReload) {
+        if (!toReload) return@LaunchedEffect
+        reload()
+        onNavRequestConsumed()
     }
 
     LaunchedEffect(voiceKeyword, uiState) {

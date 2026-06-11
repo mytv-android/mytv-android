@@ -36,6 +36,7 @@ class MainActivity : AppCompatActivity() {
     private val toSettingsSubState = mutableStateOf<String?>(null)
     private val toDashboardState = mutableStateOf(false)
     private val toEpgGuideState = mutableStateOf(false)
+    private val toReloadState = mutableStateOf(false)
     private var navController: NavHostController? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -92,6 +93,7 @@ class MainActivity : AppCompatActivity() {
                     toSettingsSub = toSettingsSubState.value,
                     toDashboard = toDashboardState.value,
                     toEpgGuide = toEpgGuideState.value,
+                    toReload = toReloadState.value,
                     voiceKeyword = voiceKeywordState.value,
                     onVoiceKeywordConsumed = { voiceKeywordState.value = null },
                     onNavRequestConsumed = {
@@ -99,6 +101,7 @@ class MainActivity : AppCompatActivity() {
                         toSettingsSubState.value = null
                         toDashboardState.value = false
                         toEpgGuideState.value = false
+                        toReloadState.value = false
                     },
                     onBackPressed = {
                         startTVProcessJob(applicationContext)
@@ -114,7 +117,7 @@ class MainActivity : AppCompatActivity() {
 
         // 直进直播：把启动决策放在 setContent 之后，让 MainActivity 先开始渲染（Dashboard 作为返回栈），
         // 然后再叠加 PlayerActivity。startupLive 模式下 PlayerActivity 接 exitOnBack=true，按 Back 退出整个应用。
-        val startupLive = Configs.appStartupScreen == Screens.Live.name
+        val startupLive = intent?.getStringExtra(EXTRA_NAV_TARGET) == null && Configs.appStartupScreen == Screens.Live.name
         if (favoriteChannel != null || watchNextChannel || startupLive) {
             startActivity(PlayerActivity.intent(this, exitOnBack = startupLive))
         }
@@ -139,6 +142,7 @@ class MainActivity : AppCompatActivity() {
             NAV_SETTINGS -> navigateToSettings(intent.getStringExtra(EXTRA_NAV_SUB))
             NAV_DASHBOARD -> navigateToDashboard()
             NAV_EPG_GUIDE -> navigateToEpgGuide()
+            NAV_RELOAD -> toReloadState.value = true
         }
     }
 
@@ -204,5 +208,6 @@ class MainActivity : AppCompatActivity() {
         const val NAV_DASHBOARD = "dashboard"
         const val NAV_SETTINGS = "settings"
         const val NAV_EPG_GUIDE = "epg_guide"
+        const val NAV_RELOAD = "reload"
     }
 }

@@ -119,6 +119,7 @@ class PlayerActivity : AppCompatActivity() {
             }
 
             PlayerExitTarget.Dashboard -> launchMain(MainActivity.NAV_DASHBOARD, null)
+            PlayerExitTarget.Reload -> launchMain(MainActivity.NAV_RELOAD, null)
             PlayerExitTarget.EpgGuide -> {
                 // 走独立 EpgGuideActivity（主进程），叠加在 PlayerActivity 之上。Back 自然回到 Player；
                 // 选频道则用 FLAG_ACTIVITY_CLEAR_TOP 重建 PlayerActivity 以读取新频道。
@@ -184,6 +185,7 @@ class PlayerActivity : AppCompatActivity() {
 sealed interface PlayerExitTarget {
     data object Back : PlayerExitTarget
     data object Dashboard : PlayerExitTarget
+    data object Reload : PlayerExitTarget
     data object EpgGuide : PlayerExitTarget
     data class Settings(val sub: String?) : PlayerExitTarget
 }

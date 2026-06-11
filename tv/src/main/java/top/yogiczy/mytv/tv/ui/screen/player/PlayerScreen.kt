@@ -2,39 +2,31 @@ package top.yogiczy.mytv.tv.ui.screen.player
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelFavorite
 import top.yogiczy.mytv.core.data.entities.channel.ChannelFavoriteList
+import top.yogiczy.mytv.core.data.entities.channel.ChannelGroup
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelGroup
 import top.yogiczy.mytv.core.data.entities.channel.ChannelList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
-import top.yogiczy.mytv.core.data.utils.SP
 import top.yogiczy.mytv.tv.PlayerExitTarget
 import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.tv.ui.material.Snackbar
 import top.yogiczy.mytv.tv.ui.screen.loading.LoadingBar
 import top.yogiczy.mytv.tv.ui.screen.main.MainUiState
-import top.yogiczy.mytv.tv.ui.screen.main.MainViewModel
-import top.yogiczy.mytv.tv.ui.screen.main.mainVM
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.screensold.main.components.MainContent
-import top.yogiczy.mytv.tv.ui.utils.AppRefreshCoordinator
 import top.yogiczy.mytv.tv.ui.utils.Configs
 
 /**
- * 播放器进程的 Compose 入口。复用 [MainContent]，但所有路由出口都通过 [onExitToHome] 回到主进程的
- * [top.yogiczy.mytv.tv.MainActivity]。MainViewModel 在 `:player` 进程内独立加载频道列表 / EPG（IptvRepository
- * 已经做磁盘缓存，正常情况下从缓存秒回）。
+ * 播放器进程的 Compose 入口。复用 [MainContent]，但不在 `:player` 进程创建主界面 ViewModel，
+ * 避免进入播放器时触发第二次订阅源 / EPG 会话加载。播放器只使用跨进程 SP 中已保存的上次播放、历史和收藏频道。
  */
 @Composable
 fun PlayerScreen(
@@ -42,33 +34,45 @@ fun PlayerScreen(
     voiceKeyword: String? = null,
     onVoiceKeywordConsumed: () -> Unit = {},
     settingsViewModel: SettingsViewModel = settingsVM,
-    mainViewModel: MainViewModel = mainVM,
 ) {
     val context = LocalContext.current
-    val uiState by mainViewModel.uiState.collectAsState()
-
-    mainViewModel.needRefresh = { AppRefreshCoordinator.requestSettingsRefresh(settingsViewModel) }
-
-    var isLoading by remember { mutableStateOf(uiState is MainUiState.Loading) }
-
-    LaunchedEffect(uiState) {
-        if (!isLoading) return@LaunchedEffect
-        if (uiState is MainUiState.Ready || uiState is MainUiState.Error) {
-            isLoading = false
-        }
+    val playerChannelGroupList = remember(
+        settingsViewModel.iptvChannelLastPlay,
+        settingsViewModel.iptvChannelHistoryList,
+        settingsViewModel.iptvChannelFavoriteList,
+        settingsViewModel.iptvSourceCurrent.name,
+    ) {
+        buildPlayerChannelGroupList(
+            lastPlay = settingsViewModel.iptvChannelLastPlay,
+            historyList = settingsViewModel.iptvChannelHistoryList,
+            favoriteList = settingsViewModel.iptvChannelFavoriteList,
+            groupName = settingsViewModel.iptvSourceCurrent.name,
+        )
+    }
+    val uiState = remember(playerChannelGroupList) {
+        MainUiState.Ready(
+            channelGroupList = playerChannelGroupList,
+            filteredChannelGroupList = playerChannelGroupList,
+            epgList = EpgList(),
+        )
     }
 
+    val playerChannelGroupListState = rememberUpdatedState(playerChannelGroupList)
     val filteredChannelGroupListProvider = remember<() -> ChannelGroupList> {
-        { (uiState as? MainUiState.Ready)?.filteredChannelGroupList ?: ChannelGroupList() }
+        { playerChannelGroupListState.value }
     }
-    val favoriteChannelListProvider = remember<() -> ChannelList> {
+    val favoriteChannelListProvider = remember(settingsViewModel) {
         { ChannelList(settingsViewModel.iptvChannelFavoriteList.map { it.channel.copy(index = -1) }) }
     }
     val epgListProvider = remember<() -> EpgList> {
-        { (uiState as? MainUiState.Ready)?.epgList ?: EpgList() }
+        { EpgList() }
     }
 
-    val onChannelFavoriteToggleCb: (Channel) -> Unit = remember {
+    val onChannelFavoriteToggleCb: (Channel) -> Unit = remember(
+        settingsViewModel,
+        filteredChannelGroupListProvider,
+        context,
+    ) {
         { channel ->
             if (Configs.iptvChannelFavoriteEnable) {
                 togglePlayerFavorite(
@@ -87,7 +91,7 @@ fun PlayerScreen(
         voiceKeyword = voiceKeyword,
         onVoiceKeywordConsumed = onVoiceKeywordConsumed,
         uiState = uiState,
-        isLoadingProvider = { isLoading },
+        isLoadingProvider = { false },
         filteredChannelGroupListProvider = filteredChannelGroupListProvider,
         favoriteChannelListProvider = favoriteChannelListProvider,
         epgListProvider = epgListProvider,
@@ -95,17 +99,42 @@ fun PlayerScreen(
         toSettingsScreen = { sub -> onExitToHome(PlayerExitTarget.Settings(sub?.name)) },
         toDashboardScreen = { onExitToHome(PlayerExitTarget.Dashboard) },
         toEpgGuideScreen = { onExitToHome(PlayerExitTarget.EpgGuide) },
-        onReload = {
-            SP.invalidateRemoteCache()
-            AppRefreshCoordinator.requestSettingsRefresh(settingsViewModel)
-            isLoading = true
-            AppRefreshCoordinator.requestInit(mainViewModel, AppRefreshCoordinator.Reason.UserReload)
-        },
+        onReload = { onExitToHome(PlayerExitTarget.Reload) },
         onBackPressed = { onExitToHome(PlayerExitTarget.Back) },
     )
 
-    LoadingBar(mainUiState = uiState, visibleProvider = { isLoading })
+    LoadingBar(mainUiState = uiState, visibleProvider = { false })
 }
+
+private fun buildPlayerChannelGroupList(
+    lastPlay: Channel,
+    historyList: ChannelList,
+    favoriteList: ChannelFavoriteList,
+    groupName: String,
+): ChannelGroupList {
+    val channels = buildList {
+        if (lastPlay.isValidPlayerChannel()) add(lastPlay)
+        addAll(historyList.filter { it.isValidPlayerChannel() })
+        addAll(favoriteList.map { it.channel }.filter { it.isValidPlayerChannel() })
+    }.distinctBy { Triple(it.name, it.standardName, it.lineList) }
+
+    if (channels.isEmpty()) return ChannelGroupList()
+
+    return ChannelGroupList(
+        listOf(
+            ChannelGroup(
+                name = groupName.ifBlank { "播放器" },
+                channelList = ChannelList(channels),
+            )
+        )
+    ).withMetadata()
+}
+
+private fun Channel.isValidPlayerChannel(): Boolean =
+    this != Channel.EMPTY &&
+        this != Channel.EXAMPLE &&
+        name.isNotBlank() &&
+        lineList.isNotEmpty()
 
 private fun togglePlayerFavorite(
     channel: Channel,
