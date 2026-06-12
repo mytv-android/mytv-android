@@ -14,16 +14,13 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -35,13 +32,8 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import kotlinx.coroutines.launch
-import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelList
-import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelListUnique
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSourceList
-import top.yogiczy.mytv.core.data.repositories.iptv.IptvRepository
-import top.yogiczy.mytv.core.data.utils.Constants
 import top.yogiczy.mytv.tv.ui.material.ProgressIndicator
 import top.yogiczy.mytv.tv.ui.material.Drawer
 import top.yogiczy.mytv.tv.ui.material.DrawerPosition
@@ -65,10 +57,7 @@ import top.yogiczy.mytv.core.designsystem.Icon.Filled
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.core.util.utils.humanizeBytes
 import androidx.compose.ui.res.stringResource
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-
-val LocalIptvSourceDetails = mutableStateMapOf<Int, IptvSourceDetail>()
+import androidx.lifecycle.viewmodel.compose.viewModel
 
 @Composable
 fun SettingsIptvSourceScreen(
@@ -83,63 +72,12 @@ fun SettingsIptvSourceScreen(
 ) {
     val iptvSourceList = IptvSourceList(iptvSourceListProvider())
     val settingsViewModel = settingsVM
-
-    val coroutineScope = rememberCoroutineScope()
-    val iptvSourceDetails = LocalIptvSourceDetails
-    
-    LaunchedEffect(iptvSourceList) {
-        withContext(Dispatchers.IO) {
-            iptvSourceList.forEach { iptvSource ->
-                if (iptvSourceDetails[iptvSource.hashCode()] == null) {
-                    val (cacheSize, lastModified) = settingsViewModel.getIptvFileCacheInfo(iptvSource)
-                    if (cacheSize > 0) {
-                        try {
-                            val jsonFile = java.io.File(top.yogiczy.mytv.core.data.utils.Globals.cacheDir, iptvSource.cacheFileName("json"))
-                            if (jsonFile.exists()) {
-                                val json = jsonFile.readText()
-                                val groupList = top.yogiczy.mytv.core.data.utils.Globals.json.decodeFromString<top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList>(json)
-                                iptvSourceDetails[iptvSource.hashCode()] = IptvSourceDetail.Ready(
-                                    channelGroupCount = groupList.size,
-                                    channelCount = groupList.channelListUnique.size,
-                                    lineCount = groupList.sumOf { it.channelList.sumOf { c -> c.lineList.size } },
-                                    cacheSize = cacheSize,
-                                    lastUpdate = lastModified,
-                                )
-                            }
-                        } catch (e: Exception) {
-                            // ignore
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    suspend fun refreshAll() {
-        if (iptvSourceDetails.values.any { it == IptvSourceDetail.Loading }) return
-        refresh()
-        iptvSourceDetails.clear()
-        iptvSourceList.forEach { source ->
-            iptvSourceDetails[source.hashCode()] = IptvSourceDetail.Loading
+    val refreshViewModel: SettingsIptvSourceRefreshViewModel =
+        SettingsIptvSourceRefreshViewModel.instance ?: viewModel<SettingsIptvSourceRefreshViewModel>().also {
+            SettingsIptvSourceRefreshViewModel.instance = it
         }
 
-        iptvSourceList.forEach { iptvSource ->
-            try {
-                val channelGroupList = IptvRepository(iptvSource).getChannelGroupList(0)
-                val (cacheSize, lastModified) = settingsViewModel.getIptvFileCacheInfo(iptvSource)
-                
-                iptvSourceDetails[iptvSource.hashCode()] = IptvSourceDetail.Ready(
-                    channelGroupCount = channelGroupList.size,
-                    channelCount = channelGroupList.channelListUnique.size,
-                    lineCount = channelGroupList.channelList.sumOf { it.lineList.size },
-                    cacheSize = cacheSize,
-                    lastUpdate = lastModified,
-                )
-            } catch (_: Exception) {
-                iptvSourceDetails[iptvSource.hashCode()] = IptvSourceDetail.Error
-            }
-        }
-    }
+    refreshViewModel.loadCachedDetails(iptvSourceList, settingsViewModel)
 
     AppScreen(
         modifier = modifier,
@@ -149,8 +87,8 @@ fun SettingsIptvSourceScreen(
                 title = stringResource(R.string.ui_refresh_all),
                 imageVector = Filled.Refresh,
                 onSelect = {
-                    coroutineScope.launch {
-                        refreshAll()
+                    refreshViewModel.refreshAll(iptvSourceList, settingsViewModel) {
+                        refresh()
                     }
                 },
             )
@@ -161,7 +99,7 @@ fun SettingsIptvSourceScreen(
         SettingsIptvSourceContent(
             currentIptvSourceProvider = currentIptvSourceProvider,
             iptvSourceListProvider = { iptvSourceList },
-            iptvSourceDetailsProvider = { iptvSourceDetails },
+            iptvSourceDetailsProvider = { refreshViewModel.iptvSourceDetails },
             onSetCurrent = onSetCurrent,
             onDelete = onDelete,
             onClearCache = onClearCache,

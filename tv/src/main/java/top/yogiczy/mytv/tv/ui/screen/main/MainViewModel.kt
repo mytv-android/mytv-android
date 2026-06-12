@@ -84,6 +84,24 @@ class MainViewModel : ViewModel() {
         }
     }
 
+    fun clearCacheAndReload() {
+        _lastJob?.cancel()
+        _epgJob?.cancel()
+        val source = Configs.iptvSourceCurrent
+        _uiState.value = MainUiState.Loading(
+            context?.getString(R.string.ui_iptv_source_loading) ?: ""
+        )
+        _lastJob = viewModelScope.launch {
+            IptvRepository(source).clearCache()
+            ChannelAlias.refresh()
+            refreshChannel(source)
+            _epgJob = viewModelScope.launch {
+                refreshEpg()
+                mergeEpgMetadata()
+            }
+        }
+    }
+
     fun init() {
         _lastJob?.cancel()
         _epgJob?.cancel()

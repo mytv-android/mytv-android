@@ -2,16 +2,15 @@ package top.yogiczy.mytv.tv.ui.screen.player
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelFavorite
 import top.yogiczy.mytv.core.data.entities.channel.ChannelFavoriteList
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroup
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
-import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelGroup
 import top.yogiczy.mytv.core.data.entities.channel.ChannelList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
 import top.yogiczy.mytv.tv.PlayerExitTarget
@@ -23,10 +22,13 @@ import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.screensold.main.components.MainContent
 import top.yogiczy.mytv.tv.ui.utils.Configs
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.platform.LocalContext
 
 /**
  * 播放器进程的 Compose 入口。复用 [MainContent]，但不在 `:player` 进程创建主界面 ViewModel，
- * 避免进入播放器时触发第二次订阅源 / EPG 会话加载。播放器只使用跨进程 SP 中已保存的上次播放、历史和收藏频道。
+ * 避免进入播放器时触发第二次订阅源 / EPG 会话加载。播放器先使用跨进程 SP 中已保存的频道列表立即显示，
+ * 再从本地 JSON 缓存加载完整频道列表。
  */
 @Composable
 fun PlayerScreen(
@@ -35,8 +37,9 @@ fun PlayerScreen(
     onVoiceKeywordConsumed: () -> Unit = {},
     settingsViewModel: SettingsViewModel = settingsVM,
 ) {
-    val context = LocalContext.current
-    val playerChannelGroupList = remember(
+    val viewModel = playerVM
+
+    val initialChannelGroupList = remember(
         settingsViewModel.iptvChannelLastPlay,
         settingsViewModel.iptvChannelHistoryList,
         settingsViewModel.iptvChannelFavoriteList,
@@ -49,17 +52,16 @@ fun PlayerScreen(
             groupName = settingsViewModel.iptvSourceCurrent.name,
         )
     }
-    val uiState = remember(playerChannelGroupList) {
-        MainUiState.Ready(
-            channelGroupList = playerChannelGroupList,
-            filteredChannelGroupList = playerChannelGroupList,
-            epgList = EpgList(),
-        )
+
+    LaunchedEffect(initialChannelGroupList) {
+        viewModel.setInitialChannelGroupList(initialChannelGroupList)
+        viewModel.loadFullCachedChannelGroupList(settingsViewModel.iptvSourceCurrent)
     }
 
-    val playerChannelGroupListState = rememberUpdatedState(playerChannelGroupList)
-    val filteredChannelGroupListProvider = remember<() -> ChannelGroupList> {
-        { playerChannelGroupListState.value }
+    val uiState by viewModel.uiState.collectAsState()
+
+    val filteredChannelGroupListProvider = remember {
+        { viewModel.filteredChannelGroupList.value }
     }
     val favoriteChannelListProvider = remember(settingsViewModel) {
         { ChannelList(settingsViewModel.iptvChannelFavoriteList.map { it.channel.copy(index = -1) }) }
@@ -68,6 +70,7 @@ fun PlayerScreen(
         { EpgList() }
     }
 
+    val context = LocalContext.current
     val onChannelFavoriteToggleCb: (Channel) -> Unit = remember(
         settingsViewModel,
         filteredChannelGroupListProvider,

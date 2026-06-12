@@ -101,7 +101,6 @@ fun DashboardScreen(
                         ),
                         currentIptvSourceProvider = currentIptvSourceProvider,
                         toSettingsIptvSourceScreen = toSettingsIptvSourceScreen,
-                        onReload = onReload,
                     )
                 }
 
