@@ -45,9 +45,14 @@ data class Channel(
     val index: Int = -1,
 
     /**
+     * 来自tvg-chno的频道编号，优先于index显示
+     */
+    val channelNumber: Int? = null,
+
+    /**
      * 哈希值
      */
-    val hash: Int = 31 * (name.hashCode() + index * 31) + lineList.hashCode(),
+    val hash: Int = 31 * (name.hashCode() + index * 31 + (channelNumber ?: 0)) + lineList.hashCode(),
 ) {
     companion object {
         val EXAMPLE = Channel(
@@ -70,7 +75,8 @@ data class Channel(
     }
 
     val no: String
-        get() = (index + 1).toString().padStart(2, '0')
+        get() = channelNumber?.toString()?.padStart(2, '0')
+            ?: (index + 1).toString().padStart(2, '0')
 
     fun isEmptyOrElse(defaultValue: () -> Channel) = if (this == EMPTY) defaultValue() else this
 

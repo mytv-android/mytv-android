@@ -164,5 +164,6 @@ private fun ChannelEntity.toSnapshot(): ChannelSnapshot {
         epgId = epgId,
         epgName = epgName,
         logo = logo,
+        channelNumber = channelNumber,
     )
 }

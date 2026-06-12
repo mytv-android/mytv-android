@@ -63,6 +63,7 @@ fun ChannelGroupList.toChannelEntities(
                 epgId = channel.epgID,
                 epgName = channel.epgName,
                 logo = channel.logo,
+                channelNumber = channel.channelNumber,
                 sortIndex = channelIdx,
                 searchableText = listOf(channel.name, channel.standardName, channel.epgName, channel.epgID)
                     .filter { it.isNotBlank() }

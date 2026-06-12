@@ -99,7 +99,14 @@ class ChannelNumberSelectState(
     }
 
     private fun switchToChannel(number: String) {
-        val idx = number.toIntOrNull()?.let { it - 1 } ?: return
+        val num = number.toIntOrNull() ?: return
+        // 优先按tvg-chno频道号匹配
+        channelGroupList.channelList.firstOrNull { it.channelNumber == num }?.let { channel ->
+            mainContentState.changeCurrentChannel(channel)
+            return
+        }
+        // 回退到顺序索引
+        val idx = num - 1
         channelGroupList.channelList.getOrNull(idx)?.let { channel ->
             mainContentState.changeCurrentChannel(channel)
         }

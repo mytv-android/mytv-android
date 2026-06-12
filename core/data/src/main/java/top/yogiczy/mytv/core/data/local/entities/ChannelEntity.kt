@@ -20,6 +20,7 @@ data class ChannelEntity(
     val epgId: String,
     val epgName: String,
     val logo: String?,
+    val channelNumber: Int?,
     val sortIndex: Int,
     val searchableText: String,
     val hidden: Boolean,

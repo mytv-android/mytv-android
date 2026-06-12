@@ -39,7 +39,7 @@ object AppStores {
                 appContext,
                 AppDatabase::class.java,
                 "mytv-data.db",
-            ).build()
+            ).addMigrations(AppDatabase.MIGRATION_1_2).build()
             library = RoomLibraryStore(database, dataChangeNotifier = dataChangeNotifier)
         }
         initialized = true

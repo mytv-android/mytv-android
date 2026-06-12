@@ -44,6 +44,7 @@ interface IptvParser {
         val epgID: String = "",
         val url: String,
         val logo: String? = null,
+        val channelNumber: Int? = null,
         val httpUserAgent: String? = null,
         val httpReferrer: String? = null,
         val httpOrigin: String? = null,
@@ -95,6 +96,7 @@ interface IptvParser {
                             ),
                             logo = first.logo,
                             index = groupNum,
+                            channelNumber = first.channelNumber,
                         )
                     })
             }

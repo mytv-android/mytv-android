@@ -110,6 +110,8 @@ class M3uIptvParser : IptvParser {
                         REGEX_HTTP_ORIGIN.find(line)?.groupValues?.get(1)?.trim()
                     val httpCookie =
                         REGEX_HTTP_COOKIE.find(line)?.groupValues?.get(1)?.trim()
+                    val channelNumber =
+                        REGEX_TVG_CHNO.find(line)?.groupValues?.get(1)?.trim()?.toIntOrNull()
                     var playbackType: Int? = globalPlaybackType
                     var playbackFormat: String? = globalPlaybackFormat
                     val playbackTypeString =
@@ -149,6 +151,7 @@ class M3uIptvParser : IptvParser {
                         epgID = epgID,
                         groupName = "其他",
                         logo = logo,
+                        channelNumber = channelNumber,
                         httpUserAgent = httpUserAgent ?: addedChannel.httpUserAgent,
                         httpReferrer = httpReferrer ?: addedChannel.httpReferrer,
                         httpOrigin = httpOrigin ?: addedChannel.httpOrigin,
@@ -273,6 +276,7 @@ class M3uIptvParser : IptvParser {
         private val REGEX_TVG_NAME = Regex("tvg-name=\"(.*?)\"")
         private val REGEX_GROUP_TITLE = Regex("group-title=\"(.+?)\"")
         private val REGEX_TVG_LOGO = Regex("tvg-logo=\"(.+?)\"")
+        private val REGEX_TVG_CHNO = Regex("tvg-chno=\"(.*?)\"")
         private val REGEX_HTTP_USER_AGENT = Regex("http-user-agent=\"(.+?)\"")
         private val REGEX_HTTP_REFERRER = Regex("http-referrer=\"(.+?)\"")
         private val REGEX_HTTP_ORIGIN = Regex("http-origin=\"(.+?)\"")

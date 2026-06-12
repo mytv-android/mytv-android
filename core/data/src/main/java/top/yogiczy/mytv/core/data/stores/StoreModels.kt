@@ -77,6 +77,7 @@ data class ChannelSnapshot(
     val epgId: String = "",
     val epgName: String = "",
     val logo: String? = null,
+    val channelNumber: Int? = null,
 )
 
 data class RecentProgrammeSnapshot(
