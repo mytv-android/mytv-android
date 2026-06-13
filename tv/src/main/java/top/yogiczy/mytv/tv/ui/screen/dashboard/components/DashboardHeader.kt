@@ -18,6 +18,7 @@ fun DashboardHeader(
     currentIptvSourceProvider: () -> IptvSource = { IptvSource() },
     toSettingsIptvSourceScreen: () -> Unit = {},
 ){
+    val viewModel = mainVM
     Row(
         modifier = modifier
             .fillMaxWidth(),
@@ -27,7 +28,7 @@ fun DashboardHeader(
         DashboardScreeIptvSource(
             currentIptvSourceProvider = currentIptvSourceProvider,
             toSettingsIptvSourceScreen = toSettingsIptvSourceScreen,
-            clearCurrentIptvSourceCache = { mainVM.clearCacheAndReload() },
+            clearCurrentIptvSourceCache = { viewModel.clearCacheAndReload() },
         )
 
         DashboardTime(modifier = Modifier.height(44.dp))
