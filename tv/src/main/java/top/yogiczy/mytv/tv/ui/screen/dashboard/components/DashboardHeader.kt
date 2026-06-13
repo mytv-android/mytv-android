@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
@@ -21,14 +22,12 @@ fun DashboardHeader(
         modifier = modifier
             .fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = androidx.compose.ui.Alignment.CenterVertical
+        verticalAlignment = Alignment.CenterVertically
     ) {
         DashboardScreeIptvSource(
             currentIptvSourceProvider = currentIptvSourceProvider,
             toSettingsIptvSourceScreen = toSettingsIptvSourceScreen,
-            clearCurrentIptvSourceCache = {
-                mainVM.clearCacheAndReload()
-            },
+            clearCurrentIptvSourceCache = { mainVM.clearCacheAndReload() },
         )
 
         DashboardTime(modifier = Modifier.height(44.dp))
