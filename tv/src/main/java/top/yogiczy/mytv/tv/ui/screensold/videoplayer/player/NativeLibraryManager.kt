@@ -43,14 +43,14 @@ enum class NativeComponent(
     ),
     IJK(
         displayName = "IJK播放组件",
-        version = "0.8.8",
+        version = "0.8.9",
         dirName = "ijk_libs",
         soFiles = listOf("libijkffmpeg.so", "libijksdl.so", "libijkplayer.so"),
         sha256ByAbi = mapOf(
-            "arm64-v8a" to "1484a6728912597faca7c254f615dc503de8a21d0431668deb1f6d115582c24c",
-            "armeabi-v7a" to "1f9dffbe37c71ffe62fb4bbfdc87c6d0215c5cde60aa4357d182039d6c53c9f4",
-            "x86" to "3556b9487c00bdaa3361a0085aafbee330d9750b626454bd3c33068c5d51da2b",
-            "x86_64" to "7f1c8e6c28a7496866a2a3116b572bd9eb74211f57b2e5e7d74229ede6a11b0e"
+            "arm64-v8a" to "239cd4e9b32490b180f1ca7d67331764e7b13c15f1854fa0590c777accc2a40a",
+            "armeabi-v7a" to "703a8e7c8e73ee1fdae8f8fb02a12614e257ef3fa9b3bfc22a8ca6d897f05521",
+            "x86" to "bcc89b39a411220631985437ab7db075e9697ba15d0c8317af8f0d5307eefd45",
+            "x86_64" to "7aa4203376d215cffd6be9735f511625c5485d8d754f093c32598e788088b41b"
         ),
         urlPrefix = "ijk-libs",
     );
