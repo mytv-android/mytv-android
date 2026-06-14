@@ -27,6 +27,10 @@ fun SettingsVideoPlayerTranslationScreen(
     onBaiduAppIdChanged: (String) -> Unit = {},
     baiduSecretKeyProvider: () -> String = { "" },
     onBaiduSecretKeyChanged: (String) -> Unit = {},
+    mtranserverUrlProvider: () -> String = { "" },
+    onMTranServerUrlChanged: (String) -> Unit = {},
+    mtranserverTokenProvider: () -> String = { "" },
+    onMTranServerTokenChanged: (String) -> Unit = {},
     onBackPressed: () -> Unit = {},
 ) {
     val engine = engineProvider()
@@ -130,6 +134,31 @@ fun SettingsVideoPlayerTranslationScreen(
                         modifier = Modifier.fillMaxWidth(),
                         headlineContent = stringResource(R.string.ui_player_view_asr_translation_baidu_secret_key),
                         trailingContent = if (baiduSecretKeyProvider().isNotBlank())
+                            stringResource(R.string.ui_player_view_asr_translation_configured)
+                        else stringResource(R.string.ui_player_view_asr_translation_not_configured),
+                        index = -1,
+                        remoteConfig = true,
+                    )
+                }
+            }
+            "mtranserver" -> {
+                item {
+                    SettingsListItem(
+                        modifier = Modifier.fillMaxWidth(),
+                        headlineContent = stringResource(R.string.ui_player_view_asr_translation_mtranserver_url),
+                        supportingContent = stringResource(R.string.ui_player_view_asr_translation_mtranserver_url_desc),
+                        trailingContent = if (mtranserverUrlProvider().isNotBlank())
+                            stringResource(R.string.ui_player_view_asr_translation_configured)
+                        else stringResource(R.string.ui_player_view_asr_translation_not_configured),
+                        remoteConfig = true,
+                    )
+                }
+                item {
+                    SettingsListItem(
+                        modifier = Modifier.fillMaxWidth(),
+                        headlineContent = stringResource(R.string.ui_player_view_asr_translation_mtranserver_token),
+                        supportingContent = stringResource(R.string.ui_player_view_asr_translation_mtranserver_token_desc),
+                        trailingContent = if (mtranserverTokenProvider().isNotBlank())
                             stringResource(R.string.ui_player_view_asr_translation_configured)
                         else stringResource(R.string.ui_player_view_asr_translation_not_configured),
                         index = -1,
