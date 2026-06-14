@@ -737,6 +737,10 @@ fun SettingsScreen(
                         onBaiduAppIdChanged = { Configs.videoPlayerASRTranslationBaiduAppId = it },
                         baiduSecretKeyProvider = { Configs.videoPlayerASRTranslationBaiduSecretKey },
                         onBaiduSecretKeyChanged = { Configs.videoPlayerASRTranslationBaiduSecretKey = it },
+                        mtranserverUrlProvider = { Configs.videoPlayerASRTranslationMTranServerUrl },
+                        onMTranServerUrlChanged = { Configs.videoPlayerASRTranslationMTranServerUrl = it },
+                        mtranserverTokenProvider = { Configs.videoPlayerASRTranslationMTranServerToken },
+                        onMTranServerTokenChanged = { Configs.videoPlayerASRTranslationMTranServerToken = it },
                         onBackPressed = { navController.navigateUp() },
                     )
                 }
