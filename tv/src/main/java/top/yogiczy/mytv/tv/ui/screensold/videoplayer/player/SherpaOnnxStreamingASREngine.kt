@@ -11,6 +11,7 @@ import com.k2fsa.sherpa.onnx.OnlineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OnlineStream
 import com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig
 import com.k2fsa.sherpa.onnx.OnlineZipformer2CtcModelConfig
+import top.yogiczy.mytv.tv.ui.utils.Configs
 import java.io.File
 
 /**
@@ -199,6 +200,8 @@ class SherpaOnnxStreamingASREngine(
             )
         }
 
+        val silenceThresholdSec = Configs.videoPlayerASRSilenceThresholdMs / 1000f
+
         return OnlineRecognizerConfig(
             featConfig = FeatureConfig(sampleRate = 16000, featureDim = 80),
             modelConfig = modelConfig,
@@ -206,7 +209,7 @@ class SherpaOnnxStreamingASREngine(
                 // rule1: 静音 N s 立即闭合（说话还没开始也算）
                 rule1 = EndpointRule(false, 1.5f, 0.0f),
                 // rule2: 检测到语音后，静音 N s 闭合
-                rule2 = EndpointRule(true, 0.65f, 0.0f),
+                rule2 = EndpointRule(true, silenceThresholdSec, 0.0f),
                 // rule3: 一句话最长 N s 强制闭合
                 rule3 = EndpointRule(false, 0.0f, 15.0f),
             ),
