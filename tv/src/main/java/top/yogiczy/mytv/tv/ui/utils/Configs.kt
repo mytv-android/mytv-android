@@ -361,6 +361,12 @@ object Configs {
         /** 播放器 ASR翻译百度 SecretKey */
         VIDEO_PLAYER_ASR_TRANSLATION_BAIDU_SECRET_KEY,
 
+        /** 播放器 ASR翻译MTranServer URL */
+        VIDEO_PLAYER_ASR_TRANSLATION_MTRANSERVER_URL,
+
+        /** 播放器 ASR翻译MTranServer Token */
+        VIDEO_PLAYER_ASR_TRANSLATION_MTRANSERVER_TOKEN,
+
         /** 播放器 ASR 模式 (OFF / RENDERER_ONLY / SOURCE_TAP_PREFERRED) */
         VIDEO_PLAYER_ASR_MODE,
 
@@ -983,6 +989,12 @@ object Configs {
 
     /** 播放器 ASR翻译百度 SecretKey */
     var videoPlayerASRTranslationBaiduSecretKey by SpState.string(KEY.VIDEO_PLAYER_ASR_TRANSLATION_BAIDU_SECRET_KEY.name, "")
+
+    /** 播放器 ASR翻译MTranServer URL */
+    var videoPlayerASRTranslationMTranServerUrl by SpState.string(KEY.VIDEO_PLAYER_ASR_TRANSLATION_MTRANSERVER_URL.name, "")
+
+    /** 播放器 ASR翻译MTranServer Token */
+    var videoPlayerASRTranslationMTranServerToken by SpState.string(KEY.VIDEO_PLAYER_ASR_TRANSLATION_MTRANSERVER_TOKEN.name, "")
 
     /** 播放器 ASR 模式 */
     var videoPlayerASRMode by SpState.enumInt(
