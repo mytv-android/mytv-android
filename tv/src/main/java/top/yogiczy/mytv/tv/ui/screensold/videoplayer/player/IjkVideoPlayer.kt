@@ -149,9 +149,23 @@ class IjkVideoPlayer(
             setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "opensles", 0)
             setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "framedrop", 5)
             setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "fast", 1)
-            
+
             if (!proxy.isNullOrBlank()) {
+                // FFmpeg支持HTTP/HTTPS/SOCKS5代理
                 setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "http_proxy", proxy)
+                try {
+                    val proxyUri = android.net.Uri.parse(proxy)
+                    val scheme = proxyUri.scheme?.lowercase()
+                    val proxyType = when (scheme) {
+                        "socks", "socks5", "socks4" -> "SOCKS5"
+                        "https" -> "HTTPS"
+                        "http" -> "HTTP"
+                        else -> "HTTP"
+                    }
+                    logger.i("应用${proxyType}代理: $proxy")
+                } catch (e: Exception) {
+                    logger.i("应用代理: $proxy")
+                }
             }
 
             // rtsp设置 https://ffmpeg.org/ffmpeg-protocols.html#rtsp

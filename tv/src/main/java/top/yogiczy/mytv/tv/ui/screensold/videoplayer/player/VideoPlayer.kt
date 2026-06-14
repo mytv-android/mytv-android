@@ -525,6 +525,21 @@ abstract class VideoPlayer(
         return Configs.videoPlayerProxy.ifBlank { null }
     }
 
+    /**
+     * 根据代理URI scheme解析代理类型和默认端口
+     * @param scheme 代理URI的scheme部分 (http, https, socks5, socks等)
+     * @return Pair<代理类型, 默认端口>
+     */
+    protected fun parseProxyTypeAndPort(scheme: String?): Pair<java.net.Proxy.Type, Int> {
+        return when (scheme?.lowercase()) {
+            "socks", "socks5" -> Pair(java.net.Proxy.Type.SOCKS, 1080)
+            "socks4" -> Pair(java.net.Proxy.Type.SOCKS, 1080)
+            "https" -> Pair(java.net.Proxy.Type.HTTP, 443)
+            "http", null -> Pair(java.net.Proxy.Type.HTTP, 80)
+            else -> Pair(java.net.Proxy.Type.HTTP, 80)  // 未知scheme默认为HTTP
+        }
+    }
+
     open fun prepare(line: ChannelLine){
         this.line = line
         // 停止之前的动态m3u8刷新任务

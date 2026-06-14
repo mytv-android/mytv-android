@@ -496,14 +496,34 @@ class VLCVideoPlayer(
                         media.addOption(":rtsp-tcp")
                     }
                 }
-                
-                // HTTP代理
+
+                // 代理配置
                 val effectiveProxy = resolveEffectiveProxy(playData.url)
                 if (!effectiveProxy.isNullOrBlank()) {
-                    media.addOption(":http-proxy=$effectiveProxy")
-                    logger.i("应用HTTP代理: $effectiveProxy")
+                    try {
+                        val proxyUri = android.net.Uri.parse(effectiveProxy)
+                        val scheme = proxyUri.scheme?.lowercase()
+                        when (scheme) {
+                            "socks", "socks5", "socks4" -> {
+                                // VLC使用专门的socks选项
+                                val proxyHost = proxyUri.host
+                                val proxyPort = proxyUri.port.takeIf { it > 0 } ?: 1080
+                                media.addOption(":socks=$proxyHost:$proxyPort")
+                                logger.i("应用SOCKS5代理: $effectiveProxy")
+                            }
+                            else -> {
+                                // HTTP/HTTPS代理使用http-proxy选项
+                                media.addOption(":http-proxy=$effectiveProxy")
+                                logger.i("应用HTTP代理: $effectiveProxy")
+                            }
+                        }
+                    } catch (e: Exception) {
+                        // 解析失败，尝试按HTTP代理处理
+                        media.addOption(":http-proxy=$effectiveProxy")
+                        logger.i("应用代理: $effectiveProxy")
+                    }
                 }
-                
+
                 if (Configs.videoPlayerForceSoftDecode) {
                     media.setHWDecoderEnabled(false, false)
                 } else {

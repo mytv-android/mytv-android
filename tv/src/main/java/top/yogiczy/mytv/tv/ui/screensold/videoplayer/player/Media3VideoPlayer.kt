@@ -317,10 +317,12 @@ class Media3VideoPlayer(
             try {
                 val proxyUri = Uri.parse(effectiveProxy)
                 val proxyHost = proxyUri.host
-                val proxyPort = proxyUri.port.takeIf { it > 0 } ?: if (proxyUri.scheme == "https") 443 else 80
+                val (proxyType, defaultPort) = parseProxyTypeAndPort(proxyUri.scheme)
+                val proxyPort = proxyUri.port.takeIf { it > 0 } ?: defaultPort
                 if (proxyHost != null) {
-                    builder.proxy(java.net.Proxy(java.net.Proxy.Type.HTTP, java.net.InetSocketAddress(proxyHost, proxyPort)))
-                    logger.i("应用HTTP代理: $effectiveProxy")
+                    builder.proxy(java.net.Proxy(proxyType, java.net.InetSocketAddress(proxyHost, proxyPort)))
+                    val proxyTypeName = if (proxyType == java.net.Proxy.Type.SOCKS) "SOCKS5" else "HTTP"
+                    logger.i("应用${proxyTypeName}代理: $effectiveProxy")
                 }
             } catch (e: Exception) {
                 logger.e("代理地址解析失败: $effectiveProxy", e)
