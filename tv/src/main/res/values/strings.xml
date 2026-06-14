@@ -380,6 +380,11 @@
     <string name="ui_player_view_asr_translation_tencent_secret_key">腾讯云 SecretKey</string>
     <string name="ui_player_view_asr_translation_baidu_app_id">百度翻译 API Key</string>
     <string name="ui_player_view_asr_translation_baidu_secret_key">百度翻译 密钥</string>
+    <string name="ui_player_view_asr_translation_engine_mtranserver">MTranServer（自托管）</string>
+    <string name="ui_player_view_asr_translation_mtranserver_url">服务器地址</string>
+    <string name="ui_player_view_asr_translation_mtranserver_url_desc">MTranServer 服务地址，如：http://192.168.1.100:8989</string>
+    <string name="ui_player_view_asr_translation_mtranserver_token">API Token</string>
+    <string name="ui_player_view_asr_translation_mtranserver_token_desc">可选，留空表示无认证服务器</string>
     <string name="ui_player_view_asr_translation_not_configured">未配置</string>
     <string name="ui_player_view_asr_translation_configured">已配置</string>
     <string name="ui_player_view_asr_leading_subtitles">实验性领先字幕（HLS）</string>
