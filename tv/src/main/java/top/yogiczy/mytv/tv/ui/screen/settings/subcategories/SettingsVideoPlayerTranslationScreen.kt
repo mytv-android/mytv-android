@@ -74,6 +74,7 @@ fun SettingsVideoPlayerTranslationScreen(
                 trailingContent = when (engine) {
                     "tencent" -> stringResource(R.string.ui_player_view_asr_translation_engine_tencent)
                     "baidu" -> stringResource(R.string.ui_player_view_asr_translation_engine_baidu)
+                    "mtranserver" -> stringResource(R.string.ui_player_view_asr_translation_engine_mtranserver)
                     else -> stringResource(R.string.ui_player_view_asr_translation_not_configured)
                 },
                 onSelect = toTranslationEngineScreen,
