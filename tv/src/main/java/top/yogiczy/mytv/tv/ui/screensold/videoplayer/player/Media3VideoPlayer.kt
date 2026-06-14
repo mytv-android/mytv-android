@@ -148,7 +148,8 @@ class Media3VideoPlayer(
                                         val engine = SherpaOnnxASREngine(model)
                                         if (!engine.initialize()) return@launch
                                         processor.asrEngine = engine
-                                        val vad = VadDetector()
+                                        val silenceThresholdSec = Configs.videoPlayerASRSilenceThresholdMs / 1000f
+                                        val vad = VadDetector(minSilenceDuration = silenceThresholdSec)
                                         val vadOk = vad.initialize()
                                         asrUseVad = vadOk
                                         asrUseStreaming = false
