@@ -372,6 +372,9 @@
     <string name="ui_player_view_asr_lead_time">Leading subtitle lead time</string>
     <string name="ui_player_view_asr_lead_time_desc">Only affects experimental leading subtitles; shifts subtitle lookup ahead of playback position</string>
     <string name="ui_player_view_asr_lead_time_value">%d ms</string>
+    <string name="ui_player_view_asr_silence_threshold">Silence threshold</string>
+    <string name="ui_player_view_asr_silence_threshold_value">Current: %.2f sec</string>
+    <string name="ui_player_view_asr_silence_threshold_desc">How long of silence triggers sentence break after speech. Lower values make it more sensitive but may break on short pauses; higher values keep subtitles flowing but delay breaks after pauses.</string>
     <string name="ui_video_player_core_media3_desc">Supports all features except RTSP unicast</string>
     <string name="ui_video_player_core_ijk_desc">Some videos (such as encrypted dash) may not work properly</string>
     <string name="ui_video_player_webview_core_system_desc">System WebView Core</string>
