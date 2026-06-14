@@ -367,6 +367,9 @@ object Configs {
         /** 播放器 ASR 领先字幕显示提前量（毫秒） */
         VIDEO_PLAYER_ASR_LEAD_TIME_MS,
 
+        /** ASR 断句静音阈值（毫秒） */
+        VIDEO_PLAYER_ASR_SILENCE_THRESHOLD_MS,
+
         /** ==================== 主题 ==================== */
         /** 当前应用主题 */
         THEME_APP_CURRENT,
@@ -993,6 +996,12 @@ object Configs {
     var videoPlayerASRLeadTimeMs by SpState.int(
         KEY.VIDEO_PLAYER_ASR_LEAD_TIME_MS.name,
         500,
+    )
+
+    /** ASR 断句静音阈值（毫秒） */
+    var videoPlayerASRSilenceThresholdMs by SpState.int(
+        KEY.VIDEO_PLAYER_ASR_SILENCE_THRESHOLD_MS.name,
+        650
     )
 
     /** ==================== 主题 ==================== */
