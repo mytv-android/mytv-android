@@ -1314,6 +1314,7 @@ object Configs {
             webViewLoadTimeout = webViewLoadTimeout,
             videoPlayerBufferTime = videoPlayerBufferTime,
             videoPlayerASRLeadTimeMs = videoPlayerASRLeadTimeMs,
+            videoPlayerASRSilenceThresholdMs = videoPlayerASRSilenceThresholdMs,
             videoPlayerDisplayMode = videoPlayerDisplayMode,
             globalVideoPlayerForceSoftDecode = globalVideoPlayerForceSoftDecode,
             videoPlayerStopPreviousMediaItem = videoPlayerStopPreviousMediaItem,
@@ -1435,6 +1436,7 @@ object Configs {
         configs.webViewLoadTimeout?.let { webViewLoadTimeout = it }
         configs.videoPlayerBufferTime?.let { videoPlayerBufferTime = it }
         configs.videoPlayerASRLeadTimeMs?.let { videoPlayerASRLeadTimeMs = it.coerceIn(0, 10_000) }
+        configs.videoPlayerASRSilenceThresholdMs?.let { videoPlayerASRSilenceThresholdMs = it.coerceIn(100, 2_000) }
         configs.videoPlayerDisplayMode?.let { videoPlayerDisplayMode = it }
         configs.globalVideoPlayerForceSoftDecode?.let { globalVideoPlayerForceSoftDecode = it }
         configs.videoPlayerStopPreviousMediaItem?.let { videoPlayerStopPreviousMediaItem = it }
@@ -1557,6 +1559,7 @@ object Configs {
         val webViewLoadTimeout: Long? = null,
         val videoPlayerBufferTime: Long? = null,
         val videoPlayerASRLeadTimeMs: Int? = null,
+        val videoPlayerASRSilenceThresholdMs: Int? = null,
         val videoPlayerDisplayMode: VideoPlayerDisplayMode? = null,
         val videoPlayerForceSoftDecode: Boolean? = null,
         val videoPlayerStopPreviousMediaItem: Boolean? = null,
