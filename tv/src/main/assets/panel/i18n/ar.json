@@ -48,12 +48,12 @@
     "STALKER": "Stalker Portal",
     "MAC_ADDRESS": "عنوان MAC",
     "FILE": "ملف",
-    "CONTENT": "محتوى ثابت",
+    "CONTENT": "تحميل محلي",
     "NAME": "الاسم",
-    "SELECT_FILE": "اختر ملف",
+    "SELECT_FILE": "اختر ملف m3u/txt",
     "LINK": "الرابط",
     "FILE_PATH": "مسار الملف",
-    "CONTENT_LABEL": "المحتوى",
+    "CONTENT_LABEL": "محتوى الملف (يُملأ تلقائيًا بعد اختيار ملف)",
     "USERNAME": "اسم المستخدم",
     "PASSWORD": "كلمة المرور",
     "OUTPUT_TYPE": "نوع التصدير",
@@ -266,7 +266,19 @@
       "ToEpgScreen": "فتح دليل البرامج",
       "ToChannelLineScreen": "فتح قائمة الخطوط",
       "ToVideoPlayerControllerScreen": "فتح وحدة تحكم المشغل",
-      "NoAction": "بدون إجراء"
+      "NoAction": "بدون إجراء",
+      "SeekForward": "التقديم السريع",
+      "SeekBackward": "الترجيع"
+    },
+    "AUDIO_BALANCE_LEVEL": {
+      "Off": "معطل",
+      "Low": "منخفض",
+      "Medium": "متوسط",
+      "High": "عالي"
+    },
+    "ASR_MODE": {
+      "RENDERER_ONLY": "قياسي (العارض)",
+      "SOURCE_TAP_PREFERRED": "تجريبي متقدم (HLS)"
     }
   },
   "UI": {

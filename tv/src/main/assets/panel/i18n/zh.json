@@ -48,12 +48,12 @@
     "STALKER": "Stalker Portal",
     "MAC_ADDRESS": "MAC地址",
     "FILE": "文件",
-    "CONTENT": "静态内容",
+    "CONTENT": "本地上传",
     "NAME": "名称",
-    "SELECT_FILE": "选择文件",
+    "SELECT_FILE": "选择m3u/txt文件",
     "LINK": "链接",
     "FILE_PATH": "文件路径",
-    "CONTENT_LABEL": "内容",
+    "CONTENT_LABEL": "文件内容（选择文件后自动填入）",
     "USERNAME": "用户名",
     "PASSWORD": "密码",
     "OUTPUT_TYPE": "输出类型",
@@ -266,7 +266,19 @@
       "ToEpgScreen": "打开节目单",
       "ToChannelLineScreen": "打开线路列表",
       "ToVideoPlayerControllerScreen": "打开播放控制器",
-      "NoAction": "无操作"
+      "NoAction": "无操作",
+      "SeekForward": "快进",
+      "SeekBackward": "快退"
+    },
+    "AUDIO_BALANCE_LEVEL": {
+      "Off": "关闭",
+      "Low": "低",
+      "Medium": "中",
+      "High": "高"
+    },
+    "ASR_MODE": {
+      "RENDERER_ONLY": "标准（渲染器）",
+      "SOURCE_TAP_PREFERRED": "实验性领先（HLS）"
     }
   },
   "UI": {

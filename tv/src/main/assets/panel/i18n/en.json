@@ -48,12 +48,12 @@
     "STALKER": "Stalker Portal",
     "MAC_ADDRESS": "MAC Address",
     "FILE": "File",
-    "CONTENT": "Static Content",
+    "CONTENT": "Local Upload",
     "NAME": "Name",
-    "SELECT_FILE": "Select File",
+    "SELECT_FILE": "Select m3u/txt File",
     "LINK": "Link",
     "FILE_PATH": "File Path",
-    "CONTENT_LABEL": "Content",
+    "CONTENT_LABEL": "File Content (auto-filled after selecting a file)",
     "USERNAME": "Username",
     "PASSWORD": "Password",
     "OUTPUT_TYPE": "Output Type",
@@ -266,7 +266,19 @@
       "ToEpgScreen": "Open EPG",
       "ToChannelLineScreen": "Open Line List",
       "ToVideoPlayerControllerScreen": "Open Player Controller",
-      "NoAction": "No Action"
+      "NoAction": "No Action",
+      "SeekForward": "Seek Forward",
+      "SeekBackward": "Seek Backward"
+    },
+    "AUDIO_BALANCE_LEVEL": {
+      "Off": "Off",
+      "Low": "Low",
+      "Medium": "Medium",
+      "High": "High"
+    },
+    "ASR_MODE": {
+      "RENDERER_ONLY": "Standard (Renderer)",
+      "SOURCE_TAP_PREFERRED": "Experimental Leading (HLS)"
     }
   },
   "UI": {
