@@ -50,12 +50,15 @@ fun SettingsVideoPlayerASRScreen(
     onASRModeChanged: (Configs.ASRMode) -> Unit = {},
     leadTimeMsProvider: () -> Int = { 500 },
     onLeadTimeMsChanged: (Int) -> Unit = {},
+    silenceThresholdMsProvider: () -> Int = { 650 },
+    onSilenceThresholdMsChanged: (Int) -> Unit = {},
     onBackPressed: () -> Unit = {},
 ) {
     val asrEnabled = asrEnabledProvider()
     val selectedModelId = selectedModelProvider()
     val asrMode = asrModeProvider()
     val leadTimeMs = leadTimeMsProvider().coerceIn(0, 10_000)
+    val silenceThresholdMs = silenceThresholdMsProvider().coerceIn(100, 2_000)
 
     var downloadState by remember { mutableStateOf<ASRModelManager.DownloadState>(ASRModelManager.DownloadState.Idle) }
     var engineState by remember { mutableStateOf<SherpaNativeLoader.State>(SherpaNativeLoader.State.Idle) }
@@ -197,6 +200,43 @@ fun SettingsVideoPlayerASRScreen(
                     onProcessUpdate = { value ->
                         val rounded = (value / 100f).roundToInt() * 100
                         onLeadTimeMsChanged(rounded.coerceIn(0, 10_000))
+                    },
+                )
+            }
+        }
+
+        item {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 48.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.ui_player_view_asr_silence_threshold),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    text = stringResource(
+                        R.string.ui_player_view_asr_silence_threshold_value,
+                        silenceThresholdMs / 1000f,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = stringResource(R.string.ui_player_view_asr_silence_threshold_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Slider(
+                    first = 100f,
+                    current = silenceThresholdMs.toFloat(),
+                    last = 2_000f,
+                    modifier = Modifier.fillMaxWidth(),
+                    onProcessUpdate = { value ->
+                        val rounded = (value / 50f).roundToInt() * 50
+                        onSilenceThresholdMsChanged(rounded.coerceIn(100, 2_000))
                     },
                 )
             }
