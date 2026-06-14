@@ -44,6 +44,7 @@ import top.yogiczy.mytv.core.util.utils.toHeaders
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.translation.TranslationEngine
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.translation.TencentTranslationEngine
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.translation.BaiduTranslationEngine
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.translation.MTranServerTranslationEngine
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AsrResult
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.PtsSubtitleStore
@@ -191,6 +192,12 @@ abstract class VideoPlayer(
                 val secretKey = Configs.videoPlayerASRTranslationBaiduSecretKey
                 if (appId.isBlank() || secretKey.isBlank()) null
                 else BaiduTranslationEngine(appId, secretKey)
+            }
+            "mtranserver" -> {
+                val url = Configs.videoPlayerASRTranslationMTranServerUrl
+                val token = Configs.videoPlayerASRTranslationMTranServerToken
+                if (url.isBlank()) null
+                else MTranServerTranslationEngine(url, token)
             }
             else -> null
         }
