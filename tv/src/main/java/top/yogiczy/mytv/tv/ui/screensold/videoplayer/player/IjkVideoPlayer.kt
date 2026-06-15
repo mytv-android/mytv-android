@@ -79,6 +79,7 @@ class IjkVideoPlayer(
     private var cacheSurfaceView: SurfaceView? = null
     private var cacheSurfaceTexture: Surface? = null
     private var updateJob: Job? = null
+    private var prepareJob: Job? = null
 
     private var asrPipeline: AsrPipeline? = null
     private var ijkAudioTap: IjkNativePcmTap? = null
@@ -269,15 +270,26 @@ class IjkVideoPlayer(
         translationStore.clear()
         sentenceBuffer?.clear()
         if (!initialized && initJob?.isActive != true) startNativeInitIfNeeded()
-        coroutineScope.launch {
+
+        // 取消之前的 prepare 协程，避免切换源时的竞态条件
+        prepareJob?.cancel()
+        prepareJob = coroutineScope.launch {
             initJob?.join()
             if (!initialized) {
                 triggerError(PlaybackException.COMPONENT_NOT_READY)
                 return@launch
             }
+            // Capture player instance to avoid race condition with release()
+            val playerInstance = try {
+                player
+            } catch (e: IllegalStateException) {
+                triggerError(PlaybackException.COMPONENT_NOT_READY)
+                return@launch
+            }
+
             setupAsrPipelineIfNeeded()
             if (Configs.videoPlayerStopPreviousMediaItem)
-                player.stop()
+                playerInstance.stop()
             val playData = getPlayableData()
             if (playData == null)
             {
@@ -292,26 +304,26 @@ class IjkVideoPlayer(
                 return@launch
             }
             var headers: Map<String, String> = playData.headers ?: emptyMap()
-            
+
             val userAgent = headers["User-Agent"] ?: headers["user-agent"] ?: ""
-            headers = headers - "User-Agent" - "user-agent" 
+            headers = headers - "User-Agent" - "user-agent"
             // 使用应用内日志系统
             logger.i("播放地址: $uri")
             logger.i("请求头: $headers")
             logger.i("User-Agent: $userAgent")
-            player.reset()
-            player.setDataSource(
+            playerInstance.reset()
+            playerInstance.setDataSource(
                 uri,
                 headers
             )
-            
+
             val effectiveProxy = resolveEffectiveProxy(uri)
             if (!effectiveProxy.isNullOrBlank()) {
                 logger.i("应用HTTP代理: $effectiveProxy")
             }
-            
+
             setOption(userAgent, effectiveProxy)
-            player.prepareAsync()
+            playerInstance.prepareAsync()
             triggerPrepared()
         }
     }
@@ -491,6 +503,8 @@ class IjkVideoPlayer(
         initJob?.cancel()
         initJob = null
         initialized = false
+        prepareJob?.cancel()
+        prepareJob = null
         asrTapCollectJob?.cancel()
         asrTapCollectJob = null
         asrSubtitleCollectJob?.cancel()
