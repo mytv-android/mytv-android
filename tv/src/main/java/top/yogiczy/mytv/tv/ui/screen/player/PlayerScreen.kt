@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelFavorite
@@ -14,6 +16,7 @@ import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelGroup
 import top.yogiczy.mytv.core.data.entities.channel.ChannelList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
+import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
 import top.yogiczy.mytv.tv.PlayerExitTarget
 import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.tv.ui.material.Snackbar
@@ -90,6 +93,21 @@ fun PlayerScreen(
         }
     }
 
+    var isSourceSwitching by remember { mutableStateOf(false) }
+
+    val onIptvSourceChangedInPlaceCb: (IptvSource) -> Unit = remember(viewModel) {
+        { source: IptvSource ->
+            isSourceSwitching = true
+            viewModel.refreshChannel(source)
+        }
+    }
+
+    LaunchedEffect(uiState) {
+        if (isSourceSwitching && uiState is MainUiState.Ready) {
+            isSourceSwitching = false
+        }
+    }
+
     MainContent(
         modifier = Modifier.fillMaxSize(),
         voiceKeyword = voiceKeyword,
@@ -105,9 +123,13 @@ fun PlayerScreen(
         toEpgGuideScreen = { onExitToHome(PlayerExitTarget.EpgGuide) },
         onReload = { onExitToHome(PlayerExitTarget.Reload) },
         onBackPressed = { onExitToHome(PlayerExitTarget.Back) },
+        onIptvSourceChangedInPlace = onIptvSourceChangedInPlaceCb,
     )
 
-    LoadingBar(mainUiState = uiState, visibleProvider = { false })
+    LoadingBar(
+        mainUiState = uiState,
+        visibleProvider = { isSourceSwitching && uiState is MainUiState.Loading }
+    )
 }
 
 private fun buildPlayerChannelGroupList(

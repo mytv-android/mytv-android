@@ -39,6 +39,7 @@ import top.yogiczy.mytv.core.data.entities.epg.EpgList.Companion.match
 import top.yogiczy.mytv.core.data.entities.epg.EpgList.Companion.recentProgramme
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeReserveList
+import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSourceList
 import top.yogiczy.mytv.tv.ui.material.PopupContent
 import top.yogiczy.mytv.tv.ui.material.Snackbar
@@ -105,6 +106,7 @@ fun MainContent(
     onBackPressed: () -> Unit = {},
     voiceKeyword: String? = null,
     onVoiceKeywordConsumed: () -> Unit = {},
+    onIptvSourceChangedInPlace: (IptvSource) -> Unit = {},
 ) {
     val isLoading = isLoadingProvider()
     val coroutineScope = rememberCoroutineScope()
@@ -461,7 +463,7 @@ fun MainContent(
                     Configs.iptvChannelGroupHiddenList = emptySet()
                     settingsViewModel.iptvChannelLastPlay = Channel.EMPTY
                     settingsViewModel.iptvChannelLastPlayLineIdx = 0
-                    onReload()
+                    onIptvSourceChangedInPlace(it)
                 },
                 refresh = {
                     settingsViewModel.iptvSourceList = Configs.iptvSourceList
@@ -805,7 +807,7 @@ fun MainContent(
                     Configs.iptvChannelHiddenList = emptySet()
                     settingsViewModel.iptvChannelLastPlay = Channel.EMPTY
                     settingsViewModel.iptvChannelLastPlayLineIdx = 0
-                    onReload()
+                    onIptvSourceChangedInPlace(source)
                 },
                 onClose = { mainContentState.isChannelScreenVisible = false },
             )
