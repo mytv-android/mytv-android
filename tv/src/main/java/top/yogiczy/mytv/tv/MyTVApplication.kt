@@ -47,16 +47,17 @@ class MyTVApplication : Application(), SingletonImageLoader.Factory, InvocationH
 
         targetPackageName = generatePackageName()
 
-        // 进程隔离后，:player 进程不需要 Sentry session/crash handler（避免与主进程二次崩溃 race）；
+        // 进程隔离后，:player 进程不需要 Sentry session（避免与主进程二次崩溃 race）；
         // 也不重启 BootReceiver 之类的主进程注册。AppData/UnsafeTrustManager/Coil 仍要跑（播放器自己读 SP、HTTPS）。
+        // crashHandle 在所有进程注册，确保 :player 崩溃也能跳转 CrashHandlerActivity 而非静默回到 MainActivity。
         val isMain = ProcessUtil.isMainProcess(applicationContext)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && !isMain) {
             WebView.setDataDirectorySuffix(ProcessUtil.currentProcessName(applicationContext)?.substringAfter(':') ?: "player")
         }
         if (isMain) {
             initSentry()
-            crashHandle()
         }
+        crashHandle()
         // QuickJSLoader.init() 已下沉到 JSEngine.createContext() 的 by lazy，
         // 没有 JS 解析需求的频道源不再付出 native .so 加载开销。
         AppData.init(applicationContext)
@@ -222,9 +223,10 @@ class MyTVApplication : Application(), SingletonImageLoader.Factory, InvocationH
     }
 
     private fun crashHandle() {
+        val isMain = ProcessUtil.isMainProcess(applicationContext)
         Thread.setDefaultUncaughtExceptionHandler { _, throwable ->
             throwable.printStackTrace()
-            Sentry.captureException(throwable)
+            if (isMain) Sentry.captureException(throwable)
 
             val intent = Intent(this, CrashHandlerActivity::class.java).apply {
                 putExtra("error_message", throwable.message)
