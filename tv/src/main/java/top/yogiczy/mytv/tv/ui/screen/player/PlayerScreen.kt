@@ -31,8 +31,8 @@ import androidx.compose.ui.platform.LocalContext
 
 /**
  * 播放器进程的 Compose 入口。复用 [MainContent]，但不在 `:player` 进程创建主界面 ViewModel，
- * 避免进入播放器时触发第二次订阅源 / EPG 会话加载。播放器先使用跨进程 SP 中已保存的频道列表立即显示，
- * 再从本地 JSON 缓存加载完整频道列表。
+ * 避免进入播放器时触发第二次订阅源会话加载。播放器先使用跨进程 SP 中已保存的频道列表立即显示，
+ * 再从本地 JSON 缓存加载完整频道列表，最后异步加载节目单。
  */
 @Composable
 fun PlayerScreen(
@@ -71,7 +71,7 @@ fun PlayerScreen(
         { ChannelList(settingsViewModel.iptvChannelFavoriteList.map { it.channel.copy(index = -1) }) }
     }
     val epgListProvider = remember<() -> EpgList> {
-        { EpgList() }
+        { (uiState as? MainUiState.Ready)?.epgList ?: EpgList() }
     }
 
     val context = LocalContext.current

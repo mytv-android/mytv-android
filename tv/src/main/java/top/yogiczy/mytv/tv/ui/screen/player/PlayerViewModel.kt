@@ -21,8 +21,10 @@ import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.ch
 import top.yogiczy.mytv.core.data.entities.channel.ChannelLineList
 import top.yogiczy.mytv.core.data.entities.channel.ChannelList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
+import top.yogiczy.mytv.core.data.entities.epgsource.EpgSource
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
 import top.yogiczy.mytv.core.data.network.HttpException
+import top.yogiczy.mytv.core.data.repositories.epg.EpgRepository
 import top.yogiczy.mytv.core.data.repositories.iptv.IptvRepository
 import top.yogiczy.mytv.core.data.utils.ChannelAlias
 import top.yogiczy.mytv.core.data.utils.ChannelUtil
@@ -33,6 +35,7 @@ import top.yogiczy.mytv.tv.ui.material.SnackbarType
 import top.yogiczy.mytv.tv.ui.screen.main.MainUiState
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import java.io.File
+import java.util.Calendar
 
 class PlayerViewModel : ViewModel() {
     private val log = Logger.create("PlayerViewModel")
@@ -44,6 +47,7 @@ class PlayerViewModel : ViewModel() {
     val filteredChannelGroupList: StateFlow<ChannelGroupList> = _filteredChannelGroupList.asStateFlow()
 
     private var _refreshJob: Job? = null
+    private var _epgJob: Job? = null
 
     fun setInitialChannelGroupList(channelGroupList: ChannelGroupList) {
         _uiState.value = MainUiState.Ready(
@@ -56,6 +60,7 @@ class PlayerViewModel : ViewModel() {
 
     fun refreshChannel(source: IptvSource) {
         _refreshJob?.cancel()
+        _epgJob?.cancel()
         _refreshJob = viewModelScope.launch(Dispatchers.IO) {
             _uiState.value = MainUiState.Loading()
             try {
@@ -82,6 +87,7 @@ class PlayerViewModel : ViewModel() {
                 )
                 _filteredChannelGroupList.value = groupList
                 log.i("切换源成功，加载了${groupList.channelList.size}个频道")
+                refreshEpg()
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -109,9 +115,91 @@ class PlayerViewModel : ViewModel() {
                 )
                 _filteredChannelGroupList.value = filteredGroupList
                 log.i("从缓存加载了${filteredGroupList.channelList.size}个频道")
+                refreshEpg()
             } catch (e: Exception) {
                 log.w("读取缓存频道列表失败，保留SP频道列表", e)
             }
+        }
+    }
+
+    private fun refreshEpg() {
+        _epgJob?.cancel()
+        _epgJob = viewModelScope.launch(Dispatchers.IO) {
+            if (!Configs.epgEnable) return@launch
+            val state = _uiState.value
+            if (state !is MainUiState.Ready) return@launch
+
+            val refreshThreshold = Configs.epgRefreshTimeThreshold
+            val cacheOnly = refreshThreshold >= 0 &&
+                Calendar.getInstance().get(Calendar.HOUR_OF_DAY) < refreshThreshold
+
+            EpgList.clearCache()
+            val channelGroupList = state.channelGroupList
+            val filteredChannels =
+                channelGroupList.channelList.asSequence()
+                    .flatMap { channel ->
+                        sequenceOf(channel.epgID, channel.epgName, channel.name, channel.standardName)
+                            .asSequence()
+                    }
+                    .filterNotNull()
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .toSet()
+
+            val epgSources = Configs.epgSourceFollowIptv
+                .takeIf { it }
+                ?.let {
+                    val iptvRepository = IptvRepository(Configs.iptvSourceCurrent)
+                    iptvRepository.getEpgUrls().map { epgUrl ->
+                        EpgSource(name = Configs.iptvSourceCurrent.name, url = epgUrl)
+                    }
+                } ?: Configs.epgSourceList
+
+            val epgList = if (Configs.epgSourceLoadAll) {
+                var mergedEpgList = EpgList()
+                epgSources.forEach { epgSourceItem ->
+                    mergedEpgList = EpgList.merge(
+                        mergedEpgList,
+                        loadSingleEpg(epgSourceItem, filteredChannels, cacheOnly)
+                    )
+                }
+                mergedEpgList
+            } else {
+                val epgSource = Configs.epgSourceFollowIptv
+                    .takeIf { it }
+                    ?.let { epgSources.firstOrNull() }
+                    ?: Configs.epgSourceCurrent
+                loadSingleEpg(epgSource, filteredChannels, cacheOnly)
+            }
+
+            val currentState = _uiState.value
+            if (currentState is MainUiState.Ready) {
+                _uiState.value = currentState.copy(epgList = epgList)
+                log.i("加载节目单：${epgList.size}个频道")
+            }
+        }
+    }
+
+    private suspend fun loadSingleEpg(
+        epgSource: EpgSource,
+        filteredChannels: Set<String>,
+        cacheOnly: Boolean,
+    ): EpgList {
+        return try {
+            val repository = EpgRepository(epgSource)
+            val sourceEpgList = if (cacheOnly) {
+                repository.getCachedEpgListOrNull() ?: EpgList()
+            } else {
+                repository.getEpgList(Configs.epgRefreshTimeThreshold < 0)
+            }
+            EpgList(sourceEpgList.filter { epg ->
+                epg.id in filteredChannels || epg.channelList.any { it in filteredChannels }
+            })
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log.w("加载节目单（${epgSource.name}）失败", e)
+            EpgList()
         }
     }
 
