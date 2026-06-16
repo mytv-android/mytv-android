@@ -137,7 +137,7 @@ private fun LiveChannelsChannelInfoNo(
 ) {
     val channel = channelProvider()
     val style = MaterialTheme.typography.headlineLargeEmphasized.copy(
-        color = LocalTextStyle.current.color,
+        color = MaterialTheme.colorScheme.onPrimaryContainer,
         shadow = LocalTextStyle.current.shadow,
     )
     Surface(

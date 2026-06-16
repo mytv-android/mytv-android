@@ -23,6 +23,7 @@ fun ChannelNumber(
         Box(
             modifier = modifier
                 .height(48.dp)
+                .background(MaterialTheme.colorScheme.tertiary, MaterialTheme.shapes.medium)
                 .padding(horizontal = 12.dp)
         ) {
             Text(

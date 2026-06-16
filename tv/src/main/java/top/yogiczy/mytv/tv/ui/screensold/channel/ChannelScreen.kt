@@ -120,7 +120,7 @@ fun ChannelScreenTopRight(
         Row(
             modifier = Modifier.align(Alignment.TopEnd)
                 .clip(CircleShape)
-                .background(dynamicCinema.surfaces.content.copy(alpha = 0.82f))
+                .background(MaterialTheme.colorScheme.tertiary)
                 .padding(5.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
