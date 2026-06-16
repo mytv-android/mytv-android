@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.stringResource
@@ -24,6 +25,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.tv.ui.material.Slider
+import top.yogiczy.mytv.tv.ui.material.Surface
 import top.yogiczy.mytv.tv.ui.material.Switch
 import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsCategoryScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsListItem
@@ -32,8 +34,6 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.ASRModelManager
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.ASRModels
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.SherpaNativeLoader
 import top.yogiczy.mytv.tv.ui.utils.Configs
-import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
-import androidx.compose.material3.Surface
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -81,6 +81,9 @@ fun SettingsVideoPlayerASRScreen(
     // Delete confirmation dialog
     pendingDeleteModelId?.let { modelId ->
         val model = ASRModels.findById(modelId)
+        val dismissFocusRequester = remember { FocusRequester() }
+        LaunchedEffect(Unit) { dismissFocusRequester.requestFocus() }
+
         AlertDialog(
             onDismissRequest = { pendingDeleteModelId = null },
             title = {
@@ -99,20 +102,21 @@ fun SettingsVideoPlayerASRScreen(
             },
             confirmButton = {
                 Surface(
-                    modifier = Modifier.handleKeyEvents(onSelect = {
+                    onSelect = {
                         onDeleteModel(modelId)
                         pendingDeleteModelId = null
                         modelListRevision++
-                    }),
+                    },
                 ) {
                     Text("删除", textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(12.dp))
                 }
             },
             dismissButton = {
                 Surface(
-                    modifier = Modifier.handleKeyEvents(onSelect = {
+                    modifier = Modifier.focusRequester(dismissFocusRequester),
+                    onSelect = {
                         pendingDeleteModelId = null
-                    }),
+                    },
                 ) {
                     Text("取消", textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(12.dp))
                 }

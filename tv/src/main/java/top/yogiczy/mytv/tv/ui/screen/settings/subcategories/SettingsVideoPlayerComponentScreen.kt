@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -15,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -22,13 +22,13 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import top.yogiczy.mytv.tv.R
+import top.yogiczy.mytv.tv.ui.material.Surface
 import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsCategoryScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsListItem
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.ComponentState
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.NativeComponent
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.NativeLibraryManager
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
-import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -47,6 +47,9 @@ fun SettingsVideoPlayerComponentScreen(
     }
 
     pendingDeleteComponent?.let { component ->
+        val dismissFocusRequester = remember { FocusRequester() }
+        LaunchedEffect(Unit) { dismissFocusRequester.requestFocus() }
+
         AlertDialog(
             onDismissRequest = { pendingDeleteComponent = null },
             title = {
@@ -65,21 +68,22 @@ fun SettingsVideoPlayerComponentScreen(
             },
             confirmButton = {
                 Surface(
-                    modifier = Modifier.handleKeyEvents(onSelect = {
+                    onSelect = {
                         coroutineScope.launch {
                             NativeLibraryManager.delete(component)
                         }
                         pendingDeleteComponent = null
-                    }),
+                    },
                 ) {
                     Text("删除", textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(12.dp))
                 }
             },
             dismissButton = {
                 Surface(
-                    modifier = Modifier.handleKeyEvents(onSelect = {
+                    modifier = Modifier.focusRequester(dismissFocusRequester),
+                    onSelect = {
                         pendingDeleteComponent = null
-                    }),
+                    },
                 ) {
                     Text("取消", textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(12.dp))
                 }
