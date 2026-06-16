@@ -196,7 +196,11 @@
     "ASR_BAIDU_APP_ID": "بايدو AppId",
     "ASR_BAIDU_SECRET_KEY": "بايدو SecretKey",
     "ASR_MTRANSERVER_URL": "عنوان MTranServer",
-    "ASR_MTRANSERVER_TOKEN": "رمز MTranServer"
+    "ASR_MTRANSERVER_TOKEN": "رمز MTranServer",
+    "ASR_CARD_TITLE": "التعرّف الصوتي ASR",
+    "ASR_SAVE": "حفظ",
+    "ASR_SAVED": "تم حفظ الإعدادات",
+    "ASR_SAVE_FAILED": "فشل حفظ الإعدادات"
   },
   "LOG": {
     "TITLE": "سجلات التطبيق",

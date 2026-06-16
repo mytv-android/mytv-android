@@ -196,7 +196,11 @@
     "ASR_BAIDU_APP_ID": "Baidu Translation AppId",
     "ASR_BAIDU_SECRET_KEY": "Baidu Translation SecretKey",
     "ASR_MTRANSERVER_URL": "MTranServer URL",
-    "ASR_MTRANSERVER_TOKEN": "MTranServer Token"
+    "ASR_MTRANSERVER_TOKEN": "MTranServer Token",
+    "ASR_CARD_TITLE": "ASR Speech Recognition",
+    "ASR_SAVE": "Save",
+    "ASR_SAVED": "Settings saved",
+    "ASR_SAVE_FAILED": "Failed to save settings"
   },
   "LOG": {
     "TITLE": "App Logs",

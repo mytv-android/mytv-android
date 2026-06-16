@@ -196,7 +196,11 @@
     "ASR_BAIDU_APP_ID": "百度翻译 API Key",
     "ASR_BAIDU_SECRET_KEY": "百度翻译 密钥",
     "ASR_MTRANSERVER_URL": "服务器地址",
-    "ASR_MTRANSERVER_TOKEN": "API Token"
+    "ASR_MTRANSERVER_TOKEN": "API Token",
+    "ASR_CARD_TITLE": "ASR 语音识别",
+    "ASR_SAVE": "保存",
+    "ASR_SAVED": "设置已保存",
+    "ASR_SAVE_FAILED": "保存设置失败"
   },
   "LOG": {
     "TITLE": "应用日志",
@@ -319,7 +323,7 @@
     "USE_CLASSIC_PANEL_SCREEN": "经典选台界面",
     "USE_CLASSIC_PANEL_SCREEN_DESC": "将选台界面替换为经典三段式结构",
     "CLASSIC_SHOW_SOURCE_LIST": "显示订阅源列表",
-    "CLASSIC_SHOW_SOURCE_LIST_DESC": "在经典选台界面中启用"向左查看订阅源"功能",
+    "CLASSIC_SHOW_SOURCE_LIST_DESC": "在经典选台界面中启用“向左查看订阅源”功能",
     "CLASSIC_SHOW_CHANNEL_INFO": "显示频道信息",
     "CLASSIC_SHOW_CHANNEL_INFO_DESC": "在经典选台界面中显示当前频道的详细信息",
     "CLASSIC_SHOW_CHANNEL_NO": "单独显示频道号",
