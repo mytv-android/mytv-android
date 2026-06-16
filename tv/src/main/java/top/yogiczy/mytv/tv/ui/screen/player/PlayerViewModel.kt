@@ -15,11 +15,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelList
-import top.yogiczy.mytv.core.data.entities.channel.ChannelLineList
-import top.yogiczy.mytv.core.data.entities.channel.ChannelList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
 import top.yogiczy.mytv.core.data.entities.epgsource.EpgSource
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
@@ -27,13 +24,13 @@ import top.yogiczy.mytv.core.data.network.HttpException
 import top.yogiczy.mytv.core.data.repositories.epg.EpgRepository
 import top.yogiczy.mytv.core.data.repositories.iptv.IptvRepository
 import top.yogiczy.mytv.core.data.utils.ChannelAlias
-import top.yogiczy.mytv.core.data.utils.ChannelUtil
 import top.yogiczy.mytv.core.data.utils.Globals
 import top.yogiczy.mytv.core.data.utils.Logger
 import top.yogiczy.mytv.tv.ui.material.Snackbar
 import top.yogiczy.mytv.tv.ui.material.SnackbarType
 import top.yogiczy.mytv.tv.ui.screen.main.MainUiState
 import top.yogiczy.mytv.tv.ui.utils.Configs
+import top.yogiczy.mytv.tv.ui.utils.IptvChannelProcessor
 import java.io.File
 import java.util.Calendar
 
@@ -49,13 +46,25 @@ class PlayerViewModel : ViewModel() {
     private var _refreshJob: Job? = null
     private var _epgJob: Job? = null
 
+    fun initializeChannelGroupList(
+        initialChannelGroupList: ChannelGroupList,
+        source: IptvSource,
+    ) {
+        _refreshJob?.cancel()
+        _epgJob?.cancel()
+        _refreshJob = viewModelScope.launch(Dispatchers.IO) {
+            val processedInitialGroupList = IptvChannelProcessor.processForDisplay(initialChannelGroupList)
+            publishChannelGroupList(processedInitialGroupList)
+
+            val cacheLoaded = loadFullCachedChannelGroupListInternal(source)
+            if (!cacheLoaded) refreshEpg()
+        }
+    }
+
     fun setInitialChannelGroupList(channelGroupList: ChannelGroupList) {
-        _uiState.value = MainUiState.Ready(
-            channelGroupList = channelGroupList,
-            filteredChannelGroupList = channelGroupList,
-            epgList = EpgList(),
-        )
-        _filteredChannelGroupList.value = channelGroupList
+        viewModelScope.launch(Dispatchers.IO) {
+            publishChannelGroupList(IptvChannelProcessor.processForDisplay(channelGroupList))
+        }
     }
 
     fun refreshChannel(source: IptvSource) {
@@ -75,51 +84,61 @@ class PlayerViewModel : ViewModel() {
                         delay(Configs.networkRetryInterval)
                         true
                     }
-                    .map { mergeSimilarChannel(it) }
-                    .map { hybridChannel(it) }
-                    .map { applyChannelFilters(it) }
+                    .map { IptvChannelProcessor.processForDisplay(it) }
                     .first()
 
-                _uiState.value = MainUiState.Ready(
-                    channelGroupList = groupList,
-                    filteredChannelGroupList = groupList,
-                    epgList = EpgList(),
-                )
-                _filteredChannelGroupList.value = groupList
+                publishChannelGroupList(groupList)
                 log.i("切换源成功，加载了${groupList.channelList.size}个频道")
                 refreshEpg()
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Throwable) {
                 log.e("切换源失败，尝试从缓存加载", e)
-                loadFullCachedChannelGroupList(source)
-                Snackbar.show("切换源失败，已从缓存加载", type = SnackbarType.ERROR)
+                if (loadFullCachedChannelGroupListInternal(source)) {
+                    Snackbar.show("切换源失败，已从缓存加载", type = SnackbarType.ERROR)
+                } else {
+                    _uiState.value = MainUiState.Error(e.message)
+                    Snackbar.show("切换源失败，且无可用缓存", type = SnackbarType.ERROR)
+                }
             }
         }
     }
 
     fun loadFullCachedChannelGroupList(source: IptvSource) {
         viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val jsonFile = File(Globals.cacheDir, source.cacheFileName("json"))
-                if (!jsonFile.exists() || jsonFile.length() == 0L) return@launch
-
-                val json = jsonFile.readText()
-                val groupList = Globals.json.decodeFromString<ChannelGroupList>(json)
-                val filteredGroupList = applyChannelFilters(groupList)
-
-                _uiState.value = MainUiState.Ready(
-                    channelGroupList = filteredGroupList,
-                    filteredChannelGroupList = filteredGroupList,
-                    epgList = EpgList(),
-                )
-                _filteredChannelGroupList.value = filteredGroupList
-                log.i("从缓存加载了${filteredGroupList.channelList.size}个频道")
-                refreshEpg()
-            } catch (e: Exception) {
-                log.w("读取缓存频道列表失败，保留SP频道列表", e)
-            }
+            loadFullCachedChannelGroupListInternal(source)
         }
+    }
+
+    private suspend fun loadFullCachedChannelGroupListInternal(source: IptvSource): Boolean {
+        return try {
+            val jsonFile = File(Globals.cacheDir, source.cacheFileName("json"))
+            if (!jsonFile.exists() || jsonFile.length() == 0L) return false
+
+            val json = jsonFile.readText()
+            val groupList = Globals.json.decodeFromString<ChannelGroupList>(json)
+            val filteredGroupList = IptvChannelProcessor.processForDisplay(groupList)
+
+            publishChannelGroupList(filteredGroupList)
+            log.i("从缓存加载了${filteredGroupList.channelList.size}个频道")
+            refreshEpg()
+            true
+        } catch (e: Exception) {
+            log.w("读取缓存频道列表失败，保留SP频道列表", e)
+            false
+        }
+    }
+
+    private fun publishChannelGroupList(
+        channelGroupList: ChannelGroupList,
+        epgList: EpgList = EpgList(),
+    ) {
+        _uiState.value = MainUiState.Ready(
+            channelGroupList = channelGroupList,
+            filteredChannelGroupList = channelGroupList,
+            epgList = epgList,
+        )
+        _filteredChannelGroupList.value = channelGroupList
     }
 
     private fun refreshEpg() {
@@ -174,7 +193,17 @@ class PlayerViewModel : ViewModel() {
 
             val currentState = _uiState.value
             if (currentState is MainUiState.Ready) {
-                _uiState.value = currentState.copy(epgList = epgList)
+                val channelGroupList = IptvChannelProcessor.mergeEpgMetadata(
+                    channelGroupList = currentState.channelGroupList,
+                    epgList = epgList,
+                )
+                val filteredChannelGroupList = IptvChannelProcessor.applyChannelFilters(channelGroupList)
+                _uiState.value = currentState.copy(
+                    channelGroupList = channelGroupList,
+                    filteredChannelGroupList = filteredChannelGroupList,
+                    epgList = epgList,
+                )
+                _filteredChannelGroupList.value = filteredChannelGroupList
                 log.i("加载节目单：${epgList.size}个频道")
             }
         }
@@ -201,83 +230,6 @@ class PlayerViewModel : ViewModel() {
             log.w("加载节目单（${epgSource.name}）失败", e)
             EpgList()
         }
-    }
-
-    private suspend fun mergeSimilarChannel(channelGroupList: ChannelGroupList): ChannelGroupList =
-        withContext(Dispatchers.Default) {
-            if (!Configs.iptvSimilarChannelMerge) return@withContext channelGroupList
-
-            ChannelGroupList(channelGroupList.map { group ->
-                group.copy(
-                    channelList = ChannelList(group.channelList
-                        .groupBy { channel -> channel.standardName }
-                        .map { (standardName, similarChannels) ->
-                            if (similarChannels.size == 1) {
-                                similarChannels.first()
-                            } else {
-                                val firstChannel = similarChannels.first()
-                                val mergedLineList = similarChannels
-                                    .asSequence()
-                                    .flatMap { channel ->
-                                        channel.lineList.asSequence().map { line ->
-                                            line.copy(name = channel.name)
-                                        }
-                                    }
-                                    .distinctBy { it.url }
-                                    .toList()
-
-                                firstChannel.copy(
-                                    name = standardName,
-                                    lineList = ChannelLineList(mergedLineList)
-                                )
-                            }
-                        }
-                    )
-                )
-            })
-        }
-
-    private suspend fun hybridChannel(channelGroupList: ChannelGroupList) =
-        withContext(Dispatchers.Default) {
-            when (Configs.iptvHybridMode) {
-                Configs.IptvHybridMode.DISABLE -> channelGroupList
-                Configs.IptvHybridMode.IPTV_FIRST -> {
-                    ChannelGroupList(channelGroupList.map { group ->
-                        group.copy(channelList = ChannelList(group.channelList.map { channel ->
-                            channel.copy(
-                                lineList = ChannelLineList(
-                                    channel.lineList + ChannelUtil.getHybridWebViewLines(channel.standardName)
-                                )
-                            )
-                        }))
-                    })
-                }
-                Configs.IptvHybridMode.HYBRID_FIRST -> {
-                    ChannelGroupList(channelGroupList.map { group ->
-                        group.copy(channelList = ChannelList(group.channelList.map { channel ->
-                            channel.copy(
-                                lineList = ChannelLineList(
-                                    ChannelUtil.getHybridWebViewLines(channel.standardName) + channel.lineList
-                                )
-                            )
-                        }))
-                    })
-                }
-            }
-        }
-
-    private fun applyChannelFilters(groupList: ChannelGroupList): ChannelGroupList {
-        return ChannelGroupList(
-            groupList.filter { it.name !in Configs.iptvChannelGroupHiddenList }.map { group ->
-                group.copy(
-                    channelList = ChannelList(group.channelList.filter { channel ->
-                        Configs.iptvChannelHiddenList.none { regex ->
-                            regex.toRegex().matches(channel.name)
-                        }
-                    })
-                )
-            }.filter { it.channelList.isNotEmpty() }
-        ).withMetadata()
     }
 
     override fun onCleared() {

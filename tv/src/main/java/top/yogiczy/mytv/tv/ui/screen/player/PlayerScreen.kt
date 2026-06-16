@@ -58,8 +58,10 @@ fun PlayerScreen(
     }
 
     LaunchedEffect(initialChannelGroupList) {
-        viewModel.setInitialChannelGroupList(initialChannelGroupList)
-        viewModel.loadFullCachedChannelGroupList(settingsViewModel.iptvSourceCurrent)
+        viewModel.initializeChannelGroupList(
+            initialChannelGroupList = initialChannelGroupList,
+            source = settingsViewModel.iptvSourceCurrent,
+        )
     }
 
     val uiState by viewModel.uiState.collectAsState()

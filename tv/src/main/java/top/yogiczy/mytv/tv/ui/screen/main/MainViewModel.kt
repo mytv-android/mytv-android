@@ -22,10 +22,7 @@ import kotlinx.coroutines.withContext
 import top.yogiczy.mytv.core.data.entities.channel.ChannelFavoriteList
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelList
-import top.yogiczy.mytv.core.data.entities.channel.ChannelLineList
-import top.yogiczy.mytv.core.data.entities.channel.ChannelList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
-import top.yogiczy.mytv.core.data.entities.epg.EpgList.Companion.match
 import top.yogiczy.mytv.core.data.entities.epgsource.EpgSource
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
 import top.yogiczy.mytv.core.data.network.HttpException
@@ -33,8 +30,6 @@ import top.yogiczy.mytv.core.data.repositories.epg.EpgRepository
 import top.yogiczy.mytv.core.data.repositories.iptv.IptvRepository
 import top.yogiczy.mytv.core.data.stores.AppStores
 import top.yogiczy.mytv.core.data.utils.ChannelAlias
-import top.yogiczy.mytv.core.data.utils.ChannelUtil
-import top.yogiczy.mytv.core.data.utils.Constants
 import top.yogiczy.mytv.core.data.utils.Logger
 import top.yogiczy.mytv.tv.sync.CloudSync
 import top.yogiczy.mytv.tv.sync.CloudSyncData
@@ -42,6 +37,7 @@ import top.yogiczy.mytv.tv.ui.material.Snackbar
 import top.yogiczy.mytv.tv.ui.material.SnackbarType
 import top.yogiczy.mytv.tv.ui.utils.AppRefreshCoordinator
 import top.yogiczy.mytv.tv.ui.utils.Configs
+import top.yogiczy.mytv.tv.ui.utils.IptvChannelProcessor
 import java.util.Calendar
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.platform.LocalContext
@@ -154,23 +150,26 @@ class MainViewModel : ViewModel() {
                     delay(Configs.networkRetryInterval)
                     true
                 }
-                .map { mergeSimilarChannel(it) }
-                .map { hybridChannel(it) }
+                .map {
+                    if (Configs.iptvSimilarChannelMerge) {
+                        _uiState.value = MainUiState.Loading(
+                            context?.getString(R.string.ui_iptv_channel_merge) ?: ""
+                        )
+                    }
+                    IptvChannelProcessor.mergeSimilarChannels(it)
+                }
+                .map {
+                    if (Configs.iptvHybridMode != Configs.IptvHybridMode.DISABLE) {
+                        _uiState.value = MainUiState.Loading(
+                            context?.getString(R.string.ui_iptv_channel_hybrid) ?: ""
+                        )
+                    }
+                    IptvChannelProcessor.addHybridWebViewLines(it)
+                }
                 .map { groupList ->
                     _uiState.value = MainUiState.Ready(
                         channelGroupList = groupList,
-                        filteredChannelGroupList = withContext(Dispatchers.Default) {
-                            ChannelGroupList(groupList.filter { it.name !in Configs.iptvChannelGroupHiddenList }.map { group ->
-                                group.copy(
-                                    channelList = ChannelList(group.channelList.filter { channel ->
-                                        Configs.iptvChannelHiddenList.none { regex ->
-                                            regex.toRegex().matches(channel.name)
-                                        }
-                                    })
-                                )
-                            }.filter { it.channelList.isNotEmpty() })
-                                .withMetadata()
-                        }
+                        filteredChannelGroupList = IptvChannelProcessor.applyChannelFilters(groupList),
                     )
                     groupList
                 }
@@ -193,75 +192,6 @@ class MainViewModel : ViewModel() {
             _uiState.value = MainUiState.Error(e.message)
         }
     }
-
-    private suspend fun mergeSimilarChannel(channelGroupList: ChannelGroupList): ChannelGroupList =
-        withContext(Dispatchers.Default) {
-            if (!Configs.iptvSimilarChannelMerge) return@withContext channelGroupList
-            _uiState.value = MainUiState.Loading(context?.getString(R.string.ui_iptv_channel_merge) ?: "")
-
-            return@withContext ChannelGroupList(channelGroupList.map { group ->
-                group.copy(
-                    channelList = ChannelList(group.channelList
-                        .groupBy { channel -> channel.standardName }
-                        .map { (standardName, similarChannels) ->
-                            if (similarChannels.size == 1) {
-                                similarChannels.first()
-                            } else {
-                                val firstChannel = similarChannels.first()
-                                val mergedLineList = similarChannels
-                                    .asSequence()
-                                    .flatMap { channel ->
-                                        channel.lineList.asSequence().map { line ->
-                                            line.copy(name = channel.name)
-                                        }
-                                    }
-                                    .distinctBy { it.url }
-                                    .toList()
-
-                                firstChannel.copy(
-                                    name = standardName,
-                                    lineList = ChannelLineList(mergedLineList)
-                                )
-                            }
-                        }
-                    )
-                )
-            })
-        }
-
-    private suspend fun hybridChannel(channelGroupList: ChannelGroupList) =
-        withContext(Dispatchers.Default) {
-            if (Configs.iptvHybridMode != Configs.IptvHybridMode.DISABLE) {
-                _uiState.value = MainUiState.Loading(context?.getString(R.string.ui_iptv_channel_hybrid) ?: "")
-            }
-
-            return@withContext when (Configs.iptvHybridMode) {
-                Configs.IptvHybridMode.DISABLE -> channelGroupList
-                Configs.IptvHybridMode.IPTV_FIRST -> {
-                    ChannelGroupList(channelGroupList.map { group ->
-                        group.copy(channelList = ChannelList(group.channelList.map { channel ->
-                            channel.copy(
-                                lineList = ChannelLineList(
-                                    channel.lineList + ChannelUtil.getHybridWebViewLines(channel.standardName)
-                                )
-                            )
-                        }))
-                    })
-                }
-
-                Configs.IptvHybridMode.HYBRID_FIRST -> {
-                    ChannelGroupList(channelGroupList.map { group ->
-                        group.copy(channelList = ChannelList(group.channelList.map { channel ->
-                            channel.copy(
-                                lineList = ChannelLineList(
-                                    ChannelUtil.getHybridWebViewLines(channel.standardName) + channel.lineList
-                                )
-                            )
-                        }))
-                    })
-                }
-            }
-        }
 
     private suspend fun refreshSingleEpg(
         epgSource: EpgSource,
@@ -378,22 +308,16 @@ class MainViewModel : ViewModel() {
         }
     }
 
-    private suspend fun mergeEpgMetadata() = withContext(Dispatchers.Default) {
-        if (_uiState.value is MainUiState.Ready) {
-            val channelGroupList = (_uiState.value as MainUiState.Ready).channelGroupList
-            val epgList = (_uiState.value as MainUiState.Ready).epgList
-
-            if (epgList.all { epg -> epg.logo == null }) return@withContext
-
-            _uiState.value = (_uiState.value as MainUiState.Ready).copy(
-                channelGroupList = ChannelGroupList(channelGroupList.map { group ->
-                    group.copy(channelList = ChannelList(group.channelList.map { channel ->
-                        channel.copy(
-                            logo = epgList.match(channel, Configs.epgSourceFollowIptv)?.logo ?: channel.logo
-                        )
-                    }))
-                }),
-                epgList = epgList,
+    private suspend fun mergeEpgMetadata() {
+        val state = _uiState.value as? MainUiState.Ready ?: return
+        val channelGroupList = IptvChannelProcessor.mergeEpgMetadata(
+            channelGroupList = state.channelGroupList,
+            epgList = state.epgList,
+        )
+        if (channelGroupList !== state.channelGroupList) {
+            _uiState.value = state.copy(
+                channelGroupList = channelGroupList,
+                epgList = state.epgList,
             )
         }
     }
@@ -434,7 +358,10 @@ class MainViewModel : ViewModel() {
 
     override fun onCleared() {
         context = null
-        if (instance === this) instance = null
+        if (instance === this) {
+            instance = null
+            AppRefreshCoordinator.resetSessionState()
+        }
         super.onCleared()
     }
 
