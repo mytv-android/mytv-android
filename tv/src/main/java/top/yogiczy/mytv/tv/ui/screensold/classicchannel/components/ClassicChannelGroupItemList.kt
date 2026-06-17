@@ -153,6 +153,9 @@ fun ClassicChannelGroupItemList(
                 focusRequesterProvider = { itemFocusRequesterList[index] },
                 onFocused = {
                     focusedChannelGroup = channelGroup
+                },
+                onSelected = {
+                    focusedChannelGroup = channelGroup
                     onChannelGroupFocused(channelGroup)
                 },
             )
@@ -168,6 +171,7 @@ private fun ClassicChannelGroupItem(
     isSelectedProvider: () -> Boolean = { false },
     focusRequesterProvider: () -> FocusRequester = { FocusRequester() },
     onFocused: () -> Unit = {},
+    onSelected: () -> Unit = {},
 ) {
     val channelGroup = channelGroupProvider()
 
@@ -183,8 +187,8 @@ private fun ClassicChannelGroupItem(
                 if (it.isFocused) onFocused()
             }
             .handleKeyEvents(
-                onSelect = onFocused,
-                onLongSelect = onFocused
+                onSelect = onSelected,
+                onLongSelect = onSelected
             ),
         shape = MaterialTheme.shapes.extraLarge,
         selectedShape = MaterialTheme.shapes.large,
