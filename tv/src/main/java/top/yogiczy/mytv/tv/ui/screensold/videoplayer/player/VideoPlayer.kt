@@ -102,7 +102,7 @@ abstract class VideoPlayer(
                 .add(Cue.Builder().setText(asrText).build())
                 .build()
         } else cues
-        coroutineScope.launch(Dispatchers.Main) {
+        coroutineScope.launch {
             onCuesListeners.forEach { it(combined) }
         }
     }
@@ -137,7 +137,7 @@ abstract class VideoPlayer(
         } else if (!asrUseGatedDisplay) {
             lastASRText = sentence
         }
-        coroutineScope.launch(Dispatchers.Main) {
+        coroutineScope.launch {
             onASRResultListeners.forEach { it(sentence) }
             if (!asrUseGatedDisplay) triggerCues(lastCues)
         }
@@ -623,13 +623,13 @@ abstract class VideoPlayer(
     }
 
     protected fun triggerResolution(width: Int, height: Int) {
-        coroutineScope.launch(Dispatchers.Main) {
+        coroutineScope.launch {
             onResolutionListeners.forEach { it(width, height) }
         }
     }
 
     protected fun triggerError(error: PlaybackException?) {
-        coroutineScope.launch(Dispatchers.Main) {
+        coroutineScope.launch {
             onErrorListeners.forEach { it(error) }
             if (error != PlaybackException.LOAD_TIMEOUT) {
                 loadTimeoutJob?.cancel()
@@ -639,20 +639,20 @@ abstract class VideoPlayer(
     }
 
     protected fun triggerReady() {
-        coroutineScope.launch(Dispatchers.Main) {
+        coroutineScope.launch {
             onReadyListeners.forEach { it() }
             loadTimeoutJob?.cancel()
         }
     }
 
     protected fun triggerBuffering(buffering: Boolean) {
-        coroutineScope.launch(Dispatchers.Main) {
+        coroutineScope.launch {
             onBufferingListeners.forEach { it(buffering) }
         }
     }
 
     protected fun triggerPrepared() {
-        coroutineScope.launch(Dispatchers.Main) {
+        coroutineScope.launch {
             onPreparedListeners.forEach { it() }
             loadTimeoutJob?.cancel()
             loadTimeoutJob = launch {
@@ -666,7 +666,7 @@ abstract class VideoPlayer(
     }
 
     protected fun triggerSurfaceFrameRate(frameRate: Float) {
-        coroutineScope.launch(Dispatchers.Main) {
+        coroutineScope.launch {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && frameRate > 0) {
                 setSurfaceFrameRate(frameRate)
             }
@@ -674,26 +674,26 @@ abstract class VideoPlayer(
     }
 
     protected fun triggerIsPlayingChanged(isPlaying: Boolean) {
-        coroutineScope.launch(Dispatchers.Main) {
+        coroutineScope.launch {
             onIsPlayingChanged.forEach { it(isPlaying) }
         }
     }
 
     protected fun triggerDuration(duration: Long) {
-        coroutineScope.launch(Dispatchers.Main) {
+        coroutineScope.launch {
             onDurationChanged.forEach { it(duration) }
         }
     }
 
     protected fun triggerMetadata(metadata: Metadata) {
-        coroutineScope.launch(Dispatchers.Main) {
+        coroutineScope.launch {
             onMetadataListeners.forEach { it(metadata) }
             triggerSurfaceFrameRate(metadata.video?.frameRate ?: -1f)
         }
     }
 
     protected fun triggerCurrentPosition(position: Long) {
-        coroutineScope.launch(Dispatchers.Main) {
+        coroutineScope.launch {
             if (currentPosition != position) {
                 interruptJob?.cancel()
                 interruptJob = launch {
@@ -711,7 +711,7 @@ abstract class VideoPlayer(
     }
 
     protected fun triggerPlaybackEnded() {
-        coroutineScope.launch(Dispatchers.Main) {
+        coroutineScope.launch {
             loadTimeoutJob?.cancel()
             interruptJob?.cancel()
             interruptJob = null
@@ -720,7 +720,7 @@ abstract class VideoPlayer(
     }
 
     protected fun triggerFallbackToWebView(url: String) {
-        coroutineScope.launch(Dispatchers.Main) {
+        coroutineScope.launch {
             loadTimeoutJob?.cancel()
             interruptJob?.cancel()
             interruptJob = null
