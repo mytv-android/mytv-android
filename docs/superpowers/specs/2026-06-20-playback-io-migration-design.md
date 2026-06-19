@@ -80,9 +80,9 @@ The exact helper name can match surrounding style, but the responsibilities must
 
 ## Error Handling
 
-Keep the existing `prepare()` error behavior. If the copy fails, the exception should be caught by the existing `try/catch` around preparation and reported through `triggerError(PlaybackException(...))`.
+Keep the existing copy-failure behavior. Today `setOption()` catches `IOException`, logs `复制av3a模型文件失败: ...`, skips the `av3a_model_path` option, and continues applying the remaining player options. After the migration, the IO helper should preserve that behavior: catch `IOException` around the asset copy, log the same message, return `null`, and let `setOption()` apply `av3a_model_path` only when the helper returned a file.
 
-`triggerError()` remains safe because it dispatches listener notification through the injected main coroutine scope.
+Do not introduce a new `triggerError(...)` path for model copy failure in this migration. That would change playback behavior beyond the IO move.
 
 ## Main-Thread Invariants
 
