@@ -33,9 +33,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlin.math.max
 import kotlin.text.Regex
 import java.io.File
-import java.io.FileOutputStream
-import java.io.IOException
-import java.io.InputStream
 
 class IjkVideoPlayer(
     private val context: Context,
@@ -86,20 +83,30 @@ class IjkVideoPlayer(
     private var asrTapCollectJob: Job? = null
     private var asrSubtitleCollectJob: Job? = null
 
-    private fun setOption(userAgent: String = "okhttp", proxy: String? = null) {
-        // IjkMediaPlayer.native_setLogLevel(IjkMediaPlayer.IJK_LOG_DEBUG)
+    private suspend fun copyModelBinToCache(): File? = withContext(Dispatchers.IO) {
         val file = File(context.cacheDir, "model.bin")
         try {
             context.assets.open("model.bin").use { inputStream ->
-                FileOutputStream(file).use { outputStream ->
+                file.outputStream().use { outputStream ->
                     inputStream.copyTo(outputStream)
                 }
             }
-            player.setOption(IjkMediaPlayer.OPT_CATEGORY_CODEC, "av3a_model_path", file.absolutePath)
-
-        } catch (e: IOException) {
+            file
+        } catch (e: java.io.IOException) {
             e.printStackTrace()
             logger.e("复制av3a模型文件失败: ${e.message}")
+            null
+        }
+    }
+
+    private fun setOption(
+        userAgent: String = "okhttp",
+        proxy: String? = null,
+        av3aModelFile: File? = null,
+    ) {
+        // IjkMediaPlayer.native_setLogLevel(IjkMediaPlayer.IJK_LOG_DEBUG)
+        av3aModelFile?.let { file ->
+            player.setOption(IjkMediaPlayer.OPT_CATEGORY_CODEC, "av3a_model_path", file.absolutePath)
         }
         player.apply {
             // setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "dns_cache_clear", 1)
@@ -322,7 +329,8 @@ class IjkVideoPlayer(
                 logger.i("应用HTTP代理: $effectiveProxy")
             }
 
-            setOption(userAgent, effectiveProxy)
+            val av3aModelFile = copyModelBinToCache()
+            setOption(userAgent, effectiveProxy, av3aModelFile)
             playerInstance.prepareAsync()
             triggerPrepared()
         }
