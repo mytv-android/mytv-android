@@ -105,6 +105,9 @@ object NativeLibraryManager {
     private fun baseDir(component: NativeComponent): File =
         File(Globals.fileDir, component.dirName)
 
+    private fun versionFile(component: NativeComponent): File =
+        File(baseDir(component), ".version")
+
     private fun cleanComponentDir(component: NativeComponent, abi: String) {
         val abiDir = File(baseDir(component), abi)
         if (abiDir.exists()) {
@@ -130,6 +133,16 @@ object NativeLibraryManager {
             if (!allFilesExist) {
                 setState(component, ComponentState.NotDownloaded)
                 Log.w(TAG, "${component.displayName} libs missing: $abiDir")
+                return@withLock false
+            }
+
+            val vf = versionFile(component)
+            val storedVersion = if (vf.exists()) vf.readText().trim() else ""
+            if (storedVersion != component.version) {
+                cleanComponentDir(component, abi)
+                vf.delete()
+                setState(component, ComponentState.NotDownloaded)
+                Log.w(TAG, "${component.displayName} version mismatch: stored=$storedVersion expected=${component.version}")
                 return@withLock false
             }
 
@@ -169,6 +182,7 @@ object NativeLibraryManager {
             return@withLock
         }
         cleanComponentDir(component, abi)
+        versionFile(component).delete()
         loadedFlags[component] = false
         setState(component, ComponentState.NotDownloaded)
         Log.i(TAG, "Deleted ${component.displayName}")
@@ -198,7 +212,13 @@ object NativeLibraryManager {
         }
         val abiDir = File(baseDir(component), abi)
         val allExist = component.soFiles.all { File(abiDir, it).exists() }
-        val current = if (allExist) ComponentState.Ready else ComponentState.NotDownloaded
+        if (!allExist) {
+            setState(component, ComponentState.NotDownloaded)
+            return ComponentState.NotDownloaded
+        }
+        val vf = versionFile(component)
+        val storedVersion = if (vf.exists()) vf.readText().trim() else ""
+        val current = if (storedVersion == component.version) ComponentState.Ready else ComponentState.NotDownloaded
         setState(component, current)
         return current
     }
@@ -229,6 +249,7 @@ object NativeLibraryManager {
             setState(component, ComponentState.Extracting)
             if (abiDir.exists()) abiDir.deleteRecursively()
             extractTarBz2(tmp, baseDir(component))
+            versionFile(component).writeText(component.version)
         } finally {
             tmp.delete()
         }
