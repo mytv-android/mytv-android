@@ -23,6 +23,7 @@ import kotlinx.coroutines.launch
 import top.yogiczy.mytv.core.data.utils.Constants
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
+import top.yogiczy.mytv.core.data.entities.epg.EpgList
 import top.yogiczy.mytv.core.data.entities.epgsource.EpgSourceList
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSourceList
 import top.yogiczy.mytv.core.data.repositories.epg.EpgRepository
@@ -467,6 +468,7 @@ fun SettingsScreen(
                         onClearCache = {
                             coroutineScope.launch {
                                 EpgRepository(it).clearCache()
+                                EpgList.clearCache()
                                 Snackbar.show("${context.getString(R.string.ui_cache_cleared)}")
                             }
                         },

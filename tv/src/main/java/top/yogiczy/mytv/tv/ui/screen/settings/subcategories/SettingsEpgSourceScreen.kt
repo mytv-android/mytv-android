@@ -318,6 +318,7 @@ private fun EpgSourceItem(
             },
             onClearCache = {
                 onClearCache()
+                LocalEpgSourceDetails.remove(epgSource.hashCode())
                 actionsVisible = false
             },
         )

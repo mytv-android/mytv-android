@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
+import top.yogiczy.mytv.core.data.entities.epg.EpgList.Companion.filterByChannelKeys
 import top.yogiczy.mytv.core.data.entities.epgsource.EpgSource
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
 import top.yogiczy.mytv.core.data.network.HttpException
@@ -221,9 +222,7 @@ class PlayerViewModel : ViewModel() {
             } else {
                 repository.getEpgList(Configs.epgRefreshTimeThreshold < 0)
             }
-            EpgList(sourceEpgList.filter { epg ->
-                epg.id in filteredChannels || epg.channelList.any { it in filteredChannels }
-            })
+            sourceEpgList.filterByChannelKeys(filteredChannels)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {

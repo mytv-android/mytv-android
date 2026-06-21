@@ -75,6 +75,19 @@ data class EpgList(
             matchCache.evictAll()
         }
 
+        fun EpgList.filterByChannelKeys(channelKeys: Set<String>): EpgList {
+            val normalizedKeys = channelKeys.asSequence()
+                .map { it.trim().lowercase() }
+                .filter { it.isNotEmpty() }
+                .toSet()
+            if (normalizedKeys.isEmpty()) return EpgList()
+
+            return EpgList(filter { epg ->
+                epg.id.trim().lowercase() in normalizedKeys ||
+                    epg.channelList.any { it.trim().lowercase() in normalizedKeys }
+            })
+        }
+
         fun example(channelList: ChannelList): EpgList {
             return EpgList(channelList.map(Epg.Companion::example))
         }
