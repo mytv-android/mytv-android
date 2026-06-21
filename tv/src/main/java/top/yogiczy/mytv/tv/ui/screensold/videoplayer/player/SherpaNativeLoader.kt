@@ -31,18 +31,18 @@ import java.security.MessageDigest
  */
 object SherpaNativeLoader {
     private const val TAG = "SherpaNativeLoader"
-    private const val VERSION = "1.13.1"
+    private const val VERSION = "1.13.3"
     private const val DIR_NAME = "sherpa_libs"
 
     private const val LIB_ONNX = "libonnxruntime.so"
     private const val LIB_JNI = "libsherpa-onnx-jni.so"
 
-    /** 与 Gitee 上 sherpa-onnx-runtime-v1.13.1.sha256 一致 */
+    /** 与 Gitee 上 sherpa-onnx-runtime-v1.13.3.sha256 一致 */
     private val sha256ByAbi = mapOf(
-        "arm64-v8a" to "0209096c581ef0ca7f82e2366afd49699df6221f36d9faa8f8d16c12ca77c122",
-        "armeabi-v7a" to "f574d9d7fcc9198ecfe49d15e2cd1d974bb18bd64c17398147bfed3dd6a4aaef",
-        "x86" to "3723203de1500cc70df02459ba97a842933c725570320ee909c3efd06b66c265",
-        "x86_64" to "2f6d1661467885e9b224b2d04c358d228d1ff51431f5132a5ead6aa9e656f0f9"
+        "arm64-v8a" to "da460e3e8c965bc31bac9c40c113d45930403edfc12be513a53865bc2efe82ea",
+        "armeabi-v7a" to "7ddc39d77ab10bfb57a362523f4dfedd51ef4a4d2c9ecbbe1035c0f000287281",
+        "x86" to "9f59a66b971afe1ba3bef53511325e74a09ddc784cd9c0b543de871f332b2a76",
+        "x86_64" to "4c2fbbbf9d4136032d171662f2cfed03b4b16ee5824a7cf1dcc90620c4e0474a"
     )
 
     sealed class State {

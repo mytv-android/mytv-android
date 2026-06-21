@@ -54,6 +54,19 @@ def download(url: str, dest: Path, desc: str = ""):
         raise RuntimeError(f"下载失败 {url}: {e}")
 
 
+def add_file_to_tar(tf: tarfile.TarFile, file_path: Path, arcname: str) -> None:
+    """以稳定元数据写入 tar，避免同一输入重复打包得到不同 SHA256"""
+    info = tf.gettarinfo(str(file_path), arcname=arcname)
+    info.uid = 0
+    info.gid = 0
+    info.uname = ""
+    info.gname = ""
+    info.mtime = 0
+    info.mode = 0o644
+    with open(file_path, "rb") as f:
+        tf.addfile(info, f)
+
+
 def sha256_file(path: Path) -> str:
     h = hashlib.sha256()
     with open(path, "rb") as f:
@@ -97,9 +110,9 @@ def extract_vlc(aar_path: Path, output_dir: Path, version: str) -> dict[str, str
             archive_path = output_dir / archive_name
 
             with tarfile.open(archive_path, "w:bz2") as tf:
-                for so_file in so_files:
+                for so_file in sorted(so_files):
                     # tar 内路径: <abi>/libxxx.so，与 SherpaNativeLoader 解压逻辑一致
-                    tf.add(so_file, arcname=f"{abi}/{so_file.name}")
+                    add_file_to_tar(tf, so_file, f"{abi}/{so_file.name}")
 
             sha = sha256_file(archive_path)
             sha256_map[abi] = sha
@@ -143,8 +156,8 @@ def extract_sherpa(aar_path: Path, output_dir: Path, version: str) -> dict[str, 
             archive_path = output_dir / archive_name
 
             with tarfile.open(archive_path, "w:bz2") as tf:
-                for so_file in so_files:
-                    tf.add(so_file, arcname=f"{abi}/{so_file.name}")
+                for so_file in sorted(so_files):
+                    add_file_to_tar(tf, so_file, f"{abi}/{so_file.name}")
 
             sha = sha256_file(archive_path)
             sha256_map[abi] = sha
@@ -182,8 +195,8 @@ def extract_ijk(version: str, output_dir: Path) -> dict[str, str]:
         archive_path = output_dir / archive_name
 
         with tarfile.open(archive_path, "w:bz2") as tf:
-            for so_file in so_files:
-                tf.add(so_file, arcname=f"{abi}/{so_file.name}")
+            for so_file in sorted(so_files):
+                add_file_to_tar(tf, so_file, f"{abi}/{so_file.name}")
 
         sha = sha256_file(archive_path)
         sha256_map[abi] = sha
@@ -195,9 +208,9 @@ def extract_ijk(version: str, output_dir: Path) -> dict[str, str]:
 
 def main():
     parser = argparse.ArgumentParser(description="提取 VLC / sherpa-onnx 原生库并打包")
-    parser.add_argument("--vlc", default="3.7.0", help="VLC 版本 (默认 3.7.0)")
-    parser.add_argument("--sherpa", default="v1.13.1",
-                        help="sherpa-onnx 版本 (默认 v1.13.1)")
+    parser.add_argument("--vlc", default="3.7.4", help="VLC 版本 (默认 3.7.4)")
+    parser.add_argument("--sherpa", default="v1.13.3",
+                        help="sherpa-onnx 版本 (默认 v1.13.3)")
     parser.add_argument("--output", default="output", help="输出目录 (默认 output)")
     parser.add_argument("--skip-download", action="store_true", help="跳过下载，使用已有的 AAR")
     parser.add_argument("--ijk", default="0.8.8", help="IJK 版本 (默认 0.8.8)")
@@ -225,10 +238,11 @@ def main():
         download(SHERPA_JITPACK_URL.format(version=args.sherpa), sherpa_aar, f"sherpa-onnx {args.sherpa}")
 
     if sherpa_aar.exists():
-        # SherpaNativeLoader 中版本号不带 v
+        # SherpaNativeLoader.VERSION 不带 v，但下载文件名使用 v 前缀
         sherpa_ver = args.sherpa.lstrip("vV")
-        sherpa_sha = extract_sherpa(sherpa_aar, output_dir, sherpa_ver)
-        all_sha256[f"sherpa-onnx-runtime-{sherpa_ver}"] = sherpa_sha
+        sherpa_archive_ver = f"v{sherpa_ver}"
+        sherpa_sha = extract_sherpa(sherpa_aar, output_dir, sherpa_archive_ver)
+        all_sha256[f"sherpa-onnx-runtime-{sherpa_archive_ver}"] = sherpa_sha
     else:
         print(f"sherpa-onnx AAR 不存在: {sherpa_aar}")
 

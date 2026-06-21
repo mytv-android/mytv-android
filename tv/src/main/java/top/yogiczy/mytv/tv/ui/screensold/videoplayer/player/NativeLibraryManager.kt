@@ -30,14 +30,14 @@ enum class NativeComponent(
 ) {
     VLC(
         displayName = "VLC播放组件",
-        version = "3.7.0",
+        version = "3.7.4",
         dirName = "vlc_libs",
         soFiles = listOf("libvlc.so", "libvlcjni.so"),
         sha256ByAbi = mapOf(
-            "arm64-v8a" to "a8d8928cd8c4908e0a9a2279ad0199ea5f7f820c0cb82841cc279997e61fc4fc",
-            "armeabi-v7a" to "8d65439c439a3a3ede98f5a8bfd8fc5db55284bb4be8dabe0b7f21bf2b73956d",
-            "x86" to "0995b12841eb0c8d5bff724dc5b685ded80d58d66dcd59ebf964a12e9a6e61c7",
-            "x86_64" to "5865318db587041b7f48e065a4e861aa1e6d0c044981820565e77cd8374c46fc",
+            "arm64-v8a" to "2183159feda8e3dbaa25b663c797341a121a6e7e57dae31abc0d2f9d604937f6",
+            "armeabi-v7a" to "4276d3181e5cc491490c84c01cdf0daa96e9a809ca992bf918316b8e879b372a",
+            "x86" to "1a79b6a58dbac832bbb9f1c2f89ebf0efe23208a70ecdc2fe2da0e050015f603",
+            "x86_64" to "dba9d30235c6a6236e2f5ca66851680f7eba32756baa9cb1b296388b0ab48d1c",
         ),
         urlPrefix = "vlc-libs",
     ),
