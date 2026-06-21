@@ -125,7 +125,6 @@ fun ClassicChannelItemList(
     val coroutineScope = rememberCoroutineScope()
     val firstFocusRequester = remember(itemFocusRequesterList) { itemFocusRequesterList.firstOrNull() ?: FocusRequester.Default }
     val lastFocusRequester = remember(itemFocusRequesterList) { itemFocusRequesterList.lastOrNull() ?: FocusRequester.Default }
-    var hasFocus by remember { mutableStateOf(false) }
     val baseFlingBehavior = ScrollableDefaults.flingBehavior()
     val flingBehavior = remember {
         object : FlingBehavior {
@@ -157,7 +156,6 @@ fun ClassicChannelItemList(
         modifier = modifier
             .fillMaxHeight()
             .width(280.dp)
-            .onFocusChanged { hasFocus = it.hasFocus }
             .ifElse(
                 Configs.uiFocusOptimize,
                 Modifier.saveFocusRestorer {
@@ -216,7 +214,6 @@ fun ClassicChannelItemList(
                 showEpgProgrammeProgressProvider = showEpgProgrammeProgressProvider,
                 focusRequesterProvider = { itemFocusRequesterList[index] },
                 initialFocusedProvider = { initialFocused },
-                listHasFocusProvider = { hasFocus },
                 isSelectedProvider = { channel == resolvedInitialChannel },
             )
         }
@@ -236,7 +233,6 @@ private fun ClassicChannelItem(
     showEpgProgrammeProgressProvider: () -> Boolean = { false },
     focusRequesterProvider: () -> FocusRequester = { FocusRequester() },
     initialFocusedProvider: () -> Boolean = { false },
-    listHasFocusProvider: () -> Boolean = { true },
     isSelectedProvider: () -> Boolean = { false },
 ) {
     val channel = channelProvider()
@@ -265,7 +261,7 @@ private fun ClassicChannelItem(
     val widthFraction = if (showEpgProgrammeProgress) progress else 0f
 
     LaunchedEffect(Unit) {
-        if (initialFocusedProvider() && listHasFocusProvider()) {
+        if (initialFocusedProvider()) {
             focusRequester.tryRequestFocus()
         }
     }
