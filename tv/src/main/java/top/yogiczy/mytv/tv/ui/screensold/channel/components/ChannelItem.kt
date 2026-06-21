@@ -67,6 +67,7 @@ fun ChannelItem(
     }
 
     val dynamicCinema = LocalDynamicCinemaTokens.current
+    val recentEpgProgramme = rememberEpgProgrammeRecent(recentEpgProgrammeProvider)
 
     Card(
         modifier = modifier
@@ -105,14 +106,14 @@ fun ChannelItem(
 
             Box(modifier = Modifier.height(60.dp)) {
                 ChannelItemProgress(
-                    recentEpgProgrammeProvider = recentEpgProgrammeProvider,
+                    recentEpgProgramme = recentEpgProgramme,
                     showEpgProgrammeProgressProvider = showEpgProgrammeProgressProvider,
                     isFocusedProvider = { isFocused },
                 )
 
                 ChannelItemContent(
                     channelProvider = channelProvider,
-                    recentEpgProgrammeProvider = recentEpgProgrammeProvider,
+                    recentEpgProgramme = recentEpgProgramme,
                     isFocusedProvider = { isFocused },
                 )
             }
@@ -124,11 +125,10 @@ fun ChannelItem(
 private fun ChannelItemContent(
     modifier: Modifier = Modifier,
     channelProvider: () -> Channel = { Channel() },
-    recentEpgProgrammeProvider: () -> EpgProgrammeRecent? = { null },
+    recentEpgProgramme: EpgProgrammeRecent? = null,
     isFocusedProvider: () -> Boolean = { false },
 ) {
     val channel = channelProvider()
-    val recentEpgProgramme = rememberEpgProgrammeRecent(recentEpgProgrammeProvider)
     val isFocused = isFocusedProvider()
 
     Column(
@@ -157,11 +157,10 @@ private fun ChannelItemContent(
 @Composable
 private fun BoxScope.ChannelItemProgress(
     modifier: Modifier = Modifier,
-    recentEpgProgrammeProvider: () -> EpgProgrammeRecent? = { null },
+    recentEpgProgramme: EpgProgrammeRecent? = null,
     showEpgProgrammeProgressProvider: () -> Boolean = { false },
     isFocusedProvider: () -> Boolean = { false },
 ) {
-    val recentEpgProgramme = rememberEpgProgrammeRecent(recentEpgProgrammeProvider)
     val showEpgProgrammeProgress = showEpgProgrammeProgressProvider()
     val isFocused = isFocusedProvider()
     val colorScheme = MaterialTheme.colorScheme

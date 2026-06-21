@@ -169,7 +169,11 @@ fun ClassicChannelItemList(
         contentPadding = PaddingValues(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) { _ ->
-        itemsIndexed(channelList, key = { index, channel -> channel.hash * 31 + index }) { index, channel ->
+        itemsIndexed(
+            items = channelList,
+            key = { _, channel -> channel.hash },
+            contentType = { _, _ -> "channel" },
+        ) { index, channel ->
             val initialFocused = channel == resolvedInitialChannel
             val recentEpgProgrammeProvider by rememberUpdatedState(
                 newValue = { epgListProvider().recentProgramme(channel, epgSourceFollowIptv) }

@@ -149,28 +149,42 @@ fun MainContent(
         mainContentState.videoPlayerState = videoPlayerState
     }
 
-    LaunchedEffect(uiState){
-        if (uiState is MainUiState.Ready){
-            val channelGroupList = filteredChannelGroupListProvider()
+    val isReady = uiState is MainUiState.Ready
+    val readyChannelCount = (uiState as? MainUiState.Ready)?.filteredChannelGroupList?.sumOf { it.channelList.size } ?: 0
+    LaunchedEffect(isReady, readyChannelCount) {
+        if (!isReady || readyChannelCount == 0) return@LaunchedEffect
 
-            val lastChannel = settingsViewModel.iptvChannelLastPlay
-            val lastLineIdx = settingsViewModel.iptvChannelLastPlayLineIdx
-            val initCurrentChannel = if (lastChannel == Channel.EMPTY || lastChannel.name.isBlank()) {
-                null
-            } else {
-                channelGroupList.channelList.firstOrNull { channel ->
-                    channel.name == lastChannel.name || channel.standardName == lastChannel.standardName
-                } ?: null
-            }
-            if (initCurrentChannel != null){
+        val channelGroupList = filteredChannelGroupListProvider()
+
+        val lastChannel = settingsViewModel.iptvChannelLastPlay
+        val lastLineIdx = settingsViewModel.iptvChannelLastPlayLineIdx
+        val initCurrentChannel = if (lastChannel == Channel.EMPTY || lastChannel.name.isBlank()) {
+            null
+        } else {
+            channelGroupList.channelList.firstOrNull { channel ->
+                channel.name == lastChannel.name || channel.standardName == lastChannel.standardName
+            } ?: null
+        }
+        if (initCurrentChannel != null) {
+            val lineList = initCurrentChannel.lineList
+            val targetLineIdx = if (lineList.isNotEmpty()) (lastLineIdx + lineList.size) % lineList.size else 0
+            val targetLine = lineList.getOrNull(targetLineIdx) ?: lineList.firstOrNull()
+            val currentLine = mainContentState.currentChannelLine
+            val isSamePlaybackTarget =
+                initCurrentChannel.name == mainContentState.currentChannel.name &&
+                    initCurrentChannel.standardName == mainContentState.currentChannel.standardName &&
+                    targetLineIdx == mainContentState.currentChannelLineIdx &&
+                    targetLine?.url == currentLine.url
+
+            if (!isSamePlaybackTarget) {
                 log.i("加载就绪，切换至当前源的对应频道: ${initCurrentChannel.name}")
-                mainContentState.changeCurrentChannel( initCurrentChannel, lastLineIdx )
-            } else {
-                val firstChannel = channelGroupList.channelFirstOrNull()
-                if (firstChannel != null) {
-                    log.i("首次启动，选择第一个频道: ${firstChannel.name}")
-                    mainContentState.changeCurrentChannel(firstChannel)
-                }
+                mainContentState.changeCurrentChannel(initCurrentChannel, lastLineIdx)
+            }
+        } else {
+            val firstChannel = channelGroupList.channelFirstOrNull()
+            if (firstChannel != null) {
+                log.i("首次启动，选择第一个频道: ${firstChannel.name}")
+                mainContentState.changeCurrentChannel(firstChannel)
             }
         }
     }

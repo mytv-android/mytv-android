@@ -81,7 +81,8 @@ fun ChannelItemList(
     ) { _ ->
         itemsIndexed(
             items = channelList,
-            key = { index, channel -> channel.hash * 31 + index },
+            key = { _, channel -> channel.hash },
+            contentType = { _, _ -> "channel" },
         ) { index, channel ->
             val recentEpgProgrammeProvider by rememberUpdatedState(
                 newValue = { epgListProvider().recentProgramme(channel, epgSourceFollowIptv) }
