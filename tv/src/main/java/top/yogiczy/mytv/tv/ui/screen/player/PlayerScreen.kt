@@ -43,24 +43,20 @@ fun PlayerScreen(
 ) {
     val viewModel = playerVM
 
-    val initialChannelGroupList = remember(
-        settingsViewModel.iptvChannelLastPlay,
-        settingsViewModel.iptvChannelHistoryList,
-        settingsViewModel.iptvChannelFavoriteList,
-        settingsViewModel.iptvSourceCurrent.name,
-    ) {
+    val initialSource = remember { settingsViewModel.iptvSourceCurrent }
+    val initialChannelGroupList = remember {
         buildPlayerChannelGroupList(
             lastPlay = settingsViewModel.iptvChannelLastPlay,
             historyList = settingsViewModel.iptvChannelHistoryList,
             favoriteList = settingsViewModel.iptvChannelFavoriteList,
-            groupName = settingsViewModel.iptvSourceCurrent.name,
+            groupName = initialSource.name,
         )
     }
 
-    LaunchedEffect(initialChannelGroupList) {
+    LaunchedEffect(viewModel) {
         viewModel.initializeChannelGroupList(
             initialChannelGroupList = initialChannelGroupList,
-            source = settingsViewModel.iptvSourceCurrent,
+            source = initialSource,
         )
     }
 
