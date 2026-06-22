@@ -178,6 +178,7 @@ fun ClassicChannelScreen(
         else
             focusedChannelGroup.channelList.firstOrNull() ?: Channel()
     ) }
+    var channelListInitialFocusPending by remember { mutableStateOf(true) }
     var epgListVisible by remember { mutableStateOf(false) }
     var sourceListVisible by remember { mutableStateOf(false) }
     var groupWidth by remember { mutableIntStateOf(0) }
@@ -310,6 +311,7 @@ fun ClassicChannelScreen(
                 },
                 initialChannelGroupProvider = { focusedChannelGroup },
                 onChannelGroupFocused = { group ->
+                    channelListInitialFocusPending = false
                     if (Configs.iptvChannelGroupEncrypted && group.name.matches(ENCRYPTED_GROUP_REGEX)) {
                         pendingGroup = group
                         showPasswordDialog = true
@@ -378,10 +380,12 @@ fun ClassicChannelScreen(
                 onChannelFocused = { channel -> focusedChannel = channel },
                 showEpgProgrammeProgressProvider = showEpgProgrammeProgressProvider,
                 onUserAction = { screenAutoCloseState.active() },
-                inFavoriteModeProvider = { 
-                    previewIptvSource == currentIptvSourceProvider() && 
-                    focusedChannelGroup == ClassicPanelScreenFavoriteChannelGroup 
+                inFavoriteModeProvider = {
+                    previewIptvSource == currentIptvSourceProvider() &&
+                    focusedChannelGroup == ClassicPanelScreenFavoriteChannelGroup
                 },
+                shouldRequestInitialChannelFocusProvider = { channelListInitialFocusPending },
+                onInitialChannelFocusRequestConsumed = { channelListInitialFocusPending = false },
             )
 
             Visibility(
