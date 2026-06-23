@@ -136,3 +136,6 @@ After completing code changes, always perform a static error check by re-reading
 After modifying files, run the appropriate self-check first. If the check passes, stage the relevant files and create a descriptive git commit immediately without waiting for a separate commit request.
 
 *Note to developers: Update this file whenever the project makes architectural shifts to ensure AI agents stay aligned with your conventions.*
+
+## 12. Branch Operation Rules
+Only modify and commit the the current branch, you're definitely not allowed to create any workflow branch and switch to it. 
