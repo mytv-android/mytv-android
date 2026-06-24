@@ -10,6 +10,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
@@ -19,6 +20,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.epg.Epg
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme
@@ -57,6 +59,19 @@ fun EpgProgrammeItemList(
     }
 
     val listState = LazyListState(max(0, initialFocusIndex - 2))
+    val scope = rememberCoroutineScope()
+
+    fun requestProgrammeFocus(targetIndex: Int) {
+        if (epgProgrammeList.size <= 1 || targetIndex !in epgProgrammeList.indices) return
+
+        scope.launch {
+            onUserAction()
+            listState.scrollToItem(targetIndex)
+            itemFocusRequesterList.getOrElse(targetIndex) { FocusRequester.Default }
+                .tryRequestFocus()
+        }
+    }
+
     LaunchedEffect(listState) {
         snapshotFlow { listState.isScrollInProgress }
             .distinctUntilChanged()
@@ -99,6 +114,12 @@ fun EpgProgrammeItemList(
                 onPlayback = { onPlayback(programme) },
                 onReserve = { onReserve(programme) },
                 onLive = onLive,
+                onMoveUp = if (index == 0) {
+                    { requestProgrammeFocus(epgProgrammeList.lastIndex) }
+                } else null,
+                onMoveDown = if (index == epgProgrammeList.lastIndex) {
+                    { requestProgrammeFocus(0) }
+                } else null,
                 isSelected = index == initialFocusIndex,
             )
         }

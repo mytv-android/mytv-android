@@ -36,6 +36,8 @@ fun EpgProgrammeItem(
     onPlayback: () -> Unit = {},
     onReserve: () -> Unit = {},
     onLive: () -> Unit = {},
+    onMoveUp: (() -> Unit)? = null,
+    onMoveDown: (() -> Unit)? = null,
     isSelected: Boolean = false,
 ) {
     val programme = epgProgrammeProvider()
@@ -47,6 +49,8 @@ fun EpgProgrammeItem(
         modifier = modifier
             .onFocusChanged { isFocused = it.isFocused || it.hasFocus }
             .handleKeyEvents(
+                onUp = onMoveUp,
+                onDown = onMoveDown,
                 onSelect = {
                     val currentTime = System.currentTimeMillis()
                     when {
