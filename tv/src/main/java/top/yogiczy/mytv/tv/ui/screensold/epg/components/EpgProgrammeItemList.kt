@@ -114,10 +114,10 @@ fun EpgProgrammeItemList(
                 onPlayback = { onPlayback(programme) },
                 onReserve = { onReserve(programme) },
                 onLive = onLive,
-                onMoveUp = if (index == 0) {
+                onMoveUp = if (epgProgrammeList.size > 1 && index == 0) {
                     { requestProgrammeFocus(epgProgrammeList.lastIndex) }
                 } else null,
-                onMoveDown = if (index == epgProgrammeList.lastIndex) {
+                onMoveDown = if (epgProgrammeList.size > 1 && index == epgProgrammeList.lastIndex) {
                     { requestProgrammeFocus(0) }
                 } else null,
                 isSelected = index == initialFocusIndex,
