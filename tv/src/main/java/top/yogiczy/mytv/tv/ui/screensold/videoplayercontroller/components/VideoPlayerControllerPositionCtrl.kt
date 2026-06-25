@@ -122,6 +122,19 @@ private fun VideoPlayerControllerPositionProgress(
                             focusManager.moveFocus(FocusDirection.Down)
                             true
                         }
+                        // 接管左右键步进并消费事件，屏蔽 Material3 Slider 自带的遥控处理，
+                        // 避免“第二次调整进度条后 seek 失效并弹回”的问题
+                        Key.DirectionLeft, Key.DirectionRight -> {
+                            val hi = max(startMs, displayEnd)
+                            val step = max(1000L, (hi - startMs) / 10L)
+                            val base = pendingSeek ?: displayPos
+                            pendingSeek = if (it.key == Key.DirectionLeft) {
+                                (base - step).coerceIn(startMs, hi)
+                            } else {
+                                (base + step).coerceIn(startMs, hi)
+                            }
+                            true
+                        }
                         else -> false
                     }
                 } else false
