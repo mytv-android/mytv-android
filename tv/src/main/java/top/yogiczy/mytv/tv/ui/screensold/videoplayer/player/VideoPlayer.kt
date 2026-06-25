@@ -672,6 +672,20 @@ abstract class VideoPlayer(
             }
         }
     }
+    protected fun setSurfaceFrameRate(surface: Surface?, frameRate: Float) {
+        try{
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                surface?.setFrameRate(frameRate,
+                        Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE,
+                        Surface.CHANGE_FRAME_RATE_ALWAYS)
+            } else if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                surface?.setFrameRate(
+                    frameRate, Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE)
+            }
+        }catch (e: Exception) {
+            logger.e("Failed to set surface frame rate: ${e.message}", e)
+        }
+    }
 
     protected fun triggerIsPlayingChanged(isPlaying: Boolean) {
         coroutineScope.launch {

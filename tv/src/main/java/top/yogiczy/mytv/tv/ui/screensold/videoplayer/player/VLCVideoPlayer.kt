@@ -831,18 +831,7 @@ class VLCVideoPlayer(
     }
     
     override fun setSurfaceFrameRate(frameRate: Float) {
-        try{
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                currentSurfaceView?.getHolder()?.getSurface()?.setFrameRate(frameRate,
-                        Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE,
-                        Surface.CHANGE_FRAME_RATE_ALWAYS)
-            } else if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-                currentSurfaceView?.getHolder()?.getSurface()?.setFrameRate(
-                    frameRate, Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE)
-            }
-        } catch (e: Exception) {
-            // 如果设置失败，忽略
-        }
+        setSurfaceFrameRate(currentSurfaceView?.getHolder()?.getSurface(), frameRate)
     }
 
     fun setViewSize(width: Int, height: Int) {
