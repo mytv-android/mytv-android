@@ -1049,7 +1049,7 @@ class Media3VideoPlayer(
     }
 
     override fun setSurfaceFrameRate(frameRate: Float) {
-        setSurfaceFrameRate(this.surfaceView?.getHolder()?.getSurface(), frameRate)
+        applySurfaceFrameRate(this.surfaceView?.getHolder()?.getSurface(), frameRate)
     }
 
     override fun setVideoTextureView(textureView: TextureView) {

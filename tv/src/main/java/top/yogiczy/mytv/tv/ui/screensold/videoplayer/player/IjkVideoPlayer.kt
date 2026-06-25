@@ -440,7 +440,7 @@ class IjkVideoPlayer(
     }
 
     override fun setSurfaceFrameRate(frameRate: Float) {
-        setSurfaceFrameRate(cacheSurfaceView?.getHolder()?.getSurface(), frameRate)
+        applySurfaceFrameRate(cacheSurfaceView?.getHolder()?.getSurface(), frameRate)
     }
 
     override fun setVideoTextureView(textureView: TextureView) {

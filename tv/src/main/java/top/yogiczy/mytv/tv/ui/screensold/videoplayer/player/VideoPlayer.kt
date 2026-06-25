@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.view.Surface
 import android.view.SurfaceView
 import android.view.TextureView
 import android.webkit.WebResourceRequest
@@ -672,7 +673,7 @@ abstract class VideoPlayer(
             }
         }
     }
-    protected fun setSurfaceFrameRate(surface: Surface?, frameRate: Float) {
+    protected fun applySurfaceFrameRate(surface: Surface?, frameRate: Float) {
         try{
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
                 surface?.setFrameRate(frameRate,

@@ -831,7 +831,7 @@ class VLCVideoPlayer(
     }
     
     override fun setSurfaceFrameRate(frameRate: Float) {
-        setSurfaceFrameRate(currentSurfaceView?.getHolder()?.getSurface(), frameRate)
+        applySurfaceFrameRate(currentSurfaceView?.getHolder()?.getSurface(), frameRate)
     }
 
     fun setViewSize(width: Int, height: Int) {
