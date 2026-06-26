@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.tooling.preview.Preview
@@ -24,7 +25,6 @@ import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.LaunchedEffect
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -45,12 +45,12 @@ fun VideoPlayerControllerStateCtrl(
     val dynamicCinema = LocalDynamicCinemaTokens.current
     val playPauseFocusRequester = remember { FocusRequester() }
 
-    LaunchedEffect(Unit) {
-        playPauseFocusRequester.tryRequestFocus()
-    }
-
     VideoPlayerControllerStateCtrlLayout(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .onFocusChanged {
+                if (it.hasFocus) playPauseFocusRequester.tryRequestFocus()
+            },
         content = {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -183,12 +183,10 @@ private fun VideoPlayerControllerStateCtrlLayout(
             var contentX = (width - contentPlaceable.width) / 2
             val contentY = (height - contentPlaceable.height) / 2
 
-            // 如果中间内容和右侧内容重叠，则将中间内容向左移动
             if (contentX + contentPlaceable.width > sideX) {
                 contentX = sideX - contentPlaceable.width
             }
 
-            // 保证不超出左边界
             if (contentX < 0) contentX = 0
 
             contentPlaceable.placeRelative(contentX, contentY)

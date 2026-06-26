@@ -65,12 +65,10 @@ private fun VideoPlayerControllerPositionProgress(
     val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
     val focusManager = LocalFocusManager.current
 
-    // 拖拽防抖：拖动时立即更新UI，停止后延迟执行seekTo
     var pendingSeek by remember { mutableStateOf<Long?>(null) }
     val displayPos = pendingSeek ?: seekToPosition ?: currentPosition
     val isInteracting = pendingSeek != null || seekToPosition != null
 
-    // 交互期间冻结时间范围，防止直播时滑块跳跃
     var frozenDuration by remember { mutableStateOf<Pair<Long, Long>?>(null) }
     if (isInteracting && frozenDuration == null) frozenDuration = duration
     if (!isInteracting) frozenDuration = null
@@ -78,7 +76,6 @@ private fun VideoPlayerControllerPositionProgress(
     val (startMs, endMs) = frozenDuration ?: duration
     val displayEnd = max(displayPos, endMs)
 
-    // 防抖提交：用户停止拖拽后才执行seekTo，5秒超时保底清除
     LaunchedEffect(pendingSeek) {
         val pos = pendingSeek ?: return@LaunchedEffect
         delay(500)
@@ -87,7 +84,6 @@ private fun VideoPlayerControllerPositionProgress(
         if (pendingSeek == pos) pendingSeek = null
     }
 
-    // 播放器位置接近目标后才清除pendingSeek，避免RELOAD_URL模式下滑块弹回
     val target = pendingSeek
     if (target != null && seekToPosition == null &&
         kotlin.math.abs(currentPosition - target) < 3000L
@@ -102,10 +98,30 @@ private fun VideoPlayerControllerPositionProgress(
                 val base = pendingSeek ?: displayPos
                 pendingSeek = (base - 1000L).coerceIn(startMs, hi)
             },
+            onLongLeft = {
+                val hi = max(startMs, displayEnd)
+                val base = pendingSeek ?: displayPos
+                pendingSeek = (base - 10_000L).coerceIn(startMs, hi)
+            },
+            onContinuousLongLeft = {
+                val hi = max(startMs, displayEnd)
+                val base = pendingSeek ?: displayPos
+                pendingSeek = (base - 10_000L).coerceIn(startMs, hi)
+            },
             onRight = {
                 val hi = max(startMs, displayEnd)
                 val base = pendingSeek ?: displayPos
                 pendingSeek = (base + 1000L).coerceIn(startMs, hi)
+            },
+            onLongRight = {
+                val hi = max(startMs, displayEnd)
+                val base = pendingSeek ?: displayPos
+                pendingSeek = (base + 10_000L).coerceIn(startMs, hi)
+            },
+            onContinuousLongRight = {
+                val hi = max(startMs, displayEnd)
+                val base = pendingSeek ?: displayPos
+                pendingSeek = (base + 10_000L).coerceIn(startMs, hi)
             },
             onUp = { focusManager.moveFocus(FocusDirection.Up) },
             onDown = { focusManager.moveFocus(FocusDirection.Down) },
