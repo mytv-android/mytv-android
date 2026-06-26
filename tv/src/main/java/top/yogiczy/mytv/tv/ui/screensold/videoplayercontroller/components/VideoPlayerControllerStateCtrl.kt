@@ -3,7 +3,6 @@ package top.yogiczy.mytv.tv.ui.screensold.videoplayercontroller.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -13,7 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.tooling.preview.Preview
@@ -24,6 +23,8 @@ import top.yogiczy.mytv.tv.ui.material.ProgressIndicator
 import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -42,6 +43,11 @@ fun VideoPlayerControllerStateCtrl(
     val isBuffering = isBufferingProvider()
     val speedText = "${String.format("%.2f", videoPlayerSpeedProvider())}x"
     val dynamicCinema = LocalDynamicCinemaTokens.current
+    val playPauseFocusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) {
+        playPauseFocusRequester.tryRequestFocus()
+    }
 
     VideoPlayerControllerStateCtrlLayout(
         modifier = modifier.fillMaxWidth(),
@@ -82,7 +88,9 @@ fun VideoPlayerControllerStateCtrl(
                     onSelect = { seekForward(1000L * 10) },
                 )
                 VideoPlayerControllerBtn(
-                    modifier = modifier.size(45.dp),
+                    modifier = Modifier
+                        .size(45.dp)
+                        .focusRequester(playPauseFocusRequester),
                     shape = MaterialShapes.Circle.toShape(),
                     focusedShape = dynamicCinema.shapes.utilityFocused,
                     onSelect = {
@@ -101,7 +109,7 @@ fun VideoPlayerControllerStateCtrl(
                         Icon(
                             imageVector = if (isPlaying) Filled.Pause else Filled.PlayArrow,
                             contentDescription = null,
-                )
+                        )
                     }
                 }
                 VideoPlayerControllerBtn(
@@ -179,7 +187,7 @@ private fun VideoPlayerControllerStateCtrlLayout(
             if (contentX + contentPlaceable.width > sideX) {
                 contentX = sideX - contentPlaceable.width
             }
-            
+
             // 保证不超出左边界
             if (contentX < 0) contentX = 0
 
@@ -187,6 +195,8 @@ private fun VideoPlayerControllerStateCtrlLayout(
         }
     }
 }
+
+private fun FocusRequester.tryRequestFocus() = runCatching { requestFocus() }
 
 @Preview
 @Composable
