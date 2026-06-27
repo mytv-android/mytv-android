@@ -25,6 +25,7 @@ import top.yogiczy.mytv.tv.ui.material.ProgressIndicator
 import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
+import androidx.compose.foundation.focusGroup
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,13 +67,12 @@ fun VideoPlayerControllerStateCtrl(
                 }
             }
             .handleKeyEvents(
-                onLeft = { focusManager.moveFocus(FocusDirection.Left) },
-                onRight = { focusManager.moveFocus(FocusDirection.Right) },
                 onUp = { focusManager.moveFocus(FocusDirection.Up) },
                 onDown = { focusManager.moveFocus(FocusDirection.Down) },
             ),
         content = {
             Row(
+                modifier = Modifier.focusGroup(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
