@@ -10,11 +10,11 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.toShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.tooling.preview.Preview
@@ -26,13 +26,10 @@ import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
 import androidx.compose.foundation.focusGroup
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalFocusManager
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
+import top.yogiczy.mytv.tv.ui.utils.saveFocusRestorer
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -53,26 +50,19 @@ fun VideoPlayerControllerStateCtrl(
     val dynamicCinema = LocalDynamicCinemaTokens.current
     val playPauseFocusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
-    var hasFocusedInside by remember { mutableStateOf(false) }
 
     VideoPlayerControllerStateCtrlLayout(
         modifier = modifier
             .fillMaxWidth()
-            .onFocusChanged {
-                if (it.hasFocus && !hasFocusedInside) {
-                    hasFocusedInside = true
-                    playPauseFocusRequester.tryRequestFocus()
-                } else if (!it.hasFocus) {
-                    hasFocusedInside = false
-                }
-            }
             .handleKeyEvents(
                 onUp = { focusManager.moveFocus(FocusDirection.Up) },
                 onDown = { focusManager.moveFocus(FocusDirection.Down) },
             ),
         content = {
             Row(
-                modifier = Modifier.focusGroup(),
+                modifier = Modifier
+                    .focusGroup()
+                    .saveFocusRestorer { playPauseFocusRequester },
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -213,8 +203,6 @@ private fun VideoPlayerControllerStateCtrlLayout(
         }
     }
 }
-
-private fun FocusRequester.tryRequestFocus() = runCatching { requestFocus() }
 
 @Preview
 @Composable

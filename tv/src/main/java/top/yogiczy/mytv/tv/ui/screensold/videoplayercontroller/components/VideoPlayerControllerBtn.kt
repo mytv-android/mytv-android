@@ -1,12 +1,13 @@
 package top.yogiczy.mytv.tv.ui.screensold.videoplayercontroller.components
 
-import androidx.compose.foundation.focusable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -27,8 +28,7 @@ fun VideoPlayerControllerBtn(
     onSelect: () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isFocused = interactionSource.collectIsFocusedAsState().value
+    var isFocused by remember { mutableStateOf(false) }
     val dynamicCinema = LocalDynamicCinemaTokens.current
     val shapes = if (isFocused) {
         IconButtonShapes(focusedShape, pressedShape)
@@ -49,7 +49,7 @@ fun VideoPlayerControllerBtn(
     }
     IconButton(
         modifier = modifier
-            .focusable(interactionSource = interactionSource)
+            .onFocusChanged { isFocused = it.hasFocus }
             .handleKeyEvents(onSelect = onSelect),
         shapes = shapes,
         colors = colors,
