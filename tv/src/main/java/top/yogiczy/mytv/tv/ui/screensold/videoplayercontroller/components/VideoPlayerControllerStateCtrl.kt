@@ -25,7 +25,13 @@ import top.yogiczy.mytv.tv.ui.material.ProgressIndicator
 import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.platform.LocalFocusManager
+import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -45,13 +51,26 @@ fun VideoPlayerControllerStateCtrl(
     val speedText = "${String.format("%.2f", videoPlayerSpeedProvider())}x"
     val dynamicCinema = LocalDynamicCinemaTokens.current
     val playPauseFocusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    var hasFocusedInside by remember { mutableStateOf(false) }
 
     VideoPlayerControllerStateCtrlLayout(
         modifier = modifier
             .fillMaxWidth()
             .onFocusChanged {
-                if (it.hasFocus) playPauseFocusRequester.tryRequestFocus()
-            },
+                if (it.hasFocus && !hasFocusedInside) {
+                    hasFocusedInside = true
+                    playPauseFocusRequester.tryRequestFocus()
+                } else if (!it.hasFocus) {
+                    hasFocusedInside = false
+                }
+            }
+            .handleKeyEvents(
+                onLeft = { focusManager.moveFocus(FocusDirection.Left) },
+                onRight = { focusManager.moveFocus(FocusDirection.Right) },
+                onUp = { focusManager.moveFocus(FocusDirection.Up) },
+                onDown = { focusManager.moveFocus(FocusDirection.Down) },
+            ),
         content = {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
