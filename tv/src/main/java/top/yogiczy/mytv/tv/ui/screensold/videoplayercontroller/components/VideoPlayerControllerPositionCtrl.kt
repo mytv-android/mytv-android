@@ -36,6 +36,7 @@ fun VideoPlayerControllerPositionCtrl(
 ) {
     val duration = durationProvider()
     var realDuration by remember { mutableStateOf(duration) }
+    if (duration != realDuration && duration.second != -1L) realDuration = duration
     LaunchedEffect(duration.second) {
         while (duration.second == -1L) {
             delay(500)
