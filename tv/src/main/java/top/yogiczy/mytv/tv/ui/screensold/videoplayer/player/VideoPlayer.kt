@@ -590,6 +590,10 @@ abstract class VideoPlayer(
 
     abstract fun setSurfaceFrameRate(frameRate: Float)
 
+    /** Re-bind the cached SurfaceView/TextureView to the underlying player engine.
+     *  Called when the Surface is recreated after the app returns from background. */
+    abstract fun reattachSurface()
+
     private var loadTimeoutJob: Job? = null
     private var interruptJob: Job? = null
     private var currentPosition = 0L

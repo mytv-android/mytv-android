@@ -1062,6 +1062,11 @@ class Media3VideoPlayer(
 
     override fun setSubtitleTextureView(textureView: TextureView) {
     }
+
+    override fun reattachSurface() {
+        surfaceView?.let { videoPlayer.setVideoSurfaceView(it) }
+        textureView?.let { videoPlayer.setVideoTextureView(it) }
+    }
 }
 
 

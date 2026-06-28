@@ -1,5 +1,6 @@
 package top.yogiczy.mytv.tv.ui.screensold.videoplayer
 
+import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.TextureView
 import androidx.compose.runtime.Composable
@@ -104,19 +105,57 @@ class VideoPlayerState(
     }
 
     fun setVideoView(surfaceView: SurfaceView) {
+        // 清理旧callback
+        surfaceHolderCallback?.let { cb ->
+            cachedSurfaceView?.holder?.removeCallback(cb)
+        }
+        cachedSurfaceView = surfaceView
         instance.setVideoSurfaceView(surfaceView)
+
+        // 注册SurfaceHolder.Callback，Surface重建时自动重新绑定播放器
+        val cb = object : SurfaceHolder.Callback {
+            override fun surfaceCreated(holder: SurfaceHolder) {
+                instance.reattachSurface()
+            }
+            override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {}
+            override fun surfaceDestroyed(holder: SurfaceHolder) {}
+        }
+        surfaceView.holder.addCallback(cb)
+        surfaceHolderCallback = cb
     }
 
     fun setVideoView(textureView: TextureView) {
+        cachedSurfaceView = null
+        surfaceHolderCallback = null
         instance.setVideoTextureView(textureView)
     }
 
     fun setSubtitleView(surfaceView: SurfaceView) {
+        subtitleHolderCallback?.let { cb ->
+            cachedSubtitleSurfaceView?.holder?.removeCallback(cb)
+        }
+        cachedSubtitleSurfaceView = surfaceView
         instance.setSubtitleSurfaceView(surfaceView)
+
+        val cb = object : SurfaceHolder.Callback {
+            override fun surfaceCreated(holder: SurfaceHolder) {
+                instance.reattachSurface()
+            }
+            override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {}
+            override fun surfaceDestroyed(holder: SurfaceHolder) {}
+        }
+        surfaceView.holder.addCallback(cb)
+        subtitleHolderCallback = cb
     }
 
     fun setSubtitleView(textureView: TextureView) {
+        cachedSubtitleSurfaceView = null
+        subtitleHolderCallback = null
         instance.setSubtitleTextureView(textureView)
+    }
+
+    fun reattachSurface() {
+        instance.reattachSurface()
     }
 
     fun setSpeed(speed: Float) {
@@ -129,6 +168,11 @@ class VideoPlayerState(
     }
     var isInitialized = false
         private set
+
+    private var cachedSurfaceView: SurfaceView? = null
+    private var surfaceHolderCallback: SurfaceHolder.Callback? = null
+    private var cachedSubtitleSurfaceView: SurfaceView? = null
+    private var subtitleHolderCallback: SurfaceHolder.Callback? = null
 
     private val onInitedListeners = mutableListOf<(VideoPlayerState) -> Unit>()
     private val onReadyListeners = mutableListOf<() -> Unit>()
@@ -231,6 +275,13 @@ class VideoPlayerState(
     }
 
     fun release() {
+        surfaceHolderCallback?.let { cachedSurfaceView?.holder?.removeCallback(it) }
+        subtitleHolderCallback?.let { cachedSubtitleSurfaceView?.holder?.removeCallback(it) }
+        cachedSurfaceView = null
+        surfaceHolderCallback = null
+        cachedSubtitleSurfaceView = null
+        subtitleHolderCallback = null
+
         isInitialized = false
         onInitedListeners.clear()
         onReadyListeners.clear()
@@ -277,7 +328,10 @@ fun rememberVideoPlayerState(
 
     DisposableEffect(lifecycleOwner, videoPlayerCore, globalVideoPlayerCore, forceSoftDecode, hybridType) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) state.play()
+            if (event == Lifecycle.Event.ON_RESUME) {
+                state.reattachSurface()
+                state.play()
+            }
             else if (event == Lifecycle.Event.ON_STOP) {
                 if (!Configs.appPipEnable) state.pause()
             }

@@ -688,25 +688,33 @@ class VLCVideoPlayer(
         val textureView = currentTextureView
         val subSurfaceView = subtitleSurfaceView
         val subTextureView = subtitleTextureView
-        if (subSurfaceView == null || subSurfaceView.getHolder().getSurface().isValid() == false) {
-            if (subTextureView == null){// || subTextureView.isAvailable()  == false) {
-                return false
-            }
+
+        // 视频Surface必须有效
+        val hasVideoSurface = when {
+            surfaceView != null && surfaceView.getHolder().getSurface().isValid() -> true
+            textureView != null -> true
+            else -> false
         }
-        if (surfaceView == null || surfaceView.getHolder().getSurface().isValid() == false) {
-            if (textureView == null){// || textureView.isAvailable() == false) {
-                return false
-            }
+        if (!hasVideoSurface) return false
+
+        // 字幕Surface可选，不阻止视频绑定
+        val hasSubtitlesSurface = when {
+            subSurfaceView != null && subSurfaceView.getHolder().getSurface().isValid() -> true
+            subTextureView != null -> true
+            else -> false
         }
+
         mediaPlayer?.let { player ->
             coroutineScope.launch(Dispatchers.Main) {
                 if (player.getVLCVout().areViewsAttached()) {
                     player.getVLCVout().detachViews()
                 }
-                if (subSurfaceView != null) {
-                    player.getVLCVout().setSubtitlesView(subSurfaceView)
-                } else {
-                    player.getVLCVout().setSubtitlesView(subTextureView)
+                if (hasSubtitlesSurface) {
+                    if (subSurfaceView != null) {
+                        player.getVLCVout().setSubtitlesView(subSurfaceView)
+                    } else {
+                        player.getVLCVout().setSubtitlesView(subTextureView)
+                    }
                 }
                 if (surfaceView != null) {
                     player.getVLCVout().setVideoView(surfaceView)
@@ -832,6 +840,10 @@ class VLCVideoPlayer(
     
     override fun setSurfaceFrameRate(frameRate: Float) {
         applySurfaceFrameRate(currentSurfaceView?.getHolder()?.getSurface(), frameRate)
+    }
+
+    override fun reattachSurface() {
+        setVideoView()
     }
 
     fun setViewSize(width: Int, height: Int) {

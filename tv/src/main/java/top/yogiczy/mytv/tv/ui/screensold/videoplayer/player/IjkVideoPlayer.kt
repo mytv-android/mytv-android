@@ -473,6 +473,14 @@ class IjkVideoPlayer(
         }
     }
 
+    override fun reattachSurface() {
+        if (!initialized) return
+        cacheSurfaceView?.let {
+            if (it.holder.surface.isValid) player.setDisplay(it.holder)
+        }
+        cacheSurfaceTexture?.let { player.setSurface(it) }
+    }
+
     override fun initialize() {
         super.initialize()
         startNativeInitIfNeeded()

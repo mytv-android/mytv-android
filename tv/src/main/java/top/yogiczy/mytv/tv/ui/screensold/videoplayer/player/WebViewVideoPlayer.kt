@@ -83,6 +83,7 @@ class WebViewVideoPlayer(
     override fun setSubtitleSurfaceView(surfaceView: SurfaceView) {}
     override fun setSubtitleTextureView(textureView: TextureView) {}
     override fun setSurfaceFrameRate(frameRate: Float) {}
+    override fun reattachSurface() {}
 
     override fun release() {
         super.release()
