@@ -169,6 +169,19 @@ class M3uIptvParser : IptvParser {
                     } else if (line.startsWith("#KODIPROP:inputstream.adaptive.license_key")) {
                         addedChannel =
                             addedChannel.copy(licenseKey = line.split("#KODIPROP:inputstream.adaptive.license_key=").last())
+                    } else if(line.startsWith("#KODIPROP:inputstream.adaptive.drm_legacy")){
+                        val value = line.split("#KODIPROP:inputstream.adaptive.drm_legacy=").last()
+                        val parts = value.split("|")
+                        if (parts.size == 2) {
+                            val type = parts[0].trim()
+                            val key = parts[1].trim()
+                            if (addedChannel.licenseType == null) {
+                                addedChannel = addedChannel.copy(licenseType = type)
+                            }
+                            if (addedChannel.licenseKey == null) {
+                                addedChannel = addedChannel.copy(licenseKey = key)
+                            }
+                        }
                     } else if(line.startsWith("#KODIPROP:inputstream.adaptive.stream_headers=Cookie=")){
                         addedChannel =
                             addedChannel.copy(httpCookie = line.split("#KODIPROP:inputstream.adaptive.stream_headers=Cookie=").last())
