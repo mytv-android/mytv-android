@@ -1,5 +1,6 @@
 package top.yogiczy.mytv.tv.ui.screensold.videoplayercontroller.components
 
+import android.view.KeyEvent
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -50,10 +51,16 @@ fun VideoPlayerControllerBtn(
     IconButton(
         modifier = modifier
             .onFocusChanged { isFocused = it.hasFocus }
-            .handleKeyEvents(onSelect = onSelect),
+            .handleKeyEvents(
+                onKeyTap = mapOf(
+                    KeyEvent.KEYCODE_DPAD_CENTER to onSelect,
+                    KeyEvent.KEYCODE_ENTER to onSelect,
+                    KeyEvent.KEYCODE_NUMPAD_ENTER to onSelect,
+                ),
+            ),
         shapes = shapes,
         colors = colors,
-        onClick = {},
+        onClick = onSelect,
     ) {
         content()
     }
