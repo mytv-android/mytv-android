@@ -10,16 +10,12 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.toShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.tooling.preview.Preview
@@ -54,15 +50,6 @@ fun VideoPlayerControllerStateCtrl(
     val dynamicCinema = LocalDynamicCinemaTokens.current
     val playPauseFocusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
-    var hasFocusedChild by remember { mutableStateOf(false) }
-    var needRedirect by remember { mutableStateOf(false) }
-
-    LaunchedEffect(needRedirect) {
-        if (needRedirect) {
-            playPauseFocusRequester.requestFocus()
-            needRedirect = false
-        }
-    }
 
     VideoPlayerControllerStateCtrlLayout(
         modifier = modifier
@@ -75,14 +62,7 @@ fun VideoPlayerControllerStateCtrl(
             Row(
                 modifier = Modifier
                     .focusGroup()
-                    .onFocusChanged {
-                        if (it.hasFocus && !hasFocusedChild) {
-                            hasFocusedChild = true
-                            needRedirect = true
-                        } else if (!it.hasFocus) {
-                            hasFocusedChild = false
-                        }
-                    },
+                    .focusRestorer(playPauseFocusRequester),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
