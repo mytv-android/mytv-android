@@ -15,7 +15,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.tooling.preview.Preview
@@ -34,6 +33,7 @@ import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun VideoPlayerControllerStateCtrl(
+    playPauseFocusRequester: FocusRequester,
     modifier: Modifier = Modifier,
     isPlayingProvider: () -> Boolean = { false },
     isBufferingProvider: () -> Boolean = { false },
@@ -48,7 +48,6 @@ fun VideoPlayerControllerStateCtrl(
     val isBuffering = isBufferingProvider()
     val speedText = "${String.format("%.2f", videoPlayerSpeedProvider())}x"
     val dynamicCinema = LocalDynamicCinemaTokens.current
-    val playPauseFocusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
 
     VideoPlayerControllerStateCtrlLayout(
@@ -60,9 +59,7 @@ fun VideoPlayerControllerStateCtrl(
             ),
         content = {
             Row(
-                modifier = Modifier
-                    .focusGroup()
-                    .focusRestorer(playPauseFocusRequester),
+                modifier = Modifier.focusGroup(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -214,14 +211,17 @@ private fun VideoPlayerControllerStateCtrlPreview() {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             VideoPlayerControllerStateCtrl(
+                playPauseFocusRequester = remember { FocusRequester() },
                 isPlayingProvider = { false },
             )
 
             VideoPlayerControllerStateCtrl(
+                playPauseFocusRequester = remember { FocusRequester() },
                 isPlayingProvider = { true },
             )
 
             VideoPlayerControllerStateCtrl(
+                playPauseFocusRequester = remember { FocusRequester() },
                 isBufferingProvider = { true },
             )
         }

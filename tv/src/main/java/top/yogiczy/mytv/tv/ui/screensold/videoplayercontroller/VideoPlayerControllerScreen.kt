@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Text
@@ -23,7 +24,6 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayercontroller.components.VideoP
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 import top.yogiczy.mytv.tv.ui.utils.backHandler
-import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.R
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.Channel
@@ -49,6 +49,7 @@ fun VideoPlayerControllerScreen(
 ) {
     var seekToPosition by remember { mutableStateOf<Long?>(null) }
     var setToSpeed by remember { mutableStateOf<Float?>(null) }
+    val playPauseFocusRequester = remember { FocusRequester() }
 
     val debounce = rememberDebounce(
         wait = 1000L,
@@ -125,8 +126,10 @@ fun VideoPlayerControllerScreen(
                 durationProvider = videoPlayerDurationProvider,
                 seekToPositionProvider = { seekToPosition},
                 seekTo = ::seekTo,
+                onDown = { playPauseFocusRequester.requestFocus() },
             )
             VideoPlayerControllerStateCtrl(
+                playPauseFocusRequester = playPauseFocusRequester,
                 isPlayingProvider = isVideoPlayerPlayingProvider,
                 isBufferingProvider = isVideoPlayerBufferingProvider,
                 videoPlayerSpeedProvider = videoPlayerSpeedProvider,

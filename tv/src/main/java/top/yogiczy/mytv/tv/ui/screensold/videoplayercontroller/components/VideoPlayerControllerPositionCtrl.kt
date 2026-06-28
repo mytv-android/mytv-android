@@ -33,6 +33,7 @@ fun VideoPlayerControllerPositionCtrl(
     durationProvider: () -> Pair<Long, Long> = { 0L to 0L },
     seekToPositionProvider: () -> Long? = { null },
     seekTo: (Long) -> Unit = {},
+    onDown: (() -> Unit)? = null,
 ) {
     val duration = durationProvider()
     var realDuration by remember { mutableStateOf(duration) }
@@ -49,6 +50,7 @@ fun VideoPlayerControllerPositionCtrl(
         durationProvider = { realDuration },
         seekToPositionProvider = seekToPositionProvider,
         onProcessUpdate = { progress -> seekTo(progress) },
+        onDown = onDown,
     )
 }
 
@@ -59,6 +61,7 @@ private fun VideoPlayerControllerPositionProgress(
     durationProvider: () -> Pair<Long, Long> = { 0L to 0L },
     seekToPositionProvider: () -> Long? = { null },
     onProcessUpdate: (Long) -> Unit = {},
+    onDown: (() -> Unit)? = null,
 ) {
     val currentPosition = currentPositionProvider()
     val seekToPosition = seekToPositionProvider()
@@ -125,7 +128,7 @@ private fun VideoPlayerControllerPositionProgress(
                 pendingSeek = (base + 10_000L).coerceIn(startMs, hi)
             },
             onUp = { focusManager.moveFocus(FocusDirection.Up) },
-            onDown = { focusManager.moveFocus(FocusDirection.Down) },
+            onDown = { onDown?.invoke() ?: focusManager.moveFocus(FocusDirection.Down) },
         ),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
