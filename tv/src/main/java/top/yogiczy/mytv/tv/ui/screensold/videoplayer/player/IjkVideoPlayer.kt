@@ -624,7 +624,15 @@ class IjkVideoPlayer(
         fun ratio(num: Int, den: Int): Float? =
             if (num > 0 && den > 0) num.toFloat() / den.toFloat() else null
 
-        val scanType = Metadata.Video.ScanType.UNKNOWN
+        val scanType = when (mFieldOrder) {
+            IjkMediaMeta.AV_FIELD_PROGRESSIVE -> Metadata.Video.ScanType.PROGRESSIVE
+            IjkMediaMeta.AV_FIELD_TT,
+            IjkMediaMeta.AV_FIELD_BB,
+            IjkMediaMeta.AV_FIELD_TB,
+            IjkMediaMeta.AV_FIELD_BT -> Metadata.Video.ScanType.INTERLACED
+
+            else -> Metadata.Video.ScanType.UNKNOWN
+        }
         val frameRate = ratio(mFpsNum, mFpsDen)
         val fieldsPerSecond = when (scanType) {
             Metadata.Video.ScanType.PROGRESSIVE -> frameRate
