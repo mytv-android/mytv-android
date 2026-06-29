@@ -183,7 +183,7 @@ class IjkVideoPlayer(
             setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "max-buffer-size", getAvailableMemory(context).toLong())
             setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "infbuf", 1)  // 无限读
             setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "flush_packets", 1L)
-            setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "min-frames", 
+            setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "min-frames",
                     max(25L, (Configs.videoPlayerBufferTime.toLong() * 0.03).toLong())
             )
             setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "start-on-prepared", 1)
@@ -401,7 +401,7 @@ class IjkVideoPlayer(
         else
             player.selectTrack(track.index)
         updateAudioInfo(player)
-        
+
         if(track != null) {
             metadata = metadata.copy(
                 audio = track.copy(
@@ -560,20 +560,40 @@ class IjkVideoPlayer(
     }
 
     private fun IjkMediaMeta.IjkStreamMeta.toVideoMetadata(): Metadata.Video {
-        return Metadata.Video(
+        fun ratio(num: Int, den: Int): Float? =
+            if (num > 0 && den > 0) num.toFloat() / den.toFloat() else null
+
+        val scanType = Metadata.Video.ScanType.UNKNOWN
+        val frameRate = ratio(mFpsNum, mFpsDen)
+        val fieldsPerSecond = when (scanType) {
+            Metadata.Video.ScanType.PROGRESSIVE -> frameRate
+            Metadata.Video.ScanType.INTERLACED -> frameRate?.let { it * 2 } ?: ratio(mTbrNum, mTbrDen)
+            Metadata.Video.ScanType.UNKNOWN -> ratio(mTbrNum, mTbrDen)
+        } ?: -1f
+        val videoMetadata = Metadata.Video(
             index = mIndex,
             width = mWidth,
             height = mHeight,
-            frameRate = run {
-                val fpsNum = mFpsNum?.toFloat()
-                val fpsDen = mFpsDen?.toFloat() ?: 1f
-                if (fpsNum != null && fpsDen != 0f) fpsNum / fpsDen else null
-            },
-            bitrate = mBitrate?.toInt(),
+            frameRate = frameRate,
+            fieldsPerSecond = fieldsPerSecond,
+            scanType = scanType,
+            bitrate = mBitrate.toInt(),
             mimeType = mCodecName,
             isSelected = false,
             language = mLanguage,
         )
+        logger.d(
+            "Detected media stream video metadata: " +
+                    "width=${videoMetadata.width}, " +
+                    "height=${videoMetadata.height}, " +
+                    "frameRate=${videoMetadata.frameRate}, " +
+                    "fieldsPerSecond=${videoMetadata.fieldsPerSecond}, " +
+                    "scanType=${videoMetadata.scanType}, " +
+                    "targetRefreshRate=${videoMetadata.targetRefreshRate}, " +
+                    "bitrate=${videoMetadata.bitrate}, " +
+                    "mimeType=${videoMetadata.mimeType}"
+        )
+        return videoMetadata
     }
 
     private fun IjkMediaMeta.IjkStreamMeta.toAudioMetadata(): Metadata.Audio {
@@ -683,7 +703,7 @@ class IjkVideoPlayer(
     }
 
     override fun onTimedText(player: IMediaPlayer, text: IjkTimedText) {
-        val bitmap = text.getBitmap() 
+        val bitmap = text.getBitmap()
         val textContent = text.getText()
         val rect = text.getBounds()
         if(bitmap == null && textContent == null) {
@@ -722,12 +742,12 @@ class IjkVideoPlayer(
         )
         val videoFormats = tracks
             .filter { it.getTrackType() == IjkTrackInfo.MEDIA_TRACK_TYPE_VIDEO }
-            .map { 
+            .map {
                 val metadata = it.getStreamMeta().toVideoMetadata()
                 metadata.copy(
                     isSelected = metadata.index == videoSelectedTrack,
                 )
-                
+
             }
 
         val info = player.mediaInfo
@@ -747,7 +767,7 @@ class IjkVideoPlayer(
         )
         val audioFormats = tracks
             .filter { it.getTrackType() == IjkTrackInfo.MEDIA_TRACK_TYPE_AUDIO }
-            .map { 
+            .map {
                 val metadata = it.getStreamMeta().toAudioMetadata()
                 metadata.copy(
                     isSelected = metadata.index == audioSelectedTrack,
@@ -770,7 +790,7 @@ class IjkVideoPlayer(
         )
         val subtitleFormats = tracks
             .filter { it.getTrackType() == IjkTrackInfo.MEDIA_TRACK_TYPE_TIMEDTEXT }
-            .map { 
+            .map {
                 val metadata = it.getStreamMeta().toSubtitleMetadata()
                 metadata.copy(
                     isSelected = metadata.index == subtitleSelectedTrack,

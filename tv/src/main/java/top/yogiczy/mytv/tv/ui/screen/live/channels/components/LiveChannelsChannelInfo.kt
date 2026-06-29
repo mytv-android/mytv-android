@@ -62,7 +62,6 @@ import top.yogiczy.mytv.core.designsystem.Icon.Outlined
 import java.text.DecimalFormat
 import java.text.SimpleDateFormat
 import java.util.Locale
-import kotlin.math.roundToInt
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.res.stringResource
 
@@ -236,9 +235,7 @@ private fun LiveChannelsChannelInfoTags(
                 }
             }
 
-            if ((nnVideo.frameRate ?: 0f) > 0f) {
-                Tag("${nnVideo.frameRate?.roundToInt()}FPS", size = TagSize.Large, colors = tagColors)
-            }
+            nnVideo.scanRateLabel?.let { Tag(it, size = TagSize.Large, colors = tagColors) }
         }
 
         playerMetadata.audio?.let { nnAudio ->

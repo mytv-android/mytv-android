@@ -48,6 +48,9 @@ fun VideoPlayerMetadata(
                         nnVideo.language?.let { nnLanguage -> Text("语言: $nnLanguage") }
                         nnVideo.color?.let { nnColor -> Text("颜色空间: $nnColor") }
                         nnVideo.frameRate?.let { nnFrameRate -> Text("帧率: $nnFrameRate") }
+                        nnVideo.fieldsPerSecond?.takeIf { it > 0 }?.let { nnFieldsPerSecond -> Text("场率: $nnFieldsPerSecond") }
+                        Text("扫描方式: ${nnVideo.scanType.label}")
+                        nnVideo.targetRefreshRate?.let { nnTargetRefreshRate -> Text("目标刷新率: $nnTargetRefreshRate") }
                         nnVideo.bitrate?.let { nnBitrate -> Text("码率: ${nnBitrate.humanizeBitrate()}") }
                         nnVideo.mimeType?.let { nnMimeType -> Text("编码: $nnMimeType") }
                         nnVideo.decoder?.let { nnDecoder -> Text("解码器: $nnDecoder") }

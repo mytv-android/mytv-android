@@ -19,6 +19,7 @@ import top.yogiczy.mytv.core.data.entities.subtitle.VideoPlayerSubtitleStyle
 import top.yogiczy.mytv.core.data.utils.Constants
 import top.yogiczy.mytv.core.data.utils.Globals
 import top.yogiczy.mytv.core.data.utils.SP
+import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.tv.sync.CloudSyncProvider
 import top.yogiczy.mytv.tv.ui.screen.Screens
 import top.yogiczy.mytv.tv.ui.screen.components.AppThemeDef
@@ -306,6 +307,9 @@ object Configs {
 
         /** 播放器 匹配内容的帧率 */
         VIDEO_PLAYER_FIT_FRAME_RATE,
+
+        /** 播放器 帧率适配回退刷新率 */
+        VIDEO_PLAYER_FRAME_RATE_FALLBACK,
 
         /** 播放器 更好的加载检测 */
         VIDEO_PLAYER_APPLY_BETTER_DETECTION,
@@ -881,6 +885,14 @@ object Configs {
     /** 播放器 匹配内容的帧率 */
     var videoPlayerFitFrameRate by SpState.boolean(KEY.VIDEO_PLAYER_FIT_FRAME_RATE.name, false)
 
+    /** 播放器 帧率适配回退刷新率 */
+    var videoPlayerFrameRateFallback by SpState.enumInt(
+        KEY.VIDEO_PLAYER_FRAME_RATE_FALLBACK.name,
+        VideoPlayerFrameRateFallback.SYSTEM_DEFAULT,
+        { it.value },
+        { VideoPlayerFrameRateFallback.fromValue(it) }
+    )
+
     /** 播放器 应用更好的检测 */
     var videoPlayerApplyBetterDetection by SpState.boolean(KEY.VIDEO_PLAYER_APPLY_BETTER_DETECTION.name, true)
 
@@ -1228,6 +1240,30 @@ object Configs {
         }
     }
 
+    enum class VideoPlayerFrameRateFallback(
+        val value: Int,
+        val refreshRate: Float,
+        val labelResId: Int,
+    ) {
+        /** 使用系统默认刷新率 */
+        SYSTEM_DEFAULT(0, 0f, R.string.ui_player_view_frame_rate_fallback_system),
+
+        /** 50Hz */
+        HZ_50(1, 50f, R.string.ui_player_view_frame_rate_fallback_50),
+
+        /** 59.94Hz */
+        HZ_59_94(2, 59.94f, R.string.ui_player_view_frame_rate_fallback_59_94),
+
+        /** 60Hz */
+        HZ_60(3, 60f, R.string.ui_player_view_frame_rate_fallback_60);
+
+        companion object {
+            fun fromValue(value: Int): VideoPlayerFrameRateFallback {
+                return entries.firstOrNull { it.value == value } ?: SYSTEM_DEFAULT
+            }
+        }
+    }
+
     /** ASR 字幕模式：决定是否启用领先式字幕 */
     enum class ASRMode(val value: Int, val label: String) {
         /** 仅使用渲染器路径（默认，行为与改动前一致） */
@@ -1344,6 +1380,7 @@ object Configs {
             videoPlayerSeekToMode = videoPlayerSeekToMode,
             videoPlayerSkipMultipleFramesOnSameVSync = videoPlayerSkipMultipleFramesOnSameVSync,
             videoPlayerFitFrameRate = videoPlayerFitFrameRate,
+            videoPlayerFrameRateFallback = videoPlayerFrameRateFallback,
             videoPlayerApplyBetterDetection = videoPlayerApplyBetterDetection,
             videoPlayerExtractHeaderFromLink = videoPlayerExtractHeaderFromLink,
             videoPlayerDecoderConfig = videoPlayerDecoderConfig,
@@ -1477,6 +1514,7 @@ object Configs {
         configs.videoPlayerSeekToMode?.let { videoPlayerSeekToMode = it }
         configs.videoPlayerSkipMultipleFramesOnSameVSync?.let { videoPlayerSkipMultipleFramesOnSameVSync = it }
         configs.videoPlayerFitFrameRate?.let { videoPlayerFitFrameRate = it }
+        configs.videoPlayerFrameRateFallback?.let { videoPlayerFrameRateFallback = it }
         configs.videoPlayerApplyBetterDetection?.let { videoPlayerApplyBetterDetection = it }
         configs.videoPlayerExtractHeaderFromLink?.let { videoPlayerExtractHeaderFromLink = it }
         configs.videoPlayerDecoderConfig?.let { videoPlayerDecoderConfig = it }
@@ -1611,6 +1649,7 @@ object Configs {
         val videoPlayerSeekToMode: VideoPlayerSeekToMode? = null,
         val videoPlayerSkipMultipleFramesOnSameVSync: Boolean? = null,
         val videoPlayerFitFrameRate: Boolean? = null,
+        val videoPlayerFrameRateFallback: VideoPlayerFrameRateFallback? = null,
         val videoPlayerApplyBetterDetection: Boolean? = null,
         val videoPlayerExtractHeaderFromLink: Boolean? = null,
         val videoPlayerDecoderConfig: Int? = null,

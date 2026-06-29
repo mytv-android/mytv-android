@@ -457,6 +457,16 @@
     <string name="ui_replace_system_webview_desc">Use the application with package name com.google.android.webview to replace the System WebView kernel (requires restart)</string>
     <string name="ui_player_view_fit_frame_rate">Fit Video Content Frame Rate</string>
     <string name="ui_player_view_fit_frame_rate_desc">After enabling, the player will attempt to adapt to the frame rate of the video content\nRequires enabling system settings and rendering mode to SurfaceView, and system version greater than 11\nDuring the switching period, you may observe screen flickering, and some video sources may not be applicable or may have issues</string>
+    <string name="ui_player_view_frame_rate_fallback">Frame-rate fit fallback refresh rate</string>
+    <string name="ui_player_view_frame_rate_fallback_desc">Used only when frame-rate fit is enabled and no valid fields-per-second or frame rate is detected</string>
+    <string name="ui_player_view_frame_rate_fallback_system">System default refresh rate</string>
+    <string name="ui_player_view_frame_rate_fallback_50">50 Hz</string>
+    <string name="ui_player_view_frame_rate_fallback_59_94">59.94 Hz</string>
+    <string name="ui_player_view_frame_rate_fallback_60">60 Hz</string>
+    <string name="ui_player_view_frame_rate_fallback_system_desc">Clear the refresh-rate hint and restore the system default refresh rate</string>
+    <string name="ui_player_view_frame_rate_fallback_50_desc">Good fallback for PAL TV channels</string>
+    <string name="ui_player_view_frame_rate_fallback_59_94_desc">Good fallback for NTSC TV channels</string>
+    <string name="ui_player_view_frame_rate_fallback_60_desc">Good fallback for internet streams</string>
     <string name="ui_error_clipboard_service_unavailable">Clipboard service unavailable</string>
     <string name="ui_dashboard_module_list_title">Navigation</string>
     <string name="ui_channel_view_webview_player">WebView</string>
