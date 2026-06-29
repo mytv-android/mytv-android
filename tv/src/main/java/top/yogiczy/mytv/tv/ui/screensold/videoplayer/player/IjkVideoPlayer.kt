@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.SurfaceTexture
 import android.os.Build
 import android.view.Surface
+import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.TextureView
 import android.view.TextureView.SurfaceTextureListener
@@ -74,6 +75,7 @@ class IjkVideoPlayer(
             IjkMediaPlayer(loader).also { _player = it }
         }
     private var cacheSurfaceView: SurfaceView? = null
+    private var cacheSurfaceHolderCallback: SurfaceHolder.Callback? = null
     private var cacheSurfaceTexture: Surface? = null
     private var updateJob: Job? = null
     private var prepareJob: Job? = null
@@ -82,6 +84,24 @@ class IjkVideoPlayer(
     private var ijkAudioTap: IjkNativePcmTap? = null
     private var asrTapCollectJob: Job? = null
     private var asrSubtitleCollectJob: Job? = null
+
+    private fun attachSurfaceHolder(holder: SurfaceHolder) {
+        if (!initialized) return
+        if (!holder.surface.isValid) return
+        try {
+            player.setDisplay(holder)
+        } catch (e: Exception) {
+            logger.e("绑定IJK SurfaceHolder失败: ${e.message}", e)
+        }
+    }
+
+    private fun detachSurfaceHolder() {
+        try {
+            _player?.setDisplay(null)
+        } catch (e: Exception) {
+            logger.e("解绑IJK SurfaceHolder失败: ${e.message}", e)
+        }
+    }
 
     private suspend fun copyModelBinToCache(): File? = withContext(Dispatchers.IO) {
         val file = File(context.cacheDir, "model.bin")
@@ -338,6 +358,7 @@ class IjkVideoPlayer(
 
     override fun play() {
         if (!initialized) return
+        cacheSurfaceView?.holder?.let { attachSurfaceHolder(it) }
         player.start()
     }
 
@@ -428,7 +449,35 @@ class IjkVideoPlayer(
     }
 
     override fun setVideoSurfaceView(surfaceView: SurfaceView) {
+        if (cacheSurfaceView === surfaceView) {
+            attachSurfaceHolder(surfaceView.holder)
+            return
+        }
+
+        cacheSurfaceView?.holder?.let { holder ->
+            cacheSurfaceHolderCallback?.let { holder.removeCallback(it) }
+        }
         cacheSurfaceView = surfaceView
+        cacheSurfaceHolderCallback = object : SurfaceHolder.Callback {
+            override fun surfaceCreated(holder: SurfaceHolder) {
+                attachSurfaceHolder(holder)
+            }
+
+            override fun surfaceChanged(
+                holder: SurfaceHolder,
+                format: Int,
+                width: Int,
+                height: Int
+            ) {
+                attachSurfaceHolder(holder)
+            }
+
+            override fun surfaceDestroyed(holder: SurfaceHolder) {
+                detachSurfaceHolder()
+            }
+        }
+        surfaceView.holder.addCallback(cacheSurfaceHolderCallback)
+        attachSurfaceHolder(surfaceView.holder)
         cacheSurfaceTexture?.release()
         cacheSurfaceTexture = null
     }
@@ -444,7 +493,11 @@ class IjkVideoPlayer(
     }
 
     override fun setVideoTextureView(textureView: TextureView) {
+        cacheSurfaceView?.holder?.let { holder ->
+            cacheSurfaceHolderCallback?.let { holder.removeCallback(it) }
+        }
         cacheSurfaceView = null
+        cacheSurfaceHolderCallback = null
         textureView.surfaceTextureListener = object : SurfaceTextureListener {
             override fun onSurfaceTextureAvailable(
                 surfaceTexture: SurfaceTexture,
@@ -516,9 +569,17 @@ class IjkVideoPlayer(
         _player?.setOnErrorListener(null)
         _player?.setOnCompletionListener(null)
         _player?.stop()
+        _player?.setDisplay(null)
+        _player?.setSurface(null)
         _player?.release()
         _player = null
+        cacheSurfaceView?.holder?.let { holder ->
+            cacheSurfaceHolderCallback?.let { holder.removeCallback(it) }
+        }
+        cacheSurfaceHolderCallback = null
+        cacheSurfaceView = null
         cacheSurfaceTexture?.release()
+        cacheSurfaceTexture = null
         super.release()
     }
 
