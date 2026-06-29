@@ -42,6 +42,7 @@ public class IjkMediaMeta {
     public static final String IJKM_KEY_TBR_DEN = "tbr_den";
     public static final String IJKM_KEY_SAR_NUM = "sar_num";
     public static final String IJKM_KEY_SAR_DEN = "sar_den";
+    public static final String IJKM_KEY_FIELD_ORDER = "field_order";
     // stream: audio
     public static final String IJKM_KEY_SAMPLE_RATE = "sample_rate";
     public static final String IJKM_KEY_CHANNEL_LAYOUT = "channel_layout";
@@ -135,6 +136,13 @@ public class IjkMediaMeta {
     public static final int FF_PROFILE_H264_HIGH_444_PREDICTIVE = 244;
     public static final int FF_PROFILE_H264_HIGH_444_INTRA = (244|FF_PROFILE_H264_INTRA);
     public static final int FF_PROFILE_H264_CAVLC_444 = 44;
+
+    public static final int AV_FIELD_UNKNOWN = 0;
+    public static final int AV_FIELD_PROGRESSIVE = 1;
+    public static final int AV_FIELD_TT = 2;
+    public static final int AV_FIELD_BB = 3;
+    public static final int AV_FIELD_TB = 4;
+    public static final int AV_FIELD_BT = 5;
 
     public Bundle mMediaMeta;
 
@@ -252,6 +260,7 @@ public class IjkMediaMeta {
                 streamMeta.mTbrDen = streamMeta.getInt(IJKM_KEY_TBR_DEN);
                 streamMeta.mSarNum = streamMeta.getInt(IJKM_KEY_SAR_NUM);
                 streamMeta.mSarDen = streamMeta.getInt(IJKM_KEY_SAR_DEN);
+                streamMeta.mFieldOrder = streamMeta.getInt(IJKM_KEY_FIELD_ORDER);
 
                 if (videoStreamIndex == index) {
                     meta.mVideoStream = streamMeta;
@@ -294,6 +303,7 @@ public class IjkMediaMeta {
         public int mTbrDen;
         public int mSarNum;
         public int mSarDen;
+        public int mFieldOrder;
 
         // audio
         public int mSampleRate;
