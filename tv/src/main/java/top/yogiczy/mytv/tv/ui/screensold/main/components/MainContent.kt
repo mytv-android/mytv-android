@@ -345,7 +345,12 @@ fun MainContent(
                 state = videoPlayerState,
                 showMetadataProvider = { Configs.debugShowVideoPlayerMetadata },
                 forceTextureView = false,
-                lineProvider = { mainContentState.currentChannelLine },
+                lineProvider = {
+                    // 读取令牌以建立重组依赖：RELOAD_URL 模式 seek 后令牌自增，
+                    // 即使 ChannelLine 引用未变也能让 WebViewScreen 重算 playableUrl 并 loadUrl。
+                    mainContentState.webViewReloadToken
+                    mainContentState.currentChannelLine
+                },
                 closeTempChannelScreen = { mainContentState.isTempChannelScreenVisible = false },
                 onSelect = { mainContentState.isChannelScreenVisible = true },
                 onLongSelect = { mainContentState.isQuickOpScreenVisible = true },

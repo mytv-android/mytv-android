@@ -103,6 +103,13 @@ class MainContentState(
     private var _videoPlayerStartPosOnReloadMode by mutableStateOf(-1L)
     val videoPlayerStartPosOnReloadMode get() = _videoPlayerStartPosOnReloadMode
 
+    // WebView 类型频道的重载令牌。changeCurrentChannel 对 WebView 分支只会 stop()，
+    // 不会重建 line，且 ChannelLine.equals 忽略 proceedUrl，因此 Compose 不会感知到
+    // proceedUrl 变化、WebViewScreen 也不会重新调用 loadUrl。RELOAD_URL 模式 seek 时
+    // 递增该值，lineProvider 读取它即可触发 WebViewScreen 重算 url 并 loadUrl 新地址。
+    private var _webViewReloadToken by mutableIntStateOf(0)
+    val webViewReloadToken get() = _webViewReloadToken
+
     private var _tempChannelScreenHideJob: Job? = null
 
     private var _supportPlayback by mutableStateOf(false)
@@ -564,6 +571,11 @@ class MainContentState(
             log.i("正在使用WebView打开而不是视频播放器")
             videoPlayerState.metadata = VideoPlayer.Metadata()
             videoPlayerState.stop()
+            videoPlayerState.prepare(line)
+            // RELOAD_URL 模式 seek 时 proceedUrl 已更新为新地址，但 ChannelLine.equals
+            // 忽略 proceedUrl，Compose 不会重组 WebViewScreen。递增令牌触发 lineProvider
+            // 重读，使 WebViewScreen 以新 url 调用 loadUrl。
+            _webViewReloadToken++
         } else if (line.hybridType == ChannelLine.HybridType.WebViewVideo) {
             log.i("检测到WebViewVideo类型URL: ${line.playableUrl}")
             log.i("正在尝试从网页提取视频链接并播放")
