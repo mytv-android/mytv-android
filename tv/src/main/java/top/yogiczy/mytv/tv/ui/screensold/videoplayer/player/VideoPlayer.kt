@@ -32,6 +32,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import androidx.lifecycle.viewModelScope
+import java.util.Locale
 import top.yogiczy.mytv.core.data.entities.channel.ChannelLine
 import top.yogiczy.mytv.core.data.network.request
 import top.yogiczy.mytv.core.data.utils.JSEngine
@@ -51,6 +52,7 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AsrResult
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.PtsSubtitleStore
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.SentenceBuffer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.TranslationSentenceStore
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.min
 import top.yogiczy.mytv.core.data.utils.Logger
@@ -62,6 +64,7 @@ abstract class VideoPlayer(
     protected var metadata = Metadata()
     protected var line: ChannelLine? = null
     private val logger = Logger.create("VideoPlayer")
+    private var displayModeRequester: DisplayModeRequester? = null
     
     // 动态m3u8相关（JS代码和数据存储在HttpServer，请求时实时生成）
     protected var dynamicM3u8Job: Job? = null // 保留用于其他定时任务
@@ -222,6 +225,7 @@ abstract class VideoPlayer(
     }
 
     open fun release() {
+        displayModeRequester?.restoreDefault()
         clearAllListeners()
         sentenceCollectJob?.cancel()
         sentenceCollectJob = null
@@ -231,6 +235,10 @@ abstract class VideoPlayer(
         translationChannel.close()
         translationWorkerJob?.cancel()
         translationWorkerJob = null
+    }
+
+    fun setDisplayModeRequester(requester: DisplayModeRequester?) {
+        displayModeRequester = requester
     }
     
     suspend fun getPlayableData(): ExtractedPlayData? {
@@ -672,7 +680,7 @@ abstract class VideoPlayer(
 
     protected fun triggerSurfaceFrameRate(frameRate: Float) {
         coroutineScope.launch {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && frameRate > 0) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && frameRate >= 0) {
                 setSurfaceFrameRate(frameRate)
             }
         }
@@ -680,10 +688,12 @@ abstract class VideoPlayer(
     protected fun applySurfaceFrameRate(surface: Surface?, frameRate: Float) {
         try{
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                logger.d("Requesting surface frame rate: frameRate=$frameRate, compatibility=FIXED_SOURCE, changeFrameRateStrategy=ALWAYS")
                 surface?.setFrameRate(frameRate,
                         Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE,
                         Surface.CHANGE_FRAME_RATE_ALWAYS)
             } else if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                logger.d("Requesting surface frame rate: frameRate=$frameRate, compatibility=FIXED_SOURCE")
                 surface?.setFrameRate(
                     frameRate, Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE)
             }
@@ -707,7 +717,11 @@ abstract class VideoPlayer(
     protected fun triggerMetadata(metadata: Metadata) {
         coroutineScope.launch {
             onMetadataListeners.forEach { it(metadata) }
-            triggerSurfaceFrameRate(metadata.video?.frameRate ?: -1f)
+            val targetRefreshRate = metadata.video?.targetRefreshRate
+            triggerSurfaceFrameRate(targetRefreshRate ?: -1f)
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && targetRefreshRate != null && targetRefreshRate >= 0) {
+                displayModeRequester?.requestRefreshRate(targetRefreshRate)
+            }
         }
     }
 
@@ -1066,6 +1080,8 @@ abstract class VideoPlayer(
             val height: Int? = null,
             val color: String? = null,
             val frameRate: Float? = null,
+            val fieldsPerSecond: Float? = null,
+            val scanType: ScanType = ScanType.UNKNOWN,
             val bitrate: Int? = null,
             val mimeType: String? = null,
             val decoder: String? = null,
@@ -1074,26 +1090,73 @@ abstract class VideoPlayer(
             override fun equals(other: Any?): Boolean {
                 if (other !is Video) return false
 
-                return width == other.width && height == other.height && frameRate == other.frameRate && bitrate == other.bitrate && mimeType == other.mimeType && language == other.language
+                return width == other.width &&
+                        height == other.height &&
+                        frameRate == other.frameRate &&
+                        fieldsPerSecond == other.fieldsPerSecond &&
+                        scanType == other.scanType &&
+                        bitrate == other.bitrate &&
+                        mimeType == other.mimeType &&
+                        language == other.language
             }
 
             override fun hashCode(): Int {
                 var result = width ?: 0
                 result = 31 * result + (height ?: 0)
                 result = 31 * result + (frameRate?.hashCode() ?: 0)
+                result = 31 * result + (fieldsPerSecond?.hashCode() ?: 0)
+                result = 31 * result + scanType.hashCode()
                 result = 31 * result + (bitrate ?: 0)
                 result = 31 * result + (mimeType?.hashCode() ?: 0)
                 return result
             }
 
+            val targetRefreshRate: Float?
+                get() {
+                    if (!Configs.videoPlayerFitFrameRate) return null
+                    val refreshRate = listOf(fieldsPerSecond, frameRate)
+                        .firstOrNull { it != null && it > 0 }
+                        ?: Configs.videoPlayerFrameRateFallback.refreshRate.takeIf { it >= 0 }
+                        ?: return null
+
+                    // Some streams expose only half-rate timing for interlaced content.
+                    // Prefer common display refresh rates to give Surface.setFrameRate a better HDMI/display-mode hint.
+                    return when {
+                        refreshRate.isCloseTo(25f) -> 50f
+                        refreshRate.isCloseTo(29.97f) -> 59.94f
+                        refreshRate.isCloseTo(30f) -> 60f
+                        else -> refreshRate
+                    }
+                }
+
             val shortLabel: String
                 get() = listOfNotNull(
                     "${width.toString()}x${height.toString()}",
                     frameRate?.takeIf { it > 0 }?.let { "${it.roundToInt()}fps" },
+                    fieldsPerSecond?.takeIf { it > 0 && it != frameRate }?.let { "${it.roundToInt()}fields/s" },
+                    scanType.takeIf { it != ScanType.UNKNOWN }?.label,
                     bitrate?.takeIf { nnBitrate -> nnBitrate > 0 }?.humanizeBitrate(),
                     language?.humanizeLanguage(),
                 )
                     .joinToString(", ")
+
+            val scanRateLabel: String?
+                get() = when (scanType) {
+                    ScanType.PROGRESSIVE -> frameRate
+                        ?.takeIf { it > 0 }
+                        ?.let { "${it.formatScanRate()}p" }
+                    ScanType.INTERLACED -> fieldsPerSecond
+                        ?.let { "${it.formatScanRate()}i" }
+                    ScanType.UNKNOWN -> frameRate
+                        ?.takeIf { it > 0 }
+                        ?.let { "${it.formatScanRate()}FPS" }
+                }
+
+            enum class ScanType(val label: String) {
+                PROGRESSIVE("progressive"),
+                INTERLACED("interlaced"),
+                UNKNOWN("unknown"),
+            }
         }
 
         data class Audio(
@@ -1158,6 +1221,12 @@ abstract class VideoPlayer(
                     .joinToString(", ")
         }
     }
+}
+
+private fun Float.isCloseTo(value: Float): Boolean = abs(this - value) < 0.05f
+
+private fun Float.formatScanRate(): String {
+    return String.format(Locale.US, "%.2f", this).removeSuffix(".00")
 }
 
 /**

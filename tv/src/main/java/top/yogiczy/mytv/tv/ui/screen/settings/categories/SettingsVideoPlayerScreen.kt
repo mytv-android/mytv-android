@@ -31,6 +31,7 @@ fun SettingsVideoPlayerScreen(
     toVideoPlayerRtspTransportScreen: () -> Unit = {},
     toVideoPlayerDisplayModeScreen: () -> Unit = {},
     toVideoPlayerSeekToModeScreen: () -> Unit = {},
+    toVideoPlayerFrameRateFallbackScreen: () -> Unit = {},
     toVideoPlayerLoadTimeoutScreen: () -> Unit = {},
     toVideoPlayerBufferTimeScreen: () -> Unit = {},
     toVideoPlayerASRScreen: () -> Unit = {},
@@ -181,6 +182,18 @@ fun SettingsVideoPlayerScreen(
                         !Configs.videoPlayerFitFrameRate
                 },
             )
+        }
+
+        if (Configs.videoPlayerFitFrameRate) {
+            item {
+                SettingsListItem(
+                    headlineContent = stringResource(R.string.ui_player_view_frame_rate_fallback),
+                    supportingContent = stringResource(R.string.ui_player_view_frame_rate_fallback_desc),
+                    trailingContent = stringResource(Configs.videoPlayerFrameRateFallback.labelResId),
+                    onSelect = toVideoPlayerFrameRateFallbackScreen,
+                    link = true,
+                )
+            }
         }
 
         item {

@@ -358,21 +358,38 @@ class VLCVideoPlayer(
                     }
                 }
                 mp.currentVideoTrack?.let { track ->
+                    val frameRate = if (track.frameRateDen != 0) {
+                        track.frameRateNum.toFloat() / track.frameRateDen.toFloat()
+                    } else {
+                        null
+                    }
                     val currentTrack = Metadata.Video(
                         index = track.id,
                         isSelected = true,
                         width = track.width,
                         height = track.height,
-                        frameRate = track.frameRateNum.toFloat() / track.frameRateDen.toFloat(),
+                        frameRate = frameRate,
+                        fieldsPerSecond = -1f,
+                        scanType = Metadata.Video.ScanType.UNKNOWN,
                         bitrate = track.bitrate / 1000,
                         mimeType = track.codec.toString(),
                         decoder = track.originalCodec.toString(),
                         language = track.language,
                     )
+                    logger.d(
+                        "Detected media stream video metadata: " +
+                                "width=${currentTrack.width}, " +
+                                "height=${currentTrack.height}, " +
+                                "frameRate=${currentTrack.frameRate}, " +
+                                "fieldsPerSecond=${currentTrack.fieldsPerSecond}, " +
+                                "scanType=${currentTrack.scanType}, " +
+                                "targetRefreshRate=${currentTrack.targetRefreshRate}, " +
+                                "bitrate=${currentTrack.bitrate}, " +
+                                "mimeType=${currentTrack.mimeType}"
+                    )
                     currentVideo = currentTrack
                     if(currentTrack.width != null && currentTrack.height != null && currentTrack.width > 0 && currentTrack.height > 0)
                         triggerResolution(currentTrack.width, currentTrack.height)
-                    triggerSurfaceFrameRate(currentTrack.frameRate ?: -1f)
                 }
                 mp.audioTracks?.forEach { track ->
                     val isSelected = track.id == mp.audioTrack

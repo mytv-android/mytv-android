@@ -69,6 +69,7 @@ import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerC
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerVolumeBalanceScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsWebViewCoreScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerDisplayModeScreen
+import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerFrameRateFallbackScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerSeekToModeScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerLoadTimeoutScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerBufferTimeScreen
@@ -234,6 +235,9 @@ fun SettingsScreen(
                         },
                         toVideoPlayerSeekToModeScreen = {
                             navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_SEEKTO_MODE.name)
+                        },
+                        toVideoPlayerFrameRateFallbackScreen = {
+                            navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_FRAME_RATE_FALLBACK.name)
                         },
                         toVideoPlayerLoadTimeoutScreen = {
                             navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_LOAD_TIMEOUT.name)
@@ -644,6 +648,17 @@ fun SettingsScreen(
                         seekToModeProvider = { Configs.videoPlayerSeekToMode },
                         onSeekToModeChanged = {
                             Configs.videoPlayerSeekToMode = it
+                            navController.navigateUp()
+                        },
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
+
+                composable(SettingsSubCategories.VIDEO_PLAYER_FRAME_RATE_FALLBACK.name) {
+                    SettingsVideoPlayerFrameRateFallbackScreen(
+                        fallbackProvider = { Configs.videoPlayerFrameRateFallback },
+                        onFallbackChanged = {
+                            Configs.videoPlayerFrameRateFallback = it
                             navController.navigateUp()
                         },
                         onBackPressed = { navController.navigateUp() },

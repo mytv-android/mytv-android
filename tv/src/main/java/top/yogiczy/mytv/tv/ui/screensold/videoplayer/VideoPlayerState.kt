@@ -1,5 +1,8 @@
 package top.yogiczy.mytv.tv.ui.screensold.videoplayer
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.TextureView
@@ -25,6 +28,7 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VLCVideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.NativeComponent
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.WebViewVideoPlayer
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.WindowDisplayModeRequester
 import top.yogiczy.mytv.tv.ui.utils.Configs
 
 @Stable
@@ -317,6 +321,9 @@ fun rememberVideoPlayerState(
                 Configs.VideoPlayerCore.VLC -> VLCVideoPlayer(context, coroutineScope)
             }
         }
+        player.setDisplayModeRequester(
+            WindowDisplayModeRequester { context.findActivity()?.window }
+        )
 
         VideoPlayerState(player, {defaultDisplayMode})
     }
@@ -367,6 +374,15 @@ enum class VideoPlayerDisplayMode(val value: Int, val label: String) {
             return entries.firstOrNull { it.value == value } ?: ORIGINAL
         }
     }
+}
+
+private fun Context.findActivity(): Activity? {
+    var ctx: Context? = this
+    while (ctx is ContextWrapper) {
+        if (ctx is Activity) return ctx
+        ctx = ctx.baseContext
+    }
+    return null
 }
 
 enum class VideoPlayerSeekToMode(val value: Int, val label: String) {

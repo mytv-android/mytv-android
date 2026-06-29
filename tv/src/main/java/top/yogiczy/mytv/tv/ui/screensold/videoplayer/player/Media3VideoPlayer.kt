@@ -830,16 +830,30 @@ class Media3VideoPlayer(
     }
 
     private fun Format.toVideoMetadata(video: Metadata.Video? = null): Metadata.Video {
-        return (video ?: Metadata.Video()).copy(
+        val videoMetadata = (video ?: Metadata.Video()).copy(
             width = width,
             height = height,
             color = colorInfo?.toLogString(),
             frameRate = frameRate,
+            fieldsPerSecond = -1f,
+            scanType = Metadata.Video.ScanType.UNKNOWN,
             // TODO 帧率、比特率目前是从tag中获取，有的返回空，后续需要实时计算
             bitrate = bitrate,
             mimeType = sampleMimeType,
             language = language,
         )
+        logger.d(
+            "Detected media stream video metadata: " +
+                    "width=${videoMetadata.width}, " +
+                    "height=${videoMetadata.height}, " +
+                    "frameRate=${videoMetadata.frameRate}, " +
+                    "fieldsPerSecond=${videoMetadata.fieldsPerSecond}, " +
+                    "scanType=${videoMetadata.scanType}, " +
+                    "targetRefreshRate=${videoMetadata.targetRefreshRate}, " +
+                    "bitrate=${videoMetadata.bitrate}, " +
+                    "mimeType=${videoMetadata.mimeType}"
+        )
+        return videoMetadata
     }
 
     private fun Format.toAudioMetadata(audio: Metadata.Audio? = null): Metadata.Audio {
