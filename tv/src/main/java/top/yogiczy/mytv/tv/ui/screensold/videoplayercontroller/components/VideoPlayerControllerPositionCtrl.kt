@@ -12,6 +12,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalFocusManager
@@ -96,40 +101,26 @@ private fun VideoPlayerControllerPositionProgress(
     }
 
     Row(
-        modifier = modifier.handleKeyEvents(
-            onLeft = {
+        modifier = modifier
+            // 在 Slider 之前拦截左右方向键并自行步进 pendingSeek，
+            // 屏蔽 Material3 Slider 自带的遥控步进（它会与 pendingSeek/seekToPosition
+            // 去抖动逻辑冲突，导致第二次 seek 弹回到第一次的目标位置）。
+            .onPreviewKeyEvent {
+                if (it.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                val isLeft = it.key == Key.DirectionLeft
+                val isRight = it.key == Key.DirectionRight
+                if (!isLeft && !isRight) return@onPreviewKeyEvent false
                 val hi = max(startMs, displayEnd)
                 val base = pendingSeek ?: displayPos
-                pendingSeek = (base - 1000L).coerceIn(startMs, hi)
-            },
-            onLongLeft = {
-                val hi = max(startMs, displayEnd)
-                val base = pendingSeek ?: displayPos
-                pendingSeek = (base - 10_000L).coerceIn(startMs, hi)
-            },
-            onContinuousLongLeft = {
-                val hi = max(startMs, displayEnd)
-                val base = pendingSeek ?: displayPos
-                pendingSeek = (base - 10_000L).coerceIn(startMs, hi)
-            },
-            onRight = {
-                val hi = max(startMs, displayEnd)
-                val base = pendingSeek ?: displayPos
-                pendingSeek = (base + 1000L).coerceIn(startMs, hi)
-            },
-            onLongRight = {
-                val hi = max(startMs, displayEnd)
-                val base = pendingSeek ?: displayPos
-                pendingSeek = (base + 10_000L).coerceIn(startMs, hi)
-            },
-            onContinuousLongRight = {
-                val hi = max(startMs, displayEnd)
-                val base = pendingSeek ?: displayPos
-                pendingSeek = (base + 10_000L).coerceIn(startMs, hi)
-            },
-            onUp = { focusManager.moveFocus(FocusDirection.Up) },
-            onDown = { onDown?.invoke() ?: focusManager.moveFocus(FocusDirection.Down) },
-        ),
+                // 长按/连按时按 10s 步进，单次按 5s 步进
+                val step = if (it.nativeKeyEvent.repeatCount >= 1) 10_000L else 5000L
+                pendingSeek = (if (isLeft) base - step else base + step).coerceIn(startMs, hi)
+                true
+            }
+            .handleKeyEvents(
+                onUp = { focusManager.moveFocus(FocusDirection.Up) },
+                onDown = { onDown?.invoke() ?: focusManager.moveFocus(FocusDirection.Down) },
+            ),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
