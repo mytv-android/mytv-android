@@ -165,7 +165,9 @@ private fun QuickOpScreenBottom(
         )
     Box(modifier = modifier.fillMaxSize()) {
         Column(
-            modifier = bottomGradientModifier.align(Alignment.BottomStart),
+            modifier = bottomGradientModifier
+                .align(Alignment.BottomStart)
+                .padding(bottom = childPadding.bottom),
         ) {
             CompositionLocalProvider(LocalTextStyle provides textStyle) {
                 LiveChannelsChannelInfo(
