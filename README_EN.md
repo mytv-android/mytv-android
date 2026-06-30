@@ -6,10 +6,9 @@
   <a href="README.md">🇨🇳 中文</a> | <a href="README_EN.md">🇺🇸 English</a>
 </p>
 
-
 ![GitHub Repo stars](https://img.shields.io/github/stars/mytv-android/mytv-android)
 ![GitHub all releases](https://img.shields.io/github/downloads/mytv-android/mytv-android/total)
-[![Android Sdk Require](https://img.shields.io/badge/Android-5.0%2B-informational?logo=android)](https://apilevels.com/#:~:text=Jetpack%20Compose%20requires%20a%20minSdk%20of%2021%20or%20higher)
+[![Android Sdk Require](https://img.shields.io/badge/Android-6.0%2B-informational?logo=android)](https://apilevels.com/)
 [![GitHub](https://img.shields.io/github/license/mytv-android/mytv-android)](https://github.com/mytv-android/mytv-android)
 
 </div>
@@ -43,7 +42,7 @@ You can download releases from the right sidebar or clone the code and build loc
 
 ## Notes
 
-- Only supports Android 5.0 and above.
+- Only supports Android 6.0 (API 23) and above.
 - Only tested on my own TV, stability on other devices is unknown.
 
 
