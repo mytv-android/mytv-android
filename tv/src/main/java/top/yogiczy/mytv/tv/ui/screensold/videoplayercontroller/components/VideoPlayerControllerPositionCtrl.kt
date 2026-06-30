@@ -82,7 +82,11 @@ private fun VideoPlayerControllerPositionProgress(
     if (isInteracting && frozenDuration == null) frozenDuration = duration
     if (!isInteracting) frozenDuration = null
 
-    val (startMs, endMs) = frozenDuration ?: duration
+    val (startMs, frozenEndMs) = frozenDuration ?: duration
+    // 虚拟/直播内容 endMs 为 -1，由 LaunchedEffect 持续推进为当前时间。
+    // 交互期间仅冻结开始时间，结束时间继续跟随实时推进，避免 displayEnd 始终等于
+    // displayPos 导致 current==last、滑块卡在末端（左右移动时不动）。
+    val endMs = if (frozenEndMs == -1L) duration.second else frozenEndMs
     val displayEnd = max(displayPos, endMs)
 
     LaunchedEffect(pendingSeek) {

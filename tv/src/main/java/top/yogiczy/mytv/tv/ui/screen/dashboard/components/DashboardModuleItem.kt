@@ -17,6 +17,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalView
@@ -131,6 +133,9 @@ fun DashboardModuleItem(
             modifier = Modifier
                 .width(itemSize)
                 .padding(horizontal = 8.dp, vertical = 4.dp),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
             style = if (isPrimary && !compact) {
                 MaterialTheme.typography.titleMediumEmphasized.copy(
                     fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
