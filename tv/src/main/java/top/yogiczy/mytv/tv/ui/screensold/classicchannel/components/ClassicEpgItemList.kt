@@ -50,6 +50,7 @@ fun ClassicEpgItemList(
         derivedStateOf { epg.programmeList.groupBy { dateFormat.format(it.startAt) } }
     }
     var currentDay by remember { mutableStateOf(dateFormat.format(System.currentTimeMillis())) }
+    var programmeInitialFocusPending by remember { mutableStateOf(false) }
 
 
     Row(
@@ -65,6 +66,10 @@ fun ClassicEpgItemList(
                 dayListProvider = { programDayGroup.keys.toPersistentList() },
                 currentDayProvider = { currentDay },
                 onDaySelected = { currentDay = it },
+                onDayConfirmed = {
+                    currentDay = it
+                    programmeInitialFocusPending = true
+                },
                 onUserAction = onUserAction,
             )
         }
@@ -80,6 +85,8 @@ fun ClassicEpgItemList(
             onPlayback = onEpgProgrammePlayback,
             onReserve = onEpgProgrammeReserve,
             onLive = onEpgProgrammeLive,
+            shouldRequestInitialFocusProvider = { programmeInitialFocusPending },
+            onInitialFocusRequested = { programmeInitialFocusPending = false },
             onUserAction = onUserAction,
         )
     }

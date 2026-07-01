@@ -66,6 +66,9 @@ fun ClassicChannelGroupItemList(
     channelGroupListProvider: () -> ChannelGroupList = { ChannelGroupList() },
     initialChannelGroupProvider: () -> ChannelGroup = { ChannelGroup() },
     onChannelGroupFocused: (ChannelGroup) -> Unit = {},
+    onChannelGroupSelected: (ChannelGroup) -> Unit = {},
+    shouldRequestInitialFocusProvider: () -> Boolean = { false },
+    onInitialFocusRequested: () -> Unit = {},
     onUserAction: () -> Unit = {},
 ) {
     val channelGroupList = channelGroupListProvider()
@@ -77,6 +80,7 @@ fun ClassicChannelGroupItemList(
             initialChannelGroup
         )
     }
+    val shouldRequestInitialFocus = shouldRequestInitialFocusProvider()
 
     val listState = rememberLazyListState(max(0, channelGroupList.indexOf(initialChannelGroup) - 2))
 
@@ -118,6 +122,16 @@ fun ClassicChannelGroupItemList(
         }
     }
 
+    LaunchedEffect(shouldRequestInitialFocus, channelGroupList, focusedChannelGroup, itemFocusRequesterList) {
+        if (shouldRequestInitialFocus && channelGroupList.isNotEmpty()) {
+            val targetIndex = channelGroupList.indexOf(focusedChannelGroup).takeIf { it >= 0 } ?: 0
+            listState.scrollToItem(targetIndex)
+            itemFocusRequesterList.getOrElse(targetIndex) { FocusRequester.Default }
+                .tryRequestFocus()
+            onInitialFocusRequested()
+        }
+    }
+
     LazyColumn(
         modifier = modifier
             .width(140.dp)
@@ -155,6 +169,7 @@ fun ClassicChannelGroupItemList(
                     focusedChannelGroup = channelGroup
                     onChannelGroupFocused(channelGroup)
                 },
+                onSelected = { onChannelGroupSelected(channelGroup) },
             )
         }
     }
@@ -168,6 +183,7 @@ private fun ClassicChannelGroupItem(
     isSelectedProvider: () -> Boolean = { false },
     focusRequesterProvider: () -> FocusRequester = { FocusRequester() },
     onFocused: () -> Unit = {},
+    onSelected: () -> Unit = {},
 ) {
     val channelGroup = channelGroupProvider()
 
@@ -183,8 +199,11 @@ private fun ClassicChannelGroupItem(
                 if (it.isFocused) onFocused()
             }
             .handleKeyEvents(
-                onSelect = onFocused,
-                onLongSelect = onFocused
+                onSelect = {
+                    onFocused()
+                    onSelected()
+                },
+                onLongSelect = onFocused,
             ),
         shape = MaterialTheme.shapes.extraLarge,
         selectedShape = MaterialTheme.shapes.large,

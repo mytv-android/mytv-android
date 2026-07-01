@@ -44,10 +44,13 @@ fun EpgProgrammeItemList(
     onPlayback: (EpgProgramme) -> Unit = {},
     onReserve: (EpgProgramme) -> Unit = {},
     onLive: () -> Unit = {},
+    shouldRequestInitialFocusProvider: () -> Boolean = { false },
+    onInitialFocusRequested: () -> Unit = {},
     onUserAction: () -> Unit = {},
 ) {
     val epgProgrammeList = epgProgrammeListProvider()
     val currentPlayback = currentPlaybackProvider()
+    val shouldRequestInitialFocus = shouldRequestInitialFocusProvider()
 
     val initialFocusIndex = remember(epgProgrammeList, currentPlayback) {
         val playbackIndex = if (currentPlayback != null) epgProgrammeList.indexOf(currentPlayback) else -1
@@ -83,6 +86,15 @@ fun EpgProgrammeItemList(
         if (hasFocus) {
             itemFocusRequesterList.getOrElse(initialFocusIndex) { FocusRequester.Default }
                 .tryRequestFocus()
+        }
+    }
+
+    LaunchedEffect(shouldRequestInitialFocus, initialFocusIndex, epgProgrammeList, itemFocusRequesterList) {
+        if (shouldRequestInitialFocus && initialFocusIndex in epgProgrammeList.indices) {
+            listState.scrollToItem(initialFocusIndex)
+            itemFocusRequesterList.getOrElse(initialFocusIndex) { FocusRequester.Default }
+                .tryRequestFocus()
+            onInitialFocusRequested()
         }
     }
 

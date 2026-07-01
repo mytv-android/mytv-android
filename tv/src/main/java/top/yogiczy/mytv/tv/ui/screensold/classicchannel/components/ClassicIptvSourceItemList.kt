@@ -53,6 +53,7 @@ fun ClassicIptvSourceItemList(
     iptvSourceListProvider: () -> IptvSourceList = { IptvSourceList() },
     currentIptvSourceProvider: () -> IptvSource = { IptvSource() },
     onIptvSourceFocused: (IptvSource) -> Unit = {},
+    onIptvSourceSelected: (IptvSource) -> Unit = {},
     onUserAction: () -> Unit = {},
 ) {
     val iptvSourceList = iptvSourceListProvider()
@@ -137,6 +138,7 @@ fun ClassicIptvSourceItemList(
                     focusedIptvSource = iptvSource
                     onIptvSourceFocused(iptvSource)
                 },
+                onSelected = { onIptvSourceSelected(iptvSource) },
             )
         }
     }
@@ -149,6 +151,7 @@ private fun ClassicIptvSourceItem(
     iptvSourceProvider: () -> IptvSource = { IptvSource() },
     isSelectedProvider: () -> Boolean = { false },
     onFocused: () -> Unit = {},
+    onSelected: () -> Unit = {},
 ) {
     val iptvSource = iptvSourceProvider()
 
@@ -165,7 +168,7 @@ private fun ClassicIptvSourceItem(
             .handleKeyEvents(
                 isFocused = { isFocused },
                 focusRequester = focusRequester,
-                onSelect = {},
+                onSelect = onSelected,
             ),
         shape = MaterialTheme.shapes.extraLarge,
         selectedShape = MaterialTheme.shapes.large,

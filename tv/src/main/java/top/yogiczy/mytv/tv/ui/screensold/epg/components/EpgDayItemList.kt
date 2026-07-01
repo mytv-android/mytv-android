@@ -23,6 +23,7 @@ import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.ifElse
 import top.yogiczy.mytv.tv.ui.utils.saveFocusRestorer
+import top.yogiczy.mytv.tv.ui.utils.tryRequestFocus
 import kotlin.math.max
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -32,10 +33,14 @@ fun EpgDayItemList(
     dayListProvider: () -> ImmutableList<String> = { persistentListOf() },
     currentDayProvider: () -> String = { "" },
     onDaySelected: (String) -> Unit = {},
+    onDayConfirmed: (String) -> Unit = onDaySelected,
+    shouldRequestInitialFocusProvider: () -> Boolean = { false },
+    onInitialFocusRequested: () -> Unit = {},
     onUserAction: () -> Unit = {},
 ) {
     val dayList = dayListProvider()
     val currentDay = currentDayProvider()
+    val shouldRequestInitialFocus = shouldRequestInitialFocusProvider()
 
     val itemFocusRequesterList = remember(dayList.size) { List(dayList.size) { FocusRequester() } }
     val listState = rememberLazyListState(max(0, dayList.indexOf(currentDay) - 2))
@@ -44,6 +49,16 @@ fun EpgDayItemList(
         snapshotFlow { listState.isScrollInProgress }
             .distinctUntilChanged()
             .collect { _ -> onUserAction() }
+    }
+
+    LaunchedEffect(shouldRequestInitialFocus, currentDay, dayList, itemFocusRequesterList) {
+        if (shouldRequestInitialFocus && dayList.isNotEmpty()) {
+            val targetIndex = dayList.indexOf(currentDay).takeIf { it >= 0 } ?: 0
+            listState.scrollToItem(targetIndex)
+            itemFocusRequesterList.getOrElse(targetIndex) { FocusRequester.Default }
+                .tryRequestFocus()
+            onInitialFocusRequested()
+        }
     }
 
     LazyColumn(
@@ -61,6 +76,7 @@ fun EpgDayItemList(
                 dayProvider = { day },
                 isSelectedProvider = { day == currentDay },
                 onDaySelected = { onDaySelected(day) },
+                onDayConfirmed = { onDayConfirmed(day) },
             )
         }
     }

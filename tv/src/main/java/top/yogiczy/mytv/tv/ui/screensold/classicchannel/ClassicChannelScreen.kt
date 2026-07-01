@@ -179,6 +179,7 @@ fun ClassicChannelScreen(
         else
             focusedChannelGroup.channelList.firstOrNull() ?: Channel()
     ) }
+    var channelGroupListInitialFocusPending by remember { mutableStateOf(false) }
     var channelListInitialFocusPending by remember { mutableStateOf(true) }
     var epgListVisible by remember { mutableStateOf(false) }
     var sourceListVisible by remember { mutableStateOf(false) }
@@ -252,6 +253,10 @@ fun ClassicChannelScreen(
                             }
                         }
                     },
+                    onIptvSourceSelected = {
+                        sourceListVisible = false
+                        channelGroupListInitialFocusPending = true
+                    },
                     onUserAction = { screenAutoCloseState.active() },
                 )
             }
@@ -324,6 +329,13 @@ fun ClassicChannelScreen(
                         }
                     }
                 },
+                onChannelGroupSelected = { group ->
+                    if (!Configs.iptvChannelGroupEncrypted || !group.name.matches(ENCRYPTED_GROUP_REGEX)) {
+                        channelListInitialFocusPending = true
+                    }
+                },
+                shouldRequestInitialFocusProvider = { channelGroupListInitialFocusPending },
+                onInitialFocusRequested = { channelGroupListInitialFocusPending = false },
                 onUserAction = { screenAutoCloseState.active() },
             )
 

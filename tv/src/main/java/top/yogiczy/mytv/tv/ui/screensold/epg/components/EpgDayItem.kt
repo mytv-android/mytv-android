@@ -32,6 +32,7 @@ fun EpgDayItem(
     dayProvider: () -> String = { "" }, // 格式：E MM-dd
     isSelectedProvider: () -> Boolean = { false },
     onDaySelected: () -> Unit = {},
+    onDayConfirmed: () -> Unit = onDaySelected,
 ) {
     val day = dayProvider()
     val interactionSource = remember { MutableInteractionSource() }
@@ -50,7 +51,7 @@ fun EpgDayItem(
 
     DenseListItem(
         modifier = modifier
-            .handleKeyEvents(onSelect = onDaySelected),
+            .handleKeyEvents(onSelect = onDayConfirmed),
         selected = isSelectedProvider(),
         headlineContent = {
             val lines = day.split(" ")
