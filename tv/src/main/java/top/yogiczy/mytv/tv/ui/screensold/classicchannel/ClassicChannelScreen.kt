@@ -162,9 +162,10 @@ fun ClassicChannelScreen(
     val initCurrentGroupIdx by remember {
         mutableStateOf(channelGroupList.channelGroupIdx(currentChannelProvider()))
     }
+    val favoriteListEmpty = favoriteChannelListProvider().isEmpty()
     var focusedChannelGroup by remember {
         mutableStateOf(
-            if (channelFavoriteListVisible)
+            if (channelFavoriteListVisible && !favoriteListEmpty)
                 ClassicPanelScreenFavoriteChannelGroup
             else if (channelGroupList.isNotEmpty())
                 channelGroupList[max(0, initCurrentGroupIdx)]
