@@ -168,7 +168,7 @@ private fun QuickOpScreenBottom(
         Column(
             modifier = bottomGradientModifier
                 .align(Alignment.BottomStart)
-                .padding(bottom = 24.dp),
+                .padding(bottom = 12.dp),
         ) {
             CompositionLocalProvider(LocalTextStyle provides textStyle) {
                 LiveChannelsChannelInfo(
