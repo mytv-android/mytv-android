@@ -106,7 +106,11 @@ fun VideoPlayerControllerScreen(
         val currentPosition = videoPlayerCurrentPositionProvider()
         val endPosition = videoPlayerDurationProvider().second
         val startPosition = videoPlayerDurationProvider().first
-        seekToPosition = min(max(startPosition, ms), max(endPosition, currentPosition))
+        // 直播/虚拟内容 endPosition 为 -1，上界应放开为实时边缘（由 Slider 的 hi 再夹一次），
+        // 否则 max(endPosition, currentPosition) == currentPosition，前向 seek 被夹回当前播放位置，
+        // 表现为滑块前进后又弹回（与按钮 seekNext 行为不一致）。
+        val endBound = if (endPosition <= 0L) Long.MAX_VALUE else max(endPosition, currentPosition)
+        seekToPosition = min(max(startPosition, ms), endBound)
     }
 
     Drawer(
