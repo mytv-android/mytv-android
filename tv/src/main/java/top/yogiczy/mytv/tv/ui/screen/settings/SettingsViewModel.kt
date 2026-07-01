@@ -85,7 +85,7 @@ class SettingsViewModel : ViewModel() {
             _iptvChannelLastPlay = value
             if (_iptvChannelHistoryEnable && value != Channel.EMPTY && value != Channel.EXAMPLE) {
                 val newList = _iptvChannelHistoryList
-                    .filter { it.name != value.name }
+                    .filter { it.hash != value.hash }
                     .toMutableList()
                     .apply {
                         if (size >= Constants.MAX_CHANNEL_HISTORY_SIZE) {

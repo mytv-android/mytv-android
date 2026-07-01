@@ -14,15 +14,15 @@ allprojects {
     tasks.withType<PackageAndroidArtifact>().configureEach {
         doLast {
             val outputDir = outputDirectory.get().asFile
-            val targetDir = file("$outputDir/../../release")
+            val targetDir = outputDir.toPath().resolve("../../release").normalize().toFile()
 
             if (!targetDir.exists()) targetDir.mkdirs()
 
             outputDir.listFiles { file -> file.extension == "apk"}?.forEach { apkFile ->
-                apkFile.copyTo(file("${targetDir}/${apkFile.name}"), overwrite = true)
+                apkFile.copyTo(targetDir.resolve(apkFile.name), overwrite = true)
             }
             outputDir.listFiles { file -> file.extension == "json" }?.forEach { jsonFile ->
-                jsonFile.copyTo(file("${targetDir}/${jsonFile.name}"), overwrite = true)
+                jsonFile.copyTo(targetDir.resolve(jsonFile.name), overwrite = true)
             }
         }
     }

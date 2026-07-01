@@ -540,12 +540,15 @@ object Configs {
 
     /** 频道历史记录 */
     var iptvChannelHistoryList: ChannelList
-        get() = Globals.json.decodeFromString(
-            SP.getString(
-                KEY.IPTV_CHANNEL_HISTORY_LIST.name,
-                Globals.json.encodeToString(ChannelList())
+        get() {
+            val historyList = Globals.json.decodeFromString<ChannelList>(
+                SP.getString(
+                    KEY.IPTV_CHANNEL_HISTORY_LIST.name,
+                    Globals.json.encodeToString(ChannelList())
+                )
             )
-        )
+            return ChannelList(historyList.distinctBy { it.hash })
+        }
         set(value) = SP.putString(
             KEY.IPTV_CHANNEL_HISTORY_LIST.name,
             Globals.json.encodeToString(value)
