@@ -53,7 +53,6 @@ fun WebViewScreen_X5(
     modifier: Modifier = Modifier,
     lineProvider: () -> ChannelLine = { ChannelLine() },
     showMetadataProvider: () -> Boolean = { false },
-    isReplayProvider: () -> Boolean = { false },
     state: VideoPlayerState = rememberVideoPlayerState(),
     closeTempChannelScreen: () -> Unit = { },
     onSelect:() -> Unit = {},
@@ -219,7 +218,6 @@ fun WebViewScreen_X5(
         }
         VideoPlayerScreenCover(
             showMetadataProvider = showMetadataProvider,
-            isReplayProvider = isReplayProvider,
             metadataProvider = state::metadata,
             errorProvider = state::error,
         )

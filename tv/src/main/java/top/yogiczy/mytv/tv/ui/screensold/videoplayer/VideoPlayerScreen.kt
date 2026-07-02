@@ -6,11 +6,9 @@ import android.view.TextureView
 import androidx.annotation.OptIn
 import android.util.TypedValue
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -76,7 +74,6 @@ fun VideoPlayerScreen(
     modifier: Modifier = Modifier,
     state: VideoPlayerState = rememberVideoPlayerState(),
     showMetadataProvider: () -> Boolean = { false },
-    isReplayProvider: () -> Boolean = { false },
     forceTextureView: Boolean = false,
     lineProvider: () -> ChannelLine = { ChannelLine() },
     closeTempChannelScreen: () -> Unit = { },
@@ -102,7 +99,6 @@ fun VideoPlayerScreen(
                         lineProvider = lineProvider,
                         state = state,
                         showMetadataProvider = showMetadataProvider,
-                        isReplayProvider = isReplayProvider,
                         closeTempChannelScreen = closeTempChannelScreen,
                     )
                 }
@@ -111,7 +107,6 @@ fun VideoPlayerScreen(
                         lineProvider = lineProvider,
                         state = state,
                         showMetadataProvider = showMetadataProvider,
-                        isReplayProvider = isReplayProvider,
                         closeTempChannelScreen = closeTempChannelScreen,
                         onSelect = onSelect,
                         onLongSelect = onLongSelect,
@@ -209,7 +204,6 @@ fun VideoPlayerScreen(
 
         VideoPlayerScreenCover(
             showMetadataProvider = showMetadataProvider,
-            isReplayProvider = isReplayProvider,
             metadataProvider = state::metadata,
             errorProvider = state::error,
             componentNotReadyProvider = { state.componentNotReady },
@@ -232,7 +226,6 @@ fun VideoPlayerScreen(
 fun VideoPlayerScreenCover(
     modifier: Modifier = Modifier,
     showMetadataProvider: () -> Boolean = { false },
-    isReplayProvider: () -> Boolean = { false },
     metadataProvider: () -> VideoPlayer.Metadata = { VideoPlayer.Metadata() },
     errorProvider: () -> String? = { null },
     componentNotReadyProvider: () -> NativeComponent? = { null },
@@ -241,14 +234,6 @@ fun VideoPlayerScreenCover(
     val childPadding = rememberChildPadding()
 
     Box(modifier = modifier.fillMaxSize()) {
-        if (Configs.uiShowReplayBadge && isReplayProvider()) {
-            VideoPlayerReplayBadge(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(start = childPadding.start, top = childPadding.top),
-            )
-        }
-
         Visibility(showMetadataProvider) {
             VideoPlayerMetadata(
                 modifier = Modifier.padding(start = childPadding.start, top = childPadding.top),
@@ -273,26 +258,6 @@ fun VideoPlayerScreenCover(
                 errorProvider = errorProvider,
             )
         }
-    }
-}
-
-@Composable
-private fun VideoPlayerReplayBadge(modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier
-            .border(
-                width = 1.dp,
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
-                shape = MaterialTheme.shapes.small,
-            )
-            .padding(horizontal = 10.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = stringResource(R.string.ui_channel_info_replay),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
-        )
     }
 }
 
