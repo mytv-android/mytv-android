@@ -67,14 +67,15 @@ fun SearchKeyboard(
         item{
             val deleteInteractionSource = remember { MutableInteractionSource() }
             val clearInteractionSource = remember { MutableInteractionSource() }
+            val focusRestorerModifier = Modifier.ifElse(
+                Configs.uiFocusOptimize,
+                Modifier.saveFocusRestorer { firstItemFocusRequester },
+            )
             ButtonGroup(overflowIndicator = {}) {
                 val deleteModifier = Modifier.width(eleWidth)
                     .animateWidth(interactionSource = deleteInteractionSource)
                     .focusRequester(firstItemFocusRequester)
-                    .ifElse(
-                        Configs.uiFocusOptimize,
-                        Modifier.saveFocusRestorer { firstItemFocusRequester },
-                    )
+                    .then(focusRestorerModifier)
                 customItem(
                     buttonGroupContent = {
                         SearchKeyboardKey(
