@@ -2,9 +2,12 @@ package top.yogiczy.mytv.tv.ui.screensold.main.components
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -45,6 +48,7 @@ import top.yogiczy.mytv.tv.ui.material.Snackbar
 import top.yogiczy.mytv.tv.ui.material.SnackbarType
 import top.yogiczy.mytv.tv.ui.material.Visibility
 import top.yogiczy.mytv.tv.ui.material.popupable
+import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsSubCategories
 import top.yogiczy.mytv.tv.ui.screen.main.MainViewModel
 import top.yogiczy.mytv.tv.ui.screen.main.mainVM
@@ -214,6 +218,7 @@ fun MainContent(
     )
     val epgSourceFollowIptv = Configs.epgSourceFollowIptv
     val hazeState = rememberHazeState()
+    val childPadding = rememberChildPadding()
     val parentSelectHandler: (() -> Unit)? =
         {
             if (channelNumberSelectState.channelNumber.isNotEmpty()) {
@@ -354,6 +359,16 @@ fun MainContent(
                 onLongSelect = { mainContentState.isQuickOpScreenVisible = true },
             )
 
+            if (Configs.uiShowReplayBadge && mainContentState.currentPlaybackEpgProgramme != null) {
+                Text(
+                    text = stringResource(R.string.ui_channel_info_replay),
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(start = childPadding.start, bottom = childPadding.bottom),
+                    color = Color.White.copy(alpha = 0.7f),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
         }
 
         Visibility({ Configs.uiShowEpgProgrammePermanentProgress }) {
