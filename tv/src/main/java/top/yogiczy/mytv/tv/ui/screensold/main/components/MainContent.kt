@@ -366,7 +366,7 @@ fun MainContent(
                         .align(Alignment.BottomStart)
                         .padding(start = childPadding.start, bottom = childPadding.bottom),
                     color = Color.White.copy(alpha = 0.7f),
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelLarge,
                 )
             }
         }
