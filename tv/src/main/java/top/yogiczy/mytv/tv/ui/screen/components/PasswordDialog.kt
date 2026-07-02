@@ -136,15 +136,22 @@ private fun PasswordKeyboard(
     ) {
         keys.chunked(3).forEach { rowKeys ->
             ButtonGroup(
+                overflowIndicator = {},
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 rowKeys.forEach { key ->
-                    val interactionSource = remember { MutableInteractionSource() }
-                    PasswordKeyButton(
-                        modifier = Modifier.weight(1f),
-                        key = key,
-                        interactionSource = interactionSource,
-                        onClick = { onInput(key) }
+                    val keyModifier = Modifier.weight(1f)
+                    customItem(
+                        buttonGroupContent = {
+                            val interactionSource = remember { MutableInteractionSource() }
+                            PasswordKeyButton(
+                                modifier = keyModifier,
+                                key = key,
+                                interactionSource = interactionSource,
+                                onClick = { onInput(key) }
+                            )
+                        },
+                        menuContent = {},
                     )
                 }
             }

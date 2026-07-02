@@ -65,42 +65,61 @@ fun SearchKeyboard(
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         item{
-            ButtonGroup {
-                val deleteInteractionSource = remember { MutableInteractionSource() }
-                val deleteModifier = Modifier.width(eleWidth).animateWidth(interactionSource = deleteInteractionSource)
-                SearchKeyboardKey(
-                    modifier = deleteModifier.
-                        focusRequester(firstItemFocusRequester)
-                        .ifElse(
-                            Configs.uiFocusOptimize,
-                            Modifier.saveFocusRestorer { firstItemFocusRequester },
-                        ),
-                    imageVector = Outlined.Backspace,
-                    interactionSource = deleteInteractionSource,
-                    onSelected = onDelete,
+            val deleteInteractionSource = remember { MutableInteractionSource() }
+            val clearInteractionSource = remember { MutableInteractionSource() }
+            ButtonGroup(overflowIndicator = {}) {
+                val deleteModifier = Modifier.width(eleWidth)
+                    .animateWidth(interactionSource = deleteInteractionSource)
+                    .focusRequester(firstItemFocusRequester)
+                    .ifElse(
+                        Configs.uiFocusOptimize,
+                        Modifier.saveFocusRestorer { firstItemFocusRequester },
+                    )
+                customItem(
+                    buttonGroupContent = {
+                        SearchKeyboardKey(
+                            modifier = deleteModifier,
+                            imageVector = Outlined.Backspace,
+                            interactionSource = deleteInteractionSource,
+                            onSelected = onDelete,
+                        )
+                    },
+                    menuContent = {},
                 )
-                val clearInteractionSource = remember { MutableInteractionSource() }
-                val clearModifier = Modifier.width(eleWidth).animateWidth(interactionSource = clearInteractionSource)
-                SearchKeyboardKey(
-                    modifier = clearModifier,
-                    imageVector = Outlined.ClearAll,
-                    interactionSource = clearInteractionSource,
-                    onSelected = onClear,
+                val clearModifier = Modifier.width(eleWidth)
+                    .animateWidth(interactionSource = clearInteractionSource)
+                customItem(
+                    buttonGroupContent = {
+                        SearchKeyboardKey(
+                            modifier = clearModifier,
+                            imageVector = Outlined.ClearAll,
+                            interactionSource = clearInteractionSource,
+                            onSelected = onClear,
+                        )
+                    },
+                    menuContent = {},
                 )
             }
         }
 
         keyList.chunked(6).forEachIndexed { groupIndex, group ->
             item{
-                ButtonGroup {
+                val interactionSources = remember { List(group.size) { MutableInteractionSource() } }
+                ButtonGroup(overflowIndicator = {}) {
                     group.forEachIndexed { index, key ->
-                        val interactionSource = remember { MutableInteractionSource() }
-                        val keyModifier = Modifier.width(eleWidth).animateWidth(interactionSource = interactionSource)
-                        SearchKeyboardKey(
-                            modifier = keyModifier,
-                            text = key,
-                            interactionSource = interactionSource,
-                            onSelected = { onInput(key) },
+                        val interactionSource = interactionSources[index]
+                        val keyModifier = Modifier.width(eleWidth)
+                            .animateWidth(interactionSource = interactionSource)
+                        customItem(
+                            buttonGroupContent = {
+                                SearchKeyboardKey(
+                                    modifier = keyModifier,
+                                    text = key,
+                                    interactionSource = interactionSource,
+                                    onSelected = { onInput(key) },
+                                )
+                            },
+                            menuContent = {},
                         )
                     }
                 }
