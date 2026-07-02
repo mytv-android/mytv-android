@@ -56,6 +56,7 @@ fun WebViewScreen(
     modifier: Modifier = Modifier,
     lineProvider: () -> ChannelLine = { ChannelLine() },
     showMetadataProvider: () -> Boolean = { false },
+    isReplayProvider: () -> Boolean = { false },
     state: VideoPlayerState = rememberVideoPlayerState(),
     closeTempChannelScreen: () -> Unit = { },
 ) {
@@ -197,6 +198,7 @@ fun WebViewScreen(
         }
         VideoPlayerScreenCover(
             showMetadataProvider = showMetadataProvider,
+            isReplayProvider = isReplayProvider,
             metadataProvider = state::metadata,
             errorProvider = state::error,
         )

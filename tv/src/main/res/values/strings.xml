@@ -216,7 +216,7 @@
     <string name="ui_show_epg_programme_permanent_progress_desc">在播放器底部显示当前节目进度条</string>
     <string name="ui_show_channel_logo">台标显示</string>
     <string name="ui_show_replay_badge">显示回放标志</string>
-    <string name="ui_show_replay_badge_desc">回看节目时在播放器左下角显示回放标志</string>
+    <string name="ui_show_replay_badge_desc">回看节目时在播放器左上角显示回放标志</string>
     <string name="ui_show_channel_preview">频道预览</string>
     <string name="ui_use_classic_panel_screen">经典选台界面</string>
     <string name="ui_use_classic_panel_screen_desc">将选台界面替换为经典三段式结构</string>

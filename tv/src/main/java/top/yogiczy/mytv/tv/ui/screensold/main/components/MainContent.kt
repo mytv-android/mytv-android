@@ -342,6 +342,7 @@ fun MainContent(
             VideoPlayerScreen(
                 state = videoPlayerState,
                 showMetadataProvider = { Configs.debugShowVideoPlayerMetadata },
+                isReplayProvider = { mainContentState.currentPlaybackEpgProgramme != null },
                 forceTextureView = false,
                 lineProvider = {
                     // 读取令牌以建立重组依赖：RELOAD_URL 模式 seek 后令牌自增，
