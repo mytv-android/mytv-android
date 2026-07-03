@@ -12,14 +12,17 @@ import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
 import top.yogiczy.mytv.core.data.network.HttpException
 import top.yogiczy.mytv.core.data.network.request
 import top.yogiczy.mytv.core.data.repositories.FileCacheRepository
+import okhttp3.ResponseBody
 import top.yogiczy.mytv.core.data.repositories.iptv.parser.IptvParser
 import top.yogiczy.mytv.core.data.repositories.iptv.parser.IptvParser.ChannelItem.Companion.toChannelGroupList
 import top.yogiczy.mytv.core.data.repositories.iptv.parser.StalkerPortalJsonParser
 import top.yogiczy.mytv.core.data.utils.Globals
 import top.yogiczy.mytv.core.data.utils.Logger
+import java.io.BufferedInputStream
 import java.io.File
 import java.io.FilterInputStream
 import java.io.InputStream
+import java.util.zip.GZIPInputStream
 import kotlin.time.measureTimedValue
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -199,7 +202,7 @@ private class IptvRawRepository(private val source: IptvSource) : FileCacheRepos
                         builder.addHeader("Host", java.net.URL(source.url).host)
                     }
                     builder
-                }) { body -> body.string() } ?: ""
+                }) { responseBody -> readBodyText(responseBody, url) } ?: ""
                 if(source.sourceType == 3){
                     val groupNameUrl = "${source.url}/portal.php?type=itv&action=get_genres"
                     val groupBody = groupNameUrl.request(Globals.context, { builder ->
@@ -208,7 +211,7 @@ private class IptvRawRepository(private val source: IptvSource) : FileCacheRepos
                         builder.addHeader("Authorization", "Bearer ${stalkerPortalToken}")
                         builder.addHeader("Host", java.net.URL(source.url).host)
                         builder
-                    }) { body -> body.string() } ?: ""
+                    }) { responseBody -> readBodyText(responseBody, groupNameUrl) } ?: ""
                     body = "{\"groupName\":${groupBody},\"channel\":${body}}"
                 }
                 body
@@ -254,4 +257,13 @@ private suspend fun getStalkerPortalToken(source: IptvSource): String {
 
 private fun getStalkerPortalUrl(source: IptvSource): String {
     return "${source.url}/portal.php?type=itv&action=get_all_channels"
+}
+
+private fun readBodyText(body: ResponseBody, url: String): String {
+    val urlPath = url.split("?").first()
+    val contentType = body.contentType()?.toString()
+    val isGz = urlPath.endsWith(".gz", ignoreCase = true) ||
+        contentType?.contains("gz", ignoreCase = true) == true
+    if (!isGz) return body.string()
+    return GZIPInputStream(BufferedInputStream(body.byteStream(), 8192)).use { it.readBytes().toString(Charsets.UTF_8) }
 }
