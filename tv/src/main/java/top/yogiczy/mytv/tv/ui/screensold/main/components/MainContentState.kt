@@ -27,6 +27,7 @@ import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSourceList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme
+import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme.Companion.isLive
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeReserve
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeReserveList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList.Companion.match
@@ -34,8 +35,10 @@ import top.yogiczy.mytv.core.data.entities.epg.EpgList.Companion.recentProgramme
 import top.yogiczy.mytv.core.data.managers.VirtualEpgProgrammeManager
 import top.yogiczy.mytv.core.data.utils.ChannelUtil
 import top.yogiczy.mytv.core.data.utils.Constants
+import top.yogiczy.mytv.core.data.utils.Globals
 import top.yogiczy.mytv.core.data.utils.Loggable
 import top.yogiczy.mytv.core.util.utils.urlHost
+import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.material.Snackbar
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
@@ -614,11 +617,11 @@ class MainContentState(
     fun playbackEndPlayNextProgramme() {
         _isPlaybackEndedOptionScreenVisible = false
         val nextPlayback = getNextPlaybackEpgProgramme()
-        if (nextPlayback != null) {
+        if (nextPlayback != null && !nextPlayback.isLive()) {
             changeCurrentChannel(_currentChannel, _currentChannelLineIdx, nextPlayback)
         } else {
             changeCurrentChannel(_currentChannel, _currentChannelLineIdx, null)
-            Snackbar.show("未找到下一个节目，已返回直播")
+            Snackbar.show(Globals.context.getString(R.string.ui_playback_ended_back_live_tip))
         }
     }
 

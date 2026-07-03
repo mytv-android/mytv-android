@@ -448,6 +448,7 @@
     <string name="ui_playback_ended_next_with_countdown">将于 %1$d 秒后自动播放下一个节目</string>
     <string name="ui_playback_ended_play_next">播放下一个节目</string>
     <string name="ui_playback_ended_back_live">返回直播节目</string>
+    <string name="ui_playback_ended_back_live_tip">已返回直播</string>
     <string name="ui_hybrid_type_cctv">央视网</string>
     <string name="ui_hybrid_type_yangshipin">央视频</string>
     <string name="ui_hybrid_type_official_site">官网</string>

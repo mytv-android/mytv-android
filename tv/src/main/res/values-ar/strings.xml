@@ -63,6 +63,7 @@
     <string name="ui_channel_info_update_found">تم العثور على إصدار جديد:</string>
     <string name="ui_channel_info_update_latest">أنت تستخدم أحدث إصدار</string>
     <string name="ui_channel_info_exit_live">اضغط مرة أخرى للخروج من البث المباشر</string>
+    <string name="ui_playback_ended_back_live_tip">تمت العودة إلى البث المباشر</string>
     <string name="ui_app_exit">اضغط مرة أخرى للخروج</string>
     <string name="ui_cache_cleared">تم مسح الذاكرة المؤقتة</string>
     <string name="ui_cloud_sync_pull">سحب البيانات من السحابة</string>

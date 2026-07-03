@@ -432,6 +432,7 @@
     <string name="ui_playback_ended_next_with_countdown">Auto play next programme in %1$d seconds</string>
     <string name="ui_playback_ended_play_next">Play Next Programme</string>
     <string name="ui_playback_ended_back_live">Back to Live</string>
+    <string name="ui_playback_ended_back_live_tip">Returned to live</string>
     <string name="ui_hybrid_type_cctv">CCTV</string>
     <string name="ui_hybrid_type_yangshipin">Yangshipin</string>
     <string name="ui_hybrid_type_official_site">Official Site</string>
