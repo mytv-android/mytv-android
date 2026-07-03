@@ -615,15 +615,13 @@ class MainContentState(
     fun playbackEndPlayNextProgramme() {
         _isPlaybackEndedOptionScreenVisible = false
         val nextPlayback = getNextPlaybackEpgProgramme()
-        if (nextPlayback != null) {
-            changeCurrentChannel(
-                _currentChannel,
-                _currentChannelLineIdx,
-                if (nextPlayback.isLive()) null else nextPlayback,
-            )
+        if (nextPlayback != null && !nextPlayback.isLive()) {
+            changeCurrentChannel(_currentChannel, _currentChannelLineIdx, nextPlayback)
         } else {
             changeCurrentChannel(_currentChannel, _currentChannelLineIdx, null)
-            Snackbar.show("未找到下一个节目，已返回直播")
+            if (nextPlayback == null) {
+                Snackbar.show("未找到下一个节目，已返回直播")
+            }
         }
     }
 
