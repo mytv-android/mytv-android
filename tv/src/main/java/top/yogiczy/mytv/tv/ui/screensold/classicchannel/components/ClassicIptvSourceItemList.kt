@@ -155,20 +155,20 @@ private fun ClassicIptvSourceItem(
 ) {
     val iptvSource = iptvSourceProvider()
 
-    val focusRequester = remember { FocusRequester() }
     var isFocused by remember { mutableStateOf(false) }
 
     DenseListItem(
         modifier = modifier
-            .focusRequester(focusRequester)
             .onFocusChanged {
-                isFocused = it.isFocused || it.hasFocus
-                if (isFocused) onFocused()
+                isFocused = it.isFocused
+                if (it.isFocused) onFocused()
             }
             .handleKeyEvents(
-                isFocused = { isFocused },
-                focusRequester = focusRequester,
-                onSelect = onSelected,
+                onSelect = {
+                    onFocused()
+                    onSelected()
+                },
+                onLongSelect = onFocused,
             ),
         shape = MaterialTheme.shapes.extraExtraLarge,
         color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0f),

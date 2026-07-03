@@ -1328,6 +1328,7 @@ object Configs {
             epgChannelReserveList = epgChannelReserveList,
             uiShowEpgProgrammeProgress = uiShowEpgProgrammeProgress,
             uiShowEpgProgrammePermanentProgress = uiShowEpgProgrammePermanentProgress,
+            uiShowReplayBadge = uiShowReplayBadge,
             uiShowChannelLogo = uiShowChannelLogo,
             uiShowChannelPreview = uiShowChannelPreview,
             uiUseClassicPanelScreen = uiUseClassicPanelScreen,
@@ -1462,6 +1463,7 @@ object Configs {
         configs.uiShowEpgProgrammePermanentProgress?.let {
             uiShowEpgProgrammePermanentProgress = it
         }
+        configs.uiShowReplayBadge?.let { uiShowReplayBadge = it }
         configs.uiShowChannelLogo?.let { uiShowChannelLogo = it }
         configs.uiShowChannelPreview?.let { uiShowChannelPreview = it }
         configs.uiUseClassicPanelScreen?.let { uiUseClassicPanelScreen = it }
@@ -1596,6 +1598,7 @@ object Configs {
         val epgChannelReserveList: EpgProgrammeReserveList? = null,
         val uiShowEpgProgrammeProgress: Boolean? = null,
         val uiShowEpgProgrammePermanentProgress: Boolean? = null,
+        val uiShowReplayBadge: Boolean? = null,
         val uiShowChannelLogo: Boolean? = null,
         val uiShowChannelPreview: Boolean? = null,
         val uiUseClassicPanelScreen: Boolean? = null,

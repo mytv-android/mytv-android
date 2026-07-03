@@ -23,6 +23,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import android.widget.Toast
 import android.content.Context
@@ -373,9 +374,10 @@ fun MainContent(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(contentAlignment = Alignment.Center) {
+                        val replayBadgeStyle = MaterialTheme.typography.labelMedium.copy(fontSize = 24.sp)
                         Text(
                             text = stringResource(R.string.ui_channel_info_replay),
-                            style = MaterialTheme.typography.labelMedium.copy(
+                            style = replayBadgeStyle.copy(
                                 drawStyle = Stroke(
                                     width = outlineWidth,
                                     join = StrokeJoin.Round,
@@ -385,7 +387,7 @@ fun MainContent(
                         )
                         Text(
                             text = stringResource(R.string.ui_channel_info_replay),
-                            style = MaterialTheme.typography.labelMedium,
+                            style = replayBadgeStyle,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
                         )
                     }
