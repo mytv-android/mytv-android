@@ -27,6 +27,7 @@ import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSourceList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme
+import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme.Companion.isLive
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeReserve
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeReserveList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList.Companion.match
@@ -615,7 +616,11 @@ class MainContentState(
         _isPlaybackEndedOptionScreenVisible = false
         val nextPlayback = getNextPlaybackEpgProgramme()
         if (nextPlayback != null) {
-            changeCurrentChannel(_currentChannel, _currentChannelLineIdx, nextPlayback)
+            changeCurrentChannel(
+                _currentChannel,
+                _currentChannelLineIdx,
+                if (nextPlayback.isLive()) null else nextPlayback,
+            )
         } else {
             changeCurrentChannel(_currentChannel, _currentChannelLineIdx, null)
             Snackbar.show("未找到下一个节目，已返回直播")
