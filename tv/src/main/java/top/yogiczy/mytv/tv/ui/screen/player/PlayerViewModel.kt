@@ -34,6 +34,7 @@ import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.IptvChannelProcessor
 import java.io.File
 import java.util.Calendar
+import java.util.Objects
 
 class PlayerViewModel : ViewModel() {
     private val log = Logger.create("PlayerViewModel")
@@ -46,6 +47,29 @@ class PlayerViewModel : ViewModel() {
 
     private var _refreshJob: Job? = null
     private var _epgJob: Job? = null
+
+    // 影响频道列表展示的设置签名；与 publishChannelGroupList 同步，用于在设置跨进程变更后判断是否需要重新处理缓存
+    private var lastDisplaySettingsSig: Int? = null
+
+    private fun displaySettingsSig(): Int = Objects.hash(
+        Configs.iptvHybridMode,
+        Configs.iptvSimilarChannelMerge,
+        Configs.iptvChannelGroupHiddenList,
+        Configs.iptvChannelHiddenList,
+    )
+
+    /**
+     * 当展示相关设置（如自动添加网页源、相似频道合并、隐藏列表）跨进程变更后，
+     * 重新从缓存读取并按最新设置处理频道列表。无变化时为空操作。
+     */
+    fun applyDisplaySettingsIfChanged(source: IptvSource) {
+        val sig = displaySettingsSig()
+        if (sig == lastDisplaySettingsSig) return
+        lastDisplaySettingsSig = sig
+        viewModelScope.launch(Dispatchers.IO) {
+            loadFullCachedChannelGroupListInternal(source)
+        }
+    }
 
     fun initializeChannelGroupList(
         initialChannelGroupList: ChannelGroupList,
@@ -134,6 +158,7 @@ class PlayerViewModel : ViewModel() {
         channelGroupList: ChannelGroupList,
         epgList: EpgList = EpgList(),
     ) {
+        lastDisplaySettingsSig = displaySettingsSig()
         _uiState.value = MainUiState.Ready(
             channelGroupList = channelGroupList,
             filteredChannelGroupList = channelGroupList,

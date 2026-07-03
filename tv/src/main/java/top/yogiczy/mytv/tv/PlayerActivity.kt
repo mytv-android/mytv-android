@@ -28,6 +28,7 @@ import top.yogiczy.mytv.tv.ui.rememberDoubleBackPressedExitState
 import top.yogiczy.mytv.tv.ui.screen.components.AppThemeWrapper
 import top.yogiczy.mytv.tv.ui.screen.monitor.MonitorPopup
 import top.yogiczy.mytv.tv.ui.screen.player.PlayerScreen
+import top.yogiczy.mytv.tv.ui.screen.player.PlayerViewModel
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
 import top.yogiczy.mytv.tv.ui.screen.settings.categories.applyThemeAppColor
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
@@ -35,6 +36,7 @@ import top.yogiczy.mytv.tv.ui.theme.DESIGN_WIDTH
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 import top.yogiczy.mytv.tv.ui.utils.Configs
+import top.yogiczy.mytv.tv.ui.utils.SpStateRegistry
 import top.yogiczy.mytv.core.data.utils.SP
 
 /**
@@ -150,7 +152,11 @@ class PlayerActivity : AppCompatActivity() {
         // trigger MainViewModel.init(), source refresh, or EPG refresh. That coordination is
         // handled exclusively by AppRefreshCoordinator in the main process Activities.
         SP.invalidateRemoteCache()
+        // 显式刷新本进程的 SpState 内存缓存（如 iptvHybridMode），避免读到主进程写入前的旧值
+        SpStateRegistry.refreshAll()
         SettingsViewModel.instance?.refresh()
+        // 展示相关设置（自动添加网页源等）变更后，用最新设置重新处理已缓存的频道列表
+        PlayerViewModel.instance?.applyDisplaySettingsIfChanged(Configs.iptvSourceCurrent)
         Configs.voiceKeyword?.let {
             voiceKeywordState.value = it
             Configs.voiceKeyword = null

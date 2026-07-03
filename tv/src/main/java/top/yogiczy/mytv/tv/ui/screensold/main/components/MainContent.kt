@@ -645,7 +645,8 @@ fun MainContent(
                         Configs.globalVideoPlayerCore = it
                         Configs.globalVideoPlayerForceSoftDecode = Configs.videoPlayerForceSoftDecode
                     } else {
-                        saveVideoPlayerConfigSync(mainContentState.currentChannelLine?.url, it)
+                        // 用 playableUrl（已剥离 $别名）作为记忆键，与 applyVideoPlayConfig 的匹配 URL 一致
+                        saveVideoPlayerConfigSync(mainContentState.currentChannelLine?.playableUrl, it)
                     }
                     Configs.videoPlayerCore = it
                     mainContentState.isVideoPlayerCoreScreenVisible = false
@@ -739,7 +740,7 @@ fun MainContent(
                     if (Configs.videoPlayerDecoderConfig == 0) {
                         Configs.globalVideoPlayerForceSoftDecode = Configs.videoPlayerForceSoftDecode
                     } else {
-                        saveVideoPlayerConfigSync(mainContentState.currentChannelLine?.url, Configs.videoPlayerCore)
+                        saveVideoPlayerConfigSync(mainContentState.currentChannelLine?.playableUrl, Configs.videoPlayerCore)
                     }
                 },
                 onShowVideoTracks = {
