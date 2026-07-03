@@ -1,6 +1,5 @@
 package top.yogiczy.mytv.tv.ui.screensold.main.components
 
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -8,6 +7,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -362,23 +364,31 @@ fun MainContent(
             )
 
             if (Configs.uiShowReplayBadge && mainContentState.currentPlaybackEpgProgramme != null) {
+                val outlineWidth = with(LocalDensity.current) { 1.dp.toPx() }
                 Row(
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(start = childPadding.start, top = childPadding.top)
-                        .border(
-                            width = 1.dp,
-                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
-                            shape = MaterialTheme.shapes.small,
-                        )
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = stringResource(R.string.ui_channel_info_replay),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = stringResource(R.string.ui_channel_info_replay),
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                drawStyle = Stroke(
+                                    width = outlineWidth,
+                                    join = StrokeJoin.Round,
+                                ),
+                            ),
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
+                        )
+                        Text(
+                            text = stringResource(R.string.ui_channel_info_replay),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                        )
+                    }
                 }
             }
         }
