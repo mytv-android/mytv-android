@@ -718,17 +718,7 @@ class Media3VideoPlayer(
             } else if (playbackState == Player.STATE_READY) {
                 triggerReady()
                 triggerDuration(videoPlayer.duration)
-
-                updatePositionJob?.cancel()
-                updatePositionJob = coroutineScope.launch {
-                    while (true) {
-                        val livePosition =
-                            System.currentTimeMillis() - videoPlayer.currentLiveOffset
-
-                        triggerCurrentPosition(if (livePosition > 0) livePosition else videoPlayer.currentPosition)
-                        delay(500)
-                    }
-                }
+                startUpdatePositionJob()
             }
 
             if (playbackState != Player.STATE_BUFFERING) {
@@ -742,6 +732,13 @@ class Media3VideoPlayer(
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             triggerIsPlayingChanged(isPlaying)
+            // 暂停时停止推进 currentPosition，避免直播时移/回看暂停后滑块漂移到直播边缘
+            // 触发自动重载（播放失败/跳回起播位置）。恢复播放后继续推进。
+            if (isPlaying) {
+                if (videoPlayer.playbackState == Player.STATE_READY) startUpdatePositionJob()
+            } else {
+                updatePositionJob?.cancel()
+            }
         }
 
         override fun onTracksChanged(tracks: Tracks) {
@@ -964,6 +961,20 @@ class Media3VideoPlayer(
 
         contentTypeAttempts.clear()
         prepare(null)
+    }
+
+    private fun startUpdatePositionJob() {
+        if (updatePositionJob?.isActive == true) return
+        updatePositionJob?.cancel()
+        updatePositionJob = coroutineScope.launch {
+            while (true) {
+                val livePosition =
+                    System.currentTimeMillis() - videoPlayer.currentLiveOffset
+
+                triggerCurrentPosition(if (livePosition > 0) livePosition else videoPlayer.currentPosition)
+                delay(500)
+            }
+        }
     }
 
     override fun play() {

@@ -50,6 +50,38 @@ class MainViewModel : ViewModel() {
 
     private var _lastJob: Job? = null
     private var _epgJob: Job? = null
+    private var _epgRolloverJob: Job? = null
+    private var lastEpgRefreshDate: String? = null
+
+    private fun todayDateString(): String =
+        java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
+            .format(System.currentTimeMillis())
+
+    /**
+     * 启动 EPG 日切刷新循环：检测到日期变更且当前时刻已过 [Configs.epgRefreshTimeThreshold]
+     * （默认 02:00，<0 视为禁用阈值）时刷新一次 EPG。解决应用常驻前台跨夜后节目单不更新的问题。
+     */
+    private fun startEpgRolloverJob() {
+        _epgRolloverJob?.cancel()
+        _epgRolloverJob = viewModelScope.launch {
+            if (!Configs.epgEnable) return@launch
+            while (true) {
+                val today = todayDateString()
+                val threshold = Configs.epgRefreshTimeThreshold
+                val pastThreshold = threshold < 0 ||
+                    Calendar.getInstance().get(Calendar.HOUR_OF_DAY) >= threshold
+                if (lastEpgRefreshDate != today && pastThreshold) {
+                    lastEpgRefreshDate = today
+                    _epgJob?.cancel()
+                    _epgJob = viewModelScope.launch {
+                        refreshEpg()
+                        mergeEpgMetadata()
+                    }
+                }
+                delay(30 * 60 * 1000)
+            }
+        }
+    }
 
     var needRefresh: () -> Unit = {}
 
@@ -71,6 +103,7 @@ class MainViewModel : ViewModel() {
         _uiState.value = MainUiState.Loading(
             context?.getString(R.string.ui_iptv_source_loading) ?: ""
         )
+        _epgRolloverJob?.cancel()
         _lastJob = viewModelScope.launch {
             ChannelAlias.refresh()
             refreshChannel(source)
@@ -79,11 +112,13 @@ class MainViewModel : ViewModel() {
                 mergeEpgMetadata()
             }
         }
+        startEpgRolloverJob()
     }
 
     fun clearCacheAndReload() {
         _lastJob?.cancel()
         _epgJob?.cancel()
+        _epgRolloverJob?.cancel()
         val source = Configs.iptvSourceCurrent
         _uiState.value = MainUiState.Loading(
             context?.getString(R.string.ui_iptv_source_loading) ?: ""
@@ -97,11 +132,13 @@ class MainViewModel : ViewModel() {
                 mergeEpgMetadata()
             }
         }
+        startEpgRolloverJob()
     }
 
     fun init() {
         _lastJob?.cancel()
         _epgJob?.cancel()
+        _epgRolloverJob?.cancel()
         val source = Configs.iptvSourceCurrent
         _uiState.value = MainUiState.Loading(
             context?.getString(R.string.ui_iptv_source_loading) ?: ""
@@ -117,6 +154,7 @@ class MainViewModel : ViewModel() {
                 mergeEpgMetadata()
             }
         }
+        startEpgRolloverJob()
     }
 
     private suspend fun pullCloudSyncData() {
@@ -277,6 +315,8 @@ class MainViewModel : ViewModel() {
                 ?: Configs.epgSourceCurrent
             refreshSingleEpg(epgSource, filteredChannels, cacheOnly)
         }
+        // 标记今日已刷新，避免日切循环在同一日内重复触发（含手动重载后）。
+        lastEpgRefreshDate = todayDateString()
         val currentState = _uiState.value
         if (currentState is MainUiState.Ready) {
             _uiState.value = currentState.copy(epgList = epgList)

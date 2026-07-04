@@ -37,6 +37,7 @@ fun VideoPlayerControllerPositionCtrl(
     currentPositionProvider: () -> Long = { 0L },
     durationProvider: () -> Pair<Long, Long> = { 0L to 0L },
     seekToPositionProvider: () -> Long? = { null },
+    isPlayingProvider: () -> Boolean = { true },
     seekTo: (Long) -> Unit = {},
     onDown: (() -> Unit)? = null,
 ) {
@@ -44,9 +45,13 @@ fun VideoPlayerControllerPositionCtrl(
     var realDuration by remember { mutableStateOf(duration) }
     if (duration != realDuration && duration.second != -1L) realDuration = duration
     LaunchedEffect(duration.second) {
+        // 直播/虚拟内容 end 为 -1，由本循环持续推进为当前时间。暂停时不推进，
+        // 避免滑块右端点持续前移、配合漂移的 currentPosition 导致暂停后滑块自动跳到直播边缘。
         while (duration.second == -1L) {
             delay(500)
-            realDuration = durationProvider().copy(second = System.currentTimeMillis())
+            if (isPlayingProvider()) {
+                realDuration = durationProvider().copy(second = System.currentTimeMillis())
+            }
         }
     }
     VideoPlayerControllerPositionProgress(

@@ -555,8 +555,12 @@ fun MainContent(
                         if(playback != null){
                             var startAt = mainContentState.videoPlayerStartPosOnReloadMode
                             if(startAt >= 0L) startAt + videoPlayerState.currentPosition
-                            else if (playback.isVirtual)
-                                System.currentTimeMillis()
+                            else if (playback.isVirtual) {
+                                // 暂停时 currentPosition 已在 Media3VideoPlayer 冻结，用其作为显示位置；
+                                // 播放时跟随实时墙钟，避免暂停期间滑块漂移到直播边缘触发自动重载。
+                                if (videoPlayerState.isPlaying) System.currentTimeMillis()
+                                else videoPlayerState.currentPosition
+                            }
                             else
                                 playback.startAt + videoPlayerState.currentPosition
                         }else{

@@ -47,6 +47,34 @@ class PlayerViewModel : ViewModel() {
 
     private var _refreshJob: Job? = null
     private var _epgJob: Job? = null
+    private var _epgRolloverJob: Job? = null
+    private var lastEpgRefreshDate: String? = null
+
+    private fun todayDateString(): String =
+        java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
+            .format(System.currentTimeMillis())
+
+    /**
+     * 启动 EPG 日切刷新循环：检测到日期变更且当前时刻已过 [Configs.epgRefreshTimeThreshold]
+     * （默认 02:00，<0 视为禁用阈值）时刷新一次 EPG。解决应用常驻前台跨夜后节目单不更新的问题。
+     */
+    private fun startEpgRolloverJob() {
+        _epgRolloverJob?.cancel()
+        _epgRolloverJob = viewModelScope.launch {
+            if (!Configs.epgEnable) return@launch
+            while (true) {
+                val today = todayDateString()
+                val threshold = Configs.epgRefreshTimeThreshold
+                val pastThreshold = threshold < 0 ||
+                    Calendar.getInstance().get(Calendar.HOUR_OF_DAY) >= threshold
+                if (lastEpgRefreshDate != today && pastThreshold) {
+                    lastEpgRefreshDate = today
+                    refreshEpg()
+                }
+                delay(30 * 60 * 1000)
+            }
+        }
+    }
 
     // 影响频道列表展示的设置签名；与 publishChannelGroupList 同步，用于在设置跨进程变更后判断是否需要重新处理缓存
     private var lastDisplaySettingsSig: Int? = null
@@ -77,6 +105,7 @@ class PlayerViewModel : ViewModel() {
     ) {
         _refreshJob?.cancel()
         _epgJob?.cancel()
+        _epgRolloverJob?.cancel()
         _refreshJob = viewModelScope.launch(Dispatchers.IO) {
             val processedInitialGroupList = IptvChannelProcessor.processForDisplay(initialChannelGroupList)
             publishChannelGroupList(processedInitialGroupList)
@@ -84,6 +113,7 @@ class PlayerViewModel : ViewModel() {
             val cacheLoaded = loadFullCachedChannelGroupListInternal(source)
             if (!cacheLoaded) refreshEpg()
         }
+        startEpgRolloverJob()
     }
 
     fun setInitialChannelGroupList(channelGroupList: ChannelGroupList) {
@@ -95,6 +125,7 @@ class PlayerViewModel : ViewModel() {
     fun refreshChannel(source: IptvSource) {
         _refreshJob?.cancel()
         _epgJob?.cancel()
+        _epgRolloverJob?.cancel()
         _refreshJob = viewModelScope.launch(Dispatchers.IO) {
             _uiState.value = MainUiState.Loading()
             try {
@@ -127,6 +158,7 @@ class PlayerViewModel : ViewModel() {
                 }
             }
         }
+        startEpgRolloverJob()
     }
 
     fun loadFullCachedChannelGroupList(source: IptvSource) {
@@ -232,6 +264,8 @@ class PlayerViewModel : ViewModel() {
                 _filteredChannelGroupList.value = filteredChannelGroupList
                 log.i("加载节目单：${epgList.size}个频道")
             }
+            // 标记今日已刷新，避免日切循环在同一日内重复触发（含手动重载后）。
+            lastEpgRefreshDate = todayDateString()
         }
     }
 

@@ -129,6 +129,7 @@ fun VideoPlayerControllerScreen(
                 currentPositionProvider = videoPlayerCurrentPositionProvider,
                 durationProvider = videoPlayerDurationProvider,
                 seekToPositionProvider = { seekToPosition},
+                isPlayingProvider = isVideoPlayerPlayingProvider,
                 seekTo = ::seekTo,
                 onDown = { playPauseFocusRequester.requestFocus() },
             )
