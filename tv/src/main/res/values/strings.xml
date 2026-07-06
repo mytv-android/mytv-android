@@ -223,7 +223,11 @@
     <string name="ui_list_animation">列表项动画</string>
     <string name="ui_list_animation_desc">频道列表重排时的过渡动画</string>
     <string name="ui_lazy_render">列表懒渲染</string>
-    <string name="ui_lazy_render_desc">列表元素懒加载以提升流畅度（暂未生效，仅记录配置）</string>
+    <string name="ui_lazy_render_desc">开启后预览抓帧按间隔分批节流，减少滚动时的网络/解码尖峰</string>
+    <string name="ui_lazy_render_parallel_count">懒渲染每批并行数</string>
+    <string name="ui_lazy_render_parallel_count_desc">每个间隔窗口内放行的抓帧请求数</string>
+    <string name="ui_lazy_render_interval">懒渲染间隔</string>
+    <string name="ui_lazy_render_interval_desc">每个放行窗口的间隔毫秒，关闭表示不限速</string>
     <string name="ui_use_classic_panel_screen">经典选台界面</string>
     <string name="ui_use_classic_panel_screen_desc">将选台界面替换为经典三段式结构</string>
     <string name="ui_classic_show_source_list">显示订阅源列表</string>

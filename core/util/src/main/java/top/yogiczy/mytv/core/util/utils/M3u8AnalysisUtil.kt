@@ -133,6 +133,27 @@ object M3u8AnalysisUtil {
     var parallelCountProvider: () -> Int = { 5 }
 
     /**
+     * 列表懒渲染（预览抓帧速率节流）注入点。
+     * - enabled：是否启用速率闸门（Configs.uiLazyRender）。
+     * - batchSize：每 interval 放行的请求数（Configs.uiLazyRenderParallelCount）。
+     * - intervalMs：放行间隔毫秒（Configs.uiLazyRenderInterval，-1 表示不等待）。
+     */
+    var lazyRenderProvider: () -> LazyRenderConfig = { LazyRenderConfig() }
+
+    data class LazyRenderConfig(
+        val enabled: Boolean = false,
+        val batchSize: Int = 1,
+        val intervalMs: Long = -1L,
+    )
+
+    // 速率闸门状态：记录当前间隔窗口内已放行数与窗口起点。
+    @Volatile
+    private var rateWindowStart: Long = 0L
+
+    @Volatile
+    private var rateReleasedInWindow: Int = 0
+
+    /**
      * 由调用方在配置变更时调用，按当前 parallelCountProvider 重建限流器。
      * Semaphore 是热资源，不能每次 getFirstFrame 都新建，仅在配置变更时重建。
      */
@@ -145,11 +166,33 @@ object M3u8AnalysisUtil {
     }
 
     suspend fun getFirstFrame(line: ChannelLine): Bitmap? = semaphore.withPermit {
+        awaitRateSlot()
         try {
             getUrlBitmap(line)
         } catch (e: Exception) {
             Log.e("M3u8AnalysisUtil", "getFirstFrame: Failed to retrieve frame", e)
             null
+        }
+    }
+
+    /**
+     * 列表懒渲染启用时，按 [lazyRenderProvider] 的 batchSize/intervalMs 做速率闸门，
+     * 避免滚动列表时大量 item 同时抢首帧造成网络/解码尖峰。
+     */
+    private suspend fun awaitRateSlot() {
+        val cfg = lazyRenderProvider()
+        if (!cfg.enabled || cfg.intervalMs <= 0 || cfg.batchSize <= 0) return
+        synchronized(this) {
+            val now = System.currentTimeMillis()
+            if (now - rateWindowStart >= cfg.intervalMs) {
+                rateWindowStart = now
+                rateReleasedInWindow = 0
+            }
+            rateReleasedInWindow++
+        }
+        // 当前窗口已超出 batchSize 时，等到下个窗口。
+        if (rateReleasedInWindow > cfg.batchSize) {
+            kotlinx.coroutines.delay(cfg.intervalMs)
         }
     }
 }

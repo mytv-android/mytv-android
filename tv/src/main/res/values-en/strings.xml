@@ -212,7 +212,11 @@
     <string name="ui_list_animation">List Item Animation</string>
     <string name="ui_list_animation_desc">Transition animation when the channel list is reordered</string>
     <string name="ui_lazy_render">Lazy List Rendering</string>
-    <string name="ui_lazy_render_desc">Load list elements lazily to improve smoothness (not yet effective, config only)</string>
+    <string name="ui_lazy_render_desc">When on, preview frame fetching is throttled in batches by interval to reduce network/decode spikes during scrolling</string>
+    <string name="ui_lazy_render_parallel_count">Lazy Render Batch Parallel Count</string>
+    <string name="ui_lazy_render_parallel_count_desc">Number of fetch requests released per interval window</string>
+    <string name="ui_lazy_render_interval">Lazy Render Interval</string>
+    <string name="ui_lazy_render_interval_desc">Interval (ms) of each release window; off means unlimited</string>
     <string name="ui_use_classic_panel_screen">Classic Channel Selection Screen</string>
     <string name="ui_use_classic_panel_screen_desc">Replace the channel selection screen with the classic three-section structure</string>
     <string name="ui_classic_show_source_list">Show Subscription Source List</string>

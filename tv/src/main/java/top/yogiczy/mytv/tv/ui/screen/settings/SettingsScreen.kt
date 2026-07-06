@@ -49,6 +49,8 @@ import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsCloudSyncPro
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsDecoderInfoScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsChannelHiddenListScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsChannelPreviewParallelCountScreen
+import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsUiLazyRenderIntervalScreen
+import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsUiLazyRenderParallelCountScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsEpgRefreshTimeThresholdScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsEpgSourceScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsIptvHybridModeScreen
@@ -186,6 +188,12 @@ fun SettingsScreen(
                         },
                         toChannelPreviewParallelCountScreen = {
                             navController.navigateSingleTop(SettingsSubCategories.UI_CHANNEL_PREVIEW_PARALLEL_COUNT.name)
+                        },
+                        toUiLazyRenderParallelCountScreen = {
+                            navController.navigateSingleTop(SettingsSubCategories.UI_LAZY_RENDER_PARALLEL_COUNT.name)
+                        },
+                        toUiLazyRenderIntervalScreen = {
+                            navController.navigateSingleTop(SettingsSubCategories.UI_LAZY_RENDER_INTERVAL.name)
                         },
                         onBackPressed = { navController.navigateUp() },
                     )
@@ -520,6 +528,28 @@ fun SettingsScreen(
                         onParallelCountChanged = {
                             Configs.channelPreviewParallelCount = it
                             top.yogiczy.mytv.core.util.utils.M3u8AnalysisUtil.updateParallelCount()
+                            navController.navigateUp()
+                        },
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
+
+                composable(SettingsSubCategories.UI_LAZY_RENDER_PARALLEL_COUNT.name) {
+                    SettingsUiLazyRenderParallelCountScreen(
+                        parallelCountProvider = { Configs.uiLazyRenderParallelCount },
+                        onParallelCountChanged = {
+                            Configs.uiLazyRenderParallelCount = it
+                            navController.navigateUp()
+                        },
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
+
+                composable(SettingsSubCategories.UI_LAZY_RENDER_INTERVAL.name) {
+                    SettingsUiLazyRenderIntervalScreen(
+                        intervalProvider = { Configs.uiLazyRenderInterval },
+                        onIntervalChanged = {
+                            Configs.uiLazyRenderInterval = it
                             navController.navigateUp()
                         },
                         onBackPressed = { navController.navigateUp() },

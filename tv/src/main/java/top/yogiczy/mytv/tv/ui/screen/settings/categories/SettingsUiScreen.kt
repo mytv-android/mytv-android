@@ -27,6 +27,8 @@ fun SettingsUiScreen(
     toUiFontScaleRatioScreen: () -> Unit = {},
     toUiVideoPlayerSubtitleSettingsScreen: () -> Unit = {},
     toChannelPreviewParallelCountScreen: () -> Unit = {},
+    toUiLazyRenderParallelCountScreen: () -> Unit = {},
+    toUiLazyRenderIntervalScreen: () -> Unit = {},
     onBackPressed: () -> Unit = {},
 ) {
     SettingsCategoryScreen(
@@ -131,6 +133,29 @@ fun SettingsUiScreen(
                 Configs.uiLazyRender = !Configs.uiLazyRender
             },
             )
+        }
+
+        if (Configs.uiLazyRender) {
+            item {
+                SettingsListItem(
+                headlineContent = stringResource(R.string.ui_lazy_render_parallel_count),
+                supportingContent = stringResource(R.string.ui_lazy_render_parallel_count_desc),
+                trailingContent = Configs.uiLazyRenderParallelCount.toString(),
+                onSelect = toUiLazyRenderParallelCountScreen,
+                link = true,
+                )
+            }
+
+            item {
+                val interval = Configs.uiLazyRenderInterval
+                SettingsListItem(
+                headlineContent = stringResource(R.string.ui_lazy_render_interval),
+                supportingContent = stringResource(R.string.ui_lazy_render_interval_desc),
+                trailingContent = if (interval < 0) "关闭" else "${interval}ms",
+                onSelect = toUiLazyRenderIntervalScreen,
+                link = true,
+                )
+            }
         }
 
         item {

@@ -61,6 +61,13 @@ class MyTVApplication : Application(), SingletonImageLoader.Factory, InvocationH
             // 故在此注入读取器并按当前配置初始化限流器。
             top.yogiczy.mytv.core.util.utils.M3u8AnalysisUtil.parallelCountProvider =
                 { top.yogiczy.mytv.tv.ui.utils.Configs.channelPreviewParallelCount }
+            top.yogiczy.mytv.core.util.utils.M3u8AnalysisUtil.lazyRenderProvider = {
+                top.yogiczy.mytv.core.util.utils.M3u8AnalysisUtil.LazyRenderConfig(
+                    enabled = top.yogiczy.mytv.tv.ui.utils.Configs.uiLazyRender,
+                    batchSize = top.yogiczy.mytv.tv.ui.utils.Configs.uiLazyRenderParallelCount,
+                    intervalMs = top.yogiczy.mytv.tv.ui.utils.Configs.uiLazyRenderInterval,
+                )
+            }
             top.yogiczy.mytv.core.util.utils.M3u8AnalysisUtil.updateParallelCount()
         }
         crashHandle()
