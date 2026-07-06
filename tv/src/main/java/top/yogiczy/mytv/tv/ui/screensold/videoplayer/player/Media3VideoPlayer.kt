@@ -106,6 +106,11 @@ class Media3VideoPlayer(
     private var asrPipeline: AsrPipeline? = null
     private var sourceTap: Media3SourceTapAudioTap? = null
 
+    // 主线程快照：startUpdatePositionJob 每 500ms 在主线程更新，
+    // 供 ASR 的 playerPositionUsProvider 在 IO 线程读取，避免跨线程访问 ExoPlayer。
+    @Volatile
+    private var lastMainPositionMs: Long = 0L
+
     private var softDecode: Boolean? = null
     private var surfaceView: SurfaceView? = null
     private var textureView: TextureView? = null
@@ -400,12 +405,9 @@ class Media3VideoPlayer(
                     dataSourceFactory,
                     coroutineScope,
                     playerPositionUsProvider = {
-                        // Mirror the value reported by triggerCurrentPosition so
-                        // the rebased PTS lives in the same time space as the
-                        // query made in PtsSubtitleStore.
-                        val livePosMs = System.currentTimeMillis() - videoPlayer.currentLiveOffset
-                        val posMs = if (livePosMs > 0) livePosMs else videoPlayer.currentPosition
-                        posMs * 1000L
+                        // 读主线程快照，不在 IO 线程直接访问 ExoPlayer（违反单线程契约）。
+                        // 快照由 startUpdatePositionJob 每 500ms 在主线程更新。
+                        lastMainPositionMs * 1000L
                     },
                 )
                 tap.start()
@@ -971,7 +973,9 @@ class Media3VideoPlayer(
                 val livePosition =
                     System.currentTimeMillis() - videoPlayer.currentLiveOffset
 
-                triggerCurrentPosition(if (livePosition > 0) livePosition else videoPlayer.currentPosition)
+                val effectivePos = if (livePosition > 0) livePosition else videoPlayer.currentPosition
+                lastMainPositionMs = effectivePos
+                triggerCurrentPosition(effectivePos)
                 delay(500)
             }
         }
