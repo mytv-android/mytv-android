@@ -63,7 +63,10 @@ class AsrPipeline private constructor(
         val endPtsUs: Long,
     )
 
-    /** 串行处理离线识别任务，避免连续语音段互相取消导致丢句 */
+    /** 串行处理离线识别任务。
+     *  追实时策略：worker 取 task 前先 drain channel 只留最新一条，
+     *  丢弃积压的旧段——ASR 永远追最近的语音，避免慢于实时时延迟累积。
+     *  (对齐原版 SherpaVadAsrEngine "只识别最新段" 语义) */
     private val asrTaskChannel = Channel<AsrTask>(capacity = Channel.UNLIMITED)
     private var asrWorkerJob: Job? = null
     private var collectJob: Job? = null
@@ -88,12 +91,18 @@ class AsrPipeline private constructor(
         if (!useStreaming) {
             asrWorkerJob = scope.launch(Dispatchers.Default) {
                 for (task in asrTaskChannel) {
+                    // drain：丢弃积压旧段，只识别最新一条。慢于实时时不累积延迟。
+                    var latest = task
+                    while (true) {
+                        val next = asrTaskChannel.tryReceive().getOrNull() ?: break
+                        latest = next
+                    }
                     val result = engine!!.recognize(
-                        task.audioData, task.sampleRate, task.channelCount, task.encoding,
+                        latest.audioData, latest.sampleRate, latest.channelCount, latest.encoding,
                     )
                     if (result != null) {
                         _subtitleFlow.tryEmit(
-                            AsrResult(result, task.startPtsUs, task.endPtsUs, isFinal = true),
+                            AsrResult(result, latest.startPtsUs, latest.endPtsUs, isFinal = true),
                         )
                     }
                 }
@@ -133,6 +142,8 @@ class AsrPipeline private constructor(
         val segments = detector.feed(frame)
 
         for (seg in segments) {
+            // 小于 MIN_ASR_SEGMENT_SAMPLES(=3200@16k,200ms) 的段识别无意义且占队列，跳过
+            if (seg.pcmData.size < MIN_ASR_SEGMENT_BYTES) continue
             submitToAsr(
                 seg.pcmData, seg.sampleRate, seg.channelCount, seg.encoding,
                 seg.startPtsUs, seg.endPtsUs,
@@ -191,6 +202,7 @@ class AsrPipeline private constructor(
         endPtsUs: Long,
     ) {
         if (audioData.isEmpty()) return
+        if (audioData.size < MIN_ASR_SEGMENT_BYTES) return
         asrTaskChannel.trySend(AsrTask(audioData, sampleRate, channelCount, encoding, startPtsUs, endPtsUs))
     }
 
@@ -265,6 +277,8 @@ class AsrPipeline private constructor(
 
     companion object {
         private const val CHUNK_DURATION_MS = 2000L
+        /** 16kHz mono PCM16：200ms = 3200 samples = 6400 bytes。低于此长度的语音段不送识别。 */
+        private const val MIN_ASR_SEGMENT_BYTES = 6400
     }
 
     private class ByteArrayBuilder {

@@ -94,10 +94,18 @@ abstract class VideoPlayer(
         val asrText = if (asrUseGatedDisplay) {
             val queryPositionMs = currentPosition + Configs.videoPlayerASRLeadTimeMs
             val queryPtsUs = queryPositionMs * 1000L
-            val original = ptsStore.query(queryPtsUs)
+            val origEntry = ptsStore.queryEntry(queryPtsUs)
+            val original = origEntry?.second
+            // 门控降级：floorEntry 返回的字幕若已严重过时（最新识别结果还在"未来"被门控压着），
+            // 回退到最近识别完的 lastASRText 直显，对齐原版"识别完即显示"语义，消除延迟感。
+            val stale = origEntry != null && (queryPtsUs - origEntry.first) > GATED_STALE_THRESHOLD_US
+            val effectiveOriginal = when {
+                original != null && !stale -> original
+                else -> lastASRText
+            }
             val translation = translationStore.query(queryPtsUs)
-            if (original != null && translation != null) "$original\n$translation"
-            else original
+            if (effectiveOriginal != null && translation != null) "$effectiveOriginal\n$translation"
+            else effectiveOriginal
         } else {
             lastASRText
         }
@@ -138,6 +146,9 @@ abstract class VideoPlayer(
     private fun onSentenceComplete(sentence: String, startPtsUs: Long, isFinal: Boolean) {
         if (asrUseGatedDisplay && startPtsUs >= 0) {
             ptsStore.put(startPtsUs, sentence)
+            // 门控兜底：同步记一份最近识别的文本。门控查询若取到过时字幕（说明最新结果还在
+            // "未来"被门控压着），回退用它直显，避免超前模式下持续显示上一句造成延迟感。
+            lastASRText = sentence
         } else if (!asrUseGatedDisplay) {
             lastASRText = sentence
         }
@@ -553,6 +564,8 @@ abstract class VideoPlayer(
         this.line = line
         // 停止之前的动态m3u8刷新任务
         stopDynamicM3u8Refresh()
+        // 换台清空兜底文本，避免上一频道字幕残留后被门控降级误显示
+        lastASRText = null
     }
 
     abstract fun play()
@@ -1062,6 +1075,13 @@ abstract class VideoPlayer(
             }
             .toMap()
             .filterBlankValues()
+    }
+
+    companion object {
+        /** 门控降级阈值：floorEntry 返回的字幕若比查询点老于此值，视为已过时，
+         *  回退 lastASRText 直显。5s 覆盖一句话的典型时长，避免超前模式下
+         *  最新结果被门控压住时持续显示上一句。 */
+        private const val GATED_STALE_THRESHOLD_US = 5_000_000L
     }
 
     /** 元数据 */

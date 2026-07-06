@@ -38,6 +38,9 @@ class VadDetector(
     private val pendingStartPtsQueue: ArrayDeque<Long> = ArrayDeque()
     /** 上一次 acceptWaveform 后的 isSpeechDetected 状态 */
     private var wasSpeech: Boolean = false
+    /** 连续语音累积采样数（16k 域）。≥ maxSpeechForceSplitSamples 时主动 vad.flush() 强切，
+     *  防止单段过长拖慢识别。对齐原版 SherpaVadAsrEngine 的强切逻辑。 */
+    private var continuousSpeechSamples: Int = 0
 
     data class SpeechSegment(
         val pcmData: ByteArray,
@@ -91,6 +94,7 @@ class VadDetector(
         isInitialized = false
         pendingStartPtsQueue.clear()
         wasSpeech = false
+        continuousSpeechSamples = 0
     }
 
     /**
@@ -114,6 +118,12 @@ class VadDetector(
         if (!wasSpeech && isSpeechNow) {
             pendingStartPtsQueue.addLast(frame.ptsUs)
         }
+        // 连续语音累积；超过阈值时强切（vad.flush），避免长段拖慢 ASR
+        continuousSpeechSamples = if (isSpeechNow) continuousSpeechSamples + resampled.size else 0
+        if (isSpeechNow && continuousSpeechSamples >= MAX_SPEECH_FORCE_SPLIT_SAMPLES) {
+            detector.flush()
+            continuousSpeechSamples = 0
+        }
         wasSpeech = isSpeechNow
 
         // 取出 VAD 输出的完整语音段，按 FIFO 配对起始 PTS
@@ -136,6 +146,13 @@ class VadDetector(
                 )
             )
             detector.pop()
+
+            // [续段 PTS 修复] 强切/ maxSpeechDuration 切分连续语音时，sherpa 的 isSpeechDetected()
+            // 保持 true（无新上升沿入队），导致第 2+ 段的 startPts=-1 被下游整段丢弃。
+            // 把本段 endPts 作为续段起点补入队列；若 sherpa 已产生真实上升沿（队列非空）则不重复补入。
+            if (isSpeechNow && pendingStartPtsQueue.isEmpty() && endPts >= 0) {
+                pendingStartPtsQueue.addLast(endPts)
+            }
         }
 
         return segments
@@ -178,6 +195,7 @@ class VadDetector(
         vad?.reset()
         pendingStartPtsQueue.clear()
         wasSpeech = false
+        continuousSpeechSamples = 0
     }
 
     private suspend fun ensureVadModel(): File? = withContext(Dispatchers.IO) {
@@ -279,5 +297,11 @@ class VadDetector(
             result[i * 2 + 1] = (s shr 8).toByte()
         }
         return result
+    }
+
+    companion object {
+        /** 连续语音累积到此时长就 vad.flush() 强切，避免长段拖慢识别。
+         *  对齐原版 1.16.3：未启语种识别时 bufferSamples = 16000 * 2.2 = 35200。 */
+        private const val MAX_SPEECH_FORCE_SPLIT_SAMPLES = 35200
     }
 }
