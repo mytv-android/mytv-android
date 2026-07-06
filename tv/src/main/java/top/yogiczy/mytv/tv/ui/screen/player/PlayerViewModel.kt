@@ -279,7 +279,7 @@ class PlayerViewModel : ViewModel() {
             val sourceEpgList = if (cacheOnly) {
                 repository.getCachedEpgListOrNull() ?: EpgList()
             } else {
-                repository.getEpgList(Configs.epgRefreshTimeThreshold < 0)
+                repository.getEpgList(Configs.epgRefreshTimeThreshold < 0, filteredChannels)
             }
             sourceEpgList.filterByChannelKeys(filteredChannels)
         } catch (e: kotlinx.coroutines.CancellationException) {

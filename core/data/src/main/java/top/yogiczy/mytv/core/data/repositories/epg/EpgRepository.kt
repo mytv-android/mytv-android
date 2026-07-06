@@ -8,10 +8,12 @@ import kotlinx.serialization.json.decodeFromStream
 import kotlinx.serialization.json.encodeToStream
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
 import top.yogiczy.mytv.core.data.entities.epgsource.EpgSource
+import top.yogiczy.mytv.core.data.entities.epgsource.EpgSourceType
 import top.yogiczy.mytv.core.data.network.HttpException
 import top.yogiczy.mytv.core.data.network.request
 import top.yogiczy.mytv.core.data.repositories.FileCacheRepository
 import top.yogiczy.mytv.core.data.repositories.epg.fetcher.EpgFetcher
+import top.yogiczy.mytv.core.data.repositories.epg.fetcher.JsonTemplateEpgFetcher
 import top.yogiczy.mytv.core.data.utils.Globals
 import top.yogiczy.mytv.core.data.utils.Logger
 import java.io.File
@@ -38,8 +40,7 @@ class EpgRepository(private val source: EpgSource) :
 
     @OptIn(ExperimentalSerializationApi::class)
     private suspend fun refreshAsStream(): InputStream {
-        val xml = epgXmlRepository.getXml()
-        val epgList = EpgParser.fromXml(xml)
+        val epgList = EpgParser.fromXml(epgXmlRepository.getXml())
         if (epgList.isEmpty()) throw Exception("获取节目单为空")
         // 写入临时文件后返回流，避免 ByteArrayOutputStream 将完整 JSON 驻留堆内存。
         val tempFile = File.createTempFile("epg_", ".json", Globals.cacheDir)
@@ -58,26 +59,54 @@ class EpgRepository(private val source: EpgSource) :
     }
 
     /**
-     * 获取节目单列表
+     * DIYP/Lovetv（每频道每日期一次请求）的抓取与聚合，产出 EpgList 并写入 JSON 缓存流。
      */
     @OptIn(ExperimentalSerializationApi::class)
-    suspend fun getEpgList(noCache: Boolean): EpgList = withContext(Dispatchers.Default) {
+    private suspend fun refreshAsStreamByChannelKeys(channelKeys: Set<String>): InputStream {
+        val epgList = JsonTemplateEpgFetcher.fetch(source, channelKeys)
+        if (epgList.isEmpty()) throw Exception("获取节目单为空")
+        val tempFile = File.createTempFile("epg_", ".json", Globals.cacheDir)
         try {
-            // 走 InputStream 路径：FileCacheRepository.getOrRefreshInputStream 内部用流读写文件，
-            // decodeFromStream 直接对接缓存文件流，省掉一次完整 JSON 字符串的内存分配与 GC。
-            val stream = getOrRefreshInputStream(
-                { lastModified, _ -> isExpired(lastModified, noCache) },
-                { refreshAsStream() }
-            )
-            return@withContext stream.use { Globals.json.decodeFromStream<EpgList>(it) }
-                .also { epgList ->
-                    log.i("加载节目单（${source.name}）：${epgList.size}个频道，${epgList.sumOf { it.programmeList.size }}个节目")
-                }
+            tempFile.outputStream().use { fos -> Globals.json.encodeToStream(epgList, fos) }
         } catch (ex: Exception) {
-            log.e("加载节目单（${source.name}）失败", ex)
+            tempFile.delete()
             throw ex
         }
+        val fis = tempFile.inputStream()
+        return object : FilterInputStream(fis) {
+            override fun close() {
+                try { super.close() } finally { tempFile.delete() }
+            }
+        }
     }
+
+    /**
+     * 获取节目单列表
+     *
+     * @param channelKeys 频道名集合，仅对 DIYP/Lovetv 类型源生效（每频道抓取）；XML 源忽略此参数。
+     */
+    @OptIn(ExperimentalSerializationApi::class)
+    suspend fun getEpgList(noCache: Boolean, channelKeys: Set<String>? = null): EpgList =
+        withContext(Dispatchers.Default) {
+            try {
+                val stream = getOrRefreshInputStream(
+                    { lastModified, _ -> isExpired(lastModified, noCache) },
+                ) {
+                    if (source.type == EpgSourceType.DIYP || source.type == EpgSourceType.LOVETV) {
+                        refreshAsStreamByChannelKeys(channelKeys ?: emptySet())
+                    } else {
+                        refreshAsStream()
+                    }
+                }
+                return@withContext stream.use { Globals.json.decodeFromStream<EpgList>(it) }
+                    .also { epgList ->
+                        log.i("加载节目单（${source.name}）：${epgList.size}个频道，${epgList.sumOf { it.programmeList.size }}个节目")
+                    }
+            } catch (ex: Exception) {
+                log.e("加载节目单（${source.name}）失败", ex)
+                throw ex
+            }
+        }
 
     @OptIn(ExperimentalSerializationApi::class)
     suspend fun getCachedEpgListOrNull(): EpgList? = withContext(Dispatchers.Default) {

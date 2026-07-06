@@ -242,7 +242,7 @@ class MainViewModel : ViewModel() {
             val sourceEpgList = if (cacheOnly) {
                 repository.getCachedEpgListOrNull() ?: EpgList()
             } else {
-                repository.getEpgList(Configs.epgRefreshTimeThreshold < 0)
+                repository.getEpgList(Configs.epgRefreshTimeThreshold < 0, filteredChannels)
             }
             emit(sourceEpgList.filterByChannelKeys(filteredChannels))
         }.retryWhen { e, attempt ->
