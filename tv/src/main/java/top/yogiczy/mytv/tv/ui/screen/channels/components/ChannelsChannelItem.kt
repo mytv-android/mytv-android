@@ -67,8 +67,6 @@ import coil3.compose.AsyncImagePainter
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.isActive
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelLine
@@ -256,9 +254,7 @@ fun ChannelsChannelItemImage(
             } ?: channel.lineList.firstOrNull { line ->
                 Configs.iptvChannelLinePlayableHostList.contains(line.url.urlHost())  && line.hybridType == ChannelLine.HybridType.None
             } ?: channel.lineList.first()
-            preview = withContext(Dispatchers.IO) {
-                M3u8AnalysisUtil.getFirstFrame(line)
-            }
+            preview = M3u8AnalysisUtil.getFirstFrame(line)
         }
     }
 

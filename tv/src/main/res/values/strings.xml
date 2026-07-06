@@ -218,6 +218,12 @@
     <string name="ui_show_replay_badge">显示回放标志</string>
     <string name="ui_show_replay_badge_desc">回看节目时在播放器左上角显示回放标志</string>
     <string name="ui_show_channel_preview">频道预览</string>
+    <string name="ui_channel_preview_parallel_count">频道预览并行数</string>
+    <string name="ui_channel_preview_parallel_count_desc">同时抓取频道预览首帧的数量，过大可能导致网络卡顿</string>
+    <string name="ui_list_animation">列表项动画</string>
+    <string name="ui_list_animation_desc">频道列表重排时的过渡动画</string>
+    <string name="ui_lazy_render">列表懒渲染</string>
+    <string name="ui_lazy_render_desc">列表元素懒加载以提升流畅度（暂未生效，仅记录配置）</string>
     <string name="ui_use_classic_panel_screen">经典选台界面</string>
     <string name="ui_use_classic_panel_screen_desc">将选台界面替换为经典三段式结构</string>
     <string name="ui_classic_show_source_list">显示订阅源列表</string>

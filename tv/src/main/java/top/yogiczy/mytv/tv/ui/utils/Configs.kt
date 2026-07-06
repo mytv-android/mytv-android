@@ -233,7 +233,22 @@ object Configs {
 
         /** 多屏同播方案列表 */
         UI_MULTI_VIEW_SCHEME_LIST,
-        
+
+        /** 频道预览并行抓帧数 */
+        CHANNEL_PREVIEW_PARALLEL_COUNT,
+
+        /** 列表懒渲染 */
+        UI_LAZY_RENDER,
+
+        /** 列表懒渲染并行数 */
+        UI_LAZY_RENDER_PARALLEL_COUNT,
+
+        /** 列表懒渲染间隔(ms) */
+        UI_LAZY_RENDER_INTERVAL,
+
+        /** 列表项动画 */
+        UI_LIST_ANIMATION,
+
         /** 经典选台界面显示订阅源列表 */
         UI_CLASSIC_SHOW_SOURCE_LIST,
         
@@ -651,6 +666,21 @@ object Configs {
 
     /** 显示频道预览 */
     var uiShowChannelPreview by SpState.boolean(KEY.UI_SHOW_CHANNEL_PREVIEW.name, true)
+
+    /** 频道预览并行抓帧数 */
+    var channelPreviewParallelCount by SpState.int(KEY.CHANNEL_PREVIEW_PARALLEL_COUNT.name, 1)
+
+    /** 列表懒渲染 */
+    var uiLazyRender by SpState.boolean(KEY.UI_LAZY_RENDER.name, false)
+
+    /** 列表懒渲染并行数 */
+    var uiLazyRenderParallelCount by SpState.int(KEY.UI_LAZY_RENDER_PARALLEL_COUNT.name, 1)
+
+    /** 列表懒渲染间隔(ms) */
+    var uiLazyRenderInterval by SpState.long(KEY.UI_LAZY_RENDER_INTERVAL.name, -1L)
+
+    /** 列表项动画 */
+    var uiListAnimation by SpState.boolean(KEY.UI_LIST_ANIMATION.name, true)
 
     /** 使用经典选台界面 */
     var uiUseClassicPanelScreen by SpState.boolean(KEY.UI_USE_CLASSIC_PANEL_SCREEN.name, true)
@@ -1331,6 +1361,11 @@ object Configs {
             uiShowReplayBadge = uiShowReplayBadge,
             uiShowChannelLogo = uiShowChannelLogo,
             uiShowChannelPreview = uiShowChannelPreview,
+            channelPreviewParallelCount = channelPreviewParallelCount,
+            uiLazyRender = uiLazyRender,
+            uiLazyRenderParallelCount = uiLazyRenderParallelCount,
+            uiLazyRenderInterval = uiLazyRenderInterval,
+            uiListAnimation = uiListAnimation,
             uiUseClassicPanelScreen = uiUseClassicPanelScreen,
             uiClassicShowSourceList = uiClassicShowSourceList,
             uiClassicShowChannelInfo = uiClassicShowChannelInfo,
@@ -1466,6 +1501,11 @@ object Configs {
         configs.uiShowReplayBadge?.let { uiShowReplayBadge = it }
         configs.uiShowChannelLogo?.let { uiShowChannelLogo = it }
         configs.uiShowChannelPreview?.let { uiShowChannelPreview = it }
+        configs.channelPreviewParallelCount?.let { channelPreviewParallelCount = it }
+        configs.uiLazyRender?.let { uiLazyRender = it }
+        configs.uiLazyRenderParallelCount?.let { uiLazyRenderParallelCount = it }
+        configs.uiLazyRenderInterval?.let { uiLazyRenderInterval = it }
+        configs.uiListAnimation?.let { uiListAnimation = it }
         configs.uiUseClassicPanelScreen?.let { uiUseClassicPanelScreen = it }
         configs.uiClassicShowSourceList?.let { uiClassicShowSourceList = it }
         configs.uiClassicShowChannelInfo?.let { uiClassicShowChannelInfo = it }
@@ -1601,6 +1641,11 @@ object Configs {
         val uiShowReplayBadge: Boolean? = null,
         val uiShowChannelLogo: Boolean? = null,
         val uiShowChannelPreview: Boolean? = null,
+        val channelPreviewParallelCount: Int? = null,
+        val uiLazyRender: Boolean? = null,
+        val uiLazyRenderParallelCount: Int? = null,
+        val uiLazyRenderInterval: Long? = null,
+        val uiListAnimation: Boolean? = null,
         val uiUseClassicPanelScreen: Boolean? = null,
         val uiClassicShowSourceList: Boolean? = null,
         val uiClassicShowChannelInfo: Boolean? = null,

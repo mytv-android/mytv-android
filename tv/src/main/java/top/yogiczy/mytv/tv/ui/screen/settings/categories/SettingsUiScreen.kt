@@ -26,6 +26,7 @@ fun SettingsUiScreen(
     toUiDensityScaleRatioScreen: () -> Unit = {},
     toUiFontScaleRatioScreen: () -> Unit = {},
     toUiVideoPlayerSubtitleSettingsScreen: () -> Unit = {},
+    toChannelPreviewParallelCountScreen: () -> Unit = {},
     onBackPressed: () -> Unit = {},
 ) {
     SettingsCategoryScreen(
@@ -92,6 +93,42 @@ fun SettingsUiScreen(
             },
             onSelect = {
                 Configs.uiShowChannelPreview = !Configs.uiShowChannelPreview
+            },
+            )
+        }
+
+        item {
+            SettingsListItem(
+            headlineContent = stringResource(R.string.ui_channel_preview_parallel_count),
+            supportingContent = stringResource(R.string.ui_channel_preview_parallel_count_desc),
+            trailingContent = Configs.channelPreviewParallelCount.toString(),
+            onSelect = toChannelPreviewParallelCountScreen,
+            link = true,
+            )
+        }
+
+        item {
+            SettingsListItem(
+            headlineContent = stringResource(R.string.ui_list_animation),
+            supportingContent = stringResource(R.string.ui_list_animation_desc),
+            trailingContent = {
+                Switch(Configs.uiListAnimation, null)
+            },
+            onSelect = {
+                Configs.uiListAnimation = !Configs.uiListAnimation
+            },
+            )
+        }
+
+        item {
+            SettingsListItem(
+            headlineContent = stringResource(R.string.ui_lazy_render),
+            supportingContent = stringResource(R.string.ui_lazy_render_desc),
+            trailingContent = {
+                Switch(Configs.uiLazyRender, null)
+            },
+            onSelect = {
+                Configs.uiLazyRender = !Configs.uiLazyRender
             },
             )
         }

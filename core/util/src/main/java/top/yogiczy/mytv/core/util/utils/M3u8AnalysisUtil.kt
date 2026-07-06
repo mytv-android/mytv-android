@@ -120,8 +120,30 @@ object M3u8AnalysisUtil {
         }
     }
 
-    private val semaphore = Semaphore(5)
-    
+    @Volatile
+    private var parallelCount: Int = 5
+
+    @Volatile
+    private var semaphore: Semaphore = Semaphore(parallelCount)
+
+    /**
+     * 频道预览并行抓帧数注入点。由 tv 模块在启动时注入，
+     * 读取 Configs.channelPreviewParallelCount；core/util 不能反向依赖 tv 模块。
+     */
+    var parallelCountProvider: () -> Int = { 5 }
+
+    /**
+     * 由调用方在配置变更时调用，按当前 parallelCountProvider 重建限流器。
+     * Semaphore 是热资源，不能每次 getFirstFrame 都新建，仅在配置变更时重建。
+     */
+    fun updateParallelCount() {
+        val n = parallelCountProvider().coerceAtLeast(1)
+        if (n != parallelCount) {
+            parallelCount = n
+            semaphore = Semaphore(n)
+        }
+    }
+
     suspend fun getFirstFrame(line: ChannelLine): Bitmap? = semaphore.withPermit {
         try {
             getUrlBitmap(line)

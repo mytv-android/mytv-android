@@ -48,6 +48,7 @@ import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsChannelGroup
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsCloudSyncProviderScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsDecoderInfoScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsChannelHiddenListScreen
+import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsChannelPreviewParallelCountScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsEpgRefreshTimeThresholdScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsEpgSourceScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsIptvHybridModeScreen
@@ -182,6 +183,9 @@ fun SettingsScreen(
                         },
                         toUiVideoPlayerSubtitleSettingsScreen = {
                             navController.navigateSingleTop(SettingsSubCategories.UI_VIDEO_PLAYER_SUBTITLE.name)
+                        },
+                        toChannelPreviewParallelCountScreen = {
+                            navController.navigateSingleTop(SettingsSubCategories.UI_CHANNEL_PREVIEW_PARALLEL_COUNT.name)
                         },
                         onBackPressed = { navController.navigateUp() },
                     )
@@ -504,6 +508,18 @@ fun SettingsScreen(
                         delayProvider = { Configs.uiScreenAutoCloseDelay },
                         onDelayChanged = {
                             Configs.uiScreenAutoCloseDelay = it
+                            navController.navigateUp()
+                        },
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
+
+                composable(SettingsSubCategories.UI_CHANNEL_PREVIEW_PARALLEL_COUNT.name) {
+                    SettingsChannelPreviewParallelCountScreen(
+                        parallelCountProvider = { Configs.channelPreviewParallelCount },
+                        onParallelCountChanged = {
+                            Configs.channelPreviewParallelCount = it
+                            top.yogiczy.mytv.core.util.utils.M3u8AnalysisUtil.updateParallelCount()
                             navController.navigateUp()
                         },
                         onBackPressed = { navController.navigateUp() },

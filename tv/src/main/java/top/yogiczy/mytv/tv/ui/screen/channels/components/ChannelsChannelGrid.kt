@@ -125,7 +125,8 @@ fun ChannelsChannelGrid(
                         Modifier
                             .focusRequester(firstItemFocusRequester)
                             .onFocusChanged { isFirstItemFocused = it.isFocused },
-                    ),
+                    )
+                    .then(if (Configs.uiListAnimation) Modifier.animateItem() else Modifier),
                 channelProvider = { channel },
                 onChannelSelected = { onChannelSelected(channel) },
                 onChannelFavoriteToggle = {

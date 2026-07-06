@@ -56,6 +56,12 @@ class MyTVApplication : Application(), SingletonImageLoader.Factory, InvocationH
         }
         if (isMain) {
             initSentry()
+
+            // 频道预览并行抓帧数由 tv 模块的 Configs 驱动，core/util 不能反向依赖 tv，
+            // 故在此注入读取器并按当前配置初始化限流器。
+            top.yogiczy.mytv.core.util.utils.M3u8AnalysisUtil.parallelCountProvider =
+                { top.yogiczy.mytv.tv.ui.utils.Configs.channelPreviewParallelCount }
+            top.yogiczy.mytv.core.util.utils.M3u8AnalysisUtil.updateParallelCount()
         }
         crashHandle()
         // QuickJSLoader.init() 已下沉到 JSEngine.createContext() 的 by lazy，

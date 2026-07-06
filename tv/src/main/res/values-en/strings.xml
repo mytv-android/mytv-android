@@ -207,6 +207,12 @@
     <string name="ui_show_epg_programme_permanent_progress_desc">Show current program progress bar at the bottom of the player</string>
     <string name="ui_show_channel_logo">Show Channel Logo</string>
     <string name="ui_show_channel_preview">Channel Preview</string>
+    <string name="ui_channel_preview_parallel_count">Channel Preview Parallel Count</string>
+    <string name="ui_channel_preview_parallel_count_desc">Number of channel preview first-frames fetched in parallel; too high may cause network lag</string>
+    <string name="ui_list_animation">List Item Animation</string>
+    <string name="ui_list_animation_desc">Transition animation when the channel list is reordered</string>
+    <string name="ui_lazy_render">Lazy List Rendering</string>
+    <string name="ui_lazy_render_desc">Load list elements lazily to improve smoothness (not yet effective, config only)</string>
     <string name="ui_use_classic_panel_screen">Classic Channel Selection Screen</string>
     <string name="ui_use_classic_panel_screen_desc">Replace the channel selection screen with the classic three-section structure</string>
     <string name="ui_classic_show_source_list">Show Subscription Source List</string>
