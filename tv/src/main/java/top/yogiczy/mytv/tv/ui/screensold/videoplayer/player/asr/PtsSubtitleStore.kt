@@ -4,14 +4,18 @@ import kotlinx.coroutines.flow.SharedFlow
 import java.util.TreeMap
 
 class PtsSubtitleStore {
-    /** 一条字幕：文本 + token 级绝对 PTS(非空时渲染走词级卡拉OK)。 */
-    data class Entry(val text: String, val tokens: List<AsrToken> = emptyList())
+    /** 一条字幕：文本 + 结束 PTS + token 级绝对 PTS(非空时渲染走词级卡拉OK)。 */
+    data class Entry(
+        val text: String,
+        val endPtsUs: Long = -1L,
+        val tokens: List<AsrToken> = emptyList(),
+    )
 
     private val map = TreeMap<Long, Entry>()
 
-    fun put(ptsUs: Long, text: String, tokens: List<AsrToken> = emptyList()) {
+    fun put(ptsUs: Long, text: String, endPtsUs: Long = -1L, tokens: List<AsrToken> = emptyList()) {
         synchronized(map) {
-            map[ptsUs] = Entry(text, tokens)
+            map[ptsUs] = Entry(text, endPtsUs, tokens)
             while (map.size > MAX_ENTRIES) map.pollFirstEntry()
         }
     }

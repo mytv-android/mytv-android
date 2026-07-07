@@ -137,7 +137,7 @@ class AsrPipeline private constructor(
 
         if (poll.text != lastEmittedText || poll.isEndpoint) {
             _subtitleFlow.tryEmit(
-                AsrResult(poll.text, pts, endPtsUs = -1L, isFinal = poll.isEndpoint),
+                AsrResult(poll.text, pts, endPtsUs = frame.ptsUs, isFinal = poll.isEndpoint),
             )
             lastEmittedText = if (poll.isEndpoint) "" else poll.text
         }

@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 data class SentenceResult(
     val sentence: String,
     val ptsUs: Long,
+    val endPtsUs: Long = -1L,
     /** 流式增量结果置 false，最终化结果置 true；下游据此决定是否触发翻译 */
     val isFinal: Boolean = true,
     /** token 级绝对 PTS(仅离线 final + segmentMode 非空)。非空时渲染走词级卡拉OK。
@@ -38,7 +39,7 @@ class SentenceBuffer(
 
         if (!isFinal) {
             // 流式增量：保持同一 PTS，让 ptsStore 自然覆盖之前的局部文本
-            _sentenceFlow.tryEmit(SentenceResult(text.trim(), ptsUs, isFinal = false))
+            _sentenceFlow.tryEmit(SentenceResult(text.trim(), ptsUs, endPtsUs, isFinal = false))
             return
         }
 
@@ -46,7 +47,7 @@ class SentenceBuffer(
             // token 级 PTS 已精确：整句 emit 带全部 tokens，不再拆句、不再字符线性插值。
             // 多行换行交给 SubtitleView 自动排版。
             if (tokens.isNotEmpty()) {
-                _sentenceFlow.tryEmit(SentenceResult(text.trim(), ptsUs, isFinal = true, tokens = tokens))
+                _sentenceFlow.tryEmit(SentenceResult(text.trim(), ptsUs, endPtsUs, isFinal = true, tokens = tokens))
                 return
             }
             // tokens 空(流式 endpoint 整句 / 老 VAD 路径无时间戳)：按标点拆分；缺 endPts 时所有子句共享同一 PTS
@@ -56,13 +57,18 @@ class SentenceBuffer(
             val totalChars = pieces.sumOf { it.length }.coerceAtLeast(1)
             var consumedChars = 0
             for (piece in pieces) {
-                val subPts = if (ptsUs < 0 || durationUs == 0L) {
+                val subStartPts = if (ptsUs < 0 || durationUs == 0L) {
                     ptsUs
                 } else {
                     ptsUs + consumedChars.toLong() * durationUs / totalChars
                 }
-                _sentenceFlow.tryEmit(SentenceResult(piece, subPts, isFinal = true))
                 consumedChars += piece.length
+                val subEndPts = if (ptsUs < 0 || durationUs == 0L) {
+                    endPtsUs
+                } else {
+                    ptsUs + consumedChars.toLong() * durationUs / totalChars
+                }
+                _sentenceFlow.tryEmit(SentenceResult(piece, subStartPts, subEndPts, isFinal = true))
             }
             return
         }
@@ -77,15 +83,15 @@ class SentenceBuffer(
         if (lastEnd >= 0) {
             val complete = content.substring(0, lastEnd + 1).trim()
             val remaining = content.substring(lastEnd + 1).trim()
-            emitAndReset(complete)
+            emitAndReset(complete, endPtsUs)
             if (remaining.isNotBlank()) {
                 buffer.append(remaining)
                 firstPtsUs = ptsUs
             }
         } else if (buffer.length >= maxLength) {
-            emitAndReset(content.trim())
+            emitAndReset(content.trim(), endPtsUs)
         } else {
-            emitAndReset(content.trim())
+            emitAndReset(content.trim(), endPtsUs)
         }
     }
 
@@ -94,12 +100,12 @@ class SentenceBuffer(
         firstPtsUs = -1L
     }
 
-    private fun emitAndReset(sentence: String) {
+    private fun emitAndReset(sentence: String, endPtsUs: Long = -1L) {
         val pts = firstPtsUs
         buffer.clear()
         firstPtsUs = -1L
         if (sentence.isNotBlank()) {
-            _sentenceFlow.tryEmit(SentenceResult(sentence, pts))
+            _sentenceFlow.tryEmit(SentenceResult(sentence, pts, endPtsUs))
         }
     }
 

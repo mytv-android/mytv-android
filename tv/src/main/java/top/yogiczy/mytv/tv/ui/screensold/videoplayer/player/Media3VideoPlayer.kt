@@ -71,6 +71,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.max
 import kotlin.text.Regex
@@ -412,7 +414,14 @@ class Media3VideoPlayer(
                 )
                 tap.start()
                 coroutineScope.launch {
-                    tap.frames.collect { frame -> asrPipeline?.feed(frame) }
+                    tap.frames.collect { frame ->
+                        while (currentCoroutineContext().isActive &&
+                            frame.ptsUs > lastMainPositionMs * 1000L + Configs.videoPlayerASRLeadTimeMs.coerceAtLeast(0) * 1000L
+                        ) {
+                            delay(50)
+                        }
+                        asrPipeline?.feed(frame)
+                    }
                 }
                 sourceTap = tap
                 // Disable renderer path to avoid double-feeding pipeline

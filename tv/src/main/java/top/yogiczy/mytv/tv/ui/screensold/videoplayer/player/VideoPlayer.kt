@@ -115,22 +115,21 @@ abstract class VideoPlayer(
 
     private fun queryGatedAsrEntry(positionMs: Long): Pair<Long, PtsSubtitleStore.Entry>? {
         val playbackPtsUs = positionMs * 1000L
-        val leadUs = Configs.videoPlayerASRLeadTimeMs * 1000L
-        val queryPtsUs = playbackPtsUs + leadUs
-        val entry = ptsStore.queryEntry(queryPtsUs) ?: return null
+        val entry = ptsStore.queryEntry(playbackPtsUs) ?: return null
         val entryPtsUs = entry.first
-        if (playbackPtsUs - entryPtsUs > GATED_STALE_THRESHOLD_US) return null
-        if (entryPtsUs - playbackPtsUs > leadUs) return null
+        val entryEndPtsUs = entry.second.endPtsUs.takeIf { it >= entryPtsUs }
+        val displayEndPtsUs = entryEndPtsUs?.plus(GATED_DISPLAY_TAIL_US)
+            ?: (entryPtsUs + GATED_FALLBACK_DURATION_US)
+        if (playbackPtsUs > displayEndPtsUs) return null
         return entry
     }
 
     private fun queryGatedAsrText(positionMs: Long): CharSequence? {
         val playbackPtsUs = positionMs * 1000L
-        val queryPtsUs = playbackPtsUs + Configs.videoPlayerASRLeadTimeMs * 1000L
         val entry = queryGatedAsrEntry(positionMs) ?: return null
         val effectiveEntry = entry.second
         val orig = if (effectiveEntry.tokens.isNotEmpty()) {
-            buildKaraokeSpannable(effectiveEntry, queryPtsUs)
+            buildKaraokeSpannable(effectiveEntry, playbackPtsUs)
         } else effectiveEntry.text
         val translation = translationStore.queryExact(entry.first)
         return if (translation != null) {
@@ -184,8 +183,8 @@ abstract class VideoPlayer(
         sentenceBuffer?.let { return it }
         val buffer = SentenceBuffer(segmentMode = asrUseVad || asrUseStreaming)
         sentenceCollectJob = coroutineScope.launch {
-            buffer.sentenceFlow.collect { (sentence, ptsUs, isFinal, tokens) ->
-                onSentenceComplete(sentence, ptsUs, isFinal, tokens)
+            buffer.sentenceFlow.collect { (sentence, ptsUs, endPtsUs, isFinal, tokens) ->
+                onSentenceComplete(sentence, ptsUs, endPtsUs, isFinal, tokens)
             }
         }
         // 词级卡拉OK高亮刷新：门控模式下随播放位置前进重建 span。
@@ -203,9 +202,15 @@ abstract class VideoPlayer(
         return buffer
     }
 
-    private fun onSentenceComplete(sentence: String, startPtsUs: Long, isFinal: Boolean, tokens: List<AsrToken>) {
+    private fun onSentenceComplete(
+        sentence: String,
+        startPtsUs: Long,
+        endPtsUs: Long,
+        isFinal: Boolean,
+        tokens: List<AsrToken>,
+    ) {
         if (asrUseGatedDisplay && startPtsUs >= 0) {
-            ptsStore.put(startPtsUs, sentence, tokens)
+            ptsStore.put(startPtsUs, sentence, endPtsUs, tokens)
             // 门控显示仍记录最近识别文本，供 ASR 结果监听与非门控路径保持现有语义；
             // 字幕显示本身只走 PTS 查询窗口，避免超前量较大时重复直显最新文本。
             lastASRText = sentence
@@ -1142,9 +1147,11 @@ abstract class VideoPlayer(
     }
 
     companion object {
-        /** 门控过期阈值：字幕比实际播放位置落后超过此值时不再显示。
-         *  5s 覆盖一句话的典型时长，避免大超前量把旧字幕或最新识别文本重复显示。 */
-        private const val GATED_STALE_THRESHOLD_US = 5_000_000L
+        /** 有结束 PTS 的字幕在语音段结束后额外保留一点时间，避免刚说完就闪掉。 */
+        private const val GATED_DISPLAY_TAIL_US = 500_000L
+
+        /** 缺少结束 PTS（如流式 partial）时的保守显示时长，避免字幕一直挂住。 */
+        private const val GATED_FALLBACK_DURATION_US = 2_500_000L
 
         /** 词级卡拉OK高亮刷新间隔。10Hz：单句字幕重建 Spannable+Cue 开销可忽略，
          *  且人眼对字幕高亮跟随语音的延迟感知下限约 100ms。 */

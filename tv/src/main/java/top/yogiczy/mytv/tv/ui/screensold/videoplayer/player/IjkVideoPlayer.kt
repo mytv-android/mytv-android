@@ -13,6 +13,8 @@ import com.google.common.collect.ImmutableList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yogiczy.mytv.core.data.entities.channel.ChannelLine
@@ -274,8 +276,16 @@ class IjkVideoPlayer(
             tap.start()
             asrPipeline = pipeline
             ijkAudioTap = tap
+            asrUseGatedDisplay = true
             asrTapCollectJob = launch {
-                tap.frames.collect { frame -> pipeline.feed(frame) }
+                tap.frames.collect { frame ->
+                    while (currentCoroutineContext().isActive &&
+                        frame.ptsUs > targetPlayer.currentPosition * 1000L + Configs.videoPlayerASRLeadTimeMs.coerceAtLeast(0) * 1000L
+                    ) {
+                        delay(50)
+                    }
+                    pipeline.feed(frame)
+                }
             }
             asrSubtitleCollectJob = launch {
                 pipeline.subtitleFlow.collect { result -> triggerASRResult(result) }
