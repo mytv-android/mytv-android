@@ -41,11 +41,27 @@ class Media3SourceTapAudioTap(
     @Volatile
     private var ptsOffsetUs: Long = Long.MIN_VALUE
 
+    @Volatile
+    private var lastRawPtsUs: Long = Long.MIN_VALUE
+
+    @Volatile
+    private var lastRebasedPtsUs: Long = Long.MIN_VALUE
+
     private fun rebasePts(rawPts: Long): Long {
         if (ptsOffsetUs == Long.MIN_VALUE) {
             ptsOffsetUs = rawPts - playerPositionUsProvider()
         }
-        return rawPts - ptsOffsetUs
+        if (lastRawPtsUs != Long.MIN_VALUE && rawPts < lastRawPtsUs) {
+            // 每个 HLS 分片单独交给 MediaExtractor 时，部分流的 presentationTimeUs
+            // 会在分片内重新从小值开始。继续沿用首分片 offset 会把后续分片映射回
+            // 旧时间段，导致 ptsStore 反复命中前几条字幕；回绕时重新锚定 offset。
+            val nextPtsUs = lastRebasedPtsUs + ESTIMATED_FRAME_STEP_US
+            ptsOffsetUs = rawPts - nextPtsUs
+        }
+        val result = rawPts - ptsOffsetUs
+        lastRawPtsUs = rawPts
+        lastRebasedPtsUs = result
+        return result
     }
 
     override fun createDataSource(): DataSource =
@@ -195,5 +211,9 @@ class Media3SourceTapAudioTap(
             codec.release()
             extractor.release()
         }
+    }
+
+    companion object {
+        private const val ESTIMATED_FRAME_STEP_US = 20_000L
     }
 }
