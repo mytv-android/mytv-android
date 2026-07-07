@@ -263,7 +263,7 @@ class IjkVideoPlayer(
                 val engine = SherpaOnnxASREngine(model)
                 if (!engine.initialize()) return@launch
                 val silenceThresholdSec = Configs.videoPlayerASRSilenceThresholdMs / 1000f
-                val vad = VadDetector(minSilenceDuration = silenceThresholdSec)
+                val vad = VadDetector(minSilenceDuration = silenceThresholdSec, vadType = Configs.videoPlayerASRVadType)
                 val vadOk = vad.initialize()
                 asrUseVad = vadOk
                 asrUseStreaming = false

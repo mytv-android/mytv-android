@@ -130,7 +130,7 @@ internal class RealTimeASRProcessor(
             val result = asrEngine.recognize(audioData, sampleRate, channels, encoding)
             if (result != null) {
                 withContext(Dispatchers.Main) {
-                    onASRResult?.invoke(result)
+                    onASRResult?.invoke(result.text)
                 }
             }
         }

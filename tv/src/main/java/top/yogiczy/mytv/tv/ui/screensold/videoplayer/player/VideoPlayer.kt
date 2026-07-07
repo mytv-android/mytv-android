@@ -49,9 +49,13 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.translation.BaiduTra
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.translation.MTranServerTranslationEngine
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AsrResult
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AsrToken
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.PtsSubtitleStore
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.SentenceBuffer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.TranslationSentenceStore
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.min
@@ -79,6 +83,9 @@ abstract class VideoPlayer(
 
     protected var sentenceBuffer: SentenceBuffer? = null
     private var sentenceCollectJob: Job? = null
+    /** 词级卡拉OK高亮刷新：门控模式下 token 字幕需随播放位置前进重建 span。
+     *  仅当前门控查询命中的 entry 带 tokens 时才触发 triggerCues 重建。 */
+    private var karaokeTickJob: Job? = null
 
     /**
      * 当上游使用真正带 PTS 的 AudioTap（如 Media3 SourceTap、IJK 原生 PCM hook）时打开。
@@ -91,21 +98,26 @@ abstract class VideoPlayer(
 
     protected fun triggerCues(cues: ImmutableList<Cue>) {
         lastCues = cues
-        val asrText = if (asrUseGatedDisplay) {
+        val asrText: CharSequence? = if (asrUseGatedDisplay) {
             val queryPositionMs = currentPosition + Configs.videoPlayerASRLeadTimeMs
             val queryPtsUs = queryPositionMs * 1000L
             val origEntry = ptsStore.queryEntry(queryPtsUs)
-            val original = origEntry?.second
             // 门控降级：floorEntry 返回的字幕若已严重过时（最新识别结果还在"未来"被门控压着），
             // 回退到最近识别完的 lastASRText 直显，对齐原版"识别完即显示"语义，消除延迟感。
             val stale = origEntry != null && (queryPtsUs - origEntry.first) > GATED_STALE_THRESHOLD_US
-            val effectiveOriginal = when {
-                original != null && !stale -> original
-                else -> lastASRText
+            val effectiveEntry: PtsSubtitleStore.Entry? = when {
+                origEntry != null && !stale -> origEntry.second
+                else -> lastASRText?.let { PtsSubtitleStore.Entry(it) }
             }
             val translation = translationStore.query(queryPtsUs)
-            if (effectiveOriginal != null && translation != null) "$effectiveOriginal\n$translation"
-            else effectiveOriginal
+            if (effectiveEntry != null) {
+                val orig = if (effectiveEntry.tokens.isNotEmpty()) {
+                    buildKaraokeSpannable(effectiveEntry, queryPtsUs)
+                } else effectiveEntry.text
+                if (translation != null) {
+                    SpannableStringBuilder().append(orig).append("\n").append(translation)
+                } else orig
+            } else null
         } else {
             lastASRText
         }
@@ -119,6 +131,36 @@ abstract class VideoPlayer(
         }
     }
 
+    /**
+     * 把带 token 时间戳的字幕构造成逐 token 卡拉OK高亮的 Spannable。
+     *
+     * 已播放(positionUs >= token.ptsUs)的 token 不设 span(继承 SubtitleView 前景色)，
+     * 未播放的 token 设半透明灰。token.text 顺序拼接应等于 [entry] 的 text；
+     * 若任一 token 在 text 中定位失败(BPE 清洗漂移 / ITN 改写)，整体退回纯色 text 不做错位高亮。
+     */
+    private fun buildKaraokeSpannable(
+        entry: PtsSubtitleStore.Entry,
+        positionUs: Long,
+    ): CharSequence {
+        val text = entry.text
+        val sb = SpannableStringBuilder(text)
+        var searchFrom = 0
+        for (token in entry.tokens) {
+            if (token.text.isEmpty()) continue
+            val idx = text.indexOf(token.text, searchFrom)
+            if (idx < 0) return text // 定位失败：退回纯色整句
+            if (positionUs < token.ptsUs) {
+                sb.setSpan(
+                    ForegroundColorSpan(KARAOKE_UNPLAYED_COLOR),
+                    idx, idx + token.text.length,
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                )
+            }
+            searchFrom = idx + token.text.length
+        }
+        return sb
+    }
+
     fun queryPtsSubtitle(positionUs: Long): String? {
         return ptsStore.query(positionUs)
     }
@@ -128,24 +170,36 @@ abstract class VideoPlayer(
     }
 
     protected fun triggerASRResult(result: AsrResult) {
-        ensureSentenceBuffer().feed(result.text, result.ptsUs, result.endPtsUs, result.isFinal)
+        ensureSentenceBuffer().feed(result.text, result.ptsUs, result.endPtsUs, result.isFinal, result.tokens)
     }
 
     private fun ensureSentenceBuffer(): SentenceBuffer {
         sentenceBuffer?.let { return it }
         val buffer = SentenceBuffer(segmentMode = asrUseVad || asrUseStreaming)
         sentenceCollectJob = coroutineScope.launch {
-            buffer.sentenceFlow.collect { (sentence, ptsUs, isFinal) ->
-                onSentenceComplete(sentence, ptsUs, isFinal)
+            buffer.sentenceFlow.collect { (sentence, ptsUs, isFinal, tokens) ->
+                onSentenceComplete(sentence, ptsUs, isFinal, tokens)
+            }
+        }
+        // 词级卡拉OK高亮刷新：门控模式下随播放位置前进重建 span。
+        // 仅在当前门控查询命中的 entry 带 tokens 时才触发，避免无 token 字幕空转。
+        if (asrUseGatedDisplay && karaokeTickJob == null) {
+            karaokeTickJob = coroutineScope.launch {
+                while (true) {
+                    delay(KARAOKE_TICK_MS)
+                    val qp = (currentPosition + Configs.videoPlayerASRLeadTimeMs) * 1000L
+                    val hit = ptsStore.queryEntry(qp)?.second?.tokens?.isNotEmpty() == true
+                    if (hit) triggerCues(lastCues)
+                }
             }
         }
         sentenceBuffer = buffer
         return buffer
     }
 
-    private fun onSentenceComplete(sentence: String, startPtsUs: Long, isFinal: Boolean) {
+    private fun onSentenceComplete(sentence: String, startPtsUs: Long, isFinal: Boolean, tokens: List<AsrToken>) {
         if (asrUseGatedDisplay && startPtsUs >= 0) {
-            ptsStore.put(startPtsUs, sentence)
+            ptsStore.put(startPtsUs, sentence, tokens)
             // 门控兜底：同步记一份最近识别的文本。门控查询若取到过时字幕（说明最新结果还在
             // "未来"被门控压着），回退用它直显，避免超前模式下持续显示上一句造成延迟感。
             lastASRText = sentence
@@ -240,6 +294,8 @@ abstract class VideoPlayer(
         clearAllListeners()
         sentenceCollectJob?.cancel()
         sentenceCollectJob = null
+        karaokeTickJob?.cancel()
+        karaokeTickJob = null
         sentenceBuffer?.clear()
         sentenceBuffer = null
         translationStore.clear()
@@ -591,6 +647,8 @@ abstract class VideoPlayer(
         // 清理句子缓冲，下一路（可能切换 segmentMode 的模型）重新创建
         sentenceCollectJob?.cancel()
         sentenceCollectJob = null
+        karaokeTickJob?.cancel()
+        karaokeTickJob = null
         sentenceBuffer?.clear()
         sentenceBuffer = null
     }
@@ -1082,6 +1140,13 @@ abstract class VideoPlayer(
          *  回退 lastASRText 直显。5s 覆盖一句话的典型时长，避免超前模式下
          *  最新结果被门控压住时持续显示上一句。 */
         private const val GATED_STALE_THRESHOLD_US = 5_000_000L
+
+        /** 词级卡拉OK高亮刷新间隔。10Hz：单句字幕重建 Spannable+Cue 开销可忽略，
+         *  且人眼对字幕高亮跟随语音的延迟感知下限约 100ms。 */
+        private const val KARAOKE_TICK_MS = 100L
+
+        /** 卡拉OK未播放 token 的半透明灰(已播放继承 SubtitleView 前景色)。 */
+        private const val KARAOKE_UNPLAYED_COLOR = 0x66FFFFFF
     }
 
     /** 元数据 */

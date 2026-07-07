@@ -9,6 +9,9 @@ data class SentenceResult(
     val ptsUs: Long,
     /** 流式增量结果置 false，最终化结果置 true；下游据此决定是否触发翻译 */
     val isFinal: Boolean = true,
+    /** token 级绝对 PTS(仅离线 final + segmentMode 非空)。非空时渲染走词级卡拉OK。
+     *  流式 partial / 定长分块路径为空，渲染退回整句纯色显示。 */
+    val tokens: List<AsrToken> = emptyList(),
 )
 
 class SentenceBuffer(
@@ -24,7 +27,13 @@ class SentenceBuffer(
     private val buffer = StringBuilder()
     private var firstPtsUs: Long = -1L
 
-    fun feed(text: String, ptsUs: Long, endPtsUs: Long = -1L, isFinal: Boolean = true) {
+    fun feed(
+        text: String,
+        ptsUs: Long,
+        endPtsUs: Long = -1L,
+        isFinal: Boolean = true,
+        tokens: List<AsrToken> = emptyList(),
+    ) {
         if (text.isBlank()) return
 
         if (!isFinal) {
@@ -34,7 +43,13 @@ class SentenceBuffer(
         }
 
         if (segmentMode) {
-            // 段已完整：按标点拆分；缺 endPts 时所有子句共享同一 PTS（后到的覆盖前者）
+            // token 级 PTS 已精确：整句 emit 带全部 tokens，不再拆句、不再字符线性插值。
+            // 多行换行交给 SubtitleView 自动排版。
+            if (tokens.isNotEmpty()) {
+                _sentenceFlow.tryEmit(SentenceResult(text.trim(), ptsUs, isFinal = true, tokens = tokens))
+                return
+            }
+            // tokens 空(流式 endpoint 整句 / 老 VAD 路径无时间戳)：按标点拆分；缺 endPts 时所有子句共享同一 PTS
             val pieces = splitSentences(text.trim())
             if (pieces.isEmpty()) return
             val durationUs = (endPtsUs - ptsUs).takeIf { it > 0 } ?: 0L

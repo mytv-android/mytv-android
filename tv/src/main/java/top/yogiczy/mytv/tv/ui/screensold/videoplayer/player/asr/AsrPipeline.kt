@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.ASREngine
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.ASRStreamingEngine
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.AsrRecognizeResult
 
 data class AsrResult(
     val text: String,
@@ -18,6 +19,9 @@ data class AsrResult(
     /** 流式管线的增量结果置 false，终态置 true；离线管线始终 true。
      *  下游据此决定是否进入翻译、是否最终化当前句。 */
     val isFinal: Boolean = true,
+    /** token 级绝对 PTS(仅离线 final 路径非空)。流式 partial 为空。
+     *  非空时下游走词级卡拉OK渲染，否则退回整句纯色显示。 */
+    val tokens: List<AsrToken> = emptyList(),
 )
 
 class AsrPipeline private constructor(
@@ -97,12 +101,17 @@ class AsrPipeline private constructor(
                         val next = asrTaskChannel.tryReceive().getOrNull() ?: break
                         latest = next
                     }
-                    val result = engine!!.recognize(
+                    val result: AsrRecognizeResult? = engine!!.recognize(
                         latest.audioData, latest.sampleRate, latest.channelCount, latest.encoding,
                     )
                     if (result != null) {
+                        // 相对时间戳 → 绝对 PTS：段起点 PTS + token.startSec * 1e6
+                        val absTokens = result.rawTokens.map { it.toAsrToken(latest.startPtsUs) }
                         _subtitleFlow.tryEmit(
-                            AsrResult(result, latest.startPtsUs, latest.endPtsUs, isFinal = true),
+                            AsrResult(
+                                result.text, latest.startPtsUs, latest.endPtsUs,
+                                isFinal = true, tokens = absTokens,
+                            ),
                         )
                     }
                 }

@@ -154,7 +154,7 @@ class Media3VideoPlayer(
                                         if (!engine.initialize()) return@launch
                                         processor.asrEngine = engine
                                         val silenceThresholdSec = Configs.videoPlayerASRSilenceThresholdMs / 1000f
-                                        val vad = VadDetector(minSilenceDuration = silenceThresholdSec)
+                                        val vad = VadDetector(minSilenceDuration = silenceThresholdSec, vadType = Configs.videoPlayerASRVadType)
                                         val vadOk = vad.initialize()
                                         asrUseVad = vadOk
                                         asrUseStreaming = false

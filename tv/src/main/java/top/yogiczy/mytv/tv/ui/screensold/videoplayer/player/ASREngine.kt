@@ -1,6 +1,7 @@
 package top.yogiczy.mytv.tv.ui.screensold.videoplayer.player
 
 import androidx.media3.common.C
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AsrToken
 
 /**
  * ASR 引擎接口
@@ -18,14 +19,35 @@ interface ASREngine {
      * @param sampleRate  采样率（如 48000）
      * @param channelCount 声道数（如 2）
      * @param encoding    编码格式（[C.ENCODING_PCM_16BIT] 或 [C.ENCODING_PCM_FLOAT]）
-     * @return 识别文本，失败返回 null
+     * @return 识别结果(含 token 级相对时间戳)，失败返回 null
      */
     suspend fun recognize(
         audioData: ByteArray,
         sampleRate: Int,
         channelCount: Int,
         encoding: Int,
-    ): String?
+    ): AsrRecognizeResult?
+}
+
+/**
+ * 离线识别结果。rawTokens 的 startSec 相对该段音频起点(秒)，由
+ * [top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AsrPipeline]
+ * 加上段起始 PTS 转为绝对 PTS 后包装成 [AsrToken]。
+ */
+data class AsrRecognizeResult(
+    val text: String,
+    val rawTokens: List<RawToken> = emptyList(),
+)
+
+/**
+ * 引擎直出的 token(相对时间戳)。text 已清洗去 BPE 边界标记。
+ */
+data class RawToken(
+    val text: String,
+    val startSec: Float,
+) {
+    fun toAsrToken(segmentStartPtsUs: Long): AsrToken =
+        AsrToken(text, segmentStartPtsUs + (startSec * 1_000_000L).toLong())
 }
 
 /**
@@ -37,7 +59,7 @@ class NoOpASREngine : ASREngine {
         sampleRate: Int,
         channelCount: Int,
         encoding: Int,
-    ): String? = null
+    ): AsrRecognizeResult? = null
 }
 
 /**

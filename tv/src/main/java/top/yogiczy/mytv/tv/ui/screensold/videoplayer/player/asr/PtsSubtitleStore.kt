@@ -4,19 +4,23 @@ import kotlinx.coroutines.flow.SharedFlow
 import java.util.TreeMap
 
 class PtsSubtitleStore {
-    private val map = TreeMap<Long, String>()
+    /** 一条字幕：文本 + token 级绝对 PTS(非空时渲染走词级卡拉OK)。 */
+    data class Entry(val text: String, val tokens: List<AsrToken> = emptyList())
 
-    fun put(ptsUs: Long, text: String) {
+    private val map = TreeMap<Long, Entry>()
+
+    fun put(ptsUs: Long, text: String, tokens: List<AsrToken> = emptyList()) {
         synchronized(map) {
-            map[ptsUs] = text
+            map[ptsUs] = Entry(text, tokens)
             while (map.size > MAX_ENTRIES) map.pollFirstEntry()
         }
     }
 
-    fun query(ptsUs: Long): String? = queryEntry(ptsUs)?.second
+    fun query(ptsUs: Long): String? = queryEntry(ptsUs)?.second?.text
 
-    /** 返回 floorEntry 的 (key, text)。调用方据 key 判断该字幕是否已过时。 */
-    fun queryEntry(ptsUs: Long): Pair<Long, String>? {
+    /** 返回 floorEntry 的 (key, entry)。调用方据 key 判断该字幕是否已过时，
+     *  据 entry.tokens 决定是否走词级高亮渲染。 */
+    fun queryEntry(ptsUs: Long): Pair<Long, Entry>? {
         synchronized(map) {
             val entry = map.floorEntry(ptsUs) ?: return null
             if (ptsUs - entry.key > EXPIRY_US) {

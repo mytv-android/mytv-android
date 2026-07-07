@@ -64,7 +64,7 @@ class SherpaOnnxASREngine(
         sampleRate: Int,
         channelCount: Int,
         encoding: Int,
-    ): String? = synchronized(this) {
+    ): AsrRecognizeResult? = synchronized(this) {
         val rec = recognizer ?: return null
 
         try {
@@ -76,8 +76,15 @@ class SherpaOnnxASREngine(
             try {
                 stream.acceptWaveform(resampled, 16000)
                 rec.decode(stream)
-                val text = rec.getResult(stream).text?.trim()
-                if (text.isNullOrEmpty()) null else text
+                val result = rec.getResult(stream)
+                val text = result.text?.trim().orEmpty()
+                val toks = result.tokens
+                val ts = result.timestamps
+                val rawTokens = if (toks != null && ts != null && toks.size == ts.size && toks.isNotEmpty()) {
+                    toks.mapIndexed { i, t -> RawToken(cleanToken(t), ts[i]) }
+                } else emptyList()
+                if (text.isEmpty() && rawTokens.isEmpty()) null
+                else AsrRecognizeResult(text, rawTokens)
             } finally {
                 stream.release()
             }
@@ -85,6 +92,13 @@ class SherpaOnnxASREngine(
             Log.e(TAG, "Recognition failed: ${e.message}", e)
             null
         }
+    }
+
+    /** 去掉 sherpa BPE 词边界标记 ▁(U+2581)：开头出现则丢弃，词中 ▁ 替换为空格(英文分词)。
+     *  中文模型 token 通常无该标记，原样返回。 */
+    private fun cleanToken(raw: String): String {
+        if (raw.isEmpty()) return raw
+        return raw.replace('▁', ' ').trimStart()
     }
 
     @Suppress("ComplexMethod")

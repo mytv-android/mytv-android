@@ -52,6 +52,8 @@ fun SettingsVideoPlayerASRScreen(
     onLeadTimeMsChanged: (Int) -> Unit = {},
     silenceThresholdMsProvider: () -> Int = { 650 },
     onSilenceThresholdMsChanged: (Int) -> Unit = {},
+    vadTypeProvider: () -> String = { "silero" },
+    onVadTypeChanged: (String) -> Unit = {},
     onBackPressed: () -> Unit = {},
 ) {
     val asrEnabled = asrEnabledProvider()
@@ -59,6 +61,8 @@ fun SettingsVideoPlayerASRScreen(
     val asrMode = asrModeProvider()
     val leadTimeMs = leadTimeMsProvider().coerceIn(0, 10_000)
     val silenceThresholdMs = silenceThresholdMsProvider().coerceIn(100, 2_000)
+    val vadType = vadTypeProvider()
+    var showVadTypeDialog by remember { mutableStateOf(false) }
 
     var downloadState by remember { mutableStateOf<ASRModelManager.DownloadState>(ASRModelManager.DownloadState.Idle) }
     var engineState by remember { mutableStateOf<SherpaNativeLoader.State>(SherpaNativeLoader.State.Idle) }
@@ -119,6 +123,38 @@ fun SettingsVideoPlayerASRScreen(
                     },
                 ) {
                     Text("取消", textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(12.dp))
+                }
+            },
+        )
+    }
+
+    if (showVadTypeDialog) {
+        AlertDialog(
+            onDismissRequest = { showVadTypeDialog = false },
+            title = { Text("VAD 类型", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Surface(onSelect = {
+                        onVadTypeChanged("silero"); showVadTypeDialog = false
+                    }) {
+                        Text(
+                            "Silero(默认${if (vadType.equals("silero", ignoreCase = true)) " · 当前" else ""})",
+                            modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        )
+                    }
+                    Surface(onSelect = {
+                        onVadTypeChanged("ten"); showVadTypeDialog = false
+                    }) {
+                        Text(
+                            "TenVad${if (vadType.equals("ten", ignoreCase = true)) " · 当前" else ""}",
+                            modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Surface(onSelect = { showVadTypeDialog = false }) {
+                    Text("关闭", textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(12.dp))
                 }
             },
         )
@@ -207,6 +243,23 @@ fun SettingsVideoPlayerASRScreen(
                     },
                 )
             }
+        }
+
+        item {
+            SettingsListItem(
+                modifier = Modifier.fillMaxWidth(),
+                headlineContent = "VAD 类型",
+                supportingContent = "语音活动检测后端(TenVad 在中英混杂/低信噪比下更准)",
+                trailingContent = {
+                    Text(
+                        text = if (vadType.equals("ten", ignoreCase = true)) "TenVad" else "Silero",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                onSelect = { showVadTypeDialog = true },
+                beta = true,
+            )
         }
 
         item {

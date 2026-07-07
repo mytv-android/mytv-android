@@ -778,6 +778,8 @@ fun SettingsScreen(
                         onLeadTimeMsChanged = { Configs.videoPlayerASRLeadTimeMs = it },
                         silenceThresholdMsProvider = { Configs.videoPlayerASRSilenceThresholdMs },
                         onSilenceThresholdMsChanged = { Configs.videoPlayerASRSilenceThresholdMs = it },
+                        vadTypeProvider = { Configs.videoPlayerASRVadType },
+                        onVadTypeChanged = { Configs.videoPlayerASRVadType = it },
                         onBackPressed = { navController.navigateUp() },
                     )
                 }

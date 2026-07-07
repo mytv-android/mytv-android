@@ -394,6 +394,7 @@ object Configs {
 
         /** ASR 断句静音阈值（毫秒） */
         VIDEO_PLAYER_ASR_SILENCE_THRESHOLD_MS,
+        VIDEO_PLAYER_ASR_VAD_TYPE,
 
         /** ==================== 主题 ==================== */
         /** 当前应用主题 */
@@ -1061,6 +1062,9 @@ object Configs {
         650
     )
 
+    /** VAD 后端类型："silero"(默认) 或 "ten"(TenVad，中英混杂/低信噪比下更准) */
+    var videoPlayerASRVadType by SpState.string(KEY.VIDEO_PLAYER_ASR_VAD_TYPE.name, "silero")
+
     /** ==================== 主题 ==================== */
     /** 当前应用主题 */
     var themeAppCurrent: AppThemeDef?
@@ -1413,6 +1417,7 @@ object Configs {
             videoPlayerASRMode = videoPlayerASRMode,
             videoPlayerASRLeadTimeMs = videoPlayerASRLeadTimeMs,
             videoPlayerASRSilenceThresholdMs = videoPlayerASRSilenceThresholdMs,
+            videoPlayerASRVadType = videoPlayerASRVadType,
             videoPlayerDisplayMode = videoPlayerDisplayMode,
             globalVideoPlayerForceSoftDecode = globalVideoPlayerForceSoftDecode,
             videoPlayerStopPreviousMediaItem = videoPlayerStopPreviousMediaItem,
@@ -1553,6 +1558,7 @@ object Configs {
         configs.videoPlayerASRMode?.let { videoPlayerASRMode = it }
         configs.videoPlayerASRLeadTimeMs?.let { videoPlayerASRLeadTimeMs = it.coerceIn(0, 10_000) }
         configs.videoPlayerASRSilenceThresholdMs?.let { videoPlayerASRSilenceThresholdMs = it.coerceIn(100, 2_000) }
+        configs.videoPlayerASRVadType?.let { videoPlayerASRVadType = it }
         configs.videoPlayerDisplayMode?.let { videoPlayerDisplayMode = it }
         configs.globalVideoPlayerForceSoftDecode?.let { globalVideoPlayerForceSoftDecode = it }
         configs.videoPlayerStopPreviousMediaItem?.let { videoPlayerStopPreviousMediaItem = it }
@@ -1694,6 +1700,7 @@ object Configs {
         val videoPlayerASRMode: ASRMode? = null,
         val videoPlayerASRLeadTimeMs: Int? = null,
         val videoPlayerASRSilenceThresholdMs: Int? = null,
+        val videoPlayerASRVadType: String? = null,
         val videoPlayerDisplayMode: VideoPlayerDisplayMode? = null,
         val videoPlayerForceSoftDecode: Boolean? = null,
         val videoPlayerStopPreviousMediaItem: Boolean? = null,
