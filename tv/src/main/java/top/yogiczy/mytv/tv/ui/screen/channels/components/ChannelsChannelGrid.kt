@@ -36,6 +36,7 @@ import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 import top.yogiczy.mytv.tv.ui.utils.backHandler
+import top.yogiczy.mytv.tv.ui.utils.dpadSpeedLimit
 import top.yogiczy.mytv.tv.ui.utils.ifElse
 import top.yogiczy.mytv.tv.ui.utils.LocalListScrolling
 import top.yogiczy.mytv.tv.ui.utils.saveFocusRestorer
@@ -86,6 +87,7 @@ fun ChannelsChannelGrid(
     CompositionLocalProvider(LocalListScrolling provides isScrollingProvider) {
         LazyVerticalGrid(
         modifier = modifier
+            .dpadSpeedLimit()
             .backHandler {
                 if (!isFirstItemFocused) {
                     coroutineScope.launch {

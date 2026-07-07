@@ -99,25 +99,7 @@ abstract class VideoPlayer(
     protected fun triggerCues(cues: ImmutableList<Cue>) {
         lastCues = cues
         val asrText: CharSequence? = if (asrUseGatedDisplay) {
-            val queryPositionMs = currentPosition + Configs.videoPlayerASRLeadTimeMs
-            val queryPtsUs = queryPositionMs * 1000L
-            val origEntry = ptsStore.queryEntry(queryPtsUs)
-            // 门控降级：floorEntry 返回的字幕若已严重过时（最新识别结果还在"未来"被门控压着），
-            // 回退到最近识别完的 lastASRText 直显，对齐原版"识别完即显示"语义，消除延迟感。
-            val stale = origEntry != null && (queryPtsUs - origEntry.first) > GATED_STALE_THRESHOLD_US
-            val effectiveEntry: PtsSubtitleStore.Entry? = when {
-                origEntry != null && !stale -> origEntry.second
-                else -> lastASRText?.let { PtsSubtitleStore.Entry(it) }
-            }
-            val translation = translationStore.query(queryPtsUs)
-            if (effectiveEntry != null) {
-                val orig = if (effectiveEntry.tokens.isNotEmpty()) {
-                    buildKaraokeSpannable(effectiveEntry, queryPtsUs)
-                } else effectiveEntry.text
-                if (translation != null) {
-                    SpannableStringBuilder().append(orig).append("\n").append(translation)
-                } else orig
-            } else null
+            queryGatedAsrText(currentPosition)
         } else {
             lastASRText
         }
@@ -129,6 +111,31 @@ abstract class VideoPlayer(
         coroutineScope.launch {
             onCuesListeners.forEach { it(combined) }
         }
+    }
+
+    private fun queryGatedAsrEntry(positionMs: Long): Pair<Long, PtsSubtitleStore.Entry>? {
+        val playbackPtsUs = positionMs * 1000L
+        val leadUs = Configs.videoPlayerASRLeadTimeMs * 1000L
+        val queryPtsUs = playbackPtsUs + leadUs
+        val entry = ptsStore.queryEntry(queryPtsUs) ?: return null
+        val entryPtsUs = entry.first
+        if (playbackPtsUs - entryPtsUs > GATED_STALE_THRESHOLD_US) return null
+        if (entryPtsUs - playbackPtsUs > leadUs) return null
+        return entry
+    }
+
+    private fun queryGatedAsrText(positionMs: Long): CharSequence? {
+        val playbackPtsUs = positionMs * 1000L
+        val queryPtsUs = playbackPtsUs + Configs.videoPlayerASRLeadTimeMs * 1000L
+        val entry = queryGatedAsrEntry(positionMs) ?: return null
+        val effectiveEntry = entry.second
+        val orig = if (effectiveEntry.tokens.isNotEmpty()) {
+            buildKaraokeSpannable(effectiveEntry, queryPtsUs)
+        } else effectiveEntry.text
+        val translation = translationStore.queryExact(entry.first)
+        return if (translation != null) {
+            SpannableStringBuilder().append(orig).append("\n").append(translation)
+        } else orig
     }
 
     /**
@@ -187,8 +194,7 @@ abstract class VideoPlayer(
             karaokeTickJob = coroutineScope.launch {
                 while (true) {
                     delay(KARAOKE_TICK_MS)
-                    val qp = (currentPosition + Configs.videoPlayerASRLeadTimeMs) * 1000L
-                    val hit = ptsStore.queryEntry(qp)?.second?.tokens?.isNotEmpty() == true
+                    val hit = queryGatedAsrEntry(currentPosition)?.second?.tokens?.isNotEmpty() == true
                     if (hit) triggerCues(lastCues)
                 }
             }
@@ -200,8 +206,8 @@ abstract class VideoPlayer(
     private fun onSentenceComplete(sentence: String, startPtsUs: Long, isFinal: Boolean, tokens: List<AsrToken>) {
         if (asrUseGatedDisplay && startPtsUs >= 0) {
             ptsStore.put(startPtsUs, sentence, tokens)
-            // 门控兜底：同步记一份最近识别的文本。门控查询若取到过时字幕（说明最新结果还在
-            // "未来"被门控压着），回退用它直显，避免超前模式下持续显示上一句造成延迟感。
+            // 门控显示仍记录最近识别文本，供 ASR 结果监听与非门控路径保持现有语义；
+            // 字幕显示本身只走 PTS 查询窗口，避免超前量较大时重复直显最新文本。
             lastASRText = sentence
         } else if (!asrUseGatedDisplay) {
             lastASRText = sentence
@@ -1136,9 +1142,8 @@ abstract class VideoPlayer(
     }
 
     companion object {
-        /** 门控降级阈值：floorEntry 返回的字幕若比查询点老于此值，视为已过时，
-         *  回退 lastASRText 直显。5s 覆盖一句话的典型时长，避免超前模式下
-         *  最新结果被门控压住时持续显示上一句。 */
+        /** 门控过期阈值：字幕比实际播放位置落后超过此值时不再显示。
+         *  5s 覆盖一句话的典型时长，避免大超前量把旧字幕或最新识别文本重复显示。 */
         private const val GATED_STALE_THRESHOLD_US = 5_000_000L
 
         /** 词级卡拉OK高亮刷新间隔。10Hz：单句字幕重建 Spannable+Cue 开销可忽略，

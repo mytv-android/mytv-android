@@ -23,6 +23,12 @@ class TranslationSentenceStore {
         }
     }
 
+    fun queryExact(ptsUs: Long): String? {
+        synchronized(map) {
+            return map[ptsUs]
+        }
+    }
+
     fun clear() {
         synchronized(map) { map.clear() }
     }

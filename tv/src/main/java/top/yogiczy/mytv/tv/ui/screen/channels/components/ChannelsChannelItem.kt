@@ -243,12 +243,14 @@ fun ChannelsChannelItemImage(
     val channel = channelProvider()
 
     val showChannelPreview = isShowPreviewProvider() && Configs.uiShowChannelPreview
+    val isScrollingProvider = LocalListScrolling.current
 
     var preview by remember { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(channel, showChannelPreview) {
         preview = null
 
         if (showChannelPreview) {
+            snapshotFlow { isScrollingProvider() }.first { !it }
             val line = channel.lineList.firstOrNull { line ->
                 Configs.iptvChannelLinePlayableUrlList.contains(line.url) && line.hybridType == ChannelLine.HybridType.None
             } ?: channel.lineList.firstOrNull { line ->
