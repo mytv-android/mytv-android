@@ -1,0 +1,217 @@
+package top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr
+
+import android.net.Uri
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSourceInputStream
+import androidx.media3.datasource.DataSpec
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import top.yogiczy.mytv.core.data.utils.Logger
+import java.io.ByteArrayOutputStream
+import kotlin.math.max
+
+@UnstableApi
+class HlsAheadMediaDecoder(
+    private val playlistUrl: String,
+    private val dataSourceFactory: DataSource.Factory,
+    private val scope: CoroutineScope,
+    private val playerPositionUsProvider: () -> Long,
+    private val leadTimeUsProvider: () -> Long,
+    private val maxSegmentsPerIteration: Int = DEFAULT_MAX_SEGMENTS_PER_ITERATION,
+) : MediaAheadDecoder {
+    private val logger = Logger.create("HlsAheadMediaDecoder")
+    private val parser = HlsMediaPlaylistParser()
+    private val processedSequences = linkedSetOf<Long>()
+    private val initSegmentCache = mutableMapOf<String, ByteArray>()
+    private val _frames = MutableSharedFlow<AudioFrame>(replay = 0, extraBufferCapacity = 128)
+    private var job: Job? = null
+    private var consecutiveEmptyIterations = 0
+    private var timelineStartUs: Long? = null
+
+    @Volatile override var decodedUntilUs: Long = 0L
+        private set
+    @Volatile override var unsupportedReason: String? = null
+        private set
+    @Volatile override var lastIterationSummary: String = "not started"
+        private set
+    override val frames: SharedFlow<AudioFrame> = _frames.asSharedFlow()
+
+    override fun start() {
+        if (job?.isActive == true) return
+        job = scope.launch(Dispatchers.IO) {
+            while (isActive && unsupportedReason == null) {
+                runIteration()
+                delay(1_000L)
+            }
+        }
+    }
+
+    override fun seekTo(positionUs: Long) {
+        processedSequences.clear()
+        decodedUntilUs = positionUs
+        consecutiveEmptyIterations = 0
+        timelineStartUs = positionUs
+    }
+
+    override fun close() {
+        job?.cancel()
+        job = null
+        processedSequences.clear()
+        initSegmentCache.clear()
+    }
+
+    private suspend fun runIteration() {
+        val playerPositionUs = playerPositionUsProvider().coerceAtLeast(0L)
+        val leadTimeUs = leadTimeUsProvider().coerceAtLeast(0L)
+        val targetUs = playerPositionUs + leadTimeUs
+        var emittedFrameCount = 0
+        var attemptedDecodeCount = 0
+        var selectedCount = 0
+        var concreteError: String? = null
+
+        val playlistText = fetchBytes(playlistUrl, null)?.toString(Charsets.UTF_8)
+        if (playlistText == null) {
+            concreteError = "playlist fetch failed"
+            recordIteration(playerPositionUs, leadTimeUs, targetUs, 0, 0, 0, 0, concreteError)
+            return
+        }
+
+        val playlist = parser.parse(playlistUrl, playlistText)
+        if (playlist == null) {
+            unsupportedReason = "invalid HLS playlist"
+            recordIteration(playerPositionUs, leadTimeUs, targetUs, 0, 0, 0, 0, unsupportedReason)
+            return
+        }
+        if (!playlist.isSupported) {
+            unsupportedReason = playlist.unsupportedReason
+            recordIteration(playerPositionUs, leadTimeUs, targetUs, playlist.segments.size, 0, 0, 0, unsupportedReason)
+            return
+        }
+
+        val selected = HlsAheadSegmentSelector.select(
+            playlist = playlist,
+            targetUs = targetUs,
+            timelineStartUs = timelineStartUs ?: playerPositionUs.also { timelineStartUs = it },
+            processedSequences = processedSequences,
+            maxSegments = maxSegmentsPerIteration,
+        )
+        selectedCount = selected.size
+
+        for (segment in selected) {
+            attemptedDecodeCount++
+            val segmentBytes = fetchBytes(segment.url, segment.byteRange)
+            if (segmentBytes == null) {
+                concreteError = "segment fetch failed sequence=${segment.sequence}"
+                continue
+            }
+            val initBytes = segment.initSegment?.let { init ->
+                initSegmentCache.getOrPut(init.url + "#" + init.byteRange.toString()) {
+                    fetchBytes(init.url, init.byteRange) ?: ByteArray(0)
+                }.takeIf { it.isNotEmpty() }
+            }
+            if (segment.initSegment != null && initBytes == null && !looksLikeTs(segmentBytes)) {
+                concreteError = "missing fMP4 init segment sequence=${segment.sequence}"
+                continue
+            }
+
+            var firstRawPtsUs: Long? = null
+            val segmentEmitted = MediaSegmentAudioDecoder.decodeSegment(
+                segmentBytes = segmentBytes,
+                initSegmentBytes = initBytes,
+                ptsMapper = { rawPtsUs ->
+                    val first = firstRawPtsUs ?: rawPtsUs.also { firstRawPtsUs = it }
+                    val timelineBaseUs = timelineStartUs ?: playerPositionUs
+                    val mapped = timelineBaseUs + segment.startOffsetUs + (rawPtsUs - first)
+                    max(mapped, decodedUntilUs)
+                },
+            ) { frame ->
+                decodedUntilUs = max(decodedUntilUs, frame.ptsUs)
+                _frames.tryEmit(frame)
+            }
+            if (segmentEmitted > 0) {
+                emittedFrameCount += segmentEmitted
+                processedSequences += segment.sequence
+                decodedUntilUs = max(decodedUntilUs, segment.endOffsetUs)
+            } else {
+                concreteError = "decode produced no audio sequence=${segment.sequence}"
+            }
+        }
+
+        if (emittedFrameCount == 0 && concreteError != null) {
+            consecutiveEmptyIterations++
+            if (consecutiveEmptyIterations >= 3) {
+                unsupportedReason = concreteError
+            }
+        } else {
+            consecutiveEmptyIterations = 0
+        }
+
+        recordIteration(
+            playerPositionUs = playerPositionUs,
+            leadTimeUs = leadTimeUs,
+            targetUs = targetUs,
+            playlistSegmentCount = playlist.segments.size,
+            selectedCount = selectedCount,
+            attemptedDecodeCount = attemptedDecodeCount,
+            emittedFrameCount = emittedFrameCount,
+            reason = unsupportedReason ?: concreteError,
+        )
+    }
+
+    private fun fetchBytes(url: String, byteRange: HlsByteRange?): ByteArray? {
+        val dataSource = dataSourceFactory.createDataSource()
+        return try {
+            val specBuilder = DataSpec.Builder().setUri(Uri.parse(url))
+            if (byteRange != null) {
+                specBuilder.setPosition(byteRange.offset ?: 0L)
+                specBuilder.setLength(byteRange.length)
+            }
+            DataSourceInputStream(dataSource, specBuilder.build()).use { input ->
+                val output = ByteArrayOutputStream()
+                val buffer = ByteArray(16 * 1024)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    output.write(buffer, 0, read)
+                }
+                output.toByteArray()
+            }
+        } catch (e: Exception) {
+            logger.e("Fetch failed url=$url reason=${e.message}")
+            null
+        } finally {
+            try { dataSource.close() } catch (_: Exception) {}
+        }
+    }
+
+    private fun recordIteration(
+        playerPositionUs: Long,
+        leadTimeUs: Long,
+        targetUs: Long,
+        playlistSegmentCount: Int,
+        selectedCount: Int,
+        attemptedDecodeCount: Int,
+        emittedFrameCount: Int,
+        reason: String?,
+    ) {
+        lastIterationSummary = "playerPositionUs=$playerPositionUs leadTimeUs=$leadTimeUs " +
+            "targetUs=$targetUs playlistSegmentCount=$playlistSegmentCount selectedCount=$selectedCount " +
+            "attemptedDecodeCount=$attemptedDecodeCount emittedFrameCount=$emittedFrameCount " +
+            "decodedUntilUs=$decodedUntilUs unsupportedReason=${unsupportedReason ?: ""}"
+        logger.i("ASR ahead iteration: $lastIterationSummary${reason?.let { " reason=$it" } ?: ""}")
+    }
+
+    private fun looksLikeTs(bytes: ByteArray): Boolean = bytes.firstOrNull()?.toInt()?.and(0xFF) == 0x47
+
+    companion object {
+        private const val DEFAULT_MAX_SEGMENTS_PER_ITERATION = 5
+    }
+}
