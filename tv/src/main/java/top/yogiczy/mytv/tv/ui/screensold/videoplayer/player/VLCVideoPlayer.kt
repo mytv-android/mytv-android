@@ -185,11 +185,16 @@ class VLCVideoPlayer(
         setupAsrPipelineIfNeeded()
     }
 
+    private fun resolveASRModelForPlayback(preferredModelId: String): ASRModel? {
+        val selected = ASRModels.findById(preferredModelId) ?: return null
+        if (!Configs.videoPlayerASRAutoStreamingFallback || selected.isStreaming) return selected
+        return ASRModelManager.findDownloadedStreamingModel(selected.language) ?: selected
+    }
+
     private fun setupAsrPipelineIfNeeded() {
         if (!Configs.videoPlayerRealTimeASR) return
         if (asrPipeline != null) return
-        val modelId = Configs.videoPlayerASRModel
-        val model = ASRModels.findById(modelId) ?: return
+        val model = resolveASRModelForPlayback(Configs.videoPlayerASRModel) ?: return
         coroutineScope.launch(Dispatchers.IO) {
             if (!SherpaNativeLoader.ensureLoaded()) return@launch
             val pipeline = if (model.isStreaming) {

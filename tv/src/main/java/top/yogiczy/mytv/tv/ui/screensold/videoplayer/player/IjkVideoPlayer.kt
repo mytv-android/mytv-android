@@ -221,6 +221,12 @@ class IjkVideoPlayer(
         }
     }
 
+    private fun resolveASRModelForPlayback(preferredModelId: String): ASRModel? {
+        val selected = ASRModels.findById(preferredModelId) ?: return null
+        if (!Configs.videoPlayerASRAutoStreamingFallback || selected.isStreaming) return selected
+        return ASRModelManager.findDownloadedStreamingModel(selected.language) ?: selected
+    }
+
     /**
      * Build (or rebuild) the ASR pipeline + native PCM tap and wire the tap
      * onto the current `player` instance. Called from `prepare()`.
@@ -246,8 +252,7 @@ class IjkVideoPlayer(
         _player?.setOnNativeAudioFrameListener(null)
 
         if (!initialized || !Configs.videoPlayerRealTimeASR) return
-        val modelId = Configs.videoPlayerASRModel
-        val model = ASRModels.findById(modelId) ?: return
+        val model = resolveASRModelForPlayback(Configs.videoPlayerASRModel) ?: return
 
         // Touch `player` here so the IjkMediaPlayer instance exists synchronously
         // before the IO coroutine below attempts to attach the native listener.

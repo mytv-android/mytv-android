@@ -134,7 +134,12 @@ class Media3VideoPlayer(
                     val audioProcessors = buildList {
                         if (Configs.videoPlayerRealTimeASR) {
                             val modelId = Configs.videoPlayerASRModel
-                            val model = ASRModels.findById(modelId)
+                            val leadingRequested = Configs.videoPlayerASRMode == Configs.ASRMode.SOURCE_TAP_PREFERRED
+                            val model = resolveASRModelForPlayback(
+                                preferredModelId = modelId,
+                                allowStreamingFallback = Configs.videoPlayerASRAutoStreamingFallback,
+                                aIsActiveOrExpected = leadingRequested,
+                            )
                             val processor = RealTimeASRProcessor(
                                 coroutineScope,
                                 NoOpASREngine(),
@@ -239,6 +244,23 @@ class Media3VideoPlayer(
             .setLoadControl(loadControl)
             .build()
             .apply { playWhenReady = true }
+    }
+
+    private fun resolveASRModelForPlayback(
+        preferredModelId: String,
+        allowStreamingFallback: Boolean,
+        aIsActiveOrExpected: Boolean,
+    ): ASRModel? {
+        val selected = ASRModels.findById(preferredModelId) ?: return null
+        if (aIsActiveOrExpected || !allowStreamingFallback || selected.isStreaming) return selected
+        val streaming = ASRModelManager.findDownloadedStreamingModel(selected.language)
+        return if (streaming != null) {
+            logger.i("ASR fallback: reason=a-not-active model=${streaming.id}")
+            streaming
+        } else {
+            logger.i("ASR fallback: reason=no-downloaded-streaming-model model=${selected.id}")
+            selected
+        }
     }
 
     private fun reInitPlayer() {

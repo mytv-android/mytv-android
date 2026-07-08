@@ -58,6 +58,14 @@ object ASRModelManager {
         return if (dir.exists()) dir else null
     }
 
+    /** 获取一个已下载的流式模型，优先匹配当前模型语言。 */
+    fun findDownloadedStreamingModel(preferredLanguage: String? = null): ASRModel? {
+        val streamingModels = ASRModels.available.filter { it.isStreaming && isModelDownloaded(it) }
+        if (streamingModels.isEmpty()) return null
+        if (preferredLanguage.isNullOrBlank()) return streamingModels.first()
+        return streamingModels.firstOrNull { it.language == preferredLanguage } ?: streamingModels.first()
+    }
+
     /** 获取已下载模型的大小 */
     fun getModelSize(model: ASRModel): Long {
         val dir = File(modelsDir, model.modelDir)
