@@ -1161,6 +1161,8 @@ class Media3VideoPlayer(
 
     override fun prepare(line: ChannelLine) {
         stopAheadDecoder("prepare")
+        stopSourceTap()
+        detachCurrentASRPipeline("prepare")
         currentAheadEligible = null
         failedPlaybackStreamingFallbackModelId = null
         super.prepare(line)
@@ -1169,7 +1171,6 @@ class Media3VideoPlayer(
         resetASRSentenceState()
         lastASRText = null
         triggerCues(lastCues)
-        stopSourceTap()
         // 重置门控；若 SourceTap / ahead decoder 在本次 getMediaSource 中重新启用会再置为 true
         asrUseGatedDisplay = false
         // Re-attach renderer tap for new stream after getMediaSource resolves non-A eligibility.

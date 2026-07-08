@@ -43,6 +43,13 @@ class HlsAheadMediaDecoder(
         private set
     override val frames: SharedFlow<AudioFrame> = _frames.asSharedFlow()
 
+    private data class PlaylistSelectionAnchor(
+        val selectorTargetUs: Long,
+        val selectorTimelineStartUs: Long,
+        val normalizedTargetRelativeUs: Long,
+        val usesProgramDateTime: Boolean,
+    )
+
     override fun start() {
         if (job?.isActive == true) return
         job = scope.launch(Dispatchers.IO) {
@@ -95,10 +102,11 @@ class HlsAheadMediaDecoder(
             return
         }
 
+        val selectionAnchor = computePlaylistSelectionAnchor(playlist, targetUs)
         val selected = HlsAheadSegmentSelector.select(
             playlist = playlist,
-            targetUs = targetUs,
-            timelineStartUs = 0L,
+            targetUs = selectionAnchor.selectorTargetUs,
+            timelineStartUs = selectionAnchor.selectorTimelineStartUs,
             processedSequences = processedSequences,
             maxSegments = maxSegmentsPerIteration,
         )
@@ -107,6 +115,7 @@ class HlsAheadMediaDecoder(
             playlist = playlist,
             selected = selected,
             targetUs = targetUs,
+            selectionAnchor = selectionAnchor,
         )
 
         for (segment in selected) {
@@ -117,9 +126,7 @@ class HlsAheadMediaDecoder(
                 continue
             }
             val initBytes = segment.initSegment?.let { init ->
-                initSegmentCache.getOrPut(init.url + "#" + init.byteRange.toString()) {
-                    fetchBytes(init.url, init.byteRange) ?: ByteArray(0)
-                }.takeIf { it.isNotEmpty() }
+                getCachedInitBytes(init)
             }
             if (segment.initSegment != null && initBytes == null && !looksLikeTs(segmentBytes)) {
                 concreteError = "missing fMP4 init segment sequence=${segment.sequence}"
@@ -167,16 +174,63 @@ class HlsAheadMediaDecoder(
         )
     }
 
+    private fun computePlaylistSelectionAnchor(
+        playlist: HlsMediaPlaylist,
+        targetUs: Long,
+    ): PlaylistSelectionAnchor {
+        val pdtAnchorSegment = playlist.segments.firstOrNull { it.programDateTimeUs != null }
+        val pdtTimelineStartUs = pdtAnchorSegment?.let { segment ->
+            segment.programDateTimeUs!! - segment.startOffsetUs
+        }
+        if (pdtTimelineStartUs != null && isEpochMediaTimeUs(targetUs) && isEpochMediaTimeUs(pdtTimelineStartUs)) {
+            return PlaylistSelectionAnchor(
+                selectorTargetUs = targetUs,
+                selectorTimelineStartUs = pdtTimelineStartUs,
+                normalizedTargetRelativeUs = targetUs - pdtTimelineStartUs,
+                usesProgramDateTime = true,
+            )
+        }
+
+        val playlistEndUs = playlist.segments.lastOrNull()?.endOffsetUs ?: 0L
+        val normalizedTargetRelativeUs = targetUs.coerceIn(0L, playlistEndUs)
+        return PlaylistSelectionAnchor(
+            selectorTargetUs = normalizedTargetRelativeUs,
+            selectorTimelineStartUs = 0L,
+            normalizedTargetRelativeUs = normalizedTargetRelativeUs,
+            usesProgramDateTime = false,
+        )
+    }
+
+    private fun isEpochMediaTimeUs(valueUs: Long): Boolean = valueUs >= EPOCH_TIMEBASE_THRESHOLD_US
+
     private fun computePlaylistTimelineStartUs(
         playlist: HlsMediaPlaylist,
         selected: List<HlsMediaSegment>,
         targetUs: Long,
+        selectionAnchor: PlaylistSelectionAnchor,
     ): Long {
+        if (selectionAnchor.usesProgramDateTime) {
+            return selectionAnchor.selectorTimelineStartUs
+        }
+
         val targetAnchor = playlist.segments.firstOrNull { segment ->
-            targetUs in segment.startOffsetUs until segment.endOffsetUs || segment.startOffsetUs >= targetUs
+            selectionAnchor.normalizedTargetRelativeUs in segment.startOffsetUs until segment.endOffsetUs ||
+                segment.startOffsetUs >= selectionAnchor.normalizedTargetRelativeUs
         }
         val anchor = targetAnchor ?: selected.firstOrNull() ?: return targetUs
         return targetUs - anchor.startOffsetUs
+    }
+
+    private fun getCachedInitBytes(init: HlsInitSegment): ByteArray? {
+        val key = init.url + "#" + init.byteRange.toString()
+        initSegmentCache[key]?.let { cached ->
+            if (cached.isNotEmpty()) return cached
+            initSegmentCache.remove(key)
+        }
+
+        val fetched = fetchBytes(init.url, init.byteRange)?.takeIf { it.isNotEmpty() } ?: return null
+        initSegmentCache[key] = fetched
+        return fetched
     }
 
     private fun recordEmptyFailedIteration(reason: String) {
@@ -233,5 +287,6 @@ class HlsAheadMediaDecoder(
 
     companion object {
         private const val DEFAULT_MAX_SEGMENTS_PER_ITERATION = 5
+        private const val EPOCH_TIMEBASE_THRESHOLD_US = 946_684_800_000_000L
     }
 }
