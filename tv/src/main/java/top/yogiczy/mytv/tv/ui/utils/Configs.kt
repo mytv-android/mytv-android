@@ -392,6 +392,9 @@ object Configs {
         /** 播放器 ASR 领先字幕显示提前量（毫秒） */
         VIDEO_PLAYER_ASR_LEAD_TIME_MS,
 
+        /** 播放器 ASR 非领先路径自动优先流式模型 */
+        VIDEO_PLAYER_ASR_AUTO_STREAMING_FALLBACK,
+
         /** ASR 断句静音阈值（毫秒） */
         VIDEO_PLAYER_ASR_SILENCE_THRESHOLD_MS,
         VIDEO_PLAYER_ASR_VAD_TYPE,
@@ -1056,6 +1059,12 @@ object Configs {
         500,
     )
 
+    /** 播放器 ASR 非领先路径自动优先流式模型 */
+    var videoPlayerASRAutoStreamingFallback by SpState.boolean(
+        KEY.VIDEO_PLAYER_ASR_AUTO_STREAMING_FALLBACK.name,
+        true,
+    )
+
     /** ASR 断句静音阈值（毫秒） */
     var videoPlayerASRSilenceThresholdMs by SpState.int(
         KEY.VIDEO_PLAYER_ASR_SILENCE_THRESHOLD_MS.name,
@@ -1416,6 +1425,7 @@ object Configs {
             videoPlayerASRTranslationMTranServerToken = videoPlayerASRTranslationMTranServerToken,
             videoPlayerASRMode = videoPlayerASRMode,
             videoPlayerASRLeadTimeMs = videoPlayerASRLeadTimeMs,
+            videoPlayerASRAutoStreamingFallback = videoPlayerASRAutoStreamingFallback,
             videoPlayerASRSilenceThresholdMs = videoPlayerASRSilenceThresholdMs,
             videoPlayerASRVadType = videoPlayerASRVadType,
             videoPlayerDisplayMode = videoPlayerDisplayMode,
@@ -1557,6 +1567,7 @@ object Configs {
         configs.videoPlayerASRTranslationMTranServerToken?.let { videoPlayerASRTranslationMTranServerToken = it }
         configs.videoPlayerASRMode?.let { videoPlayerASRMode = it }
         configs.videoPlayerASRLeadTimeMs?.let { videoPlayerASRLeadTimeMs = it.coerceIn(0, 10_000) }
+        configs.videoPlayerASRAutoStreamingFallback?.let { videoPlayerASRAutoStreamingFallback = it }
         configs.videoPlayerASRSilenceThresholdMs?.let { videoPlayerASRSilenceThresholdMs = it.coerceIn(100, 2_000) }
         configs.videoPlayerASRVadType?.let { videoPlayerASRVadType = it }
         configs.videoPlayerDisplayMode?.let { videoPlayerDisplayMode = it }
@@ -1699,6 +1710,7 @@ object Configs {
         val videoPlayerASRTranslationMTranServerToken: String? = null,
         val videoPlayerASRMode: ASRMode? = null,
         val videoPlayerASRLeadTimeMs: Int? = null,
+        val videoPlayerASRAutoStreamingFallback: Boolean? = null,
         val videoPlayerASRSilenceThresholdMs: Int? = null,
         val videoPlayerASRVadType: String? = null,
         val videoPlayerDisplayMode: VideoPlayerDisplayMode? = null,

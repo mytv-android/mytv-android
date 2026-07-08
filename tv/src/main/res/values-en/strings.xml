@@ -383,10 +383,12 @@
     <string name="ui_player_view_asr_translation_not_configured">Not configured</string>
     <string name="ui_player_view_asr_translation_configured">Configured</string>
     <string name="ui_player_view_asr_leading_subtitles">Experimental leading subtitles (HLS)</string>
-    <string name="ui_player_view_asr_leading_subtitles_desc">Pre-decodes audio from HLS / HTTP streams so subtitles can appear before dialogue playback. Other protocols such as RTSP fall back automatically.</string>
+    <string name="ui_player_view_asr_leading_subtitles_desc">Media3 HLS actively decodes future segments for early recognition. Subtitles still display at their media time; unsupported streams fall back automatically.</string>
     <string name="ui_player_view_asr_lead_time">Leading subtitle lead time</string>
-    <string name="ui_player_view_asr_lead_time_desc">Only affects experimental leading subtitles; shifts subtitle lookup ahead of playback position</string>
+    <string name="ui_player_view_asr_lead_time_desc">Active recognition prefers current playback position plus this offset. If the playlist does not expose that far ahead, it uses the farthest available future segments.</string>
     <string name="ui_player_view_asr_lead_time_value">%d ms</string>
+    <string name="ui_player_view_asr_auto_streaming_fallback">Prefer streaming model outside ahead mode</string>
+    <string name="ui_player_view_asr_auto_streaming_fallback_desc">When active HLS ahead decoding is unavailable or fails, prefer an already-downloaded streaming ASR model to reduce subtitle latency. Models are not downloaded during playback.</string>
     <string name="ui_player_view_asr_silence_threshold">Silence threshold</string>
     <string name="ui_player_view_asr_silence_threshold_value">Current: %.2f sec</string>
     <string name="ui_player_view_asr_silence_threshold_desc">How long of silence triggers sentence break after speech. Lower values make it more sensitive but may break on short pauses; higher values keep subtitles flowing but delay breaks after pauses.</string>

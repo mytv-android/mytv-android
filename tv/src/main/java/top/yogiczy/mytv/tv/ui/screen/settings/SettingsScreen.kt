@@ -776,6 +776,8 @@ fun SettingsScreen(
                         onASRModeChanged = { Configs.videoPlayerASRMode = it },
                         leadTimeMsProvider = { Configs.videoPlayerASRLeadTimeMs },
                         onLeadTimeMsChanged = { Configs.videoPlayerASRLeadTimeMs = it },
+                        autoStreamingFallbackProvider = { Configs.videoPlayerASRAutoStreamingFallback },
+                        onAutoStreamingFallbackChanged = { Configs.videoPlayerASRAutoStreamingFallback = it },
                         silenceThresholdMsProvider = { Configs.videoPlayerASRSilenceThresholdMs },
                         onSilenceThresholdMsChanged = { Configs.videoPlayerASRSilenceThresholdMs = it },
                         vadTypeProvider = { Configs.videoPlayerASRVadType },

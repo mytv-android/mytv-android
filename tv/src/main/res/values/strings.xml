@@ -398,10 +398,12 @@
     <string name="ui_player_view_asr_translation_not_configured">未配置</string>
     <string name="ui_player_view_asr_translation_configured">已配置</string>
     <string name="ui_player_view_asr_leading_subtitles">实验性领先字幕（HLS）</string>
-    <string name="ui_player_view_asr_leading_subtitles_desc">对 HLS / HTTP 流提前解码音频，让字幕在对白播出前显示。RTSP 等其他协议自动回退。</string>
+    <string name="ui_player_view_asr_leading_subtitles_desc">Media3 HLS 会主动解码未来分片并提前识别；不提前显示字幕，不支持的流会自动回退。</string>
     <string name="ui_player_view_asr_lead_time">领先字幕提前量</string>
-    <string name="ui_player_view_asr_lead_time_desc">仅影响实验性领先字幕，设置字幕相对播放进度提前显示的时间</string>
+    <string name="ui_player_view_asr_lead_time_desc">主动识别优先从当前播放进度加上该时间的位置开始；如果播放列表没有这么远的未来分片，则使用能取到的最远未来分片。</string>
     <string name="ui_player_view_asr_lead_time_value">%d ms</string>
+    <string name="ui_player_view_asr_auto_streaming_fallback">非领先路径优先流式模型</string>
+    <string name="ui_player_view_asr_auto_streaming_fallback_desc">当 HLS 主动领先不可用或失败时，优先使用已下载的流式 ASR 模型以降低字幕延迟；不会在播放中自动下载模型。</string>
     <!-- ASR 断句静音阈值 -->
     <string name="ui_player_view_asr_silence_threshold">断句静音阈值</string>
     <string name="ui_player_view_asr_silence_threshold_value">当前值: %.2f 秒</string>

@@ -50,6 +50,8 @@ fun SettingsVideoPlayerASRScreen(
     onASRModeChanged: (Configs.ASRMode) -> Unit = {},
     leadTimeMsProvider: () -> Int = { 500 },
     onLeadTimeMsChanged: (Int) -> Unit = {},
+    autoStreamingFallbackProvider: () -> Boolean = { true },
+    onAutoStreamingFallbackChanged: (Boolean) -> Unit = {},
     silenceThresholdMsProvider: () -> Int = { 650 },
     onSilenceThresholdMsChanged: (Int) -> Unit = {},
     vadTypeProvider: () -> String = { "silero" },
@@ -60,6 +62,7 @@ fun SettingsVideoPlayerASRScreen(
     val selectedModelId = selectedModelProvider()
     val asrMode = asrModeProvider()
     val leadTimeMs = leadTimeMsProvider().coerceIn(0, 10_000)
+    val autoStreamingFallback = autoStreamingFallbackProvider()
     val silenceThresholdMs = silenceThresholdMsProvider().coerceIn(100, 2_000)
     val vadType = vadTypeProvider()
     var showVadTypeDialog by remember { mutableStateOf(false) }
@@ -243,6 +246,21 @@ fun SettingsVideoPlayerASRScreen(
                     },
                 )
             }
+        }
+
+        item {
+            SettingsListItem(
+                modifier = Modifier.fillMaxWidth(),
+                headlineContent = stringResource(R.string.ui_player_view_asr_auto_streaming_fallback),
+                supportingContent = stringResource(R.string.ui_player_view_asr_auto_streaming_fallback_desc),
+                trailingContent = {
+                    Switch(autoStreamingFallback, null)
+                },
+                onSelect = {
+                    onAutoStreamingFallbackChanged(!autoStreamingFallback)
+                },
+                beta = true,
+            )
         }
 
         item {
