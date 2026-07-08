@@ -178,28 +178,36 @@ class HlsAheadMediaDecoder(
 
             var firstRawPtsUs: Long? = null
             var segmentEmitted = 0
-            MediaSegmentAudioDecoder.decodeSegment(
-                segmentBytes = segmentBytes,
-                initSegmentBytes = initBytes,
-                ptsMapper = { rawPtsUs ->
-                    val first = firstRawPtsUs ?: rawPtsUs.also { firstRawPtsUs = it }
-                    val mapped = playlistTimelineStartUs + segment.startOffsetUs + (rawPtsUs - first)
-                    val decodedUntilSnapshot = synchronized(stateLock) { decodedUntilUs }
-                    max(mapped, decodedUntilSnapshot)
-                },
-            ) { frame ->
-                val shouldEmit = synchronized(stateLock) {
-                    if (resetGeneration == iterationGeneration) {
-                        decodedUntilUs = max(decodedUntilUs, frame.ptsUs)
-                        segmentEmitted++
-                        true
-                    } else {
-                        false
+            try {
+                MediaSegmentAudioDecoder.decodeSegment(
+                    segmentBytes = segmentBytes,
+                    initSegmentBytes = initBytes,
+                    ptsMapper = { rawPtsUs ->
+                        val first = firstRawPtsUs ?: rawPtsUs.also { firstRawPtsUs = it }
+                        val mapped = playlistTimelineStartUs + segment.startOffsetUs + (rawPtsUs - first)
+                        val decodedUntilSnapshot = synchronized(stateLock) { decodedUntilUs }
+                        max(mapped, decodedUntilSnapshot)
+                    },
+                ) { frame ->
+                    val shouldEmit = synchronized(stateLock) {
+                        if (resetGeneration == iterationGeneration) {
+                            decodedUntilUs = max(decodedUntilUs, frame.ptsUs)
+                            segmentEmitted++
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    if (shouldEmit) {
+                        _frames.tryEmit(frame)
                     }
                 }
-                if (shouldEmit) {
-                    _frames.tryEmit(frame)
-                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.e("Decode failed sequence=${segment.sequence} reason=${e.message}", e)
+                concreteError = "decode failed sequence=${segment.sequence} reason=${e.message}"
+                continue
             }
             if (!isCurrentGeneration(iterationGeneration)) return
             if (segmentEmitted > 0) {
