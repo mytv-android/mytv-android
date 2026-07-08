@@ -79,8 +79,9 @@ class HlsAheadMediaDecoder(
 
         val playlistText = fetchBytes(playlistUrl, null)?.toString(Charsets.UTF_8)
         if (playlistText == null) {
-            concreteError = "playlist fetch failed"
-            recordIteration(playerPositionUs, leadTimeUs, targetUs, 0, 0, 0, 0, concreteError)
+            val reason = "playlist fetch failed"
+            recordEmptyFailedIteration(reason)
+            recordIteration(playerPositionUs, leadTimeUs, targetUs, 0, 0, 0, 0, unsupportedReason ?: reason)
             return
         }
 
@@ -146,10 +147,7 @@ class HlsAheadMediaDecoder(
         }
 
         if (emittedFrameCount == 0 && concreteError != null) {
-            consecutiveEmptyIterations++
-            if (consecutiveEmptyIterations >= 3) {
-                unsupportedReason = concreteError
-            }
+            recordEmptyFailedIteration(concreteError)
         } else {
             consecutiveEmptyIterations = 0
         }
@@ -164,6 +162,13 @@ class HlsAheadMediaDecoder(
             emittedFrameCount = emittedFrameCount,
             reason = unsupportedReason ?: concreteError,
         )
+    }
+
+    private fun recordEmptyFailedIteration(reason: String) {
+        consecutiveEmptyIterations++
+        if (consecutiveEmptyIterations >= 3) {
+            unsupportedReason = reason
+        }
     }
 
     private fun fetchBytes(url: String, byteRange: HlsByteRange?): ByteArray? {

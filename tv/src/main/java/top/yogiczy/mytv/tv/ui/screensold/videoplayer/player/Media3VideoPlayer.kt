@@ -113,6 +113,7 @@ class Media3VideoPlayer(
     private var asrPipelineModelId: String? = null
     private var asrPipelineTargetModelId: String? = null
     private var sourceTap: Media3SourceTapAudioTap? = null
+    private var sourceTapCollectJob: Job? = null
     private var aheadDecoder: MediaAheadDecoder? = null
     private var aheadDecoderCollectJob: Job? = null
     private var aheadDecoderMonitorJob: Job? = null
@@ -339,6 +340,13 @@ class Media3VideoPlayer(
         logger.i("ASR pipeline stopped: reason=$reason")
     }
 
+    private fun stopSourceTap() {
+        sourceTapCollectJob?.cancel()
+        sourceTapCollectJob = null
+        sourceTap?.close()
+        sourceTap = null
+    }
+
     private fun stopAheadDecoder(reason: String) {
         aheadDecoderMonitorJob?.cancel()
         aheadDecoderMonitorJob = null
@@ -355,8 +363,7 @@ class Media3VideoPlayer(
         val config = pendingAheadConfig ?: return
         if (aheadDecoder != null) return
 
-        sourceTap?.close()
-        sourceTap = null
+        stopSourceTap()
         realTimeASRProcessor?.onAudioFrame = null
         ptsStore.clear()
         translationStore.clear()
@@ -408,8 +415,7 @@ class Media3VideoPlayer(
     private fun reInitPlayer() {
         stopAheadDecoder("reInitPlayer")
         currentAheadEligible = null
-        sourceTap?.close()
-        sourceTap = null
+        stopSourceTap()
         stopASRPipeline("reInitPlayer")
         onCuesListeners.clear()
         videoPlayer.removeListener(playerListener)
@@ -571,7 +577,7 @@ class Media3VideoPlayer(
             val passiveSourceTapAllowed = sourceTapAllowed && !aheadEligible && isHttp && Configs.videoPlayerRealTimeASR
             val effectiveFactory = if (passiveSourceTapAllowed) {
                 // Use passive SourceTap only when active HLS ahead decoding is not eligible.
-                sourceTap?.close()
+                stopSourceTap()
                 val tap = Media3SourceTapAudioTap(
                     dataSourceFactory,
                     coroutineScope,
@@ -582,7 +588,7 @@ class Media3VideoPlayer(
                     },
                 )
                 tap.start()
-                coroutineScope.launch {
+                sourceTapCollectJob = coroutineScope.launch {
                     tap.frames.collect { frame ->
                         while (currentCoroutineContext().isActive &&
                             frame.ptsUs > lastMainPositionMs * 1000L + Configs.videoPlayerASRLeadTimeMs.coerceAtLeast(0) * 1000L
@@ -1114,8 +1120,7 @@ class Media3VideoPlayer(
     override fun release() {
         stopAheadDecoder("release")
         currentAheadEligible = null
-        sourceTap?.close()
-        sourceTap = null
+        stopSourceTap()
         stopASRPipeline("release")
         onCuesListeners.clear()
         videoPlayer.removeListener(playerListener)
@@ -1135,8 +1140,7 @@ class Media3VideoPlayer(
         sentenceBuffer?.clear()
         lastASRText = null
         triggerCues(lastCues)
-        sourceTap?.close()
-        sourceTap = null
+        stopSourceTap()
         // 重置门控；若 SourceTap / ahead decoder 在本次 getMediaSource 中重新启用会再置为 true
         asrUseGatedDisplay = false
         // Re-attach renderer tap for new stream after getMediaSource resolves non-A eligibility.
@@ -1202,6 +1206,7 @@ class Media3VideoPlayer(
     override fun stop() {
         stopAheadDecoder("stop")
         currentAheadEligible = null
+        stopSourceTap()
         videoPlayer.stop()
         updatePositionJob?.cancel()
         super.stop()
