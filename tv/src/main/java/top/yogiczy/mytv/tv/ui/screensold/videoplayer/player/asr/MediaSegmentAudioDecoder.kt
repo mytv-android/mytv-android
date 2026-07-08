@@ -20,6 +20,7 @@ object MediaSegmentAudioDecoder {
         val extractor = MediaExtractor()
         val dataSource = object : MediaDataSource() {
             override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
+                if (position < 0 || position > Int.MAX_VALUE) return -1
                 val pos = position.toInt()
                 if (pos >= mediaBytes.size) return -1
                 val available = mediaBytes.size - pos

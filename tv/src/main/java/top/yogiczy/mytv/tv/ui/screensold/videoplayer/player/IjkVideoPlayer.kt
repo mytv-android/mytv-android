@@ -227,6 +227,25 @@ class IjkVideoPlayer(
         return ASRModelManager.findDownloadedStreamingModel(selected.language) ?: selected
     }
 
+    private fun buildASRPipelineForModel(model: ASRModel): AsrPipeline? {
+        return if (model.isStreaming) {
+            val streamEng = SherpaOnnxStreamingASREngine(model)
+            if (!streamEng.initialize()) return null
+            asrUseStreaming = true
+            asrUseVad = false
+            AsrPipeline(streamEng, coroutineScope)
+        } else {
+            val engine = SherpaOnnxASREngine(model)
+            if (!engine.initialize()) return null
+            val silenceThresholdSec = Configs.videoPlayerASRSilenceThresholdMs / 1000f
+            val vad = VadDetector(minSilenceDuration = silenceThresholdSec, vadType = Configs.videoPlayerASRVadType)
+            val vadOk = vad.initialize()
+            asrUseVad = vadOk
+            asrUseStreaming = false
+            AsrPipeline(engine, coroutineScope, if (vadOk) vad else null)
+        }
+    }
+
     /**
      * Build (or rebuild) the ASR pipeline + native PCM tap and wire the tap
      * onto the current `player` instance. Called from `prepare()`.
@@ -252,7 +271,9 @@ class IjkVideoPlayer(
         _player?.setOnNativeAudioFrameListener(null)
 
         if (!initialized || !Configs.videoPlayerRealTimeASR) return
-        val model = resolveASRModelForPlayback(Configs.videoPlayerASRModel) ?: return
+        val preferredModelId = Configs.videoPlayerASRModel
+        val selectedModel = ASRModels.findById(preferredModelId)
+        val model = resolveASRModelForPlayback(preferredModelId) ?: return
 
         // Touch `player` here so the IjkMediaPlayer instance exists synchronously
         // before the IO coroutine below attempts to attach the native listener.
@@ -260,26 +281,16 @@ class IjkVideoPlayer(
 
         coroutineScope.launch(Dispatchers.IO) {
             if (!SherpaNativeLoader.ensureLoaded()) return@launch
-            val pipeline = if (model.isStreaming) {
-                val streamEng = SherpaOnnxStreamingASREngine(model)
-                if (!streamEng.initialize()) return@launch
-                asrUseStreaming = true
-                asrUseVad = false
-                AsrPipeline(streamEng, coroutineScope)
-            } else {
-                val engine = SherpaOnnxASREngine(model)
-                if (!engine.initialize()) return@launch
-                val silenceThresholdSec = Configs.videoPlayerASRSilenceThresholdMs / 1000f
-                val vad = VadDetector(minSilenceDuration = silenceThresholdSec, vadType = Configs.videoPlayerASRVadType)
-                val vadOk = vad.initialize()
-                asrUseVad = vadOk
-                asrUseStreaming = false
-                AsrPipeline(engine, coroutineScope, if (vadOk) vad else null)
+            var pipeline = buildASRPipelineForModel(model)
+            if (pipeline == null && model.isStreaming && selectedModel != null && model.id != selectedModel.id) {
+                logger.i("ASR fallback: reason=streaming-model-init-failed model=${model.id}")
+                pipeline = buildASRPipelineForModel(selectedModel)
             }
-            pipeline.start()
+            val readyPipeline = pipeline ?: return@launch
+            readyPipeline.start()
             val tap = IjkNativePcmTap()
             tap.start()
-            asrPipeline = pipeline
+            asrPipeline = readyPipeline
             ijkAudioTap = tap
             asrUseGatedDisplay = true
             asrTapCollectJob = launch {
@@ -289,11 +300,11 @@ class IjkVideoPlayer(
                     ) {
                         delay(50)
                     }
-                    pipeline.feed(frame)
+                    readyPipeline.feed(frame)
                 }
             }
             asrSubtitleCollectJob = launch {
-                pipeline.subtitleFlow.collect { result -> triggerASRResult(result) }
+                readyPipeline.subtitleFlow.collect { result -> triggerASRResult(result) }
             }
             // Wire the listener last — only after the pipeline is ready to receive.
             // Bind to the captured `targetPlayer`, not `_player`, so we don't race

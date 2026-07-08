@@ -101,6 +101,12 @@ class HlsAheadMediaDecoder(
             recordIteration(playerPositionUs, leadTimeUs, targetUs, playlist.segments.size, 0, 0, 0, unsupportedReason)
             return
         }
+        if (playlist.segments.isEmpty()) {
+            val reason = "playlist has no full media segments"
+            recordEmptyFailedIteration(reason)
+            recordIteration(playerPositionUs, leadTimeUs, targetUs, 0, 0, 0, 0, unsupportedReason ?: reason)
+            return
+        }
 
         val selectionAnchor = computePlaylistSelectionAnchor(playlist, targetUs)
         val selected = HlsAheadSegmentSelector.select(
@@ -111,6 +117,21 @@ class HlsAheadMediaDecoder(
             maxSegments = maxSegmentsPerIteration,
         )
         selectedCount = selected.size
+        if (selected.isEmpty()) {
+            val reason = "no unprocessed media segments selected"
+            recordEmptyFailedIteration(reason)
+            recordIteration(
+                playerPositionUs = playerPositionUs,
+                leadTimeUs = leadTimeUs,
+                targetUs = targetUs,
+                playlistSegmentCount = playlist.segments.size,
+                selectedCount = 0,
+                attemptedDecodeCount = 0,
+                emittedFrameCount = 0,
+                reason = unsupportedReason ?: reason,
+            )
+            return
+        }
         val playlistTimelineStartUs = computePlaylistTimelineStartUs(
             playlist = playlist,
             selected = selected,

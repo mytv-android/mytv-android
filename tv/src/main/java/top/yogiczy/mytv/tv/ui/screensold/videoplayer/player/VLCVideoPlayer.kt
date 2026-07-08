@@ -191,38 +191,49 @@ class VLCVideoPlayer(
         return ASRModelManager.findDownloadedStreamingModel(selected.language) ?: selected
     }
 
+    private fun buildASRPipelineForModel(model: ASRModel): AsrPipeline? {
+        return if (model.isStreaming) {
+            val streamEng = SherpaOnnxStreamingASREngine(model)
+            if (!streamEng.initialize()) return null
+            asrUseStreaming = true
+            asrUseVad = false
+            AsrPipeline(streamEng, coroutineScope)
+        } else {
+            val engine = SherpaOnnxASREngine(model)
+            if (!engine.initialize()) return null
+            val silenceThresholdSec = Configs.videoPlayerASRSilenceThresholdMs / 1000f
+            val vad = VadDetector(minSilenceDuration = silenceThresholdSec, vadType = Configs.videoPlayerASRVadType)
+            val vadOk = vad.initialize()
+            asrUseVad = vadOk
+            asrUseStreaming = false
+            AsrPipeline(engine, coroutineScope, if (vadOk) vad else null)
+        }
+    }
+
     private fun setupAsrPipelineIfNeeded() {
         if (!Configs.videoPlayerRealTimeASR) return
         if (asrPipeline != null) return
-        val model = resolveASRModelForPlayback(Configs.videoPlayerASRModel) ?: return
+        val preferredModelId = Configs.videoPlayerASRModel
+        val selectedModel = ASRModels.findById(preferredModelId)
+        val model = resolveASRModelForPlayback(preferredModelId) ?: return
         coroutineScope.launch(Dispatchers.IO) {
             if (!SherpaNativeLoader.ensureLoaded()) return@launch
-            val pipeline = if (model.isStreaming) {
-                val streamEng = SherpaOnnxStreamingASREngine(model)
-                if (!streamEng.initialize()) return@launch
-                asrUseStreaming = true
-                asrUseVad = false
-                AsrPipeline(streamEng, coroutineScope)
-            } else {
-                val engine = SherpaOnnxASREngine(model)
-                if (!engine.initialize()) return@launch
-                val silenceThresholdSec = Configs.videoPlayerASRSilenceThresholdMs / 1000f
-                val vad = VadDetector(minSilenceDuration = silenceThresholdSec, vadType = Configs.videoPlayerASRVadType)
-                val vadOk = vad.initialize()
-                asrUseVad = vadOk
-                asrUseStreaming = false
-                AsrPipeline(engine, coroutineScope, if (vadOk) vad else null)
+            var pipeline = buildASRPipelineForModel(model)
+            if (pipeline == null && model.isStreaming && selectedModel != null && model.id != selectedModel.id) {
+                logger.i("ASR fallback: reason=streaming-model-init-failed model=${model.id}")
+                pipeline = buildASRPipelineForModel(selectedModel)
             }
-            pipeline.start()
+            val readyPipeline = pipeline ?: return@launch
+            readyPipeline.start()
             val tap = VlcAudioOutputTap()
             tap.start()
-            asrPipeline = pipeline
+            asrPipeline = readyPipeline
             vlcAudioTap = tap
             asrTapCollectJob = launch {
-                tap.frames.collect { frame -> pipeline.feed(frame) }
+                tap.frames.collect { frame -> readyPipeline.feed(frame) }
             }
             asrSubtitleCollectJob = launch {
-                pipeline.subtitleFlow.collect { result -> triggerASRResult(result) }
+                readyPipeline.subtitleFlow.collect { result -> triggerASRResult(result) }
             }
         }
     }
