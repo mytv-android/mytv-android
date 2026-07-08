@@ -34,7 +34,6 @@ class HlsAheadMediaDecoder(
     private val _frames = MutableSharedFlow<AudioFrame>(replay = 0, extraBufferCapacity = 128)
     private var job: Job? = null
     private var consecutiveEmptyIterations = 0
-    private var timelineStartUs: Long? = null
 
     @Volatile override var decodedUntilUs: Long = 0L
         private set
@@ -58,7 +57,6 @@ class HlsAheadMediaDecoder(
         processedSequences.clear()
         decodedUntilUs = positionUs
         consecutiveEmptyIterations = 0
-        timelineStartUs = positionUs
     }
 
     override fun close() {
@@ -100,11 +98,16 @@ class HlsAheadMediaDecoder(
         val selected = HlsAheadSegmentSelector.select(
             playlist = playlist,
             targetUs = targetUs,
-            timelineStartUs = timelineStartUs ?: playerPositionUs.also { timelineStartUs = it },
+            timelineStartUs = 0L,
             processedSequences = processedSequences,
             maxSegments = maxSegmentsPerIteration,
         )
         selectedCount = selected.size
+        val playlistTimelineStartUs = computePlaylistTimelineStartUs(
+            playlist = playlist,
+            selected = selected,
+            targetUs = targetUs,
+        )
 
         for (segment in selected) {
             attemptedDecodeCount++
@@ -129,8 +132,7 @@ class HlsAheadMediaDecoder(
                 initSegmentBytes = initBytes,
                 ptsMapper = { rawPtsUs ->
                     val first = firstRawPtsUs ?: rawPtsUs.also { firstRawPtsUs = it }
-                    val timelineBaseUs = timelineStartUs ?: playerPositionUs
-                    val mapped = timelineBaseUs + segment.startOffsetUs + (rawPtsUs - first)
+                    val mapped = playlistTimelineStartUs + segment.startOffsetUs + (rawPtsUs - first)
                     max(mapped, decodedUntilUs)
                 },
             ) { frame ->
@@ -140,7 +142,8 @@ class HlsAheadMediaDecoder(
             if (segmentEmitted > 0) {
                 emittedFrameCount += segmentEmitted
                 processedSequences += segment.sequence
-                decodedUntilUs = max(decodedUntilUs, segment.endOffsetUs)
+                val segmentEndTimelineUs = playlistTimelineStartUs + segment.endOffsetUs
+                decodedUntilUs = max(decodedUntilUs, segmentEndTimelineUs)
             } else {
                 concreteError = "decode produced no audio sequence=${segment.sequence}"
             }
@@ -162,6 +165,18 @@ class HlsAheadMediaDecoder(
             emittedFrameCount = emittedFrameCount,
             reason = unsupportedReason ?: concreteError,
         )
+    }
+
+    private fun computePlaylistTimelineStartUs(
+        playlist: HlsMediaPlaylist,
+        selected: List<HlsMediaSegment>,
+        targetUs: Long,
+    ): Long {
+        val targetAnchor = playlist.segments.firstOrNull { segment ->
+            targetUs in segment.startOffsetUs until segment.endOffsetUs || segment.startOffsetUs >= targetUs
+        }
+        val anchor = targetAnchor ?: selected.firstOrNull() ?: return targetUs
+        return targetUs - anchor.startOffsetUs
     }
 
     private fun recordEmptyFailedIteration(reason: String) {

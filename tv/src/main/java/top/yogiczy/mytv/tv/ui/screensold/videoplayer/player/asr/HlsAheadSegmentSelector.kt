@@ -9,20 +9,23 @@ object HlsAheadSegmentSelector {
         maxSegments: Int,
     ): List<HlsMediaSegment> {
         if (maxSegments <= 0) return emptyList()
-        val candidates = playlist.segments.filter { it.sequence !in processedSequences }
-        if (candidates.isEmpty()) return emptyList()
+        val segments = playlist.segments
+        if (segments.isEmpty()) return emptyList()
 
         val targetRelativeUs = targetUs - timelineStartUs
-        val targetIndex = candidates.indexOfFirst { segment ->
+        val targetInFullPlaylistIndex = segments.indexOfFirst { segment ->
             targetRelativeUs in segment.startOffsetUs until segment.endOffsetUs || segment.startOffsetUs >= targetRelativeUs
         }
 
-        val startIndex = if (targetIndex >= 0) {
-            targetIndex
-        } else {
-            (candidates.size - maxSegments).coerceAtLeast(0)
+        if (targetInFullPlaylistIndex < 0) {
+            return segments
+                .takeLast(maxSegments)
+                .filter { it.sequence !in processedSequences }
         }
 
-        return candidates.drop(startIndex).take(maxSegments)
+        return segments
+            .drop(targetInFullPlaylistIndex)
+            .filter { it.sequence !in processedSequences }
+            .take(maxSegments)
     }
 }

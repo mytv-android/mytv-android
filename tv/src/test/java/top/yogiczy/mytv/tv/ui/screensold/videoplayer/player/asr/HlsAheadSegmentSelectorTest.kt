@@ -28,6 +28,18 @@ class HlsAheadSegmentSelectorTest {
         assertEquals(listOf(3L, 4L), selected.map { it.sequence })
     }
 
+    @Test
+    fun targetBeyondHorizonDoesNotSelectOlderPreTailWhenTailAlreadyProcessed() {
+        val selected = HlsAheadSegmentSelector.select(
+            playlist(count = 8),
+            99_000_000L,
+            0L,
+            processedSequences = setOf(3L, 4L, 5L, 6L, 7L),
+            maxSegments = 5,
+        )
+        assertEquals(emptyList<Long>(), selected.map { it.sequence })
+    }
+
     private fun playlist(count: Int = 4): HlsMediaPlaylist = HlsMediaPlaylist(
         mediaSequence = 0L,
         targetDurationUs = 4_000_000L,
