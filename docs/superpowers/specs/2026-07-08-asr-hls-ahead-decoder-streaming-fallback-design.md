@@ -14,9 +14,10 @@ The target behavior is different:
 ## Goals
 
 1. Restore/rebuild an active HLS ahead decoder for Media3 HLS streams.
-2. Interpret `videoPlayerASRLeadTimeMs` as the future decode start offset: `currentPosition + leadTime`.
-3. Decode at most 5 future HLS segments per decode loop iteration.
-4. Feed decoded future PCM frames into the existing `AsrPipeline` with stable media PTS.
+2. Interpret `videoPlayerASRLeadTimeMs` as the preferred future decode start offset: `currentPosition + leadTime`.
+3. If the playlist does not yet contain `currentPosition + leadTime`, decode from the farthest available future point instead of waiting for the exact target.
+4. Decode at most 5 future HLS segments per decode loop iteration.
+5. Feed decoded future PCM frames into the existing `AsrPipeline` with stable media PTS.
 5. Display ASR subtitles only when their PTS matches playback time; if no subtitle is ready, show none.
 6. Automatically fall back to a streaming ASR model for non-HLS, unsupported HLS, or failed ahead decoding paths when enabled.
 7. Keep playback uninterrupted: no automatic pause/hold for subtitle alignment.
@@ -117,9 +118,10 @@ Behavior:
 2. Parse HLS segment metadata.
 3. Compute `targetUs = playerPositionUsProvider() + leadTimeUsProvider()`.
 4. Select the segment covering `targetUs`, or the nearest segment after it.
-5. Decode at most 5 unprocessed segments per iteration.
-6. Emit decoded `AudioFrame`s with media-timeline PTS.
-7. Update `decodedUntilUs`, `unsupportedReason`, and `lastIterationSummary`.
+5. If no segment reaches `targetUs`, select the farthest available future segment range in the current playlist window.
+6. Decode at most 5 unprocessed segments per iteration.
+7. Emit decoded `AudioFrame`s with media-timeline PTS.
+8. Update `decodedUntilUs`, `unsupportedReason`, and `lastIterationSummary`.
 
 Single segment failures should be skipped and logged. The decoder should only mark the stream unsupported after repeated failed iterations or hard unsupported playlist features.
 
@@ -252,7 +254,8 @@ No model should be downloaded automatically during playback.
    - fetch playlist;
    - parse segments;
    - calculate `targetUs = playerPositionUs + leadTimeUs`;
-   - select up to 5 unprocessed future segments;
+   - select up to 5 unprocessed future segments at or after `targetUs`;
+   - if `targetUs` is beyond the current playlist horizon, select the farthest available future segments instead;
    - fetch segment bytes and init bytes when needed;
    - decode audio;
    - emit mapped `AudioFrame`s.
@@ -337,7 +340,8 @@ Continue using `videoPlayerASRLeadTimeMs`.
 
 New semantics:
 
-- `10s` means start active recognition around `current playback position + 10s`.
+- `10s` means prefer starting active recognition around `current playback position + 10s`.
+- If the playlist does not expose that much future media, use the farthest available future segment range.
 - It is not an ahead window end.
 - It is not a subtitle display offset.
 
@@ -466,7 +470,8 @@ Add or update JVM unit tests for pure Kotlin logic if the existing test setup su
 
 Segment selection tests:
 
-- start from `current + leadTime`;
+- prefer starting from `current + leadTime` when that target exists in the playlist window;
+- fall back to the farthest available future segment range when `current + leadTime` is beyond the playlist horizon;
 - select max 5 segments;
 - avoid processed segment repeats;
 - clear processed set on seek;
@@ -492,7 +497,7 @@ On a device/TV:
 ## Success Criteria
 
 1. Media3 HLS with leading subtitles enabled uses active future segment decoding rather than passive `TeeDataSource` as the main path.
-2. `videoPlayerASRLeadTimeMs` controls the future decode start offset.
+2. `videoPlayerASRLeadTimeMs` controls the preferred future decode start offset; when the target is unavailable, selection uses the farthest available future playlist range.
 3. Each ahead decode loop processes no more than 5 future segments.
 4. Subtitles that are recognized ahead of playback are displayed at the correct PTS.
 5. If no subtitle is ready for the current PTS, no stale ASR subtitle is displayed.
