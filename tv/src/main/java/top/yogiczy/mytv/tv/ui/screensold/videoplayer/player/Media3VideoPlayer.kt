@@ -85,7 +85,9 @@ import top.yogiczy.mytv.core.data.entities.channel.ChannelLine
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.core.data.utils.Logger
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AsrPipeline
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.HlsAheadMediaDecoder
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.Media3SourceTapAudioTap
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.MediaAheadDecoder
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.VadDetector
 
 @OptIn(UnstableApi::class)
@@ -107,6 +109,15 @@ class Media3VideoPlayer(
     private var realTimeASRProcessor: RealTimeASRProcessor? = null
     private var asrPipeline: AsrPipeline? = null
     private var sourceTap: Media3SourceTapAudioTap? = null
+    private var aheadDecoder: MediaAheadDecoder? = null
+    private var aheadDecoderCollectJob: Job? = null
+    private var aheadDecoderMonitorJob: Job? = null
+    private var pendingAheadConfig: AheadDecoderConfig? = null
+
+    private data class AheadDecoderConfig(
+        val playlistUrl: String,
+        val dataSourceFactory: DefaultDataSource.Factory,
+    )
 
     // 主线程快照：startUpdatePositionJob 每 500ms 在主线程更新，
     // 供 ASR 的 playerPositionUsProvider 在 IO 线程读取，避免跨线程访问 ExoPlayer。
@@ -170,10 +181,11 @@ class Media3VideoPlayer(
                                     pipeline.start()
                                     asrPipeline = pipeline
                                     // Default: attach renderer tap.
-                                    // SourceTap (HLS) will detach this later.
+                                    // SourceTap / ahead decoder will detach this later.
                                     processor.onAudioFrame = { frame ->
                                         pipeline.feed(frame)
                                     }
+                                    startPendingAheadDecoderIfReady()
                                     launch {
                                         pipeline.subtitleFlow.collect { result ->
                                             triggerASRResult(result)
@@ -263,7 +275,70 @@ class Media3VideoPlayer(
         }
     }
 
+    private fun stopAheadDecoder(reason: String) {
+        aheadDecoderMonitorJob?.cancel()
+        aheadDecoderMonitorJob = null
+        aheadDecoderCollectJob?.cancel()
+        aheadDecoderCollectJob = null
+        aheadDecoder?.close()
+        aheadDecoder = null
+        pendingAheadConfig = null
+        logger.i("ASR ahead decoder stopped: reason=$reason")
+    }
+
+    private fun startPendingAheadDecoderIfReady() {
+        val pipeline = asrPipeline ?: return
+        val config = pendingAheadConfig ?: return
+        if (aheadDecoder != null) return
+
+        sourceTap?.close()
+        sourceTap = null
+        realTimeASRProcessor?.onAudioFrame = null
+        ptsStore.clear()
+        translationStore.clear()
+        sentenceBuffer?.clear()
+        lastASRText = null
+        asrUseGatedDisplay = true
+        triggerCues(lastCues)
+
+        val decoder = HlsAheadMediaDecoder(
+            playlistUrl = config.playlistUrl,
+            dataSourceFactory = config.dataSourceFactory,
+            scope = coroutineScope,
+            playerPositionUsProvider = { lastMainPositionMs * 1000L },
+            leadTimeUsProvider = { Configs.videoPlayerASRLeadTimeMs.coerceAtLeast(0) * 1000L },
+        )
+        aheadDecoder = decoder
+        logger.i("ASR input mode=AHEAD_HLS")
+        aheadDecoderCollectJob?.cancel()
+        aheadDecoderCollectJob = coroutineScope.launch(Dispatchers.IO) {
+            decoder.frames.collect { frame ->
+                pipeline.feed(frame)
+            }
+        }
+        aheadDecoderMonitorJob?.cancel()
+        aheadDecoderMonitorJob = coroutineScope.launch {
+            while (aheadDecoder === decoder && decoder.unsupportedReason == null) {
+                delay(1_000L)
+            }
+            val reason = decoder.unsupportedReason ?: return@launch
+            if (aheadDecoder === decoder) {
+                logger.i("ASR fallback: reason=$reason model=${Configs.videoPlayerASRModel}")
+                stopAheadDecoder(reason)
+                ptsStore.clear()
+                translationStore.clear()
+                sentenceBuffer?.clear()
+                lastASRText = null
+                asrUseGatedDisplay = false
+                triggerCues(lastCues)
+                realTimeASRProcessor?.onAudioFrame = { frame -> asrPipeline?.feed(frame) }
+            }
+        }
+        decoder.start()
+    }
+
     private fun reInitPlayer() {
+        stopAheadDecoder("reInitPlayer")
         sourceTap?.close()
         sourceTap = null
         asrPipeline?.stop()
@@ -412,18 +487,22 @@ class Media3VideoPlayer(
                 }.build()
             val dataSourceFactory = getDataSourceFactory(playData.url, headers, currentChannelLine.hosts)
 
-            // Determine if SourceTap (leading path) should be used for this URL
+            // Determine if active/passive leading ASR paths should be used for this URL.
             val sourceTapAllowed = Configs.videoPlayerASRMode == Configs.ASRMode.SOURCE_TAP_PREFERRED
-            val isHlsOrHttp = run {
-                val scheme = uri.scheme?.lowercase()
-                val path = uri.path?.lowercase() ?: ""
-                scheme in listOf("http", "https") &&
-                    (path.contains(".m3u8") || path.contains(".ts") ||
-                        path.contains(".mpd") || path.contains(".m4s") ||
-                        path.endsWith(".mp4") || currentChannelLine.manifestType in listOf("hls", "mpd", "dash"))
-            }
-            val effectiveFactory = if (sourceTapAllowed && isHlsOrHttp && asrPipeline != null) {
-                // Use SourceTap for leading subtitle path
+            val isHttp = uri.scheme?.lowercase() in listOf("http", "https")
+            val isHls = isHttp && (
+                uri.path?.lowercase()?.contains(".m3u8") == true ||
+                    currentChannelLine.manifestType == "hls"
+            )
+            val aheadEligible = sourceTapAllowed && isHls && currentChannelLine.licenseKey == null
+            pendingAheadConfig = if (aheadEligible) {
+                AheadDecoderConfig(uri.toString(), dataSourceFactory)
+            } else null
+            startPendingAheadDecoderIfReady()
+
+            val passiveSourceTapAllowed = sourceTapAllowed && !aheadEligible && isHttp && asrPipeline != null
+            val effectiveFactory = if (passiveSourceTapAllowed) {
+                // Use passive SourceTap only when active HLS ahead decoding is not eligible.
                 sourceTap?.close()
                 val tap = Media3SourceTapAudioTap(
                     dataSourceFactory,
@@ -446,14 +525,18 @@ class Media3VideoPlayer(
                     }
                 }
                 sourceTap = tap
-                // Disable renderer path to avoid double-feeding pipeline
+                // Disable renderer path to avoid double-feeding pipeline.
                 realTimeASRProcessor?.onAudioFrame = null
                 // 启用 PTS 门控显示，让字幕按播放位置出现而不是识别完即显示
                 asrUseGatedDisplay = true
+                logger.i("ASR input mode=SOURCE_TAP_PASSIVE")
                 tap
             } else {
-                // Fallback: renderer path already attached; 不门控（renderer PTS 不可靠）
-                asrUseGatedDisplay = false
+                if (!aheadEligible) {
+                    // Fallback: renderer path already attached; 不门控（renderer PTS 不可靠）
+                    asrUseGatedDisplay = false
+                    logger.i("ASR input mode=${if (asrUseStreaming) "RENDERER_STREAMING" else "RENDERER_OFFLINE"}")
+                }
                 dataSourceFactory
             }
 
@@ -961,6 +1044,7 @@ class Media3VideoPlayer(
     }
 
     override fun release() {
+        stopAheadDecoder("release")
         sourceTap?.close()
         sourceTap = null
         asrPipeline?.stop()
@@ -976,15 +1060,18 @@ class Media3VideoPlayer(
     }
 
     override fun prepare(line: ChannelLine) {
+        stopAheadDecoder("prepare")
         super.prepare(line)
         ptsStore.clear()
         translationStore.clear()
         sentenceBuffer?.clear()
+        lastASRText = null
+        triggerCues(lastCues)
         sourceTap?.close()
         sourceTap = null
-        // 重置门控；若 SourceTap 在本次 getMediaSource 中重新启用会再置为 true
+        // 重置门控；若 SourceTap / ahead decoder 在本次 getMediaSource 中重新启用会再置为 true
         asrUseGatedDisplay = false
-        // Re-attach renderer tap for new stream (SourceTap will detach if needed)
+        // Re-attach renderer tap for new stream (SourceTap / ahead decoder will detach if needed)
         realTimeASRProcessor?.onAudioFrame = { frame ->
             asrPipeline?.feed(frame)
         }
@@ -1021,6 +1108,12 @@ class Media3VideoPlayer(
     }
 
     override fun seekTo(position: Long) {
+        ptsStore.clear()
+        translationStore.clear()
+        sentenceBuffer?.clear()
+        lastASRText = null
+        triggerCues(lastCues)
+        aheadDecoder?.seekTo(position * 1000L)
         videoPlayer.seekTo(position)
     }
 
@@ -1041,6 +1134,7 @@ class Media3VideoPlayer(
     }
 
     override fun stop() {
+        stopAheadDecoder("stop")
         videoPlayer.stop()
         updatePositionJob?.cancel()
         super.stop()
