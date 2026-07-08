@@ -108,6 +108,10 @@ class Media3VideoPlayer(
     private var loudnessBalanceAudioProcessor: LoudnessBalanceAudioProcessor? = null
     private var realTimeASRProcessor: RealTimeASRProcessor? = null
     private var asrPipeline: AsrPipeline? = null
+    private var asrPipelineInitJob: Job? = null
+    private var asrPipelineSubtitleJob: Job? = null
+    private var asrPipelineModelId: String? = null
+    private var asrPipelineTargetModelId: String? = null
     private var sourceTap: Media3SourceTapAudioTap? = null
     private var aheadDecoder: MediaAheadDecoder? = null
     private var aheadDecoderCollectJob: Job? = null
@@ -123,6 +127,9 @@ class Media3VideoPlayer(
     // 供 ASR 的 playerPositionUsProvider 在 IO 线程读取，避免跨线程访问 ExoPlayer。
     @Volatile
     private var lastMainPositionMs: Long = 0L
+
+    @Volatile
+    private var currentAheadEligible: Boolean? = null
 
     private var softDecode: Boolean? = null
     private var surfaceView: SurfaceView? = null
@@ -144,56 +151,13 @@ class Media3VideoPlayer(
                 ): AudioSink {
                     val audioProcessors = buildList {
                         if (Configs.videoPlayerRealTimeASR) {
-                            val modelId = Configs.videoPlayerASRModel
-                            val leadingRequested = Configs.videoPlayerASRMode == Configs.ASRMode.SOURCE_TAP_PREFERRED
-                            val model = resolveASRModelForPlayback(
-                                preferredModelId = modelId,
-                                allowStreamingFallback = Configs.videoPlayerASRAutoStreamingFallback,
-                                aIsActiveOrExpected = leadingRequested,
-                            )
                             val processor = RealTimeASRProcessor(
                                 coroutineScope,
                                 NoOpASREngine(),
                             )
                             realTimeASRProcessor = processor
-                            if (model != null) {
-                                coroutineScope.launch(Dispatchers.IO) {
-                                    if (!SherpaNativeLoader.ensureLoaded()) {
-                                        return@launch
-                                    }
-                                    val pipeline = if (model.isStreaming) {
-                                        val streamEng = SherpaOnnxStreamingASREngine(model)
-                                        if (!streamEng.initialize()) return@launch
-                                        asrUseStreaming = true
-                                        asrUseVad = false
-                                        AsrPipeline(streamEng, coroutineScope)
-                                    } else {
-                                        val engine = SherpaOnnxASREngine(model)
-                                        if (!engine.initialize()) return@launch
-                                        processor.asrEngine = engine
-                                        val silenceThresholdSec = Configs.videoPlayerASRSilenceThresholdMs / 1000f
-                                        val vad = VadDetector(minSilenceDuration = silenceThresholdSec, vadType = Configs.videoPlayerASRVadType)
-                                        val vadOk = vad.initialize()
-                                        asrUseVad = vadOk
-                                        asrUseStreaming = false
-                                        AsrPipeline(engine, coroutineScope, if (vadOk) vad else null)
-                                    }
-                                    pipeline.start()
-                                    asrPipeline = pipeline
-                                    // Default: attach renderer tap.
-                                    // SourceTap / ahead decoder will detach this later.
-                                    processor.onAudioFrame = { frame ->
-                                        pipeline.feed(frame)
-                                    }
-                                    startPendingAheadDecoderIfReady()
-                                    launch {
-                                        pipeline.subtitleFlow.collect { result ->
-                                            triggerASRResult(result)
-                                        }
-                                    }
-                                }
-                            }
-                            add(realTimeASRProcessor!!)
+                            ensureASRPipelineForCurrentPlayback()
+                            add(processor)
                         }
                         loudnessBalanceAudioProcessor?.let { add(it) }
                     }.toTypedArray()
@@ -275,6 +239,106 @@ class Media3VideoPlayer(
         }
     }
 
+    private fun currentPlaybackAIsExpected(): Boolean? {
+        val leadingRequested = Configs.videoPlayerASRMode == Configs.ASRMode.SOURCE_TAP_PREFERRED
+        return if (leadingRequested) currentAheadEligible else false
+    }
+
+    private fun ensureASRPipelineForCurrentPlayback() {
+        if (!Configs.videoPlayerRealTimeASR) return
+        val processor = realTimeASRProcessor ?: return
+        val aIsActiveOrExpected = currentPlaybackAIsExpected() ?: return
+        val model = resolveASRModelForPlayback(
+            preferredModelId = Configs.videoPlayerASRModel,
+            allowStreamingFallback = Configs.videoPlayerASRAutoStreamingFallback,
+            aIsActiveOrExpected = aIsActiveOrExpected,
+        ) ?: return
+
+        if (asrPipeline != null && asrPipelineModelId == model.id) {
+            if (pendingAheadConfig == null && sourceTap == null && aheadDecoder == null) {
+                realTimeASRProcessor?.onAudioFrame = { frame ->
+                    asrPipeline?.feed(frame)
+                }
+            }
+            startPendingAheadDecoderIfReady()
+            return
+        }
+        if (asrPipelineTargetModelId == model.id && asrPipelineInitJob?.isActive == true) return
+
+        asrPipelineInitJob?.cancel()
+        stopASRPipelineInternal("modelSwitch")
+        asrPipelineTargetModelId = model.id
+        asrPipelineInitJob = coroutineScope.launch(Dispatchers.IO) {
+            if (!SherpaNativeLoader.ensureLoaded()) {
+                if (asrPipelineTargetModelId == model.id) asrPipelineTargetModelId = null
+                return@launch
+            }
+            val pipeline = if (model.isStreaming) {
+                val streamEng = SherpaOnnxStreamingASREngine(model)
+                if (!streamEng.initialize()) {
+                    if (asrPipelineTargetModelId == model.id) asrPipelineTargetModelId = null
+                    return@launch
+                }
+                asrUseStreaming = true
+                asrUseVad = false
+                AsrPipeline(streamEng, coroutineScope)
+            } else {
+                val engine = SherpaOnnxASREngine(model)
+                if (!engine.initialize()) {
+                    if (asrPipelineTargetModelId == model.id) asrPipelineTargetModelId = null
+                    return@launch
+                }
+                processor.asrEngine = engine
+                val silenceThresholdSec = Configs.videoPlayerASRSilenceThresholdMs / 1000f
+                val vad = VadDetector(minSilenceDuration = silenceThresholdSec, vadType = Configs.videoPlayerASRVadType)
+                val vadOk = vad.initialize()
+                asrUseVad = vadOk
+                asrUseStreaming = false
+                AsrPipeline(engine, coroutineScope, if (vadOk) vad else null)
+            }
+
+            if (asrPipelineTargetModelId != model.id) {
+                pipeline.stop()
+                return@launch
+            }
+            pipeline.start()
+            asrPipeline = pipeline
+            asrPipelineModelId = model.id
+            asrPipelineInitJob = null
+            if (pendingAheadConfig == null && sourceTap == null && aheadDecoder == null) {
+                realTimeASRProcessor?.onAudioFrame = { frame ->
+                    asrPipeline?.feed(frame)
+                }
+            }
+            startPendingAheadDecoderIfReady()
+            asrPipelineSubtitleJob?.cancel()
+            asrPipelineSubtitleJob = coroutineScope.launch {
+                pipeline.subtitleFlow.collect { result ->
+                    triggerASRResult(result)
+                }
+            }
+        }
+    }
+
+    private fun stopASRPipeline(reason: String) {
+        asrPipelineInitJob?.cancel()
+        asrPipelineInitJob = null
+        stopASRPipelineInternal(reason)
+    }
+
+    private fun stopASRPipelineInternal(reason: String) {
+        asrPipelineSubtitleJob?.cancel()
+        asrPipelineSubtitleJob = null
+        asrPipeline?.stop()
+        asrPipeline = null
+        asrPipelineModelId = null
+        asrPipelineTargetModelId = null
+        asrUseStreaming = false
+        asrUseVad = false
+        realTimeASRProcessor?.onAudioFrame = null
+        logger.i("ASR pipeline stopped: reason=$reason")
+    }
+
     private fun stopAheadDecoder(reason: String) {
         aheadDecoderMonitorJob?.cancel()
         aheadDecoderMonitorJob = null
@@ -324,14 +388,18 @@ class Media3VideoPlayer(
             val reason = decoder.unsupportedReason ?: return@launch
             if (aheadDecoder === decoder) {
                 logger.i("ASR fallback: reason=$reason model=${Configs.videoPlayerASRModel}")
+                currentAheadEligible = false
                 stopAheadDecoder(reason)
+                ensureASRPipelineForCurrentPlayback()
                 ptsStore.clear()
                 translationStore.clear()
                 sentenceBuffer?.clear()
                 lastASRText = null
                 asrUseGatedDisplay = false
                 triggerCues(lastCues)
-                realTimeASRProcessor?.onAudioFrame = { frame -> asrPipeline?.feed(frame) }
+                if (asrPipeline != null) {
+                    realTimeASRProcessor?.onAudioFrame = { frame -> asrPipeline?.feed(frame) }
+                }
             }
         }
         decoder.start()
@@ -339,11 +407,10 @@ class Media3VideoPlayer(
 
     private fun reInitPlayer() {
         stopAheadDecoder("reInitPlayer")
+        currentAheadEligible = null
         sourceTap?.close()
         sourceTap = null
-        asrPipeline?.stop()
-        asrPipeline = null
-        realTimeASRProcessor?.onAudioFrame = null
+        stopASRPipeline("reInitPlayer")
         onCuesListeners.clear()
         videoPlayer.removeListener(playerListener)
         videoPlayer.removeAnalyticsListener(metadataListener)
@@ -495,12 +562,13 @@ class Media3VideoPlayer(
                     currentChannelLine.manifestType == "hls"
             )
             val aheadEligible = sourceTapAllowed && isHls && currentChannelLine.licenseKey == null
+            currentAheadEligible = aheadEligible
             pendingAheadConfig = if (aheadEligible) {
                 AheadDecoderConfig(uri.toString(), dataSourceFactory)
             } else null
-            startPendingAheadDecoderIfReady()
+            ensureASRPipelineForCurrentPlayback()
 
-            val passiveSourceTapAllowed = sourceTapAllowed && !aheadEligible && isHttp && asrPipeline != null
+            val passiveSourceTapAllowed = sourceTapAllowed && !aheadEligible && isHttp && Configs.videoPlayerRealTimeASR
             val effectiveFactory = if (passiveSourceTapAllowed) {
                 // Use passive SourceTap only when active HLS ahead decoding is not eligible.
                 sourceTap?.close()
@@ -1045,11 +1113,10 @@ class Media3VideoPlayer(
 
     override fun release() {
         stopAheadDecoder("release")
+        currentAheadEligible = null
         sourceTap?.close()
         sourceTap = null
-        asrPipeline?.stop()
-        asrPipeline = null
-        realTimeASRProcessor?.onAudioFrame = null
+        stopASRPipeline("release")
         onCuesListeners.clear()
         videoPlayer.removeListener(playerListener)
         videoPlayer.removeAnalyticsListener(metadataListener)
@@ -1061,6 +1128,7 @@ class Media3VideoPlayer(
 
     override fun prepare(line: ChannelLine) {
         stopAheadDecoder("prepare")
+        currentAheadEligible = null
         super.prepare(line)
         ptsStore.clear()
         translationStore.clear()
@@ -1071,10 +1139,8 @@ class Media3VideoPlayer(
         sourceTap = null
         // 重置门控；若 SourceTap / ahead decoder 在本次 getMediaSource 中重新启用会再置为 true
         asrUseGatedDisplay = false
-        // Re-attach renderer tap for new stream (SourceTap / ahead decoder will detach if needed)
-        realTimeASRProcessor?.onAudioFrame = { frame ->
-            asrPipeline?.feed(frame)
-        }
+        // Re-attach renderer tap for new stream after getMediaSource resolves non-A eligibility.
+        realTimeASRProcessor?.onAudioFrame = null
         loudnessBalanceAudioProcessor?.setLevel(Configs.videoPlayerVolumeBalanceLevel)
         if (Configs.videoPlayerStopPreviousMediaItem)
             videoPlayer.stop()
@@ -1135,6 +1201,7 @@ class Media3VideoPlayer(
 
     override fun stop() {
         stopAheadDecoder("stop")
+        currentAheadEligible = null
         videoPlayer.stop()
         updatePositionJob?.cancel()
         super.stop()
