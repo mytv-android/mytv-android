@@ -65,13 +65,22 @@ object MediaSegmentAudioDecoder {
             return 0
         }
 
-        val sampleRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-        val channelCount = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
         val info = MediaCodec.BufferInfo()
         var inputDone = false
         var emitted = 0
 
         try {
+            val sampleRate = try {
+                format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+            } catch (_: Exception) {
+                return 0
+            }
+            val channelCount = try {
+                format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+            } catch (_: Exception) {
+                return 0
+            }
+
             while (coroutineContext.isActive) {
                 if (!inputDone) {
                     val inIdx = codec.dequeueInputBuffer(10_000)

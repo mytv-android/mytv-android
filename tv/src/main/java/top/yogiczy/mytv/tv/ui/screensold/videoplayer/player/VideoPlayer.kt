@@ -222,9 +222,6 @@ abstract class VideoPlayer(
         val gatedAtCompletion = asrUseGatedDisplay
         if (gatedAtCompletion && startPtsUs >= 0) {
             ptsStore.put(startPtsUs, sentence, endPtsUs, tokens)
-            // 门控显示仍记录最近识别文本，供 ASR 结果监听与非门控路径保持现有语义；
-            // 字幕显示本身只走 PTS 查询窗口，避免超前量较大时重复直显最新文本。
-            lastASRText = sentence
         } else if (!gatedAtCompletion) {
             lastASRText = sentence
         }

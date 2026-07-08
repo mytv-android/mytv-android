@@ -282,11 +282,10 @@ class HlsAheadMediaDecoder(
             return selectionAnchor.selectorTimelineStartUs
         }
 
-        val targetAnchor = playlist.segments.firstOrNull { segment ->
-            selectionAnchor.normalizedTargetRelativeUs in segment.startOffsetUs until segment.endOffsetUs ||
-                segment.startOffsetUs >= selectionAnchor.normalizedTargetRelativeUs
-        }
-        val anchor = targetAnchor ?: selected.firstOrNull() ?: return targetUs
+        val playlistEndUs = playlist.segments.lastOrNull()?.endOffsetUs ?: 0L
+        if (targetUs <= playlistEndUs) return 0L
+
+        val anchor = selected.firstOrNull() ?: return targetUs
         return targetUs - anchor.startOffsetUs
     }
 

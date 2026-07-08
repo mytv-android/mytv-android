@@ -102,7 +102,6 @@ class Media3VideoPlayer(
     }
 
     private val logger = Logger.create("Media3VideoPlayer")
-    private var videoPlayer = getPlayer()
     private var loudnessBalanceAudioProcessor: LoudnessBalanceAudioProcessor? = null
     private var realTimeASRProcessor: RealTimeASRProcessor? = null
     private var asrPipeline: AsrPipeline? = null
@@ -134,6 +133,7 @@ class Media3VideoPlayer(
     private var currentAheadEligible: Boolean? = null
 
     private var softDecode: Boolean? = null
+    private var videoPlayer = getPlayer()
     private var surfaceView: SurfaceView? = null
     private var textureView: TextureView? = null
 
@@ -402,14 +402,14 @@ class Media3VideoPlayer(
         sourceTap = null
     }
 
-    private fun stopAheadDecoder(reason: String) {
+    private fun stopAheadDecoder(reason: String, clearPendingConfig: Boolean = true) {
         aheadDecoderMonitorJob?.cancel()
         aheadDecoderMonitorJob = null
         aheadDecoderCollectJob?.cancel()
         aheadDecoderCollectJob = null
         aheadDecoder?.close()
         aheadDecoder = null
-        pendingAheadConfig = null
+        if (clearPendingConfig) pendingAheadConfig = null
         logger.i("ASR ahead decoder stopped: reason=$reason")
     }
 
@@ -1208,13 +1208,21 @@ class Media3VideoPlayer(
     }
 
     override fun seekTo(position: Long) {
+        val restartAheadAsr = aheadDecoder != null && pendingAheadConfig != null
         ptsStore.clear()
         translationStore.clear()
         resetASRSentenceState()
         lastASRText = null
+        lastMainPositionMs = position
         triggerCues(lastCues)
-        aheadDecoder?.seekTo(position * 1000L)
+        if (restartAheadAsr) {
+            stopAheadDecoder("seek", clearPendingConfig = false)
+            detachCurrentASRPipeline("seek")
+        } else {
+            aheadDecoder?.seekTo(position * 1000L)
+        }
         videoPlayer.seekTo(position)
+        if (restartAheadAsr) ensureASRPipelineForCurrentPlayback()
     }
 
     override fun setVolume(volume: Float) {
