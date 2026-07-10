@@ -133,14 +133,14 @@ class IjkVideoPlayer(
         player.apply {
             // setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "dns_cache_clear", 1)
             // setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "dns_cache_timeout", 0)
-            // setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "http-detect-range-support", 0)
+            // 回看 MPEG-TS：允许使用 HTTP Range 从断点透明重连
+            setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "seekable", 1)
             setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "reconnect", 1)
-            // HTTP连接相关优化，解决CDN重定向导致的连接复用失败
-            setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "reconnect_streamed", 1)  // 流媒体重连
-            setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "auto_reconnect", 1)  // 自动重连
+            setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "reconnect_streamed", 0)
             setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "multiple_requests", 1)  // 允许多次请求
-            // 禁用HTTP Range检测，避免某些服务器返回错误响应
-            setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "http-detect-range-support", 0)
+            // 当前 FFmpeg 中无效，删除
+            // setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "auto_reconnect", 1)
+            // setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "http-detect-range-support", 0)
             // 禁用ICY metadata，避免某些HTTP流解析失败
             setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "icy", 0)
             setOption(
