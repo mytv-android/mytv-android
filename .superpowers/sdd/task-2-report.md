@@ -83,7 +83,7 @@ None blocking. Minor observations:
 
 ### Status
 
-- Pending commit hash: recorded after the required commit below.
+- Commit: `25e95e3f` (`fix(asr): bound sequence PTS state`).
 - Files: `tv/src/main/java/top/yogiczy/mytv/tv/ui/screensold/videoplayer/player/asr/HlsAheadMediaDecoder.kt`, `tv/src/main/java/top/yogiczy/mytv/tv/ui/screensold/videoplayer/player/asr/HlsSequencePtsTracker.kt`, `tv/src/test/java/top/yogiczy/mytv/tv/ui/screensold/videoplayer/player/asr/HlsSequencePtsTrackerTest.kt`, and `tv/src/test/java/top/yogiczy/mytv/tv/ui/screensold/videoplayer/player/asr/HlsAheadMediaDecoderTest.kt`.
 
 ### Finding resolutions
