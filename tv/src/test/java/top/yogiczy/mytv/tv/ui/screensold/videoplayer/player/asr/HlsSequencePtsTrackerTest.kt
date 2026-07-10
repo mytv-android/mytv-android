@@ -55,6 +55,52 @@ class HlsSequencePtsTrackerTest {
     }
 
     @Test
+    fun detectsDisjointSequenceRollbackBeforeStalePredecessorCanBeUsed() {
+        val tracker = HlsSequencePtsTracker()
+        val initial = playlist(100L, "100.ts", "101.ts")
+        tracker.resolveTimelineStartUs(
+            initial,
+            anchor = initial.segments.first(),
+            targetUs = 10_000_000L,
+        )
+        val restarted = playlist(1L, "1.ts", "2.ts")
+
+        assertTrue(tracker.hasSequenceRollback(restarted))
+
+        tracker.reset()
+        assertEquals(
+            50_000_000L,
+            tracker.resolveTimelineStartUs(restarted, restarted.segments.first(), 50_000_000L),
+        )
+        val later = playlist(3L, "3.ts", "4.ts")
+        assertEquals(
+            58_000_000L,
+            tracker.resolveTimelineStartUs(later, later.segments.first(), 99_000_000L),
+        )
+    }
+
+    @Test
+    fun retainsCurrentWindowAndLatestPredecessorOnly() {
+        val tracker = HlsSequencePtsTracker()
+        val first = playlist(100L, "100.ts", "101.ts")
+        tracker.resolveTimelineStartUs(first, first.segments.first(), 10_000_000L)
+        val second = playlist(101L, "101.ts", "102.ts")
+        tracker.resolveTimelineStartUs(second, second.segments.first(), 0L)
+        val third = playlist(102L, "102.ts", "103.ts")
+        tracker.resolveTimelineStartUs(third, third.segments.first(), 0L)
+
+        val priorWindow = playlist(101L, "101.ts", "102.ts")
+        assertFalse(tracker.hasSequenceRollback(priorWindow))
+        assertTrue(tracker.hasSequenceRollback(playlist(100L, "100.ts")))
+
+        val later = playlist(105L, "105.ts", "106.ts")
+        assertEquals(
+            30_000_000L,
+            tracker.resolveTimelineStartUs(later, later.segments.first(), 99_000_000L),
+        )
+    }
+
+    @Test
     fun resetAllowsFreshAnchor() {
         val tracker = HlsSequencePtsTracker()
         val first = playlist(100L, "100.ts", "101.ts")

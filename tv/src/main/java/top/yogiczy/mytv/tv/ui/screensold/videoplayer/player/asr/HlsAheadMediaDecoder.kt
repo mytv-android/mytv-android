@@ -30,6 +30,7 @@ class HlsAheadMediaDecoder(
     private val logger = Logger.create("HlsAheadMediaDecoder")
     private val parser = HlsMediaPlaylistParser()
     private val sequencePtsTracker = HlsSequencePtsTracker()
+    private var hasEstablishedSequenceTimeline = false
     private val stateLock = Any()
     private val processedSequences = linkedSetOf<Long>()
     private val initSegmentCache = mutableMapOf<String, ByteArray>()
@@ -60,6 +61,7 @@ class HlsAheadMediaDecoder(
         synchronized(stateLock) {
             processedSequences.clear()
             initSegmentCache.clear()
+            hasEstablishedSequenceTimeline = false
             decodedUntilUs = positionUs
             consecutiveEmptyIterations = 0
             resetGeneration++
@@ -73,6 +75,7 @@ class HlsAheadMediaDecoder(
         synchronized(stateLock) {
             processedSequences.clear()
             initSegmentCache.clear()
+            hasEstablishedSequenceTimeline = false
             consecutiveEmptyIterations = 0
             resetGeneration++
         }
@@ -120,8 +123,16 @@ class HlsAheadMediaDecoder(
         }
 
         val selectionAnchor = HlsAheadTimeline.computeSelectionAnchor(playlist, targetUs)
-        val useSequencePts = !playlist.hasEndList && !selectionAnchor.usesProgramDateTime
-        if (useSequencePts && sequencePtsTracker.hasSequenceUrlConflict(playlist)) {
+        val useSequencePts = shouldUseSequencePts(
+            hasEndList = playlist.hasEndList,
+            usesProgramDateTime = selectionAnchor.usesProgramDateTime,
+            hasEstablishedSequenceTimeline = synchronized(stateLock) { hasEstablishedSequenceTimeline },
+        )
+        val sequenceTrackerReset = useSequencePts && (
+            sequencePtsTracker.hasSequenceUrlConflict(playlist) ||
+                sequencePtsTracker.hasSequenceRollback(playlist)
+            )
+        if (sequenceTrackerReset) {
             synchronized(stateLock) {
                 if (resetGeneration != iterationGeneration) return
                 processedSequences.clear()
@@ -129,7 +140,13 @@ class HlsAheadMediaDecoder(
             sequencePtsTracker.reset()
         }
         val processedSequencesSnapshot = synchronized(stateLock) {
-            if (resetGeneration == iterationGeneration) processedSequences.toSet() else null
+            if (resetGeneration != iterationGeneration) {
+                null
+            } else {
+                val firstSequence = playlist.segments.first().sequence
+                processedSequences.removeAll { it < firstSequence }
+                processedSequences.toSet()
+            }
         } ?: return
         val selected = HlsAheadSegmentSelector.select(
             playlist = playlist,
@@ -157,12 +174,21 @@ class HlsAheadMediaDecoder(
         }
         val ptsMapping = if (useSequencePts) {
             val anchor = selected.first()
+            val timelineStartUs = sequencePtsTracker.resolveTimelineStartUs(
+                playlist = playlist,
+                anchor = anchor,
+                targetUs = if (sequenceTrackerReset) {
+                    max(targetUs, synchronized(stateLock) { decodedUntilUs })
+                } else {
+                    targetUs
+                },
+            )
+            synchronized(stateLock) {
+                if (resetGeneration != iterationGeneration) return
+                hasEstablishedSequenceTimeline = true
+            }
             HlsAheadTimeline.PtsMapping(
-                timelineStartUs = sequencePtsTracker.resolveTimelineStartUs(
-                    playlist = playlist,
-                    anchor = anchor,
-                    targetUs = max(targetUs, synchronized(stateLock) { decodedUntilUs }),
-                ),
+                timelineStartUs = timelineStartUs,
                 clampToDecodedUntilUs = false,
             )
         } else {
@@ -382,6 +408,12 @@ class HlsAheadMediaDecoder(
     private fun looksLikeTs(bytes: ByteArray): Boolean = bytes.firstOrNull()?.toInt()?.and(0xFF) == 0x47
 
     companion object {
+        internal fun shouldUseSequencePts(
+            hasEndList: Boolean,
+            usesProgramDateTime: Boolean,
+            hasEstablishedSequenceTimeline: Boolean,
+        ): Boolean = !usesProgramDateTime && (!hasEndList || hasEstablishedSequenceTimeline)
+
         private const val DEFAULT_MAX_SEGMENTS_PER_ITERATION = 5
     }
 }

@@ -16,6 +16,15 @@ class HlsSequencePtsTracker {
         }
 
     @Synchronized
+    fun hasSequenceRollback(playlist: HlsMediaPlaylist): Boolean {
+        val first = playlist.segments.firstOrNull() ?: return false
+        val latest = entries.keys.maxOrNull() ?: return false
+        return playlist.segments.none { segment ->
+            entries[segment.sequence]?.url == segment.url
+        } && playlist.segments.maxOf { it.sequence } < latest && first.sequence < latest
+    }
+
+    @Synchronized
     fun resolveTimelineStartUs(
         playlist: HlsMediaPlaylist,
         anchor: HlsMediaSegment,
@@ -36,12 +45,21 @@ class HlsSequencePtsTracker {
                 durationUs = segment.durationUs,
             )
         }
+        retainCurrentWindowAndPredecessor(playlist)
         return timelineStartUs
     }
 
     @Synchronized
     fun reset() {
         entries.clear()
+    }
+
+    private fun retainCurrentWindowAndPredecessor(playlist: HlsMediaPlaylist) {
+        val first = playlist.segments.firstOrNull() ?: return
+        val predecessor = entries.keys.filter { it < first.sequence }.maxOrNull()
+        val retainedSequences = playlist.segments.mapTo(mutableSetOf()) { it.sequence }
+        predecessor?.let(retainedSequences::add)
+        entries.keys.retainAll(retainedSequences)
     }
 
     private fun timelineStartAfterPrevious(playlist: HlsMediaPlaylist): Long? {
