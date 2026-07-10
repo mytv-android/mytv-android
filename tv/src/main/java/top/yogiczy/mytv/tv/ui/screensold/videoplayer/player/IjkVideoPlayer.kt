@@ -227,7 +227,7 @@ class IjkVideoPlayer(
         return ASRModelManager.findDownloadedStreamingModel(selected.language) ?: selected
     }
 
-    private fun buildASRPipelineForModel(model: ASRModel): AsrPipeline? {
+    private suspend fun buildASRPipelineForModel(model: ASRModel): AsrPipeline? {
         return if (model.isStreaming) {
             val streamEng = SherpaOnnxStreamingASREngine(model)
             if (!streamEng.initialize()) return null
