@@ -60,7 +60,8 @@ Expected RED before implementation: unresolved `HlsAheadDecodeCursor.Plan` / `pl
 
 ## Commit
 
-`9aeba9b3d276c298b7ae43d7f042c0f3452ab8b3` — `fix(asr): preserve sequential ahead decode state`
+- Fix: `9aeba9b3d276c298b7ae43d7f042c0f3452ab8b3` — `fix(asr): preserve sequential ahead decode state`
+- Report update: `286603c9c20b75d8e023920056c1a3f71bbed93b` — `docs(asr): record final sequential decode fixes`
 
 ## Concerns
 
