@@ -30,6 +30,7 @@ class HlsAheadMediaDecoder(
     private val logger = Logger.create("HlsAheadMediaDecoder")
     private val parser = HlsMediaPlaylistParser()
     private val sequencePtsTracker = HlsSequencePtsTracker()
+    private val decodeCursor = HlsAheadDecodeCursor()
     private var hasEstablishedSequenceTimeline = false
     private val stateLock = Any()
     private val processedSequences = linkedSetOf<Long>()
@@ -66,6 +67,7 @@ class HlsAheadMediaDecoder(
             consecutiveEmptyIterations = 0
             resetGeneration++
         }
+        decodeCursor.reset()
         sequencePtsTracker.reset()
     }
 
@@ -79,6 +81,7 @@ class HlsAheadMediaDecoder(
             consecutiveEmptyIterations = 0
             resetGeneration++
         }
+        decodeCursor.reset()
         sequencePtsTracker.reset()
     }
 
@@ -122,7 +125,8 @@ class HlsAheadMediaDecoder(
             return
         }
 
-        val selectionAnchor = HlsAheadTimeline.computeSelectionAnchor(playlist, targetUs)
+        val selectionTargetUs = selectionTargetUs(playerPositionUs, leadTimeUs)
+        val selectionAnchor = HlsAheadTimeline.computeSelectionAnchor(playlist, selectionTargetUs)
         val useSequencePts = shouldUseSequencePts(
             hasEndList = playlist.hasEndList,
             usesProgramDateTime = selectionAnchor.usesProgramDateTime,
@@ -137,8 +141,75 @@ class HlsAheadMediaDecoder(
                 if (resetGeneration != iterationGeneration) return
                 processedSequences.clear()
             }
+            decodeCursor.reset()
             sequencePtsTracker.reset()
         }
+
+        val relocating = decodeCursor.needsRelocation(playerPositionUs)
+        if (relocating) {
+            synchronized(stateLock) {
+                if (resetGeneration != iterationGeneration) return
+                processedSequences.clear()
+            }
+            decodeCursor.beginRelocation(playerPositionUs, leadTimeUs)
+        }
+
+        val startSegment = if (relocating) {
+            HlsAheadSegmentSelector.findAtOrAfter(
+                playlist = playlist,
+                targetUs = selectionAnchor.selectorTargetUs,
+                timelineStartUs = selectionAnchor.selectorTimelineStartUs,
+            )
+        } else {
+            decodeCursor.nextSequence?.let { expectedSequence ->
+                playlist.segments.firstOrNull { it.sequence == expectedSequence }
+            }
+        }
+
+        if (startSegment == null) {
+            val reason = "next media segment is not available"
+            if (!resetEmptyIterations(iterationGeneration)) return
+            recordIteration(
+                playerPositionUs = playerPositionUs,
+                leadTimeUs = leadTimeUs,
+                targetUs = targetUs,
+                playlistSegmentCount = playlist.segments.size,
+                selectedCount = 0,
+                attemptedDecodeCount = 0,
+                emittedFrameCount = 0,
+                reason = reason,
+                generation = iterationGeneration,
+            )
+            return
+        }
+
+        val ptsMapping = if (useSequencePts) {
+            val timelineStartUs = sequencePtsTracker.resolveTimelineStartUs(
+                playlist = playlist,
+                anchor = startSegment,
+                targetUs = if (sequenceTrackerReset) {
+                    max(playerPositionUs, synchronized(stateLock) { decodedUntilUs })
+                } else {
+                    playerPositionUs
+                },
+            )
+            synchronized(stateLock) {
+                if (resetGeneration != iterationGeneration) return
+                hasEstablishedSequenceTimeline = true
+            }
+            HlsAheadTimeline.PtsMapping(
+                timelineStartUs = timelineStartUs,
+                clampToDecodedUntilUs = false,
+            )
+        } else {
+            HlsAheadTimeline.computePtsMapping(
+                playlist = playlist,
+                selected = listOf(startSegment),
+                targetUs = playerPositionUs,
+                selectionAnchor = selectionAnchor,
+            )
+        }
+
         val processedSequencesSnapshot = synchronized(stateLock) {
             if (resetGeneration != iterationGeneration) {
                 null
@@ -148,12 +219,14 @@ class HlsAheadMediaDecoder(
                 processedSequences.toSet()
             }
         } ?: return
-        val selected = HlsAheadSegmentSelector.select(
+        val fillingPriority = decodeCursor.needsPriorityFill()
+        val selected = HlsAheadSegmentSelector.selectContiguous(
             playlist = playlist,
-            targetUs = selectionAnchor.selectorTargetUs,
-            timelineStartUs = selectionAnchor.selectorTimelineStartUs,
+            startSequence = startSegment.sequence,
+            timelineStartUs = ptsMapping.timelineStartUs,
+            stopAfterUs = if (fillingPriority) decodeCursor.priorityEndUs else null,
             processedSequences = processedSequencesSnapshot,
-            maxSegments = maxSegmentsPerIteration,
+            maxSegments = if (fillingPriority) maxSegmentsPerIteration else 1,
         )
         selectedCount = selected.size
         if (selected.isEmpty()) {
@@ -172,33 +245,6 @@ class HlsAheadMediaDecoder(
             )
             return
         }
-        val ptsMapping = if (useSequencePts) {
-            val anchor = selected.first()
-            val timelineStartUs = sequencePtsTracker.resolveTimelineStartUs(
-                playlist = playlist,
-                anchor = anchor,
-                targetUs = if (sequenceTrackerReset) {
-                    max(targetUs, synchronized(stateLock) { decodedUntilUs })
-                } else {
-                    targetUs
-                },
-            )
-            synchronized(stateLock) {
-                if (resetGeneration != iterationGeneration) return
-                hasEstablishedSequenceTimeline = true
-            }
-            HlsAheadTimeline.PtsMapping(
-                timelineStartUs = timelineStartUs,
-                clampToDecodedUntilUs = false,
-            )
-        } else {
-            HlsAheadTimeline.computePtsMapping(
-                playlist = playlist,
-                selected = selected,
-                targetUs = targetUs,
-                selectionAnchor = selectionAnchor,
-            )
-        }
 
         for (segment in selected) {
             if (!isCurrentGeneration(iterationGeneration)) return
@@ -207,7 +253,7 @@ class HlsAheadMediaDecoder(
             if (!isCurrentGeneration(iterationGeneration)) return
             if (segmentBytes == null) {
                 concreteError = "segment fetch failed sequence=${segment.sequence}"
-                continue
+                break
             }
             val initBytes = segment.initSegment?.let { init ->
                 getCachedInitBytes(init, iterationGeneration)
@@ -215,7 +261,7 @@ class HlsAheadMediaDecoder(
             if (!isCurrentGeneration(iterationGeneration)) return
             if (segment.initSegment != null && initBytes == null && !looksLikeTs(segmentBytes)) {
                 concreteError = "missing fMP4 init segment sequence=${segment.sequence}"
-                continue
+                break
             }
 
             var firstRawPtsUs: Long? = null
@@ -249,11 +295,12 @@ class HlsAheadMediaDecoder(
             } catch (e: Exception) {
                 logger.e("Decode failed sequence=${segment.sequence} reason=${e.message}", e)
                 concreteError = "decode failed sequence=${segment.sequence} reason=${e.message}"
-                continue
+                break
             }
             if (!isCurrentGeneration(iterationGeneration)) return
             if (segmentEmitted > 0) {
                 emittedFrameCount += segmentEmitted
+                val segmentStartTimelineUs = ptsMapping.timelineStartUs + segment.startOffsetUs
                 val segmentEndTimelineUs = ptsMapping.timelineStartUs + segment.endOffsetUs
                 synchronized(stateLock) {
                     if (resetGeneration == iterationGeneration) {
@@ -261,8 +308,14 @@ class HlsAheadMediaDecoder(
                         decodedUntilUs = max(decodedUntilUs, segmentEndTimelineUs)
                     }
                 }
+                decodeCursor.recordDecoded(
+                    sequence = segment.sequence,
+                    startUs = segmentStartTimelineUs,
+                    endUs = segmentEndTimelineUs,
+                )
             } else {
                 concreteError = "decode produced no audio sequence=${segment.sequence}"
+                break
             }
         }
 
@@ -413,6 +466,16 @@ class HlsAheadMediaDecoder(
             usesProgramDateTime: Boolean,
             hasEstablishedSequenceTimeline: Boolean,
         ): Boolean = !usesProgramDateTime && (!hasEndList || hasEstablishedSequenceTimeline)
+
+        internal fun selectionTargetUs(
+            playerPositionUs: Long,
+            leadTimeUs: Long,
+        ): Long = playerPositionUs
+
+        internal fun priorityEndUs(
+            playerPositionUs: Long,
+            leadTimeUs: Long,
+        ): Long = playerPositionUs + leadTimeUs.coerceAtLeast(0L)
 
         private const val DEFAULT_MAX_SEGMENTS_PER_ITERATION = 5
     }
