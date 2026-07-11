@@ -72,7 +72,7 @@ Expected RED before implementation: unresolved `HlsAheadDecodeCursor.Plan` / `pl
 ./gradlew :tv:testOriginalDebugUnitTest --tests "*.HlsAheadMediaDecoderTest"
 ```
 
-- Compile-fix commit: pending at report update time.
+- Compile-fix commit: `d870540f5893959fd0ff08124cde1b3ee4486d07` — `fix(asr): align epoch reset helper parameter`.
 
 ## Concerns
 
