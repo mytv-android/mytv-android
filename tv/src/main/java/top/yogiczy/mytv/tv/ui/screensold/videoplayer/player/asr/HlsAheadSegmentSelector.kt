@@ -1,31 +1,41 @@
 package top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr
 
 object HlsAheadSegmentSelector {
-    fun select(
+    fun findAtOrAfter(
         playlist: HlsMediaPlaylist,
         targetUs: Long,
         timelineStartUs: Long,
+    ): HlsMediaSegment? {
+        val segments = playlist.segments
+        if (segments.isEmpty()) return null
+        val relativeUs = targetUs - timelineStartUs
+        return segments.firstOrNull { segment ->
+            relativeUs in segment.startOffsetUs until segment.endOffsetUs ||
+                segment.startOffsetUs >= relativeUs
+        } ?: segments.last()
+    }
+
+    fun selectContiguous(
+        playlist: HlsMediaPlaylist,
+        startSequence: Long,
+        timelineStartUs: Long,
+        stopAfterUs: Long?,
         processedSequences: Set<Long>,
         maxSegments: Int,
     ): List<HlsMediaSegment> {
         if (maxSegments <= 0) return emptyList()
-        val segments = playlist.segments
-        if (segments.isEmpty()) return emptyList()
+        val startIndex = playlist.segments.indexOfFirst { it.sequence == startSequence }
+        if (startIndex < 0) return emptyList()
 
-        val targetRelativeUs = targetUs - timelineStartUs
-        val targetInFullPlaylistIndex = segments.indexOfFirst { segment ->
-            targetRelativeUs in segment.startOffsetUs until segment.endOffsetUs || segment.startOffsetUs >= targetRelativeUs
+        val selected = mutableListOf<HlsMediaSegment>()
+        var expectedSequence = startSequence
+        for (segment in playlist.segments.drop(startIndex)) {
+            if (segment.sequence != expectedSequence || segment.sequence in processedSequences) break
+            selected += segment
+            if (selected.size >= maxSegments) break
+            if (stopAfterUs != null && timelineStartUs + segment.endOffsetUs >= stopAfterUs) break
+            expectedSequence++
         }
-
-        if (targetInFullPlaylistIndex < 0) {
-            return segments
-                .takeLast(maxSegments)
-                .filter { it.sequence !in processedSequences }
-        }
-
-        return segments
-            .drop(targetInFullPlaylistIndex)
-            .filter { it.sequence !in processedSequences }
-            .take(maxSegments)
+        return selected
     }
 }

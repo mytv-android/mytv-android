@@ -1,60 +1,111 @@
 package top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class HlsAheadSegmentSelectorTest {
     @Test
-    fun startsAtSegmentCoveringTarget() {
-        val selected = HlsAheadSegmentSelector.select(playlist(), 5_500_000L, 0L, emptySet(), 5)
-        assertEquals(listOf(1L, 2L, 3L), selected.map { it.sequence })
-    }
-
-    @Test
-    fun usesFarthestFutureWhenTargetBeyondHorizon() {
-        val selected = HlsAheadSegmentSelector.select(playlist(count = 8), 99_000_000L, 0L, emptySet(), 5)
-        assertEquals(listOf(3L, 4L, 5L, 6L, 7L), selected.map { it.sequence })
-    }
-
-    @Test
-    fun skipsProcessedAndLimitsCount() {
-        val selected = HlsAheadSegmentSelector.select(
-            playlist(count = 8),
-            0L,
-            0L,
-            processedSequences = setOf(0L, 1L, 2L),
-            maxSegments = 2,
+    fun relocationStartsAtSegmentContainingRawPlayerPosition() {
+        val segment = HlsAheadSegmentSelector.findAtOrAfter(
+            playlist = playlist(),
+            targetUs = 5_500_000L,
+            timelineStartUs = 0L,
         )
-        assertEquals(listOf(3L, 4L), selected.map { it.sequence })
+
+        assertEquals(1L, segment?.sequence)
     }
 
     @Test
-    fun targetBeyondHorizonDoesNotSelectOlderPreTailWhenTailAlreadyProcessed() {
-        val selected = HlsAheadSegmentSelector.select(
-            playlist(count = 8),
-            99_000_000L,
-            0L,
-            processedSequences = setOf(3L, 4L, 5L, 6L, 7L),
+    fun targetBeyondWindowUsesNearestAvailableTail() {
+        val segment = HlsAheadSegmentSelector.findAtOrAfter(
+            playlist = playlist(),
+            targetUs = 99_000_000L,
+            timelineStartUs = 0L,
+        )
+
+        assertEquals(3L, segment?.sequence)
+    }
+
+    @Test
+    fun initialPrioritySelectionIsContiguousThroughLeadEnd() {
+        val selected = HlsAheadSegmentSelector.selectContiguous(
+            playlist = playlist(),
+            startSequence = 1L,
+            timelineStartUs = 0L,
+            stopAfterUs = 11_500_000L,
+            processedSequences = emptySet(),
             maxSegments = 5,
         )
+
+        assertEquals(listOf(1L, 2L), selected.map { it.sequence })
+    }
+
+    @Test
+    fun normalSelectionTakesOnlyExactNextSequence() {
+        val selected = HlsAheadSegmentSelector.selectContiguous(
+            playlist = playlist(),
+            startSequence = 2L,
+            timelineStartUs = 0L,
+            stopAfterUs = null,
+            processedSequences = setOf(0L, 1L),
+            maxSegments = 1,
+        )
+
+        assertEquals(listOf(2L), selected.map { it.sequence })
+    }
+
+    @Test
+    fun missingExpectedSequenceDoesNotSkipToLaterSegment() {
+        val selected = HlsAheadSegmentSelector.selectContiguous(
+            playlist = playlist(firstSequence = 3L),
+            startSequence = 2L,
+            timelineStartUs = 12_000_000L,
+            stopAfterUs = null,
+            processedSequences = emptySet(),
+            maxSegments = 1,
+        )
+
         assertEquals(emptyList<Long>(), selected.map { it.sequence })
     }
 
-    private fun playlist(count: Int = 4): HlsMediaPlaylist = HlsMediaPlaylist(
-        mediaSequence = 0L,
-        targetDurationUs = 4_000_000L,
-        hasEndList = false,
-        segments = (0 until count).map { index ->
-            HlsMediaSegment(
-                url = "https://example.com/$index.ts",
-                sequence = index.toLong(),
-                durationUs = 4_000_000L,
-                startOffsetUs = index * 4_000_000L,
-                programDateTimeUs = null,
-                byteRange = null,
-                initSegment = null,
-                encryption = null,
-            )
-        },
-    )
+    @Test
+    fun processedStartSequenceDoesNotCreateGap() {
+        val selected = HlsAheadSegmentSelector.selectContiguous(
+            playlist = playlist(),
+            startSequence = 1L,
+            timelineStartUs = 0L,
+            stopAfterUs = 15_000_000L,
+            processedSequences = setOf(1L),
+            maxSegments = 5,
+        )
+
+        assertEquals(emptyList<Long>(), selected.map { it.sequence })
+    }
+
+    @Test
+    fun emptyPlaylistHasNoRelocationAnchor() {
+        val empty = playlist(count = 0)
+
+        assertNull(HlsAheadSegmentSelector.findAtOrAfter(empty, 0L, 0L))
+    }
+
+    private fun playlist(firstSequence: Long = 0L, count: Int = 4): HlsMediaPlaylist =
+        HlsMediaPlaylist(
+            mediaSequence = firstSequence,
+            targetDurationUs = 4_000_000L,
+            hasEndList = false,
+            segments = (0 until count).map { index ->
+                HlsMediaSegment(
+                    url = "https://example.com/${firstSequence + index}.ts",
+                    sequence = firstSequence + index,
+                    durationUs = 4_000_000L,
+                    startOffsetUs = index * 4_000_000L,
+                    programDateTimeUs = null,
+                    byteRange = null,
+                    initSegment = null,
+                    encryption = null,
+                )
+            },
+        )
 }
