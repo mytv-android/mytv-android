@@ -60,4 +60,23 @@ class HlsAheadMediaDecoderTest {
             ),
         )
     }
+
+    @Test
+    fun sequenceEpochResetReanchorsOldHighWaterAtRawPlayerPosition() {
+        val oldDecodedUntilUs = 30_000_000L
+        val playerPositionUs = 10_000_000L
+
+        assertTrue(oldDecodedUntilUs > playerPositionUs)
+        assertEquals(
+            playerPositionUs,
+            HlsAheadMediaDecoder.sequenceEpochResetHighWaterUs(
+                previousDecodedUntilUs = oldDecodedUntilUs,
+                playerPositionUs = playerPositionUs,
+            ),
+        )
+        assertEquals(
+            playerPositionUs,
+            HlsAheadMediaDecoder.sequenceEpochResetAnchorUs(playerPositionUs),
+        )
+    }
 }

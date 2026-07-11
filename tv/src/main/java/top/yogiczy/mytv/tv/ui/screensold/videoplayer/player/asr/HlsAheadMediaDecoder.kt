@@ -153,6 +153,7 @@ class HlsAheadMediaDecoder(
                 )
             if (shouldReset) {
                 processedSequences.clear()
+                decodedUntilUs = sequenceEpochResetHighWaterUs(decodedUntilUs, playerPositionUs)
                 decodeCursor.reset()
                 sequencePtsTracker.reset()
             }
@@ -161,13 +162,13 @@ class HlsAheadMediaDecoder(
 
         val cursorPlan = synchronized(stateLock) {
             if (resetGeneration != iterationGeneration) return
-            val relocating = decodeCursor.needsRelocation(playerPositionUs)
-            if (relocating) {
+            val plan = decodeCursor.plan(playerPositionUs)
+            if (plan == HlsAheadDecodeCursor.Plan.RELOCATE) {
                 processedSequences.clear()
                 decodeCursor.beginRelocation(playerPositionUs, leadTimeUs)
             }
             CursorPlan(
-                relocating = relocating,
+                relocating = plan == HlsAheadDecodeCursor.Plan.RELOCATE,
                 nextSequence = decodeCursor.nextSequence,
             )
         }
@@ -205,7 +206,7 @@ class HlsAheadMediaDecoder(
             val timelineStartUs = synchronized(stateLock) {
                 if (resetGeneration != iterationGeneration) return
                 val mappingTargetUs = if (sequenceTrackerReset) {
-                    max(playerPositionUs, decodedUntilUs)
+                    sequenceEpochResetAnchorUs(playerPositionUs)
                 } else {
                     playerPositionUs
                 }
@@ -501,6 +502,13 @@ class HlsAheadMediaDecoder(
             playerPositionUs: Long,
             leadTimeUs: Long,
         ): Long = playerPositionUs + leadTimeUs.coerceAtLeast(0L)
+
+        internal fun sequenceEpochResetHighWaterUs(
+            _previousDecodedUntilUs: Long,
+            playerPositionUs: Long,
+        ): Long = playerPositionUs
+
+        internal fun sequenceEpochResetAnchorUs(playerPositionUs: Long): Long = playerPositionUs
 
         private const val DEFAULT_MAX_SEGMENTS_PER_ITERATION = 5
     }

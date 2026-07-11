@@ -70,6 +70,27 @@ class HlsAheadSegmentSelectorTest {
     }
 
     @Test
+    fun coverageBoundaryWaitsForMissingNextSequenceInsteadOfSelectingLaterSegment() {
+        val cursor = HlsAheadDecodeCursor()
+        cursor.beginRelocation(playerPositionUs = 10_000_000L, leadTimeUs = 0L)
+        cursor.recordDecoded(sequence = 100L, startUs = 8_000_000L, endUs = 12_000_000L)
+
+        assertEquals(HlsAheadDecodeCursor.Plan.DECODE_NEXT, cursor.plan(12_000_000L))
+        assertEquals(101L, cursor.nextSequence)
+        assertEquals(
+            emptyList<Long>(),
+            HlsAheadSegmentSelector.selectContiguous(
+                playlist = playlist(firstSequence = 102L),
+                startSequence = cursor.nextSequence!!,
+                timelineStartUs = 0L,
+                stopAfterUs = null,
+                processedSequences = emptySet(),
+                maxSegments = 1,
+            ).map { it.sequence },
+        )
+    }
+
+    @Test
     fun processedStartSequenceDoesNotCreateGap() {
         val selected = HlsAheadSegmentSelector.selectContiguous(
             playlist = playlist(),

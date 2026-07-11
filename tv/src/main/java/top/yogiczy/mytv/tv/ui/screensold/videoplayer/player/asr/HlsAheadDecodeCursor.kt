@@ -15,14 +15,40 @@ class HlsAheadDecodeCursor {
     var nextSequence: Long? = null
         private set
 
+    private var lastPlayerPositionUs: Long? = null
+    private var lastDecodedDurationUs: Long? = null
+    private var waitingForNextSequence = false
+
+    enum class Plan {
+        RELOCATE,
+        DECODE_NEXT,
+    }
+
     @Synchronized
-    fun needsRelocation(playerPositionUs: Long): Boolean =
-        coverage?.contains(playerPositionUs) != true
+    fun plan(playerPositionUs: Long): Plan {
+        val current = coverage
+        val previousPlayerPositionUs = lastPlayerPositionUs
+        lastPlayerPositionUs = playerPositionUs
+        if (current == null || playerPositionUs < current.startUs) return Plan.RELOCATE
+        if (current.contains(playerPositionUs)) return Plan.DECODE_NEXT
+        val decodedDurationUs = lastDecodedDurationUs
+        if (nextSequence == null || previousPlayerPositionUs == null || decodedDurationUs == null) return Plan.RELOCATE
+        if (waitingForNextSequence) return Plan.DECODE_NEXT
+        return if (playerPositionUs - previousPlayerPositionUs <= decodedDurationUs) {
+            waitingForNextSequence = true
+            Plan.DECODE_NEXT
+        } else {
+            Plan.RELOCATE
+        }
+    }
 
     @Synchronized
     fun beginRelocation(playerPositionUs: Long, leadTimeUs: Long) {
         coverage = null
         nextSequence = null
+        lastPlayerPositionUs = playerPositionUs
+        lastDecodedDurationUs = null
+        waitingForNextSequence = false
         priorityEndUs = playerPositionUs + leadTimeUs.coerceAtLeast(0L)
     }
 
@@ -40,9 +66,14 @@ class HlsAheadDecodeCursor {
             coverage = Coverage(startUs, endUs)
         } else {
             check(nextSequence == sequence)
-            check(startUs <= current.endUs)
-            coverage = Coverage(current.startUs, maxOf(current.endUs, endUs))
+            coverage = if (startUs <= current.endUs) {
+                Coverage(current.startUs, maxOf(current.endUs, endUs))
+            } else {
+                Coverage(startUs, endUs)
+            }
         }
+        lastDecodedDurationUs = endUs - startUs
+        waitingForNextSequence = false
         nextSequence = sequence + 1L
     }
 
@@ -51,5 +82,8 @@ class HlsAheadDecodeCursor {
         coverage = null
         priorityEndUs = null
         nextSequence = null
+        lastPlayerPositionUs = null
+        lastDecodedDurationUs = null
+        waitingForNextSequence = false
     }
 }
