@@ -503,8 +503,9 @@ class HlsAheadMediaDecoder(
             leadTimeUs: Long,
         ): Long = playerPositionUs + leadTimeUs.coerceAtLeast(0L)
 
+        @Suppress("UNUSED_PARAMETER")
         internal fun sequenceEpochResetHighWaterUs(
-            _previousDecodedUntilUs: Long,
+            previousDecodedUntilUs: Long,
             playerPositionUs: Long,
         ): Long = playerPositionUs
 

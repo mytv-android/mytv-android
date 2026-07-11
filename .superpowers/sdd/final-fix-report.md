@@ -62,6 +62,18 @@ Expected RED before implementation: unresolved `HlsAheadDecodeCursor.Plan` / `pl
 
 - Fix: `9aeba9b3d276c298b7ae43d7f042c0f3452ab8b3` — `fix(asr): preserve sequential ahead decode state`
 
+## Final re-review compile fix
+
+- Renamed the production helper parameter from `_previousDecodedUntilUs` to `previousDecodedUntilUs`, exactly matching the test's Kotlin named argument, and added `@Suppress("UNUSED_PARAMETER")` because the reset rule intentionally discards the old high-water value.
+- Statically re-read `HlsAheadMediaDecoder.kt` and `HlsAheadMediaDecoderTest.kt`, confirmed the exact parameter/call match, and ran `git diff --check` successfully.
+- Deferred test command remains:
+
+```text
+./gradlew :tv:testOriginalDebugUnitTest --tests "*.HlsAheadMediaDecoderTest"
+```
+
+- Compile-fix commit: pending at report update time.
+
 ## Concerns
 
 - Local Gradle compilation and JVM execution were intentionally deferred by `CLAUDE.md`; CI must run the command above.
