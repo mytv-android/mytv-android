@@ -134,7 +134,7 @@ URI normalization:
 
 ### Status and commit
 - Status: DONE
-- Fix commit: `5a064b9a`
+- Fix commit: `5a064b9ad3d394171e9c95f431cf2e8fc8f9d122`
 - Message: `fix(asr): harden HLS rendition resolution`
 - Branch: `dev` (no branch/worktree switch; no amend)
 
