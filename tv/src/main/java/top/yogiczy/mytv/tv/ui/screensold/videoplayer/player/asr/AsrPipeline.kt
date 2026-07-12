@@ -1,16 +1,21 @@
 package top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.ASREngine
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.ASRStreamingEngine
-import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.AsrRecognizeResult
 
 data class AsrResult(
     val text: String,
@@ -24,26 +29,44 @@ data class AsrResult(
     val tokens: List<AsrToken> = emptyList(),
 )
 
+enum class AsrOfflineScheduling {
+    CHASE_LATEST,
+    FIFO_BACKPRESSURED,
+}
+
 class AsrPipeline private constructor(
     private val engine: ASREngine?,
     private val streamingEngine: ASRStreamingEngine?,
     private val scope: CoroutineScope,
     private val vadDetector: VadDetector?,
+    private val offlineScheduling: AsrOfflineScheduling,
 ) {
-    private val TAG = "AsrPipeline"
 
     /** 离线管线：engine + 可选 VAD */
     constructor(
         engine: ASREngine,
         scope: CoroutineScope,
         vadDetector: VadDetector? = null,
-    ) : this(engine = engine, streamingEngine = null, scope = scope, vadDetector = vadDetector)
+        offlineScheduling: AsrOfflineScheduling = AsrOfflineScheduling.CHASE_LATEST,
+    ) : this(
+        engine = engine,
+        streamingEngine = null,
+        scope = scope,
+        vadDetector = vadDetector,
+        offlineScheduling = offlineScheduling,
+    )
 
     /** 流式管线：streamingEngine，无 VAD（由 OnlineRecognizer 内置 endpoint） */
     constructor(
         streamingEngine: ASRStreamingEngine,
         scope: CoroutineScope,
-    ) : this(engine = null, streamingEngine = streamingEngine, scope = scope, vadDetector = null)
+    ) : this(
+        engine = null,
+        streamingEngine = streamingEngine,
+        scope = scope,
+        vadDetector = null,
+        offlineScheduling = AsrOfflineScheduling.CHASE_LATEST,
+    )
 
     private val _subtitleFlow = MutableSharedFlow<AsrResult>(extraBufferCapacity = 8)
     val subtitleFlow: SharedFlow<AsrResult> = _subtitleFlow.asSharedFlow()
@@ -74,6 +97,8 @@ class AsrPipeline private constructor(
     private val asrTaskChannel = Channel<AsrTask>(capacity = Channel.UNLIMITED)
     private var asrWorkerJob: Job? = null
     private var collectJob: Job? = null
+    private val aheadFeedMutex = Mutex()
+    @Volatile private var stopped = false
 
     private val useVad: Boolean get() = vadDetector != null
     private val useStreaming: Boolean get() = streamingEngine != null
@@ -83,16 +108,19 @@ class AsrPipeline private constructor(
     private var lastEmittedText: String = ""
 
     fun start() {
-        collectJob = scope.launch(Dispatchers.Default) {
-            frameFlow.collect { frame ->
-                when {
-                    useStreaming -> processStreaming(frame)
-                    useVad -> processWithVad(frame)
-                    else -> accumulateFixed(frame)
+        stopped = false
+        if (offlineScheduling != AsrOfflineScheduling.FIFO_BACKPRESSURED) {
+            collectJob = scope.launch(Dispatchers.Default) {
+                frameFlow.collect { frame ->
+                    when {
+                        useStreaming -> processStreaming(frame)
+                        useVad -> processWithVad(frame, ::submitToAsr)
+                        else -> accumulateFixed(frame, ::submitToAsr)
+                    }
                 }
             }
         }
-        if (!useStreaming) {
+        if (!useStreaming && offlineScheduling == AsrOfflineScheduling.CHASE_LATEST) {
             asrWorkerJob = scope.launch(Dispatchers.Default) {
                 for (task in asrTaskChannel) {
                     // drain：丢弃积压旧段，只识别最新一条。慢于实时时不累积延迟。
@@ -101,21 +129,31 @@ class AsrPipeline private constructor(
                         val next = asrTaskChannel.tryReceive().getOrNull() ?: break
                         latest = next
                     }
-                    val result: AsrRecognizeResult? = engine!!.recognize(
-                        latest.audioData, latest.sampleRate, latest.channelCount, latest.encoding,
-                    )
-                    if (result != null) {
-                        // 相对时间戳 → 绝对 PTS：段起点 PTS + token.startSec * 1e6
-                        val absTokens = result.rawTokens.map { it.toAsrToken(latest.startPtsUs) }
-                        _subtitleFlow.tryEmit(
-                            AsrResult(
-                                result.text, latest.startPtsUs, latest.endPtsUs,
-                                isFinal = true, tokens = absTokens,
-                            ),
-                        )
-                    }
+                    recognizeAndEmit(latest, suspendingEmit = false)
                 }
             }
+        }
+    }
+
+    private suspend fun recognizeAndEmit(task: AsrTask, suspendingEmit: Boolean) {
+        val result = try {
+            withContext(Dispatchers.Default) {
+                engine!!.recognize(task.audioData, task.sampleRate, task.channelCount, task.encoding)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        }
+        currentCoroutineContext().ensureActive()
+        if (stopped || result == null) return
+        val absTokens = result.rawTokens.map { it.toAsrToken(task.startPtsUs) }
+        val asrResult = AsrResult(
+            result.text, task.startPtsUs, task.endPtsUs,
+            isFinal = true, tokens = absTokens,
+        )
+        if (suspendingEmit) {
+            _subtitleFlow.emit(asrResult)
+        } else if (!stopped) {
+            _subtitleFlow.tryEmit(asrResult)
         }
     }
 
@@ -146,21 +184,28 @@ class AsrPipeline private constructor(
         }
     }
 
-    private fun processWithVad(frame: AudioFrame) {
+    private suspend fun processWithVad(
+        frame: AudioFrame,
+        submit: suspend (AsrTask) -> Unit,
+    ) {
         val detector = vadDetector ?: return
         val segments = detector.feed(frame)
 
         for (seg in segments) {
-            // 小于 MIN_ASR_SEGMENT_SAMPLES(=3200@16k,200ms) 的段识别无意义且占队列，跳过
             if (seg.pcmData.size < MIN_ASR_SEGMENT_BYTES) continue
-            submitToAsr(
-                seg.pcmData, seg.sampleRate, seg.channelCount, seg.encoding,
-                seg.startPtsUs, seg.endPtsUs,
+            submit(
+                AsrTask(
+                    seg.pcmData, seg.sampleRate, seg.channelCount, seg.encoding,
+                    seg.startPtsUs, seg.endPtsUs,
+                ),
             )
         }
     }
 
-    private fun accumulateFixed(frame: AudioFrame) {
+    private suspend fun accumulateFixed(
+        frame: AudioFrame,
+        submit: suspend (AsrTask) -> Unit,
+    ) {
         currentSampleRate = frame.sampleRate
         currentChannelCount = frame.channelCount
         currentEncoding = 2
@@ -177,11 +222,11 @@ class AsrPipeline private constructor(
 
         val chunkFrames = currentSampleRate.toLong() * CHUNK_DURATION_MS / 1000L
         if (accumulatedFrames >= chunkFrames) {
-            submitChunk()
+            submitChunk(submit)
         }
     }
 
-    private fun submitChunk() {
+    private suspend fun submitChunk(submit: suspend (AsrTask) -> Unit) {
         val audioData = chunkBuffer.toByteArray()
         if (audioData.isEmpty()) return
         val startPts = chunkStartPtsUs
@@ -195,31 +240,43 @@ class AsrPipeline private constructor(
         val durationUs = if (sr > 0) totalFrames * 1_000_000L / sr else 0L
         val endPts = if (startPts >= 0) startPts + durationUs else -1L
 
-        asrTaskChannel.trySend(AsrTask(audioData, sr, ch, enc, startPts, endPts))
+        val task = AsrTask(audioData, sr, ch, enc, startPts, endPts)
 
         chunkBuffer.reset()
         accumulatedFrames = 0L
         chunkStartPtsUs = -1L
+        submit(task)
     }
 
-    private fun submitToAsr(
-        audioData: ByteArray,
-        sampleRate: Int,
-        channelCount: Int,
-        encoding: Int,
-        startPtsUs: Long,
-        endPtsUs: Long,
-    ) {
-        if (audioData.isEmpty()) return
-        if (audioData.size < MIN_ASR_SEGMENT_BYTES) return
-        asrTaskChannel.trySend(AsrTask(audioData, sampleRate, channelCount, encoding, startPtsUs, endPtsUs))
+    private suspend fun submitToAsr(task: AsrTask) {
+        if (task.audioData.isEmpty()) return
+        if (task.audioData.size < MIN_ASR_SEGMENT_BYTES) return
+        asrTaskChannel.send(task)
     }
 
     fun feed(frame: AudioFrame) {
         frameFlow.tryEmit(frame)
     }
 
+    suspend fun feedAhead(frame: AudioFrame) {
+        check(!useStreaming && offlineScheduling == AsrOfflineScheduling.FIFO_BACKPRESSURED)
+        aheadFeedMutex.withLock {
+            currentCoroutineContext().ensureActive()
+            check(!stopped)
+            when {
+                useVad -> processWithVad(frame) { task ->
+                    recognizeAndEmit(task, suspendingEmit = true)
+                }
+                else -> accumulateFixed(frame) { task ->
+                    recognizeAndEmit(task, suspendingEmit = true)
+                }
+            }
+        }
+    }
+
     fun stop() {
+        if (stopped) return
+        stopped = true
         collectJob?.cancel()
         collectJob = null
 
@@ -228,19 +285,32 @@ class AsrPipeline private constructor(
             return
         }
 
+        if (offlineScheduling == AsrOfflineScheduling.FIFO_BACKPRESSURED) {
+            scope.launch(Dispatchers.Default) {
+                aheadFeedMutex.withLock {
+                    vadDetector?.release()
+                    chunkBuffer.reset()
+                    accumulatedFrames = 0L
+                    chunkStartPtsUs = -1L
+                }
+            }
+            return
+        }
+
         // VAD 模式：刷出残余语音段，仍走 channel 由 worker 串行消费
         if (useVad) {
             val segments = vadDetector?.flush().orEmpty()
             for (seg in segments) {
-                submitToAsr(
-                    seg.pcmData, seg.sampleRate, seg.channelCount, seg.encoding,
-                    seg.startPtsUs, seg.endPtsUs,
+                asrTaskChannel.trySend(
+                    AsrTask(
+                        seg.pcmData, seg.sampleRate, seg.channelCount, seg.encoding,
+                        seg.startPtsUs, seg.endPtsUs,
+                    ),
                 )
             }
             vadDetector?.release()
         }
 
-        // 关闭 channel 后 worker 会消费完队列再退出，无需 cancel
         asrTaskChannel.close()
         asrWorkerJob = null
 

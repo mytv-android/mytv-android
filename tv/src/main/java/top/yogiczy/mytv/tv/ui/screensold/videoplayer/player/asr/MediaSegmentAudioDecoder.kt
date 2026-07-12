@@ -12,7 +12,7 @@ object MediaSegmentAudioDecoder {
         segmentBytes: ByteArray,
         initSegmentBytes: ByteArray?,
         ptsMapper: (rawPtsUs: Long) -> Long,
-        emitFrame: (AudioFrame) -> Unit,
+        emitFrame: suspend (AudioFrame) -> Unit,
     ): Int {
         val mediaBytes = if (initSegmentBytes != null) initSegmentBytes + segmentBytes else segmentBytes
         if (!looksLikeSupportedMedia(mediaBytes)) return 0
@@ -112,17 +112,18 @@ object MediaSegmentAudioDecoder {
                             val pcm = ByteArray(info.size)
                             buf.position(info.offset)
                             buf.get(pcm)
-                            emitFrame(
-                                AudioFrame(
-                                    data = pcm,
-                                    sampleRate = sampleRate,
-                                    channelCount = channelCount,
-                                    ptsUs = ptsMapper(info.presentationTimeUs),
-                                )
+                            val frame = AudioFrame(
+                                data = pcm,
+                                sampleRate = sampleRate,
+                                channelCount = channelCount,
+                                ptsUs = ptsMapper(info.presentationTimeUs),
                             )
+                            codec.releaseOutputBuffer(outIdx, false)
+                            emitFrame(frame)
                             emitted++
+                        } else {
+                            codec.releaseOutputBuffer(outIdx, false)
                         }
-                        codec.releaseOutputBuffer(outIdx, false)
                     }
                 }
             }

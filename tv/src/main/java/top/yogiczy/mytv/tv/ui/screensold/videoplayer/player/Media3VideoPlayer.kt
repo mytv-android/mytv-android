@@ -70,6 +70,7 @@ import androidx.media3.extractor.mp4.PsshAtomUtil
 import com.google.common.base.Ascii
 import com.google.common.collect.ImmutableList
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -84,6 +85,7 @@ import java.util.Locale
 import top.yogiczy.mytv.core.data.entities.channel.ChannelLine
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.core.data.utils.Logger
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AsrOfflineScheduling
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AsrPipeline
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.HlsAheadMediaDecoder
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.Media3SourceTapAudioTap
@@ -311,7 +313,16 @@ class Media3VideoPlayer(
                 val vadOk = vad.initialize()
                 if (!vadOk) vad.release()
                 initializedUsesVad = vadOk
-                AsrPipeline(engine, coroutineScope, if (vadOk) vad else null)
+                AsrPipeline(
+                    engine = engine,
+                    scope = coroutineScope,
+                    vadDetector = if (vadOk) vad else null,
+                    offlineScheduling = if (aIsActiveOrExpected) {
+                        AsrOfflineScheduling.FIFO_BACKPRESSURED
+                    } else {
+                        AsrOfflineScheduling.CHASE_LATEST
+                    },
+                )
             }
 
             if (asrPipelineTargetModelId != model.id) {
@@ -339,15 +350,15 @@ class Media3VideoPlayer(
                 }
                 logger.i("ASR input mode=${if (resolvedASRModelIsStreaming) "RENDERER_STREAMING" else "RENDERER_OFFLINE"}")
             }
-            startPendingAheadDecoderIfReady()
             val generation = asrPipelineGeneration
-            asrPipelineSubtitleJob = coroutineScope.launch {
+            asrPipelineSubtitleJob = coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
                 pipeline.subtitleFlow.collect { result ->
                     if (asrPipelineGeneration == generation) {
                         triggerASRResult(result)
                     }
                 }
             }
+            startPendingAheadDecoderIfReady()
         }
     }
 
@@ -444,10 +455,14 @@ class Media3VideoPlayer(
         aheadDecoder = decoder
         logger.i("ASR input mode=AHEAD_HLS")
         aheadDecoderCollectJob?.cancel()
-        aheadDecoderCollectJob = coroutineScope.launch(Dispatchers.IO) {
-            decoder.frames.collect { frame ->
-                pipeline.feed(frame)
+        aheadDecoderCollectJob = if (resolvedASRModelIsStreaming) {
+            coroutineScope.launch(Dispatchers.IO) {
+                decoder.frames.collect { frame ->
+                    pipeline.feed(frame)
+                }
             }
+        } else {
+            null
         }
         aheadDecoderMonitorJob?.cancel()
         aheadDecoderMonitorJob = coroutineScope.launch {
@@ -474,7 +489,11 @@ class Media3VideoPlayer(
                 }
             }
         }
-        decoder.start()
+        if (resolvedASRModelIsStreaming) {
+            decoder.start()
+        } else {
+            decoder.start { frame -> pipeline.feedAhead(frame) }
+        }
     }
 
     private fun reInitPlayer() {

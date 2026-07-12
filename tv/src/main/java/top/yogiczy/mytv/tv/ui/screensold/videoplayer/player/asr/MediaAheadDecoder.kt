@@ -8,7 +8,7 @@ interface MediaAheadDecoder : AutoCloseable {
     val unsupportedReason: String?
     val lastIterationSummary: String
 
-    fun start()
+    fun start(frameSink: (suspend (AudioFrame) -> Unit)? = null)
     fun seekTo(positionUs: Long)
     override fun close()
 }

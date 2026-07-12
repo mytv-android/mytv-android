@@ -58,11 +58,11 @@ class HlsAheadMediaDecoder(
         private set
     override val frames: SharedFlow<AudioFrame> = _frames.asSharedFlow()
 
-    override fun start() {
+    override fun start(frameSink: (suspend (AudioFrame) -> Unit)?) {
         if (job?.isActive == true) return
         job = scope.launch(Dispatchers.IO) {
             while (isActive && currentUnsupportedReason() == null) {
-                runIteration()
+                runIteration(frameSink)
                 delay(1_000L)
             }
         }
@@ -95,7 +95,7 @@ class HlsAheadMediaDecoder(
         }
     }
 
-    private suspend fun runIteration() {
+    private suspend fun runIteration(frameSink: (suspend (AudioFrame) -> Unit)?) {
         val playbackPositionsUs = playbackPositionsUsProvider()
         val playerPositionUs = playbackPositionsUs.first.coerceAtLeast(0L)
         val selectionPositionUs = playbackPositionsUs.second.coerceAtLeast(0L)
@@ -300,8 +300,15 @@ class HlsAheadMediaDecoder(
                         if (ptsMapping.clampToDecodedUntilUs) max(mapped, decodedUntilSnapshot) else mapped
                     },
                 ) { frame ->
-                    val shouldEmit = synchronized(stateLock) {
-                        if (resetGeneration == iterationGeneration) {
+                    if (!isCurrentGeneration(iterationGeneration)) return@decodeSegment
+                    val delivered = if (frameSink != null) {
+                        frameSink(frame)
+                        true
+                    } else {
+                        _frames.tryEmit(frame)
+                    }
+                    val accepted = synchronized(stateLock) {
+                        if (delivered && resetGeneration == iterationGeneration) {
                             decodedUntilUs = max(decodedUntilUs, frame.ptsUs)
                             segmentEmitted++
                             true
@@ -309,9 +316,7 @@ class HlsAheadMediaDecoder(
                             false
                         }
                     }
-                    if (shouldEmit) {
-                        _frames.tryEmit(frame)
-                    }
+                    if (!accepted && !isCurrentGeneration(iterationGeneration)) return@decodeSegment
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
