@@ -1,0 +1,166 @@
+package top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr
+
+import java.io.Closeable
+
+/**
+ * Byte range for a partial (Range) request.
+ */
+data class AheadByteRange(val offset: Long, val length: Long)
+
+/**
+ * Mode for an ahead HTTP request.
+ * - [NORMAL] is a standard fetch.
+ * - [BLOCKING_PLAYLIST] indicates this is a playlist fetch that must complete before
+ *   ahead decoding can proceed; transport implementations may apply different timeout logic.
+ */
+enum class AheadRequestMode { NORMAL, BLOCKING_PLAYLIST }
+
+/**
+ * A single ahead HTTP request specification.
+ *
+ * @param uri Target URI (query string preserved but never logged).
+ * @param range Optional byte range for partial requests.
+ * @param inheritedHeaders Headers inherited from the player stack (credentials already
+ *   stripped for cross-origin by [AheadRedirectPolicy]).
+ * @param mode Request mode.
+ * @param readTimeoutMs Optional per-request read timeout override.
+ */
+data class AheadHttpRequest(
+    val uri: java.net.URI,
+    val range: AheadByteRange? = null,
+    val inheritedHeaders: Map<String, String> = emptyMap(),
+    val mode: AheadRequestMode = AheadRequestMode.NORMAL,
+    val readTimeoutMs: Long? = null,
+)
+
+/**
+ * Response from an ahead HTTP request. The caller must [close] the response to release
+ * the underlying connection, and may call [cancel] to abort an in-flight stream read.
+ */
+interface AheadHttpResponse : Closeable {
+    val status: Int
+    val finalUri: java.net.URI
+    val responseHeaders: Map<String, List<String>>
+    val byteStream: java.io.InputStream
+    fun cancel()
+}
+
+/**
+ * Transport abstraction for ahead HTTP requests, allowing fake-transport testing.
+ */
+fun interface AheadHttpTransport {
+    suspend fun execute(request: AheadHttpRequest): AheadHttpResponse
+}
+
+/**
+ * Client for ahead HTTP requests. Delegates execution to [AheadHttpTransport] and
+ * applies manual redirect handling with cross-origin credential stripping.
+ *
+ * Redirect handling is manual (followRedirects = false on OkHttpClient) to ensure:
+ * - Cross-origin credentials (Authorization, Cookie, Proxy-Authorization) are stripped
+ *   when the redirect target is a different host.
+ * - A maximum of 10 redirects is enforced to prevent redirect loops.
+ * - The final URI is tracked for timeline/epoch alignment.
+ * - Each redirect hop's response body is closed before the next request is issued.
+ */
+class AheadHttpClient(private val transport: AheadHttpTransport) {
+
+    suspend fun request(request: AheadHttpRequest): AheadHttpResponse {
+        var currentRequest = request
+        var redirects = 0
+
+        while (true) {
+            val response = transport.execute(currentRequest)
+
+            if (response.status in 300..399) {
+                val location = response.responseHeaders["Location"]
+                    ?.firstOrNull()
+                    ?: response.responseHeaders["location"]?.firstOrNull()
+
+                // Close the redirect response body before continuing
+                response.close()
+
+                if (location == null) {
+                    // No Location header — return the redirect response itself
+                    return response
+                }
+
+                if (redirects >= MAX_REDIRECTS) {
+                    throw AheadRedirectPolicy.TooManyRedirectsException(
+                        "Exceeded $MAX_REDIRECTS redirects for ${request.uri}",
+                    )
+                }
+                redirects++
+
+                val targetUri = currentRequest.uri.resolve(location)
+                val strippedHeaders = AheadRedirectPolicy.inheritedHeaders(
+                    from = currentRequest.uri,
+                    to = targetUri,
+                    headers = currentRequest.inheritedHeaders,
+                )
+                currentRequest = currentRequest.copy(
+                    uri = targetUri,
+                    inheritedHeaders = strippedHeaders,
+                    range = null, // Range headers do not survive redirects
+                )
+                continue
+            }
+
+            return response
+        }
+    }
+
+    companion object {
+        private const val MAX_REDIRECTS = 10
+    }
+}
+
+/**
+ * Redirect policy that strips credential-classified headers when the redirect crosses
+ * to a different origin (host). Same-origin redirects retain all headers.
+ *
+ * Stripped headers (case-insensitive):
+ * - Authorization
+ * - Cookie
+ * - Proxy-Authorization
+ */
+object AheadRedirectPolicy {
+
+    /** Thrown when the redirect chain exceeds the maximum allowed hops. */
+    class TooManyRedirectsException(message: String) : Exception(message)
+
+    private val CREDENTIAL_HEADERS = setOf(
+        "authorization",
+        "cookie",
+        "proxy-authorization",
+    )
+
+    fun inheritedHeaders(
+        from: java.net.URI,
+        to: java.net.URI,
+        headers: Map<String, String>,
+    ): Map<String, String> {
+        val sameOrigin = from.host?.equals(to.host, ignoreCase = true) == true
+        if (sameOrigin) return headers
+
+        return headers.filterKeys { key ->
+            key.lowercase() !in CREDENTIAL_HEADERS
+        }
+    }
+}
+
+/**
+ * Sanitizes log output for ahead HTTP requests, ensuring query strings are never logged
+ * (they may contain tokens, session IDs, or other sensitive data).
+ *
+ * Output format: `gen=<generation> <scheme>://<host><path>`
+ */
+object AheadLogSanitizer {
+
+    fun describe(generation: SourceGeneration, uri: java.net.URI): String {
+        val scheme = uri.scheme ?: ""
+        val host = uri.host ?: ""
+        val path = uri.path ?: ""
+        return "gen=${generation.value} $scheme://$host$path"
+    }
+}

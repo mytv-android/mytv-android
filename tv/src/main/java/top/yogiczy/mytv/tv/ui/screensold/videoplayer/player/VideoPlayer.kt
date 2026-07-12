@@ -59,6 +59,9 @@ import android.text.style.ForegroundColorSpan
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.min
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AheadLogSanitizer
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.PlayerHttpRequestConfig
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.SourceGeneration
 import top.yogiczy.mytv.core.data.utils.Logger
 import top.yogiczy.mytv.tv.utlis.HttpServer
 
@@ -632,6 +635,28 @@ abstract class VideoPlayer(
             "http", null -> Pair(java.net.Proxy.Type.HTTP, 80)
             else -> Pair(java.net.Proxy.Type.HTTP, 80)  // 未知scheme默认为HTTP
         }
+    }
+
+    /**
+     * Build a [PlayerHttpRequestConfig] from [playData] so that Media3 playback and
+     * ahead consumers share the same HTTP stack (DNS, proxy, cookie jar, timeouts,
+     * inherited headers, hosts rules).
+     *
+     * Uses [AheadLogSanitizer] for any URI logging to ensure query strings
+     * (which may contain tokens or session IDs) are never logged.
+     */
+    protected fun buildPlayerHttpRequestConfig(playData: ExtractedPlayData): PlayerHttpRequestConfig {
+        val proxyUri = resolveEffectiveProxy(playData.url)
+        val sourceUri = java.net.URI(playData.url)
+        logger.i("buildPlayerHttpRequestConfig: ${AheadLogSanitizer.describe(SourceGeneration(0L), sourceUri)}")
+        return PlayerHttpRequestConfig(
+            sourceUri = playData.url,
+            inheritedHeaders = playData.headers.filterBlankValues(),
+            hosts = line?.hosts ?: emptyMap(),
+            proxyUri = proxyUri,
+            connectTimeoutMs = Configs.videoPlayerLoadTimeout,
+            readTimeoutMs = Configs.videoPlayerLoadTimeout,
+        )
     }
 
     open fun prepare(line: ChannelLine){

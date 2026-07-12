@@ -53,13 +53,7 @@ import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.exoplayer.util.EventLogger
-import okhttp3.ConnectionPool
-import okhttp3.Dns
-import okhttp3.OkHttpClient
 import top.yogiczy.mytv.core.data.utils.Globals
-import top.yogiczy.mytv.core.data.utils.LruMutableCache
-import java.net.InetAddress
-import java.util.concurrent.TimeUnit
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
@@ -76,7 +70,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.max
-import kotlin.text.Regex
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserException
 import java.io.IOException
@@ -85,11 +78,15 @@ import java.util.Locale
 import top.yogiczy.mytv.core.data.entities.channel.ChannelLine
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.core.data.utils.Logger
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AheadLogSanitizer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AsrOfflineScheduling
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AsrPipeline
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.HlsAheadMediaDecoder
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.Media3SourceTapAudioTap
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.MediaAheadDecoder
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.PlayerHttpRequestConfig
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.PlayerHttpStackFactory
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.SourceGeneration
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.VadDetector
 
 @OptIn(UnstableApi::class)
@@ -97,13 +94,6 @@ class Media3VideoPlayer(
     private val context: Context,
     private val coroutineScope: CoroutineScope,
 ) : VideoPlayer(coroutineScope) {
-
-    companion object {
-        // Shared connection pool across player instances to reuse TCP/TLS connections
-        private val sharedConnectionPool = ConnectionPool(15, 5, TimeUnit.MINUTES)
-        // Regex cache to avoid recompilation on every DNS lookup
-        private val regexCache = LruMutableCache<String, Regex>(64)
-    }
 
     private val logger = Logger.create("Media3VideoPlayer")
     private var loudnessBalanceAudioProcessor: LoudnessBalanceAudioProcessor? = null
@@ -521,102 +511,23 @@ class Media3VideoPlayer(
     }
 
     private fun getDataSourceFactory(url: String, header: Map<String, String>, hosts: Map<String, String>): DefaultDataSource.Factory {
-        val dns = Dns { hostname ->
-            var matchedIps: String? = null
-            // 查找匹配的规则（使用缓存的 Regex 对象）
-            for ((pattern, ips) in hosts) {
-                val regex = regexCache.getOrPut(pattern) { Regex(pattern) }
-                if (regex.matches(hostname)) {
-                    matchedIps = ips
-                    logger.i("应用Hosts规则: $hostname -> $pattern -> $ips")
-                    break
-                }
-            }
-            if (matchedIps != null) {
-                try {
-                    val addresses = matchedIps.split(",").map { ip ->
-                        InetAddress.getAllByName(ip.trim()).toList()
-                    }.flatten()
-                    if (addresses.isNotEmpty()) {
-                        return@Dns addresses
-                    }
-                } catch (e: Exception) {
-                    logger.e("Hosts规则解析异常: $hostname,", e)
-                }
-            }
-            val customDns = Configs.videoPlayerDns
-            if (!customDns.isNullOrBlank()) {
-                try {
-                    // Fast path: check DNS cache first (no coroutine/blocking needed)
-                    val cached = top.yogiczy.mytv.tv.ui.utils.DnsUtils.lookupCached(hostname, customDns)
-                    if (cached != null && cached.isNotEmpty()) {
-                        return@Dns cached
-                    }
-                    // Cache miss: blocking resolve (will populate cache for next time)
-                    val customAddresses = kotlinx.coroutines.runBlocking {
-                        top.yogiczy.mytv.tv.ui.utils.DnsUtils.resolve(hostname, customDns)
-                    }
-                    if (customAddresses.isNotEmpty()) {
-                        logger.i("应用自定义DNS($customDns): $hostname -> $customAddresses")
-                        return@Dns customAddresses
-                    }
-                } catch (e: Exception) {
-                    logger.e("自定义DNS解析异常: $hostname", e)
-                }
-            }
-            return@Dns Dns.SYSTEM.lookup(hostname)
-        }
-        logger.i("iptvDataSourceHosts: $hosts")
-        val builder = OkHttpClient.Builder()
-            .connectionPool(sharedConnectionPool)
-            .dns(dns)
-            .cookieJar(okhttp3.JavaNetCookieJar(java.net.CookieManager()))
-            .connectTimeout(Configs.videoPlayerLoadTimeout, TimeUnit.MILLISECONDS)
-            .readTimeout(Configs.videoPlayerLoadTimeout, TimeUnit.MILLISECONDS)
-        
-        val effectiveProxy = resolveEffectiveProxy(url)
-        if (!effectiveProxy.isNullOrBlank()) {
-            try {
-                val proxyUri = Uri.parse(effectiveProxy)
-                val proxyHost = proxyUri.host
-                val (proxyType, defaultPort) = parseProxyTypeAndPort(proxyUri.scheme)
-                val proxyPort = proxyUri.port.takeIf { it > 0 } ?: defaultPort
-                if (proxyHost != null) {
-                    builder.proxy(java.net.Proxy(proxyType, java.net.InetSocketAddress(proxyHost, proxyPort)))
-                    val proxyTypeName = if (proxyType == java.net.Proxy.Type.SOCKS) "SOCKS5" else "HTTP"
-                    logger.i("应用${proxyTypeName}代理: $effectiveProxy")
-                }
-            } catch (e: Exception) {
-                logger.e("代理地址解析失败: $effectiveProxy", e)
-            }
-        }
-        
-        val okHttpClient = builder.build()
-        val okHttpDataSourceFactory = OkHttpDataSource.Factory(okHttpClient)
+        val config = PlayerHttpRequestConfig(
+            sourceUri = url,
+            inheritedHeaders = header,
+            hosts = hosts,
+            proxyUri = resolveEffectiveProxy(url),
+            connectTimeoutMs = Configs.videoPlayerLoadTimeout,
+            readTimeoutMs = Configs.videoPlayerLoadTimeout,
+        )
+        val stack = PlayerHttpStackFactory.create(config)
+        val okHttpDataSourceFactory = OkHttpDataSource.Factory(stack.client)
 
-        line?.let {currentChannelLine ->
-            // 合并默认请求头和当前频道的请求头
-            var headers = header
-            // 使用应用内日志系统
-            val userAgent = headers["User-Agent"] ?: headers["user-agent"] ?: ""
-            headers = headers - "User-Agent" - "user-agent" 
-            logger.i("请求头: $headers")
-            logger.i("User-Agent: $userAgent")
-
-            return DefaultDataSource.Factory(
-                context,
-                okHttpDataSourceFactory.apply {
-                    setUserAgent(userAgent)
-                    setDefaultRequestProperties(headers)
-                    // OkHttpDataSource does not support setConnectTimeoutMs/setReadTimeoutMs directly on Factory
-                    // They are configured on the OkHttpClient
-                },
-            )
-        }
+        val effectiveUserAgent = stack.userAgent ?: Configs.videoPlayerUserAgent
         return DefaultDataSource.Factory(
             context,
             okHttpDataSourceFactory.apply {
-                setUserAgent(Configs.videoPlayerUserAgent)
+                setUserAgent(effectiveUserAgent)
+                setDefaultRequestProperties(stack.inheritedHeaders)
             },
         )
     }
@@ -635,7 +546,7 @@ class Media3VideoPlayer(
             var uri = Uri.parse(processedUrl)
             var headers: Map<String, String> = playData.headers
 
-            logger.i("播放地址: ${uri}")
+            logger.i("播放地址: ${AheadLogSanitizer.describe(SourceGeneration(0L), java.net.URI(processedUrl))}")
             
             val mediaItem = MediaItem.Builder().apply {
                     setUri(uri)
@@ -785,7 +696,7 @@ class Media3VideoPlayer(
                             }
                         }
                     }
-                    logger.i("DRM license key: ${licenseKey}")
+                    logger.i("DRM license key configured (value redacted)")
                     drmSessionManager = DefaultDrmSessionManager.Builder()
                         .setPlayClearSamplesWithoutKeys(true)
                         .setUuidAndExoMediaDrmProvider(uuid, FrameworkMediaDrm.DEFAULT_PROVIDER)
