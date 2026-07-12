@@ -46,6 +46,7 @@ class HlsAheadMediaDecoder(
     private val processedSequences = linkedSetOf<Long>()
     private val initSegmentCache = mutableMapOf<String, ByteArray>()
     private val _frames = MutableSharedFlow<AudioFrame>(replay = 0, extraBufferCapacity = 128)
+    private val _events = MutableSharedFlow<AheadDecoderEvent>(extraBufferCapacity = 1)
     private var job: Job? = null
     private var consecutiveEmptyIterations = 0
     private var resetGeneration = 0L
@@ -57,9 +58,11 @@ class HlsAheadMediaDecoder(
     @Volatile override var lastIterationSummary: String = "not started"
         private set
     override val frames: SharedFlow<AudioFrame> = _frames.asSharedFlow()
+    override val events: SharedFlow<AheadDecoderEvent> = _events.asSharedFlow()
 
     override fun start(frameSink: (suspend (AudioFrame) -> Unit)?) {
         if (job?.isActive == true) return
+        _events.tryEmit(AheadDecoderEvent.Active)
         job = scope.launch(Dispatchers.IO) {
             while (isActive && currentUnsupportedReason() == null) {
                 runIteration(frameSink)
@@ -410,6 +413,7 @@ class HlsAheadMediaDecoder(
             consecutiveEmptyIterations++
             if (consecutiveEmptyIterations >= 3) {
                 unsupportedReason = reason
+                _events.tryEmit(AheadDecoderEvent.Failure(UnsupportedMediaFailure(reason)))
             }
             unsupportedReason ?: reason
         }
@@ -429,6 +433,7 @@ class HlsAheadMediaDecoder(
             false
         } else {
             unsupportedReason = reason
+            if (reason != null) _events.tryEmit(AheadDecoderEvent.Failure(UnsupportedMediaFailure(reason)))
             true
         }
     }

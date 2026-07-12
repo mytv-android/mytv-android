@@ -2,8 +2,25 @@ package top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr
 
 import kotlinx.coroutines.flow.SharedFlow
 
+sealed interface AheadDecoderEvent {
+    data object Active : AheadDecoderEvent
+    data class Failure(val failure: HlsAheadFailure) : AheadDecoderEvent
+}
+
+/**
+ * Keeps the player-neutral coordinator independent of the Media3-backed decoder constructor.
+ * Player integrations supply an implementation configured with their existing data source stack.
+ */
+fun interface HlsAheadDecoderFactory {
+    fun create(
+        playlistUri: String,
+        playbackPositionsUsProvider: () -> Pair<Long, Long>,
+    ): MediaAheadDecoder
+}
+
 interface MediaAheadDecoder : AutoCloseable {
     val frames: SharedFlow<AudioFrame>
+    val events: SharedFlow<AheadDecoderEvent>
     val decodedUntilUs: Long
     val unsupportedReason: String?
     val lastIterationSummary: String
