@@ -19,6 +19,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.TrackGroup
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
+import androidx.media3.common.Timeline
 import androidx.media3.common.VideoSize
 import androidx.media3.common.text.Cue
 import androidx.media3.common.text.CueGroup
@@ -44,6 +45,7 @@ import androidx.media3.exoplayer.drm.LocalMediaDrmCallback
 import androidx.media3.exoplayer.drm.HttpMediaDrmCallback
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.hls.HlsMediaSource
+import androidx.media3.exoplayer.hls.HlsManifest
 import androidx.media3.exoplayer.hls.DefaultHlsExtractorFactory
 import androidx.media3.exoplayer.rtsp.RtspMediaSource
 import androidx.media3.exoplayer.smoothstreaming.SsMediaSource
@@ -124,10 +126,10 @@ class Media3VideoPlayer(
         val dataSourceFactory: DefaultDataSource.Factory,
     )
 
-    // 主线程快照：startUpdatePositionJob 每 500ms 在主线程更新，
-    // 供 ASR 的 playerPositionUsProvider 在 IO 线程读取，避免跨线程访问 ExoPlayer。
+    // 主线程播放/ASR 时间轴快照：startUpdatePositionJob 每 500ms 在主线程更新，
+    // 供 Ahead 在 IO 线程原子读取同一轮的两个坐标，避免跨线程访问 ExoPlayer。
     @Volatile
-    private var lastMainPositionMs: Long = 0L
+    private var lastMainPlaybackPositionsMs = Media3PlaybackPositions(0L, 0L)
 
     @Volatile
     private var currentAheadEligible: Boolean? = null
@@ -432,7 +434,11 @@ class Media3VideoPlayer(
             playlistUrl = config.playlistUrl,
             dataSourceFactory = config.dataSourceFactory,
             scope = coroutineScope,
-            playerPositionUsProvider = { lastMainPositionMs * 1000L },
+            playbackPositionsUsProvider = {
+                lastMainPlaybackPositionsMs.let { positions ->
+                    positions.asrPositionMs * 1000L to positions.playerPositionMs * 1000L
+                }
+            },
             leadTimeUsProvider = { Configs.videoPlayerASRLeadTimeMs.coerceAtLeast(0) * 1000L },
         )
         aheadDecoder = decoder
@@ -1183,17 +1189,38 @@ class Media3VideoPlayer(
         prepare(null)
     }
 
+    private fun readAsrPlaybackPositionState(): Media3AsrPlaybackPositionState {
+        val timeline = videoPlayer.currentTimeline
+        val mediaItemIndex = videoPlayer.currentMediaItemIndex
+        val window = if (!timeline.isEmpty && mediaItemIndex in 0 until timeline.windowCount) {
+            timeline.getWindow(mediaItemIndex, Timeline.Window())
+        } else {
+            null
+        }
+        return Media3AsrPlaybackPositionState(
+            currentPositionMs = videoPlayer.currentPosition,
+            currentLiveOffsetMs = videoPlayer.currentLiveOffset,
+            isLive = window?.isLive == true,
+            isHls = window?.manifest is HlsManifest,
+            positionInFirstPeriodMs = window?.getPositionInFirstPeriodMs()
+                ?.takeUnless { it == C.TIME_UNSET },
+        )
+    }
+
     private fun startUpdatePositionJob() {
         if (updatePositionJob?.isActive == true) return
         updatePositionJob?.cancel()
         updatePositionJob = coroutineScope.launch {
             while (true) {
-                val livePosition =
-                    System.currentTimeMillis() - videoPlayer.currentLiveOffset
-
-                val effectivePos = if (livePosition > 0) livePosition else videoPlayer.currentPosition
-                lastMainPositionMs = effectivePos
-                triggerCurrentPosition(effectivePos)
+                val positions = Media3AsrPlaybackPosition.resolve(
+                    state = readAsrPlaybackPositionState(),
+                    nowMs = System.currentTimeMillis(),
+                )
+                lastMainPlaybackPositionsMs = positions
+                triggerCurrentPosition(
+                    position = positions.playerPositionMs,
+                    asrPosition = positions.asrPositionMs,
+                )
                 delay(500)
             }
         }
@@ -1209,17 +1236,24 @@ class Media3VideoPlayer(
 
     override fun seekTo(position: Long) {
         val restartAheadAsr = aheadDecoder != null && pendingAheadConfig != null
+        val asrPosition = Media3AsrPlaybackPosition.resolveAsrSeekPositionMs(
+            requestedPlayerPositionMs = position,
+            state = readAsrPlaybackPositionState(),
+        )
         ptsStore.clear()
         translationStore.clear()
         resetASRSentenceState()
         lastASRText = null
-        lastMainPositionMs = position
+        lastMainPlaybackPositionsMs = Media3PlaybackPositions(
+            playerPositionMs = position,
+            asrPositionMs = asrPosition,
+        )
         triggerCues(lastCues)
         if (restartAheadAsr) {
             stopAheadDecoder("seek", clearPendingConfig = false)
             detachCurrentASRPipeline("seek")
         } else {
-            aheadDecoder?.seekTo(position * 1000L)
+            aheadDecoder?.seekTo(asrPosition * 1000L)
         }
         videoPlayer.seekTo(position)
         if (restartAheadAsr) ensureASRPipelineForCurrentPlayback()

@@ -99,7 +99,7 @@ abstract class VideoPlayer(
     protected fun triggerCues(cues: ImmutableList<Cue>) {
         lastCues = cues
         val asrText: CharSequence? = if (asrUseGatedDisplay) {
-            queryGatedAsrText(currentPosition)
+            queryGatedAsrText(currentAsrPosition)
         } else {
             lastASRText
         }
@@ -203,7 +203,7 @@ abstract class VideoPlayer(
             karaokeTickJob = coroutineScope.launch {
                 while (true) {
                     delay(KARAOKE_TICK_MS)
-                    val hit = queryGatedAsrEntry(currentPosition)?.second?.tokens?.isNotEmpty() == true
+                    val hit = queryGatedAsrEntry(currentAsrPosition)?.second?.tokens?.isNotEmpty() == true
                     if (hit) triggerCues(lastCues)
                 }
             }
@@ -660,6 +660,7 @@ abstract class VideoPlayer(
         loadTimeoutJob?.cancel()
         interruptJob?.cancel()
         currentPosition = 0L
+        currentAsrPosition = 0L
         // 停止动态m3u8刷新任务
         stopDynamicM3u8Refresh()
         // 清理句子缓冲，下一路（可能切换 segmentMode 的模型）重新创建
@@ -689,6 +690,7 @@ abstract class VideoPlayer(
     private var loadTimeoutJob: Job? = null
     private var interruptJob: Job? = null
     private var currentPosition = 0L
+    private var currentAsrPosition = 0L
 
     private val onResolutionListeners = mutableListOf<(width: Int, height: Int) -> Unit>()
     private val onErrorListeners = mutableListOf<(error: PlaybackException?) -> Unit>()
@@ -809,7 +811,7 @@ abstract class VideoPlayer(
         }
     }
 
-    protected fun triggerCurrentPosition(position: Long) {
+    protected fun triggerCurrentPosition(position: Long, asrPosition: Long = position) {
         coroutineScope.launch {
             if (currentPosition != position) {
                 interruptJob?.cancel()
@@ -819,6 +821,7 @@ abstract class VideoPlayer(
                 }
             }
             currentPosition = position
+            currentAsrPosition = asrPosition
             onCurrentPositionChanged.forEach { it(position) }
             // 领先字幕：随播放位置刷新一次 cue，让 ptsStore 中已就绪的文本按时显示
             if (asrUseGatedDisplay) {

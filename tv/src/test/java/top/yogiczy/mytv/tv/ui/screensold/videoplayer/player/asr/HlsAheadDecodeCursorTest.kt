@@ -82,11 +82,12 @@ class HlsAheadDecodeCursorTest {
             cursor.plan(12_500_000L),
         )
         assertEquals(
-            HlsAheadDecodeCursor.Plan.DECODE_NEXT,
+            HlsAheadDecodeCursor.Plan.RELOCATE,
             cursor.plan(30_000_000L),
         )
 
-        cursor.recordDecoded(sequence = 101L, startUs = 12_000_000L, endUs = 16_000_000L)
+        cursor.beginRelocation(playerPositionUs = 30_000_000L, leadTimeUs = 0L)
+        cursor.recordDecoded(sequence = 101L, startUs = 28_000_000L, endUs = 32_000_000L)
 
         assertEquals(
             HlsAheadDecodeCursor.Plan.RELOCATE,

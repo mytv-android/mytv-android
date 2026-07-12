@@ -33,7 +33,14 @@ class HlsAheadDecodeCursor {
         if (current.contains(playerPositionUs)) return Plan.DECODE_NEXT
         val decodedDurationUs = lastDecodedDurationUs
         if (nextSequence == null || previousPlayerPositionUs == null || decodedDurationUs == null) return Plan.RELOCATE
-        if (waitingForNextSequence) return Plan.DECODE_NEXT
+        if (waitingForNextSequence) {
+            return if (playerPositionUs - current.endUs <= decodedDurationUs) {
+                Plan.DECODE_NEXT
+            } else {
+                waitingForNextSequence = false
+                Plan.RELOCATE
+            }
+        }
         return if (playerPositionUs - previousPlayerPositionUs <= decodedDurationUs) {
             waitingForNextSequence = true
             Plan.DECODE_NEXT

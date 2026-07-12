@@ -23,7 +23,7 @@ class HlsAheadMediaDecoder(
     private val playlistUrl: String,
     private val dataSourceFactory: DataSource.Factory,
     private val scope: CoroutineScope,
-    private val playerPositionUsProvider: () -> Long,
+    private val playbackPositionsUsProvider: () -> Pair<Long, Long>,
     private val leadTimeUsProvider: () -> Long,
     private val maxSegmentsPerIteration: Int = DEFAULT_MAX_SEGMENTS_PER_ITERATION,
 ) : MediaAheadDecoder {
@@ -96,7 +96,9 @@ class HlsAheadMediaDecoder(
     }
 
     private suspend fun runIteration() {
-        val playerPositionUs = playerPositionUsProvider().coerceAtLeast(0L)
+        val playbackPositionsUs = playbackPositionsUsProvider()
+        val playerPositionUs = playbackPositionsUs.first.coerceAtLeast(0L)
+        val selectionPositionUs = playbackPositionsUs.second.coerceAtLeast(0L)
         val leadTimeUs = leadTimeUsProvider().coerceAtLeast(0L)
         val targetUs = playerPositionUs + leadTimeUs
         val iterationGeneration = synchronized(stateLock) { resetGeneration }
@@ -135,7 +137,7 @@ class HlsAheadMediaDecoder(
             return
         }
 
-        val selectionTargetUs = selectionTargetUs(playerPositionUs, leadTimeUs)
+        val selectionTargetUs = selectionTargetUs(selectionPositionUs, leadTimeUs)
         val selectionAnchor = HlsAheadTimeline.computeSelectionAnchor(playlist, selectionTargetUs)
         val useSequencePts = synchronized(stateLock) {
             if (resetGeneration != iterationGeneration) return
@@ -145,7 +147,7 @@ class HlsAheadMediaDecoder(
                 hasEstablishedSequenceTimeline = hasEstablishedSequenceTimeline,
             )
         }
-        val sequenceTrackerReset = synchronized(stateLock) {
+        synchronized(stateLock) {
             if (resetGeneration != iterationGeneration) return
             val shouldReset = useSequencePts && (
                 sequencePtsTracker.hasSequenceUrlConflict(playlist) ||
@@ -157,7 +159,6 @@ class HlsAheadMediaDecoder(
                 decodeCursor.reset()
                 sequencePtsTracker.reset()
             }
-            shouldReset
         }
 
         val cursorPlan = synchronized(stateLock) {
@@ -205,11 +206,11 @@ class HlsAheadMediaDecoder(
         val ptsMapping = if (useSequencePts) {
             val timelineStartUs = synchronized(stateLock) {
                 if (resetGeneration != iterationGeneration) return
-                val mappingTargetUs = if (sequenceTrackerReset) {
-                    sequenceEpochResetAnchorUs(playerPositionUs)
-                } else {
-                    playerPositionUs
-                }
+                val mappingTargetUs = sequenceAnchorTargetUs(
+                    playerPositionUs = playerPositionUs,
+                    selectionPositionUs = selectionPositionUs,
+                    anchorStartOffsetUs = startSegment.startOffsetUs,
+                )
                 sequencePtsTracker.resolveTimelineStartUs(
                     playlist = playlist,
                     anchor = startSegment,
@@ -494,22 +495,26 @@ class HlsAheadMediaDecoder(
         ): Boolean = !usesProgramDateTime && (!hasEndList || hasEstablishedSequenceTimeline)
 
         internal fun selectionTargetUs(
-            playerPositionUs: Long,
+            selectionPositionUs: Long,
             leadTimeUs: Long,
-        ): Long = playerPositionUs
+        ): Long = selectionPositionUs
 
         internal fun priorityEndUs(
             playerPositionUs: Long,
             leadTimeUs: Long,
         ): Long = playerPositionUs + leadTimeUs.coerceAtLeast(0L)
 
+        internal fun sequenceAnchorTargetUs(
+            playerPositionUs: Long,
+            selectionPositionUs: Long,
+            anchorStartOffsetUs: Long,
+        ): Long = playerPositionUs - selectionPositionUs + anchorStartOffsetUs
+
         @Suppress("UNUSED_PARAMETER")
         internal fun sequenceEpochResetHighWaterUs(
             previousDecodedUntilUs: Long,
             playerPositionUs: Long,
         ): Long = playerPositionUs
-
-        internal fun sequenceEpochResetAnchorUs(playerPositionUs: Long): Long = playerPositionUs
 
         private const val DEFAULT_MAX_SEGMENTS_PER_ITERATION = 5
     }
