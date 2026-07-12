@@ -4,7 +4,7 @@
 DONE_WITH_CONCERNS
 
 ## Commit
-- Hash: (pending — committed after this report)
+- Hash: `dffb2374a7e3040e26e06a6854c0f70b68d8ff4b`
 - Message: `feat(asr): resolve classic HLS renditions`
 - Branch: `dev` (no branch/worktree switch)
 
