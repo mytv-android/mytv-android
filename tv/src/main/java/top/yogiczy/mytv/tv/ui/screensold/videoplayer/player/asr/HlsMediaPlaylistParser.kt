@@ -9,9 +9,7 @@ class HlsMediaPlaylistParser {
     fun parse(baseUrl: String, text: String): HlsMediaPlaylist? {
         val lines = text.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
         if (lines.firstOrNull() != "#EXTM3U") return null
-        if (lines.any { it.startsWith("#EXT-X-STREAM-INF") }) {
-            return HlsMediaPlaylist(0L, null, false, emptyList(), "master playlist is unsupported")
-        }
+        if (lines.any { it.startsWith("#EXT-X-STREAM-INF") }) return null
 
         var mediaSequence = 0L
         var targetDurationUs: Long? = null

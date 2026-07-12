@@ -2,6 +2,7 @@ package top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class HlsMediaPlaylistParserTest {
@@ -34,7 +35,9 @@ class HlsMediaPlaylistParserTest {
     }
 
     @Test
-    fun detectsMasterPlaylistAsUnsupported() {
+    fun returnsNullForMasterPlaylist() {
+        // Master playlists are not media playlists; the media parser returns null
+        // and the caller should use HlsMasterPlaylistParser instead.
         val playlist = parser.parse(
             "https://example.com/master.m3u8",
             """
@@ -44,8 +47,7 @@ class HlsMediaPlaylistParserTest {
             """.trimIndent(),
         )
 
-        assertNotNull(playlist)
-        assertEquals("master playlist is unsupported", playlist!!.unsupportedReason)
+        assertNull(playlist)
     }
 
     @Test
