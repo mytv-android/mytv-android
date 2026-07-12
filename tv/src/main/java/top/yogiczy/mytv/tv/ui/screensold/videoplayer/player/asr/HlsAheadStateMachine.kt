@@ -91,6 +91,7 @@ class HlsAheadStateMachine {
     @Synchronized
     fun disable(): AheadStateSnapshot {
         state = AheadAsrState.DISABLED
+        fallbackStarted = false
         return snapshot
     }
 }

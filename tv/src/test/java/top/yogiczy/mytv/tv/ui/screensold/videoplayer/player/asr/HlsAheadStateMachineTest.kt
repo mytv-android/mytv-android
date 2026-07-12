@@ -111,19 +111,7 @@ class HlsAheadStateMachineTest {
     }
 
     @Test
-    fun disableClearsLatchAndTransitionsToDisabled() {
-        val sm = HlsAheadStateMachine()
-        val gen = sm.newGeneration(enabled = true).generation
-        sm.onAheadActive(gen)
-
-        val snapshot = sm.disable()
-
-        assertEquals(AheadAsrState.DISABLED, snapshot.state)
-        assertFalse(snapshot.fallbackStarted)
-    }
-
-    @Test
-    fun disableAfterFallbackStartedStillReportsDisabled() {
+    fun disableClearsStartedFallbackLatchAndTransitionsToDisabled() {
         val sm = HlsAheadStateMachine()
         val gen = sm.newGeneration(enabled = true).generation
         sm.onAheadActive(gen)
@@ -132,6 +120,7 @@ class HlsAheadStateMachineTest {
         val snapshot = sm.disable()
 
         assertEquals(AheadAsrState.DISABLED, snapshot.state)
+        assertFalse(snapshot.fallbackStarted)
     }
 
     @Test
