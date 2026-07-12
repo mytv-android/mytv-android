@@ -127,3 +127,46 @@ URI normalization:
 4. **Retry selection priority for audio primary:** When the primary is an audio rendition, the retry selects the next audio rendition by default > autoselect > first. This may not always pick the most "compatible" retry if the primary was selected by language match. The design spec says "try one other compatible rendition" — the current implementation picks the highest-priority remaining rendition rather than the most similar one. This is acceptable for a first implementation; a more sophisticated retry could match by language or codec.
 
 5. **CI and device verification not run:** Per repository no-compile policy, tests are written but not executed locally.
+
+---
+
+## Review Fix
+
+### Status and commit
+- Status: DONE
+- Fix commit: `5a064b9a`
+- Message: `fix(asr): harden HLS rendition resolution`
+- Branch: `dev` (no branch/worktree switch; no amend)
+
+### Changes
+- Added typed `HlsMasterParseResult`: `Success`, `Rejected(HlsAheadFailure)`, and `NotMaster`.
+- Master encryption rejects now return `EncryptionOrDrmFailure`; `EXT-X-KEY` accepts only an explicitly present `METHOD=NONE`.
+- Malformed masters and `EXT-X-DEFINE` / `EXT-X-CONTENT-STEERING` return `UnsupportedPlaylistFeatureFailure` with tag-specific detail.
+- Replaced value-based STREAM-INF lookup with an index-based scan, including duplicate identical tag lines with distinct following URIs.
+- Added shared `HlsUriNormalizer`; it lowercases scheme/host, strips fragments, and appends `rawQuery` directly so signed escapes such as `%2F` are preserved byte-for-byte.
+- Renamed selection types to `AlternateAudio` and `MuxedVariant`.
+- Selector now builds one compatible candidate set before applying the exact eight-level order. External audio must be referenced by an available variant; supplied group/name/label/language/channels/codec metadata rejects explicit conflicts; muxed variants must not have URI-bearing external audio and must be codec compatible.
+- Pinning applies only inside the compatible set and never overrides an exact observed URI.
+- Retry reuses the same compatible set and excludes normalized URI identity, preventing incompatible or duplicate-URI retries.
+- Corrected SESSION-KEY handling: `METHOD=NONE` is invalid and rejected.
+
+### Test source
+- `HlsMasterPlaylistParserTest`: 18 tests covering all fields and quoted commas, redirected base URI, raw signed query preservation, duplicate STREAM-INF lines, case-insensitive parsing, benign tags/comments, typed NotMaster/encryption/unsupported/malformed results, missing or blank KEY METHOD, DEFINE, and CONTENT-STEERING.
+- `HlsRenditionSelectorTest`: 14 tests covering the eight priority levels, referenced external groups, group/name/label/language/channel/codec conflicts, unavailable metadata, muxed compatibility, nearest/lowest bitrate, pinning, raw-query URI identity, same-compatible-set retry, normalized retry distinctness, and no-compatible result.
+- Existing `HlsMediaPlaylistParserTest`: 3 coherent tests, including master input returning null.
+
+### Static check
+- Re-read every Task 3 production/test file.
+- Grep-checked all `HlsMasterPlaylistParser` call sites and `HlsMasterParseResult` assertions; no Task 3 production caller required migration yet.
+- Grep-checked removed `HlsMediaSelection.Audio` / `Muxed` names; no remaining references.
+- Checked imports, nullability, renamed symbols, candidate wiring, and failure-detail casts.
+- `git diff --check`: no whitespace errors; only line-ending conversion warnings.
+- Gradle/compile/lint/tests: **NOT RUN** per task and repository prohibition.
+
+### Deferred CI command
+```bash
+./gradlew :tv:testOriginalDebugUnitTest --tests "*.HlsMasterPlaylistParserTest" --tests "*.HlsRenditionSelectorTest" --tests "*.HlsMediaPlaylistParserTest"
+```
+
+### Remaining concerns
+- Runtime and CI verification remain deferred because local compilation and tests are prohibited. No known static correctness concern remains from the Task 3 review findings.
