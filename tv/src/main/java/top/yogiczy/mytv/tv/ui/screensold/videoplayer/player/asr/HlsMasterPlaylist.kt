@@ -1,5 +1,7 @@
 package top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr
 
+import java.net.URI
+
 data class HlsVariant(
     val uri: String,
     val bandwidth: Long?,
@@ -28,19 +30,25 @@ data class HlsMasterPlaylist(
     val independentSegments: Boolean,
 )
 
+sealed interface HlsMasterParseResult {
+    data class Success(val playlist: HlsMasterPlaylist) : HlsMasterParseResult
+    data class Rejected(val failure: HlsAheadFailure) : HlsMasterParseResult
+    data object NotMaster : HlsMasterParseResult
+}
+
 sealed interface HlsMediaSelection {
     val playlistUri: String
 
-    data class Muxed(
+    data class AlternateAudio(
+        val rendition: HlsAudioRendition,
+    ) : HlsMediaSelection {
+        override val playlistUri: String get() = checkNotNull(rendition.uri)
+    }
+
+    data class MuxedVariant(
         val variant: HlsVariant,
     ) : HlsMediaSelection {
         override val playlistUri: String get() = variant.uri
-    }
-
-    data class Audio(
-        val rendition: HlsAudioRendition,
-    ) : HlsMediaSelection {
-        override val playlistUri: String get() = rendition.uri!!
     }
 }
 
@@ -48,3 +56,38 @@ data class HlsRenditionPlan(
     val primary: HlsMediaSelection,
     val retry: HlsMediaSelection?,
 )
+
+internal object HlsUriNormalizer {
+    fun normalize(uri: String): String {
+        val withoutFragment = uri.substringBefore('#')
+        return try {
+            val parsed = URI(withoutFragment)
+            if (parsed.scheme == null || parsed.rawAuthority == null) return withoutFragment
+
+            buildString {
+                append(parsed.scheme.lowercase())
+                append("://")
+                parsed.rawUserInfo?.let {
+                    append(it)
+                    append('@')
+                }
+                val host = parsed.host
+                if (host == null) {
+                    append(parsed.rawAuthority.lowercase())
+                } else {
+                    if (host.contains(':') && !host.startsWith('[')) append('[')
+                    append(host.lowercase())
+                    if (host.contains(':') && !host.startsWith('[')) append(']')
+                    if (parsed.port >= 0) append(":${parsed.port}")
+                }
+                append(parsed.rawPath.orEmpty())
+                parsed.rawQuery?.let {
+                    append('?')
+                    append(it)
+                }
+            }
+        } catch (_: Exception) {
+            withoutFragment
+        }
+    }
+}

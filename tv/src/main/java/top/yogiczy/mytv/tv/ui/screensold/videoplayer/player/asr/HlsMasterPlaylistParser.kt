@@ -2,217 +2,211 @@ package top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr
 
 import java.net.URI
 
-/**
- * Parses HLS master playlists (RFC 8216 §4.3.4).
- *
- * Supported tags:
- * - `#EXT-X-STREAM-INF` — variant streams (URI, BANDWIDTH, AVERAGE-BANDWIDTH, CODECS, RESOLUTION, AUDIO)
- * - `#EXT-X-MEDIA` with `TYPE=AUDIO` — audio renditions (GROUP-ID, NAME, DEFAULT, AUTOSELECT,
- *   FORCED, LANGUAGE, URI, CHANNELS, CHARACTERISTICS)
- * - `#EXT-X-INDEPENDENT-SEGMENTS`
- * - `#EXT-X-VERSION`
- * - `#EXT-X-START`
- *
- * Rejected (returns `null`):
- * - `#EXT-X-SESSION-KEY` — any session key, regardless of method.
- * - `#EXT-X-KEY` with a method other than `NONE` — encryption before child fetch.
- *
- * Unknown optional tags are ignored. Unknown tags that could change media addressing,
- * encryption, or decode initialization are conservatively rejected.
- */
 class HlsMasterPlaylistParser {
-
-    fun parse(baseUrl: String, text: String): HlsMasterPlaylist? {
+    fun parse(baseUrl: String, text: String): HlsMasterParseResult {
         val lines = text.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
-        if (lines.firstOrNull()?.uppercase() != "#EXTM3U") return null
-        if (lines.none { it.uppercase().startsWith("#EXT-X-STREAM-INF") }) return null
+        if (lines.firstOrNull()?.equals("#EXTM3U", ignoreCase = true) != true) {
+            val hasMasterTag = lines.any { line ->
+                val tag = line.uppercase()
+                tag.startsWith("#EXT-X-STREAM-INF") ||
+                    tag.startsWith("#EXT-X-MEDIA:") ||
+                    tag.startsWith("#EXT-X-SESSION-KEY:") ||
+                    tag.startsWith("#EXT-X-DEFINE:") ||
+                    tag.startsWith("#EXT-X-CONTENT-STEERING:")
+            }
+            return if (hasMasterTag) {
+                malformed("Master playlist requires EXTM3U header")
+            } else {
+                HlsMasterParseResult.NotMaster
+            }
+        }
 
+        val hasMasterTag = lines.any { line ->
+            val tag = line.uppercase()
+            tag.startsWith("#EXT-X-STREAM-INF") ||
+                tag.startsWith("#EXT-X-MEDIA:") ||
+                tag.startsWith("#EXT-X-SESSION-KEY:") ||
+                tag.startsWith("#EXT-X-DEFINE:") ||
+                tag.startsWith("#EXT-X-CONTENT-STEERING:")
+        }
+        if (!hasMasterTag) return HlsMasterParseResult.NotMaster
+        val hasStreamInf = lines.any {
+            it.uppercase().startsWith("#EXT-X-STREAM-INF")
+        }
+
+        val finalUri = HlsUriNormalizer.normalize(baseUrl)
         val variants = mutableListOf<HlsVariant>()
         val audioRenditions = mutableListOf<HlsAudioRendition>()
         var independentSegments = false
+        var index = 1
 
-        for (line in lines.drop(1)) {
+        while (index < lines.size) {
+            val line = lines[index]
             val upper = line.uppercase()
-
             when {
-                upper.startsWith("#EXT-X-STREAM-INF:") -> {
-                    val attrs = parseAttributeList(line.substringAfter(':'))
-                    // The URI is on the next non-comment line.
-                    val uriLine = findUriLineAfter(lines, line)
-                    if (uriLine == null) return null
-                    variants += parseVariant(baseUrl, attrs, uriLine)
-                }
-
-                upper.startsWith("#EXT-X-MEDIA:") -> {
-                    val attrs = parseAttributeList(line.substringAfter(':'))
-                    val type = attrs["TYPE"]?.uppercase()
-                    if (type == "AUDIO") {
-                        audioRenditions += parseAudioRendition(baseUrl, attrs)
-                    }
-                }
-
-                upper == "#EXT-X-INDEPENDENT-SEGMENTS" -> {
-                    independentSegments = true
-                }
-
-                upper.startsWith("#EXT-X-VERSION:") ||
-                upper.startsWith("#EXT-X-START:") -> {
-                    // Ignored optional tags.
-                }
-
                 upper.startsWith("#EXT-X-SESSION-KEY:") -> {
-                    // Any session key rejects ahead mode (conservative).
-                    return null
+                    return encryptionRejected("EXT-X-SESSION-KEY is unsupported")
                 }
 
                 upper.startsWith("#EXT-X-KEY:") -> {
-                    val method = attrsMethod(line.substringAfter(':'))
-                    if (method != null && method.uppercase() != "NONE") return null
+                    if (!hasStreamInf) return HlsMasterParseResult.NotMaster
+                    val attributes = parseAttributeList(line.substringAfter(':'))
+                        ?: return encryptionRejected("EXT-X-KEY requires METHOD=NONE")
+                    val method = attributes["METHOD"]
+                    if (!method.equals("NONE", ignoreCase = true)) {
+                        return encryptionRejected("EXT-X-KEY requires METHOD=NONE")
+                    }
                 }
 
-                upper.startsWith("#EXT-X-SESSION-DATA:") -> {
-                    // Ignored optional tag.
+                upper.startsWith("#EXT-X-DEFINE:") -> {
+                    return unsupported("EXT-X-DEFINE changes URI addressing")
                 }
 
-                upper.startsWith("#") -> {
-                    // Unknown comment/tag — ignore per RFC 8216 §4.3.
+                upper.startsWith("#EXT-X-CONTENT-STEERING:") -> {
+                    return unsupported("EXT-X-CONTENT-STEERING changes rendition addressing")
                 }
+
+                upper.startsWith("#EXT-X-STREAM-INF:") -> {
+                    val attributes = parseAttributeList(line.substringAfter(':'))
+                        ?: return malformed("EXT-X-STREAM-INF has a malformed attribute list")
+                    val bandwidth = attributes["BANDWIDTH"]?.toLongOrNull()
+                        ?: return malformed("EXT-X-STREAM-INF requires numeric BANDWIDTH")
+                    val uriLine = lines.getOrNull(index + 1)
+                    if (uriLine == null || uriLine.startsWith("#")) {
+                        return malformed("EXT-X-STREAM-INF requires a following URI")
+                    }
+                    val resolution = attributes["RESOLUTION"]?.let(::parseResolution)
+                    if (attributes.containsKey("RESOLUTION") && resolution == null) {
+                        return malformed("EXT-X-STREAM-INF has malformed RESOLUTION")
+                    }
+                    variants += HlsVariant(
+                        uri = resolveUrl(finalUri, uriLine),
+                        bandwidth = bandwidth,
+                        averageBandwidth = attributes["AVERAGE-BANDWIDTH"]?.toLongOrNull(),
+                        codecs = attributes["CODECS"]
+                            ?.split(',')
+                            ?.map(String::trim)
+                            ?.filter(String::isNotEmpty)
+                            ?: emptyList(),
+                        resolution = resolution,
+                        audioGroupId = attributes["AUDIO"],
+                    )
+                    index++
+                }
+
+                upper.startsWith("#EXT-X-MEDIA:") -> {
+                    val attributes = parseAttributeList(line.substringAfter(':'))
+                        ?: return malformed("EXT-X-MEDIA has a malformed attribute list")
+                    if (attributes["TYPE"].equals("AUDIO", ignoreCase = true)) {
+                        val groupId = attributes["GROUP-ID"]
+                            ?.takeIf(String::isNotBlank)
+                            ?: return malformed("EXT-X-MEDIA AUDIO requires GROUP-ID")
+                        val name = attributes["NAME"]
+                            ?.takeIf(String::isNotBlank)
+                            ?: return malformed("EXT-X-MEDIA AUDIO requires NAME")
+                        val channels = attributes["CHANNELS"]
+                            ?.substringBefore('/')
+                            ?.toIntOrNull()
+                        if (attributes.containsKey("CHANNELS") && channels == null) {
+                            return malformed("EXT-X-MEDIA AUDIO has malformed CHANNELS")
+                        }
+                        audioRenditions += HlsAudioRendition(
+                            groupId = groupId,
+                            name = name,
+                            language = attributes["LANGUAGE"],
+                            uri = attributes["URI"]?.let { resolveUrl(finalUri, it) },
+                            isDefault = attributes["DEFAULT"].equals("YES", ignoreCase = true),
+                            isAutoselect = attributes["AUTOSELECT"].equals("YES", ignoreCase = true),
+                            isForced = attributes["FORCED"].equals("YES", ignoreCase = true),
+                            channels = channels,
+                            characteristics = attributes["CHARACTERISTICS"]
+                                ?.split(',')
+                                ?.map(String::trim)
+                                ?.filter(String::isNotEmpty)
+                                ?: emptyList(),
+                        )
+                    }
+                }
+
+                upper == "#EXT-X-INDEPENDENT-SEGMENTS" -> independentSegments = true
+                upper.startsWith("#EXT-X-VERSION:") ||
+                    upper.startsWith("#EXT-X-START:") ||
+                    upper.startsWith("#EXT-X-SESSION-DATA:") ||
+                    upper.startsWith("#") -> Unit
+                else -> return malformed("Unexpected URI without EXT-X-STREAM-INF: $line")
             }
+            index++
         }
 
-        if (variants.isEmpty() && audioRenditions.isEmpty()) return null
-
-        val finalUri = normalizeBaseUri(baseUrl)
-        return HlsMasterPlaylist(
-            finalUri = finalUri,
-            variants = variants,
-            audioRenditions = audioRenditions,
-            independentSegments = independentSegments,
-        )
-    }
-
-    private fun findUriLineAfter(lines: List<String>, tagLine: String): String? {
-        val tagIndex = lines.indexOf(tagLine)
-        if (tagIndex < 0) return null
-        for (i in (tagIndex + 1) until lines.size) {
-            val candidate = lines[i]
-            if (candidate.isEmpty()) continue
-            if (candidate.startsWith("#")) continue
-            return candidate
+        if (variants.isEmpty()) {
+            return malformed("Master playlist has no EXT-X-STREAM-INF variants")
         }
-        return null
-    }
-
-    private fun parseVariant(baseUrl: String, attrs: Map<String, String>, uriLine: String): HlsVariant {
-        val bandwidth = attrs["BANDWIDTH"]?.toLongOrNull()
-        val averageBandwidth = attrs["AVERAGE-BANDWIDTH"]?.toLongOrNull()
-        val codecs = attrs["CODECS"]?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
-        val resolution = attrs["RESOLUTION"]?.let { parseResolution(it) }
-        val audioGroupId = attrs["AUDIO"]
-        val uri = resolveUrl(baseUrl, uriLine)
-
-        return HlsVariant(
-            uri = uri,
-            bandwidth = bandwidth,
-            averageBandwidth = averageBandwidth,
-            codecs = codecs,
-            resolution = resolution,
-            audioGroupId = audioGroupId,
+        return HlsMasterParseResult.Success(
+            HlsMasterPlaylist(
+                finalUri = finalUri,
+                variants = variants,
+                audioRenditions = audioRenditions,
+                independentSegments = independentSegments,
+            ),
         )
     }
 
-    private fun parseAudioRendition(baseUrl: String, attrs: Map<String, String>): HlsAudioRendition {
-        val groupId = attrs["GROUP-ID"] ?: ""
-        val name = attrs["NAME"] ?: ""
-        val language = attrs["LANGUAGE"]
-        val uri = attrs["URI"]?.let { resolveUrl(baseUrl, it) }
-        val isDefault = attrs["DEFAULT"]?.equals("YES", ignoreCase = true) == true
-        val isAutoselect = attrs["AUTOSELECT"]?.equals("YES", ignoreCase = true) == true
-        val isForced = attrs["FORCED"]?.equals("YES", ignoreCase = true) == true
-        val channels = attrs["CHANNELS"]?.toIntOrNull()
-        val characteristics = attrs["CHARACTERISTICS"]
-            ?.split(",")
-            ?.map { it.trim() }
-            ?.filter { it.isNotEmpty() }
-            ?: emptyList()
-
-        return HlsAudioRendition(
-            groupId = groupId,
-            name = name,
-            language = language,
-            uri = uri,
-            isDefault = isDefault,
-            isAutoselect = isAutoselect,
-            isForced = isForced,
-            channels = channels,
-            characteristics = characteristics,
-        )
-    }
-
-    private fun parseResolution(raw: String): Pair<Int, Int>? {
-        val parts = raw.split("x")
-        if (parts.size != 2) return null
-        val w = parts[0].trim().toIntOrNull() ?: return null
-        val h = parts[1].trim().toIntOrNull() ?: return null
-        return w to h
-    }
-
-    private fun attrsMethod(raw: String): String? =
-        parseAttributeList(raw)["METHOD"]
-
-    /**
-     * Splits an HLS attribute list on commas outside double-quoted strings,
-     * then splits each part on `=` and uppercases the key.
-     */
-    private fun parseAttributeList(raw: String): Map<String, String> {
+    private fun parseAttributeList(raw: String): Map<String, String>? {
         val result = mutableMapOf<String, String>()
         var start = 0
         var inQuotes = false
-        for (i in raw.indices) {
+        for (index in raw.indices) {
             when {
-                raw[i] == '"' -> inQuotes = !inQuotes
-                raw[i] == ',' && !inQuotes -> {
-                    putAttribute(raw.substring(start, i), result)
-                    start = i + 1
+                raw[index] == '"' -> inQuotes = !inQuotes
+                raw[index] == ',' && !inQuotes -> {
+                    if (!putAttribute(raw.substring(start, index), result)) return null
+                    start = index + 1
                 }
             }
         }
-        putAttribute(raw.substring(start), result)
+        if (inQuotes || !putAttribute(raw.substring(start), result)) return null
         return result
     }
 
-    private fun putAttribute(part: String, target: MutableMap<String, String>) {
-        val key = part.substringBefore('=', missingDelimiterValue = "").trim()
-        if (key.isBlank()) return
-        val value = part.substringAfter('=', missingDelimiterValue = "").trim().trim('"')
+    private fun putAttribute(part: String, target: MutableMap<String, String>): Boolean {
+        val equalsIndex = part.indexOf('=')
+        if (equalsIndex <= 0) return false
+        val key = part.substring(0, equalsIndex).trim()
+        if (key.isEmpty()) return false
+        val rawValue = part.substring(equalsIndex + 1).trim()
+        val value = if (rawValue.startsWith('"')) {
+            if (!rawValue.endsWith('"') || rawValue.length < 2) return false
+            rawValue.substring(1, rawValue.length - 1)
+        } else {
+            rawValue
+        }
         target[key.uppercase()] = value
+        return true
     }
 
-    /**
-     * Resolves a child URI against the base URL, preserving query parameters.
-     */
+    private fun parseResolution(raw: String): Pair<Int, Int>? {
+        val separator = raw.indexOf('x', ignoreCase = true)
+        if (separator <= 0 || separator == raw.lastIndex) return null
+        val width = raw.substring(0, separator).toIntOrNull() ?: return null
+        val height = raw.substring(separator + 1).toIntOrNull() ?: return null
+        return width to height
+    }
+
     private fun resolveUrl(baseUrl: String, child: String): String = try {
-        URI(baseUrl).resolve(child).toString()
+        HlsUriNormalizer.normalize(URI(baseUrl).resolve(child).toString())
     } catch (_: Exception) {
-        child
+        HlsUriNormalizer.normalize(child)
     }
 
-    /**
-     * Normalizes the base URI for identity comparison: strips fragment,
-     * lowercases scheme and host, keeps query parameters.
-     */
-    private fun normalizeBaseUri(uri: String): String = try {
-        val parsed = URI(uri)
-        URI(
-            parsed.scheme?.lowercase(),
-            parsed.userInfo,
-            parsed.host?.lowercase(),
-            parsed.port,
-            parsed.path,
-            parsed.rawQuery,
-            null, // strip fragment
-        ).toString()
-    } catch (_: Exception) {
-        uri
-    }
+    private fun encryptionRejected(detail: String) = HlsMasterParseResult.Rejected(
+        EncryptionOrDrmFailure(detail),
+    )
+
+    private fun unsupported(detail: String) = HlsMasterParseResult.Rejected(
+        UnsupportedPlaylistFeatureFailure(detail),
+    )
+
+    private fun malformed(detail: String) = HlsMasterParseResult.Rejected(
+        UnsupportedPlaylistFeatureFailure(detail),
+    )
 }
