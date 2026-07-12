@@ -3,6 +3,7 @@ package top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
@@ -10,249 +11,319 @@ import java.io.InputStream
 import java.net.URI
 
 /**
- * Tests for [AheadHttpClient], [AheadRedirectPolicy], and [AheadLogSanitizer].
- *
  * Not run locally; deferred CI command:
  * `./gradlew :tv:testOriginalDebugUnitTest --tests "*.AheadHttpClientTest"`
  */
 class AheadHttpClientTest {
-
-    // ---- AheadRedirectPolicy ----
-
     @Test
-    fun sameOriginRetainsAllHeaders() {
-        val from = URI("https://cdn.example.com/path/segment.ts")
-        val to = URI("https://cdn.example.com/path/segment2.ts")
-        val headers = mapOf(
-            "Authorization" to "Bearer token",
-            "Cookie" to "session=abc",
-            "X-Custom" to "value",
+    fun sameOriginNormalizesSchemeHostAndDefaultPort() {
+        val headers = mapOf("Authorization" to "Bearer token")
+
+        val result = AheadRedirectPolicy.inheritedHeaders(
+            from = URI("HTTPS://CDN.Example.COM/path"),
+            to = URI("https://cdn.example.com:443/next"),
+            headers = headers,
         )
-        val result = AheadRedirectPolicy.inheritedHeaders(from, to, headers)
+
         assertEquals(headers, result)
     }
 
     @Test
-    fun crossOriginStripsCredentials() {
-        val from = URI("https://cdn.example.com/playlist.m3u8")
-        val to = URI("https://other-cdn.example.org/segment.ts")
-        val headers = mapOf(
-            "Authorization" to "Bearer token",
-            "Cookie" to "session=abc",
-            "Proxy-Authorization" to "Basic dXNlcjpwYXNz",
-            "X-Custom" to "value",
+    fun schemeOrEffectivePortChangeIsCrossOrigin() {
+        val headers = mapOf("Authorization" to "Bearer token", "Accept" to "*/*")
+
+        val schemeChanged = AheadRedirectPolicy.inheritedHeaders(
+            from = URI("http://cdn.example.com:80/path"),
+            to = URI("https://cdn.example.com:443/next"),
+            headers = headers,
         )
-        val result = AheadRedirectPolicy.inheritedHeaders(from, to, headers)
-        assertFalse(result.containsKey("Authorization"))
-        assertFalse(result.containsKey("Cookie"))
-        assertFalse(result.containsKey("Proxy-Authorization"))
-        assertEquals("value", result["X-Custom"])
+        val portChanged = AheadRedirectPolicy.inheritedHeaders(
+            from = URI("https://cdn.example.com/path"),
+            to = URI("https://cdn.example.com:444/next"),
+            headers = headers,
+        )
+
+        assertFalse(schemeChanged.containsKey("Authorization"))
+        assertFalse(portChanged.containsKey("Authorization"))
+        assertEquals("*/*", schemeChanged["Accept"])
+        assertEquals("*/*", portChanged["Accept"])
     }
 
     @Test
-    fun crossOriginStripsCaseInsensitive() {
-        val from = URI("https://cdn.example.com/playlist.m3u8")
-        val to = URI("https://other-cdn.example.org/segment.ts")
+    fun crossOriginStripsBuiltInAndExplicitCredentialsCaseInsensitively() {
         val headers = mapOf(
             "authorization" to "Bearer token",
             "COOKIE" to "session=abc",
-            "proxy-authorization" to "Basic dXNlcjpwYXNz",
+            "proxy-Authorization" to "Basic credentials",
+            "X-Playback-Token" to "secret",
+            "X-Custom" to "value",
         )
-        val result = AheadRedirectPolicy.inheritedHeaders(from, to, headers)
-        assertTrue(result.isEmpty())
+
+        val result = AheadRedirectPolicy.inheritedHeaders(
+            from = URI("https://cdn.example.com/playlist.m3u8"),
+            to = URI("https://other.example.org/segment.ts"),
+            headers = headers,
+            sensitiveHeaderNames = setOf("x-playback-token"),
+        )
+
+        assertEquals(mapOf("X-Custom" to "value"), result)
     }
 
     @Test
-    fun safeHeadersRetainedAcrossOrigin() {
-        val from = URI("https://cdn.example.com/playlist.m3u8")
-        val to = URI("https://other-cdn.example.org/segment.ts")
+    fun crossOriginRetainsStandardSafeAndUnclassifiedCustomHeaders() {
         val headers = mapOf(
             "User-Agent" to "MyApp/1.0",
-            "Accept" to "*/*",
             "Referer" to "https://origin.example.com/",
+            "Accept" to "*/*",
+            "Accept-Language" to "en",
+            "Accept-Encoding" to "gzip",
+            "Cache-Control" to "no-cache",
+            "Pragma" to "no-cache",
+            "Origin" to "https://origin.example.com",
+            "Range" to "bytes=0-1",
+            "X-Custom" to "value",
         )
-        val result = AheadRedirectPolicy.inheritedHeaders(from, to, headers)
-        assertEquals("MyApp/1.0", result["User-Agent"])
-        assertEquals("*/*", result["Accept"])
-        assertEquals("https://origin.example.com/", result["Referer"])
+
+        val result = AheadRedirectPolicy.inheritedHeaders(
+            from = URI("https://cdn.example.com/playlist.m3u8"),
+            to = URI("https://other.example.org/segment.ts"),
+            headers = headers,
+        )
+
+        assertEquals(headers, result)
     }
 
-    // ---- AheadHttpRequest / AheadByteRange ----
+    @Test
+    fun sourceHeaderClassificationIsConservativeWithoutStrippingSafeCustomHeaders() {
+        val headers = mapOf(
+            "Authorization" to "value",
+            "Cookie" to "value",
+            "Proxy-Authorization" to "value",
+            "X-Api-Token" to "value",
+            "X-Secret" to "value",
+            "X-Client-Key" to "value",
+            "X-Custom-Auth" to "value",
+            "X-Cookie-Id" to "value",
+            "X-Custom" to "value",
+            "Accept" to "*/*",
+        )
+
+        val sensitive = PlayerHeaderPolicy.sensitiveHeaderNames(headers)
+
+        assertEquals(
+            setOf(
+                "authorization",
+                "cookie",
+                "proxy-authorization",
+                "x-api-token",
+                "x-secret",
+                "x-client-key",
+                "x-custom-auth",
+                "x-cookie-id",
+            ),
+            sensitive,
+        )
+        assertFalse("x-custom" in sensitive)
+        assertFalse("accept" in sensitive)
+    }
 
     @Test
-    fun rangeConstruction() {
-        val range = AheadByteRange(offset = 1024L, length = 512L)
-        assertEquals(1024L, range.offset)
-        assertEquals(512L, range.length)
+    fun playerHeadersRemoveEveryUserAgentVariantAndPreserveBlankValues() {
+        val prepared = PlayerHeaderPolicy.prepare(
+            linkedMapOf(
+                "USER-AGENT" to "MyApp/1.0",
+                "User-Agent" to "ignored duplicate",
+                "X-Blank" to "",
+                "X-Custom" to "value",
+            )
+        )
+
+        assertEquals("ignored duplicate", prepared.userAgent)
+        assertEquals(mapOf("X-Blank" to "", "X-Custom" to "value"), prepared.inheritedHeaders)
+    }
+
+    @Test
+    fun playerHeadersLeaveMissingUserAgentNullForLinePathEmptyFallback() {
+        val prepared = PlayerHeaderPolicy.prepare(mapOf("Accept" to "*/*"))
+
+        assertNull(prepared.userAgent)
+        assertEquals(mapOf("Accept" to "*/*"), prepared.inheritedHeaders)
     }
 
     @Test
     fun httpRequestDefaults() {
         val uri = URI("https://cdn.example.com/segment.ts")
         val request = AheadHttpRequest(uri = uri)
+
         assertEquals(uri, request.uri)
         assertNull(request.range)
         assertEquals(AheadRequestMode.NORMAL, request.mode)
         assertTrue(request.inheritedHeaders.isEmpty())
+        assertTrue(request.sensitiveHeaderNames.isEmpty())
         assertNull(request.readTimeoutMs)
     }
 
-    // ---- AheadHttpClient: final redirect URI ----
-
     @Test
-    fun finalRedirectUriIsReturned() = kotlinx.coroutines.test.runTest {
-        val finalUri = URI("https://final.example.com/segment.ts")
-        val transport = FakeAheadTransport(
-            responses = listOf(
-                FakeResponse(
-                    status = 302,
-                    finalUri = URI("https://redirect.example.com/redirect"),
-                    headers = mapOf("Location" to listOf(finalUri.toString())),
-                    body = ByteArray(0),
-                ),
-                FakeResponse(
-                    status = 200,
-                    finalUri = finalUri,
-                    headers = emptyMap(),
-                    body = byteArrayOf(1, 2, 3),
-                ),
-            ),
+    fun redirectPreservesRangeAndSensitiveHeaderNames() = kotlinx.coroutines.test.runTest {
+        val redirect = RecordingResponse(
+            status = 302,
+            finalUri = URI("https://origin.example.com/start"),
+            responseHeaders = mapOf("lOcAtIoN" to listOf("https://other.example.com/final")),
         )
-        val client = AheadHttpClient(transport)
-        val response = client.request(
-            AheadHttpRequest(uri = URI("https://origin.example.com/start"))
+        val final = RecordingResponse(
+            status = 200,
+            finalUri = URI("https://other.example.com/final"),
         )
-        assertEquals(finalUri, response.finalUri)
+        val transport = RecordingTransport(listOf(redirect, final))
+        val range = AheadByteRange(offset = 1024L, length = 512L)
+        val sensitiveNames = setOf("X-Playback-Token")
+
+        val response = AheadHttpClient(transport).request(
+            AheadHttpRequest(
+                uri = URI("https://origin.example.com/start"),
+                range = range,
+                inheritedHeaders = mapOf(
+                    "X-Playback-Token" to "secret",
+                    "X-Custom" to "value",
+                ),
+                sensitiveHeaderNames = sensitiveNames,
+            )
+        )
+
+        assertEquals(2, transport.requests.size)
+        assertEquals(range, transport.requests[1].range)
+        assertEquals(sensitiveNames, transport.requests[1].sensitiveHeaderNames)
+        assertFalse(transport.requests[1].inheritedHeaders.containsKey("X-Playback-Token"))
+        assertEquals("value", transport.requests[1].inheritedHeaders["X-Custom"])
+        assertTrue(redirect.closed)
+        assertFalse(final.closed)
+        assertSame(final, response)
         response.close()
     }
 
-    // ---- AheadHttpClient: ten-hop cap ----
+    @Test
+    fun redirectWithoutLocationReturnsStillOpenResponse() = kotlinx.coroutines.test.runTest {
+        val redirect = RecordingResponse(
+            status = 304,
+            finalUri = URI("https://origin.example.com/start"),
+        )
+
+        val response = AheadHttpClient(RecordingTransport(listOf(redirect))).request(
+            AheadHttpRequest(uri = redirect.finalUri)
+        )
+
+        assertSame(redirect, response)
+        assertFalse(redirect.closed)
+        response.close()
+        assertTrue(redirect.closed)
+    }
 
     @Test
-    fun tenHopCapAbortsRedirectChain() = kotlinx.coroutines.test.runTest {
-        val loopUri = URI("https://loop.example.com/redirect")
-        val responses = (1..15).map {
-            FakeResponse(
+    fun tenHopCapClosesRejectedRedirectResponse() = kotlinx.coroutines.test.runTest {
+        val responses = (0..10).map { index ->
+            RecordingResponse(
                 status = 302,
-                finalUri = loopUri,
-                headers = mapOf("Location" to listOf(loopUri.toString())),
-                body = ByteArray(0),
+                finalUri = URI("https://loop.example.com/$index"),
+                responseHeaders = mapOf("Location" to listOf("/${index + 1}")),
             )
         }
-        val transport = FakeAheadTransport(responses)
-        val client = AheadHttpClient(transport)
+
         var threw = false
         try {
-            client.request(AheadHttpRequest(uri = loopUri))
-        } catch (e: AheadRedirectPolicy.TooManyRedirectsException) {
+            AheadHttpClient(RecordingTransport(responses)).request(
+                AheadHttpRequest(uri = responses.first().finalUri)
+            )
+        } catch (_: AheadRedirectPolicy.TooManyRedirectsException) {
             threw = true
         }
+
         assertTrue("Expected TooManyRedirectsException", threw)
+        assertTrue(responses.all { it.closed })
     }
 
-    // ---- AheadHttpClient: cancellation/close ----
-
     @Test
-    fun closeReleasesResponseResources() {
-        val inputStream = ByteArrayInputStream(byteArrayOf(1, 2, 3))
-        val response = FakeAheadResponse(
+    fun closeClosesResponseStream() {
+        val stream = RecordingInputStream()
+        val response = RecordingResponse(
             status = 200,
-            finalUri = URI("https://cdn.example.com/seg.ts"),
-            responseHeaders = emptyMap(),
-            byteStream = inputStream,
+            finalUri = URI("https://cdn.example.com/segment.ts"),
+            byteStream = stream,
         )
+
         response.close()
-        // Assert no exception thrown; stream should be closed
-        assertEquals(0, inputStream.available())
+
+        assertTrue(response.closed)
+        assertTrue(stream.closed)
     }
 
     @Test
-    fun cancelAbortsInFlightRequest() = kotlinx.coroutines.test.runTest {
-        val response = FakeAheadResponse(
+    fun cancelPropagatesToResponseAndStream() {
+        val stream = RecordingInputStream()
+        val response = RecordingResponse(
             status = 200,
-            finalUri = URI("https://cdn.example.com/seg.ts"),
-            responseHeaders = emptyMap(),
-            byteStream = ByteArrayInputStream(ByteArray(0)),
+            finalUri = URI("https://cdn.example.com/segment.ts"),
+            byteStream = stream,
         )
+
         response.cancel()
-        // Assert no exception thrown
-        response.close()
-    }
 
-    // ---- AheadLogSanitizer: query-free logs ----
-
-    @Test
-    fun logSanitizerStripsQueryFromUri() {
-        val uri = URI("https://cdn.example.com/path?token=secret&user=admin")
-        val description = AheadLogSanitizer.describe(
-            generation = SourceGeneration(1L),
-            uri = uri,
-        )
-        assertFalse("Log must not contain query string", description.contains("token=secret"))
-        assertFalse("Log must not contain query string", description.contains("user=admin"))
-        assertFalse("Log must not contain '?'", description.contains("?"))
+        assertTrue(response.cancelled)
+        assertTrue(stream.closed)
     }
 
     @Test
-    fun logSanitizerIncludesGeneration() {
-        val uri = URI("https://cdn.example.com/segment.ts")
+    fun logSanitizerOmitsQueryAndUserInfo() {
         val description = AheadLogSanitizer.describe(
             generation = SourceGeneration(42L),
-            uri = uri,
+            uri = URI("https://user:password@cdn.example.com/path?token=secret"),
         )
-        assertTrue("Log should contain generation value", description.contains("42"))
+
+        assertEquals("gen=42 https://cdn.example.com/path", description)
     }
 
-    @Test
-    fun logSanitizerPreservesHostAndPath() {
-        val uri = URI("https://cdn.example.com/path/to/segment.ts?token=secret")
-        val description = AheadLogSanitizer.describe(
-            generation = SourceGeneration(1L),
-            uri = uri,
-        )
-        assertTrue(description.contains("cdn.example.com"))
-        assertTrue(description.contains("/path/to/segment.ts"))
-    }
-
-    // ---- Fake transport and response implementations ----
-
-    private data class FakeResponse(
-        val status: Int,
-        val finalUri: URI,
-        val headers: Map<String, List<String>>,
-        val body: ByteArray,
-    )
-
-    private class FakeAheadTransport(
-        private val responses: List<FakeResponse>,
+    private class RecordingTransport(
+        private val responses: List<RecordingResponse>,
     ) : AheadHttpTransport {
-        private var index = 0
+        val requests = mutableListOf<AheadHttpRequest>()
 
         override suspend fun execute(request: AheadHttpRequest): AheadHttpResponse {
-            val resp = responses.getOrElse(index) { responses.last() }
-            index++
-            return FakeAheadResponse(
-                status = resp.status,
-                finalUri = resp.finalUri,
-                responseHeaders = resp.headers,
-                byteStream = ByteArrayInputStream(resp.body),
-            )
+            requests += request
+            return responses[requests.lastIndex]
         }
     }
 
-    private class FakeAheadResponse(
+    private class RecordingResponse(
         override val status: Int,
         override val finalUri: URI,
-        override val responseHeaders: Map<String, List<String>>,
-        override val byteStream: InputStream,
+        override val responseHeaders: Map<String, List<String>> = emptyMap(),
+        override val byteStream: RecordingInputStream = RecordingInputStream(),
     ) : AheadHttpResponse {
+        var closed = false
+            private set
+        var cancelled = false
+            private set
 
         override fun cancel() {
+            cancelled = true
             byteStream.close()
         }
 
         override fun close() {
+            closed = true
             byteStream.close()
+        }
+    }
+
+    private class RecordingInputStream : InputStream() {
+        private val delegate = ByteArrayInputStream(byteArrayOf(1, 2, 3))
+        var closed = false
+            private set
+
+        override fun read(): Int = delegate.read()
+
+        override fun close() {
+            closed = true
+            delegate.close()
         }
     }
 }

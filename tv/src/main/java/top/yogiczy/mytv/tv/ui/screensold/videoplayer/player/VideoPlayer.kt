@@ -60,6 +60,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.min
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AheadLogSanitizer
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.PlayerHeaderPolicy
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.PlayerHttpRequestConfig
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.SourceGeneration
 import top.yogiczy.mytv.core.data.utils.Logger
@@ -623,21 +624,6 @@ abstract class VideoPlayer(
     }
 
     /**
-     * 根据代理URI scheme解析代理类型和默认端口
-     * @param scheme 代理URI的scheme部分 (http, https, socks5, socks等)
-     * @return Pair<代理类型, 默认端口>
-     */
-    protected fun parseProxyTypeAndPort(scheme: String?): Pair<java.net.Proxy.Type, Int> {
-        return when (scheme?.lowercase()) {
-            "socks", "socks5" -> Pair(java.net.Proxy.Type.SOCKS, 1080)
-            "socks4" -> Pair(java.net.Proxy.Type.SOCKS, 1080)
-            "https" -> Pair(java.net.Proxy.Type.HTTP, 443)
-            "http", null -> Pair(java.net.Proxy.Type.HTTP, 80)
-            else -> Pair(java.net.Proxy.Type.HTTP, 80)  // 未知scheme默认为HTTP
-        }
-    }
-
-    /**
      * Build a [PlayerHttpRequestConfig] from [playData] so that Media3 playback and
      * ahead consumers share the same HTTP stack (DNS, proxy, cookie jar, timeouts,
      * inherited headers, hosts rules).
@@ -651,7 +637,8 @@ abstract class VideoPlayer(
         logger.i("buildPlayerHttpRequestConfig: ${AheadLogSanitizer.describe(SourceGeneration(0L), sourceUri)}")
         return PlayerHttpRequestConfig(
             sourceUri = playData.url,
-            inheritedHeaders = playData.headers.filterBlankValues(),
+            inheritedHeaders = playData.headers,
+            sensitiveHeaderNames = PlayerHeaderPolicy.sensitiveHeaderNames(playData.headers),
             hosts = line?.hosts ?: emptyMap(),
             proxyUri = proxyUri,
             connectTimeoutMs = Configs.videoPlayerLoadTimeout,

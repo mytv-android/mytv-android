@@ -18,6 +18,7 @@ import java.util.concurrent.TimeUnit
 data class PlayerHttpRequestConfig(
     val sourceUri: String,
     val inheritedHeaders: Map<String, String>,
+    val sensitiveHeaderNames: Set<String>,
     val hosts: Map<String, String>,
     val proxyUri: String?,
     val connectTimeoutMs: Long,
@@ -32,8 +33,58 @@ data class PlayerHttpRequestConfig(
 data class PlayerHttpStack(
     val client: OkHttpClient,
     val inheritedHeaders: Map<String, String>,
+    val sensitiveHeaderNames: Set<String>,
     val userAgent: String?,
 )
+
+object PlayerHeaderPolicy {
+    data class PreparedHeaders(
+        val inheritedHeaders: Map<String, String>,
+        val userAgent: String?,
+    )
+
+    private val alwaysSensitive = setOf(
+        "authorization",
+        "cookie",
+        "proxy-authorization",
+    )
+    private val safeHeaders = setOf(
+        "user-agent",
+        "referer",
+        "accept",
+        "accept-language",
+        "accept-encoding",
+        "cache-control",
+        "pragma",
+        "origin",
+        "range",
+    )
+    private val credentialMarkers = listOf("token", "key", "secret", "auth", "cookie")
+
+    fun prepare(headers: Map<String, String>): PreparedHeaders {
+        val userAgent = headers["User-Agent"]
+            ?: headers["user-agent"]
+            ?: headers.entries
+                .firstOrNull { (name, _) -> name.equals("User-Agent", ignoreCase = true) }
+                ?.value
+        val inheritedHeaders = headers.filterKeys { name ->
+            !name.equals("User-Agent", ignoreCase = true)
+        }
+        return PreparedHeaders(inheritedHeaders, userAgent)
+    }
+
+    fun sensitiveHeaderNames(headers: Map<String, String>): Set<String> {
+        return headers.keys.mapNotNull { name ->
+            val normalized = name.lowercase()
+            when {
+                normalized in alwaysSensitive -> normalized
+                normalized in safeHeaders -> null
+                credentialMarkers.any(normalized::contains) -> normalized
+                else -> null
+            }
+        }.toSet()
+    }
+}
 
 /**
  * Factory that builds [PlayerHttpStack] instances from [PlayerHttpRequestConfig],
@@ -122,26 +173,24 @@ object PlayerHttpStackFactory {
                 if (proxyHost != null) {
                     builder.proxy(java.net.Proxy(proxyType, java.net.InetSocketAddress(proxyHost, proxyPort)))
                     val proxyTypeName = if (proxyType == java.net.Proxy.Type.SOCKS) "SOCKS5" else "HTTP"
-                    logger.i("应用${proxyTypeName}代理: ${config.proxyUri}")
+                    logger.i("应用${proxyTypeName}代理: ${proxyUri.scheme}://$proxyHost:$proxyPort")
+                } else {
+                    logger.e("代理地址解析失败")
                 }
             } catch (e: Exception) {
-                logger.e("代理地址解析失败: ${config.proxyUri}", e)
+                logger.e("代理地址解析失败", e)
             }
         }
 
         val client = builder.build()
 
-        // Extract user agent from inherited headers (case-insensitive), removing it from
-        // the header map so OkHttpDataSource / ahead transport can set it independently.
-        val headers = config.inheritedHeaders.toMutableMap()
-        val userAgent = headers.remove("User-Agent") ?: headers.remove("user-agent")
-        // Filter out blank values
-        val cleanHeaders = headers.filterValues { it.isNotBlank() }
+        val preparedHeaders = PlayerHeaderPolicy.prepare(config.inheritedHeaders)
 
         return PlayerHttpStack(
             client = client,
-            inheritedHeaders = cleanHeaders,
-            userAgent = userAgent?.takeIf { it.isNotBlank() },
+            inheritedHeaders = preparedHeaders.inheritedHeaders,
+            sensitiveHeaderNames = config.sensitiveHeaderNames,
+            userAgent = preparedHeaders.userAgent,
         )
     }
 

@@ -510,23 +510,14 @@ class Media3VideoPlayer(
         prepare()
     }
 
-    private fun getDataSourceFactory(url: String, header: Map<String, String>, hosts: Map<String, String>): DefaultDataSource.Factory {
-        val config = PlayerHttpRequestConfig(
-            sourceUri = url,
-            inheritedHeaders = header,
-            hosts = hosts,
-            proxyUri = resolveEffectiveProxy(url),
-            connectTimeoutMs = Configs.videoPlayerLoadTimeout,
-            readTimeoutMs = Configs.videoPlayerLoadTimeout,
-        )
+    private fun getDataSourceFactory(config: PlayerHttpRequestConfig): DefaultDataSource.Factory {
         val stack = PlayerHttpStackFactory.create(config)
         val okHttpDataSourceFactory = OkHttpDataSource.Factory(stack.client)
 
-        val effectiveUserAgent = stack.userAgent ?: Configs.videoPlayerUserAgent
         return DefaultDataSource.Factory(
             context,
             okHttpDataSourceFactory.apply {
-                setUserAgent(effectiveUserAgent)
+                setUserAgent(stack.userAgent ?: "")
                 setDefaultRequestProperties(stack.inheritedHeaders)
             },
         )
@@ -554,7 +545,7 @@ class Media3VideoPlayer(
                         setMimeType(MimeTypes.APPLICATION_M3U8)
                     }
                 }.build()
-            val dataSourceFactory = getDataSourceFactory(playData.url, headers, currentChannelLine.hosts)
+            val dataSourceFactory = getDataSourceFactory(buildPlayerHttpRequestConfig(playData))
 
             // Determine if active/passive leading ASR paths should be used for this URL.
             val sourceTapAllowed = Configs.videoPlayerASRMode == Configs.ASRMode.SOURCE_TAP_PREFERRED

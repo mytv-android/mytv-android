@@ -120,3 +120,49 @@ Commit message: `refactor(player): share HTTP rules with ahead requests`
 3. **UA blank-value behavior**: The old code set `setUserAgent("")` when no UA header was present and `line != null`. The new code falls back to `Configs.videoPlayerUserAgent` instead. If both `line.httpUserAgent` and `Configs.videoPlayerUserAgent` are blank, the new code sets `Configs.videoPlayerUserAgent` (also blank), producing the same `setUserAgent("")` effect.
 
 4. **`PlayerHttpRequestConfig` not yet used by ahead consumers**: The `buildPlayerHttpRequestConfig` method is added to `VideoPlayer` but not yet called by `Media3VideoPlayer.getDataSourceFactory` (which constructs the config inline). This is intentional — the method is available for ahead consumers (Task 3+) to call. The inline construction in `getDataSourceFactory` is behavior-equivalent.
+
+## Fix after review
+
+### Corrected HTTP contract
+
+- Same-origin redirects now compare lowercased scheme, normalized host, and effective port (`http:80`, `https:443`).
+- `AheadHttpRequest`, `PlayerHttpRequestConfig`, and `PlayerHttpStack` now carry `sensitiveHeaderNames`.
+- Cross-origin redirects strip built-in credentials and explicitly classified custom credentials case-insensitively while preserving safe and unclassified custom headers.
+- Source classification treats the standard safe names (`User-Agent`, `Referer`, `Accept`, `Accept-Language`, `Accept-Encoding`, `Cache-Control`, `Pragma`, `Origin`, `Range`) as non-sensitive and classifies built-ins plus custom names containing `token`, `key`, `secret`, `auth`, or `cookie` as sensitive.
+- Redirects preserve `AheadByteRange` and the sensitive-name set.
+- `Location` lookup is fully case-insensitive. A 3xx without `Location` is returned still open. Redirect responses are closed only when following or rejecting a hop.
+- Redirect cap errors do not include the URI, avoiding query leakage.
+
+### Corrected Media3 migration
+
+- `Media3VideoPlayer` now consumes `VideoPlayer.buildPlayerHttpRequestConfig(playData)`; duplicate config construction was removed.
+- Missing source `User-Agent` remains `""` in the Media3 line path exactly as before.
+- All case variants of `User-Agent` are removed from default headers.
+- Blank non-UA header values remain present.
+- Proxy success logs contain only proxy type and scheme/host/port; failure logs contain no raw proxy URI, query, or userinfo.
+
+### Focused test coverage
+
+`AheadHttpClientTest.kt` now covers normalized origin equality, scheme/port origin changes, built-in and custom credential stripping, safe/custom retention, conservative source classification, exact UA/header migration semantics, range/sensitive-name preservation, case-insensitive `Location`, open no-location responses, ten-hop closure, recording-stream close/cancel propagation, and query/userinfo-free descriptions.
+
+Exact deferred command and output:
+
+```text
+./gradlew :tv:testOriginalDebugUnitTest --tests "*.AheadHttpClientTest"
+NOT RUN — prohibited by task constraints.
+```
+
+### Static verification
+
+- Re-read all five Task 2 Kotlin source/test files and checked imports, types, call sites, parameter propagation, response lifecycle, and OkHttp 4.12 builder APIs.
+- `git diff --check`: passed; only Git LF-to-CRLF notices were emitted.
+- Gradle, compilation, lint, and tests were not run.
+
+### Fix commit
+
+- Commit message: `fix(player): harden ahead HTTP contract`
+- Hash is the commit containing this report update (see repository history).
+
+### Remaining concerns
+
+- Runtime/unit verification remains deferred to CI because local Gradle, compilation, lint, and test execution were explicitly prohibited.
