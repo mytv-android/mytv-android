@@ -4,11 +4,18 @@ import java.io.ByteArrayInputStream
 import java.io.InputStream
 import java.net.URI
 import java.util.Collections
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
@@ -26,6 +33,192 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.StreamingAsrResult
  * `./gradlew :tv:testOriginalDebugUnitTest --tests "*.HlsAheadCoordinatorTest"`
  */
 class HlsAheadCoordinatorTest {
+    @Test
+    fun stopCancelsResponseWhileBodyReadIsBlocked() = runBlocking {
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val response = BlockingResponse(entered, release)
+        val transport = RecordingTransport(listOf(response))
+        val coordinator = coordinator(
+            transport.client, RecordingPipelineFactory(), RecordingDecoderFactory(), RecordingAdapter(),
+        )
+
+        val start = async(Dispatchers.Default) { coordinator.start(source(transport.client)) }
+        assertTrue(entered.await(1, TimeUnit.SECONDS))
+        coordinator.stop()
+        release.countDown()
+        start.await()
+
+        assertTrue(response.cancelled)
+    }
+
+    @Test
+    fun stopAfterPipelineCreationBarrierRejectsLateAssignment() = runBlocking {
+        val transport = RecordingTransport(listOf(response(MEDIA, "https://example.com/media.m3u8")))
+        val gate = CompletableDeferred<Unit>()
+        val created = CompletableDeferred<Unit>()
+        val pipelines = RecordingPipelineFactory(createGate = gate, createEntered = created)
+        val decoders = RecordingDecoderFactory()
+        val coordinator = coordinator(transport.client, pipelines, decoders, RecordingAdapter())
+
+        coordinator.start(source(transport.client))
+        created.await()
+        coordinator.stop()
+        gate.complete(Unit)
+        yield()
+
+        assertTrue(decoders.created.isEmpty())
+    }
+
+    @Test
+    fun ineligibleSeekAndTrackUpdatesRemainDisabledWithoutWork() = runBlocking {
+        val transport = RecordingTransport(emptyList())
+        val pipelines = RecordingPipelineFactory()
+        val adapter = RecordingAdapter()
+        val coordinator = coordinator(transport.client, pipelines, RecordingDecoderFactory(), adapter)
+
+        coordinator.start(source(transport.client, hlsEvidence = false))
+        coordinator.seekTo(9_000_000L)
+        val generation = adapter.states.last().generation.value
+        coordinator.updateSelectedAudio(observation(generation, "https://example.com/audio.m3u8"))
+
+        assertEquals(0, transport.requests.size)
+        assertEquals(0, pipelines.createCount)
+        assertEquals(AheadAsrState.DISABLED, adapter.states.last().state)
+        coordinator.close()
+    }
+
+    @Test
+    fun closePreventsFutureStartSeekAndTrackUpdates() = runBlocking {
+        val transport = RecordingTransport(emptyList())
+        val coordinator = coordinator(
+            transport.client,
+            RecordingPipelineFactory(),
+            RecordingDecoderFactory(),
+            RecordingAdapter(),
+        )
+
+        coordinator.close()
+        coordinator.close()
+        coordinator.start(source(transport.client))
+        coordinator.seekTo(1L)
+        coordinator.updateSelectedAudio(null)
+
+        assertTrue(transport.requests.isEmpty())
+    }
+
+    @Test
+    fun fallbackUnavailablePublishesOnlyForCurrentGeneration() = runBlocking {
+        val transport = RecordingTransport(listOf(response(ENCRYPTED_MASTER, "https://example.com/master.m3u8")))
+        val adapter = RecordingAdapter()
+        val coordinator = coordinator(
+            transport.client,
+            RecordingPipelineFactory(),
+            RecordingDecoderFactory(),
+            adapter,
+        )
+        coordinator.start(source(transport.client))
+        eventually { adapter.states.last().state == AheadAsrState.FALLBACK_STARTING }
+        val generation = adapter.states.last().generation
+
+        coordinator.notifyFallbackUnavailable(SourceGeneration(generation.value - 1L))
+        assertEquals(AheadAsrState.FALLBACK_STARTING, adapter.states.last().state)
+        coordinator.notifyFallbackUnavailable(generation)
+
+        assertEquals(AheadAsrState.UNAVAILABLE, adapter.states.last().state)
+        coordinator.close()
+    }
+
+    @Test
+    fun decoderEventsReplayRapidActiveAndFailureToDelayedCollector() = runBlocking {
+        val decoder = FakeDecoder(null)
+        decoder.active()
+        decoder.failure(UnsupportedMediaFailure("unsupported"))
+        val events = mutableListOf<AheadDecoderEvent>()
+
+        val collector = launch { decoder.events.take(2).toList(events) }
+        collector.join()
+
+        assertTrue(events[0] is AheadDecoderEvent.Active)
+        assertTrue(events[1] is AheadDecoderEvent.Failure)
+    }
+
+    @Test
+    fun malformedOrEncryptedMediaNeverCreatesPipeline() = runBlocking {
+        val responses = listOf(
+            response("not m3u", "https://example.com/bad.m3u8"),
+            response(ENCRYPTED_MEDIA, "https://example.com/encrypted.m3u8"),
+        )
+        responses.forEach { mediaResponse ->
+            val transport = RecordingTransport(listOf(mediaResponse))
+            val pipelines = RecordingPipelineFactory()
+            val adapter = RecordingAdapter()
+            val coordinator = coordinator(
+                transport.client, pipelines, RecordingDecoderFactory(), adapter,
+            )
+
+            coordinator.start(source(transport.client, uri = mediaResponse.finalUri.toString()))
+            eventually { adapter.fallbackStarts.size == 1 }
+            assertEquals(0, pipelines.createCount)
+            coordinator.close()
+        }
+    }
+
+    @Test
+    fun transientStatusRetriesThenSucceedsAndPersistentTransientStopsPromptly() = runBlocking {
+        val retrying = RecordingTransport(
+            listOf(
+                response("", "https://example.com/media.m3u8", status = 503),
+                response(MEDIA, "https://example.com/media.m3u8"),
+            ),
+        )
+        val retryDecoders = RecordingDecoderFactory()
+        val retryCoordinator = coordinator(
+            retrying.client, RecordingPipelineFactory(), retryDecoders, RecordingAdapter(),
+        )
+        retryCoordinator.start(source(retrying.client))
+        eventually { retryDecoders.created.size == 1 }
+        assertEquals(2, retrying.requests.size)
+        retryCoordinator.close()
+
+        val persistent = RecordingTransport(
+            List(10) { response("", "https://example.com/media.m3u8", status = 503) },
+        )
+        val adapter = RecordingAdapter()
+        val coordinator = coordinator(
+            persistent.client, RecordingPipelineFactory(), RecordingDecoderFactory(), adapter,
+        )
+        coordinator.start(source(persistent.client))
+        eventually { persistent.requests.isNotEmpty() }
+        coordinator.stop()
+        val countAtStop = persistent.requests.size
+        yield()
+        assertEquals(countAtStop, persistent.requests.size)
+        assertEquals(AheadAsrState.DISABLED, adapter.states.last().state)
+    }
+
+    @Test
+    fun seekForwardsExactPositionToReplacementDecoder() = runBlocking {
+        val transport = RecordingTransport(
+            listOf(
+                response(MEDIA, "https://example.com/media.m3u8"),
+                response(MEDIA, "https://example.com/media.m3u8"),
+            ),
+        )
+        val decoders = RecordingDecoderFactory()
+        val coordinator = coordinator(
+            transport.client, RecordingPipelineFactory(), decoders, RecordingAdapter(),
+        )
+        coordinator.start(source(transport.client))
+        eventually { decoders.created.size == 1 }
+
+        coordinator.seekTo(7_654_321L)
+        eventually { decoders.created.size == 2 }
+
+        assertEquals(listOf(7_654_321L), decoders.created[1].seeks)
+        coordinator.close()
+    }
+
     @Test
     fun ineligibleAndDrmSourcesRemainDisabledWithoutRequestsOrPipeline() = runBlocking {
         val transport = RecordingTransport(emptyList())
@@ -56,9 +249,11 @@ class HlsAheadCoordinatorTest {
         )
         val decoderFactory = RecordingDecoderFactory()
         val adapter = RecordingAdapter()
+        val lifecycle = Collections.synchronizedList(mutableListOf<String>())
+        val pipelines = RecordingPipelineFactory(lifecycle = lifecycle)
         val coordinator = coordinator(
             transport.client,
-            RecordingPipelineFactory(),
+            pipelines,
             decoderFactory,
             adapter,
         )
@@ -72,6 +267,7 @@ class HlsAheadCoordinatorTest {
 
         decoderFactory.created[0].failure(UnsupportedMediaFailure("primary unsupported"))
         eventually { decoderFactory.created.size == 2 }
+        assertTrue(lifecycle.indexOf("pipeline-stop-1") < lifecycle.indexOf("pipeline-create-2"))
         assertEquals(
             "https://cdn.example.com/redirected/master/two.m3u8",
             transport.requests[2].uri.toString(),
@@ -157,7 +353,10 @@ class HlsAheadCoordinatorTest {
         yield()
         assertEquals(1, adapter.results.size)
 
-        coordinator.updateSelectedAudio(observation(generation = 2L, playlistUri = "https://example.com/first.m3u8"))
+        val seekGeneration = adapter.states.last().generation.value
+        coordinator.updateSelectedAudio(
+            observation(generation = seekGeneration, playlistUri = "https://example.com/first.m3u8"),
+        )
         eventually { decoderFactory.created.size == 3 }
         decoderFactory.created[1].frame()
         yield()
@@ -307,7 +506,8 @@ class HlsAheadCoordinatorTest {
         private val lifecycle: MutableList<String>?,
     ) : MediaAheadDecoder {
         private val _frames = MutableSharedFlow<AudioFrame>()
-        private val _events = MutableSharedFlow<AheadDecoderEvent>(replay = 1)
+        private val _events = MutableSharedFlow<AheadDecoderEvent>(replay = 2, extraBufferCapacity = 2)
+        val seeks = mutableListOf<Long>()
         override val frames: SharedFlow<AudioFrame> = _frames.asSharedFlow()
         override val events: SharedFlow<AheadDecoderEvent> = _events.asSharedFlow()
         override var decodedUntilUs: Long = 0L
@@ -317,7 +517,9 @@ class HlsAheadCoordinatorTest {
         override fun start(frameSink: (suspend (AudioFrame) -> Unit)?) {
             active()
         }
-        override fun seekTo(positionUs: Long) = Unit
+        override fun seekTo(positionUs: Long) {
+            seeks += positionUs
+        }
         override fun close() {
             lifecycle?.add("decoder-close")
         }
@@ -343,15 +545,25 @@ class HlsAheadCoordinatorTest {
         private val streaming: Boolean = false,
         private val offlineEngine: RecordingOfflineEngine = RecordingOfflineEngine(),
         private val streamingEngine: RecordingStreamingEngine = RecordingStreamingEngine(),
+        private val lifecycle: MutableList<String>? = null,
+        private val createGate: CompletableDeferred<Unit>? = null,
+        private val createEntered: CompletableDeferred<Unit>? = null,
     ) : AheadPipelineFactory {
         var createCount = 0
             private set
 
         override suspend fun create(): AheadPipelineSession {
             createCount++
-            return if (streaming) {
+            createEntered?.complete(Unit)
+            createGate?.await()
+            lifecycle?.add("pipeline-create-$createCount")
+            val trackedStreamingEngine = if (lifecycle == null) streamingEngine else RecordingStreamingEngine(
+                lifecycle = lifecycle,
+                releaseLabel = "pipeline-stop-$createCount",
+            )
+            return if (streaming || lifecycle != null) {
                 AheadPipelineSession(
-                    pipeline = AsrPipeline(streamingEngine, CoroutineScope(Dispatchers.Unconfined)),
+                    pipeline = AsrPipeline(trackedStreamingEngine, CoroutineScope(Dispatchers.Unconfined)),
                     isStreaming = true,
                     usesVad = false,
                 )
@@ -384,6 +596,7 @@ class HlsAheadCoordinatorTest {
 
     private class RecordingStreamingEngine(
         private val lifecycle: MutableList<String>? = null,
+        private val releaseLabel: String = "pipeline-release",
     ) : ASRStreamingEngine {
         var accepted: Int = 0
         override fun acceptWaveform(samples: FloatArray, sampleRate: Int) {
@@ -391,11 +604,11 @@ class HlsAheadCoordinatorTest {
         }
         override fun pollResult(): StreamingAsrResult = StreamingAsrResult("stream", isEndpoint = true)
         override fun release() {
-            lifecycle?.add("pipeline-release")
+            lifecycle?.add(releaseLabel)
         }
     }
 
-    private class RecordingTransport(responses: List<FakeResponse>) : AheadHttpTransport {
+    private class RecordingTransport(responses: List<AheadHttpResponse>) : AheadHttpTransport {
         private val remaining = responses.toMutableList()
         val requests = Collections.synchronizedList(mutableListOf<AheadHttpRequest>())
         val client = AheadHttpClient(this)
@@ -406,6 +619,28 @@ class HlsAheadCoordinatorTest {
         }
     }
 
+    private class BlockingResponse(
+        private val entered: CountDownLatch,
+        private val release: CountDownLatch,
+    ) : AheadHttpResponse {
+        override val status: Int = 200
+        override val finalUri: URI = URI("https://example.com/media.m3u8")
+        override val responseHeaders: Map<String, List<String>> = emptyMap()
+        var cancelled = false
+        override val byteStream: InputStream = object : InputStream() {
+            override fun read(): Int {
+                entered.countDown()
+                release.await(1, TimeUnit.SECONDS)
+                return -1
+            }
+        }
+        override fun cancel() {
+            cancelled = true
+            release.countDown()
+        }
+        override fun close() = Unit
+    }
+
     private class FakeResponse(
         private val text: String,
         override val finalUri: URI,
@@ -413,11 +648,15 @@ class HlsAheadCoordinatorTest {
     ) : AheadHttpResponse {
         override val responseHeaders: Map<String, List<String>> = emptyMap()
         override val byteStream: InputStream = ByteArrayInputStream(text.toByteArray())
-        override fun cancel() = Unit
+        var cancelled = false
+        override fun cancel() {
+            cancelled = true
+        }
         override fun close() = Unit
     }
 
-    private fun response(text: String, finalUri: String) = FakeResponse(text, URI(finalUri))
+    private fun response(text: String, finalUri: String, status: Int = 200): FakeResponse =
+        FakeResponse(text, URI(finalUri), status)
 
     private companion object {
         const val MASTER = """
@@ -436,6 +675,12 @@ class HlsAheadCoordinatorTest {
         const val MEDIA = """
             #EXTM3U
             #EXT-X-TARGETDURATION:4
+            #EXTINF:4,
+            segment.ts
+        """
+        const val ENCRYPTED_MEDIA = """
+            #EXTM3U
+            #EXT-X-KEY:METHOD=AES-128,URI="key"
             #EXTINF:4,
             segment.ts
         """

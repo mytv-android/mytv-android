@@ -46,7 +46,7 @@ class HlsAheadMediaDecoder(
     private val processedSequences = linkedSetOf<Long>()
     private val initSegmentCache = mutableMapOf<String, ByteArray>()
     private val _frames = MutableSharedFlow<AudioFrame>(replay = 0, extraBufferCapacity = 128)
-    private val _events = MutableSharedFlow<AheadDecoderEvent>(extraBufferCapacity = 1)
+    private val _events = MutableSharedFlow<AheadDecoderEvent>(replay = 2, extraBufferCapacity = 2)
     private var job: Job? = null
     private var consecutiveEmptyIterations = 0
     private var resetGeneration = 0L

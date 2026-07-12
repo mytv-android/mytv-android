@@ -3,11 +3,12 @@ package top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr
 import java.net.URI
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
-/** Input owned by a player adapter; the coordinator never imports player-specific APIs. */
 data class HlsAheadSource(
     val uri: String,
     val httpClient: AheadHttpClient,
@@ -42,317 +43,473 @@ class HlsAheadCoordinator(
     private val decoderFactory: HlsAheadDecoderFactory,
     private val adapter: HlsAheadPlayerAdapter,
     private val masterParser: HlsMasterPlaylistParser = HlsMasterPlaylistParser(),
+    private val mediaParser: HlsMediaPlaylistParser = HlsMediaPlaylistParser(),
     private val renditionSelector: HlsRenditionSelector = HlsRenditionSelector(),
 ) : AutoCloseable {
+    private data class Ownership(val generation: SourceGeneration, val token: Long)
+    private data class FetchedPlaylist(val finalUri: String, val text: String)
+    private data class Teardown(
+        val response: AheadHttpResponse?, val resolverJob: Job?,
+        val decoderEventJob: Job?, val decoderFrameJob: Job?,
+        val decoder: MediaAheadDecoder?, val resultJob: Job?,
+        val pipelineSession: AheadPipelineSession?,
+    )
+
     private val stateMachine = HlsAheadStateMachine()
     private val lock = Any()
-
+    private var ownershipToken = 0L
+    private var closed = false
     private var source: HlsAheadSource? = null
+    private var sourceEligible = false
+    private var selectedObservation: HlsAudioTrackObservation? = null
     private var pinnedPlaylistUri: String? = null
     private var retrySelection: HlsMediaSelection? = null
     private var retryUsed = false
     private var resolverJob: Job? = null
+    private var resolvingResponse: AheadHttpResponse? = null
     private var decoderEventJob: Job? = null
     private var decoderFrameJob: Job? = null
     private var resultJob: Job? = null
     private var decoder: MediaAheadDecoder? = null
     private var pipelineSession: AheadPipelineSession? = null
-    private var resolvingResponse: AheadHttpResponse? = null
 
     fun start(source: HlsAheadSource) {
-        stopCurrent(notifyDisabled = false)
-        val snapshot = stateMachine.newGeneration(source.hlsEvidence && !source.hasLicenseOrDrm)
-        synchronized(lock) {
-            this.source = source
-            pinnedPlaylistUri = null
-            retrySelection = null
-            retryUsed = false
-        }
-        publish(snapshot)
-        if (snapshot.state != AheadAsrState.STARTING_AHEAD) return
-        resolveAndStart(snapshot.generation, source)
+        synchronized(lock) { if (closed) return }
+        tearDown(invalidate(clearSource = true))
+        val eligible = source.hlsEvidence && !source.hasLicenseOrDrm
+        val ownership = beginGeneration(source, eligible, adapter.selectedAudioObservation(), null) ?: return
+        publish(stateMachine.snapshot)
+        if (eligible) resolveAndStart(ownership, source, null)
     }
 
     fun seekTo(positionUs: Long) {
-        val currentSource = synchronized(lock) { source } ?: return
-        replaceGeneration(currentSource, positionUs.coerceAtLeast(0L), pinnedPlaylistUri)
+        val current = synchronized(lock) {
+            if (closed) return
+            Triple(source ?: return, sourceEligible, selectedObservation)
+        }
+        val pinned = synchronized(lock) { pinnedPlaylistUri }
+        tearDown(invalidate(clearSource = true))
+        val ownership = beginGeneration(current.first, current.second, current.third, pinned) ?: return
+        publish(stateMachine.snapshot)
+        if (current.second) resolveAndStart(ownership, current.first, positionUs)
     }
 
     fun updateSelectedAudio(observation: HlsAudioTrackObservation?) {
-        val currentSource = synchronized(lock) { source } ?: return
-        val currentGeneration = stateMachine.snapshot.generation
-        if (observation != null && observation.generation != currentGeneration.value) return
-        replaceGeneration(currentSource, adapter.playbackPositionUs().coerceAtLeast(0L), observation?.playlistUri)
+        val current = synchronized(lock) {
+            if (closed) return
+            val currentSource = source ?: return
+            if (observation != null && observation.generation != stateMachine.snapshot.generation.value) return
+            currentSource to sourceEligible
+        }
+        tearDown(invalidate(clearSource = true))
+        val ownership = beginGeneration(current.first, current.second, observation, observation?.playlistUri) ?: return
+        publish(stateMachine.snapshot)
+        if (current.second) resolveAndStart(
+            ownership, current.first, adapter.playbackPositionUs().coerceAtLeast(0L),
+        )
     }
 
     fun notifyFallbackFrame(generation: SourceGeneration) {
-        if (stateMachine.onFallbackActive(generation)) publish(stateMachine.snapshot)
+        val publish = synchronized(lock) {
+            !closed && stateMachine.onFallbackActive(generation)
+        }
+        if (publish) publish(stateMachine.snapshot)
+    }
+
+    fun notifyFallbackUnavailable(generation: SourceGeneration) {
+        val publish = synchronized(lock) {
+            !closed && stateMachine.onFallbackUnavailable(generation)
+        }
+        if (publish) publish(stateMachine.snapshot)
     }
 
     fun stop() {
-        stopCurrent(notifyDisabled = true)
+        synchronized(lock) { if (closed) return }
+        val teardown = invalidate(clearSource = true)
+        tearDown(teardown)
+        publish(stateMachine.snapshot)
     }
 
     override fun close() {
-        stop()
+        synchronized(lock) {
+            if (closed) return
+            closed = true
+        }
+        val teardown = invalidate(clearSource = true)
+        tearDown(teardown)
+        publish(stateMachine.snapshot)
     }
 
-    private fun replaceGeneration(
+    private fun beginGeneration(
         source: HlsAheadSource,
-        positionUs: Long,
-        pinnedPlaylistUri: String?,
-    ) {
-        stopCurrent(notifyDisabled = false)
-        val snapshot = stateMachine.newGeneration(true)
-        synchronized(lock) {
-            this.source = source
-            this.pinnedPlaylistUri = pinnedPlaylistUri
-            retrySelection = null
-            retryUsed = false
+        eligible: Boolean,
+        observation: HlsAudioTrackObservation?,
+        pinnedUri: String?,
+    ): Ownership? = synchronized(lock) {
+        if (closed) return null
+        ownershipToken++
+        val snapshot = stateMachine.newGeneration(eligible)
+        this.source = source
+        sourceEligible = eligible
+        selectedObservation = observation
+        pinnedPlaylistUri = pinnedUri
+        retrySelection = null
+        retryUsed = false
+        Ownership(snapshot.generation, ownershipToken)
+    }
+
+    private fun invalidate(clearSource: Boolean): Teardown = synchronized(lock) {
+        ownershipToken++
+        stateMachine.newGeneration(false)
+        val teardown = Teardown(
+            resolvingResponse, resolverJob, decoderEventJob, decoderFrameJob,
+            decoder, resultJob, pipelineSession,
+        )
+        resolvingResponse = null
+        resolverJob = null
+        decoderEventJob = null
+        decoderFrameJob = null
+        decoder = null
+        resultJob = null
+        pipelineSession = null
+        retrySelection = null
+        retryUsed = false
+        if (clearSource) {
+            source = null
+            sourceEligible = false
+            selectedObservation = null
+            pinnedPlaylistUri = null
         }
-        publish(snapshot)
-        resolveAndStart(snapshot.generation, source, positionUs)
+        teardown
+    }
+
+    private fun tearDown(teardown: Teardown) {
+        teardown.response?.cancel()
+        teardown.resolverJob?.cancel()
+        teardown.decoderEventJob?.cancel()
+        teardown.decoderFrameJob?.cancel()
+        teardown.decoder?.close()
+        teardown.resultJob?.cancel()
+        teardown.pipelineSession?.pipeline?.stop()
+        adapter.stopFallback()
     }
 
     private fun resolveAndStart(
-        generation: SourceGeneration,
+        ownership: Ownership,
         source: HlsAheadSource,
-        initialPositionUs: Long? = null,
+        initialPositionUs: Long?,
     ) {
-        resolverJob = scope.launch {
-            val masterResponse = try {
-                source.httpClient.request(
-                    AheadHttpRequest(
-                        uri = URI(source.uri),
-                        mode = AheadRequestMode.BLOCKING_PLAYLIST,
-                    ),
-                ).also { response ->
-                    synchronized(lock) {
-                        if (isCurrentGeneration(generation)) resolvingResponse = response
-                    }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                onFailure(generation, AheadNetworkFailure("master request failed"))
-                return@launch
-            }
-            val master = masterResponse.use { response ->
-                clearResolvingResponse(response)
-                if (response.status !in 200..299) {
-                    onFailure(generation, AheadNetworkFailure("master response status=${response.status}"))
-                    return@launch
-                }
-                response.finalUri.toString() to response.byteStream.bufferedReader().use { it.readText() }
-            }
-            if (!isStartingGeneration(generation)) return@launch
-
-            when (val parsed = masterParser.parse(master.first, master.second)) {
-                is HlsMasterParseResult.Rejected -> onFailure(generation, parsed.failure)
+        assignResolver(ownership) {
+            val master = fetchPlaylist(ownership, source.httpClient, source.uri) ?: return@assignResolver
+            if (!owns(ownership, AheadAsrState.STARTING_AHEAD)) return@assignResolver
+            when (val parsed = masterParser.parse(master.finalUri, master.text)) {
+                is HlsMasterParseResult.Rejected -> onFailure(ownership, parsed.failure)
                 HlsMasterParseResult.NotMaster -> startMedia(
-                    generation = generation,
-                    source = source,
-                    playlistUri = master.first,
-                    initialPositionUs = initialPositionUs,
+                    ownership, source, master.finalUri, master, initialPositionUs,
                 )
                 is HlsMasterParseResult.Success -> {
-                    val selection = renditionSelector.select(
-                        master = parsed.playlist,
-                        observation = adapter.selectedAudioObservation(),
-                        pinnedPlaylistUri = synchronized(lock) { pinnedPlaylistUri },
+                    val plan = renditionSelector.select(
+                        parsed.playlist,
+                        synchronized(lock) { selectedObservation },
+                        synchronized(lock) { pinnedPlaylistUri },
                     ) ?: run {
-                        onFailure(generation, NoCompatibleRenditionFailure("no compatible audio rendition"))
-                        return@launch
+                        onFailure(ownership, NoCompatibleRenditionFailure("no compatible audio rendition"))
+                        return@assignResolver
                     }
                     synchronized(lock) {
-                        if (isCurrentGeneration(generation)) {
-                            retrySelection = selection.retry
-                        }
+                        if (!ownsLocked(ownership, AheadAsrState.STARTING_AHEAD)) return@assignResolver
+                        retrySelection = plan.retry
                     }
-                    startMedia(generation, source, selection.primary.playlistUri, initialPositionUs)
+                    startMedia(ownership, source, plan.primary.playlistUri, null, initialPositionUs)
                 }
             }
         }
     }
 
     private fun startMedia(
-        generation: SourceGeneration,
+        ownership: Ownership,
         source: HlsAheadSource,
         playlistUri: String,
+        prefetched: FetchedPlaylist?,
         initialPositionUs: Long?,
     ) {
-        resolverJob = scope.launch {
-            val response = try {
-                source.httpClient.request(
-                    AheadHttpRequest(
-                        uri = URI(playlistUri),
-                        mode = AheadRequestMode.BLOCKING_PLAYLIST,
-                    ),
-                ).also { fetched ->
-                    synchronized(lock) {
-                        if (isCurrentGeneration(generation)) resolvingResponse = fetched
+        assignResolver(ownership) {
+            val media = prefetched ?: fetchPlaylist(ownership, source.httpClient, playlistUri)
+                ?: return@assignResolver
+            if (!owns(ownership, AheadAsrState.STARTING_AHEAD, AheadAsrState.AHEAD_ACTIVE)) return@assignResolver
+            validateMediaPlaylist(media)?.let {
+                onFailure(ownership, it)
+                return@assignResolver
+            }
+            val session = pipelineFactory.create() ?: run {
+                onFailure(ownership, UnsupportedMediaFailure("ASR pipeline is unavailable"))
+                return@assignResolver
+            }
+            if (!owns(ownership, AheadAsrState.STARTING_AHEAD, AheadAsrState.AHEAD_ACTIVE)) {
+                session.pipeline.stop()
+                return@assignResolver
+            }
+            session.pipeline.start()
+            if (!owns(ownership, AheadAsrState.STARTING_AHEAD, AheadAsrState.AHEAD_ACTIVE)) {
+                session.pipeline.stop()
+                return@assignResolver
+            }
+            val newDecoder = decoderFactory.create(media.finalUri) {
+                adapter.playbackPositionUs().coerceAtLeast(0L) to
+                    adapter.selectionPositionUs().coerceAtLeast(0L)
+            }
+            if (!owns(ownership, AheadAsrState.STARTING_AHEAD, AheadAsrState.AHEAD_ACTIVE)) {
+                newDecoder.close()
+                session.pipeline.stop()
+                return@assignResolver
+            }
+            initialPositionUs?.let(newDecoder::seekTo)
+            if (!attach(ownership, session, newDecoder)) {
+                newDecoder.close()
+                session.pipeline.stop()
+                return@assignResolver
+            }
+            synchronized(lock) {
+                if (!ownsLocked(ownership, AheadAsrState.STARTING_AHEAD, AheadAsrState.AHEAD_ACTIVE)) {
+                    detachAttachedLocked(session, newDecoder)
+                    newDecoder.close()
+                    session.pipeline.stop()
+                    return@assignResolver
+                }
+                newDecoder.start()
+            }
+            if (!owns(ownership, AheadAsrState.STARTING_AHEAD, AheadAsrState.AHEAD_ACTIVE)) {
+                detachRuntime(ownership)
+            }
+        }
+    }
+
+    private fun assignResolver(
+        ownership: Ownership,
+        block: suspend CoroutineScope.() -> Unit,
+    ) {
+        val job = scope.launch(start = CoroutineStart.LAZY) { block() }
+        synchronized(lock) {
+            if (!ownsLocked(ownership, AheadAsrState.STARTING_AHEAD, AheadAsrState.AHEAD_ACTIVE)) {
+                job.cancel()
+                return
+            }
+            resolverJob = job
+        }
+        job.start()
+    }
+
+    private suspend fun fetchPlaylist(
+        ownership: Ownership,
+        client: AheadHttpClient,
+        uri: String,
+    ): FetchedPlaylist? {
+        var backoffMs = INITIAL_RETRY_DELAY_MS
+        while (owns(ownership, AheadAsrState.STARTING_AHEAD, AheadAsrState.AHEAD_ACTIVE)) {
+            try {
+                val response = client.request(
+                    AheadHttpRequest(URI(uri), mode = AheadRequestMode.BLOCKING_PLAYLIST),
+                )
+                if (!registerResponse(ownership, response)) return null
+                try {
+                    if (response.status in 200..299) {
+                        val text = response.byteStream.bufferedReader().use { it.readText() }
+                        if (!owns(
+                                ownership,
+                                AheadAsrState.STARTING_AHEAD,
+                                AheadAsrState.AHEAD_ACTIVE,
+                            )
+                        ) return null
+                        return FetchedPlaylist(response.finalUri.toString(), text)
                     }
+                    if (!isTransientStatus(response.status)) {
+                        onFailure(
+                            ownership,
+                            AheadNetworkFailure(
+                                "playlist response status=${response.status}",
+                                isPermanent = true,
+                            ),
+                        )
+                        return null
+                    }
+                } finally {
+                    clearResponse(response)
+                    response.close()
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
-                onFailure(generation, AheadNetworkFailure("media request failed"))
-                return@launch
+            } catch (_: Exception) {
+                if (!owns(ownership, AheadAsrState.STARTING_AHEAD, AheadAsrState.AHEAD_ACTIVE)) return null
             }
-            val fetchedMedia = response.use { mediaResponse ->
-                clearResolvingResponse(mediaResponse)
-                if (mediaResponse.status !in 200..299) {
-                    onFailure(generation, AheadNetworkFailure("media response status=${mediaResponse.status}"))
-                    return@launch
-                }
-                mediaResponse.finalUri.toString()
-            }
-            if (!isStartingGeneration(generation)) return@launch
-
-            val session = pipelineFactory.create() ?: run {
-                onFailure(generation, UnsupportedMediaFailure("ASR pipeline is unavailable"))
-                return@launch
-            }
-            if (!isStartingGeneration(generation)) {
-                session.pipeline.stop()
-                return@launch
-            }
-            session.pipeline.start()
-            val newDecoder = decoderFactory.create(fetchedMedia) {
-                adapter.playbackPositionUs().coerceAtLeast(0L) to adapter.selectionPositionUs().coerceAtLeast(0L)
-            }
-            synchronized(lock) {
-                if (!isCurrentGeneration(generation)) {
-                    newDecoder.close()
-                    session.pipeline.stop()
-                    return@launch
-                }
-                pipelineSession = session
-                decoder = newDecoder
-            }
-            attach(generation, session, newDecoder)
-            initialPositionUs?.let(newDecoder::seekTo)
-            newDecoder.start()
+            delay(backoffMs)
+            backoffMs = (backoffMs * 2L).coerceAtMost(MAX_RETRY_DELAY_MS)
         }
+        return null
+    }
+
+    private fun registerResponse(ownership: Ownership, response: AheadHttpResponse): Boolean {
+        val accepted = synchronized(lock) {
+            if (ownsLocked(ownership, AheadAsrState.STARTING_AHEAD, AheadAsrState.AHEAD_ACTIVE)) {
+                resolvingResponse = response
+                true
+            } else false
+        }
+        if (!accepted) {
+            response.cancel()
+            response.close()
+        }
+        return accepted
+    }
+
+    private fun clearResponse(response: AheadHttpResponse) {
+        synchronized(lock) { if (resolvingResponse === response) resolvingResponse = null }
+    }
+
+    private fun validateMediaPlaylist(media: FetchedPlaylist): HlsAheadFailure? {
+        val playlist = mediaParser.parse(media.finalUri, media.text)
+            ?: return UnsupportedPlaylistFeatureFailure("selected URI is not a valid media playlist")
+        val reason = playlist.unsupportedReason ?: return null
+        return if (playlist.segments.any { it.encryption != null } || reason.contains("encrypt", true)) {
+            EncryptionOrDrmFailure(reason)
+        } else UnsupportedPlaylistFeatureFailure(reason)
     }
 
     private fun attach(
-        generation: SourceGeneration,
+        ownership: Ownership,
         session: AheadPipelineSession,
-        decoder: MediaAheadDecoder,
-    ) {
-        decoderEventJob = scope.launch {
-            decoder.events.collect { event ->
-                if (!isCurrentGeneration(generation) || currentDecoder() !== decoder) return@collect
+        newDecoder: MediaAheadDecoder,
+    ): Boolean {
+        val eventJob = scope.launch(start = CoroutineStart.LAZY) {
+            newDecoder.events.collect { event ->
+                if (!owns(ownership, AheadAsrState.STARTING_AHEAD, AheadAsrState.AHEAD_ACTIVE) ||
+                    currentDecoder() !== newDecoder
+                ) return@collect
                 when (event) {
-                    AheadDecoderEvent.Active -> {
-                        if (stateMachine.onAheadActive(generation)) publish(stateMachine.snapshot)
+                    AheadDecoderEvent.Active -> if (stateMachine.onAheadActive(ownership.generation)) {
+                        publish(stateMachine.snapshot)
                     }
-                    is AheadDecoderEvent.Failure -> onFailure(generation, event.failure)
+                    is AheadDecoderEvent.Failure -> onFailure(ownership, event.failure)
                 }
             }
         }
-        decoderFrameJob = scope.launch {
-            decoder.frames.collect { frame ->
-                if (!isCurrentGeneration(generation) || currentDecoder() !== decoder) return@collect
-                if (session.isStreaming) {
-                    session.pipeline.feed(frame)
-                } else {
-                    session.pipeline.feedAhead(frame)
-                }
+        val frameJob = scope.launch(start = CoroutineStart.LAZY) {
+            newDecoder.frames.collect { frame ->
+                if (!owns(ownership, AheadAsrState.STARTING_AHEAD, AheadAsrState.AHEAD_ACTIVE) ||
+                    currentDecoder() !== newDecoder
+                ) return@collect
+                if (session.isStreaming) session.pipeline.feed(frame) else session.pipeline.feedAhead(frame)
             }
         }
-        resultJob = scope.launch {
+        val subtitleJob = scope.launch(start = CoroutineStart.LAZY) {
             session.pipeline.subtitleFlow.collect { result ->
-                if (isCurrentGeneration(generation) && currentSession() === session) {
-                    adapter.onAheadResult(generation, result)
-                }
+                if (owns(ownership, AheadAsrState.STARTING_AHEAD, AheadAsrState.AHEAD_ACTIVE) &&
+                    currentSession() === session
+                ) adapter.onAheadResult(ownership.generation, result)
             }
         }
-    }
-
-    private fun onFailure(generation: SourceGeneration, failure: HlsAheadFailure) {
-        if (!isCurrentGeneration(generation) || !failure.isPermanent) return
-        val retry = synchronized(lock) {
-            if (!retryUsed && retrySelection != null) {
-                retryUsed = true
-                retrySelection.also { retrySelection = null }
-            } else {
-                null
+        synchronized(lock) {
+            if (!ownsLocked(ownership, AheadAsrState.STARTING_AHEAD, AheadAsrState.AHEAD_ACTIVE)) {
+                eventJob.cancel(); frameJob.cancel(); subtitleJob.cancel()
+                return false
             }
+            pipelineSession = session
+            decoder = newDecoder
+            decoderEventJob = eventJob
+            decoderFrameJob = frameJob
+            resultJob = subtitleJob
+            resolverJob = null
         }
-        if (retry != null) {
-            stopDecoderOnly()
-            startMedia(generation, requireNotNull(synchronized(lock) { source }), retry.playlistUri, null)
-            return
-        }
-        val snapshot = stateMachine.onPermanentFailure(generation, adapter.fallbackAvailable) ?: return
-        stopDecoderAndPipeline()
-        publish(snapshot)
-        if (snapshot.state == AheadAsrState.FALLBACK_STARTING) adapter.startFallback(generation)
+        eventJob.start(); frameJob.start(); subtitleJob.start()
+        return owns(ownership, AheadAsrState.STARTING_AHEAD, AheadAsrState.AHEAD_ACTIVE)
     }
 
-    private fun stopCurrent(notifyDisabled: Boolean) {
-        cancelRequestJobs()
-        stopDecoderAndPipeline()
-        adapter.stopFallback()
-        synchronized(lock) {
-            source = null
-            pinnedPlaylistUri = null
-            retrySelection = null
-            retryUsed = false
-        }
-        val snapshot = stateMachine.disable()
-        if (notifyDisabled) publish(snapshot)
-    }
-
-    private fun cancelRequestJobs() {
-        val response = synchronized(lock) {
-            resolvingResponse.also { resolvingResponse = null }
-        }
-        response?.cancel()
-        resolverJob?.cancel()
-        resolverJob = null
-    }
-
-    private fun clearResolvingResponse(response: AheadHttpResponse) {
-        synchronized(lock) {
-            if (resolvingResponse === response) resolvingResponse = null
-        }
-    }
-
-    private fun stopDecoderOnly() {
+    private fun detachAttachedLocked(
+        session: AheadPipelineSession,
+        attachedDecoder: MediaAheadDecoder,
+    ) {
         decoderEventJob?.cancel()
         decoderEventJob = null
         decoderFrameJob?.cancel()
         decoderFrameJob = null
-        val decoderToClose = synchronized(lock) {
-            decoder.also { decoder = null }
-        }
-        decoderToClose?.close()
-    }
-
-    private fun stopDecoderAndPipeline() {
-        stopDecoderOnly()
         resultJob?.cancel()
         resultJob = null
-        val sessionToStop = synchronized(lock) {
-            pipelineSession.also { pipelineSession = null }
+        if (decoder === attachedDecoder) decoder = null
+        if (pipelineSession === session) pipelineSession = null
+    }
+
+    private fun onFailure(ownership: Ownership, failure: HlsAheadFailure) {
+        if (!failure.isPermanent ||
+            !owns(ownership, AheadAsrState.STARTING_AHEAD, AheadAsrState.AHEAD_ACTIVE)
+        ) return
+        val retry = synchronized(lock) {
+            if (!retryUsed && retrySelection != null) {
+                retryUsed = true
+                retrySelection.also { retrySelection = null }
+            } else null
         }
-        sessionToStop?.pipeline?.stop()
+        if (retry != null) {
+            val currentSource = synchronized(lock) { source } ?: return
+            detachRuntime(ownership)
+            if (owns(ownership, AheadAsrState.STARTING_AHEAD, AheadAsrState.AHEAD_ACTIVE)) {
+                startMedia(ownership, currentSource, retry.playlistUri, null, null)
+            }
+            return
+        }
+        val snapshot = synchronized(lock) {
+            stateMachine.onPermanentFailure(
+                ownership.generation, adapter.fallbackAvailable,
+            )
+        } ?: return
+        detachRuntime(ownership)
+        publish(snapshot)
+        if (snapshot.state == AheadAsrState.FALLBACK_STARTING) adapter.startFallback(ownership.generation)
     }
 
-    private fun publish(snapshot: AheadStateSnapshot) {
-        adapter.onAheadState(snapshot)
+    private fun detachRuntime(ownership: Ownership) {
+        val teardown = synchronized(lock) {
+            if (ownership.token != ownershipToken ||
+                ownership.generation != stateMachine.snapshot.generation
+            ) return
+            val result = Teardown(
+                null,
+                null,
+                decoderEventJob,
+                decoderFrameJob,
+                decoder,
+                resultJob,
+                pipelineSession,
+            )
+            decoderEventJob = null
+            decoderFrameJob = null
+            decoder = null
+            resultJob = null
+            pipelineSession = null
+            result
+        }
+        teardown.decoderEventJob?.cancel()
+        teardown.decoderFrameJob?.cancel()
+        teardown.decoder?.close()
+        teardown.resultJob?.cancel()
+        teardown.pipelineSession?.pipeline?.stop()
     }
 
-    private fun isStartingGeneration(generation: SourceGeneration): Boolean =
-        isCurrentGeneration(generation) && stateMachine.snapshot.state == AheadAsrState.STARTING_AHEAD
+    private fun owns(ownership: Ownership, vararg states: AheadAsrState): Boolean = synchronized(lock) {
+        ownsLocked(ownership, *states)
+    }
 
-    private fun isCurrentGeneration(generation: SourceGeneration): Boolean =
-        stateMachine.snapshot.generation == generation
+    private fun ownsLocked(ownership: Ownership, vararg states: AheadAsrState): Boolean {
+        val snapshot = stateMachine.snapshot
+        return !closed && ownership.token == ownershipToken && ownership.generation == snapshot.generation &&
+            snapshot.state in states
+    }
 
+    private fun publish(snapshot: AheadStateSnapshot) = adapter.onAheadState(snapshot)
     private fun currentDecoder(): MediaAheadDecoder? = synchronized(lock) { decoder }
-
     private fun currentSession(): AheadPipelineSession? = synchronized(lock) { pipelineSession }
+    private fun isTransientStatus(status: Int) = status == 408 || status == 425 || status == 429 || status >= 500
+
+    private companion object {
+        const val INITIAL_RETRY_DELAY_MS = 250L
+        const val MAX_RETRY_DELAY_MS = 2_000L
+    }
 }
