@@ -194,7 +194,7 @@ fun VideoPlayerScreen(
                         modifier = Modifier
                             .align(Alignment.Center)
                             .then(displayModeModifier),
-                        factory = { TextureView(it) },
+                        factory = { TextureView(it).apply { isOpaque = false } },
                         update = { state.setSubtitleView(it) },
                     )
                 } else {

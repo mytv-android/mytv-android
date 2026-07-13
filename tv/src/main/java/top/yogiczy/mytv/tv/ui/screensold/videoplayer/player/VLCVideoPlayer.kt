@@ -8,7 +8,6 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.TextureView
 import android.view.View
-import android.view.ViewGroup
 import androidx.annotation.OptIn
 import androidx.media3.common.text.Cue
 import androidx.media3.common.util.UnstableApi
@@ -1260,21 +1259,11 @@ class VLCVideoPlayer(
     }
 
     fun setViewSize(width: Int, height: Int) {
-        val applyWidth = if (width <= 0) ViewGroup.LayoutParams.MATCH_PARENT else width
-        val applyHeight = if (height <= 0) ViewGroup.LayoutParams.MATCH_PARENT else height
         if(width > 0 && height > 0){
             mediaPlayer?.let {
-                it.setAspectRatio("${applyWidth}:${applyHeight}")
-                it.getVLCVout().setWindowSize(applyWidth, applyHeight)
+                it.setAspectRatio("$width:$height")
+                it.getVLCVout().setWindowSize(width, height)
             }
-        }
-        currentSurfaceView?.layoutParams = currentSurfaceView?.layoutParams?.apply {
-            this.width = applyWidth
-            this.height = applyHeight
-        }
-        currentTextureView?.layoutParams = currentTextureView?.layoutParams?.apply {
-            this.width = applyWidth
-            this.height = applyHeight
         }
     }
 
