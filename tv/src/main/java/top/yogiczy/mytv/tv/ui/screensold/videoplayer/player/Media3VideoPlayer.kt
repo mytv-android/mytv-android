@@ -63,13 +63,17 @@ import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory.FLAG_DETECT_AC
 import androidx.media3.extractor.mp4.PsshAtomUtil
 import com.google.common.base.Ascii
 import com.google.common.collect.ImmutableList
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlin.math.max
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserException
@@ -121,7 +125,6 @@ class Media3VideoPlayer(
     private var fallbackPipelineInitJob: Job? = null
     private var fallbackPipelineSubtitleJob: Job? = null
     private var failedPlaybackStreamingFallbackModelId: String? = null
-    private var rendererFallbackRequested = false
     private var hlsAheadEnabled = false
     private var selectedAudioIdentity: Media3AudioTrackIdentity? = null
     private var audioObservationGeneration = 0L
@@ -255,7 +258,7 @@ class Media3VideoPlayer(
         if (!Configs.videoPlayerRealTimeASR) return null
         val configuredModelId = Configs.videoPlayerASRModel
         var model = resolveASRModelForPlayback(ahead) ?: return null
-        if (!SherpaNativeLoader.ensureLoaded()) return null
+        if (!withContext(Dispatchers.IO) { SherpaNativeLoader.ensureLoaded() }) return null
         while (true) {
             val session = createPipelineSession(model, ahead)
             if (session != null) return session
@@ -268,11 +271,20 @@ class Media3VideoPlayer(
     private suspend fun createPipelineSession(
         model: ASRModel,
         ahead: Boolean,
-    ): AheadPipelineSession? {
+    ): AheadPipelineSession? = withContext(Dispatchers.IO) {
         if (model.isStreaming) {
             val engine = SherpaOnnxStreamingASREngine(model)
-            if (!engine.initialize()) return null
-            return AheadPipelineSession(
+            try {
+                if (!engine.initialize()) {
+                    engine.release()
+                    return@withContext null
+                }
+                currentCoroutineContext().ensureActive()
+            } catch (e: CancellationException) {
+                engine.release()
+                throw e
+            }
+            return@withContext AheadPipelineSession(
                 AsrPipeline(engine, coroutineScope),
                 isStreaming = true,
                 usesVad = false,
@@ -280,14 +292,29 @@ class Media3VideoPlayer(
         }
 
         val engine = SherpaOnnxASREngine(model)
-        if (!engine.initialize()) return null
+        try {
+            if (!engine.initialize()) {
+                engine.release()
+                return@withContext null
+            }
+            currentCoroutineContext().ensureActive()
+        } catch (e: CancellationException) {
+            engine.release()
+            throw e
+        }
         val vad = VadDetector(
             minSilenceDuration = Configs.videoPlayerASRSilenceThresholdMs / 1000f,
             vadType = Configs.videoPlayerASRVadType,
         )
-        val usesVad = vad.initialize()
+        val usesVad = try {
+            vad.initialize().also { currentCoroutineContext().ensureActive() }
+        } catch (e: CancellationException) {
+            vad.release()
+            engine.release()
+            throw e
+        }
         if (!usesVad) vad.release()
-        return AheadPipelineSession(
+        AheadPipelineSession(
             pipeline = AsrPipeline(
                 engine = engine,
                 scope = coroutineScope,
@@ -370,7 +397,6 @@ class Media3VideoPlayer(
         override fun selectedAudioObservation(): HlsAudioTrackObservation? = selectedAudioObservation
 
         override fun startFallback(generation: SourceGeneration) {
-            rendererFallbackRequested = true
             clearAheadSubtitleState()
             asrUseGatedDisplay = false
             startRendererFallback(generation)
@@ -384,7 +410,6 @@ class Media3VideoPlayer(
             latestAheadGeneration = snapshot.generation
             when (snapshot.state) {
                 AheadAsrState.STARTING_AHEAD -> {
-                    rendererFallbackRequested = false
                     clearAheadSubtitleState()
                     asrUseGatedDisplay = true
                 }
@@ -409,7 +434,6 @@ class Media3VideoPlayer(
 
     private fun reInitPlayer() {
         aheadCoordinator.stop()
-        rendererFallbackRequested = false
         hlsAheadEnabled = false
         failedPlaybackStreamingFallbackModelId = null
         activeDataSourceFactory = null
@@ -537,7 +561,6 @@ class Media3VideoPlayer(
             if (hlsAheadEnabled) {
                 aheadCoordinator.start(source)
             } else if (Configs.videoPlayerRealTimeASR) {
-                rendererFallbackRequested = true
                 startRendererFallback(latestAheadGeneration)
             }
 
@@ -1064,7 +1087,6 @@ class Media3VideoPlayer(
 
     override fun release() {
         aheadCoordinator.close()
-        rendererFallbackRequested = false
         hlsAheadEnabled = false
         failedPlaybackStreamingFallbackModelId = null
         activeDataSourceFactory = null
@@ -1082,7 +1104,6 @@ class Media3VideoPlayer(
 
     override fun prepare(line: ChannelLine) {
         aheadCoordinator.stop()
-        rendererFallbackRequested = false
         hlsAheadEnabled = false
         activeDataSourceFactory = null
         selectedAudioIdentity = null
@@ -1184,7 +1205,6 @@ class Media3VideoPlayer(
 
     override fun stop() {
         aheadCoordinator.stop()
-        rendererFallbackRequested = false
         hlsAheadEnabled = false
         activeDataSourceFactory = null
         selectedAudioIdentity = null
