@@ -189,23 +189,33 @@ fun VideoPlayerScreen(
                     },
                 )
             } else if (state.instance is VLCVideoPlayer) {
+                if (useTextureView) {
+                    AndroidView(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .then(displayModeModifier),
+                        factory = { TextureView(it) },
+                        update = { state.setSubtitleView(it) },
+                    )
+                } else {
+                    AndroidView(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .then(displayModeModifier),
+                        factory = { nativeSubtitleView ->
+                            SurfaceView(nativeSubtitleView).apply {
+                                // Keep embedded subtitles above the video Surface but below app views.
+                                setZOrderMediaOverlay(true)
+                                holder.setFormat(PixelFormat.TRANSLUCENT)
+                            }
+                        },
+                        update = { state.setSubtitleView(it) },
+                    )
+                }
                 AndroidView(
                     modifier = Modifier
                         .align(Alignment.Center)
-                        .fillMaxSize(),
-                    factory = { nativeSubtitleView ->
-                        SurfaceView(nativeSubtitleView).apply {
-                            // LibVLC retains this transparent surface for embedded subtitle tracks.
-                            setZOrderMediaOverlay(true)
-                            holder.setFormat(PixelFormat.TRANSLUCENT)
-                        }
-                    },
-                    update = { state.setSubtitleView(it) },
-                )
-                AndroidView(
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .fillMaxSize(),
+                        .then(displayModeModifier),
                     factory = { viewContext ->
                         SubtitleView(viewContext).apply {
                             // This ordinary View is composed after the native SurfaceView, so app

@@ -111,6 +111,18 @@ class VlcAheadAdapterTest {
     }
 
     @Test
+    fun staleNativeSourceEventsAreRejected() {
+        assertTrue(acceptsVlcSourceEvent(activeSourceToken = 4L, currentSourceToken = 4L))
+        assertFalse(acceptsVlcSourceEvent(activeSourceToken = 3L, currentSourceToken = 4L))
+        assertFalse(
+            acceptsVlcSourceEvent(
+                activeSourceToken = Long.MIN_VALUE,
+                currentSourceToken = Long.MIN_VALUE,
+            ),
+        )
+    }
+
+    @Test
     fun eligibleHlsDefersNativePipelineUntilCoordinatorRequestsFallback() {
         assertTrue(
             isVlcHlsAheadEligible(

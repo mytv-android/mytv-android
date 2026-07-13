@@ -9,8 +9,12 @@ import android.view.SurfaceView
 import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup
+import androidx.annotation.OptIn
+import androidx.media3.common.text.Cue
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import com.google.common.collect.ImmutableList
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -108,6 +112,9 @@ internal fun vlcPlaybackPositionUs(timeMs: Long): Long = timeMs.coerceAtLeast(0L
 
 internal fun vlcFallbackAvailable(): Boolean = false
 
+internal fun acceptsVlcSourceEvent(activeSourceToken: Long, currentSourceToken: Long): Boolean =
+    activeSourceToken != Long.MIN_VALUE && activeSourceToken == currentSourceToken
+
 internal fun isVlcHlsAheadEligible(
     sourceTapPreferred: Boolean,
     isHttp: Boolean,
@@ -115,11 +122,11 @@ internal fun isVlcHlsAheadEligible(
     hasLicenseOrDrm: Boolean,
 ): Boolean = sourceTapPreferred && isHttp && hasHlsEvidence && !hasLicenseOrDrm
 
+@OptIn(UnstableApi::class)
 class VLCVideoPlayer(
     private val context: Context,
     private val coroutineScope: CoroutineScope,
 ) : VideoPlayer(coroutineScope),
-    MediaPlayer.EventListener,
     IVLCVout.OnNewVideoLayoutListener,
     IVLCVout.Callback {
     
@@ -146,8 +153,10 @@ class VLCVideoPlayer(
     private var selectedAudioIdentity: VlcAudioTrackIdentity? = null
     private var audioObservationGeneration = 0L
     private var latestAheadGeneration = SourceGeneration(0L)
+    private var appCueListener: ((ImmutableList<Cue>) -> Unit)? = null
     @Volatile private var lastPlaybackPositionMs = 0L
     private val sourceOwnershipToken = AtomicLong(0L)
+    private val activeNativeSourceToken = AtomicLong(Long.MIN_VALUE)
     private val mainHandler = Handler(Looper.getMainLooper())
     private var prepareJob: Job? = null
 
@@ -271,7 +280,6 @@ class VLCVideoPlayer(
         }
         libVLC = LibVLC(context, options)
         mediaPlayer = MediaPlayer(libVLC)
-        mediaPlayer?.setEventListener(this@VLCVideoPlayer)
         mediaPlayer?.setVideoScale(MediaPlayer.ScaleType.SURFACE_FILL)
         trackIDStringList = mutableListOf()
 
@@ -282,6 +290,12 @@ class VLCVideoPlayer(
         }
 
         stopAheadPipeline()
+    }
+
+    override fun onCues(listener: (ImmutableList<Cue>) -> Unit) {
+        appCueListener?.let(onCuesListeners::remove)
+        appCueListener = listener
+        super.onCues(listener)
     }
 
     private suspend fun createAheadPipelineSession(): AheadPipelineSession? {
@@ -388,6 +402,9 @@ class VLCVideoPlayer(
                 AheadAsrState.DISABLED,
                 -> {
                     asrUseGatedDisplay = false
+                    if (snapshot.state == AheadAsrState.UNAVAILABLE) {
+                        logger.w("ASR input mode=UNAVAILABLE generation=${snapshot.generation.value}")
+                    }
                     if (snapshot.state == AheadAsrState.UNAVAILABLE || snapshot.state == AheadAsrState.DISABLED) {
                         stopAheadPipeline()
                     }
@@ -479,9 +496,12 @@ class VLCVideoPlayer(
     }
 
 
-    private fun updateMetadata() {
+    private fun updateMetadata(sourceToken: Long) {
+        if (!acceptsVlcSourceEvent(sourceToken, sourceOwnershipToken.get()) ||
+            sourceToken != activeNativeSourceToken.get()
+        ) return
         if (Looper.myLooper() != Looper.getMainLooper()) {
-            mainHandler.post(::updateMetadata)
+            mainHandler.post { updateMetadata(sourceToken) }
             return
         }
         // if(isMediaParsed) return
@@ -637,7 +657,9 @@ class VLCVideoPlayer(
                     }
                 }
                 val observedIdentity = selectedVlcAudioTrackIdentity(
-                    tracks = audioTracks.map { VlcAudioTrackMetadata(it.index, it.language) },
+                    tracks = audioTracks.mapNotNull { track ->
+                        track.index?.let { VlcAudioTrackMetadata(it, track.language) }
+                    },
                     selectedTrackId = mp.audioTrack,
                 )
                 val observedReduction = reduceVlcSelectedAudioObservation(
@@ -784,6 +806,9 @@ class VLCVideoPlayer(
             try {
                 withContext(Dispatchers.IO) {
                     if (sourceOwnershipToken.get() == prepareToken && mediaPlayer?.isReleased == false) {
+                        val listener = MediaPlayer.EventListener { event -> onEvent(prepareToken, event) }
+                        mediaPlayer?.setEventListener(listener)
+                        activeNativeSourceToken.set(prepareToken)
                         mediaPlayer?.setMedia(media)
                     }
                 }
@@ -834,8 +859,10 @@ class VLCVideoPlayer(
         audioObservationGeneration = 0L
         lastPlaybackPositionMs = 0L
         sourceOwnershipToken.incrementAndGet()
+        activeNativeSourceToken.set(Long.MIN_VALUE)
         prepareJob?.cancel()
         prepareJob = null
+        mediaPlayer?.setEventListener(null)
         if (!initialized) {
             super.stop()
             return
@@ -915,7 +942,9 @@ class VLCVideoPlayer(
         }
         audioTrack = selectedId
         val selectedIdentity = selectedVlcAudioTrackIdentity(
-            tracks = metadata.audioTracks.map { VlcAudioTrackMetadata(it.index, it.language) },
+            tracks = metadata.audioTracks.mapNotNull { metadataTrack ->
+                metadataTrack.index?.let { VlcAudioTrackMetadata(it, metadataTrack.language) }
+            },
             selectedTrackId = selectedId,
         )
         val reduced = reduceVlcSelectedAudioObservation(
@@ -1183,13 +1212,16 @@ class VLCVideoPlayer(
     override fun release() {
         aheadCoordinator.close()
         sourceOwnershipToken.incrementAndGet()
+        activeNativeSourceToken.set(Long.MIN_VALUE)
         prepareJob?.cancel()
         prepareJob = null
+        mediaPlayer?.setEventListener(null)
         aheadEnabled = false
         activeAheadSource = null
         activeAheadDataSourceFactory = null
         selectedAudioIdentity = null
         audioObservationGeneration = 0L
+        appCueListener = null
         stopAheadPipeline()
         initJob?.cancel()
         initJob = null
@@ -1227,11 +1259,14 @@ class VLCVideoPlayer(
         }
     }
 
-    override fun onEvent(event: MediaPlayer.Event?) {
-        if (event == null) return
+    private fun onEvent(sourceToken: Long, event: MediaPlayer.Event?) {
+        if (event == null || !acceptsVlcSourceEvent(sourceToken, sourceOwnershipToken.get()) ||
+            sourceToken != activeNativeSourceToken.get()
+        ) return
+        val activeToken = sourceToken
         when (event.type) {
             MediaPlayer.Event.MediaChanged -> {
-                updateMetadata()
+                updateMetadata(activeToken)
             }
             MediaPlayer.Event.Opening -> {
                 triggerBuffering(true)
@@ -1284,13 +1319,13 @@ class VLCVideoPlayer(
             MediaPlayer.Event.Vout -> {
             }
             MediaPlayer.Event.ESAdded -> {
-                updateMetadata()
+                updateMetadata(activeToken)
             }
             MediaPlayer.Event.ESDeleted -> {
-                updateMetadata()
+                updateMetadata(activeToken)
             }
             MediaPlayer.Event.ESSelected -> {
-                updateMetadata()
+                updateMetadata(activeToken)
             }
             MediaPlayer.Event.RecordChanged -> {
                 
