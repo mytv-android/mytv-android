@@ -247,7 +247,6 @@ class IjkVideoPlayer(
     private var resumeAsrOnPlay = false
     private var pendingFallbackGeneration: SourceGeneration? = null
     private var activeAheadSource: HlsAheadSource? = null
-    private var activeAheadDataSourceFactory: androidx.media3.datasource.DefaultDataSource.Factory? = null
     @Volatile private var lastPlaybackPositionMs = 0L
     @Volatile private var playbackIsPlaying = false
     private var selectedAudioIdentity: IjkAudioTrackIdentity? = null
@@ -260,10 +259,10 @@ class IjkVideoPlayer(
     private val aheadCoordinator = HlsAheadCoordinator(
         scope = coroutineScope,
         pipelineFactory = AheadPipelineFactory { createAheadPipelineSession() },
-        decoderFactory = HlsAheadDecoderFactory { playlistUri, playbackPositionsUsProvider ->
+        decoderFactory = HlsAheadDecoderFactory { source, playlistUri, playbackPositionsUsProvider ->
             HlsAheadMediaDecoder(
+                source = source,
                 playlistUrl = playlistUri,
-                dataSourceFactory = checkNotNull(activeAheadDataSourceFactory),
                 scope = coroutineScope,
                 playbackPositionsUsProvider = playbackPositionsUsProvider,
                 leadTimeUsProvider = { Configs.videoPlayerASRLeadTimeMs.coerceAtLeast(0) * 1_000L },
@@ -681,14 +680,6 @@ class IjkVideoPlayer(
     }
 
 
-    private fun createAheadDataSourceFactory(stack: PlayerHttpStack): androidx.media3.datasource.DefaultDataSource.Factory {
-        val httpFactory = androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(stack.client).apply {
-            setUserAgent(stack.userAgent ?: "")
-            setDefaultRequestProperties(stack.inheritedHeaders)
-        }
-        return androidx.media3.datasource.DefaultDataSource.Factory(context, httpFactory)
-    }
-
     private fun createAheadHttpClient(stack: PlayerHttpStack): AheadHttpClient = AheadHttpClient(
         AheadHttpTransport { request -> executeAheadRequest(stack, request) },
     )
@@ -733,7 +724,6 @@ class IjkVideoPlayer(
         resumeAsrOnPlay = false
         pendingFallbackGeneration = null
         activeAheadSource = null
-        activeAheadDataSourceFactory = null
         selectedAudioIdentity = null
         failedPlaybackStreamingFallbackModelId = null
         val prepareToken = sourceOwnershipToken.incrementAndGet()
@@ -785,7 +775,6 @@ class IjkVideoPlayer(
                 hasLicenseOrDrm = line.licenseKey != null,
             )
             if (hlsAheadEligible) {
-                activeAheadDataSourceFactory = createAheadDataSourceFactory(httpStack)
                 hlsAheadEnabled = true
                 activeAheadSource = HlsAheadSource(
                     uri = uri,
@@ -801,7 +790,7 @@ class IjkVideoPlayer(
             }
             val headers = httpStack.inheritedHeaders
             val userAgent = httpStack.userAgent ?: ""
-            logger.i("播放地址: ${AheadLogSanitizer.describe(SourceGeneration(0L), URI(uri))}")
+            logger.i("播放地址: ${AheadLogSanitizer.describe(SourceGeneration(0L), uri)}")
             logger.i("请求头数量: ${headers.size}")
             logger.i("User-Agent已配置: ${userAgent.isNotBlank()}")
             playerInstance.reset()
@@ -889,7 +878,6 @@ class IjkVideoPlayer(
         resumeAsrOnPlay = false
         pendingFallbackGeneration = null
         activeAheadSource = null
-        activeAheadDataSourceFactory = null
         selectedAudioIdentity = null
         failedPlaybackStreamingFallbackModelId = null
         sourceOwnershipToken.incrementAndGet()
@@ -1097,7 +1085,6 @@ class IjkVideoPlayer(
         resumeAsrOnPlay = false
         pendingFallbackGeneration = null
         activeAheadSource = null
-        activeAheadDataSourceFactory = null
         selectedAudioIdentity = null
         failedPlaybackStreamingFallbackModelId = null
         stopNativeFallback()

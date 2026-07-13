@@ -174,10 +174,25 @@ object AheadRedirectPolicy {
  */
 object AheadLogSanitizer {
 
+    private const val MALFORMED_PLACEHOLDER = "gen=<unknown> <malformed-uri>"
+
     fun describe(generation: SourceGeneration, uri: java.net.URI): String {
         val scheme = uri.scheme ?: ""
         val host = uri.host ?: ""
         val path = uri.path ?: ""
         return "gen=${generation.value} $scheme://$host$path"
+    }
+
+    /**
+     * Parses [rawUri] and sanitizes the result. If [rawUri] is not a valid URI, returns a fixed
+     * safe placeholder without echoing the malformed input.
+     */
+    fun describe(generation: SourceGeneration, rawUri: String): String {
+        val parsed = try {
+            java.net.URI(rawUri)
+        } catch (_: java.net.URISyntaxException) {
+            return MALFORMED_PLACEHOLDER
+        }
+        return describe(generation, parsed)
     }
 }

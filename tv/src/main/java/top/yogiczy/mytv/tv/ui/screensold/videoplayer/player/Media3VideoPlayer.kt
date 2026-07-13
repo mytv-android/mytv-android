@@ -129,17 +129,16 @@ class Media3VideoPlayer(
     private var selectedAudioIdentity: Media3AudioTrackIdentity? = null
     private var audioObservationGeneration = 0L
     private var selectedAudioObservation: HlsAudioTrackObservation? = null
-    private var activeDataSourceFactory: DefaultDataSource.Factory? = null
     private var latestAheadGeneration = SourceGeneration(0L)
     private val fallbackFrameGeneration = AtomicLong(Long.MIN_VALUE)
 
     private val aheadCoordinator = HlsAheadCoordinator(
         scope = coroutineScope,
         pipelineFactory = AheadPipelineFactory { createAheadPipelineSession() },
-        decoderFactory = HlsAheadDecoderFactory { playlistUri, playbackPositionsUsProvider ->
+        decoderFactory = HlsAheadDecoderFactory { source, playlistUri, playbackPositionsUsProvider ->
             HlsAheadMediaDecoder(
+                source = source,
                 playlistUrl = playlistUri,
-                dataSourceFactory = checkNotNull(activeDataSourceFactory),
                 scope = coroutineScope,
                 playbackPositionsUsProvider = playbackPositionsUsProvider,
                 leadTimeUsProvider = {
@@ -436,7 +435,6 @@ class Media3VideoPlayer(
         aheadCoordinator.stop()
         hlsAheadEnabled = false
         failedPlaybackStreamingFallbackModelId = null
-        activeDataSourceFactory = null
         selectedAudioIdentity = null
         audioObservationGeneration = 0L
         selectedAudioObservation = null
@@ -531,7 +529,7 @@ class Media3VideoPlayer(
             var uri = Uri.parse(processedUrl)
             var headers: Map<String, String> = playData.headers
 
-            logger.i("播放地址: ${AheadLogSanitizer.describe(SourceGeneration(0L), java.net.URI(processedUrl))}")
+            logger.i("播放地址: ${AheadLogSanitizer.describe(SourceGeneration(0L), processedUrl)}")
             
             val mediaItem = MediaItem.Builder().apply {
                     setUri(uri)
@@ -541,7 +539,6 @@ class Media3VideoPlayer(
                 }.build()
             val httpStack = PlayerHttpStackFactory.create(buildPlayerHttpRequestConfig(playData))
             val dataSourceFactory = createDataSourceFactory(httpStack)
-            activeDataSourceFactory = dataSourceFactory
 
             val sourceTapAllowed = Configs.videoPlayerASRMode == Configs.ASRMode.SOURCE_TAP_PREFERRED
             val isHttp = uri.scheme?.lowercase() in listOf("http", "https")
@@ -1089,7 +1086,6 @@ class Media3VideoPlayer(
         aheadCoordinator.close()
         hlsAheadEnabled = false
         failedPlaybackStreamingFallbackModelId = null
-        activeDataSourceFactory = null
         selectedAudioIdentity = null
         audioObservationGeneration = 0L
         selectedAudioObservation = null
@@ -1105,7 +1101,6 @@ class Media3VideoPlayer(
     override fun prepare(line: ChannelLine) {
         aheadCoordinator.stop()
         hlsAheadEnabled = false
-        activeDataSourceFactory = null
         selectedAudioIdentity = null
         audioObservationGeneration = 0L
         selectedAudioObservation = null
@@ -1206,7 +1201,6 @@ class Media3VideoPlayer(
     override fun stop() {
         aheadCoordinator.stop()
         hlsAheadEnabled = false
-        activeDataSourceFactory = null
         selectedAudioIdentity = null
         audioObservationGeneration = 0L
         selectedAudioObservation = null

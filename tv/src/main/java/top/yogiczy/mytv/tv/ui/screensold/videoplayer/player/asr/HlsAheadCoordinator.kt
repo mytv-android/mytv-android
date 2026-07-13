@@ -280,7 +280,7 @@ class HlsAheadCoordinator(
                 session.pipeline.stop()
                 return@assignResolver
             }
-            val newDecoder = decoderFactory.create(media.finalUri) {
+            val newDecoder = decoderFactory.create(source, media.finalUri) {
                 adapter.playbackPositionUs().coerceAtLeast(0L) to
                     adapter.selectionPositionUs().coerceAtLeast(0L)
             }

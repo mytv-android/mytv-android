@@ -12,8 +12,6 @@ import android.view.ViewGroup
 import androidx.annotation.OptIn
 import androidx.media3.common.text.Cue
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.okhttp.OkHttpDataSource
 import com.google.common.collect.ImmutableList
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -149,7 +147,6 @@ class VLCVideoPlayer(
 
     private var aheadEnabled = false
     private var activeAheadSource: HlsAheadSource? = null
-    private var activeAheadDataSourceFactory: DefaultDataSource.Factory? = null
     private var selectedAudioIdentity: VlcAudioTrackIdentity? = null
     private var audioObservationGeneration = 0L
     private var latestAheadGeneration = SourceGeneration(0L)
@@ -163,10 +160,10 @@ class VLCVideoPlayer(
     private val aheadCoordinator = HlsAheadCoordinator(
         scope = coroutineScope,
         pipelineFactory = AheadPipelineFactory { createAheadPipelineSession() },
-        decoderFactory = HlsAheadDecoderFactory { playlistUri, playbackPositionsUsProvider ->
+        decoderFactory = HlsAheadDecoderFactory { source, playlistUri, playbackPositionsUsProvider ->
             HlsAheadMediaDecoder(
+                source = source,
                 playlistUrl = playlistUri,
-                dataSourceFactory = checkNotNull(activeAheadDataSourceFactory),
                 scope = coroutineScope,
                 playbackPositionsUsProvider = playbackPositionsUsProvider,
                 leadTimeUsProvider = { Configs.videoPlayerASRLeadTimeMs.coerceAtLeast(0) * 1_000L },
@@ -416,14 +413,6 @@ class VLCVideoPlayer(
         override fun onAheadResult(generation: SourceGeneration, result: AsrResult) {
             if (generation == latestAheadGeneration) triggerASRResult(result)
         }
-    }
-
-    private fun createAheadDataSourceFactory(stack: PlayerHttpStack): DefaultDataSource.Factory {
-        val httpFactory = OkHttpDataSource.Factory(stack.client).apply {
-            setUserAgent(stack.userAgent ?: "")
-            setDefaultRequestProperties(stack.inheritedHeaders)
-        }
-        return DefaultDataSource.Factory(context, httpFactory)
     }
 
     private fun createAheadHttpClient(stack: PlayerHttpStack): AheadHttpClient = AheadHttpClient(
@@ -710,7 +699,6 @@ class VLCVideoPlayer(
         stopAheadPipeline()
         aheadEnabled = false
         activeAheadSource = null
-        activeAheadDataSourceFactory = null
         selectedAudioIdentity = null
         audioObservationGeneration = 0L
         lastPlaybackPositionMs = 0L
@@ -756,7 +744,6 @@ class VLCVideoPlayer(
             )
             if (hlsAheadEligible && sourceOwnershipToken.get() == prepareToken) {
                 val httpStack = PlayerHttpStackFactory.create(buildPlayerHttpRequestConfig(playData))
-                activeAheadDataSourceFactory = createAheadDataSourceFactory(httpStack)
                 activeAheadSource = HlsAheadSource(
                     uri = processedUrl,
                     httpClient = createAheadHttpClient(httpStack),
@@ -854,7 +841,6 @@ class VLCVideoPlayer(
         stopAheadPipeline()
         aheadEnabled = false
         activeAheadSource = null
-        activeAheadDataSourceFactory = null
         selectedAudioIdentity = null
         audioObservationGeneration = 0L
         lastPlaybackPositionMs = 0L
@@ -1218,7 +1204,6 @@ class VLCVideoPlayer(
         mediaPlayer?.setEventListener(null)
         aheadEnabled = false
         activeAheadSource = null
-        activeAheadDataSourceFactory = null
         selectedAudioIdentity = null
         audioObservationGeneration = 0L
         appCueListener = null

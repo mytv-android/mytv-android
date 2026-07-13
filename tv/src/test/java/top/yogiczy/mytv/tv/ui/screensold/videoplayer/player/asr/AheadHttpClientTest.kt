@@ -281,6 +281,26 @@ class AheadHttpClientTest {
         assertEquals("gen=42 https://cdn.example.com/path", description)
     }
 
+    @Test
+    fun logSanitizerStringOverloadParsesAndOmitsQueryAndUserInfo() {
+        val description = AheadLogSanitizer.describe(
+            generation = SourceGeneration(7L),
+            rawUri = "https://user:secret@cdn.example.com/seg?token=x",
+        )
+
+        assertEquals("gen=7 https://cdn.example.com/seg", description)
+    }
+
+    @Test
+    fun logSanitizerStringOverloadUsesPlaceholderForMalformedUri() {
+        val description = AheadLogSanitizer.describe(
+            generation = SourceGeneration(1L),
+            rawUri = "ht!tp://[broken path with spaces and ?",
+        )
+
+        assertEquals("gen=<unknown> <malformed-uri>", description)
+    }
+
     private class RecordingTransport(
         private val responses: List<RecordingResponse>,
     ) : AheadHttpTransport {

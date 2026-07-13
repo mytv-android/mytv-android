@@ -9,10 +9,13 @@ sealed interface AheadDecoderEvent {
 
 /**
  * Keeps the player-neutral coordinator independent of the Media3-backed decoder constructor.
- * Player integrations supply an implementation configured with their existing data source stack.
+ * Player integrations supply an implementation that draws HTTP credentials from the
+ * generation-owned [HlsAheadSource], so the decoder shares redirect/credential policy with
+ * the coordinator instead of wiring a separate DataSource stack.
  */
 fun interface HlsAheadDecoderFactory {
     fun create(
+        source: HlsAheadSource,
         playlistUri: String,
         playbackPositionsUsProvider: () -> Pair<Long, Long>,
     ): MediaAheadDecoder

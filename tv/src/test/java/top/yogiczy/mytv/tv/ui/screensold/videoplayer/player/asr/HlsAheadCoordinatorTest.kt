@@ -241,6 +241,31 @@ class HlsAheadCoordinatorTest {
     }
 
     @Test
+    fun factoryReceivesGenerationOwnedSourceForStartAndSeek() = runBlocking {
+        val transport = RecordingTransport(
+            listOf(
+                response(MEDIA, "https://example.com/media.m3u8"),
+                response(MEDIA, "https://example.com/media.m3u8"),
+            ),
+        )
+        val decoders = RecordingDecoderFactory()
+        val coordinator = coordinator(
+            transport.client, RecordingPipelineFactory(), decoders, RecordingAdapter(),
+        )
+        val startSource = source(transport.client, uri = "https://example.com/media.m3u8")
+        coordinator.start(startSource)
+        eventually { decoders.created.size == 1 }
+
+        coordinator.seekTo(1L)
+        eventually { decoders.created.size == 2 }
+
+        assertEquals(2, decoders.sources.size)
+        assertEquals(startSource, decoders.sources[0])
+        assertEquals(startSource, decoders.sources[1])
+        coordinator.close()
+    }
+
+    @Test
     fun seekForwardsExactPositionToReplacementDecoder() = runBlocking {
         val transport = RecordingTransport(
             listOf(
@@ -539,11 +564,16 @@ class HlsAheadCoordinatorTest {
         private val lifecycle: MutableList<String>? = null,
     ) : HlsAheadDecoderFactory {
         val created = Collections.synchronizedList(mutableListOf<FakeDecoder>())
+        val sources = Collections.synchronizedList(mutableListOf<HlsAheadSource>())
 
         override fun create(
+            source: HlsAheadSource,
             playlistUri: String,
             playbackPositionsUsProvider: () -> Pair<Long, Long>,
-        ): MediaAheadDecoder = FakeDecoder(lifecycle).also { created += it }
+        ): MediaAheadDecoder {
+            sources += source
+            return FakeDecoder(lifecycle).also { created += it }
+        }
     }
 
     private class FakeDecoder(

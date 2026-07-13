@@ -1,10 +1,8 @@
 package top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr
 
-import android.net.Uri
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.DataSource
-import androidx.media3.datasource.DataSourceInputStream
-import androidx.media3.datasource.DataSpec
+import java.net.URI
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -20,8 +18,8 @@ import kotlin.math.max
 
 @UnstableApi
 class HlsAheadMediaDecoder(
+    private val source: HlsAheadSource,
     private val playlistUrl: String,
-    private val dataSourceFactory: DataSource.Factory,
     private val scope: CoroutineScope,
     private val playbackPositionsUsProvider: () -> Pair<Long, Long>,
     private val leadTimeUsProvider: () -> Long,
@@ -50,6 +48,7 @@ class HlsAheadMediaDecoder(
     private var job: Job? = null
     private var consecutiveEmptyIterations = 0
     private var resetGeneration = 0L
+    @Volatile private var inFlightResponse: AheadHttpResponse? = null
 
     @Volatile override var decodedUntilUs: Long = 0L
         private set
@@ -85,6 +84,8 @@ class HlsAheadMediaDecoder(
     }
 
     override fun close() {
+        // Cancel the in-flight response first so a blocked read wakes up before the decode job is cancelled.
+        closeInFlightResponse()
         job?.cancel()
         job = null
         synchronized(stateLock) {
@@ -324,8 +325,8 @@ class HlsAheadMediaDecoder(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logger.e("Decode failed sequence=${segment.sequence} reason=${e.message}", e)
-                concreteError = "decode failed sequence=${segment.sequence} reason=${e.message}"
+                logger.e("Decode failed sequence=${segment.sequence}")
+                concreteError = "decode failed sequence=${segment.sequence}"
                 break
             }
             if (!isCurrentGeneration(iterationGeneration)) return
@@ -444,30 +445,60 @@ class HlsAheadMediaDecoder(
         resetGeneration == generation
     }
 
-    private fun fetchBytes(url: String, byteRange: HlsByteRange?): ByteArray? {
-        val dataSource = dataSourceFactory.createDataSource()
-        return try {
-            val specBuilder = DataSpec.Builder().setUri(Uri.parse(url))
-            if (byteRange != null) {
-                specBuilder.setPosition(byteRange.offset ?: 0L)
-                specBuilder.setLength(byteRange.length)
+    private suspend fun fetchBytes(url: String, byteRange: HlsByteRange?): ByteArray? {
+        // Reject non-positive byte-range lengths up front: the transport must never form an
+        // invalid or empty Range header that could confuse an origin or cache.
+        if (byteRange != null && byteRange.length <= 0L) return null
+        val aheadRange = byteRange?.let {
+            AheadByteRange(offset = it.offset ?: 0L, length = it.length)
+        }
+        val request = AheadHttpRequest(
+            uri = URI(url),
+            range = aheadRange,
+            inheritedHeaders = source.inheritedHeaders,
+            sensitiveHeaderNames = source.sensitiveHeaderNames,
+            mode = AheadRequestMode.NORMAL,
+        )
+        var response: AheadHttpResponse? = null
+        try {
+            response = withInFlightTracking { source.httpClient.request(request) }
+            if (response.status !in 200..299) return null
+            val input = response.byteStream
+            val output = ByteArrayOutputStream()
+            val buffer = ByteArray(16 * 1024)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                output.write(buffer, 0, read)
             }
-            DataSourceInputStream(dataSource, specBuilder.build()).use { input ->
-                val output = ByteArrayOutputStream()
-                val buffer = ByteArray(16 * 1024)
-                while (true) {
-                    val read = input.read(buffer)
-                    if (read < 0) break
-                    output.write(buffer, 0, read)
-                }
-                output.toByteArray()
-            }
-        } catch (e: Exception) {
-            logger.e("Fetch failed url=$url reason=${e.message}")
+            return output.toByteArray()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
             null
         } finally {
-            try { dataSource.close() } catch (_: Exception) {}
+            response?.let { clearInFlightResponse(it); it.close() }
         }
+    }
+
+    /**
+     * Registers [response] as the current in-flight read so [close] can cancel it. Returns the
+     * same response for assignment. Only one outstanding read is expected per decoder at a time.
+     */
+    private fun <R : AheadHttpResponse> withInFlightTracking(block: () -> R): R {
+        val response = block()
+        inFlightResponse = response
+        return response
+    }
+
+    private fun clearInFlightResponse(response: AheadHttpResponse) {
+        if (inFlightResponse === response) inFlightResponse = null
+    }
+
+    private fun closeInFlightResponse() {
+        val response = inFlightResponse
+        inFlightResponse = null
+        response?.cancel()
     }
 
     private fun recordIteration(
