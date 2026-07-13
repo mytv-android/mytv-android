@@ -9,7 +9,9 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.hls.HlsTrackMetadataEntry
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 @OptIn(UnstableApi::class)
@@ -72,6 +74,41 @@ class Media3AheadAdapterTest {
         )
 
         assertNull(observation)
+    }
+
+    @Test
+    fun selectedIdentityReducerEmitsOnceForEachActualTransition() {
+        val firstIdentity = Media3AudioTrackIdentity("audio-fr", "aud-fr", "French", "fr", "French", 2, "mp4a.40.2", 128_000)
+        val otherIdentity = firstIdentity.copy(nativeTrackId = "audio-en", language = "en")
+
+        val initial = reduceSelectedAudioObservation(null, firstIdentity, 0L)
+        assertTrue(initial.changed)
+        assertEquals(1L, initial.generation)
+
+        val repeated = reduceSelectedAudioObservation(initial.identity, firstIdentity, initial.generation)
+        assertFalse(repeated.changed)
+        assertEquals(1L, repeated.generation)
+
+        val changed = reduceSelectedAudioObservation(repeated.identity, otherIdentity, repeated.generation)
+        assertTrue(changed.changed)
+        assertEquals(2L, changed.generation)
+    }
+
+    @Test
+    fun fallbackModelRetryUsesConfiguredModelOnlyAfterAutoModelFailure() {
+        assertEquals(
+            "configured",
+            fallbackModelAfterInitFailure(
+                attemptedModelId = "auto-streaming",
+                configuredModelId = "configured",
+            ),
+        )
+        assertNull(
+            fallbackModelAfterInitFailure(
+                attemptedModelId = "configured",
+                configuredModelId = "configured",
+            ),
+        )
     }
 
     private fun audioTracks(format: Format, selected: Boolean): Tracks = Tracks(

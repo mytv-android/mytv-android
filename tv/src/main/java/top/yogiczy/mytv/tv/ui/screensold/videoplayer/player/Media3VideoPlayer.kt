@@ -123,6 +123,8 @@ class Media3VideoPlayer(
     private var failedPlaybackStreamingFallbackModelId: String? = null
     private var rendererFallbackRequested = false
     private var hlsAheadEnabled = false
+    private var selectedAudioIdentity: Media3AudioTrackIdentity? = null
+    private var audioObservationGeneration = 0L
     private var selectedAudioObservation: HlsAudioTrackObservation? = null
     private var activeDataSourceFactory: DefaultDataSource.Factory? = null
     private var latestAheadGeneration = SourceGeneration(0L)
@@ -249,44 +251,56 @@ class Media3VideoPlayer(
         return streaming ?: selected
     }
 
-    private fun createPipelineSession(ahead: Boolean): AheadPipelineSession? {
+    private suspend fun createPipelineSession(ahead: Boolean): AheadPipelineSession? {
         if (!Configs.videoPlayerRealTimeASR) return null
-        val model = resolveASRModelForPlayback(ahead) ?: return null
+        val configuredModelId = Configs.videoPlayerASRModel
+        var model = resolveASRModelForPlayback(ahead) ?: return null
         if (!SherpaNativeLoader.ensureLoaded()) return null
-        return if (model.isStreaming) {
+        while (true) {
+            val session = createPipelineSession(model, ahead)
+            if (session != null) return session
+            val retryModelId = fallbackModelAfterInitFailure(model.id, configuredModelId) ?: return null
+            failedPlaybackStreamingFallbackModelId = model.id
+            model = ASRModels.findById(retryModelId) ?: return null
+        }
+    }
+
+    private suspend fun createPipelineSession(
+        model: ASRModel,
+        ahead: Boolean,
+    ): AheadPipelineSession? {
+        if (model.isStreaming) {
             val engine = SherpaOnnxStreamingASREngine(model)
-            if (!engine.initialize()) {
-                if (!ahead && model.id != Configs.videoPlayerASRModel) {
-                    failedPlaybackStreamingFallbackModelId = model.id
-                }
-                null
-            } else {
-                AheadPipelineSession(AsrPipeline(engine, coroutineScope), isStreaming = true, usesVad = false)
-            }
-        } else {
-            val engine = SherpaOnnxASREngine(model)
             if (!engine.initialize()) return null
-            val vad = VadDetector(
-                minSilenceDuration = Configs.videoPlayerASRSilenceThresholdMs / 1000f,
-                vadType = Configs.videoPlayerASRVadType,
-            )
-            val usesVad = vad.initialize()
-            if (!usesVad) vad.release()
-            AheadPipelineSession(
-                pipeline = AsrPipeline(
-                    engine = engine,
-                    scope = coroutineScope,
-                    vadDetector = vad.takeIf { usesVad },
-                    offlineScheduling = if (ahead) {
-                        AsrOfflineScheduling.FIFO_BACKPRESSURED
-                    } else {
-                        AsrOfflineScheduling.CHASE_LATEST
-                    },
-                ),
-                isStreaming = false,
-                usesVad = usesVad,
+            return AheadPipelineSession(
+                AsrPipeline(engine, coroutineScope),
+                isStreaming = true,
+                usesVad = false,
             )
         }
+
+        val engine = SherpaOnnxASREngine(model)
+        if (!engine.initialize()) return null
+        val vad = VadDetector(
+            minSilenceDuration = Configs.videoPlayerASRSilenceThresholdMs / 1000f,
+            vadType = Configs.videoPlayerASRVadType,
+        )
+        val usesVad = vad.initialize()
+        if (!usesVad) vad.release()
+        return AheadPipelineSession(
+            pipeline = AsrPipeline(
+                engine = engine,
+                scope = coroutineScope,
+                vadDetector = vad.takeIf { usesVad },
+                offlineScheduling = if (ahead) {
+                    AsrOfflineScheduling.FIFO_BACKPRESSURED
+                } else {
+                    AsrOfflineScheduling.CHASE_LATEST
+                },
+            ),
+            isStreaming = false,
+            usesVad = usesVad,
+        )
     }
 
     private suspend fun createAheadPipelineSession(): AheadPipelineSession? = createPipelineSession(ahead = true)
@@ -399,6 +413,8 @@ class Media3VideoPlayer(
         hlsAheadEnabled = false
         failedPlaybackStreamingFallbackModelId = null
         activeDataSourceFactory = null
+        selectedAudioIdentity = null
+        audioObservationGeneration = 0L
         selectedAudioObservation = null
         onCuesListeners.clear()
         videoPlayer.removeListener(playerListener)
@@ -899,13 +915,20 @@ class Media3VideoPlayer(
                     metadata.copy(index = index, language = metadata.language ?: "Unknown$index")
                 }
 
-            val selectedObservation = selectedAudioTrackObservation(
-                tracks = tracks,
-                generation = latestAheadGeneration.value,
+            val selectedIdentity = selectedAudioTrackIdentity(tracks)
+            val reduced = reduceSelectedAudioObservation(
+                previousIdentity = selectedAudioIdentity,
+                selectedIdentity = selectedIdentity,
+                generation = audioObservationGeneration,
             )
-            if (hlsAheadEnabled && selectedObservation != selectedAudioObservation) {
-                selectedAudioObservation = selectedObservation
-                aheadCoordinator.updateSelectedAudio(selectedObservation)
+            if (reduced.changed) {
+                selectedAudioIdentity = reduced.identity
+                audioObservationGeneration = reduced.generation
+                if (hlsAheadEnabled) {
+                    selectedAudioObservation = selectedIdentity?.toObservation(latestAheadGeneration.value)
+                    clearAheadSubtitleState()
+                    aheadCoordinator.updateSelectedAudio(selectedAudioObservation)
+                }
             }
 
             metadata = metadata.copy(
@@ -1045,6 +1068,8 @@ class Media3VideoPlayer(
         hlsAheadEnabled = false
         failedPlaybackStreamingFallbackModelId = null
         activeDataSourceFactory = null
+        selectedAudioIdentity = null
+        audioObservationGeneration = 0L
         selectedAudioObservation = null
         onCuesListeners.clear()
         videoPlayer.removeListener(playerListener)
@@ -1060,6 +1085,8 @@ class Media3VideoPlayer(
         rendererFallbackRequested = false
         hlsAheadEnabled = false
         activeDataSourceFactory = null
+        selectedAudioIdentity = null
+        audioObservationGeneration = 0L
         selectedAudioObservation = null
         failedPlaybackStreamingFallbackModelId = null
         super.prepare(line)
@@ -1160,6 +1187,8 @@ class Media3VideoPlayer(
         rendererFallbackRequested = false
         hlsAheadEnabled = false
         activeDataSourceFactory = null
+        selectedAudioIdentity = null
+        audioObservationGeneration = 0L
         selectedAudioObservation = null
         failedPlaybackStreamingFallbackModelId = null
         videoPlayer.stop()
@@ -1192,10 +1221,7 @@ class Media3VideoPlayer(
                 .buildUpon()
                 .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
                 .build()
-            if (hlsAheadEnabled) {
-                selectedAudioObservation = null
-                aheadCoordinator.updateSelectedAudio(null)
-            }
+            if (hlsAheadEnabled) clearAheadSubtitleState()
             return
         }
 
@@ -1206,13 +1232,7 @@ class Media3VideoPlayer(
             .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
             .setOverrideForType(TrackSelectionOverride(group, trackIndex))
             .build()
-        if (hlsAheadEnabled) {
-            selectedAudioObservation = selectedAudioTrackObservation(
-                format = group.getFormat(trackIndex),
-                generation = latestAheadGeneration.value,
-            )
-            aheadCoordinator.updateSelectedAudio(selectedAudioObservation)
-        }
+        if (hlsAheadEnabled) clearAheadSubtitleState()
     }
     
     override fun selectSubtitleTrack(track: Metadata.Subtitle?) {
@@ -1260,11 +1280,53 @@ class Media3VideoPlayer(
     }
 }
 
-@OptIn(UnstableApi::class)
-internal fun selectedAudioTrackObservation(
-    tracks: Tracks,
+internal data class Media3AudioTrackIdentity(
+    val nativeTrackId: String?,
+    val audioGroupId: String?,
+    val renditionName: String?,
+    val language: String?,
+    val label: String?,
+    val channelCount: Int?,
+    val codec: String?,
+    val bitrate: Int?,
+) {
+    fun toObservation(generation: Long) = HlsAudioTrackObservation(
+        playlistUri = null,
+        audioGroupId = audioGroupId,
+        renditionName = renditionName,
+        language = language,
+        label = label,
+        channelCount = channelCount,
+        codec = codec,
+        bitrate = bitrate,
+        nativeTrackId = nativeTrackId,
+        generation = generation,
+    )
+}
+
+internal data class Media3AudioObservationReduction(
+    val identity: Media3AudioTrackIdentity?,
+    val generation: Long,
+    val changed: Boolean,
+)
+
+internal fun reduceSelectedAudioObservation(
+    previousIdentity: Media3AudioTrackIdentity?,
+    selectedIdentity: Media3AudioTrackIdentity?,
     generation: Long,
-): HlsAudioTrackObservation? = tracks.groups
+): Media3AudioObservationReduction = if (previousIdentity == selectedIdentity) {
+    Media3AudioObservationReduction(previousIdentity, generation, changed = false)
+} else {
+    Media3AudioObservationReduction(selectedIdentity, generation + 1L, changed = true)
+}
+
+internal fun fallbackModelAfterInitFailure(
+    attemptedModelId: String,
+    configuredModelId: String,
+): String? = configuredModelId.takeIf { attemptedModelId != configuredModelId }
+
+@OptIn(UnstableApi::class)
+internal fun selectedAudioTrackIdentity(tracks: Tracks): Media3AudioTrackIdentity? = tracks.groups
     .asSequence()
     .filter { it.type == C.TRACK_TYPE_AUDIO }
     .flatMap { group ->
@@ -1273,30 +1335,37 @@ internal fun selectedAudioTrackObservation(
             .map(group::getTrackFormat)
     }
     .firstOrNull()
-    ?.let { format -> selectedAudioTrackObservation(format, generation) }
+    ?.toAudioTrackIdentity()
+
+@OptIn(UnstableApi::class)
+private fun Format.toAudioTrackIdentity(): Media3AudioTrackIdentity {
+    val hlsMetadata = (0 until (metadata?.length() ?: 0))
+        .asSequence()
+        .mapNotNull { index -> metadata?.get(index) as? HlsTrackMetadataEntry }
+        .firstOrNull()
+    return Media3AudioTrackIdentity(
+        nativeTrackId = id,
+        audioGroupId = hlsMetadata?.groupId,
+        renditionName = hlsMetadata?.name,
+        language = language,
+        label = label,
+        channelCount = channelCount.takeIf { it != Format.NO_VALUE },
+        codec = codecs ?: sampleMimeType,
+        bitrate = bitrate.takeIf { it != Format.NO_VALUE },
+    )
+}
+
+@OptIn(UnstableApi::class)
+internal fun selectedAudioTrackObservation(
+    tracks: Tracks,
+    generation: Long,
+): HlsAudioTrackObservation? = selectedAudioTrackIdentity(tracks)?.toObservation(generation)
 
 @OptIn(UnstableApi::class)
 internal fun selectedAudioTrackObservation(
     format: Format,
     generation: Long,
-): HlsAudioTrackObservation {
-    val hlsMetadata = (0 until (format.metadata?.length() ?: 0))
-        .asSequence()
-        .mapNotNull { index -> format.metadata?.get(index) as? HlsTrackMetadataEntry }
-        .firstOrNull()
-    return HlsAudioTrackObservation(
-        playlistUri = null,
-        audioGroupId = hlsMetadata?.groupId,
-        renditionName = hlsMetadata?.name,
-        language = format.language,
-        label = format.label,
-        channelCount = format.channelCount.takeIf { it != Format.NO_VALUE },
-        codec = format.codecs ?: format.sampleMimeType,
-        bitrate = format.bitrate.takeIf { it != Format.NO_VALUE },
-        nativeTrackId = format.id,
-        generation = generation,
-    )
-}
+): HlsAudioTrackObservation = format.toAudioTrackIdentity().toObservation(generation)
 
 
 class FixedDashManifestParser : DashManifestParser() {
