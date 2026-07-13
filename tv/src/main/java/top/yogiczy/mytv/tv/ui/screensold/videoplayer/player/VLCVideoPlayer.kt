@@ -45,14 +45,15 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AsrPipeline
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AsrResult
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.HlsAheadCoordinator
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.HlsAheadDecoderFactory
-import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.HlsAheadMediaDecoder
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.HlsAheadPlayerAdapter
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.HlsAheadSource
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.HlsAudioTrackObservation
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.Media3AudioSidecar
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.PlayerHttpStack
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.PlayerHttpStackFactory
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.SourceGeneration
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.VadDetector
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.createSidecarDataSourceFactory
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import java.io.IOException
 import java.net.URI
@@ -204,6 +205,7 @@ class VLCVideoPlayer(
     /** Set by [pause] when ahead was running; consumed by [play]. Cleared by [prepare]/[stop]/[release]. */
     private var resumeAheadOnPlay = false
     private var activeAheadSource: HlsAheadSource? = null
+    @Volatile private var currentSidecarHttpStack: PlayerHttpStack? = null
     private var selectedAudioIdentity: VlcAudioTrackIdentity? = null
     /** Persisted across prepare with [audioTrack]; changed only by explicit selection or reliable VLC metadata. */
     private var audioSelectionExplicitlyDisabled = false
@@ -218,13 +220,17 @@ class VLCVideoPlayer(
     private val aheadCoordinator = HlsAheadCoordinator(
         scope = coroutineScope,
         pipelineFactory = AheadPipelineFactory { createAheadPipelineSession() },
-        decoderFactory = HlsAheadDecoderFactory { source, playlistUri, playbackPositionsUsProvider ->
-            HlsAheadMediaDecoder(
-                source = source,
-                playlistUrl = playlistUri,
+        decoderFactory = HlsAheadDecoderFactory { _, playlistUri, playbackPositionsUsProvider ->
+            val stack = currentSidecarHttpStack
+                ?: throw IllegalStateException("sidecar HTTP stack not configured")
+            Media3AudioSidecar(
+                context = context,
+                dataSourceFactory = createSidecarDataSourceFactory(context, stack),
+                mediaUri = playlistUri,
                 scope = coroutineScope,
-                playbackPositionsUsProvider = playbackPositionsUsProvider,
+                playbackPositionUsProvider = { playbackPositionsUsProvider().first },
                 leadTimeUsProvider = { Configs.videoPlayerASRLeadTimeMs.coerceAtLeast(0) * 1_000L },
+                preferredAudioLanguage = selectedAudioIdentity?.language,
             )
         },
         adapter = VlcAheadAdapter(),
@@ -787,6 +793,7 @@ class VLCVideoPlayer(
         resumeAheadOnPlay = false
         resumeAheadSource = null
         activeAheadSource = null
+        currentSidecarHttpStack = null
         selectedAudioIdentity = null
         lastPlaybackPositionMs = 0L
         val prepareToken = sourceOwnershipToken.incrementAndGet()
@@ -831,6 +838,7 @@ class VLCVideoPlayer(
             )
             if (hlsAheadEligible && sourceOwnershipToken.get() == prepareToken) {
                 val httpStack = PlayerHttpStackFactory.create(buildPlayerHttpRequestConfig(playData))
+                currentSidecarHttpStack = httpStack
                 activeAheadSource = HlsAheadSource(
                     uri = processedUrl,
                     httpClient = createAheadHttpClient(httpStack),
@@ -958,6 +966,7 @@ class VLCVideoPlayer(
         resumeAheadOnPlay = false
         resumeAheadSource = null
         activeAheadSource = null
+        currentSidecarHttpStack = null
         selectedAudioIdentity = null
         lastPlaybackPositionMs = 0L
         sourceOwnershipToken.incrementAndGet()
@@ -1355,6 +1364,7 @@ class VLCVideoPlayer(
         resumeAheadOnPlay = false
         resumeAheadSource = null
         activeAheadSource = null
+        currentSidecarHttpStack = null
         selectedAudioIdentity = null
         // Detach VLC's own app cue listener before super.release() so it is removed
         // individually (idempotent). super.release() clears the remaining global listeners.
@@ -1401,6 +1411,7 @@ class VLCVideoPlayer(
         sourceAheadEligible = false
         aheadRunning = false
         activeAheadSource = null
+        currentSidecarHttpStack = null
         resumeAheadOnPlay = false
         resumeAheadSource = null
         stopAheadPipeline()

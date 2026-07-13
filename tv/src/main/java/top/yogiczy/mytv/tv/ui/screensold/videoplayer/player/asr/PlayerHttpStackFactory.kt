@@ -1,6 +1,10 @@
 package top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr
 
+import android.content.Context
 import android.net.Uri
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
 import okhttp3.ConnectionPool
 import okhttp3.Dns
 import okhttp3.OkHttpClient
@@ -203,4 +207,22 @@ object PlayerHttpStackFactory {
             else -> Pair(java.net.Proxy.Type.HTTP, 80)
         }
     }
+}
+
+/**
+ * Builds a [DefaultDataSource.Factory] from a [PlayerHttpStack] so that the
+ * [Media3AudioSidecar] shares the same OkHttpClient (DNS / proxy / cookie / timeout),
+ * inherited headers, and user agent as the visible player.
+ */
+@UnstableApi
+fun createSidecarDataSourceFactory(
+    context: Context,
+    stack: PlayerHttpStack,
+): DefaultDataSource.Factory {
+    val okHttpFactory = OkHttpDataSource.Factory(stack.client).apply {
+        setUserAgent(stack.userAgent ?: "")
+        setDefaultRequestProperties(stack.inheritedHeaders)
+    }
+    return DefaultDataSource.Factory(context, okHttpFactory)
+}
 }

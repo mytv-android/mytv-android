@@ -41,15 +41,16 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AsrPipeline
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AsrResult
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.HlsAheadCoordinator
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.HlsAheadDecoderFactory
-import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.HlsAheadMediaDecoder
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.HlsAheadPlayerAdapter
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.HlsAheadSource
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.HlsAudioTrackObservation
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.IjkNativePcmTap
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.Media3AudioSidecar
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.PlayerHttpStack
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.PlayerHttpStackFactory
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.SourceGeneration
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.VadDetector
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.createSidecarDataSourceFactory
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import tv.danmaku.ijk.media.player.misc.IjkTrackInfo
 import tv.danmaku.ijk.media.player.misc.ITrackInfo
@@ -247,6 +248,7 @@ class IjkVideoPlayer(
     private var resumeAsrOnPlay = false
     private var pendingFallbackGeneration: SourceGeneration? = null
     private var activeAheadSource: HlsAheadSource? = null
+    @Volatile private var currentSidecarHttpStack: PlayerHttpStack? = null
     @Volatile private var lastPlaybackPositionMs = 0L
     @Volatile private var playbackIsPlaying = false
     private var selectedAudioIdentity: IjkAudioTrackIdentity? = null
@@ -259,13 +261,17 @@ class IjkVideoPlayer(
     private val aheadCoordinator = HlsAheadCoordinator(
         scope = coroutineScope,
         pipelineFactory = AheadPipelineFactory { createAheadPipelineSession() },
-        decoderFactory = HlsAheadDecoderFactory { source, playlistUri, playbackPositionsUsProvider ->
-            HlsAheadMediaDecoder(
-                source = source,
-                playlistUrl = playlistUri,
+        decoderFactory = HlsAheadDecoderFactory { _, playlistUri, playbackPositionsUsProvider ->
+            val stack = currentSidecarHttpStack
+                ?: throw IllegalStateException("sidecar HTTP stack not configured")
+            Media3AudioSidecar(
+                context = context,
+                dataSourceFactory = createSidecarDataSourceFactory(context, stack),
+                mediaUri = playlistUri,
                 scope = coroutineScope,
-                playbackPositionsUsProvider = playbackPositionsUsProvider,
+                playbackPositionUsProvider = { playbackPositionsUsProvider().first },
                 leadTimeUsProvider = { Configs.videoPlayerASRLeadTimeMs.coerceAtLeast(0) * 1_000L },
+                preferredAudioLanguage = selectedAudioIdentity?.language,
             )
         },
         adapter = IjkAheadAdapter(),
@@ -780,6 +786,7 @@ class IjkVideoPlayer(
                 return@launch
             }
             val httpStack = PlayerHttpStackFactory.create(buildPlayerHttpRequestConfig(playData))
+            currentSidecarHttpStack = httpStack
             val hlsAheadEligible = isIjkHlsAheadEligible(
                 sourceTapPreferred = Configs.videoPlayerASRMode == Configs.ASRMode.SOURCE_TAP_PREFERRED,
                 isHttp = uri.startsWith("http", ignoreCase = true),
@@ -891,6 +898,7 @@ class IjkVideoPlayer(
         resumeAsrOnPlay = false
         pendingFallbackGeneration = null
         activeAheadSource = null
+        currentSidecarHttpStack = null
         selectedAudioIdentity = null
         failedPlaybackStreamingFallbackModelId = null
         sourceOwnershipToken.incrementAndGet()
@@ -1098,6 +1106,7 @@ class IjkVideoPlayer(
         resumeAsrOnPlay = false
         pendingFallbackGeneration = null
         activeAheadSource = null
+        currentSidecarHttpStack = null
         selectedAudioIdentity = null
         failedPlaybackStreamingFallbackModelId = null
         stopNativeFallback()
