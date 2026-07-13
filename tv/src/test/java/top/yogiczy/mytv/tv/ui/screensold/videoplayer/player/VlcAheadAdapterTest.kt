@@ -51,55 +51,17 @@ class VlcAheadAdapterTest {
     }
 
     @Test
-    fun selectedTrackMetadataMapsToIdentityAndReducerReportsRealChanges() {
+    fun selectedTrackMetadataMapsToIdentity() {
         val tracks = listOf(
             VlcAudioTrackMetadata(id = 1, name = "Stereo", language = "en"),
             VlcAudioTrackMetadata(id = 3, name = "Commentary", language = null),
         )
 
         val selected = selectedVlcAudioTrackIdentity(tracks, selectedTrackId = 3)
-        val initial = reduceVlcSelectedAudioObservation(null, selected, generation = 0L)
-        val repeated = reduceVlcSelectedAudioObservation(initial.identity, selected, initial.generation)
 
         assertEquals("3", selected?.nativeTrackId)
         assertEquals("Commentary", selected?.label)
         assertNull(selected?.language)
-        assertTrue(initial.changed)
-        assertFalse(repeated.changed)
-    }
-
-    @Test
-    fun selectedIdentityReducerAdvancesOnlyForActualTrackTransitions() {
-        val first = VlcAudioTrackIdentity(nativeTrackId = "1", label = "Stereo", language = "en")
-        val other = VlcAudioTrackIdentity(nativeTrackId = "3", label = "Commentary", language = null)
-
-        val initial = reduceVlcSelectedAudioObservation(null, first, generation = 0L)
-        assertTrue(initial.changed)
-        assertEquals(1L, initial.generation)
-
-        val repeated = reduceVlcSelectedAudioObservation(initial.identity, first, initial.generation)
-        assertFalse(repeated.changed)
-        assertEquals(1L, repeated.generation)
-
-        val changed = reduceVlcSelectedAudioObservation(repeated.identity, other, repeated.generation)
-        assertTrue(changed.changed)
-        assertEquals(2L, changed.generation)
-    }
-
-    @Test
-    fun selectedIdentityReducerDistinguishesLanguageOnlyTransitions() {
-        // Same track id/name but language exposure changed (caller started exposing it).
-        val withoutLang = VlcAudioTrackIdentity(nativeTrackId = "1", label = "Stereo", language = null)
-        val withLang = VlcAudioTrackIdentity(nativeTrackId = "1", label = "Stereo", language = "en")
-
-        val initial = reduceVlcSelectedAudioObservation(null, withoutLang, generation = 0L)
-        assertTrue(initial.changed)
-
-        val transition = reduceVlcSelectedAudioObservation(initial.identity, withLang, initial.generation)
-        assertTrue(transition.changed)
-
-        val stable = reduceVlcSelectedAudioObservation(transition.identity, withLang, transition.generation)
-        assertFalse(stable.changed)
     }
 
     @Test
@@ -220,6 +182,19 @@ class VlcAheadAdapterTest {
             newIdentity = null,
         )
         assertEquals(VlcAudioReconcileAction.STOP_FOR_DISABLED_AUDIO, action)
+    }
+
+    @Test
+    fun reconcileKeepsWhenBothIdentitiesNullAndAheadIsRunning() {
+        // When both previous and new are null (no prior track, no new track),
+        // even if ahead is running, must KEEP (nothing to stop).
+        val action = reconcileVlcAudioSelection(
+            aheadRunning = true,
+            sourceAheadEligible = true,
+            previousIdentity = null,
+            newIdentity = null,
+        )
+        assertEquals(VlcAudioReconcileAction.KEEP, action)
     }
 
     @Test

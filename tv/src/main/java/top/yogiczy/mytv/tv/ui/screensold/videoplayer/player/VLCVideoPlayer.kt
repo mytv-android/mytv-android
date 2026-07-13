@@ -82,12 +82,6 @@ internal data class VlcAudioTrackMetadata(
     val language: String? = null,
 )
 
-internal data class VlcAudioObservationReduction(
-    val identity: VlcAudioTrackIdentity?,
-    val generation: Long,
-    val changed: Boolean,
-)
-
 internal fun selectedVlcAudioTrackIdentity(
     tracks: List<VlcAudioTrackMetadata>,
     selectedTrackId: Int,
@@ -95,16 +89,6 @@ internal fun selectedVlcAudioTrackIdentity(
     // LibVLC 3.x TrackDescription exposes only id/name. Preserve language only if a caller obtains it.
     VlcAudioTrackIdentity(track.id.toString(), track.name, track.language)
 }
-
-internal fun reduceVlcSelectedAudioObservation(
-    previousIdentity: VlcAudioTrackIdentity?,
-    selectedIdentity: VlcAudioTrackIdentity?,
-    generation: Long,
-): VlcAudioObservationReduction = VlcAudioObservationReduction(
-    identity = selectedIdentity,
-    generation = if (previousIdentity != selectedIdentity) generation + 1L else generation,
-    changed = previousIdentity != selectedIdentity,
-)
 
 internal fun vlcPlaybackPositionUs(timeMs: Long): Long = timeMs.coerceAtLeast(0L) * 1_000L
 
@@ -143,7 +127,9 @@ internal fun reconcileVlcAudioSelection(
     newIdentity: VlcAudioTrackIdentity?,
 ): VlcAudioReconcileAction = when {
     newIdentity == null -> {
-        if (aheadRunning) VlcAudioReconcileAction.STOP_FOR_DISABLED_AUDIO
+        // Only stop if ahead is running AND previous was a real track.
+        // This prevents false triggers when previous was already null.
+        if (aheadRunning && previousIdentity != null) VlcAudioReconcileAction.STOP_FOR_DISABLED_AUDIO
         else VlcAudioReconcileAction.KEEP
     }
     !sourceAheadEligible -> VlcAudioReconcileAction.KEEP
@@ -197,7 +183,6 @@ class VLCVideoPlayer(
     private var resumeAheadOnPlay = false
     private var activeAheadSource: HlsAheadSource? = null
     private var selectedAudioIdentity: VlcAudioTrackIdentity? = null
-    private var audioObservationGeneration = 0L
     private var latestAheadGeneration = SourceGeneration(0L)
     private var appCueListener: ((ImmutableList<Cue>) -> Unit)? = null
     @Volatile private var lastPlaybackPositionMs = 0L
@@ -773,7 +758,6 @@ class VLCVideoPlayer(
         resumeAheadSource = null
         activeAheadSource = null
         selectedAudioIdentity = null
-        audioObservationGeneration = 0L
         lastPlaybackPositionMs = 0L
         val prepareToken = sourceOwnershipToken.incrementAndGet()
         prepareJob?.cancel()
@@ -939,7 +923,6 @@ class VLCVideoPlayer(
         resumeAheadSource = null
         activeAheadSource = null
         selectedAudioIdentity = null
-        audioObservationGeneration = 0L
         lastPlaybackPositionMs = 0L
         sourceOwnershipToken.incrementAndGet()
         activeNativeSourceToken.set(Long.MIN_VALUE)
@@ -1349,7 +1332,6 @@ class VLCVideoPlayer(
         resumeAheadSource = null
         activeAheadSource = null
         selectedAudioIdentity = null
-        audioObservationGeneration = 0L
         // Detach VLC's own app cue listener before super.release() so it is removed
         // individually (idempotent). super.release() clears the remaining global listeners.
         detachAppCueListener()
