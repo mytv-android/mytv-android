@@ -93,6 +93,11 @@ internal fun vlcPlaybackPositionUs(timeMs: Long): Long = timeMs.coerceAtLeast(0L
 
 internal fun vlcFallbackAvailable(): Boolean = false
 
+internal fun shouldStartVlcAheadOnPrepare(
+    sourceAheadEligible: Boolean,
+    audioSelectionExplicitlyDisabled: Boolean,
+): Boolean = sourceAheadEligible && !audioSelectionExplicitlyDisabled
+
 /** Actions returned by [reconcileVlcAudioSelection] for the VLC ahead pipeline. */
 internal enum class VlcAudioReconcileAction {
     /** Active identity is unchanged (or source is not eligible); do nothing. */
@@ -112,8 +117,8 @@ internal enum class VlcAudioReconcileAction {
  * ([aheadRunning]) so that pausing the pipeline does not lose the fact that the source
  * is still eligible for ahead.
  *
- * - Disabled audio (newIdentity == null) while running with a previous real track → STOP_FOR_DISABLED_AUDIO.
- * - Disabled audio while not running, or when previous was already null → KEEP (nothing to stop).
+ * - Explicit disabled audio → STOP_FOR_DISABLED_AUDIO while running, otherwise KEEP.
+ * - Unknown selection (newIdentity == null without explicit disable) → KEEP.
  * - Real track on ineligible source → KEEP.
  * - Real track on eligible source, ahead not running → START_FOR_REENABLED_AUDIO.
  * - Real track on eligible source, ahead running, identity changed → UPDATE_CURRENT_GENERATION.
@@ -122,20 +127,38 @@ internal enum class VlcAudioReconcileAction {
 internal fun reconcileVlcAudioSelection(
     aheadRunning: Boolean,
     sourceAheadEligible: Boolean,
+    audioSelectionExplicitlyDisabled: Boolean,
     previousIdentity: VlcAudioTrackIdentity?,
     newIdentity: VlcAudioTrackIdentity?,
 ): VlcAudioReconcileAction = when {
-    newIdentity == null -> {
-        // Only stop if ahead is running AND previous was a real track.
-        // This prevents false triggers when previous was already null.
-        if (aheadRunning && previousIdentity != null) VlcAudioReconcileAction.STOP_FOR_DISABLED_AUDIO
+    audioSelectionExplicitlyDisabled -> {
+        if (aheadRunning) VlcAudioReconcileAction.STOP_FOR_DISABLED_AUDIO
         else VlcAudioReconcileAction.KEEP
     }
+    newIdentity == null -> VlcAudioReconcileAction.KEEP
     !sourceAheadEligible -> VlcAudioReconcileAction.KEEP
     !aheadRunning -> VlcAudioReconcileAction.START_FOR_REENABLED_AUDIO
     previousIdentity != newIdentity -> VlcAudioReconcileAction.UPDATE_CURRENT_GENERATION
     else -> VlcAudioReconcileAction.KEEP
 }
+
+internal enum class VlcTerminalPlaybackEvent {
+    END_REACHED,
+    ENCOUNTERED_ERROR,
+}
+
+internal data class VlcTerminalPlaybackPolicy(
+    val stopAhead: Boolean,
+    val notifyPlaybackEnded: Boolean,
+    val notifyPlaybackError: Boolean,
+)
+
+internal fun vlcTerminalPlaybackPolicy(event: VlcTerminalPlaybackEvent): VlcTerminalPlaybackPolicy =
+    VlcTerminalPlaybackPolicy(
+        stopAhead = true,
+        notifyPlaybackEnded = event == VlcTerminalPlaybackEvent.END_REACHED,
+        notifyPlaybackError = event == VlcTerminalPlaybackEvent.ENCOUNTERED_ERROR,
+    )
 
 internal fun acceptsVlcSourceEvent(activeSourceToken: Long, currentSourceToken: Long): Boolean =
     activeSourceToken != Long.MIN_VALUE && activeSourceToken == currentSourceToken
@@ -182,6 +205,8 @@ class VLCVideoPlayer(
     private var resumeAheadOnPlay = false
     private var activeAheadSource: HlsAheadSource? = null
     private var selectedAudioIdentity: VlcAudioTrackIdentity? = null
+    /** Persisted across prepare with [audioTrack]; changed only by explicit selection or reliable VLC metadata. */
+    private var audioSelectionExplicitlyDisabled = false
     private var latestAheadGeneration = SourceGeneration(0L)
     private var appCueListener: ((ImmutableList<Cue>) -> Unit)? = null
     @Volatile private var lastPlaybackPositionMs = 0L
@@ -232,6 +257,7 @@ class VLCVideoPlayer(
         isMediaParsed = false
         subtitleTrack = null
         audioTrack = null
+        audioSelectionExplicitlyDisabled = false
         videoTrackDisabledID = null
         audioTrackDisabledID = null
         subtitleTrackDisabledID = null
@@ -713,9 +739,14 @@ class VLCVideoPlayer(
                     },
                     selectedTrackId = mp.audioTrack,
                 )
+                val disabledTrackId = audioTrackDisabledID
+                if (observedIdentity != null || disabledTrackId != null && mp.audioTrack == disabledTrackId) {
+                    audioSelectionExplicitlyDisabled = observedIdentity == null
+                }
                 val audioAction = reconcileVlcAudioSelection(
                     aheadRunning = aheadRunning,
                     sourceAheadEligible = sourceAheadEligible,
+                    audioSelectionExplicitlyDisabled = audioSelectionExplicitlyDisabled,
                     previousIdentity = selectedAudioIdentity,
                     newIdentity = observedIdentity,
                 )
@@ -809,8 +840,14 @@ class VLCVideoPlayer(
                     sensitiveHeaderNames = httpStack.sensitiveHeaderNames,
                 )
                 sourceAheadEligible = true
-                aheadRunning = true
-                aheadCoordinator.start(checkNotNull(activeAheadSource))
+                if (shouldStartVlcAheadOnPrepare(
+                        sourceAheadEligible = sourceAheadEligible,
+                        audioSelectionExplicitlyDisabled = audioSelectionExplicitlyDisabled,
+                    )
+                ) {
+                    aheadRunning = true
+                    aheadCoordinator.start(checkNotNull(activeAheadSource))
+                }
             }
 
             val media = Media(libVLC, uri)
@@ -885,7 +922,7 @@ class VLCVideoPlayer(
             val source = resumeAheadSource
             resumeAheadOnPlay = false
             resumeAheadSource = null
-            if (source != null && sourceAheadEligible) {
+            if (source != null && sourceAheadEligible && !audioSelectionExplicitlyDisabled) {
                 activeAheadSource = source
                 aheadRunning = true
                 aheadCoordinator.start(source)
@@ -1006,22 +1043,20 @@ class VLCVideoPlayer(
             if (!isVLC4) it.setAudioTrack(selectedId)
         }
         audioTrack = selectedId
-        val selectedIdentity = selectedVlcAudioTrackIdentity(
-            tracks = metadata.audioTracks.mapNotNull { metadataTrack ->
-                metadataTrack.index?.let { VlcAudioTrackMetadata(it, metadataTrack.language) }
-            },
-            selectedTrackId = selectedId,
-        )
+        val selectedIdentity = track?.index?.let { trackId ->
+            // A non-null user selection is a reliable real-track observation even if
+            // metadata refresh has not populated metadata.audioTracks yet.
+            VlcAudioTrackIdentity(trackId.toString(), track.language)
+        }
+        audioSelectionExplicitlyDisabled = track == null
         val action = reconcileVlcAudioSelection(
             aheadRunning = aheadRunning,
             sourceAheadEligible = sourceAheadEligible,
+            audioSelectionExplicitlyDisabled = audioSelectionExplicitlyDisabled,
             previousIdentity = selectedAudioIdentity,
             newIdentity = selectedIdentity,
         )
-        // When disabled audio is explicitly selected, clear resume intent so play()
-        // does not restart the pipeline for a stream the user disabled. This covers
-        // the KEEP case (ahead not running) that the action handler does not touch.
-        if (selectedIdentity == null && resumeAheadOnPlay) {
+        if (audioSelectionExplicitlyDisabled && resumeAheadOnPlay) {
             resumeAheadOnPlay = false
             resumeAheadSource = null
         }
@@ -1038,7 +1073,7 @@ class VLCVideoPlayer(
     ) {
         when (action) {
             VlcAudioReconcileAction.KEEP -> {
-                // Active identity is unchanged or source is not eligible; nothing to do.
+                if (newIdentity != null) selectedAudioIdentity = newIdentity
             }
             VlcAudioReconcileAction.UPDATE_CURRENT_GENERATION -> {
                 selectedAudioIdentity = newIdentity
@@ -1361,6 +1396,43 @@ class VLCVideoPlayer(
         }
     }
 
+    private fun stopAheadForTerminalPlayback() {
+        aheadCoordinator.stop()
+        sourceAheadEligible = false
+        aheadRunning = false
+        activeAheadSource = null
+        resumeAheadOnPlay = false
+        resumeAheadSource = null
+        stopAheadPipeline()
+        asrUseGatedDisplay = false
+        clearAheadSubtitleState()
+    }
+
+    private fun handleTerminalPlayback(
+        sourceToken: Long,
+        terminalEvent: VlcTerminalPlaybackEvent,
+        errorCode: Int? = null,
+    ) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post { handleTerminalPlayback(sourceToken, terminalEvent, errorCode) }
+            return
+        }
+        if (!acceptsVlcSourceEvent(sourceToken, sourceOwnershipToken.get()) ||
+            sourceToken != activeNativeSourceToken.get()
+        ) return
+
+        val policy = vlcTerminalPlaybackPolicy(terminalEvent)
+        if (policy.stopAhead) stopAheadForTerminalPlayback()
+        triggerBuffering(false)
+        triggerIsPlayingChanged(false)
+        if (policy.notifyPlaybackEnded) {
+            triggerPlaybackEnded()
+        }
+        if (policy.notifyPlaybackError) {
+            triggerError(PlaybackException("Play Failed", checkNotNull(errorCode)))
+        }
+    }
+
     private fun onEvent(sourceToken: Long, event: MediaPlayer.Event?) {
         if (event == null || !acceptsVlcSourceEvent(sourceToken, sourceOwnershipToken.get()) ||
             sourceToken != activeNativeSourceToken.get()
@@ -1394,13 +1466,14 @@ class VLCVideoPlayer(
                 triggerIsPlayingChanged(false)
             }
             MediaPlayer.Event.EndReached -> {
-                triggerBuffering(false)
-                triggerIsPlayingChanged(false)
-                triggerPlaybackEnded()
+                handleTerminalPlayback(activeToken, VlcTerminalPlaybackEvent.END_REACHED)
             }
             MediaPlayer.Event.EncounteredError -> {
-                triggerBuffering(false)
-                triggerError(PlaybackException("Play Failed", event.type))
+                handleTerminalPlayback(
+                    sourceToken = activeToken,
+                    terminalEvent = VlcTerminalPlaybackEvent.ENCOUNTERED_ERROR,
+                    errorCode = event.type,
+                )
             }
             MediaPlayer.Event.TimeChanged -> {
                 lastPlaybackPositionMs = event.getTimeChanged().coerceAtLeast(0L)

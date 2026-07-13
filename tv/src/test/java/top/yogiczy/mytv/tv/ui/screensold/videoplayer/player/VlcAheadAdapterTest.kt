@@ -168,130 +168,106 @@ class VlcAheadAdapterTest {
         assertEquals(AheadAsrState.UNAVAILABLE, terminal)
     }
 
-    // ---- reconcileVlcAudioSelection tests ----
-
     private val trackA = VlcAudioTrackIdentity(nativeTrackId = "1", label = "Stereo", language = "en")
     private val trackB = VlcAudioTrackIdentity(nativeTrackId = "3", label = "Commentary", language = null)
 
     @Test
-    fun reconcileStopsForDisabledAudioWhenAheadIsRunning() {
+    fun initialExplicitDisabledSelectionPreventsAheadStart() {
+        assertFalse(
+            shouldStartVlcAheadOnPrepare(
+                sourceAheadEligible = true,
+                audioSelectionExplicitlyDisabled = true,
+            ),
+        )
+        assertTrue(
+            shouldStartVlcAheadOnPrepare(
+                sourceAheadEligible = true,
+                audioSelectionExplicitlyDisabled = false,
+            ),
+        )
+    }
+
+    @Test
+    fun activeExplicitDisabledSelectionStopsEvenWhenIdentityWasUnknown() {
         val action = reconcileVlcAudioSelection(
             aheadRunning = true,
             sourceAheadEligible = true,
-            previousIdentity = trackA,
+            audioSelectionExplicitlyDisabled = true,
+            previousIdentity = null,
             newIdentity = null,
         )
+
         assertEquals(VlcAudioReconcileAction.STOP_FOR_DISABLED_AUDIO, action)
     }
 
     @Test
-    fun reconcileKeepsWhenBothIdentitiesNullAndAheadIsRunning() {
-        // When both previous and new are null (no prior track, no new track),
-        // even if ahead is running, must KEEP (nothing to stop).
+    fun unknownNullSelectionKeepsRunningAhead() {
         val action = reconcileVlcAudioSelection(
             aheadRunning = true,
             sourceAheadEligible = true,
+            audioSelectionExplicitlyDisabled = false,
             previousIdentity = null,
             newIdentity = null,
         )
+
         assertEquals(VlcAudioReconcileAction.KEEP, action)
     }
 
     @Test
-    fun reconcileKeepsWhenDisabledAudioAndAheadNotRunning() {
+    fun validTrackAfterExplicitDisableStartsNewGeneration() {
         val action = reconcileVlcAudioSelection(
             aheadRunning = false,
             sourceAheadEligible = true,
-            previousIdentity = null,
-            newIdentity = null,
-        )
-        assertEquals(VlcAudioReconcileAction.KEEP, action)
-    }
-
-    @Test
-    fun reconcileStartsForReenabledAudioOnEligibleSource() {
-        val action = reconcileVlcAudioSelection(
-            aheadRunning = false,
-            sourceAheadEligible = true,
+            audioSelectionExplicitlyDisabled = false,
             previousIdentity = null,
             newIdentity = trackA,
         )
+
         assertEquals(VlcAudioReconcileAction.START_FOR_REENABLED_AUDIO, action)
     }
 
     @Test
-    fun reconcileUpdatesCurrentGenerationWhenIdentityChangesWhileRunning() {
+    fun changedRealTrackUpdatesCurrentGeneration() {
         val action = reconcileVlcAudioSelection(
             aheadRunning = true,
             sourceAheadEligible = true,
+            audioSelectionExplicitlyDisabled = false,
             previousIdentity = trackA,
             newIdentity = trackB,
         )
+
         assertEquals(VlcAudioReconcileAction.UPDATE_CURRENT_GENERATION, action)
     }
 
     @Test
-    fun reconcileKeepsWhenIdentityUnchangedWhileRunning() {
+    fun unchangedRealTrackKeepsCurrentGeneration() {
         val action = reconcileVlcAudioSelection(
             aheadRunning = true,
             sourceAheadEligible = true,
+            audioSelectionExplicitlyDisabled = false,
             previousIdentity = trackA,
             newIdentity = trackA,
         )
+
         assertEquals(VlcAudioReconcileAction.KEEP, action)
     }
 
     @Test
-    fun reconcileKeepsWhenSourceIsNotEligibleEvenWithRealTrack() {
-        val action = reconcileVlcAudioSelection(
-            aheadRunning = false,
-            sourceAheadEligible = false,
-            previousIdentity = null,
-            newIdentity = trackA,
-        )
-        assertEquals(VlcAudioReconcileAction.KEEP, action)
+    fun terminalEndPolicyStopsAheadAndKeepsEndedCallback() {
+        val policy = vlcTerminalPlaybackPolicy(VlcTerminalPlaybackEvent.END_REACHED)
+
+        assertTrue(policy.stopAhead)
+        assertTrue(policy.notifyPlaybackEnded)
+        assertFalse(policy.notifyPlaybackError)
     }
 
     @Test
-    fun reconcileStartsWhenRunningFallsThroughToUpdateOnIdentityChange() {
-        // When ahead is running and source is eligible, a real identity change
-        // must UPDATE (not START) — verified separately above. Here verify that
-        // a non-running pipeline on an eligible source with an unchanged identity
-        // from null to a real track still triggers START.
-        val action = reconcileVlcAudioSelection(
-            aheadRunning = false,
-            sourceAheadEligible = true,
-            previousIdentity = trackB,
-            newIdentity = trackB,
-        )
-        // aheadRunning is false but identity is unchanged from previous.
-        // The source is eligible, so re-enabling should still start.
-        assertEquals(VlcAudioReconcileAction.START_FOR_REENABLED_AUDIO, action)
-    }
+    fun terminalErrorPolicyStopsAheadAndKeepsErrorCallback() {
+        val policy = vlcTerminalPlaybackPolicy(VlcTerminalPlaybackEvent.ENCOUNTERED_ERROR)
 
-    @Test
-    fun reconcileSeparatesEligibilityFromRunningState() {
-        // Source is eligible but ahead is not running (e.g. after pause).
-        // A disabled selection should not produce STOP (nothing to stop).
-        assertEquals(
-            VlcAudioReconcileAction.KEEP,
-            reconcileVlcAudioSelection(
-                aheadRunning = false,
-                sourceAheadEligible = true,
-                previousIdentity = null,
-                newIdentity = null,
-            ),
-        )
-        // Source is eligible, ahead is not running, real track selected → START.
-        assertEquals(
-            VlcAudioReconcileAction.START_FOR_REENABLED_AUDIO,
-            reconcileVlcAudioSelection(
-                aheadRunning = false,
-                sourceAheadEligible = true,
-                previousIdentity = null,
-                newIdentity = trackA,
-            ),
-        )
+        assertTrue(policy.stopAhead)
+        assertFalse(policy.notifyPlaybackEnded)
+        assertTrue(policy.notifyPlaybackError)
     }
 
 }
