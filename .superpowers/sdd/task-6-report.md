@@ -5,7 +5,7 @@ DONE_WITH_CONCERNS
 
 ## Commits
 - `7f1ea71a2e532a8eb55ac579ce73fd6709968d87` — initial IJK coordinator integration.
-- `54f1dd4b0519cfd02921e599a45f2aa46e136c41` — review fixes for fallback-only state, track observation, lifecycle, model recovery, IO initialization, and atomic liveness.
+- `54f1dd4bf3347d2ec79cd22c453dffca56335fb8` — review fixes for fallback-only state, track observation, lifecycle, model recovery, IO initialization, and atomic liveness.
 
 ## Final implementation
 
