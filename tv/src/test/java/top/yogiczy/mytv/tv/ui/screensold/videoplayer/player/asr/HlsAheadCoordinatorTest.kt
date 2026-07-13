@@ -34,6 +34,49 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.StreamingAsrResult
  */
 class HlsAheadCoordinatorTest {
     @Test
+    fun fallbackOnlyPublishesStartingThenAcceptsOnlyCurrentGeneration() = runBlocking {
+        val transport = RecordingTransport(emptyList())
+        val adapter = RecordingAdapter()
+        val coordinator = coordinator(
+            transport.client,
+            RecordingPipelineFactory(),
+            RecordingDecoderFactory(),
+            adapter,
+        )
+
+        val first = checkNotNull(coordinator.startFallbackOnly())
+        assertEquals(AheadAsrState.FALLBACK_STARTING, adapter.states.last().state)
+        assertEquals(first, adapter.fallbackStarts.single())
+
+        val second = checkNotNull(coordinator.startFallbackOnly())
+        assertTrue(second.value > first.value)
+        coordinator.notifyFallbackFrame(first)
+        assertEquals(AheadAsrState.FALLBACK_STARTING, adapter.states.last().state)
+        coordinator.notifyFallbackFrame(second)
+        assertEquals(AheadAsrState.FALLBACK_ACTIVE, adapter.states.last().state)
+        coordinator.close()
+    }
+
+    @Test
+    fun fallbackOnlyWithoutAvailableFallbackPublishesUnavailable() = runBlocking {
+        val transport = RecordingTransport(emptyList())
+        val adapter = RecordingAdapter(fallbackAvailable = false)
+        val coordinator = coordinator(
+            transport.client,
+            RecordingPipelineFactory(),
+            RecordingDecoderFactory(),
+            adapter,
+        )
+
+        val generation = coordinator.startFallbackOnly()
+
+        assertTrue(generation != null)
+        assertEquals(AheadAsrState.UNAVAILABLE, adapter.states.last().state)
+        assertTrue(adapter.fallbackStarts.isEmpty())
+        coordinator.close()
+    }
+
+    @Test
     fun stopCancelsResponseWhileBodyReadIsBlocked() = runBlocking {
         val entered = CountDownLatch(1)
         val release = CountDownLatch(1)
@@ -470,8 +513,9 @@ class HlsAheadCoordinatorTest {
         }
     }
 
-    private class RecordingAdapter : HlsAheadPlayerAdapter {
-        override val fallbackAvailable: Boolean = true
+    private class RecordingAdapter(
+        override val fallbackAvailable: Boolean = true,
+    ) : HlsAheadPlayerAdapter {
         val states = Collections.synchronizedList(mutableListOf<AheadStateSnapshot>())
         val fallbackStarts = Collections.synchronizedList(mutableListOf<SourceGeneration>())
         val results = Collections.synchronizedList(mutableListOf<Pair<SourceGeneration, AsrResult>>())

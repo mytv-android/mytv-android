@@ -32,27 +32,55 @@ class IjkAheadAdapterTest {
     }
 
     @Test
+    fun selectedTrackMetadataMapsToIdentityAndReducerReportsRealChanges() {
+        val tracks = listOf(
+            IjkAudioTrackMetadata(2, "fr", "French commentary", "aac", 2, 128_000),
+            IjkAudioTrackMetadata(3, "en", "English", "ac3", 6, 384_000),
+        )
+
+        val selected = selectedIjkAudioTrackIdentity(tracks, selectedIndex = 2)
+        val initial = reduceIjkSelectedAudioObservation(null, selected)
+        val repeated = reduceIjkSelectedAudioObservation(initial.identity, selected)
+
+        assertEquals("2", selected?.nativeTrackId)
+        assertEquals("French commentary", selected?.label)
+        assertTrue(initial.changed)
+        assertFalse(repeated.changed)
+    }
+
+    @Test
     fun selectedIdentityReducerAdvancesOnlyForActualTrackTransitions() {
         val first = IjkAudioTrackIdentity("2", "fr", "French", "aac", 2, 128_000)
         val other = first.copy(nativeTrackId = "3", language = "en")
 
-        val initial = reduceIjkSelectedAudioObservation(null, first, 0L)
+        val initial = reduceIjkSelectedAudioObservation(null, first)
         assertTrue(initial.changed)
-        assertEquals(1L, initial.generation)
 
-        val repeated = reduceIjkSelectedAudioObservation(initial.identity, first, initial.generation)
+        val repeated = reduceIjkSelectedAudioObservation(initial.identity, first)
         assertFalse(repeated.changed)
-        assertEquals(1L, repeated.generation)
 
-        val changed = reduceIjkSelectedAudioObservation(repeated.identity, other, repeated.generation)
+        val changed = reduceIjkSelectedAudioObservation(repeated.identity, other)
         assertTrue(changed.changed)
-        assertEquals(2L, changed.generation)
     }
 
     @Test
     fun eligibleHlsDefersNativePipelineUntilCoordinatorRequestsFallback() {
-        assertTrue(shouldDeferIjkNativePipeline(hlsAheadEligible = true))
-        assertFalse(shouldDeferIjkNativePipeline(hlsAheadEligible = false))
+        assertTrue(
+            isIjkHlsAheadEligible(
+                sourceTapPreferred = true,
+                isHttp = true,
+                hasHlsEvidence = true,
+                hasLicenseOrDrm = false,
+            ),
+        )
+        assertFalse(
+            isIjkHlsAheadEligible(
+                sourceTapPreferred = true,
+                isHttp = true,
+                hasHlsEvidence = true,
+                hasLicenseOrDrm = true,
+            ),
+        )
     }
 
     @Test
@@ -65,10 +93,13 @@ class IjkAheadAdapterTest {
         tap.onFrame(byteArrayOf(), 1L)
         tap.onFrame(byteArrayOf(1), 2L)
         tap.onFrame(byteArrayOf(2), 3L)
-        tap.start()
+        tap.close()
         tap.onFrame(byteArrayOf(3), 4L)
+        tap.onFirstFrame = confirmedPts::add
+        tap.start()
+        tap.onFrame(byteArrayOf(4), 5L)
 
-        assertEquals(listOf(2L, 4L), confirmedPts)
+        assertEquals(listOf(2L, 5L), confirmedPts)
     }
 
     @Test
@@ -85,6 +116,34 @@ class IjkAheadAdapterTest {
     fun staleFallbackFramesAreRejected() {
         assertTrue(acceptsIjkFallbackFrame(activeGeneration = 8L, frameGeneration = 8L))
         assertFalse(acceptsIjkFallbackFrame(activeGeneration = 8L, frameGeneration = 7L))
+    }
+
+    @Test
+    fun livenessTerminalDecisionHasExactlyOneWinnerPerGeneration() {
+        val arbiter = IjkFallbackLivenessArbiter()
+        arbiter.begin(generation = 4L)
+
+        assertTrue(arbiter.confirm(generation = 4L))
+        assertFalse(arbiter.timeout(generation = 4L))
+        assertFalse(arbiter.confirm(generation = 3L))
+
+        arbiter.begin(generation = 5L)
+        assertTrue(arbiter.timeout(generation = 5L))
+        assertFalse(arbiter.confirm(generation = 5L))
+    }
+
+    @Test
+    fun standaloneLifecycleRestartsOnlyWhenSourceIsReadyAndPlaying() {
+        assertFalse(shouldRunIjkStandaloneFallback(sourceReady = false, playing = true, paused = false))
+        assertFalse(shouldRunIjkStandaloneFallback(sourceReady = true, playing = false, paused = false))
+        assertFalse(shouldRunIjkStandaloneFallback(sourceReady = true, playing = true, paused = true))
+        assertTrue(shouldRunIjkStandaloneFallback(sourceReady = true, playing = true, paused = false))
+    }
+
+    @Test
+    fun autoSelectedStreamingFailureRetriesConfiguredModelOnlyOnce() {
+        assertEquals("configured", ijkFallbackModelAfterInitFailure("auto-stream", "configured"))
+        assertNull(ijkFallbackModelAfterInitFailure("configured", "configured"))
     }
 
     @Test

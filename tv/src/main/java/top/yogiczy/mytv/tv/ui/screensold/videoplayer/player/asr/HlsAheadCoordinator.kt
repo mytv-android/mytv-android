@@ -84,6 +84,30 @@ class HlsAheadCoordinator(
         if (eligible) resolveAndStart(ownership, source, null)
     }
 
+    /** Starts a fallback-only generation with the same monotonic stale-callback guard as ahead. */
+    fun startFallbackOnly(): SourceGeneration? {
+        synchronized(lock) { if (closed) return null }
+        tearDown(invalidate(clearSource = true))
+        val snapshot = synchronized(lock) {
+            if (closed) return null
+            ownershipToken++
+            val starting = stateMachine.newGeneration(enabled = true)
+            source = null
+            sourceEligible = false
+            selectedObservation = adapter.selectedAudioObservation()
+            pinnedPlaylistUri = null
+            retrySelection = null
+            retryUsed = false
+            stateMachine.onPermanentFailure(starting.generation, adapter.fallbackAvailable)
+                ?: return null
+        }
+        publish(snapshot)
+        if (snapshot.state == AheadAsrState.FALLBACK_STARTING) {
+            adapter.startFallback(snapshot.generation)
+        }
+        return snapshot.generation
+    }
+
     fun seekTo(positionUs: Long) {
         val current = synchronized(lock) {
             if (closed) return

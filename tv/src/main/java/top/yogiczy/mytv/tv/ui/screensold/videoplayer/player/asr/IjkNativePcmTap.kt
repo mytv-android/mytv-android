@@ -4,6 +4,7 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * AudioTap fed by IJK's native PCM callback.
@@ -32,16 +33,19 @@ class IjkNativePcmTap : AudioTap {
     override val frames: SharedFlow<AudioFrame> = _frames.asSharedFlow()
 
     /** Invoked once for the first non-empty frame after each [start]. */
-    var onFirstFrame: ((Long) -> Unit)? = null
-    private var awaitingFirstFrame = true
+    @Volatile var onFirstFrame: ((Long) -> Unit)? = null
+    private val awaitingFirstFrame = AtomicBoolean(true)
+    private val closed = AtomicBoolean(false)
 
     override fun start() {
-        awaitingFirstFrame = true
+        closed.set(false)
+        awaitingFirstFrame.set(true)
     }
 
     override fun close() {
+        closed.set(true)
         onFirstFrame = null
-        awaitingFirstFrame = true
+        awaitingFirstFrame.set(true)
     }
 
     /**
@@ -52,11 +56,10 @@ class IjkNativePcmTap : AudioTap {
      * is "fast and non-throwing".
      */
     fun onFrame(pcm: ByteArray, ptsUs: Long) {
-        if (pcm.isEmpty()) return
-        if (awaitingFirstFrame) {
-            awaitingFirstFrame = false
-            onFirstFrame?.invoke(ptsUs)
-        }
+        if (closed.get() || pcm.isEmpty()) return
+        val firstFrameCallback = if (awaitingFirstFrame.compareAndSet(true, false)) {
+            onFirstFrame
+        } else null
         _frames.tryEmit(
             AudioFrame(
                 data = pcm,
@@ -65,5 +68,6 @@ class IjkNativePcmTap : AudioTap {
                 ptsUs = ptsUs,
             )
         )
+        firstFrameCallback?.invoke(ptsUs)
     }
 }
