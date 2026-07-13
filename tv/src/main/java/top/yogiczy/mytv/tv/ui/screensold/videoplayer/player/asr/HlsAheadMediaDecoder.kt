@@ -4,6 +4,7 @@ import androidx.media3.common.util.UnstableApi
 import java.net.URI
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -41,6 +42,7 @@ class HlsAheadMediaDecoder(
     private var hasEstablishedSequenceTimeline = false
     // Cursor/tracker access is serialized with generation state; lock order is stateLock -> cursor/tracker.
     private val stateLock = Any()
+    private val requestLock = Any()
     private val processedSequences = linkedSetOf<Long>()
     private val initSegmentCache = mutableMapOf<String, ByteArray>()
     private val _frames = MutableSharedFlow<AudioFrame>(replay = 0, extraBufferCapacity = 128)
@@ -48,7 +50,9 @@ class HlsAheadMediaDecoder(
     private var job: Job? = null
     private var consecutiveEmptyIterations = 0
     private var resetGeneration = 0L
-    @Volatile private var inFlightResponse: AheadHttpResponse? = null
+    private var requestEpoch = 0L
+    private var closed = false
+    private var inFlightResponse: AheadHttpResponse? = null
 
     @Volatile override var decodedUntilUs: Long = 0L
         private set
@@ -60,14 +64,26 @@ class HlsAheadMediaDecoder(
     override val events: SharedFlow<AheadDecoderEvent> = _events.asSharedFlow()
 
     override fun start(frameSink: (suspend (AudioFrame) -> Unit)?) {
-        if (job?.isActive == true) return
-        _events.tryEmit(AheadDecoderEvent.Active)
-        job = scope.launch(Dispatchers.IO) {
+        val newJob = scope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
             while (isActive && currentUnsupportedReason() == null) {
                 runIteration(frameSink)
                 delay(1_000L)
             }
         }
+        val accepted = synchronized(requestLock) {
+            if (closed || job?.isActive == true) {
+                false
+            } else {
+                job = newJob
+                true
+            }
+        }
+        if (!accepted) {
+            newJob.cancel()
+            return
+        }
+        _events.tryEmit(AheadDecoderEvent.Active)
+        newJob.start()
     }
 
     override fun seekTo(positionUs: Long) {
@@ -84,8 +100,14 @@ class HlsAheadMediaDecoder(
     }
 
     override fun close() {
+        val response = synchronized(requestLock) {
+            if (closed) return
+            closed = true
+            requestEpoch++
+            inFlightResponse.also { inFlightResponse = null }
+        }
         // Cancel the in-flight response first so a blocked read wakes up before the decode job is cancelled.
-        closeInFlightResponse()
+        response?.cancel()
         job?.cancel()
         job = null
         synchronized(stateLock) {
@@ -111,7 +133,11 @@ class HlsAheadMediaDecoder(
         var selectedCount = 0
         var concreteError: String? = null
 
-        val playlistText = fetchBytes(playlistUrl, null)?.toString(Charsets.UTF_8)
+        val playlistText = fetchBytes(
+            playlistUrl,
+            byteRange = null,
+            mode = AheadRequestMode.BLOCKING_PLAYLIST,
+        )?.toString(Charsets.UTF_8)
         if (!isCurrentGeneration(iterationGeneration)) return
         if (playlistText == null) {
             val reason = "playlist fetch failed"
@@ -445,60 +471,184 @@ class HlsAheadMediaDecoder(
         resetGeneration == generation
     }
 
-    private suspend fun fetchBytes(url: String, byteRange: HlsByteRange?): ByteArray? {
-        // Reject non-positive byte-range lengths up front: the transport must never form an
-        // invalid or empty Range header that could confuse an origin or cache.
-        if (byteRange != null && byteRange.length <= 0L) return null
-        val aheadRange = byteRange?.let {
-            AheadByteRange(offset = it.offset ?: 0L, length = it.length)
+    internal suspend fun fetchBytes(
+        url: String,
+        byteRange: HlsByteRange?,
+        mode: AheadRequestMode = AheadRequestMode.NORMAL,
+    ): ByteArray? {
+        val range = byteRange?.toAheadByteRange() ?: if (byteRange == null) null else return null
+        val requestEpoch = synchronized(requestLock) {
+            if (closed || inFlightResponse != null) return null
+            this.requestEpoch++
+            this.requestEpoch
         }
-        val request = AheadHttpRequest(
-            uri = URI(url),
-            range = aheadRange,
-            inheritedHeaders = source.inheritedHeaders,
-            sensitiveHeaderNames = source.sensitiveHeaderNames,
-            mode = AheadRequestMode.NORMAL,
-        )
+        val request = try {
+            AheadHttpRequest(
+                uri = URI(url),
+                range = range,
+                inheritedHeaders = source.inheritedHeaders,
+                sensitiveHeaderNames = source.sensitiveHeaderNames,
+                mode = mode,
+            )
+        } catch (_: Exception) {
+            return null
+        }
         var response: AheadHttpResponse? = null
         try {
-            response = withInFlightTracking { source.httpClient.request(request) }
-            if (response.status !in 200..299) return null
-            val input = response.byteStream
-            val output = ByteArrayOutputStream()
-            val buffer = ByteArray(16 * 1024)
-            while (true) {
-                val read = input.read(buffer)
-                if (read < 0) break
-                output.write(buffer, 0, read)
-            }
-            return output.toByteArray()
+            val returned = source.httpClient.request(request)
+            if (!registerResponse(requestEpoch, returned)) return null
+            response = returned
+            val bytes = readResponseBytes(returned, range) ?: return null
+            return if (ownsResponse(requestEpoch, returned)) bytes else null
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            null
+            return null
         } finally {
-            response?.let { clearInFlightResponse(it); it.close() }
+            response?.let {
+                clearResponse(it)
+                closeSafely(it)
+            }
         }
     }
 
-    /**
-     * Registers [response] as the current in-flight read so [close] can cancel it. Returns the
-     * same response for assignment. Only one outstanding read is expected per decoder at a time.
-     */
-    private fun <R : AheadHttpResponse> withInFlightTracking(block: () -> R): R {
-        val response = block()
-        inFlightResponse = response
-        return response
+    private fun HlsByteRange.toAheadByteRange(): AheadByteRange? {
+        val start = offset ?: 0L
+        if (start < 0L || length <= 0L || length > Int.MAX_VALUE.toLong()) return null
+        if (start > Long.MAX_VALUE - (length - 1L)) return null
+        return AheadByteRange(offset = start, length = length)
     }
 
-    private fun clearInFlightResponse(response: AheadHttpResponse) {
-        if (inFlightResponse === response) inFlightResponse = null
+    private fun registerResponse(epoch: Long, response: AheadHttpResponse): Boolean {
+        val accepted = synchronized(requestLock) {
+            if (!closed && requestEpoch == epoch && inFlightResponse == null) {
+                inFlightResponse = response
+                true
+            } else {
+                false
+            }
+        }
+        if (!accepted) {
+            response.cancel()
+            closeSafely(response)
+        }
+        return accepted
     }
 
-    private fun closeInFlightResponse() {
-        val response = inFlightResponse
-        inFlightResponse = null
-        response?.cancel()
+    private fun ownsResponse(epoch: Long, response: AheadHttpResponse): Boolean = synchronized(requestLock) {
+        !closed && requestEpoch == epoch && inFlightResponse === response
+    }
+
+    private fun clearResponse(response: AheadHttpResponse) {
+        synchronized(requestLock) {
+            if (inFlightResponse === response) inFlightResponse = null
+        }
+    }
+
+    private fun readResponseBytes(
+        response: AheadHttpResponse,
+        range: AheadByteRange?,
+    ): ByteArray? {
+        return if (range == null) {
+            if (response.status !in 200..299 || response.status == 206) return null
+            readToEnd(response.byteStream)?.takeIf { body ->
+                hasExpectedContentLength(response, body.size.toLong())
+            }
+        } else {
+            when (response.status) {
+                206 -> readExactPartialResponse(response, range)
+                200 -> readRangeFromFullResponse(response, range)
+                else -> null
+            }
+        }
+    }
+
+    private fun readExactPartialResponse(
+        response: AheadHttpResponse,
+        range: AheadByteRange,
+    ): ByteArray? {
+        val end = range.offset + range.length - 1L
+        val contentRange = singleHeaderValue(response, "Content-Range") ?: return null
+        val match = CONTENT_RANGE_PATTERN.matchEntire(contentRange.trim()) ?: return null
+        if (match.groupValues[1].toLongOrNull() != range.offset ||
+            match.groupValues[2].toLongOrNull() != end ||
+            !hasExpectedContentLength(response, range.length)
+        ) return null
+        return readExactly(response.byteStream, range.length, requireEof = true)
+    }
+
+    private fun readRangeFromFullResponse(
+        response: AheadHttpResponse,
+        range: AheadByteRange,
+    ): ByteArray? {
+        val minimumBodyLength = range.offset + range.length
+        if (!declaredContentLengthCovers(response, minimumBodyLength)) return null
+        if (!skipExactly(response.byteStream, range.offset)) return null
+        return readExactly(response.byteStream, range.length, requireEof = false)
+    }
+
+    private fun readToEnd(input: java.io.InputStream): ByteArray? {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(16 * 1024)
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) return output.toByteArray()
+            if (read > 0) output.write(buffer, 0, read)
+        }
+    }
+
+    private fun readExactly(
+        input: java.io.InputStream,
+        length: Long,
+        requireEof: Boolean,
+    ): ByteArray? {
+        val output = ByteArray(length.toInt())
+        var offset = 0
+        while (offset < output.size) {
+            val read = input.read(output, offset, output.size - offset)
+            if (read < 0) return null
+            if (read > 0) offset += read
+        }
+        if (requireEof && input.read() >= 0) return null
+        return output
+    }
+
+    private fun skipExactly(input: java.io.InputStream, length: Long): Boolean {
+        var remaining = length
+        val buffer = ByteArray(16 * 1024)
+        while (remaining > 0L) {
+            val read = input.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
+            if (read < 0) return false
+            if (read > 0) remaining -= read
+        }
+        return true
+    }
+
+    private fun hasExpectedContentLength(response: AheadHttpResponse, expected: Long): Boolean {
+        val values = headerValues(response, "Content-Length") ?: return true
+        return values.singleOrNull()?.trim()?.toLongOrNull() == expected
+    }
+
+    private fun declaredContentLengthCovers(response: AheadHttpResponse, minimum: Long): Boolean {
+        val values = headerValues(response, "Content-Length") ?: return true
+        val declared = values.singleOrNull()?.trim()?.toLongOrNull() ?: return false
+        return declared >= minimum
+    }
+
+    private fun singleHeaderValue(response: AheadHttpResponse, name: String): String? =
+        headerValues(response, name)?.singleOrNull()
+
+    private fun headerValues(response: AheadHttpResponse, name: String): List<String>? =
+        response.responseHeaders.entries.firstOrNull { (headerName, _) ->
+            headerName.equals(name, ignoreCase = true)
+        }?.value
+
+    private fun closeSafely(response: AheadHttpResponse) {
+        try {
+            response.close()
+        } catch (_: Exception) {
+            // Response closure is best effort and must not mask cancellation or the fetch result.
+        }
     }
 
     private fun recordIteration(
@@ -557,6 +707,10 @@ class HlsAheadMediaDecoder(
             playerPositionUs: Long,
         ): Long = playerPositionUs
 
+        private val CONTENT_RANGE_PATTERN = Regex(
+            "bytes\\s+(\\d+)-(\\d+)/(?:\\d+|\\*)",
+            RegexOption.IGNORE_CASE,
+        )
         private const val DEFAULT_MAX_SEGMENTS_PER_ITERATION = 5
     }
 }

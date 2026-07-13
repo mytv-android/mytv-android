@@ -241,6 +241,50 @@ class HlsAheadCoordinatorTest {
     }
 
     @Test
+    fun replacementGenerationRejectsStaleSourceBeforeDecoderCreation() = runBlocking {
+        val firstTransport = RecordingTransport(
+            listOf(
+                response(MEDIA, "https://first.example.com/media.m3u8"),
+                response(MEDIA, "https://second.example.com/media.m3u8"),
+            ),
+        )
+        val firstCreateEntered = CompletableDeferred<Unit>()
+        val releaseFirstCreate = CompletableDeferred<Unit>()
+        val pipelineDelegate = RecordingPipelineFactory()
+        var createCount = 0
+        val pipelines = AheadPipelineFactory {
+            createCount++
+            if (createCount == 1) {
+                firstCreateEntered.complete(Unit)
+                releaseFirstCreate.await()
+            }
+            pipelineDelegate.create()
+        }
+        val decoders = RecordingDecoderFactory()
+        val coordinator = coordinator(
+            firstTransport.client, pipelines, decoders, RecordingAdapter(),
+        )
+        val firstSource = source(
+            firstTransport.client,
+            uri = "https://first.example.com/media.m3u8",
+        )
+        val secondSource = source(
+            firstTransport.client,
+            uri = "https://second.example.com/media.m3u8",
+        )
+
+        coordinator.start(firstSource)
+        firstCreateEntered.await()
+        coordinator.start(secondSource)
+        eventually { decoders.created.size == 1 }
+        releaseFirstCreate.complete(Unit)
+        yield()
+
+        assertEquals(listOf(secondSource), decoders.sources)
+        coordinator.close()
+    }
+
+    @Test
     fun factoryReceivesGenerationOwnedSourceForStartAndSeek() = runBlocking {
         val transport = RecordingTransport(
             listOf(
