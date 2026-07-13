@@ -112,8 +112,8 @@ internal enum class VlcAudioReconcileAction {
  * ([aheadRunning]) so that pausing the pipeline does not lose the fact that the source
  * is still eligible for ahead.
  *
- * - Disabled audio (newIdentity == null) while running → STOP_FOR_DISABLED_AUDIO.
- * - Disabled audio while not running → KEEP (nothing to stop).
+ * - Disabled audio (newIdentity == null) while running with a previous real track → STOP_FOR_DISABLED_AUDIO.
+ * - Disabled audio while not running, or when previous was already null → KEEP (nothing to stop).
  * - Real track on ineligible source → KEEP.
  * - Real track on eligible source, ahead not running → START_FOR_REENABLED_AUDIO.
  * - Real track on eligible source, ahead running, identity changed → UPDATE_CURRENT_GENERATION.

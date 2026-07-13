@@ -64,7 +64,7 @@ class IjkAheadAdapterTest {
     }
 
     @Test
-    fun eligibleHlsDefersNativePipelineUntilCoordinatorRequestsFallback() {
+    fun eligibleHlsAheadRequiresAllPreconditions() {
         assertTrue(
             isIjkHlsAheadEligible(
                 sourceTapPreferred = true,
