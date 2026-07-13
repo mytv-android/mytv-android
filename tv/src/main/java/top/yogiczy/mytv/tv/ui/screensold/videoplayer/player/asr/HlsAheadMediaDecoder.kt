@@ -400,7 +400,7 @@ class HlsAheadMediaDecoder(
         )
     }
 
-    private fun getCachedInitBytes(init: HlsInitSegment, generation: Long): ByteArray? {
+    private suspend fun getCachedInitBytes(init: HlsInitSegment, generation: Long): ByteArray? {
         val key = init.url + "#" + init.byteRange.toString()
         var isStale = false
         val cached = synchronized(stateLock) {

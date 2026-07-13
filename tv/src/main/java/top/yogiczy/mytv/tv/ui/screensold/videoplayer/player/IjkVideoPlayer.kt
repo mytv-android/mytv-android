@@ -613,14 +613,17 @@ class IjkVideoPlayer(
                         if (fallbackFrameGeneration.get() == generation.value) tap.onFrame(pcm, ptsUs)
                     }
                     if (fallbackLivenessArbiter.isWaiting(generation.value)) {
-                        startFallbackLivenessWatch(generation)
+                        startFallbackLivenessWatch(generation, targetPlayer)
                     }
                 }
             }
         }
     }
 
-    private fun startFallbackLivenessWatch(generation: SourceGeneration) {
+    private fun startFallbackLivenessWatch(
+        generation: SourceGeneration,
+        targetPlayer: IjkMediaPlayer,
+    ) {
         fallbackLivenessJob?.cancel()
         fallbackLivenessJob = coroutineScope.launch {
             val liveness = IjkFallbackLiveness(FALLBACK_LIVENESS_TIMEOUT_MS)
@@ -1446,7 +1449,7 @@ class IjkVideoPlayer(
                     language = stream.mLanguage,
                     title = stream.getString(IjkMediaMeta.IJKM_KEY_TITLE),
                     codec = stream.mCodecName,
-                    channelCount = stream.toAudioMetadata().channels.takeIf { it > 0 },
+                    channelCount = stream.toAudioMetadata().channels?.takeIf { it > 0 },
                     bitrate = stream.mBitrate.toInt().takeIf { it > 0 },
                 )
             },

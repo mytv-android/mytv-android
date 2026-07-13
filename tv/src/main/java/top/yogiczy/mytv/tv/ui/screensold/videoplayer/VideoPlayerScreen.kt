@@ -189,6 +189,11 @@ fun VideoPlayerScreen(
                     },
                 )
             } else if (state.instance is VLCVideoPlayer) {
+                val useSystemDefault = settingsVM.uiVideoPlayerSubtitle.useSystemDefault
+                val isApplyEmbeddedStyles = settingsVM.uiVideoPlayerSubtitle.isApplyEmbeddedStyles
+                val textSize = settingsVM.uiVideoPlayerSubtitle.textSize
+                val style = settingsVM.uiVideoPlayerSubtitle.style
+                val bottomPadding = settingsVM.uiVideoPlayerSubtitle.bottomPaddingFraction
                 if (useTextureView) {
                     AndroidView(
                         modifier = Modifier
@@ -220,19 +225,19 @@ fun VideoPlayerScreen(
                         SubtitleView(viewContext).apply {
                             // This ordinary View is composed after the native SurfaceView, so app
                             // ASR/translation cues deterministically overlay embedded VLC subtitles.
-                            if (settingsVM.uiVideoPlayerSubtitle.useSystemDefault) {
+                            if (useSystemDefault) {
                                 setUserDefaultStyle()
                                 setUserDefaultTextSize()
                             } else {
                                 setFixedTextSize(
                                     TypedValue.COMPLEX_UNIT_DIP,
-                                    settingsVM.uiVideoPlayerSubtitle.textSize,
+                                    textSize,
                                 )
-                                setStyle(settingsVM.uiVideoPlayerSubtitle.style)
+                                setStyle(style)
                             }
-                            setApplyEmbeddedStyles(settingsVM.uiVideoPlayerSubtitle.isApplyEmbeddedStyles)
-                            setApplyEmbeddedFontSizes(settingsVM.uiVideoPlayerSubtitle.isApplyEmbeddedStyles)
-                            setBottomPaddingFraction(settingsVM.uiVideoPlayerSubtitle.bottomPaddingFraction)
+                            setApplyEmbeddedStyles(isApplyEmbeddedStyles)
+                            setApplyEmbeddedFontSizes(isApplyEmbeddedStyles)
+                            setBottomPaddingFraction(bottomPadding)
                         }.also { subtitleView ->
                             state.instance.onCues { cues ->
                                 subtitleView.post { subtitleView.setCues(cues) }
