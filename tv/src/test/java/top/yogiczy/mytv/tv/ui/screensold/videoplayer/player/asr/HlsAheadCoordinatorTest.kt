@@ -578,45 +578,84 @@ class HlsAheadCoordinatorTest {
     }
 
     @Test
-    fun staleGenerationPipelineConfigCannotOverwriteReplacementFlags() = runBlocking {
+    fun pipelineConfigCallbackCanSynchronouslyStopWithoutDoubleTeardown() = runBlocking {
+        val transport = RecordingTransport(listOf(response(MEDIA, "https://example.com/media.m3u8")))
+        val engine = RecordingStreamingEngine()
+        val decoderFactory = RecordingDecoderFactory()
+        val adapter = RecordingAdapter()
+        lateinit var targetCoordinator: HlsAheadCoordinator
+        adapter.onPipelineConfigured = { _, _, _ -> targetCoordinator.stop() }
+        targetCoordinator = coordinator(
+            transport.client,
+            RecordingPipelineFactory(streaming = true, streamingEngine = engine),
+            decoderFactory,
+            adapter,
+        )
+
+        targetCoordinator.start(source(transport.client))
+
+        val decoder = decoderFactory.created.single()
+        assertEquals(1, adapter.pipelineConfigCalls.size)
+        assertTrue(adapter.pipelineConfigs.isEmpty())
+        assertEquals(0, decoder.startCount)
+        assertEquals(1, decoder.closeCount)
+        assertEquals(1, engine.releaseCount)
+        assertEquals(AheadAsrState.DISABLED, adapter.states.last().state)
+        targetCoordinator.close()
+    }
+
+    @Test
+    fun pipelineConfigCallbackCanSynchronouslyStartReplacementWithoutTouchingReplacement() = runBlocking {
         val transport = RecordingTransport(
             listOf(
                 response(MEDIA, "https://first.example.com/media.m3u8"),
                 response(MEDIA, "https://second.example.com/media.m3u8"),
             ),
         )
-        val firstCreateEntered = CompletableDeferred<Unit>()
-        val releaseFirstCreate = CompletableDeferred<Unit>()
-        var createCount = 0
+        val engines = listOf(RecordingStreamingEngine(), RecordingStreamingEngine())
+        var sessionCount = 0
         val pipelines = AheadPipelineFactory {
-            createCount++
-            if (createCount == 1) {
-                firstCreateEntered.complete(Unit)
-                releaseFirstCreate.await()
-            }
-            RecordingPipelineFactory(streaming = true, usesVad = true).create()
+            val index = sessionCount++
+            AheadPipelineSession(
+                pipeline = AsrPipeline(engines[index], CoroutineScope(Dispatchers.Unconfined)),
+                isStreaming = true,
+                usesVad = index == 1,
+            )
         }
-        val decoders = RecordingDecoderFactory()
+        val decoderFactory = RecordingDecoderFactory()
         val adapter = RecordingAdapter()
-        val coordinator = coordinator(transport.client, pipelines, decoders, adapter)
+        lateinit var targetCoordinator: HlsAheadCoordinator
+        var replacementStarted = false
+        val replacementSource = source(
+            transport.client,
+            uri = "https://second.example.com/media.m3u8",
+        )
+        adapter.onPipelineConfigured = { _, _, _ ->
+            if (!replacementStarted) {
+                replacementStarted = true
+                targetCoordinator.start(replacementSource)
+            }
+        }
+        targetCoordinator = coordinator(transport.client, pipelines, decoderFactory, adapter)
 
-        coordinator.start(source(transport.client, uri = "https://first.example.com/media.m3u8"))
-        firstCreateEntered.await()
+        targetCoordinator.start(
+            source(transport.client, uri = "https://first.example.com/media.m3u8"),
+        )
 
-        // Second start invalidates first generation while first pipeline creation is still blocked.
-        coordinator.start(source(transport.client, uri = "https://second.example.com/media.m3u8"))
-        eventually { decoders.created.size == 1 }
-        releaseFirstCreate.complete(Unit)
-        yield()
-
-        // Only the second (current) generation's config is accepted by the adapter.
+        assertEquals(2, adapter.pipelineConfigCalls.size)
         assertEquals(1, adapter.pipelineConfigs.size)
-        val accepted = adapter.pipelineConfigs.single()
-        val secondGeneration = adapter.states.last().generation
-        assertEquals(secondGeneration, accepted.first)
-        assertTrue(accepted.second)
-        assertTrue(accepted.third)
-        coordinator.close()
+        val replacementConfig = adapter.pipelineConfigs.single()
+        assertEquals(adapter.states.last().generation, replacementConfig.first)
+        assertTrue(replacementConfig.second)
+        assertTrue(replacementConfig.third)
+        assertEquals(2, decoderFactory.created.size)
+        assertEquals(0, decoderFactory.created[0].startCount)
+        assertEquals(1, decoderFactory.created[0].closeCount)
+        assertEquals(1, engines[0].releaseCount)
+        assertEquals(1, decoderFactory.created[1].startCount)
+        assertEquals(0, decoderFactory.created[1].closeCount)
+        assertEquals(0, engines[1].releaseCount)
+        targetCoordinator.close()
     }
 
     private fun coordinator(
@@ -659,6 +698,10 @@ class HlsAheadCoordinatorTest {
         val pipelineConfigs = Collections.synchronizedList(
             mutableListOf<Triple<SourceGeneration, Boolean, Boolean>>(),
         )
+        val pipelineConfigCalls = Collections.synchronizedList(
+            mutableListOf<Triple<SourceGeneration, Boolean, Boolean>>(),
+        )
+        var onPipelineConfigured: ((SourceGeneration, Boolean, Boolean) -> Unit)? = null
         @Volatile
         private var latestGeneration = SourceGeneration(0L)
 
@@ -681,9 +724,12 @@ class HlsAheadCoordinatorTest {
             isStreaming: Boolean,
             usesVad: Boolean,
         ) {
+            val config = Triple(generation, isStreaming, usesVad)
+            pipelineConfigCalls += config
+            onPipelineConfigured?.invoke(generation, isStreaming, usesVad)
             if (generation != latestGeneration) return
             lifecycle?.add("pipeline-config")
-            pipelineConfigs += Triple(generation, isStreaming, usesVad)
+            pipelineConfigs += config
         }
     }
 
@@ -709,6 +755,10 @@ class HlsAheadCoordinatorTest {
         private val _frames = MutableSharedFlow<AudioFrame>()
         private val _events = MutableSharedFlow<AheadDecoderEvent>(replay = 2, extraBufferCapacity = 2)
         val seeks = mutableListOf<Long>()
+        var startCount = 0
+            private set
+        var closeCount = 0
+            private set
         override val frames: SharedFlow<AudioFrame> = _frames.asSharedFlow()
         override val events: SharedFlow<AheadDecoderEvent> = _events.asSharedFlow()
         override var decodedUntilUs: Long = 0L
@@ -716,6 +766,7 @@ class HlsAheadCoordinatorTest {
         override var lastIterationSummary: String = "fake"
 
         override fun start(frameSink: (suspend (AudioFrame) -> Unit)?) {
+            startCount++
             lifecycle?.add("decoder-start")
             active()
         }
@@ -723,6 +774,7 @@ class HlsAheadCoordinatorTest {
             seeks += positionUs
         }
         override fun close() {
+            closeCount++
             lifecycle?.add("decoder-close")
         }
         fun active() {
@@ -802,11 +854,14 @@ class HlsAheadCoordinatorTest {
         private val releaseLabel: String = "pipeline-release",
     ) : ASRStreamingEngine {
         var accepted: Int = 0
+        var releaseCount: Int = 0
+            private set
         override fun acceptWaveform(samples: FloatArray, sampleRate: Int) {
             accepted++
         }
         override fun pollResult(): StreamingAsrResult = StreamingAsrResult("stream", isEndpoint = true)
         override fun release() {
+            releaseCount++
             lifecycle?.add(releaseLabel)
         }
     }

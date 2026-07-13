@@ -298,28 +298,37 @@ class HlsAheadCoordinator(
             }
             // Snapshot pipeline config under lock; callback outside lock to avoid
             // reentrant teardown (adapter may publish state that triggers one).
+            var rejectedTeardown: Teardown? = null
             val pipelineConfig = synchronized(lock) {
-                if (!ownsLocked(ownership, AheadAsrState.STARTING_AHEAD, AheadAsrState.AHEAD_ACTIVE)) {
-                    detachAttachedLocked(session, newDecoder)
-                    newDecoder.close()
-                    session.pipeline.stop()
-                    return@assignResolver
+                if (!ownsAttachedLocked(ownership, session, newDecoder)) {
+                    rejectedTeardown = takeAttachedRuntimeLocked(ownership, session, newDecoder)
+                    null
+                } else {
+                    Triple(ownership.generation, session.isStreaming, session.usesVad)
                 }
-                Triple(ownership.generation, session.isStreaming, session.usesVad)
+            }
+            if (pipelineConfig == null) {
+                releaseRuntime(rejectedTeardown)
+                return@assignResolver
             }
             adapter.onAheadPipelineConfigured(
                 pipelineConfig.first, pipelineConfig.second, pipelineConfig.third,
             )
-            // Re-check ownership after the unlocked callback; stale generation must
-            // not start a decoder.
-            synchronized(lock) {
-                if (!ownsLocked(ownership, AheadAsrState.STARTING_AHEAD, AheadAsrState.AHEAD_ACTIVE)) {
-                    detachAttachedLocked(session, newDecoder)
-                    newDecoder.close()
-                    session.pipeline.stop()
-                    return@assignResolver
+            // Re-check ownership and exact attachment after the unlocked callback.
+            // A reentrant stop/start/seek may already own and tear down this runtime.
+            var callbackTeardown: Teardown? = null
+            val startDecoder = synchronized(lock) {
+                if (!ownsAttachedLocked(ownership, session, newDecoder)) {
+                    callbackTeardown = takeAttachedRuntimeLocked(ownership, session, newDecoder)
+                    false
+                } else {
+                    newDecoder.start()
+                    true
                 }
-                newDecoder.start()
+            }
+            if (!startDecoder) {
+                releaseRuntime(callbackTeardown)
+                return@assignResolver
             }
             if (!owns(ownership, AheadAsrState.STARTING_AHEAD, AheadAsrState.AHEAD_ACTIVE)) {
                 detachRuntime(ownership)
@@ -471,18 +480,46 @@ class HlsAheadCoordinator(
         return owns(ownership, AheadAsrState.STARTING_AHEAD, AheadAsrState.AHEAD_ACTIVE)
     }
 
-    private fun detachAttachedLocked(
+    private fun ownsAttachedLocked(
+        ownership: Ownership,
         session: AheadPipelineSession,
         attachedDecoder: MediaAheadDecoder,
-    ) {
-        decoderEventJob?.cancel()
+    ): Boolean = ownsLocked(ownership, AheadAsrState.STARTING_AHEAD, AheadAsrState.AHEAD_ACTIVE) &&
+        decoder === attachedDecoder && pipelineSession === session
+
+    private fun takeAttachedRuntimeLocked(
+        ownership: Ownership,
+        session: AheadPipelineSession,
+        attachedDecoder: MediaAheadDecoder,
+    ): Teardown? {
+        if (ownership.token != ownershipToken ||
+            ownership.generation != stateMachine.snapshot.generation ||
+            decoder !== attachedDecoder || pipelineSession !== session
+        ) return null
+        val teardown = Teardown(
+            null,
+            null,
+            decoderEventJob,
+            decoderFrameJob,
+            attachedDecoder,
+            resultJob,
+            session,
+        )
         decoderEventJob = null
-        decoderFrameJob?.cancel()
         decoderFrameJob = null
-        resultJob?.cancel()
+        decoder = null
         resultJob = null
-        if (decoder === attachedDecoder) decoder = null
-        if (pipelineSession === session) pipelineSession = null
+        pipelineSession = null
+        return teardown
+    }
+
+    private fun releaseRuntime(teardown: Teardown?) {
+        teardown ?: return
+        teardown.decoderEventJob?.cancel()
+        teardown.decoderFrameJob?.cancel()
+        teardown.decoder?.close()
+        teardown.resultJob?.cancel()
+        teardown.pipelineSession?.pipeline?.stop()
     }
 
     private fun onFailure(ownership: Ownership, failure: HlsAheadFailure) {
@@ -534,11 +571,7 @@ class HlsAheadCoordinator(
             pipelineSession = null
             result
         }
-        teardown.decoderEventJob?.cancel()
-        teardown.decoderFrameJob?.cancel()
-        teardown.decoder?.close()
-        teardown.resultJob?.cancel()
-        teardown.pipelineSession?.pipeline?.stop()
+        releaseRuntime(teardown)
     }
 
     private fun owns(ownership: Ownership, vararg states: AheadAsrState): Boolean = synchronized(lock) {
