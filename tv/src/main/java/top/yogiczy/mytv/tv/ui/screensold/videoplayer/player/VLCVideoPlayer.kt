@@ -110,6 +110,48 @@ internal fun vlcPlaybackPositionUs(timeMs: Long): Long = timeMs.coerceAtLeast(0L
 
 internal fun vlcFallbackAvailable(): Boolean = false
 
+/** Actions returned by [reconcileVlcAudioSelection] for the VLC ahead pipeline. */
+internal enum class VlcAudioReconcileAction {
+    /** Active identity is unchanged (or source is not eligible); do nothing. */
+    KEEP,
+    /** Real track identity changed while ahead is running; update current generation. */
+    UPDATE_CURRENT_GENERATION,
+    /** Explicit disabled audio selected while ahead is running; stop pipeline, clear app cues. */
+    STOP_FOR_DISABLED_AUDIO,
+    /** Real track re-enabled after a disabled state (or ahead was stopped); start a new generation. */
+    START_FOR_REENABLED_AUDIO,
+}
+
+/**
+ * Decides what to do with the ahead pipeline when the VLC audio selection changes.
+ *
+ * Separates source eligibility ([sourceAheadEligible]) from the current running state
+ * ([aheadRunning]) so that pausing the pipeline does not lose the fact that the source
+ * is still eligible for ahead.
+ *
+ * - Disabled audio (newIdentity == null) while running → STOP_FOR_DISABLED_AUDIO.
+ * - Disabled audio while not running → KEEP (nothing to stop).
+ * - Real track on ineligible source → KEEP.
+ * - Real track on eligible source, ahead not running → START_FOR_REENABLED_AUDIO.
+ * - Real track on eligible source, ahead running, identity changed → UPDATE_CURRENT_GENERATION.
+ * - Real track on eligible source, ahead running, identity unchanged → KEEP.
+ */
+internal fun reconcileVlcAudioSelection(
+    aheadRunning: Boolean,
+    sourceAheadEligible: Boolean,
+    previousIdentity: VlcAudioTrackIdentity?,
+    newIdentity: VlcAudioTrackIdentity?,
+): VlcAudioReconcileAction = when {
+    newIdentity == null -> {
+        if (aheadRunning) VlcAudioReconcileAction.STOP_FOR_DISABLED_AUDIO
+        else VlcAudioReconcileAction.KEEP
+    }
+    !sourceAheadEligible -> VlcAudioReconcileAction.KEEP
+    !aheadRunning -> VlcAudioReconcileAction.START_FOR_REENABLED_AUDIO
+    previousIdentity != newIdentity -> VlcAudioReconcileAction.UPDATE_CURRENT_GENERATION
+    else -> VlcAudioReconcileAction.KEEP
+}
+
 internal fun acceptsVlcSourceEvent(activeSourceToken: Long, currentSourceToken: Long): Boolean =
     activeSourceToken != Long.MIN_VALUE && activeSourceToken == currentSourceToken
 
@@ -145,7 +187,14 @@ class VLCVideoPlayer(
     var audioTrackDisabledID: Int? = null
     var subtitleTrackDisabledID: Int? = null
 
-    private var aheadEnabled = false
+    /** Whether the current source URL is HLS-ahead-eligible. Set in [prepare], cleared in [stop]/[release]. */
+    private var sourceAheadEligible = false
+    /** Whether the ahead coordinator is actively running. Distinct from [sourceAheadEligible]. */
+    private var aheadRunning = false
+    /** Source captured at pause time so [play] can restart the same eligible source. */
+    private var resumeAheadSource: HlsAheadSource? = null
+    /** Set by [pause] when ahead was running; consumed by [play]. Cleared by [prepare]/[stop]/[release]. */
+    private var resumeAheadOnPlay = false
     private var activeAheadSource: HlsAheadSource? = null
     private var selectedAudioIdentity: VlcAudioTrackIdentity? = null
     private var audioObservationGeneration = 0L
@@ -290,9 +339,20 @@ class VLCVideoPlayer(
     }
 
     override fun onCues(listener: (ImmutableList<Cue>) -> Unit) {
-        appCueListener?.let(onCuesListeners::remove)
+        detachAppCueListener()
         appCueListener = listener
         super.onCues(listener)
+    }
+
+    /**
+     * Removes only VLC's own app cue listener from the global [onCuesListeners] list.
+     * Idempotent: safe to call when no listener is registered.
+     * Does not clear the global listener list (other listeners are untouched).
+     */
+    private fun detachAppCueListener() {
+        val current = appCueListener ?: return
+        appCueListener = null
+        onCuesListeners.remove(current)
     }
 
     private suspend fun createAheadPipelineSession(): AheadPipelineSession? {
@@ -392,19 +452,27 @@ class VLCVideoPlayer(
                     clearAheadSubtitleState()
                     asrUseGatedDisplay = true
                 }
-                AheadAsrState.AHEAD_ACTIVE -> asrUseGatedDisplay = true
+                AheadAsrState.AHEAD_ACTIVE -> {
+                    asrUseGatedDisplay = true
+                    logger.i("ASR input mode=AHEAD_HLS generation=${snapshot.generation.value}")
+                }
                 AheadAsrState.FALLBACK_STARTING,
                 AheadAsrState.FALLBACK_ACTIVE,
-                AheadAsrState.UNAVAILABLE,
                 AheadAsrState.DISABLED,
                 -> {
                     asrUseGatedDisplay = false
-                    if (snapshot.state == AheadAsrState.UNAVAILABLE) {
-                        logger.w("ASR input mode=UNAVAILABLE generation=${snapshot.generation.value}")
-                    }
-                    if (snapshot.state == AheadAsrState.UNAVAILABLE || snapshot.state == AheadAsrState.DISABLED) {
+                    if (snapshot.state == AheadAsrState.DISABLED) {
                         stopAheadPipeline()
                     }
+                }
+                AheadAsrState.UNAVAILABLE -> {
+                    asrUseGatedDisplay = false
+                    // Clear app ASR/translation/sentence/PTS state and publish cue clearing
+                    // (triggerCues republishes lastCues which contains only native embedded
+                    // subtitles, so native subtitle display is unaffected). Then stop pipeline.
+                    clearAheadSubtitleState()
+                    stopAheadPipeline()
+                    logger.w("ASR input mode=UNAVAILABLE generation=${snapshot.generation.value}")
                 }
             }
             triggerAheadState(snapshot)
@@ -661,21 +729,13 @@ class VLCVideoPlayer(
                     },
                     selectedTrackId = mp.audioTrack,
                 )
-                val observedReduction = reduceVlcSelectedAudioObservation(
+                val audioAction = reconcileVlcAudioSelection(
+                    aheadRunning = aheadRunning,
+                    sourceAheadEligible = sourceAheadEligible,
                     previousIdentity = selectedAudioIdentity,
-                    selectedIdentity = observedIdentity,
-                    generation = audioObservationGeneration,
+                    newIdentity = observedIdentity,
                 )
-                if (observedReduction.changed) {
-                    selectedAudioIdentity = observedReduction.identity
-                    audioObservationGeneration = observedReduction.generation
-                    if (aheadEnabled) {
-                        clearAheadSubtitleState()
-                        aheadCoordinator.updateSelectedAudio(
-                            observedIdentity?.toObservation(latestAheadGeneration.value),
-                        )
-                    }
-                }
+                applyAudioReconcileAction(audioAction, observedIdentity)
                 mp.spuTracks?.forEach { track ->
                     val isSelected = track.id == mp.spuTrack
                     if(track.name.contains("Disable")) {
@@ -707,7 +767,10 @@ class VLCVideoPlayer(
     override fun prepare(line: ChannelLine) {
         aheadCoordinator.stop()
         stopAheadPipeline()
-        aheadEnabled = false
+        sourceAheadEligible = false
+        aheadRunning = false
+        resumeAheadOnPlay = false
+        resumeAheadSource = null
         activeAheadSource = null
         selectedAudioIdentity = null
         audioObservationGeneration = 0L
@@ -762,7 +825,8 @@ class VLCVideoPlayer(
                     inheritedHeaders = httpStack.inheritedHeaders,
                     sensitiveHeaderNames = httpStack.sensitiveHeaderNames,
                 )
-                aheadEnabled = true
+                sourceAheadEligible = true
+                aheadRunning = true
                 aheadCoordinator.start(checkNotNull(activeAheadSource))
             }
 
@@ -801,7 +865,7 @@ class VLCVideoPlayer(
             media.setHWDecoderEnabled(!Configs.videoPlayerForceSoftDecode, !Configs.videoPlayerForceSoftDecode)
             media.addOption(":sub-language=${Locale.getDefault().language}")
             try {
-                withContext(Dispatchers.IO) {
+                withContext(Dispatchers.Main.immediate) {
                     if (sourceOwnershipToken.get() == prepareToken && mediaPlayer?.isReleased == false) {
                         val listener = MediaPlayer.EventListener { event -> onEvent(prepareToken, event) }
                         mediaPlayer?.setEventListener(listener)
@@ -832,11 +896,31 @@ class VLCVideoPlayer(
     }
     override fun play() {
         if (!initialized) return
+        // Resume ahead only if the same valid eligible source remains (resume intent
+        // set by pause, cleared by prepare/stop/release).
+        if (resumeAheadOnPlay) {
+            val source = resumeAheadSource
+            resumeAheadOnPlay = false
+            resumeAheadSource = null
+            if (source != null && sourceAheadEligible) {
+                activeAheadSource = source
+                aheadRunning = true
+                aheadCoordinator.start(source)
+            }
+        }
         setPlay()
     }
-    
+
     override fun pause() {
         if (!initialized) return
+        // Stop coordinator, clear app ASR state, record resume intent.
+        if (aheadRunning) {
+            resumeAheadSource = activeAheadSource
+            resumeAheadOnPlay = true
+            aheadCoordinator.stop()
+            clearAheadSubtitleState()
+            aheadRunning = false
+        }
         val player = mediaPlayer
         coroutineScope.launch(Dispatchers.IO) {
             player?.let {
@@ -849,7 +933,10 @@ class VLCVideoPlayer(
     override fun stop() {
         aheadCoordinator.stop()
         stopAheadPipeline()
-        aheadEnabled = false
+        sourceAheadEligible = false
+        aheadRunning = false
+        resumeAheadOnPlay = false
+        resumeAheadSource = null
         activeAheadSource = null
         selectedAudioIdentity = null
         audioObservationGeneration = 0L
@@ -874,7 +961,7 @@ class VLCVideoPlayer(
         if (!initialized) return
         clearAheadSubtitleState()
         lastPlaybackPositionMs = position.coerceAtLeast(0L)
-        if (aheadEnabled) aheadCoordinator.seekTo(vlcPlaybackPositionUs(position))
+        if (aheadRunning) aheadCoordinator.seekTo(vlcPlaybackPositionUs(position))
         mediaPlayer?.let { if (!it.isReleased) it.setTime(position) }
     }
     
@@ -943,21 +1030,65 @@ class VLCVideoPlayer(
             },
             selectedTrackId = selectedId,
         )
-        val reduced = reduceVlcSelectedAudioObservation(
+        val action = reconcileVlcAudioSelection(
+            aheadRunning = aheadRunning,
+            sourceAheadEligible = sourceAheadEligible,
             previousIdentity = selectedAudioIdentity,
-            selectedIdentity = selectedIdentity,
-            generation = audioObservationGeneration,
+            newIdentity = selectedIdentity,
         )
-        if (aheadEnabled && reduced.changed) {
-            selectedAudioIdentity = reduced.identity
-            audioObservationGeneration = reduced.generation
-            clearAheadSubtitleState()
-            aheadCoordinator.updateSelectedAudio(
-                selectedAudioIdentity?.toObservation(latestAheadGeneration.value),
-            )
-        } else {
-            selectedAudioIdentity = reduced.identity
-            audioObservationGeneration = reduced.generation
+        // When disabled audio is explicitly selected, clear resume intent so play()
+        // does not restart the pipeline for a stream the user disabled. This covers
+        // the KEEP case (ahead not running) that the action handler does not touch.
+        if (selectedIdentity == null && resumeAheadOnPlay) {
+            resumeAheadOnPlay = false
+            resumeAheadSource = null
+        }
+        applyAudioReconcileAction(action, selectedIdentity)
+    }
+
+    /**
+     * Applies the [VlcAudioReconcileAction] returned by [reconcileVlcAudioSelection].
+     * Package-internal so it can be unit-tested indirectly through the reconcile helper.
+     */
+    private fun applyAudioReconcileAction(
+        action: VlcAudioReconcileAction,
+        newIdentity: VlcAudioTrackIdentity?,
+    ) {
+        when (action) {
+            VlcAudioReconcileAction.KEEP -> {
+                // Active identity is unchanged or source is not eligible; nothing to do.
+            }
+            VlcAudioReconcileAction.UPDATE_CURRENT_GENERATION -> {
+                selectedAudioIdentity = newIdentity
+                clearAheadSubtitleState()
+                aheadCoordinator.updateSelectedAudio(
+                    newIdentity?.toObservation(latestAheadGeneration.value),
+                )
+            }
+            VlcAudioReconcileAction.STOP_FOR_DISABLED_AUDIO -> {
+                // Explicit disabled audio: stop ahead, clear app cues.
+                // Do NOT call selector with null (that would pick a default rendition).
+                selectedAudioIdentity = null
+                aheadCoordinator.stop()
+                clearAheadSubtitleState()
+                aheadRunning = false
+                resumeAheadOnPlay = false
+                resumeAheadSource = null
+            }
+            VlcAudioReconcileAction.START_FOR_REENABLED_AUDIO -> {
+                val source = activeAheadSource
+                if (source == null) {
+                    selectedAudioIdentity = newIdentity
+                    return
+                }
+                selectedAudioIdentity = newIdentity
+                clearAheadSubtitleState()
+                aheadCoordinator.start(source)
+                aheadRunning = true
+                // Clear resume intent: pipeline already started directly.
+                resumeAheadOnPlay = false
+                resumeAheadSource = null
+            }
         }
     }
     
@@ -1212,11 +1343,16 @@ class VLCVideoPlayer(
         prepareJob?.cancel()
         prepareJob = null
         mediaPlayer?.setEventListener(null)
-        aheadEnabled = false
+        sourceAheadEligible = false
+        aheadRunning = false
+        resumeAheadOnPlay = false
+        resumeAheadSource = null
         activeAheadSource = null
         selectedAudioIdentity = null
         audioObservationGeneration = 0L
-        appCueListener = null
+        // Detach VLC's own app cue listener before super.release() so it is removed
+        // individually (idempotent). super.release() clears the remaining global listeners.
+        detachAppCueListener()
         stopAheadPipeline()
         initJob?.cancel()
         initJob = null
