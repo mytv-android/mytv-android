@@ -37,6 +37,7 @@ interface HlsAheadPlayerAdapter {
     fun stopFallback()
     fun onAheadState(snapshot: AheadStateSnapshot)
     fun onAheadResult(generation: SourceGeneration, result: AsrResult)
+    fun onAheadPipelineConfigured(generation: SourceGeneration, isStreaming: Boolean, usesVad: Boolean)
 }
 
 class HlsAheadCoordinator(
@@ -295,6 +296,22 @@ class HlsAheadCoordinator(
                 session.pipeline.stop()
                 return@assignResolver
             }
+            // Snapshot pipeline config under lock; callback outside lock to avoid
+            // reentrant teardown (adapter may publish state that triggers one).
+            val pipelineConfig = synchronized(lock) {
+                if (!ownsLocked(ownership, AheadAsrState.STARTING_AHEAD, AheadAsrState.AHEAD_ACTIVE)) {
+                    detachAttachedLocked(session, newDecoder)
+                    newDecoder.close()
+                    session.pipeline.stop()
+                    return@assignResolver
+                }
+                Triple(ownership.generation, session.isStreaming, session.usesVad)
+            }
+            adapter.onAheadPipelineConfigured(
+                pipelineConfig.first, pipelineConfig.second, pipelineConfig.third,
+            )
+            // Re-check ownership after the unlocked callback; stale generation must
+            // not start a decoder.
             synchronized(lock) {
                 if (!ownsLocked(ownership, AheadAsrState.STARTING_AHEAD, AheadAsrState.AHEAD_ACTIVE)) {
                     detachAttachedLocked(session, newDecoder)

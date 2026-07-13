@@ -552,6 +552,73 @@ class HlsAheadCoordinatorTest {
         coordinator.close()
     }
 
+    @Test
+    fun pipelineConfiguredCallbackFiresExactlyOnceBeforeDecoderStart() = runBlocking {
+        val transport = RecordingTransport(listOf(response(MEDIA, "https://example.com/media.m3u8")))
+        val lifecycle = Collections.synchronizedList(mutableListOf<String>())
+        val streamingEngine = RecordingStreamingEngine(lifecycle)
+        val pipelines = RecordingPipelineFactory(
+            streaming = true,
+            streamingEngine = streamingEngine,
+            lifecycle = lifecycle,
+        )
+        val decoderFactory = RecordingDecoderFactory(lifecycle)
+        val adapter = RecordingAdapter(lifecycle = lifecycle)
+        val coordinator = coordinator(transport.client, pipelines, decoderFactory, adapter)
+
+        coordinator.start(source(transport.client))
+        eventually { decoderFactory.created.size == 1 }
+
+        assertEquals(1, adapter.pipelineConfigs.size)
+        val config = adapter.pipelineConfigs.single()
+        assertEquals(true, config.second)
+        assertEquals(false, config.third)
+        assertTrue(lifecycle.indexOf("pipeline-config") < lifecycle.indexOf("decoder-start"))
+        coordinator.close()
+    }
+
+    @Test
+    fun staleGenerationPipelineConfigCannotOverwriteReplacementFlags() = runBlocking {
+        val transport = RecordingTransport(
+            listOf(
+                response(MEDIA, "https://first.example.com/media.m3u8"),
+                response(MEDIA, "https://second.example.com/media.m3u8"),
+            ),
+        )
+        val firstCreateEntered = CompletableDeferred<Unit>()
+        val releaseFirstCreate = CompletableDeferred<Unit>()
+        var createCount = 0
+        val pipelines = AheadPipelineFactory {
+            createCount++
+            if (createCount == 1) {
+                firstCreateEntered.complete(Unit)
+                releaseFirstCreate.await()
+            }
+            RecordingPipelineFactory(streaming = true, usesVad = true).create()
+        }
+        val decoders = RecordingDecoderFactory()
+        val adapter = RecordingAdapter()
+        val coordinator = coordinator(transport.client, pipelines, decoders, adapter)
+
+        coordinator.start(source(transport.client, uri = "https://first.example.com/media.m3u8"))
+        firstCreateEntered.await()
+
+        // Second start invalidates first generation while first pipeline creation is still blocked.
+        coordinator.start(source(transport.client, uri = "https://second.example.com/media.m3u8"))
+        eventually { decoders.created.size == 1 }
+        releaseFirstCreate.complete(Unit)
+        yield()
+
+        // Only the second (current) generation's config is accepted by the adapter.
+        assertEquals(1, adapter.pipelineConfigs.size)
+        val accepted = adapter.pipelineConfigs.single()
+        val secondGeneration = adapter.states.last().generation
+        assertEquals(secondGeneration, accepted.first)
+        assertTrue(accepted.second)
+        assertTrue(accepted.third)
+        coordinator.close()
+    }
+
     private fun coordinator(
         client: AheadHttpClient,
         pipelineFactory: AheadPipelineFactory,
@@ -584,10 +651,16 @@ class HlsAheadCoordinatorTest {
 
     private class RecordingAdapter(
         override val fallbackAvailable: Boolean = true,
+        private val lifecycle: MutableList<String>? = null,
     ) : HlsAheadPlayerAdapter {
         val states = Collections.synchronizedList(mutableListOf<AheadStateSnapshot>())
         val fallbackStarts = Collections.synchronizedList(mutableListOf<SourceGeneration>())
         val results = Collections.synchronizedList(mutableListOf<Pair<SourceGeneration, AsrResult>>())
+        val pipelineConfigs = Collections.synchronizedList(
+            mutableListOf<Triple<SourceGeneration, Boolean, Boolean>>(),
+        )
+        @Volatile
+        private var latestGeneration = SourceGeneration(0L)
 
         override fun playbackPositionUs(): Long = 0L
         override fun selectionPositionUs(): Long = 0L
@@ -597,10 +670,20 @@ class HlsAheadCoordinatorTest {
         }
         override fun stopFallback() = Unit
         override fun onAheadState(snapshot: AheadStateSnapshot) {
+            latestGeneration = snapshot.generation
             states += snapshot
         }
         override fun onAheadResult(generation: SourceGeneration, result: AsrResult) {
             results += generation to result
+        }
+        override fun onAheadPipelineConfigured(
+            generation: SourceGeneration,
+            isStreaming: Boolean,
+            usesVad: Boolean,
+        ) {
+            if (generation != latestGeneration) return
+            lifecycle?.add("pipeline-config")
+            pipelineConfigs += Triple(generation, isStreaming, usesVad)
         }
     }
 
@@ -633,6 +716,7 @@ class HlsAheadCoordinatorTest {
         override var lastIterationSummary: String = "fake"
 
         override fun start(frameSink: (suspend (AudioFrame) -> Unit)?) {
+            lifecycle?.add("decoder-start")
             active()
         }
         override fun seekTo(positionUs: Long) {
@@ -661,6 +745,7 @@ class HlsAheadCoordinatorTest {
 
     private class RecordingPipelineFactory(
         private val streaming: Boolean = false,
+        private val usesVad: Boolean = false,
         private val offlineEngine: RecordingOfflineEngine = RecordingOfflineEngine(),
         private val streamingEngine: RecordingStreamingEngine = RecordingStreamingEngine(),
         private val lifecycle: MutableList<String>? = null,
@@ -683,7 +768,7 @@ class HlsAheadCoordinatorTest {
                 AheadPipelineSession(
                     pipeline = AsrPipeline(trackedStreamingEngine, CoroutineScope(Dispatchers.Unconfined)),
                     isStreaming = true,
-                    usesVad = false,
+                    usesVad = usesVad,
                 )
             } else {
                 AheadPipelineSession(
@@ -693,7 +778,7 @@ class HlsAheadCoordinatorTest {
                         offlineScheduling = AsrOfflineScheduling.FIFO_BACKPRESSURED,
                     ),
                     isStreaming = false,
-                    usesVad = false,
+                    usesVad = usesVad,
                 )
             }
         }

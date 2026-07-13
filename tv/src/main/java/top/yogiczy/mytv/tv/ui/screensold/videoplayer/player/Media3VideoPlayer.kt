@@ -420,15 +420,30 @@ class Media3VideoPlayer(
                 }
                 AheadAsrState.FALLBACK_STARTING,
                 AheadAsrState.FALLBACK_ACTIVE,
+                -> asrUseGatedDisplay = false
                 AheadAsrState.UNAVAILABLE,
                 AheadAsrState.DISABLED,
-                -> asrUseGatedDisplay = false
+                -> {
+                    asrUseGatedDisplay = false
+                    asrUseStreaming = false
+                    asrUseVad = false
+                }
             }
             triggerAheadState(snapshot)
         }
 
         override fun onAheadResult(generation: SourceGeneration, result: AsrResult) {
             if (generation == latestAheadGeneration) triggerASRResult(result)
+        }
+
+        override fun onAheadPipelineConfigured(
+            generation: SourceGeneration,
+            isStreaming: Boolean,
+            usesVad: Boolean,
+        ) {
+            if (generation != latestAheadGeneration) return
+            asrUseStreaming = isStreaming
+            asrUseVad = usesVad
         }
     }
 

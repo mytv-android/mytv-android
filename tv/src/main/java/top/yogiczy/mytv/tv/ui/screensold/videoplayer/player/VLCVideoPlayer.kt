@@ -413,6 +413,16 @@ class VLCVideoPlayer(
         override fun onAheadResult(generation: SourceGeneration, result: AsrResult) {
             if (generation == latestAheadGeneration) triggerASRResult(result)
         }
+
+        override fun onAheadPipelineConfigured(
+            generation: SourceGeneration,
+            isStreaming: Boolean,
+            usesVad: Boolean,
+        ) {
+            if (generation != latestAheadGeneration) return
+            asrUseStreaming = isStreaming
+            asrUseVad = usesVad
+        }
     }
 
     private fun createAheadHttpClient(stack: PlayerHttpStack): AheadHttpClient = AheadHttpClient(

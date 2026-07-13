@@ -666,7 +666,11 @@ class IjkVideoPlayer(
                 -> true
                 AheadAsrState.UNAVAILABLE,
                 AheadAsrState.DISABLED,
-                -> false
+                -> {
+                    asrUseStreaming = false
+                    asrUseVad = false
+                    false
+                }
             }
             if (snapshot.state == AheadAsrState.STARTING_AHEAD) clearAheadSubtitleState()
             triggerAheadState(snapshot)
@@ -676,6 +680,15 @@ class IjkVideoPlayer(
             result: AsrResult,
         ) {
             if (generation == latestAheadGeneration) triggerASRResult(result)
+        }
+        override fun onAheadPipelineConfigured(
+            generation: SourceGeneration,
+            isStreaming: Boolean,
+            usesVad: Boolean,
+        ) {
+            if (generation != latestAheadGeneration) return
+            asrUseStreaming = isStreaming
+            asrUseVad = usesVad
         }
     }
 
