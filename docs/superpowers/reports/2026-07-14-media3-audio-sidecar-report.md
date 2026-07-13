@@ -26,11 +26,10 @@ player and captures PCM via a `BaseAudioProcessor` inserted into its audio sink.
    now go straight to renderer fallback (`startRendererFallback`), and the coordinator's
    decoder factory throws if ever invoked.
 
-2. **IJK/VLC use the sidecar as `MediaAheadDecoder`.** The `HlsAheadCoordinator` treats
-   the sidecar identically to the old `HlsAheadMediaDecoder` — same state/cue/contract
-   wiring. The coordinator still fetches and parses master/media playlists for rendition
-   selection; the sidecar receives the selected rendition URI and lets Media3 handle all
-   m3u8/tag/segment parsing internally (no self-parsing).
+2. **IJK/VLC use the sidecar as `MediaAheadDecoder`.** The coordinator provides
+   generation/state/pipeline lifecycle only. For sidecar sources it delegates the original
+   source URI directly to Media3, so Media3 handles HLS master/renditions/discontinuities/
+   LL-HLS and also DASH/progressive formats that Media3 supports.
 
 3. **Shared HTTP stack.** `createSidecarDataSourceFactory(context, stack)` builds a
    `DefaultDataSource.Factory` from the same `OkHttpClient` (DNS/proxy/cookie/timeout),
@@ -47,9 +46,10 @@ player and captures PCM via a `BaseAudioProcessor` inserted into its audio sink.
    using the visible player's observed audio language/label. If language is null/blank,
    default selection is used.
 
-6. **PTS mapping.** `SidecarPcmCaptureProcessor` derives PTS from an externally-set base
-   (sidecar player position) plus accumulated sample count. The base is set on initial
-   configure, on seek (`resetPts`), and kept fresh by the drift loop (`syncPtsBase`).
+6. **PTS mapping.** PCM frame PTS is derived from the sidecar player position at track
+   readiness/seek plus accumulated sample count. The first PCM buffer uses the frame-start
+   timestamp. Drift checks refresh the base and forward-seek only when the sidecar is more
+   than 500 ms behind the configured lead target.
 
 ## Files changed
 
@@ -92,8 +92,7 @@ The test file (`Media3AudioSidecarTest.kt`) covers:
 - [ ] **Seek:** sidecar repositions within 1 drift cycle (1 s).
 - [ ] **Pause/resume:** sidecar stops on pause, restarts on play (same eligible source).
 - [ ] **Track switch:** coordinator restarts sidecar with new audio language preference.
-- [ ] **User mute:** sidecar is already muted (volume 0); muting the visible player does
-  not affect sidecar PCM capture.
+- [ ] **User disables audio track:** sidecar stops and no default audio rendition is recognized.
 - [ ] **Live edge:** sidecar does not seek beyond the live window.
 - [ ] **Headers/proxy/cookie:** sidecar shares the same HTTP stack as the visible player.
 
@@ -103,10 +102,10 @@ The test file (`Media3AudioSidecarTest.kt`) covers:
    audio sink outputs (e.g., 48 kHz stereo 16-bit). The ASR pipeline handles resampling
    internally, matching the existing `RealTimeASRProcessor` behavior.
 
-2. **Coordinator playlist parsing retained.** The coordinator still fetches/parses
-   master+media playlists for rendition selection before creating the sidecar. This is
-   existing committed behavior; the sidecar does not add its own parsing. A future pass
-   could short-circuit the coordinator's playlist fetch when using the sidecar.
+2. **Legacy parser classes retained but inactive.** `HlsAheadMediaDecoder.kt` and its tests
+   remain in the repository for surgical history, but no player constructs it. Sidecar
+   generations set `delegateMediaResolutionToDecoder`, bypassing coordinator master/media
+   parsing and handing the original source URI directly to Media3.
 
 3. **DRM.** DRM-protected sources fall back via the coordinator's existing
    `hasLicenseOrDrm` eligibility check (sidecar is not started). The sidecar itself does

@@ -14,8 +14,14 @@ data class HlsAheadSource(
     val httpClient: AheadHttpClient,
     val hasLicenseOrDrm: Boolean,
     val hlsEvidence: Boolean,
+    /** Whether the configured decoder can handle this source without the legacy HLS parser. */
+    val decoderEligible: Boolean = hlsEvidence,
     val inheritedHeaders: Map<String, String> = emptyMap(),
     val sensitiveHeaderNames: Set<String> = emptySet(),
+    /** Let a Media3-backed decoder resolve the original manifest and media timeline itself. */
+    val delegateMediaResolutionToDecoder: Boolean = false,
+    /** Generation-owned network stack used by the hidden Media3 decoder. */
+    val httpStack: PlayerHttpStack? = null,
 )
 
 data class AheadPipelineSession(
@@ -79,10 +85,16 @@ class HlsAheadCoordinator(
     fun start(source: HlsAheadSource) {
         synchronized(lock) { if (closed) return }
         tearDown(invalidate(clearSource = true))
-        val eligible = source.hlsEvidence && !source.hasLicenseOrDrm
+        val eligible = source.decoderEligible && !source.hasLicenseOrDrm
         val ownership = beginGeneration(source, eligible, adapter.selectedAudioObservation(), null) ?: return
         publish(stateMachine.snapshot)
-        if (eligible) resolveAndStart(ownership, source, null)
+        if (eligible) {
+            if (source.delegateMediaResolutionToDecoder) {
+                startMedia(ownership, source, source.uri, null, null, validatePlaylist = false)
+            } else {
+                resolveAndStart(ownership, source, null)
+            }
+        }
     }
 
     /** Starts a fallback-only generation with the same monotonic stale-callback guard as ahead. */
@@ -118,7 +130,20 @@ class HlsAheadCoordinator(
         tearDown(invalidate(clearSource = true))
         val ownership = beginGeneration(current.first, current.second, current.third, pinned) ?: return
         publish(stateMachine.snapshot)
-        if (current.second) resolveAndStart(ownership, current.first, positionUs)
+        if (current.second) {
+            if (current.first.delegateMediaResolutionToDecoder) {
+                startMedia(
+                    ownership,
+                    current.first,
+                    current.first.uri,
+                    null,
+                    positionUs,
+                    validatePlaylist = false,
+                )
+            } else {
+                resolveAndStart(ownership, current.first, positionUs)
+            }
+        }
     }
 
     fun updateSelectedAudio(observation: HlsAudioTrackObservation?) {
@@ -131,9 +156,21 @@ class HlsAheadCoordinator(
         tearDown(invalidate(clearSource = true))
         val ownership = beginGeneration(current.first, current.second, observation, observation?.playlistUri) ?: return
         publish(stateMachine.snapshot)
-        if (current.second) resolveAndStart(
-            ownership, current.first, adapter.playbackPositionUs().coerceAtLeast(0L),
-        )
+        if (current.second) {
+            val initialPositionUs = adapter.playbackPositionUs().coerceAtLeast(0L)
+            if (current.first.delegateMediaResolutionToDecoder) {
+                startMedia(
+                    ownership,
+                    current.first,
+                    current.first.uri,
+                    null,
+                    initialPositionUs,
+                    validatePlaylist = false,
+                )
+            } else {
+                resolveAndStart(ownership, current.first, initialPositionUs)
+            }
+        }
     }
 
     fun notifyFallbackFrame(generation: SourceGeneration) {
@@ -259,14 +296,21 @@ class HlsAheadCoordinator(
         playlistUri: String,
         prefetched: FetchedPlaylist?,
         initialPositionUs: Long?,
+        validatePlaylist: Boolean = true,
     ) {
         assignResolver(ownership) {
-            val media = prefetched ?: fetchPlaylist(ownership, source, playlistUri)
-                ?: return@assignResolver
+            val media = if (validatePlaylist) {
+                prefetched ?: fetchPlaylist(ownership, source, playlistUri)
+                    ?: return@assignResolver
+            } else {
+                FetchedPlaylist(playlistUri, "")
+            }
             if (!owns(ownership, AheadAsrState.STARTING_AHEAD, AheadAsrState.AHEAD_ACTIVE)) return@assignResolver
-            validateMediaPlaylist(media)?.let {
-                onFailure(ownership, it)
-                return@assignResolver
+            if (validatePlaylist) {
+                validateMediaPlaylist(media)?.let {
+                    onFailure(ownership, it)
+                    return@assignResolver
+                }
             }
             val session = pipelineFactory.create() ?: run {
                 onFailure(ownership, UnsupportedMediaFailure("ASR pipeline is unavailable"))

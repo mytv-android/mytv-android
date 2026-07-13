@@ -127,12 +127,12 @@ internal fun selectedIjkAudioTrackIdentity(
 internal fun ijkPlaybackPositionUs(currentPositionMs: Long): Long =
     currentPositionMs.coerceAtLeast(0L) * 1_000L
 
-internal fun isIjkHlsAheadEligible(
+internal fun isIjkSidecarEligible(
     sourceTapPreferred: Boolean,
     isHttp: Boolean,
-    hasHlsEvidence: Boolean,
+    media3SourceEvidence: Boolean,
     hasLicenseOrDrm: Boolean,
-): Boolean = sourceTapPreferred && isHttp && hasHlsEvidence && !hasLicenseOrDrm
+): Boolean = sourceTapPreferred && isHttp && media3SourceEvidence && !hasLicenseOrDrm
 
 internal fun acceptsIjkFallbackFrame(activeGeneration: Long, frameGeneration: Long): Boolean =
     activeGeneration == frameGeneration
@@ -248,7 +248,6 @@ class IjkVideoPlayer(
     private var resumeAsrOnPlay = false
     private var pendingFallbackGeneration: SourceGeneration? = null
     private var activeAheadSource: HlsAheadSource? = null
-    @Volatile private var currentSidecarHttpStack: PlayerHttpStack? = null
     @Volatile private var lastPlaybackPositionMs = 0L
     @Volatile private var playbackIsPlaying = false
     private var selectedAudioIdentity: IjkAudioTrackIdentity? = null
@@ -261,8 +260,8 @@ class IjkVideoPlayer(
     private val aheadCoordinator = HlsAheadCoordinator(
         scope = coroutineScope,
         pipelineFactory = AheadPipelineFactory { createAheadPipelineSession() },
-        decoderFactory = HlsAheadDecoderFactory { _, playlistUri, playbackPositionsUsProvider ->
-            val stack = currentSidecarHttpStack
+        decoderFactory = HlsAheadDecoderFactory { source, playlistUri, playbackPositionsUsProvider ->
+            val stack = source.httpStack
                 ?: throw IllegalStateException("sidecar HTTP stack not configured")
             Media3AudioSidecar(
                 context = context,
@@ -786,23 +785,40 @@ class IjkVideoPlayer(
                 return@launch
             }
             val httpStack = PlayerHttpStackFactory.create(buildPlayerHttpRequestConfig(playData))
-            currentSidecarHttpStack = httpStack
-            val hlsAheadEligible = isIjkHlsAheadEligible(
+            val sidecarEligible = isIjkSidecarEligible(
                 sourceTapPreferred = Configs.videoPlayerASRMode == Configs.ASRMode.SOURCE_TAP_PREFERRED,
                 isHttp = uri.startsWith("http", ignoreCase = true),
-                hasHlsEvidence = uri.substringBefore('?').endsWith(".m3u8", ignoreCase = true) ||
-                    line.manifestType == "hls",
+                media3SourceEvidence = line.manifestType in setOf("hls", "mpd", "dash", "ism") ||
+                    uri.substringBefore('?').let { path ->
+                        path.endsWith(".m3u8", ignoreCase = true) ||
+                            path.endsWith(".mpd", ignoreCase = true) ||
+                            path.endsWith(".ism", ignoreCase = true) ||
+                            path.endsWith(".isml", ignoreCase = true) ||
+                            path.endsWith(".mp4", ignoreCase = true) ||
+                            path.endsWith(".m4a", ignoreCase = true) ||
+                            path.endsWith(".mkv", ignoreCase = true) ||
+                            path.endsWith(".webm", ignoreCase = true) ||
+                            path.endsWith(".mp3", ignoreCase = true) ||
+                            path.endsWith(".aac", ignoreCase = true) ||
+                            path.endsWith(".flac", ignoreCase = true) ||
+                            path.endsWith(".ogg", ignoreCase = true) ||
+                            path.endsWith(".wav", ignoreCase = true)
+                    },
                 hasLicenseOrDrm = line.licenseKey != null,
             )
-            if (hlsAheadEligible) {
+            if (sidecarEligible) {
                 hlsAheadEnabled = true
                 activeAheadSource = HlsAheadSource(
                     uri = uri,
                     httpClient = createAheadHttpClient(httpStack),
                     hasLicenseOrDrm = false,
-                    hlsEvidence = true,
+                    hlsEvidence = line.manifestType == "hls" ||
+                        uri.substringBefore('?').endsWith(".m3u8", ignoreCase = true),
+                    decoderEligible = true,
                     inheritedHeaders = httpStack.inheritedHeaders,
                     sensitiveHeaderNames = httpStack.sensitiveHeaderNames,
+                    delegateMediaResolutionToDecoder = true,
+                    httpStack = httpStack,
                 )
                 aheadCoordinator.start(checkNotNull(activeAheadSource))
             } else if (Configs.videoPlayerRealTimeASR) {
@@ -898,7 +914,6 @@ class IjkVideoPlayer(
         resumeAsrOnPlay = false
         pendingFallbackGeneration = null
         activeAheadSource = null
-        currentSidecarHttpStack = null
         selectedAudioIdentity = null
         failedPlaybackStreamingFallbackModelId = null
         sourceOwnershipToken.incrementAndGet()
@@ -1106,7 +1121,6 @@ class IjkVideoPlayer(
         resumeAsrOnPlay = false
         pendingFallbackGeneration = null
         activeAheadSource = null
-        currentSidecarHttpStack = null
         selectedAudioIdentity = null
         failedPlaybackStreamingFallbackModelId = null
         stopNativeFallback()

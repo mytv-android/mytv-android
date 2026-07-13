@@ -85,36 +85,36 @@ class VlcAheadAdapterTest {
     }
 
     @Test
-    fun eligibleHlsAheadRequiresAllPreconditions() {
+    fun eligibleMedia3SidecarRequiresAllPreconditions() {
         assertTrue(
-            isVlcHlsAheadEligible(
+            isVlcSidecarEligible(
                 sourceTapPreferred = true,
                 isHttp = true,
-                hasHlsEvidence = true,
+                media3SourceEvidence = true,
                 hasLicenseOrDrm = false,
             ),
         )
         assertFalse(
-            isVlcHlsAheadEligible(
+            isVlcSidecarEligible(
                 sourceTapPreferred = true,
                 isHttp = true,
-                hasHlsEvidence = true,
+                media3SourceEvidence = true,
                 hasLicenseOrDrm = true,
             ),
         )
         assertFalse(
-            isVlcHlsAheadEligible(
+            isVlcSidecarEligible(
                 sourceTapPreferred = true,
                 isHttp = false,
-                hasHlsEvidence = true,
+                media3SourceEvidence = true,
                 hasLicenseOrDrm = false,
             ),
         )
         assertFalse(
-            isVlcHlsAheadEligible(
+            isVlcSidecarEligible(
                 sourceTapPreferred = false,
                 isHttp = true,
-                hasHlsEvidence = true,
+                media3SourceEvidence = true,
                 hasLicenseOrDrm = false,
             ),
         )

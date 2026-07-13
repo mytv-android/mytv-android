@@ -164,12 +164,12 @@ internal fun vlcTerminalPlaybackPolicy(event: VlcTerminalPlaybackEvent): VlcTerm
 internal fun acceptsVlcSourceEvent(activeSourceToken: Long, currentSourceToken: Long): Boolean =
     activeSourceToken != Long.MIN_VALUE && activeSourceToken == currentSourceToken
 
-internal fun isVlcHlsAheadEligible(
+internal fun isVlcSidecarEligible(
     sourceTapPreferred: Boolean,
     isHttp: Boolean,
-    hasHlsEvidence: Boolean,
+    media3SourceEvidence: Boolean,
     hasLicenseOrDrm: Boolean,
-): Boolean = sourceTapPreferred && isHttp && hasHlsEvidence && !hasLicenseOrDrm
+): Boolean = sourceTapPreferred && isHttp && media3SourceEvidence && !hasLicenseOrDrm
 
 @OptIn(UnstableApi::class)
 class VLCVideoPlayer(
@@ -205,7 +205,6 @@ class VLCVideoPlayer(
     /** Set by [pause] when ahead was running; consumed by [play]. Cleared by [prepare]/[stop]/[release]. */
     private var resumeAheadOnPlay = false
     private var activeAheadSource: HlsAheadSource? = null
-    @Volatile private var currentSidecarHttpStack: PlayerHttpStack? = null
     private var selectedAudioIdentity: VlcAudioTrackIdentity? = null
     /** Persisted across prepare with [audioTrack]; changed only by explicit selection or reliable VLC metadata. */
     private var audioSelectionExplicitlyDisabled = false
@@ -220,8 +219,8 @@ class VLCVideoPlayer(
     private val aheadCoordinator = HlsAheadCoordinator(
         scope = coroutineScope,
         pipelineFactory = AheadPipelineFactory { createAheadPipelineSession() },
-        decoderFactory = HlsAheadDecoderFactory { _, playlistUri, playbackPositionsUsProvider ->
-            val stack = currentSidecarHttpStack
+        decoderFactory = HlsAheadDecoderFactory { source, playlistUri, playbackPositionsUsProvider ->
+            val stack = source.httpStack
                 ?: throw IllegalStateException("sidecar HTTP stack not configured")
             Media3AudioSidecar(
                 context = context,
@@ -793,7 +792,6 @@ class VLCVideoPlayer(
         resumeAheadOnPlay = false
         resumeAheadSource = null
         activeAheadSource = null
-        currentSidecarHttpStack = null
         selectedAudioIdentity = null
         lastPlaybackPositionMs = 0L
         val prepareToken = sourceOwnershipToken.incrementAndGet()
@@ -830,22 +828,40 @@ class VLCVideoPlayer(
                 }
             }
             val uri = Uri.parse(processedUrl)
-            val hlsAheadEligible = isVlcHlsAheadEligible(
+            val sidecarEligible = isVlcSidecarEligible(
                 sourceTapPreferred = Configs.videoPlayerASRMode == Configs.ASRMode.SOURCE_TAP_PREFERRED,
                 isHttp = uri.scheme.equals("http", ignoreCase = true) || uri.scheme.equals("https", ignoreCase = true),
-                hasHlsEvidence = uri.path?.endsWith(".m3u8", ignoreCase = true) == true || line.manifestType == "hls",
+                media3SourceEvidence = line.manifestType in setOf("hls", "mpd", "dash", "ism") ||
+                    uri.path?.let { path ->
+                        path.endsWith(".m3u8", ignoreCase = true) ||
+                            path.endsWith(".mpd", ignoreCase = true) ||
+                            path.endsWith(".ism", ignoreCase = true) ||
+                            path.endsWith(".isml", ignoreCase = true) ||
+                            path.endsWith(".mp4", ignoreCase = true) ||
+                            path.endsWith(".m4a", ignoreCase = true) ||
+                            path.endsWith(".mkv", ignoreCase = true) ||
+                            path.endsWith(".webm", ignoreCase = true) ||
+                            path.endsWith(".mp3", ignoreCase = true) ||
+                            path.endsWith(".aac", ignoreCase = true) ||
+                            path.endsWith(".flac", ignoreCase = true) ||
+                            path.endsWith(".ogg", ignoreCase = true) ||
+                            path.endsWith(".wav", ignoreCase = true)
+                    } == true,
                 hasLicenseOrDrm = line.licenseKey != null,
             )
-            if (hlsAheadEligible && sourceOwnershipToken.get() == prepareToken) {
+            if (sidecarEligible && sourceOwnershipToken.get() == prepareToken) {
                 val httpStack = PlayerHttpStackFactory.create(buildPlayerHttpRequestConfig(playData))
-                currentSidecarHttpStack = httpStack
                 activeAheadSource = HlsAheadSource(
                     uri = processedUrl,
                     httpClient = createAheadHttpClient(httpStack),
                     hasLicenseOrDrm = false,
-                    hlsEvidence = true,
+                    hlsEvidence = line.manifestType == "hls" ||
+                        uri.path?.endsWith(".m3u8", ignoreCase = true) == true,
+                    decoderEligible = true,
                     inheritedHeaders = httpStack.inheritedHeaders,
                     sensitiveHeaderNames = httpStack.sensitiveHeaderNames,
+                    delegateMediaResolutionToDecoder = true,
+                    httpStack = httpStack,
                 )
                 sourceAheadEligible = true
                 if (shouldStartVlcAheadOnPrepare(
@@ -966,7 +982,6 @@ class VLCVideoPlayer(
         resumeAheadOnPlay = false
         resumeAheadSource = null
         activeAheadSource = null
-        currentSidecarHttpStack = null
         selectedAudioIdentity = null
         lastPlaybackPositionMs = 0L
         sourceOwnershipToken.incrementAndGet()
@@ -1364,7 +1379,6 @@ class VLCVideoPlayer(
         resumeAheadOnPlay = false
         resumeAheadSource = null
         activeAheadSource = null
-        currentSidecarHttpStack = null
         selectedAudioIdentity = null
         // Detach VLC's own app cue listener before super.release() so it is removed
         // individually (idempotent). super.release() clears the remaining global listeners.
@@ -1411,7 +1425,6 @@ class VLCVideoPlayer(
         sourceAheadEligible = false
         aheadRunning = false
         activeAheadSource = null
-        currentSidecarHttpStack = null
         resumeAheadOnPlay = false
         resumeAheadSource = null
         stopAheadPipeline()

@@ -64,20 +64,20 @@ class IjkAheadAdapterTest {
     }
 
     @Test
-    fun eligibleHlsAheadRequiresAllPreconditions() {
+    fun eligibleMedia3SidecarRequiresAllPreconditions() {
         assertTrue(
-            isIjkHlsAheadEligible(
+            isIjkSidecarEligible(
                 sourceTapPreferred = true,
                 isHttp = true,
-                hasHlsEvidence = true,
+                media3SourceEvidence = true,
                 hasLicenseOrDrm = false,
             ),
         )
         assertFalse(
-            isIjkHlsAheadEligible(
+            isIjkSidecarEligible(
                 sourceTapPreferred = true,
                 isHttp = true,
-                hasHlsEvidence = true,
+                media3SourceEvidence = true,
                 hasLicenseOrDrm = true,
             ),
         )

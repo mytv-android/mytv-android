@@ -225,4 +225,3 @@ fun createSidecarDataSourceFactory(
     }
     return DefaultDataSource.Factory(context, okHttpFactory)
 }
-}

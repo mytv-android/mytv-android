@@ -6,8 +6,11 @@ import android.os.Looper
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
+import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
@@ -29,12 +32,10 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import top.yogiczy.mytv.core.data.utils.Logger
 import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import kotlin.math.max
 
 /**
- * Hidden Media3 audio sidecar that replaces the hand-written [HlsAheadMediaDecoder]
- * download path for IJK/VLC. Creates a muted, surface-less ExoPlayer that shares the
+ * Hidden Media3 audio sidecar for IJK/VLC. Creates a muted, surface-less ExoPlayer that shares the
  * same [DataSource.Factory] / HTTP stack as the visible player, and captures PCM via an
  * [BaseAudioProcessor] inserted into the audio sink.
  *
@@ -92,7 +93,7 @@ class Media3AudioSidecar(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                onPlayerFailure("sidecar init failed: ${e.message}")
+                onPlayerFailure("sidecar init failed (${e.javaClass.simpleName})")
             }
         }
     }
@@ -134,7 +135,10 @@ class Media3AudioSidecar(
         mp.volume = 0f
         mp.setAudioAttributes(AudioAttributes.DEFAULT, /* handleAudioFocus = */ false)
 
-        val mediaItem = MediaItem.Builder().setUri(mediaUri).build()
+        val mediaItem = MediaItem.Builder()
+            .setUri(mediaUri)
+            .setMimeType(inferMediaMimeType(mediaUri))
+            .build()
         val mediaSource = DefaultMediaSourceFactory(context)
             .setDataSourceFactory(dataSourceFactory)
             .createMediaSource(mediaItem)
@@ -143,8 +147,7 @@ class Media3AudioSidecar(
         mp.prepare()
 
         val visiblePos = playbackPositionUsProvider().coerceAtLeast(0L)
-        val leadTime = leadTimeUsProvider().coerceAtLeast(0L)
-        val targetUs = (pendingSeekUs ?: (visiblePos + leadTime)).coerceAtLeast(0L)
+        val targetUs = (pendingSeekUs ?: visiblePos).coerceAtLeast(0L)
         if (targetUs > 1_000L) mp.seekTo(targetUs / 1_000L)
         capture.resetPts(targetUs)
         pendingSeekUs = null
@@ -157,16 +160,26 @@ class Media3AudioSidecar(
         mp.playWhenReady = true
 
         val listener = object : Player.Listener {
+            override fun onTracksChanged(tracks: Tracks) {
+                val hasSelectedAudio = tracks.groups.any { group ->
+                    group.type == C.TRACK_TYPE_AUDIO &&
+                        (0 until group.length).any(group::isTrackSelected)
+                }
+                if (!hasSelectedAudio) return
+                val sidecarPosUs = mp.currentPosition.coerceAtLeast(0L) * 1_000L
+                capture.resetPts(sidecarPosUs)
+                _events.tryEmit(AheadDecoderEvent.Active)
+            }
+
             override fun onPlayerError(error: PlaybackException) {
-                onPlayerFailure("sidecar player error: ${error.message}")
+                onPlayerFailure("sidecar player error code=${error.errorCode}")
             }
         }
         mp.addListener(listener)
         playerListener = listener
         player = mp
 
-        _events.tryEmit(AheadDecoderEvent.Active)
-        lastIterationSummary = "sidecar started targetPos=${targetUs}us " +
+        lastIterationSummary = "sidecar preparing " +
             "preferredAudioLanguage=${preferredAudioLanguage ?: "default"}"
         logger.i(lastIterationSummary)
 
@@ -191,7 +204,7 @@ class Media3AudioSidecar(
 
         val visiblePosUs = playbackPositionUsProvider().coerceAtLeast(0L)
         val leadTime = leadTimeUsProvider().coerceAtLeast(0L)
-        val targetUs = visiblePosUs + leadTime
+        val targetUs = checkedAddUs(visiblePosUs, leadTime) ?: return
 
         if (shouldResync(sidecarPosUs, targetUs)) {
             mainHandler.post {
@@ -255,8 +268,29 @@ class Media3AudioSidecar(
          * the drift threshold. Forward drift (sidecar ahead) is intentionally tolerated so
          * that live-edge streams are not force-seeked into the future.
          */
-        internal fun shouldResync(sidecarPosUs: Long, targetUs: Long): Boolean =
-            targetUs - sidecarPosUs > DRIFT_THRESHOLD_US
+        internal fun shouldResync(sidecarPosUs: Long, targetUs: Long): Boolean {
+            val behindUs = try {
+                Math.subtractExact(targetUs, sidecarPosUs)
+            } catch (_: ArithmeticException) {
+                return false
+            }
+            return behindUs > DRIFT_THRESHOLD_US
+        }
+
+        internal fun checkedAddUs(firstUs: Long, secondUs: Long): Long? = try {
+            Math.addExact(firstUs, secondUs)
+        } catch (_: ArithmeticException) {
+            null
+        }
+
+        internal fun inferMediaMimeType(uri: String): String? {
+            val path = uri.substringBefore('?').lowercase()
+            return when {
+                path.endsWith(".m3u8") -> MimeTypes.APPLICATION_M3U8
+                path.endsWith(".mpd") -> MimeTypes.APPLICATION_MPD
+                else -> null
+            }
+        }
     }
 }
 
@@ -270,7 +304,6 @@ private class SidecarPcmCaptureProcessor : BaseAudioProcessor() {
 
     private var sampleRateHz = 48_000
     private var channelCount = 2
-    private var inputEncoding = C.ENCODING_PCM_16BIT
     private var accumulatedFrames = 0L
 
     @Volatile
@@ -295,10 +328,7 @@ private class SidecarPcmCaptureProcessor : BaseAudioProcessor() {
 
     override fun onConfigure(input: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         return when (input.encoding) {
-            C.ENCODING_PCM_16BIT,
-            C.ENCODING_PCM_FLOAT,
-            -> {
-                inputEncoding = input.encoding
+            C.ENCODING_PCM_16BIT -> {
                 sampleRateHz = input.sampleRate.takeIf { it > 0 } ?: 48_000
                 channelCount = input.channelCount.takeIf { it > 0 } ?: 2
                 accumulatedFrames = 0L
@@ -314,22 +344,20 @@ private class SidecarPcmCaptureProcessor : BaseAudioProcessor() {
         if (!inputBuffer.hasRemaining()) return
         val size = inputBuffer.remaining()
         val captureCopy = ByteArray(size)
-        inputBuffer.duplicate().order(ByteOrder.nativeOrder()).get(captureCopy)
+        inputBuffer.duplicate().get(captureCopy)
 
         val out = replaceOutputBuffer(size)
         out.put(inputBuffer)
         out.flip()
 
-        val bytesPerSample = if (inputEncoding == C.ENCODING_PCM_FLOAT) 4 else 2
-        val frames = size.toLong() / (bytesPerSample * channelCount)
-        accumulatedFrames += frames
-
-        val ptsUs = if (ptsBaseUs >= 0) {
+        val frames = size.toLong() / (2L * channelCount)
+        val frameStartUs = if (ptsBaseUs >= 0) {
             ptsBaseUs + accumulatedFrames * 1_000_000L / sampleRateHz
         } else {
             0L
         }
-        onFrame?.invoke(AudioFrame(captureCopy, sampleRateHz, channelCount, ptsUs))
+        accumulatedFrames += frames
+        onFrame?.invoke(AudioFrame(captureCopy, sampleRateHz, channelCount, frameStartUs))
     }
 
     override fun onFlush() {

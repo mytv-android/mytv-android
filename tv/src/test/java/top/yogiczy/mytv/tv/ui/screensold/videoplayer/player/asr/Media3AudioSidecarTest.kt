@@ -137,6 +137,20 @@ class Media3AudioSidecarTest {
     }
 
     @Test
+    fun `position arithmetic rejects overflow`() {
+        assertEquals(3_000_000L, Media3AudioSidecar.checkedAddUs(1_000_000L, 2_000_000L))
+        assertEquals(null, Media3AudioSidecar.checkedAddUs(Long.MAX_VALUE, 1L))
+        assertFalse(Media3AudioSidecar.shouldResync(Long.MIN_VALUE, Long.MAX_VALUE))
+    }
+
+    @Test
+    fun `manifest MIME type delegates HLS and DASH to Media3`() {
+        assertEquals("application/x-mpegURL", Media3AudioSidecar.inferMediaMimeType("https://host/live.m3u8?token=x"))
+        assertEquals("application/dash+xml", Media3AudioSidecar.inferMediaMimeType("https://host/live.mpd"))
+        assertEquals(null, Media3AudioSidecar.inferMediaMimeType("https://host/movie.mp4"))
+    }
+
+    @Test
     fun `track preference falls back to default when language is und`() {
         // IJK/VLC strip "und" from language before passing to the sidecar.
         // Verify that "und" would be treated as blank → default selection.
