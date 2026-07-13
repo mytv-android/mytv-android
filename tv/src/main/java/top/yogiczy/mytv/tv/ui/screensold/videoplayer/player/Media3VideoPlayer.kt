@@ -46,6 +46,7 @@ import androidx.media3.exoplayer.drm.HttpMediaDrmCallback
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.hls.HlsManifest
+import androidx.media3.exoplayer.hls.HlsTrackMetadataEntry
 import androidx.media3.exoplayer.hls.DefaultHlsExtractorFactory
 import androidx.media3.exoplayer.rtsp.RtspMediaSource
 import androidx.media3.exoplayer.smoothstreaming.SsMediaSource
@@ -56,7 +57,6 @@ import androidx.media3.exoplayer.util.EventLogger
 import top.yogiczy.mytv.core.data.utils.Globals
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
-import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS
@@ -64,11 +64,12 @@ import androidx.media3.extractor.mp4.PsshAtomUtil
 import com.google.common.base.Ascii
 import com.google.common.collect.ImmutableList
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.math.max
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserException
@@ -78,16 +79,34 @@ import java.util.Locale
 import top.yogiczy.mytv.core.data.entities.channel.ChannelLine
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.core.data.utils.Logger
-import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AheadLogSanitizer
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AheadAsrState
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AheadHttpClient
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AheadHttpRequest
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AheadHttpResponse
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AheadHttpTransport
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AheadPipelineFactory
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AheadPipelineSession
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AheadStateSnapshot
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AsrOfflineScheduling
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AsrPipeline
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AsrResult
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.HlsAheadCoordinator
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.HlsAheadDecoderFactory
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.HlsAheadMediaDecoder
-import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.Media3SourceTapAudioTap
-import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.MediaAheadDecoder
-import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.PlayerHttpRequestConfig
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.HlsAheadPlayerAdapter
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.HlsAheadSource
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.HlsAudioTrackObservation
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.PlayerHttpStack
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.PlayerHttpStackFactory
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.SourceGeneration
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.VadDetector
+import java.io.InputStream
+import java.net.URI
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.coroutines.resumeWithException
+import okhttp3.Call
+import okhttp3.Request
+import okhttp3.Response
 
 @OptIn(UnstableApi::class)
 class Media3VideoPlayer(
@@ -98,33 +117,38 @@ class Media3VideoPlayer(
     private val logger = Logger.create("Media3VideoPlayer")
     private var loudnessBalanceAudioProcessor: LoudnessBalanceAudioProcessor? = null
     private var realTimeASRProcessor: RealTimeASRProcessor? = null
-    private var asrPipeline: AsrPipeline? = null
-    private var asrPipelineInitJob: Job? = null
-    private var asrPipelineSubtitleJob: Job? = null
-    private var asrPipelineModelId: String? = null
-    private var asrPipelineTargetModelId: String? = null
-    private var asrPipelineGeneration: Long = 0L
-    private var resolvedASRModelIsStreaming: Boolean = false
+    private var fallbackPipeline: AsrPipeline? = null
+    private var fallbackPipelineInitJob: Job? = null
+    private var fallbackPipelineSubtitleJob: Job? = null
     private var failedPlaybackStreamingFallbackModelId: String? = null
-    private var sourceTap: Media3SourceTapAudioTap? = null
-    private var sourceTapCollectJob: Job? = null
-    private var aheadDecoder: MediaAheadDecoder? = null
-    private var aheadDecoderCollectJob: Job? = null
-    private var aheadDecoderMonitorJob: Job? = null
-    private var pendingAheadConfig: AheadDecoderConfig? = null
+    private var rendererFallbackRequested = false
+    private var hlsAheadEnabled = false
+    private var selectedAudioObservation: HlsAudioTrackObservation? = null
+    private var activeDataSourceFactory: DefaultDataSource.Factory? = null
+    private var latestAheadGeneration = SourceGeneration(0L)
+    private val fallbackFrameGeneration = AtomicLong(Long.MIN_VALUE)
 
-    private data class AheadDecoderConfig(
-        val playlistUrl: String,
-        val dataSourceFactory: DefaultDataSource.Factory,
+    private val aheadCoordinator = HlsAheadCoordinator(
+        scope = coroutineScope,
+        pipelineFactory = AheadPipelineFactory { createAheadPipelineSession() },
+        decoderFactory = HlsAheadDecoderFactory { playlistUri, playbackPositionsUsProvider ->
+            HlsAheadMediaDecoder(
+                playlistUrl = playlistUri,
+                dataSourceFactory = checkNotNull(activeDataSourceFactory),
+                scope = coroutineScope,
+                playbackPositionsUsProvider = playbackPositionsUsProvider,
+                leadTimeUsProvider = {
+                    Configs.videoPlayerASRLeadTimeMs.coerceAtLeast(0) * 1000L
+                },
+            )
+        },
+        adapter = Media3AheadAdapter(),
     )
 
     // 主线程播放/ASR 时间轴快照：startUpdatePositionJob 每 500ms 在主线程更新，
     // 供 Ahead 在 IO 线程原子读取同一轮的两个坐标，避免跨线程访问 ExoPlayer。
     @Volatile
     private var lastMainPlaybackPositionsMs = Media3PlaybackPositions(0L, 0L)
-
-    @Volatile
-    private var currentAheadEligible: Boolean? = null
 
     private var softDecode: Boolean? = null
     private var videoPlayer = getPlayer()
@@ -152,7 +176,6 @@ class Media3VideoPlayer(
                                 NoOpASREngine(),
                             )
                             realTimeASRProcessor = processor
-                            ensureASRPipelineForCurrentPlayback()
                             add(processor)
                         }
                         loudnessBalanceAudioProcessor?.let { add(it) }
@@ -218,280 +241,165 @@ class Media3VideoPlayer(
             .apply { playWhenReady = true }
     }
 
-    private fun resolveASRModelForPlayback(
-        preferredModelId: String,
-        allowStreamingFallback: Boolean,
-        aIsActiveOrExpected: Boolean,
-    ): ASRModel? {
-        val selected = ASRModels.findById(preferredModelId) ?: return null
-        if (aIsActiveOrExpected || !allowStreamingFallback || selected.isStreaming) return selected
+    private fun resolveASRModelForPlayback(ahead: Boolean): ASRModel? {
+        val selected = ASRModels.findById(Configs.videoPlayerASRModel) ?: return null
+        if (ahead || !Configs.videoPlayerASRAutoStreamingFallback || selected.isStreaming) return selected
         val streaming = ASRModelManager.findDownloadedStreamingModel(selected.language)
             ?.takeIf { it.id != failedPlaybackStreamingFallbackModelId }
-        return if (streaming != null) {
-            logger.i("ASR fallback: reason=a-not-active model=${streaming.id}")
-            streaming
-        } else {
-            logger.i("ASR fallback: reason=no-downloaded-streaming-model model=${selected.id}")
-            selected
-        }
+        return streaming ?: selected
     }
 
-    private fun currentPlaybackAIsExpected(): Boolean? {
-        val leadingRequested = Configs.videoPlayerASRMode == Configs.ASRMode.SOURCE_TAP_PREFERRED
-        return if (leadingRequested) currentAheadEligible else false
-    }
-
-    private fun ensureASRPipelineForCurrentPlayback() {
-        if (!Configs.videoPlayerRealTimeASR) return
-        val processor = realTimeASRProcessor ?: return
-        val aIsActiveOrExpected = currentPlaybackAIsExpected() ?: return
-        val model = resolveASRModelForPlayback(
-            preferredModelId = Configs.videoPlayerASRModel,
-            allowStreamingFallback = Configs.videoPlayerASRAutoStreamingFallback,
-            aIsActiveOrExpected = aIsActiveOrExpected,
-        ) ?: return
-        resolvedASRModelIsStreaming = model.isStreaming
-
-        if (asrPipeline != null && asrPipelineModelId == model.id) {
-            if (pendingAheadConfig == null && sourceTap == null && aheadDecoder == null) {
-                realTimeASRProcessor?.onAudioFrame = { frame ->
-                    asrPipeline?.feed(frame)
+    private fun createPipelineSession(ahead: Boolean): AheadPipelineSession? {
+        if (!Configs.videoPlayerRealTimeASR) return null
+        val model = resolveASRModelForPlayback(ahead) ?: return null
+        if (!SherpaNativeLoader.ensureLoaded()) return null
+        return if (model.isStreaming) {
+            val engine = SherpaOnnxStreamingASREngine(model)
+            if (!engine.initialize()) {
+                if (!ahead && model.id != Configs.videoPlayerASRModel) {
+                    failedPlaybackStreamingFallbackModelId = model.id
                 }
-                logger.i("ASR input mode=${if (resolvedASRModelIsStreaming) "RENDERER_STREAMING" else "RENDERER_OFFLINE"}")
-            }
-            startPendingAheadDecoderIfReady()
-            return
-        }
-        if (asrPipelineTargetModelId == model.id && asrPipelineInitJob?.isActive == true) return
-
-        asrPipelineInitJob?.cancel()
-        asrPipelineTargetModelId = model.id
-        asrPipelineInitJob = coroutineScope.launch(Dispatchers.IO) {
-            if (!SherpaNativeLoader.ensureLoaded()) {
-                if (asrPipelineTargetModelId == model.id) {
-                    asrPipelineTargetModelId = null
-                    asrPipelineInitJob = null
-                    recoverFromPipelineInitFailure(model)
-                }
-                return@launch
-            }
-            var initializedOfflineEngine: SherpaOnnxASREngine? = null
-            var initializedUsesVad = false
-            val pipeline = if (model.isStreaming) {
-                val streamEng = SherpaOnnxStreamingASREngine(model)
-                if (!streamEng.initialize()) {
-                    if (asrPipelineTargetModelId == model.id) {
-                        asrPipelineTargetModelId = null
-                        asrPipelineInitJob = null
-                        recoverFromPipelineInitFailure(model)
-                    }
-                    return@launch
-                }
-                AsrPipeline(streamEng, coroutineScope)
+                null
             } else {
-                val engine = SherpaOnnxASREngine(model)
-                if (!engine.initialize()) {
-                    if (asrPipelineTargetModelId == model.id) {
-                        asrPipelineTargetModelId = null
-                        asrPipelineInitJob = null
-                    }
-                    return@launch
-                }
-                initializedOfflineEngine = engine
-                val silenceThresholdSec = Configs.videoPlayerASRSilenceThresholdMs / 1000f
-                val vad = VadDetector(minSilenceDuration = silenceThresholdSec, vadType = Configs.videoPlayerASRVadType)
-                val vadOk = vad.initialize()
-                if (!vadOk) vad.release()
-                initializedUsesVad = vadOk
-                AsrPipeline(
+                AheadPipelineSession(AsrPipeline(engine, coroutineScope), isStreaming = true, usesVad = false)
+            }
+        } else {
+            val engine = SherpaOnnxASREngine(model)
+            if (!engine.initialize()) return null
+            val vad = VadDetector(
+                minSilenceDuration = Configs.videoPlayerASRSilenceThresholdMs / 1000f,
+                vadType = Configs.videoPlayerASRVadType,
+            )
+            val usesVad = vad.initialize()
+            if (!usesVad) vad.release()
+            AheadPipelineSession(
+                pipeline = AsrPipeline(
                     engine = engine,
                     scope = coroutineScope,
-                    vadDetector = if (vadOk) vad else null,
-                    offlineScheduling = if (aIsActiveOrExpected) {
+                    vadDetector = vad.takeIf { usesVad },
+                    offlineScheduling = if (ahead) {
                         AsrOfflineScheduling.FIFO_BACKPRESSURED
                     } else {
                         AsrOfflineScheduling.CHASE_LATEST
                     },
-                )
-            }
+                ),
+                isStreaming = false,
+                usesVad = usesVad,
+            )
+        }
+    }
 
-            if (asrPipelineTargetModelId != model.id) {
-                pipeline.stop()
+    private suspend fun createAheadPipelineSession(): AheadPipelineSession? = createPipelineSession(ahead = true)
+
+    private fun startRendererFallback(generation: SourceGeneration) {
+        stopRendererFallback()
+        fallbackFrameGeneration.set(generation.value)
+        fallbackPipelineInitJob = coroutineScope.launch(Dispatchers.IO) {
+            val session = createPipelineSession(ahead = false) ?: run {
+                aheadCoordinator.notifyFallbackUnavailable(generation)
                 return@launch
             }
-            val previousPipeline = asrPipeline
-            val previousSubtitleJob = asrPipelineSubtitleJob
-            previousSubtitleJob?.cancel()
-            asrPipelineSubtitleJob = null
-            resetASRSentenceState()
-            pipeline.start()
-            asrPipeline = pipeline
-            asrPipelineModelId = model.id
-            asrPipelineTargetModelId = null
-            asrPipelineInitJob = null
-            asrPipelineGeneration++
-            asrUseStreaming = model.isStreaming
-            asrUseVad = initializedUsesVad
-            initializedOfflineEngine?.let { processor.asrEngine = it }
-            previousPipeline?.stop()
-            if (pendingAheadConfig == null && sourceTap == null && aheadDecoder == null) {
-                realTimeASRProcessor?.onAudioFrame = { frame ->
-                    asrPipeline?.feed(frame)
-                }
-                logger.i("ASR input mode=${if (resolvedASRModelIsStreaming) "RENDERER_STREAMING" else "RENDERER_OFFLINE"}")
+            if (fallbackFrameGeneration.get() != generation.value) {
+                session.pipeline.stop()
+                return@launch
             }
-            val generation = asrPipelineGeneration
-            asrPipelineSubtitleJob = coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
-                pipeline.subtitleFlow.collect { result ->
-                    if (asrPipelineGeneration == generation) {
-                        triggerASRResult(result)
-                    }
+            session.pipeline.start()
+            fallbackPipeline = session.pipeline
+            asrUseStreaming = session.isStreaming
+            asrUseVad = session.usesVad
+            realTimeASRProcessor?.onAudioFrame = { frame ->
+                if (fallbackFrameGeneration.compareAndSet(generation.value, Long.MIN_VALUE)) {
+                    aheadCoordinator.notifyFallbackFrame(generation)
+                }
+                fallbackPipeline?.feed(frame)
+            }
+            fallbackPipelineSubtitleJob = coroutineScope.launch {
+                session.pipeline.subtitleFlow.collect { result ->
+                    if (fallbackPipeline === session.pipeline) triggerASRResult(result)
                 }
             }
-            startPendingAheadDecoderIfReady()
+            logger.i("ASR input mode=${if (session.isStreaming) "RENDERER_STREAMING" else "RENDERER_OFFLINE"}")
         }
     }
 
-    private fun recoverFromPipelineInitFailure(model: ASRModel) {
-        if (model.isStreaming && model.id != Configs.videoPlayerASRModel) {
-            logger.i("ASR fallback: reason=streaming-model-init-failed model=${model.id}")
-            failedPlaybackStreamingFallbackModelId = model.id
-            ensureASRPipelineForCurrentPlayback()
-        }
-    }
-
-    private fun stopASRPipeline(reason: String) {
-        asrPipelineInitJob?.cancel()
-        asrPipelineInitJob = null
-        stopASRPipelineInternal(reason)
-    }
-
-    private fun detachCurrentASRPipeline(reason: String) {
-        asrPipelineInitJob?.cancel()
-        asrPipelineInitJob = null
-        asrPipelineSubtitleJob?.cancel()
-        asrPipelineSubtitleJob = null
-        asrPipeline?.stop()
-        asrPipeline = null
-        asrPipelineModelId = null
-        asrPipelineTargetModelId = null
-        asrPipelineGeneration++
-        resolvedASRModelIsStreaming = false
-        resetASRSentenceState()
+    private fun stopRendererFallback() {
+        fallbackFrameGeneration.set(Long.MIN_VALUE)
+        fallbackPipelineInitJob?.cancel()
+        fallbackPipelineInitJob = null
+        fallbackPipelineSubtitleJob?.cancel()
+        fallbackPipelineSubtitleJob = null
         realTimeASRProcessor?.onAudioFrame = null
-        logger.i("ASR pipeline detached: reason=$reason")
-    }
-
-    private fun stopASRPipelineInternal(reason: String) {
-        asrPipelineSubtitleJob?.cancel()
-        asrPipelineSubtitleJob = null
-        asrPipeline?.stop()
-        asrPipeline = null
-        asrPipelineModelId = null
-        asrPipelineTargetModelId = null
-        asrPipelineGeneration++
-        resolvedASRModelIsStreaming = false
-        resetASRSentenceState()
+        fallbackPipeline?.stop()
+        fallbackPipeline = null
         asrUseStreaming = false
         asrUseVad = false
-        realTimeASRProcessor?.onAudioFrame = null
-        logger.i("ASR pipeline stopped: reason=$reason")
     }
 
-    private fun stopSourceTap() {
-        sourceTapCollectJob?.cancel()
-        sourceTapCollectJob = null
-        sourceTap?.close()
-        sourceTap = null
-    }
-
-    private fun stopAheadDecoder(reason: String, clearPendingConfig: Boolean = true) {
-        aheadDecoderMonitorJob?.cancel()
-        aheadDecoderMonitorJob = null
-        aheadDecoderCollectJob?.cancel()
-        aheadDecoderCollectJob = null
-        aheadDecoder?.close()
-        aheadDecoder = null
-        if (clearPendingConfig) pendingAheadConfig = null
-        logger.i("ASR ahead decoder stopped: reason=$reason")
-    }
-
-    private fun startPendingAheadDecoderIfReady() {
-        val pipeline = asrPipeline ?: return
-        val config = pendingAheadConfig ?: return
-        if (aheadDecoder != null) return
-
-        stopSourceTap()
-        // Keep the processor out of its legacy direct-ASR path while A feeds the pipeline.
-        realTimeASRProcessor?.onAudioFrame = { }
+    private fun clearAheadSubtitleState() {
         ptsStore.clear()
         translationStore.clear()
         resetASRSentenceState()
         lastASRText = null
-        asrUseGatedDisplay = true
         triggerCues(lastCues)
+    }
 
-        val decoder = HlsAheadMediaDecoder(
-            playlistUrl = config.playlistUrl,
-            dataSourceFactory = config.dataSourceFactory,
-            scope = coroutineScope,
-            playbackPositionsUsProvider = {
-                lastMainPlaybackPositionsMs.let { positions ->
-                    positions.asrPositionMs * 1000L to positions.playerPositionMs * 1000L
-                }
-            },
-            leadTimeUsProvider = { Configs.videoPlayerASRLeadTimeMs.coerceAtLeast(0) * 1000L },
-        )
-        aheadDecoder = decoder
-        logger.i("ASR input mode=AHEAD_HLS")
-        aheadDecoderCollectJob?.cancel()
-        aheadDecoderCollectJob = if (resolvedASRModelIsStreaming) {
-            coroutineScope.launch(Dispatchers.IO) {
-                decoder.frames.collect { frame ->
-                    pipeline.feed(frame)
-                }
-            }
-        } else {
-            null
+    private inner class Media3AheadAdapter : HlsAheadPlayerAdapter {
+        override val fallbackAvailable: Boolean
+            get() = Configs.videoPlayerRealTimeASR && realTimeASRProcessor != null
+
+        override fun playbackPositionUs(): Long =
+            lastMainPlaybackPositionsMs.asrPositionMs.coerceAtLeast(0L) * 1000L
+
+        override fun selectionPositionUs(): Long =
+            lastMainPlaybackPositionsMs.playerPositionMs.coerceAtLeast(0L) * 1000L
+
+        override fun selectedAudioObservation(): HlsAudioTrackObservation? = selectedAudioObservation
+
+        override fun startFallback(generation: SourceGeneration) {
+            rendererFallbackRequested = true
+            clearAheadSubtitleState()
+            asrUseGatedDisplay = false
+            startRendererFallback(generation)
         }
-        aheadDecoderMonitorJob?.cancel()
-        aheadDecoderMonitorJob = coroutineScope.launch {
-            while (aheadDecoder === decoder && decoder.unsupportedReason == null) {
-                delay(1_000L)
-            }
-            val reason = decoder.unsupportedReason ?: return@launch
-            if (aheadDecoder === decoder) {
-                logger.i("ASR fallback: reason=$reason model=${Configs.videoPlayerASRModel}")
-                currentAheadEligible = false
-                stopAheadDecoder(reason)
-                detachCurrentASRPipeline("aheadFallback")
-                ptsStore.clear()
-                translationStore.clear()
-                resetASRSentenceState()
-                lastASRText = null
-                asrUseGatedDisplay = false
-                asrUseStreaming = false
-                asrUseVad = false
-                triggerCues(lastCues)
-                ensureASRPipelineForCurrentPlayback()
-                if (asrPipeline != null) {
-                    realTimeASRProcessor?.onAudioFrame = { frame -> asrPipeline?.feed(frame) }
-                }
-            }
+
+        override fun stopFallback() {
+            stopRendererFallback()
         }
-        if (resolvedASRModelIsStreaming) {
-            decoder.start()
-        } else {
-            decoder.start { frame -> pipeline.feedAhead(frame) }
+
+        override fun onAheadState(snapshot: AheadStateSnapshot) {
+            latestAheadGeneration = snapshot.generation
+            when (snapshot.state) {
+                AheadAsrState.STARTING_AHEAD -> {
+                    rendererFallbackRequested = false
+                    clearAheadSubtitleState()
+                    asrUseGatedDisplay = true
+                }
+                AheadAsrState.AHEAD_ACTIVE -> {
+                    realTimeASRProcessor?.onAudioFrame = null
+                    asrUseGatedDisplay = true
+                    logger.i("ASR input mode=AHEAD_HLS")
+                }
+                AheadAsrState.FALLBACK_STARTING,
+                AheadAsrState.FALLBACK_ACTIVE,
+                AheadAsrState.UNAVAILABLE,
+                AheadAsrState.DISABLED,
+                -> asrUseGatedDisplay = false
+            }
+            triggerAheadState(snapshot)
+        }
+
+        override fun onAheadResult(generation: SourceGeneration, result: AsrResult) {
+            if (generation == latestAheadGeneration) triggerASRResult(result)
         }
     }
 
     private fun reInitPlayer() {
-        stopAheadDecoder("reInitPlayer")
-        currentAheadEligible = null
+        aheadCoordinator.stop()
+        rendererFallbackRequested = false
+        hlsAheadEnabled = false
         failedPlaybackStreamingFallbackModelId = null
-        stopSourceTap()
-        stopASRPipeline("reInitPlayer")
+        activeDataSourceFactory = null
+        selectedAudioObservation = null
         onCuesListeners.clear()
         videoPlayer.removeListener(playerListener)
         videoPlayer.removeAnalyticsListener(metadataListener)
@@ -510,8 +418,7 @@ class Media3VideoPlayer(
         prepare()
     }
 
-    private fun getDataSourceFactory(config: PlayerHttpRequestConfig): DefaultDataSource.Factory {
-        val stack = PlayerHttpStackFactory.create(config)
+    private fun createDataSourceFactory(stack: PlayerHttpStack): DefaultDataSource.Factory {
         val okHttpDataSourceFactory = OkHttpDataSource.Factory(stack.client)
 
         return DefaultDataSource.Factory(
@@ -521,6 +428,53 @@ class Media3VideoPlayer(
                 setDefaultRequestProperties(stack.inheritedHeaders)
             },
         )
+    }
+
+    private fun createAheadHttpClient(stack: PlayerHttpStack): AheadHttpClient = AheadHttpClient(
+        AheadHttpTransport { request -> executeAheadRequest(stack, request) },
+    )
+
+    private suspend fun executeAheadRequest(
+        stack: PlayerHttpStack,
+        request: AheadHttpRequest,
+    ): AheadHttpResponse {
+        val builder = Request.Builder().url(request.uri.toString())
+        stack.userAgent?.let { builder.header("User-Agent", it) }
+        request.inheritedHeaders.forEach { (name, value) -> builder.header(name, value) }
+        request.range?.let { range ->
+            builder.header("Range", "bytes=${range.offset}-${range.offset + range.length - 1L}")
+        }
+        val call = stack.client.newBuilder().followRedirects(false).build().newCall(builder.build())
+        return call.awaitAheadResponse()
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private suspend fun Call.awaitAheadResponse(): AheadHttpResponse = suspendCancellableCoroutine { continuation ->
+        enqueue(object : okhttp3.Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                continuation.resumeWithException(e)
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                continuation.resume(
+                    OkHttpAheadResponse(call, response),
+                    onCancellation = { _, value, _ -> value.close() },
+                )
+            }
+        })
+        continuation.invokeOnCancellation { cancel() }
+    }
+
+    private class OkHttpAheadResponse(
+        private val call: Call,
+        private val response: Response,
+    ) : AheadHttpResponse {
+        override val status: Int get() = response.code
+        override val finalUri: URI get() = URI(response.request.url.toString())
+        override val responseHeaders: Map<String, List<String>> get() = response.headers.toMultimap()
+        override val byteStream: InputStream get() = checkNotNull(response.body).byteStream()
+        override fun cancel() = call.cancel()
+        override fun close() = response.close()
     }
 
 
@@ -545,28 +499,33 @@ class Media3VideoPlayer(
                         setMimeType(MimeTypes.APPLICATION_M3U8)
                     }
                 }.build()
-            val dataSourceFactory = getDataSourceFactory(buildPlayerHttpRequestConfig(playData))
+            val httpStack = PlayerHttpStackFactory.create(buildPlayerHttpRequestConfig(playData))
+            val dataSourceFactory = createDataSourceFactory(httpStack)
+            activeDataSourceFactory = dataSourceFactory
 
-            // Determine if active/passive leading ASR paths should be used for this URL.
             val sourceTapAllowed = Configs.videoPlayerASRMode == Configs.ASRMode.SOURCE_TAP_PREFERRED
             val isHttp = uri.scheme?.lowercase() in listOf("http", "https")
-            val isHls = isHttp && (
+            val hlsEvidence = isHttp && (
                 uri.path?.lowercase()?.contains(".m3u8") == true ||
                     currentChannelLine.manifestType == "hls"
             )
-            val aheadEligible = sourceTapAllowed && isHls && currentChannelLine.licenseKey == null
-            currentAheadEligible = aheadEligible
-            pendingAheadConfig = if (aheadEligible) {
-                AheadDecoderConfig(uri.toString(), dataSourceFactory)
-            } else null
-            ensureASRPipelineForCurrentPlayback()
+            val source = HlsAheadSource(
+                uri = uri.toString(),
+                httpClient = createAheadHttpClient(httpStack),
+                hasLicenseOrDrm = currentChannelLine.licenseKey != null,
+                hlsEvidence = sourceTapAllowed && hlsEvidence,
+                inheritedHeaders = httpStack.inheritedHeaders,
+                sensitiveHeaderNames = httpStack.sensitiveHeaderNames,
+            )
+            hlsAheadEnabled = source.hlsEvidence && !source.hasLicenseOrDrm
+            if (hlsAheadEnabled) {
+                aheadCoordinator.start(source)
+            } else if (Configs.videoPlayerRealTimeASR) {
+                rendererFallbackRequested = true
+                startRendererFallback(latestAheadGeneration)
+            }
 
             val effectiveFactory = dataSourceFactory
-            if (!aheadEligible) {
-                stopSourceTap()
-                asrUseGatedDisplay = false
-                logger.i("ASR input mode=${if (resolvedASRModelIsStreaming) "RENDERER_STREAMING" else "RENDERER_OFFLINE"}")
-            }
 
             if (!uri.toString().startsWith("rtmp://") && currentChannelLine.licenseKey == null) {
                 var mimeType = if (uri.toString().startsWith("rtp://") || uri.toString().startsWith("rtsp://")) {
@@ -940,6 +899,15 @@ class Media3VideoPlayer(
                     metadata.copy(index = index, language = metadata.language ?: "Unknown$index")
                 }
 
+            val selectedObservation = selectedAudioTrackObservation(
+                tracks = tracks,
+                generation = latestAheadGeneration.value,
+            )
+            if (hlsAheadEnabled && selectedObservation != selectedAudioObservation) {
+                selectedAudioObservation = selectedObservation
+                aheadCoordinator.updateSelectedAudio(selectedObservation)
+            }
+
             metadata = metadata.copy(
                 subtitleTracks = subtitleFormats,
                 subtitle = subtitleFormats.firstOrNull { it.isSelected == true },
@@ -1072,11 +1040,12 @@ class Media3VideoPlayer(
     }
 
     override fun release() {
-        stopAheadDecoder("release")
-        currentAheadEligible = null
+        aheadCoordinator.close()
+        rendererFallbackRequested = false
+        hlsAheadEnabled = false
         failedPlaybackStreamingFallbackModelId = null
-        stopSourceTap()
-        stopASRPipeline("release")
+        activeDataSourceFactory = null
+        selectedAudioObservation = null
         onCuesListeners.clear()
         videoPlayer.removeListener(playerListener)
         videoPlayer.removeAnalyticsListener(metadataListener)
@@ -1087,10 +1056,11 @@ class Media3VideoPlayer(
     }
 
     override fun prepare(line: ChannelLine) {
-        stopAheadDecoder("prepare")
-        stopSourceTap()
-        detachCurrentASRPipeline("prepare")
-        currentAheadEligible = null
+        aheadCoordinator.stop()
+        rendererFallbackRequested = false
+        hlsAheadEnabled = false
+        activeDataSourceFactory = null
+        selectedAudioObservation = null
         failedPlaybackStreamingFallbackModelId = null
         super.prepare(line)
         ptsStore.clear()
@@ -1100,7 +1070,7 @@ class Media3VideoPlayer(
         triggerCues(lastCues)
         // 重置门控；若 SourceTap / ahead decoder 在本次 getMediaSource 中重新启用会再置为 true
         asrUseGatedDisplay = false
-        // Re-attach renderer tap for new stream after getMediaSource resolves non-A eligibility.
+        // Re-attach renderer tap for a normal media source; coordinator state overrides it for HLS.
         realTimeASRProcessor?.onAudioFrame = null
         loudnessBalanceAudioProcessor?.setLevel(Configs.videoPlayerVolumeBalanceLevel)
         if (Configs.videoPlayerStopPreviousMediaItem)
@@ -1156,28 +1126,17 @@ class Media3VideoPlayer(
     }
 
     override fun seekTo(position: Long) {
-        val restartAheadAsr = aheadDecoder != null && pendingAheadConfig != null
         val asrPosition = Media3AsrPlaybackPosition.resolveAsrSeekPositionMs(
             requestedPlayerPositionMs = position,
             state = readAsrPlaybackPositionState(),
         )
-        ptsStore.clear()
-        translationStore.clear()
-        resetASRSentenceState()
-        lastASRText = null
+        clearAheadSubtitleState()
         lastMainPlaybackPositionsMs = Media3PlaybackPositions(
             playerPositionMs = position,
             asrPositionMs = asrPosition,
         )
-        triggerCues(lastCues)
-        if (restartAheadAsr) {
-            stopAheadDecoder("seek", clearPendingConfig = false)
-            detachCurrentASRPipeline("seek")
-        } else {
-            aheadDecoder?.seekTo(asrPosition * 1000L)
-        }
+        if (hlsAheadEnabled) aheadCoordinator.seekTo(asrPosition * 1000L)
         videoPlayer.seekTo(position)
-        if (restartAheadAsr) ensureASRPipelineForCurrentPlayback()
     }
 
     override fun setVolume(volume: Float) {
@@ -1197,10 +1156,12 @@ class Media3VideoPlayer(
     }
 
     override fun stop() {
-        stopAheadDecoder("stop")
-        currentAheadEligible = null
+        aheadCoordinator.stop()
+        rendererFallbackRequested = false
+        hlsAheadEnabled = false
+        activeDataSourceFactory = null
+        selectedAudioObservation = null
         failedPlaybackStreamingFallbackModelId = null
-        stopSourceTap()
         videoPlayer.stop()
         updatePositionJob?.cancel()
         super.stop()
@@ -1231,7 +1192,10 @@ class Media3VideoPlayer(
                 .buildUpon()
                 .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
                 .build()
-
+            if (hlsAheadEnabled) {
+                selectedAudioObservation = null
+                aheadCoordinator.updateSelectedAudio(null)
+            }
             return
         }
 
@@ -1242,6 +1206,13 @@ class Media3VideoPlayer(
             .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
             .setOverrideForType(TrackSelectionOverride(group, trackIndex))
             .build()
+        if (hlsAheadEnabled) {
+            selectedAudioObservation = selectedAudioTrackObservation(
+                format = group.getFormat(trackIndex),
+                generation = latestAheadGeneration.value,
+            )
+            aheadCoordinator.updateSelectedAudio(selectedAudioObservation)
+        }
     }
     
     override fun selectSubtitleTrack(track: Metadata.Subtitle?) {
@@ -1287,6 +1258,44 @@ class Media3VideoPlayer(
         surfaceView?.let { videoPlayer.setVideoSurfaceView(it) }
         textureView?.let { videoPlayer.setVideoTextureView(it) }
     }
+}
+
+@OptIn(UnstableApi::class)
+internal fun selectedAudioTrackObservation(
+    tracks: Tracks,
+    generation: Long,
+): HlsAudioTrackObservation? = tracks.groups
+    .asSequence()
+    .filter { it.type == C.TRACK_TYPE_AUDIO }
+    .flatMap { group ->
+        (0 until group.length).asSequence()
+            .filter(group::isTrackSelected)
+            .map(group::getTrackFormat)
+    }
+    .firstOrNull()
+    ?.let { format -> selectedAudioTrackObservation(format, generation) }
+
+@OptIn(UnstableApi::class)
+internal fun selectedAudioTrackObservation(
+    format: Format,
+    generation: Long,
+): HlsAudioTrackObservation {
+    val hlsMetadata = (0 until (format.metadata?.length() ?: 0))
+        .asSequence()
+        .mapNotNull { index -> format.metadata?.get(index) as? HlsTrackMetadataEntry }
+        .firstOrNull()
+    return HlsAudioTrackObservation(
+        playlistUri = null,
+        audioGroupId = hlsMetadata?.groupId,
+        renditionName = hlsMetadata?.name,
+        language = format.language,
+        label = format.label,
+        channelCount = format.channelCount.takeIf { it != Format.NO_VALUE },
+        codec = format.codecs ?: format.sampleMimeType,
+        bitrate = format.bitrate.takeIf { it != Format.NO_VALUE },
+        nativeTrackId = format.id,
+        generation = generation,
+    )
 }
 
 

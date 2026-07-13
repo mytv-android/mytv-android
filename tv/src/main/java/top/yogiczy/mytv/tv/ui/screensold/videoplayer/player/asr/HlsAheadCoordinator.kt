@@ -14,6 +14,8 @@ data class HlsAheadSource(
     val httpClient: AheadHttpClient,
     val hasLicenseOrDrm: Boolean,
     val hlsEvidence: Boolean,
+    val inheritedHeaders: Map<String, String> = emptyMap(),
+    val sensitiveHeaderNames: Set<String> = emptySet(),
 )
 
 data class AheadPipelineSession(
@@ -200,7 +202,7 @@ class HlsAheadCoordinator(
         initialPositionUs: Long?,
     ) {
         assignResolver(ownership) {
-            val master = fetchPlaylist(ownership, source.httpClient, source.uri) ?: return@assignResolver
+            val master = fetchPlaylist(ownership, source, source.uri) ?: return@assignResolver
             if (!owns(ownership, AheadAsrState.STARTING_AHEAD)) return@assignResolver
             when (val parsed = masterParser.parse(master.finalUri, master.text)) {
                 is HlsMasterParseResult.Rejected -> onFailure(ownership, parsed.failure)
@@ -234,7 +236,7 @@ class HlsAheadCoordinator(
         initialPositionUs: Long?,
     ) {
         assignResolver(ownership) {
-            val media = prefetched ?: fetchPlaylist(ownership, source.httpClient, playlistUri)
+            val media = prefetched ?: fetchPlaylist(ownership, source, playlistUri)
                 ?: return@assignResolver
             if (!owns(ownership, AheadAsrState.STARTING_AHEAD, AheadAsrState.AHEAD_ACTIVE)) return@assignResolver
             validateMediaPlaylist(media)?.let {
@@ -301,14 +303,19 @@ class HlsAheadCoordinator(
 
     private suspend fun fetchPlaylist(
         ownership: Ownership,
-        client: AheadHttpClient,
+        source: HlsAheadSource,
         uri: String,
     ): FetchedPlaylist? {
         var backoffMs = INITIAL_RETRY_DELAY_MS
         while (owns(ownership, AheadAsrState.STARTING_AHEAD, AheadAsrState.AHEAD_ACTIVE)) {
             try {
-                val response = client.request(
-                    AheadHttpRequest(URI(uri), mode = AheadRequestMode.BLOCKING_PLAYLIST),
+                val response = source.httpClient.request(
+                    AheadHttpRequest(
+                        uri = URI(uri),
+                        inheritedHeaders = source.inheritedHeaders,
+                        sensitiveHeaderNames = source.sensitiveHeaderNames,
+                        mode = AheadRequestMode.BLOCKING_PLAYLIST,
+                    ),
                 )
                 if (!registerResponse(ownership, response)) return null
                 try {

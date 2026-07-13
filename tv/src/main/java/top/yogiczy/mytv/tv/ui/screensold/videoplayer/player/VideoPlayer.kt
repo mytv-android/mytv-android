@@ -60,6 +60,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.min
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AheadLogSanitizer
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AheadStateSnapshot
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.PlayerHeaderPolicy
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.PlayerHttpRequestConfig
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.SourceGeneration
@@ -79,6 +80,7 @@ abstract class VideoPlayer(
 
     protected val onCuesListeners = mutableListOf<(ImmutableList<Cue>) -> Unit>()
     private val onASRResultListeners = mutableListOf<(String) -> Unit>()
+    private val onAheadStateListeners = mutableListOf<(AheadStateSnapshot) -> Unit>()
 
     protected var lastCues: ImmutableList<Cue> = ImmutableList.of()
     protected var lastASRText: String? = null
@@ -310,6 +312,16 @@ abstract class VideoPlayer(
 
     fun onASRResult(listener: (String) -> Unit) {
         onASRResultListeners.add(listener)
+    }
+
+    internal fun onAheadState(listener: (AheadStateSnapshot) -> Unit) {
+        onAheadStateListeners.add(listener)
+    }
+
+    protected fun triggerAheadState(snapshot: AheadStateSnapshot) {
+        coroutineScope.launch {
+            onAheadStateListeners.forEach { it(snapshot) }
+        }
     }
 
     open fun initialize() {
@@ -731,6 +743,7 @@ abstract class VideoPlayer(
         onPlaybackEndedListeners.clear()
         onFallbackToWebViewListeners.clear()
         onASRResultListeners.clear()
+        onAheadStateListeners.clear()
     }
 
     protected fun triggerResolution(width: Int, height: Int) {
