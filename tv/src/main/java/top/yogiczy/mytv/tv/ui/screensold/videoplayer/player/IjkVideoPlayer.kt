@@ -8,12 +8,18 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.TextureView
 import android.view.TextureView.SurfaceTextureListener
+import androidx.annotation.OptIn
 import androidx.media3.common.text.Cue
+import androidx.media3.common.util.UnstableApi
 import com.google.common.collect.ImmutableList
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -22,8 +28,28 @@ import top.yogiczy.mytv.core.data.utils.Globals
 import top.yogiczy.mytv.core.data.utils.Logger
 import top.yogiczy.mytv.core.data.utils.Loggable
 import top.yogiczy.mytv.core.util.utils.toHeaders
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AheadAsrState
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AheadHttpClient
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AheadHttpRequest
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AheadHttpResponse
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AheadHttpTransport
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AheadLogSanitizer
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AheadPipelineFactory
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AheadPipelineSession
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AheadStateSnapshot
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AsrOfflineScheduling
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AsrPipeline
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AsrResult
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.HlsAheadCoordinator
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.HlsAheadDecoderFactory
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.HlsAheadMediaDecoder
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.HlsAheadPlayerAdapter
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.HlsAheadSource
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.HlsAudioTrackObservation
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.IjkNativePcmTap
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.PlayerHttpStack
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.PlayerHttpStackFactory
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.SourceGeneration
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.VadDetector
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import tv.danmaku.ijk.media.player.misc.IjkTrackInfo
@@ -32,11 +58,73 @@ import tv.danmaku.ijk.media.player.IjkLibLoader
 import tv.danmaku.ijk.media.player.IjkMediaMeta
 import tv.danmaku.ijk.media.player.IjkMediaPlayer
 import tv.danmaku.ijk.media.player.IjkTimedText
-import kotlinx.coroutines.Dispatchers
-import kotlin.math.max
-import kotlin.text.Regex
 import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.net.URI
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.coroutines.resumeWithException
+import kotlin.math.max
+import okhttp3.Call
+import okhttp3.Request
+import okhttp3.Response
 
+internal data class IjkAudioTrackIdentity(
+    val nativeTrackId: String?,
+    val language: String?,
+    val label: String?,
+    val codec: String?,
+    val channelCount: Int?,
+    val bitrate: Int?,
+) {
+    fun toObservation(generation: Long) = HlsAudioTrackObservation(
+        language = language,
+        label = label,
+        channelCount = channelCount,
+        codec = codec,
+        bitrate = bitrate,
+        nativeTrackId = nativeTrackId,
+        generation = generation,
+    )
+}
+
+internal data class IjkObservationReduction(
+    val identity: IjkAudioTrackIdentity?,
+    val generation: Long,
+    val changed: Boolean,
+)
+
+internal fun reduceIjkSelectedAudioObservation(
+    previousIdentity: IjkAudioTrackIdentity?,
+    selectedIdentity: IjkAudioTrackIdentity?,
+    generation: Long,
+): IjkObservationReduction = if (previousIdentity == selectedIdentity) {
+    IjkObservationReduction(previousIdentity, generation, changed = false)
+} else {
+    IjkObservationReduction(selectedIdentity, generation + 1L, changed = true)
+}
+
+internal fun ijkPlaybackPositionUs(currentPositionMs: Long): Long =
+    currentPositionMs.coerceAtLeast(0L) * 1_000L
+
+internal fun shouldDeferIjkNativePipeline(hlsAheadEligible: Boolean): Boolean = hlsAheadEligible
+
+internal fun acceptsIjkFallbackFrame(activeGeneration: Long, frameGeneration: Long): Boolean =
+    activeGeneration == frameGeneration
+
+internal class IjkFallbackLiveness(private val timeoutMs: Long) {
+    private var playingElapsedMs = 0L
+
+    fun advance(elapsedMs: Long, isPlaying: Boolean): Boolean {
+        if (isPlaying) playingElapsedMs += elapsedMs.coerceAtLeast(0L)
+        return playingElapsedMs >= timeoutMs
+    }
+}
+
+private const val FALLBACK_LIVENESS_TIMEOUT_MS = 5_000L
+private const val FALLBACK_LIVENESS_TICK_MS = 100L
+
+@OptIn(UnstableApi::class)
 class IjkVideoPlayer(
     private val context: Context,
     private val coroutineScope: CoroutineScope,
@@ -86,6 +174,31 @@ class IjkVideoPlayer(
     private var ijkAudioTap: IjkNativePcmTap? = null
     private var asrTapCollectJob: Job? = null
     private var asrSubtitleCollectJob: Job? = null
+    private var fallbackPipelineInitJob: Job? = null
+    private var fallbackLivenessJob: Job? = null
+    private var hlsAheadEnabled = false
+    private var activeAheadDataSourceFactory: androidx.media3.datasource.DefaultDataSource.Factory? = null
+    private var selectedAudioIdentity: IjkAudioTrackIdentity? = null
+    private var audioObservationGeneration = 0L
+    private var selectedAudioObservation: HlsAudioTrackObservation? = null
+    private var latestAheadGeneration = SourceGeneration(0L)
+    private val fallbackFrameGeneration = AtomicLong(Long.MIN_VALUE)
+    private val fallbackFirstFrameGeneration = AtomicLong(Long.MIN_VALUE)
+
+    private val aheadCoordinator = HlsAheadCoordinator(
+        scope = coroutineScope,
+        pipelineFactory = AheadPipelineFactory { createAheadPipelineSession() },
+        decoderFactory = HlsAheadDecoderFactory { playlistUri, playbackPositionsUsProvider ->
+            HlsAheadMediaDecoder(
+                playlistUrl = playlistUri,
+                dataSourceFactory = checkNotNull(activeAheadDataSourceFactory),
+                scope = coroutineScope,
+                playbackPositionsUsProvider = playbackPositionsUsProvider,
+                leadTimeUsProvider = { Configs.videoPlayerASRLeadTimeMs.coerceAtLeast(0) * 1_000L },
+            )
+        },
+        adapter = IjkAheadAdapter(),
+    )
 
     private fun attachSurfaceHolder(holder: SurfaceHolder) {
         if (!initialized) return
@@ -227,101 +340,271 @@ class IjkVideoPlayer(
         return ASRModelManager.findDownloadedStreamingModel(selected.language) ?: selected
     }
 
-    private suspend fun buildASRPipelineForModel(model: ASRModel): AsrPipeline? {
-        return if (model.isStreaming) {
-            val streamEng = SherpaOnnxStreamingASREngine(model)
-            if (!streamEng.initialize()) return null
-            asrUseStreaming = true
-            asrUseVad = false
-            AsrPipeline(streamEng, coroutineScope)
-        } else {
-            val engine = SherpaOnnxASREngine(model)
-            if (!engine.initialize()) return null
-            val silenceThresholdSec = Configs.videoPlayerASRSilenceThresholdMs / 1000f
-            val vad = VadDetector(minSilenceDuration = silenceThresholdSec, vadType = Configs.videoPlayerASRVadType)
-            val vadOk = vad.initialize()
-            asrUseVad = vadOk
-            asrUseStreaming = false
-            AsrPipeline(engine, coroutineScope, if (vadOk) vad else null)
+    private suspend fun createPipelineSession(ahead: Boolean): AheadPipelineSession? {
+        if (!Configs.videoPlayerRealTimeASR) return null
+        val configuredModel = ASRModels.findById(Configs.videoPlayerASRModel) ?: return null
+        val model = if (ahead) configuredModel else resolveASRModelForPlayback(configuredModel.id) ?: return null
+        if (!SherpaNativeLoader.ensureLoaded()) return null
+        return withContext(Dispatchers.IO) {
+            if (model.isStreaming) {
+                val engine = SherpaOnnxStreamingASREngine(model)
+                try {
+                    if (!engine.initialize()) {
+                        engine.release()
+                        return@withContext null
+                    }
+                    currentCoroutineContext().ensureActive()
+                } catch (e: CancellationException) {
+                    engine.release()
+                    throw e
+                }
+                AheadPipelineSession(AsrPipeline(engine, coroutineScope), true, false)
+            } else {
+                val engine = SherpaOnnxASREngine(model)
+                try {
+                    if (!engine.initialize()) {
+                        engine.release()
+                        return@withContext null
+                    }
+                    currentCoroutineContext().ensureActive()
+                } catch (e: CancellationException) {
+                    engine.release()
+                    throw e
+                }
+                val vad = VadDetector(
+                    minSilenceDuration = Configs.videoPlayerASRSilenceThresholdMs / 1000f,
+                    vadType = Configs.videoPlayerASRVadType,
+                )
+                val usesVad = try {
+                    vad.initialize().also { currentCoroutineContext().ensureActive() }
+                } catch (e: CancellationException) {
+                    vad.release()
+                    engine.release()
+                    throw e
+                }
+                if (!usesVad) vad.release()
+                AheadPipelineSession(
+                    AsrPipeline(
+                        engine,
+                        coroutineScope,
+                        vad.takeIf { usesVad },
+                        if (ahead) AsrOfflineScheduling.FIFO_BACKPRESSURED else AsrOfflineScheduling.CHASE_LATEST,
+                    ),
+                    false,
+                    usesVad,
+                )
+            }
         }
     }
 
-    /**
-     * Build (or rebuild) the ASR pipeline + native PCM tap and wire the tap
-     * onto the current `player` instance. Called from `prepare()`.
-     *
-     * The native side is expected to invoke
-     * `IjkMediaPlayer.OnNativeAudioFrameListener.onAudioFrame(pcm, ptsUs)`
-     * roughly every 50 ms once `asr-pcm-callback` is enabled. When the
-     * patched .so is not yet deployed the listener is simply never called
-     * and the rest of the pipeline stays idle (no leakage, no error).
-     */
-    private fun setupAsrPipelineIfNeeded() {
-        // Tear down any previous instance — prepare() may be called for a new stream.
+    private suspend fun createAheadPipelineSession(): AheadPipelineSession? = createPipelineSession(ahead = true)
+
+    private fun clearAheadSubtitleState() {
+        ptsStore.clear()
+        translationStore.clear()
+        resetASRSentenceState()
+        lastASRText = null
+        triggerCues(lastCues)
+    }
+
+    private fun stopNativeFallback() {
+        fallbackFrameGeneration.set(Long.MIN_VALUE)
+        fallbackFirstFrameGeneration.set(Long.MIN_VALUE)
+        fallbackLivenessJob?.cancel()
+        fallbackLivenessJob = null
+        fallbackPipelineInitJob?.cancel()
+        fallbackPipelineInitJob = null
         asrTapCollectJob?.cancel()
         asrTapCollectJob = null
         asrSubtitleCollectJob?.cancel()
         asrSubtitleCollectJob = null
+        ijkAudioTap?.onFirstFrame = null
         ijkAudioTap?.close()
         ijkAudioTap = null
         asrPipeline?.stop()
         asrPipeline = null
-        asrUseGatedDisplay = false
-        // Detach any prior listener on the native player to avoid stale weak refs.
         _player?.setOnNativeAudioFrameListener(null)
+        asrUseStreaming = false
+        asrUseVad = false
+    }
 
-        if (!initialized || !Configs.videoPlayerRealTimeASR) return
-        val preferredModelId = Configs.videoPlayerASRModel
-        val selectedModel = ASRModels.findById(preferredModelId)
-        val model = resolveASRModelForPlayback(preferredModelId) ?: return
-
-        // Touch `player` here so the IjkMediaPlayer instance exists synchronously
-        // before the IO coroutine below attempts to attach the native listener.
-        val targetPlayer: IjkMediaPlayer = player
-
-        coroutineScope.launch(Dispatchers.IO) {
-            if (!SherpaNativeLoader.ensureLoaded()) return@launch
-            var pipeline = buildASRPipelineForModel(model)
-            if (pipeline == null && model.isStreaming && selectedModel != null && model.id != selectedModel.id) {
-                logger.i("ASR fallback: reason=streaming-model-init-failed model=${model.id}")
-                pipeline = buildASRPipelineForModel(selectedModel)
+    private fun startNativeFallback(generation: SourceGeneration) {
+        stopNativeFallback()
+        if (!initialized || !Configs.videoPlayerRealTimeASR) {
+            aheadCoordinator.notifyFallbackUnavailable(generation)
+            return
+        }
+        val targetPlayer = try { player } catch (_: IllegalStateException) {
+            aheadCoordinator.notifyFallbackUnavailable(generation)
+            return
+        }
+        fallbackFrameGeneration.set(generation.value)
+        fallbackFirstFrameGeneration.set(generation.value)
+        fallbackPipelineInitJob = coroutineScope.launch(Dispatchers.IO) {
+            val session = createPipelineSession(ahead = false) ?: run {
+                aheadCoordinator.notifyFallbackUnavailable(generation)
+                return@launch
             }
-            val readyPipeline = pipeline ?: return@launch
-            readyPipeline.start()
-            val tap = IjkNativePcmTap()
-            tap.start()
-            asrPipeline = readyPipeline
-            ijkAudioTap = tap
+            if (_player !== targetPlayer || fallbackFrameGeneration.get() != generation.value) {
+                session.pipeline.stop()
+                return@launch
+            }
+            session.pipeline.start()
+            asrPipeline = session.pipeline
+            asrUseStreaming = session.isStreaming
+            asrUseVad = session.usesVad
             asrUseGatedDisplay = true
+            val tap = IjkNativePcmTap()
+            tap.onFirstFrame = {
+                if (fallbackFirstFrameGeneration.compareAndSet(generation.value, Long.MIN_VALUE)) {
+                    // PCM confirmed — cancel the liveness timeout so it cannot tear down
+                    // a working fallback after the 5-second window elapses.
+                    fallbackLivenessJob?.cancel()
+                    fallbackLivenessJob = null
+                    coroutineScope.launch { aheadCoordinator.notifyFallbackFrame(generation) }
+                }
+            }
+            tap.start()
+            ijkAudioTap = tap
             asrTapCollectJob = launch {
                 tap.frames.collect { frame ->
                     while (currentCoroutineContext().isActive &&
-                        frame.ptsUs > targetPlayer.currentPosition * 1000L + Configs.videoPlayerASRLeadTimeMs.coerceAtLeast(0) * 1000L
-                    ) {
-                        delay(50)
-                    }
-                    readyPipeline.feed(frame)
+                        frame.ptsUs > ijkPlaybackPositionUs(targetPlayer.currentPosition) +
+                            Configs.videoPlayerASRLeadTimeMs.coerceAtLeast(0) * 1_000L
+                    ) delay(50L)
+                    if (fallbackFrameGeneration.get() == generation.value) session.pipeline.feed(frame)
                 }
             }
             asrSubtitleCollectJob = launch {
-                readyPipeline.subtitleFlow.collect { result -> triggerASRResult(result) }
-            }
-            // Wire the listener last — only after the pipeline is ready to receive.
-            // Bind to the captured `targetPlayer`, not `_player`, so we don't race
-            // with a release() that nulled the field while the model was loading.
-            if (_player === targetPlayer) {
-                targetPlayer.setOnNativeAudioFrameListener { pcm, ptsUs ->
-                    tap.onFrame(pcm, ptsUs)
+                session.pipeline.subtitleFlow.collect { result ->
+                    if (asrPipeline === session.pipeline) triggerASRResult(result)
                 }
+            }
+            if (_player !== targetPlayer || fallbackFrameGeneration.get() != generation.value) {
+                session.pipeline.stop()
+                return@launch
+            }
+            targetPlayer.setOnNativeAudioFrameListener { pcm, ptsUs ->
+                if (fallbackFrameGeneration.get() == generation.value) tap.onFrame(pcm, ptsUs)
+            }
+            startFallbackLivenessWatch(generation, targetPlayer)
+        }
+    }
+
+    private fun startFallbackLivenessWatch(generation: SourceGeneration, targetPlayer: IjkMediaPlayer) {
+        // First PCM may have arrived between listener registration and this call;
+        // if so, the one-shot already cancelled the timeout and we must not arm a new one.
+        if (fallbackFirstFrameGeneration.get() != generation.value) return
+        fallbackLivenessJob?.cancel()
+        fallbackLivenessJob = coroutineScope.launch {
+            val liveness = IjkFallbackLiveness(FALLBACK_LIVENESS_TIMEOUT_MS)
+            var previousMs = System.currentTimeMillis()
+            // Loop while the generation is still valid AND no PCM has confirmed liveness yet.
+            // The first-frame callback races with this job from another thread; checking
+            // fallbackFirstFrameGeneration here ensures the loop exits even if the callback's
+            // cancel() fires before this field is observed.
+            while (fallbackFrameGeneration.get() == generation.value &&
+                fallbackFirstFrameGeneration.get() == generation.value
+            ) {
+                delay(FALLBACK_LIVENESS_TICK_MS)
+                // Re-check after the delay: the first-frame callback may have fired
+                // during the sleep, in which case the timeout must not fire.
+                if (fallbackFirstFrameGeneration.get() != generation.value) return@launch
+                val nowMs = System.currentTimeMillis()
+                if (liveness.advance(nowMs - previousMs, targetPlayer.isPlaying)) {
+                    if (fallbackFrameGeneration.compareAndSet(generation.value, Long.MIN_VALUE)) {
+                        targetPlayer.setOnNativeAudioFrameListener(null)
+                        stopNativeFallback()
+                        aheadCoordinator.notifyFallbackUnavailable(generation)
+                    }
+                    return@launch
+                }
+                previousMs = nowMs
             }
         }
     }
 
+    private inner class IjkAheadAdapter : HlsAheadPlayerAdapter {
+        override val fallbackAvailable: Boolean get() = Configs.videoPlayerRealTimeASR && initialized
+        override fun playbackPositionUs(): Long = ijkPlaybackPositionUs(_player?.currentPosition ?: 0L)
+        override fun selectionPositionUs(): Long = playbackPositionUs()
+        override fun selectedAudioObservation(): HlsAudioTrackObservation? = selectedAudioObservation
+        override fun startFallback(generation: SourceGeneration) {
+            clearAheadSubtitleState()
+            asrUseGatedDisplay = false
+            startNativeFallback(generation)
+        }
+        override fun stopFallback() = stopNativeFallback()
+        override fun onAheadState(snapshot: AheadStateSnapshot) {
+            latestAheadGeneration = snapshot.generation
+            asrUseGatedDisplay = snapshot.state == AheadAsrState.STARTING_AHEAD ||
+                snapshot.state == AheadAsrState.AHEAD_ACTIVE
+            if (snapshot.state == AheadAsrState.STARTING_AHEAD) clearAheadSubtitleState()
+            triggerAheadState(snapshot)
+        }
+        override fun onAheadResult(
+            generation: SourceGeneration,
+            result: AsrResult,
+        ) {
+            if (generation == latestAheadGeneration) triggerASRResult(result)
+        }
+    }
+
+
+    private fun createAheadDataSourceFactory(stack: PlayerHttpStack): androidx.media3.datasource.DefaultDataSource.Factory {
+        val httpFactory = androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(stack.client).apply {
+            setUserAgent(stack.userAgent ?: "")
+            setDefaultRequestProperties(stack.inheritedHeaders)
+        }
+        return androidx.media3.datasource.DefaultDataSource.Factory(context, httpFactory)
+    }
+
+    private fun createAheadHttpClient(stack: PlayerHttpStack): AheadHttpClient = AheadHttpClient(
+        AheadHttpTransport { request -> executeAheadRequest(stack, request) },
+    )
+
+    private suspend fun executeAheadRequest(stack: PlayerHttpStack, request: AheadHttpRequest): AheadHttpResponse {
+        val builder = Request.Builder().url(request.uri.toString())
+        stack.userAgent?.let { builder.header("User-Agent", it) }
+        request.inheritedHeaders.forEach { (name, value) -> builder.header(name, value) }
+        request.range?.let { range ->
+            builder.header("Range", "bytes=${range.offset}-${range.offset + range.length - 1L}")
+        }
+        return stack.client.newBuilder().followRedirects(false).build().newCall(builder.build()).awaitAheadResponse()
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private suspend fun Call.awaitAheadResponse(): AheadHttpResponse = kotlinx.coroutines.suspendCancellableCoroutine { continuation ->
+        enqueue(object : okhttp3.Callback {
+            override fun onFailure(call: Call, e: IOException) = continuation.resumeWithException(e)
+            override fun onResponse(call: Call, response: Response) {
+                continuation.resume(IjkAheadResponse(call, response), onCancellation = { _, value, _ -> value.close() })
+            }
+        })
+        continuation.invokeOnCancellation { cancel() }
+    }
+
+    private class IjkAheadResponse(private val call: Call, private val response: Response) : AheadHttpResponse {
+        override val status get() = response.code
+        override val finalUri get() = URI(response.request.url.toString())
+        override val responseHeaders get() = response.headers.toMultimap()
+        override val byteStream get() = checkNotNull(response.body).byteStream()
+        override fun cancel() = call.cancel()
+        override fun close() = response.close()
+    }
+
     override fun prepare(line: ChannelLine) {
+        aheadCoordinator.stop()
+        stopNativeFallback()
+        hlsAheadEnabled = false
+        activeAheadDataSourceFactory = null
+        selectedAudioIdentity = null
+        audioObservationGeneration = 0L
+        selectedAudioObservation = null
         super.prepare(line)
         ptsStore.clear()
         translationStore.clear()
-        sentenceBuffer?.clear()
+        resetASRSentenceState()
         if (!initialized && initJob?.isActive != true) startNativeInitIfNeeded()
 
         // 取消之前的 prepare 协程，避免切换源时的竞态条件
@@ -340,7 +623,6 @@ class IjkVideoPlayer(
                 return@launch
             }
 
-            setupAsrPipelineIfNeeded()
             if (Configs.videoPlayerStopPreviousMediaItem)
                 playerInstance.stop()
             val playData = getPlayableData()
@@ -350,20 +632,40 @@ class IjkVideoPlayer(
                 logger.e("No playable data found for line: ${line.name}")
                 return@launch
             }
-            var uri = playData.url
+            val uri = playData.url
             if (uri.isBlank()) {
                 triggerError(PlaybackException("Empty URL for line: ${line.name}", 10087))
                 logger.e("Empty URL for line: ${line.name}")
                 return@launch
             }
-            var headers: Map<String, String> = playData.headers ?: emptyMap()
-
-            val userAgent = headers["User-Agent"] ?: headers["user-agent"] ?: ""
-            headers = headers - "User-Agent" - "user-agent"
-            // 使用应用内日志系统
-            logger.i("播放地址: $uri")
-            logger.i("请求头: $headers")
-            logger.i("User-Agent: $userAgent")
+            val httpStack = PlayerHttpStackFactory.create(buildPlayerHttpRequestConfig(playData))
+            val hlsAheadEligible = shouldDeferIjkNativePipeline(
+                Configs.videoPlayerASRMode == Configs.ASRMode.SOURCE_TAP_PREFERRED &&
+                    uri.startsWith("http", ignoreCase = true) &&
+                    (uri.substringBefore('?').endsWith(".m3u8", ignoreCase = true) || line.manifestType == "hls") &&
+                    line.licenseKey == null,
+            )
+            if (hlsAheadEligible) {
+                activeAheadDataSourceFactory = createAheadDataSourceFactory(httpStack)
+                hlsAheadEnabled = true
+                aheadCoordinator.start(
+                    HlsAheadSource(
+                        uri = uri,
+                        httpClient = createAheadHttpClient(httpStack),
+                        hasLicenseOrDrm = false,
+                        hlsEvidence = true,
+                        inheritedHeaders = httpStack.inheritedHeaders,
+                        sensitiveHeaderNames = httpStack.sensitiveHeaderNames,
+                    ),
+                )
+            } else if (Configs.videoPlayerRealTimeASR) {
+                startNativeFallback(SourceGeneration(-1L))
+            }
+            val headers = httpStack.inheritedHeaders
+            val userAgent = httpStack.userAgent ?: ""
+            logger.i("播放地址: ${AheadLogSanitizer.describe(SourceGeneration(0L), URI(uri))}")
+            logger.i("请求头数量: ${headers.size}")
+            logger.i("User-Agent已配置: ${userAgent.isNotBlank()}")
             playerInstance.reset()
             playerInstance.setDataSource(
                 uri,
@@ -372,7 +674,7 @@ class IjkVideoPlayer(
 
             val effectiveProxy = resolveEffectiveProxy(uri)
             if (!effectiveProxy.isNullOrBlank()) {
-                logger.i("应用HTTP代理: $effectiveProxy")
+                logger.i("应用HTTP代理")
             }
 
             val av3aModelFile = copyModelBinToCache()
@@ -395,6 +697,8 @@ class IjkVideoPlayer(
 
     override fun seekTo(position: Long) {
         if (!initialized) return
+        clearAheadSubtitleState()
+        if (hlsAheadEnabled) aheadCoordinator.seekTo(position * 1_000L)
         player.seekTo(position)
     }
 
@@ -416,6 +720,10 @@ class IjkVideoPlayer(
     }
 
     override fun stop() {
+        aheadCoordinator.stop()
+        hlsAheadEnabled = false
+        activeAheadDataSourceFactory = null
+        stopNativeFallback()
         if (!initialized) { updateJob?.cancel(); return }
         player.stop()
         updateJob?.cancel()
@@ -443,6 +751,8 @@ class IjkVideoPlayer(
 
     override fun selectAudioTrack(track: Metadata.Audio?) {
         if (!initialized) return
+        clearAheadSubtitleState()
+        if (hlsAheadEnabled) aheadCoordinator.seekTo(ijkPlaybackPositionUs(player.currentPosition))
         if (track?.index == null)
             metadata.audio?.index?.let { player.deselectTrack(it) }
         else
@@ -584,19 +894,15 @@ class IjkVideoPlayer(
     }
 
     override fun release() {
+        aheadCoordinator.close()
+        hlsAheadEnabled = false
+        activeAheadDataSourceFactory = null
+        stopNativeFallback()
         initJob?.cancel()
         initJob = null
         initialized = false
         prepareJob?.cancel()
         prepareJob = null
-        asrTapCollectJob?.cancel()
-        asrTapCollectJob = null
-        asrSubtitleCollectJob?.cancel()
-        asrSubtitleCollectJob = null
-        ijkAudioTap?.close()
-        ijkAudioTap = null
-        asrPipeline?.stop()
-        asrPipeline = null
         _player?.setOnNativeAudioFrameListener(null)
         _player?.setOnPreparedListener(null)
         _player?.setOnVideoSizeChangedListener(null)

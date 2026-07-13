@@ -31,8 +31,18 @@ class IjkNativePcmTap : AudioTap {
     )
     override val frames: SharedFlow<AudioFrame> = _frames.asSharedFlow()
 
-    override fun start() {}
-    override fun close() {}
+    /** Invoked once for the first non-empty frame after each [start]. */
+    var onFirstFrame: ((Long) -> Unit)? = null
+    private var awaitingFirstFrame = true
+
+    override fun start() {
+        awaitingFirstFrame = true
+    }
+
+    override fun close() {
+        onFirstFrame = null
+        awaitingFirstFrame = true
+    }
 
     /**
      * Called from the IJK native audio thread (~20 Hz).
@@ -43,6 +53,10 @@ class IjkNativePcmTap : AudioTap {
      */
     fun onFrame(pcm: ByteArray, ptsUs: Long) {
         if (pcm.isEmpty()) return
+        if (awaitingFirstFrame) {
+            awaitingFirstFrame = false
+            onFirstFrame?.invoke(ptsUs)
+        }
         _frames.tryEmit(
             AudioFrame(
                 data = pcm,
