@@ -1,41 +1,119 @@
 package top.yogiczy.mytv.tv.ui.screensold.videoplayer.player
 
-import android.graphics.PixelFormat
-import android.graphics.SurfaceTexture
 import android.content.Context
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.view.SurfaceHolder
+import android.view.SurfaceView
+import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup
-import android.view.Surface
-import android.view.SurfaceView
-import android.view.SurfaceHolder
-import android.view.TextureView
-import androidx.annotation.MainThread
-import androidx.core.net.toUri
-import androidx.lifecycle.MutableLiveData
-import kotlinx.coroutines.*
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.channels.actor
-import org.videolan.BuildConfig
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import okhttp3.Call
+import okhttp3.Request
+import okhttp3.Response
 import org.videolan.libvlc.LibVLC
 import org.videolan.libvlc.Media
 import org.videolan.libvlc.MediaPlayer
-import org.videolan.libvlc.RendererItem
-import org.videolan.libvlc.interfaces.IMedia
-import org.videolan.libvlc.interfaces.IMediaList
 import org.videolan.libvlc.interfaces.IVLCVout
 import org.videolan.libvlc.util.VLCUtil
 import top.yogiczy.mytv.core.data.entities.channel.ChannelLine
 import top.yogiczy.mytv.core.data.utils.Logger
-import top.yogiczy.mytv.core.util.utils.toHeaders
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AheadAsrState
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AheadHttpClient
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AheadHttpRequest
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AheadHttpResponse
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AheadHttpTransport
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AheadPipelineFactory
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AheadPipelineSession
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AheadStateSnapshot
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AsrOfflineScheduling
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AsrPipeline
-import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.VlcAudioOutputTap
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AsrResult
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.HlsAheadCoordinator
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.HlsAheadDecoderFactory
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.HlsAheadMediaDecoder
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.HlsAheadPlayerAdapter
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.HlsAheadSource
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.HlsAudioTrackObservation
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.PlayerHttpStack
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.PlayerHttpStackFactory
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.SourceGeneration
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.VadDetector
 import top.yogiczy.mytv.tv.ui.utils.Configs
-import kotlin.math.roundToInt
-import kotlin.math.absoluteValue
-import kotlin.math.floor
+import java.io.IOException
+import java.net.URI
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.coroutines.resumeWithException
+import kotlin.math.floor
+import kotlin.math.roundToInt
+
+internal data class VlcAudioTrackIdentity(
+    val nativeTrackId: String?,
+    val label: String?,
+    val language: String? = null,
+) {
+    fun toObservation(generation: Long) = HlsAudioTrackObservation(
+        language = language,
+        label = label,
+        nativeTrackId = nativeTrackId,
+        generation = generation,
+    )
+}
+
+internal data class VlcAudioTrackMetadata(
+    val id: Int,
+    val name: String?,
+    val language: String? = null,
+)
+
+internal data class VlcAudioObservationReduction(
+    val identity: VlcAudioTrackIdentity?,
+    val generation: Long,
+    val changed: Boolean,
+)
+
+internal fun selectedVlcAudioTrackIdentity(
+    tracks: List<VlcAudioTrackMetadata>,
+    selectedTrackId: Int,
+): VlcAudioTrackIdentity? = tracks.firstOrNull { it.id == selectedTrackId }?.let { track ->
+    // LibVLC 3.x TrackDescription exposes only id/name. Preserve language only if a caller obtains it.
+    VlcAudioTrackIdentity(track.id.toString(), track.name, track.language)
+}
+
+internal fun reduceVlcSelectedAudioObservation(
+    previousIdentity: VlcAudioTrackIdentity?,
+    selectedIdentity: VlcAudioTrackIdentity?,
+    generation: Long,
+): VlcAudioObservationReduction = VlcAudioObservationReduction(
+    identity = selectedIdentity,
+    generation = if (previousIdentity != selectedIdentity) generation + 1L else generation,
+    changed = previousIdentity != selectedIdentity,
+)
+
+internal fun vlcPlaybackPositionUs(timeMs: Long): Long = timeMs.coerceAtLeast(0L) * 1_000L
+
+internal fun vlcFallbackAvailable(): Boolean = false
+
+internal fun isVlcHlsAheadEligible(
+    sourceTapPreferred: Boolean,
+    isHttp: Boolean,
+    hasHlsEvidence: Boolean,
+    hasLicenseOrDrm: Boolean,
+): Boolean = sourceTapPreferred && isHttp && hasHlsEvidence && !hasLicenseOrDrm
 
 class VLCVideoPlayer(
     private val context: Context,
@@ -62,10 +140,31 @@ class VLCVideoPlayer(
     var audioTrackDisabledID: Int? = null
     var subtitleTrackDisabledID: Int? = null
 
-    private var asrPipeline: AsrPipeline? = null
-    private var vlcAudioTap: VlcAudioOutputTap? = null
-    private var asrSubtitleCollectJob: Job? = null
-    private var asrTapCollectJob: Job? = null
+    private var aheadEnabled = false
+    private var activeAheadSource: HlsAheadSource? = null
+    private var activeAheadDataSourceFactory: DefaultDataSource.Factory? = null
+    private var selectedAudioIdentity: VlcAudioTrackIdentity? = null
+    private var audioObservationGeneration = 0L
+    private var latestAheadGeneration = SourceGeneration(0L)
+    @Volatile private var lastPlaybackPositionMs = 0L
+    private val sourceOwnershipToken = AtomicLong(0L)
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var prepareJob: Job? = null
+
+    private val aheadCoordinator = HlsAheadCoordinator(
+        scope = coroutineScope,
+        pipelineFactory = AheadPipelineFactory { createAheadPipelineSession() },
+        decoderFactory = HlsAheadDecoderFactory { playlistUri, playbackPositionsUsProvider ->
+            HlsAheadMediaDecoder(
+                playlistUrl = playlistUri,
+                dataSourceFactory = checkNotNull(activeAheadDataSourceFactory),
+                scope = coroutineScope,
+                playbackPositionsUsProvider = playbackPositionsUsProvider,
+                leadTimeUsProvider = { Configs.videoPlayerASRLeadTimeMs.coerceAtLeast(0) * 1_000L },
+            )
+        },
+        adapter = VlcAheadAdapter(),
+    )
 
     /** VLC native libs 加载完成后才创建 LibVLC，此 Job 完成表示初始化就绪 */
     private var initJob: Job? = null
@@ -182,60 +281,171 @@ class VLCVideoPlayer(
             setVideoView()
         }
 
-        setupAsrPipelineIfNeeded()
+        stopAheadPipeline()
     }
 
-    private fun resolveASRModelForPlayback(preferredModelId: String): ASRModel? {
-        val selected = ASRModels.findById(preferredModelId) ?: return null
-        if (!Configs.videoPlayerASRAutoStreamingFallback || selected.isStreaming) return selected
-        return ASRModelManager.findDownloadedStreamingModel(selected.language) ?: selected
+    private suspend fun createAheadPipelineSession(): AheadPipelineSession? {
+        if (!Configs.videoPlayerRealTimeASR) return null
+        val model = ASRModels.findById(Configs.videoPlayerASRModel) ?: return null
+        return createPipelineSession(model)
     }
 
-    private suspend fun buildASRPipelineForModel(model: ASRModel): AsrPipeline? {
-        return if (model.isStreaming) {
-            val streamEng = SherpaOnnxStreamingASREngine(model)
-            if (!streamEng.initialize()) return null
-            asrUseStreaming = true
-            asrUseVad = false
-            AsrPipeline(streamEng, coroutineScope)
+    private suspend fun createPipelineSession(model: ASRModel): AheadPipelineSession? = withContext(Dispatchers.IO) {
+        if (!SherpaNativeLoader.ensureLoaded()) return@withContext null
+        currentCoroutineContext().ensureActive()
+        if (model.isStreaming) {
+            val engine = SherpaOnnxStreamingASREngine(model)
+            try {
+                if (!engine.initialize()) {
+                    engine.release()
+                    return@withContext null
+                }
+                currentCoroutineContext().ensureActive()
+            } catch (e: CancellationException) {
+                engine.release()
+                throw e
+            }
+            AheadPipelineSession(
+                pipeline = AsrPipeline(engine, coroutineScope),
+                isStreaming = true,
+                usesVad = false,
+            )
         } else {
             val engine = SherpaOnnxASREngine(model)
-            if (!engine.initialize()) return null
-            val silenceThresholdSec = Configs.videoPlayerASRSilenceThresholdMs / 1000f
-            val vad = VadDetector(minSilenceDuration = silenceThresholdSec, vadType = Configs.videoPlayerASRVadType)
-            val vadOk = vad.initialize()
-            asrUseVad = vadOk
-            asrUseStreaming = false
-            AsrPipeline(engine, coroutineScope, if (vadOk) vad else null)
+            try {
+                if (!engine.initialize()) {
+                    engine.release()
+                    return@withContext null
+                }
+                currentCoroutineContext().ensureActive()
+            } catch (e: CancellationException) {
+                engine.release()
+                throw e
+            }
+            val vad = VadDetector(
+                minSilenceDuration = Configs.videoPlayerASRSilenceThresholdMs / 1_000f,
+                vadType = Configs.videoPlayerASRVadType,
+            )
+            val usesVad = try {
+                vad.initialize().also { currentCoroutineContext().ensureActive() }
+            } catch (e: CancellationException) {
+                vad.release()
+                engine.release()
+                throw e
+            }
+            if (!usesVad) vad.release()
+            AheadPipelineSession(
+                pipeline = AsrPipeline(
+                    engine,
+                    coroutineScope,
+                    vad.takeIf { usesVad },
+                    AsrOfflineScheduling.FIFO_BACKPRESSURED,
+                ),
+                isStreaming = false,
+                usesVad = usesVad,
+            )
         }
     }
 
-    private fun setupAsrPipelineIfNeeded() {
-        if (!Configs.videoPlayerRealTimeASR) return
-        if (asrPipeline != null) return
-        val preferredModelId = Configs.videoPlayerASRModel
-        val selectedModel = ASRModels.findById(preferredModelId)
-        val model = resolveASRModelForPlayback(preferredModelId) ?: return
-        coroutineScope.launch(Dispatchers.IO) {
-            if (!SherpaNativeLoader.ensureLoaded()) return@launch
-            var pipeline = buildASRPipelineForModel(model)
-            if (pipeline == null && model.isStreaming && selectedModel != null && model.id != selectedModel.id) {
-                logger.i("ASR fallback: reason=streaming-model-init-failed model=${model.id}")
-                pipeline = buildASRPipelineForModel(selectedModel)
-            }
-            val readyPipeline = pipeline ?: return@launch
-            readyPipeline.start()
-            val tap = VlcAudioOutputTap()
-            tap.start()
-            asrPipeline = readyPipeline
-            vlcAudioTap = tap
-            asrTapCollectJob = launch {
-                tap.frames.collect { frame -> readyPipeline.feed(frame) }
-            }
-            asrSubtitleCollectJob = launch {
-                readyPipeline.subtitleFlow.collect { result -> triggerASRResult(result) }
-            }
+    private fun stopAheadPipeline() {
+        asrUseStreaming = false
+        asrUseVad = false
+    }
+
+    private fun clearAheadSubtitleState() {
+        ptsStore.clear()
+        translationStore.clear()
+        resetASRSentenceState()
+        lastASRText = null
+        triggerCues(lastCues)
+    }
+
+    private inner class VlcAheadAdapter : HlsAheadPlayerAdapter {
+        override val fallbackAvailable: Boolean = vlcFallbackAvailable()
+
+        override fun playbackPositionUs(): Long = vlcPlaybackPositionUs(lastPlaybackPositionMs)
+        override fun selectionPositionUs(): Long = playbackPositionUs()
+        override fun selectedAudioObservation(): HlsAudioTrackObservation? =
+            selectedAudioIdentity?.toObservation(latestAheadGeneration.value)
+
+        override fun startFallback(generation: SourceGeneration) {
+            // libVLC 3.x has no public PCM output callback, so this must never run.
         }
+
+        override fun stopFallback() = Unit
+
+        override fun onAheadState(snapshot: AheadStateSnapshot) {
+            latestAheadGeneration = snapshot.generation
+            when (snapshot.state) {
+                AheadAsrState.STARTING_AHEAD -> {
+                    clearAheadSubtitleState()
+                    asrUseGatedDisplay = true
+                }
+                AheadAsrState.AHEAD_ACTIVE -> asrUseGatedDisplay = true
+                AheadAsrState.FALLBACK_STARTING,
+                AheadAsrState.FALLBACK_ACTIVE,
+                AheadAsrState.UNAVAILABLE,
+                AheadAsrState.DISABLED,
+                -> {
+                    asrUseGatedDisplay = false
+                    if (snapshot.state == AheadAsrState.UNAVAILABLE || snapshot.state == AheadAsrState.DISABLED) {
+                        stopAheadPipeline()
+                    }
+                }
+            }
+            triggerAheadState(snapshot)
+        }
+
+        override fun onAheadResult(generation: SourceGeneration, result: AsrResult) {
+            if (generation == latestAheadGeneration) triggerASRResult(result)
+        }
+    }
+
+    private fun createAheadDataSourceFactory(stack: PlayerHttpStack): DefaultDataSource.Factory {
+        val httpFactory = OkHttpDataSource.Factory(stack.client).apply {
+            setUserAgent(stack.userAgent ?: "")
+            setDefaultRequestProperties(stack.inheritedHeaders)
+        }
+        return DefaultDataSource.Factory(context, httpFactory)
+    }
+
+    private fun createAheadHttpClient(stack: PlayerHttpStack): AheadHttpClient = AheadHttpClient(
+        AheadHttpTransport { request -> executeAheadRequest(stack, request) },
+    )
+
+    /**
+     * The sidecar shares the app's DNS, proxy, cookie, timeout, and inherited-header rules.
+     * LibVLC's native transport can only accept its public UA/referrer/proxy options below;
+     * arbitrary request headers cannot be made semantically identical without native changes.
+     */
+    private suspend fun executeAheadRequest(stack: PlayerHttpStack, request: AheadHttpRequest): AheadHttpResponse {
+        val builder = Request.Builder().url(request.uri.toString())
+        stack.userAgent?.let { builder.header("User-Agent", it) }
+        request.inheritedHeaders.forEach { (name, value) -> builder.header(name, value) }
+        request.range?.let { range ->
+            builder.header("Range", "bytes=${range.offset}-${range.offset + range.length - 1L}")
+        }
+        return stack.client.newBuilder().followRedirects(false).build().newCall(builder.build()).awaitAheadResponse()
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private suspend fun Call.awaitAheadResponse(): AheadHttpResponse = suspendCancellableCoroutine { continuation ->
+        enqueue(object : okhttp3.Callback {
+            override fun onFailure(call: Call, e: IOException) = continuation.resumeWithException(e)
+            override fun onResponse(call: Call, response: Response) {
+                continuation.resume(VlcAheadResponse(call, response), onCancellation = { _, value, _ -> value.close() })
+            }
+        })
+        continuation.invokeOnCancellation { cancel() }
+    }
+
+    private class VlcAheadResponse(private val call: Call, private val response: Response) : AheadHttpResponse {
+        override val status get() = response.code
+        override val finalUri get() = URI(response.request.url.toString())
+        override val responseHeaders get() = response.headers.toMultimap()
+        override val byteStream get() = checkNotNull(response.body).byteStream()
+        override fun cancel() = call.cancel()
+        override fun close() = response.close()
     }
 
     private fun getDeblocking(deblocking: Int): Int {
@@ -270,6 +480,10 @@ class VLCVideoPlayer(
 
 
     private fun updateMetadata() {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post(::updateMetadata)
+            return
+        }
         // if(isMediaParsed) return
         // isMediaParsed = true
         trackIDStringList = mutableListOf()
@@ -422,6 +636,25 @@ class VLCVideoPlayer(
                         audioTracks.add(audioTrack)
                     }
                 }
+                val observedIdentity = selectedVlcAudioTrackIdentity(
+                    tracks = audioTracks.map { VlcAudioTrackMetadata(it.index, it.language) },
+                    selectedTrackId = mp.audioTrack,
+                )
+                val observedReduction = reduceVlcSelectedAudioObservation(
+                    previousIdentity = selectedAudioIdentity,
+                    selectedIdentity = observedIdentity,
+                    generation = audioObservationGeneration,
+                )
+                if (observedReduction.changed) {
+                    selectedAudioIdentity = observedReduction.identity
+                    audioObservationGeneration = observedReduction.generation
+                    if (aheadEnabled) {
+                        clearAheadSubtitleState()
+                        aheadCoordinator.updateSelectedAudio(
+                            observedIdentity?.toObservation(latestAheadGeneration.value),
+                        )
+                    }
+                }
                 mp.spuTracks?.forEach { track ->
                     val isSelected = track.id == mp.spuTrack
                     if(track.name.contains("Disable")) {
@@ -451,131 +684,115 @@ class VLCVideoPlayer(
     }
     
     override fun prepare(line: ChannelLine) {
+        aheadCoordinator.stop()
+        stopAheadPipeline()
+        aheadEnabled = false
+        activeAheadSource = null
+        activeAheadDataSourceFactory = null
+        selectedAudioIdentity = null
+        audioObservationGeneration = 0L
+        lastPlaybackPositionMs = 0L
+        val prepareToken = sourceOwnershipToken.incrementAndGet()
+        prepareJob?.cancel()
         isMediaParsed = false
         super.prepare(line)
-        ptsStore.clear()
-        translationStore.clear()
-        sentenceBuffer?.clear()
-        if(mediaPlayer == null && initJob?.isActive != true) startNativeInitIfNeeded()
+        clearAheadSubtitleState()
+        if (mediaPlayer == null && initJob?.isActive != true) startNativeInitIfNeeded()
 
-        coroutineScope.launch {
-            // 等待 native libs 加载和 LibVLC 创建完成
+        prepareJob = coroutineScope.launch {
             initJob?.join()
-            if (mediaPlayer == null) {
-                logger.e("LibVLC unavailable after init, skip prepare")
+            if (sourceOwnershipToken.get() != prepareToken || mediaPlayer == null) {
+                if (mediaPlayer == null) logger.e("LibVLC unavailable after init, skip prepare")
                 return@launch
             }
 
             if (Configs.videoPlayerStopPreviousMediaItem) {
                 withContext(Dispatchers.IO) {
-                    mediaPlayer?.let {
-                        if (!it.isReleased) it.stop()
-                    }
+                    mediaPlayer?.let { if (!it.isReleased) it.stop() }
                 }
             }
             val playData = getPlayableData()
+            if (sourceOwnershipToken.get() != prepareToken) return@launch
             if (playData == null) {
-                triggerError(PlaybackException("No playable data found for line: ${line}", 10087))
-                logger.e("No playable data found for line: ${line}")
+                triggerError(PlaybackException("No playable data found for line: $line", 10087))
+                logger.e("No playable data found for line: $line")
                 return@launch
             }
-            playData?.let{ playData ->
-                // 处理URL：本地文件需要添加file://协议头，网络URL处理rtp/udp协议
-                val processedUrl = playData.url.let { url ->
-                    if (url.startsWith("/") || url.startsWith("data/user") || !url.contains("://")) {
-                        // 本地文件路径，添加file://协议头
-                        "file://$url"
-                    } else {
-                        // 网络URL，处理rtp/udp协议
-                        url.replace("rtp://","rtp://@").replace("udp://","udp://@")
-                    }
-                }
-                val uri = Uri.parse(processedUrl)
-                val media = Media(libVLC, uri)
-                var headers: Map<String, String> = playData.headers ?: emptyMap()
-                
-                val userAgent = headers["User-Agent"] ?: headers["user-agent"] ?: ""
-                val referer = headers["Referer"] ?: headers["referer"] ?: ""
-                headers = headers - "User-Agent" - "user-agent" - "Referer" - "referer"
-                // 使用应用内日志系统
-                logger.i("播放地址: ${uri.toString()}")
-                logger.i("请求头: UA = $userAgent, Referer = $referer")
-                
-                // 动态m3u8是本地文件，需要指定HTTP访问方式来加载切片
-                if (playData.isDynamicM3u8) {
-                    // 使用input-slave选项指定HTTP访问，VLC会使用HTTP来加载切片
-                    // 参考: https://wiki.videolan.org/VLC_command_line_help/
-                    media.addOption(":input-slave=http")
-                }
-                
-                if (userAgent.isNotEmpty()) {
-                    media.addOption(":http-user-agent=$userAgent")
-                }
-                if(!isVLC4){
-                    logger.i("当前字幕轨道：${subtitleTrack}, 音频轨道：${audioTrack}")
-                    subtitleTrack?.let{
-                        media.addOption(":sub-track-id=${it}")
-                    }
-                    audioTrack?.let{
-                        media.addOption(":audio-track-id=${it}")
-                    }
-                }
-                if (referer != null && referer.isNotEmpty()) {
-                    media.addOption(":http-referrer=$referer")
-                }
-                // 设置其他选项
-                if (uri.toString().startsWith("rtsp://") || uri.toString().startsWith("rtp://")) {
-                    if (Configs.videoPlayerRtspTransport == Configs.RtspTransport.TCP) {
-                        media.addOption(":rtsp-tcp")
-                    }
-                }
-
-                // 代理配置
-                val effectiveProxy = resolveEffectiveProxy(playData.url)
-                if (!effectiveProxy.isNullOrBlank()) {
-                    try {
-                        val proxyUri = android.net.Uri.parse(effectiveProxy)
-                        val scheme = proxyUri.scheme?.lowercase()
-                        when (scheme) {
-                            "socks", "socks5", "socks4" -> {
-                                // VLC使用专门的socks选项
-                                val proxyHost = proxyUri.host
-                                val proxyPort = proxyUri.port.takeIf { it > 0 } ?: 1080
-                                media.addOption(":socks=$proxyHost:$proxyPort")
-                                logger.i("应用SOCKS5代理: $effectiveProxy")
-                            }
-                            else -> {
-                                // HTTP/HTTPS代理使用http-proxy选项
-                                media.addOption(":http-proxy=$effectiveProxy")
-                                logger.i("应用HTTP代理: $effectiveProxy")
-                            }
-                        }
-                    } catch (e: Exception) {
-                        // 解析失败，尝试按HTTP代理处理
-                        media.addOption(":http-proxy=$effectiveProxy")
-                        logger.i("应用代理: $effectiveProxy")
-                    }
-                }
-
-                if (Configs.videoPlayerForceSoftDecode) {
-                    media.setHWDecoderEnabled(false, false)
+            val processedUrl = playData.url.let { url ->
+                if (url.startsWith("/") || url.startsWith("data/user") || !url.contains("://")) {
+                    "file://$url"
                 } else {
-                    media.setHWDecoderEnabled(true, true)
+                    url.replace("rtp://", "rtp://@").replace("udp://", "udp://@")
                 }
-                media.addOption(":sub-language=${Locale.getDefault().language}")
+            }
+            val uri = Uri.parse(processedUrl)
+            val hlsAheadEligible = isVlcHlsAheadEligible(
+                sourceTapPreferred = Configs.videoPlayerASRMode == Configs.ASRMode.SOURCE_TAP_PREFERRED,
+                isHttp = uri.scheme.equals("http", ignoreCase = true) || uri.scheme.equals("https", ignoreCase = true),
+                hasHlsEvidence = uri.path?.endsWith(".m3u8", ignoreCase = true) == true || line.manifestType == "hls",
+                hasLicenseOrDrm = line.licenseKey != null,
+            )
+            if (hlsAheadEligible && sourceOwnershipToken.get() == prepareToken) {
+                val httpStack = PlayerHttpStackFactory.create(buildPlayerHttpRequestConfig(playData))
+                activeAheadDataSourceFactory = createAheadDataSourceFactory(httpStack)
+                activeAheadSource = HlsAheadSource(
+                    uri = processedUrl,
+                    httpClient = createAheadHttpClient(httpStack),
+                    hasLicenseOrDrm = false,
+                    hlsEvidence = true,
+                    inheritedHeaders = httpStack.inheritedHeaders,
+                    sensitiveHeaderNames = httpStack.sensitiveHeaderNames,
+                )
+                aheadEnabled = true
+                aheadCoordinator.start(checkNotNull(activeAheadSource))
+            }
+
+            val media = Media(libVLC, uri)
+            var headers: Map<String, String> = playData.headers ?: emptyMap()
+            val userAgent = headers["User-Agent"] ?: headers["user-agent"] ?: ""
+            val referer = headers["Referer"] ?: headers["referer"] ?: ""
+            headers = headers - "User-Agent" - "user-agent" - "Referer" - "referer"
+
+            if (playData.isDynamicM3u8) media.addOption(":input-slave=http")
+            if (userAgent.isNotEmpty()) media.addOption(":http-user-agent=$userAgent")
+            if (!isVLC4) {
+                subtitleTrack?.let { media.addOption(":sub-track-id=$it") }
+                audioTrack?.let { media.addOption(":audio-track-id=$it") }
+            }
+            if (referer.isNotEmpty()) media.addOption(":http-referrer=$referer")
+            if (uri.toString().startsWith("rtsp://") || uri.toString().startsWith("rtp://")) {
+                if (Configs.videoPlayerRtspTransport == Configs.RtspTransport.TCP) media.addOption(":rtsp-tcp")
+            }
+
+            val effectiveProxy = resolveEffectiveProxy(playData.url)
+            if (!effectiveProxy.isNullOrBlank()) {
                 try {
-                    withContext(Dispatchers.IO) {
-                        if (mediaPlayer?.isReleased == false) {
-                            mediaPlayer?.setMedia(media)
+                    val proxyUri = android.net.Uri.parse(effectiveProxy)
+                    when (proxyUri.scheme?.lowercase()) {
+                        "socks", "socks5", "socks4" -> {
+                            val proxyPort = proxyUri.port.takeIf { it > 0 } ?: 1080
+                            media.addOption(":socks=${proxyUri.host}:$proxyPort")
                         }
+                        else -> media.addOption(":http-proxy=$effectiveProxy")
                     }
-                } finally {
-                    media.release()
+                } catch (_: Exception) {
+                    media.addOption(":http-proxy=$effectiveProxy")
                 }
-                if (mediaPlayer?.isReleased == false) {
-                    mediaPlayer?.setVideoTitleDisplay(MediaPlayer.Position.Disable, 0)
-                    setPlay()
+            }
+            media.setHWDecoderEnabled(!Configs.videoPlayerForceSoftDecode, !Configs.videoPlayerForceSoftDecode)
+            media.addOption(":sub-language=${Locale.getDefault().language}")
+            try {
+                withContext(Dispatchers.IO) {
+                    if (sourceOwnershipToken.get() == prepareToken && mediaPlayer?.isReleased == false) {
+                        mediaPlayer?.setMedia(media)
+                    }
                 }
+            } finally {
+                media.release()
+            }
+            if (sourceOwnershipToken.get() == prepareToken && mediaPlayer?.isReleased == false) {
+                mediaPlayer?.setVideoTitleDisplay(MediaPlayer.Position.Disable, 0)
+                setPlay()
             }
         }
     }
@@ -608,22 +825,34 @@ class VLCVideoPlayer(
     }
     
     override fun stop() {
-        if (!initialized) return
+        aheadCoordinator.stop()
+        stopAheadPipeline()
+        aheadEnabled = false
+        activeAheadSource = null
+        activeAheadDataSourceFactory = null
+        selectedAudioIdentity = null
+        audioObservationGeneration = 0L
+        lastPlaybackPositionMs = 0L
+        sourceOwnershipToken.incrementAndGet()
+        prepareJob?.cancel()
+        prepareJob = null
+        if (!initialized) {
+            super.stop()
+            return
+        }
         val player = mediaPlayer
         coroutineScope.launch(Dispatchers.IO) {
-            player?.let {
-                if (!it.isReleased)
-                    it.stop()
-            }
+            player?.let { if (!it.isReleased) it.stop() }
         }
+        super.stop()
     }
-    
+
     override fun seekTo(position: Long) {
         if (!initialized) return
-        mediaPlayer?.let {
-            if (!it.isReleased)
-                it.setTime(position)
-        }
+        clearAheadSubtitleState()
+        lastPlaybackPositionMs = position.coerceAtLeast(0L)
+        if (aheadEnabled) aheadCoordinator.seekTo(vlcPlaybackPositionUs(position))
+        mediaPlayer?.let { if (!it.isReleased) it.setTime(position) }
     }
     
     override fun setVolume(volume: Float) {
@@ -676,22 +905,34 @@ class VLCVideoPlayer(
     
     override fun selectAudioTrack(track: Metadata.Audio?) {
         if (!initialized) return
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post { selectAudioTrack(track) }
+            return
+        }
+        val selectedId = track?.index ?: audioTrackDisabledID ?: -1
         mediaPlayer?.let {
-            if (isVLC4) {
-                // it.unselectTrackType(IMedia.Track.Type.Audio)
-                // if (track?.index != null && track.index >= 0 && track.index < trackIDStringList.size) {
-                //     it.selectTrack(trackIDStringList[track.index])
-                // }
-            }else{
-                it.setAudioTrack(track?.index ?: audioTrackDisabledID ?: -1)
-                // if (track?.index != null)
-                //     audioTrack = track.index
-                // else
-                //     audioTrack = audioTrackDisabledID
-                // line?.let { line ->
-                //     prepare(line)
-                // }
-            }
+            if (!isVLC4) it.setAudioTrack(selectedId)
+        }
+        audioTrack = selectedId
+        val selectedIdentity = selectedVlcAudioTrackIdentity(
+            tracks = metadata.audioTracks.map { VlcAudioTrackMetadata(it.index, it.language) },
+            selectedTrackId = selectedId,
+        )
+        val reduced = reduceVlcSelectedAudioObservation(
+            previousIdentity = selectedAudioIdentity,
+            selectedIdentity = selectedIdentity,
+            generation = audioObservationGeneration,
+        )
+        if (aheadEnabled && reduced.changed) {
+            selectedAudioIdentity = reduced.identity
+            audioObservationGeneration = reduced.generation
+            clearAheadSubtitleState()
+            aheadCoordinator.updateSelectedAudio(
+                selectedAudioIdentity?.toObservation(latestAheadGeneration.value),
+            )
+        } else {
+            selectedAudioIdentity = reduced.identity
+            audioObservationGeneration = reduced.generation
         }
     }
     
@@ -940,17 +1181,19 @@ class VLCVideoPlayer(
     }
     
     override fun release() {
+        aheadCoordinator.close()
+        sourceOwnershipToken.incrementAndGet()
+        prepareJob?.cancel()
+        prepareJob = null
+        aheadEnabled = false
+        activeAheadSource = null
+        activeAheadDataSourceFactory = null
+        selectedAudioIdentity = null
+        audioObservationGeneration = 0L
+        stopAheadPipeline()
         initJob?.cancel()
         initJob = null
         initialized = false
-        asrTapCollectJob?.cancel()
-        asrTapCollectJob = null
-        asrSubtitleCollectJob?.cancel()
-        asrSubtitleCollectJob = null
-        vlcAudioTap?.close()
-        vlcAudioTap = null
-        asrPipeline?.stop()
-        asrPipeline = null
         super.release()
         val player = mediaPlayer
         val vlc = libVLC
@@ -1023,7 +1266,8 @@ class VLCVideoPlayer(
                 triggerError(PlaybackException("Play Failed", event.type))
             }
             MediaPlayer.Event.TimeChanged -> {
-                triggerCurrentPosition(event.getTimeChanged())
+                lastPlaybackPositionMs = event.getTimeChanged().coerceAtLeast(0L)
+                triggerCurrentPosition(lastPlaybackPositionMs)
             }
             MediaPlayer.Event.PositionChanged -> {
 

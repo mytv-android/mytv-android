@@ -188,16 +188,47 @@ fun VideoPlayerScreen(
                         }
                     },
                 )
-            }else if (state.instance is VLCVideoPlayer) {
+            } else if (state.instance is VLCVideoPlayer) {
                 AndroidView(
                     modifier = Modifier
                         .align(Alignment.Center)
                         .fillMaxSize(),
-                    factory = { SurfaceView(context).apply {
-                        setZOrderMediaOverlay(true)
-                        holder.setFormat(PixelFormat.TRANSLUCENT)
-                    } },
+                    factory = { nativeSubtitleView ->
+                        SurfaceView(nativeSubtitleView).apply {
+                            // LibVLC retains this transparent surface for embedded subtitle tracks.
+                            setZOrderMediaOverlay(true)
+                            holder.setFormat(PixelFormat.TRANSLUCENT)
+                        }
+                    },
                     update = { state.setSubtitleView(it) },
+                )
+                AndroidView(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .fillMaxSize(),
+                    factory = { viewContext ->
+                        SubtitleView(viewContext).apply {
+                            // This ordinary View is composed after the native SurfaceView, so app
+                            // ASR/translation cues deterministically overlay embedded VLC subtitles.
+                            if (settingsVM.uiVideoPlayerSubtitle.useSystemDefault) {
+                                setUserDefaultStyle()
+                                setUserDefaultTextSize()
+                            } else {
+                                setFixedTextSize(
+                                    TypedValue.COMPLEX_UNIT_DIP,
+                                    settingsVM.uiVideoPlayerSubtitle.textSize,
+                                )
+                                setStyle(settingsVM.uiVideoPlayerSubtitle.style)
+                            }
+                            setApplyEmbeddedStyles(settingsVM.uiVideoPlayerSubtitle.isApplyEmbeddedStyles)
+                            setApplyEmbeddedFontSizes(settingsVM.uiVideoPlayerSubtitle.isApplyEmbeddedStyles)
+                            setBottomPaddingFraction(settingsVM.uiVideoPlayerSubtitle.bottomPaddingFraction)
+                        }.also { subtitleView ->
+                            state.instance.onCues { cues ->
+                                subtitleView.post { subtitleView.setCues(cues) }
+                            }
+                        }
+                    },
                 )
             }
         }
