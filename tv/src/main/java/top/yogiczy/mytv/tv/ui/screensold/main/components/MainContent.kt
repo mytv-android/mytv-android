@@ -368,8 +368,8 @@ fun MainContent(
                 val outlineWidth = with(LocalDensity.current) { 1.dp.toPx() }
                 Row(
                     modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(start = childPadding.start, top = childPadding.top)
+                        .align(Alignment.BottomStart)
+                        .padding(start = childPadding.start, bottom = childPadding.bottom)
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

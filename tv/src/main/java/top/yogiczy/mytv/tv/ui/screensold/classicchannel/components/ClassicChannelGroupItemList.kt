@@ -1,6 +1,5 @@
 package top.yogiczy.mytv.tv.ui.screensold.classicchannel.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.gestures.ScrollableDefaults
@@ -14,18 +13,17 @@ import androidx.compose.foundation.layout.width
 import top.yogiczy.mytv.tv.ui.material.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.style.TextAlign
@@ -38,7 +36,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Alignment
 import top.yogiczy.mytv.tv.R
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -47,10 +44,8 @@ import kotlinx.coroutines.yield
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroup
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
-import top.yogiczy.mytv.tv.ui.material.rememberDebounceState
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.Configs
-import top.yogiczy.mytv.tv.ui.utils.focusOnLaunchedSaveable
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.ifElse
 import top.yogiczy.mytv.tv.ui.utils.saveFocusRestorer
@@ -67,8 +62,8 @@ fun ClassicChannelGroupItemList(
     initialChannelGroupProvider: () -> ChannelGroup = { ChannelGroup() },
     onChannelGroupFocused: (ChannelGroup) -> Unit = {},
     onChannelGroupSelected: (ChannelGroup) -> Unit = {},
-    shouldRequestInitialFocusProvider: () -> Boolean = { false },
-    onInitialFocusRequested: () -> Unit = {},
+    requestedFocusIndexProvider: () -> Int? = { null },
+    onFocusRequestConsumed: () -> Unit = {},
     onUserAction: () -> Unit = {},
 ) {
     val channelGroupList = channelGroupListProvider()
@@ -80,7 +75,7 @@ fun ClassicChannelGroupItemList(
             initialChannelGroup
         )
     }
-    val shouldRequestInitialFocus = shouldRequestInitialFocusProvider()
+    val requestedFocusIndex = requestedFocusIndexProvider()
 
     val listState = rememberLazyListState(max(0, channelGroupList.indexOf(initialChannelGroup) - 2))
 
@@ -122,13 +117,20 @@ fun ClassicChannelGroupItemList(
         }
     }
 
-    LaunchedEffect(shouldRequestInitialFocus, channelGroupList, focusedChannelGroup, itemFocusRequesterList) {
-        if (shouldRequestInitialFocus && channelGroupList.isNotEmpty()) {
-            val targetIndex = channelGroupList.indexOf(focusedChannelGroup).takeIf { it >= 0 } ?: 0
+    LaunchedEffect(requestedFocusIndex, channelGroupList, itemFocusRequesterList) {
+        if (requestedFocusIndex != null && channelGroupList.isNotEmpty()) {
+            val targetIndex = requestedFocusIndex.coerceIn(0, channelGroupList.lastIndex)
             listState.scrollToItem(targetIndex)
-            itemFocusRequesterList.getOrElse(targetIndex) { FocusRequester.Default }
-                .tryRequestFocus()
-            onInitialFocusRequested()
+            yield()
+            val requested = itemFocusRequesterList[targetIndex].tryRequestFocus().getOrDefault(false)
+            if (requested) {
+                onFocusRequestConsumed()
+            } else {
+                yield()
+                if (itemFocusRequesterList[targetIndex].tryRequestFocus().getOrDefault(false)) {
+                    onFocusRequestConsumed()
+                }
+            }
         }
     }
 
@@ -150,6 +152,7 @@ fun ClassicChannelGroupItemList(
     ) { _ ->
         itemsIndexed(channelGroupList, key = { index, channelGroup -> channelGroup.hashCode() * 31 + index }) { index, channelGroup ->
             val isSelected = channelGroup == focusedChannelGroup
+            val canFocus = channelGroup.name != stringResource(R.string.ui_channel_empty)
             ClassicChannelGroupItem(
                 modifier = Modifier
                     .ifElse(
@@ -164,6 +167,7 @@ fun ClassicChannelGroupItemList(
                     ),
                 channelGroupProvider = { channelGroup },
                 isSelectedProvider = { isSelected },
+                canFocus = canFocus,
                 focusRequesterProvider = { itemFocusRequesterList[index] },
                 onFocused = {
                     focusedChannelGroup = channelGroup
@@ -181,6 +185,7 @@ private fun ClassicChannelGroupItem(
     modifier: Modifier = Modifier,
     channelGroupProvider: () -> ChannelGroup = { ChannelGroup() },
     isSelectedProvider: () -> Boolean = { false },
+    canFocus: Boolean = true,
     focusRequesterProvider: () -> FocusRequester = { FocusRequester() },
     onFocused: () -> Unit = {},
     onSelected: () -> Unit = {},
@@ -194,6 +199,7 @@ private fun ClassicChannelGroupItem(
     DenseListItem(
         modifier = Modifier
             .focusRequester(focusRequester)
+            .focusProperties { this.canFocus = canFocus }
             .onFocusChanged {
                 isFocused = it.isFocused
                 if (it.isFocused) onFocused()

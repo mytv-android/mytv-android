@@ -752,20 +752,21 @@ class HlsAheadCoordinatorTest {
     private class FakeDecoder(
         private val lifecycle: MutableList<String>?,
     ) : MediaAheadDecoder {
-        private val _frames = MutableSharedFlow<AudioFrame>()
         private val _events = MutableSharedFlow<AheadDecoderEvent>(replay = 2, extraBufferCapacity = 2)
+        private var frameSink: (suspend (AudioFrame) -> Unit)? = null
         val seeks = mutableListOf<Long>()
         var startCount = 0
             private set
         var closeCount = 0
             private set
-        override val frames: SharedFlow<AudioFrame> = _frames.asSharedFlow()
+        override val frames: SharedFlow<AudioFrame> = MutableSharedFlow<AudioFrame>()
         override val events: SharedFlow<AheadDecoderEvent> = _events.asSharedFlow()
         override var decodedUntilUs: Long = 0L
         override var unsupportedReason: String? = null
         override var lastIterationSummary: String = "fake"
 
         override fun start(frameSink: (suspend (AudioFrame) -> Unit)?) {
+            this.frameSink = frameSink
             startCount++
             lifecycle?.add("decoder-start")
             active()
@@ -784,14 +785,15 @@ class HlsAheadCoordinatorTest {
             _events.tryEmit(AheadDecoderEvent.Failure(failure))
         }
         fun frame(size: Int = 2) {
-            _frames.tryEmit(
-                AudioFrame(
-                    data = ByteArray(size),
-                    sampleRate = 16_000,
-                    channelCount = 1,
-                    ptsUs = 1_000_000L,
-                ),
+            val frame = AudioFrame(
+                data = ByteArray(size),
+                sampleRate = 16_000,
+                channelCount = 1,
+                ptsUs = 1_000_000L,
             )
+            frameSink?.let { sink ->
+                runBlocking { sink(frame) }
+            }
         }
     }
 

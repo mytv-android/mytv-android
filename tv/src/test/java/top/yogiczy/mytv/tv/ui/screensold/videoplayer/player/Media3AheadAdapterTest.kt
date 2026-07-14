@@ -95,6 +95,26 @@ class Media3AheadAdapterTest {
     }
 
     @Test
+    fun sourceTapPreferredHlsUsesAheadPipeline() {
+        assertTrue(
+            shouldUseMedia3AheadPipeline(
+                sourceTapPreferred = true,
+                isHttp = true,
+                hlsEvidence = true,
+                hasLicenseOrDrm = false,
+            ),
+        )
+        assertFalse(
+            shouldUseMedia3AheadPipeline(
+                sourceTapPreferred = true,
+                isHttp = true,
+                hlsEvidence = true,
+                hasLicenseOrDrm = true,
+            ),
+        )
+    }
+
+    @Test
     fun fallbackModelRetryUsesConfiguredModelOnlyAfterAutoModelFailure() {
         assertEquals(
             "configured",

@@ -329,6 +329,10 @@ abstract class VideoPlayer(
     }
 
     open fun release() {
+        playbackActive = false
+        loadTimeoutJob?.cancel()
+        interruptJob?.cancel()
+        interruptJob = null
         displayModeRequester?.restoreDefault()
         clearAllListeners()
         resetASRSentenceState()
@@ -681,8 +685,10 @@ abstract class VideoPlayer(
     abstract fun getSpeed(): Float
 
     open fun stop() {
+        playbackActive = false
         loadTimeoutJob?.cancel()
         interruptJob?.cancel()
+        interruptJob = null
         currentPosition = 0L
         currentAsrPosition = 0L
         // 停止动态m3u8刷新任务
@@ -715,6 +721,7 @@ abstract class VideoPlayer(
     private var interruptJob: Job? = null
     private var currentPosition = 0L
     private var currentAsrPosition = 0L
+    @Volatile private var playbackActive = false
 
     private val onResolutionListeners = mutableListOf<(width: Int, height: Int) -> Unit>()
     private val onErrorListeners = mutableListOf<(error: PlaybackException?) -> Unit>()
@@ -776,6 +783,7 @@ abstract class VideoPlayer(
     }
 
     protected fun triggerPrepared() {
+        playbackActive = true
         coroutineScope.launch {
             onPreparedListeners.forEach { it() }
             loadTimeoutJob?.cancel()
@@ -814,8 +822,32 @@ abstract class VideoPlayer(
     }
 
     protected fun triggerIsPlayingChanged(isPlaying: Boolean) {
+        playbackActive = isPlaying
+        applyInterruptWatchdogAction(
+            nextPlaybackInterruptWatchdogAction(
+                isPlaying = isPlaying,
+                positionChanged = isPlaying && currentPosition > 0L,
+            ),
+        )
         coroutineScope.launch {
             onIsPlayingChanged.forEach { it(isPlaying) }
+        }
+    }
+
+    private fun applyInterruptWatchdogAction(action: PlaybackInterruptWatchdogAction) {
+        when (action) {
+            PlaybackInterruptWatchdogAction.KEEP -> Unit
+            PlaybackInterruptWatchdogAction.CANCEL -> {
+                interruptJob?.cancel()
+                interruptJob = null
+            }
+            PlaybackInterruptWatchdogAction.RESTART -> {
+                interruptJob?.cancel()
+                interruptJob = coroutineScope.launch {
+                    delay(Configs.videoPlayerLoadTimeout)
+                    onInterruptListeners.forEach { it() }
+                }
+            }
         }
     }
 
@@ -838,13 +870,13 @@ abstract class VideoPlayer(
 
     protected fun triggerCurrentPosition(position: Long, asrPosition: Long = position) {
         coroutineScope.launch {
-            if (currentPosition != position) {
-                interruptJob?.cancel()
-                interruptJob = launch {
-                    delay(Configs.videoPlayerLoadTimeout)
-                    onInterruptListeners.forEach { it() }
-                }
-            }
+            val positionChanged = currentPosition != position
+            applyInterruptWatchdogAction(
+                nextPlaybackInterruptWatchdogAction(
+                    isPlaying = playbackActive,
+                    positionChanged = positionChanged,
+                ),
+            )
             currentPosition = position
             currentAsrPosition = asrPosition
             onCurrentPositionChanged.forEach { it(position) }
@@ -856,19 +888,21 @@ abstract class VideoPlayer(
     }
 
     protected fun triggerPlaybackEnded() {
+        playbackActive = false
+        loadTimeoutJob?.cancel()
+        interruptJob?.cancel()
+        interruptJob = null
         coroutineScope.launch {
-            loadTimeoutJob?.cancel()
-            interruptJob?.cancel()
-            interruptJob = null
             onPlaybackEndedListeners.forEach { it() }
         }
     }
 
     protected fun triggerFallbackToWebView(url: String) {
+        playbackActive = false
+        loadTimeoutJob?.cancel()
+        interruptJob?.cancel()
+        interruptJob = null
         coroutineScope.launch {
-            loadTimeoutJob?.cancel()
-            interruptJob?.cancel()
-            interruptJob = null
             onFallbackToWebViewListeners.forEach { it(url) }
         }
     }
@@ -1348,6 +1382,21 @@ abstract class VideoPlayer(
                     .joinToString(", ")
         }
     }
+}
+
+internal fun nextPlaybackInterruptWatchdogAction(
+    isPlaying: Boolean,
+    positionChanged: Boolean,
+): PlaybackInterruptWatchdogAction = when {
+    !isPlaying -> PlaybackInterruptWatchdogAction.CANCEL
+    positionChanged -> PlaybackInterruptWatchdogAction.RESTART
+    else -> PlaybackInterruptWatchdogAction.KEEP
+}
+
+internal enum class PlaybackInterruptWatchdogAction {
+    KEEP,
+    RESTART,
+    CANCEL,
 }
 
 private fun Float.isCloseTo(value: Float): Boolean = abs(this - value) < 0.05f

@@ -24,14 +24,12 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.pointer.pointerInput
@@ -179,7 +177,7 @@ fun ClassicChannelScreen(
         else
             focusedChannelGroup.channelList.firstOrNull() ?: Channel()
     ) }
-    var channelGroupListInitialFocusPending by remember { mutableStateOf(false) }
+    var channelGroupFocusRequestPending by remember { mutableStateOf(false) }
     var channelListInitialFocusPending by remember { mutableStateOf(true) }
     var epgListVisible by remember { mutableStateOf(false) }
     var sourceListVisible by remember { mutableStateOf(false) }
@@ -255,7 +253,7 @@ fun ClassicChannelScreen(
                     },
                     onIptvSourceSelected = {
                         sourceListVisible = false
-                        channelGroupListInitialFocusPending = true
+                        channelGroupFocusRequestPending = true
                     },
                     onUserAction = { screenAutoCloseState.active() },
                 )
@@ -269,7 +267,7 @@ fun ClassicChannelScreen(
                     modifier = Modifier
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.75f))
                         .padding(horizontal = 4.dp)
-                        .focusable(),
+                        .focusProperties { canFocus = false },
                     onTap = { sourceListVisible = true },
                 )
             }
@@ -334,8 +332,30 @@ fun ClassicChannelScreen(
                         channelListInitialFocusPending = true
                     }
                 },
-                shouldRequestInitialFocusProvider = { channelGroupListInitialFocusPending },
-                onInitialFocusRequested = { channelGroupListInitialFocusPending = false },
+                requestedFocusIndexProvider = {
+                    if (channelGroupFocusRequestPending) {
+                        sourceSelectionTargetGroupIndex(
+                            groups = if (previewIptvSource == currentIptvSourceProvider()) {
+                                val baseList = if (channelFavoriteEnabledProvider()) {
+                                    listOf(ClassicPanelScreenFavoriteChannelGroup) + channelGroupList
+                                } else {
+                                    channelGroupList
+                                }
+                                if (Configs.uiClassicShowAllChannels) {
+                                    listOf(allChannelsGroup) + baseList
+                                } else {
+                                    baseList
+                                }
+                            } else {
+                                previewChannelGroupList
+                            },
+                            isSelectable = { it != emptyChannelGroup },
+                        )
+                    } else {
+                        null
+                    }
+                },
+                onFocusRequestConsumed = { channelGroupFocusRequestPending = false },
                 onUserAction = { screenAutoCloseState.active() },
             )
 
@@ -502,6 +522,11 @@ fun ClassicChannelScreen(
         )
     }
 }
+
+internal fun <T> sourceSelectionTargetGroupIndex(
+    groups: List<T>,
+    isSelectable: (T) -> Boolean,
+): Int? = groups.indexOfFirst(isSelectable).takeIf { it >= 0 }
 
 @Composable
 private fun ClassicChannelScreenWrapper(

@@ -1,6 +1,5 @@
 package top.yogiczy.mytv.tv
 
-import android.content.BroadcastReceiver
 import android.content.Intent
 import android.content.Context
 import android.content.pm.ActivityInfo
@@ -38,6 +37,7 @@ class MainActivity : AppCompatActivity() {
     private val toEpgGuideState = mutableStateOf(false)
     private val toReloadState = mutableStateOf(false)
     private var navController: NavHostController? = null
+    private var startupPlayerLaunched = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -117,8 +117,18 @@ class MainActivity : AppCompatActivity() {
 
         // 直进直播：把启动决策放在 setContent 之后，让 MainActivity 先开始渲染（Dashboard 作为返回栈），
         // 然后再叠加 PlayerActivity。startupLive 模式下 PlayerActivity 接 exitOnBack=true，按 Back 退出整个应用。
-        val startupLive = intent?.getStringExtra(EXTRA_NAV_TARGET) == null && Configs.appStartupScreen == Screens.Live.name
+        val navTarget = intent?.getStringExtra(EXTRA_NAV_TARGET)
+        val startupLive = shouldStartLivePlayer(
+            startupScreen = Configs.appStartupScreen,
+            isAppLaunchIntent = isAppLaunchIntent(
+                action = intent?.action,
+                explicitAppLaunch = intent?.getBooleanExtra(EXTRA_APP_LAUNCH, false) == true,
+            ),
+            startupPlayerAlreadyLaunched = startupPlayerLaunched,
+            navTarget = navTarget,
+        )
         if (favoriteChannel != null || watchNextChannel || startupLive) {
+            if (startupLive) startupPlayerLaunched = true
             startActivity(PlayerActivity.intent(this, exitOnBack = startupLive))
         }
     }
@@ -129,7 +139,22 @@ class MainActivity : AppCompatActivity() {
         intent.getStringExtra("voice_keyword")?.let {
             voiceKeywordState.value = it
         }
+        val navTarget = intent.getStringExtra(EXTRA_NAV_TARGET)
+        if (navTarget != null) startupPlayerLaunched = false
         applyNavIntent(intent)
+        if (shouldStartLivePlayer(
+                startupScreen = Configs.appStartupScreen,
+                isAppLaunchIntent = isAppLaunchIntent(
+                    action = intent.action,
+                    explicitAppLaunch = intent.getBooleanExtra(EXTRA_APP_LAUNCH, false),
+                ),
+                startupPlayerAlreadyLaunched = startupPlayerLaunched,
+                navTarget = navTarget,
+            )
+        ) {
+            startupPlayerLaunched = true
+            startActivity(PlayerActivity.intent(this, exitOnBack = true))
+        }
     }
 
     private fun applyNavIntent(intent: Intent?) {
@@ -205,9 +230,24 @@ class MainActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_NAV_TARGET = "nav_target"
         const val EXTRA_NAV_SUB = "nav_sub"
+        const val EXTRA_APP_LAUNCH = "app_launch"
         const val NAV_DASHBOARD = "dashboard"
         const val NAV_SETTINGS = "settings"
         const val NAV_EPG_GUIDE = "epg_guide"
         const val NAV_RELOAD = "reload"
     }
 }
+
+internal fun isAppLaunchIntent(
+    action: String?,
+    explicitAppLaunch: Boolean,
+): Boolean = action == Intent.ACTION_MAIN || explicitAppLaunch
+
+internal fun shouldStartLivePlayer(
+    startupScreen: String,
+    isAppLaunchIntent: Boolean,
+    startupPlayerAlreadyLaunched: Boolean,
+    navTarget: String?,
+): Boolean =
+    startupScreen == Screens.Live.name && isAppLaunchIntent &&
+        !startupPlayerAlreadyLaunched && navTarget == null

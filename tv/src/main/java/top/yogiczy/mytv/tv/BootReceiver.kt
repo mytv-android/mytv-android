@@ -18,6 +18,7 @@ class BootReceiver : BroadcastReceiver() {
             if (bootLaunch) {
                 context.startActivity(Intent(context, MainActivity::class.java).apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    putExtra(MainActivity.EXTRA_APP_LAUNCH, true)
                 })
             }
         }

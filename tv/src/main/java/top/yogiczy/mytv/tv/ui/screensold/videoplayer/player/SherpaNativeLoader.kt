@@ -24,25 +24,41 @@ import java.security.MessageDigest
  * sherpa-onnx 原生 .so 运行时下载与加载器
  *
  * .so 已通过 packaging.jniLibs.excludes 从 APK 排除，需在使用前下载到
- * filesDir/sherpa_libs/<abi>/ 然后按依赖顺序 System.load。
+ * filesDir/sherpa_libs/<version>/<abi>/ 然后按依赖顺序 System.load。
  *
  * 加载顺序很关键：libsherpa-onnx-jni.so 通过 dlopen 软链依赖 libonnxruntime.so，
  * 必须先加载 libonnxruntime.so。
  */
 object SherpaNativeLoader {
     private const val TAG = "SherpaNativeLoader"
-    private const val VERSION = "1.13.3"
     private const val DIR_NAME = "sherpa_libs"
-
     private const val LIB_ONNX = "libonnxruntime.so"
     private const val LIB_JNI = "libsherpa-onnx-jni.so"
 
-    /** 与 Gitee 上 sherpa-onnx-runtime-v1.13.3.sha256 一致 */
-    private val sha256ByAbi = mapOf(
-        "arm64-v8a" to "da460e3e8c965bc31bac9c40c113d45930403edfc12be513a53865bc2efe82ea",
-        "armeabi-v7a" to "7ddc39d77ab10bfb57a362523f4dfedd51ef4a4d2c9ecbbe1035c0f000287281",
-        "x86" to "9f59a66b971afe1ba3bef53511325e74a09ddc784cd9c0b543de871f332b2a76",
-        "x86_64" to "4c2fbbbf9d4136032d171662f2cfed03b4b16ee5824a7cf1dcc90620c4e0474a"
+    internal data class RuntimeArtifact(
+        val version: String,
+        val sha256: String,
+    )
+
+    private val runtimeByAbi = mapOf(
+        "arm64-v8a" to RuntimeArtifact(
+            version = "1.13.3",
+            sha256 = "da460e3e8c965bc31bac9c40c113d45930403edfc12be513a53865bc2efe82ea",
+        ),
+        // 1.13.3's armeabi-v7a ONNX runtime crashes with SIGBUS/BUS_ADRALN on ARMv7.
+        // Keep the last known stable runtime for this ABI; other ABIs remain on 1.13.3.
+        "armeabi-v7a" to RuntimeArtifact(
+            version = "1.13.1",
+            sha256 = "f574d9d7fcc9198ecfe49d15e2cd1d974bb18bd64c17398147bfed3dd6a4aaef",
+        ),
+        "x86" to RuntimeArtifact(
+            version = "1.13.3",
+            sha256 = "9f59a66b971afe1ba3bef53511325e74a09ddc784cd9c0b543de871f332b2a76",
+        ),
+        "x86_64" to RuntimeArtifact(
+            version = "1.13.3",
+            sha256 = "4c2fbbbf9d4136032d171662f2cfed03b4b16ee5824a7cf1dcc90620c4e0474a",
+        ),
     )
 
     sealed class State {
@@ -65,14 +81,24 @@ object SherpaNativeLoader {
 
     private fun pickAbi(): String {
         for (abi in Build.SUPPORTED_ABIS.orEmpty()) {
-            if (abi in sha256ByAbi) return abi
+            if (abi in runtimeByAbi) return abi
         }
         error("No supported ABI: ${Build.SUPPORTED_ABIS?.joinToString()}")
     }
 
-    private fun urlFor(abi: String): String =
-        "https://gitee.com/mytv-android/mytv_lib/releases/download/" +
-            "sherpa-runtime-v$VERSION/sherpa-onnx-runtime-v$VERSION-$abi.tar.bz2"
+    internal fun runtimeArtifact(abi: String): RuntimeArtifact =
+        runtimeByAbi[abi] ?: error("No runtime artifact for ABI: $abi")
+
+    internal fun runtimeUrl(abi: String): String {
+        val version = runtimeArtifact(abi).version
+        return "https://gitee.com/mytv-android/mytv_lib/releases/download/" +
+            "sherpa-runtime-v$version/sherpa-onnx-runtime-v$version-$abi.tar.bz2"
+    }
+
+    internal fun runtimeRelativeDirectory(abi: String): String =
+        "$DIR_NAME/${runtimeArtifact(abi).version}/$abi"
+
+    private fun urlFor(abi: String): String = runtimeUrl(abi)
 
     private val baseDir: File get() = File(Globals.fileDir, DIR_NAME)
 
@@ -85,7 +111,8 @@ object SherpaNativeLoader {
 
         try {
             val abi = pickAbi()
-            val abiDir = File(baseDir, abi)
+            val artifact = runtimeArtifact(abi)
+            val abiDir = File(File(baseDir, artifact.version), abi)
             val onnx = File(abiDir, LIB_ONNX)
             val jni = File(abiDir, LIB_JNI)
 
@@ -190,15 +217,15 @@ object SherpaNativeLoader {
     private suspend fun downloadAndExtract(abi: String, abiDir: File) =
         withContext(Dispatchers.IO) {
             baseDir.mkdirs()
-            val tmp = File(baseDir, "$abi.tar.bz2.tmp")
+            val artifact = runtimeArtifact(abi)
+            val tmp = File(baseDir, "$abi-${artifact.version}.tar.bz2.tmp")
             try {
                 _state.value = State.Downloading(0f)
                 downloadFile(urlFor(abi), tmp) { p ->
                     _state.value = State.Downloading(p)
                 }
 
-                val expected = sha256ByAbi[abi]
-                    ?: throw IllegalStateException("No SHA256 entry for $abi")
+                val expected = artifact.sha256
                 val actual = sha256(tmp)
                 if (!actual.equals(expected, ignoreCase = true)) {
                     throw IllegalStateException(
@@ -208,7 +235,7 @@ object SherpaNativeLoader {
 
                 _state.value = State.Extracting
                 if (abiDir.exists()) abiDir.deleteRecursively()
-                extractTarBz2(tmp, baseDir)
+                extractTarBz2(tmp, abiDir.parentFile ?: baseDir)
             } finally {
                 tmp.delete()
             }

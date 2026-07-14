@@ -26,12 +26,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import top.yogiczy.mytv.core.data.utils.Logger
 import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import kotlin.math.max
 
 /**
@@ -80,6 +83,7 @@ class Media3AudioSidecar(
     @Volatile private var player: ExoPlayer? = null
     private var pcmCapture: SidecarPcmCaptureProcessor? = null
     private var driftJob: Job? = null
+    private var frameDispatcher: SidecarFrameDispatcher? = null
     private var playerListener: Player.Listener? = null
 
     override fun start(frameSink: (suspend (AudioFrame) -> Unit)?) {
@@ -147,14 +151,20 @@ class Media3AudioSidecar(
         mp.prepare()
 
         val visiblePos = playbackPositionUsProvider().coerceAtLeast(0L)
-        val targetUs = (pendingSeekUs ?: visiblePos).coerceAtLeast(0L)
+        val targetUs = initialTargetUs(
+            pendingSeekUs = pendingSeekUs,
+            visiblePositionUs = visiblePos,
+            leadTimeUs = leadTimeUsProvider(),
+        )
         if (targetUs > 1_000L) mp.seekTo(targetUs / 1_000L)
         capture.resetPts(targetUs)
         pendingSeekUs = null
 
+        val dispatcher = frameSink?.let { SidecarFrameDispatcher(scope, it) }
+        frameDispatcher = dispatcher
         capture.onFrame = { frame ->
             decodedUntilUs = max(decodedUntilUs, frame.ptsUs)
-            if (frameSink == null) _frames.tryEmit(frame)
+            if (dispatcher != null) dispatcher.offer(frame) else _frames.tryEmit(frame)
         }
 
         mp.playWhenReady = true
@@ -245,6 +255,8 @@ class Media3AudioSidecar(
         playerListener = null
         pcmCapture?.onFrame = null
         pcmCapture = null
+        frameDispatcher?.close()
+        frameDispatcher = null
         if (mp != null) {
             mainHandler.post {
                 try {
@@ -283,6 +295,17 @@ class Media3AudioSidecar(
             null
         }
 
+        internal fun initialTargetUs(
+            pendingSeekUs: Long?,
+            visiblePositionUs: Long,
+            leadTimeUs: Long,
+        ): Long = pendingSeekUs?.coerceAtLeast(0L)
+            ?: checkedAddUs(
+                visiblePositionUs.coerceAtLeast(0L),
+                leadTimeUs.coerceAtLeast(0L),
+            )?.coerceAtLeast(0L)
+            ?: visiblePositionUs.coerceAtLeast(0L)
+
         internal fun inferMediaMimeType(uri: String): String? {
             val path = uri.substringBefore('?').lowercase()
             return when {
@@ -294,16 +317,41 @@ class Media3AudioSidecar(
     }
 }
 
+internal class SidecarFrameDispatcher(
+    scope: CoroutineScope,
+    private val sink: suspend (AudioFrame) -> Unit,
+) : AutoCloseable {
+    private val frames = Channel<AudioFrame>(
+        capacity = 128,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+
+    init {
+        scope.launch(Dispatchers.IO) {
+            for (frame in frames) sink(frame)
+        }
+    }
+
+    fun offer(frame: AudioFrame) {
+        frames.trySend(frame)
+    }
+
+    override fun close() {
+        frames.close()
+    }
+}
+
 /**
  * Minimal PCM capture processor inserted into the sidecar ExoPlayer's audio sink.
  * Emits [AudioFrame] via [onFrame] on every [queueInput] call; PTS is derived from
  * an externally-set base (sidecar player position) plus accumulated sample count.
  */
 @UnstableApi
-private class SidecarPcmCaptureProcessor : BaseAudioProcessor() {
+internal class SidecarPcmCaptureProcessor : BaseAudioProcessor() {
 
     private var sampleRateHz = 48_000
     private var channelCount = 2
+    private var inputEncoding = C.ENCODING_PCM_16BIT
     private var accumulatedFrames = 0L
 
     @Volatile
@@ -328,12 +376,19 @@ private class SidecarPcmCaptureProcessor : BaseAudioProcessor() {
 
     override fun onConfigure(input: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         return when (input.encoding) {
-            C.ENCODING_PCM_16BIT -> {
+            C.ENCODING_PCM_16BIT,
+            C.ENCODING_PCM_FLOAT,
+            -> {
+                inputEncoding = input.encoding
                 sampleRateHz = input.sampleRate.takeIf { it > 0 } ?: 48_000
                 channelCount = input.channelCount.takeIf { it > 0 } ?: 2
                 accumulatedFrames = 0L
                 if (ptsBaseUs < 0 && pendingPtsBaseUs >= 0) ptsBaseUs = pendingPtsBaseUs
-                input
+                AudioProcessor.AudioFormat(
+                    sampleRateHz,
+                    channelCount,
+                    outputEncoding(inputEncoding),
+                )
             }
 
             else -> AudioProcessor.AudioFormat.NOT_SET
@@ -342,15 +397,18 @@ private class SidecarPcmCaptureProcessor : BaseAudioProcessor() {
 
     override fun queueInput(inputBuffer: ByteBuffer) {
         if (!inputBuffer.hasRemaining()) return
-        val size = inputBuffer.remaining()
-        val captureCopy = ByteArray(size)
-        inputBuffer.duplicate().get(captureCopy)
+        val captureCopy = if (inputEncoding == C.ENCODING_PCM_FLOAT) {
+            convertFloatPcmTo16Bit(inputBuffer.duplicate().order(ByteOrder.nativeOrder()))
+        } else {
+            ByteArray(inputBuffer.remaining()).also { inputBuffer.duplicate().get(it) }
+        }
 
-        val out = replaceOutputBuffer(size)
-        out.put(inputBuffer)
+        val out = replaceOutputBuffer(captureCopy.size)
+        out.put(captureCopy)
         out.flip()
+        inputBuffer.position(inputBuffer.limit())
 
-        val frames = size.toLong() / (2L * channelCount)
+        val frames = captureCopy.size.toLong() / (2L * channelCount)
         val frameStartUs = if (ptsBaseUs >= 0) {
             ptsBaseUs + accumulatedFrames * 1_000_000L / sampleRateHz
         } else {
@@ -369,5 +427,30 @@ private class SidecarPcmCaptureProcessor : BaseAudioProcessor() {
         accumulatedFrames = 0L
         ptsBaseUs = -1L
         pendingPtsBaseUs = -1L
+    }
+
+    companion object {
+        internal fun outputEncoding(inputEncoding: Int): Int = when (inputEncoding) {
+            C.ENCODING_PCM_16BIT,
+            C.ENCODING_PCM_FLOAT,
+            -> C.ENCODING_PCM_16BIT
+            else -> C.ENCODING_INVALID
+        }
+
+        internal fun convertFloatPcmTo16Bit(input: ByteBuffer): ByteArray {
+            val sampleCount = input.remaining() / Float.SIZE_BYTES
+            val output = ByteBuffer.allocate(sampleCount * Short.SIZE_BYTES)
+                .order(ByteOrder.LITTLE_ENDIAN)
+            repeat(sampleCount) {
+                val sample = input.getFloat().coerceIn(-1f, 1f)
+                val pcm16 = if (sample <= -1f) {
+                    Short.MIN_VALUE
+                } else {
+                    (sample * Short.MAX_VALUE).toInt().toShort()
+                }
+                output.putShort(pcm16)
+            }
+            return output.array()
+        }
     }
 }

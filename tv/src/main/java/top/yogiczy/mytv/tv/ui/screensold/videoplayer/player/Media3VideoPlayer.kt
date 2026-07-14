@@ -97,7 +97,9 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AsrPipeline
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AsrResult
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.HlsAheadCoordinator
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.HlsAheadDecoderFactory
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.HlsAheadMediaDecoder
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.HlsAheadPlayerAdapter
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.HlsAheadSource
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.HlsAudioTrackObservation
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.PlayerHttpStack
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.PlayerHttpStackFactory
@@ -134,12 +136,15 @@ class Media3VideoPlayer(
     private val aheadCoordinator = HlsAheadCoordinator(
         scope = coroutineScope,
         pipelineFactory = AheadPipelineFactory { createAheadPipelineSession() },
-        // Media3 keeps its own renderer PCM to avoid a second hidden ExoPlayer (double-open).
-        // Eligible HLS sources bypass the coordinator and go straight to renderer fallback,
-        // so this factory is never invoked.
-        decoderFactory = HlsAheadDecoderFactory { _, _, _ ->
-            throw UnsupportedOperationException(
-                "Media3 sidecar factory should not be invoked; renderer PCM is used instead",
+        decoderFactory = HlsAheadDecoderFactory { source, playlistUri, playbackPositionsUsProvider ->
+            HlsAheadMediaDecoder(
+                source = source,
+                playlistUrl = playlistUri,
+                scope = coroutineScope,
+                playbackPositionsUsProvider = playbackPositionsUsProvider,
+                leadTimeUsProvider = {
+                    Configs.videoPlayerASRLeadTimeMs.coerceAtLeast(0) * 1_000L
+                },
             )
         },
         adapter = Media3AheadAdapter(),
@@ -551,11 +556,28 @@ class Media3VideoPlayer(
             val httpStack = PlayerHttpStackFactory.create(buildPlayerHttpRequestConfig(playData))
             val dataSourceFactory = createDataSourceFactory(httpStack)
 
-            // Media3 uses its own renderer PCM for all sources; the hidden sidecar is only
-            // for IJK/VLC which lack a renderer PCM tap. Avoiding a second hidden ExoPlayer
-            // here prevents a double-open of the Media3 HLS stack.
-            hlsAheadEnabled = false
-            if (Configs.videoPlayerRealTimeASR) {
+            val sourceTapPreferred = Configs.videoPlayerASRMode == Configs.ASRMode.SOURCE_TAP_PREFERRED
+            val isHttp = uri.scheme?.lowercase() in listOf("http", "https")
+            val hlsEvidence = uri.path?.lowercase()?.contains(".m3u8") == true ||
+                currentChannelLine.manifestType == "hls"
+            hlsAheadEnabled = shouldUseMedia3AheadPipeline(
+                sourceTapPreferred = sourceTapPreferred,
+                isHttp = isHttp,
+                hlsEvidence = hlsEvidence,
+                hasLicenseOrDrm = currentChannelLine.licenseKey != null,
+            )
+            if (hlsAheadEnabled) {
+                aheadCoordinator.start(
+                    HlsAheadSource(
+                        uri = uri.toString(),
+                        httpClient = createAheadHttpClient(httpStack),
+                        hasLicenseOrDrm = false,
+                        hlsEvidence = true,
+                        inheritedHeaders = httpStack.inheritedHeaders,
+                        sensitiveHeaderNames = httpStack.sensitiveHeaderNames,
+                    ),
+                )
+            } else if (Configs.videoPlayerRealTimeASR) {
                 startRendererFallback(latestAheadGeneration)
             }
 
@@ -1291,6 +1313,13 @@ class Media3VideoPlayer(
         textureView?.let { videoPlayer.setVideoTextureView(it) }
     }
 }
+
+internal fun shouldUseMedia3AheadPipeline(
+    sourceTapPreferred: Boolean,
+    isHttp: Boolean,
+    hlsEvidence: Boolean,
+    hasLicenseOrDrm: Boolean,
+): Boolean = sourceTapPreferred && isHttp && hlsEvidence && !hasLicenseOrDrm
 
 internal data class Media3AudioTrackIdentity(
     val nativeTrackId: String?,

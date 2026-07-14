@@ -54,6 +54,10 @@ class VideoPlayerState(
     /** 正在播放 */
     var isPlaying by mutableStateOf(false)
 
+    /** 用户是否主动暂停；仅显式播放或换源时清除。 */
+    var userPaused by mutableStateOf(false)
+        private set
+
     /** 总时长 */
     var duration by mutableLongStateOf(0L)
 
@@ -73,7 +77,9 @@ class VideoPlayerState(
     /** 元数据 */
     var metadata by mutableStateOf(VideoPlayer.Metadata())
 
-    fun prepare(line: ChannelLine) {
+    fun prepare(line: ChannelLine, isReplay: Boolean = false) {
+        userPaused = false
+        (instance as? IjkVideoPlayer)?.setReplayPlayback(isReplay)
         error = null
         componentNotReady = null
         metadata = VideoPlayer.Metadata()
@@ -81,10 +87,16 @@ class VideoPlayerState(
     }
 
     fun play() {
+        userPaused = false
         instance.play()
     }
 
     fun pause() {
+        userPaused = true
+        instance.pause()
+    }
+
+    internal fun pauseForLifecycle() {
         instance.pause()
     }
 
@@ -337,10 +349,10 @@ fun rememberVideoPlayerState(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 state.reattachSurface()
-                state.play()
+                if (shouldResumeAfterLifecycle(state.userPaused)) state.instance.play()
             }
             else if (event == Lifecycle.Event.ON_STOP) {
-                if (!Configs.appPipEnable) state.pause()
+                if (!Configs.appPipEnable) state.pauseForLifecycle()
             }
         }
 
@@ -349,6 +361,8 @@ fun rememberVideoPlayerState(
     }
     return state
 }
+
+internal fun shouldResumeAfterLifecycle(userPaused: Boolean): Boolean = !userPaused
 
 enum class VideoPlayerDisplayMode(val value: Int, val label: String) {
     /** 原始 */

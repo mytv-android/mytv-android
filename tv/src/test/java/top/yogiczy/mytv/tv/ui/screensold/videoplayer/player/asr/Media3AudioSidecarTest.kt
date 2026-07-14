@@ -1,5 +1,12 @@
 package top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr
 
+import androidx.media3.common.C
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -141,6 +148,61 @@ class Media3AudioSidecarTest {
         assertEquals(3_000_000L, Media3AudioSidecar.checkedAddUs(1_000_000L, 2_000_000L))
         assertEquals(null, Media3AudioSidecar.checkedAddUs(Long.MAX_VALUE, 1L))
         assertFalse(Media3AudioSidecar.shouldResync(Long.MIN_VALUE, Long.MAX_VALUE))
+    }
+
+    @Test
+    fun `float PCM is converted to little endian pcm16 for ahead pipeline`() {
+        val input = ByteBuffer.allocate(12).order(ByteOrder.nativeOrder()).apply {
+            putFloat(-1f)
+            putFloat(0f)
+            putFloat(1f)
+            flip()
+        }
+
+        val pcm16 = SidecarPcmCaptureProcessor.convertFloatPcmTo16Bit(input)
+
+        assertArrayEquals(
+            byteArrayOf(0x00, 0x80.toByte(), 0x00, 0x00, 0xFF.toByte(), 0x7F),
+            pcm16,
+        )
+        assertEquals(C.ENCODING_PCM_16BIT, SidecarPcmCaptureProcessor.outputEncoding(C.ENCODING_PCM_FLOAT))
+    }
+
+    @Test
+    fun `direct frame sink receives queued frames in order`() = runBlocking {
+        val delivered = mutableListOf<Long>()
+        val completed = CompletableDeferred<Unit>()
+        val dispatcher = SidecarFrameDispatcher(this) { frame ->
+            delivered += frame.ptsUs
+            if (delivered.size == 2) completed.complete(Unit)
+        }
+
+        dispatcher.offer(AudioFrame(ByteArray(2), 16_000, 1, 1L))
+        dispatcher.offer(AudioFrame(ByteArray(2), 16_000, 1, 2L))
+
+        withTimeout(1_000L) { completed.await() }
+        dispatcher.close()
+        assertEquals(listOf(1L, 2L), delivered)
+    }
+
+    @Test
+    fun `initial sidecar target includes configured lead time`() {
+        assertEquals(
+            12_000_000L,
+            Media3AudioSidecar.initialTargetUs(
+                pendingSeekUs = null,
+                visiblePositionUs = 10_000_000L,
+                leadTimeUs = 2_000_000L,
+            ),
+        )
+        assertEquals(
+            7_000_000L,
+            Media3AudioSidecar.initialTargetUs(
+                pendingSeekUs = 7_000_000L,
+                visiblePositionUs = 10_000_000L,
+                leadTimeUs = 2_000_000L,
+            ),
+        )
     }
 
     @Test

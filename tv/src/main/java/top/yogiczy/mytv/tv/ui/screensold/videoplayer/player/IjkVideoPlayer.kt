@@ -62,6 +62,7 @@ import tv.danmaku.ijk.media.player.IjkTimedText
 import java.io.File
 import java.io.IOException
 import java.net.URI
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.resumeWithException
 import kotlin.math.max
@@ -250,6 +251,9 @@ class IjkVideoPlayer(
     private var activeAheadSource: HlsAheadSource? = null
     @Volatile private var lastPlaybackPositionMs = 0L
     @Volatile private var playbackIsPlaying = false
+    @Volatile private var replayPlayback = false
+    @Volatile private var preparingPlayback = false
+    private val playbackEndedReported = AtomicBoolean(true)
     private var selectedAudioIdentity: IjkAudioTrackIdentity? = null
     private var latestAheadGeneration = SourceGeneration(0L)
     private val sourceOwnershipToken = AtomicLong(0L)
@@ -735,12 +739,20 @@ class IjkVideoPlayer(
         override fun close() = response.close()
     }
 
+    internal fun setReplayPlayback(isReplay: Boolean) {
+        replayPlayback = isReplay
+    }
+
     override fun prepare(line: ChannelLine) {
+        preparingPlayback = true
+        updateJob?.cancel()
+        updateJob = null
         aheadCoordinator.stop()
         stopNativeFallback()
         hlsAheadEnabled = false
         sourceReadyForFallback = false
         playbackIsPlaying = false
+        playbackEndedReported.set(false)
         lastPlaybackPositionMs = 0L
         resumeAsrOnPlay = false
         pendingFallbackGeneration = null
@@ -909,6 +921,7 @@ class IjkVideoPlayer(
     }
 
     override fun stop() {
+        preparingPlayback = false
         aheadCoordinator.stop()
         hlsAheadEnabled = false
         sourceReadyForFallback = false
@@ -922,11 +935,17 @@ class IjkVideoPlayer(
         sourceOwnershipToken.incrementAndGet()
         awaitingPreparedSourceToken.set(Long.MIN_VALUE)
         stopNativeFallback()
-        if (!initialized) { updateJob?.cancel(); return }
+        updateJob?.cancel()
+        updateJob = null
+        replayPlayback = false
+        playbackEndedReported.set(true)
+        if (!initialized) {
+            super.stop()
+            return
+        }
         player.stop()
         playbackIsPlaying = false
         lastPlaybackPositionMs = 0L
-        updateJob?.cancel()
         super.stop()
     }
 
@@ -1115,11 +1134,14 @@ class IjkVideoPlayer(
 
     override fun release() {
         sourceOwnershipToken.incrementAndGet()
+        preparingPlayback = false
         awaitingPreparedSourceToken.set(Long.MIN_VALUE)
         aheadCoordinator.close()
         hlsAheadEnabled = false
         sourceReadyForFallback = false
         playbackIsPlaying = false
+        replayPlayback = false
+        playbackEndedReported.set(true)
         lastPlaybackPositionMs = 0L
         resumeAsrOnPlay = false
         pendingFallbackGeneration = null
@@ -1127,6 +1149,8 @@ class IjkVideoPlayer(
         selectedAudioIdentity = null
         failedPlaybackStreamingFallbackModelId = null
         stopNativeFallback()
+        updateJob?.cancel()
+        updateJob = null
         initJob?.cancel()
         initJob = null
         initialized = false
@@ -1154,6 +1178,7 @@ class IjkVideoPlayer(
 
     override fun onPrepared(player: IMediaPlayer) {
         if (player !== _player || awaitingPreparedSourceToken.get() != sourceOwnershipToken.get()) return
+        preparingPlayback = false
         awaitingPreparedSourceToken.set(Long.MIN_VALUE)
         sourceReadyForFallback = true
         playbackIsPlaying = player.isPlaying
@@ -1189,7 +1214,23 @@ class IjkVideoPlayer(
         updateJob = coroutineScope.launch {
             while (true) {
                 playbackIsPlaying = player.isPlaying
-                lastPlaybackPositionMs = player.currentPosition
+                val positionMs = player.currentPosition
+                val durationMs = player.duration
+                if (shouldReportIjkReplayEnded(
+                        isReplay = replayPlayback,
+                        positionMs = positionMs,
+                        durationMs = durationMs,
+                        alreadyReported = playbackEndedReported.get(),
+                    ) && markIjkReplayEnded(playbackEndedReported)
+                ) {
+                    playbackIsPlaying = false
+                    player.pause()
+                    triggerIsPlayingChanged(false)
+                    triggerCurrentPosition(durationMs)
+                    triggerPlaybackEnded()
+                    break
+                }
+                lastPlaybackPositionMs = positionMs
                 triggerIsPlayingChanged(playbackIsPlaying)
                 triggerCurrentPosition(lastPlaybackPositionMs)
                 delay(500)
@@ -1397,6 +1438,10 @@ class IjkVideoPlayer(
     }
 
     override fun onCompletion(player: IMediaPlayer) {
+        if (player !== _player || preparingPlayback ||
+            !markIjkReplayEnded(playbackEndedReported)
+        ) return
+        updateJob?.cancel()
         playbackIsPlaying = false
         triggerIsPlayingChanged(false)
         triggerPlaybackEnded()
@@ -1502,3 +1547,17 @@ class IjkVideoPlayer(
         triggerResolution(width, height)
     }
 }
+
+internal fun markIjkReplayEnded(reported: AtomicBoolean): Boolean =
+    reported.compareAndSet(false, true)
+
+internal fun shouldReportIjkReplayEnded(
+    isReplay: Boolean,
+    positionMs: Long,
+    durationMs: Long,
+    alreadyReported: Boolean,
+): Boolean =
+    durationMs > 0L && isReplay && !alreadyReported &&
+        positionMs >= (durationMs - IJK_REPLAY_END_TOLERANCE_MS).coerceAtLeast(0L)
+
+private const val IJK_REPLAY_END_TOLERANCE_MS = 500L

@@ -366,7 +366,16 @@ class HlsAheadCoordinator(
                     callbackTeardown = takeAttachedRuntimeLocked(ownership, session, newDecoder)
                     false
                 } else {
-                    newDecoder.start()
+                    newDecoder.start { frame ->
+                        if (!owns(
+                                ownership,
+                                AheadAsrState.STARTING_AHEAD,
+                                AheadAsrState.AHEAD_ACTIVE,
+                            ) || currentDecoder() !== newDecoder
+                        ) return@start
+                        if (session.isStreaming) session.pipeline.feed(frame)
+                        else session.pipeline.feedAhead(frame)
+                    }
                     true
                 }
             }
@@ -493,14 +502,6 @@ class HlsAheadCoordinator(
                 }
             }
         }
-        val frameJob = scope.launch(start = CoroutineStart.LAZY) {
-            newDecoder.frames.collect { frame ->
-                if (!owns(ownership, AheadAsrState.STARTING_AHEAD, AheadAsrState.AHEAD_ACTIVE) ||
-                    currentDecoder() !== newDecoder
-                ) return@collect
-                if (session.isStreaming) session.pipeline.feed(frame) else session.pipeline.feedAhead(frame)
-            }
-        }
         val subtitleJob = scope.launch(start = CoroutineStart.LAZY) {
             session.pipeline.subtitleFlow.collect { result ->
                 if (owns(ownership, AheadAsrState.STARTING_AHEAD, AheadAsrState.AHEAD_ACTIVE) &&
@@ -510,17 +511,17 @@ class HlsAheadCoordinator(
         }
         synchronized(lock) {
             if (!ownsLocked(ownership, AheadAsrState.STARTING_AHEAD, AheadAsrState.AHEAD_ACTIVE)) {
-                eventJob.cancel(); frameJob.cancel(); subtitleJob.cancel()
+                eventJob.cancel(); subtitleJob.cancel()
                 return false
             }
             pipelineSession = session
             decoder = newDecoder
             decoderEventJob = eventJob
-            decoderFrameJob = frameJob
+            decoderFrameJob = null
             resultJob = subtitleJob
             resolverJob = null
         }
-        eventJob.start(); frameJob.start(); subtitleJob.start()
+        eventJob.start(); subtitleJob.start()
         return owns(ownership, AheadAsrState.STARTING_AHEAD, AheadAsrState.AHEAD_ACTIVE)
     }
 

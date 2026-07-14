@@ -234,7 +234,7 @@ class MainContentState(
     private fun registerPlayerListeners() {
         videoPlayerState.onInited{ state->
             lastProcessedLine?.let {
-                state.prepare(it)
+                state.prepare(it, isReplay = _currentPlaybackEpgProgramme != null)
             }
         }
         videoPlayerState.onReady {
@@ -574,7 +574,7 @@ class MainContentState(
             log.i("正在使用WebView打开而不是视频播放器")
             videoPlayerState.metadata = VideoPlayer.Metadata()
             videoPlayerState.stop()
-            videoPlayerState.prepare(line)
+            videoPlayerState.prepare(line, isReplay = playbackEpgProgramme != null)
             // RELOAD_URL 模式 seek 时 proceedUrl 已更新为新地址，但 ChannelLine.equals
             // 忽略 proceedUrl，Compose 不会重组 WebViewScreen。递增令牌触发 lineProvider
             // 重读，使 WebViewScreen 以新 url 调用 loadUrl。
@@ -583,12 +583,12 @@ class MainContentState(
             log.i("检测到WebViewVideo类型URL: ${line.playableUrl}")
             log.i("正在尝试从网页提取视频链接并播放")
             applyVideoPlayConfig(settingsViewModel, line.playableUrl)
-            videoPlayerState.prepare(line)
+            videoPlayerState.prepare(line, isReplay = playbackEpgProgramme != null)
         } else {
             log.i("检测到普通视频URL: ${line.playableUrl}")
             log.i("hybridType: ${line.hybridType}, 使用视频播放器播放")
             applyVideoPlayConfig(settingsViewModel, line.playableUrl)
-            videoPlayerState.prepare(line)
+            videoPlayerState.prepare(line, isReplay = playbackEpgProgramme != null)
         }
     }
 
