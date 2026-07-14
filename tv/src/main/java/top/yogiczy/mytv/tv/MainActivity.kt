@@ -16,6 +16,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.navigation.NavHostController
 import top.yogiczy.mytv.tv.ui.App
 import top.yogiczy.mytv.tv.ui.screen.Screens
+import top.yogiczy.mytv.tv.ui.screen.main.MainViewModel
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.navigateSingleTop
@@ -212,6 +213,7 @@ class MainActivity : AppCompatActivity() {
             voiceKeywordState.value = it
             Configs.voiceKeyword = null
         }
+        MainViewModel.instance?.checkEpgRollover()
     }
 
     private fun startTVProcessJob(context: Context) {

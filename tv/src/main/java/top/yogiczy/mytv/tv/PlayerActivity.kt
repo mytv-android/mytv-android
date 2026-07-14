@@ -148,15 +148,15 @@ class PlayerActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         // SP invalidation fallback: re-read cross-process SP changes into Compose state.
-        // This only refreshes local SettingsViewModel mutableState fields from SP — it does NOT
-        // trigger MainViewModel.init(), source refresh, or EPG refresh. That coordination is
-        // handled exclusively by AppRefreshCoordinator in the main process Activities.
+        // This refreshes local SettingsViewModel mutableState fields from SP; EPG rollover is
+        // checked separately below after the player process has re-read the latest settings.
         SP.invalidateRemoteCache()
         // 显式刷新本进程的 SpState 内存缓存（如 iptvHybridMode），避免读到主进程写入前的旧值
         SpStateRegistry.refreshAll()
         SettingsViewModel.instance?.refresh()
         // 展示相关设置（自动添加网页源等）变更后，用最新设置重新处理已缓存的频道列表
         PlayerViewModel.instance?.applyDisplaySettingsIfChanged(Configs.iptvSourceCurrent)
+        PlayerViewModel.instance?.checkEpgRollover()
         Configs.voiceKeyword?.let {
             voiceKeywordState.value = it
             Configs.voiceKeyword = null

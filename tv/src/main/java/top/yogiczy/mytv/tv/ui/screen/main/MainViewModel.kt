@@ -36,6 +36,7 @@ import top.yogiczy.mytv.tv.sync.CloudSync
 import top.yogiczy.mytv.tv.sync.CloudSyncData
 import top.yogiczy.mytv.tv.ui.material.Snackbar
 import top.yogiczy.mytv.tv.ui.material.SnackbarType
+import top.yogiczy.mytv.tv.ui.screen.shouldRefreshEpgForRollover
 import top.yogiczy.mytv.tv.ui.utils.AppRefreshCoordinator
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.IptvChannelProcessor
@@ -53,31 +54,46 @@ class MainViewModel : ViewModel() {
     private var _epgRolloverJob: Job? = null
     private var lastEpgRefreshDate: String? = null
 
+    private data class EpgLoadResult(
+        val epgList: EpgList,
+        val completed: Boolean,
+    )
+
     private fun todayDateString(): String =
         java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
             .format(System.currentTimeMillis())
 
     /**
-     * 启动 EPG 日切刷新循环：检测到日期变更且当前时刻已过 [Configs.epgRefreshTimeThreshold]
-     * （默认 02:00，<0 视为禁用阈值）时刷新一次 EPG。解决应用常驻前台跨夜后节目单不更新的问题。
+     * 检查当前进程是否需要在跨天且达到刷新阈值后同步 EPG。
+     */
+    fun checkEpgRollover() {
+        val today = todayDateString()
+        val threshold = Configs.epgRefreshTimeThreshold
+        if (!shouldRefreshEpgForRollover(
+                epgEnabled = Configs.epgEnable,
+                uiReady = _uiState.value is MainUiState.Ready,
+                refreshInProgress = _epgJob?.isActive == true,
+                lastCompletedDate = lastEpgRefreshDate,
+                currentDate = today,
+                refreshThresholdHour = threshold,
+                currentHour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY),
+            )
+        ) return
+
+        _epgJob = viewModelScope.launch {
+            refreshEpg()
+            mergeEpgMetadata()
+        }
+    }
+
+    /**
+     * 启动 EPG 日切刷新循环；应用从待机恢复时由 Activity 额外调用 [checkEpgRollover]。
      */
     private fun startEpgRolloverJob() {
         _epgRolloverJob?.cancel()
         _epgRolloverJob = viewModelScope.launch {
-            if (!Configs.epgEnable) return@launch
             while (true) {
-                val today = todayDateString()
-                val threshold = Configs.epgRefreshTimeThreshold
-                val pastThreshold = threshold < 0 ||
-                    Calendar.getInstance().get(Calendar.HOUR_OF_DAY) >= threshold
-                if (lastEpgRefreshDate != today && pastThreshold) {
-                    lastEpgRefreshDate = today
-                    _epgJob?.cancel()
-                    _epgJob = viewModelScope.launch {
-                        refreshEpg()
-                        mergeEpgMetadata()
-                    }
-                }
+                checkEpgRollover()
                 delay(30 * 60 * 1000)
             }
         }
@@ -236,7 +252,7 @@ class MainViewModel : ViewModel() {
         epgSource: EpgSource,
         filteredChannels: Set<String>,
         cacheOnly: Boolean = false,
-    ): EpgList =
+    ): EpgLoadResult =
         flow {
             val repository = EpgRepository(epgSource)
             val sourceEpgList = if (cacheOnly) {
@@ -244,7 +260,12 @@ class MainViewModel : ViewModel() {
             } else {
                 repository.getEpgList(Configs.epgRefreshTimeThreshold < 0, filteredChannels)
             }
-            emit(sourceEpgList.filterByChannelKeys(filteredChannels))
+            emit(
+                EpgLoadResult(
+                    epgList = sourceEpgList.filterByChannelKeys(filteredChannels),
+                    completed = true,
+                ),
+            )
         }.retryWhen { e, attempt ->
             if (cacheOnly) return@retryWhen false
             if (attempt >= Configs.networkRetryCount) return@retryWhen false
@@ -254,7 +275,7 @@ class MainViewModel : ViewModel() {
         }
             .catch {
                 if (it is kotlinx.coroutines.CancellationException) throw it
-                emit(EpgList())
+                emit(EpgLoadResult(EpgList(), completed = false))
                 if (!cacheOnly) {
                     Snackbar.show(
                         context?.getString(R.string.ui_iptv_channel_epg_failed) ?: "",
@@ -302,12 +323,15 @@ class MainViewModel : ViewModel() {
                 }
             } ?: Configs.epgSourceList
 
-        val epgList = if (Configs.epgSourceLoadAll) {
+        val epgLoadResult = if (Configs.epgSourceLoadAll) {
             var mergedEpgList = EpgList()
+            var completed = false
             epgSources.forEach { epgSourceItem ->
-                mergedEpgList = EpgList.merge(mergedEpgList, refreshSingleEpg(epgSourceItem, filteredChannels, cacheOnly))
+                val sourceResult = refreshSingleEpg(epgSourceItem, filteredChannels, cacheOnly)
+                mergedEpgList = EpgList.merge(mergedEpgList, sourceResult.epgList)
+                completed = completed || sourceResult.completed
             }
-            mergedEpgList
+            EpgLoadResult(mergedEpgList, completed)
         } else {
             val epgSource = Configs.epgSourceFollowIptv
                 .takeIf { it }
@@ -315,8 +339,10 @@ class MainViewModel : ViewModel() {
                 ?: Configs.epgSourceCurrent
             refreshSingleEpg(epgSource, filteredChannels, cacheOnly)
         }
-        // 标记今日已刷新，避免日切循环在同一日内重复触发（含手动重载后）。
-        lastEpgRefreshDate = todayDateString()
+        if (!cacheOnly && epgLoadResult.completed) {
+            lastEpgRefreshDate = todayDateString()
+        }
+        val epgList = epgLoadResult.epgList
         val currentState = _uiState.value
         if (currentState is MainUiState.Ready) {
             _uiState.value = currentState.copy(epgList = epgList)
