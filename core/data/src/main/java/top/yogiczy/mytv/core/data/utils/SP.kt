@@ -26,7 +26,7 @@ object SP {
         }
     }
 
-    private inline fun <T> safe(key: String, default: T, op: () -> T): T {
+    private fun <T> safe(key: String, default: T, op: () -> T): T {
         check(::backend.isInitialized) { "SP.init(context) must be called before reading preferences" }
         return try {
             op()
