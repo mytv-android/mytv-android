@@ -56,7 +56,14 @@ class MyTVApplication : Application(), SingletonImageLoader.Factory, InvocationH
         }
         if (isMain) {
             initSentry()
+        }
+        crashHandle()
+        // QuickJSLoader.init() 已下沉到 JSEngine.createContext() 的 by lazy，
+        // 没有 JS 解析需求的频道源不再付出 native .so 加载开销。
+        // Configs 的 SpState 在首次访问时读取 SP，因此必须先初始化 backend，避免缓存默认值。
+        AppData.init(applicationContext)
 
+        if (isMain) {
             // 频道预览并行抓帧数由 tv 模块的 Configs 驱动，core/util 不能反向依赖 tv，
             // 故在此注入读取器并按当前配置初始化限流器。
             top.yogiczy.mytv.core.util.utils.M3u8AnalysisUtil.parallelCountProvider =
@@ -70,10 +77,6 @@ class MyTVApplication : Application(), SingletonImageLoader.Factory, InvocationH
             }
             top.yogiczy.mytv.core.util.utils.M3u8AnalysisUtil.updateParallelCount()
         }
-        crashHandle()
-        // QuickJSLoader.init() 已下沉到 JSEngine.createContext() 的 by lazy，
-        // 没有 JS 解析需求的频道源不再付出 native .so 加载开销。
-        AppData.init(applicationContext)
 
         // Clear logs on app startup for fresh session
         top.yogiczy.mytv.core.data.utils.Logger.clearHistory()

@@ -26,12 +26,15 @@ object SP {
         }
     }
 
-    private inline fun <T> safe(key: String, default: T, op: () -> T): T = try {
-        op()
-    } catch (ex: Exception) {
-        log.e("SP", ex)
-        runCatching { backend.remove(key) }
-        default
+    private inline fun <T> safe(key: String, default: T, op: () -> T): T {
+        check(::backend.isInitialized) { "SP.init(context) must be called before reading preferences" }
+        return try {
+            op()
+        } catch (ex: Exception) {
+            log.e("SP", ex)
+            runCatching { backend.remove(key) }
+            default
+        }
     }
 
     fun getString(key: String, defValue: String): String =
