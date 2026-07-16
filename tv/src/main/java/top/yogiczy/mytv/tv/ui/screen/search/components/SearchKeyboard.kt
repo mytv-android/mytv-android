@@ -6,9 +6,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.items
@@ -37,7 +37,6 @@ import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.ifElse
-import top.yogiczy.mytv.tv.ui.utils.gridColumns
 import top.yogiczy.mytv.tv.ui.utils.saveFocusRestorer
 import top.yogiczy.mytv.core.designsystem.Icon.Outlined
 
@@ -58,7 +57,6 @@ fun SearchKeyboard(
             addAll((0..9).map { it.toString() })
         }
     }
-    val eleWidth = (4.gridColumns() - 32.dp - 5.dp * 5) / 6
     LazyColumn(
         modifier = modifier
             .padding(top = 20.dp, bottom = childPadding.bottom),
@@ -71,8 +69,11 @@ fun SearchKeyboard(
                 Configs.uiFocusOptimize,
                 Modifier.saveFocusRestorer { firstItemFocusRequester },
             )
-            ButtonGroup(overflowIndicator = {}) {
-                val deleteModifier = Modifier.width(eleWidth)
+            ButtonGroup(
+                overflowIndicator = {},
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                val deleteModifier = Modifier.weight(1f)
                     .animateWidth(interactionSource = deleteInteractionSource)
                     .focusRequester(firstItemFocusRequester)
                     .then(focusRestorerModifier)
@@ -87,7 +88,7 @@ fun SearchKeyboard(
                     },
                     menuContent = {},
                 )
-                val clearModifier = Modifier.width(eleWidth)
+                val clearModifier = Modifier.weight(1f)
                     .animateWidth(interactionSource = clearInteractionSource)
                 customItem(
                     buttonGroupContent = {
@@ -106,10 +107,13 @@ fun SearchKeyboard(
         keyList.chunked(6).forEachIndexed { groupIndex, group ->
             item{
                 val interactionSources = remember { List(group.size) { MutableInteractionSource() } }
-                ButtonGroup(overflowIndicator = {}) {
+                ButtonGroup(
+                    overflowIndicator = {},
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
                     group.forEachIndexed { index, key ->
                         val interactionSource = interactionSources[index]
-                        val keyModifier = Modifier.width(eleWidth)
+                        val keyModifier = Modifier.weight(1f)
                             .animateWidth(interactionSource = interactionSource)
                         customItem(
                             buttonGroupContent = {
