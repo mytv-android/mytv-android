@@ -364,7 +364,7 @@ fun MainContent(
                 onLongSelect = { mainContentState.isQuickOpScreenVisible = true },
             )
 
-            if (Configs.uiShowReplayBadge && mainContentState.currentPlaybackEpgProgramme != null) {
+            if (Configs.uiShowReplayBadge && mainContentState.currentPlaybackEpgProgramme?.isVirtual == false) {
                 val outlineWidth = with(LocalDensity.current) { 1.dp.toPx() }
                 Row(
                     modifier = Modifier
