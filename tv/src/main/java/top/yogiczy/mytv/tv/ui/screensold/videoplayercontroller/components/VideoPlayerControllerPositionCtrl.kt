@@ -43,21 +43,29 @@ fun VideoPlayerControllerPositionCtrl(
 ) {
     val duration = durationProvider()
     var realDuration by remember { mutableStateOf(duration) }
-    if (duration != realDuration && duration.second != -1L) realDuration = duration
+    var sliderDuration by remember { mutableStateOf(duration) }
+    if (duration != realDuration && duration.second != -1L) {
+        realDuration = duration
+        sliderDuration = duration
+    }
     LaunchedEffect(duration.second) {
-        // 直播/虚拟内容 end 为 -1，由本循环持续推进为当前时间。暂停时不推进，
-        // 避免滑块右端点持续前移、配合漂移的 currentPosition 导致暂停后滑块自动跳到直播边缘。
+        // 直播/虚拟内容的最新时间始终推进；暂停时单独冻结 Slider 右端点，
+        // 避免播放位置不动而值域持续增大导致滑块向左漂移。
         while (duration.second == -1L) {
-            delay(500)
-            if (isPlayingProvider()) {
-                realDuration = durationProvider().copy(second = System.currentTimeMillis())
+            val latestDuration = durationProvider().copy(second = System.currentTimeMillis())
+            realDuration = latestDuration
+            if (isPlayingProvider() || sliderDuration.second == -1L) {
+                sliderDuration = latestDuration
             }
+            delay(500)
         }
     }
     VideoPlayerControllerPositionProgress(
         modifier = Modifier.padding(start = 10.dp),
         currentPositionProvider = currentPositionProvider,
         durationProvider = { realDuration },
+        sliderEndProvider = { sliderDuration.second },
+        isDynamicDuration = duration.second == -1L,
         seekToPositionProvider = seekToPositionProvider,
         onProcessUpdate = { progress -> seekTo(progress) },
         onDown = onDown,
@@ -69,6 +77,8 @@ private fun VideoPlayerControllerPositionProgress(
     modifier: Modifier = Modifier,
     currentPositionProvider: () -> Long = { 0L },
     durationProvider: () -> Pair<Long, Long> = { 0L to 0L },
+    sliderEndProvider: () -> Long = { 0L },
+    isDynamicDuration: Boolean = false,
     seekToPositionProvider: () -> Long? = { null },
     onProcessUpdate: (Long) -> Unit = {},
     onDown: (() -> Unit)? = null,
@@ -88,11 +98,15 @@ private fun VideoPlayerControllerPositionProgress(
     if (!isInteracting) frozenDuration = null
 
     val (startMs, frozenEndMs) = frozenDuration ?: duration
-    // 虚拟/直播内容 endMs 为 -1，由 LaunchedEffect 持续推进为当前时间。
-    // 交互期间仅冻结开始时间，结束时间继续跟随实时推进，避免 displayEnd 始终等于
-    // displayPos 导致 current==last、滑块卡在末端（左右移动时不动）。
-    val endMs = if (frozenEndMs == -1L) duration.second else frozenEndMs
-    val displayEnd = max(displayPos, endMs)
+    // 交互期间固定时长内容冻结原边界；直播内容的文本仍显示最新时间，
+    // Slider 则使用播放中更新、暂停时冻结的独立边界。
+    val latestEndMs = if (isDynamicDuration) duration.second else frozenEndMs
+    val sliderBounds = resolveControllerSliderBounds(
+        displayPosition = displayPos,
+        latestEnd = latestEndMs,
+        sliderEnd = sliderEndProvider(),
+        isDynamicDuration = isDynamicDuration,
+    )
 
     LaunchedEffect(pendingSeek) {
         val pos = pendingSeek ?: return@LaunchedEffect
@@ -119,7 +133,7 @@ private fun VideoPlayerControllerPositionProgress(
                 val isLeft = it.key == Key.DirectionLeft
                 val isRight = it.key == Key.DirectionRight
                 if (!isLeft && !isRight) return@onPreviewKeyEvent false
-                val hi = max(startMs, displayEnd)
+                val hi = max(startMs, sliderBounds.latestEnd)
                 val base = pendingSeek ?: displayPos
                 // 长按/连按时按 10s 步进，单次按 5s 步进
                 val step = if (it.nativeKeyEvent.repeatCount >= 1) 10_000L else 5000L
@@ -136,7 +150,7 @@ private fun VideoPlayerControllerPositionProgress(
         Slider(
             first = 0f,
             current = max(1f, (displayPos - startMs).toFloat()),
-            last = max(1f, (displayEnd - startMs).toFloat()),
+            last = max(1f, (sliderBounds.sliderEnd - startMs).toFloat()),
             modifier = Modifier
                 .focusOnLaunchedSaveable()
                 .weight(1f)
@@ -145,7 +159,26 @@ private fun VideoPlayerControllerPositionProgress(
         )
 
         Text(
-            text = "${timeFormat.format(displayPos)} / ${timeFormat.format(displayEnd)}",
+            text = "${timeFormat.format(displayPos)} / ${timeFormat.format(sliderBounds.latestEnd)}",
         )
     }
+}
+
+internal data class ControllerSliderBounds(
+    val latestEnd: Long,
+    val sliderEnd: Long,
+)
+
+internal fun resolveControllerSliderBounds(
+    displayPosition: Long,
+    latestEnd: Long,
+    sliderEnd: Long,
+    isDynamicDuration: Boolean,
+): ControllerSliderBounds {
+    val resolvedLatestEnd = max(displayPosition, latestEnd)
+    val resolvedSliderEnd = if (isDynamicDuration) sliderEnd else resolvedLatestEnd
+    return ControllerSliderBounds(
+        latestEnd = resolvedLatestEnd,
+        sliderEnd = max(displayPosition, resolvedSliderEnd),
+    )
 }

@@ -16,6 +16,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -544,37 +545,37 @@ fun MainContent(
         ) {
             val epgSourceFollowIptv = Configs.epgSourceFollowIptv
             val hour0 = 0L - TimeZone.getDefault().getRawOffset().toLong() // 用于调整时区偏移，避免进度条显示异常
+            val playback = mainContentState.currentPlaybackEpgProgramme
+            var pausedVirtualPosition by remember(playback) { mutableLongStateOf(-1L) }
+            val currentPositionProvider = {
+                reloadPlaybackControllerPosition(
+                    playbackStartAt = playback?.startAt ?: 0L,
+                    isVirtualPlayback = playback?.isVirtual == true,
+                    reloadStartAt = mainContentState.videoPlayerStartPosOnReloadMode,
+                    playerPosition = videoPlayerState.currentPosition,
+                    isPlaying = videoPlayerState.isPlaying,
+                    pausedVirtualPosition = pausedVirtualPosition,
+                    now = System.currentTimeMillis(),
+                )
+            }
             VideoPlayerControllerScreen(
                 isVideoPlayerPlayingProvider = { videoPlayerState.isPlaying },
                 isVideoPlayerBufferingProvider = { videoPlayerState.isBuffering },
                 videoPlayerCurrentPositionProvider = {
-                    val playback = mainContentState.currentPlaybackEpgProgramme
                     val mode = Configs.videoPlayerSeekToMode
-                    if (mode == top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerSeekToMode.RELOAD_URL 
-                        && mainContentState.supportPlayback) {
-                        if(playback != null){
-                            var startAt = mainContentState.videoPlayerStartPosOnReloadMode
-                            if(startAt >= 0L) startAt + videoPlayerState.currentPosition
-                            else if (playback.isVirtual) {
-                                // 暂停时 currentPosition 已在 Media3VideoPlayer 冻结，用其作为显示位置；
-                                // 播放时跟随实时墙钟，避免暂停期间滑块漂移到直播边缘触发自动重载。
-                                if (videoPlayerState.isPlaying) System.currentTimeMillis()
-                                else videoPlayerState.currentPosition
-                            }
-                            else
-                                playback.startAt + videoPlayerState.currentPosition
-                        }else{
-                            log.i("此处（0）不应该被触发")
-                            System.currentTimeMillis()
-                        }
-                    }else{
+                    if (mode == VideoPlayerSeekToMode.RELOAD_URL &&
+                        mainContentState.supportPlayback && playback != null
+                    ) {
+                        currentPositionProvider()
+                    } else {
                         videoPlayerState.currentPosition + hour0
                     }
                 },
                 videoPlayerDurationProvider = {
                     val mode = Configs.videoPlayerSeekToMode
-                    if (mode == top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerSeekToMode.RELOAD_URL 
-                        && mainContentState.supportPlayback) {
+                    if (mode == VideoPlayerSeekToMode.RELOAD_URL &&
+                        mainContentState.supportPlayback
+                    ) {
                         val playback = mainContentState.currentPlaybackEpgProgramme
                         if (playback != null) {
                             if(playback.isVirtual)
@@ -595,11 +596,22 @@ fun MainContent(
                 },
                 videoPlayerSpeedProvider = { videoPlayerState.currentSpeed },
                 onVideoPlayerSetSpeed = { speed -> videoPlayerState.setSpeed(speed) },
-                onVideoPlayerPlay = { videoPlayerState.play() },
-                onVideoPlayerPause = { videoPlayerState.pause() },
+                onVideoPlayerPlay = {
+                    pausedVirtualPosition = -1L
+                    videoPlayerState.play()
+                },
+                onVideoPlayerPause = {
+                    if (playback?.isVirtual == true &&
+                        Configs.videoPlayerSeekToMode == VideoPlayerSeekToMode.RELOAD_URL &&
+                        mainContentState.supportPlayback
+                    ) {
+                        pausedVirtualPosition = currentPositionProvider()
+                    }
+                    videoPlayerState.pause()
+                },
                 onVideoPlayerSeekTo = { deltaMs ->
                     val mode = Configs.videoPlayerSeekToMode
-                    if (mode == top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerSeekToMode.RELOAD_URL && mainContentState.supportPlayback) {
+                    if (mode == VideoPlayerSeekToMode.RELOAD_URL && mainContentState.supportPlayback) {
                         val playback = mainContentState.currentPlaybackEpgProgramme
                         if (playback != null) {
                             // 使用用户点击的原始节目信息作为时间范围
@@ -886,6 +898,26 @@ fun MainContent(
             onPlayNextProgramme = { mainContentState.playbackEndPlayNextProgramme() },
             onBackToLive = { mainContentState.playbackEndBackToLive() },
         )
+    }
+}
+
+internal fun reloadPlaybackControllerPosition(
+    playbackStartAt: Long,
+    isVirtualPlayback: Boolean,
+    reloadStartAt: Long,
+    playerPosition: Long,
+    isPlaying: Boolean,
+    pausedVirtualPosition: Long,
+    now: Long,
+): Long {
+    if (reloadStartAt >= 0L) return reloadStartAt + playerPosition
+    if (!isVirtualPlayback) return playbackStartAt + playerPosition
+    if (isPlaying) return now
+    if (pausedVirtualPosition >= 0L) return pausedVirtualPosition
+    return if (playerPosition >= playbackStartAt) {
+        playerPosition
+    } else {
+        playbackStartAt + playerPosition.coerceAtLeast(0L)
     }
 }
 
