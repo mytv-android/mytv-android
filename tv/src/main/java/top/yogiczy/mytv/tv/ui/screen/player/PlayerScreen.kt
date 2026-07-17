@@ -118,7 +118,9 @@ fun PlayerScreen(
         onChannelFavoriteToggle = onChannelFavoriteToggleCb,
         toSettingsScreen = { sub -> onExitToHome(PlayerExitTarget.Settings(sub?.name)) },
         toDashboardScreen = { onExitToHome(PlayerExitTarget.Dashboard) },
-        toEpgGuideScreen = { onExitToHome(PlayerExitTarget.EpgGuide) },
+        toEpgGuideScreen = { channelHash, playbackStartAt ->
+            onExitToHome(PlayerExitTarget.EpgGuide(channelHash, playbackStartAt))
+        },
         onReload = { onExitToHome(PlayerExitTarget.Reload) },
         onBackPressed = { onExitToHome(PlayerExitTarget.Back) },
         onIptvSourceChangedInPlace = onIptvSourceChangedInPlaceCb,

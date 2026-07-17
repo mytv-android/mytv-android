@@ -64,6 +64,7 @@ import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
 import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
+import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -80,6 +81,8 @@ fun EpgGuideCombinedGrid(
     availableDatesProvider: () -> List<Long> = { emptyList() },
     onDateSelected: (Long) -> Unit = {},
     favoriteChannelNamesProvider: () -> Set<String> = { emptySet() },
+    initialFocusedChannelHash: Int? = null,
+    onInitialChannelFocused: () -> Unit = {},
     onChannelSelected: (Channel) -> Unit = {},
     onProgramFocused: (Channel, EpgProgramme?) -> Unit = { _, _ -> },
     onProgramSelected: (Channel, EpgProgramme) -> Unit = { _, _ -> },
@@ -95,6 +98,16 @@ fun EpgGuideCombinedGrid(
     val availableDates = availableDatesProvider()
     val selectedDate = selectedDateProvider()
     val favoriteChannelNames = favoriteChannelNamesProvider()
+    val initialFocusedChannelIndex = remember(channelList, initialFocusedChannelHash) {
+        channelList.indexOfFirst { it.hash == initialFocusedChannelHash }
+    }
+
+    LaunchedEffect(initialFocusedChannelHash, initialFocusedChannelIndex, availableDates.isNotEmpty()) {
+        if (initialFocusedChannelHash != null && initialFocusedChannelIndex >= 0) {
+            val dateFilterOffset = if (availableDates.isNotEmpty()) 1 else 0
+            listState.scrollToItem(initialFocusedChannelIndex + dateFilterOffset)
+        }
+    }
 
     // Pre-compute EPG match map to avoid per-item matching during recomposition
     val epgMatchMap = remember(epgList, channelList) {
@@ -209,6 +222,8 @@ fun EpgGuideCombinedGrid(
                             programs = channelEpg?.programmeList ?: emptyList(),
                             groupName = groupName,
                             isFavorite = isFavorite,
+                            requestInitialFocus = channel.hash == initialFocusedChannelHash,
+                            onInitialFocusApplied = onInitialChannelFocused,
                             dayStart = dayStart,
                             dayEnd = dayEnd,
                             hourWidth = hourWidth,
@@ -351,6 +366,8 @@ private fun CombinedChannelRow(
     programs: List<EpgProgramme>,
     groupName: String = "",
     isFavorite: Boolean = false,
+    requestInitialFocus: Boolean = false,
+    onInitialFocusApplied: () -> Unit = {},
     dayStart: Long,
     dayEnd: Long,
     hourWidth: Dp,
@@ -401,8 +418,12 @@ private fun CombinedChannelRow(
             modifier = Modifier
                 .width(startPadding)
                 .height(rowHeight)
+                .then(
+                    if (requestInitialFocus) Modifier.focusOnLaunched(channel.hash) else Modifier
+                )
                 .onFocusChanged { focusState ->
                     if (focusState.isFocused || focusState.hasFocus) {
+                        if (requestInitialFocus) onInitialFocusApplied()
                         val currentProgram = programs.firstOrNull { it.startAt <= now && it.endAt >= now }
                             ?: programs.firstOrNull { it.startAt > now }
                         onProgramFocused(channel, currentProgram)

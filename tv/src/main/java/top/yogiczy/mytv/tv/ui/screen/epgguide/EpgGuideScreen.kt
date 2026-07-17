@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -78,6 +79,37 @@ import top.yogiczy.mytv.core.designsystem.Icon.Filled
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
+import java.util.TimeZone
+
+internal data class InitialChannelLocation(
+    val groupIndex: Int,
+    val channelIndex: Int,
+)
+
+internal fun startOfLocalDay(
+    timestamp: Long,
+    timeZone: TimeZone = TimeZone.getDefault(),
+): Long = Calendar.getInstance(timeZone).run {
+    timeInMillis = timestamp
+    set(Calendar.HOUR_OF_DAY, 0)
+    set(Calendar.MINUTE, 0)
+    set(Calendar.SECOND, 0)
+    set(Calendar.MILLISECOND, 0)
+    timeInMillis
+}
+
+internal fun findInitialChannelLocation(
+    channelGroupList: ChannelGroupList,
+    channelHash: Int?,
+): InitialChannelLocation? {
+    if (channelHash == null) return null
+
+    channelGroupList.forEachIndexed { groupIndex, group ->
+        val channelIndex = group.channelList.indexOfFirst { it.hash == channelHash }
+        if (channelIndex >= 0) return InitialChannelLocation(groupIndex, channelIndex)
+    }
+    return null
+}
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -85,6 +117,8 @@ fun EpgGuideScreen(
     modifier: Modifier = Modifier,
     channelGroupListProvider: () -> ChannelGroupList = { ChannelGroupList() },
     epgListProvider: () -> EpgList = { EpgList() },
+    initialChannelHash: Int? = null,
+    initialPlaybackStartAt: Long? = null,
     onChannelSelected: (Channel) -> Unit = {},
     onBackPressed: () -> Unit = {},
 ) {
@@ -92,7 +126,12 @@ fun EpgGuideScreen(
     val settingsViewModel = settingsVM
     val channelGroupList = channelGroupListProvider()
     val epgList = epgListProvider()
-    var selectedDate by rememberSaveable { mutableStateOf(System.currentTimeMillis()) }
+    val initialSelectedDate = remember(initialPlaybackStartAt) {
+        startOfLocalDay(initialPlaybackStartAt ?: System.currentTimeMillis())
+    }
+    var selectedDate by rememberSaveable { mutableLongStateOf(initialSelectedDate) }
+    var pendingInitialChannelHash by rememberSaveable { mutableStateOf(initialChannelHash) }
+    var requestSidebarInitialFocus by rememberSaveable { mutableStateOf(initialChannelHash == null) }
     var focusedProgram by remember { mutableStateOf<EpgProgramme?>(null) }
     var focusedChannel by remember { mutableStateOf<Channel?>(null) }
     var previewChannel by remember { mutableStateOf<Channel?>(null) }
@@ -100,7 +139,7 @@ fun EpgGuideScreen(
     var selectedProgram by remember { mutableStateOf<EpgProgramme?>(null) }
     var selectedChannel by remember { mutableStateOf<Channel?>(null) }
 
-    val availableDates = remember(epgList) {
+    val availableDates = remember(epgList, initialPlaybackStartAt, initialSelectedDate) {
         // 之前为每个 programme 都调用 Calendar.getInstance() + 5 次 set()，N=100k programme 时主要开销。
         // 改为复用同一个 Calendar 实例：仅 1 次 getInstance()，循环内只 set 字段。
         val dates = mutableSetOf<Long>()
@@ -115,13 +154,9 @@ fun EpgGuideScreen(
                 dates.add(cal.timeInMillis)
             }
         }
+        if (initialPlaybackStartAt != null) dates.add(initialSelectedDate)
         if (dates.isEmpty()) {
-            cal.timeInMillis = System.currentTimeMillis()
-            cal.set(Calendar.HOUR_OF_DAY, 0)
-            cal.set(Calendar.MINUTE, 0)
-            cal.set(Calendar.SECOND, 0)
-            cal.set(Calendar.MILLISECOND, 0)
-            listOf(cal.timeInMillis)
+            listOf(startOfLocalDay(System.currentTimeMillis()))
         } else {
             dates.sorted()
         }
@@ -141,6 +176,18 @@ fun EpgGuideScreen(
     // Reset on channel group list change (per repo memory: rememberSaveable must key on data source).
     var selectedGroupIdx by rememberSaveable {
         mutableIntStateOf(if (hasFavorites) -1 else 0)
+    }
+    val initialChannelLocation = remember(channelGroupList, pendingInitialChannelHash) {
+        findInitialChannelLocation(channelGroupList, pendingInitialChannelHash)
+    }
+    LaunchedEffect(channelGroupList, pendingInitialChannelHash, initialChannelLocation) {
+        if (pendingInitialChannelHash == null || channelGroupList.isEmpty()) return@LaunchedEffect
+        if (initialChannelLocation == null) {
+            pendingInitialChannelHash = null
+            requestSidebarInitialFocus = true
+        } else if (selectedGroupIdx != initialChannelLocation.groupIndex) {
+            selectedGroupIdx = initialChannelLocation.groupIndex
+        }
     }
     // Defensive: if favorites disappear, fall back to the first group.
     LaunchedEffect(hasFavorites, channelGroupList) {
@@ -247,6 +294,7 @@ fun EpgGuideScreen(
                     hasFavorites = hasFavorites,
                     favoritesLabel = favoritesLabel,
                     selectedGroupIdx = selectedGroupIdx,
+                    requestInitialFocus = requestSidebarInitialFocus,
                     onGroupFocused = { selectedGroupIdx = it },
                 )
 
@@ -304,6 +352,8 @@ fun EpgGuideScreen(
                             availableDatesProvider = { availableDates },
                             onDateSelected = { selectedDate = it },
                             favoriteChannelNamesProvider = { favoriteChannelNames },
+                            initialFocusedChannelHash = pendingInitialChannelHash,
+                            onInitialChannelFocused = { pendingInitialChannelHash = null },
                             onChannelSelected = onChannelSelected,
                             onProgramFocused = { channel, program ->
                                 focusedChannel = channel
@@ -661,6 +711,7 @@ private fun EpgGroupSidebar(
     hasFavorites: Boolean,
     favoritesLabel: String,
     selectedGroupIdx: Int,
+    requestInitialFocus: Boolean,
     onGroupFocused: (Int) -> Unit,
 ) {
     // Precompute the displayable item list so the LazyColumn stays stable.
@@ -695,7 +746,7 @@ private fun EpgGroupSidebar(
                 // Screen-level initial focus lives on the sidebar's first item to match
                 // the reference design. Keyed by channel group hash so it fires once per
                 // data-source load, not on every group selection change.
-                modifier = if (listIndex == 0) {
+                modifier = if (requestInitialFocus && listIndex == 0) {
                     Modifier.focusOnLaunched()
                 } else {
                     Modifier

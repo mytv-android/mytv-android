@@ -66,6 +66,16 @@ class EpgGuideActivity : AppCompatActivity() {
 
         setContent {
             MyTvTheme {
+                val initialChannelHash = if (intent.hasExtra(EXTRA_INITIAL_CHANNEL_HASH)) {
+                    intent.getIntExtra(EXTRA_INITIAL_CHANNEL_HASH, 0)
+                } else {
+                    null
+                }
+                val initialPlaybackStartAt = if (intent.hasExtra(EXTRA_INITIAL_PLAYBACK_START_AT)) {
+                    intent.getLongExtra(EXTRA_INITIAL_PLAYBACK_START_AT, 0L)
+                } else {
+                    null
+                }
                 val settingsViewModel = settingsVM
                 val mainViewModel = mainVM
                 val configuration = LocalConfiguration.current
@@ -103,6 +113,8 @@ class EpgGuideActivity : AppCompatActivity() {
                         EpgGuideScreen(
                             channelGroupListProvider = channelGroupListProvider,
                             epgListProvider = epgListProvider,
+                            initialChannelHash = initialChannelHash,
+                            initialPlaybackStartAt = initialPlaybackStartAt,
                             onChannelSelected = { channel ->
                                 settingsViewModel.iptvChannelLastPlay = channel
                                 settingsViewModel.iptvChannelLastPlayLineIdx = 0
@@ -126,6 +138,16 @@ class EpgGuideActivity : AppCompatActivity() {
     }
 
     companion object {
-        fun intent(context: Context): Intent = Intent(context, EpgGuideActivity::class.java)
+        private const val EXTRA_INITIAL_CHANNEL_HASH = "initial_channel_hash"
+        private const val EXTRA_INITIAL_PLAYBACK_START_AT = "initial_playback_start_at"
+
+        fun intent(
+            context: Context,
+            initialChannelHash: Int? = null,
+            initialPlaybackStartAt: Long? = null,
+        ): Intent = Intent(context, EpgGuideActivity::class.java).apply {
+            initialChannelHash?.let { putExtra(EXTRA_INITIAL_CHANNEL_HASH, it) }
+            initialPlaybackStartAt?.let { putExtra(EXTRA_INITIAL_PLAYBACK_START_AT, it) }
+        }
     }
 }

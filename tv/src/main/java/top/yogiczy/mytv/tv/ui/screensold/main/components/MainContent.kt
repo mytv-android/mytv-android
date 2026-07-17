@@ -109,7 +109,7 @@ fun MainContent(
     onChannelFavoriteToggle: (Channel) -> Unit = {},
     toSettingsScreen: (SettingsSubCategories?) -> Unit = {},
     toDashboardScreen: () -> Unit = {},
-    toEpgGuideScreen: () -> Unit = {},
+    toEpgGuideScreen: (channelHash: Int?, playbackStartAt: Long?) -> Unit = { _, _ -> },
     onReload: () -> Unit = {},
     onBackPressed: () -> Unit = {},
     voiceKeyword: String? = null,
@@ -347,7 +347,14 @@ fun MainContent(
                         mainContentState.isEpgScreenVisible =
                             !mainContentState.isEpgScreenVisible
                     },
-                    onGlobalEpgToggle = { toEpgGuideScreen() },
+                    onGlobalEpgToggle = {
+                        val playback = mainContentState.currentPlaybackEpgProgramme
+                        if (Configs.uiFocusOptimize && playback != null) {
+                            toEpgGuideScreen(mainContentState.currentChannel.hash, playback.startAt)
+                        } else {
+                            toEpgGuideScreen(null, null)
+                        }
+                    },
                 ),
         ) {
             VideoPlayerScreen(
