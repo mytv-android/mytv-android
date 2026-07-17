@@ -547,6 +547,7 @@ fun MainContent(
             val hour0 = 0L - TimeZone.getDefault().getRawOffset().toLong() // 用于调整时区偏移，避免进度条显示异常
             val playback = mainContentState.currentPlaybackEpgProgramme
             var pausedVirtualPosition by remember(playback) { mutableLongStateOf(-1L) }
+            var pausedVirtualPlayerPosition by remember(playback) { mutableLongStateOf(-1L) }
             val currentPositionProvider = {
                 reloadPlaybackControllerPosition(
                     playbackStartAt = playback?.startAt ?: 0L,
@@ -555,6 +556,7 @@ fun MainContent(
                     playerPosition = videoPlayerState.currentPosition,
                     isPlaying = videoPlayerState.isPlaying,
                     pausedVirtualPosition = pausedVirtualPosition,
+                    pausedVirtualPlayerPosition = pausedVirtualPlayerPosition,
                     now = System.currentTimeMillis(),
                 )
             }
@@ -597,7 +599,6 @@ fun MainContent(
                 videoPlayerSpeedProvider = { videoPlayerState.currentSpeed },
                 onVideoPlayerSetSpeed = { speed -> videoPlayerState.setSpeed(speed) },
                 onVideoPlayerPlay = {
-                    pausedVirtualPosition = -1L
                     videoPlayerState.play()
                 },
                 onVideoPlayerPause = {
@@ -605,7 +606,10 @@ fun MainContent(
                         Configs.videoPlayerSeekToMode == VideoPlayerSeekToMode.RELOAD_URL &&
                         mainContentState.supportPlayback
                     ) {
-                        pausedVirtualPosition = currentPositionProvider()
+                        val playerPosition = videoPlayerState.currentPosition
+                        val currentPosition = currentPositionProvider()
+                        pausedVirtualPosition = currentPosition
+                        pausedVirtualPlayerPosition = playerPosition
                     }
                     videoPlayerState.pause()
                 },
@@ -908,12 +912,19 @@ internal fun reloadPlaybackControllerPosition(
     playerPosition: Long,
     isPlaying: Boolean,
     pausedVirtualPosition: Long,
+    pausedVirtualPlayerPosition: Long,
     now: Long,
 ): Long {
     if (reloadStartAt >= 0L) return reloadStartAt + playerPosition
     if (!isVirtualPlayback) return playbackStartAt + playerPosition
+    if (pausedVirtualPosition >= 0L) {
+        if (!isPlaying) return pausedVirtualPosition
+        if (pausedVirtualPlayerPosition >= 0L) {
+            return pausedVirtualPosition +
+                (playerPosition - pausedVirtualPlayerPosition).coerceAtLeast(0L)
+        }
+    }
     if (isPlaying) return now
-    if (pausedVirtualPosition >= 0L) return pausedVirtualPosition
     return if (playerPosition >= playbackStartAt) {
         playerPosition
     } else {

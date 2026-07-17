@@ -18,6 +18,7 @@ class VideoPlayerControllerPositionMappingTest {
             playerPosition = 30_000L,
             isPlaying = false,
             pausedVirtualPosition = pausedPosition,
+            pausedVirtualPlayerPosition = 30_000L,
             now = playbackStartAt + 60_000L,
         )
 
@@ -38,6 +39,7 @@ class VideoPlayerControllerPositionMappingTest {
                 playerPosition = 30_000L,
                 isPlaying = false,
                 pausedVirtualPosition = -1L,
+                pausedVirtualPlayerPosition = -1L,
                 now = playbackStartAt + 60_000L,
             ),
         )
@@ -57,6 +59,68 @@ class VideoPlayerControllerPositionMappingTest {
                 playerPosition = epochPosition,
                 isPlaying = false,
                 pausedVirtualPosition = -1L,
+                pausedVirtualPlayerPosition = -1L,
+                now = playbackStartAt + 60_000L,
+            ),
+        )
+    }
+
+    @Test
+    fun initialVirtualLivePlaybackWithoutAnchorUsesNow() {
+        val playbackStartAt = 1_700_000_000_000L
+        val now = playbackStartAt + 60_000L
+
+        assertEquals(
+            now,
+            reloadPlaybackControllerPosition(
+                playbackStartAt = playbackStartAt,
+                isVirtualPlayback = true,
+                reloadStartAt = -1L,
+                playerPosition = 30_000L,
+                isPlaying = true,
+                pausedVirtualPosition = -1L,
+                pausedVirtualPlayerPosition = -1L,
+                now = now,
+            ),
+        )
+    }
+
+    @Test
+    fun resumedVirtualPlaybackWithRelativePositionUsesMediaIncrement() {
+        val playbackStartAt = 1_700_000_000_000L
+        val pausedPosition = playbackStartAt + 20_000L
+
+        assertEquals(
+            pausedPosition + 10_000L,
+            reloadPlaybackControllerPosition(
+                playbackStartAt = playbackStartAt,
+                isVirtualPlayback = true,
+                reloadStartAt = -1L,
+                playerPosition = 40_000L,
+                isPlaying = true,
+                pausedVirtualPosition = pausedPosition,
+                pausedVirtualPlayerPosition = 30_000L,
+                now = playbackStartAt + 60_000L,
+            ),
+        )
+    }
+
+    @Test
+    fun resumedVirtualPlaybackWithEpochPositionUsesMediaIncrement() {
+        val playbackStartAt = 1_700_000_000_000L
+        val pausedPosition = playbackStartAt + 20_000L
+        val pausedPlayerPosition = playbackStartAt + 30_000L
+
+        assertEquals(
+            pausedPosition + 10_000L,
+            reloadPlaybackControllerPosition(
+                playbackStartAt = playbackStartAt,
+                isVirtualPlayback = true,
+                reloadStartAt = -1L,
+                playerPosition = pausedPlayerPosition + 10_000L,
+                isPlaying = true,
+                pausedVirtualPosition = pausedPosition,
+                pausedVirtualPlayerPosition = pausedPlayerPosition,
                 now = playbackStartAt + 60_000L,
             ),
         )
@@ -75,6 +139,7 @@ class VideoPlayerControllerPositionMappingTest {
                 playerPosition = 30_000L,
                 isPlaying = false,
                 pausedVirtualPosition = reloadStartAt + 20_000L,
+                pausedVirtualPlayerPosition = 20_000L,
                 now = reloadStartAt + 60_000L,
             ),
         )
@@ -93,6 +158,7 @@ class VideoPlayerControllerPositionMappingTest {
                 playerPosition = 30_000L,
                 isPlaying = false,
                 pausedVirtualPosition = -1L,
+                pausedVirtualPlayerPosition = -1L,
                 now = playbackStartAt + 60_000L,
             ),
         )
