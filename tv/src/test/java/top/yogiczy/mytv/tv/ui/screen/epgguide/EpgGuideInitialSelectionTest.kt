@@ -9,6 +9,8 @@ import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroup
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
 import top.yogiczy.mytv.core.data.entities.channel.ChannelList
+import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme
+import top.yogiczy.mytv.tv.ui.screen.epgguide.components.findExactProgrammeForDay
 
 class EpgGuideInitialSelectionTest {
     @Test
@@ -68,5 +70,67 @@ class EpgGuideInitialSelectionTest {
         assertNull(findInitialChannelLocation(groups, 55))
         assertNull(findInitialChannelLocation(groups, null))
         assertNull(findInitialChannelLocation(ChannelGroupList(), 44))
+    }
+
+    @Test
+    fun findsJuly15ReplayInsteadOfNewerProgramme() {
+        val timeZone = TimeZone.getTimeZone("Asia/Shanghai")
+        val dayStart = Calendar.getInstance(timeZone).apply {
+            set(2026, Calendar.JULY, 15, 0, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val hour = 60 * 60 * 1000L
+        val target = EpgProgramme(
+            startAt = dayStart + 2 * hour,
+            endAt = dayStart + 3 * hour,
+            title = "July 15 replay",
+        )
+        val newer = EpgProgramme(
+            startAt = dayStart + 2 * 24 * hour,
+            endAt = dayStart + 2 * 24 * hour + hour,
+            title = "July 17 latest",
+        )
+
+        assertEquals(
+            target,
+            findExactProgrammeForDay(
+                programs = listOf(newer, target),
+                targetStartAt = target.startAt,
+                dayStart = dayStart,
+                dayEnd = dayStart + 24 * hour,
+            ),
+        )
+    }
+
+    @Test
+    fun doesNotSubstituteAdjacentProgrammeForMissingStart() {
+        val dayStart = 1_700_000_000_000L
+        val hour = 60 * 60 * 1000L
+        val programs = listOf(
+            EpgProgramme(startAt = dayStart + hour, endAt = dayStart + 2 * hour),
+            EpgProgramme(startAt = dayStart + 3 * hour, endAt = dayStart + 4 * hour),
+        )
+
+        assertNull(
+            findExactProgrammeForDay(
+                programs = programs,
+                targetStartAt = dayStart + 2 * hour,
+                dayStart = dayStart,
+                dayEnd = dayStart + 24 * hour,
+            )
+        )
+    }
+
+    @Test
+    fun returnsNullForInvalidOrOutOfDayTarget() {
+        val dayStart = 1_700_000_000_000L
+        val dayEnd = dayStart + 24 * 60 * 60 * 1000L
+        val outside = EpgProgramme(startAt = dayEnd, endAt = dayEnd + 1000L)
+        val programs = listOf(outside)
+
+        assertNull(findExactProgrammeForDay(programs, outside.startAt, dayStart, dayEnd))
+        assertNull(findExactProgrammeForDay(programs, null, dayStart, dayEnd))
+        assertNull(findExactProgrammeForDay(programs, 0L, dayStart, dayEnd))
+        assertNull(findExactProgrammeForDay(emptyList(), outside.startAt, dayStart, dayEnd))
     }
 }

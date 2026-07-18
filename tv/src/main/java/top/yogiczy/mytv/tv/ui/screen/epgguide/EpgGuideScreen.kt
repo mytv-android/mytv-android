@@ -131,6 +131,7 @@ fun EpgGuideScreen(
     }
     var selectedDate by rememberSaveable { mutableLongStateOf(initialSelectedDate) }
     var pendingInitialChannelHash by rememberSaveable { mutableStateOf(initialChannelHash) }
+    var pendingInitialPlaybackStartAt by rememberSaveable { mutableStateOf(initialPlaybackStartAt) }
     var requestSidebarInitialFocus by rememberSaveable { mutableStateOf(initialChannelHash == null) }
     var focusedProgram by remember { mutableStateOf<EpgProgramme?>(null) }
     var focusedChannel by remember { mutableStateOf<Channel?>(null) }
@@ -183,7 +184,10 @@ fun EpgGuideScreen(
     LaunchedEffect(channelGroupList, pendingInitialChannelHash, initialChannelLocation) {
         if (pendingInitialChannelHash == null || channelGroupList.isEmpty()) return@LaunchedEffect
         if (initialChannelLocation == null) {
+            // Requested channel is definitely absent after non-empty channel data — clear both
+            // pending targets and fall back to sidebar initial focus.
             pendingInitialChannelHash = null
+            pendingInitialPlaybackStartAt = null
             requestSidebarInitialFocus = true
         } else if (selectedGroupIdx != initialChannelLocation.groupIndex) {
             selectedGroupIdx = initialChannelLocation.groupIndex
@@ -353,7 +357,12 @@ fun EpgGuideScreen(
                             onDateSelected = { selectedDate = it },
                             favoriteChannelNamesProvider = { favoriteChannelNames },
                             initialFocusedChannelHash = pendingInitialChannelHash,
+                            initialPlaybackStartAt = pendingInitialPlaybackStartAt,
                             onInitialChannelFocused = { pendingInitialChannelHash = null },
+                            onInitialProgrammeFocused = {
+                                pendingInitialChannelHash = null
+                                pendingInitialPlaybackStartAt = null
+                            },
                             onChannelSelected = onChannelSelected,
                             onProgramFocused = { channel, program ->
                                 focusedChannel = channel

@@ -82,7 +82,9 @@ fun EpgGuideCombinedGrid(
     onDateSelected: (Long) -> Unit = {},
     favoriteChannelNamesProvider: () -> Set<String> = { emptySet() },
     initialFocusedChannelHash: Int? = null,
+    initialPlaybackStartAt: Long? = null,
     onInitialChannelFocused: () -> Unit = {},
+    onInitialProgrammeFocused: () -> Unit = {},
     onChannelSelected: (Channel) -> Unit = {},
     onProgramFocused: (Channel, EpgProgramme?) -> Unit = { _, _ -> },
     onProgramSelected: (Channel, EpgProgramme) -> Unit = { _, _ -> },
@@ -101,6 +103,7 @@ fun EpgGuideCombinedGrid(
     val initialFocusedChannelIndex = remember(channelList, initialFocusedChannelHash) {
         channelList.indexOfFirst { it.hash == initialFocusedChannelHash }
     }
+    val hasInitialPlaybackTarget = initialPlaybackStartAt != null && initialPlaybackStartAt > 0L
 
     LaunchedEffect(initialFocusedChannelHash, initialFocusedChannelIndex, availableDates.isNotEmpty()) {
         if (initialFocusedChannelHash != null && initialFocusedChannelIndex >= 0) {
@@ -137,33 +140,78 @@ fun EpgGuideCombinedGrid(
     ) {
         BoxWithConstraints(modifier = Modifier.weight(1f)) {
             val screenWidth = maxWidth
-            
-            // Scroll to current time initially
-            LaunchedEffect(dayStart, screenWidth) {
-                val now = System.currentTimeMillis()
-                if (now in dayStart..dayEnd) {
-                    val totalWidth = 24 * hourWidth.value // in dp
-                    val progress = (now - dayStart).toFloat() / (dayEnd - dayStart)
-                    
-                    // Calculate pixel offset
-                    // We need density to convert dp to px for scrollState
-                    // scrollState uses pixels.
-                    // hourWidth is Dp.
-                    // We can't easily get density here without LocalDensity.
-                }
-            }
-            
+
             // We need LocalDensity to calculate scroll offset in pixels
             val density = androidx.compose.ui.platform.LocalDensity.current
-            
+
+            // Pre-compute the target programme (exact startAt match) for the initial playback
+            // target on the currently selected day. Null until channel + EPG + day-overlap line up.
+            val initialPlaybackProgramme = remember(
+                epgMatchMap,
+                initialFocusedChannelHash,
+                initialPlaybackStartAt,
+                dayStart,
+                dayEnd,
+            ) {
+                if (!hasInitialPlaybackTarget || initialFocusedChannelHash == null) null
+                else {
+                    epgMatchMap.entries
+                        .firstOrNull { (channel, _) -> channel.hash == initialFocusedChannelHash }
+                        ?.value
+                        ?.programmeList
+                        ?.let { programs ->
+                            findExactProgrammeForDay(
+                                programs,
+                                initialPlaybackStartAt,
+                                dayStart,
+                                dayEnd,
+                            )
+                        }
+                }
+            }
+
+            // When an initial playback target is active, scroll vertically + horizontally to bring
+            // the clipped target programme into the viewport so virtualization composes its block.
+            // EPG arrives asynchronously, so this waits for the exact programme to exist.
+            LaunchedEffect(
+                initialFocusedChannelHash,
+                initialFocusedChannelIndex,
+                initialPlaybackProgramme,
+                screenWidth,
+                dayStart,
+                dayEnd,
+                availableDates.isNotEmpty(),
+            ) {
+                if (!hasInitialPlaybackTarget) return@LaunchedEffect
+                if (initialFocusedChannelHash == null || initialFocusedChannelIndex < 0) return@LaunchedEffect
+                val targetProgram = initialPlaybackProgramme ?: return@LaunchedEffect
+                if (screenWidth <= 0.dp) return@LaunchedEffect
+
+                val dateFilterOffset = if (availableDates.isNotEmpty()) 1 else 0
+                listState.scrollToItem(initialFocusedChannelIndex + dateFilterOffset)
+
+                val totalWidthPx = with(density) { 24 * hourWidth.toPx() }
+                val viewportPx = with(density) { (screenWidth - startPadding - 24.dp).toPx() }
+                val clippedStart = max(targetProgram.startAt, dayStart)
+                val clippedEnd = kotlin.math.min(targetProgram.endAt, dayEnd)
+                val centerProgress = ((clippedStart - dayStart).toFloat() +
+                    (clippedEnd - dayStart).toFloat()) / 2f / (dayEnd - dayStart).toFloat()
+                val centerX = totalWidthPx * centerProgress
+                val targetScroll = (centerX - viewportPx / 2f).coerceAtLeast(0f)
+                scrollState.scrollTo(targetScroll.toInt())
+            }
+
+            // The replay target is consumed only after the exact programme receives focus. Since
+            // this effect is keyed only by date and width, clearing that target does not restart it.
             LaunchedEffect(dayStart, screenWidth) {
+                if (hasInitialPlaybackTarget) return@LaunchedEffect
                 val now = System.currentTimeMillis()
                 if (now in dayStart..dayEnd) {
                     val totalWidthPx = with(density) { (24 * hourWidth.toPx()) }
                     val progress = (now - dayStart).toFloat() / (dayEnd - dayStart)
                     val currentX = totalWidthPx * progress
                     val halfScreen = with(density) { (screenWidth - startPadding - 24.dp).toPx() / 2 }
-                    
+
                     val targetScroll = (currentX - halfScreen).coerceAtLeast(0f)
                     scrollState.scrollTo(targetScroll.toInt())
                 }
@@ -223,7 +271,11 @@ fun EpgGuideCombinedGrid(
                             groupName = groupName,
                             isFavorite = isFavorite,
                             requestInitialFocus = channel.hash == initialFocusedChannelHash,
-                            onInitialFocusApplied = onInitialChannelFocused,
+                            initialPlaybackStartAt = initialPlaybackStartAt,
+                            isInitialPlaybackChannel = channel.hash == initialFocusedChannelHash &&
+                                hasInitialPlaybackTarget,
+                            onInitialChannelFocused = onInitialChannelFocused,
+                            onInitialProgrammeFocused = onInitialProgrammeFocused,
                             dayStart = dayStart,
                             dayEnd = dayEnd,
                             hourWidth = hourWidth,
@@ -367,7 +419,10 @@ private fun CombinedChannelRow(
     groupName: String = "",
     isFavorite: Boolean = false,
     requestInitialFocus: Boolean = false,
-    onInitialFocusApplied: () -> Unit = {},
+    initialPlaybackStartAt: Long? = null,
+    isInitialPlaybackChannel: Boolean = false,
+    onInitialChannelFocused: () -> Unit = {},
+    onInitialProgrammeFocused: () -> Unit = {},
     dayStart: Long,
     dayEnd: Long,
     hourWidth: Dp,
@@ -379,6 +434,13 @@ private fun CombinedChannelRow(
     startPadding: Dp,
     screenWidth: Dp,
 ) {
+    // Initial channel-name focus applies only when there is no exact programme target.
+    val requestChannelNameInitialFocus = requestInitialFocus &&
+        (initialPlaybackStartAt == null || initialPlaybackStartAt <= 0L)
+    val targetProgrammeForThisRow = if (isInitialPlaybackChannel) {
+        findExactProgrammeForDay(programs, initialPlaybackStartAt, dayStart, dayEnd)
+    } else null
+
     // Generate UI blocks
     val uiBlocks = remember(programs, dayStart, dayEnd) {
         val blocks = mutableListOf<EpgGridItem>()
@@ -419,11 +481,11 @@ private fun CombinedChannelRow(
                 .width(startPadding)
                 .height(rowHeight)
                 .then(
-                    if (requestInitialFocus) Modifier.focusOnLaunched(channel.hash) else Modifier
+                    if (requestChannelNameInitialFocus) Modifier.focusOnLaunched(channel.hash) else Modifier
                 )
                 .onFocusChanged { focusState ->
                     if (focusState.isFocused || focusState.hasFocus) {
-                        if (requestInitialFocus) onInitialFocusApplied()
+                        if (requestChannelNameInitialFocus) onInitialChannelFocused()
                         val currentProgram = programs.firstOrNull { it.startAt <= now && it.endAt >= now }
                             ?: programs.firstOrNull { it.startAt > now }
                         onProgramFocused(channel, currentProgram)
@@ -509,18 +571,29 @@ private fun CombinedChannelRow(
             visibleBlocks.forEach { block ->
                 val durationMillis = block.end - block.start
                 val widthDp = (durationMillis.toFloat() / 3600000f) * hourWidth.value
-                
+
                 androidx.compose.runtime.key(block.start) {
                     when (block) {
                         is EpgGridItem.Program -> {
+                            val isExactPlaybackTarget = isInitialPlaybackChannel &&
+                                targetProgrammeForThisRow != null &&
+                                block.program.startAt == targetProgrammeForThisRow.startAt
                             ProgramBlock(
                                 modifier = Modifier
                                     .width(widthDp.dp)
                                     .height(rowHeight)
                                     .padding(end = 2.dp)
+                                    .then(
+                                        if (isExactPlaybackTarget) {
+                                            Modifier.focusOnLaunched(channel.hash to block.program.startAt)
+                                        } else {
+                                            Modifier
+                                        }
+                                    )
                                     .onFocusChanged { focusState ->
                                         if (focusState.isFocused || focusState.hasFocus) {
                                             onProgramFocused(channel, block.program)
+                                            if (isExactPlaybackTarget) onInitialProgrammeFocused()
                                         }
                                     },
                                 program = block.program,
@@ -546,6 +619,23 @@ private fun CombinedChannelRow(
 sealed class EpgGridItem(val start: Long, val end: Long) {
     class Program(val program: EpgProgramme, start: Long, end: Long) : EpgGridItem(start, end)
     class Gap(start: Long, end: Long) : EpgGridItem(start, end)
+}
+
+/**
+ * Finds the exact programme whose [EpgProgramme.startAt] equals [targetStartAt] and whose
+ * range overlaps the selected day window `[dayStart, dayEnd)`. Returns null when no exact
+ * match exists — callers must NOT fall back to current/next programme.
+ */
+internal fun findExactProgrammeForDay(
+    programs: List<EpgProgramme>,
+    targetStartAt: Long?,
+    dayStart: Long,
+    dayEnd: Long,
+): EpgProgramme? {
+    if (targetStartAt == null || targetStartAt <= 0L) return null
+    return programs.firstOrNull { program ->
+        program.startAt == targetStartAt && program.endAt > dayStart && program.startAt < dayEnd
+    }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

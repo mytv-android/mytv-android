@@ -349,7 +349,7 @@ fun MainContent(
                     },
                     onGlobalEpgToggle = {
                         val playback = mainContentState.currentPlaybackEpgProgramme
-                        if (Configs.uiFocusOptimize && playback != null) {
+                        if (playback?.isVirtual == false) {
                             toEpgGuideScreen(mainContentState.currentChannel.hash, playback.startAt)
                         } else {
                             toEpgGuideScreen(null, null)
