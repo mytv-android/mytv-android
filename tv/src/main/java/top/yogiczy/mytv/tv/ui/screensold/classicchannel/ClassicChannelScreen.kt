@@ -267,7 +267,7 @@ fun ClassicChannelScreen(
                     modifier = Modifier
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.75f))
                         .padding(horizontal = 4.dp)
-                        .focusable(),
+                        .focusProperties { canFocus = false },
                     onTap = { sourceListVisible = true },
                 )
             }
