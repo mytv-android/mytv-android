@@ -664,8 +664,8 @@ abstract class VideoPlayer(
 
     open fun prepare(line: ChannelLine){
         this.line = line
-        // 停止之前的动态m3u8刷新任务
-        stopDynamicM3u8Refresh()
+        // 停止之前的动态m3u8刷新任务（不清除HttpServer数据，避免竞态条件下新数据尚未设置就被清除）
+        cancelDynamicM3u8Refresh()
         // 换台清空兜底文本，避免上一频道字幕残留后被门控降级误显示
         lastASRText = null
     }
@@ -1162,11 +1162,19 @@ abstract class VideoPlayer(
     }
 
     /**
+     * 仅取消动态m3u8刷新任务，不清除HttpServer中的JS数据
+     * 用于prepare()中，避免竞态条件下新数据尚未设置就被清除
+     */
+    protected fun cancelDynamicM3u8Refresh() {
+        dynamicM3u8Job?.cancel()
+        dynamicM3u8Job = null
+    }
+
+    /**
      * 停止动态m3u8（清除HttpServer中的JS数据）
      */
     protected fun stopDynamicM3u8Refresh() {
-        dynamicM3u8Job?.cancel()
-        dynamicM3u8Job = null
+        cancelDynamicM3u8Refresh()
         HttpServer.clearDynamicM3u8Data()
         logger.i("停止动态m3u8，清除JS数据")
     }
