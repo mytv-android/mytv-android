@@ -532,6 +532,20 @@ object Configs {
     /** 频道图标覆盖 */
     var iptvChannelLogoOverride by SpState.boolean(KEY.IPTV_CHANNEL_LOGO_OVERRIDE.name, true)
 
+    /**
+     * 解析频道台标 URL：模板替换 + 追加 10 天周期参数。
+     * 周期参数使 Coil 磁盘缓存的 key 每 10 天自动变化，避免服务器图片更新后本地缓存永不过期。
+     */
+    fun resolveChannelLogoUrl(standardName: String): String {
+        val url = iptvChannelLogoProvider
+            .replace("{name}", standardName)
+            .replace("{name|lowercase}", standardName.lowercase())
+            .replace("{name|uppercase}", standardName.uppercase())
+        val epoch10d = System.currentTimeMillis() / (10L * 24 * 60 * 60 * 1000)
+        val sep = if ('?' in url) '&' else '?'
+        return "$url${sep}_t=$epoch10d"
+    }
+
     /** PLTV转换至TVOD */
     var iptvPLTVToTVOD by SpState.boolean(KEY.IPTV_PLTV_TO_TVOD.name, true)
 

@@ -322,10 +322,7 @@ fun ChannelsChannelItemLogo(
     }
 
     val primaryLogo = if (Configs.iptvChannelLogoOverride || channel.logo.isNullOrBlank()) {
-        Configs.iptvChannelLogoProvider
-            .replace("{name}", channel.standardName)
-            .replace("{name|lowercase}", channel.standardName.lowercase())
-            .replace("{name|uppercase}", channel.standardName.uppercase())
+        Configs.resolveChannelLogoUrl(channel.standardName)
     } else channel.logo
 
     val fallbackLogo = channel.logo

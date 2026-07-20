@@ -776,10 +776,7 @@ private fun ChannelNameBlock(
     }
 
     val logo = if (Configs.iptvChannelLogoOverride || channel.logo.isNullOrBlank()) {
-        Configs.iptvChannelLogoProvider
-            .replace("{name}", channel.standardName)
-            .replace("{name|lowercase}", channel.standardName.lowercase())
-            .replace("{name|uppercase}", channel.standardName.uppercase())
+        Configs.resolveChannelLogoUrl(channel.standardName)
     } else channel.logo
     Surface(
         modifier = modifier,
