@@ -33,6 +33,7 @@ import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
 import top.yogiczy.mytv.tv.ui.material.Surface
+import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -248,7 +249,8 @@ private fun MenuButton(
 ) {
     val dynamicCinema = LocalDynamicCinemaTokens.current
     Surface(
-        onSelect = onClick,
+        modifier = Modifier.handleKeyEvents(onSelect = onClick),
+        isFocusable = true,
         color = containerColor,
         contentColor = contentColor,
         focusedColor = dynamicCinema.focus.container,

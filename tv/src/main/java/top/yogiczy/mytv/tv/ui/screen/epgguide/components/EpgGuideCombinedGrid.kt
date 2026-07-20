@@ -718,7 +718,8 @@ private fun EpgDateChip(
     }
 
     Surface(
-        onSelect = { onDateSelected(date) },
+        modifier = Modifier.handleKeyEvents(onSelect = { onDateSelected(date) }),
+        isFocusable = true,
         color = containerColor,
         contentColor = contentColor,
         border = chipBorder,
@@ -871,8 +872,7 @@ private fun ProgramBlock(
     // Routine programme: content surface (content layer)
     // Focused: focus container (focus layer)
     Surface(
-        modifier = modifier,
-        onSelect = onSelect,
+        modifier = modifier.handleKeyEvents(onSelect = onSelect),
         isFocusable = isFocusable,
         color = if (isLive) {
             dynamicCinema.surfaces.contentHigh

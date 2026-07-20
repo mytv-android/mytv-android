@@ -47,7 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
+import top.yogiczy.mytv.tv.ui.material.SimplePopup
 import top.yogiczy.mytv.tv.ui.material.Surface as TvSurface
 import top.yogiczy.mytv.tv.R
 import kotlinx.coroutines.delay
@@ -73,6 +73,7 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerScreen
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.rememberVideoPlayerState
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
+import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.TrackScreen
 import top.yogiczy.mytv.core.util.utils.urlHost
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
@@ -382,7 +383,8 @@ fun EpgGuideScreen(
     }
 
     if (showProgramDetail && selectedProgram != null) {
-        Dialog(
+        SimplePopup(
+            visibleProvider = { showProgramDetail && selectedProgram != null },
             onDismissRequest = { showProgramDetail = false },
         ) {
             EpgGuideProgramDetail(
@@ -655,7 +657,8 @@ private fun PlayPrimaryButton(
 ) {
     val dynamicCinema = LocalDynamicCinemaTokens.current
     TvSurface(
-        onSelect = onClick,
+        modifier = Modifier.handleKeyEvents(onSelect = onClick),
+        isFocusable = true,
         color = MaterialTheme.colorScheme.primaryContainer,
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         focusedColor = MaterialTheme.colorScheme.primary,
@@ -797,8 +800,9 @@ private fun EpgGroupSidebarItem(
     TvSurface(
         modifier = modifier
             .fillMaxWidth()
-            .onFocusChanged { if (it.isFocused) onFocused() },
-        onSelect = onFocused,
+            .onFocusChanged { if (it.isFocused) onFocused() }
+            .handleKeyEvents(onSelect = onFocused),
+        isFocusable = true,
         color = restColor,
         contentColor = restContent,
         focusedColor = MaterialTheme.colorScheme.inverseSurface,
