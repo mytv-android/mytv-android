@@ -170,19 +170,24 @@ object PlayerHttpStackFactory {
         // Proxy configuration: same scheme-based type and port detection as VideoPlayer
         if (!config.proxyUri.isNullOrBlank()) {
             try {
-                val proxyUri = Uri.parse(config.proxyUri)
+                // Uri.parse cannot extract host/port from non-standard schemes like socks5.
+                // Temporarily replace the scheme with http so the URI is parsed as hierarchical.
+                val normalizedUri = config.proxyUri.replaceFirst(Regex("^(socks[45]?)://", RegexOption.IGNORE_CASE), "http://")
+                val proxyUri = Uri.parse(normalizedUri)
                 val proxyHost = proxyUri.host
-                val (proxyType, defaultPort) = parseProxyTypeAndPort(proxyUri.scheme)
+                val (proxyType, defaultPort) = parseProxyTypeAndPort(
+                    Uri.parse(config.proxyUri).scheme
+                )
                 val proxyPort = proxyUri.port.takeIf { it > 0 } ?: defaultPort
                 if (proxyHost != null) {
                     builder.proxy(java.net.Proxy(proxyType, java.net.InetSocketAddress(proxyHost, proxyPort)))
                     val proxyTypeName = if (proxyType == java.net.Proxy.Type.SOCKS) "SOCKS5" else "HTTP"
                     logger.i("应用${proxyTypeName}代理: ${proxyUri.scheme}://$proxyHost:$proxyPort")
                 } else {
-                    logger.e("代理地址解析失败")
+                    logger.e("代理地址解析失败: ${config.proxyUri}")
                 }
             } catch (e: Exception) {
-                logger.e("代理地址解析失败", e)
+                logger.e("代理地址解析失败: ${config.proxyUri}", e)
             }
         }
 
