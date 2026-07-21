@@ -11,10 +11,9 @@ import top.yogiczy.mytv.core.data.utils.Globals
 
 object AppCacheCleaner {
 
-    suspend fun clearAllCaches() {
-        IptvRepository.clearAllCache()
-        EpgRepository.clearAllCache()
-        clearCoilCaches()
+    suspend fun clearAllCaches() = withContext(Dispatchers.IO) {
+        Globals.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
+        SingletonImageLoader.get(Globals.context).memoryCache?.clear()
     }
 
     suspend fun clearCurrentSourceCaches(

@@ -106,7 +106,8 @@ fun SettingsAppScreen(
 
         item {
             var totalSize by remember { mutableLongStateOf(0L) }
-            LaunchedEffect(Unit) {
+            var cacheRefreshKey by remember { mutableLongStateOf(0L) }
+            LaunchedEffect(cacheRefreshKey) {
                 FsUtil.getDirSizeFlow(Globals.cacheDir).collect { totalSize = it }
             }
 
@@ -118,6 +119,7 @@ fun SettingsAppScreen(
                     settingsViewModel.iptvChannelLinePlayableUrlList = emptySet()
                     coroutineScope.launch {
                         AppCacheCleaner.clearAllCaches()
+                        cacheRefreshKey = System.currentTimeMillis()
 
                         Snackbar.show(string_cacheCleared)
                         onReload()
