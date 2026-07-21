@@ -209,8 +209,8 @@ def extract_ijk(version: str, output_dir: Path) -> dict[str, str]:
 def main():
     parser = argparse.ArgumentParser(description="提取 VLC / sherpa-onnx 原生库并打包")
     parser.add_argument("--vlc", default="3.7.4", help="VLC 版本 (默认 3.7.4)")
-    parser.add_argument("--sherpa", default="v1.13.3",
-                        help="sherpa-onnx 版本 (默认 v1.13.3)")
+    parser.add_argument("--sherpa", default="v1.13.4",
+                        help="sherpa-onnx 版本 (默认 v1.13.4)")
     parser.add_argument("--output", default="output", help="输出目录 (默认 output)")
     parser.add_argument("--skip-download", action="store_true", help="跳过下载，使用已有的 AAR")
     parser.add_argument("--ijk", default="0.8.8", help="IJK 版本 (默认 0.8.8)")

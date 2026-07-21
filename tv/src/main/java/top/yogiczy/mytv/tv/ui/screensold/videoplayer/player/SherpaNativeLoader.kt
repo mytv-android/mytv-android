@@ -33,6 +33,8 @@ object SherpaNativeLoader {
     private const val TAG = "SherpaNativeLoader"
     private const val DIR_NAME = "sherpa_libs"
     private const val LIB_ONNX = "libonnxruntime.so"
+    private const val LIB_C_API = "libsherpa-onnx-c-api.so"
+    private const val LIB_CXX_API = "libsherpa-onnx-cxx-api.so"
     private const val LIB_JNI = "libsherpa-onnx-jni.so"
 
     internal data class RuntimeArtifact(
@@ -42,22 +44,20 @@ object SherpaNativeLoader {
 
     private val runtimeByAbi = mapOf(
         "arm64-v8a" to RuntimeArtifact(
-            version = "1.13.3",
-            sha256 = "da460e3e8c965bc31bac9c40c113d45930403edfc12be513a53865bc2efe82ea",
+            version = "1.13.4",
+            sha256 = "b27d6ae81885f0c8840dd8c4c5ca5677f67578b7cb72545a2a08f3db99dd32ac",
         ),
-        // 1.13.3's armeabi-v7a ONNX runtime crashes with SIGBUS/BUS_ADRALN on ARMv7.
-        // Keep the last known stable runtime for this ABI; other ABIs remain on 1.13.3.
         "armeabi-v7a" to RuntimeArtifact(
-            version = "1.13.1",
-            sha256 = "f574d9d7fcc9198ecfe49d15e2cd1d974bb18bd64c17398147bfed3dd6a4aaef",
+            version = "1.13.4",
+            sha256 = "a8c599eaaf56b4af7aba9fb35f662a571a88b2ee35edbcc7f201498ccfd3cc9a",
         ),
         "x86" to RuntimeArtifact(
-            version = "1.13.3",
-            sha256 = "9f59a66b971afe1ba3bef53511325e74a09ddc784cd9c0b543de871f332b2a76",
+            version = "1.13.4",
+            sha256 = "2e041b6ff5aa77bdd278c0bc71e1642844511e97e33f21913c72109fd0ee10c6",
         ),
         "x86_64" to RuntimeArtifact(
-            version = "1.13.3",
-            sha256 = "4c2fbbbf9d4136032d171662f2cfed03b4b16ee5824a7cf1dcc90620c4e0474a",
+            version = "1.13.4",
+            sha256 = "bc092cfd1302dd654c58f0e3bef30d93a0f2deb3295c9f5804b226594aee515f",
         ),
     )
 
@@ -114,6 +114,8 @@ object SherpaNativeLoader {
             val artifact = runtimeArtifact(abi)
             val abiDir = File(File(baseDir, artifact.version), abi)
             val onnx = File(abiDir, LIB_ONNX)
+            val cApi = File(abiDir, LIB_C_API)
+            val cxxApi = File(abiDir, LIB_CXX_API)
             val jni = File(abiDir, LIB_JNI)
 
             if (!onnx.exists() || !jni.exists()) {
@@ -132,8 +134,10 @@ object SherpaNativeLoader {
             addNativeLibraryDir(abiDir)
 
             _state.value = State.Loading
-            // 先 onnxruntime，后 sherpa-onnx-jni
+            // 按依赖顺序加载：onnxruntime → c-api → cxx-api → jni
             System.load(onnx.absolutePath)
+            if (cApi.exists()) System.load(cApi.absolutePath)
+            if (cxxApi.exists()) System.load(cxxApi.absolutePath)
             System.load(jni.absolutePath)
 
             loaded = true
