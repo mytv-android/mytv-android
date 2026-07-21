@@ -23,6 +23,7 @@ import top.yogiczy.mytv.tv.ui.utils.navigateSingleTop
 import top.yogiczy.mytv.tv.utlis.HttpServer
 import top.yogiczy.mytv.core.data.utils.Logger
 import top.yogiczy.mytv.core.data.utils.PROGRAM_QUERY
+import top.yogiczy.mytv.core.data.utils.SP
 import top.yogiczy.mytv.core.data.utils.WATCH_NEXT_QUERY
 import kotlin.system.exitProcess
 
@@ -118,9 +119,18 @@ class MainActivity : AppCompatActivity() {
 
         // 直进直播：把启动决策放在 setContent 之后，让 MainActivity 先开始渲染（Dashboard 作为返回栈），
         // 然后再叠加 PlayerActivity。startupLive 模式下 PlayerActivity 接 exitOnBack=true，按 Back 退出整个应用。
+        // 直接从 SP 读取启动界面设置，绕过 SpState 缓存，确保读到最新持久化值。
         val navTarget = intent?.getStringExtra(EXTRA_NAV_TARGET)
+        val startupScreen = SP.getString(
+            Configs.KEY.APP_STARTUP_SCREEN.name,
+            Screens.Dashboard.name,
+        )
+        // 同步 SpState 缓存，避免 Compose UI 与 SP 不一致
+        if (Configs.appStartupScreen != startupScreen) {
+            Configs.appStartupScreen = startupScreen
+        }
         val startupLive = shouldStartLivePlayer(
-            startupScreen = Configs.appStartupScreen,
+            startupScreen = startupScreen,
             isAppLaunchIntent = isAppLaunchIntent(
                 action = intent?.action,
                 explicitAppLaunch = intent?.getBooleanExtra(EXTRA_APP_LAUNCH, false) == true,
@@ -144,7 +154,10 @@ class MainActivity : AppCompatActivity() {
         if (navTarget != null) startupPlayerLaunched = false
         applyNavIntent(intent)
         if (shouldStartLivePlayer(
-                startupScreen = Configs.appStartupScreen,
+                startupScreen = SP.getString(
+                    Configs.KEY.APP_STARTUP_SCREEN.name,
+                    Screens.Dashboard.name,
+                ),
                 isAppLaunchIntent = isAppLaunchIntent(
                     action = intent.action,
                     explicitAppLaunch = intent.getBooleanExtra(EXTRA_APP_LAUNCH, false),
