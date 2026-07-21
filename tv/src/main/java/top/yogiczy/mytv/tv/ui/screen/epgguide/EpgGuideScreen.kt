@@ -657,7 +657,7 @@ private fun PlayPrimaryButton(
 ) {
     val dynamicCinema = LocalDynamicCinemaTokens.current
     TvSurface(
-        modifier = Modifier.handleKeyEvents(onSelect = onClick),
+        onSelect = onClick,
         isFocusable = true,
         color = MaterialTheme.colorScheme.primaryContainer,
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -799,9 +799,8 @@ private fun EpgGroupSidebarItem(
 
     TvSurface(
         modifier = modifier
-            .fillMaxWidth()
-            .onFocusChanged { if (it.isFocused) onFocused() }
-            .handleKeyEvents(onSelect = onFocused),
+            .fillMaxWidth(),
+        onSelect = onFocused,
         isFocusable = true,
         color = restColor,
         contentColor = restContent,

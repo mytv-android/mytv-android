@@ -230,7 +230,7 @@ fun Surface(
 fun Surface(
     modifier: Modifier = Modifier,
     onSelect: () -> Unit,
-    onLongSelect: () -> Unit = {},
+    onLongSelect: () -> Unit = onSelect,
     isFocusable: Boolean = true,
     tonalElevation: Dp = 0.dp,
     shape: Shape = if (isFocusable) MaterialTheme.shapes.medium else RectangleShape,

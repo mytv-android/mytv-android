@@ -249,7 +249,7 @@ private fun MenuButton(
 ) {
     val dynamicCinema = LocalDynamicCinemaTokens.current
     Surface(
-        modifier = Modifier.handleKeyEvents(onSelect = onClick),
+        onSelect = onClick,
         isFocusable = true,
         color = containerColor,
         contentColor = contentColor,
