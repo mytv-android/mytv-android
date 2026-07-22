@@ -53,7 +53,14 @@ fun EpgScreen(
     val programDayGroup by remember(epg) {
         derivedStateOf { epg.programmeList.groupBy { dateFormat.format(it.startAt) } }
     }
-    var currentDay by remember { mutableStateOf(dateFormat.format(System.currentTimeMillis())) }
+    // 回看时节目单应默认落在回看节目所在日期；虚拟节目(isVirtual)是直播seek的48h壳，不算回看，
+    // 用它会落到两天前，因此排除。
+    var currentDay by remember {
+        val playback = currentPlaybackEpgProgrammeProvider()
+        val anchorStart =
+            if (playback != null && !playback.isVirtual) playback.startAt else System.currentTimeMillis()
+        mutableStateOf(dateFormat.format(anchorStart))
+    }
 
     Drawer(
         modifier = modifier
