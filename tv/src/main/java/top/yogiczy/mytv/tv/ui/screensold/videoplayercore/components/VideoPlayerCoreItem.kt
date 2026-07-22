@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import top.yogiczy.mytv.tv.ui.material.ListItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import top.yogiczy.mytv.tv.ui.utils.Configs
@@ -15,6 +16,9 @@ import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunchedSaveable
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.ifElse
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.ComponentState
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.NativeComponent
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.NativeLibraryManager
 
 @Composable
 fun VideoPlayerCoreItem(
@@ -26,12 +30,30 @@ fun VideoPlayerCoreItem(
     val core = coreProvider()
     val isSelected = isSelectedProvider()
 
+    val componentState = when (core) {
+        Configs.VideoPlayerCore.IJK -> NativeLibraryManager.currentState(NativeComponent.IJK)
+        Configs.VideoPlayerCore.VLC -> NativeLibraryManager.currentState(NativeComponent.VLC)
+        else -> null
+    }
+    val notReady = componentState != null && componentState !is ComponentState.Ready
+
     ListItem(
         modifier = modifier
             .ifElse(isSelected, Modifier.focusOnLaunchedSaveable())
             .handleKeyEvents(onSelect = onSelected),
         selected = isSelected,
-        headlineContent = { Text(core.label) },
+        headlineContent = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(core.label)
+                if (notReady) {
+                    Text(
+                        text = "未下载",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        },
         trailingContent = {
             RadioButton(selected = isSelected, onClick = {})
         },

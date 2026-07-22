@@ -6,6 +6,9 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -20,6 +23,9 @@ import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
 import androidx.compose.ui.res.stringResource
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.ComponentState
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.NativeComponent
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.NativeLibraryManager
 
 @Composable
 fun SettingsVideoPlayerCoreScreen(
@@ -29,6 +35,13 @@ fun SettingsVideoPlayerCoreScreen(
     onBackPressed: () -> Unit = {},
 ) {
     val childPadding = rememberChildPadding()
+    val ijkState by NativeLibraryManager.state(NativeComponent.IJK).collectAsState()
+    val vlcState by NativeLibraryManager.state(NativeComponent.VLC).collectAsState()
+
+    LaunchedEffect(Unit) {
+        NativeLibraryManager.checkStatus(NativeComponent.IJK)
+        NativeLibraryManager.checkStatus(NativeComponent.VLC)
+    }
 
     AppScreen(
         modifier = modifier.padding(top = 10.dp),
@@ -43,6 +56,13 @@ fun SettingsVideoPlayerCoreScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             items(Configs.VideoPlayerCore.entries) { core ->
+                val componentState = when (core) {
+                    Configs.VideoPlayerCore.IJK -> ijkState
+                    Configs.VideoPlayerCore.VLC -> vlcState
+                    else -> null
+                }
+                val notReady = componentState != null && componentState !is ComponentState.Ready
+
                 ListItem(
                     modifier = Modifier.handleKeyEvents(onSelect = { onCoreChanged(core) }),
                     headlineContent = { Text(core.label) },
@@ -50,8 +70,14 @@ fun SettingsVideoPlayerCoreScreen(
                         Text(
                             when (core) {
                                 Configs.VideoPlayerCore.MEDIA3 -> stringResource(R.string.ui_video_player_core_media3_desc)
-                                Configs.VideoPlayerCore.IJK -> stringResource(R.string.ui_video_player_core_ijk_desc)
-                                Configs.VideoPlayerCore.VLC -> stringResource(R.string.ui_video_player_core_vlc_desc)
+                                Configs.VideoPlayerCore.IJK -> {
+                                    if (notReady) "未下载，请先到播放组件管理下载"
+                                    else stringResource(R.string.ui_video_player_core_ijk_desc)
+                                }
+                                Configs.VideoPlayerCore.VLC -> {
+                                    if (notReady) "未下载，请先到播放组件管理下载"
+                                    else stringResource(R.string.ui_video_player_core_vlc_desc)
+                                }
                             }
                         )
                     },
