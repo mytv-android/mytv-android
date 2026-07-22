@@ -56,6 +56,7 @@
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|screenLayout|keyboardHidden"
             android:exported="true"
             android:resizeableActivity="true"
+            android:canDisplayOnRemoteDevices="true"
             android:screenOrientation="sensorLandscape"
             tools:ignore="DiscouragedApi">
             <intent-filter>
@@ -80,6 +81,7 @@
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|screenLayout|keyboardHidden"
             android:exported="false"
             android:resizeableActivity="true"
+            android:canDisplayOnRemoteDevices="true"
             android:screenOrientation="sensorLandscape"
             android:supportsPictureInPicture="true"
             tools:ignore="DiscouragedApi" />
@@ -89,6 +91,7 @@
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|screenLayout|keyboardHidden"
             android:exported="false"
             android:resizeableActivity="true"
+            android:canDisplayOnRemoteDevices="true"
             android:screenOrientation="sensorLandscape"
             tools:ignore="DiscouragedApi" />
 
@@ -97,10 +100,11 @@
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|screenLayout|keyboardHidden"
             android:exported="false"
             android:resizeableActivity="true"
+            android:canDisplayOnRemoteDevices="true"
             android:screenOrientation="sensorLandscape"
             tools:ignore="DiscouragedApi" />
 
-        <activity android:name=".CrashHandlerActivity" />
+        <activity android:name=".CrashHandlerActivity" android:canDisplayOnRemoteDevices="true" />
         <receiver
             android:name=".BootReceiver"
             android:enabled="true"
