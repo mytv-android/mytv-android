@@ -131,10 +131,7 @@ class MainActivity : AppCompatActivity() {
         }
         val startupLive = shouldStartLivePlayer(
             startupScreen = startupScreen,
-            isAppLaunchIntent = isAppLaunchIntent(
-                action = intent?.action,
-                explicitAppLaunch = intent?.getBooleanExtra(EXTRA_APP_LAUNCH, false) == true,
-            ),
+            hasDeepLink = intent?.data?.scheme == "mytv",
             startupPlayerAlreadyLaunched = startupPlayerLaunched,
             navTarget = navTarget,
         )
@@ -158,10 +155,7 @@ class MainActivity : AppCompatActivity() {
                     Configs.KEY.APP_STARTUP_SCREEN.name,
                     Screens.Dashboard.name,
                 ),
-                isAppLaunchIntent = isAppLaunchIntent(
-                    action = intent.action,
-                    explicitAppLaunch = intent.getBooleanExtra(EXTRA_APP_LAUNCH, false),
-                ),
+                hasDeepLink = intent.data?.scheme == "mytv",
                 startupPlayerAlreadyLaunched = startupPlayerLaunched,
                 navTarget = navTarget,
             )
@@ -253,16 +247,11 @@ class MainActivity : AppCompatActivity() {
     }
 }
 
-internal fun isAppLaunchIntent(
-    action: String?,
-    explicitAppLaunch: Boolean,
-): Boolean = action == Intent.ACTION_MAIN || explicitAppLaunch
-
 internal fun shouldStartLivePlayer(
     startupScreen: String,
-    isAppLaunchIntent: Boolean,
+    hasDeepLink: Boolean,
     startupPlayerAlreadyLaunched: Boolean,
     navTarget: String?,
 ): Boolean =
-    startupScreen == Screens.Live.name && isAppLaunchIntent &&
+    startupScreen == Screens.Live.name && !hasDeepLink &&
         !startupPlayerAlreadyLaunched && navTarget == null
