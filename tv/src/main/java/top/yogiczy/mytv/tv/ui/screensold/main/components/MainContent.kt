@@ -173,6 +173,9 @@ fun MainContent(
                 channel.name == lastChannel.name || channel.standardName == lastChannel.standardName
             } ?: null
         }
+        // EpgGuide 通过 SP 写入的待回看节目。消费后清空，避免下次启动误入回看。
+        val pendingPlayback = Configs.iptvChannelPendingPlaybackProgramme
+        if (pendingPlayback != null) Configs.iptvChannelPendingPlaybackProgramme = null
         if (initCurrentChannel != null) {
             val lineList = initCurrentChannel.lineList
             val targetLineIdx = if (lineList.isNotEmpty()) (lastLineIdx + lineList.size) % lineList.size else 0
@@ -184,9 +187,9 @@ fun MainContent(
                     targetLineIdx == mainContentState.currentChannelLineIdx &&
                     targetLine?.url == currentLine.url
 
-            if (!isSamePlaybackTarget) {
-                log.i("加载就绪，切换至当前源的对应频道: ${initCurrentChannel.name}")
-                mainContentState.changeCurrentChannel(initCurrentChannel, lastLineIdx)
+            if (!isSamePlaybackTarget || pendingPlayback != null) {
+                log.i("加载就绪，切换至当前源的对应频道: ${initCurrentChannel.name}${if (pendingPlayback != null) "（回看 ${pendingPlayback.title}）" else ""}")
+                mainContentState.changeCurrentChannel(initCurrentChannel, lastLineIdx, pendingPlayback)
             }
         } else {
             val firstChannel = channelGroupList.channelFirstOrNull()

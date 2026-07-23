@@ -10,6 +10,7 @@ import top.yogiczy.mytv.core.data.entities.actions.KeyDownAction
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelList
 import top.yogiczy.mytv.core.data.entities.channel.ChannelFavoriteList
+import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeReserveList
 import top.yogiczy.mytv.core.data.entities.epgsource.EpgSource
 import top.yogiczy.mytv.core.data.entities.epgsource.EpgSourceList
@@ -118,6 +119,9 @@ object Configs {
 
         /** 上一次播放频道线路索引 */
         IPTV_CHANNEL_LAST_PLAY_LINE_IDX,
+
+        /** 待回看的节目（EpgGuide 选定后待 PlayerActivity 消费） */
+        IPTV_CHANNEL_PENDING_PLAYBACK_PROGRAMME,
 
         /** 订阅源线路可播放host列表 */
         IPTV_CHANNEL_LINE_PLAYABLE_HOST_LIST,
@@ -603,6 +607,16 @@ object Configs {
     var iptvChannelLastPlayLineIdx: Int
         get() = SP.getInt(KEY.IPTV_CHANNEL_LAST_PLAY_LINE_IDX.name, 0)
         set(value) = SP.putInt(KEY.IPTV_CHANNEL_LAST_PLAY_LINE_IDX.name, value)
+
+    /** 待回看节目。EpgGuideActivity 写入，PlayerActivity/MainContent 消费后清空。 */
+    var iptvChannelPendingPlaybackProgramme: EpgProgramme?
+        get() = SP.getString(KEY.IPTV_CHANNEL_PENDING_PLAYBACK_PROGRAMME.name, "")
+            .takeIf { it.isNotBlank() }
+            ?.let { runCatching { Globals.json.decodeFromString<EpgProgramme>(it) }.getOrNull() }
+        set(value) = SP.putString(
+            KEY.IPTV_CHANNEL_PENDING_PLAYBACK_PROGRAMME.name,
+            value?.let { Globals.json.encodeToString(it) } ?: "",
+        )
 
     /** 订阅源线路可播放host列表 */
     var iptvChannelLinePlayableHostList by SpState.stringSet(KEY.IPTV_CHANNEL_LINE_PLAYABLE_HOST_LIST.name, emptySet())

@@ -22,6 +22,9 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
+import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeReserve
+import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeReserveList
+import top.yogiczy.mytv.tv.ui.material.Snackbar
 import top.yogiczy.mytv.tv.ui.material.SnackbarUI
 import top.yogiczy.mytv.tv.ui.material.Visibility
 import top.yogiczy.mytv.tv.ui.screen.epgguide.EpgGuideScreen
@@ -125,6 +128,38 @@ class EpgGuideActivity : AppCompatActivity() {
                                     addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
                                 }
                                 startActivity(intent)
+                            },
+                            onPlaybackSelected = { channel, programme ->
+                                // 写入待回看节目 + 目标频道，重建 PlayerActivity 消费后进入回看模式。
+                                settingsViewModel.iptvChannelLastPlay = channel
+                                settingsViewModel.iptvChannelLastPlayLineIdx = 0
+                                Configs.iptvChannelPendingPlaybackProgramme = programme
+                                val intent = PlayerActivity.intent(this@EpgGuideActivity).apply {
+                                    addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                                }
+                                startActivity(intent)
+                            },
+                            onReserveSelected = { channel, programme ->
+                                val reserved = settingsViewModel.epgChannelReserveList.firstOrNull {
+                                    it.test(channel, programme)
+                                }
+                                settingsViewModel.epgChannelReserveList = if (reserved != null) {
+                                    Snackbar.show("取消预约：${reserved.channel} - ${reserved.programme}")
+                                    EpgProgrammeReserveList(settingsViewModel.epgChannelReserveList - reserved)
+                                } else {
+                                    Snackbar.show("已预约：${channel.name} - ${programme.title}")
+                                    EpgProgrammeReserveList(
+                                        settingsViewModel.epgChannelReserveList + EpgProgrammeReserve(
+                                            channel = channel.name,
+                                            programme = programme.title,
+                                            startAt = programme.startAt,
+                                            endAt = programme.endAt,
+                                        )
+                                    )
+                                }
+                            },
+                            isReservedProvider = { channel, programme ->
+                                settingsViewModel.epgChannelReserveList.any { it.test(channel, programme) }
                             },
                             onBackPressed = { finish() },
                         )

@@ -1,12 +1,16 @@
 package top.yogiczy.mytv.tv.ui.screen.epgguide.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
@@ -17,6 +21,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -33,7 +39,6 @@ import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
 import top.yogiczy.mytv.tv.ui.material.Surface
-import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -43,6 +48,10 @@ fun EpgGuideProgramDetail(
     modifier: Modifier = Modifier,
     channel: Channel? = null,
     program: EpgProgramme?,
+    isReserved: Boolean = false,
+    onPlayback: (Channel, EpgProgramme) -> Unit = { _, _ -> },
+    onReserve: (Channel, EpgProgramme) -> Unit = { _, _ -> },
+    onWatchLive: (Channel) -> Unit = {},
     onDismissRequest: () -> Unit = {}
 ) {
     val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
@@ -50,156 +59,167 @@ fun EpgGuideProgramDetail(
     val now = System.currentTimeMillis()
     val isPast = remember(program) { program != null && program.endAt < now }
     val isFuture = remember(program) { program != null && program.startAt > now }
-    
+
     val canPlayback = remember(channel, isPast) {
-        // Simple heuristic: if it's past and the channel has playback lines
         isPast && channel?.lineList?.any { it.playbackType != null } == true
     }
     val dynamicCinema = LocalDynamicCinemaTokens.current
 
     MaterialSurface(
         modifier = modifier
-            .fillMaxWidth(0.85f)
+            .width(720.dp)
             .padding(horizontal = 24.dp, vertical = 16.dp),
-        shape = RoundedCornerShape(32.dp),
+        shape = RoundedCornerShape(28.dp),
         color = dynamicCinema.surfaces.overlay,
         tonalElevation = 0.dp,
         shadowElevation = 18.dp,
         border = BorderStroke(
             width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
         ),
     ) {
         Column(
-            modifier = Modifier.padding(28.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+            modifier = Modifier.padding(horizontal = 28.dp, vertical = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             if (program != null) {
+                // ── Header: channel avatar + channel name + status badge ──
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    channel?.name?.takeIf { it.isNotBlank() }?.let {
+                    ChannelAvatar(channelName = channel?.name.orEmpty())
+
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
                         Text(
-                            text = it,
+                            text = channel?.name.orEmpty().ifBlank { "—" },
                             style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        Text(
+                            text = "${timeFormat.format(program.startAt)} – ${timeFormat.format(program.endAt)}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
 
-                    if (isLive) {
-                        // Live uses focus container role — current/active signal
-                        Tag(
-                            text = stringResource(R.string.ui_epg_guide_live),
-                            size = TagSize.Large,
-                            colors = TagDefaults.colors(
-                                containerColor = dynamicCinema.focus.container,
-                                contentColor = dynamicCinema.focus.content,
-                            ),
-                        )
-                    } else if (isFuture) {
-                        Tag(
-                            text = stringResource(R.string.ui_epg_guide_reserve),
-                            size = TagSize.Large,
-                            colors = TagDefaults.colors(
-                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            ),
-                        )
-                    } else {
-                        Tag(
-                            text = stringResource(R.string.ui_epg_guide_playback),
-                            size = TagSize.Large,
-                            colors = TagDefaults.colors(
-                                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                            ),
-                        )
-                    }
+                    StatusBadge(
+                        isLive = isLive,
+                        isFuture = isFuture,
+                        canPlayback = canPlayback,
+                        dynamicCinema = dynamicCinema,
+                    )
                 }
 
+                // ── Programme title (hero text) ──
                 Text(
                     text = program.title,
                     style = MaterialTheme.typography.headlineMediumEmphasized,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
 
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    DetailMetaChip(text = "${timeFormat.format(program.startAt)} - ${timeFormat.format(program.endAt)}")
-                    if (isPast) {
-                        DetailMetaChip(
-                            text = if (canPlayback) {
-                                stringResource(R.string.ui_epg_guide_playback)
-                            } else {
-                                stringResource(R.string.ui_epg_guide_playback_unsupported)
-                            },
-                        )
-                    }
-                }
-
+                // ── Description panel ──
                 if (!program.description.isNullOrBlank()) {
-                    // Description uses content surface role for tonal grouping
                     MaterialSurface(
-                        shape = RoundedCornerShape(24.dp),
+                        shape = RoundedCornerShape(18.dp),
                         color = dynamicCinema.surfaces.content,
                         border = BorderStroke(
                             width = 1.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.32f),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
                         ),
                     ) {
                         Text(
                             text = program.description!!,
-                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
-                            style = MaterialTheme.typography.bodyLarge,
-                            maxLines = 4,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 3,
                             overflow = TextOverflow.Ellipsis,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
 
+                // ── Action row ──
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    if (isLive) {
-                        MenuButton(
-                            text = stringResource(R.string.ui_epg_guide_play_now),
-                            icon = Filled.PlayArrow,
-                            onClick = { /* TODO */ onDismissRequest() },
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
-                    } else if (isFuture) {
-                        MenuButton(
-                            text = stringResource(R.string.ui_epg_guide_reserve),
-                            icon = Filled.Add,
-                            onClick = { /* TODO */ onDismissRequest() },
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                        )
-                    } else if (isPast) {
-                        if (canPlayback) {
-                            MenuButton(
-                                text = stringResource(R.string.ui_epg_guide_playback),
-                                icon = Filled.RestartAlt,
-                                onClick = { /* TODO */ onDismissRequest() },
-                                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    when {
+                        isLive -> {
+                            if (channel != null) {
+                                PrimaryActionButton(
+                                    modifier = Modifier.weight(1f),
+                                    text = stringResource(R.string.ui_epg_guide_play_now),
+                                    icon = Filled.PlayArrow,
+                                    onClick = {
+                                        onWatchLive(channel)
+                                        onDismissRequest()
+                                    },
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                                )
+                            }
+                        }
+                        isFuture -> {
+                            if (channel != null) {
+                                PrimaryActionButton(
+                                    modifier = Modifier.weight(1f),
+                                    text = if (isReserved) {
+                                        stringResource(R.string.ui_epg_guide_reserve_cancel)
+                                    } else {
+                                        stringResource(R.string.ui_epg_guide_reserve)
+                                    },
+                                    icon = if (isReserved) Filled.Close else Filled.Add,
+                                    onClick = {
+                                        onReserve(channel, program)
+                                        onDismissRequest()
+                                    },
+                                    containerColor = if (isReserved) {
+                                        MaterialTheme.colorScheme.errorContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.secondaryContainer
+                                    },
+                                    contentColor = if (isReserved) {
+                                        MaterialTheme.colorScheme.onErrorContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSecondaryContainer
+                                    },
+                                )
+                            }
+                        }
+                        isPast && canPlayback -> {
+                            if (channel != null) {
+                                PrimaryActionButton(
+                                    modifier = Modifier.weight(1f),
+                                    text = stringResource(R.string.ui_epg_guide_playback),
+                                    icon = Filled.RestartAlt,
+                                    onClick = {
+                                        onPlayback(channel, program)
+                                        onDismissRequest()
+                                    },
+                                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                                )
+                            }
+                        }
+                        isPast && !canPlayback -> {
+                            DisabledHint(
+                                modifier = Modifier.weight(1f),
+                                text = stringResource(R.string.ui_epg_guide_playback_unsupported),
                             )
-                        } else {
-                            DetailMetaChip(text = stringResource(R.string.ui_epg_guide_playback_unsupported))
                         }
                     }
 
-                    MenuButton(
+                    SecondaryActionButton(
                         text = stringResource(R.string.ui_epg_guide_close),
                         icon = Filled.Close,
                         onClick = onDismissRequest,
@@ -217,59 +237,102 @@ fun EpgGuideProgramDetail(
     }
 }
 
+/** Channel avatar — colored disc with the first character of the channel name. */
 @Composable
-private fun DetailMetaChip(
-    text: String,
-) {
-    val dynamicCinema = LocalDynamicCinemaTokens.current
-    MaterialSurface(
-        shape = RoundedCornerShape(18.dp),
-        color = dynamicCinema.surfaces.content,
-        border = BorderStroke(
-            width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-        ),
+private fun ChannelAvatar(channelName: String) {
+    val initial = channelName.firstOrNull()?.uppercaseChar()?.toString() ?: "·"
+    // Pick a stable color from the name hash so different channels get different hues.
+    val palette = listOf(
+        MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer,
+        MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer,
+        MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer,
+    )
+    val (bg, fg) = palette[(channelName.hashCode().and(Int.MAX_VALUE)) % palette.size]
+
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .background(bg),
+        contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = text,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurface,
+            text = initial,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = fg,
         )
     }
 }
 
+/** Right-aligned status badge for the programme state. */
 @Composable
-private fun MenuButton(
+private fun StatusBadge(
+    isLive: Boolean,
+    isFuture: Boolean,
+    canPlayback: Boolean,
+    dynamicCinema: top.yogiczy.mytv.tv.ui.theme.DynamicCinemaTokens,
+) {
+    when {
+        isLive -> Tag(
+            text = stringResource(R.string.ui_epg_guide_live),
+            size = TagSize.Large,
+            colors = TagDefaults.colors(
+                containerColor = dynamicCinema.focus.container,
+                contentColor = dynamicCinema.focus.content,
+            ),
+        )
+        isFuture -> Tag(
+            text = stringResource(R.string.ui_epg_guide_reserve),
+            size = TagSize.Large,
+            colors = TagDefaults.colors(
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            ),
+        )
+        canPlayback -> Tag(
+            text = stringResource(R.string.ui_epg_guide_playback),
+            size = TagSize.Large,
+            colors = TagDefaults.colors(
+                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+            ),
+        )
+    }
+}
+
+/** Full-width primary action with stronger color and larger tap target. */
+@Composable
+private fun PrimaryActionButton(
     text: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     onClick: () -> Unit,
-    containerColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.surfaceContainerHigh,
-    contentColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface
+    containerColor: Color,
+    contentColor: Color,
+    modifier: Modifier = Modifier,
 ) {
     val dynamicCinema = LocalDynamicCinemaTokens.current
     Surface(
+        modifier = modifier,
         onSelect = onClick,
         isFocusable = true,
         color = containerColor,
         contentColor = contentColor,
         focusedColor = dynamicCinema.focus.container,
         focusedContentColor = dynamicCinema.focus.content,
-        border = BorderStroke(
-            width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-        ),
         focusedBorder = dynamicCinema.focus.borderStroke,
-        shape = RoundedCornerShape(20.dp),
-        focusedShape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(18.dp),
+        focusedShape = RoundedCornerShape(22.dp),
         focusedScale = dynamicCinema.focus.scale,
         shadowElevation = 0.dp,
         focusedShadowElevation = 8.dp,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.Center,
         ) {
             MaterialIcon(
                 imageVector = icon,
@@ -278,8 +341,85 @@ private fun MenuButton(
             )
             Text(
                 text = text,
+                modifier = Modifier.padding(start = 8.dp),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
+            )
+        }
+    }
+}
+
+/** Tonal secondary button (Close). */
+@Composable
+private fun SecondaryActionButton(
+    text: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit,
+) {
+    val dynamicCinema = LocalDynamicCinemaTokens.current
+    Surface(
+        onSelect = onClick,
+        isFocusable = true,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        focusedColor = dynamicCinema.focus.container,
+        focusedContentColor = dynamicCinema.focus.content,
+        border = BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+        ),
+        focusedBorder = dynamicCinema.focus.borderStroke,
+        shape = RoundedCornerShape(18.dp),
+        focusedShape = RoundedCornerShape(22.dp),
+        focusedScale = dynamicCinema.focus.scale,
+        shadowElevation = 0.dp,
+        focusedShadowElevation = 8.dp,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            MaterialIcon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+    }
+}
+
+/** Grey hint pill shown when playback is unsupported — replaces the disabled action button. */
+@Composable
+private fun DisabledHint(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    MaterialSurface(
+        modifier = modifier,
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
+        ),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -290,6 +430,7 @@ private fun MenuButton(
 private fun EpgGuideProgramDetailPreview() {
     MyTvTheme {
         EpgGuideProgramDetail(
+            channel = Channel.EXAMPLE,
             program = EpgProgramme(
                 title = "Chicago Fire",
                 startAt = System.currentTimeMillis() - 3600000,

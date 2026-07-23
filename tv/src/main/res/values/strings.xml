@@ -550,6 +550,7 @@
     <string name="ui_iptv_source_proxy">HTTP代理</string>
     <string name="ui_epg_guide_play_now">立即观看</string>
     <string name="ui_epg_guide_reserve">预约</string>
+    <string name="ui_epg_guide_reserve_cancel">取消预约</string>
     <string name="ui_epg_guide_playback">回看</string>
     <string name="ui_epg_guide_playback_unsupported">暂不支持回看</string>
     <string name="ui_epg_guide_close">关闭</string>

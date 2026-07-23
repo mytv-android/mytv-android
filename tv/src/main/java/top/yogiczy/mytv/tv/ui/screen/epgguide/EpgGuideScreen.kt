@@ -121,6 +121,9 @@ fun EpgGuideScreen(
     initialChannelHash: Int? = null,
     initialPlaybackStartAt: Long? = null,
     onChannelSelected: (Channel) -> Unit = {},
+    onPlaybackSelected: (Channel, EpgProgramme) -> Unit = { _, _ -> },
+    onReserveSelected: (Channel, EpgProgramme) -> Unit = { _, _ -> },
+    isReservedProvider: (Channel, EpgProgramme) -> Boolean = { _, _ -> false },
     onBackPressed: () -> Unit = {},
 ) {
     TrackScreen("epgguide")
@@ -387,9 +390,19 @@ fun EpgGuideScreen(
             visibleProvider = { showProgramDetail && selectedProgram != null },
             onDismissRequest = { showProgramDetail = false },
         ) {
+            val detailChannel = selectedChannel
+            val detailProgram = selectedProgram
             EpgGuideProgramDetail(
-                channel = selectedChannel,
-                program = selectedProgram,
+                channel = detailChannel,
+                program = detailProgram,
+                isReserved = if (detailChannel != null && detailProgram != null) {
+                    isReservedProvider(detailChannel, detailProgram)
+                } else {
+                    false
+                },
+                onPlayback = onPlaybackSelected,
+                onReserve = onReserveSelected,
+                onWatchLive = { ch -> onChannelSelected(ch) },
                 onDismissRequest = { showProgramDetail = false }
             )
         }

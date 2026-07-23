@@ -522,6 +522,7 @@
     <string name="ui_iptv_source_proxy">HTTP Proxy</string>
     <string name="ui_epg_guide_play_now">Play Now</string>
     <string name="ui_epg_guide_reserve">Reserve</string>
+    <string name="ui_epg_guide_reserve_cancel">Cancel reservation</string>
     <string name="ui_epg_guide_playback">Playback</string>
     <string name="ui_epg_guide_playback_unsupported">Playback unsupported</string>
     <string name="ui_epg_guide_close">Close</string>
