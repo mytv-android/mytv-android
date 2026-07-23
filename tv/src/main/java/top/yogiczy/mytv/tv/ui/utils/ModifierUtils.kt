@@ -719,7 +719,7 @@ fun Modifier.clearFocusOnKeyboardDismiss(): Modifier = composed {
     }
 }
 
-fun FocusRequester.tryRequestFocus() = runCatching { requestFocus() }
+fun FocusRequester.tryRequestFocus(): Boolean = runCatching { requestFocus() }.isSuccess
 
 private fun getConstantForFocusDirection(direction: Int, repeating: Boolean): Int {
     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) { //API 31

@@ -246,7 +246,12 @@ fun ClassicChannelScreen(
                                 if (previewIptvSource != source) {
                                     previewIptvSource = source
                                     previewChannelGroupList = emptyChannelGroupList
-                                    previewChannelGroupList = IptvRepository(source).getChannelGroupList(Configs.iptvSourceCacheTime)
+                                    val loaded = IptvRepository(source).getChannelGroupList(Configs.iptvSourceCacheTime)
+                                    if (previewIptvSource == source) {
+                                        previewChannelGroupList = loaded
+                                        sourceSelectionTargetGroupIndex(loaded) { it.name != channel_empty_string }
+                                            ?.let { focusedChannelGroup = loaded[it] }
+                                    }
                                 }
                             } catch (e: Exception) {
                                 previewChannelGroupList = emptyChannelGroupList

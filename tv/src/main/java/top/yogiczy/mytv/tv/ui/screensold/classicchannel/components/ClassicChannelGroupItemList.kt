@@ -124,11 +124,12 @@ fun ClassicChannelGroupItemList(
 
     LaunchedEffect(shouldRequestInitialFocus, channelGroupList, focusedChannelGroup, itemFocusRequesterList) {
         if (shouldRequestInitialFocus && channelGroupList.isNotEmpty()) {
-            val targetIndex = channelGroupList.indexOf(focusedChannelGroup).takeIf { it >= 0 } ?: 0
+            val targetIndex = channelGroupList.indexOf(focusedChannelGroup)
+            if (targetIndex < 0) return@LaunchedEffect
             listState.scrollToItem(targetIndex)
-            itemFocusRequesterList.getOrElse(targetIndex) { FocusRequester.Default }
+            val focused = itemFocusRequesterList.getOrElse(targetIndex) { FocusRequester.Default }
                 .tryRequestFocus()
-            onInitialFocusRequested()
+            if (focused) onInitialFocusRequested()
         }
     }
 
