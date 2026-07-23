@@ -60,9 +60,13 @@ import top.yogiczy.mytv.core.data.entities.channel.ChannelLine
 import top.yogiczy.mytv.core.data.entities.channel.ChannelList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme
+import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme.Companion.isLive
+import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme.Companion.progress
 import top.yogiczy.mytv.tv.ui.material.Tag
 import top.yogiczy.mytv.tv.ui.material.TagDefaults
 import top.yogiczy.mytv.tv.ui.material.TagSize
+import top.yogiczy.mytv.tv.ui.material.ProgressBar
+import top.yogiczy.mytv.tv.ui.material.ProgressBarDefaults
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
 import top.yogiczy.mytv.tv.ui.screen.epgguide.components.EpgGuideCombinedGrid
 import top.yogiczy.mytv.tv.ui.screen.epgguide.components.EpgGuideProgramDetail
@@ -280,9 +284,9 @@ fun EpgGuideScreen(
                 .background(
                     brush = Brush.verticalGradient(
                         colors = listOf(
-                            MaterialTheme.colorScheme.scrim.copy(alpha = 0.18f),
+                            MaterialTheme.colorScheme.scrim.copy(alpha = 0.24f),
                             Color.Transparent,
-                            MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f),
+                            MaterialTheme.colorScheme.scrim.copy(alpha = 0.4f),
                         )
                     )
                 ),
@@ -291,12 +295,12 @@ fun EpgGuideScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 24.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 // ── Left sidebar: channel groups + favorites virtual group ──
                 EpgGroupSidebar(
                     modifier = Modifier
-                        .width(140.dp)
+                        .width(160.dp)
                         .fillMaxHeight(),
                     channelGroupList = channelGroupList,
                     hasFavorites = hasFavorites,
@@ -311,7 +315,7 @@ fun EpgGuideScreen(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     HeroSection(
                         channel = focusedChannel,
@@ -347,8 +351,12 @@ fun EpgGuideScreen(
                             .weight(1f)
                             .fillMaxWidth(),
                         shape = MaterialTheme.shapes.extraLarge,
-                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.72f),
                         tonalElevation = 0.dp,
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f),
+                        ),
                     ) {
                         EpgGuideCombinedGrid(
                             modifier = Modifier
@@ -446,9 +454,13 @@ private fun HeroSection(
             .fillMaxWidth()
             .height(200.dp),
         shape = MaterialTheme.shapes.extraLarge,
-        color = dynamicCinema.surfaces.content,
+        color = dynamicCinema.surfaces.content.copy(alpha = 0.7f),
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
+        border = BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f),
+        ),
     ) {
         Row(
             modifier = Modifier
@@ -625,6 +637,20 @@ private fun EpgHeroInfo(
             )
         }
 
+        // Live progress bar — subtle hint that this programme is airing now.
+        if (program != null && program.isLive()) {
+            ProgressBar(
+                progress = program.progress(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(3.dp),
+                colors = ProgressBarDefaults.colors(
+                    barColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f),
+                    progressColor = MaterialTheme.colorScheme.primary,
+                ),
+            )
+        }
+
         Spacer(modifier = Modifier.weight(1f))
 
         // Meta + primary action
@@ -709,7 +735,7 @@ private fun HeroMetaChip(
     val dynamicCinema = LocalDynamicCinemaTokens.current
     MaterialSurface(
         shape = MaterialTheme.shapes.medium,
-        color = dynamicCinema.surfaces.contentHigh,
+        color = dynamicCinema.surfaces.contentHigh.copy(alpha = 0.7f),
         tonalElevation = 0.dp,
     ) {
         Text(
@@ -757,30 +783,41 @@ private fun EpgGroupSidebar(
     }
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialIndex)
 
-    LazyColumn(
+    MaterialSurface(
         modifier = modifier,
-        state = listState,
-        contentPadding = PaddingValues(vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        shape = MaterialTheme.shapes.extraLarge,
+        color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.55f),
+        tonalElevation = 0.dp,
+        border = BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.18f),
+        ),
     ) {
-        itemsIndexed(
-            items = items,
-            key = { _, item -> item.index },
-        ) { listIndex, item ->
-            EpgGroupSidebarItem(
-                // Screen-level initial focus lives on the sidebar's first item to match
-                // the reference design. Keyed by channel group hash so it fires once per
-                // data-source load, not on every group selection change.
-                modifier = if (requestInitialFocus && listIndex == 0) {
-                    Modifier.focusOnLaunched()
-                } else {
-                    Modifier
-                },
-                text = item.label,
-                leadingIcon = item.icon,
-                isSelected = item.index == selectedGroupIdx,
-                onFocused = { onGroupFocused(item.index) },
-            )
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            state = listState,
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            itemsIndexed(
+                items = items,
+                key = { _, item -> item.index },
+            ) { listIndex, item ->
+                EpgGroupSidebarItem(
+                    // Screen-level initial focus lives on the sidebar's first item to match
+                    // the reference design. Keyed by channel group hash so it fires once per
+                    // data-source load, not on every group selection change.
+                    modifier = if (requestInitialFocus && listIndex == 0) {
+                        Modifier.focusOnLaunched()
+                    } else {
+                        Modifier
+                    },
+                    text = item.label,
+                    leadingIcon = item.icon,
+                    isSelected = item.index == selectedGroupIdx,
+                    onFocused = { onGroupFocused(item.index) },
+                )
+            }
         }
     }
 }

@@ -70,7 +70,7 @@ fun EpgGuideProgramDetail(
             .width(720.dp)
             .padding(horizontal = 24.dp, vertical = 16.dp),
         shape = RoundedCornerShape(28.dp),
-        color = dynamicCinema.surfaces.overlay,
+        color = dynamicCinema.surfaces.overlay.copy(alpha = 0.78f),
         tonalElevation = 0.dp,
         shadowElevation = 18.dp,
         border = BorderStroke(
@@ -131,7 +131,7 @@ fun EpgGuideProgramDetail(
                 if (!program.description.isNullOrBlank()) {
                     MaterialSurface(
                         shape = RoundedCornerShape(18.dp),
-                        color = dynamicCinema.surfaces.content,
+                        color = dynamicCinema.surfaces.content.copy(alpha = 0.6f),
                         border = BorderStroke(
                             width = 1.dp,
                             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
