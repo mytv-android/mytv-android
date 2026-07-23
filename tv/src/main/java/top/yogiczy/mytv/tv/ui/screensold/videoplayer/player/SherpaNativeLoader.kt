@@ -132,6 +132,7 @@ object SherpaNativeLoader {
             // download directory to the ClassLoader's native library search path
             // makes it discoverable.
             addNativeLibraryDir(abiDir)
+            addRuntimeLibPath(abiDir)
 
             _state.value = State.Loading
             // 按依赖顺序加载：onnxruntime → c-api → cxx-api → jni
@@ -215,6 +216,31 @@ object SherpaNativeLoader {
             Log.i(TAG, "Added ${dir.absolutePath} to ClassLoader native library path")
         } catch (e: Exception) {
             Log.w(TAG, "Failed to add ${dir.absolutePath} to native library path: ${e.message}")
+        }
+    }
+
+    /**
+     * Android 9 (API 28) 的 Runtime.loadLibrary0 loader==null 分支用 java.library.path
+     * 查找 .so，既不查应用 ClassLoader 路径，也不复用 System.load 已加载的库。
+     * 把下载目录加入 java.library.path 并重置 Runtime.mLibPaths 缓存，使该分支能定位到
+     * System.load 已加载的库（nativeLoad 按 path 去重返回）。
+     */
+    private fun addRuntimeLibPath(dir: File) {
+        try {
+            val sep = File.pathSeparatorChar
+            val dirPath = dir.absolutePath
+            val current = System.getProperty("java.library.path") ?: ""
+            if (current.split(sep).none { it == dirPath }) {
+                val newValue = if (current.isEmpty()) dirPath else "$current$sep$dirPath"
+                System.setProperty("java.library.path", newValue)
+            }
+            val runtime = Runtime.getRuntime()
+            val field = Runtime::class.java.getDeclaredField("mLibPaths")
+            field.isAccessible = true
+            field.set(runtime, null)
+            Log.i(TAG, "Injected $dirPath into java.library.path")
+        } catch (e: Throwable) {
+            Log.w(TAG, "Failed to inject $dir into java.library.path: ${e.message}")
         }
     }
 
