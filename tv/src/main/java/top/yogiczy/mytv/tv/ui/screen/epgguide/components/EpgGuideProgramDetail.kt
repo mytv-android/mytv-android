@@ -39,6 +39,7 @@ import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
 import top.yogiczy.mytv.tv.ui.material.Surface
+import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -220,6 +221,7 @@ fun EpgGuideProgramDetail(
                     }
 
                     SecondaryActionButton(
+                        modifier = Modifier.focusOnLaunched(),
                         text = stringResource(R.string.ui_epg_guide_close),
                         icon = Filled.Close,
                         onClick = onDismissRequest,
@@ -355,9 +357,11 @@ private fun SecondaryActionButton(
     text: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val dynamicCinema = LocalDynamicCinemaTokens.current
     Surface(
+        modifier = modifier,
         onSelect = onClick,
         isFocusable = true,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
