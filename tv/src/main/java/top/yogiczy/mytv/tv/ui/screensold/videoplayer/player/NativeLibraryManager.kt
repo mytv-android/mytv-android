@@ -196,11 +196,26 @@ object NativeLibraryManager {
                 System.load(File(abiDir, so).absolutePath)
             }
             Log.i(TAG, "Loaded ${component.displayName} .so files from $abiDir")
+            if (component == NativeComponent.VLC) {
+                markLibVlcLoaded()
+            }
             true
         } catch (e: Throwable) {
             Log.e(TAG, "Failed to load ${component.displayName} .so files: ${e.message}", e)
             setState(component, ComponentState.Error(e.message ?: "Unknown error"))
             false
+        }
+    }
+
+    fun markLibVlcLoaded() {
+        try {
+            val clazz = Class.forName("org.videolan.libvlc.LibVLC")
+            val field = clazz.getDeclaredField("sLoaded")
+            field.isAccessible = true
+            field.setBoolean(null, true)
+            Log.i(TAG, "Marked LibVLC.sLoaded = true")
+        } catch (e: Throwable) {
+            Log.w(TAG, "Failed to mark LibVLC.sLoaded: ${e.message}")
         }
     }
 

@@ -259,6 +259,9 @@ class VLCVideoPlayer(
     }
 
     private fun createLibVLC() {
+        // 防御：确保 LibVLC.sLoaded 已被标记，避免 loadLibraries() 尝试 System.loadLibrary 失败后 exit(1)
+        NativeLibraryManager.markLibVlcLoaded()
+
         isMediaParsed = false
         subtitleTrack = null
         audioTrack = null
