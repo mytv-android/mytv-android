@@ -28,6 +28,7 @@ import top.yogiczy.mytv.core.data.entities.epgsource.EpgSourceList
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSourceList
 import top.yogiczy.mytv.core.data.repositories.epg.EpgRepository
 import top.yogiczy.mytv.core.data.repositories.iptv.IptvRepository
+import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsIptvSourceRefreshViewModel
 import top.yogiczy.mytv.tv.ui.material.Snackbar
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.categories.SettingsAppScreen
@@ -358,6 +359,7 @@ fun SettingsScreen(
                         onClearCache = {
                             coroutineScope.launch {
                                 IptvRepository(it).clearCache()
+                                SettingsIptvSourceRefreshViewModel.instance?.iptvSourceDetails?.remove(it.hashCode())
                                 Snackbar.show("${context.getString(R.string.ui_cache_cleared)}")
                             }
                         },
