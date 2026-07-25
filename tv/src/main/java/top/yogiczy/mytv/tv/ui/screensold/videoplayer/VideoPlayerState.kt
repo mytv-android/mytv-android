@@ -77,12 +77,28 @@ class VideoPlayerState(
     /** 元数据 */
     var metadata by mutableStateOf(VideoPlayer.Metadata())
 
+    /** 当前线路的轨道记忆 key（线路 URL）；null 表示不记忆 */
+    private var trackMemoryKey: String? = null
+
+    /** prepare 时载入的待召回记忆 */
+    private var pendingTrackRecall: TrackSelectionMemoryStore.Entry? = null
+
+    /** 各轨道类型本轮是否已尝试召回，避免重复下发 */
+    private var recallVideoDone = false
+    private var recallAudioDone = false
+    private var recallSubtitleDone = false
+
     fun prepare(line: ChannelLine, isReplay: Boolean = false) {
         userPaused = false
         (instance as? IjkVideoPlayer)?.setReplayPlayback(isReplay)
         error = null
         componentNotReady = null
         metadata = VideoPlayer.Metadata()
+        trackMemoryKey = line.url.takeIf { it.isNotBlank() }
+        pendingTrackRecall = trackMemoryKey?.let { TrackSelectionMemoryStore.get(it) }
+        recallVideoDone = false
+        recallAudioDone = false
+        recallSubtitleDone = false
         instance.prepare(line)
     }
 
@@ -110,14 +126,17 @@ class VideoPlayerState(
 
     fun selectVideoTrack(track: VideoPlayer.Metadata.Video?) {
         instance.selectVideoTrack(track)
+        trackMemoryKey?.let { TrackSelectionMemoryStore.putVideo(it, track) }
     }
 
     fun selectAudioTrack(track: VideoPlayer.Metadata.Audio?) {
         instance.selectAudioTrack(track)
+        trackMemoryKey?.let { TrackSelectionMemoryStore.putAudio(it, track) }
     }
 
     fun selectSubtitleTrack(track: VideoPlayer.Metadata.Subtitle?) {
         instance.selectSubtitleTrack(track)
+        trackMemoryKey?.let { TrackSelectionMemoryStore.putSubtitle(it, track) }
     }
 
     fun setVideoView(surfaceView: SurfaceView) {
@@ -281,13 +300,43 @@ class VideoPlayerState(
         instance.onIsPlayingChanged { isPlaying = it }
         instance.onDurationChanged { duration = it }
         instance.onCurrentPositionChanged { currentPosition = it }
-        instance.onMetadata { metadata = it }
+        instance.onMetadata {
+            metadata = it
+            applyTrackRecall(it)
+        }
         instance.onInterrupt { onInterruptListeners.forEach { it.invoke() } }
         instance.onPlaybackEnded { onPlaybackEndedListeners.forEach { it.invoke() } }
         instance.onFallbackToWebView { url -> onFallbackToWebViewListeners.forEach { it.invoke(url) } }
         setSpeed(1f)
         isInitialized = true
         onInitedListeners.forEach { it.invoke(this) }
+    }
+
+    /**
+     * 轨道召回：在轨道列表就绪后，按稳定描述字段匹配出用户上次手动选择的轨道并下发。
+     * 每个轨道类型每次 prepare 只尝试一次；直接调用 [instance] 的选择接口（绕过 state
+     * 包装）以免把召回当作新的手动设置再次写入记忆。
+     */
+    private fun applyTrackRecall(md: VideoPlayer.Metadata) {
+        val recall = pendingTrackRecall ?: return
+        if (!recallVideoDone && recall.video != null && md.videoTracks.isNotEmpty()) {
+            val want = recall.video.toMetadata()
+            md.videoTracks.firstOrNull { it == want }?.takeIf { it.isSelected != true }
+                ?.let { instance.selectVideoTrack(it) }
+            recallVideoDone = true
+        }
+        if (!recallAudioDone && recall.audio != null && md.audioTracks.isNotEmpty()) {
+            val want = recall.audio.toMetadata()
+            md.audioTracks.firstOrNull { it == want }?.takeIf { it.isSelected != true }
+                ?.let { instance.selectAudioTrack(it) }
+            recallAudioDone = true
+        }
+        if (!recallSubtitleDone && recall.subtitle != null && md.subtitleTracks.isNotEmpty()) {
+            val want = recall.subtitle.toMetadata()
+            md.subtitleTracks.firstOrNull { it == want }?.takeIf { it.isSelected != true }
+                ?.let { instance.selectSubtitleTrack(it) }
+            recallSubtitleDone = true
+        }
     }
 
     fun release() {
