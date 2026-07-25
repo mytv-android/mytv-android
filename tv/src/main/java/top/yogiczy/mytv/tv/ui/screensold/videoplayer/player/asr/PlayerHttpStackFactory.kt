@@ -188,7 +188,7 @@ object PlayerHttpStackFactory {
                     // Fallback: try java.net.URI which handles more formats
                     val juri = try { java.net.URI(normalizedUri) } catch (_: Exception) { null }
                     val fallbackHost = juri?.host
-                    val fallbackPort = juri?.port.takeIf { it > 0 } ?: proxyPort
+                    val fallbackPort = juri?.port?.takeIf { it > 0 } ?: proxyPort
                     if (fallbackHost != null) {
                         builder.proxy(java.net.Proxy(proxyType, java.net.InetSocketAddress(fallbackHost, fallbackPort)))
                         val proxyTypeName = if (proxyType == java.net.Proxy.Type.SOCKS) "SOCKS5" else "HTTP"
