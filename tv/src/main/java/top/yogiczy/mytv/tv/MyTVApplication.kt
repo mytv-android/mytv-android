@@ -45,6 +45,8 @@ class MyTVApplication : Application(), SingletonImageLoader.Factory, InvocationH
     override fun onCreate() {
         super.onCreate()
 
+        okhttp3.OkHttp.initialize(this)
+
         targetPackageName = generatePackageName()
 
         // 进程隔离后，:player 进程不需要 Sentry session（避免与主进程二次崩溃 race）；
