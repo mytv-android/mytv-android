@@ -72,15 +72,7 @@ object HttpServer : Loggable("HttpServer") {
      * 获取动态m3u8的JS代码和数据
      */
     fun getDynamicM3u8JsInfo(): Pair<String?, String?> = Pair(dynamicM3u8JsCode, dynamicM3u8JsData)
-    
-    /**
-     * 清除动态m3u8数据
-     */
-    fun clearDynamicM3u8Data() {
-        dynamicM3u8JsCode = null
-        dynamicM3u8JsData = null
-    }
-    
+
     /**
      * 获取动态m3u8的URL
      */

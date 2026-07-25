@@ -1171,12 +1171,10 @@ abstract class VideoPlayer(
     }
 
     /**
-     * 停止动态m3u8（清除HttpServer中的JS数据）
+     * 停止动态m3u8刷新任务
      */
     protected fun stopDynamicM3u8Refresh() {
         cancelDynamicM3u8Refresh()
-        HttpServer.clearDynamicM3u8Data()
-        logger.i("停止动态m3u8，清除JS数据")
     }
 
     private fun parseReturnedHeaders(headersElement: JsonElement?): Map<String, String> {
