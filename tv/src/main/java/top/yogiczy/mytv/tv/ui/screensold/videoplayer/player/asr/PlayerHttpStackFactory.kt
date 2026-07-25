@@ -170,24 +170,35 @@ object PlayerHttpStackFactory {
         // Proxy configuration: same scheme-based type and port detection as VideoPlayer
         if (!config.proxyUri.isNullOrBlank()) {
             try {
+                val originalScheme = Uri.parse(config.proxyUri).scheme?.lowercase()
+                val (proxyType, defaultPort) = parseProxyTypeAndPort(originalScheme)
                 // Uri.parse cannot extract host/port from non-standard schemes like socks5.
                 // Temporarily replace the scheme with http so the URI is parsed as hierarchical.
-                val normalizedUri = config.proxyUri.replaceFirst(Regex("^(socks[45]?)://", RegexOption.IGNORE_CASE), "http://")
+                val normalizedUri = config.proxyUri.replaceFirst(
+                    Regex("^([a-zA-Z][a-zA-Z0-9+.-]*)://", RegexOption.IGNORE_CASE), "http://"
+                )
                 val proxyUri = Uri.parse(normalizedUri)
                 val proxyHost = proxyUri.host
-                val (proxyType, defaultPort) = parseProxyTypeAndPort(
-                    Uri.parse(config.proxyUri).scheme
-                )
                 val proxyPort = proxyUri.port.takeIf { it > 0 } ?: defaultPort
                 if (proxyHost != null) {
                     builder.proxy(java.net.Proxy(proxyType, java.net.InetSocketAddress(proxyHost, proxyPort)))
                     val proxyTypeName = if (proxyType == java.net.Proxy.Type.SOCKS) "SOCKS5" else "HTTP"
-                    logger.i("应用${proxyTypeName}代理: ${proxyUri.scheme}://$proxyHost:$proxyPort")
+                    logger.i("应用${proxyTypeName}代理: $proxyHost:$proxyPort")
                 } else {
-                    logger.e("代理地址解析失败: ${config.proxyUri}")
+                    // Fallback: try java.net.URI which handles more formats
+                    val juri = try { java.net.URI(normalizedUri) } catch (_: Exception) { null }
+                    val fallbackHost = juri?.host
+                    val fallbackPort = juri?.port.takeIf { it > 0 } ?: proxyPort
+                    if (fallbackHost != null) {
+                        builder.proxy(java.net.Proxy(proxyType, java.net.InetSocketAddress(fallbackHost, fallbackPort)))
+                        val proxyTypeName = if (proxyType == java.net.Proxy.Type.SOCKS) "SOCKS5" else "HTTP"
+                        logger.i("应用${proxyTypeName}代理: $fallbackHost:$fallbackPort")
+                    } else {
+                        logger.e("代理地址解析失败: ${config.proxyUri} (normalized=$normalizedUri)")
+                    }
                 }
             } catch (e: Exception) {
-                logger.e("代理地址解析失败: ${config.proxyUri}", e)
+                logger.e("代理地址设置失败: ${config.proxyUri}", e)
             }
         }
 

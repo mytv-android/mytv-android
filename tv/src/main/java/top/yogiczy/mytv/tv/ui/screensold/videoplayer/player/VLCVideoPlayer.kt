@@ -897,14 +897,18 @@ class VLCVideoPlayer(
             val effectiveProxy = resolveEffectiveProxy(playData.url)
             if (!effectiveProxy.isNullOrBlank()) {
                 try {
-                    // Uri.parse cannot extract host/port from non-standard schemes like socks5.
                     val originalScheme = android.net.Uri.parse(effectiveProxy).scheme?.lowercase()
-                    val normalizedUri = effectiveProxy.replaceFirst(Regex("^(socks[45]?)://", RegexOption.IGNORE_CASE), "http://")
+                    val normalizedUri = effectiveProxy.replaceFirst(
+                        Regex("^([a-zA-Z][a-zA-Z0-9+.-]*)://", RegexOption.IGNORE_CASE), "http://"
+                    )
                     val proxyUri = android.net.Uri.parse(normalizedUri)
+                    val proxyHost = proxyUri.host ?: java.net.URI(normalizedUri).host
                     when (originalScheme) {
                         "socks", "socks5", "socks4" -> {
                             val proxyPort = proxyUri.port.takeIf { it > 0 } ?: 1080
-                            media.addOption(":socks=${proxyUri.host}:$proxyPort")
+                            if (proxyHost != null) {
+                                media.addOption(":socks=$proxyHost:$proxyPort")
+                            }
                         }
                         else -> media.addOption(":http-proxy=$effectiveProxy")
                     }
