@@ -181,7 +181,7 @@ object PlayerHttpStackFactory {
                 val proxyHost = proxyUri.host
                 val proxyPort = proxyUri.port.takeIf { it > 0 } ?: defaultPort
                 if (proxyHost != null) {
-                    builder.proxy(java.net.Proxy(proxyType, java.net.InetSocketAddress(proxyHost, proxyPort)))
+                    builder.proxy(java.net.Proxy(proxyType, java.net.InetSocketAddress.createUnresolved(proxyHost, proxyPort)))
                     val proxyTypeName = if (proxyType == java.net.Proxy.Type.SOCKS) "SOCKS5" else "HTTP"
                     logger.i("应用${proxyTypeName}代理: $proxyHost:$proxyPort")
                 } else {
@@ -190,7 +190,7 @@ object PlayerHttpStackFactory {
                     val fallbackHost = juri?.host
                     val fallbackPort = juri?.port?.takeIf { it > 0 } ?: proxyPort
                     if (fallbackHost != null) {
-                        builder.proxy(java.net.Proxy(proxyType, java.net.InetSocketAddress(fallbackHost, fallbackPort)))
+                        builder.proxy(java.net.Proxy(proxyType, java.net.InetSocketAddress.createUnresolved(fallbackHost, fallbackPort)))
                         val proxyTypeName = if (proxyType == java.net.Proxy.Type.SOCKS) "SOCKS5" else "HTTP"
                         logger.i("应用${proxyTypeName}代理: $fallbackHost:$fallbackPort")
                     } else {
