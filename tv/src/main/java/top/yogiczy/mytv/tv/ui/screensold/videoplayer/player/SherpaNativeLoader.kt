@@ -153,6 +153,22 @@ object SherpaNativeLoader {
     }
 
     /**
+     * 沿父类链查找已声明字段。getDeclaredField 只在当前类查找，不包含继承字段，
+     * 因此查找 ClassLoader 实例的 pathList（声明在 BaseDexClassLoader）时必须向上遍历。
+     */
+    private fun findDeclaredField(clazz: Class<*>, name: String): java.lang.reflect.Field? {
+        var c: Class<*>? = clazz
+        while (c != null) {
+            try {
+                return c.getDeclaredField(name)
+            } catch (_: NoSuchFieldException) {
+                c = c.superclass
+            }
+        }
+        return null
+    }
+
+    /**
      * Append [dir] to the application ClassLoader's native library search path
      * so that System.loadLibrary() can find .so files there.
      *
@@ -164,7 +180,12 @@ object SherpaNativeLoader {
     private fun addNativeLibraryDir(dir: File) {
         try {
             val cl = Globals.context.classLoader
-            val pathListField = cl.javaClass.getDeclaredField("pathList")
+            // pathList 声明在 BaseDexClassLoader（父类），而运行时类是 PathClassLoader
+            // 等子类。getDeclaredField 不查找继承字段，直接在 cl.javaClass 上取会抛
+            // NoSuchFieldException 并被外层吞掉，导致 ClassLoader 路径注入失效
+            // （Android 10+ 的 loadLibrary0 走 loader!=null 分支依赖此路径）。
+            val pathListField = findDeclaredField(cl.javaClass, "pathList")
+                ?: throw NoSuchFieldException("pathList not found on ${cl.javaClass.name}")
             pathListField.isAccessible = true
             val dexPathList = pathListField.get(cl)
 
