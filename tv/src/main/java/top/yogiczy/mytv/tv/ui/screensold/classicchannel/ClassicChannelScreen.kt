@@ -2,6 +2,7 @@ package top.yogiczy.mytv.tv.ui.screensold.classicchannel
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.isIdle
 import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.VectorConverter
