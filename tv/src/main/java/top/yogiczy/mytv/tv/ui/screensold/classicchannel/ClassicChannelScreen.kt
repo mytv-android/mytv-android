@@ -387,6 +387,7 @@ fun ClassicChannelScreen(
                 },
                 epgListProvider = epgListProvider,
                 initialChannelProvider = {focusedChannel},
+                currentChannelProvider = currentChannelProvider,
                 onChannelSelected = { channel ->
                     if (previewIptvSource != currentIptvSourceProvider()) {
                         onIptvSourceChanged(previewIptvSource)

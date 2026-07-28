@@ -76,6 +76,7 @@ fun ClassicChannelItemList(
     channelGroupProvider: () -> ChannelGroup = { ChannelGroup() },
     channelListProvider: () -> ChannelList = { ChannelList() },
     initialChannelProvider: () -> Channel = { Channel() },
+    currentChannelProvider: () -> Channel = { Channel() },
     onChannelSelected: (Channel) -> Unit = {},
     onChannelFavoriteToggle: (Channel) -> Unit = {},
     onChannelFocused: (Channel) -> Unit = { },
@@ -220,7 +221,7 @@ fun ClassicChannelItemList(
                     shouldRequestInitialChannelFocusProvider()
                 },
                 onInitialFocusRequested = onInitialChannelFocusRequestConsumed,
-                isSelectedProvider = { channel == resolvedInitialChannel },
+                isSelectedProvider = { channel == currentChannelProvider() },
             )
         }
     }
