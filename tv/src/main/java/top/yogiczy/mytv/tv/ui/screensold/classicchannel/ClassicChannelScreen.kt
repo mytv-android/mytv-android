@@ -2,7 +2,6 @@ package top.yogiczy.mytv.tv.ui.screensold.classicchannel
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.isIdle
 import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.VectorConverter
@@ -281,7 +280,10 @@ fun ClassicChannelScreen(
                             if (sourcePanelAnimated) {
                                 // 等源面板退出动画结束、布局稳定后再请求分组焦点，避免与收起动画竞争丢焦点。
                                 snapshotFlow {
-                                    sourceListTransition.currentState == false && sourceListTransition.isIdle
+                                    // 动画结束判定：当前状态已收敛到目标态且没有正在运行的动画。
+                                    sourceListTransition.currentState == false &&
+                                        sourceListTransition.currentState == sourceListTransition.targetState &&
+                                        !sourceListTransition.isRunning
                                 }.filter { it }.first()
                             } else {
                                 // 无动画路径：等一帧让源面板退出组合后再请求焦点。
