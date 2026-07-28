@@ -119,7 +119,7 @@ fun EpgGuideCombinedGrid(
 
     val hourWidth = 280.dp
     val startPadding = 256.dp
-    val rowHeight = 72.dp
+    val rowHeight = 62.dp
     
     // Calculate day start and end
     val (dayStart, dayEnd) = remember(selectedDate) {

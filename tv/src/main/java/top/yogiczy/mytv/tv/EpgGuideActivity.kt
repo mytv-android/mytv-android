@@ -24,6 +24,8 @@ import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeReserve
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeReserveList
+import top.yogiczy.mytv.core.data.utils.Globals
+import kotlinx.serialization.encodeToString
 import top.yogiczy.mytv.tv.ui.material.Snackbar
 import top.yogiczy.mytv.tv.ui.material.SnackbarUI
 import top.yogiczy.mytv.tv.ui.material.Visibility
@@ -136,6 +138,11 @@ class EpgGuideActivity : AppCompatActivity() {
                                 Configs.iptvChannelPendingPlaybackProgramme = programme
                                 val intent = PlayerActivity.intent(this@EpgGuideActivity).apply {
                                     addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                                    // 跨进程 SP 缓存存在时序竞争，回看节目随 Intent 传递保证送达。
+                                    putExtra(
+                                        PlayerActivity.EXTRA_PENDING_PLAYBACK_PROGRAMME,
+                                        Globals.json.encodeToString(programme),
+                                    )
                                 }
                                 startActivity(intent)
                             },

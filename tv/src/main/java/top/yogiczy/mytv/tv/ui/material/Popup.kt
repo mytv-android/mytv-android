@@ -73,6 +73,7 @@ fun PopupContent(
     onDismissRequest: (() -> Unit)? = null,
     requestFocus: Boolean = true,
     withBackground: Boolean = false,
+    backgroundAlpha: Float = 0.8f,
     content: @Composable BoxScope.() -> Unit,
 ) {
     if (!visibleProvider()) return
@@ -87,7 +88,7 @@ fun PopupContent(
             .backHandler { onDismissRequest?.invoke() }
             .ifElse(
                 withBackground,
-                Modifier.background(dynamicCinema.surfaces.overlay.copy(alpha = 0.8f)),
+                Modifier.background(dynamicCinema.surfaces.overlay.copy(alpha = backgroundAlpha)),
             ),
     ) {
         content()
@@ -101,6 +102,7 @@ fun SimplePopup(
     visibleProvider: () -> Boolean,
     onDismissRequest: (() -> Unit)? = null,
     requestFocus: Boolean = true,
+    backgroundAlpha: Float = 0.8f,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val visible = visibleProvider()
@@ -119,6 +121,7 @@ fun SimplePopup(
                         onDismissRequest = onDismissRequest,
                         requestFocus = requestFocus,
                         withBackground = true,
+                        backgroundAlpha = backgroundAlpha,
                         content = content,
                     )
                 },

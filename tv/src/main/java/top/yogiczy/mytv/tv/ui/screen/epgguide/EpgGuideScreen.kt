@@ -397,10 +397,12 @@ fun EpgGuideScreen(
         SimplePopup(
             visibleProvider = { showProgramDetail && selectedProgram != null },
             onDismissRequest = { showProgramDetail = false },
+            backgroundAlpha = 0.5f,
         ) {
             val detailChannel = selectedChannel
             val detailProgram = selectedProgram
             EpgGuideProgramDetail(
+                modifier = Modifier.align(Alignment.Center),
                 channel = detailChannel,
                 program = detailProgram,
                 isReserved = if (detailChannel != null && detailProgram != null) {

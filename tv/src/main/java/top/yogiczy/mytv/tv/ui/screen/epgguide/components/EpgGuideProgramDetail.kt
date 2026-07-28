@@ -324,7 +324,7 @@ private fun PrimaryActionButton(
         focusedContentColor = dynamicCinema.focus.content,
         focusedBorder = dynamicCinema.focus.borderStroke,
         shape = RoundedCornerShape(18.dp),
-        focusedShape = RoundedCornerShape(22.dp),
+        focusedShape = RoundedCornerShape(28.dp),
         focusedScale = dynamicCinema.focus.scale,
         shadowElevation = 0.dp,
         focusedShadowElevation = 8.dp,

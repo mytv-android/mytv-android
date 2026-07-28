@@ -37,6 +37,8 @@ import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.SpStateRegistry
+import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme
+import top.yogiczy.mytv.core.data.utils.Globals
 import top.yogiczy.mytv.core.data.utils.SP
 
 /**
@@ -64,6 +66,14 @@ class PlayerActivity : AppCompatActivity() {
         }
 
         val exitOnBack = intent?.getBooleanExtra(EXTRA_EXIT_ON_BACK, false) ?: false
+        // 回看节目随 Intent 传递（同一 IPC 信道，避免跨进程 SP 缓存时序竞争）。
+        // 落到 SP，由 MainContent 就绪后统一消费，复用既有入口回看链路。
+        intent?.getStringExtra(EXTRA_PENDING_PLAYBACK_PROGRAMME)
+            ?.takeIf { it.isNotBlank() }
+            ?.let { json ->
+                runCatching { Globals.json.decodeFromString<EpgProgramme>(json) }.getOrNull()
+            }
+            ?.let { Configs.iptvChannelPendingPlaybackProgramme = it }
 
         setContent {
             MyTvTheme {
@@ -186,6 +196,9 @@ class PlayerActivity : AppCompatActivity() {
     companion object {
         /** 播放器 Back 时直接 `finishAffinity()` 退出应用（用于 `appStartupScreen == Live` 直进直播）。 */
         const val EXTRA_EXIT_ON_BACK = "exit_on_back"
+
+        /** 待回看节目（JSON 序列化的 [EpgProgramme]），随启动 Intent 传入。 */
+        const val EXTRA_PENDING_PLAYBACK_PROGRAMME = "pending_playback_programme"
 
         fun intent(context: Context, exitOnBack: Boolean = false): Intent =
             Intent(context, PlayerActivity::class.java).apply {
