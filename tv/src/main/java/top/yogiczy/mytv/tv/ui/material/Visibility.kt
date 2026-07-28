@@ -1,6 +1,7 @@
 package top.yogiczy.mytv.tv.ui.material
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideIn
@@ -34,6 +35,7 @@ fun Visibility(
     animateLevel: Int = 1,
     initialOffset: (fullSize: IntSize) -> IntOffset = { fullSize -> IntOffset(fullSize.width / 4, 100) },
     targetOffset: (fullSize: IntSize) -> IntOffset = { IntOffset(-180, 50) },
+    transitionState: MutableTransitionState<Boolean>? = null,
     content: @Composable () -> Unit,
 ) {
     val dynamicCinema = LocalDynamicCinemaTokens.current
@@ -74,12 +76,21 @@ fun Visibility(
             exit = exit +shrinkVertically(animationSpec = tween(animDuration))
         }
 
-        AnimatedVisibility(
-            visibleProvider(),
-            modifier = modifier,
-            enter = enter,
-            exit = exit
-        ) { content() }
+        if (transitionState != null) {
+            AnimatedVisibility(
+                visibleState = transitionState,
+                modifier = modifier,
+                enter = enter,
+                exit = exit
+            ) { content() }
+        } else {
+            AnimatedVisibility(
+                visibleProvider(),
+                modifier = modifier,
+                enter = enter,
+                exit = exit
+            ) { content() }
+        }
     } else {
         if (visibleProvider()) content()
     }

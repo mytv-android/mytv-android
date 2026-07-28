@@ -1,6 +1,8 @@
 package top.yogiczy.mytv.tv.ui.screensold.classicchannel
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.foundation.background
@@ -26,6 +28,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -45,6 +49,8 @@ import androidx.compose.material3.Text
 import androidx.core.view.HapticFeedbackConstantsCompat
 import android.view.SoundEffectConstants
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroup
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
@@ -183,10 +189,19 @@ fun ClassicChannelScreen(
     var channelListInitialFocusPending by remember { mutableStateOf(true) }
     var epgListVisible by remember { mutableStateOf(false) }
     var sourceListVisible by remember { mutableStateOf(false) }
+    // 源面板过渡状态：持有后可在退出动画真正结束（布局稳定）再请求分组焦点，避免与收起动画竞争丢焦点。
+    val sourceListTransitionState = remember { MutableTransitionState(sourceListVisible) }
+    val sourceListTransition = rememberTransition(sourceListTransitionState, label = "sourceListVisibility")
+    LaunchedEffect(sourceListVisible) {
+        sourceListTransitionState.targetState = sourceListVisible
+    }
     var groupWidth by remember { mutableIntStateOf(0) }
     var channelListWidth by remember { mutableIntStateOf(0) }
     var epgListIsFocused by remember { mutableStateOf(false) }
     val showSourceListFeature = Configs.uiClassicShowSourceList
+    // 与 Visibility 判定一致：低端机/API<29 无面板动画，无需等待退出结束。
+    val sourcePanelAnimated =
+        android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q && !performanceMode
 
     val targetOffset = if (epgListVisible) {
         if (epgListIsFocused) -groupWidth - channelListWidth else -groupWidth
@@ -226,6 +241,7 @@ fun ClassicChannelScreen(
             Visibility(
                 { sourceListVisible && showSourceListFeature },
                 animateLevel = 5,
+                transitionState = sourceListTransitionState,
             ) {
                 ClassicIptvSourceItemList(
                     modifier = Modifier
@@ -260,7 +276,18 @@ fun ClassicChannelScreen(
                     },
                     onIptvSourceSelected = {
                         sourceListVisible = false
-                        channelGroupListInitialFocusPending = true
+                        coroutineScope.launch {
+                            if (sourcePanelAnimated) {
+                                // 等源面板退出动画结束、布局稳定后再请求分组焦点，避免与收起动画竞争丢焦点。
+                                snapshotFlow {
+                                    sourceListTransition.currentState == false && sourceListTransition.isIdle
+                                }.filter { it }.first()
+                            } else {
+                                // 无动画路径：等一帧让源面板退出组合后再请求焦点。
+                                withFrameNanos { }
+                            }
+                            channelGroupListInitialFocusPending = true
+                        }
                     },
                     onUserAction = { screenAutoCloseState.active() },
                 )
