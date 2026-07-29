@@ -275,6 +275,9 @@ fun ClassicChannelScreen(
                         }
                     },
                     onIptvSourceSelected = {
+                        // 该源尚未加载完成时，分组列表只有占位项，此时收起源面板会让焦点无处可去。
+                        // 直接忽略确认键，等加载完成后再按。
+                        if (previewChannelGroupList == emptyChannelGroupList) return@ClassicIptvSourceItemList
                         sourceListVisible = false
                         coroutineScope.launch {
                             if (sourcePanelAnimated) {

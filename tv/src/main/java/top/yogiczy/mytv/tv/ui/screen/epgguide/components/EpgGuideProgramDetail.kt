@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -68,7 +67,8 @@ fun EpgGuideProgramDetail(
 
     MaterialSurface(
         modifier = modifier
-            .width(720.dp)
+            // 手机上固定 720dp 会顶满甚至溢出屏幕；改为屏宽 1/3 居中，窄屏也有余量。
+            .fillMaxWidth(1f / 3f)
             .padding(horizontal = 24.dp, vertical = 16.dp),
         shape = RoundedCornerShape(28.dp),
         color = dynamicCinema.surfaces.overlay.copy(alpha = 0.78f),
@@ -150,15 +150,16 @@ fun EpgGuideProgramDetail(
                 }
 
                 // ── Action row ──
-                Row(
+                // 1/3 屏宽下并排放不下两个按钮，改为纵向堆叠、各自占满宽度。
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     when {
                         isLive -> {
                             if (channel != null) {
                                 PrimaryActionButton(
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier.fillMaxWidth(),
                                     text = stringResource(R.string.ui_epg_guide_play_now),
                                     icon = Filled.PlayArrow,
                                     onClick = {
@@ -173,7 +174,7 @@ fun EpgGuideProgramDetail(
                         isFuture -> {
                             if (channel != null) {
                                 PrimaryActionButton(
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier.fillMaxWidth(),
                                     text = if (isReserved) {
                                         stringResource(R.string.ui_epg_guide_reserve_cancel)
                                     } else {
@@ -200,7 +201,7 @@ fun EpgGuideProgramDetail(
                         isPast && canPlayback -> {
                             if (channel != null) {
                                 PrimaryActionButton(
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier.fillMaxWidth(),
                                     text = stringResource(R.string.ui_epg_guide_playback),
                                     icon = Filled.RestartAlt,
                                     onClick = {
@@ -214,14 +215,16 @@ fun EpgGuideProgramDetail(
                         }
                         isPast && !canPlayback -> {
                             DisabledHint(
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.fillMaxWidth(),
                                 text = stringResource(R.string.ui_epg_guide_playback_unsupported),
                             )
                         }
                     }
 
                     SecondaryActionButton(
-                        modifier = Modifier.focusOnLaunched(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusOnLaunched(),
                         text = stringResource(R.string.ui_epg_guide_close),
                         icon = Filled.Close,
                         onClick = onDismissRequest,

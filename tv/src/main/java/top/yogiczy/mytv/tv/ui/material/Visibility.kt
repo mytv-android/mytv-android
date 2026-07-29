@@ -19,6 +19,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -92,7 +93,12 @@ fun Visibility(
             ) { content() }
         }
     } else {
-        if (visibleProvider()) content()
+        // 无动画路径同样要应用 modifier：调用方（如 SnackbarUI）把 align/padding 放在这里，
+        // 直接丢弃会让内容退回父 Box 的默认对齐（左上角）。
+        if (visibleProvider()) {
+            if (modifier === Modifier) content()
+            else Box(modifier) { content() }
+        }
     }
 }
 

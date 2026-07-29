@@ -27,6 +27,7 @@ import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeReserveList
 import top.yogiczy.mytv.core.data.utils.Globals
 import kotlinx.serialization.encodeToString
 import top.yogiczy.mytv.tv.ui.material.Snackbar
+import top.yogiczy.mytv.tv.ui.material.PopupHandleableApplication
 import top.yogiczy.mytv.tv.ui.material.SnackbarUI
 import top.yogiczy.mytv.tv.ui.material.Visibility
 import top.yogiczy.mytv.tv.ui.screen.epgguide.EpgGuideScreen
@@ -115,61 +116,65 @@ class EpgGuideActivity : AppCompatActivity() {
                     ),
                 ) {
                     AppThemeWrapper {
-                        EpgGuideScreen(
-                            channelGroupListProvider = channelGroupListProvider,
-                            epgListProvider = epgListProvider,
-                            initialChannelHash = initialChannelHash,
-                            initialPlaybackStartAt = initialPlaybackStartAt,
-                            onChannelSelected = { channel ->
-                                settingsViewModel.iptvChannelLastPlay = channel
-                                settingsViewModel.iptvChannelLastPlayLineIdx = 0
-                                // FLAG_ACTIVITY_CLEAR_TOP（standard launchMode）：把 EpgGuideActivity（本 Activity）
-                                // 以及栈中已存在的 PlayerActivity 一并清掉，重建一个全新的 PlayerActivity——
-                                // 新实例 onCreate 时会从 SP 读到刚写入的新频道。
-                                val intent = PlayerActivity.intent(this@EpgGuideActivity).apply {
-                                    addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                                }
-                                startActivity(intent)
-                            },
-                            onPlaybackSelected = { channel, programme ->
-                                // 写入待回看节目 + 目标频道，重建 PlayerActivity 消费后进入回看模式。
-                                settingsViewModel.iptvChannelLastPlay = channel
-                                settingsViewModel.iptvChannelLastPlayLineIdx = 0
-                                Configs.iptvChannelPendingPlaybackProgramme = programme
-                                val intent = PlayerActivity.intent(this@EpgGuideActivity).apply {
-                                    addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                                    // 跨进程 SP 缓存存在时序竞争，回看节目随 Intent 传递保证送达。
-                                    putExtra(
-                                        PlayerActivity.EXTRA_PENDING_PLAYBACK_PROGRAMME,
-                                        Globals.json.encodeToString(programme),
-                                    )
-                                }
-                                startActivity(intent)
-                            },
-                            onReserveSelected = { channel, programme ->
-                                val reserved = settingsViewModel.epgChannelReserveList.firstOrNull {
-                                    it.test(channel, programme)
-                                }
-                                settingsViewModel.epgChannelReserveList = if (reserved != null) {
-                                    Snackbar.show("取消预约：${reserved.channel} - ${reserved.programme}")
-                                    EpgProgrammeReserveList(settingsViewModel.epgChannelReserveList - reserved)
-                                } else {
-                                    Snackbar.show("已预约：${channel.name} - ${programme.title}")
-                                    EpgProgrammeReserveList(
-                                        settingsViewModel.epgChannelReserveList + EpgProgrammeReserve(
-                                            channel = channel.name,
-                                            programme = programme.title,
-                                            startAt = programme.startAt,
-                                            endAt = programme.endAt,
+                        // 节目详情用 SimplePopup，必须有 PopupHandleableApplication 宿主来渲染，
+                        // 否则弹窗被推进 LocalPopupState 的默认实例，本 Activity 里永远不显示。
+                        PopupHandleableApplication {
+                            EpgGuideScreen(
+                                channelGroupListProvider = channelGroupListProvider,
+                                epgListProvider = epgListProvider,
+                                initialChannelHash = initialChannelHash,
+                                initialPlaybackStartAt = initialPlaybackStartAt,
+                                onChannelSelected = { channel ->
+                                    settingsViewModel.iptvChannelLastPlay = channel
+                                    settingsViewModel.iptvChannelLastPlayLineIdx = 0
+                                    // FLAG_ACTIVITY_CLEAR_TOP（standard launchMode）：把 EpgGuideActivity（本 Activity）
+                                    // 以及栈中已存在的 PlayerActivity 一并清掉，重建一个全新的 PlayerActivity——
+                                    // 新实例 onCreate 时会从 SP 读到刚写入的新频道。
+                                    val intent = PlayerActivity.intent(this@EpgGuideActivity).apply {
+                                        addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                                    }
+                                    startActivity(intent)
+                                },
+                                onPlaybackSelected = { channel, programme ->
+                                    // 写入待回看节目 + 目标频道，重建 PlayerActivity 消费后进入回看模式。
+                                    settingsViewModel.iptvChannelLastPlay = channel
+                                    settingsViewModel.iptvChannelLastPlayLineIdx = 0
+                                    Configs.iptvChannelPendingPlaybackProgramme = programme
+                                    val intent = PlayerActivity.intent(this@EpgGuideActivity).apply {
+                                        addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                                        // 跨进程 SP 缓存存在时序竞争，回看节目随 Intent 传递保证送达。
+                                        putExtra(
+                                            PlayerActivity.EXTRA_PENDING_PLAYBACK_PROGRAMME,
+                                            Globals.json.encodeToString(programme),
                                         )
-                                    )
-                                }
-                            },
-                            isReservedProvider = { channel, programme ->
-                                settingsViewModel.epgChannelReserveList.any { it.test(channel, programme) }
-                            },
-                            onBackPressed = { finish() },
-                        )
+                                    }
+                                    startActivity(intent)
+                                },
+                                onReserveSelected = { channel, programme ->
+                                    val reserved = settingsViewModel.epgChannelReserveList.firstOrNull {
+                                        it.test(channel, programme)
+                                    }
+                                    settingsViewModel.epgChannelReserveList = if (reserved != null) {
+                                        Snackbar.show("取消预约：${reserved.channel} - ${reserved.programme}")
+                                        EpgProgrammeReserveList(settingsViewModel.epgChannelReserveList - reserved)
+                                    } else {
+                                        Snackbar.show("已预约：${channel.name} - ${programme.title}")
+                                        EpgProgrammeReserveList(
+                                            settingsViewModel.epgChannelReserveList + EpgProgrammeReserve(
+                                                channel = channel.name,
+                                                programme = programme.title,
+                                                startAt = programme.startAt,
+                                                endAt = programme.endAt,
+                                            )
+                                        )
+                                    }
+                                },
+                                isReservedProvider = { channel, programme ->
+                                    settingsViewModel.epgChannelReserveList.any { it.test(channel, programme) }
+                                },
+                                onBackPressed = { finish() },
+                            )
+                        }
                     }
                     SnackbarUI()
                     Visibility({ Configs.debugShowFps }) { MonitorPopup() }

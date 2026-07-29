@@ -29,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,6 +72,7 @@ import java.util.Calendar
 import java.util.Locale
 import kotlin.math.max
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun EpgGuideCombinedGrid(
@@ -441,6 +443,36 @@ private fun CombinedChannelRow(
         findExactProgrammeForDay(programs, initialPlaybackStartAt, dayStart, dayEnd)
     } else null
 
+    // 焦点跟随滚动：行用 horizontalScroll(enabled=false)，焦点移动不会自动带动滚动。
+    // 需要把聚焦块完整滚进视口——否则跨过右边界的下一个块不可聚焦，右移会卡死。
+    // 块的 x 位置由它在当天的起止时间线性决定。
+    val rowScrollScope = rememberCoroutineScope()
+    val rowDensity = androidx.compose.ui.platform.LocalDensity.current
+    val onProgramBlockFocused: (Long, Long) -> Unit = { blockStart, blockEnd ->
+        rowScrollScope.launch {
+            val dayDuration = (dayEnd - dayStart).toFloat()
+            if (dayDuration > 0f) {
+                val totalWidthPx = with(rowDensity) { 24 * hourWidth.toPx() }
+                val viewportPx = with(rowDensity) { (screenWidth - startPadding - 24.dp).toPx() }
+                val margin = with(rowDensity) { 24.dp.toPx() }
+                val startPx = totalWidthPx * ((blockStart - dayStart).toFloat() / dayDuration)
+                val endPx = totalWidthPx * ((blockEnd - dayStart).toFloat() / dayDuration)
+                val current = scrollState.value.toFloat()
+                // 只在块超出视口时滚动，避免同一屏内左右移动画面反复抖动。
+                val target = when {
+                    startPx < current + margin -> startPx - margin
+                    endPx > current + viewportPx - margin -> endPx - viewportPx + margin
+                    else -> null
+                }
+                target?.let {
+                    scrollState.animateScrollTo(
+                        it.coerceIn(0f, scrollState.maxValue.toFloat()).toInt()
+                    )
+                }
+            }
+        }
+    }
+
     // Generate UI blocks
     val uiBlocks = remember(programs, dayStart, dayEnd) {
         val blocks = mutableListOf<EpgGridItem>()
@@ -525,33 +557,41 @@ private fun CombinedChannelRow(
             val density = androidx.compose.ui.platform.LocalDensity.current
             val densityValue = density.density
             val screenWidthPx = with(density) { screenWidth.toPx() }
-            
-            val virtualizedRowData by androidx.compose.runtime.remember(uiBlocks, screenWidthPx, hourWidth, densityValue) {
+            // 行内可视宽度（扣掉频道名列）。超出这个范围的节目块虽然仍被组合（±2500px 预热区），
+            // 但已被 horizontalScroll 裁剪掉，不能参与焦点搜索。
+            val rowViewportPx = with(density) { (screenWidth - startPadding - 24.dp).toPx() }
+
+            val virtualizedRowData by androidx.compose.runtime.remember(uiBlocks, screenWidthPx, rowViewportPx, hourWidth, densityValue) {
                 androidx.compose.runtime.derivedStateOf {
                     val viewStart = scrollState.value - 2500f
                     val viewEnd = scrollState.value + screenWidthPx + 2500f
-                    
+                    // 严格可视区间：决定节目块是否可获得焦点。
+                    val focusStart = scrollState.value.toFloat()
+                    val focusEnd = focusStart + rowViewportPx
+
                     var currentXPx = 0f
                     var skippedPrefixDuration = 0L
                     var skippedSuffixDuration = 0L
-                    val visibleList = mutableListOf<EpgGridItem>()
-                    
+                    val visibleList = mutableListOf<Pair<EpgGridItem, Boolean>>()
+
                     for (block in uiBlocks) {
                         val durationMillis = block.end - block.start
                         val widthDp = (durationMillis.toFloat() / 3600000f) * hourWidth.value
                         val widthPx = widthDp * densityValue
-                        
+
                         val itemStartPx = currentXPx
                         val itemEndPx = currentXPx + widthPx
-                        
+
                         if (itemEndPx < viewStart) {
                             skippedPrefixDuration += durationMillis
                         } else if (itemStartPx > viewEnd) {
                             skippedSuffixDuration += durationMillis
                         } else {
-                            visibleList.add(block)
+                            visibleList.add(
+                                block to (itemEndPx > focusStart && itemStartPx < focusEnd)
+                            )
                         }
-                        
+
                         currentXPx += widthPx
                     }
                     
@@ -568,7 +608,7 @@ private fun CombinedChannelRow(
                 Spacer(modifier = Modifier.width(prefixDp.dp).height(rowHeight))
             }
 
-            visibleBlocks.forEach { block ->
+            visibleBlocks.forEach { (block, isWithinViewport) ->
                 val durationMillis = block.end - block.start
                 val widthDp = (durationMillis.toFloat() / 3600000f) * hourWidth.value
 
@@ -594,10 +634,15 @@ private fun CombinedChannelRow(
                                         if (focusState.isFocused || focusState.hasFocus) {
                                             onProgramFocused(channel, block.program)
                                             if (isExactPlaybackTarget) onInitialProgrammeFocused()
+                                            // 行是 horizontalScroll(enabled=false)，焦点移动不会自动带动滚动。
+                                            // 手动把聚焦块滚进视口，否则再往右会走到被裁剪的位置。
+                                            onProgramBlockFocused(block.start, block.end)
                                         }
                                     },
                                 program = block.program,
-                                isFocusable = true,
+                                // 裁剪区外的块不可聚焦，否则焦点会走进看不见的位置。
+                                // 初始回看目标除外：它需要先拿到焦点，滚动逻辑随后把它带进视口。
+                                isFocusable = isWithinViewport || isExactPlaybackTarget,
                                 onSelect = { onProgramSelected(channel, block.program) },
                             )
                         }

@@ -47,8 +47,8 @@ fun SnackbarUI(
         Visibility(
             { visible },
             modifier = modifier
-                .align(Alignment.BottomCenter)
-                .padding(top = 28.dp, bottom = 28.dp),
+                .align(Alignment.BottomStart)
+                .padding(start = 48.dp, bottom = 48.dp),
         ) {
             SnackbarContent(
                 text = currentData.text,
@@ -68,7 +68,7 @@ fun SnackbarUI(
 fun SnackbarUI(
     modifier: Modifier = Modifier,
     visibleProvider: () -> Boolean,
-    positionProvider: () -> Alignment = { Alignment.BottomCenter },
+    positionProvider: () -> Alignment = { Alignment.BottomStart },
     textProvider: () -> String = { "" },
     showLeadingIconProvider: () -> Boolean = { false },
     leadingIconProvider: () -> Int = { Outlined.InfoRes },
@@ -89,7 +89,7 @@ fun SnackbarUI(
             { visible },
             modifier = modifier
                 .align(position)
-                .padding(top = 28.dp, bottom = 28.dp),
+                .padding(horizontal = 48.dp, vertical = 48.dp),
         ) {
             SnackbarContent(
                 text = textProvider(),

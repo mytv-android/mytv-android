@@ -40,6 +40,11 @@ import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.ch
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelList
 import top.yogiczy.mytv.core.data.entities.channel.ChannelList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
+import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme
+import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeReserve
+import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeReserveList
+import top.yogiczy.mytv.core.data.utils.Globals
+import kotlinx.serialization.encodeToString
 import top.yogiczy.mytv.tv.BuildConfig
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.material.Snackbar
@@ -165,6 +170,45 @@ fun MainScreen(
     val onChannelSelectedCb: (Channel) -> Unit = remember { { onChannelSelected(it) } }
     val onChannelFavoriteToggleCb: (Channel) -> Unit = remember { { onChannelFavoriteToggle(it) } }
     val onChannelFavoriteClearCb: () -> Unit = remember { { onChannelFavoriteClear() } }
+
+    // 节目单回看/预约。与 EpgGuideActivity 的处理保持一致：回看节目同时写 SP 与 Intent，
+    // 规避跨进程 SP 缓存时序竞争导致 :player 进程读到空值。
+    val onEpgPlaybackSelectedCb: (Channel, EpgProgramme) -> Unit = remember {
+        { channel, programme ->
+            settingsViewModel.iptvChannelLastPlay = channel
+            settingsViewModel.iptvChannelLastPlayLineIdx = 0
+            Configs.iptvChannelPendingPlaybackProgramme = programme
+            context.startActivity(
+                PlayerActivity.intent(context).apply {
+                    putExtra(
+                        PlayerActivity.EXTRA_PENDING_PLAYBACK_PROGRAMME,
+                        Globals.json.encodeToString(programme),
+                    )
+                }
+            )
+        }
+    }
+    val onEpgReserveSelectedCb: (Channel, EpgProgramme) -> Unit = remember {
+        { channel, programme ->
+            val reserved = settingsViewModel.epgChannelReserveList.firstOrNull {
+                it.test(channel, programme)
+            }
+            settingsViewModel.epgChannelReserveList = if (reserved != null) {
+                Snackbar.show("取消预约：${reserved.channel} - ${reserved.programme}")
+                EpgProgrammeReserveList(settingsViewModel.epgChannelReserveList - reserved)
+            } else {
+                Snackbar.show("已预约：${channel.name} - ${programme.title}")
+                EpgProgrammeReserveList(
+                    settingsViewModel.epgChannelReserveList + EpgProgrammeReserve(
+                        channel = channel.name,
+                        programme = programme.title,
+                        startAt = programme.startAt,
+                        endAt = programme.endAt,
+                    )
+                )
+            }
+        }
+    }
 
     fun checkUpdate(quiet: Boolean = true) {
         coroutineScope.launch {
@@ -415,6 +459,11 @@ fun MainScreen(
                             channelGroupListProvider = filteredChannelGroupListProvider,
                             epgListProvider = epgListProvider,
                             onChannelSelected = onChannelSelectedCb,
+                            onPlaybackSelected = onEpgPlaybackSelectedCb,
+                            onReserveSelected = onEpgReserveSelectedCb,
+                            isReservedProvider = { channel, programme ->
+                                settingsViewModel.epgChannelReserveList.any { it.test(channel, programme) }
+                            },
                             onBackPressed = { navController.navigateUp() },
                         )
                     }
