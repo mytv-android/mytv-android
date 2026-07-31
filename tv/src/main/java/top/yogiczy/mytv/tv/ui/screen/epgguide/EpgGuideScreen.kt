@@ -22,11 +22,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface as MaterialSurface
 import androidx.compose.material3.Text
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,6 +36,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -54,7 +53,6 @@ import kotlinx.coroutines.delay
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroup
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
-import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelGroup
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelList
 import top.yogiczy.mytv.core.data.entities.channel.ChannelLine
 import top.yogiczy.mytv.core.data.entities.channel.ChannelList
@@ -62,9 +60,6 @@ import top.yogiczy.mytv.core.data.entities.epg.EpgList
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme.Companion.isLive
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme.Companion.progress
-import top.yogiczy.mytv.tv.ui.material.Tag
-import top.yogiczy.mytv.tv.ui.material.TagDefaults
-import top.yogiczy.mytv.tv.ui.material.TagSize
 import top.yogiczy.mytv.tv.ui.material.ProgressBar
 import top.yogiczy.mytv.tv.ui.material.ProgressBarDefaults
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
@@ -77,7 +72,6 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerScreen
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.rememberVideoPlayerState
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
-import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.TrackScreen
 import top.yogiczy.mytv.core.util.utils.urlHost
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
@@ -85,6 +79,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
+import android.util.Log
 
 internal data class InitialChannelLocation(
     val groupIndex: Int,
@@ -228,13 +223,6 @@ fun EpgGuideScreen(
         }
     }
 
-    val focusedGroupName = remember(channelGroupList, focusedChannel) {
-        focusedChannel?.let { channelGroupList.channelGroup(it).name }.orEmpty()
-    }
-    val isFocusedFavorite = remember(focusedChannel, favoriteChannelNames) {
-        focusedChannel?.name?.let(favoriteChannelNames::contains) == true
-    }
-
     val previewLine = remember(previewChannel) {
         previewChannel?.lineList?.firstOrNull { line ->
             Configs.iptvChannelLinePlayableUrlList.contains(line.url)
@@ -307,7 +295,15 @@ fun EpgGuideScreen(
                     favoritesLabel = favoritesLabel,
                     selectedGroupIdx = selectedGroupIdx,
                     requestInitialFocus = requestSidebarInitialFocus,
-                    onGroupFocused = { selectedGroupIdx = it },
+                    onGroupFocused = {
+                        // 用户在 sidebar 里换组 → 取消迟到的初始定位。
+                        // 初次 focusOnLaunched 也会 fire 当前已选中项（值相等），那种情况跳过。
+                        if (it != selectedGroupIdx) {
+                            pendingInitialChannelHash = null
+                            pendingInitialPlaybackStartAt = null
+                        }
+                        selectedGroupIdx = it
+                    },
                 )
 
                 // ── Main column: hero, date filter bar, EPG grid ──
@@ -320,8 +316,6 @@ fun EpgGuideScreen(
                     HeroSection(
                         channel = focusedChannel,
                         program = focusedProgram,
-                        groupName = focusedGroupName,
-                        isFavorite = isFocusedFavorite,
                         onPrimaryAction = { focusedChannel?.let(onChannelSelected) },
                         previewContent = {
                             if (focusedChannel == null || previewLine == null) {
@@ -368,15 +362,19 @@ fun EpgGuideScreen(
                             availableDatesProvider = { availableDates },
                             onDateSelected = { selectedDate = it },
                             favoriteChannelNamesProvider = { favoriteChannelNames },
-                            initialFocusedChannelHash = pendingInitialChannelHash,
+                            initialChannelHash = pendingInitialChannelHash,
                             initialPlaybackStartAt = pendingInitialPlaybackStartAt,
-                            onInitialChannelFocused = { pendingInitialChannelHash = null },
-                            onInitialProgrammeFocused = {
+                            onInitialChannelPositioned = { pendingInitialChannelHash = null },
+                            onInitialProgrammePositioned = {
                                 pendingInitialChannelHash = null
                                 pendingInitialPlaybackStartAt = null
                             },
                             onChannelSelected = onChannelSelected,
                             onProgramFocused = { channel, program ->
+                                // 用户主动把焦点挪进 grid 内容区 → 取消迟到的初始定位，
+                                // 避免 EPG 数据晚到时把列表又拉回初始频道。
+                                pendingInitialChannelHash = null
+                                pendingInitialPlaybackStartAt = null
                                 focusedChannel = channel
                                 focusedProgram = program
                             },
@@ -425,7 +423,6 @@ fun EpgGuideScreen(
  * Layout (landscape TV, one hero moment per screen per M3 Expressive):
  * ┌──────────────────────────────────────┬──────────────────┐
  * │ 节目单 · HH:mm:ss                     │                  │
- * │ [分组] [收藏]                         │                  │
  * │ 频道名                                │   16:9 预览      │
  * │ 节目标题 (hero, emphasized, Bold)     │                  │
  * │ 描述…                                 │                  │
@@ -441,8 +438,6 @@ fun EpgGuideScreen(
 private fun HeroSection(
     channel: Channel?,
     program: EpgProgramme?,
-    groupName: String,
-    isFavorite: Boolean,
     onPrimaryAction: () -> Unit,
     previewContent: @Composable () -> Unit,
 ) {
@@ -477,8 +472,6 @@ private fun HeroSection(
                     .fillMaxHeight(),
                 channel = channel,
                 program = program,
-                groupName = groupName,
-                isFavorite = isFavorite,
                 onPrimaryAction = onPrimaryAction,
             )
 
@@ -526,7 +519,8 @@ private fun EpgPreviewCard(
 ) {
     MaterialSurface(
         modifier = modifier
-            .aspectRatio(16f / 9f),
+            .aspectRatio(16f / 9f)
+            .onFocusChanged { if (it.isFocused) Log.e("EPG_FOCUS", "EpgPreviewCard") },
         // 20dp (large increased) nests cleanly inside the 28dp hero container.
         shape = RoundedCornerShape(20.dp),
         color = Color.Black,
@@ -549,8 +543,6 @@ private fun EpgHeroInfo(
     modifier: Modifier = Modifier,
     channel: Channel?,
     program: EpgProgramme?,
-    groupName: String,
-    isFavorite: Boolean,
     onPrimaryAction: () -> Unit,
 ) {
     val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
@@ -575,35 +567,6 @@ private fun EpgHeroInfo(
                 color = MaterialTheme.colorScheme.outlineVariant,
             )
             LiveClock()
-        }
-
-        // Tag row — only render when meaningful (no empty gaps on first load)
-        if (groupName.isNotBlank() || isFavorite) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (groupName.isNotBlank()) {
-                    Tag(
-                        text = groupName,
-                        size = TagSize.Large,
-                        colors = TagDefaults.colors(
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                        ),
-                    )
-                }
-                if (isFavorite) {
-                    Tag(
-                        imageVector = Filled.Favorite,
-                        size = TagSize.Large,
-                        colors = TagDefaults.colors(
-                            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                        ),
-                    )
-                }
-            }
         }
 
         // Channel name
@@ -684,12 +647,11 @@ private fun EpgHeroInfo(
  * The only visible primary button on the screen.
  *
  * Shape morph choreography (M3 Expressive — shape on interaction states):
- *   rest    → RoundedCornerShape(24dp)   — familiar, reads as a standard primary action
- *   focus   → MaterialShapes.Pill         — hero-action identity snaps in on focus travel
- *   pressed → MaterialShapes.Cookie9Sided — brief expressive delight on click
+ *   rest    → RoundedCornerShape(24dp)
+ *   focus   → RoundedCornerShape(28dp)
+ *   pressed → RoundedCornerShape(50)（更圆的胶囊形，强调按压反差）
  *
- * Color also shifts primaryContainer → primary on focus so the focus ring and the
- * shape morph land together (double-channel affordance for 10-foot TV viewing).
+ * Color shifts primaryContainer → primary on focus.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -698,6 +660,7 @@ private fun PlayPrimaryButton(
 ) {
     val dynamicCinema = LocalDynamicCinemaTokens.current
     TvSurface(
+        modifier = Modifier.onFocusChanged { if (it.isFocused) Log.e("EPG_FOCUS", "PlayPrimaryButton") },
         onSelect = onClick,
         isFocusable = true,
         color = MaterialTheme.colorScheme.primaryContainer,
@@ -705,8 +668,8 @@ private fun PlayPrimaryButton(
         focusedColor = MaterialTheme.colorScheme.primary,
         focusedContentColor = MaterialTheme.colorScheme.onPrimary,
         shape = RoundedCornerShape(24.dp),
-        focusedShape = MaterialShapes.Pill.toShape(),
-        pressedShape = MaterialShapes.Cookie9Sided.toShape(),
+        focusedShape = RoundedCornerShape(28.dp),
+        pressedShape = RoundedCornerShape(50),
         focusedScale = dynamicCinema.focus.scale,
         shadowElevation = 0.dp,
         focusedShadowElevation = 6.dp,
@@ -785,6 +748,18 @@ private fun EpgGroupSidebar(
     }
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialIndex)
 
+    // selectedGroupIdx 改变时（来自 grid 的 group 切换），把对应 item 滚进 sidebar 视口。
+    LaunchedEffect(selectedGroupIdx, items) {
+        val targetIndex = items.indexOfFirst { it.index == selectedGroupIdx }
+        if (targetIndex >= 0) {
+            val layoutInfo = listState.layoutInfo
+            val visible = layoutInfo.visibleItemsInfo.any { it.index == targetIndex }
+            if (!visible) {
+                listState.animateScrollToItem(targetIndex)
+            }
+        }
+    }
+
     MaterialSurface(
         modifier = modifier,
         shape = MaterialTheme.shapes.extraLarge,
@@ -795,8 +770,13 @@ private fun EpgGroupSidebar(
             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.18f),
         ),
     ) {
+        // focusRestorer()：从右侧 grid 按左跨列回到 sidebar 时，让焦点恢复到
+        // 当前选中的 group item（即 selectedGroupIdx），而不是默认的第一个 item。
+        // 否则用户会感觉"回到分组后位置不对"。
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .focusRestorer(),
             state = listState,
             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -805,6 +785,7 @@ private fun EpgGroupSidebar(
                 items = items,
                 key = { _, item -> item.index },
             ) { listIndex, item ->
+                val isItemSelected = item.index == selectedGroupIdx
                 EpgGroupSidebarItem(
                     // Screen-level initial focus lives on the sidebar's first item to match
                     // the reference design. Keyed by channel group hash so it fires once per
@@ -816,7 +797,7 @@ private fun EpgGroupSidebar(
                     },
                     text = item.label,
                     leadingIcon = item.icon,
-                    isSelected = item.index == selectedGroupIdx,
+                    isSelected = isItemSelected,
                     onFocused = { onGroupFocused(item.index) },
                 )
             }
@@ -851,13 +832,18 @@ private fun EpgGroupSidebarItem(
 
     TvSurface(
         modifier = modifier
-            .fillMaxWidth(),
+            .fillMaxWidth()
+            .onFocusChanged { if (it.isFocused) Log.e("EPG_FOCUS", "SidebarItem: $text") },
         onSelect = onFocused,
         isFocusable = true,
         color = restColor,
         contentColor = restContent,
-        focusedColor = MaterialTheme.colorScheme.inverseSurface,
-        focusedContentColor = MaterialTheme.colorScheme.inverseOnSurface,
+        // 统一 item 聚焦表现：与 grid 的 ChannelNameBlock/ProgramBlock 一致使用
+        // dynamicCinema.focus 配色（primaryContainer 背景 + primary 边框），
+        // 不再使用 inverseSurface（白/黑对比），避免面板间焦点样式不一致。
+        focusedColor = dynamicCinema.focus.container,
+        focusedContentColor = dynamicCinema.focus.content,
+        focusedBorder = dynamicCinema.focus.borderStroke,
         border = selectedBorder,
         shape = RoundedCornerShape(24.dp),
         focusedShape = RoundedCornerShape(24.dp),

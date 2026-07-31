@@ -33,6 +33,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -65,7 +66,6 @@ import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
 import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
-import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -83,10 +83,10 @@ fun EpgGuideCombinedGrid(
     availableDatesProvider: () -> List<Long> = { emptyList() },
     onDateSelected: (Long) -> Unit = {},
     favoriteChannelNamesProvider: () -> Set<String> = { emptySet() },
-    initialFocusedChannelHash: Int? = null,
+    initialChannelHash: Int? = null,
     initialPlaybackStartAt: Long? = null,
-    onInitialChannelFocused: () -> Unit = {},
-    onInitialProgrammeFocused: () -> Unit = {},
+    onInitialChannelPositioned: () -> Unit = {},
+    onInitialProgrammePositioned: () -> Unit = {},
     onChannelSelected: (Channel) -> Unit = {},
     onProgramFocused: (Channel, EpgProgramme?) -> Unit = { _, _ -> },
     onProgramSelected: (Channel, EpgProgramme) -> Unit = { _, _ -> },
@@ -102,15 +102,16 @@ fun EpgGuideCombinedGrid(
     val availableDates = availableDatesProvider()
     val selectedDate = selectedDateProvider()
     val favoriteChannelNames = favoriteChannelNamesProvider()
-    val initialFocusedChannelIndex = remember(channelList, initialFocusedChannelHash) {
-        channelList.indexOfFirst { it.hash == initialFocusedChannelHash }
+    val initialChannelIndex = remember(channelList, initialChannelHash) {
+        channelList.indexOfFirst { it.hash == initialChannelHash }
     }
     val hasInitialPlaybackTarget = initialPlaybackStartAt != null && initialPlaybackStartAt > 0L
 
-    LaunchedEffect(initialFocusedChannelHash, initialFocusedChannelIndex, availableDates.isNotEmpty()) {
-        if (initialFocusedChannelHash != null && initialFocusedChannelIndex >= 0) {
+    LaunchedEffect(initialChannelHash, initialChannelIndex, availableDates.isNotEmpty()) {
+        if (initialChannelHash != null && initialChannelIndex >= 0) {
             val dateFilterOffset = if (availableDates.isNotEmpty()) 1 else 0
-            listState.scrollToItem(initialFocusedChannelIndex + dateFilterOffset)
+            listState.scrollToItem(initialChannelIndex + dateFilterOffset)
+            if (!hasInitialPlaybackTarget) onInitialChannelPositioned()
         }
     }
 
@@ -150,15 +151,15 @@ fun EpgGuideCombinedGrid(
             // target on the currently selected day. Null until channel + EPG + day-overlap line up.
             val initialPlaybackProgramme = remember(
                 epgMatchMap,
-                initialFocusedChannelHash,
+                initialChannelHash,
                 initialPlaybackStartAt,
                 dayStart,
                 dayEnd,
             ) {
-                if (!hasInitialPlaybackTarget || initialFocusedChannelHash == null) null
+                if (!hasInitialPlaybackTarget || initialChannelHash == null) null
                 else {
                     epgMatchMap.entries
-                        .firstOrNull { (channel, _) -> channel.hash == initialFocusedChannelHash }
+                        .firstOrNull { (channel, _) -> channel.hash == initialChannelHash }
                         ?.value
                         ?.programmeList
                         ?.let { programs ->
@@ -172,12 +173,11 @@ fun EpgGuideCombinedGrid(
                 }
             }
 
-            // When an initial playback target is active, scroll vertically + horizontally to bring
-            // the clipped target programme into the viewport so virtualization composes its block.
-            // EPG arrives asynchronously, so this waits for the exact programme to exist.
+            // When an initial playback target is active, position its channel and timeline before
+            // delayed EPG data can affect interaction. Positioning never requests or changes focus.
             LaunchedEffect(
-                initialFocusedChannelHash,
-                initialFocusedChannelIndex,
+                initialChannelHash,
+                initialChannelIndex,
                 initialPlaybackProgramme,
                 screenWidth,
                 dayStart,
@@ -185,12 +185,12 @@ fun EpgGuideCombinedGrid(
                 availableDates.isNotEmpty(),
             ) {
                 if (!hasInitialPlaybackTarget) return@LaunchedEffect
-                if (initialFocusedChannelHash == null || initialFocusedChannelIndex < 0) return@LaunchedEffect
+                if (initialChannelHash == null || initialChannelIndex < 0) return@LaunchedEffect
                 val targetProgram = initialPlaybackProgramme ?: return@LaunchedEffect
                 if (screenWidth <= 0.dp) return@LaunchedEffect
 
                 val dateFilterOffset = if (availableDates.isNotEmpty()) 1 else 0
-                listState.scrollToItem(initialFocusedChannelIndex + dateFilterOffset)
+                listState.scrollToItem(initialChannelIndex + dateFilterOffset)
 
                 val totalWidthPx = with(density) { 24 * hourWidth.toPx() }
                 val viewportPx = with(density) { (screenWidth - startPadding - 24.dp).toPx() }
@@ -201,10 +201,11 @@ fun EpgGuideCombinedGrid(
                 val centerX = totalWidthPx * centerProgress
                 val targetScroll = (centerX - viewportPx / 2f).coerceAtLeast(0f)
                 scrollState.scrollTo(targetScroll.toInt())
+                onInitialProgrammePositioned()
             }
 
-            // The replay target is consumed only after the exact programme receives focus. Since
-            // this effect is keyed only by date and width, clearing that target does not restart it.
+            // Clearing the initial positioning request does not restart this effect because it is
+            // keyed only by date and width.
             LaunchedEffect(dayStart, screenWidth) {
                 if (hasInitialPlaybackTarget) return@LaunchedEffect
                 val now = System.currentTimeMillis()
@@ -252,7 +253,7 @@ fun EpgGuideCombinedGrid(
                         items = channelList,
                         key = { _, channel -> channel.hash },
                         contentType = { _, _ -> "channel" },
-                    ) { _, channel ->
+                    ) { channelIndex, channel ->
                         val channelEpg = epgMatchMap[channel]
                         val groupName = remember(channelGroupList, channel) {
                             channelGroupList.channelGroup(channel).name
@@ -260,7 +261,7 @@ fun EpgGuideCombinedGrid(
                         val isFavorite = remember(favoriteChannelNames, channel) {
                             favoriteChannelNames.contains(channel.name)
                         }
-                        
+
                         CombinedChannelRow(
                             modifier = Modifier
                                 .onFocusChanged { focusState ->
@@ -272,12 +273,6 @@ fun EpgGuideCombinedGrid(
                             programs = channelEpg?.programmeList ?: emptyList(),
                             groupName = groupName,
                             isFavorite = isFavorite,
-                            requestInitialFocus = channel.hash == initialFocusedChannelHash,
-                            initialPlaybackStartAt = initialPlaybackStartAt,
-                            isInitialPlaybackChannel = channel.hash == initialFocusedChannelHash &&
-                                hasInitialPlaybackTarget,
-                            onInitialChannelFocused = onInitialChannelFocused,
-                            onInitialProgrammeFocused = onInitialProgrammeFocused,
                             dayStart = dayStart,
                             dayEnd = dayEnd,
                             hourWidth = hourWidth,
@@ -420,11 +415,6 @@ private fun CombinedChannelRow(
     programs: List<EpgProgramme>,
     groupName: String = "",
     isFavorite: Boolean = false,
-    requestInitialFocus: Boolean = false,
-    initialPlaybackStartAt: Long? = null,
-    isInitialPlaybackChannel: Boolean = false,
-    onInitialChannelFocused: () -> Unit = {},
-    onInitialProgrammeFocused: () -> Unit = {},
     dayStart: Long,
     dayEnd: Long,
     hourWidth: Dp,
@@ -436,13 +426,6 @@ private fun CombinedChannelRow(
     startPadding: Dp,
     screenWidth: Dp,
 ) {
-    // Initial channel-name focus applies only when there is no exact programme target.
-    val requestChannelNameInitialFocus = requestInitialFocus &&
-        (initialPlaybackStartAt == null || initialPlaybackStartAt <= 0L)
-    val targetProgrammeForThisRow = if (isInitialPlaybackChannel) {
-        findExactProgrammeForDay(programs, initialPlaybackStartAt, dayStart, dayEnd)
-    } else null
-
     // 焦点跟随滚动：行用 horizontalScroll(enabled=false)，焦点移动不会自动带动滚动。
     // 需要把聚焦块完整滚进视口——否则跨过右边界的下一个块不可聚焦，右移会卡死。
     // 块的 x 位置由它在当天的起止时间线性决定。
@@ -512,22 +495,21 @@ private fun CombinedChannelRow(
             modifier = Modifier
                 .width(startPadding)
                 .height(rowHeight)
-                .then(
-                    if (requestChannelNameInitialFocus) Modifier.focusOnLaunched(channel.hash) else Modifier
-                )
                 .onFocusChanged { focusState ->
+                    if (focusState.isFocused) android.util.Log.e("EPG_FOCUS", "ChannelNameBlock: ${channel.name}")
                     if (focusState.isFocused || focusState.hasFocus) {
-                        if (requestChannelNameInitialFocus) onInitialChannelFocused()
                         val currentProgram = programs.firstOrNull { it.startAt <= now && it.endAt >= now }
                             ?: programs.firstOrNull { it.startAt > now }
                         onProgramFocused(channel, currentProgram)
                     }
                 }
-                .handleKeyEvents(onSelect = {
-                    val currentProgram = programs.firstOrNull { it.startAt <= now && it.endAt >= now }
-                        ?: programs.firstOrNull { it.startAt > now }
-                    onProgramFocused(channel, currentProgram)
-                }),
+                .handleKeyEvents(
+                    onSelect = {
+                        val currentProgram = programs.firstOrNull { it.startAt <= now && it.endAt >= now }
+                            ?: programs.firstOrNull { it.startAt > now }
+                        onProgramFocused(channel, currentProgram)
+                    },
+                ),
             channel = channel,
             groupName = groupName,
             isFavorite = isFavorite,
@@ -557,8 +539,9 @@ private fun CombinedChannelRow(
             val density = androidx.compose.ui.platform.LocalDensity.current
             val densityValue = density.density
             val screenWidthPx = with(density) { screenWidth.toPx() }
-            // 行内可视宽度（扣掉频道名列）。超出这个范围的节目块虽然仍被组合（±2500px 预热区），
-            // 但已被 horizontalScroll 裁剪掉，不能参与焦点搜索。
+            // 行内可视宽度（扣掉频道名列与左右 padding）。落在严格可视区之外的节目块
+            // 虽然仍在 ±2500px 预热区里被组合，但已被 horizontalScroll 裁剪，必须标记
+            // 为不可聚焦——否则焦点搜索会跳到这些看不见的块上，出现"焦点消失"。
             val rowViewportPx = with(density) { (screenWidth - startPadding - 24.dp).toPx() }
 
             val virtualizedRowData by androidx.compose.runtime.remember(uiBlocks, screenWidthPx, rowViewportPx, hourWidth, densityValue) {
@@ -594,10 +577,10 @@ private fun CombinedChannelRow(
 
                         currentXPx += widthPx
                     }
-                    
+
                     val prefixDp = (skippedPrefixDuration.toFloat() / 3600000f) * hourWidth.value
                     val suffixDp = (skippedSuffixDuration.toFloat() / 3600000f) * hourWidth.value
-                    
+
                     Triple(prefixDp, visibleList, suffixDp)
                 }
             }
@@ -615,25 +598,15 @@ private fun CombinedChannelRow(
                 androidx.compose.runtime.key(block.start) {
                     when (block) {
                         is EpgGridItem.Program -> {
-                            val isExactPlaybackTarget = isInitialPlaybackChannel &&
-                                targetProgrammeForThisRow != null &&
-                                block.program.startAt == targetProgrammeForThisRow.startAt
                             ProgramBlock(
                                 modifier = Modifier
                                     .width(widthDp.dp)
                                     .height(rowHeight)
                                     .padding(end = 2.dp)
-                                    .then(
-                                        if (isExactPlaybackTarget) {
-                                            Modifier.focusOnLaunched(channel.hash to block.program.startAt)
-                                        } else {
-                                            Modifier
-                                        }
-                                    )
                                     .onFocusChanged { focusState ->
+                                        if (focusState.isFocused) android.util.Log.e("EPG_FOCUS", "ProgramBlock: ${block.program.title}")
                                         if (focusState.isFocused || focusState.hasFocus) {
                                             onProgramFocused(channel, block.program)
-                                            if (isExactPlaybackTarget) onInitialProgrammeFocused()
                                             // 行是 horizontalScroll(enabled=false)，焦点移动不会自动带动滚动。
                                             // 手动把聚焦块滚进视口，否则再往右会走到被裁剪的位置。
                                             onProgramBlockFocused(block.start, block.end)
@@ -641,8 +614,7 @@ private fun CombinedChannelRow(
                                     },
                                 program = block.program,
                                 // 裁剪区外的块不可聚焦，否则焦点会走进看不见的位置。
-                                // 初始回看目标除外：它需要先拿到焦点，滚动逻辑随后把它带进视口。
-                                isFocusable = isWithinViewport || isExactPlaybackTarget,
+                                isFocusable = isWithinViewport,
                                 onSelect = { onProgramSelected(channel, block.program) },
                             )
                         }
@@ -763,6 +735,7 @@ private fun EpgDateChip(
     }
 
     Surface(
+        modifier = Modifier.onFocusChanged { if (it.isFocused) android.util.Log.e("EPG_FOCUS", "DateChip") },
         onSelect = { onDateSelected(date) },
         isFocusable = true,
         color = containerColor,
@@ -829,7 +802,9 @@ private fun ChannelNameBlock(
         isFocusable = true,
         color = dynamicCinema.surfaces.content,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        focusedColor = dynamicCinema.surfaces.contentHigh,
+        // 统一 item 聚焦表现：使用 dynamicCinema.focus 配色，与 sidebar group item 一致。
+        focusedColor = dynamicCinema.focus.container,
+        focusedContentColor = dynamicCinema.focus.content,
         border = BorderStroke(
             width = 1.dp,
             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f),
@@ -917,7 +892,11 @@ private fun ProgramBlock(
     // Routine programme: content surface (content layer)
     // Focused: focus container (focus layer)
     Surface(
-        modifier = modifier,
+        // Surface(onSelect=…) 内部走 combinedClickable，它无条件 delegate 一个
+        // FocusableNode（Focusability.SystemDefined）。此时 isFocusable=false 只是
+        // 不再额外叠加 focusable()，并不能真正禁用聚焦——被 horizontalScroll 裁剪掉的
+        // 节目块仍会被焦点搜索命中，表现为"焦点消失"。必须用 focusProperties 显式关闭。
+        modifier = modifier.focusProperties { canFocus = isFocusable },
         onSelect = onSelect,
         isFocusable = isFocusable,
         color = if (isLive) {
@@ -926,8 +905,10 @@ private fun ProgramBlock(
             dynamicCinema.surfaces.content
         },
         contentColor = if (isLive) dynamicCinema.focus.content else MaterialTheme.colorScheme.onSurface,
-        focusedColor = dynamicCinema.surfaces.contentHigh,
-        focusedContentColor = MaterialTheme.colorScheme.onSurface,
+        // 统一 item 聚焦表现：与 sidebar group item、ChannelNameBlock 一致使用
+        // dynamicCinema.focus 配色。
+        focusedColor = dynamicCinema.focus.container,
+        focusedContentColor = dynamicCinema.focus.content,
         border = BorderStroke(
             width = 1.dp,
             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f),
