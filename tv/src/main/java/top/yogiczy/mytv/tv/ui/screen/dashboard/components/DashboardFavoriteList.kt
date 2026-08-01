@@ -14,7 +14,6 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,7 +38,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -220,6 +218,7 @@ private fun FeaturedHeroCard(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
+            .aspectRatio(16f / 9f)
             .handleKeyEvents(
                 onLeft = onLeft,
                 onRight = onRight,
@@ -233,77 +232,68 @@ private fun FeaturedHeroCard(
             MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
         ),
     ) {
-        Row(
+        ChannelsChannelItemImage(
+            modifier = Modifier.fillMaxSize(),
+            channelProvider = { channel },
+        )
+
+        // 文字压在预览图上，左侧需保持足够遮蔽后再渐进透明。
+        // 用 surfaceContainer 的 alpha=0 作为透明端，避免与 Color.Transparent(黑) 插值产生灰边。
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Min),
+                .fillMaxSize()
+                .background(
+                    Brush.horizontalGradient(
+                        0f to MaterialTheme.colorScheme.surfaceContainer,
+                        0.55f to MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f),
+                        1f to MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0f),
+                    ),
+                ),
+        )
+
+        Column(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .fillMaxWidth(0.55f)
+                .padding(start = 32.dp, end = 24.dp, top = 28.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(
-                modifier = Modifier
-                    .weight(0.55f)
-                    .padding(start = 32.dp, end = 24.dp, top = 28.dp, bottom = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(
-                    text = buildMetaLine(groupName, channel.no, recent),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = channel.name,
-                    style = MaterialTheme.typography.headlineMedium.copy(
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = buildDescription(
-                        recent = recent,
-                        nowLabel = stringResource(R.string.ui_dashboard_featured_now_playing),
-                        nextLabel = stringResource(R.string.ui_dashboard_featured_up_next),
-                        empty = stringResource(R.string.ui_dashboard_featured_no_program),
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            Text(
+                text = buildMetaLine(groupName, channel.no, recent),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = channel.name,
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = buildDescription(
+                    recent = recent,
+                    nowLabel = stringResource(R.string.ui_dashboard_featured_now_playing),
+                    nextLabel = stringResource(R.string.ui_dashboard_featured_up_next),
+                    empty = stringResource(R.string.ui_dashboard_featured_no_program),
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
 
-                FeaturedCtaButton(
-                    onPlay = onPlay,
-                    onUnFavorite = onUnFavorite,
-                    onLeft = onLeft,
-                    onRight = onRight,
-                    onFocusChanged = onCtaFocusChanged,
-                )
-            }
-
-            Box(
-                modifier = Modifier
-                    .weight(0.45f)
-                    .aspectRatio(16f / 9f)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-            ) {
-                ChannelsChannelItemImage(
-                    modifier = Modifier.fillMaxSize(),
-                    channelProvider = { channel },
-                )
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.horizontalGradient(
-                                0f to MaterialTheme.colorScheme.surfaceContainer,
-                                0.55f to Color.Transparent,
-                            ),
-                        ),
-                )
-            }
+            FeaturedCtaButton(
+                onPlay = onPlay,
+                onUnFavorite = onUnFavorite,
+                onLeft = onLeft,
+                onRight = onRight,
+                onFocusChanged = onCtaFocusChanged,
+            )
         }
     }
 }
