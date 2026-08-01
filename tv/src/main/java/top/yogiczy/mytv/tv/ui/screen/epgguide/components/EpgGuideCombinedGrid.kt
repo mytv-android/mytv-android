@@ -33,6 +33,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
@@ -83,6 +84,13 @@ fun EpgGuideCombinedGrid(
     availableDatesProvider: () -> List<Long> = { emptyList() },
     onDateSelected: (Long) -> Unit = {},
     favoriteChannelNamesProvider: () -> Set<String> = { emptySet() },
+    // 焦点搜索只在同级里比较（searchChildren），日期条与频道行同为 LazyColumn 的
+    // item，所以从频道行按左会先命中左上方的日期 chip，永远走不到分组侧栏。
+    // 这两个 requester 把跨面板的去向显式连线，绕开几何比较。
+    // 为 null 时保持 Default，落回默认搜索——避免指向未挂载的 requester 时
+    // findFocusTarget 返回 false 造成该方向彻底走不动。
+    sidebarFocusRequesterProvider: () -> FocusRequester? = { null },
+    playButtonFocusRequesterProvider: () -> FocusRequester? = { null },
     initialChannelHash: Int? = null,
     initialPlaybackStartAt: Long? = null,
     onInitialChannelPositioned: () -> Unit = {},
@@ -245,6 +253,8 @@ fun EpgGuideCombinedGrid(
                                 dates = availableDates,
                                 selectedDate = selectedDate,
                                 onDateSelected = onDateSelected,
+                                sidebarFocusRequester = sidebarFocusRequesterProvider(),
+                                playButtonFocusRequester = playButtonFocusRequesterProvider(),
                             )
                         }
                     }
@@ -281,6 +291,7 @@ fun EpgGuideCombinedGrid(
                             onChannelSelected = onChannelSelected,
                             onProgramFocused = onProgramFocused,
                             onProgramSelected = onProgramSelected,
+                            sidebarFocusRequester = sidebarFocusRequesterProvider(),
                             startPadding = startPadding,
                             screenWidth = screenWidth,
                         )
@@ -423,6 +434,7 @@ private fun CombinedChannelRow(
     onChannelSelected: (Channel) -> Unit = {},
     onProgramFocused: (Channel, EpgProgramme?) -> Unit = { _, _ -> },
     onProgramSelected: (Channel, EpgProgramme) -> Unit = { _, _ -> },
+    sidebarFocusRequester: FocusRequester? = null,
     startPadding: Dp,
     screenWidth: Dp,
 ) {
@@ -495,6 +507,10 @@ private fun CombinedChannelRow(
             modifier = Modifier
                 .width(startPadding)
                 .height(rowHeight)
+                // 频道名是每行最左的可聚焦元素，按左应当离开网格进入分组侧栏。
+                // 默认几何搜索会先在 LazyColumn 同级里找到左上方的日期 chip，
+                // 导致焦点永远出不去，这里显式指定去向。
+                .focusProperties { sidebarFocusRequester?.let { left = it } }
                 .onFocusChanged { focusState ->
                     if (focusState.isFocused) android.util.Log.e("EPG_FOCUS", "ChannelNameBlock: ${channel.name}")
                     if (focusState.isFocused || focusState.hasFocus) {
@@ -661,11 +677,20 @@ private fun EpgDateFilterRow(
     dates: List<Long>,
     selectedDate: Long,
     onDateSelected: (Long) -> Unit,
+    sidebarFocusRequester: FocusRequester? = null,
+    playButtonFocusRequester: FocusRequester? = null,
 ) {
     val now = remember { System.currentTimeMillis() }
 
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        // 日期条在 LazyColumn 顶部：向上默认会撞到 hero 里几何最近的元素而不是
+        // 「立即播放」；向左会留在本行内。两个方向都显式连线到目标面板。
+        modifier = Modifier
+            .fillMaxWidth()
+            .focusProperties {
+                playButtonFocusRequester?.let { up = it }
+                sidebarFocusRequester?.let { left = it }
+            },
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         dates.forEach { date ->

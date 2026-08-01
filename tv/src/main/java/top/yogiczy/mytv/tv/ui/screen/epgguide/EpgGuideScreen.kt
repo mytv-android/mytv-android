@@ -36,6 +36,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
@@ -142,6 +144,16 @@ fun EpgGuideScreen(
     var showProgramDetail by remember { mutableStateOf(false) }
     var selectedProgram by remember { mutableStateOf<EpgProgramme?>(null) }
     var selectedChannel by remember { mutableStateOf<Channel?>(null) }
+
+    // 跨面板焦点连线用的 requester（详见 EpgGuideCombinedGrid 里的说明）：
+    // 焦点搜索只比较同级节点，日期条与频道行同属网格的 LazyColumn，
+    // 导致从网格按左/上时永远先命中日期 chip，出不了网格。
+    val sidebarFocusRequester = remember { FocusRequester() }
+    val playButtonFocusRequester = remember { FocusRequester() }
+    // 「立即播放」只有 focusedChannel != null 时才组合。指向未挂载的 requester 时
+    // findFocusTarget 会直接返回 false 且不回落默认搜索，那样向上就彻底走不动了，
+    // 所以未挂载时传 null，让该方向保持默认行为。
+    val isPlayButtonAttached = focusedChannel != null
 
     val availableDates = remember(epgList, initialPlaybackStartAt, initialSelectedDate) {
         // 之前为每个 programme 都调用 Calendar.getInstance() + 5 次 set()，N=100k programme 时主要开销。
@@ -295,6 +307,7 @@ fun EpgGuideScreen(
                     favoritesLabel = favoritesLabel,
                     selectedGroupIdx = selectedGroupIdx,
                     requestInitialFocus = requestSidebarInitialFocus,
+                    focusRequester = sidebarFocusRequester,
                     onGroupFocused = {
                         // 用户在 sidebar 里换组 → 取消迟到的初始定位。
                         // 初次 focusOnLaunched 也会 fire 当前已选中项（值相等），那种情况跳过。
@@ -317,6 +330,7 @@ fun EpgGuideScreen(
                         channel = focusedChannel,
                         program = focusedProgram,
                         onPrimaryAction = { focusedChannel?.let(onChannelSelected) },
+                        playButtonFocusRequester = playButtonFocusRequester,
                         previewContent = {
                             if (focusedChannel == null || previewLine == null) {
                                 Box(
@@ -362,6 +376,10 @@ fun EpgGuideScreen(
                             availableDatesProvider = { availableDates },
                             onDateSelected = { selectedDate = it },
                             favoriteChannelNamesProvider = { favoriteChannelNames },
+                            sidebarFocusRequesterProvider = { sidebarFocusRequester },
+                            playButtonFocusRequesterProvider = {
+                                playButtonFocusRequester.takeIf { isPlayButtonAttached }
+                            },
                             initialChannelHash = pendingInitialChannelHash,
                             initialPlaybackStartAt = pendingInitialPlaybackStartAt,
                             onInitialChannelPositioned = { pendingInitialChannelHash = null },
@@ -439,6 +457,7 @@ private fun HeroSection(
     channel: Channel?,
     program: EpgProgramme?,
     onPrimaryAction: () -> Unit,
+    playButtonFocusRequester: FocusRequester? = null,
     previewContent: @Composable () -> Unit,
 ) {
     // Height kept at 200dp so the EPG grid below gets adequate room on ~540dp TV.
@@ -473,6 +492,7 @@ private fun HeroSection(
                 channel = channel,
                 program = program,
                 onPrimaryAction = onPrimaryAction,
+                playButtonFocusRequester = playButtonFocusRequester,
             )
 
             // Preview anchors to hero height → 16:9 keeps width predictable.
@@ -544,6 +564,7 @@ private fun EpgHeroInfo(
     channel: Channel?,
     program: EpgProgramme?,
     onPrimaryAction: () -> Unit,
+    playButtonFocusRequester: FocusRequester? = null,
 ) {
     val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
 
@@ -637,7 +658,10 @@ private fun EpgHeroInfo(
             Spacer(modifier = Modifier.weight(1f))
 
             if (channel != null) {
-                PlayPrimaryButton(onClick = onPrimaryAction)
+                PlayPrimaryButton(
+                    onClick = onPrimaryAction,
+                    focusRequester = playButtonFocusRequester,
+                )
             }
         }
     }
@@ -657,10 +681,13 @@ private fun EpgHeroInfo(
 @Composable
 private fun PlayPrimaryButton(
     onClick: () -> Unit,
+    focusRequester: FocusRequester? = null,
 ) {
     val dynamicCinema = LocalDynamicCinemaTokens.current
     TvSurface(
-        modifier = Modifier.onFocusChanged { if (it.isFocused) Log.e("EPG_FOCUS", "PlayPrimaryButton") },
+        modifier = Modifier
+            .then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
+            .onFocusChanged { if (it.isFocused) Log.e("EPG_FOCUS", "PlayPrimaryButton") },
         onSelect = onClick,
         isFocusable = true,
         color = MaterialTheme.colorScheme.primaryContainer,
@@ -728,6 +755,7 @@ private fun EpgGroupSidebar(
     favoritesLabel: String,
     selectedGroupIdx: Int,
     requestInitialFocus: Boolean,
+    focusRequester: FocusRequester? = null,
     onGroupFocused: (Int) -> Unit,
 ) {
     // Precompute the displayable item list so the LazyColumn stays stable.
@@ -773,9 +801,13 @@ private fun EpgGroupSidebar(
         // focusRestorer()：从右侧 grid 按左跨列回到 sidebar 时，让焦点恢复到
         // 当前选中的 group item（即 selectedGroupIdx），而不是默认的第一个 item。
         // 否则用户会感觉"回到分组后位置不对"。
+        // focusRequester 挂在 LazyColumn 上而不是选中项上：选中项可能被 LazyColumn
+        // 回收而未挂载，那样 findFocusTarget 会返回 false 导致按左彻底失效。
+        // 挂在容器上则始终有效，落点由 focusRestorer 的 onEnter 负责恢复。
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
+                .then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
                 .focusRestorer(),
             state = listState,
             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
