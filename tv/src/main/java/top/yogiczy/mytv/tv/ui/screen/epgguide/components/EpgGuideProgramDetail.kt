@@ -34,6 +34,7 @@ import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme.Companion.isLive
 import top.yogiczy.mytv.tv.ui.material.Tag
 import top.yogiczy.mytv.tv.ui.material.TagDefaults
 import top.yogiczy.mytv.tv.ui.material.TagSize
+import top.yogiczy.mytv.tv.ui.screen.epgguide.EpgGuideFocus
 import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
@@ -166,8 +167,8 @@ fun EpgGuideProgramDetail(
                                         onWatchLive(channel)
                                         onDismissRequest()
                                     },
-                                    containerColor = MaterialTheme.colorScheme.primary,
-                                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                                 )
                             }
                         }
@@ -279,12 +280,14 @@ private fun StatusBadge(
     dynamicCinema: top.yogiczy.mytv.tv.ui.theme.DynamicCinemaTokens,
 ) {
     when {
+        // 徽标不可聚焦，因此不占用 focus 配色（见 EpgGuideFocus 契约）：
+        // 弹窗里唯一该长得像焦点的是当前聚焦的按钮。
         isLive -> Tag(
             text = stringResource(R.string.ui_epg_guide_live),
             size = TagSize.Large,
             colors = TagDefaults.colors(
-                containerColor = dynamicCinema.focus.container,
-                contentColor = dynamicCinema.focus.content,
+                containerColor = dynamicCinema.surfaces.contentHigh,
+                contentColor = MaterialTheme.colorScheme.onSurface,
             ),
         )
         isFuture -> Tag(
@@ -325,12 +328,13 @@ private fun PrimaryActionButton(
         contentColor = contentColor,
         focusedColor = dynamicCinema.focus.container,
         focusedContentColor = dynamicCinema.focus.content,
+        border = EpgGuideFocus.selectedBorder,
         focusedBorder = dynamicCinema.focus.borderStroke,
-        shape = RoundedCornerShape(18.dp),
-        focusedShape = RoundedCornerShape(50),
+        shape = EpgGuideFocus.restShape,
+        focusedShape = EpgGuideFocus.focusedShape,
         focusedScale = dynamicCinema.focus.scale,
-        shadowElevation = 0.dp,
-        focusedShadowElevation = 8.dp,
+        shadowElevation = EpgGuideFocus.restShadow,
+        focusedShadowElevation = EpgGuideFocus.focusedShadow,
     ) {
         Row(
             modifier = Modifier
@@ -371,16 +375,13 @@ private fun SecondaryActionButton(
         contentColor = MaterialTheme.colorScheme.onSurface,
         focusedColor = dynamicCinema.focus.container,
         focusedContentColor = dynamicCinema.focus.content,
-        border = BorderStroke(
-            width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-        ),
+        border = EpgGuideFocus.restBorder,
         focusedBorder = dynamicCinema.focus.borderStroke,
-        shape = RoundedCornerShape(18.dp),
-        focusedShape = RoundedCornerShape(22.dp),
+        shape = EpgGuideFocus.restShape,
+        focusedShape = EpgGuideFocus.focusedShape,
         focusedScale = dynamicCinema.focus.scale,
-        shadowElevation = 0.dp,
-        focusedShadowElevation = 8.dp,
+        shadowElevation = EpgGuideFocus.restShadow,
+        focusedShadowElevation = EpgGuideFocus.focusedShadow,
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 18.dp, vertical = 13.dp),

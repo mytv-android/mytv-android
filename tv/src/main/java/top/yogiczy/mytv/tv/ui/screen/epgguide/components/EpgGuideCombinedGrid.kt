@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -65,6 +66,7 @@ import top.yogiczy.mytv.tv.ui.material.ProgressBarColors
 import top.yogiczy.mytv.tv.ui.material.Surface
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
+import top.yogiczy.mytv.tv.ui.screen.epgguide.EpgGuideFocus
 import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
@@ -360,16 +362,15 @@ private fun TimeHeader(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (isCurrentHour) {
-                        // Current hour uses focus container role + border + dot + Bold type = multi-channel affordance
+                        // 当前小时不可聚焦，因此走「静态强调」而非 focus 配色：
+                        // contentHigh + outline 边框 + 圆点 + Bold 字重已足够区分，
+                        // 占用 focus.container 会在时间轴上凭空多出一个假焦点。
                         Surface(
                             isFocusable = false,
-                            color = dynamicCinema.focus.container,
-                            contentColor = dynamicCinema.focus.content,
-                            border = BorderStroke(
-                                width = 1.dp,
-                                color = dynamicCinema.focus.border.copy(alpha = 0.28f),
-                            ),
-                            shape = RoundedCornerShape(18.dp),
+                            color = dynamicCinema.surfaces.contentHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            border = EpgGuideFocus.selectedBorder,
+                            shape = EpgGuideFocus.pillShape,
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -380,7 +381,7 @@ private fun TimeHeader(
                                     modifier = Modifier
                                         .size(8.dp)
                                         .background(
-                                            color = dynamicCinema.focus.border,
+                                            color = MaterialTheme.colorScheme.primary,
                                             shape = RoundedCornerShape(50),
                                         ),
                                 )
@@ -736,27 +737,19 @@ private fun EpgDateChip(
     val dayLabel = remember(date) { EPG_DAY_LABEL_FMT.format(date) }
     val dateLabel = remember(date) { EPG_DATE_LABEL_FMT.format(date) }
 
-    // Use token roles: selected uses focus container, today uses contentHigh, routine uses content
+    // 选中/今天都不占用 focus 配色：此前选中态直接用 focus.container，
+    // 结果选中的 chip 在没有焦点时就长得像焦点，而它真正获得焦点时颜色又完全不变。
+    // 现在按 [EpgGuideFocus] 契约分三层：静息 content < 选中 contentHigh < 聚焦 focus.container。
     val containerColor = when {
-        isSelected -> dynamicCinema.focus.container
-        isToday -> dynamicCinema.surfaces.contentHigh
+        isSelected -> dynamicCinema.surfaces.contentHigh
         else -> dynamicCinema.surfaces.content
-    }
-    val contentColor = when {
-        isSelected -> dynamicCinema.focus.content
-        isToday -> MaterialTheme.colorScheme.onSurface
-        else -> MaterialTheme.colorScheme.onSurface
     }
 
     // Non-color-only cues: border + typography weight + shape for selected/today
     val chipBorder = when {
-        isSelected -> BorderStroke(1.dp, dynamicCinema.focus.border.copy(alpha = 0.28f))
-        isToday -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        isSelected -> EpgGuideFocus.selectedBorder
+        isToday -> EpgGuideFocus.restBorder
         else -> null
-    }
-    val chipShape = when {
-        isSelected -> RoundedCornerShape(20.dp)
-        else -> RoundedCornerShape(16.dp)
     }
 
     Surface(
@@ -764,15 +757,17 @@ private fun EpgDateChip(
         onSelect = { onDateSelected(date) },
         isFocusable = true,
         color = containerColor,
-        contentColor = contentColor,
+        contentColor = MaterialTheme.colorScheme.onSurface,
         border = chipBorder,
         focusedColor = dynamicCinema.focus.container,
         focusedContentColor = dynamicCinema.focus.content,
-        shape = chipShape,
-        focusedShape = RoundedCornerShape(20.dp),
+        // border 非 null 时 Surface 不会自动回落到焦点环，必须显式传。
+        focusedBorder = dynamicCinema.focus.borderStroke,
+        shape = EpgGuideFocus.pillShape,
+        focusedShape = EpgGuideFocus.pillFocusedShape,
         focusedScale = dynamicCinema.focus.scale,
-        shadowElevation = 0.dp,
-        focusedShadowElevation = 4.dp,
+        shadowElevation = EpgGuideFocus.restShadow,
+        focusedShadowElevation = EpgGuideFocus.focusedShadow,
     ) {
         Column(
             modifier = Modifier
@@ -827,19 +822,15 @@ private fun ChannelNameBlock(
         isFocusable = true,
         color = dynamicCinema.surfaces.content,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        // 统一 item 聚焦表现：使用 dynamicCinema.focus 配色，与 sidebar group item 一致。
         focusedColor = dynamicCinema.focus.container,
         focusedContentColor = dynamicCinema.focus.content,
-        border = BorderStroke(
-            width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f),
-        ),
+        border = EpgGuideFocus.restBorder,
         focusedBorder = dynamicCinema.focus.borderStroke,
-        shape = RoundedCornerShape(18.dp),
-        focusedShape = RoundedCornerShape(22.dp),
+        shape = EpgGuideFocus.restShape,
+        focusedShape = EpgGuideFocus.focusedShape,
         focusedScale = dynamicCinema.focus.scale,
-        shadowElevation = 0.dp,
-        focusedShadowElevation = 8.dp,
+        shadowElevation = EpgGuideFocus.restShadow,
+        focusedShadowElevation = EpgGuideFocus.focusedShadow,
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -912,10 +903,10 @@ private fun ProgramBlock(
     val isLive = remember(program) { program?.isLive() == true }
     val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
 
-    // Use Dynamic Cinema hierarchy roles:
-    // Live programme: contentHigh surface (emphasis layer)
-    // Routine programme: content surface (content layer)
-    // Focused: focus container (focus layer)
+    // 按 [EpgGuideFocus] 契约分层：
+    // 静息节目 content，正在播出 contentHigh（静态强调），聚焦 focus.container。
+    // 正在播出的内容色此前用 focus.content（onPrimaryContainer），但它铺在 contentHigh 上，
+    // 既不是该背景的配对色、又和焦点态撞色，这里统一回 onSurface。
     Surface(
         // Surface(onSelect=…) 内部走 combinedClickable，它无条件 delegate 一个
         // FocusableNode（Focusability.SystemDefined）。此时 isFocusable=false 只是
@@ -929,21 +920,16 @@ private fun ProgramBlock(
         } else {
             dynamicCinema.surfaces.content
         },
-        contentColor = if (isLive) dynamicCinema.focus.content else MaterialTheme.colorScheme.onSurface,
-        // 统一 item 聚焦表现：与 sidebar group item、ChannelNameBlock 一致使用
-        // dynamicCinema.focus 配色。
+        contentColor = MaterialTheme.colorScheme.onSurface,
         focusedColor = dynamicCinema.focus.container,
         focusedContentColor = dynamicCinema.focus.content,
-        border = BorderStroke(
-            width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f),
-        ),
+        border = if (isLive) EpgGuideFocus.selectedBorder else EpgGuideFocus.restBorder,
         focusedBorder = dynamicCinema.focus.borderStroke,
-        shape = if (isLive) RoundedCornerShape(22.dp) else RoundedCornerShape(18.dp),
-        focusedShape = RoundedCornerShape(22.dp),
+        shape = EpgGuideFocus.restShape,
+        focusedShape = EpgGuideFocus.focusedShape,
         focusedScale = dynamicCinema.focus.scale,
-        shadowElevation = 0.dp,
-        focusedShadowElevation = 8.dp,
+        shadowElevation = EpgGuideFocus.restShadow,
+        focusedShadowElevation = EpgGuideFocus.focusedShadow,
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val showMeta = maxWidth >= 180.dp
@@ -959,11 +945,9 @@ private fun ProgramBlock(
                     Text(
                         text = "${timeFormat.format(program.startAt)} - ${timeFormat.format(program.endAt)}",
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (isLive) {
-                            MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f)
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
+                        // 跟随 Surface 当前内容色（静息/聚焦自动切换），
+                        // 避免写死 onPrimaryContainer 导致聚焦时对比度反转。
+                        color = LocalContentColor.current.copy(alpha = 0.72f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -984,8 +968,8 @@ private fun ProgramBlock(
                             .fillMaxWidth()
                             .height(4.dp),
                         colors = ProgressBarColors(
-                            barColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.22f),
-                            progressColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            barColor = LocalContentColor.current.copy(alpha = 0.22f),
+                            progressColor = LocalContentColor.current,
                         ),
                     )
                 }

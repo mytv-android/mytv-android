@@ -113,6 +113,45 @@ internal fun findInitialChannelLocation(
     return null
 }
 
+/**
+ * 节目单屏焦点配色契约（EpgGuideScreen / EpgGuideCombinedGrid / EpgGuideProgramDetail 共用）
+ *
+ * 只有一种「聚焦」长相，任何可聚焦元素都必须完全照此实现；
+ * 反过来，不可聚焦元素和「已选中但未聚焦」状态一律不得占用 focus 配色，
+ * 否则静止画面上会同时出现好几个看起来像焦点的元素。
+ *
+ * | 状态           | 容器                    | 内容              | 边框                        | 其它             |
+ * | -------------- | ----------------------- | ----------------- | --------------------------- | ---------------- |
+ * | 静息           | surfaces.content        | onSurface         | [restBorder] 1dp @38%       | shadow 0         |
+ * | 选中（未聚焦） | surfaces.contentHigh    | onSurface         | [selectedBorder] 1dp outline| 字重加粗         |
+ * | **聚焦**       | **focus.container**     | **focus.content** | **focus.borderStroke 2dp**  | scale + shadow 8 |
+ * | 静态强调       | surfaces.contentHigh    | onSurface         | [selectedBorder]            | 不得用 focus.*   |
+ *
+ * 「静态强调」指不可聚焦但需要突出的元素（时间轴当前小时、LIVE 徽标）。
+ *
+ * 形状统一「聚焦时 +4dp」：方块 18→22dp，胶囊 20→24dp。
+ *
+ * 注意 [top.yogiczy.mytv.tv.ui.material.Surface] 的 focusedBorder 只在 border 为 null 时
+ * 才回落到焦点环，所以凡是传了 border 的调用点都必须显式再传一个 focusedBorder。
+ */
+internal object EpgGuideFocus {
+    val restShape = RoundedCornerShape(18.dp)
+    val focusedShape = RoundedCornerShape(22.dp)
+    val pillShape = RoundedCornerShape(20.dp)
+    val pillFocusedShape = RoundedCornerShape(24.dp)
+    val restShadow = 0.dp
+    val focusedShadow = 8.dp
+
+    val restBorder: BorderStroke
+        @Composable get() = BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f),
+        )
+
+    val selectedBorder: BorderStroke
+        @Composable get() = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+}
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun EpgGuideScreen(
@@ -670,12 +709,8 @@ private fun EpgHeroInfo(
 /**
  * The only visible primary button on the screen.
  *
- * Shape morph choreography (M3 Expressive — shape on interaction states):
- *   rest    → RoundedCornerShape(24dp)
- *   focus   → RoundedCornerShape(28dp)
- *   pressed → RoundedCornerShape(50)（更圆的胶囊形，强调按压反差）
- *
- * Color shifts primaryContainer → primary on focus.
+ * 静息用 secondaryContainer 而非 primaryContainer：后者就是 [EpgGuideFocus] 的焦点容器色，
+ * 占用它会让本按钮在没有焦点时也长得像焦点。聚焦态与全屏其它 item 完全一致。
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -690,16 +725,17 @@ private fun PlayPrimaryButton(
             .onFocusChanged { if (it.isFocused) Log.e("EPG_FOCUS", "PlayPrimaryButton") },
         onSelect = onClick,
         isFocusable = true,
-        color = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        focusedColor = MaterialTheme.colorScheme.primary,
-        focusedContentColor = MaterialTheme.colorScheme.onPrimary,
-        shape = RoundedCornerShape(24.dp),
-        focusedShape = RoundedCornerShape(28.dp),
-        pressedShape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        focusedColor = dynamicCinema.focus.container,
+        focusedContentColor = dynamicCinema.focus.content,
+        border = EpgGuideFocus.selectedBorder,
+        focusedBorder = dynamicCinema.focus.borderStroke,
+        shape = EpgGuideFocus.pillShape,
+        focusedShape = EpgGuideFocus.pillFocusedShape,
         focusedScale = dynamicCinema.focus.scale,
-        shadowElevation = 0.dp,
-        focusedShadowElevation = 6.dp,
+        shadowElevation = EpgGuideFocus.restShadow,
+        focusedShadowElevation = EpgGuideFocus.focusedShadow,
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
@@ -743,9 +779,9 @@ private fun HeroMetaChip(
  * Vertical group sidebar — primary navigation for filtering the EPG grid.
  *
  * Mirrors the Google TV Freeplay EPG reference: a full-height rail where
- * the active group renders as a high-contrast pill (inverseSurface) and
- * other items stay tonal/transparent. Focus automatically updates the
- * selection so the grid content tracks the user's traversal.
+ * the active group renders as a tonal pill and other items stay transparent.
+ * Focus automatically updates the selection so the grid content tracks the
+ * user's traversal.
  */
 @Composable
 private fun EpgGroupSidebar(
@@ -846,21 +882,13 @@ private fun EpgGroupSidebarItem(
     isSelected: Boolean,
     onFocused: () -> Unit,
 ) {
-    // Selected state uses inverseSurface + border to mirror the "white pill" in the reference —
-    // a theme-aware way to get a light pill in dark theme and dark pill in light theme.
-    // Border added as a non-color-only cue for selected state.
+    // 选中态用 contentHigh + outline 边框 + 加粗字重，而不是此前的 inverseSurface：
+    // inverseSurface 在暗色主题下接近纯白，比真正的焦点态还抢眼，
+    // 会让人误以为选中的分组才是当前焦点。三种状态的强弱现在是
+    // 静息 < 选中 < 聚焦，与 [EpgGuideFocus] 契约一致。
     val dynamicCinema = LocalDynamicCinemaTokens.current
-    val restColor = if (isSelected) MaterialTheme.colorScheme.inverseSurface else Color.Transparent
-    val restContent = if (isSelected) {
-        MaterialTheme.colorScheme.inverseOnSurface
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
-    val selectedBorder = if (isSelected) {
-        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    } else {
-        null
-    }
+    val restColor = if (isSelected) dynamicCinema.surfaces.contentHigh else Color.Transparent
+    val selectedBorder = if (isSelected) EpgGuideFocus.selectedBorder else null
 
     TvSurface(
         modifier = modifier
@@ -869,19 +897,16 @@ private fun EpgGroupSidebarItem(
         onSelect = onFocused,
         isFocusable = true,
         color = restColor,
-        contentColor = restContent,
-        // 统一 item 聚焦表现：与 grid 的 ChannelNameBlock/ProgramBlock 一致使用
-        // dynamicCinema.focus 配色（primaryContainer 背景 + primary 边框），
-        // 不再使用 inverseSurface（白/黑对比），避免面板间焦点样式不一致。
+        contentColor = MaterialTheme.colorScheme.onSurface,
         focusedColor = dynamicCinema.focus.container,
         focusedContentColor = dynamicCinema.focus.content,
-        focusedBorder = dynamicCinema.focus.borderStroke,
         border = selectedBorder,
-        shape = RoundedCornerShape(24.dp),
-        focusedShape = RoundedCornerShape(24.dp),
+        focusedBorder = dynamicCinema.focus.borderStroke,
+        shape = EpgGuideFocus.pillFocusedShape,
+        focusedShape = EpgGuideFocus.pillFocusedShape,
         focusedScale = dynamicCinema.focus.scale,
-        shadowElevation = 0.dp,
-        focusedShadowElevation = 4.dp,
+        shadowElevation = EpgGuideFocus.restShadow,
+        focusedShadowElevation = EpgGuideFocus.focusedShadow,
     ) {
         Row(
             modifier = Modifier
