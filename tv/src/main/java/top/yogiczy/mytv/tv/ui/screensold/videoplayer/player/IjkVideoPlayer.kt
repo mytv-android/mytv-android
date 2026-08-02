@@ -1371,6 +1371,7 @@ class IjkVideoPlayer(
             bitrate = mBitrate?.toInt(),
             mimeType = mCodecName,
             language = mLanguage,
+            codecProfile = mCodecProfile,
         )
     }
 

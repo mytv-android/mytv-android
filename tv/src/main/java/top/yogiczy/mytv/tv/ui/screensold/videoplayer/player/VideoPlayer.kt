@@ -1307,6 +1307,10 @@ abstract class VideoPlayer(
                 )
                     .joinToString(", ")
 
+            /** 杜比视界：media3 解出 video/dolby-vision，VLC 则由 codec 描述串判定。 */
+            val isDolbyVision: Boolean
+                get() = listOfNotNull(mimeType, decoder).any { it.isDolbyVisionCodec() }
+
             val scanRateLabel: String?
                 get() = when (scanType) {
                     ScanType.PROGRESSIVE -> frameRate
@@ -1336,6 +1340,7 @@ abstract class VideoPlayer(
             val mimeType: String? = null,
             val language: String? = null,
             val decoder: String? = null,
+            val codecProfile: String? = null,
         ) {
             override fun equals(other: Any?): Boolean {
                 if (other !is Audio) return false
@@ -1351,6 +1356,14 @@ abstract class VideoPlayer(
                 result = 31 * result + (language?.hashCode() ?: 0)
                 return result
             }
+
+            /**
+             * 杜比全景声：media3 检出 JOC/AC-4 后落到 mimeType；IJK 只能靠 FFmpeg 的
+             * codec_profile 串（"Dolby Digital Plus + Dolby Atmos" 等），VLC 拿不到。
+             */
+            val isDolbyAtmos: Boolean
+                get() = mimeType?.isDolbyAtmosMimeType() == true ||
+                        codecProfile?.contains("atmos", ignoreCase = true) == true
 
             val shortLabel: String
                 get() = listOfNotNull(
@@ -1406,6 +1419,24 @@ internal enum class PlaybackInterruptWatchdogAction {
 }
 
 private fun Float.isCloseTo(value: Float): Boolean = abs(this - value) < 0.05f
+
+/**
+ * media3 把带杜比视界描述符的流暴露为 video/dolby-vision；VLC 的 IMedia.Track.codec /
+ * originalCodec 是描述串，其中 dvav/dva1（AVC 基层）与 dvhe/dvh1（HEVC 基层）表示杜比视界。
+ */
+private fun String.isDolbyVisionCodec(): Boolean {
+    val codec = lowercase()
+    return codec.contains("dolby-vision") ||
+            codec.startsWith("dvav") || codec.startsWith("dva1") ||
+            codec.startsWith("dvhe") || codec.startsWith("dvh1")
+}
+
+/**
+ * E-AC3 JOC 与 AC-4 是 media3 能识别出的两种全景声承载格式；
+ * TrueHD 未携带足以区分 Atmos 的信息，不计入。
+ */
+private fun String.isDolbyAtmosMimeType(): Boolean =
+    equals("audio/eac3-joc", ignoreCase = true) || equals("audio/ac4", ignoreCase = true)
 
 private fun Float.formatScanRate(): String {
     return String.format(Locale.US, "%.2f", this).removeSuffix(".00")

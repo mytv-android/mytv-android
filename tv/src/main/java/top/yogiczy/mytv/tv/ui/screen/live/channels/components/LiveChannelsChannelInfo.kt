@@ -236,6 +236,10 @@ private fun LiveChannelsChannelInfoTags(
             }
 
             nnVideo.scanRateLabel?.let { Tag(it, size = TagSize.Large, colors = tagColors) }
+
+            if (nnVideo.isDolbyVision) {
+                Tag("Dolby Vision", size = TagSize.Large, colors = tagColors)
+            }
         }
 
         playerMetadata.audio?.let { nnAudio ->
@@ -245,6 +249,10 @@ private fun LiveChannelsChannelInfoTags(
                     size = TagSize.Large,
                     colors = tagColors,
                 )
+            }
+
+            if (nnAudio.isDolbyAtmos) {
+                Tag("Dolby Atmos", size = TagSize.Large, colors = tagColors)
             }
         }
     }
