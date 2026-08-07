@@ -534,7 +534,7 @@ private class JsHttpBridge {
         val request = Request.Builder()
             .url(url)
             .applyHeaders(headers)
-            .applyMethod(method, body)
+            .applyMethod(method, body, headers)
             .build()
 
         client.newCall(request).execute().use { response ->
@@ -558,6 +558,7 @@ private class JsHttpBridge {
 
     private fun Request.Builder.applyHeaders(headers: Map<String, String>): Request.Builder = apply {
         headers.forEach { (key, value) ->
+            if (key.equals("Content-Type", ignoreCase = true)) return@forEach
             addHeader(key, value)
         }
     }
@@ -565,13 +566,19 @@ private class JsHttpBridge {
     private fun Request.Builder.applyMethod(
         method: String,
         body: String?,
+        headers: Map<String, String> = emptyMap(),
     ): Request.Builder {
         val normalizedMethod = method.uppercase()
+        val bodyMediaType = headers.entries
+            .firstOrNull { it.key.equals("Content-Type", ignoreCase = true) }
+            ?.value
+            ?.toMediaTypeOrNull()
+            ?: JSON_MEDIA_TYPE
         return when (normalizedMethod) {
             "GET" -> get()
             "HEAD" -> head()
-            "POST" -> post(body.orEmpty().toRequestBody(JSON_MEDIA_TYPE))
-            else -> method(normalizedMethod, body?.toRequestBody(JSON_MEDIA_TYPE))
+            "POST" -> post(body.orEmpty().toRequestBody(bodyMediaType))
+            else -> method(normalizedMethod, body?.toRequestBody(bodyMediaType))
         }
     }
 
