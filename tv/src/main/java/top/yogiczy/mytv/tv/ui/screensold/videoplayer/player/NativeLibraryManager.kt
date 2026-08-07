@@ -73,7 +73,21 @@ object NativeLibraryManager {
     private val loadedFlags = mutableMapOf<NativeComponent, Boolean>()
 
     private fun stateFlow(component: NativeComponent): MutableStateFlow<ComponentState> =
-        states.getOrPut(component) { MutableStateFlow(ComponentState.NotDownloaded) }
+        states.getOrPut(component) { MutableStateFlow(initialStateFromDisk(component)) }
+
+    private fun initialStateFromDisk(component: NativeComponent): ComponentState {
+        val abi = try {
+            pickAbi(component)
+        } catch (_: Exception) {
+            return ComponentState.Error("No supported ABI")
+        }
+        val abiDir = File(baseDir(component), abi)
+        val allExist = component.soFiles.all { File(abiDir, it).exists() }
+        if (!allExist) return ComponentState.NotDownloaded
+        val vf = versionFile(component)
+        val storedVersion = if (vf.exists()) vf.readText().trim() else ""
+        return if (storedVersion == component.version) ComponentState.Ready else ComponentState.NotDownloaded
+    }
 
     private fun mutex(component: NativeComponent): Mutex =
         mutexes.getOrPut(component) { Mutex() }
