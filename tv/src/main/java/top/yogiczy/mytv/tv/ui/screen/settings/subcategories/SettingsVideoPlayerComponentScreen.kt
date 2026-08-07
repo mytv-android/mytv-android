@@ -123,11 +123,7 @@ fun SettingsVideoPlayerComponentScreen(
                 },
                 onSelect = {
                     if (canDownload) {
-                        coroutineScope.launch {
-                            if (NativeLibraryManager.download(NativeComponent.VLC)) {
-                                NativeLibraryManager.checkStatus(NativeComponent.VLC)
-                            }
-                        }
+                        NativeLibraryManager.download(NativeComponent.VLC)
                     }
                 },
                 onLongSelect = {
@@ -161,11 +157,7 @@ fun SettingsVideoPlayerComponentScreen(
                 },
                 onSelect = {
                     if (canDownload) {
-                        coroutineScope.launch {
-                            if (NativeLibraryManager.download(NativeComponent.IJK)) {
-                                NativeLibraryManager.checkStatus(NativeComponent.IJK)
-                            }
-                        }
+                        NativeLibraryManager.download(NativeComponent.IJK)
                     }
                 },
                 onLongSelect = {

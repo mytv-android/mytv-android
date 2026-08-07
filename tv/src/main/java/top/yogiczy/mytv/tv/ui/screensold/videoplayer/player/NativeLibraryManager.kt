@@ -2,10 +2,13 @@ package top.yogiczy.mytv.tv.ui.screensold.videoplayer.player
 
 import android.os.Build
 import android.util.Log
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -67,6 +70,8 @@ sealed class ComponentState {
 
 object NativeLibraryManager {
     private const val TAG = "NativeLibraryManager"
+
+    private val managerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val states = mutableMapOf<NativeComponent, MutableStateFlow<ComponentState>>()
     private val mutexes = mutableMapOf<NativeComponent, Mutex>()
@@ -169,25 +174,32 @@ object NativeLibraryManager {
             return@withLock loaded
         }
 
-    suspend fun download(component: NativeComponent): Boolean =
-        mutex(component).withLock {
-            try {
-                val abi = pickAbi(component)
-                val abiDir = File(baseDir(component), abi)
-                cleanComponentDir(component, abi)
-                downloadAndExtract(component, abi, abiDir)
-                true
-            } catch (e: Throwable) {
-                Log.e(TAG, "Failed to download ${component.displayName}: ${e.message}", e)
+    /**
+     * 启动组件下载。下载运行在 [managerScope] 中，与调用方的协程作用域解耦：
+     * 即便调用方（例如某个 Compose 页面）被销毁，下载仍会继续，进度通过 [state] 持续更新。
+     * 若同一组件的下载已在进行中，重复调用只会触发一次实际下载。
+     */
+    fun download(component: NativeComponent) {
+        managerScope.launch {
+            mutex(component).withLock {
                 try {
-                    cleanComponentDir(component, pickAbi(component))
-                } catch (_: Exception) {
-                    // best effort
+                    val abi = pickAbi(component)
+                    val abiDir = File(baseDir(component), abi)
+                    cleanComponentDir(component, abi)
+                    downloadAndExtract(component, abi, abiDir)
+                    checkStatus(component)
+                } catch (e: Throwable) {
+                    Log.e(TAG, "Failed to download ${component.displayName}: ${e.message}", e)
+                    try {
+                        cleanComponentDir(component, pickAbi(component))
+                    } catch (_: Exception) {
+                        // best effort
+                    }
+                    setState(component, ComponentState.Error(e.message ?: "Unknown error"))
                 }
-                setState(component, ComponentState.Error(e.message ?: "Unknown error"))
-                false
             }
         }
+    }
 
     suspend fun delete(component: NativeComponent) = mutex(component).withLock {
         val abi = try {
