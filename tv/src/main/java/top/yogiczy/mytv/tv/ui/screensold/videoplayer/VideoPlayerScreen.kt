@@ -157,43 +157,27 @@ fun VideoPlayerScreen(
                 )
             }
             if (state.instance is Media3VideoPlayer || state.instance is IjkVideoPlayer) {
-                val useSystemDefault = settingsVM.uiVideoPlayerSubtitle.useSystemDefault
-                val isApplyEmbeddedStyles = settingsVM.uiVideoPlayerSubtitle.isApplyEmbeddedStyles
-                val textSize = settingsVM.uiVideoPlayerSubtitle.textSize
-                val style = settingsVM.uiVideoPlayerSubtitle.style
-                val bottomPadding = settingsVM.uiVideoPlayerSubtitle.bottomPaddingFraction
+                val subtitleStyle = settingsVM.uiVideoPlayerSubtitle
                 AndroidView(
-                    factory = {
-                        SubtitleView(context).apply {
-                            if (useSystemDefault) {
-                                setUserDefaultStyle()
-                                setUserDefaultTextSize()
-                            } else {
-                                setFixedTextSize(TypedValue.COMPLEX_UNIT_DIP, textSize)
-                                setStyle(style)
-                            }
-                            if (isApplyEmbeddedStyles) {
-                                setApplyEmbeddedStyles(true)
-                                setApplyEmbeddedFontSizes(true)
-                            }else {
-                                setApplyEmbeddedStyles(false)
-                                setApplyEmbeddedFontSizes(false)
-                            }
-                            setBottomPaddingFraction(bottomPadding)
-                        }
-                    },
+                    factory = { SubtitleView(context) },
                     update = { subtitleView ->
+                        if (subtitleStyle.useSystemDefault) {
+                            subtitleView.setUserDefaultStyle()
+                            subtitleView.setUserDefaultTextSize()
+                        } else {
+                            subtitleView.setFixedTextSize(TypedValue.COMPLEX_UNIT_DIP, subtitleStyle.textSize)
+                            subtitleView.setStyle(subtitleStyle.style)
+                        }
+                        subtitleView.setApplyEmbeddedStyles(subtitleStyle.isApplyEmbeddedStyles)
+                        subtitleView.setApplyEmbeddedFontSizes(subtitleStyle.isApplyEmbeddedStyles)
+                        subtitleView.setBottomPaddingFraction(subtitleStyle.bottomPaddingFraction)
                         state.instance.onCues { cues ->
                             subtitleView.setCues(cues)
                         }
                     },
                 )
             } else if (state.instance is VLCVideoPlayer) {
-                val useSystemDefault = settingsVM.uiVideoPlayerSubtitle.useSystemDefault
-                val isApplyEmbeddedStyles = settingsVM.uiVideoPlayerSubtitle.isApplyEmbeddedStyles
-                val textSize = settingsVM.uiVideoPlayerSubtitle.textSize
-                val style = settingsVM.uiVideoPlayerSubtitle.style
-                val bottomPadding = settingsVM.uiVideoPlayerSubtitle.bottomPaddingFraction
+                val subtitleStyle = settingsVM.uiVideoPlayerSubtitle
                 if (useTextureView) {
                     AndroidView(
                         modifier = Modifier
@@ -221,27 +205,22 @@ fun VideoPlayerScreen(
                     modifier = Modifier
                         .align(Alignment.Center)
                         .then(displayModeModifier),
-                    factory = { viewContext ->
-                        SubtitleView(viewContext).apply {
-                            // This ordinary View is composed after the native SurfaceView, so app
-                            // ASR/translation cues deterministically overlay embedded VLC subtitles.
-                            if (useSystemDefault) {
-                                setUserDefaultStyle()
-                                setUserDefaultTextSize()
-                            } else {
-                                setFixedTextSize(
-                                    TypedValue.COMPLEX_UNIT_DIP,
-                                    textSize,
-                                )
-                                setStyle(style)
-                            }
-                            setApplyEmbeddedStyles(isApplyEmbeddedStyles)
-                            setApplyEmbeddedFontSizes(isApplyEmbeddedStyles)
-                            setBottomPaddingFraction(bottomPadding)
-                        }.also { subtitleView ->
-                            state.instance.onCues { cues ->
-                                subtitleView.post { subtitleView.setCues(cues) }
-                            }
+                    factory = { SubtitleView(it) },
+                    update = { subtitleView ->
+                        // This ordinary View is composed after the native SurfaceView, so app
+                        // ASR/translation cues deterministically overlay embedded VLC subtitles.
+                        if (subtitleStyle.useSystemDefault) {
+                            subtitleView.setUserDefaultStyle()
+                            subtitleView.setUserDefaultTextSize()
+                        } else {
+                            subtitleView.setFixedTextSize(TypedValue.COMPLEX_UNIT_DIP, subtitleStyle.textSize)
+                            subtitleView.setStyle(subtitleStyle.style)
+                        }
+                        subtitleView.setApplyEmbeddedStyles(subtitleStyle.isApplyEmbeddedStyles)
+                        subtitleView.setApplyEmbeddedFontSizes(subtitleStyle.isApplyEmbeddedStyles)
+                        subtitleView.setBottomPaddingFraction(subtitleStyle.bottomPaddingFraction)
+                        state.instance.onCues { cues ->
+                            subtitleView.post { subtitleView.setCues(cues) }
                         }
                     },
                 )
