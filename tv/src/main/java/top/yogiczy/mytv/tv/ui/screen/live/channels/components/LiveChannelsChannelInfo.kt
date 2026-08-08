@@ -59,6 +59,7 @@ import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.gridColumns
 import top.yogiczy.mytv.tv.ui.utils.getHybridWebViewUrlTagName
 import top.yogiczy.mytv.core.designsystem.Icon.Outlined
+import top.yogiczy.mytv.core.designsystem.Icon.Logo
 import java.text.DecimalFormat
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -237,8 +238,12 @@ private fun LiveChannelsChannelInfoTags(
 
             nnVideo.scanRateLabel?.let { Tag(it, size = TagSize.Large, colors = tagColors) }
 
-            if (nnVideo.isDolbyVision) {
-                Tag("Dolby Vision", size = TagSize.Large, colors = tagColors)
+            // Dolby Vision 优先，其次 HDR10 / HLG
+            when {
+                nnVideo.isDolbyVision -> Tag(Logo.DolbyVision, size = TagSize.Large, colors = tagColors)
+                nnVideo.isHdr10 -> Tag(Logo.Hdr10, size = TagSize.Large, colors = tagColors)
+                nnVideo.isHdr10Plus -> Tag(Logo.Hdr10Plus, size = TagSize.Large, colors = tagColors)
+                nnVideo.isHlg -> Tag("HLG", size = TagSize.Large, colors = tagColors)
             }
         }
 
@@ -251,8 +256,10 @@ private fun LiveChannelsChannelInfoTags(
                 )
             }
 
-            if (nnAudio.isDolbyAtmos) {
-                Tag("Dolby Atmos", size = TagSize.Large, colors = tagColors)
+            // Dolby Atmos 优先，其次 Dolby Digital
+            when {
+                nnAudio.isDolbyAtmos -> Tag(Logo.DolbyAtmos, size = TagSize.Large, colors = tagColors)
+                nnAudio.isDolbyDigital -> Tag(Logo.DolbyDigital, size = TagSize.Large, colors = tagColors)
             }
         }
     }

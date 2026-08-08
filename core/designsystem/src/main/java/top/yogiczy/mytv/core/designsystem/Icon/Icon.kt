@@ -347,3 +347,18 @@ object Outlined {
 // Convenience extension: convert a drawable resource id to ImageVector in a Composable context
 @Composable
 fun @receiver:DrawableRes Int.asImageVector(): ImageVector = ImageVector.vectorResource(this)
+
+// 品牌 Logo 图标（播放信息页 Tag 用），不区分 Filled/Outlined
+object Logo {
+    @DrawableRes val DolbyVisionRes = R.drawable.dolby_vision
+    @DrawableRes val DolbyAtmosRes = R.drawable.dolby_atmos
+    @DrawableRes val DolbyDigitalRes = R.drawable.dolby_digital
+    @DrawableRes val Hdr10Res = R.drawable.hdr10
+    @DrawableRes val Hdr10PlusRes = R.drawable.hdr10_plus
+
+    val DolbyVision: ImageVector @Composable get() = ImageVector.vectorResource(DolbyVisionRes)
+    val DolbyAtmos: ImageVector @Composable get() = ImageVector.vectorResource(DolbyAtmosRes)
+    val DolbyDigital: ImageVector @Composable get() = ImageVector.vectorResource(DolbyDigitalRes)
+    val Hdr10: ImageVector @Composable get() = ImageVector.vectorResource(Hdr10Res)
+    val Hdr10Plus: ImageVector @Composable get() = ImageVector.vectorResource(Hdr10PlusRes)
+}

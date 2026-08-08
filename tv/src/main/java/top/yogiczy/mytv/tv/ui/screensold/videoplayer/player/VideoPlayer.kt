@@ -1299,6 +1299,7 @@ abstract class VideoPlayer(
             val shortLabel: String
                 get() = listOfNotNull(
                     "${width.toString()}x${height.toString()}",
+                    codecLabel,
                     frameRate?.takeIf { it > 0 }?.let { "${it.roundToInt()}fps" },
                     fieldsPerSecond?.takeIf { it > 0 && it != frameRate }?.let { "${it.roundToInt()}fields/s" },
                     scanType.takeIf { it != ScanType.UNKNOWN }?.label,
@@ -1307,9 +1308,25 @@ abstract class VideoPlayer(
                 )
                     .joinToString(", ")
 
+            /** 视轨编码短名（hevc/h264/av1 等），用于列表项显示。 */
+            private val codecLabel: String?
+                get() = mimeType?.substringAfter('/')?.takeIf { it.isNotBlank() }
+
             /** 杜比视界：media3 解出 video/dolby-vision，VLC 则由 codec 描述串判定。 */
             val isDolbyVision: Boolean
                 get() = listOfNotNull(mimeType, decoder).any { it.isDolbyVisionCodec() }
+
+            /** HDR10（PQ 曲线，BT2020 色域）。IJK/VLC 不暴露 colorInfo，返回 false。 */
+            val isHdr10: Boolean
+                get() = !isDolbyVision && color?.contains("PQ", ignoreCase = true) == true
+
+            /** HLG 广播 HDR。 */
+            val isHlg: Boolean
+                get() = !isDolbyVision && color?.contains("HLG", ignoreCase = true) == true
+
+            /** HDR10+ 动态元数据。目前三个播放器都拿不到，仅占位。 */
+            val isHdr10Plus: Boolean
+                get() = false
 
             val scanRateLabel: String?
                 get() = when (scanType) {
@@ -1365,13 +1382,26 @@ abstract class VideoPlayer(
                 get() = mimeType?.isDolbyAtmosMimeType() == true ||
                         codecProfile?.contains("atmos", ignoreCase = true) == true
 
+            /** 杜比数字（AC-3）。IJK 用 codec name "ac3"，media3 mimeType 是 audio/ac3。 */
+            val isDolbyDigital: Boolean
+                get() = !isDolbyAtmos && (
+                        mimeType?.equals("audio/ac3", ignoreCase = true) == true ||
+                                mimeType?.equals("ac3", ignoreCase = true) == true ||
+                                decoder?.contains("ac3", ignoreCase = true) == true
+                        )
+
             val shortLabel: String
                 get() = listOfNotNull(
+                    codecLabel,
                     channelsLabel ?: channels?.humanizeAudioChannels(),
                     bitrate?.takeIf { nnBitrate -> nnBitrate > 0 }?.humanizeBitrate(),
                     language?.humanizeLanguage(),
                 )
                     .joinToString(", ")
+
+            /** 音轨编码短名（ac3/eac3/aac/truehd 等），用于列表项显示。 */
+            private val codecLabel: String?
+                get() = mimeType?.substringAfter('/')?.takeIf { it.isNotBlank() }
         }
 
         data class Subtitle(
