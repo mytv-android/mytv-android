@@ -67,8 +67,8 @@ fun DashboardModuleItem(
 
     // Primary modules use content shape and stronger tonal lift;
     // utility modules use utility shape and quieter surface.
-    val itemShape = if (isPrimary) dynamicCinema.shapes.content else dynamicCinema.shapes.utility
-    val itemFocusedShape = if (isPrimary) dynamicCinema.shapes.contentFocused else dynamicCinema.shapes.utilityFocused
+    val itemShape = dynamicCinema.shapes.utility
+    val itemFocusedShape = androidx.compose.foundation.shape.CircleShape
     val itemColor = if (isPrimary) dynamicCinema.surfaces.contentHigh else dynamicCinema.surfaces.content
     val itemFocusedColor = dynamicCinema.focus.container
     val itemContentColor = MaterialTheme.colorScheme.onSurface

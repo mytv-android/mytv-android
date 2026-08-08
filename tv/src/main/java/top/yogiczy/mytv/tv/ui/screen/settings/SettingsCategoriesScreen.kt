@@ -136,7 +136,7 @@ private fun SettingsCategoryItem(
                 .size(1.5f.gridColumns())
                 .handleKeyEvents(onSelect = onSelected),
             shape = dynamicCinema.shapes.utility,
-            focusedShape = dynamicCinema.shapes.utilityFocused,
+            focusedShape = androidx.compose.foundation.shape.CircleShape,
             color = dynamicCinema.surfaces.content,
             contentColor = dynamicCinema.surfaces.overlayContent,
             focusedColor = dynamicCinema.focus.container,
