@@ -51,7 +51,7 @@ android {
         applicationId = "com.github.mytv.android"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = "${System.getenv("VERSION_CODE")}".toInt()
+        versionCode = "${System.getenv("VERSION_CODE") ?: 1}".toInt()
         versionName = "2.2.0.${System.getenv("VERSION_CODE")}"//.${System.getenv("COMMIT_HASH")}"
         vectorDrawables {
             useSupportLibrary = true

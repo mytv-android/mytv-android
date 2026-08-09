@@ -15,9 +15,9 @@ allprojects {
         doLast {
             val outputDir = outputDirectory.get().asFile
             val targetDir = outputDir.toPath().resolve("../../release").normalize().toFile()
-
+    
             if (!targetDir.exists()) targetDir.mkdirs()
-
+    
             outputDir.listFiles { file -> file.extension == "apk"}?.forEach { apkFile ->
                 apkFile.copyTo(targetDir.resolve(apkFile.name), overwrite = true)
             }
