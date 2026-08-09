@@ -684,6 +684,15 @@ private class JsUriBridge {
             setProperty("Path", uri.path)
             setProperty("Query", uri.query)
             setProperty("Fragment", uri.fragment)
+            setProperty("UserInfo", uri.rawUserInfo.orEmpty())
+            setProperty(
+                "FullPath",
+                buildString {
+                    append(uri.path.orEmpty())
+                    if (!uri.query.isNullOrEmpty()) append('?').append(uri.query)
+                    if (!uri.fragment.isNullOrEmpty()) append('#').append(uri.fragment)
+                },
+            )
         }
     }
 }
@@ -1805,8 +1814,8 @@ private object Ku9CompatibilityScript {
             bridge.uri = function(url) {
                 const uri = bridge.Uri(url);
                 const query = String(uri.Query || '').replace(/^\?/, '');
-                uri.FullPath = String(uri.Path || '') + String(uri.Query || '') + String(uri.Fragment || '');
-                uri.UserInfo = uri.RawUserInfo || '';
+                uri.FullPath = String(uri.FullPath || '');
+                uri.UserInfo = String(uri.UserInfo || '');
                 uri.Params = parseItems(query);
                 uri.params = uri.Params;
                 return uri;
