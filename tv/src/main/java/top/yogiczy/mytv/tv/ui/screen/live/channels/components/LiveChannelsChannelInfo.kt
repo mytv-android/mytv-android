@@ -238,12 +238,14 @@ private fun LiveChannelsChannelInfoTags(
 
             nnVideo.scanRateLabel?.let { Tag(it, size = TagSize.Large, colors = tagColors) }
 
-            // Dolby Vision 优先，其次 HDR10 / HLG
+            // Dolby Vision / HDR10+ / HDR10 优先，其次 HLG / HDR+ / HDR
             when {
                 nnVideo.isDolbyVision -> Tag(Logo.DolbyVision, size = TagSize.Large, colors = tagColors)
-                nnVideo.isHdr10 -> Tag(Logo.Hdr10, size = TagSize.Large, colors = tagColors)
                 nnVideo.isHdr10Plus -> Tag(Logo.Hdr10Plus, size = TagSize.Large, colors = tagColors)
+                nnVideo.isHdr10 -> Tag(Logo.Hdr10, size = TagSize.Large, colors = tagColors)
                 nnVideo.isHlg -> Tag("HLG", size = TagSize.Large, colors = tagColors)
+                nnVideo.isHdrPlus -> Tag(Outlined.HdrPlus, size = TagSize.Large, colors = tagColors)
+                nnVideo.isHdr -> Tag(Outlined.HdrOn, size = TagSize.Large, colors = tagColors)
             }
         }
 

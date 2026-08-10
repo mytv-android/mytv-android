@@ -1316,17 +1316,28 @@ abstract class VideoPlayer(
             val isDolbyVision: Boolean
                 get() = listOfNotNull(mimeType, decoder).any { it.isDolbyVisionCodec() }
 
+            /** HDR10+ 动态元数据。目前三个播放器都拿不到，仅占位。 */
+            val isHdr10Plus: Boolean
+                get() = false
+
             /** HDR10（PQ 曲线，BT2020 色域）。IJK/VLC 不暴露 colorInfo，返回 false。 */
             val isHdr10: Boolean
-                get() = !isDolbyVision && color?.contains("PQ", ignoreCase = true) == true
+                get() = !isDolbyVision && !isHdr10Plus &&
+                        color?.contains("PQ", ignoreCase = true) == true
 
             /** HLG 广播 HDR。 */
             val isHlg: Boolean
                 get() = !isDolbyVision && color?.contains("HLG", ignoreCase = true) == true
 
-            /** HDR10+ 动态元数据。目前三个播放器都拿不到，仅占位。 */
-            val isHdr10Plus: Boolean
-                get() = false
+            /** 播放器明确标注的通用 HDR+ 格式。 */
+            val isHdrPlus: Boolean
+                get() = !isDolbyVision && !isHdr10Plus &&
+                        listOfNotNull(color, mimeType, decoder).any { it.containsHdrPlusLabel() }
+
+            /** 播放器明确标注的通用 HDR 格式。 */
+            val isHdr: Boolean
+                get() = !isDolbyVision && !isHdr10Plus && !isHdr10 && !isHlg && !isHdrPlus &&
+                        listOfNotNull(color, mimeType, decoder).any { it.containsHdrLabel() }
 
             val scanRateLabel: String?
                 get() = when (scanType) {
@@ -1460,6 +1471,12 @@ private fun String.isDolbyVisionCodec(): Boolean {
             codec.startsWith("dvav") || codec.startsWith("dva1") ||
             codec.startsWith("dvhe") || codec.startsWith("dvh1")
 }
+
+private fun String.containsHdrPlusLabel(): Boolean =
+    Regex("(^|[^a-z0-9])hdr\\+([^a-z0-9]|$)", RegexOption.IGNORE_CASE).containsMatchIn(this)
+
+private fun String.containsHdrLabel(): Boolean =
+    Regex("(^|[^a-z0-9])hdr(?![a-z0-9+])", RegexOption.IGNORE_CASE).containsMatchIn(this)
 
 /**
  * E-AC3 JOC 与 AC-4 是 media3 能识别出的两种全景声承载格式；
