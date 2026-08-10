@@ -170,7 +170,7 @@ object AheadRedirectPolicy {
  * Sanitizes log output for ahead HTTP requests, ensuring query strings are never logged
  * (they may contain tokens, session IDs, or other sensitive data).
  *
- * Output format: `gen=<generation> <scheme>://<host><path>`
+ * Output format: `gen=<generation> <scheme>://<host>:<port><path>`
  */
 object AheadLogSanitizer {
 
@@ -179,8 +179,9 @@ object AheadLogSanitizer {
     fun describe(generation: SourceGeneration, uri: java.net.URI): String {
         val scheme = uri.scheme ?: ""
         val host = uri.host ?: ""
+        val port = uri.port.takeIf { it >= 0 }?.let { ":$it" }.orEmpty()
         val path = uri.path ?: ""
-        return "gen=${generation.value} $scheme://$host$path"
+        return "gen=${generation.value} $scheme://$host$port$path"
     }
 
     /**

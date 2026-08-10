@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -57,21 +58,30 @@ object HttpServer : Loggable("HttpServer") {
     var serverUrl = "http://${getLocalIpAddress()}:${SERVER_PORT}"
     
     // 动态m3u8存储（只存储JS代码和数据，内容在请求时实时生成）
-    private var dynamicM3u8JsCode: String? = null
-    private var dynamicM3u8JsData: String? = null
-    
+    private val dynamicM3u8InfoFile by lazy {
+        File(Globals.cacheDir, "dynamic_m3u8.json")
+    }
+
     /**
      * 设置动态m3u8的JS代码和数据
      */
     fun setDynamicM3u8JsInfo(jsCode: String?, jsData: String?) {
-        dynamicM3u8JsCode = jsCode
-        dynamicM3u8JsData = jsData
+        dynamicM3u8InfoFile.writeText(
+            Globals.json.encodeToString(
+                DynamicM3u8Info(jsCode, jsData),
+            ),
+        )
     }
-    
+
     /**
      * 获取动态m3u8的JS代码和数据
      */
-    fun getDynamicM3u8JsInfo(): Pair<String?, String?> = Pair(dynamicM3u8JsCode, dynamicM3u8JsData)
+    fun getDynamicM3u8JsInfo(): Pair<String?, String?> {
+        val info = runCatching {
+            Globals.json.decodeFromString<DynamicM3u8Info>(dynamicM3u8InfoFile.readText())
+        }.getOrNull()
+        return Pair(info?.jsCode, info?.jsData)
+    }
 
     /**
      * 获取动态m3u8的URL
@@ -692,8 +702,7 @@ object HttpServer : Loggable("HttpServer") {
      * 处理动态m3u8请求 - 实时执行JS生成内容
      */
     private fun handleDynamicM3u8Get(response: AsyncHttpServerResponse) {
-        val jsCode = dynamicM3u8JsCode
-        val jsData = dynamicM3u8JsData
+        val (jsCode, jsData) = getDynamicM3u8JsInfo()
         
         log.i("收到动态m3u8请求")
         
@@ -760,6 +769,12 @@ object HttpServer : Loggable("HttpServer") {
         }.onFailure { it.printStackTrace() }
     }
 }
+
+@Serializable
+private data class DynamicM3u8Info(
+    val jsCode: String?,
+    val jsData: String?,
+)
 
 @Serializable
 private data class AppInfo(

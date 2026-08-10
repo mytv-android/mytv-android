@@ -272,13 +272,23 @@ class AheadHttpClientTest {
     }
 
     @Test
-    fun logSanitizerOmitsQueryAndUserInfo() {
+    fun logSanitizerRetainsPortWhileOmittingQueryAndUserInfo() {
         val description = AheadLogSanitizer.describe(
             generation = SourceGeneration(42L),
-            uri = URI("https://user:password@cdn.example.com/path?token=secret"),
+            uri = URI("https://user:password@cdn.example.com:10591/path?token=secret"),
         )
 
-        assertEquals("gen=42 https://cdn.example.com/path", description)
+        assertEquals("gen=42 https://cdn.example.com:10591/path", description)
+    }
+
+    @Test
+    fun logSanitizerRetainsHttpServerPort() {
+        val description = AheadLogSanitizer.describe(
+            generation = SourceGeneration(0L),
+            uri = URI("http://172.16.1.4:10591/api/local.m3u8"),
+        )
+
+        assertEquals("gen=0 http://172.16.1.4:10591/api/local.m3u8", description)
     }
 
     @Test
