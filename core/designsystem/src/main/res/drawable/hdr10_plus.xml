@@ -3,6 +3,11 @@
     android:height="24dp"
     android:viewportWidth="136.21"
     android:viewportHeight="29.36">
+    <group
+        android:scaleX="0.954"
+        android:scaleY="0.954"
+        android:translateX="-14.18"
+        android:translateY="0.68">
     <!-- R -->
     <path
         android:fillColor="#FFFFFF"
@@ -30,4 +35,5 @@
     <path
         android:fillColor="#FFFFFF"
         android:pathData="M120.79,12.96 C117.22,12.96 116.77,15.17 116.77,17.09 L116.77,20.25 C116.77,22.17 117.23,24.38 120.79,24.38 L125.44,24.38 C129.01,24.38 129.47,22.6 129.47,20.68 L129.47,19.82 L126.9,19.82 L126.9,20.02 C126.9,22.34 126.81,21.91 124.59,21.91 L121.65,21.91 C119.43,21.91 119.34,21.91 119.34,19.59 L119.34,17.75 C119.34,15.43 119.43,15.43 121.65,15.43 L129.3,15.45 C128.96,14.1 128.01,12.96 125.45,12.96 Z" />
+    </group>
 </vector>
