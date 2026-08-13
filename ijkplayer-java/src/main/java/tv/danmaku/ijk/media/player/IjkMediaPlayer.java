@@ -28,6 +28,10 @@ import android.graphics.SurfaceTexture;
 import android.graphics.Rect;
 import android.media.MediaCodecInfo;
 import android.media.MediaCodecList;
+import android.media.MediaFormat;
+import android.media.AudioAttributes;
+import android.media.AudioFormat;
+import android.media.AudioManager;
 import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
@@ -107,6 +111,7 @@ public final class IjkMediaPlayer extends AbstractMediaPlayer {
     public static final int SDL_FCC_YV12 = 0x32315659; // YV12
     public static final int SDL_FCC_RV16 = 0x36315652; // RGB565
     public static final int SDL_FCC_RV32 = 0x32335652; // RGBX8888
+    public static final int SDL_FCC__GLES2 = 0x3253455f; // _ES2: let Vout preserve/select a GLES format
     //----------------------------------------
 
     //----------------------------------------
@@ -174,6 +179,7 @@ public final class IjkMediaPlayer extends AbstractMediaPlayer {
     private int mVideoSarDen;
 
     private String mDataSource;
+    private Context mApplicationContext;
 
     /**
      * Default library loader
@@ -230,6 +236,12 @@ public final class IjkMediaPlayer extends AbstractMediaPlayer {
      *              custom library loader, can be null.
      */
     public IjkMediaPlayer(IjkLibLoader libLoader) {
+        initPlayer(libLoader);
+    }
+
+    /** Retains only the application context for route-sensitive audio queries. */
+    public IjkMediaPlayer(Context context, IjkLibLoader libLoader) {
+        mApplicationContext = context == null ? null : context.getApplicationContext();
         initPlayer(libLoader);
     }
 
@@ -410,6 +422,7 @@ public final class IjkMediaPlayer extends AbstractMediaPlayer {
     @Override
     public void setDataSource(String path)
             throws IOException, IllegalArgumentException, SecurityException, IllegalStateException {
+        clearDefaultMediaCodecProbe();
         mDataSource = path;
         _setDataSource(path, null, null);
     }
@@ -451,6 +464,7 @@ public final class IjkMediaPlayer extends AbstractMediaPlayer {
     @Override
     public void setDataSource(FileDescriptor fd)
             throws IOException, IllegalArgumentException, IllegalStateException {
+        clearDefaultMediaCodecProbe();
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.HONEYCOMB_MR1) {
             int native_fd = -1;
             try {
@@ -491,6 +505,7 @@ public final class IjkMediaPlayer extends AbstractMediaPlayer {
 
     public void setDataSource(IMediaDataSource mediaDataSource)
             throws IllegalArgumentException, SecurityException, IllegalStateException {
+        clearDefaultMediaCodecProbe();
         _setDataSource(mediaDataSource);
     }
 
@@ -715,6 +730,7 @@ public final class IjkMediaPlayer extends AbstractMediaPlayer {
     @Override
     public void reset() {
         stayAwake(false);
+        clearDefaultMediaCodecProbe();
         _reset();
         // make sure none of the listeners get called anymore
         mEventHandler.removeCallbacksAndMessages(null);
@@ -864,7 +880,78 @@ public final class IjkMediaPlayer extends AbstractMediaPlayer {
         MediaInfo mediaInfo = new MediaInfo();
         mediaInfo.mMediaPlayerName = "ijkplayer";
 
-        String videoCodecInfo = _getVideoCodecInfo();
+        Bundle snapshot = null;
+        try {
+            snapshot = _getMediaMeta();
+        } catch (UnsatisfiedLinkError ignored) {
+            // Old native packages still expose the legacy getters below.
+        }
+        IjkMediaMeta atomicMeta = IjkMediaMeta.parse(snapshot);
+        if (atomicMeta != null && atomicMeta.mSchemaVersion >= IjkMediaMeta.IJKM_SCHEMA_VERSION) {
+            mediaInfo.mMeta = atomicMeta;
+            mediaInfo.mSchemaVersion = atomicMeta.mSchemaVersion;
+            mediaInfo.mNativeInstanceId = atomicMeta.mNativeInstanceId;
+            mediaInfo.mSourceGeneration = atomicMeta.mSourceGeneration;
+            mediaInfo.mVideoComponentEpoch = atomicMeta.mVideoComponentEpoch;
+            mediaInfo.mAudioComponentEpoch = atomicMeta.mAudioComponentEpoch;
+            mediaInfo.mRevision = atomicMeta.mRevision;
+            mediaInfo.mSnapshotState = atomicMeta.mSnapshotState;
+            mediaInfo.mVideoDecoder = atomicMeta.mVideoDecoderModule;
+            mediaInfo.mVideoDecoderImpl = atomicMeta.mVideoDecoderImpl;
+            mediaInfo.mAudioDecoder = atomicMeta.mAudioDecoderModule;
+            mediaInfo.mAudioDecoderImpl = atomicMeta.mAudioDecoderImpl;
+            mediaInfo.mAudioOutputBackend = atomicMeta.mAudioOutputBackend;
+            mediaInfo.mAudioOutputEncoding = atomicMeta.mAudioOutputEncoding;
+            mediaInfo.mAudioEncodedPassthrough = atomicMeta.mAudioEncodedPassthrough;
+            mediaInfo.mAudioPassthroughRequested = atomicMeta.mAudioPassthroughRequested;
+            mediaInfo.mAudioPassthroughSourceFormat = atomicMeta.mAudioPassthroughSourceFormat;
+            mediaInfo.mAudioDirectBitstreamSupported = atomicMeta.mAudioDirectBitstreamSupported;
+            mediaInfo.mAudioPassthroughConfigured = atomicMeta.mAudioPassthroughConfigured;
+            mediaInfo.mAudioPassthroughRejectionReason = atomicMeta.mAudioPassthroughRejectionReason;
+            mediaInfo.mAudioOutputWriteObserved = atomicMeta.mAudioOutputWriteObserved;
+            mediaInfo.mMediaCodecSelected = atomicMeta.mMediaCodecSelected;
+            mediaInfo.mMediaCodecName = atomicMeta.mMediaCodecName;
+            mediaInfo.mMediaCodecFormatSupported = atomicMeta.mMediaCodecFormatSupported;
+            mediaInfo.mMediaCodecConfigured = atomicMeta.mMediaCodecConfigured;
+            mediaInfo.mMediaCodecStarted = atomicMeta.mMediaCodecStarted;
+            mediaInfo.mMediaCodecInputMime = atomicMeta.mMediaCodecInputMime;
+            mediaInfo.mMediaCodecInputProfile = atomicMeta.mMediaCodecInputProfile;
+            mediaInfo.mMediaCodecInputLevel = atomicMeta.mMediaCodecInputLevel;
+            mediaInfo.mMediaCodecInputColorStandard = atomicMeta.mMediaCodecInputColorStandard;
+            mediaInfo.mMediaCodecInputColorTransfer = atomicMeta.mMediaCodecInputColorTransfer;
+            mediaInfo.mMediaCodecInputColorRange = atomicMeta.mMediaCodecInputColorRange;
+            mediaInfo.mMediaCodecInputHdrStaticInfo = atomicMeta.mMediaCodecInputHdrStaticInfo;
+            mediaInfo.mMediaCodecOutputFormatObserved = atomicMeta.mMediaCodecOutputFormatObserved;
+            mediaInfo.mMediaCodecOutputWidth = atomicMeta.mMediaCodecOutputWidth;
+            mediaInfo.mMediaCodecOutputHeight = atomicMeta.mMediaCodecOutputHeight;
+            mediaInfo.mMediaCodecOutputColorFormat = atomicMeta.mMediaCodecOutputColorFormat;
+            mediaInfo.mMediaCodecOutputColorStandard = atomicMeta.mMediaCodecOutputColorStandard;
+            mediaInfo.mMediaCodecOutputColorTransfer = atomicMeta.mMediaCodecOutputColorTransfer;
+            mediaInfo.mMediaCodecOutputColorRange = atomicMeta.mMediaCodecOutputColorRange;
+            mediaInfo.mMediaCodecOutputHdrStaticInfo = atomicMeta.mMediaCodecOutputHdrStaticInfo;
+            mediaInfo.mMediaCodecHdr10PlusProfileConfigured = atomicMeta.mMediaCodecHdr10PlusProfileConfigured;
+            mediaInfo.mMediaCodecHdr10PlusTransport = atomicMeta.mMediaCodecHdr10PlusTransport;
+            mediaInfo.mMediaCodecHdr10PlusInBandPresent = atomicMeta.mMediaCodecHdr10PlusInBandPresent;
+            mediaInfo.mMediaCodecHdr10PlusInBandInjected = atomicMeta.mMediaCodecHdr10PlusInBandInjected;
+            mediaInfo.mMediaCodecHdr10PlusAuQueued = atomicMeta.mMediaCodecHdr10PlusAuQueued;
+            mediaInfo.mMediaCodecHdr10PlusOutputObserved = atomicMeta.mMediaCodecHdr10PlusOutputObserved;
+            mediaInfo.mMediaCodecHdr10PlusSurfaceSubmitted = atomicMeta.mMediaCodecHdr10PlusSurfaceSubmitted;
+            mediaInfo.mMediaCodecDoviDirectConfigured = atomicMeta.mMediaCodecDoviDirectConfigured;
+            mediaInfo.mMediaCodecDoviOutputObserved = atomicMeta.mMediaCodecDoviOutputObserved;
+            mediaInfo.mMediaCodecDoviSurfaceSubmitted = atomicMeta.mMediaCodecDoviSurfaceSubmitted;
+            mediaInfo.mSoftwareTonemapConfigured = atomicMeta.mSoftwareTonemapConfigured;
+            mediaInfo.mSoftwareTonemapOutputSwapObserved = atomicMeta.mSoftwareTonemapOutputSwapObserved;
+            mediaInfo.mSoftwareTonemapTransfer = atomicMeta.mSoftwareTonemapTransfer;
+            mediaInfo.mSurfaceSubmitted = atomicMeta.mSurfaceSubmitted;
+            return mediaInfo;
+        }
+
+        String videoCodecInfo = null;
+        try {
+            videoCodecInfo = _getVideoCodecInfo();
+        } catch (UnsatisfiedLinkError ignored) {
+            // Keep a mixed/older native package usable with unknown decoder evidence.
+        }
         if (!TextUtils.isEmpty(videoCodecInfo)) {
             String nodes[] = videoCodecInfo.split(",");
             if (nodes.length >= 2) {
@@ -876,7 +963,12 @@ public final class IjkMediaPlayer extends AbstractMediaPlayer {
             }
         }
 
-        String audioCodecInfo = _getAudioCodecInfo();
+        String audioCodecInfo = null;
+        try {
+            audioCodecInfo = _getAudioCodecInfo();
+        } catch (UnsatisfiedLinkError ignored) {
+            // Keep a mixed/older native package usable with unknown decoder evidence.
+        }
         if (!TextUtils.isEmpty(audioCodecInfo)) {
             String nodes[] = audioCodecInfo.split(",");
             if (nodes.length >= 2) {
@@ -889,9 +981,10 @@ public final class IjkMediaPlayer extends AbstractMediaPlayer {
         }
 
         try {
-            mediaInfo.mMeta = IjkMediaMeta.parse(_getMediaMeta());
+            mediaInfo.mMeta = atomicMeta != null
+                    ? atomicMeta : IjkMediaMeta.parse(_getMediaMeta());
         } catch (Throwable e) {
-            e.printStackTrace();
+            // Legacy metadata is optional; absence remains unknown.
         }
         return mediaInfo;
     }
@@ -1115,6 +1208,46 @@ public final class IjkMediaPlayer extends AbstractMediaPlayer {
         }
     }
 
+    /**
+     * Returns 1 only when Android 13+ reports exact encoded-bitstream support
+     * for this source format; 0 is a completed negative query and -1 unknown.
+     */
+    @CalledByNative
+    @TargetApi(33)
+    private static int getAudioDirectBitstreamSupport(Object weakThiz, int encoding,
+                                                       int sampleRate, int channelMask) {
+        if (Build.VERSION.SDK_INT < 33 || sampleRate <= 0 || channelMask == 0 ||
+                weakThiz == null || !(weakThiz instanceof WeakReference<?>))
+            return -1;
+
+        @SuppressWarnings("unchecked")
+        WeakReference<IjkMediaPlayer> weakPlayer = (WeakReference<IjkMediaPlayer>) weakThiz;
+        IjkMediaPlayer player = weakPlayer.get();
+        Context context = player == null ? null : player.mApplicationContext;
+        if (context == null)
+            return -1;
+
+        AudioManager audioManager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+        if (audioManager == null)
+            return -1;
+        try {
+            AudioFormat format = new AudioFormat.Builder()
+                    .setEncoding(encoding)
+                    .setSampleRate(sampleRate)
+                    .setChannelMask(channelMask)
+                    .build();
+            AudioAttributes attributes = new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
+                    .build();
+            int support = AudioManager.getDirectPlaybackSupport(format, attributes);
+            return (support & AudioManager.DIRECT_PLAYBACK_BITSTREAM_SUPPORTED) != 0 ? 1 : 0;
+        } catch (IllegalArgumentException | SecurityException error) {
+            Log.w(TAG, "exact audio direct playback query failed", error);
+            return -1;
+        }
+    }
+
     /*
      * ControlMessage
      */
@@ -1218,17 +1351,71 @@ public final class IjkMediaPlayer extends AbstractMediaPlayer {
         String onMediaCodecSelect(IMediaPlayer mp, String mimeType, int profile, int level);
     }
     private OnMediaCodecSelectListener mOnMediaCodecSelectListener;
-    public void setOnMediaCodecSelectListener(OnMediaCodecSelectListener listener) {
+    private String mDefaultMediaCodecProbeName;
+    private String mDefaultMediaCodecProbeMime;
+    private int mDefaultMediaCodecProbeProfile;
+    private int mDefaultMediaCodecProbeLevel;
+    private MediaFormat mDefaultMediaCodecProbeFormat;
+
+    public synchronized void setOnMediaCodecSelectListener(OnMediaCodecSelectListener listener) {
         mOnMediaCodecSelectListener = listener;
+        clearDefaultMediaCodecProbeLocked();
     }
 
     public void resetListeners() {
         super.resetListeners();
-        mOnMediaCodecSelectListener = null;
+        synchronized (this) {
+            mOnMediaCodecSelectListener = null;
+            clearDefaultMediaCodecProbeLocked();
+        }
+    }
+
+    private void clearDefaultMediaCodecProbeLocked() {
+        mDefaultMediaCodecProbeName = null;
+        mDefaultMediaCodecProbeMime = null;
+        mDefaultMediaCodecProbeProfile = 0;
+        mDefaultMediaCodecProbeLevel = 0;
+        mDefaultMediaCodecProbeFormat = null;
+    }
+
+    private synchronized void clearDefaultMediaCodecProbe() {
+        clearDefaultMediaCodecProbeLocked();
+    }
+
+    private synchronized void markDefaultMediaCodecProbe(String codecName, String mimeType,
+                                                          int profile, int level,
+                                                          MediaFormat format) {
+        clearDefaultMediaCodecProbeLocked();
+        if (mOnMediaCodecSelectListener != null &&
+                mOnMediaCodecSelectListener != DefaultMediaCodecSelector.sInstance)
+            return;
+        mDefaultMediaCodecProbeName = codecName;
+        mDefaultMediaCodecProbeMime = mimeType;
+        mDefaultMediaCodecProbeProfile = profile;
+        mDefaultMediaCodecProbeLevel = level;
+        mDefaultMediaCodecProbeFormat = format;
+    }
+
+    private synchronized boolean consumeDefaultMediaCodecProbe(String codecName, String mimeType,
+                                                                 int profile, int level,
+                                                                 MediaFormat format) {
+        boolean matches = format != null && format == mDefaultMediaCodecProbeFormat &&
+                profile == mDefaultMediaCodecProbeProfile &&
+                level == mDefaultMediaCodecProbeLevel &&
+                TextUtils.equals(codecName, mDefaultMediaCodecProbeName) &&
+                TextUtils.equals(mimeType, mDefaultMediaCodecProbeMime);
+        clearDefaultMediaCodecProbeLocked();
+        return matches;
     }
 
     @CalledByNative
     private static String onSelectCodec(Object weakThiz, String mimeType, int profile, int level) {
+        return onSelectCodec(weakThiz, mimeType, profile, level, null);
+    }
+
+    @CalledByNative
+    private static String onSelectCodec(Object weakThiz, String mimeType, int profile, int level,
+                                        MediaFormat format) {
         if (weakThiz == null || !(weakThiz instanceof WeakReference<?>))
             return null;
 
@@ -1238,11 +1425,64 @@ public final class IjkMediaPlayer extends AbstractMediaPlayer {
         if (player == null)
             return null;
 
-        OnMediaCodecSelectListener listener = player.mOnMediaCodecSelectListener;
+        player.clearDefaultMediaCodecProbe();
+
+        OnMediaCodecSelectListener listener;
+        synchronized (player) {
+            listener = player.mOnMediaCodecSelectListener;
+        }
         if (listener == null)
             listener = DefaultMediaCodecSelector.sInstance;
 
-        return listener.onMediaCodecSelect(player, mimeType, profile, level);
+        if (listener != DefaultMediaCodecSelector.sInstance)
+            return listener.onMediaCodecSelect(player, mimeType, profile, level);
+
+        String codecName = DefaultMediaCodecSelector.sInstance.onMediaCodecSelect(
+                player, mimeType, profile, level, format);
+        if (!TextUtils.isEmpty(codecName) && format != null &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            /*
+             * Every candidate admitted by the default selector passed the exact
+             * CodecCapabilities.isFormatSupported(format) query. Keep a one-shot
+             * token so native can distinguish that fact from custom/legacy selection.
+             */
+            player.markDefaultMediaCodecProbe(codecName, mimeType, profile, level, format);
+        }
+        return codecName;
+    }
+
+    @CalledByNative
+    @SuppressWarnings("deprecation")
+    @TargetApi(Build.VERSION_CODES.LOLLIPOP)
+    private static boolean isCodecFormatSupported(Object weakThiz, String codecName,
+                                                   String mimeType, int profile, int level,
+                                                   MediaFormat format) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP || format == null ||
+                TextUtils.isEmpty(codecName) || TextUtils.isEmpty(mimeType) ||
+                weakThiz == null || !(weakThiz instanceof WeakReference<?>))
+            return false;
+
+        @SuppressWarnings("unchecked")
+        WeakReference<IjkMediaPlayer> weakPlayer = (WeakReference<IjkMediaPlayer>) weakThiz;
+        IjkMediaPlayer player = weakPlayer.get();
+        if (player == null || !player.consumeDefaultMediaCodecProbe(
+                codecName, mimeType, profile, level, format))
+            return false;
+
+        /* Re-probe the selected codec itself; the one-shot token proves the default path. */
+        int numCodecs = MediaCodecList.getCodecCount();
+        for (int i = 0; i < numCodecs; i++) {
+            MediaCodecInfo codecInfo = MediaCodecList.getCodecInfoAt(i);
+            if (codecInfo.isEncoder() || !codecName.equals(codecInfo.getName()))
+                continue;
+            try {
+                return codecInfo.getCapabilitiesForType(mimeType).isFormatSupported(format);
+            } catch (IllegalArgumentException e) {
+                Log.w(TAG, "selected codec rejected exact MediaFormat: " + codecName, e);
+                return false;
+            }
+        }
+        return false;
     }
 
     /*
@@ -1301,6 +1541,13 @@ public final class IjkMediaPlayer extends AbstractMediaPlayer {
         @SuppressWarnings("deprecation")
         @TargetApi(Build.VERSION_CODES.JELLY_BEAN)
         public String onMediaCodecSelect(IMediaPlayer mp, String mimeType, int profile, int level) {
+            return onMediaCodecSelect(mp, mimeType, profile, level, null);
+        }
+
+        @SuppressWarnings("deprecation")
+        @TargetApi(Build.VERSION_CODES.LOLLIPOP)
+        private String onMediaCodecSelect(IMediaPlayer mp, String mimeType, int profile, int level,
+                                          MediaFormat format) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.JELLY_BEAN)
                 return null;
 
@@ -1331,6 +1578,21 @@ public final class IjkMediaPlayer extends AbstractMediaPlayer {
                     IjkMediaCodecInfo candidate = IjkMediaCodecInfo.setupCandidate(codecInfo, mimeType);
                     if (candidate == null)
                         continue;
+
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP && format != null) {
+                        try {
+                            MediaCodecInfo.CodecCapabilities capabilities =
+                                    codecInfo.getCapabilitiesForType(mimeType);
+                            if (!capabilities.isFormatSupported(format)) {
+                                Log.i(TAG, "skip unsupported codec format: " + codecInfo.getName());
+                                continue;
+                            }
+                        } catch (IllegalArgumentException e) {
+                            Log.w(TAG, "skip codec with unusable capabilities: "
+                                    + codecInfo.getName(), e);
+                            continue;
+                        }
+                    }
 
                     candidateCodecList.add(candidate);
                     Log.i(TAG, String.format(Locale.US, "candidate codec: %s rank=%d", codecInfo.getName(), candidate.mRank));

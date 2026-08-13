@@ -784,6 +784,10 @@ abstract class VideoPlayer(
 
     protected fun triggerPrepared() {
         playbackActive = true
+        // Reset synchronously at the source lifecycle boundary.  If this stayed at the
+        // end of the launched callback, an early native metadata invalidation could publish
+        // the new source snapshot first and then be overwritten by stale async work.
+        metadata = Metadata()
         coroutineScope.launch {
             onPreparedListeners.forEach { it() }
             loadTimeoutJob?.cancel()
@@ -793,7 +797,6 @@ abstract class VideoPlayer(
             }
             interruptJob?.cancel()
             interruptJob = null
-            metadata = Metadata()
         }
     }
 
@@ -1259,6 +1262,7 @@ abstract class VideoPlayer(
 
                 return width == other.width &&
                         height == other.height &&
+                        color == other.color &&
                         frameRate == other.frameRate &&
                         fieldsPerSecond == other.fieldsPerSecond &&
                         scanType == other.scanType &&
@@ -1270,6 +1274,7 @@ abstract class VideoPlayer(
             override fun hashCode(): Int {
                 var result = width ?: 0
                 result = 31 * result + (height ?: 0)
+                result = 31 * result + (color?.hashCode() ?: 0)
                 result = 31 * result + (frameRate?.hashCode() ?: 0)
                 result = 31 * result + (fieldsPerSecond?.hashCode() ?: 0)
                 result = 31 * result + scanType.hashCode()
@@ -1312,18 +1317,22 @@ abstract class VideoPlayer(
             private val codecLabel: String?
                 get() = mimeType?.substringAfter('/')?.takeIf { it.isNotBlank() }
 
-            /** 杜比视界：media3 解出 video/dolby-vision，VLC 则由 codec 描述串判定。 */
+            /** 杜比视界：Media3/VLC 使用编码描述，IJK 将精确片源标记附在 color 中。 */
             val isDolbyVision: Boolean
-                get() = listOfNotNull(mimeType, decoder).any { it.isDolbyVisionCodec() }
+                get() = listOfNotNull(color, mimeType, decoder).any {
+                    it.contains("Dolby Vision", ignoreCase = true) || it.isDolbyVisionCodec()
+                }
 
-            /** HDR10+ 动态元数据。目前三个播放器都拿不到，仅占位。 */
+            /** IJK 将精确标记附在与 Media3 共用的 color 中。 */
             val isHdr10Plus: Boolean
-                get() = false
+                get() = color?.hasExactLabel("HDR10+") == true
 
-            /** HDR10（PQ 曲线，BT2020 色域）。IJK/VLC 不暴露 colorInfo，返回 false。 */
+            /** HDR10（PQ 曲线）；IJK 的 generic PQ 会用同一 color 字段显式排除。 */
             val isHdr10: Boolean
                 get() = !isDolbyVision && !isHdr10Plus &&
-                        color?.contains("PQ", ignoreCase = true) == true
+                        color?.contains("PQ only", ignoreCase = true) != true &&
+                        (color?.hasExactLabel("HDR10") == true ||
+                            color?.contains("PQ", ignoreCase = true) == true)
 
             /** HLG 广播 HDR。 */
             val isHlg: Boolean
@@ -1373,7 +1382,9 @@ abstract class VideoPlayer(
             override fun equals(other: Any?): Boolean {
                 if (other !is Audio) return false
 
-                return channels == other.channels && sampleRate == other.sampleRate && bitrate == other.bitrate && mimeType == other.mimeType && language == other.language
+                return channels == other.channels && sampleRate == other.sampleRate &&
+                        bitrate == other.bitrate && mimeType == other.mimeType &&
+                        language == other.language && codecProfile == other.codecProfile
             }
 
             override fun hashCode(): Int {
@@ -1382,13 +1393,11 @@ abstract class VideoPlayer(
                 result = 31 * result + (bitrate ?: 0)
                 result = 31 * result + (mimeType?.hashCode() ?: 0)
                 result = 31 * result + (language?.hashCode() ?: 0)
+                result = 31 * result + (codecProfile?.hashCode() ?: 0)
                 return result
             }
 
-            /**
-             * 杜比全景声：media3 检出 JOC/AC-4 后落到 mimeType；IJK 只能靠 FFmpeg 的
-             * codec_profile 串（"Dolby Digital Plus + Dolby Atmos" 等），VLC 拿不到。
-             */
+            /** E-AC-3 JOC 或解码器明确给出的 Atmos profile。 */
             val isDolbyAtmos: Boolean
                 get() = mimeType?.isDolbyAtmosMimeType() == true ||
                         codecProfile?.contains("atmos", ignoreCase = true) == true
@@ -1478,12 +1487,12 @@ private fun String.containsHdrPlusLabel(): Boolean =
 private fun String.containsHdrLabel(): Boolean =
     Regex("(^|[^a-z0-9])hdr(?![a-z0-9+])", RegexOption.IGNORE_CASE).containsMatchIn(this)
 
-/**
- * E-AC3 JOC 与 AC-4 是 media3 能识别出的两种全景声承载格式；
- * TrueHD 未携带足以区分 Atmos 的信息，不计入。
- */
+private fun String.hasExactLabel(label: String): Boolean =
+    split('/', ',').any { it.trim().equals(label, ignoreCase = true) }
+
+/** E-AC-3 JOC 明确表示 Atmos；AC-4 本身不等于 Atmos。 */
 private fun String.isDolbyAtmosMimeType(): Boolean =
-    equals("audio/eac3-joc", ignoreCase = true) || equals("audio/ac4", ignoreCase = true)
+    equals("audio/eac3-joc", ignoreCase = true)
 
 private fun Float.formatScanRate(): String {
     return String.format(Locale.US, "%.2f", this).removeSuffix(".00")

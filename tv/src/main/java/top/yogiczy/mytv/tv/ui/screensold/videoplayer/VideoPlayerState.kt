@@ -160,6 +160,9 @@ class VideoPlayerState(
     }
 
     fun setVideoView(textureView: TextureView) {
+        surfaceHolderCallback?.let { cb ->
+            cachedSurfaceView?.holder?.removeCallback(cb)
+        }
         cachedSurfaceView = null
         surfaceHolderCallback = null
         instance.setVideoTextureView(textureView)

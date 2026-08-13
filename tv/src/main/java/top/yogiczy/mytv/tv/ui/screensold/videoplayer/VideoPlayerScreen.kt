@@ -117,7 +117,11 @@ fun VideoPlayerScreen(
         }
 
         val context = LocalContext.current
-        val useTextureView = forceTextureView || Configs.videoPlayerRenderMode == Configs.VideoPlayerRenderMode.TEXTURE_VIEW
+        // Keep IJK on an opaque SurfaceView from the start. Hardware HDR formats use the
+        // MediaCodec -> Surface path; software-decoded PQ/HLG uses the GLES SDR tone map
+        // on the same SurfaceView. TextureView is intentionally not used for either path.
+        val useTextureView = state.instance !is IjkVideoPlayer &&
+            (forceTextureView || Configs.videoPlayerRenderMode == Configs.VideoPlayerRenderMode.TEXTURE_VIEW)
         Box(
             modifier = modifier
                 .fillMaxSize()
@@ -148,10 +152,9 @@ fun VideoPlayerScreen(
                         .align(Alignment.Center)
                         .then(displayModeModifier),
                     factory = {
-                        SurfaceView(context).apply {
-                            // setZOrderMediaOverlay(true)
-                            holder.setFormat(PixelFormat.TRANSLUCENT)
-                        }
+                        // Keep the primary video Surface opaque/default-format. The translucent
+                        // format below remains limited to VLC's separate subtitle overlay Surface.
+                        SurfaceView(context)
                     },
                     update = { state.setVideoView(it) },
                 )

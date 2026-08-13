@@ -10,6 +10,9 @@ import android.view.SurfaceView
 import android.view.TextureView
 import android.view.TextureView.SurfaceTextureListener
 import androidx.annotation.OptIn
+import androidx.media3.common.C
+import androidx.media3.common.ColorInfo
+import androidx.media3.common.Format
 import androidx.media3.common.text.Cue
 import androidx.media3.common.util.UnstableApi
 import com.google.common.collect.ImmutableList
@@ -59,6 +62,7 @@ import tv.danmaku.ijk.media.player.IjkLibLoader
 import tv.danmaku.ijk.media.player.IjkMediaMeta
 import tv.danmaku.ijk.media.player.IjkMediaPlayer
 import tv.danmaku.ijk.media.player.IjkTimedText
+import tv.danmaku.ijk.media.player.MediaInfo
 import java.io.File
 import java.io.IOException
 import java.net.URI
@@ -199,6 +203,7 @@ class IjkVideoPlayer(
     IMediaPlayer.OnPreparedListener,
     IMediaPlayer.OnVideoSizeChangedListener,
     IMediaPlayer.OnErrorListener,
+    IMediaPlayer.OnInfoListener,
     IMediaPlayer.OnTimedTextListener,
     IMediaPlayer.OnSeekCompleteListener,
     IMediaPlayer.OnCompletionListener {
@@ -229,7 +234,7 @@ class IjkVideoPlayer(
                 logger.w("Player accessed before initialization completed")
                 throw IllegalStateException("IJK player not initialized")
             }
-            IjkMediaPlayer(loader).also { _player = it }
+            IjkMediaPlayer(context.applicationContext, loader).also { _player = it }
         }
     private var cacheSurfaceView: SurfaceView? = null
     private var cacheSurfaceHolderCallback: SurfaceHolder.Callback? = null
@@ -260,6 +265,60 @@ class IjkVideoPlayer(
     private val awaitingPreparedSourceToken = AtomicLong(Long.MIN_VALUE)
     private val fallbackFrameGeneration = AtomicLong(Long.MIN_VALUE)
     private val fallbackLivenessArbiter = IjkFallbackLivenessArbiter()
+    private var acceptedSnapshotVersion: IjkSnapshotVersion? = null
+    private var acceptedNativeInstanceId: Long? = null
+
+    private fun readMediaInfo(player: IMediaPlayer): MediaInfo? {
+        if (player !== _player) return null
+        return try {
+            player.mediaInfo
+        } catch (error: UnsatisfiedLinkError) {
+            logger.w("IJK native media snapshot API unavailable: ${error.message}")
+            null
+        } catch (error: RuntimeException) {
+            logger.w("IJK media snapshot failed: ${error.message}")
+            null
+        }
+    }
+
+    private fun applyMediaSnapshot(info: MediaInfo, publish: Boolean = true) {
+        metadata = metadata.copy(
+            video = info.mMeta?.mVideoStream?.toVideoMetadata()?.copy(
+                decoder = info.mVideoDecoderImpl,
+            ) ?: metadata.video,
+            audio = info.mMeta?.mAudioStream?.toAudioMetadata()?.copy(
+                decoder = info.mAudioDecoderImpl,
+            ) ?: metadata.audio,
+        )
+        if (publish) triggerMetadata(metadata)
+    }
+
+    private fun acceptMediaSnapshot(info: MediaInfo): Boolean {
+        if (info.mSchemaVersion < IjkMediaMeta.IJKM_SCHEMA_VERSION) return true
+        val incoming = IjkSnapshotVersion.from(info) ?: return false
+        val expectedInstance = acceptedNativeInstanceId
+        if (expectedInstance != null && incoming.nativeInstanceId != expectedInstance) return false
+        val previous = acceptedSnapshotVersion
+        val accepted = previous == null || when {
+            incoming.nativeInstanceId != previous.nativeInstanceId -> false
+            incoming.sourceGeneration < previous.sourceGeneration -> false
+            incoming.sourceGeneration > previous.sourceGeneration -> incoming.revision > previous.revision
+            incoming.videoComponentEpoch < previous.videoComponentEpoch -> false
+            incoming.audioComponentEpoch < previous.audioComponentEpoch -> false
+            else -> incoming.revision > previous.revision
+        }
+        if (accepted) {
+            acceptedNativeInstanceId = incoming.nativeInstanceId
+            acceptedSnapshotVersion = incoming
+        }
+        return accepted
+    }
+
+    private fun refreshMediaSnapshot(player: IMediaPlayer): MediaInfo? =
+        readAcceptedMediaInfo(player)?.also(::applyMediaSnapshot)
+
+    private fun readAcceptedMediaInfo(player: IMediaPlayer): MediaInfo? =
+        readMediaInfo(player)?.takeIf(::acceptMediaSnapshot)
 
     private val aheadCoordinator = HlsAheadCoordinator(
         scope = coroutineScope,
@@ -359,7 +418,15 @@ class IjkVideoPlayer(
             }
             setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "fflags", fflags)
             setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "allowed_extensions", "ALL")
+            // Preserve software-decoded 10-bit YUV for the PQ/HLG GLES tone-map path.
+            // MediaCodec frames remain opaque SDL_FCC__AMC surfaces and bypass this choice.
+            setOption(
+                IjkMediaPlayer.OPT_CATEGORY_PLAYER,
+                "overlay-format",
+                IjkMediaPlayer.SDL_FCC__GLES2.toLong(),
+            )
             setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "soundtouch", 1)
+            setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "audio-passthrough", 1)
             if (Configs.videoPlayerForceSoftDecode)
                 setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "mediacodec", 0)
             else{
@@ -758,6 +825,8 @@ class IjkVideoPlayer(
         pendingFallbackGeneration = null
         activeAheadSource = null
         selectedAudioIdentity = null
+        acceptedNativeInstanceId = null
+        acceptedSnapshotVersion = null
         failedPlaybackStreamingFallbackModelId = null
         val prepareToken = sourceOwnershipToken.incrementAndGet()
         awaitingPreparedSourceToken.set(Long.MIN_VALUE)
@@ -845,6 +914,11 @@ class IjkVideoPlayer(
             logger.i("请求头数量: ${headers.size}")
             logger.i("User-Agent已配置: ${userAgent.isNotBlank()}")
             playerInstance.reset()
+            // Clear source labels synchronously before the next native snapshot arrives.
+            acceptedNativeInstanceId = null
+            acceptedSnapshotVersion = null
+            metadata = Metadata()
+            triggerMetadata(metadata)
             playerInstance.setDataSource(
                 uri,
                 headers
@@ -931,6 +1005,8 @@ class IjkVideoPlayer(
         pendingFallbackGeneration = null
         activeAheadSource = null
         selectedAudioIdentity = null
+        acceptedNativeInstanceId = null
+        acceptedSnapshotVersion = null
         failedPlaybackStreamingFallbackModelId = null
         sourceOwnershipToken.incrementAndGet()
         awaitingPreparedSourceToken.set(Long.MIN_VALUE)
@@ -955,11 +1031,12 @@ class IjkVideoPlayer(
             metadata.video?.index?.let { player.deselectTrack(it) }
         else
             player.selectTrack(track.index)
-        updateVideoInfo(player)
+        val snapshot = readAcceptedMediaInfo(player)
+        updateVideoInfo(player, snapshot)
         if(track != null) {
             metadata = metadata.copy(
                 video = track.copy(
-                    decoder = player.mediaInfo.mVideoDecoderImpl,
+                    decoder = snapshot?.mVideoDecoderImpl,
                 ),
             )
         } else {
@@ -980,7 +1057,8 @@ class IjkVideoPlayer(
             metadata.audio?.index?.let { player.deselectTrack(it) }
         else
             player.selectTrack(track.index)
-        val audioChanged = updateAudioInfo(player)
+        val snapshot = readAcceptedMediaInfo(player)
+        val audioChanged = updateAudioInfo(player, snapshot)
         sourceReadyForFallback = true
         if (hlsAheadEnabled && audioChanged) {
             aheadCoordinator.updateSelectedAudio(
@@ -1001,7 +1079,7 @@ class IjkVideoPlayer(
         if(track != null) {
             metadata = metadata.copy(
                 audio = track.copy(
-                    decoder = player.mediaInfo.mAudioDecoderImpl,
+                    decoder = snapshot?.mAudioDecoderImpl,
                 ),
             )
         } else {
@@ -1127,6 +1205,7 @@ class IjkVideoPlayer(
                 player.setOnPreparedListener(this@IjkVideoPlayer)
                 player.setOnVideoSizeChangedListener(this@IjkVideoPlayer)
                 player.setOnErrorListener(this@IjkVideoPlayer)
+                player.setOnInfoListener(this@IjkVideoPlayer)
                 player.setOnCompletionListener(this@IjkVideoPlayer)
             }
         }
@@ -1160,6 +1239,7 @@ class IjkVideoPlayer(
         _player?.setOnPreparedListener(null)
         _player?.setOnVideoSizeChangedListener(null)
         _player?.setOnErrorListener(null)
+        _player?.setOnInfoListener(null)
         _player?.setOnCompletionListener(null)
         _player?.stop()
         _player?.setDisplay(null)
@@ -1193,8 +1273,9 @@ class IjkVideoPlayer(
             )
         triggerMetadata(metadata)
 
-        updateVideoInfo(player)
-        val audioChanged = updateAudioInfo(player)
+        val preparedSnapshot = readAcceptedMediaInfo(player)
+        updateVideoInfo(player, preparedSnapshot)
+        val audioChanged = updateAudioInfo(player, preparedSnapshot)
         updateSubtitleInfo(player)
 
         if (hlsAheadEnabled && audioChanged) {
@@ -1257,14 +1338,65 @@ class IjkVideoPlayer(
             Metadata.Video.ScanType.INTERLACED -> frameRate?.let { it * 2 } ?: ratio(mTbrNum, mTbrDen)
             Metadata.Video.ScanType.UNKNOWN -> ratio(mTbrNum, mTbrDen)
         } ?: -1f
+        val hasDataspaceMetadata = mColorPrimaries != null || mColorTransfer != null ||
+            mColorRange != null || mBitDepth > 0
+        val sourceFormatLabel = when (mHdrFormat) {
+            "dolby_vision" -> "Dolby Vision"
+            "hdr10_plus" -> "HDR10+"
+            "hdr10" -> "HDR10"
+            "hlg" -> "HLG"
+            "pq" -> "HDR (PQ only)"
+            else -> null
+        }
+        val baseColor = if (hasDataspaceMetadata) {
+            ColorInfo.Builder()
+                .setColorSpace(
+                    ColorInfo.isoColorPrimariesToColorSpace(
+                        mColorPrimaries ?: Format.NO_VALUE,
+                    ),
+                )
+                .setColorTransfer(
+                    ColorInfo.isoTransferCharacteristicsToColorTransfer(
+                        mColorTransfer ?: Format.NO_VALUE,
+                    ),
+                )
+                .setColorRange(
+                    when (mColorRange) {
+                        1 -> C.COLOR_RANGE_LIMITED
+                        2 -> C.COLOR_RANGE_FULL
+                        else -> Format.NO_VALUE
+                    },
+                )
+                .apply {
+                    if (mBitDepth > 0) {
+                        setLumaBitdepth(mBitDepth)
+                        setChromaBitdepth(mBitDepth)
+                    }
+                }
+                .build()
+                .toLogString()
+        } else null
+        val exactFormat = when (sourceFormatLabel) {
+            "HDR10" -> sourceFormatLabel.takeUnless {
+                baseColor?.contains("PQ", ignoreCase = true) == true
+            }
+            "HLG" -> sourceFormatLabel.takeUnless {
+                baseColor?.contains("HLG", ignoreCase = true) == true
+            }
+            else -> sourceFormatLabel
+        }
+        val color = listOfNotNull(baseColor, exactFormat)
+            .takeIf { it.isNotEmpty() }
+            ?.joinToString(", ")
         val videoMetadata = Metadata.Video(
             index = mIndex,
             width = mWidth,
             height = mHeight,
+            color = color,
             frameRate = frameRate,
             fieldsPerSecond = fieldsPerSecond,
             scanType = scanType,
-            bitrate = mBitrate.toInt(),
+            bitrate = mBitrate.takeIf { it in 1..Int.MAX_VALUE.toLong() }?.toInt(),
             mimeType = mCodecName,
             isSelected = false,
             language = mLanguage,
@@ -1368,10 +1500,16 @@ class IjkVideoPlayer(
                 else -> null
             },
             sampleRate = mSampleRate,
-            bitrate = mBitrate?.toInt(),
+            bitrate = mBitrate.takeIf { it in 1..Int.MAX_VALUE.toLong() }?.toInt(),
             mimeType = mCodecName,
             language = mLanguage,
-            codecProfile = mCodecProfile,
+            codecProfile = when {
+                mAtmosPresent != true -> mCodecProfile
+                mCodecProfile?.contains("atmos", ignoreCase = true) == true -> mCodecProfile
+                mAtmosEvidence == "truehd_atmos_profile" -> "Dolby TrueHD + Dolby Atmos"
+                mAtmosEvidence == "eac3_ddp_atmos_profile" -> "Dolby Digital Plus + Dolby Atmos"
+                else -> mCodecProfile
+            },
         )
     }
 
@@ -1380,12 +1518,14 @@ class IjkVideoPlayer(
             index = mIndex,
             language = mLanguage ?: "Unknown",
             mimeType = mCodecName,
-            bitrate = mBitrate?.toInt(),
+            bitrate = mBitrate.takeIf { it in 1..Int.MAX_VALUE.toLong() }?.toInt(),
             isSelected = false,
         )
     }
 
     override fun onError(player: IMediaPlayer, what: Int, extra: Int): Boolean {
+        if (player !== _player) return false
+        readAcceptedMediaInfo(player)?.let(::applyMediaSnapshot)
         triggerError(PlaybackException("IJK_ERROR_WHAT_$what", extra))
         return true
     }
@@ -1409,11 +1549,19 @@ class IjkVideoPlayer(
         triggerCues(ImmutableList.of(cue))
     }
 
+    override fun onInfo(player: IMediaPlayer, what: Int, extra: Int): Boolean {
+        if (player !== _player || what != IMediaPlayer.MEDIA_INFO_METADATA_UPDATE) return false
+        // 802 is invalidation only. Every fact comes from one complete atomic snapshot.
+        refreshMediaSnapshot(player)
+        return true
+    }
+
     override fun onSeekComplete(player: IMediaPlayer) {
         if (player !== _player) return
         sourceReadyForFallback = true
-        updateVideoInfo(player)
-        val audioChanged = updateAudioInfo(player)
+        val snapshot = readAcceptedMediaInfo(player)
+        updateVideoInfo(player, snapshot)
+        val audioChanged = updateAudioInfo(player, snapshot)
         updateSubtitleInfo(player)
         if (hlsAheadEnabled && audioChanged) {
             aheadCoordinator.updateSelectedAudio(
@@ -1442,13 +1590,14 @@ class IjkVideoPlayer(
         if (player !== _player || preparingPlayback ||
             !markIjkReplayEnded(playbackEndedReported)
         ) return
+        readAcceptedMediaInfo(player)?.let(::applyMediaSnapshot)
         updateJob?.cancel()
         playbackIsPlaying = false
         triggerIsPlayingChanged(false)
         triggerPlaybackEnded()
     }
 
-    private fun updateVideoInfo(player: IMediaPlayer) {
+    private fun updateVideoInfo(player: IMediaPlayer, snapshot: MediaInfo? = null) {
 
         val tracks = this.player.getTrackInfo().orEmpty()
         val videoSelectedTrack = this.player.getSelectedTrack(
@@ -1464,17 +1613,17 @@ class IjkVideoPlayer(
 
             }
 
-        val info = player.mediaInfo
+        val info = snapshot ?: readAcceptedMediaInfo(player)
         metadata = metadata.copy(
             videoTracks = videoFormats,
-            video = info.mMeta.mVideoStream?.toVideoMetadata()?.copy(
+            video = info?.mMeta?.mVideoStream?.toVideoMetadata()?.copy(
                 decoder = info.mVideoDecoderImpl,
-            ),
+            ) ?: metadata.video,
         )
         triggerMetadata(metadata)
     }
 
-    private fun updateAudioInfo(player: IMediaPlayer): Boolean {
+    private fun updateAudioInfo(player: IMediaPlayer, snapshot: MediaInfo? = null): Boolean {
         val tracks = this.player.getTrackInfo().orEmpty()
         val audioSelectedTrack = this.player.getSelectedTrack(
             ITrackInfo.MEDIA_TRACK_TYPE_AUDIO
@@ -1496,7 +1645,9 @@ class IjkVideoPlayer(
                     title = stream.getString(IjkMediaMeta.IJKM_KEY_TITLE),
                     codec = stream.mCodecName,
                     channelCount = stream.toAudioMetadata().channels?.takeIf { it > 0 },
-                    bitrate = stream.mBitrate.toInt().takeIf { it > 0 },
+                    bitrate = stream.mBitrate
+                        .takeIf { it in 1..Int.MAX_VALUE.toLong() }
+                        ?.toInt(),
                 )
             },
             selectedIndex = audioSelectedTrack,
@@ -1505,12 +1656,12 @@ class IjkVideoPlayer(
         if (reduced.changed) {
             selectedAudioIdentity = reduced.identity
         }
-        val info = player.mediaInfo
+        val info = snapshot ?: readAcceptedMediaInfo(player)
         metadata = metadata.copy(
             audioTracks = audioFormats,
-            audio = info.mMeta.mAudioStream?.toAudioMetadata()?.copy(
+            audio = info?.mMeta?.mAudioStream?.toAudioMetadata()?.copy(
                 decoder = info.mAudioDecoderImpl,
-            ),
+            ) ?: metadata.audio,
         )
         triggerMetadata(metadata)
         return reduced.changed
@@ -1562,3 +1713,27 @@ internal fun shouldReportIjkReplayEnded(
         positionMs >= (durationMs - IJK_REPLAY_END_TOLERANCE_MS).coerceAtLeast(0L)
 
 private const val IJK_REPLAY_END_TOLERANCE_MS = 500L
+
+private data class IjkSnapshotVersion(
+    val nativeInstanceId: Long,
+    val sourceGeneration: Long,
+    val videoComponentEpoch: Long,
+    val audioComponentEpoch: Long,
+    val revision: Long,
+) {
+    companion object {
+        fun from(info: MediaInfo): IjkSnapshotVersion? {
+            if (info.mNativeInstanceId <= 0L || info.mSourceGeneration < 0L ||
+                info.mVideoComponentEpoch < 0L || info.mAudioComponentEpoch < 0L ||
+                info.mRevision < 0L || info.mSnapshotState.isNullOrBlank()
+            ) return null
+            return IjkSnapshotVersion(
+                nativeInstanceId = info.mNativeInstanceId,
+                sourceGeneration = info.mSourceGeneration,
+                videoComponentEpoch = info.mVideoComponentEpoch,
+                audioComponentEpoch = info.mAudioComponentEpoch,
+                revision = info.mRevision,
+            )
+        }
+    }
+}
