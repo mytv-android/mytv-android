@@ -980,12 +980,9 @@ public final class IjkMediaPlayer extends AbstractMediaPlayer {
             }
         }
 
-        try {
-            mediaInfo.mMeta = atomicMeta != null
-                    ? atomicMeta : IjkMediaMeta.parse(_getMediaMeta());
-        } catch (Throwable e) {
-            // Legacy metadata is optional; absence remains unknown.
-        }
+        // Reuse the one snapshot read above. Retrying the native getter here could
+        // join decoder strings to a different metadata revision.
+        mediaInfo.mMeta = atomicMeta;
         return mediaInfo;
     }
 

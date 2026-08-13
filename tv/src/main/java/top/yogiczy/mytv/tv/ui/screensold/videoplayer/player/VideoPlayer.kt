@@ -1319,9 +1319,8 @@ abstract class VideoPlayer(
 
             /** 杜比视界：Media3/VLC 使用编码描述，IJK 将精确片源标记附在 color 中。 */
             val isDolbyVision: Boolean
-                get() = listOfNotNull(color, mimeType, decoder).any {
-                    it.contains("Dolby Vision", ignoreCase = true) || it.isDolbyVisionCodec()
-                }
+                get() = color?.hasExactLabel("Dolby Vision") == true ||
+                        listOfNotNull(mimeType, decoder).any { it.isDolbyVisionCodec() }
 
             /** IJK 将精确标记附在与 Media3 共用的 color 中。 */
             val isHdr10Plus: Boolean
@@ -1330,7 +1329,7 @@ abstract class VideoPlayer(
             /** HDR10（PQ 曲线）；IJK 的 generic PQ 会用同一 color 字段显式排除。 */
             val isHdr10: Boolean
                 get() = !isDolbyVision && !isHdr10Plus &&
-                        color?.contains("PQ only", ignoreCase = true) != true &&
+                        color?.hasExactLabel("HDR (PQ-only)") != true &&
                         (color?.hasExactLabel("HDR10") == true ||
                             color?.contains("PQ", ignoreCase = true) == true)
 

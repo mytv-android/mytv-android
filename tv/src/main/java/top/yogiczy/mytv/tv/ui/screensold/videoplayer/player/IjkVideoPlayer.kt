@@ -281,7 +281,7 @@ class IjkVideoPlayer(
         }
     }
 
-    private fun applyMediaSnapshot(info: MediaInfo, publish: Boolean = true) {
+    private fun applyMediaSnapshot(info: MediaInfo) {
         metadata = metadata.copy(
             video = info.mMeta?.mVideoStream?.toVideoMetadata()?.copy(
                 decoder = info.mVideoDecoderImpl,
@@ -290,7 +290,7 @@ class IjkVideoPlayer(
                 decoder = info.mAudioDecoderImpl,
             ) ?: metadata.audio,
         )
-        if (publish) triggerMetadata(metadata)
+        triggerMetadata(metadata)
     }
 
     private fun acceptMediaSnapshot(info: MediaInfo): Boolean {
@@ -1345,7 +1345,7 @@ class IjkVideoPlayer(
             "hdr10_plus" -> "HDR10+"
             "hdr10" -> "HDR10"
             "hlg" -> "HLG"
-            "pq" -> "HDR (PQ only)"
+            "pq" -> "HDR (PQ-only)"
             else -> null
         }
         val baseColor = if (hasDataspaceMetadata) {
