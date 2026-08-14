@@ -1,13 +1,13 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108.1179dp"
+    android:width="109.7396dp"
     android:height="24dp"
-    android:viewportWidth="720.0441"
+    android:viewportWidth="730.8441"
     android:viewportHeight="159.8353">
     <!-- Dolby wordmark -->
     <group
         android:scaleX="0.62"
         android:scaleY="0.62"
-        android:translateX="-81.1703"
+        android:translateX="-80.2703"
         android:translateY="-96.7966">
         <path
             android:fillColor="#FFFFFF"
@@ -17,7 +17,7 @@
     <group
         android:scaleX="1.0652"
         android:scaleY="1.0652"
-        android:translateX="326.8837"
+        android:translateX="327.7837"
         android:translateY="30.5269">
         <path
             android:fillColor="#FFFFFF"
@@ -54,7 +54,7 @@
     <group
         android:scaleX="0.217"
         android:scaleY="0.217"
-        android:translateX="618.2896"
+        android:translateX="628.1896"
         android:translateY="-20.1026">
         <path
             android:fillColor="#FFFFFF"
