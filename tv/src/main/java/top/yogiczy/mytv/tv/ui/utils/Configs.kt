@@ -1802,6 +1802,22 @@ object Configs {
             iptvChannelLastPlayLineIdx = null,
             iptvChannelLinePlayableHostList = null,
             iptvChannelLinePlayableUrlList = null,
+            // ASR 语音识别设置为设备本地配置，不参与云同步
+            videoPlayerRealTimeASR = null,
+            videoPlayerASRModel = null,
+            videoPlayerASRTranslationEngine = null,
+            videoPlayerASRTranslationTargetLang = null,
+            videoPlayerASRTranslationTencentSecretId = null,
+            videoPlayerASRTranslationTencentSecretKey = null,
+            videoPlayerASRTranslationBaiduAppId = null,
+            videoPlayerASRTranslationBaiduSecretKey = null,
+            videoPlayerASRTranslationMTranServerUrl = null,
+            videoPlayerASRTranslationMTranServerToken = null,
+            videoPlayerASRMode = null,
+            videoPlayerASRLeadTimeMs = null,
+            videoPlayerASRAutoStreamingFallback = null,
+            videoPlayerASRSilenceThresholdMs = null,
+            videoPlayerASRVadType = null,
         )
     }
 
