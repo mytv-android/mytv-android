@@ -516,10 +516,13 @@ abstract class VideoPlayer(
                             
                             val m3u8Url = HttpServer.getDynamicM3u8Url()
                             logger.i("动态m3u8播放URL: $m3u8Url")
-                            
+
+                            // 播放列表走本机HttpServer，但分片是CDN绝对地址，
+                            // 需把JS返回的请求头一并透传给播放器，否则分片请求缺少Referer/UA
+                            val headersMap = parseReturnedHeaders(json["headers"])
                             ExtractedPlayData(
                                 url = m3u8Url,
-                                headers = headers.filterBlankValues(),
+                                headers = (headers + headersMap).filterBlankValues(),
                                 m3u8Content = m3u8Content,
                                 jsCode = jsCode,
                                 jsData = sdata,
