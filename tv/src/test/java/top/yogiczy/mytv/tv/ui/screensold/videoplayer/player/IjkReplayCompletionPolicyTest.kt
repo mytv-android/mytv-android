@@ -30,6 +30,26 @@ class IjkReplayCompletionPolicyTest {
     }
 
     @Test
+    fun earlyEndedReplaySourceEndsOnceWindowOverrunExceedsGrace() {
+        assertTrue(
+            shouldReportIjkReplayWindowExhausted(
+                isReplay = true,
+                positionMs = 3_610_000L,
+                windowMs = 3_600_000L,
+                alreadyReported = false,
+            ),
+        )
+    }
+
+    @Test
+    fun windowOverrunFallbackIgnoresGraceLiveAndReportedCases() {
+        assertFalse(shouldReportIjkReplayWindowExhausted(true, 3_609_999L, 3_600_000L, false))
+        assertFalse(shouldReportIjkReplayWindowExhausted(false, 3_610_000L, 3_600_000L, false))
+        assertFalse(shouldReportIjkReplayWindowExhausted(true, 3_610_000L, 0L, false))
+        assertFalse(shouldReportIjkReplayWindowExhausted(true, 3_610_000L, 3_600_000L, true))
+    }
+
+    @Test
     fun concurrentCompletionReportersAllowExactlyOneWinner() {
         val gate = AtomicBoolean(false)
         val ready = CountDownLatch(2)

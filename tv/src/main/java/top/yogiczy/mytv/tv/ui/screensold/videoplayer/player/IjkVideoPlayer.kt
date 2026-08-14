@@ -257,6 +257,7 @@ class IjkVideoPlayer(
     @Volatile private var lastPlaybackPositionMs = 0L
     @Volatile private var playbackIsPlaying = false
     @Volatile private var replayPlayback = false
+    @Volatile private var replayWindowMs = 0L
     @Volatile private var preparingPlayback = false
     private val playbackEndedReported = AtomicBoolean(true)
     private var selectedAudioIdentity: IjkAudioTrackIdentity? = null
@@ -806,8 +807,9 @@ class IjkVideoPlayer(
         override fun close() = response.close()
     }
 
-    internal fun setReplayPlayback(isReplay: Boolean) {
+    internal fun setReplayPlayback(isReplay: Boolean, windowMs: Long = 0L) {
         replayPlayback = isReplay
+        replayWindowMs = if (isReplay) windowMs else 0L
     }
 
     override fun prepare(line: ChannelLine) {
@@ -1297,17 +1299,24 @@ class IjkVideoPlayer(
                 playbackIsPlaying = player.isPlaying
                 val positionMs = player.currentPosition
                 val durationMs = player.duration
-                if (shouldReportIjkReplayEnded(
-                        isReplay = replayPlayback,
-                        positionMs = positionMs,
-                        durationMs = durationMs,
-                        alreadyReported = playbackEndedReported.get(),
-                    ) && markIjkReplayEnded(playbackEndedReported)
+                val windowExhausted = shouldReportIjkReplayWindowExhausted(
+                    isReplay = replayPlayback,
+                    positionMs = positionMs,
+                    windowMs = replayWindowMs,
+                    alreadyReported = playbackEndedReported.get(),
+                )
+                if ((windowExhausted ||
+                        shouldReportIjkReplayEnded(
+                            isReplay = replayPlayback,
+                            positionMs = positionMs,
+                            durationMs = durationMs,
+                            alreadyReported = playbackEndedReported.get(),
+                        )) && markIjkReplayEnded(playbackEndedReported)
                 ) {
                     playbackIsPlaying = false
                     player.pause()
                     triggerIsPlayingChanged(false)
-                    triggerCurrentPosition(durationMs)
+                    triggerCurrentPosition(if (windowExhausted) replayWindowMs else durationMs)
                     triggerPlaybackEnded()
                     break
                 }
@@ -1713,6 +1722,22 @@ internal fun shouldReportIjkReplayEnded(
         positionMs >= (durationMs - IJK_REPLAY_END_TOLERANCE_MS).coerceAtLeast(0L)
 
 private const val IJK_REPLAY_END_TOLERANCE_MS = 500L
+
+/**
+ * 回放源提前结束时，IJK 会透明重连并让 position 继续增长，此时 duration 通常为 0，
+ * [shouldReportIjkReplayEnded] 无法触发。改用已知的回放窗口长度兜底判定，
+ * 留出宽限以容忍 EPG 时间偏差与服务器补帧。
+ */
+internal fun shouldReportIjkReplayWindowExhausted(
+    isReplay: Boolean,
+    positionMs: Long,
+    windowMs: Long,
+    alreadyReported: Boolean,
+): Boolean =
+    windowMs > 0L && isReplay && !alreadyReported &&
+        positionMs >= windowMs + IJK_REPLAY_WINDOW_OVERRUN_MS
+
+private const val IJK_REPLAY_WINDOW_OVERRUN_MS = 10_000L
 
 private data class IjkSnapshotVersion(
     val nativeInstanceId: Long,

@@ -106,6 +106,9 @@ class MainContentState(
     private var _videoPlayerStartPosOnReloadMode by mutableStateOf(-1L)
     val videoPlayerStartPosOnReloadMode get() = _videoPlayerStartPosOnReloadMode
 
+    /** 当前回放窗口长度，用于源提前结束时兜底判定回放结束；0 表示非回放或直播时移 */
+    private var _replayWindowMs = 0L
+
     // WebView 类型频道的重载令牌。changeCurrentChannel 对 WebView 分支只会 stop()，
     // 不会重建 line，且 ChannelLine.equals 忽略 proceedUrl，因此 Compose 不会感知到
     // proceedUrl 变化、WebViewScreen 也不会重新调用 loadUrl。RELOAD_URL 模式 seek 时
@@ -234,7 +237,7 @@ class MainContentState(
     private fun registerPlayerListeners() {
         videoPlayerState.onInited{ state->
             lastProcessedLine?.let {
-                state.prepare(it, isReplay = _currentPlaybackEpgProgramme != null)
+                state.prepare(it, isReplay = _currentPlaybackEpgProgramme != null, replayWindowMs = _replayWindowMs)
             }
         }
         videoPlayerState.onReady {
@@ -477,6 +480,10 @@ class MainContentState(
         }else{
             _videoPlayerStartPosOnReloadMode = playbackEpgProgramme?.startAt ?: -1
         }
+        _replayWindowMs = playbackEpgProgramme
+            ?.takeIf { !it.isVirtual && it.endAt > it.startAt }
+            ?.let { it.endAt - it.startAt }
+            ?: 0L
         
         val line = currentChannelLine
         var url = line.url
@@ -574,7 +581,7 @@ class MainContentState(
             log.i("正在使用WebView打开而不是视频播放器")
             videoPlayerState.metadata = VideoPlayer.Metadata()
             videoPlayerState.stop()
-            videoPlayerState.prepare(line, isReplay = playbackEpgProgramme != null)
+            videoPlayerState.prepare(line, isReplay = playbackEpgProgramme != null, replayWindowMs = _replayWindowMs)
             // RELOAD_URL 模式 seek 时 proceedUrl 已更新为新地址，但 ChannelLine.equals
             // 忽略 proceedUrl，Compose 不会重组 WebViewScreen。递增令牌触发 lineProvider
             // 重读，使 WebViewScreen 以新 url 调用 loadUrl。
@@ -583,12 +590,12 @@ class MainContentState(
             log.i("检测到WebViewVideo类型URL: ${line.playableUrl}")
             log.i("正在尝试从网页提取视频链接并播放")
             applyVideoPlayConfig(settingsViewModel, line.playableUrl)
-            videoPlayerState.prepare(line, isReplay = playbackEpgProgramme != null)
+            videoPlayerState.prepare(line, isReplay = playbackEpgProgramme != null, replayWindowMs = _replayWindowMs)
         } else {
             log.i("检测到普通视频URL: ${line.playableUrl}")
             log.i("hybridType: ${line.hybridType}, 使用视频播放器播放")
             applyVideoPlayConfig(settingsViewModel, line.playableUrl)
-            videoPlayerState.prepare(line, isReplay = playbackEpgProgramme != null)
+            videoPlayerState.prepare(line, isReplay = playbackEpgProgramme != null, replayWindowMs = _replayWindowMs)
         }
     }
 

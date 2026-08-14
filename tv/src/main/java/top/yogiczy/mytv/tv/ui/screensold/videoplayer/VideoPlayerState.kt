@@ -88,9 +88,9 @@ class VideoPlayerState(
     private var recallAudioDone = false
     private var recallSubtitleDone = false
 
-    fun prepare(line: ChannelLine, isReplay: Boolean = false) {
+    fun prepare(line: ChannelLine, isReplay: Boolean = false, replayWindowMs: Long = 0L) {
         userPaused = false
-        (instance as? IjkVideoPlayer)?.setReplayPlayback(isReplay)
+        (instance as? IjkVideoPlayer)?.setReplayPlayback(isReplay, replayWindowMs)
         error = null
         componentNotReady = null
         metadata = VideoPlayer.Metadata()
