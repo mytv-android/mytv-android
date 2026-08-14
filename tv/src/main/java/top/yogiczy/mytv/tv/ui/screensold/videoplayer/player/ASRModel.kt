@@ -7,6 +7,7 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 enum class ASRModelCategory(val displayName: String) {
+    CLOUD("云端"),
     CHINESE("中文"),
     ENGLISH("英文"),
     MULTILINGUAL("多语言"),
@@ -38,6 +39,8 @@ data class ASRModel(
     val isStreaming: Boolean = false,
     /** 分类标签，用于设置界面分组展示 */
     val category: ASRModelCategory = ASRModelCategory.OTHER,
+    /** true 表示云端引擎，无需下载模型文件，也不需要 sherpa native 库 */
+    val isCloud: Boolean = false,
 )
 
 /**
@@ -48,6 +51,21 @@ data class ASRModel(
 object ASRModels {
 
     val available = listOf(
+        // ========== 云端 ==========
+        ASRModel(
+            id = "gemini-live-translate",
+            name = "Gemini Live Translate (云端)",
+            language = "多语言",
+            size = "无需下载",
+            downloadUrl = "",
+            modelType = "gemini-live",
+            modelDir = "",
+            description = "识别与翻译一体，需配置 Google AI Studio API Key",
+            isStreaming = true,
+            category = ASRModelCategory.CLOUD,
+            isCloud = true,
+        ),
+
         // ========== 中文（离线） ==========
         ASRModel(
             id = "zipformer-ctc-small-zh-int8",

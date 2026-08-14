@@ -382,6 +382,10 @@
     <string name="ui_player_view_asr_translation_mtranserver_token_desc">Optional, leave blank for no authentication</string>
     <string name="ui_player_view_asr_translation_not_configured">Not configured</string>
     <string name="ui_player_view_asr_translation_configured">Configured</string>
+    <string name="ui_player_view_asr_gemini_api_key">Gemini API Key</string>
+    <string name="ui_player_view_asr_gemini_api_key_desc">Obtain from Google AI Studio; stored locally only, never cloud-synced</string>
+    <string name="ui_player_view_asr_gemini_endpoint">Gemini Endpoint</string>
+    <string name="ui_player_view_asr_gemini_endpoint_desc">Leave blank to use the official default endpoint</string>
     <string name="ui_player_view_asr_leading_subtitles">Experimental leading subtitles (HLS)</string>
     <string name="ui_player_view_asr_leading_subtitles_desc">Media3 HLS actively decodes future segments for early recognition. Subtitles still display at their media time; unsupported streams fall back automatically.</string>
     <string name="ui_player_view_asr_lead_time">Leading subtitle lead time</string>

@@ -49,6 +49,8 @@ object ASRModelManager {
 
     /** 检查模型是否已下载到本地 */
     fun isModelDownloaded(model: ASRModel): Boolean {
+        // 云端引擎无需下载模型文件，视为始终可用
+        if (model.isCloud) return true
         return File(modelsDir, model.modelDir).exists()
     }
 
@@ -60,7 +62,10 @@ object ASRModelManager {
 
     /** 获取一个已下载的流式模型，优先匹配当前模型语言。 */
     fun findDownloadedStreamingModel(preferredLanguage: String? = null): ASRModel? {
-        val streamingModels = ASRModels.available.filter { it.isStreaming && isModelDownloaded(it) }
+        // 跳过云端模型：自动流式兜底不能把付费云端引擎静默顶替本地模型
+        val streamingModels = ASRModels.available.filter {
+            it.isStreaming && !it.isCloud && isModelDownloaded(it)
+        }
         if (streamingModels.isEmpty()) return null
         if (preferredLanguage.isNullOrBlank()) return streamingModels.first()
         return streamingModels.firstOrNull { it.language == preferredLanguage } ?: streamingModels.first()

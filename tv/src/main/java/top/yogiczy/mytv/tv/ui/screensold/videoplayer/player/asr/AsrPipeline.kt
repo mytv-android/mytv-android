@@ -27,6 +27,8 @@ data class AsrResult(
     /** token 级绝对 PTS(仅离线 final 路径非空)。流式 partial 为空。
      *  非空时下游走词级卡拉OK渲染，否则退回整句纯色显示。 */
     val tokens: List<AsrToken> = emptyList(),
+    /** 引擎自带译文时非空（Gemini live-translate），此时下游跳过外部翻译引擎 */
+    val translation: String? = null,
 )
 
 enum class AsrOfflineScheduling {
@@ -175,7 +177,12 @@ class AsrPipeline private constructor(
 
         if (poll.text != lastEmittedText || poll.isEndpoint) {
             _subtitleFlow.tryEmit(
-                AsrResult(poll.text, pts, endPtsUs = frame.ptsUs, isFinal = poll.isEndpoint),
+                AsrResult(
+                    poll.text, pts,
+                    endPtsUs = frame.ptsUs,
+                    isFinal = poll.isEndpoint,
+                    translation = poll.translation,
+                ),
             )
             lastEmittedText = if (poll.isEndpoint) "" else poll.text
         }

@@ -258,7 +258,8 @@ class Media3VideoPlayer(
         if (!Configs.videoPlayerRealTimeASR) return null
         val configuredModelId = Configs.videoPlayerASRModel
         var model = resolveASRModelForPlayback(ahead) ?: return null
-        if (!withContext(Dispatchers.IO) { SherpaNativeLoader.ensureLoaded() }) return null
+        // 云端引擎不需要 sherpa native 库
+        if (!model.isCloud && !withContext(Dispatchers.IO) { SherpaNativeLoader.ensureLoaded() }) return null
         while (true) {
             val session = createPipelineSession(model, ahead)
             if (session != null) return session
@@ -272,6 +273,28 @@ class Media3VideoPlayer(
         model: ASRModel,
         ahead: Boolean,
     ): AheadPipelineSession? = withContext(Dispatchers.IO) {
+        if (model.isCloud) {
+            val engine = GeminiLiveASREngine(
+                apiKey = Configs.videoPlayerASRGeminiApiKey,
+                endpoint = Configs.videoPlayerASRGeminiEndpoint.ifBlank { GeminiLiveASREngine.DEFAULT_ENDPOINT },
+                targetLanguageCode = GeminiLiveASREngine.toBcp47(Configs.videoPlayerASRTranslationTargetLang),
+            )
+            try {
+                if (!engine.initialize()) {
+                    engine.release()
+                    return@withContext null
+                }
+                currentCoroutineContext().ensureActive()
+            } catch (e: CancellationException) {
+                engine.release()
+                throw e
+            }
+            return@withContext AheadPipelineSession(
+                AsrPipeline(engine, coroutineScope),
+                isStreaming = true,
+                usesVad = false,
+            )
+        }
         if (model.isStreaming) {
             val engine = SherpaOnnxStreamingASREngine(model)
             try {

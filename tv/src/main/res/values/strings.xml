@@ -397,6 +397,10 @@
     <string name="ui_player_view_asr_translation_mtranserver_token_desc">可选，留空表示无认证服务器</string>
     <string name="ui_player_view_asr_translation_not_configured">未配置</string>
     <string name="ui_player_view_asr_translation_configured">已配置</string>
+    <string name="ui_player_view_asr_gemini_api_key">Gemini API Key</string>
+    <string name="ui_player_view_asr_gemini_api_key_desc">Google AI Studio 申请，仅存本机，不参与云同步</string>
+    <string name="ui_player_view_asr_gemini_endpoint">Gemini 端点</string>
+    <string name="ui_player_view_asr_gemini_endpoint_desc">留空使用官方默认端点</string>
     <string name="ui_player_view_asr_leading_subtitles">实验性领先字幕（HLS）</string>
     <string name="ui_player_view_asr_leading_subtitles_desc">Media3 HLS 会主动解码未来分片并提前识别；不提前显示字幕，不支持的流会自动回退。</string>
     <string name="ui_player_view_asr_lead_time">领先字幕提前量</string>

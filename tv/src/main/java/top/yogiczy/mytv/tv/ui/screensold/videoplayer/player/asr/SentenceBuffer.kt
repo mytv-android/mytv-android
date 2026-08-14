@@ -13,6 +13,8 @@ data class SentenceResult(
     /** token 级绝对 PTS(仅离线 final + segmentMode 非空)。非空时渲染走词级卡拉OK。
      *  流式 partial / 定长分块路径为空，渲染退回整句纯色显示。 */
     val tokens: List<AsrToken> = emptyList(),
+    /** 引擎自带译文时非空（Gemini live-translate），此时下游跳过外部翻译引擎 */
+    val translation: String? = null,
 )
 
 class SentenceBuffer(
@@ -34,12 +36,15 @@ class SentenceBuffer(
         endPtsUs: Long = -1L,
         isFinal: Boolean = true,
         tokens: List<AsrToken> = emptyList(),
+        translation: String? = null,
     ) {
         if (text.isBlank()) return
 
         if (!isFinal) {
             // 流式增量：保持同一 PTS，让 ptsStore 自然覆盖之前的局部文本
-            _sentenceFlow.tryEmit(SentenceResult(text.trim(), ptsUs, endPtsUs, isFinal = false))
+            _sentenceFlow.tryEmit(
+                SentenceResult(text.trim(), ptsUs, endPtsUs, isFinal = false, translation = translation),
+            )
             return
         }
 
@@ -47,7 +52,16 @@ class SentenceBuffer(
             // token 级 PTS 已精确：整句 emit 带全部 tokens，不再拆句、不再字符线性插值。
             // 多行换行交给 SubtitleView 自动排版。
             if (tokens.isNotEmpty()) {
-                _sentenceFlow.tryEmit(SentenceResult(text.trim(), ptsUs, endPtsUs, isFinal = true, tokens = tokens))
+                _sentenceFlow.tryEmit(
+                    SentenceResult(text.trim(), ptsUs, endPtsUs, isFinal = true, tokens = tokens, translation = translation),
+                )
+                return
+            }
+            // 自带译文时不拆句：译文与整段原文一一对应，拆开会错位
+            if (translation != null) {
+                _sentenceFlow.tryEmit(
+                    SentenceResult(text.trim(), ptsUs, endPtsUs, isFinal = true, translation = translation),
+                )
                 return
             }
             // tokens 空(流式 endpoint 整句 / 老 VAD 路径无时间戳)：按标点拆分；缺 endPts 时所有子句共享同一 PTS

@@ -507,8 +507,31 @@ class IjkVideoPlayer(
         model: ASRModel,
         ahead: Boolean,
     ): AheadPipelineSession? = withContext(Dispatchers.IO) {
-        if (!SherpaNativeLoader.ensureLoaded()) return@withContext null
+        // 云端引擎不需要 sherpa native 库
+        if (!model.isCloud && !SherpaNativeLoader.ensureLoaded()) return@withContext null
         currentCoroutineContext().ensureActive()
+        if (model.isCloud) {
+            val engine = GeminiLiveASREngine(
+                apiKey = Configs.videoPlayerASRGeminiApiKey,
+                endpoint = Configs.videoPlayerASRGeminiEndpoint.ifBlank { GeminiLiveASREngine.DEFAULT_ENDPOINT },
+                targetLanguageCode = GeminiLiveASREngine.toBcp47(Configs.videoPlayerASRTranslationTargetLang),
+            )
+            try {
+                if (!engine.initialize()) {
+                    engine.release()
+                    return@withContext null
+                }
+                currentCoroutineContext().ensureActive()
+            } catch (e: CancellationException) {
+                engine.release()
+                throw e
+            }
+            return@withContext AheadPipelineSession(
+                AsrPipeline(engine, coroutineScope),
+                isStreaming = true,
+                usesVad = false,
+            )
+        }
         if (model.isStreaming) {
             val engine = SherpaOnnxStreamingASREngine(model)
             try {

@@ -183,7 +183,9 @@ abstract class VideoPlayer(
     }
 
     protected fun triggerASRResult(result: AsrResult) {
-        ensureSentenceBuffer().feed(result.text, result.ptsUs, result.endPtsUs, result.isFinal, result.tokens)
+        ensureSentenceBuffer().feed(
+            result.text, result.ptsUs, result.endPtsUs, result.isFinal, result.tokens, result.translation,
+        )
     }
 
     protected fun resetASRSentenceState() {
@@ -199,8 +201,15 @@ abstract class VideoPlayer(
         sentenceBuffer?.let { return it }
         val buffer = SentenceBuffer(segmentMode = asrUseVad || asrUseStreaming)
         sentenceCollectJob = coroutineScope.launch {
-            buffer.sentenceFlow.collect { (sentence, ptsUs, endPtsUs, isFinal, tokens) ->
-                onSentenceComplete(sentence, ptsUs, endPtsUs, isFinal, tokens)
+            buffer.sentenceFlow.collect { result ->
+                onSentenceComplete(
+                    result.sentence,
+                    result.ptsUs,
+                    result.endPtsUs,
+                    result.isFinal,
+                    result.tokens,
+                    result.translation,
+                )
             }
         }
         // 词级卡拉OK高亮刷新：门控模式下随播放位置前进重建 span。
@@ -224,19 +233,22 @@ abstract class VideoPlayer(
         endPtsUs: Long,
         isFinal: Boolean,
         tokens: List<AsrToken>,
+        translation: String?,
     ) {
         val gatedAtCompletion = asrUseGatedDisplay
         if (gatedAtCompletion && startPtsUs >= 0) {
             ptsStore.put(startPtsUs, sentence, endPtsUs, tokens)
+            if (translation != null) translationStore.put(startPtsUs, translation)
         } else if (!gatedAtCompletion) {
-            lastASRText = sentence
+            lastASRText = if (translation != null) "$sentence\n$translation" else sentence
         }
         coroutineScope.launch {
             onASRResultListeners.forEach { it(sentence) }
             if (!gatedAtCompletion) triggerCues(lastCues)
         }
         // 翻译只对终态结果做：流式 partial 句子还会继续变化，没必要烧 API
-        if (isFinal) {
+        // 引擎自带译文（Gemini live-translate）时不再调用外部翻译引擎
+        if (isFinal && translation == null) {
             translateCompleteSentence(sentence, startPtsUs, gatedAtCompletion)
         }
     }

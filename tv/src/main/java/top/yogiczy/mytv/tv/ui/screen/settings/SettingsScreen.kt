@@ -784,6 +784,8 @@ fun SettingsScreen(
                         onSilenceThresholdMsChanged = { Configs.videoPlayerASRSilenceThresholdMs = it },
                         vadTypeProvider = { Configs.videoPlayerASRVadType },
                         onVadTypeChanged = { Configs.videoPlayerASRVadType = it },
+                        geminiApiKeyProvider = { Configs.videoPlayerASRGeminiApiKey },
+                        geminiEndpointProvider = { Configs.videoPlayerASRGeminiEndpoint },
                         onBackPressed = { navController.navigateUp() },
                     )
                 }

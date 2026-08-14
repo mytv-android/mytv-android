@@ -403,6 +403,12 @@ object Configs {
         VIDEO_PLAYER_ASR_SILENCE_THRESHOLD_MS,
         VIDEO_PLAYER_ASR_VAD_TYPE,
 
+        /** 播放器 ASR Gemini Live Translate API Key */
+        VIDEO_PLAYER_ASR_GEMINI_API_KEY,
+
+        /** 播放器 ASR Gemini Live Translate 端点 */
+        VIDEO_PLAYER_ASR_GEMINI_ENDPOINT,
+
         /** ==================== 主题 ==================== */
         /** 当前应用主题 */
         THEME_APP_CURRENT,
@@ -1102,6 +1108,12 @@ object Configs {
     /** VAD 后端类型："silero"(默认) 或 "ten"(TenVad，中英混杂/低信噪比下更准) */
     var videoPlayerASRVadType by SpState.string(KEY.VIDEO_PLAYER_ASR_VAD_TYPE.name, "silero")
 
+    /** 播放器 ASR Gemini Live Translate API Key */
+    var videoPlayerASRGeminiApiKey by SpState.string(KEY.VIDEO_PLAYER_ASR_GEMINI_API_KEY.name, "")
+
+    /** 播放器 ASR Gemini Live Translate 端点 */
+    var videoPlayerASRGeminiEndpoint by SpState.string(KEY.VIDEO_PLAYER_ASR_GEMINI_ENDPOINT.name, "")
+
     /** ==================== 主题 ==================== */
     /** 当前应用主题 */
     var themeAppCurrent: AppThemeDef?
@@ -1456,6 +1468,8 @@ object Configs {
             videoPlayerASRAutoStreamingFallback = videoPlayerASRAutoStreamingFallback,
             videoPlayerASRSilenceThresholdMs = videoPlayerASRSilenceThresholdMs,
             videoPlayerASRVadType = videoPlayerASRVadType,
+            videoPlayerASRGeminiApiKey = videoPlayerASRGeminiApiKey,
+            videoPlayerASRGeminiEndpoint = videoPlayerASRGeminiEndpoint,
             videoPlayerDisplayMode = videoPlayerDisplayMode,
             globalVideoPlayerForceSoftDecode = globalVideoPlayerForceSoftDecode,
             videoPlayerStopPreviousMediaItem = videoPlayerStopPreviousMediaItem,
@@ -1598,6 +1612,8 @@ object Configs {
         configs.videoPlayerASRAutoStreamingFallback?.let { videoPlayerASRAutoStreamingFallback = it }
         configs.videoPlayerASRSilenceThresholdMs?.let { videoPlayerASRSilenceThresholdMs = it.coerceIn(100, 2_000) }
         configs.videoPlayerASRVadType?.let { videoPlayerASRVadType = it }
+        configs.videoPlayerASRGeminiApiKey?.let { videoPlayerASRGeminiApiKey = it }
+        configs.videoPlayerASRGeminiEndpoint?.let { videoPlayerASRGeminiEndpoint = it }
         configs.videoPlayerDisplayMode?.let { videoPlayerDisplayMode = it }
         configs.globalVideoPlayerForceSoftDecode?.let { globalVideoPlayerForceSoftDecode = it }
         configs.videoPlayerStopPreviousMediaItem?.let { videoPlayerStopPreviousMediaItem = it }
@@ -1741,6 +1757,8 @@ object Configs {
         val videoPlayerASRAutoStreamingFallback: Boolean? = null,
         val videoPlayerASRSilenceThresholdMs: Int? = null,
         val videoPlayerASRVadType: String? = null,
+        val videoPlayerASRGeminiApiKey: String? = null,
+        val videoPlayerASRGeminiEndpoint: String? = null,
         val videoPlayerDisplayMode: VideoPlayerDisplayMode? = null,
         val videoPlayerForceSoftDecode: Boolean? = null,
         val videoPlayerStopPreviousMediaItem: Boolean? = null,
@@ -1818,6 +1836,8 @@ object Configs {
             videoPlayerASRAutoStreamingFallback = null,
             videoPlayerASRSilenceThresholdMs = null,
             videoPlayerASRVadType = null,
+            videoPlayerASRGeminiApiKey = null,
+            videoPlayerASRGeminiEndpoint = null,
         )
     }
 

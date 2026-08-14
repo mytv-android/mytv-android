@@ -56,6 +56,8 @@ fun SettingsVideoPlayerASRScreen(
     onSilenceThresholdMsChanged: (Int) -> Unit = {},
     vadTypeProvider: () -> String = { "silero" },
     onVadTypeChanged: (String) -> Unit = {},
+    geminiApiKeyProvider: () -> String = { "" },
+    geminiEndpointProvider: () -> String = { "" },
     onBackPressed: () -> Unit = {},
 ) {
     val asrEnabled = asrEnabledProvider()
@@ -317,6 +319,32 @@ fun SettingsVideoPlayerASRScreen(
             }
         }
 
+        // Gemini Live Translate 云端引擎凭据（仅选中云端模型时显示；值在网页面板配置）
+        if (selectedModelId == "gemini-live-translate") {
+            item {
+                SettingsListItem(
+                    modifier = Modifier.fillMaxWidth(),
+                    headlineContent = stringResource(R.string.ui_player_view_asr_gemini_api_key),
+                    supportingContent = stringResource(R.string.ui_player_view_asr_gemini_api_key_desc),
+                    trailingContent = if (geminiApiKeyProvider().isNotBlank())
+                        stringResource(R.string.ui_player_view_asr_translation_configured)
+                    else stringResource(R.string.ui_player_view_asr_translation_not_configured),
+                    remoteConfig = true,
+                )
+            }
+            item {
+                SettingsListItem(
+                    modifier = Modifier.fillMaxWidth(),
+                    headlineContent = stringResource(R.string.ui_player_view_asr_gemini_endpoint),
+                    supportingContent = stringResource(R.string.ui_player_view_asr_gemini_endpoint_desc),
+                    trailingContent = if (geminiEndpointProvider().isNotBlank())
+                        stringResource(R.string.ui_player_view_asr_translation_configured)
+                    else stringResource(R.string.ui_player_view_asr_translation_not_configured),
+                    remoteConfig = true,
+                )
+            }
+        }
+
         // ASR 引擎运行时下载进度
         when (val s = engineState) {
             is SherpaNativeLoader.State.Downloading -> {
@@ -483,7 +511,7 @@ fun SettingsVideoPlayerASRScreen(
                             }
                         },
                         onLongSelect = {
-                            if (isDownloaded) pendingDeleteModelId = model.id
+                            if (isDownloaded && !model.isCloud) pendingDeleteModelId = model.id
                         },
                     )
                 }

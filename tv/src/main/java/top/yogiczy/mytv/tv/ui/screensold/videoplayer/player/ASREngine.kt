@@ -88,5 +88,10 @@ interface ASRStreamingEngine {
     fun release()
 }
 
-data class StreamingAsrResult(val text: String, val isEndpoint: Boolean)
+data class StreamingAsrResult(
+    val text: String,
+    val isEndpoint: Boolean,
+    /** 引擎自带译文时非空（Gemini live-translate），此时下游跳过外部翻译引擎 */
+    val translation: String? = null,
+)
 
