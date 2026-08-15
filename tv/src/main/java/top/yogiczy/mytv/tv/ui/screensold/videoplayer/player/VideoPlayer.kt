@@ -1416,7 +1416,7 @@ abstract class VideoPlayer(
                 get() = mimeType?.isDolbyAtmosMimeType() == true ||
                         codecProfile?.contains("atmos", ignoreCase = true) == true
 
-            /** 杜比数字（AC-3/E-AC-3/AC-4）。IJK 用 codec name，media3 用 audio/* mimeType。 */
+            /** 杜比数字（AC-3/E-AC-3/AC-4）。IJK 用 codec name，media3 用 audio/ac3 等 mimeType。 */
             val isDolbyDigital: Boolean
                 get() = !isDolbyAtmos && (
                         mimeType?.equals("audio/ac3", ignoreCase = true) == true ||
