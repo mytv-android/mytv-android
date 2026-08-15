@@ -1416,12 +1416,18 @@ abstract class VideoPlayer(
                 get() = mimeType?.isDolbyAtmosMimeType() == true ||
                         codecProfile?.contains("atmos", ignoreCase = true) == true
 
-            /** 杜比数字（AC-3）。IJK 用 codec name "ac3"，media3 mimeType 是 audio/ac3。 */
+            /** 杜比数字（AC-3/E-AC-3/AC-4）。IJK 用 codec name，media3 用 audio/* mimeType。 */
             val isDolbyDigital: Boolean
                 get() = !isDolbyAtmos && (
                         mimeType?.equals("audio/ac3", ignoreCase = true) == true ||
                                 mimeType?.equals("ac3", ignoreCase = true) == true ||
-                                decoder?.contains("ac3", ignoreCase = true) == true
+                                mimeType?.equals("audio/eac3", ignoreCase = true) == true ||
+                                mimeType?.equals("eac3", ignoreCase = true) == true ||
+                                mimeType?.equals("audio/ac4", ignoreCase = true) == true ||
+                                mimeType?.equals("ac4", ignoreCase = true) == true ||
+                                decoder?.contains("ac3", ignoreCase = true) == true ||
+                                decoder?.contains("eac3", ignoreCase = true) == true ||
+                                decoder?.contains("ac4", ignoreCase = true) == true
                         )
 
             val shortLabel: String
