@@ -140,7 +140,9 @@
       "Search": "Search",
       "MultiView": "MultiView"
     },
-    "PIP": "Picture in Picture"
+    "PIP": "Picture in Picture",
+    "BACKGROUND_PLAY": "Background Playback",
+    "BACKGROUND_PLAY_DESC": "Keep playing audio after switching to background (listen to TV); mutually exclusive with Picture-in-Picture"
   },
   "PLAYER": {
     "CORE": "Player Core",
@@ -150,6 +152,8 @@
     "STOP_PREVIOUS_MEDIA_ITEM": "Stop Previous Media Item",
     "FIT_FRAME_RATE": "Match Video Frame Rate",
     "FIT_FRAME_RATE_DESC": "Match display refresh rate to video frame rate",
+    "FRAME_RATE_FALLBACK": "Frame-rate fit fallback refresh rate",
+    "FRAME_RATE_FALLBACK_DESC": "Used only when frame-rate fit is enabled and no valid field rate or frame rate is detected. “System default” does not use a fallback refresh rate.",
     "BETTER_DETECTION": "Better Video Detection",
     "BETTER_DETECTION_DESC": "When enabled, the player will attempt to more accurately detect video formats, which may increase startup time.\nFor Media3, the player will support TS files missing AUD and IDR, and disable HLS without chunk preparation.\nFor IJK, the player will increase detection size and analysis duration, and enable loop filtering and precise seeking.",
     "EXTRACT_HEADER_FROM_LINK": "Extract Header from Link",
@@ -183,6 +187,14 @@
     "ASR_LEAD_TIME_DESC": "Only affects experimental leading subtitles; shifts subtitle lookup ahead of playback position",
     "ASR_SILENCE_THRESHOLD": "Silence threshold",
     "ASR_SILENCE_THRESHOLD_DESC": "How long of silence triggers sentence break after speech. Lower values make it more sensitive but may break on short pauses; higher values keep subtitles flowing but delay breaks after pauses.",
+    "ASR_VAD_TYPE": "VAD Type",
+    "ASR_VAD_TYPE_DESC": "Voice activity detection backend (TenVad is more accurate for mixed Chinese/English or low SNR)",
+    "ASR_AUTO_STREAMING_FALLBACK": "Prefer streaming model outside ahead mode",
+    "ASR_AUTO_STREAMING_FALLBACK_DESC": "When active HLS ahead decoding is unavailable or fails, prefer an already-downloaded streaming ASR model to reduce subtitle latency. Models are not downloaded during playback.",
+    "ASR_GEMINI_API_KEY": "Gemini API Key",
+    "ASR_GEMINI_API_KEY_DESC": "Obtain from Google AI Studio; stored locally only, never cloud-synced",
+    "ASR_GEMINI_ENDPOINT": "Gemini Endpoint",
+    "ASR_GEMINI_ENDPOINT_DESC": "Leave blank to use the official default endpoint",
     "ASR_TRANSLATION_ENGINE": "Translation Engine",
     "ASR_TRANSLATION_ENGINE_DESC": "Translate ASR results to target language",
     "ASR_NO_TRANSLATION": "No Translation",
@@ -309,6 +321,16 @@
     "ASR_MODE": {
       "RENDERER_ONLY": "Standard (Renderer)",
       "SOURCE_TAP_PREFERRED": "Experimental Leading (HLS)"
+    },
+    "ASR_VAD_TYPE": {
+      "silero": "Silero (Default)",
+      "ten": "TenVad"
+    },
+    "VIDEO_PLAYER_FRAME_RATE_FALLBACK": {
+      "SYSTEM_DEFAULT": "System default refresh rate",
+      "HZ_50": "50 Hz",
+      "HZ_59_94": "59.94 Hz",
+      "HZ_60": "60 Hz"
     }
   },
   "UI": {
@@ -320,6 +342,14 @@
     "SHOW_REPLAY_BADGE": "Show Replay Badge",
     "SHOW_REPLAY_BADGE_DESC": "Display replay icon on channels that support replay",
     "SHOW_CHANNEL_PREVIEW": "Show Channel Preview",
+    "CHANNEL_PREVIEW_PARALLEL_COUNT": "Channel Preview Parallel Count",
+    "CHANNEL_PREVIEW_PARALLEL_COUNT_DESC": "Number of channel preview first-frames fetched in parallel; too high may cause network lag",
+    "LIST_ANIMATION": "List Item Animation",
+    "LIST_ANIMATION_DESC": "Transition animation when the channel list is reordered",
+    "LAZY_RENDER": "Lazy List Rendering",
+    "LAZY_RENDER_DESC": "When on, preview frame fetching is throttled in batches by interval to reduce network/decode spikes during scrolling",
+    "LAZY_RENDER_PARALLEL_COUNT": "Lazy Render Batch Parallel Count",
+    "LAZY_RENDER_INTERVAL": "Lazy Render Interval",
     "USE_CLASSIC_PANEL_SCREEN": "Use Classic Panel Style",
     "USE_CLASSIC_PANEL_SCREEN_DESC": "Interface style similar to traditional TV",
     "CLASSIC_SHOW_SOURCE_LIST": "Classic: Show Source List",

@@ -140,7 +140,9 @@
       "Search": "搜索",
       "MultiView": "多屏同播"
     },
-    "PIP": "画中画"
+    "PIP": "画中画",
+    "BACKGROUND_PLAY": "后台播放",
+    "BACKGROUND_PLAY_DESC": "切换至后台后继续播放音频（听电视），与画中画互斥"
   },
   "PLAYER": {
     "CORE": "视频播放器内核",
@@ -150,6 +152,8 @@
     "STOP_PREVIOUS_MEDIA_ITEM": "停止上一媒体项",
     "FIT_FRAME_RATE": "适配视频内容帧率",
     "FIT_FRAME_RATE_DESC": "启用后，播放器将尝试适配视频内容的帧率\n需要启用系统设置和渲染模式为SufaceView，系统版本大于 11\n在切换期间，你可能会观察到屏幕闪烁，部分视频源可能不适用或出现问题",
+    "FRAME_RATE_FALLBACK": "使用兜底刷新率",
+    "FRAME_RATE_FALLBACK_DESC": "仅在“适配视频内容帧率”开启，且无法检测到有效场率或帧率时使用。选择“系统默认刷新率”时，不使用兜底刷新率。",
     "BETTER_DETECTION": "更好的视频探测",
     "BETTER_DETECTION_DESC": "启用后，播放器将尝试更准确地探测视频格式，这可能会增加起播时间。\n对于Meida3，播放器将支持播放器缺少AUD和IDR的TS文件，并禁用HLS无块准备。\n对于IJK，播放器将增加探测大小和分析时长并开启环路过滤和精确跳转。\n 对于VLC，将启用android-opaque输出",
     "EXTRACT_HEADER_FROM_LINK": "在链接中提取 Header",
@@ -183,6 +187,14 @@
     "ASR_LEAD_TIME_DESC": "仅影响实验性领先字幕，设置字幕相对播放进度提前显示的时间",
     "ASR_SILENCE_THRESHOLD": "断句静音阈值",
     "ASR_SILENCE_THRESHOLD_DESC": "说话后静音多久触发断句。值越小断句越灵敏，但可能在短停顿时切断；值越大字幕更连贯，但停顿后断句延迟更长。",
+    "ASR_VAD_TYPE": "VAD 类型",
+    "ASR_VAD_TYPE_DESC": "语音活动检测后端(TenVad 在中英混杂/低信噪比下更准)",
+    "ASR_AUTO_STREAMING_FALLBACK": "非领先路径优先流式模型",
+    "ASR_AUTO_STREAMING_FALLBACK_DESC": "当 HLS 主动领先不可用或失败时，优先使用已下载的流式 ASR 模型以降低字幕延迟；不会在播放中自动下载模型。",
+    "ASR_GEMINI_API_KEY": "Gemini API Key",
+    "ASR_GEMINI_API_KEY_DESC": "Google AI Studio 申请，仅存本机，不参与云同步",
+    "ASR_GEMINI_ENDPOINT": "Gemini 端点",
+    "ASR_GEMINI_ENDPOINT_DESC": "留空使用官方默认端点",
     "ASR_TRANSLATION_ENGINE": "翻译引擎",
     "ASR_TRANSLATION_ENGINE_DESC": "将ASR识别结果翻译为目标语言",
     "ASR_NO_TRANSLATION": "不翻译",
@@ -309,6 +321,16 @@
     "ASR_MODE": {
       "RENDERER_ONLY": "标准（渲染器）",
       "SOURCE_TAP_PREFERRED": "实验性领先（HLS）"
+    },
+    "ASR_VAD_TYPE": {
+      "silero": "Silero（默认）",
+      "ten": "TenVad"
+    },
+    "VIDEO_PLAYER_FRAME_RATE_FALLBACK": {
+      "SYSTEM_DEFAULT": "系统默认刷新率",
+      "HZ_50": "50 Hz",
+      "HZ_59_94": "59.94 Hz",
+      "HZ_60": "60 Hz"
     }
   },
   "UI": {
@@ -320,6 +342,14 @@
     "SHOW_REPLAY_BADGE": "显示回放标志",
     "SHOW_REPLAY_BADGE_DESC": "回看节目时在播放器左下角显示回放标志",
     "SHOW_CHANNEL_PREVIEW": "显示频道预览",
+    "CHANNEL_PREVIEW_PARALLEL_COUNT": "频道预览并行数",
+    "CHANNEL_PREVIEW_PARALLEL_COUNT_DESC": "同时抓取频道预览首帧的数量，过大可能导致网络卡顿",
+    "LIST_ANIMATION": "列表项动画",
+    "LIST_ANIMATION_DESC": "频道列表重排时的过渡动画",
+    "LAZY_RENDER": "列表懒渲染",
+    "LAZY_RENDER_DESC": "开启后预览抓帧按间隔分批节流，减少滚动时的网络/解码尖峰",
+    "LAZY_RENDER_PARALLEL_COUNT": "懒渲染每批并行数",
+    "LAZY_RENDER_INTERVAL": "懒渲染间隔",
     "USE_CLASSIC_PANEL_SCREEN": "经典选台界面",
     "USE_CLASSIC_PANEL_SCREEN_DESC": "将选台界面替换为经典三段式结构",
     "CLASSIC_SHOW_SOURCE_LIST": "显示订阅源列表",
