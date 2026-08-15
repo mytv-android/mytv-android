@@ -120,6 +120,13 @@
     <string name="ui_channel_view_boot_start">开机自启</string>
     <string name="ui_channel_view_boot_start_support">请确保当前设备支持该功能</string>
     <string name="ui_channel_view_picture_in_picture">画中画</string>
+    <string name="ui_app_background_play">后台播放</string>
+    <string name="ui_app_background_play_desc">切换至后台后继续播放音频（听电视），与画中画互斥</string>
+    <string name="ui_app_background_play_notification_channel">后台播放</string>
+    <string name="ui_app_background_play_prev_channel">上一个频道</string>
+    <string name="ui_app_background_play_next_channel">下一个频道</string>
+    <string name="ui_app_background_play_play">播放</string>
+    <string name="ui_app_background_play_pause">暂停</string>
     <string name="ui_app_backup_enable">系统备份</string>
     <string name="ui_app_backup_enable_desc">允许系统备份应用数据（设置、收藏等），换机时可恢复</string>
     <string name="ui_channel_view_clear_cache_support">约</string>

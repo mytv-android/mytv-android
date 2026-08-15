@@ -1210,25 +1210,32 @@ class VLCVideoPlayer(
 
         mediaPlayer?.let { player ->
             coroutineScope.launch(Dispatchers.Main) {
-                if (player.getVLCVout().areViewsAttached()) {
-                    player.getVLCVout().detachViews()
-                }
-                if (hasSubtitlesSurface) {
-                    if (subSurfaceView != null) {
-                        player.getVLCVout().setSubtitlesView(subSurfaceView)
-                    } else {
-                        player.getVLCVout().setSubtitlesView(subTextureView)
+                // detachViews() 会把 AWindow 内部的 surface helper 置空，
+                // 后续 attachViews() 若拿不到 video view 会抛 IllegalStateException。
+                // 后台/前台切换会显著提高走到这条路径的频率，故整体兜底。
+                try {
+                    if (player.getVLCVout().areViewsAttached()) {
+                        player.getVLCVout().detachViews()
                     }
-                }
-                if (surfaceView != null) {
-                    player.getVLCVout().setVideoView(surfaceView)
-                } else {
-                    player.getVLCVout().setVideoView(textureView)
-                }
-                player.getVLCVout().let { vlcVout ->
-                    vlcVout.removeCallback(this@VLCVideoPlayer)
-                    vlcVout.addCallback(this@VLCVideoPlayer)
-                    vlcVout.attachViews(this@VLCVideoPlayer)
+                    if (hasSubtitlesSurface) {
+                        if (subSurfaceView != null) {
+                            player.getVLCVout().setSubtitlesView(subSurfaceView)
+                        } else {
+                            player.getVLCVout().setSubtitlesView(subTextureView)
+                        }
+                    }
+                    if (surfaceView != null) {
+                        player.getVLCVout().setVideoView(surfaceView)
+                    } else {
+                        player.getVLCVout().setVideoView(textureView)
+                    }
+                    player.getVLCVout().let { vlcVout ->
+                        vlcVout.removeCallback(this@VLCVideoPlayer)
+                        vlcVout.addCallback(this@VLCVideoPlayer)
+                        vlcVout.attachViews(this@VLCVideoPlayer)
+                    }
+                } catch (e: Exception) {
+                    logger.e("attachViews error", e)
                 }
             }
             return true

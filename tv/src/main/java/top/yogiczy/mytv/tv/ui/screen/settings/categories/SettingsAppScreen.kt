@@ -100,6 +100,21 @@ fun SettingsAppScreen(
                 },
                 onSelect = {
                     Configs.appPipEnable = !Configs.appPipEnable
+                    if (Configs.appPipEnable) Configs.appBackgroundPlayEnable = false
+                },
+            )
+        }
+
+        item {
+            SettingsListItem(
+                headlineContent = stringResource(R.string.ui_app_background_play),
+                supportingContent = stringResource(R.string.ui_app_background_play_desc),
+                trailingContent = {
+                    Switch(Configs.appBackgroundPlayEnable, null)
+                },
+                onSelect = {
+                    Configs.appBackgroundPlayEnable = !Configs.appBackgroundPlayEnable
+                    if (Configs.appBackgroundPlayEnable) Configs.appPipEnable = false
                 },
             )
         }

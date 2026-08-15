@@ -39,6 +39,9 @@ object Configs {
         /** 画中画启用 */
         APP_PIP_ENABLE,
 
+        /** 后台播放启用 */
+        APP_BACKGROUND_PLAY_ENABLE,
+
         /** 上一次最新版本 */
         APP_LAST_LATEST_VERSION,
 
@@ -463,6 +466,9 @@ object Configs {
 
     /** 画中画启用 */
     var appPipEnable by SpState.boolean(KEY.APP_PIP_ENABLE.name, false)
+
+    /** 后台播放启用（切后台后继续播放音频，与画中画互斥） */
+    var appBackgroundPlayEnable by SpState.boolean(KEY.APP_BACKGROUND_PLAY_ENABLE.name, false)
 
     /** 上一次最新版本 */
     var appLastLatestVersion by SpState.string(KEY.APP_LAST_LATEST_VERSION.name, "")
@@ -1369,6 +1375,7 @@ object Configs {
         return Partial(
             appBootLaunch = appBootLaunch,
             appPipEnable = appPipEnable,
+            appBackgroundPlayEnable = appBackgroundPlayEnable,
             appLastLatestVersion = appLastLatestVersion,
             appAgreementAgreed = appAgreementAgreed,
             appStartupScreen = appStartupScreen,
@@ -1511,6 +1518,7 @@ object Configs {
     fun fromPartial(configs: Partial) {
         configs.appBootLaunch?.let { appBootLaunch = it }
         configs.appPipEnable?.let { appPipEnable = it }
+        configs.appBackgroundPlayEnable?.let { appBackgroundPlayEnable = it }
         configs.appLastLatestVersion?.let { appLastLatestVersion = it }
         configs.appAgreementAgreed?.let { appAgreementAgreed = it }
         configs.appStartupScreen?.let { appStartupScreen = it }
@@ -1657,6 +1665,7 @@ object Configs {
     data class Partial(
         val appBootLaunch: Boolean? = null,
         val appPipEnable: Boolean? = null,
+        val appBackgroundPlayEnable: Boolean? = null,
         val appLastLatestVersion: String? = null,
         val appAgreementAgreed: Boolean? = null,
         val appStartupScreen: String? = null,

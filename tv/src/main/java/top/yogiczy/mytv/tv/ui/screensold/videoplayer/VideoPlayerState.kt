@@ -398,13 +398,33 @@ fun rememberVideoPlayerState(
     }
 
     DisposableEffect(lifecycleOwner, videoPlayerCore, globalVideoPlayerCore, forceSoftDecode, hybridType) {
+        // 后台播放期间被关掉的视频轨，回前台时原样恢复；null 表示未关轨
+        var suspendedVideoTrack: VideoPlayer.Metadata.Video? = null
+
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 state.reattachSurface()
+                suspendedVideoTrack?.let { track ->
+                    suspendedVideoTrack = null
+                    // 直接走 instance，避免把轨道变更写进 TrackSelectionMemoryStore
+                    state.instance.selectVideoTrack(track)
+                }
                 if (shouldResumeAfterLifecycle(state.userPaused)) state.instance.play()
             }
             else if (event == Lifecycle.Event.ON_STOP) {
-                if (!Configs.appPipEnable) state.pauseForLifecycle()
+                if (Configs.appBackgroundPlayEnable && state.isPlaying) {
+                    // 仅 Media3 需要显式关轨；IJK/VLC 在 Surface 销毁时由各自内核自动停止视频解码
+                    // （IJK 硬解换 dummy codec，libVLC 自行 setVideoTrackEnabled(false)），
+                    // 且 IJK 恢复视频轨会触发 seek，直播源上必然重缓冲，故不碰。
+                    // 只在拿得到视频轨（可原样恢复）时才关，避免回前台后画面恢复不了。
+                    val videoTrack = state.metadata.video
+                    if (state.instance is Media3VideoPlayer && videoTrack?.index != null) {
+                        suspendedVideoTrack = videoTrack
+                        state.instance.selectVideoTrack(null)
+                    }
+                } else if (!Configs.appPipEnable) {
+                    state.pauseForLifecycle()
+                }
             }
         }
 

@@ -194,6 +194,7 @@ dependencies {
         implementation(project(":media3-lib-exoplayer-smoothstreaming"))
         implementation(project(":media3-lib-datasource-okhttp"))
         implementation(project(":media3-lib-ui"))
+        implementation(project(":media3-lib-session"))
         implementation(project(":media3-lib-decoder-ffmpeg"))
     } else {
         implementation(libs.androidx.media3.common)
@@ -205,6 +206,7 @@ dependencies {
         implementation(libs.androidx.media3.exoplayer.smoothstreaming)
         implementation(libs.androidx.media3.datasource.okhttp)
         implementation(libs.androidx.media3.ui)
+        implementation(libs.androidx.media3.session)
     }
 
     // 二维码

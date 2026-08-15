@@ -120,6 +120,13 @@
     <string name="ui_channel_view_boot_start">Boot Start</string>
     <string name="ui_channel_view_boot_start_support">Please ensure your device supports this feature</string>
     <string name="ui_channel_view_picture_in_picture">Picture-in-Picture</string>
+    <string name="ui_app_background_play">Background Playback</string>
+    <string name="ui_app_background_play_desc">Keep playing audio after switching to background (listen to TV); mutually exclusive with Picture-in-Picture</string>
+    <string name="ui_app_background_play_notification_channel">Background Playback</string>
+    <string name="ui_app_background_play_prev_channel">Previous channel</string>
+    <string name="ui_app_background_play_next_channel">Next channel</string>
+    <string name="ui_app_background_play_play">Play</string>
+    <string name="ui_app_background_play_pause">Pause</string>
     <string name="ui_app_backup_enable">System Backup</string>
     <string name="ui_app_backup_enable_desc">Allow system to backup app data (settings, favorites, etc.), restorable when switching devices</string>
     <string name="ui_channel_view_clear_cache_support">About</string>

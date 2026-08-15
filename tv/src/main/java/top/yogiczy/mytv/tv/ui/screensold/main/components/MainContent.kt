@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -25,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import android.widget.Toast
 import android.content.Context
@@ -62,6 +64,7 @@ import top.yogiczy.mytv.tv.ui.screen.main.MainUiState
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.screensold.audiotracks.AudioTracksScreen
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.background.BackgroundPlayBridge
 import top.yogiczy.mytv.tv.ui.screensold.channel.ChannelNumberSelectScreen
 import top.yogiczy.mytv.tv.ui.screensold.channel.ChannelScreen
 import top.yogiczy.mytv.tv.ui.screensold.channel.ChannelTempScreen
@@ -155,6 +158,24 @@ fun MainContent(
     // hybridType 变化时 videoPlayerState 会重建，同步到 mainContentState 避免过期引用
     SideEffect {
         mainContentState.videoPlayerState = videoPlayerState
+    }
+
+    // 后台播放：把 mainContentState 暴露给同进程的 BackgroundPlayService。
+    // 只登记 mainContentState 本身（它整个 composition 期间稳定），videoPlayerState 由它读穿。
+    DisposableEffect(mainContentState) {
+        BackgroundPlayBridge.attach(mainContentState)
+        onDispose { BackgroundPlayBridge.detach(mainContentState) }
+    }
+
+    LaunchedEffect(mainContentState, videoPlayerState) {
+        snapshotFlow {
+            listOf(
+                videoPlayerState.isPlaying,
+                videoPlayerState.isBuffering,
+                mainContentState.currentChannel.name,
+                mainContentState.currentEpgProgramme?.title,
+            )
+        }.distinctUntilChanged().collect { BackgroundPlayBridge.invalidate() }
     }
 
     val isReady = uiState is MainUiState.Ready

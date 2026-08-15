@@ -32,6 +32,7 @@ import top.yogiczy.mytv.tv.ui.screen.player.PlayerViewModel
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
 import top.yogiczy.mytv.tv.ui.screen.settings.categories.applyThemeAppColor
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.background.BackgroundPlayBridge
 import top.yogiczy.mytv.tv.ui.theme.DESIGN_WIDTH
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
@@ -163,6 +164,8 @@ class PlayerActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        // 回到前台立即停掉后台播放服务，通知随之消失
+        BackgroundPlayService.stop(this)
         // SP invalidation fallback: re-read cross-process SP changes into Compose state.
         // This refreshes local SettingsViewModel mutableState fields from SP; EPG rollover is
         // checked separately below after the player process has re-read the latest settings.
@@ -177,6 +180,23 @@ class PlayerActivity : AppCompatActivity() {
             voiceKeywordState.value = it
             Configs.voiceKeyword = null
         }
+    }
+
+    /**
+     * 在 onPause 而非 onStop 启动前台服务：此时进程仍是前台态，可合法启动前台服务
+     * （Android 12+ 对后台启动前台服务有限制）；且息屏、Home、被 Settings/EpgGuide 覆盖
+     * 等路径都会经过 onPause，而 onUserLeaveHint 不会。
+     */
+    override fun onPause() {
+        super.onPause()
+        if (!isFinishing && Configs.appBackgroundPlayEnable && BackgroundPlayBridge.isPlaying) {
+            BackgroundPlayService.start(this)
+        }
+    }
+
+    override fun onDestroy() {
+        BackgroundPlayService.stop(this)
+        super.onDestroy()
     }
 
     override fun onUserLeaveHint() {

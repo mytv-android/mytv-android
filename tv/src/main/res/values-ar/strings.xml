@@ -121,6 +121,13 @@
     <string name="ui_channel_view_boot_start">بدء التشغيل التلقائي</string>
     <string name="ui_channel_view_boot_start_support">يرجى التأكد من أن الجهاز الحالي يدعم هذه الميزة</string>
     <string name="ui_channel_view_picture_in_picture">صورة داخل صورة</string>
+    <string name="ui_app_background_play">التشغيل في الخلفية</string>
+    <string name="ui_app_background_play_desc">متابعة تشغيل الصوت بعد الانتقال إلى الخلفية (الاستماع إلى التلفزيون)، لا يمكن استخدامه مع صورة داخل صورة</string>
+    <string name="ui_app_background_play_notification_channel">التشغيل في الخلفية</string>
+    <string name="ui_app_background_play_prev_channel">القناة السابقة</string>
+    <string name="ui_app_background_play_next_channel">القناة التالية</string>
+    <string name="ui_app_background_play_play">تشغيل</string>
+    <string name="ui_app_background_play_pause">إيقاف مؤقت</string>
     <string name="ui_app_backup_enable">النسخ الاحتياطي للنظام</string>
     <string name="ui_app_backup_enable_desc">السماح للنظام بعمل نسخة احتياطية من بيانات التطبيق (الإعدادات، المفضلة، إلخ)، قابلة للاستعادة عند تغيير الجهاز</string>
     <string name="ui_channel_view_clear_cache_support">حوالي</string>
