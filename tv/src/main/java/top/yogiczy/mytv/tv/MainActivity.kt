@@ -6,6 +6,7 @@ import android.content.pm.ActivityInfo
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -20,7 +21,9 @@ import top.yogiczy.mytv.tv.ui.screen.main.MainViewModel
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.navigateSingleTop
+import top.yogiczy.mytv.tv.utlis.DeepLinkHandler
 import top.yogiczy.mytv.tv.utlis.HttpServer
+import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSourceList
 import top.yogiczy.mytv.core.data.utils.Logger
 import top.yogiczy.mytv.core.data.utils.PROGRAM_QUERY
 import top.yogiczy.mytv.core.data.utils.SP
@@ -64,6 +67,8 @@ class MainActivity : AppCompatActivity() {
             ?.getQueryParameter(WATCH_NEXT_QUERY)
             ?.takeIf { it.isNotBlank() }
             ?.let { true } ?: false
+
+        handleDeepLink(intent, triggerReloadOnAdd = false)
 
         applyNavIntent(intent)
 
@@ -131,7 +136,7 @@ class MainActivity : AppCompatActivity() {
         }
         val startupLive = shouldStartLivePlayer(
             startupScreen = startupScreen,
-            hasDeepLink = intent?.data?.scheme == "mytv",
+            hasDeepLink = intent?.data != null,
             startupPlayerAlreadyLaunched = startupPlayerLaunched,
             navTarget = navTarget,
         )
@@ -144,6 +149,7 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        handleDeepLink(intent, triggerReloadOnAdd = true)
         intent.getStringExtra("voice_keyword")?.let {
             voiceKeywordState.value = it
         }
@@ -155,13 +161,47 @@ class MainActivity : AppCompatActivity() {
                     Configs.KEY.APP_STARTUP_SCREEN.name,
                     Screens.Dashboard.name,
                 ),
-                hasDeepLink = intent.data?.scheme == "mytv",
+                hasDeepLink = intent.data != null,
                 startupPlayerAlreadyLaunched = startupPlayerLaunched,
                 navTarget = navTarget,
             )
         ) {
             startupPlayerLaunched = true
             startActivity(PlayerActivity.intent(this, exitOnBack = true))
+        }
+    }
+
+    /**
+     * 处理外部深链（nanotv://play、https://play.aptv.app/<url>、mytv://play、mytv://add）。
+     * 播放：写入 lastPlay 后用 CLEAR_TOP 重建 PlayerActivity 读取新频道（与 EpgGuide 选台一致）。
+     * 加订阅源：按 url 去重（已存在则更新），设为当前源；热启动时通过 reload 让 MainViewModel 加载新源。
+     */
+    private fun handleDeepLink(intent: Intent?, triggerReloadOnAdd: Boolean) {
+        val action = DeepLinkHandler.parse(intent?.data, intent?.dataString) ?: return
+        when (action) {
+            is DeepLinkHandler.Action.Play -> {
+                log.i("深链播放: ${action.channel.name} -> ${action.channel.lineList.firstOrNull()?.url}")
+                Configs.iptvChannelLastPlay = action.channel
+                Configs.iptvChannelLastPlayLineIdx = 0
+                startActivity(
+                    PlayerActivity.intent(this).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                )
+            }
+
+            is DeepLinkHandler.Action.AddSource -> {
+                log.i("深链添加订阅源: ${action.source.name} -> ${action.source.url}")
+                val source = action.source
+                val list = Configs.iptvSourceList
+                val existingIdx = list.indexOfFirst { it.url == source.url }
+                val newList = IptvSourceList(
+                    if (existingIdx >= 0) list.toMutableList().apply { set(existingIdx, source) }
+                    else list + source
+                )
+                Configs.iptvSourceList = newList
+                Configs.iptvSourceCurrentIdx = newList.indexOf(source)
+                Toast.makeText(this, "已添加订阅源：${source.name}", Toast.LENGTH_SHORT).show()
+                if (triggerReloadOnAdd) toReloadState.value = true
+            }
         }
     }
 
