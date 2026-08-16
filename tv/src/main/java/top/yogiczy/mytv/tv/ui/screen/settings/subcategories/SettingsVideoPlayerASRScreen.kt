@@ -505,7 +505,8 @@ fun SettingsVideoPlayerASRScreen(
                         },
                         onSelect = {
                             when {
-                                isSelected -> { /* already selected */ }
+                                // 再按一次取消选中：空模型时播放链路会跳过 ASR 会话
+                                isSelected -> onSelectedModelChanged("")
                                 isDownloaded -> onSelectedModelChanged(model.id)
                                 !isDownloading -> onDownloadModel(model.id)
                             }
