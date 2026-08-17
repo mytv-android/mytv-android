@@ -406,8 +406,8 @@ class IjkVideoPlayer(
                 setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "enable-accurate-seek", 1)
                 setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "seek2any", 1)
                 fflags = "+discardcorrupt+genpts+nobuffer"
-                setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "analyzeduration", 1000000L) //1s
-                setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "probesize", 1000000L) //1MB
+                setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "analyzeduration", 2500000L) //2.5s
+                setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "probesize", 5000000L) //5MB
                 // setOption(IjkMediaPlayer.OPT_CATEGORY_CODEC, "skip_loop_filter",0) //设置是否开启环路过滤: 0开启，画面质量高，解码开销大，48关闭，画面质量差点，解码开销小
             }else{
                 fflags = "+fastseek+nobuffer"
