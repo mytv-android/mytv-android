@@ -173,7 +173,7 @@ private fun QuickOpScreenBottom(
             CompositionLocalProvider(LocalTextStyle provides textStyle) {
                 LiveChannelsChannelInfo(
                     modifier = Modifier
-                        .padding(childPadding.copy(bottom = childPadding.bottom / 4).paddingValues),
+                        .padding(childPadding.copy(bottom = childPadding.bottom / 16).paddingValues),
                     channelProvider = currentChannelProvider,
                     channelLineIdxProvider = currentChannelLineIdxProvider,
                     recentEpgProgrammeProvider = {
