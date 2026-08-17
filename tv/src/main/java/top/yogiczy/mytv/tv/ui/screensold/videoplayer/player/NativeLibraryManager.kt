@@ -22,6 +22,7 @@ import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 
 enum class NativeComponent(
     val displayName: String,
@@ -73,12 +74,22 @@ object NativeLibraryManager {
 
     private val managerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    private val states = mutableMapOf<NativeComponent, MutableStateFlow<ComponentState>>()
-    private val mutexes = mutableMapOf<NativeComponent, Mutex>()
-    private val loadedFlags = mutableMapOf<NativeComponent, Boolean>()
+    private val states = ConcurrentHashMap<NativeComponent, MutableStateFlow<ComponentState>>()
+    private val mutexes = ConcurrentHashMap<NativeComponent, Mutex>()
+    private val loadedFlags = ConcurrentHashMap<NativeComponent, Boolean>()
+
+    /**
+     * [ConcurrentHashMap] 上的 `getOrPut` 并不原子：并发调用会各自创建实例，后 put 的覆盖先 put 的，
+     * 先到的调用方拿到一个已不在 map 中的孤儿实例——对 StateFlow 而言就是订阅者永远收不到后续更新。
+     * 用 [ConcurrentHashMap.putIfAbsent] 保证所有调用方拿到同一实例（多余的实例直接丢弃）。
+     */
+    private fun <V : Any> ConcurrentHashMap<NativeComponent, V>.getOrCreate(
+        component: NativeComponent,
+        create: () -> V,
+    ): V = get(component) ?: create().let { putIfAbsent(component, it) ?: it }
 
     private fun stateFlow(component: NativeComponent): MutableStateFlow<ComponentState> =
-        states.getOrPut(component) { MutableStateFlow(initialStateFromDisk(component)) }
+        states.getOrCreate(component) { MutableStateFlow(initialStateFromDisk(component)) }
 
     private fun initialStateFromDisk(component: NativeComponent): ComponentState {
         val abi = try {
@@ -95,7 +106,7 @@ object NativeLibraryManager {
     }
 
     private fun mutex(component: NativeComponent): Mutex =
-        mutexes.getOrPut(component) { Mutex() }
+        mutexes.getOrCreate(component) { Mutex() }
 
     fun isLoaded(component: NativeComponent): Boolean =
         loadedFlags[component] == true

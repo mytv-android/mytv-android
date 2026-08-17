@@ -33,6 +33,8 @@ import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
 import top.yogiczy.mytv.tv.ui.screen.settings.categories.applyThemeAppColor
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.background.BackgroundPlayBridge
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.NativeComponent
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.NativeLibraryManager
 import top.yogiczy.mytv.tv.ui.theme.DESIGN_WIDTH
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
@@ -172,6 +174,9 @@ class PlayerActivity : AppCompatActivity() {
         SP.invalidateRemoteCache()
         // 显式刷新本进程的 SpState 内存缓存（如 iptvHybridMode），避免读到主进程写入前的旧值
         SpStateRegistry.refreshAll()
+        // 播放组件的下载/删除在主进程（SettingsActivity）完成，而 NativeLibraryManager 是
+        // 每进程一份的 object，内存状态不跨进程同步 —— 按磁盘（唯一真相源）校正本进程的状态
+        NativeComponent.entries.forEach { NativeLibraryManager.checkStatus(it) }
         SettingsViewModel.instance?.refresh()
         // 展示相关设置（自动添加网页源等）变更后，用最新设置重新处理已缓存的频道列表
         PlayerViewModel.instance?.applyDisplaySettingsIfChanged(Configs.iptvSourceCurrent)
