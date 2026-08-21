@@ -2,6 +2,7 @@ package top.yogiczy.mytv.tv.ui.material
 
 import androidx.compose.animation.core.AnimationConstants
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -9,6 +10,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import kotlinx.coroutines.CoroutineScope
@@ -61,10 +65,20 @@ class SnackbarUIState(
 @Composable
 fun rememberSnackbarUIState(): SnackbarUIState {
     val coroutineScope = rememberCoroutineScope()
+    val lifecycleOwner = LocalLifecycleOwner.current
 
-    return remember { SnackbarUIState(coroutineScope) }.also {
-        SnackbarUIState.I = it
-        LaunchedEffect(it) { it.observe() }
+    return remember { SnackbarUIState(coroutineScope) }.also { state ->
+        SnackbarUIState.I = state
+        LaunchedEffect(state) { state.observe() }
+        DisposableEffect(lifecycleOwner) {
+            val observer = LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_RESUME) {
+                    SnackbarUIState.I = state
+                }
+            }
+            lifecycleOwner.lifecycle.addObserver(observer)
+            onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        }
     }
 }
 
