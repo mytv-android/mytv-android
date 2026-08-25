@@ -332,7 +332,11 @@ object NativeLibraryManager {
         }
         connection ?: throw Exception("Failed to establish connection")
 
-        val totalSize = connection.contentLengthLong.coerceAtLeast(1L)
+        val totalSize = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            connection.contentLengthLong
+        } else {
+            connection.contentLength.toLong()
+        }.coerceAtLeast(1L)
         connection.inputStream.use { input ->
             FileOutputStream(dest).use { output ->
                 val buf = ByteArray(8192)
