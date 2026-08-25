@@ -228,8 +228,8 @@
     "description": "每次启动都是不一样的惊喜",
     "list": [
       {
-        "name": "随机背景",
-        "background": "https://bing.img.run/1920x1080.php?t={timestamp}"
+        "name": "Bing每日",
+        "background": "bing:https://cn.bing.com/HPImageArchive.aspx?format=js&idx=0&n=1&mkt=zh-CN"
       }
     ]
   }

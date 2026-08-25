@@ -23,12 +23,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.focusable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import top.yogiczy.mytv.core.data.utils.Globals
+import java.net.HttpURLConnection
+import java.net.URL
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -286,15 +292,52 @@ fun AppThemeWrapper(
 }
 
 @Composable
+private fun rememberResolvedThemeModel(model: String): String {
+    var resolved by remember(model) { mutableStateOf(model) }
+    LaunchedEffect(model) {
+        if (model.startsWith("bing:", ignoreCase = true)) {
+            resolved = withContext(Dispatchers.IO) {
+                val apiUrl = model.removePrefix("bing:").removePrefix("Bing:")
+                runCatching {
+                    val conn = (URL(apiUrl).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 8000
+                        readTimeout = 15000
+                        setRequestProperty("User-Agent", "Mozilla/5.0")
+                    }
+                    val json = conn.inputStream.use { it.bufferedReader().readText() }
+                    conn.disconnect()
+                    val url = Globals.json {
+                        ignoreUnknownKeys = true
+                    }.decodeFromString<BingImageResponse>(json).images.firstOrNull()?.url
+                    if (url != null) "https://cn.bing.com$url" else model
+                }.getOrDefault(model)
+            }
+        }
+    }
+    return resolved
+}
+
+@Serializable
+private data class BingImageResponse(
+    val images: List<BingImage> = emptyList(),
+)
+
+@Serializable
+private data class BingImage(
+    val url: String = "",
+)
+
+@Composable
 private fun AppThemeWrapperImage(
     model: String,
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Fit,
 ) {
-    if (model.startsWith("http") || model.startsWith("file")) {
+    val resolvedModel = rememberResolvedThemeModel(model)
+    if (resolvedModel.startsWith("http") || resolvedModel.startsWith("file")) {
         AsyncImage(
             model = ImageRequest.Builder(LocalContext.current)
-                .data(model)
+                .data(resolvedModel)
                 .crossfade(true)
                 .diskCachePolicy(CachePolicy.ENABLED)
                 .memoryCachePolicy(CachePolicy.ENABLED)
@@ -304,9 +347,9 @@ private fun AppThemeWrapperImage(
             contentDescription = null,
         )
     } else {
-        val imageBitmap = remember(model) {
+        val imageBitmap = remember(resolvedModel) {
             runCatching {
-                val imageBytes = Base64.decode(model, Base64.DEFAULT)
+                val imageBytes = Base64.decode(resolvedModel, Base64.DEFAULT)
                 val bitmap = BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size)
                 bitmap.asImageBitmap()
             }.getOrNull()

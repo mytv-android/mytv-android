@@ -160,36 +160,73 @@ fun applyThemeAppColor(
     }
 }
 
+/**
+ * 解析主题背景模型字符串为最终可加载的图片地址。
+ * 支持 "bing:<json-api-url>" 前缀：访问 Bing 官方 HPImageArchive 接口，
+ * 从返回 JSON 中取出当日图片相对路径并拼接为可直接下载的图片 URL。
+ * 其余前缀（http/file/data:image/#/base64）原样返回。
+ */
+private suspend fun resolveThemeModel(model: String): String =
+    withContext(Dispatchers.IO) {
+        if (!model.startsWith("bing:", ignoreCase = true)) return@withContext model
+        val apiUrl = model.removePrefix("bing:").removePrefix("Bing:")
+        runCatching {
+            val conn = (URL(apiUrl).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 8000
+                readTimeout = 15000
+                setRequestProperty("User-Agent", "Mozilla/5.0")
+            }
+            val json = conn.inputStream.use { it.bufferedReader().readText() }
+            conn.disconnect()
+            // 形如 {"images":[{"url":"/th?id=OHR.xxx_1920x1080.jpg&..."}], ...}
+            val url = Globals.json {
+                ignoreUnknownKeys = true
+            }.decodeFromString<BingImageResponse>(json).images.firstOrNull()?.url
+            if (url != null) "https://cn.bing.com$url" else model
+        }.getOrDefault(model)
+    }
+
+@kotlinx.serialization.Serializable
+private data class BingImageResponse(
+    val images: List<BingImage> = emptyList(),
+)
+
+@kotlinx.serialization.Serializable
+private data class BingImage(
+    val url: String = "",
+)
+
 private suspend fun loadBitmapFromModel(model: String, context: Context): Bitmap? =
     withContext(Dispatchers.IO) {
         try {
+            val resolved = resolveThemeModel(model)
             when {
-                model.startsWith("http", ignoreCase = true) -> {
-                    val conn = (URL(model).openConnection() as HttpURLConnection).apply {
+                resolved.startsWith("http", ignoreCase = true) -> {
+                    val conn = (URL(resolved).openConnection() as HttpURLConnection).apply {
                         connectTimeout = 8000
                         readTimeout = 15000
                     }
                     conn.inputStream.use { BitmapFactory.decodeStream(it) }
                 }
-                model.startsWith("file:", ignoreCase = true) -> {
-                    val path = Uri.parse(model).path
+                resolved.startsWith("file:", ignoreCase = true) -> {
+                    val path = Uri.parse(resolved).path
                     if (path != null) BitmapFactory.decodeFile(path) else null
                 }
-                model.startsWith("data:image", ignoreCase = true) -> {
+                resolved.startsWith("data:image", ignoreCase = true) -> {
                     // 形如 data:image/png;base64,xxxxx
-                    val base64 = model.substringAfter(",")
+                    val base64 = resolved.substringAfter(",")
                     val bytes = Base64.decode(base64, Base64.DEFAULT)
                     BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                 }
-                model.startsWith("#") -> {
+                resolved.startsWith("#") -> {
                     // 纯色 -> 生成小尺寸位图
-                    val colorInt = android.graphics.Color.parseColor(model)
+                    val colorInt = android.graphics.Color.parseColor(resolved)
                     Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply {
                         Canvas(this).drawColor(colorInt)
                     }
                 }
                 else -> {
-                    val imageBytes = Base64.decode(model, Base64.DEFAULT)
+                    val imageBytes = Base64.decode(resolved, Base64.DEFAULT)
                     BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size)
                 }
             }
