@@ -60,6 +60,7 @@ class MainContentState(
     videoPlayerState: VideoPlayerState,
     private val channelGroupListProvider: () -> ChannelGroupList = { ChannelGroupList() },
     private val favoriteChannelListProvider: () -> ChannelList = { ChannelList() },
+    private val historyChannelListProvider: () -> ChannelList = { ChannelList() },
     private val epgListProvider: () -> EpgList = { EpgList() },
     private val settingsViewModel: SettingsViewModel,
 ) : Loggable("MainContentState") {
@@ -340,8 +341,40 @@ class MainContentState(
         }
     }
 
+    private fun getPrevHistoryChannel(): Channel? {
+        if (!Configs.iptvChannelHistoryListVisible) return null
+
+        val channelGroupList = channelGroupListProvider()
+        val historyChannelList = historyChannelListProvider()
+
+        if (_currentChannel !in historyChannelList) return null
+
+        val currentIdx = historyChannelList.indexOf(_currentChannel)
+
+        return historyChannelList.getOrElse(currentIdx - 1) {
+            if (Configs.iptvChannelChangeListLoop) historyChannelList.lastOrNull()
+            else channelGroupList.channelLastOrNull()
+        }
+    }
+
+    private fun getNextHistoryChannel(): Channel? {
+        if (!Configs.iptvChannelHistoryListVisible) return null
+
+        val channelGroupList = channelGroupListProvider()
+        val historyChannelList = historyChannelListProvider()
+
+        if (_currentChannel !in historyChannelList) return null
+
+        val currentIdx = historyChannelList.indexOf(_currentChannel)
+
+        return historyChannelList.getOrElse(currentIdx + 1) {
+            if (Configs.iptvChannelChangeListLoop) historyChannelList.firstOrNull()
+            else channelGroupList.channelFirstOrNull()
+        }
+    }
+
     private fun getPrevChannel(): Channel {
-        return getPrevFavoriteChannel() ?: run {
+        return getPrevHistoryChannel() ?: getPrevFavoriteChannel() ?: run {
             val channelGroupList = channelGroupListProvider()
             
             if (Configs.iptvChannelChangeCrossGroup) {
@@ -383,7 +416,7 @@ class MainContentState(
     }
 
     private fun getNextChannel(): Channel {
-        return getNextFavoriteChannel() ?: run {
+        return getNextHistoryChannel() ?: getNextFavoriteChannel() ?: run {
             val channelGroupList = channelGroupListProvider()
             
             if (Configs.iptvChannelChangeCrossGroup) {
@@ -706,10 +739,12 @@ fun rememberMainContentState(
     videoPlayerState: VideoPlayerState = rememberVideoPlayerState(),
     channelGroupListProvider: () -> ChannelGroupList = { ChannelGroupList() },
     favoriteChannelListProvider: () -> ChannelList = { ChannelList() },
+    historyChannelListProvider: () -> ChannelList = { ChannelList() },
     epgListProvider: () -> EpgList = { EpgList() },
     settingsViewModel: SettingsViewModel = settingsVM,
 ): MainContentState {
     val favoriteChannelListProviderUpdated by rememberUpdatedState(favoriteChannelListProvider)
+    val historyChannelListProviderUpdated by rememberUpdatedState(historyChannelListProvider)
     val epgListProviderUpdated by rememberUpdatedState(epgListProvider)
 
     return remember {
@@ -718,6 +753,7 @@ fun rememberMainContentState(
             videoPlayerState = videoPlayerState,
             channelGroupListProvider = channelGroupListProvider,
             favoriteChannelListProvider = favoriteChannelListProviderUpdated,
+            historyChannelListProvider = historyChannelListProviderUpdated,
             epgListProvider = epgListProviderUpdated,
             settingsViewModel = settingsViewModel,
         )

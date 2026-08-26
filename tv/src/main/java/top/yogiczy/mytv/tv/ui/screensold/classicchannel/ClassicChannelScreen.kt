@@ -116,6 +116,9 @@ fun ClassicChannelScreen(
     channelFavoriteEnabledProvider: () -> Boolean = { false },
     channelFavoriteListVisibleProvider: () -> Boolean = { false },
     onChannelFavoriteListVisibleChange: (Boolean) -> Unit = {},
+    channelHistoryEnabledProvider: () -> Boolean = { false },
+    channelHistoryListVisibleProvider: () -> Boolean = { false },
+    onChannelHistoryListVisibleChange: (Boolean) -> Unit = {},
     iptvSourceListProvider: () -> IptvSourceList = { IptvSourceList() },
     currentIptvSourceProvider: () -> IptvSource = { IptvSource() },
     onIptvSourceChanged: (IptvSource) -> Unit = {},
@@ -133,10 +136,12 @@ fun ClassicChannelScreen(
     })
     val channelGroupList = channelGroupListProvider()
     val channelFavoriteListVisible = channelFavoriteListVisibleProvider()
+    val channelHistoryListVisible = channelHistoryListVisibleProvider()
     val coroutineScope = rememberCoroutineScope()
     val channel_empty_string = stringResource(R.string.ui_channel_empty)
     val all_channels_string = stringResource(R.string.ui_dashboard_module_all_channels)
     val channel_favorite_string = stringResource(R.string.ui_dashboard_module_favorites)
+    val channel_history_string = stringResource(R.string.ui_dashboard_module_recently_watched)
     var previewIptvSource by remember { mutableStateOf(currentIptvSourceProvider()) }
     var previewChannelGroupList by remember { mutableStateOf(channelGroupList) }
     val emptyChannelGroup = remember {
@@ -148,6 +153,7 @@ fun ClassicChannelScreen(
     val epgAlways = Configs.alwaysShowEPGInClassicChannelScreen
 
     val ClassicPanelScreenFavoriteChannelGroup = ChannelGroup(name = channel_favorite_string)
+    val ClassicPanelScreenHistoryChannelGroup = ChannelGroup(name = channel_history_string)
 
     var allChannelsGroup by remember(Configs.uiClassicShowAllChannels, previewIptvSource) {
         mutableStateOf(
@@ -169,9 +175,12 @@ fun ClassicChannelScreen(
         mutableStateOf(channelGroupList.channelGroupIdx(currentChannelProvider()))
     }
     val favoriteListEmpty = favoriteChannelListProvider().isEmpty()
+    val historyListEmpty = historyChannelListProvider().isEmpty()
     var focusedChannelGroup by remember {
         mutableStateOf(
-            if (channelFavoriteListVisible && !favoriteListEmpty)
+            if (channelHistoryListVisible && !historyListEmpty)
+                ClassicPanelScreenHistoryChannelGroup
+            else if (channelFavoriteListVisible && !favoriteListEmpty)
                 ClassicPanelScreenFavoriteChannelGroup
             else if (channelGroupList.isNotEmpty())
                 channelGroupList[max(0, initCurrentGroupIdx)]
@@ -223,6 +232,8 @@ fun ClassicChannelScreen(
     fun channelListForGroup(group: ChannelGroup): ChannelList =
         if (previewIptvSource == currentIptvSourceProvider() && group == ClassicPanelScreenFavoriteChannelGroup) {
             favoriteChannelListProvider()
+        } else if (previewIptvSource == currentIptvSourceProvider() && group == ClassicPanelScreenHistoryChannelGroup) {
+            historyChannelListProvider()
         } else {
             group.channelList
         }
@@ -340,10 +351,20 @@ fun ClassicChannelScreen(
                 channelSourceProvider = { previewIptvSource },
                 channelGroupListProvider = {
                     if (previewIptvSource == currentIptvSourceProvider()) {
-                        val baseList = if (channelFavoriteEnabledProvider())
-                            listOf(ClassicPanelScreenFavoriteChannelGroup) + channelGroupList
-                        else
-                            channelGroupList
+                        var baseList = channelGroupList
+                        if (channelFavoriteEnabledProvider()) {
+                            baseList = listOf(ClassicPanelScreenFavoriteChannelGroup) + baseList
+                        }
+                        if (channelHistoryEnabledProvider()) {
+                            val historyGroup = listOf(ClassicPanelScreenHistoryChannelGroup)
+                            baseList = if (channelFavoriteEnabledProvider()) {
+                                listOf(ClassicPanelScreenFavoriteChannelGroup) +
+                                    historyGroup +
+                                    baseList.filter { it != ClassicPanelScreenFavoriteChannelGroup }
+                            } else {
+                                historyGroup + baseList
+                            }
+                        }
                         if (Configs.uiClassicShowAllChannels) {
                             ChannelGroupList(listOf(allChannelsGroup) + baseList)
                         } else {
@@ -364,6 +385,7 @@ fun ClassicChannelScreen(
                         focusFirstAvailableChannel(group)
                         if (previewIptvSource == currentIptvSourceProvider()) {
                             onChannelFavoriteListVisibleChange(group == ClassicPanelScreenFavoriteChannelGroup)
+                            onChannelHistoryListVisibleChange(group == ClassicPanelScreenHistoryChannelGroup)
                         }
                     }
                 },
@@ -412,6 +434,8 @@ fun ClassicChannelScreen(
                     if (previewIptvSource == currentIptvSourceProvider()) {
                         if (focusedChannelGroup == ClassicPanelScreenFavoriteChannelGroup)
                             favoriteChannelListProvider()
+                        else if (focusedChannelGroup == ClassicPanelScreenHistoryChannelGroup)
+                            historyChannelListProvider()
                         else
                             focusedChannelGroup.channelList
                     } else {
@@ -433,8 +457,10 @@ fun ClassicChannelScreen(
                 showEpgProgrammeProgressProvider = showEpgProgrammeProgressProvider,
                 onUserAction = { screenAutoCloseState.active() },
                 inFavoriteModeProvider = {
-                    previewIptvSource == currentIptvSourceProvider() &&
-                    focusedChannelGroup == ClassicPanelScreenFavoriteChannelGroup
+                    previewIptvSource == currentIptvSourceProvider() && (
+                        focusedChannelGroup == ClassicPanelScreenFavoriteChannelGroup ||
+                        focusedChannelGroup == ClassicPanelScreenHistoryChannelGroup
+                    )
                 },
                 shouldRequestInitialChannelFocusProvider = { channelListInitialFocusPending },
                 onInitialChannelFocusRequestConsumed = { channelListInitialFocusPending = false },
@@ -529,6 +555,7 @@ fun ClassicChannelScreen(
                     focusFirstAvailableChannel(it)
                     if (previewIptvSource == currentIptvSourceProvider()) {
                         onChannelFavoriteListVisibleChange(it == ClassicPanelScreenFavoriteChannelGroup)
+                        onChannelHistoryListVisibleChange(it == ClassicPanelScreenHistoryChannelGroup)
                     }
                 }
                 showPasswordDialog = false

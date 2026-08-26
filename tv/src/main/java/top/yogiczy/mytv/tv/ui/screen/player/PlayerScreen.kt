@@ -68,6 +68,9 @@ fun PlayerScreen(
     val favoriteChannelListProvider = remember(settingsViewModel) {
         { ChannelList(settingsViewModel.iptvChannelFavoriteList.map { it.channel.copy(index = -1) }) }
     }
+    val historyChannelListProvider = remember(settingsViewModel) {
+        { ChannelList(settingsViewModel.iptvChannelHistoryList.map { it.copy(index = -1) }) }
+    }
     val epgListProvider = remember<() -> EpgList> {
         { (uiState as? MainUiState.Ready)?.epgList ?: EpgList() }
     }
@@ -114,6 +117,7 @@ fun PlayerScreen(
         isLoadingProvider = { false },
         filteredChannelGroupListProvider = filteredChannelGroupListProvider,
         favoriteChannelListProvider = favoriteChannelListProvider,
+        historyChannelListProvider = historyChannelListProvider,
         epgListProvider = epgListProvider,
         onChannelFavoriteToggle = onChannelFavoriteToggleCb,
         toSettingsScreen = { sub -> onExitToHome(PlayerExitTarget.Settings(sub?.name)) },

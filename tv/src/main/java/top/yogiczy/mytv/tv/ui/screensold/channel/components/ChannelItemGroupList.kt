@@ -45,7 +45,6 @@ import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
-import top.yogiczy.mytv.tv.ui.utils.ifElse
 import kotlin.math.max
 
 @Composable
@@ -58,10 +57,12 @@ fun ChannelItemGroupList(
     epgListProvider: () -> EpgList = { EpgList() },
     showEpgProgrammeProgressProvider: () -> Boolean = { false },
     onToFavorite: () -> Unit = {},
+    onToHistory: () -> Unit = {},
     onUserAction: () -> Unit = {},
 ) {
     val channelGroupList = channelGroupListProvider()
     val currentChannel = currentChannelProvider()
+    val groupCount = channelGroupList.size
 
     val childPadding = rememberChildPadding()
 
@@ -120,11 +121,17 @@ fun ChannelItemGroupList(
             Spacer(Modifier.height(6.dp))
 
             if (isUnlocked) {
+                val upHandler: (() -> Unit)? = when {
+                    index == 0 && groupCount > 1 -> onToFavorite
+                    index == groupCount - 1 -> onToHistory
+                    else -> null
+                }
                 ChannelItemList(
-                    modifier = Modifier.ifElse(
-                        index == 0,
-                        Modifier.handleKeyEvents(onUp = onToFavorite),
-                    ),
+                    modifier = if (upHandler != null) {
+                        Modifier.handleKeyEvents(onUp = upHandler)
+                    } else {
+                        Modifier
+                    },
                     channelListProvider = { channelGroup.channelList },
                     currentChannelProvider = currentChannelProvider,
                     onChannelSelected = onChannelSelected,

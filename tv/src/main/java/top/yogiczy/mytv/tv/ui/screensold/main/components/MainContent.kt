@@ -107,6 +107,7 @@ fun MainContent(
     isLoadingProvider: () -> Boolean = { false },
     filteredChannelGroupListProvider: () -> ChannelGroupList = { ChannelGroupList() },
     favoriteChannelListProvider: () -> ChannelList = { ChannelList() },
+    historyChannelListProvider: () -> ChannelList = { ChannelList() },
     epgListProvider: () -> EpgList = { EpgList() },
     settingsViewModel: SettingsViewModel = settingsVM,
     onChannelFavoriteToggle: (Channel) -> Unit = {},
@@ -143,6 +144,7 @@ fun MainContent(
         videoPlayerState = videoPlayerState,
         channelGroupListProvider = filteredChannelGroupListProvider,
         favoriteChannelListProvider = favoriteChannelListProvider,
+        historyChannelListProvider = historyChannelListProvider,
         epgListProvider = epgListProvider
     )
 
@@ -839,6 +841,7 @@ fun MainContent(
                 hazeStateProvider = { hazeState },
                 channelGroupListProvider = filteredChannelGroupListProvider,
                 favoriteChannelListProvider = favoriteChannelListProvider,
+                historyChannelListProvider = historyChannelListProvider,
                 currentChannelProvider = { mainContentState.currentChannel },
                 currentChannelLineIdxProvider = { mainContentState.currentChannelLineIdx },
                 onChannelSelected = {
@@ -855,6 +858,11 @@ fun MainContent(
                 onChannelFavoriteListVisibleChange = {
                     Configs.iptvChannelFavoriteListVisible = it
                 },
+                channelHistoryEnabledProvider = { Configs.iptvChannelHistoryEnable },
+                channelHistoryListVisibleProvider = { Configs.iptvChannelHistoryListVisible },
+                onChannelHistoryListVisibleChange = {
+                    Configs.iptvChannelHistoryListVisible = it
+                },
                 onClose = { mainContentState.isChannelScreenVisible = false },
             )
         }
@@ -867,6 +875,7 @@ fun MainContent(
                 hazeStateProvider = { hazeState },
                 channelGroupListProvider = filteredChannelGroupListProvider,
                 favoriteChannelListProvider = favoriteChannelListProvider,
+                historyChannelListProvider = historyChannelListProvider,
                 currentChannelProvider = { mainContentState.currentChannel },
                 currentChannelLineIdxProvider = { mainContentState.currentChannelLineIdx },
                 onChannelSelected = {
@@ -897,6 +906,11 @@ fun MainContent(
                 channelFavoriteListVisibleProvider = { Configs.iptvChannelFavoriteListVisible },
                 onChannelFavoriteListVisibleChange = {
                     Configs.iptvChannelFavoriteListVisible = it
+                },
+                channelHistoryEnabledProvider = { Configs.iptvChannelHistoryEnable },
+                channelHistoryListVisibleProvider = { Configs.iptvChannelHistoryListVisible },
+                onChannelHistoryListVisibleChange = {
+                    Configs.iptvChannelHistoryListVisible = it
                 },
                 iptvSourceListProvider = { settingsViewModel.iptvSourceList },
                 currentIptvSourceProvider = { settingsViewModel.iptvSourceCurrent },

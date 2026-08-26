@@ -114,6 +114,9 @@ object Configs {
         /** 显示订阅源频道收藏列表 */
         IPTV_CHANNEL_FAVORITE_LIST_VISIBLE,
 
+        /** 显示订阅源频道最近观看列表 */
+        IPTV_CHANNEL_HISTORY_LIST_VISIBLE,
+
         /** 订阅源频道收藏列表 */
         IPTV_CHANNEL_FAVORITE_LIST,
 
@@ -589,6 +592,9 @@ object Configs {
 
     /** 显示订阅源频道收藏列表 */
     var iptvChannelFavoriteListVisible by SpState.boolean(KEY.IPTV_CHANNEL_FAVORITE_LIST_VISIBLE.name, false)
+
+    /** 显示订阅源频道最近观看列表 */
+    var iptvChannelHistoryListVisible by SpState.boolean(KEY.IPTV_CHANNEL_HISTORY_LIST_VISIBLE.name, false)
 
     /** 订阅源频道收藏列表 */
     var iptvChannelFavoriteList: ChannelFavoriteList
@@ -1415,6 +1421,7 @@ object Configs {
             iptvChannelFavoriteEnable = iptvChannelFavoriteEnable,
             iptvChannelHistoryEnable = iptvChannelHistoryEnable,
             iptvChannelFavoriteListVisible = iptvChannelFavoriteListVisible,
+            iptvChannelHistoryListVisible = iptvChannelHistoryListVisible,
             iptvChannelFavoriteList = iptvChannelFavoriteList,
             iptvChannelHistoryList = iptvChannelHistoryList,
             iptvChannelLastPlay = iptvChannelLastPlay,
@@ -1559,6 +1566,7 @@ object Configs {
         configs.iptvChannelFavoriteEnable?.let { iptvChannelFavoriteEnable = it }
         configs.iptvChannelHistoryEnable?.let { iptvChannelHistoryEnable = it }
         configs.iptvChannelFavoriteListVisible?.let { iptvChannelFavoriteListVisible = it }
+        configs.iptvChannelHistoryListVisible?.let { iptvChannelHistoryListVisible = it }
         configs.iptvChannelFavoriteList?.let { iptvChannelFavoriteList = it }
         configs.iptvChannelHistoryList?.let { iptvChannelHistoryList = it }
         configs.iptvChannelLastPlay?.let { iptvChannelLastPlay = it }
@@ -1707,6 +1715,7 @@ object Configs {
         val iptvChannelFavoriteEnable: Boolean? = null,
         val iptvChannelHistoryEnable: Boolean? = null,
         val iptvChannelFavoriteListVisible: Boolean? = null,
+        val iptvChannelHistoryListVisible: Boolean? = null,
         val iptvChannelFavoriteList: ChannelFavoriteList? = null,
         val iptvChannelHistoryList: ChannelList? = null,
         val iptvChannelLastPlay: Channel? = null,

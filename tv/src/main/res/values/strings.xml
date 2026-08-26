@@ -87,6 +87,7 @@
     <string name="ui_minutes">分钟</string>
     <string name="ui_favorites_empty">没有收藏的频道</string>
     <string name="ui_favorites_empty_hint">长按频道可添加收藏</string>
+    <string name="ui_history_empty">没有最近观看的频道</string>
     <string name="ui_search_no_result">没有找到匹配的频道</string>
     <string name="ui_search_no_result_hint">尝试其他关键词或拼音首字母</string>
     <string name="ui_channel_empty">尚未加载列表</string>

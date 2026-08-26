@@ -53,6 +53,7 @@ fun ChannelScreen(
     hazeStateProvider: () -> HazeState = { HazeState() },
     channelGroupListProvider: () -> ChannelGroupList = { ChannelGroupList() },
     favoriteChannelListProvider: () -> ChannelList = { ChannelList() },
+    historyChannelListProvider: () -> ChannelList = { ChannelList() },
     currentChannelProvider: () -> Channel = { Channel() },
     currentChannelLineIdxProvider: () -> Int = { 0 },
     onChannelSelected: (Channel) -> Unit = {},
@@ -65,6 +66,9 @@ fun ChannelScreen(
     channelFavoriteEnabledProvider: () -> Boolean = { false },
     channelFavoriteListVisibleProvider: () -> Boolean = { false },
     onChannelFavoriteListVisibleChange: (Boolean) -> Unit = {},
+    channelHistoryEnabledProvider: () -> Boolean = { false },
+    channelHistoryListVisibleProvider: () -> Boolean = { false },
+    onChannelHistoryListVisibleChange: (Boolean) -> Unit = {},
     onClose: () -> Unit = {},
 ) {
     val screenAutoCloseState = rememberScreenAutoCloseState(onTimeout = onClose)
@@ -88,6 +92,7 @@ fun ChannelScreen(
             ChannelScreenBottom(
                 channelGroupListProvider = channelGroupListProvider,
                 favoriteChannelListProvider = favoriteChannelListProvider,
+                historyChannelListProvider = historyChannelListProvider,
                 currentChannelProvider = currentChannelProvider,
                 currentChannelLineIdxProvider = currentChannelLineIdxProvider,
                 onChannelSelected = onChannelSelected,
@@ -100,6 +105,9 @@ fun ChannelScreen(
                 channelFavoriteEnabledProvider = channelFavoriteEnabledProvider,
                 channelFavoriteListVisibleProvider = channelFavoriteListVisibleProvider,
                 onChannelFavoriteListVisibleChange = onChannelFavoriteListVisibleChange,
+                channelHistoryEnabledProvider = channelHistoryEnabledProvider,
+                channelHistoryListVisibleProvider = channelHistoryListVisibleProvider,
+                onChannelHistoryListVisibleChange = onChannelHistoryListVisibleChange,
                 onUserAction = { screenAutoCloseState.active() },
             )
         }
@@ -148,6 +156,7 @@ private fun ChannelScreenBottom(
     modifier: Modifier = Modifier,
     channelGroupListProvider: () -> ChannelGroupList = { ChannelGroupList() },
     favoriteChannelListProvider: () -> ChannelList = { ChannelList() },
+    historyChannelListProvider: () -> ChannelList = { ChannelList() },
     currentChannelProvider: () -> Channel = { Channel() },
     currentChannelLineIdxProvider: () -> Int = { 0 },
     onChannelSelected: (Channel) -> Unit = {},
@@ -160,6 +169,9 @@ private fun ChannelScreenBottom(
     channelFavoriteEnabledProvider: () -> Boolean = { false },
     channelFavoriteListVisibleProvider: () -> Boolean = { false },
     onChannelFavoriteListVisibleChange: (Boolean) -> Unit = {},
+    channelHistoryEnabledProvider: () -> Boolean = { false },
+    channelHistoryListVisibleProvider: () -> Boolean = { false },
+    onChannelHistoryListVisibleChange: (Boolean) -> Unit = {},
     onUserAction: () -> Unit = {},
 ) {
     val childPadding = rememberChildPadding()
@@ -185,6 +197,7 @@ private fun ChannelScreenBottom(
             ChannelScreenBottomChannelItemListAllAndFavorite(
                 channelGroupListProvider = channelGroupListProvider,
                 favoriteChannelListProvider = favoriteChannelListProvider,
+                historyChannelListProvider = historyChannelListProvider,
                 currentChannelProvider = currentChannelProvider,
                 onChannelSelected = onChannelSelected,
                 onChannelFavoriteToggle = onChannelFavoriteToggle,
@@ -193,6 +206,9 @@ private fun ChannelScreenBottom(
                 channelFavoriteEnabledProvider = channelFavoriteEnabledProvider,
                 channelFavoriteListVisibleProvider = channelFavoriteListVisibleProvider,
                 onChannelFavoriteListVisibleChange = onChannelFavoriteListVisibleChange,
+                channelHistoryEnabledProvider = channelHistoryEnabledProvider,
+                channelHistoryListVisibleProvider = channelHistoryListVisibleProvider,
+                onChannelHistoryListVisibleChange = onChannelHistoryListVisibleChange,
                 onUserAction = onUserAction,
             )
         }
@@ -204,6 +220,7 @@ private fun ChannelScreenBottomChannelItemListAllAndFavorite(
     modifier: Modifier = Modifier,
     channelGroupListProvider: () -> ChannelGroupList = { ChannelGroupList() },
     favoriteChannelListProvider: () -> ChannelList = { ChannelList() },
+    historyChannelListProvider: () -> ChannelList = { ChannelList() },
     currentChannelProvider: () -> Channel = { Channel() },
     onChannelSelected: (Channel) -> Unit = {},
     onChannelFavoriteToggle: (Channel) -> Unit = {},
@@ -212,15 +229,32 @@ private fun ChannelScreenBottomChannelItemListAllAndFavorite(
     channelFavoriteEnabledProvider: () -> Boolean = { false },
     channelFavoriteListVisibleProvider: () -> Boolean = { false },
     onChannelFavoriteListVisibleChange: (Boolean) -> Unit = {},
+    channelHistoryEnabledProvider: () -> Boolean = { false },
+    channelHistoryListVisibleProvider: () -> Boolean = { false },
+    onChannelHistoryListVisibleChange: (Boolean) -> Unit = {},
     onUserAction: () -> Unit = {},
 ) {
     val string_favorites = stringResource(R.string.ui_dashboard_module_favorites)
+    val string_history = stringResource(R.string.ui_dashboard_module_recently_watched)
     val string_all = stringResource(R.string.ui_channel_group_all)
     val string_empty = stringResource(R.string.ui_favorites_empty)
+    val string_history_empty = stringResource(R.string.ui_history_empty)
     Box(
         modifier = modifier.height(250.dp),
     ) {
-        if (channelFavoriteListVisibleProvider()) {
+        if (channelHistoryListVisibleProvider()) {
+            ChannelItemGrid(
+                title = string_history,
+                channelListProvider = historyChannelListProvider,
+                currentChannelProvider = currentChannelProvider,
+                onChannelSelected = onChannelSelected,
+                onChannelFavoriteToggle = onChannelFavoriteToggle,
+                epgListProvider = epgListProvider,
+                showEpgProgrammeProgressProvider = showEpgProgrammeProgressProvider,
+                onClose = { onChannelHistoryListVisibleChange(false) },
+                onUserAction = onUserAction,
+            )
+        } else if (channelFavoriteListVisibleProvider()) {
             ChannelItemGrid(
                 title = string_favorites,
                 channelListProvider = favoriteChannelListProvider,
@@ -251,6 +285,15 @@ private fun ChannelScreenBottomChannelItemListAllAndFavorite(
                             Snackbar.show(string_empty)
                         }
                     },
+                    onToHistory = {
+                        if (!channelHistoryEnabledProvider()) return@ChannelItemGroupList
+
+                        if (historyChannelListProvider().isNotEmpty()) {
+                            onChannelHistoryListVisibleChange(true)
+                        } else {
+                            Snackbar.show(string_history_empty)
+                        }
+                    },
                     onUserAction = onUserAction,
                 )
             } else {
@@ -263,12 +306,14 @@ private fun ChannelScreenBottomChannelItemListAllAndFavorite(
                     epgListProvider = epgListProvider,
                     showEpgProgrammeProgressProvider = showEpgProgrammeProgressProvider,
                     onClose = {
-                        if (!channelFavoriteEnabledProvider()) return@ChannelItemGrid
-
-                        if (favoriteChannelListProvider().isNotEmpty()) {
-                            onChannelFavoriteListVisibleChange(true)
-                        } else {
-                            Snackbar.show(string_empty)
+                        if (channelHistoryEnabledProvider() && historyChannelListProvider().isNotEmpty()) {
+                            onChannelHistoryListVisibleChange(true)
+                        } else if (channelFavoriteEnabledProvider()) {
+                            if (favoriteChannelListProvider().isNotEmpty()) {
+                                onChannelFavoriteListVisibleChange(true)
+                            } else {
+                                Snackbar.show(string_empty)
+                            }
                         }
                     },
                     onUserAction = onUserAction,
