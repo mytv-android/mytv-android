@@ -99,6 +99,7 @@ fun ClassicChannelScreen(
     hazeStateProvider: () -> HazeState = { HazeState() },
     channelGroupListProvider: () -> ChannelGroupList = { ChannelGroupList() },
     favoriteChannelListProvider: () -> ChannelList = { ChannelList() },
+    historyChannelListProvider: () -> ChannelList = { ChannelList() },
     currentChannelProvider: () -> Channel = { Channel() },
     currentChannelLineIdxProvider: () -> Int = { 0 },
     onChannelSelected: (Channel) -> Unit = {},
@@ -351,7 +352,7 @@ fun ClassicChannelScreen(
                 channelSourceProvider = { previewIptvSource },
                 channelGroupListProvider = {
                     if (previewIptvSource == currentIptvSourceProvider()) {
-                        var baseList = channelGroupList
+                        var baseList: List<ChannelGroup> = channelGroupList
                         if (channelFavoriteEnabledProvider()) {
                             baseList = listOf(ClassicPanelScreenFavoriteChannelGroup) + baseList
                         }

@@ -559,7 +559,7 @@ object Configs {
     var iptvChannelNameAlias by SpState.string(
         KEY.IPTV_CHANNEL_NAME_ALIAS.name,
         runCatching {
-            Globals.resources.openRawResource(R.raw.channel_name_alias).bufferedReader()
+            Globals.resources.openRawResource(top.yogiczy.mytv.core.data.R.raw.channel_name_alias).bufferedReader()
                 .use { it.readText() }
         }.getOrDefault(""),
     )

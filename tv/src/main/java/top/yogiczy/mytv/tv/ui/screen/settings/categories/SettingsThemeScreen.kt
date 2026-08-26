@@ -43,6 +43,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
 import top.yogiczy.mytv.core.data.utils.Globals
 import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.tv.ui.material.ListItem
@@ -179,9 +180,7 @@ private suspend fun resolveThemeModel(model: String): String =
             val json = conn.inputStream.use { it.bufferedReader().readText() }
             conn.disconnect()
             // 形如 {"images":[{"url":"/th?id=OHR.xxx_1920x1080.jpg&..."}], ...}
-            val url = Globals.json {
-                ignoreUnknownKeys = true
-            }.decodeFromString<BingImageResponse>(json).images.firstOrNull()?.url
+            val url = Globals.json.decodeFromString<BingImageResponse>(json).images.firstOrNull()?.url
             if (url != null) "https://cn.bing.com$url" else model
         }.getOrDefault(model)
     }

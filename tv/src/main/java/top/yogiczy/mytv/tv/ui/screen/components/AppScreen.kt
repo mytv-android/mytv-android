@@ -62,6 +62,7 @@ import coil3.request.ImageRequest
 import coil3.request.CachePolicy
 import coil3.request.crossfade
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
 import top.yogiczy.mytv.tv.ui.material.ProgressIndicator
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
@@ -306,9 +307,7 @@ private fun rememberResolvedThemeModel(model: String): String {
                     }
                     val json = conn.inputStream.use { it.bufferedReader().readText() }
                     conn.disconnect()
-                    val url = Globals.json {
-                        ignoreUnknownKeys = true
-                    }.decodeFromString<BingImageResponse>(json).images.firstOrNull()?.url
+                    val url = Globals.json.decodeFromString<BingImageResponse>(json).images.firstOrNull()?.url
                     if (url != null) "https://cn.bing.com$url" else model
                 }.getOrDefault(model)
             }
