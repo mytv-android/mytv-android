@@ -66,6 +66,10 @@ class MyTVApplication : Application(), SingletonImageLoader.Factory, InvocationH
         AppData.init(applicationContext)
 
         if (isMain) {
+            // ChannelAlias 默认映射表可由网页面板/云同步覆盖，在此把当前配置注入到 core:data。
+            // ChannelAlias.defaultAlias 延迟加载，首次使用前注入即可生效。
+            top.yogiczy.mytv.core.data.utils.ChannelAlias.configuredDefaultAlias =
+                top.yogiczy.mytv.tv.ui.utils.Configs.iptvChannelNameAlias
             // 频道预览并行抓帧数由 tv 模块的 Configs 驱动，core/util 不能反向依赖 tv，
             // 故在此注入读取器并按当前配置初始化限流器。
             top.yogiczy.mytv.core.util.utils.M3u8AnalysisUtil.parallelCountProvider =

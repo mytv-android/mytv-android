@@ -96,6 +96,9 @@ object Configs {
         /** 频道图标提供 */
         IPTV_CHANNEL_LOGO_PROVIDER,
 
+        /** 频道名映射表（默认别名，可云同步/网页面板编辑） */
+        IPTV_CHANNEL_NAME_ALIAS,
+
         /** 频道图标覆盖 */
         IPTV_CHANNEL_LOGO_OVERRIDE,
 
@@ -544,6 +547,19 @@ object Configs {
 
     /** 频道图标提供 */
     var iptvChannelLogoProvider by SpState.string(KEY.IPTV_CHANNEL_LOGO_PROVIDER.name, Constants.CHANNEL_LOGO_PROVIDER)
+
+    /**
+     * 频道名映射表（JSON 字符串）。
+     * 默认值为 R.raw.channel_name_alias 的内容；为空时 ChannelAlias 回退到 R.raw。
+     * 可通过网页面板编辑并参与云同步。
+     */
+    var iptvChannelNameAlias by SpState.string(
+        KEY.IPTV_CHANNEL_NAME_ALIAS.name,
+        runCatching {
+            Globals.resources.openRawResource(R.raw.channel_name_alias).bufferedReader()
+                .use { it.readText() }
+        }.getOrDefault(""),
+    )
 
     /** 频道图标覆盖 */
     var iptvChannelLogoOverride by SpState.boolean(KEY.IPTV_CHANNEL_LOGO_OVERRIDE.name, true)
@@ -1393,6 +1409,7 @@ object Configs {
             iptvHybridYangshipinCookie = iptvHybridYangshipinCookie,
             iptvSimilarChannelMerge = iptvSimilarChannelMerge,
             iptvChannelLogoProvider = iptvChannelLogoProvider,
+            iptvChannelNameAlias = iptvChannelNameAlias,
             iptvChannelLogoOverride = iptvChannelLogoOverride,
             iptvPLTVToTVOD = iptvPLTVToTVOD,
             iptvChannelFavoriteEnable = iptvChannelFavoriteEnable,
@@ -1536,6 +1553,7 @@ object Configs {
         configs.iptvHybridYangshipinCookie?.let { iptvHybridYangshipinCookie = it }
         configs.iptvSimilarChannelMerge?.let { iptvSimilarChannelMerge = it }
         configs.iptvChannelLogoProvider?.let { iptvChannelLogoProvider = it }
+        configs.iptvChannelNameAlias?.let { iptvChannelNameAlias = it }
         configs.iptvChannelLogoOverride?.let { iptvChannelLogoOverride = it }
         configs.iptvPLTVToTVOD?.let { iptvPLTVToTVOD = it }
         configs.iptvChannelFavoriteEnable?.let { iptvChannelFavoriteEnable = it }
@@ -1683,6 +1701,7 @@ object Configs {
         val iptvHybridYangshipinCookie: String? = null,
         val iptvSimilarChannelMerge: Boolean? = null,
         val iptvChannelLogoProvider: String? = null,
+        val iptvChannelNameAlias: String? = null,
         val iptvChannelLogoOverride: Boolean? = null,
         val iptvPLTVToTVOD: Boolean? = null,
         val iptvChannelFavoriteEnable: Boolean? = null,

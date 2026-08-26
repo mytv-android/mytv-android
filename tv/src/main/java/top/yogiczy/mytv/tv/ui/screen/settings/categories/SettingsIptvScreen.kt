@@ -3,6 +3,7 @@ package top.yogiczy.mytv.tv.ui.screen.settings.categories
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
@@ -12,7 +13,7 @@ import androidx.compose.material3.LocalContentColor
 import top.yogiczy.mytv.tv.ui.material.Switch
 import androidx.compose.material3.Text
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
-import top.yogiczy.mytv.core.data.utils.ChannelAlias
+import top.yogiczy.mytv.core.data.utils.Globals
 import top.yogiczy.mytv.core.util.utils.humanizeMs
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.TagName
@@ -137,12 +138,16 @@ fun SettingsIptvScreen(
         }
 
         item {
-            val alias = ChannelAlias.aliasMap
+            val aliasMap = remember(Configs.iptvChannelNameAlias) {
+                runCatching {
+                    Globals.json.decodeFromString<Map<String, List<String>>>(Configs.iptvChannelNameAlias)
+                }.getOrDefault(emptyMap())
+            }
 
             SettingsListItem(
                 headlineContent = stringResource(R.string.ui_channel_alias),
                 trailingContent = {
-                    Text(stringResource(R.string.ui_channel_alias_count, alias.size, alias.values.sumOf { it.size }))
+                    Text(stringResource(R.string.ui_channel_alias_count, aliasMap.size, aliasMap.values.sumOf { it.size }))
                 },
                 remoteConfig = true,
             )

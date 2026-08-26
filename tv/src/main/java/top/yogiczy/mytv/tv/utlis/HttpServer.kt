@@ -452,7 +452,7 @@ object HttpServer : Loggable("HttpServer") {
 
     private fun handleGetChannelAlias(response: AsyncHttpServerResponse) {
         wrapResponse(response).apply {
-            send(runCatching { ChannelAlias.aliasFile.readText() }.getOrElse { "" })
+            send(Configs.iptvChannelNameAlias)
         }
     }
 
@@ -462,7 +462,8 @@ object HttpServer : Loggable("HttpServer") {
     ) {
         val alias = request.getBody<StringBody>().get()
 
-        ChannelAlias.aliasFile.writeText(alias)
+        Configs.iptvChannelNameAlias = alias
+        ChannelAlias.configuredDefaultAlias = alias
         runBlocking {
             ChannelAlias.refresh()
             IptvRepository.clearAllCache()
@@ -486,9 +487,17 @@ object HttpServer : Loggable("HttpServer") {
         val body = request.getBody<JSONObjectBody>().get()
         val configs = Globals.json.decodeFromString<Configs.Partial>(body.toString())
         Configs.fromPartial(configs)
+        applyChannelAliasConfig()
 
         responseSuccess(response)
     }
+
+    private fun applyChannelAliasConfig() {
+        val alias = Configs.iptvChannelNameAlias
+        ChannelAlias.configuredDefaultAlias = alias
+        runBlocking { ChannelAlias.refresh() }
+    }
+
 
     private fun handleUploadApk(
         request: AsyncHttpServerRequest,

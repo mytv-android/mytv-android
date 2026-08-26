@@ -6,7 +6,6 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
-import top.yogiczy.mytv.core.data.utils.ChannelAlias
 import top.yogiczy.mytv.core.data.utils.Globals
 import top.yogiczy.mytv.core.data.utils.Loggable
 import top.yogiczy.mytv.tv.BuildConfig
@@ -60,7 +59,6 @@ object CloudSync : Loggable("CloudSync") {
             syncFrom = Globals.deviceName,
             configs = configs.desensitized(),
             extraLocalIptvSourceList = localIptvSourceMap,
-            extraChannelNameAlias = runCatching { ChannelAlias.aliasFile.readText() }.getOrDefault(""),
         )
     }
 
@@ -85,7 +83,6 @@ data class CloudSyncData(
     val description: String? = null,
     val configs: Configs.Partial = Configs.Partial(),
     val extraLocalIptvSourceList: Map<String, String>? = null,
-    val extraChannelNameAlias: String? = null,
 ) {
     companion object {
         val EMPTY = CloudSyncData()
@@ -100,9 +97,10 @@ data class CloudSyncData(
                 ?.forEach { entry ->
                     File(entry.key).writeText(entry.value)
                 }
-            that.extraChannelNameAlias?.let {
-                ChannelAlias.aliasFile.writeText(it)
-            }
+            // 频道名映射表现在是 Configs 的一部分，同步后注入到 ChannelAlias 并刷新。
+            top.yogiczy.mytv.core.data.utils.ChannelAlias.configuredDefaultAlias =
+                Configs.iptvChannelNameAlias
+            top.yogiczy.mytv.core.data.utils.ChannelAlias.refresh()
         }
     }
 }

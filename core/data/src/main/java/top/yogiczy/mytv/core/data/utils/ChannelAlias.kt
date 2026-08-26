@@ -3,11 +3,17 @@ package top.yogiczy.mytv.core.data.utils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yogiczy.mytv.core.data.R
-import java.io.File
 import kotlin.time.measureTimedValue
 
 object ChannelAlias : Loggable("ChannelAlias") {
-    val aliasFile by lazy { File(Globals.fileDir, "channel_name_alias.json") }
+
+    /**
+     * 可配置的默认频道名映射表内容（JSON 字符串）。
+     * 由上层（tv 模块）注入，为空时回退到 R.raw.channel_name_alias。
+     * 允许通过网页面板修改并参与云同步。
+     */
+    @Volatile
+    var configuredDefaultAlias: String? = null
 
     private var _aliasMap = mapOf<String, List<String>>()
     val aliasMap get() = _aliasMap
@@ -21,6 +27,20 @@ object ChannelAlias : Loggable("ChannelAlias") {
 
     @Volatile
     private var _cachedSuffixes: List<String>? = null
+
+    @Volatile
+    private var _defaultAlias: Map<String, List<String>>? = null
+    private val defaultAlias: Map<String, List<String>>
+        get() = _defaultAlias ?: loadDefaultAlias().also { _defaultAlias = it }
+
+    private fun loadDefaultAlias(): Map<String, List<String>> {
+        val source = configuredDefaultAlias?.takeIf { it.isNotBlank() }
+            ?: Globals.resources.openRawResource(R.raw.channel_name_alias).bufferedReader()
+                .use { it.readText() }
+        return Globals.json.decodeFromString<Map<String, List<String>>>(source).also { map ->
+            log.d("加载默认频道名映射表完成，共 ${map.values.sumOf { it.size }} 个映射")
+        }
+    }
 
     private fun buildAliasLookupMap(): Map<String, String> {
         val map = mutableMapOf<String, String>()
@@ -39,12 +59,10 @@ object ChannelAlias : Loggable("ChannelAlias") {
 
     suspend fun refresh() = withContext(Dispatchers.IO) {
         nameCache.evictAll()
-        _aliasMap = runCatching {
-            Globals.json.decodeFromString<Map<String, List<String>>>(aliasFile.readText())
-        }.getOrElse { emptyMap() }
         _aliasLookupMap = null
         _cachedSuffixes = null
-        log.d("加载自定义频道名映射表完成，共 ${_aliasMap.values.sumOf { it.size }} 个映射")
+        _defaultAlias = null
+        log.d("频道名映射表已刷新")
     }
 
     fun standardChannelName(name: String): String {
@@ -70,18 +88,10 @@ object ChannelAlias : Loggable("ChannelAlias") {
     }
 
     private fun getNormalizedSuffixes(): List<String> {
-        return _cachedSuffixes ?: (_aliasMap.getOrElse("__suffix") { emptyList() } + defaultAlias.getOrElse("__suffix") { emptyList() }).also { _cachedSuffixes = it }
+        return _cachedSuffixes ?: (defaultAlias.getOrElse("__suffix") { emptyList() }).also { _cachedSuffixes = it }
     }
 
     private fun findAliasName(name: String): String? {
         return aliasLookupMap[name.lowercase()]
-    }
-
-    private val defaultAlias by lazy {
-        Globals.json.decodeFromString<Map<String, List<String>>>(
-            Globals.resources.openRawResource(R.raw.channel_name_alias).bufferedReader()
-                .use { it.readText() }).also { map ->
-            log.d("加载默认频道名映射表完成，共 ${map.values.sumOf { it.size }} 个映射")
-        }
     }
 }
