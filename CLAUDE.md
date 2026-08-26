@@ -139,3 +139,6 @@ After modifying files, run the appropriate self-check first. If the check passes
 
 ## 12. Branch Operation Rules
 Only modify and commit the the current branch, you're definitely not allowed to create any workflow branch and switch to it. 
+
+## 13。 sync edition to others
+After you change the Setting items, sync the edition to C:\PythonProject\mytv-panel, and build and copy the output back to the project in tv\src\main\assets\panel, then sync the edition to C:\PythonProject\mytv-doc to make the doc fit the new version.
