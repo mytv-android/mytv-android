@@ -213,7 +213,7 @@ def main():
                         help="sherpa-onnx 版本 (默认 v1.13.4)")
     parser.add_argument("--output", default="output", help="输出目录 (默认 output)")
     parser.add_argument("--skip-download", action="store_true", help="跳过下载，使用已有的 AAR")
-    parser.add_argument("--ijk", default="0.8.8", help="IJK 版本 (默认 0.8.8)")
+    parser.add_argument("--ijk", default="0.9.0", help="IJK 版本 (默认 0.9.0)")
     args = parser.parse_args()
 
     output_dir = Path(args.output).resolve()
