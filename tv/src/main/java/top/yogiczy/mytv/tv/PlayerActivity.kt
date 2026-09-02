@@ -53,6 +53,7 @@ import top.yogiczy.mytv.core.data.utils.SP
 class PlayerActivity : AppCompatActivity() {
 
     private val voiceKeywordState = mutableStateOf<String?>(null)
+    private var needsForegroundRefresh = true
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -68,6 +69,7 @@ class PlayerActivity : AppCompatActivity() {
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
 
+        applyVoiceKeyword(intent)
         val exitOnBack = intent?.getBooleanExtra(EXTRA_EXIT_ON_BACK, false) ?: false
         // 回看节目随 Intent 传递（同一 IPC 信道，避免跨进程 SP 缓存时序竞争）。
         // 落到 SP，由 MainContent 就绪后统一消费，复用既有入口回看链路。
@@ -127,6 +129,21 @@ class PlayerActivity : AppCompatActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        applyVoiceKeyword(intent)
+    }
+
+    private fun applyVoiceKeyword(intent: Intent?) {
+        intent?.getStringExtra(EXTRA_VOICE_KEYWORD)
+            ?.takeIf { it.isNotBlank() }
+            ?.let { keyword ->
+                voiceKeywordState.value = keyword
+                intent.removeExtra(EXTRA_VOICE_KEYWORD)
+            }
+    }
+
     private fun handleExit(target: PlayerExitTarget, exitOnBack: Boolean) {
         when (target) {
             PlayerExitTarget.Back -> {
@@ -168,23 +185,16 @@ class PlayerActivity : AppCompatActivity() {
         super.onResume()
         // 回到前台立即停掉后台播放服务，通知随之消失
         BackgroundPlayService.stop(this)
-        // SP invalidation fallback: re-read cross-process SP changes into Compose state.
-        // This refreshes local SettingsViewModel mutableState fields from SP; EPG rollover is
-        // checked separately below after the player process has re-read the latest settings.
+        if (!needsForegroundRefresh) return
+        needsForegroundRefresh = false
+        // 仅在真正离开过前台后刷新：语音 SINGLE_TOP 不会走 onStop，避免主线程反复
+        // 拉全量 SP / 解 JSON / 扫 so，这正是夏杰换台卡顿甚至卡死的来源。
         SP.invalidateRemoteCache()
-        // 显式刷新本进程的 SpState 内存缓存（如 iptvHybridMode），避免读到主进程写入前的旧值
         SpStateRegistry.refreshAll()
-        // 播放组件的下载/删除在主进程（SettingsActivity）完成，而 NativeLibraryManager 是
-        // 每进程一份的 object，内存状态不跨进程同步 —— 按磁盘（唯一真相源）校正本进程的状态
         NativeComponent.entries.forEach { NativeLibraryManager.checkStatus(it) }
         SettingsViewModel.instance?.refresh()
-        // 展示相关设置（自动添加网页源等）变更后，用最新设置重新处理已缓存的频道列表
         PlayerViewModel.instance?.applyDisplaySettingsIfChanged(Configs.iptvSourceCurrent)
         PlayerViewModel.instance?.checkEpgRollover()
-        Configs.voiceKeyword?.let {
-            voiceKeywordState.value = it
-            Configs.voiceKeyword = null
-        }
     }
 
     /**
@@ -197,6 +207,11 @@ class PlayerActivity : AppCompatActivity() {
         if (!isFinishing && Configs.appBackgroundPlayEnable && BackgroundPlayBridge.isPlaying) {
             BackgroundPlayService.start(this)
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        needsForegroundRefresh = true
     }
 
     override fun onDestroy() {
@@ -224,6 +239,9 @@ class PlayerActivity : AppCompatActivity() {
 
         /** 待回看节目（JSON 序列化的 [EpgProgramme]），随启动 Intent 传入。 */
         const val EXTRA_PENDING_PLAYBACK_PROGRAMME = "pending_playback_programme"
+
+        /** 夏杰语音换台关键词，随启动 Intent 传入，避免跨进程 SP + onResume 中转。 */
+        const val EXTRA_VOICE_KEYWORD = "voice_keyword"
 
         fun intent(context: Context, exitOnBack: Boolean = false): Intent =
             Intent(context, PlayerActivity::class.java).apply {

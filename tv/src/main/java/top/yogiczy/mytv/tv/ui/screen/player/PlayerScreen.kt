@@ -61,6 +61,7 @@ fun PlayerScreen(
     }
 
     val uiState by viewModel.uiState.collectAsState()
+    val channelCatalogReady by viewModel.channelCatalogReady.collectAsState()
 
     val filteredChannelGroupListProvider = remember {
         { viewModel.filteredChannelGroupList.value }
@@ -113,6 +114,7 @@ fun PlayerScreen(
         modifier = Modifier.fillMaxSize(),
         voiceKeyword = voiceKeyword,
         onVoiceKeywordConsumed = onVoiceKeywordConsumed,
+        channelCatalogReady = channelCatalogReady,
         uiState = uiState,
         isLoadingProvider = { false },
         filteredChannelGroupListProvider = filteredChannelGroupListProvider,

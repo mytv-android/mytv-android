@@ -65,8 +65,6 @@ fun App(
     toEpgGuide: Boolean = false,
     toReload: Boolean = false,
     settingsViewModel: SettingsViewModel = settingsVM,
-    voiceKeyword: String? = null,
-    onVoiceKeywordConsumed: () -> Unit = {},
     onNavRequestConsumed: () -> Unit = {},
     onBackPressed: () -> Unit = {},
     onNavControllerReady: (NavHostController) -> Unit = {},
@@ -110,8 +108,6 @@ fun App(
                 toDashboard = toDashboard,
                 toEpgGuide = toEpgGuide,
                 toReload = toReload,
-                voiceKeyword = voiceKeyword,
-                onVoiceKeywordConsumed = onVoiceKeywordConsumed,
                 onNavRequestConsumed = onNavRequestConsumed,
                 onBackPressed = {
                     if (doubleBackPressedExitState.allowExit) {

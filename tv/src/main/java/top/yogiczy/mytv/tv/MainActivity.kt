@@ -35,7 +35,6 @@ class MainActivity : AppCompatActivity() {
     private val log = Logger.create("MainActivity")
     private var sharJeckOpenReceiver: SharJeckOpenReceiver? = null
     private var sharJeckOpenService: Intent? = null
-    private val voiceKeywordState = mutableStateOf<String?>(null)
     private val toSettingsState = mutableStateOf(false)
     private val toSettingsSubState = mutableStateOf<String?>(null)
     private val toDashboardState = mutableStateOf(false)
@@ -72,10 +71,6 @@ class MainActivity : AppCompatActivity() {
 
         applyNavIntent(intent)
 
-        intent?.getStringExtra("voice_keyword")?.let {
-            voiceKeywordState.value = it
-        }
-
         SharJeckOpenUtils.startAISpeech(this)
         SharJeckOpenUtils.registerLiveTvApp(this)
         sharJeckOpenReceiver = SharJeckOpenUtils.registerLiveTvReciver(this)
@@ -101,8 +96,6 @@ class MainActivity : AppCompatActivity() {
                     toDashboard = toDashboardState.value,
                     toEpgGuide = toEpgGuideState.value,
                     toReload = toReloadState.value,
-                    voiceKeyword = voiceKeywordState.value,
-                    onVoiceKeywordConsumed = { voiceKeywordState.value = null },
                     onNavRequestConsumed = {
                         toSettingsState.value = false
                         toSettingsSubState.value = null
@@ -150,9 +143,6 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleDeepLink(intent, triggerReloadOnAdd = true)
-        intent.getStringExtra("voice_keyword")?.let {
-            voiceKeywordState.value = it
-        }
         val navTarget = intent.getStringExtra(EXTRA_NAV_TARGET)
         if (navTarget != null) startupPlayerLaunched = false
         applyNavIntent(intent)
@@ -255,10 +245,6 @@ class MainActivity : AppCompatActivity() {
         HttpServer.startService(applicationContext)
         sharJeckOpenService?.let{
             startService(it)
-        }
-        Configs.voiceKeyword?.let {
-            voiceKeywordState.value = it
-            Configs.voiceKeyword = null
         }
         MainViewModel.instance?.checkEpgRollover()
     }

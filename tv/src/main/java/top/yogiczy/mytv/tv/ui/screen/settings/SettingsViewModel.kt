@@ -214,8 +214,6 @@ class SettingsViewModel : ViewModel() {
             Configs.themeColor = value
         }
 
-    private var _lastRemoteRefreshTime = 0L
-
     init {
         runCatching { refresh() }
 
@@ -226,17 +224,13 @@ class SettingsViewModel : ViewModel() {
             }
         )
 
-        // 跨进程 SP 变更时自动刷新 Compose 状态（带防抖）
+        // 跨进程 SP 变更时刷新 Compose 状态。单 key 只刷新对应项，避免每次 notify
+        // 都在主线程 decode 收藏/历史/源列表 JSON（夏杰语音换台卡死的另一来源）。
         SP.setOnRemoteChangeListener { changedKey ->
-            val now = System.currentTimeMillis()
-            if (now - _lastRemoteRefreshTime > 500) {
-                _lastRemoteRefreshTime = now
-                if (changedKey != null) {
-                    SpStateRegistry.refreshKeys(setOf(changedKey))
-                    refresh()
-                } else {
-                    refresh()
-                }
+            if (changedKey != null) {
+                refreshKey(changedKey)
+            } else {
+                refresh()
             }
         }
     }
@@ -269,6 +263,49 @@ class SettingsViewModel : ViewModel() {
         updateIfChanged(_themeAppCurrent, Configs.themeAppCurrent) { _themeAppCurrent = it }
         updateIfChanged(_themeColor, Configs.themeColor) { _themeColor = it }
         updateIfChanged(_iptvChannelHistoryEnable, Configs.iptvChannelHistoryEnable) { _iptvChannelHistoryEnable = it }
+    }
+
+    private fun refreshKey(changedKey: String) {
+        SpStateRegistry.refreshKeys(setOf(changedKey))
+        when (changedKey) {
+            Configs.KEY.IPTV_SOURCE_LIST.name ->
+                updateIfChanged(_iptvSourceList, Configs.iptvSourceList) { _iptvSourceList = it }
+            Configs.KEY.IPTV_CHANNEL_FAVORITE_LIST.name ->
+                updateIfChanged(_iptvChannelFavoriteList, Configs.iptvChannelFavoriteList) { _iptvChannelFavoriteList = it }
+            Configs.KEY.IPTV_CHANNEL_HISTORY_LIST.name ->
+                updateIfChanged(_iptvChannelHistoryList, Configs.iptvChannelHistoryList) { _iptvChannelHistoryList = it }
+            Configs.KEY.IPTV_CHANNEL_LAST_PLAY.name ->
+                updateIfChanged(_iptvChannelLastPlay, Configs.iptvChannelLastPlay) { _iptvChannelLastPlay = it }
+            Configs.KEY.IPTV_CHANNEL_LAST_PLAY_LINE_IDX.name ->
+                updateIfChanged(_iptvChannelLastPlayLineIdx, Configs.iptvChannelLastPlayLineIdx) { _iptvChannelLastPlayLineIdx = it }
+            Configs.KEY.IPTV_CHANNEL_LINE_PLAYABLE_HOST_LIST.name ->
+                updateIfChanged(_iptvChannelLinePlayableHostList, Configs.iptvChannelLinePlayableHostList) { _iptvChannelLinePlayableHostList = it }
+            Configs.KEY.IPTV_CHANNEL_LINE_PLAYABLE_URL_LIST.name ->
+                updateIfChanged(_iptvChannelLinePlayableUrlList, Configs.iptvChannelLinePlayableUrlList) { _iptvChannelLinePlayableUrlList = it }
+            Configs.KEY.EPG_SOURCE_CURRENT.name ->
+                updateIfChanged(_epgSourceCurrent, Configs.epgSourceCurrent) { _epgSourceCurrent = it }
+            Configs.KEY.EPG_SOURCE_LIST.name ->
+                updateIfChanged(_epgSourceList, Configs.epgSourceList) { _epgSourceList = it }
+            Configs.KEY.EPG_CHANNEL_RESERVE_LIST.name ->
+                updateIfChanged(_epgChannelReserveList, Configs.epgChannelReserveList) { _epgChannelReserveList = it }
+            Configs.KEY.UI_VIDEO_PLAYER_SUBTITLE.name ->
+                updateIfChanged(_uiVideoPlayerSubtitle, Configs.uiVideoPlayerSubtitle) { _uiVideoPlayerSubtitle = it }
+            Configs.KEY.VIDEO_PLAYER_VOLUME_BALANCE_LEVEL.name,
+            Configs.KEY.VIDEO_PLAYER_VOLUME_NORMALIZATION.name ->
+                updateIfChanged(_videoPlayerVolumeBalanceLevel, Configs.videoPlayerVolumeBalanceLevel) { _videoPlayerVolumeBalanceLevel = it }
+            Configs.KEY.VIDEO_PLAYER_DECODER_CONFIG_REGEX_LIST.name ->
+                updateIfChanged(_videoPlayerDecoderConfigRegexList, Configs.videoPlayerDecoderConfigRegexList) { _videoPlayerDecoderConfigRegexList = it }
+            Configs.KEY.VIDEO_PLAYER_DECODER_CONFIG_DEVICE_LIST.name ->
+                updateIfChanged(_videoPlayerDecoderConfigDeviceList, Configs.videoPlayerDecoderConfigDeviceList) { _videoPlayerDecoderConfigDeviceList = it }
+            Configs.KEY.VIDEO_PLAYER_PROXY_RULE_LIST.name ->
+                updateIfChanged(_videoPlayerProxyRuleList, Configs.videoPlayerProxyRuleList) { _videoPlayerProxyRuleList = it }
+            Configs.KEY.THEME_APP_CURRENT.name ->
+                updateIfChanged(_themeAppCurrent, Configs.themeAppCurrent) { _themeAppCurrent = it }
+            Configs.KEY.THEME_COLOR.name ->
+                updateIfChanged(_themeColor, Configs.themeColor) { _themeColor = it }
+            Configs.KEY.IPTV_CHANNEL_HISTORY_ENABLE.name ->
+                updateIfChanged(_iptvChannelHistoryEnable, Configs.iptvChannelHistoryEnable) { _iptvChannelHistoryEnable = it }
+        }
     }
 
     fun getIptvFileCacheInfo(source: IptvSource): Pair<Long, Long> {

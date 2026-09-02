@@ -46,6 +46,9 @@ class PlayerViewModel : ViewModel() {
     private val _filteredChannelGroupList = MutableStateFlow(ChannelGroupList())
     val filteredChannelGroupList: StateFlow<ChannelGroupList> = _filteredChannelGroupList.asStateFlow()
 
+    private val _channelCatalogReady = MutableStateFlow(false)
+    val channelCatalogReady: StateFlow<Boolean> = _channelCatalogReady.asStateFlow()
+
     private var _refreshJob: Job? = null
     private var _epgJob: Job? = null
     private var _epgRolloverJob: Job? = null
@@ -125,17 +128,23 @@ class PlayerViewModel : ViewModel() {
         _epgRolloverJob?.cancel()
         _refreshJob = viewModelScope.launch(Dispatchers.IO) {
             val processedInitialGroupList = IptvChannelProcessor.processForDisplay(initialChannelGroupList)
-            publishChannelGroupList(processedInitialGroupList)
+            publishChannelGroupList(processedInitialGroupList, catalogReady = false)
 
             val cacheLoaded = loadFullCachedChannelGroupListInternal(source)
-            if (!cacheLoaded) refreshEpg()
+            if (!cacheLoaded) {
+                _channelCatalogReady.value = true
+                refreshEpg()
+            }
         }
         startEpgRolloverJob()
     }
 
     fun setInitialChannelGroupList(channelGroupList: ChannelGroupList) {
         viewModelScope.launch(Dispatchers.IO) {
-            publishChannelGroupList(IptvChannelProcessor.processForDisplay(channelGroupList))
+            publishChannelGroupList(
+                IptvChannelProcessor.processForDisplay(channelGroupList),
+                catalogReady = false,
+            )
         }
     }
 
@@ -145,6 +154,7 @@ class PlayerViewModel : ViewModel() {
         _epgRolloverJob?.cancel()
         _refreshJob = viewModelScope.launch(Dispatchers.IO) {
             _uiState.value = MainUiState.Loading()
+            _channelCatalogReady.value = false
             try {
                 ChannelAlias.refresh()
                 val groupList = flow {
@@ -160,7 +170,7 @@ class PlayerViewModel : ViewModel() {
                     .map { IptvChannelProcessor.processForDisplay(it) }
                     .first()
 
-                publishChannelGroupList(groupList)
+                publishChannelGroupList(groupList, catalogReady = true)
                 log.i("切换源成功，加载了${groupList.channelList.size}个频道")
                 refreshEpg()
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -171,6 +181,7 @@ class PlayerViewModel : ViewModel() {
                     Snackbar.show("切换源失败，已从缓存加载", type = SnackbarType.ERROR)
                 } else {
                     _uiState.value = MainUiState.Error(e.message)
+                    _channelCatalogReady.value = false
                     Snackbar.show("切换源失败，且无可用缓存", type = SnackbarType.ERROR)
                 }
             }
@@ -193,7 +204,7 @@ class PlayerViewModel : ViewModel() {
             val groupList = Globals.json.decodeFromString<ChannelGroupList>(json)
             val filteredGroupList = IptvChannelProcessor.processForDisplay(groupList)
 
-            publishChannelGroupList(filteredGroupList)
+            publishChannelGroupList(filteredGroupList, catalogReady = true)
             log.i("从缓存加载了${filteredGroupList.channelList.size}个频道")
             refreshEpg()
             true
@@ -206,6 +217,7 @@ class PlayerViewModel : ViewModel() {
     private fun publishChannelGroupList(
         channelGroupList: ChannelGroupList,
         epgList: EpgList = EpgList(),
+        catalogReady: Boolean = true,
     ) {
         lastDisplaySettingsSig = displaySettingsSig()
         _uiState.value = MainUiState.Ready(
@@ -214,6 +226,7 @@ class PlayerViewModel : ViewModel() {
             epgList = epgList,
         )
         _filteredChannelGroupList.value = channelGroupList
+        _channelCatalogReady.value = catalogReady
     }
 
     private fun refreshEpg() {

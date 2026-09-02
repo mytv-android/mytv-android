@@ -1,6 +1,5 @@
 package top.yogiczy.mytv.tv
 
-import android.app.ActivityManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -16,13 +15,23 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.text.TextUtils
-import android.util.Log
 import androidx.core.app.NotificationCompat
 import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.core.data.utils.Logger
-import top.yogiczy.mytv.tv.ui.utils.Configs
 
 object SharJeckOpenUtils {
+    const val VOICE_KEYWORD_INTENT_FLAGS =
+        Intent.FLAG_ACTIVITY_NEW_TASK or
+            Intent.FLAG_ACTIVITY_SINGLE_TOP or
+            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+            Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+
+    fun voiceKeywordIntent(context: Context, keyword: String): Intent =
+        Intent(context, PlayerActivity::class.java).apply {
+            addFlags(VOICE_KEYWORD_INTENT_FLAGS)
+            putExtra(PlayerActivity.EXTRA_VOICE_KEYWORD, keyword)
+        }
+
     fun registerLiveTvApp(context: Context) {
         val pkgs = listOf("com.peasun.aispeech", "com.peasun.aispeechgl")
         for (pkg in pkgs) {
@@ -79,15 +88,6 @@ object SharJeckOpenUtils {
         }
     }
 
-    fun getForegroundActivityClass(context: Context): Class<*>? {
-        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
-        val topActivity = am?.appTasks?.firstOrNull()?.taskInfo?.topActivity
-        return when (topActivity?.className) {
-            PlayerActivity::class.java.name -> PlayerActivity::class.java
-            MainActivity::class.java.name -> MainActivity::class.java
-            else -> null
-        }
-    }
 }
 
 class SharJeckOpenReceiver : BroadcastReceiver() {
@@ -143,16 +143,10 @@ class SharJeckOpenService : Service() {
 
                             Log.i("receive : $command, $keyword")
                             if (!TextUtils.isEmpty(command) && !TextUtils.isEmpty(keyword)) {
-                                Configs.voiceKeyword = keyword
-
-                                val fgClass = SharJeckOpenUtils.getForegroundActivityClass(applicationContext)
-                                if (fgClass == null) {
-                                    val launchIntent = Intent(applicationContext, MainActivity::class.java).apply {
-                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                                        putExtra("voice_keyword", keyword)
-                                    }
-                                    startActivity(launchIntent)
-                                }
+                                // 直接把关键词送到 PlayerActivity。
+                                // SINGLE_TOP + CLEAR_TOP：已在前台则 onNewIntent，设置/节目单盖在上面时
+                                // 只关掉上层、不重建播放器；未启动时再拉起。不再经 SP + onResume 中转。
+                                startActivity(SharJeckOpenUtils.voiceKeywordIntent(applicationContext, keyword!!))
                             }
                         }
                     }

@@ -94,6 +94,7 @@ import top.yogiczy.mytv.tv.ui.utils.handleAppRemoteKeys
 import top.yogiczy.mytv.tv.ui.utils.handleDragGestures
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.Configs
+import top.yogiczy.mytv.tv.ui.utils.VoiceChannelMatcher
 import top.yogiczy.mytv.tv.X5CorePreLoadService
 import top.yogiczy.mytv.tv.R
 import java.util.TimeZone
@@ -118,6 +119,7 @@ fun MainContent(
     onBackPressed: () -> Unit = {},
     voiceKeyword: String? = null,
     onVoiceKeywordConsumed: () -> Unit = {},
+    channelCatalogReady: Boolean = true,
     onIptvSourceChangedInPlace: (IptvSource) -> Unit = {},
 ) {
     val isLoading = isLoadingProvider()
@@ -223,25 +225,17 @@ fun MainContent(
         }
     }
 
-    LaunchedEffect(voiceKeyword, uiState) {
-        if (voiceKeyword != null && uiState is MainUiState.Ready) {
-            val channelList = filteredChannelGroupListProvider().channelList
-            val matchChannel = channelList.firstOrNull {
-                it.name.equals(voiceKeyword, ignoreCase = true) ||
-                it.standardName.equals(voiceKeyword, ignoreCase = true)
-            } ?: channelList.firstOrNull {
-                it.name.contains(voiceKeyword, ignoreCase = true) ||
-                it.standardName.contains(voiceKeyword, ignoreCase = true)
-            }
-
-            if (matchChannel != null) {
-                mainContentState.changeCurrentChannel(matchChannel)
-                Snackbar.show("已为您切换至：${matchChannel.name}")
-            } else {
-                Snackbar.show("未找到频道：$voiceKeyword", type = SnackbarType.ERROR)
-            }
-            onVoiceKeywordConsumed()
+    LaunchedEffect(voiceKeyword, isReady, channelCatalogReady) {
+        if (voiceKeyword == null || !isReady || !channelCatalogReady) return@LaunchedEffect
+        val channelList = filteredChannelGroupListProvider().channelList
+        val matchChannel = VoiceChannelMatcher.match(voiceKeyword, channelList)
+        if (matchChannel != null) {
+            mainContentState.changeCurrentChannel(matchChannel)
+            Snackbar.show("已为您切换至：${matchChannel.name}")
+        } else {
+            Snackbar.show("未找到频道：$voiceKeyword", type = SnackbarType.ERROR)
         }
+        onVoiceKeywordConsumed()
     }
 
     val channelNumberSelectState = rememberChannelNumberSelectState(

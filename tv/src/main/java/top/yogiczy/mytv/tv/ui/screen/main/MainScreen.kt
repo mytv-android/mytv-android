@@ -27,12 +27,6 @@ import androidx.navigation.navArgument
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yogiczy.mytv.core.data.entities.channel.Channel
-import android.content.BroadcastReceiver
-import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
-import top.yogiczy.mytv.tv.SharJeckOpenConstant
-import top.yogiczy.mytv.tv.SharJeckOpenUtils
 import top.yogiczy.mytv.core.data.entities.channel.ChannelFavorite
 import top.yogiczy.mytv.core.data.entities.channel.ChannelFavoriteList
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
@@ -87,8 +81,6 @@ fun MainScreen(
     settingsViewModel: SettingsViewModel = settingsVM,
     updateViewModel: UpdateViewModel = updateVM,
     mainViewModel: MainViewModel = mainVM,
-    voiceKeyword: String? = null,
-    onVoiceKeywordConsumed: () -> Unit = {},
     onNavRequestConsumed: () -> Unit = {},
     onBackPressed: () -> Unit = {},
     onNavControllerReady: (NavHostController) -> Unit = {},
@@ -251,29 +243,6 @@ fun MainScreen(
         if (!toReload) return@LaunchedEffect
         reload()
         onNavRequestConsumed()
-    }
-
-    LaunchedEffect(voiceKeyword, uiState) {
-        if (voiceKeyword != null && uiState is MainUiState.Ready) {
-            val channelList = filteredChannelGroupListProvider().channelList
-            if (channelList.isNotEmpty()) {
-                val matchChannel = channelList.firstOrNull {
-                    it.name.equals(voiceKeyword, ignoreCase = true) ||
-                    it.standardName.equals(voiceKeyword, ignoreCase = true)
-                } ?: channelList.firstOrNull {
-                    it.name.contains(voiceKeyword, ignoreCase = true) ||
-                    it.standardName.contains(voiceKeyword, ignoreCase = true)
-                }
-
-                if (matchChannel != null) {
-                    onChannelSelected(matchChannel)
-                    Snackbar.show("已为您切换至：${matchChannel.name}")
-                } else {
-                    Snackbar.show("未找到频道：$voiceKeyword", type = top.yogiczy.mytv.tv.ui.material.SnackbarType.ERROR)
-                }
-                onVoiceKeywordConsumed()
-            }
-        }
     }
 
     // 处理 MainActivity onNewIntent 带来的导航请求（PlayerActivity 退出回 Settings/Dashboard/EpgGuide）。
