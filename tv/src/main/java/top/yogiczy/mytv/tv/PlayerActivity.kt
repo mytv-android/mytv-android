@@ -6,6 +6,8 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.Rational
 import android.view.WindowManager
 import androidx.activity.compose.setContent
@@ -54,6 +56,20 @@ class PlayerActivity : AppCompatActivity() {
 
     private val voiceKeywordState = mutableStateOf<String?>(null)
     private var needsForegroundRefresh = true
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val startBackgroundPlayTask = Runnable {
+        if (
+            shouldStartBackgroundPlay(
+                finishing = isFinishing,
+                destroyed = isDestroyed,
+                hasWindowFocus = hasWindowFocus(),
+                backgroundPlayEnabled = Configs.appBackgroundPlayEnable,
+                isPlaying = BackgroundPlayBridge.isPlaying,
+            )
+        ) {
+            BackgroundPlayService.start(this)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -183,7 +199,9 @@ class PlayerActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        // 回到前台立即停掉后台播放服务，通知随之消失
+        // 语音 SINGLE_TOP 会先 onPause 再立刻 onResume：取消尚未执行的启动，
+        // 避免 startForegroundService 后 5 秒内没 startForeground 被系统杀掉。
+        mainHandler.removeCallbacks(startBackgroundPlayTask)
         BackgroundPlayService.stop(this)
         if (!needsForegroundRefresh) return
         needsForegroundRefresh = false
@@ -198,14 +216,15 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     /**
-     * 在 onPause 而非 onStop 启动前台服务：此时进程仍是前台态，可合法启动前台服务
-     * （Android 12+ 对后台启动前台服务有限制）；且息屏、Home、被 Settings/EpgGuide 覆盖
-     * 等路径都会经过 onPause，而 onUserLeaveHint 不会。
+     * 不在 onPause 同步 startForegroundService：语音 SINGLE_TOP / 透明覆盖层都会
+     * onPause 后立刻 onResume，服务来不及 startForeground 就会被系统杀掉。
+     * 延后到当前消息队列排空后再判断窗口是否仍无焦点，真正离开前台才启动。
      */
     override fun onPause() {
         super.onPause()
         if (!isFinishing && Configs.appBackgroundPlayEnable && BackgroundPlayBridge.isPlaying) {
-            BackgroundPlayService.start(this)
+            mainHandler.removeCallbacks(startBackgroundPlayTask)
+            mainHandler.post(startBackgroundPlayTask)
         }
     }
 
@@ -215,6 +234,7 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        mainHandler.removeCallbacks(startBackgroundPlayTask)
         BackgroundPlayService.stop(this)
         super.onDestroy()
     }
@@ -249,6 +269,14 @@ class PlayerActivity : AppCompatActivity() {
             }
     }
 }
+
+internal fun shouldStartBackgroundPlay(
+    finishing: Boolean,
+    destroyed: Boolean,
+    hasWindowFocus: Boolean,
+    backgroundPlayEnabled: Boolean,
+    isPlaying: Boolean,
+): Boolean = !finishing && !destroyed && !hasWindowFocus && backgroundPlayEnabled && isPlaying
 
 sealed interface PlayerExitTarget {
     data object Back : PlayerExitTarget

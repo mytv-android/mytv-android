@@ -24,7 +24,7 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayer.background.BridgePlayer
  * 后台播放前台服务，运行在 `:player` 进程（见 Manifest），与 [PlayerActivity] 同进程，
  * 因此可直接读取进程内的 [BackgroundPlayBridge]。
  *
- * 生命周期由 [PlayerActivity] 在 `onPause` / `onResume` 显式驱动 —— 通知只在后台期间存在。
+ * 生命周期由 [PlayerActivity] 延后到窗口失焦后再启动、回到前台立即停止 —— 通知只在后台期间存在。
  * 未使用 `MediaSessionService`：它会自行决定何时 `startForeground` 并在暂停后保留通知 10 分钟，
  * 与「仅后台显示」的诉求冲突。
  */
@@ -38,6 +38,9 @@ class BackgroundPlayService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        // startForegroundService 要求 5 秒内 startForeground。MediaSession 构建可能抛，
+        // 必须先挂上前台通知，再做其余初始化。
+        startForegroundCompat()
         val player = BridgePlayer()
         bridgePlayer = player
         mediaSession = try {
@@ -54,6 +57,7 @@ class BackgroundPlayService : Service() {
             bridgePlayer?.onBridgeChanged()
             updateNotification()
         }
+        updateNotification()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -67,9 +71,9 @@ class BackgroundPlayService : Service() {
             ACTION_NEXT -> BackgroundPlayBridge.next()
         }
 
-        startForegroundCompat()
         acquireLocks()
         bridgePlayer?.onBridgeChanged()
+        updateNotification()
         return START_NOT_STICKY
     }
 
@@ -112,6 +116,7 @@ class BackgroundPlayService : Service() {
             } else {
                 startForeground(NOTIFICATION_ID, notification)
             }
+            markStartedInTime()
         } catch (e: Exception) {
             e.printStackTrace()
             // startForegroundService 已把服务标记为「必须在 5 秒内 startForeground」，
@@ -252,25 +257,37 @@ class BackgroundPlayService : Service() {
         private const val ACTION_PREV = "top.yogiczy.mytv.tv.backgroundplay.PREV"
         private const val ACTION_NEXT = "top.yogiczy.mytv.tv.backgroundplay.NEXT"
 
+        @Volatile
+        private var startedInTime = false
+
         fun start(context: Context) {
             val intent = Intent(context, BackgroundPlayService::class.java)
             try {
+                startedInTime = false
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     context.startForegroundService(intent)
                 } else {
                     context.startService(intent)
                 }
             } catch (e: Exception) {
+                startedInTime = false
                 e.printStackTrace()
             }
         }
 
         fun stop(context: Context) {
+            // startForegroundService 之后、onCreate 的 startForeground 之前 stopService，
+            // 系统仍会按「5 秒内未 startForeground」杀进程。
+            if (!startedInTime) return
             try {
                 context.stopService(Intent(context, BackgroundPlayService::class.java))
             } catch (e: Exception) {
                 e.printStackTrace()
             }
+        }
+
+        internal fun markStartedInTime() {
+            startedInTime = true
         }
     }
 }
