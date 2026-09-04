@@ -224,7 +224,7 @@ class SettingsViewModel : ViewModel() {
             }
         )
 
-        // 跨进程 SP 变更时刷新 Compose 状态。单 key 只刷新对应项，避免每次 notify
+        // 本进程 / 跨进程 SP 变更时刷新 Compose 状态。单 key 只刷新对应项，避免每次 notify
         // 都在主线程 decode 收藏/历史/源列表 JSON（夏杰语音换台卡死的另一来源）。
         SP.setOnRemoteChangeListener { changedKey ->
             if (changedKey != null) {

@@ -78,9 +78,16 @@ object SP {
     fun remove(key: String) = runCatching { backend.remove(key) }.getOrElse {}
     fun clear() = runCatching { backend.clear() }.getOrElse {}
 
-    /** 设置跨进程 SP 变更回调（仅非主进程生效，主进程无 RemoteSPBackend）。 */
+    /**
+     * 设置 SP 变更回调。
+     * 主进程接收本进程写入（网页面板 / HttpServer / 深链等），
+     * 非主进程接收跨进程写入。
+     */
     fun setOnRemoteChangeListener(listener: ((changedKey: String?) -> Unit)?) {
-        (backend as? RemoteSPBackend)?.onRemoteChange = listener
+        when (val b = backend) {
+            is RemoteSPBackend -> b.onRemoteChange = listener
+            is DirectSPBackend -> b.onChange = listener
+        }
     }
 
     /** 强制 RemoteSPBackend 清空缓存，下次读取时从 ContentProvider 重新拉取。仅非主进程有效。 */

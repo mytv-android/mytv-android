@@ -39,14 +39,29 @@ internal class DirectSPBackend(
     private val authority =
         "${context.applicationContext.packageName}${SPContentProvider.AUTHORITY_SUFFIX}"
     private val baseUri: Uri = Uri.parse("content://$authority")
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    /** 本进程写入后触发，供设置页等同步 Compose 缓存。 */
+    var onChange: ((changedKey: String?) -> Unit)? = null
 
     private fun notifyKey(key: String) {
         val uri = Uri.parse("content://$authority/$key")
         context.applicationContext.contentResolver.notifyChange(uri, null)
+        dispatchChange(key)
     }
 
     private fun notifyAllKeys() {
         context.applicationContext.contentResolver.notifyChange(baseUri, null)
+        dispatchChange(null)
+    }
+
+    private fun dispatchChange(key: String?) {
+        val listener = onChange ?: return
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            listener(key)
+        } else {
+            mainHandler.post { listener(key) }
+        }
     }
 
     override fun getString(key: String, def: String?): String? = sp.getString(key, def)
