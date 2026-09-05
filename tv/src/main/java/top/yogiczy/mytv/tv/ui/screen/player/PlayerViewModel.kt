@@ -130,10 +130,12 @@ class PlayerViewModel : ViewModel() {
             val processedInitialGroupList = IptvChannelProcessor.processForDisplay(initialChannelGroupList)
             publishChannelGroupList(processedInitialGroupList, catalogReady = false)
 
-            val cacheLoaded = loadFullCachedChannelGroupListInternal(source)
-            if (!cacheLoaded) {
-                _channelCatalogReady.value = true
-                refreshEpg()
+            if (!loadFullCachedChannelGroupListInternal(source)) {
+                // 无缓存时不能把 SP 小列表（最近播放/历史/收藏）标记为完整频道目录：
+                // 语音换台会拿它匹配频道，命中即换到别的源、不命中即误报"未找到频道"。
+                // 改为真正拉取当前源，目录就绪后再消费语音关键词。
+                _uiState.value = MainUiState.Loading()
+                loadSourceInternal(source)
             }
         }
         startEpgRolloverJob()
@@ -155,38 +157,43 @@ class PlayerViewModel : ViewModel() {
         _refreshJob = viewModelScope.launch(Dispatchers.IO) {
             _uiState.value = MainUiState.Loading()
             _channelCatalogReady.value = false
-            try {
-                ChannelAlias.refresh()
-                val groupList = flow {
-                    emit(IptvRepository(source).getChannelGroupList(Configs.iptvSourceCacheTime))
-                }
-                    .retryWhen { e, attempt ->
-                        if (attempt >= Configs.networkRetryCount) return@retryWhen false
-                        if (e !is HttpException) return@retryWhen false
-                        _uiState.value = MainUiState.Loading("(${attempt + 1}/${Configs.networkRetryCount})...")
-                        delay(Configs.networkRetryInterval)
-                        true
-                    }
-                    .map { IptvChannelProcessor.processForDisplay(it) }
-                    .first()
-
-                publishChannelGroupList(groupList, catalogReady = true)
-                log.i("切换源成功，加载了${groupList.channelList.size}个频道")
-                refreshEpg()
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Throwable) {
-                log.e("切换源失败，尝试从缓存加载", e)
-                if (loadFullCachedChannelGroupListInternal(source)) {
-                    Snackbar.show("切换源失败，已从缓存加载", type = SnackbarType.ERROR)
-                } else {
-                    _uiState.value = MainUiState.Error(e.message)
-                    _channelCatalogReady.value = false
-                    Snackbar.show("切换源失败，且无可用缓存", type = SnackbarType.ERROR)
-                }
-            }
+            loadSourceInternal(source)
         }
         startEpgRolloverJob()
+    }
+
+    /** 拉取订阅源频道列表：成功发布完整目录(catalogReady=true)，失败回退缓存并提示。 */
+    private suspend fun loadSourceInternal(source: IptvSource) {
+        try {
+            ChannelAlias.refresh()
+            val groupList = flow {
+                emit(IptvRepository(source).getChannelGroupList(Configs.iptvSourceCacheTime))
+            }
+                .retryWhen { e, attempt ->
+                    if (attempt >= Configs.networkRetryCount) return@retryWhen false
+                    if (e !is HttpException) return@retryWhen false
+                    _uiState.value = MainUiState.Loading("(${attempt + 1}/${Configs.networkRetryCount})...")
+                    delay(Configs.networkRetryInterval)
+                    true
+                }
+                .map { IptvChannelProcessor.processForDisplay(it) }
+                .first()
+
+            publishChannelGroupList(groupList, catalogReady = true)
+            log.i("切换源成功，加载了${groupList.channelList.size}个频道")
+            refreshEpg()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            log.e("切换源失败，尝试从缓存加载", e)
+            if (loadFullCachedChannelGroupListInternal(source)) {
+                Snackbar.show("切换源失败，已从缓存加载", type = SnackbarType.ERROR)
+            } else {
+                _uiState.value = MainUiState.Error(e.message)
+                _channelCatalogReady.value = false
+                Snackbar.show("切换源失败，且无可用缓存", type = SnackbarType.ERROR)
+            }
+        }
     }
 
     fun loadFullCachedChannelGroupList(source: IptvSource) {

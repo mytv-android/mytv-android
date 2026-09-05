@@ -20,6 +20,7 @@ import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSourceList
 import top.yogiczy.mytv.core.data.entities.subtitle.VideoPlayerSubtitleStyle
 import top.yogiczy.mytv.core.data.utils.Constants
 import top.yogiczy.mytv.core.data.utils.Globals
+import top.yogiczy.mytv.core.data.utils.Logger
 import top.yogiczy.mytv.core.data.utils.SP
 import top.yogiczy.mytv.core.util.utils.humanizeBytes
 import top.yogiczy.mytv.tv.ui.screen.components.AppThemeDef
@@ -31,6 +32,11 @@ import java.util.Date
 import java.util.Locale
 
 class SettingsViewModel : ViewModel() {
+    private val log = Logger.create("SettingsViewModel")
+
+    /** 订阅源当前索引异常（-1/越界）的告警只打一次，避免 getter 高频调用刷日志 */
+    private var warnedInvalidSourceIdx = false
+
     private var _iptvSourceList by mutableStateOf(Constants.IPTV_SOURCE_LIST)
     var iptvSourceList: IptvSourceList
         get() = if (_iptvSourceList.isEmpty()) {
@@ -39,14 +45,22 @@ class SettingsViewModel : ViewModel() {
             _iptvSourceList
         }
         set(value) {
-            val iptvCurrent = _iptvSourceList.getOrNull(Configs.iptvSourceCurrentIdx) ?: IptvSource.EMPTY
             _iptvSourceList = value
-            iptvSourceCurrent = iptvCurrent
+            // 索引解析统一由 Configs setter 完成：按 name+url 找回当前源，找不到保留原索引，不写入 -1
             Configs.iptvSourceList = value
         }
 
     var iptvSourceCurrent: IptvSource
-        get() = _iptvSourceList.getOrNull(Configs.iptvSourceCurrentIdx) ?: IptvSource.EMPTY
+        get() {
+            val idx = Configs.iptvSourceCurrentIdx
+            if (idx in _iptvSourceList.indices) return _iptvSourceList[idx]
+            // idx 异常（-1/越界）时回退第 0 个源，避免 EMPTY 源让播放器拿 SP 小列表充当频道目录
+            if (!warnedInvalidSourceIdx) {
+                warnedInvalidSourceIdx = true
+                log.w("订阅源当前索引异常(idx=$idx, size=${_iptvSourceList.size})，回退到第0个源")
+            }
+            return _iptvSourceList.firstOrNull() ?: IptvSource.EMPTY
+        }
         set(value) {
             Configs.iptvSourceCurrentIdx = _iptvSourceList.indexOf(value)
         }

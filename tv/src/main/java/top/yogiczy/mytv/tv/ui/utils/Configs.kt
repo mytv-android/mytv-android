@@ -16,9 +16,11 @@ import top.yogiczy.mytv.core.data.entities.epgsource.EpgSource
 import top.yogiczy.mytv.core.data.entities.epgsource.EpgSourceList
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSourceList
+import top.yogiczy.mytv.core.data.entities.iptvsource.resolveCurrentSourceIdx
 import top.yogiczy.mytv.core.data.entities.subtitle.VideoPlayerSubtitleStyle
 import top.yogiczy.mytv.core.data.utils.Constants
 import top.yogiczy.mytv.core.data.utils.Globals
+import top.yogiczy.mytv.core.data.utils.Logger
 import top.yogiczy.mytv.core.data.utils.SP
 import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.tv.sync.CloudSyncProvider
@@ -31,6 +33,17 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerSeekToMode
  * 应用配置
  */
 object Configs {
+    private val log = Logger.create("Configs")
+
+    /** 订阅源当前索引异常（-1/越界）的告警只打一次，避免 getter 高频调用刷日志 */
+    private var warnedInvalidSourceIdx = false
+
+    private fun warnInvalidSourceIdx(idx: Int, size: Int) {
+        if (warnedInvalidSourceIdx) return
+        warnedInvalidSourceIdx = true
+        log.w("订阅源当前索引异常(idx=$idx, size=$size)，回退到第0个源")
+    }
+
     enum class KEY {
         /** ==================== 应用 ==================== */
         /** 开机自启 */
@@ -507,7 +520,17 @@ object Configs {
 
     /** 当前订阅源 */
     var iptvSourceCurrent: IptvSource
-        get() = iptvSourceList.getOrNull(iptvSourceCurrentIdx) ?: IptvSource.EMPTY
+        get() {
+            val list = iptvSourceList
+            val idx = iptvSourceCurrentIdx
+            if (idx !in list.indices) {
+                // idx 异常（-1/越界）时回退第 0 个源，避免返回 EMPTY：
+                // EMPTY 源没有缓存，播放器会把 SP 小列表当成完整频道目录（语音换台换源/报未找到的来源）
+                warnInvalidSourceIdx(idx, list.size)
+                return list.firstOrNull() ?: IptvSource.EMPTY
+            }
+            return list[idx]
+        }
         set(value) {
             iptvSourceCurrentIdx = iptvSourceList.indexOf(value)
         }
@@ -518,8 +541,8 @@ object Configs {
             SP.getString(KEY.IPTV_SOURCE_LIST.name, Globals.json.encodeToString(Constants.IPTV_SOURCE_LIST))
         )
         set(value) {
-            val iptvCurrent = iptvSourceCurrent
-            iptvSourceCurrentIdx = value.indexOf(iptvCurrent)
+            // 按身份(name+url)在新列表中找回当前源；找不到保留原索引(收敛到合法范围)，绝不写入 -1
+            iptvSourceCurrentIdx = value.resolveCurrentSourceIdx(iptvSourceCurrent, iptvSourceCurrentIdx)
             SP.putString(KEY.IPTV_SOURCE_LIST.name, Globals.json.encodeToString(value))
         }
 
@@ -1546,8 +1569,10 @@ object Configs {
         configs.debugShowVideoPlayerMetadata?.let { debugShowVideoPlayerMetadata = it }
         configs.debugShowLayoutGrids?.let { debugShowLayoutGrids = it }
         configs.iptvSourceCacheTime?.let { iptvSourceCacheTime = it }
-        configs.iptvSourceCurrentIdx?.let { iptvSourceCurrentIdx = it }
+        // 先应用列表（setter 按 name+url 找回当前源），再应用索引：云端 idx+列表成对生效；
+        // 只有列表时用户当前源得以保留。反向顺序会拿"旧列表在新 idx 处的源"去解析，列表不一致时索引错乱。
         configs.iptvSourceList?.let { iptvSourceList = it }
+        configs.iptvSourceCurrentIdx?.let { iptvSourceCurrentIdx = it }
         configs.iptvChannelGroupHiddenList?.let { iptvChannelGroupHiddenList = it }
         configs.iptvChannelHiddenList?.let { iptvChannelHiddenList = it }
         configs.iptvChannelGroupEncrypted?.let { iptvChannelGroupEncrypted = it }
