@@ -425,7 +425,11 @@ fun ClassicChannelScreen(
                             if (epgListVisible && direction == FocusDirection.Left) {
                                 epgListVisible = false
                             } else if (!epgListVisible && direction == FocusDirection.Right) {
-                                epgListVisible = true
+                                // 节目单为空（无匹配或无节目）时不展开节目单面板，焦点留在频道列表
+                                val epg = epgListProvider().match(focusedChannel, Configs.epgSourceFollowIptv)
+                                if (epg != null && epg.programmeList.isNotEmpty()) {
+                                    epgListVisible = true
+                                }
                                 cancelFocusChange()
                             }
                         }
