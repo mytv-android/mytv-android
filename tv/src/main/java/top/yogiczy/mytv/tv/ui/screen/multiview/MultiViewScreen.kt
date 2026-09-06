@@ -37,6 +37,7 @@ import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
 import top.yogiczy.mytv.tv.ui.screen.multiview.components.MultiViewItem
 import top.yogiczy.mytv.tv.ui.screen.multiview.components.MultiViewLayout
 import top.yogiczy.mytv.tv.ui.screen.search.components.SearchKeyboard
+import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
 import top.yogiczy.mytv.tv.ui.utils.gridColumns
@@ -148,6 +149,17 @@ fun MultiViewScreen(
         saveCurrentScheme(name)
     }
 
+    fun applyRecentFourChannels() {
+        val recent = settingsVM.iptvChannelHistoryList.take(4)
+        if (recent.isEmpty()) {
+            Snackbar.show(context.getString(R.string.ui_multiview_recent_four_empty))
+            return
+        }
+        activeSchemeId = null
+        setChannels(recent)
+        Snackbar.show(context.getString(R.string.ui_multiview_recent_four_applied, recent.size))
+    }
+
     AppScreen(
         modifier = modifier,
         onBackPressed = onBackPressed,
@@ -221,6 +233,7 @@ fun MultiViewScreen(
                 onOpenSchemeList = {
                     schemeSelectorVisible = true
                 },
+                onApplyRecentFourChannels = { applyRecentFourChannels() },
             )
         }
     }

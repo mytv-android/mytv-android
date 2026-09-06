@@ -310,6 +310,7 @@
     <string name="ui_multiview_action_epg">回看</string>
     <string name="ui_multiview_action_move_screen">移动屏幕</string>
     <string name="ui_multiview_action_move_to_screen">移动至屏幕</string>
+    <string name="ui_multiview_action_recent_four">最近四屏</string>
     <string name="ui_multiview_scheme_plan_list">方案列表</string>
     <string name="ui_multiview_scheme_recent">近期方案</string>
     <string name="ui_multiview_scheme_create_new">新建方案</string>
@@ -321,6 +322,8 @@
     <string name="ui_multiview_scheme_name_empty">方案名称不能为空</string>
     <string name="ui_multiview_scheme_save_success">方案已保存</string>
     <string name="ui_multiview_scheme_copy_as_new_success">已复制为新建方案，请按需保存</string>
+    <string name="ui_multiview_recent_four_applied">已切换为最近观看的前 %1$d 个频道</string>
+    <string name="ui_multiview_recent_four_empty">暂无最近观看记录</string>
     <string name="ui_close">关闭</string>
     <string name="ui_close_not">不关闭</string>
     <string name="ui_add_other_playlists">添加其他节目单</string>

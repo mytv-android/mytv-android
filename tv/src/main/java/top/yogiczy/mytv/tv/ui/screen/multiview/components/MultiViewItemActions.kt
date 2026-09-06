@@ -54,6 +54,7 @@ fun MultiViewItemActions(
     onSaveScheme: () -> Unit = {},
     onSaveSchemeWithName: () -> Unit = {},
     onOpenSchemeList: () -> Unit = {},
+    onApplyRecentFourChannels: () -> Unit = {},
 ) {
     val viewIndex = viewIndexProvider()
     val viewCount = viewCountProvider()
@@ -214,6 +215,14 @@ fun MultiViewItemActions(
                     title = stringResource(R.string.ui_multiview_scheme_plan_list),
                     imageVector = Outlined.LibraryBooks,
                     onSelected = onOpenSchemeList,
+                )
+            }
+
+            item {
+                MultiViewItemActionItem(
+                    title = stringResource(R.string.ui_multiview_action_recent_four),
+                    imageVector = Outlined.GridView,
+                    onSelected = onApplyRecentFourChannels,
                 )
             }
 

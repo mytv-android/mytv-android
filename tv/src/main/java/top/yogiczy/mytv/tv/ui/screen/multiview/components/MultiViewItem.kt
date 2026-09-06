@@ -69,6 +69,7 @@ fun MultiViewItem(
     onSaveScheme: () -> Unit = {},
     onSaveSchemeWithName: () -> Unit = {},
     onOpenSchemeList: () -> Unit = {},
+    onApplyRecentFourChannels: () -> Unit = {},
 ) {
     val channel = channelProvider()
     val epgSourceFollowIptv = Configs.epgSourceFollowIptv
@@ -278,6 +279,10 @@ fun MultiViewItem(
             },
             onOpenSchemeList = {
                 onOpenSchemeList()
+                actionsVisible = false
+            },
+            onApplyRecentFourChannels = {
+                onApplyRecentFourChannels()
                 actionsVisible = false
             },
         )

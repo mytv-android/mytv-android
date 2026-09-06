@@ -288,6 +288,7 @@
     <string name="ui_multiview_action_save_scheme_with_name">حفظ مع التسمية</string>
     <string name="ui_multiview_action_move_screen">تحريك الشاشة</string>
     <string name="ui_multiview_action_move_to_screen">نقل إلى الشاشة</string>
+    <string name="ui_multiview_action_recent_four">آخر 4 قنوات</string>
     <string name="ui_multiview_scheme_plan_list">قائمة الخطط</string>
     <string name="ui_multiview_scheme_recent">الخطط الأخيرة</string>
     <string name="ui_multiview_scheme_create_new">إنشاء خطة جديدة</string>
@@ -299,6 +300,8 @@
     <string name="ui_multiview_scheme_name_empty">لا يمكن أن يكون اسم الخطة فارغًا</string>
     <string name="ui_multiview_scheme_save_success">تم حفظ الخطة</string>
     <string name="ui_multiview_scheme_copy_as_new_success">تم النسخ كخطة جديدة، احفظها عند الحاجة</string>
+    <string name="ui_multiview_recent_four_applied">تم التبديل إلى آخر %1$d قنوات تمت مشاهدتها</string>
+    <string name="ui_multiview_recent_four_empty">لا يوجد سجل مشاهدة</string>
     <string name="ui_close">إغلاق</string>
     <string name="ui_close_not">لا تغلق</string>
     <string name="ui_add_other_playlists">إضافة قوائم تشغيل أخرى</string>
