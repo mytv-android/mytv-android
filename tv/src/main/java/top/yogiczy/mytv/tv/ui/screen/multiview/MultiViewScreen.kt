@@ -149,8 +149,10 @@ fun MultiViewScreen(
         saveCurrentScheme(name)
     }
 
+    val settings = settingsVM
+
     fun applyRecentFourChannels() {
-        val recent = settingsVM.iptvChannelHistoryList.take(4)
+        val recent = settings.iptvChannelHistoryList.take(4)
         if (recent.isEmpty()) {
             Snackbar.show(context.getString(R.string.ui_multiview_recent_four_empty))
             return
