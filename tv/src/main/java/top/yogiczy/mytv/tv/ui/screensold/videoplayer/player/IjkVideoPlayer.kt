@@ -227,6 +227,7 @@ class IjkVideoPlayer(
     }
 
     private var _player: IjkMediaPlayer? = null
+    private var cachedVolume = 1f
     private val player: IjkMediaPlayer
         get() = _player ?: run {
             val loader = ijkLibLoader
@@ -957,6 +958,8 @@ class IjkVideoPlayer(
             val av3aModelFile = copyModelBinToCache()
             if (sourceOwnershipToken.get() != prepareToken || _player !== playerInstance) return@launch
             setOption(userAgent, effectiveProxy, av3aModelFile)
+            // reset() 会把音量还原为默认，prepare 前重新应用缓存音量（多屏静音依赖此值）
+            playerInstance.setVolume(cachedVolume, cachedVolume)
             awaitingPreparedSourceToken.set(prepareToken)
             playerInstance.prepareAsync()
             triggerPrepared()
@@ -1003,10 +1006,14 @@ class IjkVideoPlayer(
     }
 
     override fun setVolume(volume: Float) {
+        cachedVolume = volume
+        // 使用 _player 而非 player getter：初始化完成前 getter 会抛异常；此时仅缓存，
+        // 等待 prepare 中重新应用
+        _player?.setVolume(volume, volume)
     }
 
     override fun getVolume(): Float {
-        return 1f
+        return cachedVolume
     }
 
     override fun setSpeed(speed: Float) {

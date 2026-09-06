@@ -238,6 +238,7 @@ class VLCVideoPlayer(
     /** VLC native libs 加载完成后才创建 LibVLC，此 Job 完成表示初始化就绪 */
     private var initJob: Job? = null
     private var initialized = false
+    private var cachedVolume = 1f
 
     override fun initialize() {
         super.initialize()
@@ -345,6 +346,8 @@ class VLCVideoPlayer(
         libVLC = LibVLC(context, options)
         mediaPlayer = MediaPlayer(libVLC)
         mediaPlayer?.setVideoScale(MediaPlayer.ScaleType.SURFACE_FILL)
+        // 应用初始化前缓存的音量（多屏同播初始静音为 0）
+        mediaPlayer?.setVolume((cachedVolume * 100).roundToInt())
         trackIDStringList = mutableListOf()
 
         // Surface views may have been set before mediaPlayer was created;
@@ -1042,20 +1045,22 @@ class VLCVideoPlayer(
     }
     
     override fun setVolume(volume: Float) {
+        // 初始化完成前仅缓存，createLibVLC 后统一应用；否则初始静音(0)会被丢弃
+        cachedVolume = volume.coerceIn(0f, 1f)
         if (!initialized) return
         mediaPlayer?.let {
             if (!it.isReleased)
                 it.setVolume((volume.coerceIn(0f, 1f) * 100).roundToInt())
         }
     }
-    
+
     override fun getVolume(): Float {
-        if (!initialized) return 0f
+        if (!initialized) return cachedVolume
         mediaPlayer?.let {
             return if (!it.isReleased)
-                it.volume.toFloat() / 100f else 1f
+                it.volume.toFloat() / 100f else cachedVolume
         }
-        return 0f
+        return cachedVolume
     }
 
     override fun setSpeed(speed: Float) {
