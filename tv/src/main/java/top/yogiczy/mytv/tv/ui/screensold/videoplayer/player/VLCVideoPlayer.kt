@@ -284,7 +284,7 @@ class VLCVideoPlayer(
             add("--preparse-timeout=${Configs.videoPlayerLoadTimeout}") // 网络超时
             add("--network-caching=${Configs.videoPlayerBufferTime}") // 网络缓存
             add("--live-caching=${Configs.videoPlayerBufferTime}") // 直播缓存
-            add("--prefetch-buffer-size=${getAvailableMemory(context) / 1024}") // 网络缓存大小
+            // add("--prefetch-buffer-size=${getAvailableMemory(context) / 1024}") // 网络缓存大小
 
             add("--avcodec-skiploopfilter")
             add("" + deblocking)

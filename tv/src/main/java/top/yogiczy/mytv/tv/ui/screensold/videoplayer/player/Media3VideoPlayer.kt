@@ -278,9 +278,9 @@ class Media3VideoPlayer(
                 minBufferMs, // bufferForPlaybackMs
                 minBufferMs, // bufferForPlaybackAfterRebufferMs
             )
-            .setPrioritizeTimeOverSizeThresholds(true) // 优先大小而非时间
-            .setTargetBufferBytes(getAvailableMemory(context)) // 限制目标缓冲字节数
-            .setBackBuffer(minBufferMs, true)
+            // .setPrioritizeTimeOverSizeThresholds(true) // 优先大小而非时间
+            // .setTargetBufferBytes(getAvailableMemory(context)) // 限制目标缓冲字节数
+            // .setBackBuffer(minBufferMs, true)
             .build()
 
         return ExoPlayer.Builder(context)
