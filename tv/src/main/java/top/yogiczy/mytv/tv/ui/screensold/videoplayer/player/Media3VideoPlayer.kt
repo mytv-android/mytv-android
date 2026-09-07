@@ -2,6 +2,7 @@ package top.yogiczy.mytv.tv.ui.screensold.videoplayer.player
 
 import android.content.Context
 import android.net.Uri
+import android.os.Handler
 import android.util.Base64
 import android.util.Log
 import android.view.Surface
@@ -31,6 +32,7 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.rtmp.RtmpDataSource
 import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.ExoPlayer
@@ -53,6 +55,7 @@ import androidx.media3.exoplayer.smoothstreaming.SsMediaSource
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import androidx.media3.exoplayer.video.VideoRendererEventListener
 import androidx.media3.exoplayer.util.EventLogger
 import top.yogiczy.mytv.core.data.utils.Globals
 import androidx.media3.datasource.okhttp.OkHttpDataSource
@@ -167,6 +170,12 @@ class Media3VideoPlayer(
         val audioBalanceLevel = Configs.videoPlayerVolumeBalanceLevel
         loudnessBalanceAudioProcessor = LoudnessBalanceAudioProcessor(audioBalanceLevel)
 
+        val forceSoftDecode = Configs.videoPlayerForceSoftDecode || softDecode ?: false
+        // 「软解仅用于音频」只作用于用户强制软解；解码器初始化失败的自动回退（softDecode）
+        // 通常由视频解码失败触发，回退时必须放开视频软解才能恢复
+        val audioOnlySoftDecode =
+            Configs.globalVideoPlayerMedia3SoftDecodeAudioOnly && Configs.videoPlayerForceSoftDecode && softDecode != true
+
         val renderersFactory =
             object : DefaultRenderersFactory(context) {
                 override fun buildAudioSink(
@@ -194,17 +203,53 @@ class Media3VideoPlayer(
                         .setAudioProcessors(audioProcessors)
                         .build()
                 }
+
+                override fun buildVideoRenderers(
+                    context: Context,
+                    extensionRendererMode: Int,
+                    mediaCodecSelector: MediaCodecSelector,
+                    enableDecoderFallback: Boolean,
+                    eventHandler: Handler,
+                    eventListener: VideoRendererEventListener,
+                    allowedVideoJoiningTimeMs: Long,
+                    out: ArrayList<Renderer>,
+                ) {
+                    super.buildVideoRenderers(
+                        context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback,
+                        eventHandler, eventListener, allowedVideoJoiningTimeMs, out,
+                    )
+                    // 仅音频软解时剔除 ffmpeg 视频扩展渲染器，避免 EXTENSION_RENDERER_MODE_PREFER 下视频落入软解
+                    // （用类名过滤以免 import 需要 @OptIn(ExperimentalApi) 的 ExperimentalFfmpegVideoRenderer）
+                    if (audioOnlySoftDecode) {
+                        out.removeAll {
+                            it.javaClass.name == "androidx.media3.decoder.ffmpeg.ExperimentalFfmpegVideoRenderer"
+                        }
+                    }
+                }
             }
                 .setExtensionRendererMode(
-                    if (Configs.videoPlayerForceSoftDecode || softDecode ?: false)
+                    if (forceSoftDecode)
                         DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
                     else DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
                 )
                 .setEnableDecoderFallback(true)
                 .setMediaCodecSelector(
-                    if (Configs.videoPlayerForceSoftDecode || softDecode ?: false)
-                        MediaCodecSelector.PREFER_SOFTWARE
-                    else MediaCodecSelector.DEFAULT
+                    when {
+                        // 仅音频软解：音频优先软解码器，视频维持默认（硬解优先）
+                        audioOnlySoftDecode -> MediaCodecSelector { mimeType, requiresSecureDecoder, requiresTunnelingDecoder ->
+                            if (MimeTypes.isAudio(mimeType))
+                                MediaCodecSelector.PREFER_SOFTWARE.getDecoderInfos(
+                                    mimeType, requiresSecureDecoder, requiresTunnelingDecoder,
+                                )
+                            else
+                                MediaCodecSelector.DEFAULT.getDecoderInfos(
+                                    mimeType, requiresSecureDecoder, requiresTunnelingDecoder,
+                                )
+                        }
+
+                        forceSoftDecode -> MediaCodecSelector.PREFER_SOFTWARE
+                        else -> MediaCodecSelector.DEFAULT
+                    }
                 )
                 // .experimentalSetEnableMediaCodecBufferDecodeOnlyFlag(Configs.videoPlayerApplyBetterDetection != true)
 

@@ -143,6 +143,20 @@ fun SettingsVideoPlayerScreen(
             )
         }
 
+        item {
+            SettingsListItem(
+                headlineContent = stringResource(R.string.ui_player_view_media3_soft_decode_audio_only),
+                supportingContent = stringResource(R.string.ui_player_view_media3_soft_decode_audio_only_desc),
+                trailingContent = {
+                    Switch(Configs.globalVideoPlayerMedia3SoftDecodeAudioOnly, null)
+                },
+                onSelect = {
+                    Configs.globalVideoPlayerMedia3SoftDecodeAudioOnly =
+                        !Configs.globalVideoPlayerMedia3SoftDecodeAudioOnly
+                },
+            )
+        }
+
 
         item {
             SettingsListItem(
