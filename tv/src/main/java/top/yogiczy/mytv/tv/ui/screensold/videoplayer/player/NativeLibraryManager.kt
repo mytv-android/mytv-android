@@ -19,6 +19,7 @@ import java.io.BufferedInputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
@@ -331,6 +332,12 @@ object NativeLibraryManager {
             break
         }
         connection ?: throw Exception("Failed to establish connection")
+
+        val finalCode = connection.responseCode
+        if (finalCode !in 200..299) {
+            connection.disconnect()
+            throw IOException("HTTP $finalCode: $currentUrl")
+        }
 
         val totalSize = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             connection.contentLengthLong

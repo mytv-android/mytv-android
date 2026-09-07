@@ -108,7 +108,11 @@ fun SettingsVideoPlayerComponentScreen(
                     .fillMaxWidth()
                     .focusRequester(firstItemFocusRequester),
                 headlineContent = "${NativeComponent.VLC.displayName}组件",
-                supportingContent = "用于VLC播放内核，需下载后使用",
+                supportingContent = if (state is ComponentState.Error) {
+                    "下载失败：${state.message.take(200)}"
+                } else {
+                    "用于VLC播放内核，需下载后使用"
+                },
                 trailingContent = {
                     Text(
                         when (state) {
@@ -142,7 +146,11 @@ fun SettingsVideoPlayerComponentScreen(
             SettingsListItem(
                 modifier = Modifier.fillMaxWidth(),
                 headlineContent = "${NativeComponent.IJK.displayName}组件",
-                supportingContent = "用于IjkPlayer播放内核，需下载后使用",
+                supportingContent = if (state is ComponentState.Error) {
+                    "下载失败：${state.message.take(200)}"
+                } else {
+                    "用于IjkPlayer播放内核，需下载后使用"
+                },
                 trailingContent = {
                     Text(
                         when (state) {
