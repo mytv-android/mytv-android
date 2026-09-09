@@ -55,6 +55,8 @@ fun QuickOpBtnList(
     onShowVideoPlayerDisplayMode: () -> Unit = {},
     onShowVideoPlayerCore: () -> Unit = {},
     onVideoPlayerForceSoftDecodeModified: () -> Unit = {},
+    onVideoPlayerSuperResolutionModified: () -> Unit = {},
+    onVideoPlayerFrameInterpolationModified: () -> Unit = {},
     onShowVideoTracks: () -> Unit = {},
     onShowAudioTracks: () -> Unit = {},
     onShowSubtitleTracks: () -> Unit = {},
@@ -166,8 +168,32 @@ fun QuickOpBtnList(
                 )
             }
 
+            item(key = 8) {
+                QuickOpBtn(
+                    pos = 1,
+                    title = SuperResolutionLabel(Configs.videoPlayerSuperResolution),
+                    imageVector = Filled.FullHd,
+                    onSelect = {
+                        Configs.videoPlayerSuperResolution = !Configs.videoPlayerSuperResolution
+                        onVideoPlayerSuperResolutionModified()
+                    },
+                )
+            }
+
+            item(key = 9) {
+                QuickOpBtn(
+                    pos = 1,
+                    title = FrameInterpolationLabel(Configs.videoPlayerFrameInterpolation),
+                    imageVector = Filled.SyncAlt,
+                    onSelect = {
+                        Configs.videoPlayerFrameInterpolation = !Configs.videoPlayerFrameInterpolation
+                        onVideoPlayerFrameInterpolationModified()
+                    },
+                )
+            }
+
             if (playerMetadata.videoTracks.isNotEmpty()) {
-                item(key = 8) {
+                item(key = 10) {
                     QuickOpBtn(
                         pos = 1,
                         title = playerMetadataProvider().video?.shortLabel ?: stringResource(R.string.ui_channel_view_video_track),
@@ -178,7 +204,7 @@ fun QuickOpBtnList(
             }
 
             if (playerMetadata.audioTracks.isNotEmpty()) {
-                item(key = 9) {
+                item(key = 11) {
                     QuickOpBtn(
                         pos = 1,
                         title = playerMetadataProvider().audio?.shortLabel ?: stringResource(R.string.ui_channel_view_audio_track),
@@ -189,7 +215,7 @@ fun QuickOpBtnList(
             }
 
             if (playerMetadata.subtitleTracks.isNotEmpty()) {
-                item(key = 10) {
+                item(key = 12) {
                     QuickOpBtn(
                         pos = 1,
                         title = playerMetadataProvider().subtitle?.shortLabel ?: stringResource(R.string.ui_channel_view_subtitle),
@@ -200,7 +226,7 @@ fun QuickOpBtnList(
             }
         }
 
-        item(key = 11) {
+        item(key = 13) {
             QuickOpBtn(
                 pos = 1,
                 title = stringResource(R.string.ui_channel_view_clear_cache),
@@ -209,7 +235,7 @@ fun QuickOpBtnList(
             )
         }
 
-        item(key = 12) {
+        item(key = 14) {
             QuickOpBtn(
                 pos = 1,
                 title = stringResource(R.string.ui_channel_view_home),
@@ -218,7 +244,7 @@ fun QuickOpBtnList(
             )
         }
 
-        item(key = 13) {
+        item(key = 15) {
             QuickOpBtn(
                 modifier = Modifier
                     .focusRequester(runtime.lastItemFocusRequester)
@@ -244,5 +270,23 @@ fun ForceDecodeLabel(forceDecode: Boolean): String {
 private fun QuickOpBtnListPreview() {
     MyTvTheme {
         QuickOpBtnList()
+    }
+}
+
+@Composable
+fun SuperResolutionLabel(enabled: Boolean): String {
+    return if (enabled) {
+        stringResource(R.string.ui_channel_view_super_resolution_on)
+    } else {
+        stringResource(R.string.ui_channel_view_super_resolution_off)
+    }
+}
+
+@Composable
+fun FrameInterpolationLabel(enabled: Boolean): String {
+    return if (enabled) {
+        stringResource(R.string.ui_channel_view_frame_interpolation_on)
+    } else {
+        stringResource(R.string.ui_channel_view_frame_interpolation_off)
     }
 }

@@ -374,8 +374,17 @@ fun rememberVideoPlayerState(
     val videoPlayerCore = Configs.videoPlayerCore
     val globalVideoPlayerCore = Configs.globalVideoPlayerCore
     val forceSoftDecode = Configs.videoPlayerForceSoftDecode
+    val superResolution = Configs.videoPlayerSuperResolution
+    val frameInterpolation = Configs.videoPlayerFrameInterpolation
     val defaultDisplayMode by rememberUpdatedState(Configs.videoPlayerDisplayMode)
-    val state = remember(videoPlayerCore, globalVideoPlayerCore, forceSoftDecode, hybridType) {
+    val state = remember(
+        videoPlayerCore,
+        globalVideoPlayerCore,
+        forceSoftDecode,
+        superResolution,
+        frameInterpolation,
+        hybridType,
+    ) {
         val player = if (hybridType == ChannelLine.HybridType.WebView) {
             WebViewVideoPlayer(coroutineScope)
         } else {
@@ -392,12 +401,27 @@ fun rememberVideoPlayerState(
         VideoPlayerState(player, {defaultDisplayMode})
     }
 
-    DisposableEffect(videoPlayerCore, globalVideoPlayerCore, forceSoftDecode, hybridType) {
+    DisposableEffect(
+        videoPlayerCore,
+        globalVideoPlayerCore,
+        forceSoftDecode,
+        superResolution,
+        frameInterpolation,
+        hybridType,
+    ) {
         state.initialize()
         onDispose { state.release() }
     }
 
-    DisposableEffect(lifecycleOwner, videoPlayerCore, globalVideoPlayerCore, forceSoftDecode, hybridType) {
+    DisposableEffect(
+        lifecycleOwner,
+        videoPlayerCore,
+        globalVideoPlayerCore,
+        forceSoftDecode,
+        superResolution,
+        frameInterpolation,
+        hybridType,
+    ) {
         // 后台播放期间被关掉的视频轨，回前台时原样恢复；null 表示未关轨
         var suspendedVideoTrack: VideoPlayer.Metadata.Video? = null
 

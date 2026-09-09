@@ -106,6 +106,10 @@
     <string name="ui_channel_view_home">主页</string>
     <string name="ui_channel_view_force_soft_decode">强制软解</string>
     <string name="ui_channel_view_auto_decode">自动解码</string>
+    <string name="ui_channel_view_super_resolution_on">超分：开</string>
+    <string name="ui_channel_view_super_resolution_off">超分：关</string>
+    <string name="ui_channel_view_frame_interpolation_on">插帧：开</string>
+    <string name="ui_channel_view_frame_interpolation_off">插帧：关</string>
     <string name="ui_channel_view_refresh">刷新</string>
     <string name="ui_channel_view_general">通用</string>
     <string name="ui_channel_view_interface">界面</string>
@@ -272,6 +276,10 @@
     <string name="ui_player_view_force_soft_decode_desc">对于Media3，使用设备和扩展软解码器;\n对于IJK和VLC，将禁用MediaCodec解码（使用ffmpeg）</string>
     <string name="ui_player_view_media3_soft_decode_audio_only">软解仅用于音频</string>
     <string name="ui_player_view_media3_soft_decode_audio_only_desc">仅对Media3内核生效：开启后强制软解只作用于音频解码，视频仍使用硬解\nIJK/VLC的音频始终使用ffmpeg解码，无需此开关</string>
+    <string name="ui_player_view_super_resolution">实时超分</string>
+    <string name="ui_player_view_super_resolution_desc">实验开关：为 Media3、IJK、VLC 播放路径保留实时超分状态；当前需要接入对应推理后端才能产生实际画质提升。</string>
+    <string name="ui_player_view_frame_interpolation">实时插帧</string>
+    <string name="ui_player_view_frame_interpolation_desc">实验开关：为 Media3、IJK、VLC 播放路径保留实时插帧状态；当前需要接入对应推理后端才能产生实际帧率提升。</string>
     <string name="ui_player_view_stop_previous_media_item">停止上一媒体项</string>
     <string name="ui_player_view_skip_multiple_frames_on_same_vsync">跳过多帧渲染</string>
     <string name="ui_player_view_extract_header_from_link">在链接中提取 Header</string>

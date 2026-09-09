@@ -340,6 +340,18 @@ object Configs {
         /** 全局播放器 Media3软解仅用于音频 */
         GLOBAL_VIDEO_PLAYER_MEDIA3_SOFT_DECODE_AUDIO_ONLY,
 
+        /** 全局播放器实时超分 */
+        GLOBAL_VIDEO_PLAYER_SUPER_RESOLUTION,
+
+        /** 全局播放器实时插帧 */
+        GLOBAL_VIDEO_PLAYER_FRAME_INTERPOLATION,
+
+        /** 当前播放器实时超分 */
+        VIDEO_PLAYER_SUPER_RESOLUTION,
+
+        /** 当前播放器实时插帧 */
+        VIDEO_PLAYER_FRAME_INTERPOLATION,
+
         /** 播放器 停止上一媒体项 */
         VIDEO_PLAYER_STOP_PREVIOUS_MEDIA_ITEM,
 
@@ -997,6 +1009,18 @@ object Configs {
     /** 全局播放器 Media3软解仅用于音频 */
     var globalVideoPlayerMedia3SoftDecodeAudioOnly by SpState.boolean(KEY.GLOBAL_VIDEO_PLAYER_MEDIA3_SOFT_DECODE_AUDIO_ONLY.name, false)
 
+    /** 全局播放器实时超分 */
+    var globalVideoPlayerSuperResolution by SpState.boolean(KEY.GLOBAL_VIDEO_PLAYER_SUPER_RESOLUTION.name, false)
+
+    /** 全局播放器实时插帧 */
+    var globalVideoPlayerFrameInterpolation by SpState.boolean(KEY.GLOBAL_VIDEO_PLAYER_FRAME_INTERPOLATION.name, false)
+
+    /** 当前播放器实时超分状态。换台时由全局设置初始化。 */
+    var videoPlayerSuperResolution by SpState.boolean(KEY.VIDEO_PLAYER_SUPER_RESOLUTION.name, false)
+
+    /** 当前播放器实时插帧状态。换台时由全局设置初始化。 */
+    var videoPlayerFrameInterpolation by SpState.boolean(KEY.VIDEO_PLAYER_FRAME_INTERPOLATION.name, false)
+
     /** 播放器 停止上一媒体项 */
     var videoPlayerStopPreviousMediaItem by SpState.boolean(KEY.VIDEO_PLAYER_STOP_PREVIOUS_MEDIA_ITEM.name, false)
 
@@ -1529,6 +1553,8 @@ object Configs {
             videoPlayerDisplayMode = videoPlayerDisplayMode,
             globalVideoPlayerForceSoftDecode = globalVideoPlayerForceSoftDecode,
             globalVideoPlayerMedia3SoftDecodeAudioOnly = globalVideoPlayerMedia3SoftDecodeAudioOnly,
+            globalVideoPlayerSuperResolution = globalVideoPlayerSuperResolution,
+            globalVideoPlayerFrameInterpolation = globalVideoPlayerFrameInterpolation,
             videoPlayerStopPreviousMediaItem = videoPlayerStopPreviousMediaItem,
             videoPlayerSeekToMode = videoPlayerSeekToMode,
             videoPlayerSkipMultipleFramesOnSameVSync = videoPlayerSkipMultipleFramesOnSameVSync,
@@ -1679,6 +1705,8 @@ object Configs {
         configs.videoPlayerDisplayMode?.let { videoPlayerDisplayMode = it }
         configs.globalVideoPlayerForceSoftDecode?.let { globalVideoPlayerForceSoftDecode = it }
         configs.globalVideoPlayerMedia3SoftDecodeAudioOnly?.let { globalVideoPlayerMedia3SoftDecodeAudioOnly = it }
+        configs.globalVideoPlayerSuperResolution?.let { globalVideoPlayerSuperResolution = it }
+        configs.globalVideoPlayerFrameInterpolation?.let { globalVideoPlayerFrameInterpolation = it }
         configs.videoPlayerStopPreviousMediaItem?.let { videoPlayerStopPreviousMediaItem = it }
         configs.videoPlayerSeekToMode?.let { videoPlayerSeekToMode = it }
         configs.videoPlayerSkipMultipleFramesOnSameVSync?.let { videoPlayerSkipMultipleFramesOnSameVSync = it }
@@ -1800,6 +1828,8 @@ object Configs {
         val globalVideoPlayerCore: VideoPlayerCore? = null,
         val globalVideoPlayerForceSoftDecode: Boolean? = null,
         val globalVideoPlayerMedia3SoftDecodeAudioOnly: Boolean? = null,
+        val globalVideoPlayerSuperResolution: Boolean? = null,
+        val globalVideoPlayerFrameInterpolation: Boolean? = null,
         val webViewCore: WebViewCore? = null,
         val replaceSystemWebView: Boolean? = null,
         val videoPlayerRenderMode: VideoPlayerRenderMode? = null,
@@ -1874,6 +1904,8 @@ object Configs {
             // iptvChannelFavoriteList = null,
             globalVideoPlayerForceSoftDecode = null,
             globalVideoPlayerMedia3SoftDecodeAudioOnly = null,
+            globalVideoPlayerSuperResolution = null,
+            globalVideoPlayerFrameInterpolation = null,
             // cloudSyncGithubGistId = null,
             // cloudSyncGithubGistToken = null,
             // cloudSyncGiteeGistId = null,

@@ -730,6 +730,8 @@ class MainContentState(
             Configs.videoPlayerCore = Configs.globalVideoPlayerCore
             Configs.videoPlayerForceSoftDecode = Configs.globalVideoPlayerForceSoftDecode
         }
+        Configs.videoPlayerSuperResolution = Configs.globalVideoPlayerSuperResolution
+        Configs.videoPlayerFrameInterpolation = Configs.globalVideoPlayerFrameInterpolation
     }
 }
 

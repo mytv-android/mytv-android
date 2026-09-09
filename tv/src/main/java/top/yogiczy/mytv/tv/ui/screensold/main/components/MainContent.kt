@@ -792,6 +792,12 @@ fun MainContent(
                         saveVideoPlayerConfigSync(mainContentState.currentChannelLine?.playableUrl, Configs.videoPlayerCore)
                     }
                 },
+                onVideoPlayerSuperResolutionModified = {
+                    Configs.globalVideoPlayerSuperResolution = Configs.videoPlayerSuperResolution
+                },
+                onVideoPlayerFrameInterpolationModified = {
+                    Configs.globalVideoPlayerFrameInterpolation = Configs.videoPlayerFrameInterpolation
+                },
                 onShowVideoTracks = {
                     mainContentState.isQuickOpScreenVisible = false
                     mainContentState.isVideoTracksScreenVisible = true
