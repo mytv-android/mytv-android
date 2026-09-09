@@ -189,9 +189,9 @@ class VideoPlayerState(
                 }
             }
         }
-        view.setEnhancementEnabled(
-            superResolution = Configs.videoPlayerSuperResolution,
-            frameInterpolation = Configs.videoPlayerFrameInterpolation,
+        view.setEnhancementModes(
+            superResolution = Configs.videoPlayerSuperResolutionMode,
+            frameInterpolation = Configs.videoPlayerFrameInterpolationMode,
         )
         view.setVideoSize(videoWidth, videoHeight)
     }
@@ -421,15 +421,15 @@ fun rememberVideoPlayerState(
     val videoPlayerCore = Configs.videoPlayerCore
     val globalVideoPlayerCore = Configs.globalVideoPlayerCore
     val forceSoftDecode = Configs.videoPlayerForceSoftDecode
-    val superResolution = Configs.videoPlayerSuperResolution
-    val frameInterpolation = Configs.videoPlayerFrameInterpolation
+    val superResolutionMode = Configs.videoPlayerSuperResolutionMode
+    val frameInterpolationMode = Configs.videoPlayerFrameInterpolationMode
     val defaultDisplayMode by rememberUpdatedState(Configs.videoPlayerDisplayMode)
     val state = remember(
         videoPlayerCore,
         globalVideoPlayerCore,
         forceSoftDecode,
-        superResolution,
-        frameInterpolation,
+        superResolutionMode,
+        frameInterpolationMode,
         hybridType,
     ) {
         val player = if (hybridType == ChannelLine.HybridType.WebView) {
@@ -452,8 +452,8 @@ fun rememberVideoPlayerState(
         videoPlayerCore,
         globalVideoPlayerCore,
         forceSoftDecode,
-        superResolution,
-        frameInterpolation,
+        superResolutionMode,
+        frameInterpolationMode,
         hybridType,
     ) {
         state.initialize()
@@ -465,8 +465,8 @@ fun rememberVideoPlayerState(
         videoPlayerCore,
         globalVideoPlayerCore,
         forceSoftDecode,
-        superResolution,
-        frameInterpolation,
+        superResolutionMode,
+        frameInterpolationMode,
         hybridType,
     ) {
         // 后台播放期间被关掉的视频轨，回前台时原样恢复；null 表示未关轨

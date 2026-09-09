@@ -793,10 +793,10 @@ fun MainContent(
                     }
                 },
                 onVideoPlayerSuperResolutionModified = {
-                    Configs.globalVideoPlayerSuperResolution = Configs.videoPlayerSuperResolution
+                    Configs.globalVideoPlayerSuperResolutionMode = Configs.videoPlayerSuperResolutionMode
                 },
                 onVideoPlayerFrameInterpolationModified = {
-                    Configs.globalVideoPlayerFrameInterpolation = Configs.videoPlayerFrameInterpolation
+                    Configs.globalVideoPlayerFrameInterpolationMode = Configs.videoPlayerFrameInterpolationMode
                 },
                 onShowVideoTracks = {
                     mainContentState.isQuickOpScreenVisible = false

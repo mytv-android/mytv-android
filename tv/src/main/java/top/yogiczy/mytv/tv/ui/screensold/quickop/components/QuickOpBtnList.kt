@@ -171,10 +171,13 @@ fun QuickOpBtnList(
             item(key = 8) {
                 QuickOpBtn(
                     pos = 1,
-                    title = SuperResolutionLabel(Configs.videoPlayerSuperResolution),
+                    title = SuperResolutionLabel(Configs.videoPlayerSuperResolutionMode),
                     imageVector = Filled.FullHd,
                     onSelect = {
-                        Configs.videoPlayerSuperResolution = !Configs.videoPlayerSuperResolution
+                        Configs.videoPlayerSuperResolutionMode = nextMode(
+                            Configs.videoPlayerSuperResolutionMode,
+                            Configs.VideoPlayerSuperResolutionMode.entries,
+                        )
                         onVideoPlayerSuperResolutionModified()
                     },
                 )
@@ -183,10 +186,13 @@ fun QuickOpBtnList(
             item(key = 9) {
                 QuickOpBtn(
                     pos = 1,
-                    title = FrameInterpolationLabel(Configs.videoPlayerFrameInterpolation),
+                    title = FrameInterpolationLabel(Configs.videoPlayerFrameInterpolationMode),
                     imageVector = Filled.SyncAlt,
                     onSelect = {
-                        Configs.videoPlayerFrameInterpolation = !Configs.videoPlayerFrameInterpolation
+                        Configs.videoPlayerFrameInterpolationMode = nextMode(
+                            Configs.videoPlayerFrameInterpolationMode,
+                            Configs.VideoPlayerFrameInterpolationMode.entries,
+                        )
                         onVideoPlayerFrameInterpolationModified()
                     },
                 )
@@ -274,19 +280,16 @@ private fun QuickOpBtnListPreview() {
 }
 
 @Composable
-fun SuperResolutionLabel(enabled: Boolean): String {
-    return if (enabled) {
-        stringResource(R.string.ui_channel_view_super_resolution_on)
-    } else {
-        stringResource(R.string.ui_channel_view_super_resolution_off)
-    }
+fun SuperResolutionLabel(mode: Configs.VideoPlayerSuperResolutionMode): String {
+    return stringResource(mode.labelResId)
 }
 
 @Composable
-fun FrameInterpolationLabel(enabled: Boolean): String {
-    return if (enabled) {
-        stringResource(R.string.ui_channel_view_frame_interpolation_on)
-    } else {
-        stringResource(R.string.ui_channel_view_frame_interpolation_off)
-    }
+fun FrameInterpolationLabel(mode: Configs.VideoPlayerFrameInterpolationMode): String {
+    return stringResource(mode.labelResId)
+}
+
+private fun <T> nextMode(current: T, modes: List<T>): T {
+    val currentIndex = modes.indexOf(current)
+    return modes[(currentIndex + 1).mod(modes.size)]
 }

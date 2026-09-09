@@ -32,6 +32,7 @@ fun SettingsVideoPlayerScreen(
     toVideoPlayerDisplayModeScreen: () -> Unit = {},
     toVideoPlayerSeekToModeScreen: () -> Unit = {},
     toVideoPlayerFrameRateFallbackScreen: () -> Unit = {},
+    toVideoPlayerEnhancementScreen: () -> Unit = {},
     toVideoPlayerLoadTimeoutScreen: () -> Unit = {},
     toVideoPlayerBufferTimeScreen: () -> Unit = {},
     toVideoPlayerASRScreen: () -> Unit = {},
@@ -159,32 +160,12 @@ fun SettingsVideoPlayerScreen(
 
         item {
             SettingsListItem(
-                headlineContent = stringResource(R.string.ui_player_view_super_resolution),
-                supportingContent = stringResource(R.string.ui_player_view_super_resolution_desc),
-                trailingContent = {
-                    Switch(Configs.globalVideoPlayerSuperResolution, null)
-                },
-                onSelect = {
-                    val enabled = !Configs.globalVideoPlayerSuperResolution
-                    Configs.globalVideoPlayerSuperResolution = enabled
-                    Configs.videoPlayerSuperResolution = enabled
-                },
-                beta = true,
-            )
-        }
-
-        item {
-            SettingsListItem(
-                headlineContent = stringResource(R.string.ui_player_view_frame_interpolation),
-                supportingContent = stringResource(R.string.ui_player_view_frame_interpolation_desc),
-                trailingContent = {
-                    Switch(Configs.globalVideoPlayerFrameInterpolation, null)
-                },
-                onSelect = {
-                    val enabled = !Configs.globalVideoPlayerFrameInterpolation
-                    Configs.globalVideoPlayerFrameInterpolation = enabled
-                    Configs.videoPlayerFrameInterpolation = enabled
-                },
+                headlineContent = stringResource(R.string.ui_player_view_video_enhancement),
+                supportingContent = stringResource(R.string.ui_player_view_video_enhancement_desc),
+                trailingContent = "${stringResource(Configs.globalVideoPlayerSuperResolutionMode.labelResId)} / " +
+                    stringResource(Configs.globalVideoPlayerFrameInterpolationMode.labelResId),
+                onSelect = toVideoPlayerEnhancementScreen,
+                link = true,
                 beta = true,
             )
         }

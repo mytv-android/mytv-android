@@ -1,0 +1,121 @@
+package top.yogiczy.mytv.tv.ui.screen.settings.subcategories
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import top.yogiczy.mytv.core.designsystem.Icon.Filled
+import top.yogiczy.mytv.tv.R
+import top.yogiczy.mytv.tv.ui.material.ListItem
+import top.yogiczy.mytv.tv.ui.rememberChildPadding
+import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
+import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
+import top.yogiczy.mytv.tv.ui.utils.Configs
+import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
+
+@Composable
+fun SettingsVideoPlayerEnhancementScreen(
+    modifier: Modifier = Modifier,
+    superResolutionProvider: () -> Configs.VideoPlayerSuperResolutionMode = {
+        Configs.VideoPlayerSuperResolutionMode.OFF
+    },
+    onSuperResolutionChanged: (Configs.VideoPlayerSuperResolutionMode) -> Unit = {},
+    frameInterpolationProvider: () -> Configs.VideoPlayerFrameInterpolationMode = {
+        Configs.VideoPlayerFrameInterpolationMode.OFF
+    },
+    onFrameInterpolationChanged: (Configs.VideoPlayerFrameInterpolationMode) -> Unit = {},
+    onBackPressed: () -> Unit = {},
+) {
+    val childPadding = rememberChildPadding()
+    val currentSuperResolution = superResolutionProvider()
+    val currentFrameInterpolation = frameInterpolationProvider()
+
+    AppScreen(
+        modifier = modifier.padding(top = 10.dp),
+        header = {
+            Text(
+                "${stringResource(R.string.ui_dashboard_module_settings)} / " +
+                    stringResource(R.string.ui_channel_view_player) + " / " +
+                    stringResource(R.string.ui_player_view_video_enhancement),
+            )
+        },
+        canBack = true,
+        onBackPressed = onBackPressed,
+    ) {
+        LazyColumn(
+            contentPadding = childPadding.copy(top = 10.dp).paddingValues,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            item {
+                Text(
+                    text = stringResource(R.string.ui_player_view_super_resolution),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(horizontal = childPadding.start),
+                )
+            }
+            items(Configs.VideoPlayerSuperResolutionMode.entries) { mode ->
+                ListItem(
+                    modifier = Modifier.handleKeyEvents(
+                        onSelect = { onSuperResolutionChanged(mode) },
+                    ),
+                    enabled = true,
+                    selected = mode == currentSuperResolution,
+                    headlineContent = { Text(stringResource(mode.labelResId)) },
+                    supportingContent = {
+                        Text(stringResource(mode.descriptionResId))
+                    },
+                    trailingContent = {
+                        if (mode == currentSuperResolution) {
+                            Icon(Filled.CheckCircle, contentDescription = null)
+                        }
+                    },
+                )
+            }
+
+            item {
+                Text(
+                    text = stringResource(R.string.ui_player_view_frame_interpolation),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(
+                        horizontal = childPadding.start,
+                        vertical = 6.dp,
+                    ),
+                )
+            }
+            items(Configs.VideoPlayerFrameInterpolationMode.entries) { mode ->
+                ListItem(
+                    modifier = Modifier.handleKeyEvents(
+                        onSelect = { onFrameInterpolationChanged(mode) },
+                    ),
+                    enabled = true,
+                    selected = mode == currentFrameInterpolation,
+                    headlineContent = { Text(stringResource(mode.labelResId)) },
+                    supportingContent = {
+                        Text(stringResource(mode.descriptionResId))
+                    },
+                    trailingContent = {
+                        if (mode == currentFrameInterpolation) {
+                            Icon(Filled.CheckCircle, contentDescription = null)
+                        }
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Preview(device = "id:automotive_1408p_landscape_with_play")
+@Composable
+private fun SettingsVideoPlayerEnhancementScreenPreview() {
+    MyTvTheme {
+        SettingsVideoPlayerEnhancementScreen()
+    }
+}

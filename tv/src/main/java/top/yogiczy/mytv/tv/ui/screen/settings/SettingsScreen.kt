@@ -74,6 +74,7 @@ import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerV
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsWebViewCoreScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerDisplayModeScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerFrameRateFallbackScreen
+import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerEnhancementScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerSeekToModeScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerLoadTimeoutScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerBufferTimeScreen
@@ -251,6 +252,9 @@ fun SettingsScreen(
                         },
                         toVideoPlayerFrameRateFallbackScreen = {
                             navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_FRAME_RATE_FALLBACK.name)
+                        },
+                        toVideoPlayerEnhancementScreen = {
+                            navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_ENHANCEMENT.name)
                         },
                         toVideoPlayerLoadTimeoutScreen = {
                             navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_LOAD_TIMEOUT.name)
@@ -707,6 +711,24 @@ fun SettingsScreen(
                         fallbackProvider = { Configs.videoPlayerFrameRateFallback },
                         onFallbackChanged = {
                             Configs.videoPlayerFrameRateFallback = it
+                            navController.navigateUp()
+                        },
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
+
+                composable(SettingsSubCategories.VIDEO_PLAYER_ENHANCEMENT.name) {
+                    SettingsVideoPlayerEnhancementScreen(
+                        superResolutionProvider = { Configs.globalVideoPlayerSuperResolutionMode },
+                        onSuperResolutionChanged = {
+                            Configs.globalVideoPlayerSuperResolutionMode = it
+                            Configs.videoPlayerSuperResolutionMode = it
+                            navController.navigateUp()
+                        },
+                        frameInterpolationProvider = { Configs.globalVideoPlayerFrameInterpolationMode },
+                        onFrameInterpolationChanged = {
+                            Configs.globalVideoPlayerFrameInterpolationMode = it
+                            Configs.videoPlayerFrameInterpolationMode = it
                             navController.navigateUp()
                         },
                         onBackPressed = { navController.navigateUp() },

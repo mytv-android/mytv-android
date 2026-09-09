@@ -155,9 +155,9 @@
       "MEDIA3_SOFT_DECODE_AUDIO_ONLY": "فك التشفير البرمجي للصوت فقط",
       "MEDIA3_SOFT_DECODE_AUDIO_ONLY_DESC": "ينطبق فقط على نواة Media3: يقتصر فك التشفير البرمجي القسري على الصوت ويبقى الفيديو على فك تشفير الأجهزة؛\nيقوم IJK/VLC دائمًا بفك تشفير الصوت عبر ffmpeg، لذا لا حاجة لهذا المفتاح معهما",
       "SUPER_RESOLUTION": "الدقة الفائقة في الوقت الفعلي",
-      "SUPER_RESOLUTION_DESC": "مسار GPU تجريبي: تشترك مسارات Media3 وIJK وVLC في إخراج Surface وتستخدم تحسينًا مكانيًا وتكبيرًا؛ تعتمد الجودة والأداء على الجهاز.",
+      "SUPER_RESOLUTION_DESC": "اختر مسار الدقة الفائقة الفوري؛ تحسين GPU المكاني قابل للتشغيل، بينما مسارا Anime4K وReal-ESRGAN معلّقان.",
       "FRAME_INTERPOLATION": "استيفاء الإطارات في الوقت الفعلي",
-      "FRAME_INTERPOLATION_DESC": "مسار GPU تجريبي: يمزج الإطارات المفكوكة المتجاورة لإنشاء إطارات عرض وسيطة؛ قد تظهر ظلال في الحركة وتعتمد النتائج على الجهاز.",
+      "FRAME_INTERPOLATION_DESC": "اختر مسار استيفاء الإطارات الفوري؛ دمج الإطارات عبر GPU قابل للتشغيل، بينما مسار RIFE معلّق.",
       "STOP_PREVIOUS_MEDIA_ITEM": "إيقاف عنصر الوسائط السابق",
     "FIT_FRAME_RATE": "مطابقة معدل إطارات الفيديو",
     "FIT_FRAME_RATE_DESC": "مطابقة معدل تحديث الشاشة مع معدل إطارات الفيديو",
@@ -307,6 +307,17 @@
       "FOUR_THREE": "4:3",
       "SIXTEEN_NINE": "16:9",
       "WIDE": "2.35:1"
+    },
+    "VIDEO_PLAYER_SUPER_RESOLUTION_MODE": {
+      "OFF": "الدقة الفائقة الفورية: إيقاف",
+      "GPU_SPATIAL": "تحسين مكاني عبر GPU (قابل للتشغيل)",
+      "ANIME4K": "Anime4K (معلق)",
+      "REAL_ESRGAN": "Real-ESRGAN (VOD/معلق)"
+    },
+    "VIDEO_PLAYER_FRAME_INTERPOLATION_MODE": {
+      "OFF": "استيفاء الإطارات الفوري: إيقاف",
+      "GPU_BLEND": "دمج الإطارات عبر GPU (قابل للتشغيل)",
+      "RIFE": "استيفاء RIFE البصري (معلق)"
     },
     "KEY_DOWN_ACTION": {
       "ChangeCurrentChannelToPrev": "القناة السابقة",

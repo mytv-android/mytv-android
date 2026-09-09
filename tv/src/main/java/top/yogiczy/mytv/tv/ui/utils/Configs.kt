@@ -343,14 +343,26 @@ object Configs {
         /** 全局播放器实时超分 */
         GLOBAL_VIDEO_PLAYER_SUPER_RESOLUTION,
 
+        /** 全局播放器实时超分模式 */
+        GLOBAL_VIDEO_PLAYER_SUPER_RESOLUTION_MODE,
+
         /** 全局播放器实时插帧 */
         GLOBAL_VIDEO_PLAYER_FRAME_INTERPOLATION,
+
+        /** 全局播放器实时插帧模式 */
+        GLOBAL_VIDEO_PLAYER_FRAME_INTERPOLATION_MODE,
 
         /** 当前播放器实时超分 */
         VIDEO_PLAYER_SUPER_RESOLUTION,
 
+        /** 当前播放器实时超分模式 */
+        VIDEO_PLAYER_SUPER_RESOLUTION_MODE,
+
         /** 当前播放器实时插帧 */
         VIDEO_PLAYER_FRAME_INTERPOLATION,
+
+        /** 当前播放器实时插帧模式 */
+        VIDEO_PLAYER_FRAME_INTERPOLATION_MODE,
 
         /** 播放器 停止上一媒体项 */
         VIDEO_PLAYER_STOP_PREVIOUS_MEDIA_ITEM,
@@ -1009,17 +1021,127 @@ object Configs {
     /** 全局播放器 Media3软解仅用于音频 */
     var globalVideoPlayerMedia3SoftDecodeAudioOnly by SpState.boolean(KEY.GLOBAL_VIDEO_PLAYER_MEDIA3_SOFT_DECODE_AUDIO_ONLY.name, false)
 
-    /** 全局播放器实时超分 */
-    var globalVideoPlayerSuperResolution by SpState.boolean(KEY.GLOBAL_VIDEO_PLAYER_SUPER_RESOLUTION.name, false)
+    /** 旧版全局播放器实时超分开关，仅用于迁移和兼容旧面板。 */
+    private var legacyGlobalVideoPlayerSuperResolution by SpState.boolean(
+        KEY.GLOBAL_VIDEO_PLAYER_SUPER_RESOLUTION.name,
+        false,
+    )
 
-    /** 全局播放器实时插帧 */
-    var globalVideoPlayerFrameInterpolation by SpState.boolean(KEY.GLOBAL_VIDEO_PLAYER_FRAME_INTERPOLATION.name, false)
+    /** 旧版全局播放器实时插帧开关，仅用于迁移和兼容旧面板。 */
+    private var legacyGlobalVideoPlayerFrameInterpolation by SpState.boolean(
+        KEY.GLOBAL_VIDEO_PLAYER_FRAME_INTERPOLATION.name,
+        false,
+    )
 
-    /** 当前播放器实时超分状态。换台时由全局设置初始化。 */
-    var videoPlayerSuperResolution by SpState.boolean(KEY.VIDEO_PLAYER_SUPER_RESOLUTION.name, false)
+    /** 全局播放器实时超分模式。 */
+    private var globalVideoPlayerSuperResolutionModeState by SpState.enumInt(
+        KEY.GLOBAL_VIDEO_PLAYER_SUPER_RESOLUTION_MODE.name,
+        if (legacyGlobalVideoPlayerSuperResolution) {
+            VideoPlayerSuperResolutionMode.GPU_SPATIAL
+        } else {
+            VideoPlayerSuperResolutionMode.OFF
+        },
+        { it.value },
+        { VideoPlayerSuperResolutionMode.fromValue(it) },
+    )
 
-    /** 当前播放器实时插帧状态。换台时由全局设置初始化。 */
-    var videoPlayerFrameInterpolation by SpState.boolean(KEY.VIDEO_PLAYER_FRAME_INTERPOLATION.name, false)
+    var globalVideoPlayerSuperResolutionMode: VideoPlayerSuperResolutionMode
+        get() = globalVideoPlayerSuperResolutionModeState
+        set(value) {
+            globalVideoPlayerSuperResolutionModeState = value
+            legacyGlobalVideoPlayerSuperResolution = value.isRuntimeSupported
+        }
+
+    /** 全局播放器实时插帧模式。 */
+    private var globalVideoPlayerFrameInterpolationModeState by SpState.enumInt(
+        KEY.GLOBAL_VIDEO_PLAYER_FRAME_INTERPOLATION_MODE.name,
+        if (legacyGlobalVideoPlayerFrameInterpolation) {
+            VideoPlayerFrameInterpolationMode.GPU_BLEND
+        } else {
+            VideoPlayerFrameInterpolationMode.OFF
+        },
+        { it.value },
+        { VideoPlayerFrameInterpolationMode.fromValue(it) },
+    )
+
+    var globalVideoPlayerFrameInterpolationMode: VideoPlayerFrameInterpolationMode
+        get() = globalVideoPlayerFrameInterpolationModeState
+        set(value) {
+            globalVideoPlayerFrameInterpolationModeState = value
+            legacyGlobalVideoPlayerFrameInterpolation = value.isRuntimeSupported
+        }
+
+    /** 全局播放器实时超分开关兼容属性。 */
+    var globalVideoPlayerSuperResolution: Boolean
+        get() = globalVideoPlayerSuperResolutionMode.isRuntimeSupported
+        set(value) {
+            globalVideoPlayerSuperResolutionMode = if (value) {
+                VideoPlayerSuperResolutionMode.GPU_SPATIAL
+            } else {
+                VideoPlayerSuperResolutionMode.OFF
+            }
+        }
+
+    /** 全局播放器实时插帧开关兼容属性。 */
+    var globalVideoPlayerFrameInterpolation: Boolean
+        get() = globalVideoPlayerFrameInterpolationMode.isRuntimeSupported
+        set(value) {
+            globalVideoPlayerFrameInterpolationMode = if (value) {
+                VideoPlayerFrameInterpolationMode.GPU_BLEND
+            } else {
+                VideoPlayerFrameInterpolationMode.OFF
+            }
+        }
+
+    /** 当前播放器实时超分模式。换台时由全局设置初始化。 */
+    private var videoPlayerSuperResolutionModeState by SpState.enumInt(
+        KEY.VIDEO_PLAYER_SUPER_RESOLUTION_MODE.name,
+        VideoPlayerSuperResolutionMode.OFF,
+        { it.value },
+        { VideoPlayerSuperResolutionMode.fromValue(it) },
+    )
+
+    var videoPlayerSuperResolutionMode: VideoPlayerSuperResolutionMode
+        get() = videoPlayerSuperResolutionModeState
+        set(value) {
+            videoPlayerSuperResolutionModeState = value
+        }
+
+    /** 当前播放器实时插帧模式。换台时由全局设置初始化。 */
+    private var videoPlayerFrameInterpolationModeState by SpState.enumInt(
+        KEY.VIDEO_PLAYER_FRAME_INTERPOLATION_MODE.name,
+        VideoPlayerFrameInterpolationMode.OFF,
+        { it.value },
+        { VideoPlayerFrameInterpolationMode.fromValue(it) },
+    )
+
+    var videoPlayerFrameInterpolationMode: VideoPlayerFrameInterpolationMode
+        get() = videoPlayerFrameInterpolationModeState
+        set(value) {
+            videoPlayerFrameInterpolationModeState = value
+        }
+
+    /** 当前播放器实时超分开关兼容属性。 */
+    var videoPlayerSuperResolution: Boolean
+        get() = videoPlayerSuperResolutionMode.isRuntimeSupported
+        set(value) {
+            videoPlayerSuperResolutionMode = if (value) {
+                VideoPlayerSuperResolutionMode.GPU_SPATIAL
+            } else {
+                VideoPlayerSuperResolutionMode.OFF
+            }
+        }
+
+    /** 当前播放器实时插帧开关兼容属性。 */
+    var videoPlayerFrameInterpolation: Boolean
+        get() = videoPlayerFrameInterpolationMode.isRuntimeSupported
+        set(value) {
+            videoPlayerFrameInterpolationMode = if (value) {
+                VideoPlayerFrameInterpolationMode.GPU_BLEND
+            } else {
+                VideoPlayerFrameInterpolationMode.OFF
+            }
+        }
 
     /** 播放器 停止上一媒体项 */
     var videoPlayerStopPreviousMediaItem by SpState.boolean(KEY.VIDEO_PLAYER_STOP_PREVIOUS_MEDIA_ITEM.name, false)
@@ -1348,6 +1470,76 @@ object Configs {
         }
     }
 
+    enum class VideoPlayerSuperResolutionMode(
+        val value: Int,
+        val labelResId: Int,
+        val descriptionResId: Int,
+        val isRuntimeSupported: Boolean,
+    ) {
+        OFF(
+            value = 0,
+            labelResId = R.string.ui_player_view_super_resolution_mode_off,
+            descriptionResId = R.string.ui_player_view_super_resolution_mode_off_desc,
+            isRuntimeSupported = false,
+        ),
+        GPU_SPATIAL(
+            value = 1,
+            labelResId = R.string.ui_player_view_super_resolution_mode_gpu,
+            descriptionResId = R.string.ui_player_view_super_resolution_mode_gpu_desc,
+            isRuntimeSupported = true,
+        ),
+        ANIME4K(
+            value = 2,
+            labelResId = R.string.ui_player_view_super_resolution_mode_anime4k,
+            descriptionResId = R.string.ui_player_view_super_resolution_mode_anime4k_desc,
+            isRuntimeSupported = false,
+        ),
+        REAL_ESRGAN(
+            value = 3,
+            labelResId = R.string.ui_player_view_super_resolution_mode_realesrgan,
+            descriptionResId = R.string.ui_player_view_super_resolution_mode_realesrgan_desc,
+            isRuntimeSupported = false,
+        );
+
+        companion object {
+            fun fromValue(value: Int): VideoPlayerSuperResolutionMode {
+                return entries.firstOrNull { it.value == value } ?: OFF
+            }
+        }
+    }
+
+    enum class VideoPlayerFrameInterpolationMode(
+        val value: Int,
+        val labelResId: Int,
+        val descriptionResId: Int,
+        val isRuntimeSupported: Boolean,
+    ) {
+        OFF(
+            value = 0,
+            labelResId = R.string.ui_player_view_frame_interpolation_mode_off,
+            descriptionResId = R.string.ui_player_view_frame_interpolation_mode_off_desc,
+            isRuntimeSupported = false,
+        ),
+        GPU_BLEND(
+            value = 1,
+            labelResId = R.string.ui_player_view_frame_interpolation_mode_gpu,
+            descriptionResId = R.string.ui_player_view_frame_interpolation_mode_gpu_desc,
+            isRuntimeSupported = true,
+        ),
+        RIFE(
+            value = 2,
+            labelResId = R.string.ui_player_view_frame_interpolation_mode_rife,
+            descriptionResId = R.string.ui_player_view_frame_interpolation_mode_rife_desc,
+            isRuntimeSupported = false,
+        );
+
+        companion object {
+            fun fromValue(value: Int): VideoPlayerFrameInterpolationMode {
+                return entries.firstOrNull { it.value == value } ?: OFF
+            }
+        }
+    }
+
     enum class AudioBalanceLevel(val value: Int) {
         Off(0),
         Low(1),
@@ -1554,7 +1746,9 @@ object Configs {
             globalVideoPlayerForceSoftDecode = globalVideoPlayerForceSoftDecode,
             globalVideoPlayerMedia3SoftDecodeAudioOnly = globalVideoPlayerMedia3SoftDecodeAudioOnly,
             globalVideoPlayerSuperResolution = globalVideoPlayerSuperResolution,
+            globalVideoPlayerSuperResolutionMode = globalVideoPlayerSuperResolutionMode,
             globalVideoPlayerFrameInterpolation = globalVideoPlayerFrameInterpolation,
+            globalVideoPlayerFrameInterpolationMode = globalVideoPlayerFrameInterpolationMode,
             videoPlayerStopPreviousMediaItem = videoPlayerStopPreviousMediaItem,
             videoPlayerSeekToMode = videoPlayerSeekToMode,
             videoPlayerSkipMultipleFramesOnSameVSync = videoPlayerSkipMultipleFramesOnSameVSync,
@@ -1707,6 +1901,8 @@ object Configs {
         configs.globalVideoPlayerMedia3SoftDecodeAudioOnly?.let { globalVideoPlayerMedia3SoftDecodeAudioOnly = it }
         configs.globalVideoPlayerSuperResolution?.let { globalVideoPlayerSuperResolution = it }
         configs.globalVideoPlayerFrameInterpolation?.let { globalVideoPlayerFrameInterpolation = it }
+        configs.globalVideoPlayerSuperResolutionMode?.let { globalVideoPlayerSuperResolutionMode = it }
+        configs.globalVideoPlayerFrameInterpolationMode?.let { globalVideoPlayerFrameInterpolationMode = it }
         configs.videoPlayerStopPreviousMediaItem?.let { videoPlayerStopPreviousMediaItem = it }
         configs.videoPlayerSeekToMode?.let { videoPlayerSeekToMode = it }
         configs.videoPlayerSkipMultipleFramesOnSameVSync?.let { videoPlayerSkipMultipleFramesOnSameVSync = it }
@@ -1829,7 +2025,9 @@ object Configs {
         val globalVideoPlayerForceSoftDecode: Boolean? = null,
         val globalVideoPlayerMedia3SoftDecodeAudioOnly: Boolean? = null,
         val globalVideoPlayerSuperResolution: Boolean? = null,
+        val globalVideoPlayerSuperResolutionMode: VideoPlayerSuperResolutionMode? = null,
         val globalVideoPlayerFrameInterpolation: Boolean? = null,
+        val globalVideoPlayerFrameInterpolationMode: VideoPlayerFrameInterpolationMode? = null,
         val webViewCore: WebViewCore? = null,
         val replaceSystemWebView: Boolean? = null,
         val videoPlayerRenderMode: VideoPlayerRenderMode? = null,
@@ -1905,7 +2103,9 @@ object Configs {
             globalVideoPlayerForceSoftDecode = null,
             globalVideoPlayerMedia3SoftDecodeAudioOnly = null,
             globalVideoPlayerSuperResolution = null,
+            globalVideoPlayerSuperResolutionMode = null,
             globalVideoPlayerFrameInterpolation = null,
+            globalVideoPlayerFrameInterpolationMode = null,
             // cloudSyncGithubGistId = null,
             // cloudSyncGithubGistToken = null,
             // cloudSyncGiteeGistId = null,

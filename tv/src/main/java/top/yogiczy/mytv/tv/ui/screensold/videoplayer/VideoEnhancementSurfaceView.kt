@@ -7,6 +7,7 @@ import android.opengl.GLES20
 import android.opengl.GLSurfaceView
 import android.util.AttributeSet
 import android.view.Surface
+import top.yogiczy.mytv.tv.ui.utils.Configs
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
@@ -19,9 +20,10 @@ import kotlin.math.max
  * A shared GL output path for Media3, IJK and VLC.
  *
  * The player writes decoded frames into [inputSurface]. The renderer samples that external
- * texture and draws the processed frame to GLSurfaceView's output surface. Super resolution is
- * implemented as GPU upscaling plus local detail reconstruction; frame interpolation is a
- * low-latency blend between adjacent decoded frames.
+ * texture and draws the processed frame to GLSurfaceView's output surface. The currently
+ * runnable modes are GPU upscaling plus local detail reconstruction and a low-latency blend
+ * between adjacent decoded frames. Neural modes are kept outside this renderer until their
+ * native inference backends are connected.
  */
 class VideoEnhancementSurfaceView @JvmOverloads constructor(
     context: Context,
@@ -37,9 +39,12 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
         renderMode = RENDERMODE_CONTINUOUSLY
     }
 
-    fun setEnhancementEnabled(superResolution: Boolean, frameInterpolation: Boolean) {
-        renderer.superResolutionEnabled = superResolution
-        renderer.frameInterpolationEnabled = frameInterpolation
+    fun setEnhancementModes(
+        superResolution: Configs.VideoPlayerSuperResolutionMode,
+        frameInterpolation: Configs.VideoPlayerFrameInterpolationMode,
+    ) {
+        renderer.superResolutionMode = superResolution
+        renderer.frameInterpolationMode = frameInterpolation
         requestRender()
     }
 
@@ -81,10 +86,10 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
         var outputSizeListener: ((Int, Int) -> Unit)? = null
 
         @Volatile
-        var superResolutionEnabled = false
+        var superResolutionMode = Configs.VideoPlayerSuperResolutionMode.OFF
 
         @Volatile
-        var frameInterpolationEnabled = false
+        var frameInterpolationMode = Configs.VideoPlayerFrameInterpolationMode.OFF
 
         @Volatile
         var sourceWidth = 0
@@ -167,6 +172,8 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
 
             ensurePreviousTexture()
             if (frameAvailable.compareAndSet(true, false)) {
+                val frameInterpolationEnabled =
+                    frameInterpolationMode == Configs.VideoPlayerFrameInterpolationMode.GPU_BLEND
                 if (frameInterpolationEnabled && hasCurrentFrame && previousTexture != 0) {
                     copyCurrentFrame()
                     hasPreviousFrame = true
@@ -259,6 +266,8 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
             bindTexture2d(renderProgram, "uPreviousTexture", previousTexture, 1)
             setMatrix(renderProgram, "uTexMatrix", currentTransform)
 
+            val frameInterpolationEnabled =
+                frameInterpolationMode == Configs.VideoPlayerFrameInterpolationMode.GPU_BLEND
             val blend = if (frameInterpolationEnabled && hasPreviousFrame) {
                 ((System.nanoTime() - blendStartNs).toFloat() / blendDurationNs)
                     .coerceIn(0f, 1f)
@@ -275,7 +284,11 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
             )
             GLES20.glUniform1f(
                 GLES20.glGetUniformLocation(renderProgram, "uSharpness"),
-                if (superResolutionEnabled) 0.32f else 0f,
+                if (superResolutionMode == Configs.VideoPlayerSuperResolutionMode.GPU_SPATIAL) {
+                    0.32f
+                } else {
+                    0f
+                },
             )
             GLES20.glUniform2f(
                 GLES20.glGetUniformLocation(renderProgram, "uTexelSize"),
