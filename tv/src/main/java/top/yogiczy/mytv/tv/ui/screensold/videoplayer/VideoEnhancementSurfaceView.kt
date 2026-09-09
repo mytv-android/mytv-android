@@ -21,9 +21,9 @@ import kotlin.math.max
  *
  * The player writes decoded frames into [inputSurface]. The renderer samples that external
  * texture and draws the processed frame to GLSurfaceView's output surface. The currently
- * runnable modes are GPU upscaling plus local detail reconstruction and a low-latency blend
- * between adjacent decoded frames. Neural modes are kept outside this renderer until their
- * native inference backends are connected.
+ * runnable modes are GPU upscaling plus local detail reconstruction, Anime4K's lightweight
+ * DoG line-deblur shader, and a low-latency blend between adjacent decoded frames. Neural
+ * frame engines use [NeuralVideoEnhancementEngine] from a VOD/frame-processing pipeline.
  */
 class VideoEnhancementSurfaceView @JvmOverloads constructor(
     context: Context,
@@ -290,6 +290,10 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
                     0f
                 },
             )
+            GLES20.glUniform1i(
+                GLES20.glGetUniformLocation(renderProgram, "uAnime4K"),
+                if (superResolutionMode == Configs.VideoPlayerSuperResolutionMode.ANIME4K) 1 else 0,
+            )
             GLES20.glUniform2f(
                 GLES20.glGetUniformLocation(renderProgram, "uTexelSize"),
                 1f / max(1, if (sourceWidth > 0) sourceWidth else outputWidth),
@@ -503,12 +507,71 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
             uniform int uHasPrevious;
             uniform float uBlend;
             uniform float uSharpness;
+            uniform int uAnime4K;
             uniform vec2 uTexelSize;
             varying vec2 vTexCoord;
 
             vec4 sampleCurrent(vec2 position) {
                 vec2 texCoord = (uTexMatrix * vec4(position, 0.0, 1.0)).xy;
                 return texture2D(uCurrentTexture, texCoord);
+            }
+
+            float lumaAt(vec2 position) {
+                return dot(sampleCurrent(position), vec4(0.299, 0.587, 0.114, 0.0));
+            }
+
+            float anime4kHorizontalGaussian(vec2 position) {
+                float horizontal0 = lumaAt(position + vec2(-2.0 * uTexelSize.x, 0.0));
+                float horizontal1 = lumaAt(position + vec2(-uTexelSize.x, 0.0));
+                float horizontal2 = lumaAt(position);
+                float horizontal3 = lumaAt(position + vec2(uTexelSize.x, 0.0));
+                float horizontal4 = lumaAt(position + vec2(2.0 * uTexelSize.x, 0.0));
+                return (horizontal0 + horizontal4) * 0.06136 +
+                    (horizontal1 + horizontal3) * 0.24477 + horizontal2 * 0.38774;
+            }
+
+            float anime4kGaussian(vec2 position) {
+                float vertical0 = anime4kHorizontalGaussian(
+                    position + vec2(0.0, -2.0 * uTexelSize.y));
+                float vertical1 = anime4kHorizontalGaussian(
+                    position + vec2(0.0, -uTexelSize.y));
+                float vertical2 = anime4kHorizontalGaussian(position);
+                float vertical3 = anime4kHorizontalGaussian(
+                    position + vec2(0.0, uTexelSize.y));
+                float vertical4 = anime4kHorizontalGaussian(
+                    position + vec2(0.0, 2.0 * uTexelSize.y));
+                return (vertical0 + vertical4) * 0.06136 +
+                    (vertical1 + vertical3) * 0.24477 + vertical2 * 0.38774;
+            }
+
+            vec2 anime4kLocalRange(vec2 position) {
+                float center = lumaAt(position);
+                float left = lumaAt(position - vec2(uTexelSize.x, 0.0));
+                float right = lumaAt(position + vec2(uTexelSize.x, 0.0));
+                float up = lumaAt(position + vec2(0.0, uTexelSize.y));
+                float down = lumaAt(position - vec2(0.0, uTexelSize.y));
+                float minimum = min(center, min(min(left, right), min(up, down)));
+                float maximum = max(center, max(max(left, right), max(up, down)));
+                return vec2(minimum, maximum);
+            }
+
+            vec3 anime4kDeblur(vec2 position, vec3 color) {
+                float luma = lumaAt(position);
+                float blur = anime4kGaussian(position);
+                float correction = (luma - blur) * 0.6;
+                float magnitude = abs(correction);
+                const float noiseThreshold = 0.001;
+                const float blurThreshold = 0.1;
+                if (magnitude > noiseThreshold && magnitude < blurThreshold) {
+                    magnitude = (magnitude - noiseThreshold) /
+                        (blurThreshold - noiseThreshold);
+                    magnitude = pow(magnitude, 0.6) *
+                        (blurThreshold - noiseThreshold) + noiseThreshold;
+                    correction = sign(correction) * magnitude;
+                }
+                vec2 range = anime4kLocalRange(position);
+                float correctedLuma = clamp(luma + correction, range.x, range.y);
+                return clamp(color + vec3(correctedLuma - luma), 0.0, 1.0);
             }
 
             void main() {
@@ -518,7 +581,9 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
                     current = mix(previous, current, uBlend);
                 }
 
-                if (uSharpness > 0.0) {
+                if (uAnime4K == 1) {
+                    current.rgb = anime4kDeblur(vTexCoord, current.rgb);
+                } else if (uSharpness > 0.0) {
                     vec4 north = sampleCurrent(vTexCoord + vec2(0.0, uTexelSize.y));
                     vec4 south = sampleCurrent(vTexCoord - vec2(0.0, uTexelSize.y));
                     vec4 east = sampleCurrent(vTexCoord + vec2(uTexelSize.x, 0.0));

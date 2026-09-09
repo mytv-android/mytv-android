@@ -1492,7 +1492,7 @@ object Configs {
             value = 2,
             labelResId = R.string.ui_player_view_super_resolution_mode_anime4k,
             descriptionResId = R.string.ui_player_view_super_resolution_mode_anime4k_desc,
-            isRuntimeSupported = false,
+            isRuntimeSupported = true,
         ),
         REAL_ESRGAN(
             value = 3,

@@ -105,6 +105,13 @@ android {
         buildConfig = true
     }
 
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
+
     packaging {
         jniLibs {
             keepDebugSymbols += "**/libtbs*.so"
@@ -193,6 +200,7 @@ dependencies {
         implementation(project(":media3-lib-exoplayer-rtsp"))
         implementation(project(":media3-lib-exoplayer-smoothstreaming"))
         implementation(project(":media3-lib-datasource-okhttp"))
+        implementation(project(":media3-lib-transformer"))
         implementation(project(":media3-lib-ui"))
         implementation(project(":media3-lib-session"))
         implementation(project(":media3-lib-decoder-ffmpeg"))
@@ -205,6 +213,7 @@ dependencies {
         implementation(libs.androidx.media3.exoplayer.rtsp)
         implementation(libs.androidx.media3.exoplayer.smoothstreaming)
         implementation(libs.androidx.media3.datasource.okhttp)
+        implementation(libs.androidx.media3.transformer)
         implementation(libs.androidx.media3.ui)
         implementation(libs.androidx.media3.session)
     }
