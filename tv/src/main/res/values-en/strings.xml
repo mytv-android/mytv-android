@@ -266,9 +266,9 @@
     <string name="ui_player_view_media3_soft_decode_audio_only">Software Decode for Audio Only</string>
     <string name="ui_player_view_media3_soft_decode_audio_only_desc">Only applies to the Media3 core: forced software decoding affects audio only, video remains hardware-decoded\nIJK/VLC always decode audio with ffmpeg, so this switch is not needed for them</string>
     <string name="ui_player_view_super_resolution">Real-time Super Resolution</string>
-    <string name="ui_player_view_super_resolution_desc">Experimental switch: keeps the real-time super-resolution state for Media3, IJK, and VLC playback paths. An inference backend is still required for actual image enhancement.</string>
+    <string name="ui_player_view_super_resolution_desc">Experimental GPU path: Media3, IJK, and VLC share the Surface output and use spatial enhancement plus upscaling; quality and performance depend on the device.</string>
     <string name="ui_player_view_frame_interpolation">Real-time Frame Interpolation</string>
-    <string name="ui_player_view_frame_interpolation_desc">Experimental switch: keeps the real-time frame-interpolation state for Media3, IJK, and VLC playback paths. An inference backend is still required for actual frame-rate enhancement.</string>
+    <string name="ui_player_view_frame_interpolation_desc">Experimental GPU path: blends adjacent decoded frames to create intermediate display frames; motion scenes may show ghosting and results depend on the device.</string>
     <string name="ui_player_view_stop_previous_media_item">Stop Previous Media Item</string>
     <string name="ui_player_view_skip_multiple_frames_on_same_vsync">Skip Multiple Frames</string>
     <string name="ui_player_view_extract_header_from_link">Extract Header from Link</string>

@@ -257,9 +257,9 @@
     <string name="ui_player_view_media3_soft_decode_audio_only">فك التشفير البرمجي للصوت فقط</string>
     <string name="ui_player_view_media3_soft_decode_audio_only_desc">ينطبق فقط على نواة Media3: يقتصر فك التشفير البرمجي القسري على الصوت، ويبقى الفيديو على فك تشفير الأجهزة\nيقوم IJK/VLC دائمًا بفك تشفير الصوت عبر ffmpeg، لذا لا حاجة لهذا المفتاح معهما</string>
     <string name="ui_player_view_super_resolution">الدقة الفائقة في الوقت الفعلي</string>
-    <string name="ui_player_view_super_resolution_desc">مفتاح تجريبي يحفظ حالة الدقة الفائقة لمسارات Media3 وIJK وVLC. يلزم ربط محرك استدلال لتحقيق تحسين فعلي للصورة.</string>
+    <string name="ui_player_view_super_resolution_desc">مسار GPU تجريبي: تشترك مسارات Media3 وIJK وVLC في إخراج Surface وتستخدم تحسينًا مكانيًا وتكبيرًا؛ تعتمد الجودة والأداء على الجهاز.</string>
     <string name="ui_player_view_frame_interpolation">استيفاء الإطارات في الوقت الفعلي</string>
-    <string name="ui_player_view_frame_interpolation_desc">مفتاح تجريبي يحفظ حالة استيفاء الإطارات لمسارات Media3 وIJK وVLC. يلزم ربط محرك استدلال لتحقيق زيادة فعلية في معدل الإطارات.</string>
+    <string name="ui_player_view_frame_interpolation_desc">مسار GPU تجريبي: يمزج الإطارات المفكوكة المتجاورة لإنشاء إطارات عرض وسيطة؛ قد تظهر ظلال في الحركة وتعتمد النتائج على الجهاز.</string>
     <string name="ui_player_view_stop_previous_media_item">إيقاف عنصر الوسائط السابق</string>
     <string name="ui_player_view_skip_multiple_frames_on_same_vsync">تخطي عرض إطارات متعددة</string>
     <string name="ui_player_view_extract_header_from_link">استخراج الرأس من الرابط</string>

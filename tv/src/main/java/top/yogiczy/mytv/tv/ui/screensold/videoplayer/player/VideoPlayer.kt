@@ -722,6 +722,12 @@ abstract class VideoPlayer(
 
     abstract fun setVideoTextureView(textureView: TextureView)
 
+    /** Set a raw video surface used by the shared GLES enhancement output. */
+    open fun setVideoSurface(surface: Surface?) {}
+
+    /** Update the raw video surface size used by native vout implementations. */
+    open fun setVideoSurfaceSize(width: Int, height: Int) {}
+
     abstract fun setSubtitleSurfaceView(surfaceView: SurfaceView)
 
     abstract fun setSubtitleTextureView(textureView: TextureView)

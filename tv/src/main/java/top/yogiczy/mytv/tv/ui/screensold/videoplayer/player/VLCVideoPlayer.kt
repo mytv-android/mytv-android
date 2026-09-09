@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.TextureView
@@ -184,6 +185,9 @@ class VLCVideoPlayer(
     private val isVLC4 = false
     private var currentSurfaceView: SurfaceView? = null
     private var currentTextureView: TextureView? = null
+    private var rawVideoSurface: Surface? = null
+    private var rawVideoSurfaceWidth = 0
+    private var rawVideoSurfaceHeight = 0
     private var subtitleSurfaceView: SurfaceView? = null
     private var subtitleTextureView: TextureView? = null
     private var trackIDStringList: MutableList<String> = mutableListOf()
@@ -352,7 +356,10 @@ class VLCVideoPlayer(
 
         // Surface views may have been set before mediaPlayer was created;
         // retry attachment now that mediaPlayer is available.
-        if ((currentSurfaceView?.holder?.surface?.isValid == true) || currentTextureView != null) {
+        if (rawVideoSurface?.isValid == true ||
+            (currentSurfaceView?.holder?.surface?.isValid == true) ||
+            currentTextureView != null
+        ) {
             setVideoView()
         }
 
@@ -1195,11 +1202,13 @@ class VLCVideoPlayer(
     private fun setVideoView(): Boolean {
         val surfaceView = currentSurfaceView
         val textureView = currentTextureView
+        val rawSurface = rawVideoSurface
         val subSurfaceView = subtitleSurfaceView
         val subTextureView = subtitleTextureView
 
         // 视频Surface必须有效
         val hasVideoSurface = when {
+            rawSurface?.isValid == true -> true
             surfaceView != null && surfaceView.getHolder().getSurface().isValid() -> true
             textureView != null -> true
             else -> false
@@ -1229,7 +1238,9 @@ class VLCVideoPlayer(
                             player.getVLCVout().setSubtitlesView(subTextureView)
                         }
                     }
-                    if (surfaceView != null) {
+                    if (rawSurface != null) {
+                        player.getVLCVout().setVideoSurface(rawSurface, null)
+                    } else if (surfaceView != null) {
                         player.getVLCVout().setVideoView(surfaceView)
                     } else {
                         player.getVLCVout().setVideoView(textureView)
@@ -1250,7 +1261,25 @@ class VLCVideoPlayer(
 
     override fun onSurfacesCreated(vlcVout: IVLCVout) {
         // 设置视频输出表面创建完成
-        val view: View = (currentSurfaceView ?: currentTextureView)!!
+        val view: View? = currentSurfaceView ?: currentTextureView
+        if (view == null) {
+            mediaPlayer?.let { player ->
+                val width = rawVideoSurfaceWidth
+                val height = rawVideoSurfaceHeight
+                coroutineScope.launch(Dispatchers.IO) {
+                    if (width > 0 && height > 0) {
+                        player.getVLCVout().setWindowSize(width, height)
+                        player.setAspectRatio("$width:$height")
+                    }
+                    if (!isVLC4) {
+                        player.setScale(0f)
+                    }
+                    player.setVideoTrackEnabled(true)
+                    setPlay()
+                }
+            }
+            return
+        }
         view.post {
             mediaPlayer?.let { player ->
                 val width = view.width
@@ -1291,15 +1320,50 @@ class VLCVideoPlayer(
     }
     
     override fun setVideoSurfaceView(surfaceView: SurfaceView) {
+        rawVideoSurface = null
+        rawVideoSurfaceWidth = 0
+        rawVideoSurfaceHeight = 0
         currentSurfaceView = surfaceView
         currentTextureView = null
         processSurfaceView(surfaceView)
     }
     
     override fun setVideoTextureView(textureView: TextureView) {
+        rawVideoSurface = null
+        rawVideoSurfaceWidth = 0
+        rawVideoSurfaceHeight = 0
         currentTextureView = textureView
         currentSurfaceView = null
         processTextureView(textureView)
+    }
+
+    override fun setVideoSurface(surface: Surface?) {
+        currentSurfaceView = null
+        currentTextureView = null
+        rawVideoSurface = surface
+        if (surface == null) {
+            mediaPlayer?.let { player ->
+                if (player.getVLCVout().areViewsAttached()) {
+                    player.getVLCVout().detachViews()
+                }
+            }
+        } else {
+            setVideoView()
+        }
+    }
+
+    override fun setVideoSurfaceSize(width: Int, height: Int) {
+        rawVideoSurfaceWidth = width
+        rawVideoSurfaceHeight = height
+        if (rawVideoSurface == null || width <= 0 || height <= 0) return
+        mediaPlayer?.let { player ->
+            coroutineScope.launch(Dispatchers.IO) {
+                if (player.getVLCVout().areViewsAttached()) {
+                    player.getVLCVout().setWindowSize(width, height)
+                    player.setAspectRatio("$width:$height")
+                }
+            }
+        }
     }
 
     fun processSurfaceView(surfaceView: SurfaceView) {
@@ -1355,7 +1419,10 @@ class VLCVideoPlayer(
     }
     
     override fun setSurfaceFrameRate(frameRate: Float) {
-        applySurfaceFrameRate(currentSurfaceView?.getHolder()?.getSurface(), frameRate)
+        applySurfaceFrameRate(
+            rawVideoSurface ?: currentSurfaceView?.getHolder()?.getSurface(),
+            frameRate,
+        )
     }
 
     override fun reattachSurface() {
@@ -1437,6 +1504,9 @@ class VLCVideoPlayer(
         val vlc = libVLC
         mediaPlayer = null
         libVLC = null
+        rawVideoSurface = null
+        rawVideoSurfaceWidth = 0
+        rawVideoSurfaceHeight = 0
 
         try {
             player?.setEventListener(null)

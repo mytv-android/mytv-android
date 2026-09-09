@@ -240,6 +240,7 @@ class IjkVideoPlayer(
     private var cacheSurfaceView: SurfaceView? = null
     private var cacheSurfaceHolderCallback: SurfaceHolder.Callback? = null
     private var cacheSurfaceTexture: Surface? = null
+    private var rawVideoSurface: Surface? = null
     private var updateJob: Job? = null
     private var prepareJob: Job? = null
 
@@ -1134,6 +1135,7 @@ class IjkVideoPlayer(
     }
 
     override fun setVideoSurfaceView(surfaceView: SurfaceView) {
+        rawVideoSurface = null
         if (cacheSurfaceView === surfaceView) {
             attachSurfaceHolder(surfaceView.holder)
             return
@@ -1174,15 +1176,21 @@ class IjkVideoPlayer(
     }
 
     override fun setSurfaceFrameRate(frameRate: Float) {
-        applySurfaceFrameRate(cacheSurfaceView?.getHolder()?.getSurface(), frameRate)
+        applySurfaceFrameRate(
+            rawVideoSurface ?: cacheSurfaceView?.getHolder()?.getSurface(),
+            frameRate,
+        )
     }
 
     override fun setVideoTextureView(textureView: TextureView) {
+        rawVideoSurface = null
         cacheSurfaceView?.holder?.let { holder ->
             cacheSurfaceHolderCallback?.let { holder.removeCallback(it) }
         }
         cacheSurfaceView = null
         cacheSurfaceHolderCallback = null
+        cacheSurfaceTexture?.release()
+        cacheSurfaceTexture = null
         textureView.surfaceTextureListener = object : SurfaceTextureListener {
             override fun onSurfaceTextureAvailable(
                 surfaceTexture: SurfaceTexture,
@@ -1211,12 +1219,27 @@ class IjkVideoPlayer(
         }
     }
 
+    override fun setVideoSurface(surface: Surface?) {
+        cacheSurfaceView?.holder?.let { holder ->
+            cacheSurfaceHolderCallback?.let { holder.removeCallback(it) }
+        }
+        cacheSurfaceView = null
+        cacheSurfaceHolderCallback = null
+        cacheSurfaceTexture?.release()
+        cacheSurfaceTexture = null
+        rawVideoSurface = surface
+        if (initialized) {
+            _player?.setSurface(surface)
+        }
+    }
+
     override fun reattachSurface() {
         if (!initialized) return
         cacheSurfaceView?.let {
             if (it.holder.surface.isValid) player.setDisplay(it.holder)
         }
-        cacheSurfaceTexture?.let { player.setSurface(it) }
+        rawVideoSurface?.let { player.setSurface(it) }
+            ?: cacheSurfaceTexture?.let { player.setSurface(it) }
     }
 
     override fun initialize() {
@@ -1278,6 +1301,7 @@ class IjkVideoPlayer(
         _player?.setSurface(null)
         _player?.release()
         _player = null
+        rawVideoSurface = null
         cacheSurfaceView?.holder?.let { holder ->
             cacheSurfaceHolderCallback?.let { holder.removeCallback(it) }
         }
@@ -1296,7 +1320,8 @@ class IjkVideoPlayer(
         playbackIsPlaying = player.isPlaying
         lastPlaybackPositionMs = player.currentPosition
         cacheSurfaceView?.let { player.setDisplay(it.holder) }
-        cacheSurfaceTexture?.let { player.setSurface(it) }
+        rawVideoSurface?.let { player.setSurface(it) }
+            ?: cacheSurfaceTexture?.let { player.setSurface(it) }
 
         metadata = metadata.copy(
                 videoTracks = emptyList(),

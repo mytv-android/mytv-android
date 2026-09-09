@@ -122,6 +122,8 @@ fun VideoPlayerScreen(
         // on the same SurfaceView. TextureView is intentionally not used for either path.
         val useTextureView = state.instance !is IjkVideoPlayer &&
             (forceTextureView || Configs.videoPlayerRenderMode == Configs.VideoPlayerRenderMode.TEXTURE_VIEW)
+        val useVideoEnhancement = Configs.videoPlayerSuperResolution ||
+            Configs.videoPlayerFrameInterpolation
         Box(
             modifier = modifier
                 .fillMaxSize()
@@ -138,7 +140,21 @@ fun VideoPlayerScreen(
                 VideoPlayerDisplayMode.SIXTEEN_NINE -> Modifier.aspectRatio(16f / 9)
                 VideoPlayerDisplayMode.WIDE -> Modifier.aspectRatio(2.35f / 1)
             }
-            if(useTextureView){
+            if (useVideoEnhancement) {
+                AndroidView(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .then(displayModeModifier),
+                    factory = { VideoEnhancementSurfaceView(context) },
+                    update = { view ->
+                        view.setEnhancementEnabled(
+                            superResolution = Configs.videoPlayerSuperResolution,
+                            frameInterpolation = Configs.videoPlayerFrameInterpolation,
+                        )
+                        state.setVideoEnhancementView(view)
+                    },
+                )
+            } else if(useTextureView){
                 AndroidView(
                     modifier = Modifier
                         .align(Alignment.Center)

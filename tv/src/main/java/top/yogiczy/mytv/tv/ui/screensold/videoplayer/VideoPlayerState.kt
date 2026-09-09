@@ -140,6 +140,7 @@ class VideoPlayerState(
     }
 
     fun setVideoView(surfaceView: SurfaceView) {
+        clearVideoEnhancementView()
         // 清理旧callback
         surfaceHolderCallback?.let { cb ->
             cachedSurfaceView?.holder?.removeCallback(cb)
@@ -160,12 +161,39 @@ class VideoPlayerState(
     }
 
     fun setVideoView(textureView: TextureView) {
+        clearVideoEnhancementView()
         surfaceHolderCallback?.let { cb ->
             cachedSurfaceView?.holder?.removeCallback(cb)
         }
         cachedSurfaceView = null
         surfaceHolderCallback = null
         instance.setVideoTextureView(textureView)
+    }
+
+    fun setVideoEnhancementView(view: VideoEnhancementSurfaceView) {
+        if (cachedEnhancementView !== view) {
+            clearVideoEnhancementView()
+            cachedEnhancementView = view
+            view.setInputSurfaceListener { surface ->
+                view.post {
+                    if (cachedEnhancementView === view) {
+                        instance.setVideoSurface(surface)
+                    }
+                }
+            }
+            view.setOutputSizeListener { width, height ->
+                view.post {
+                    if (cachedEnhancementView === view) {
+                        instance.setVideoSurfaceSize(width, height)
+                    }
+                }
+            }
+        }
+        view.setEnhancementEnabled(
+            superResolution = Configs.videoPlayerSuperResolution,
+            frameInterpolation = Configs.videoPlayerFrameInterpolation,
+        )
+        view.setVideoSize(videoWidth, videoHeight)
     }
 
     fun setSubtitleView(surfaceView: SurfaceView) {
@@ -209,8 +237,11 @@ class VideoPlayerState(
 
     private var cachedSurfaceView: SurfaceView? = null
     private var surfaceHolderCallback: SurfaceHolder.Callback? = null
+    private var cachedEnhancementView: VideoEnhancementSurfaceView? = null
     private var cachedSubtitleSurfaceView: SurfaceView? = null
     private var subtitleHolderCallback: SurfaceHolder.Callback? = null
+    private var videoWidth = 0
+    private var videoHeight = 0
 
     private val onInitedListeners = mutableListOf<(VideoPlayerState) -> Unit>()
     private val onReadyListeners = mutableListOf<() -> Unit>()
@@ -269,7 +300,12 @@ class VideoPlayerState(
     fun initialize() {
         instance.initialize()
         instance.onResolution { width, height ->
-            if (width > 0 && height > 0) aspectRatio = width.toFloat() / height
+            if (width > 0 && height > 0) {
+                videoWidth = width
+                videoHeight = height
+                aspectRatio = width.toFloat() / height
+                cachedEnhancementView?.setVideoSize(width, height)
+            }
         }
         instance.onError { ex ->
             if (ex?.errorCode == VideoPlayer.PlaybackException.COMPONENT_NOT_READY.errorCode) {
@@ -343,10 +379,13 @@ class VideoPlayerState(
     }
 
     fun release() {
+        clearVideoEnhancementView()
         surfaceHolderCallback?.let { cachedSurfaceView?.holder?.removeCallback(it) }
         subtitleHolderCallback?.let { cachedSubtitleSurfaceView?.holder?.removeCallback(it) }
         cachedSurfaceView = null
         surfaceHolderCallback = null
+        videoWidth = 0
+        videoHeight = 0
         cachedSubtitleSurfaceView = null
         subtitleHolderCallback = null
 
@@ -359,6 +398,14 @@ class VideoPlayerState(
         onIsBufferingListeners.clear()
         onFallbackToWebViewListeners.clear()
         instance.release()
+    }
+
+    private fun clearVideoEnhancementView() {
+        val view = cachedEnhancementView ?: return
+        view.setInputSurfaceListener(null)
+        view.setOutputSizeListener(null)
+        cachedEnhancementView = null
+        instance.setVideoSurface(null)
     }
 }
 

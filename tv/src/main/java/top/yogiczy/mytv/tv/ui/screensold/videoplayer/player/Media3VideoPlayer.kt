@@ -162,6 +162,7 @@ class Media3VideoPlayer(
     private var videoPlayer = getPlayer()
     private var surfaceView: SurfaceView? = null
     private var textureView: TextureView? = null
+    private var rawVideoSurface: Surface? = null
 
     private val contentTypeAttempts = mutableMapOf<Int, Boolean>()
     private var updatePositionJob: Job? = null
@@ -1182,6 +1183,8 @@ class Media3VideoPlayer(
         videoPlayer.removeAnalyticsListener(metadataListener)
         videoPlayer.removeAnalyticsListener(eventLogger)
         videoPlayer.stop()
+        videoPlayer.setVideoSurface(null)
+        rawVideoSurface = null
         videoPlayer.release()
         super.release()
     }
@@ -1357,17 +1360,31 @@ class Media3VideoPlayer(
     }
 
     override fun setVideoSurfaceView(surfaceView: SurfaceView) {
+        rawVideoSurface = null
         this.surfaceView = surfaceView
+        textureView = null
         videoPlayer.setVideoSurfaceView(surfaceView)
     }
 
     override fun setSurfaceFrameRate(frameRate: Float) {
-        applySurfaceFrameRate(this.surfaceView?.getHolder()?.getSurface(), frameRate)
+        applySurfaceFrameRate(
+            rawVideoSurface ?: this.surfaceView?.getHolder()?.getSurface(),
+            frameRate,
+        )
     }
 
     override fun setVideoTextureView(textureView: TextureView) {
+        rawVideoSurface = null
+        surfaceView = null
         this.textureView = textureView
         videoPlayer.setVideoTextureView(textureView)
+    }
+
+    override fun setVideoSurface(surface: Surface?) {
+        surfaceView = null
+        textureView = null
+        rawVideoSurface = surface
+        videoPlayer.setVideoSurface(surface)
     }
 
     override fun setSubtitleSurfaceView(surfaceView: SurfaceView) {
@@ -1377,8 +1394,9 @@ class Media3VideoPlayer(
     }
 
     override fun reattachSurface() {
-        surfaceView?.let { videoPlayer.setVideoSurfaceView(it) }
-        textureView?.let { videoPlayer.setVideoTextureView(it) }
+        rawVideoSurface?.let { videoPlayer.setVideoSurface(it) }
+            ?: surfaceView?.let { videoPlayer.setVideoSurfaceView(it) }
+            ?: textureView?.let { videoPlayer.setVideoTextureView(it) }
     }
 }
 
