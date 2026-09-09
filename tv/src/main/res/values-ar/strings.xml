@@ -283,7 +283,7 @@
     <string name="ui_player_view_neural_backend_realesrgan">نموذج Real-ESRGAN x4</string>
     <string name="ui_player_view_neural_backend_realesrgan_desc">حجم النموذج حوالي 33 ميجابايت، والتنزيل المضغوط الأول حوالي 189 ميجابايت؛ يطبق دقة فائقة 4x على إطارات RGBA في VOD.</string>
     <string name="ui_player_view_neural_backend_prepare">تجهيز النموذج</string>
-    <string name="ui_player_view_neural_backend_downloading">جارٍ التنزيل %1$d%%</string>
+    <string name="ui_player_view_neural_backend_downloading">جارٍ التنزيل %d%%</string>
     <string name="ui_player_view_neural_backend_extracting">جارٍ فك الضغط…</string>
     <string name="ui_player_view_neural_backend_loading">جارٍ تحميل نموذج ncnn…</string>
     <string name="ui_player_view_neural_backend_ready">جاهز</string>

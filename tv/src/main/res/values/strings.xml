@@ -303,7 +303,7 @@
     <string name="ui_player_view_neural_backend_realesrgan">Real-ESRGAN x4 模型</string>
     <string name="ui_player_view_neural_backend_realesrgan_desc">模型约 33 MB，首次下载的压缩包约 189 MB；对 RGBA 帧执行 4 倍 VOD 超分。</string>
     <string name="ui_player_view_neural_backend_prepare">点击准备模型</string>
-    <string name="ui_player_view_neural_backend_downloading">下载中 %1$d%%</string>
+    <string name="ui_player_view_neural_backend_downloading">下载中 %d%%</string>
     <string name="ui_player_view_neural_backend_extracting">解压中…</string>
     <string name="ui_player_view_neural_backend_loading">加载 ncnn 模型中…</string>
     <string name="ui_player_view_neural_backend_ready">已就绪</string>
