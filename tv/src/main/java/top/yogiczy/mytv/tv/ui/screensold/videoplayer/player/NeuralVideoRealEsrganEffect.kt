@@ -131,7 +131,7 @@ private class RealEsrganShaderProgram : GlShaderProgram {
         inputListener.onInputFrameProcessed(inputTexture)
         processing = true
         val outputSize = cappedOutputSize(width, height)
-        processingFuture = executor.submit {
+        processingFuture = executor.submit<NeuralVideoRgbaFrame> {
             val inputFrame = NeuralVideoRgbaFrame(
                 width = width,
                 height = height,

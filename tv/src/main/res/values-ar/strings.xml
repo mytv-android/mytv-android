@@ -419,6 +419,8 @@
     <string name="ui_keydown_action_no_action">لا يوجد إجراء</string>
     <string name="ui_keydown_action_seek_forward">تقدم سريع</string>
     <string name="ui_keydown_action_seek_backward">ترجيع</string>
+    <string name="ui_keydown_seek_forward_feedback">تقديم سريع لمدة 10 ثوانٍ</string>
+    <string name="ui_keydown_seek_backward_feedback">ترجيع 10 ثوانٍ</string>
     <string name="ui_x5_core_preload_success">تم تحميل نواة X5 بنجاح، أعد تشغيل التطبيق لتفعيلها</string>
     <string name="ui_x5_core_preload_failure">فشل في تحميل نواة X5Webview</string>
     <string name="ui_x5_core_preload_downloading">جارٍ التنزيل عن بُعد لـ X5Core، يرجى عدم إغلاق التطبيق حتى اكتمال التنزيل</string>

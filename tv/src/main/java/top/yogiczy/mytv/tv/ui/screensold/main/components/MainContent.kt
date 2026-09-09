@@ -35,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LocalContentColor
 import top.yogiczy.mytv.core.data.utils.Constants
+import top.yogiczy.mytv.core.data.utils.Globals
 import top.yogiczy.mytv.core.data.utils.Logger
 import top.yogiczy.mytv.core.data.entities.actions.KeyDownAction
 import top.yogiczy.mytv.core.data.entities.channel.Channel
@@ -261,7 +262,7 @@ fun MainContent(
         {
             val action = Configs.keyDownEventLongSelect
             if (action == KeyDownAction.SeekForward || action == KeyDownAction.SeekBackward) {
-                getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading)
+                getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading, showSeekFeedback = false)
             }
         }
 
@@ -295,7 +296,7 @@ fun MainContent(
                     onContinuousLongUp = {
                         val action = Configs.keyDownEventLongUp
                         if (action == KeyDownAction.SeekForward || action == KeyDownAction.SeekBackward) {
-                            getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading)
+                            getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading, showSeekFeedback = false)
                         }
                     },
                     onSelect = parentSelectHandler,
@@ -308,7 +309,7 @@ fun MainContent(
                     onContinuousLongLeft = {
                         val action = Configs.keyDownEventLongLeft
                         if (action == KeyDownAction.SeekForward || action == KeyDownAction.SeekBackward) {
-                            getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading)
+                            getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading, showSeekFeedback = false)
                         }
                     },
                     onLongRight = {
@@ -317,7 +318,7 @@ fun MainContent(
                     onContinuousLongRight = {
                         val action = Configs.keyDownEventLongRight
                         if (action == KeyDownAction.SeekForward || action == KeyDownAction.SeekBackward) {
-                            getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading)
+                            getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading, showSeekFeedback = false)
                         }
                     },
                     onLongDown = {
@@ -326,7 +327,7 @@ fun MainContent(
                     onContinuousLongDown = {
                         val action = Configs.keyDownEventLongDown
                         if (action == KeyDownAction.SeekForward || action == KeyDownAction.SeekBackward) {
-                            getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading)
+                            getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading, showSeekFeedback = false)
                         }
                     },
                     onNumber = { channelNumberSelectState.input(it) },
@@ -346,6 +347,22 @@ fun MainContent(
                     },
                 )
                 .handleAppRemoteKeys(
+                    onFastForward = {
+                        getKeyDownEvent(
+                            KeyDownAction.SeekForward,
+                            settingsViewModel,
+                            mainContentState,
+                            isLoading,
+                        )
+                    },
+                    onRewind = {
+                        getKeyDownEvent(
+                            KeyDownAction.SeekBackward,
+                            settingsViewModel,
+                            mainContentState,
+                            isLoading,
+                        )
+                    },
                     onChannelLine = {
                         mainContentState.isChannelLineScreenVisible =
                             !mainContentState.isChannelLineScreenVisible
@@ -1007,10 +1024,47 @@ private fun preInitX5Core(context: Context) { // Accept context as a parameter
     X5CorePreLoadService.enqueueWork(context, intent)
 }
 
-private fun getKeyDownEvent(actionEvent: KeyDownAction, 
-                            settingsViewModel: SettingsViewModel, 
-                            mainContentState: MainContentState, 
-                            isLoading: Boolean) {
+private const val KEY_SEEK_STEP_MS = 10_000L
+
+private fun seekByKey(mainContentState: MainContentState, deltaMs: Long): Boolean {
+    if (mainContentState.videoPlayerState.componentNotReady != null) return false
+
+    val playerState = mainContentState.videoPlayerState
+    if (
+        Configs.videoPlayerSeekToMode == VideoPlayerSeekToMode.RELOAD_URL &&
+        mainContentState.supportPlayback
+    ) {
+        mainContentState.ensurePlaybackProgrammeForSeek()
+        val playback = mainContentState.currentPlaybackEpgProgramme
+        if (playback != null) {
+            val updatedEnd = if (playback.isVirtual) System.currentTimeMillis() else playback.endAt
+            val newStart = if (deltaMs >= 0L) {
+                (playback.startAt + deltaMs).coerceAtMost(updatedEnd)
+            } else {
+                (playback.startAt + deltaMs).coerceAtLeast(0L)
+            }
+            val updatedPlayback = playback.copy(startAt = newStart, endAt = updatedEnd)
+            mainContentState.changeCurrentChannel(
+                mainContentState.currentChannel,
+                mainContentState.currentChannelLineIdx,
+                updatedPlayback,
+                isReplacePlaybackEpgProgramme = false,
+            )
+            return true
+        }
+    }
+
+    playerState.seekTo((playerState.currentPosition + deltaMs).coerceAtLeast(0L))
+    return true
+}
+
+private fun getKeyDownEvent(
+    actionEvent: KeyDownAction,
+    settingsViewModel: SettingsViewModel,
+    mainContentState: MainContentState,
+    isLoading: Boolean,
+    showSeekFeedback: Boolean = true,
+) {
     when (actionEvent) {
         KeyDownAction.ChangeCurrentChannelToNext -> {
             mainContentState.changeCurrentChannelToNext()
@@ -1041,45 +1095,13 @@ private fun getKeyDownEvent(actionEvent: KeyDownAction,
         KeyDownAction.ToChannelLineScreen -> { mainContentState.isChannelLineScreenVisible = true }
         KeyDownAction.ToVideoPlayerControllerScreen -> { mainContentState.isVideoPlayerControllerScreenVisible = true }
         KeyDownAction.SeekForward -> {
-            if (mainContentState.videoPlayerState.componentNotReady != null) return
-            val playerState = mainContentState.videoPlayerState
-            val mode = Configs.videoPlayerSeekToMode
-            if (mode == VideoPlayerSeekToMode.RELOAD_URL && mainContentState.supportPlayback) {
-                val playback = mainContentState.currentPlaybackEpgProgramme
-                if (playback != null) {
-                    val updatedEnd = if (playback.isVirtual) System.currentTimeMillis() else playback.endAt
-                    val newStart = (playback.startAt + 10000L).coerceAtMost(updatedEnd)
-                    val updatedPlayback = playback.copy(startAt = newStart, endAt = updatedEnd)
-                    mainContentState.changeCurrentChannel(
-                        mainContentState.currentChannel,
-                        mainContentState.currentChannelLineIdx,
-                        updatedPlayback,
-                        isReplacePlaybackEpgProgramme = false,
-                    )
-                }
-            } else {
-                playerState.seekTo(playerState.currentPosition + 10000L)
+            if (seekByKey(mainContentState, KEY_SEEK_STEP_MS) && showSeekFeedback) {
+                Snackbar.show(Globals.context.getString(R.string.ui_keydown_seek_forward_feedback))
             }
         }
         KeyDownAction.SeekBackward -> {
-            if (mainContentState.videoPlayerState.componentNotReady != null) return
-            val playerState = mainContentState.videoPlayerState
-            val mode = Configs.videoPlayerSeekToMode
-            if (mode == VideoPlayerSeekToMode.RELOAD_URL && mainContentState.supportPlayback) {
-                val playback = mainContentState.currentPlaybackEpgProgramme
-                if (playback != null) {
-                    val newStart = (playback.startAt - 10000L).coerceAtLeast(0L)
-                    val updatedEnd = if (playback.isVirtual) System.currentTimeMillis() else playback.endAt
-                    val updatedPlayback = playback.copy(startAt = newStart, endAt = updatedEnd)
-                    mainContentState.changeCurrentChannel(
-                        mainContentState.currentChannel,
-                        mainContentState.currentChannelLineIdx,
-                        updatedPlayback,
-                        isReplacePlaybackEpgProgramme = false,
-                    )
-                }
-            } else {
-                playerState.seekTo((playerState.currentPosition - 10000L).coerceAtLeast(0L))
+            if (seekByKey(mainContentState, -KEY_SEEK_STEP_MS) && showSeekFeedback) {
+                Snackbar.show(Globals.context.getString(R.string.ui_keydown_seek_backward_feedback))
             }
         }
         KeyDownAction.NoAction -> {}

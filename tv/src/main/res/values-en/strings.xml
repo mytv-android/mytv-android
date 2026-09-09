@@ -484,6 +484,8 @@
     <string name="ui_keydown_action_no_action">No Action</string>
     <string name="ui_keydown_action_seek_forward">Fast Forward</string>
     <string name="ui_keydown_action_seek_backward">Rewind</string>
+    <string name="ui_keydown_seek_forward_feedback">Fast-forward 10 seconds</string>
+    <string name="ui_keydown_seek_backward_feedback">Rewind 10 seconds</string>
     <string name="ui_x5_core_preload_success">X5 Core loaded successfully. Restart the app to take effect.</string>
     <string name="ui_x5_core_preload_failure">Failed to load X5 WebView Core</string>
     <string name="ui_x5_core_preload_downloading">Downloading X5 Core remotely. Please do not close the app until the download is complete.</string>

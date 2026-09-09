@@ -145,15 +145,30 @@ class MainContentState(
         }
     
     /**
-     * 处理视频播放控制器显示状态变化
-     * 使用VirtualEpgProgrammeManager管理虚拟节目单
+     * 在直播状态下为按键/手势回放创建虚拟节目单。
+     */
+    fun ensurePlaybackProgrammeForSeek() {
+        if (
+            Configs.videoPlayerSeekToMode == VideoPlayerSeekToMode.RELOAD_URL &&
+            _supportPlayback &&
+            _currentPlaybackEpgProgramme == null
+        ) {
+            // 直播状态没有真实回放节目时，先创建虚拟节目单，再按回放 URL 重载。
+            _currentPlaybackEpgProgramme = VirtualEpgProgrammeManager.createVirtualProgramme(
+                _currentChannel,
+                currentEpgProgramme = currentEpgProgramme,
+            )
+            log.d("直播模式：使用VirtualEpgProgrammeManager创建虚拟节目单 (频道: ${_currentChannel.name})")
+        }
+    }
+
+    /**
+     * 处理视频播放控制器显示状态变化。
      */
     private fun handleVideoPlayerControllerVisibility(visible: Boolean) {
-        if (visible && Configs.videoPlayerSeekToMode == VideoPlayerSeekToMode.RELOAD_URL && _supportPlayback && _currentPlaybackEpgProgramme == null) {
-            // 当打开播放控制器且为直播模式时，创建虚拟48小时节目单
-            _currentPlaybackEpgProgramme = VirtualEpgProgrammeManager.createVirtualProgramme(_currentChannel, currentEpgProgramme = currentEpgProgramme)
-            log.d("直播模式：使用VirtualEpgProgrammeManager创建虚拟节目单 (频道: ${_currentChannel.name})")
-        } else if (!visible) {
+        if (visible) {
+            ensurePlaybackProgrammeForSeek()
+        } else {
             // 关闭控制器时，检查是否需要清理虚拟节目单
             if (VirtualEpgProgrammeManager.shouldClearVirtualProgramme(
                     _currentPlaybackEpgProgramme,

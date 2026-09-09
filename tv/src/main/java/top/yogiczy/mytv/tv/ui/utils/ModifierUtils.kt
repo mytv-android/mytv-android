@@ -130,10 +130,8 @@ fun Modifier.handleKeyEvents(
                         false
                     }
                 } else if (it.nativeKeyEvent.repeatCount == 1) {
-                    keyDownMap.remove(it.nativeKeyEvent.keyCode)
-                    // onKeyLongTap[it.nativeKeyEvent.keyCode]?.invoke()
-
-                    if(onKeyLongTap[it.nativeKeyEvent.keyCode] != null){
+                    if (onKeyLongTap[it.nativeKeyEvent.keyCode] != null) {
+                        keyDownMap.remove(it.nativeKeyEvent.keyCode)
                         keyDownLongMap[it.nativeKeyEvent.keyCode] = true
                         scope.launch {
                             view.performHapticFeedback(HapticFeedbackConstantsCompat.LONG_PRESS)
@@ -142,8 +140,11 @@ fun Modifier.handleKeyEvents(
                             else
                                 view.playSoundEffect(SoundEffectConstants.CLICK)
                         }
+                        true
+                    } else {
+                        // 没有长按回调时保留点按状态，让只注册点按的键在抬起时仍能触发。
+                        onKeyTap[it.nativeKeyEvent.keyCode] != null
                     }
-                    onKeyLongTap[it.nativeKeyEvent.keyCode] != null
                 }else if(it.nativeKeyEvent.repeatCount >= 2 &&
                     keyDownLongMap[it.nativeKeyEvent.keyCode] == true) {
                     onKeyContinuousLongTap[it.nativeKeyEvent.keyCode]?.invoke()
@@ -564,10 +565,13 @@ fun Modifier.handleKeyEvents(
 /**
  * 处理外接遥控器/USB 遥控器上的专用功能键。
  * - 空回调的键码不入 map，事件继续冒泡。
+ * - KEYCODE_MEDIA_FAST_FORWARD/REWIND 分别走快进/快退回调。
  * - 重复键（颜色键 + 媒体键）走同一回调。
  * - 单次点按语义（toggle 由调用方在回调里实现）。
  */
 fun Modifier.handleAppRemoteKeys(
+    onFastForward: (() -> Unit)? = null,
+    onRewind: (() -> Unit)? = null,
     onChannelLine: (() -> Unit)? = null,
     onAudioTracks: (() -> Unit)? = null,
     onSubtitleTracks: (() -> Unit)? = null,
@@ -577,6 +581,8 @@ fun Modifier.handleAppRemoteKeys(
     onGlobalEpgToggle: (() -> Unit)? = null,
 ): Modifier = handleKeyEvents(
     onKeyTap = buildMap<Int, (() -> Unit)?> {
+        onFastForward?.let { put(KeyEvent.KEYCODE_MEDIA_FAST_FORWARD, it) }
+        onRewind?.let { put(KeyEvent.KEYCODE_MEDIA_REWIND, it) }
         onChannelLine?.let { put(KeyEvent.KEYCODE_PROG_RED, it) }
 
         onAudioTracks?.let {
