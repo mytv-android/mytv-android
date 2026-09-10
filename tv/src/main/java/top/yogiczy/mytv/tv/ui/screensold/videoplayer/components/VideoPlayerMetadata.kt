@@ -17,6 +17,9 @@ import top.yogiczy.mytv.tv.ui.material.Surface
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VideoPlayer
 import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
+import top.yogiczy.mytv.tv.ui.utils.Configs
+import top.yogiczy.mytv.tv.R
+import androidx.compose.ui.res.stringResource
 
 @Composable
 fun VideoPlayerMetadata(
@@ -40,6 +43,27 @@ fun VideoPlayerMetadata(
                 modifier = Modifier.padding(8.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                Column {
+                    Text(
+                        stringResource(R.string.ui_player_view_debug_video_enhancement),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Column(modifier = Modifier.padding(start = 10.dp)) {
+                        Text(
+                            stringResource(
+                                R.string.ui_player_view_debug_super_resolution_path,
+                                stringResource(Configs.videoPlayerSuperResolutionMode.labelResId),
+                            ),
+                        )
+                        Text(
+                            stringResource(
+                                R.string.ui_player_view_debug_frame_interpolation_path,
+                                stringResource(Configs.videoPlayerFrameInterpolationMode.labelResId),
+                            ),
+                        )
+                    }
+                }
+
                 metadata.video?.let { nnVideo ->
                 Column {
                     Text("视频", style = MaterialTheme.typography.titleMedium)

@@ -67,6 +67,8 @@ fun Tag(
     outline: Boolean = false,
     size: TagSize = TagSize.Default,
     colors: TagColors = TagDefaults.colors(),
+    text: String? = null,
+    contentDescription: String? = null,
 ) {
     val tagShape = LocalDynamicCinemaTokens.current.shapes.utility
     Box(
@@ -83,12 +85,27 @@ fun Tag(
             )
             .padding(horizontal = 4.dp, vertical = 1.dp),
     ) {
-        Image(
-            modifier = Modifier,
-            imageVector = imageVector,
-            contentDescription = null,
-            colorFilter = ColorFilter.tint(colors.contentColor),
-        )
+        Row(
+            modifier = Modifier.align(Alignment.Center),
+            horizontalArrangement = Arrangement.spacedBy(if (text == null) 0.dp else 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Image(
+                imageVector = imageVector,
+                contentDescription = if (text == null) contentDescription else null,
+                colorFilter = ColorFilter.tint(colors.contentColor),
+            )
+            text?.let { label ->
+                Text(
+                    text = label,
+                    style = when (size) {
+                        TagSize.Default -> MaterialTheme.typography.labelMedium
+                        TagSize.Large -> MaterialTheme.typography.labelLarge
+                    },
+                    color = colors.contentColor,
+                )
+            }
+        }
     }
 }
 

@@ -229,6 +229,20 @@ class MainContentState(
             _isVideoPlayerCoreScreenVisible = value
         }
 
+    private var _isVideoPlayerSuperResolutionScreenVisible by mutableStateOf(false)
+    var isVideoPlayerSuperResolutionScreenVisible
+        get() = _isVideoPlayerSuperResolutionScreenVisible
+        set(value) {
+            _isVideoPlayerSuperResolutionScreenVisible = value
+        }
+
+    private var _isVideoPlayerFrameInterpolationScreenVisible by mutableStateOf(false)
+    var isVideoPlayerFrameInterpolationScreenVisible
+        get() = _isVideoPlayerFrameInterpolationScreenVisible
+        set(value) {
+            _isVideoPlayerFrameInterpolationScreenVisible = value
+        }
+
     private var _isVideoTracksScreenVisible by mutableStateOf(false)
     var isVideoTracksScreenVisible
         get() = _isVideoTracksScreenVisible

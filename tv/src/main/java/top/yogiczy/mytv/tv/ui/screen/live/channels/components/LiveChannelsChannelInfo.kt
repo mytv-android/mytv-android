@@ -212,6 +212,64 @@ private fun LiveChannelsChannelInfoTags(
             if (line.url.isIPv6()) Tag("IPv6", size = TagSize.Large, colors = tagColors)
         }
 
+        val enhancementTagColors = TagDefaults.colors(
+            containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(0.85f),
+            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+        )
+
+        when (Configs.videoPlayerSuperResolutionMode) {
+            Configs.VideoPlayerSuperResolutionMode.OFF -> Unit
+            Configs.VideoPlayerSuperResolutionMode.GPU_SPATIAL -> Tag(
+                imageVector = Outlined.VideoEnhancementGpu,
+                text = stringResource(R.string.ui_player_view_tag_gpu_spatial),
+                contentDescription = stringResource(
+                    Configs.videoPlayerSuperResolutionMode.labelResId,
+                ),
+                size = TagSize.Large,
+                colors = enhancementTagColors,
+            )
+            Configs.VideoPlayerSuperResolutionMode.ANIME4K -> Tag(
+                imageVector = Outlined.VideoEnhancementAnime4k,
+                text = stringResource(R.string.ui_player_view_tag_anime4k),
+                contentDescription = stringResource(
+                    Configs.videoPlayerSuperResolutionMode.labelResId,
+                ),
+                size = TagSize.Large,
+                colors = enhancementTagColors,
+            )
+            Configs.VideoPlayerSuperResolutionMode.REAL_ESRGAN -> Tag(
+                imageVector = Outlined.VideoEnhancementRealEsrgan,
+                text = stringResource(R.string.ui_player_view_tag_realesrgan),
+                contentDescription = stringResource(
+                    Configs.videoPlayerSuperResolutionMode.labelResId,
+                ),
+                size = TagSize.Large,
+                colors = enhancementTagColors,
+            )
+        }
+
+        when (Configs.videoPlayerFrameInterpolationMode) {
+            Configs.VideoPlayerFrameInterpolationMode.OFF -> Unit
+            Configs.VideoPlayerFrameInterpolationMode.GPU_BLEND -> Tag(
+                imageVector = Outlined.VideoFrameBlend,
+                text = stringResource(R.string.ui_player_view_tag_gpu_blend),
+                contentDescription = stringResource(
+                    Configs.videoPlayerFrameInterpolationMode.labelResId,
+                ),
+                size = TagSize.Large,
+                colors = enhancementTagColors,
+            )
+            Configs.VideoPlayerFrameInterpolationMode.RIFE -> Tag(
+                imageVector = Outlined.VideoFrameRife,
+                text = stringResource(R.string.ui_player_view_tag_rife),
+                contentDescription = stringResource(
+                    Configs.videoPlayerFrameInterpolationMode.labelResId,
+                ),
+                size = TagSize.Large,
+                colors = enhancementTagColors,
+            )
+        }
+
         playerMetadata.video?.let { nnVideo ->
             if ((nnVideo.height ?: 0) > 0) {
                 val tag = when (nnVideo.height) {

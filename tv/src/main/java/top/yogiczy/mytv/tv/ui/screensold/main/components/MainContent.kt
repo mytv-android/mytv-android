@@ -86,6 +86,8 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.WebViewVideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayercontroller.VideoPlayerControllerScreen
 import top.yogiczy.mytv.tv.ui.screensold.videoplayerdiaplaymode.VideoPlayerDisplayModeScreen
 import top.yogiczy.mytv.tv.ui.screensold.videoplayercore.VideoPlayerCoreScreen
+import top.yogiczy.mytv.tv.ui.screensold.videoenhancement.VideoPlayerFrameInterpolationScreen
+import top.yogiczy.mytv.tv.ui.screensold.videoenhancement.VideoPlayerSuperResolutionScreen
 import top.yogiczy.mytv.tv.ui.screensold.videotracks.VideoTracksScreen
 import top.yogiczy.mytv.tv.ui.screensold.webview.WebViewScreen
 import top.yogiczy.mytv.tv.ui.screensold.webview.WebViewScreen_X5
@@ -722,6 +724,36 @@ fun MainContent(
         }
 
         PopupContent(
+            visibleProvider = { mainContentState.isVideoPlayerSuperResolutionScreenVisible },
+            onDismissRequest = { mainContentState.isVideoPlayerSuperResolutionScreenVisible = false },
+        ) {
+            VideoPlayerSuperResolutionScreen(
+                currentModeProvider = { Configs.videoPlayerSuperResolutionMode },
+                onModeChanged = {
+                    Configs.videoPlayerSuperResolutionMode = it
+                    Configs.globalVideoPlayerSuperResolutionMode = it
+                    mainContentState.isVideoPlayerSuperResolutionScreenVisible = false
+                },
+                onClose = { mainContentState.isVideoPlayerSuperResolutionScreenVisible = false },
+            )
+        }
+
+        PopupContent(
+            visibleProvider = { mainContentState.isVideoPlayerFrameInterpolationScreenVisible },
+            onDismissRequest = { mainContentState.isVideoPlayerFrameInterpolationScreenVisible = false },
+        ) {
+            VideoPlayerFrameInterpolationScreen(
+                currentModeProvider = { Configs.videoPlayerFrameInterpolationMode },
+                onModeChanged = {
+                    Configs.videoPlayerFrameInterpolationMode = it
+                    Configs.globalVideoPlayerFrameInterpolationMode = it
+                    mainContentState.isVideoPlayerFrameInterpolationScreenVisible = false
+                },
+                onClose = { mainContentState.isVideoPlayerFrameInterpolationScreenVisible = false },
+            )
+        }
+
+        PopupContent(
             visibleProvider = { mainContentState.isVideoTracksScreenVisible },
             onDismissRequest = { mainContentState.isVideoTracksScreenVisible = false },
         ) {
@@ -802,18 +834,20 @@ fun MainContent(
                     mainContentState.isQuickOpScreenVisible = false
                     mainContentState.isVideoPlayerCoreScreenVisible = true
                 },
+                onShowVideoPlayerSuperResolution = {
+                    mainContentState.isQuickOpScreenVisible = false
+                    mainContentState.isVideoPlayerSuperResolutionScreenVisible = true
+                },
+                onShowVideoPlayerFrameInterpolation = {
+                    mainContentState.isQuickOpScreenVisible = false
+                    mainContentState.isVideoPlayerFrameInterpolationScreenVisible = true
+                },
                 onVideoPlayerForceSoftDecodeModified ={
                     if (Configs.videoPlayerDecoderConfig == 0) {
                         Configs.globalVideoPlayerForceSoftDecode = Configs.videoPlayerForceSoftDecode
                     } else {
                         saveVideoPlayerConfigSync(mainContentState.currentChannelLine?.playableUrl, Configs.videoPlayerCore)
                     }
-                },
-                onVideoPlayerSuperResolutionModified = {
-                    Configs.globalVideoPlayerSuperResolutionMode = Configs.videoPlayerSuperResolutionMode
-                },
-                onVideoPlayerFrameInterpolationModified = {
-                    Configs.globalVideoPlayerFrameInterpolationMode = Configs.videoPlayerFrameInterpolationMode
                 },
                 onShowVideoTracks = {
                     mainContentState.isQuickOpScreenVisible = false

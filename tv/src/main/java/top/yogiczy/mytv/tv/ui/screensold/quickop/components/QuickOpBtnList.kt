@@ -55,8 +55,8 @@ fun QuickOpBtnList(
     onShowVideoPlayerDisplayMode: () -> Unit = {},
     onShowVideoPlayerCore: () -> Unit = {},
     onVideoPlayerForceSoftDecodeModified: () -> Unit = {},
-    onVideoPlayerSuperResolutionModified: () -> Unit = {},
-    onVideoPlayerFrameInterpolationModified: () -> Unit = {},
+    onShowVideoPlayerSuperResolution: () -> Unit = {},
+    onShowVideoPlayerFrameInterpolation: () -> Unit = {},
     onShowVideoTracks: () -> Unit = {},
     onShowAudioTracks: () -> Unit = {},
     onShowSubtitleTracks: () -> Unit = {},
@@ -173,13 +173,7 @@ fun QuickOpBtnList(
                     pos = 1,
                     title = SuperResolutionLabel(Configs.videoPlayerSuperResolutionMode),
                     imageVector = Filled.FullHd,
-                    onSelect = {
-                        Configs.videoPlayerSuperResolutionMode = nextMode(
-                            Configs.videoPlayerSuperResolutionMode,
-                            Configs.VideoPlayerSuperResolutionMode.entries,
-                        )
-                        onVideoPlayerSuperResolutionModified()
-                    },
+                    onSelect = onShowVideoPlayerSuperResolution,
                 )
             }
 
@@ -188,13 +182,7 @@ fun QuickOpBtnList(
                     pos = 1,
                     title = FrameInterpolationLabel(Configs.videoPlayerFrameInterpolationMode),
                     imageVector = Filled.SyncAlt,
-                    onSelect = {
-                        Configs.videoPlayerFrameInterpolationMode = nextMode(
-                            Configs.videoPlayerFrameInterpolationMode,
-                            Configs.VideoPlayerFrameInterpolationMode.entries,
-                        )
-                        onVideoPlayerFrameInterpolationModified()
-                    },
+                    onSelect = onShowVideoPlayerFrameInterpolation,
                 )
             }
 
@@ -287,9 +275,4 @@ fun SuperResolutionLabel(mode: Configs.VideoPlayerSuperResolutionMode): String {
 @Composable
 fun FrameInterpolationLabel(mode: Configs.VideoPlayerFrameInterpolationMode): String {
     return stringResource(mode.labelResId)
-}
-
-private fun <T> nextMode(current: T, modes: List<T>): T {
-    val currentIndex = modes.indexOf(current)
-    return modes[(currentIndex + 1).mod(modes.size)]
 }
