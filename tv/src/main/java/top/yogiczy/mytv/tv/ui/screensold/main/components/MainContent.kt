@@ -2,6 +2,7 @@ package top.yogiczy.mytv.tv.ui.screensold.main.components
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -98,6 +99,7 @@ import top.yogiczy.mytv.tv.ui.utils.handleDragGestures
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.VoiceChannelMatcher
+import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
 import top.yogiczy.mytv.tv.X5CorePreLoadService
 import top.yogiczy.mytv.tv.R
 import java.util.TimeZone
@@ -273,6 +275,8 @@ fun MainContent(
     ) {
         Box(
             modifier = modifier
+                .focusable()
+                .focusOnLaunched()
                 .popupable()
                 .backHandler(
                     condition = { channelNumberSelectState.channelNumber.isNotEmpty() },
@@ -1071,12 +1075,25 @@ private fun seekByKey(mainContentState: MainContentState, deltaMs: Long): Boolea
         mainContentState.ensurePlaybackProgrammeForSeek()
         val playback = mainContentState.currentPlaybackEpgProgramme
         if (playback != null) {
-            val updatedEnd = if (playback.isVirtual) System.currentTimeMillis() else playback.endAt
-            val newStart = if (deltaMs >= 0L) {
-                (playback.startAt + deltaMs).coerceAtMost(updatedEnd)
-            } else {
-                (playback.startAt + deltaMs).coerceAtLeast(0L)
-            }
+            // 与播放控制面板保持同一套坐标：回放 seek 使用节目时间轴上的当前绝对位置，
+            // 不能把每次按键都从 playback.startAt 重新加 10 秒。
+            val now = System.currentTimeMillis()
+            val currentPosition = reloadPlaybackControllerPosition(
+                playbackStartAt = playback.startAt,
+                isVirtualPlayback = playback.isVirtual,
+                reloadStartAt = mainContentState.videoPlayerStartPosOnReloadMode,
+                playerPosition = playerState.currentPosition,
+                isPlaying = playerState.isPlaying,
+                pausedVirtualPosition = -1L,
+                pausedVirtualPlayerPosition = -1L,
+                now = now,
+            )
+            val startBound = playback.startAt
+            val updatedEnd = (
+                if (playback.isVirtual || playback.endAt <= startBound) now else playback.endAt
+            ).coerceAtLeast(startBound)
+            val newStart = (currentPosition + deltaMs).coerceIn(startBound, updatedEnd)
+            if (newStart == currentPosition) return false
             val updatedPlayback = playback.copy(startAt = newStart, endAt = updatedEnd)
             mainContentState.changeCurrentChannel(
                 mainContentState.currentChannel,
