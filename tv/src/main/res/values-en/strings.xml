@@ -280,7 +280,7 @@
     <string name="ui_player_view_super_resolution_mode_realesrgan">Real-ESRGAN (VOD Backend)</string>
     <string name="ui_player_view_super_resolution_mode_realesrgan_desc">The ncnn Vulkan/CPU frame backend is connected for VOD preprocessing and cached playback; the live player does not run the model directly.</string>
     <string name="ui_player_view_frame_interpolation_mode_off">Real-time Frame Interpolation: Off</string>
-    <string name="ui_player_view_frame_interpolation_mode_off_desc">Display frames at the decoder's frame rate.</string>
+    <string name="ui_player_view_frame_interpolation_mode_off_desc">Display frames at the decoder\'s frame rate.</string>
     <string name="ui_player_view_frame_interpolation_mode_gpu">GPU Frame Blend (Runnable)</string>
     <string name="ui_player_view_frame_interpolation_mode_gpu_desc">Blend adjacent decoded frames to create intermediate display frames; motion scenes may show ghosting.</string>
     <string name="ui_player_view_frame_interpolation_mode_rife">RIFE Optical-Flow Interpolation (VOD Backend)</string>
