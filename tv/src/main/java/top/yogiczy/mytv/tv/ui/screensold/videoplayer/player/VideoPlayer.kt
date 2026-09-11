@@ -104,19 +104,88 @@ abstract class VideoPlayer(
 
     protected fun triggerCues(cues: ImmutableList<Cue>) {
         lastCues = cues
+        val translatedSubtitleText = translateSubtitleCues(cues)
         val asrText: CharSequence? = if (asrUseGatedDisplay) {
             queryGatedAsrText(currentAsrPosition)
         } else {
             lastASRText
         }
-        val combined = if (asrText != null) {
-            ImmutableList.builder<Cue>().addAll(cues)
-                .add(Cue.Builder().setText(asrText).build())
-                .build()
-        } else cues
+        val combinedBuilder = ImmutableList.builder<Cue>().addAll(cues)
+        translatedSubtitleText?.let {
+            combinedBuilder.add(Cue.Builder().setText(it).build())
+        }
+        asrText?.let {
+            combinedBuilder.add(Cue.Builder().setText(it).build())
+        }
+        val combined = combinedBuilder.build()
         coroutineScope.launch {
             onCuesListeners.forEach { it(combined) }
         }
+    }
+
+    /**
+     * Native subtitle tracks from Media3/IJK arrive here as text [Cue]s. Reuse the
+     * ASR translation configuration, but keep the source cue untouched and append
+     * the translated text as a separate cue after the asynchronous request returns.
+     */
+    private fun translateSubtitleCues(cues: ImmutableList<Cue>): String? {
+        val sourceText = cues.asSequence()
+            .mapNotNull { cue ->
+                cue.text?.toString()?.trim()?.takeIf { it.isNotBlank() }
+            }
+            .joinToString("\n")
+        if (sourceText.isBlank()) {
+            currentSubtitleTranslationKey = null
+            return null
+        }
+
+        val engineType = Configs.videoPlayerASRTranslationEngine
+        val targetLang = Configs.videoPlayerASRTranslationTargetLang
+        if (engineType.isBlank() || targetLang.isBlank()) {
+            currentSubtitleTranslationKey = null
+            return null
+        }
+
+        val cacheKey = "$engineType\u0000$targetLang\u0000$sourceText"
+        currentSubtitleTranslationKey = cacheKey
+        synchronized(subtitleTranslationCache) {
+            subtitleTranslationCache[cacheKey]
+        }?.let { return it }
+
+        var shouldQueue = false
+        synchronized(subtitleTranslationCache) {
+            if (subtitleTranslationRequested.add(cacheKey)) {
+                shouldQueue = true
+            }
+        }
+        if (shouldQueue) {
+            if (getTranslationEngine() != null) {
+                ensureTranslationWorker()
+                translationChannel.trySend(
+                    TranslationTask.Subtitle(
+                        text = sourceText,
+                        cacheKey = cacheKey,
+                        generation = subtitleTranslationGeneration,
+                        targetLang = targetLang,
+                    ),
+                )
+            } else {
+                synchronized(subtitleTranslationCache) {
+                    subtitleTranslationRequested.remove(cacheKey)
+                }
+            }
+        }
+        return null
+    }
+
+    private fun resetSubtitleTranslationState() {
+        subtitleTranslationGeneration += 1L
+        currentSubtitleTranslationKey = null
+        synchronized(subtitleTranslationCache) {
+            subtitleTranslationCache.clear()
+            subtitleTranslationRequested.clear()
+        }
+        lastCues = ImmutableList.of()
     }
 
     private fun queryGatedAsrEntry(positionMs: Long): Pair<Long, PtsSubtitleStore.Entry>? {
@@ -255,31 +324,70 @@ abstract class VideoPlayer(
 
     private var translationEngine: TranslationEngine? = null
 
-    private data class TranslationTask(
-        val sentence: String,
-        val startPtsUs: Long,
-        val gatedDisplay: Boolean,
-    )
+    private sealed interface TranslationTask {
+        val text: String
+
+        data class Asr(
+            val sentence: String,
+            val startPtsUs: Long,
+            val gatedDisplay: Boolean,
+        ) : TranslationTask {
+            override val text: String
+                get() = sentence
+        }
+
+        data class Subtitle(
+            override val text: String,
+            val cacheKey: String,
+            val generation: Long,
+            val targetLang: String,
+        ) : TranslationTask
+    }
+
     private val translationChannel = kotlinx.coroutines.channels.Channel<TranslationTask>(
         capacity = kotlinx.coroutines.channels.Channel.UNLIMITED,
     )
     private var translationWorkerJob: Job? = null
+    private val subtitleTranslationCache = mutableMapOf<String, String>()
+    private val subtitleTranslationRequested = mutableSetOf<String>()
+    @Volatile private var currentSubtitleTranslationKey: String? = null
+    @Volatile private var subtitleTranslationGeneration = 0L
 
     private fun ensureTranslationWorker() {
         if (translationWorkerJob != null) return
         translationWorkerJob = coroutineScope.launch(Dispatchers.IO) {
             for (task in translationChannel) {
                 val engine = getTranslationEngine() ?: continue
-                val targetLang = Configs.videoPlayerASRTranslationTargetLang
+                val targetLang = when (task) {
+                    is TranslationTask.Asr -> Configs.videoPlayerASRTranslationTargetLang
+                    is TranslationTask.Subtitle -> task.targetLang
+                }
                 if (targetLang.isBlank()) continue
-                val translated = engine.translate(task.sentence, "auto", targetLang) ?: continue
-                if (task.gatedDisplay && task.startPtsUs >= 0) {
-                    translationStore.put(task.startPtsUs, translated)
-                } else {
-                    lastASRText = "${task.sentence}\n$translated"
-                    withContext(Dispatchers.Main) {
-                        onASRResultListeners.forEach { it(lastASRText!!) }
-                        triggerCues(lastCues)
+                val translated = engine.translate(task.text, "auto", targetLang) ?: continue
+                when (task) {
+                    is TranslationTask.Asr -> {
+                        if (task.gatedDisplay && task.startPtsUs >= 0) {
+                            translationStore.put(task.startPtsUs, translated)
+                        } else {
+                            lastASRText = "${task.sentence}\n$translated"
+                            withContext(Dispatchers.Main) {
+                                onASRResultListeners.forEach { it(lastASRText!!) }
+                                triggerCues(lastCues)
+                            }
+                        }
+                    }
+                    is TranslationTask.Subtitle -> {
+                        if (task.generation != subtitleTranslationGeneration) continue
+                        synchronized(subtitleTranslationCache) {
+                            subtitleTranslationCache[task.cacheKey] = translated
+                        }
+                        withContext(Dispatchers.Main) {
+                            if (task.generation == subtitleTranslationGeneration &&
+                                task.cacheKey == currentSubtitleTranslationKey
+                            ) {
+                                triggerCues(lastCues)
+                            }
+                        }
                     }
                 }
             }
@@ -319,7 +427,7 @@ abstract class VideoPlayer(
         if (Configs.videoPlayerASRTranslationEngine.isBlank()) return
         if (Configs.videoPlayerASRTranslationTargetLang.isBlank()) return
         ensureTranslationWorker()
-        translationChannel.trySend(TranslationTask(sentence, startPtsUs, gatedDisplay))
+        translationChannel.trySend(TranslationTask.Asr(sentence, startPtsUs, gatedDisplay))
     }
 
     fun onASRResult(listener: (String) -> Unit) {
@@ -349,6 +457,7 @@ abstract class VideoPlayer(
         clearAllListeners()
         resetASRSentenceState()
         translationStore.clear()
+        resetSubtitleTranslationState()
         translationChannel.close()
         translationWorkerJob?.cancel()
         translationWorkerJob = null
@@ -683,6 +792,7 @@ abstract class VideoPlayer(
         cancelDynamicM3u8Refresh()
         // 换台清空兜底文本，避免上一频道字幕残留后被门控降级误显示
         lastASRText = null
+        resetSubtitleTranslationState()
     }
 
     abstract fun play()

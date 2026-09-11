@@ -454,9 +454,9 @@
     <string name="ui_player_view_asr_engine_extracting">ASR engine: extracting…</string>
     <string name="ui_player_view_asr_engine_loading">ASR engine: loading…</string>
     <string name="ui_player_view_asr_engine_error_fmt">ASR engine download failed: %s</string>
-    <string name="ui_player_view_asr_translation">ASR Translation</string>
-    <string name="ui_player_view_asr_translation_desc">Translate ASR results to target language</string>
-    <string name="ui_player_view_asr_translation_settings">ASR Translation Settings</string>
+    <string name="ui_player_view_asr_translation">Subtitle Translation</string>
+    <string name="ui_player_view_asr_translation_desc">Translate real-time captions and the selected subtitle track to the target language</string>
+    <string name="ui_player_view_asr_translation_settings">Subtitle Translation Settings</string>
     <string name="ui_player_view_asr_translation_engine">Translation Engine</string>
     <string name="ui_player_view_asr_translation_engine_tencent">Tencent</string>
     <string name="ui_player_view_asr_translation_engine_baidu">Baidu</string>

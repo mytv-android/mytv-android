@@ -469,9 +469,9 @@
     <string name="ui_player_view_asr_engine_extracting">ASR 引擎: 解压中…</string>
     <string name="ui_player_view_asr_engine_loading">ASR 引擎: 加载中…</string>
     <string name="ui_player_view_asr_engine_error_fmt">ASR 引擎下载失败: %s</string>
-    <string name="ui_player_view_asr_translation">ASR翻译</string>
-    <string name="ui_player_view_asr_translation_desc">将ASR识别结果翻译为目标语言</string>
-    <string name="ui_player_view_asr_translation_settings">ASR翻译设置</string>
+    <string name="ui_player_view_asr_translation">字幕翻译</string>
+    <string name="ui_player_view_asr_translation_desc">将实时字幕和已选字幕轨翻译为目标语言</string>
+    <string name="ui_player_view_asr_translation_settings">字幕翻译设置</string>
     <string name="ui_player_view_asr_translation_engine">翻译引擎</string>
     <string name="ui_player_view_asr_translation_engine_tencent">腾讯翻译</string>
     <string name="ui_player_view_asr_translation_engine_baidu">百度翻译</string>
