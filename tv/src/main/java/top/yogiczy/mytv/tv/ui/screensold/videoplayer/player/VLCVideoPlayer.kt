@@ -384,7 +384,7 @@ class VLCVideoPlayer(
     }
 
     private suspend fun createAheadPipelineSession(): AheadPipelineSession? {
-        if (!Configs.videoPlayerRealTimeASR) return null
+        if (!asrEnabledForCurrentSource) return null
         val model = ASRModels.findById(Configs.videoPlayerASRModel) ?: return null
         return createPipelineSession(model)
     }
@@ -474,6 +474,17 @@ class VLCVideoPlayer(
         asrUseVad = false
     }
 
+    override fun onSubtitleTrackAvailable() {
+        aheadCoordinator.stop()
+        stopAheadPipeline()
+        sourceAheadEligible = false
+        aheadRunning = false
+        resumeAheadOnPlay = false
+        resumeAheadSource = null
+        activeAheadSource = null
+        asrUseGatedDisplay = false
+    }
+
     private fun clearAheadSubtitleState() {
         ptsStore.clear()
         translationStore.clear()
@@ -498,6 +509,12 @@ class VLCVideoPlayer(
 
         override fun onAheadState(snapshot: AheadStateSnapshot) {
             latestAheadGeneration = snapshot.generation
+            if (!asrEnabledForCurrentSource) {
+                asrUseGatedDisplay = false
+                stopAheadPipeline()
+                triggerAheadState(snapshot)
+                return
+            }
             when (snapshot.state) {
                 AheadAsrState.STARTING_AHEAD -> {
                     clearAheadSubtitleState()
@@ -538,7 +555,7 @@ class VLCVideoPlayer(
             isStreaming: Boolean,
             usesVad: Boolean,
         ) {
-            if (generation != latestAheadGeneration) return
+            if (generation != latestAheadGeneration || !asrEnabledForCurrentSource) return
             asrUseStreaming = isStreaming
             asrUseVad = usesVad
         }
@@ -989,7 +1006,7 @@ class VLCVideoPlayer(
             val source = resumeAheadSource
             resumeAheadOnPlay = false
             resumeAheadSource = null
-            if (source != null && sourceAheadEligible && !audioSelectionExplicitlyDisabled) {
+            if (asrEnabledForCurrentSource && source != null && sourceAheadEligible && !audioSelectionExplicitlyDisabled) {
                 activeAheadSource = source
                 aheadRunning = true
                 aheadCoordinator.start(source)

@@ -493,7 +493,7 @@ class IjkVideoPlayer(
     }
 
     private suspend fun createPipelineSession(ahead: Boolean): AheadPipelineSession? {
-        if (!Configs.videoPlayerRealTimeASR) return null
+        if (!asrEnabledForCurrentSource) return null
         val configuredModelId = Configs.videoPlayerASRModel
         var model = resolveASRModelForPlayback(ahead) ?: return null
         while (true) {
@@ -619,8 +619,19 @@ class IjkVideoPlayer(
         asrUseVad = false
     }
 
+    override fun onSubtitleTrackAvailable() {
+        aheadCoordinator.stop()
+        pendingFallbackGeneration = null
+        stopNativeFallback()
+        hlsAheadEnabled = false
+        sourceReadyForFallback = false
+        resumeAsrOnPlay = false
+        activeAheadSource = null
+        asrUseGatedDisplay = false
+    }
+
     private fun restartFallbackGeneration() {
-        if (!sourceReadyForFallback || !Configs.videoPlayerRealTimeASR) return
+        if (!sourceReadyForFallback || !asrEnabledForCurrentSource) return
         if (hlsAheadEnabled) {
             activeAheadSource?.let(aheadCoordinator::start)
         } else {
@@ -630,7 +641,7 @@ class IjkVideoPlayer(
 
     private fun startNativeFallback(generation: SourceGeneration) {
         stopNativeFallback()
-        if (!initialized || !Configs.videoPlayerRealTimeASR) {
+        if (!initialized || !asrEnabledForCurrentSource) {
             aheadCoordinator.notifyFallbackUnavailable(generation)
             return
         }
@@ -746,12 +757,18 @@ class IjkVideoPlayer(
     }
 
     private inner class IjkAheadAdapter : HlsAheadPlayerAdapter {
-        override val fallbackAvailable: Boolean get() = Configs.videoPlayerRealTimeASR && initialized
+        override val fallbackAvailable: Boolean get() = asrEnabledForCurrentSource && initialized
         override fun playbackPositionUs(): Long = ijkPlaybackPositionUs(lastPlaybackPositionMs)
         override fun selectionPositionUs(): Long = playbackPositionUs()
         override fun selectedAudioObservation(): HlsAudioTrackObservation? =
             selectedAudioIdentity?.toObservation(latestAheadGeneration.value)
         override fun startFallback(generation: SourceGeneration) {
+            if (!asrEnabledForCurrentSource) {
+                pendingFallbackGeneration = null
+                stopNativeFallback()
+                aheadCoordinator.notifyFallbackUnavailable(generation)
+                return
+            }
             clearAheadSubtitleState()
             asrUseGatedDisplay = false
             pendingFallbackGeneration = generation
@@ -763,6 +780,13 @@ class IjkVideoPlayer(
         }
         override fun onAheadState(snapshot: AheadStateSnapshot) {
             latestAheadGeneration = snapshot.generation
+            if (!asrEnabledForCurrentSource) {
+                asrUseGatedDisplay = false
+                asrUseStreaming = false
+                asrUseVad = false
+                triggerAheadState(snapshot)
+                return
+            }
             asrUseGatedDisplay = when (snapshot.state) {
                 AheadAsrState.STARTING_AHEAD,
                 AheadAsrState.AHEAD_ACTIVE,
@@ -791,7 +815,7 @@ class IjkVideoPlayer(
             isStreaming: Boolean,
             usesVad: Boolean,
         ) {
-            if (generation != latestAheadGeneration) return
+            if (generation != latestAheadGeneration || !asrEnabledForCurrentSource) return
             asrUseStreaming = isStreaming
             asrUseVad = usesVad
         }
@@ -932,7 +956,7 @@ class IjkVideoPlayer(
                     httpStack = httpStack,
                 )
                 aheadCoordinator.start(checkNotNull(activeAheadSource))
-            } else if (Configs.videoPlayerRealTimeASR) {
+            } else if (asrEnabledForCurrentSource) {
                 aheadCoordinator.startFallbackOnly()
             }
             val headers = httpStack.inheritedHeaders
@@ -983,7 +1007,7 @@ class IjkVideoPlayer(
         if (!initialized) return
         player.pause()
         playbackIsPlaying = false
-        if (sourceReadyForFallback && Configs.videoPlayerRealTimeASR) {
+        if (sourceReadyForFallback && asrEnabledForCurrentSource) {
             resumeAsrOnPlay = true
             sourceReadyForFallback = false
             aheadCoordinator.stop()
@@ -994,7 +1018,7 @@ class IjkVideoPlayer(
         if (!initialized) return
         clearAheadSubtitleState()
         val shouldRestartStandalone = sourceReadyForFallback && !hlsAheadEnabled &&
-            Configs.videoPlayerRealTimeASR
+            asrEnabledForCurrentSource
         if (hlsAheadEnabled) {
             sourceReadyForFallback = false
             aheadCoordinator.seekTo(position * 1_000L)
@@ -1081,7 +1105,7 @@ class IjkVideoPlayer(
     override fun selectAudioTrack(track: Metadata.Audio?) {
         if (!initialized) return
         clearAheadSubtitleState()
-        if (!hlsAheadEnabled && sourceReadyForFallback && Configs.videoPlayerRealTimeASR) {
+        if (!hlsAheadEnabled && sourceReadyForFallback && asrEnabledForCurrentSource) {
             sourceReadyForFallback = false
             aheadCoordinator.stop()
             resumeAsrOnPlay = true

@@ -102,10 +102,24 @@ abstract class VideoPlayer(
     /** 流式 ASR：true 时一次 feed 即整句结果，SentenceBuffer 走段模式拆分 */
     protected var asrUseStreaming: Boolean = false
 
+    /**
+     * 当前播放源已经暴露可用字幕轨后，优先使用原生字幕，ASR 自动字幕不再生效。
+     * 按当前播放源锁存，避免轨道列表刷新时短暂重新启用 ASR。
+     */
+    @Volatile
+    private var subtitleTrackAvailable = false
+
+    protected val asrEnabledForCurrentSource: Boolean
+        get() = Configs.videoPlayerRealTimeASR && !subtitleTrackAvailable
+
+    protected open fun onSubtitleTrackAvailable() = Unit
+
     protected fun triggerCues(cues: ImmutableList<Cue>) {
         lastCues = cues
         val translatedSubtitleText = translateSubtitleCues(cues)
-        val asrText: CharSequence? = if (asrUseGatedDisplay) {
+        val asrText: CharSequence? = if (subtitleTrackAvailable) {
+            null
+        } else if (asrUseGatedDisplay) {
             queryGatedAsrText(currentAsrPosition)
         } else {
             lastASRText
@@ -252,6 +266,7 @@ abstract class VideoPlayer(
     }
 
     protected fun triggerASRResult(result: AsrResult) {
+        if (subtitleTrackAvailable) return
         ensureSentenceBuffer().feed(
             result.text, result.ptsUs, result.endPtsUs, result.isFinal, result.tokens, result.translation,
         )
@@ -304,6 +319,7 @@ abstract class VideoPlayer(
         tokens: List<AsrToken>,
         translation: String?,
     ) {
+        if (subtitleTrackAvailable) return
         val gatedAtCompletion = asrUseGatedDisplay
         if (gatedAtCompletion && startPtsUs >= 0) {
             ptsStore.put(startPtsUs, sentence, endPtsUs, tokens)
@@ -366,6 +382,7 @@ abstract class VideoPlayer(
                 val translated = engine.translate(task.text, "auto", targetLang) ?: continue
                 when (task) {
                     is TranslationTask.Asr -> {
+                        if (subtitleTrackAvailable) continue
                         if (task.gatedDisplay && task.startPtsUs >= 0) {
                             translationStore.put(task.startPtsUs, translated)
                         } else {
@@ -424,6 +441,7 @@ abstract class VideoPlayer(
     }
 
     private fun translateCompleteSentence(sentence: String, startPtsUs: Long, gatedDisplay: Boolean) {
+        if (subtitleTrackAvailable) return
         if (Configs.videoPlayerASRTranslationEngine.isBlank()) return
         if (Configs.videoPlayerASRTranslationTargetLang.isBlank()) return
         ensureTranslationWorker()
@@ -458,6 +476,7 @@ abstract class VideoPlayer(
         resetASRSentenceState()
         translationStore.clear()
         resetSubtitleTranslationState()
+        subtitleTrackAvailable = false
         translationChannel.close()
         translationWorkerJob?.cancel()
         translationWorkerJob = null
@@ -788,6 +807,7 @@ abstract class VideoPlayer(
 
     open fun prepare(line: ChannelLine){
         this.line = line
+        subtitleTrackAvailable = false
         // 停止之前的动态m3u8刷新任务（不清除HttpServer数据，避免竞态条件下新数据尚未设置就被清除）
         cancelDynamicM3u8Refresh()
         // 换台清空兜底文本，避免上一频道字幕残留后被门控降级误显示
@@ -992,6 +1012,16 @@ abstract class VideoPlayer(
     }
 
     protected fun triggerMetadata(metadata: Metadata) {
+        if (!subtitleTrackAvailable && metadata.subtitleTracks.isNotEmpty()) {
+            subtitleTrackAvailable = true
+            lastASRText = null
+            ptsStore.clear()
+            translationStore.clear()
+            resetASRSentenceState()
+            onSubtitleTrackAvailable()
+            // 清掉已经排队的 ASR cue，但保留当前原生字幕 cue 及其翻译。
+            triggerCues(lastCues)
+        }
         coroutineScope.launch {
             onMetadataListeners.forEach { it(metadata) }
             val targetRefreshRate = metadata.video?.targetRefreshRate
@@ -1015,7 +1045,7 @@ abstract class VideoPlayer(
             currentAsrPosition = asrPosition
             onCurrentPositionChanged.forEach { it(position) }
             // 领先字幕：随播放位置刷新一次 cue，让 ptsStore 中已就绪的文本按时显示
-            if (asrUseGatedDisplay) {
+            if (asrUseGatedDisplay && !subtitleTrackAvailable) {
                 triggerCues(lastCues)
             }
         }

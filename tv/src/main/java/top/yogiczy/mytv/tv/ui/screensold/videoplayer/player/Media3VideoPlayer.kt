@@ -301,7 +301,7 @@ class Media3VideoPlayer(
     }
 
     private suspend fun createPipelineSession(ahead: Boolean): AheadPipelineSession? {
-        if (!Configs.videoPlayerRealTimeASR) return null
+        if (!asrEnabledForCurrentSource) return null
         val configuredModelId = Configs.videoPlayerASRModel
         var model = resolveASRModelForPlayback(ahead) ?: return null
         // 云端引擎不需要 sherpa native 库
@@ -403,6 +403,10 @@ class Media3VideoPlayer(
 
     private fun startRendererFallback(generation: SourceGeneration) {
         stopRendererFallback()
+        if (!asrEnabledForCurrentSource) {
+            aheadCoordinator.notifyFallbackUnavailable(generation)
+            return
+        }
         fallbackFrameGeneration.set(generation.value)
         fallbackPipelineInitJob = coroutineScope.launch(Dispatchers.IO) {
             val session = createPipelineSession(ahead = false) ?: run {
@@ -445,6 +449,13 @@ class Media3VideoPlayer(
         asrUseVad = false
     }
 
+    override fun onSubtitleTrackAvailable() {
+        aheadCoordinator.stop()
+        hlsAheadEnabled = false
+        stopRendererFallback()
+        asrUseGatedDisplay = false
+    }
+
     private fun clearAheadSubtitleState() {
         ptsStore.clear()
         translationStore.clear()
@@ -455,7 +466,7 @@ class Media3VideoPlayer(
 
     private inner class Media3AheadAdapter : HlsAheadPlayerAdapter {
         override val fallbackAvailable: Boolean
-            get() = Configs.videoPlayerRealTimeASR && realTimeASRProcessor != null
+            get() = asrEnabledForCurrentSource && realTimeASRProcessor != null
 
         override fun playbackPositionUs(): Long =
             lastMainPlaybackPositionsMs.asrPositionMs.coerceAtLeast(0L) * 1000L
@@ -466,6 +477,11 @@ class Media3VideoPlayer(
         override fun selectedAudioObservation(): HlsAudioTrackObservation? = selectedAudioObservation
 
         override fun startFallback(generation: SourceGeneration) {
+            if (!asrEnabledForCurrentSource) {
+                stopRendererFallback()
+                aheadCoordinator.notifyFallbackUnavailable(generation)
+                return
+            }
             clearAheadSubtitleState()
             asrUseGatedDisplay = false
             startRendererFallback(generation)
@@ -477,6 +493,13 @@ class Media3VideoPlayer(
 
         override fun onAheadState(snapshot: AheadStateSnapshot) {
             latestAheadGeneration = snapshot.generation
+            if (!asrEnabledForCurrentSource) {
+                asrUseGatedDisplay = false
+                asrUseStreaming = false
+                asrUseVad = false
+                triggerAheadState(snapshot)
+                return
+            }
             when (snapshot.state) {
                 AheadAsrState.STARTING_AHEAD -> {
                     clearAheadSubtitleState()
@@ -510,7 +533,7 @@ class Media3VideoPlayer(
             isStreaming: Boolean,
             usesVad: Boolean,
         ) {
-            if (generation != latestAheadGeneration) return
+            if (generation != latestAheadGeneration || !asrEnabledForCurrentSource) return
             asrUseStreaming = isStreaming
             asrUseVad = usesVad
         }
@@ -646,7 +669,7 @@ class Media3VideoPlayer(
                         sensitiveHeaderNames = httpStack.sensitiveHeaderNames,
                     ),
                 )
-            } else if (Configs.videoPlayerRealTimeASR) {
+            } else if (asrEnabledForCurrentSource) {
                 startRendererFallback(latestAheadGeneration)
             }
 
