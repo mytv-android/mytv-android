@@ -297,7 +297,7 @@
     <string name="ui_player_view_debug_frame_interpolation_path">插帧路径：%1$s</string>
     <string name="ui_player_view_tag_gpu_spatial">GPU 超分</string>
     <string name="ui_player_view_tag_anime4k">Anime4K</string>
-    <string name="ui_player_view_tag_gpu_blend">GPU 插帧</string>
+    <string name="ui_player_view_tag_gpu_blend">GPU 帧混合</string>
     <string name="ui_player_view_stop_previous_media_item">停止上一媒体项</string>
     <string name="ui_player_view_skip_multiple_frames_on_same_vsync">跳过多帧渲染</string>
     <string name="ui_player_view_extract_header_from_link">在链接中提取 Header</string>

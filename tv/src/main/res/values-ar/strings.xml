@@ -277,7 +277,7 @@
     <string name="ui_player_view_debug_frame_interpolation_path">مسار استيفاء الإطارات: %1$s</string>
     <string name="ui_player_view_tag_gpu_spatial">GPU SR</string>
     <string name="ui_player_view_tag_anime4k">Anime4K</string>
-    <string name="ui_player_view_tag_gpu_blend">GPU FI</string>
+    <string name="ui_player_view_tag_gpu_blend">GPU Blend</string>
     <string name="ui_player_view_stop_previous_media_item">إيقاف عنصر الوسائط السابق</string>
     <string name="ui_player_view_skip_multiple_frames_on_same_vsync">تخطي عرض إطارات متعددة</string>
     <string name="ui_player_view_extract_header_from_link">استخراج الرأس من الرابط</string>
