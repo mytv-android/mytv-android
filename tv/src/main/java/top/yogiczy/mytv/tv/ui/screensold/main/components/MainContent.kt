@@ -1028,7 +1028,9 @@ internal fun reloadPlaybackControllerPosition(
     return if (playerPosition >= playbackStartAt) {
         playerPosition
     } else {
-        playbackStartAt + playerPosition.coerceAtLeast(0L)
+        // 直播流暂停时播放器给出的 position 仍是相对毫秒数，不能再与
+        // 48 小时窗口的 epoch 起点相加，否则第一次按键会被误判在窗口最前端。
+        now
     }
 }
 
@@ -1146,14 +1148,16 @@ private fun getKeyDownEvent(
         KeyDownAction.ToChannelLineScreen -> { mainContentState.isChannelLineScreenVisible = true }
         KeyDownAction.ToVideoPlayerControllerScreen -> { mainContentState.isVideoPlayerControllerScreenVisible = true }
         KeyDownAction.SeekForward -> {
-            if (seekByKey(mainContentState, KEY_SEEK_STEP_MS) && showSeekFeedback) {
+            if (showSeekFeedback) {
                 Snackbar.show(Globals.context.getString(R.string.ui_keydown_seek_forward_feedback))
             }
+            seekByKey(mainContentState, KEY_SEEK_STEP_MS)
         }
         KeyDownAction.SeekBackward -> {
-            if (seekByKey(mainContentState, -KEY_SEEK_STEP_MS) && showSeekFeedback) {
+            if (showSeekFeedback) {
                 Snackbar.show(Globals.context.getString(R.string.ui_keydown_seek_backward_feedback))
             }
+            seekByKey(mainContentState, -KEY_SEEK_STEP_MS)
         }
         KeyDownAction.NoAction -> {}
     }

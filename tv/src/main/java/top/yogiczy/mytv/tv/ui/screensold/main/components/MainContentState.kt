@@ -156,7 +156,6 @@ class MainContentState(
             // 直播状态没有真实回放节目时，先创建虚拟节目单，再按回放 URL 重载。
             _currentPlaybackEpgProgramme = VirtualEpgProgrammeManager.createVirtualProgramme(
                 _currentChannel,
-                currentEpgProgramme = currentEpgProgramme,
             )
             log.d("直播模式：使用VirtualEpgProgrammeManager创建虚拟节目单 (频道: ${_currentChannel.name})")
         }
@@ -623,9 +622,9 @@ class MainContentState(
                 val timeFormat = SimpleDateFormat("yyyyMMddHHmmss", Locale.getDefault())
                 val query = listOf(
                     "playseek=",
-                    timeFormat.format(_currentPlaybackEpgProgramme!!.startAt),
+                    timeFormat.format(playbackEpgProgramme.startAt),
                     "-",
-                    timeFormat.format(_currentPlaybackEpgProgramme!!.endAt),
+                    timeFormat.format(playbackEpgProgramme.endAt),
                 ).joinToString("")
                 url = if (URI(url).query.isNullOrBlank()) "$url?$query" else "$url&$query"
                 if (Configs.iptvPLTVToTVOD){
