@@ -237,6 +237,24 @@ private fun LiveChannelsChannelInfoTags(
                 size = TagSize.Large,
                 colors = enhancementTagColors,
             )
+            Configs.VideoPlayerSuperResolutionMode.GPU_FSR -> Tag(
+                imageVector = Outlined.VideoEnhancementFsr,
+                text = stringResource(R.string.ui_player_view_tag_fsr),
+                contentDescription = stringResource(
+                    Configs.videoPlayerSuperResolutionMode.labelResId,
+                ),
+                size = TagSize.Large,
+                colors = enhancementTagColors,
+            )
+            Configs.VideoPlayerSuperResolutionMode.AI_LITE -> Tag(
+                imageVector = Outlined.VideoEnhancementAi,
+                text = stringResource(R.string.ui_player_view_tag_ai_lite),
+                contentDescription = stringResource(
+                    Configs.videoPlayerSuperResolutionMode.labelResId,
+                ),
+                size = TagSize.Large,
+                colors = enhancementTagColors,
+            )
         }
 
         when (Configs.videoPlayerFrameInterpolationMode) {

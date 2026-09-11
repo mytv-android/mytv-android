@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -15,6 +17,7 @@ import androidx.compose.material3.Text
 import top.yogiczy.mytv.core.util.utils.humanizeBitrate
 import top.yogiczy.mytv.tv.ui.material.Surface
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VideoPlayer
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.RealtimeSuperResolutionModelManager
 import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.Configs
@@ -28,6 +31,7 @@ fun VideoPlayerMetadata(
 ) {
     val metadata = metadataProvider()
     val dynamicCinema = LocalDynamicCinemaTokens.current
+    val realtimeModelState by RealtimeSuperResolutionModelManager.state.collectAsState()
 
     CompositionLocalProvider(
         LocalTextStyle provides MaterialTheme.typography.bodySmall,
@@ -61,6 +65,16 @@ fun VideoPlayerMetadata(
                                 stringResource(Configs.videoPlayerFrameInterpolationMode.labelResId),
                             ),
                         )
+                        if (Configs.videoPlayerSuperResolutionMode ==
+                            Configs.VideoPlayerSuperResolutionMode.AI_LITE
+                        ) {
+                            Text(
+                                stringResource(
+                                    R.string.ui_player_view_debug_ai_model_state,
+                                    realtimeModelState.debugLabel(),
+                                ),
+                            )
+                        }
                     }
                 }
 
@@ -108,6 +122,26 @@ fun VideoPlayerMetadata(
             }
             }
         }
+    }
+}
+
+@Composable
+private fun RealtimeSuperResolutionModelManager.State.debugLabel(): String {
+    return when (this) {
+        RealtimeSuperResolutionModelManager.State.NotDownloaded -> stringResource(
+            R.string.ui_player_view_debug_ai_model_not_downloaded,
+        )
+        is RealtimeSuperResolutionModelManager.State.Downloading -> stringResource(
+            R.string.ui_player_view_debug_ai_model_downloading,
+            (progress * 100).toInt(),
+        )
+        RealtimeSuperResolutionModelManager.State.Ready -> stringResource(
+            R.string.ui_player_view_debug_ai_model_ready,
+        )
+        is RealtimeSuperResolutionModelManager.State.Error -> stringResource(
+            R.string.ui_player_view_debug_ai_model_error,
+            message,
+        )
     }
 }
 

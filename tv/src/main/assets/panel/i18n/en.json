@@ -155,7 +155,7 @@
       "MEDIA3_SOFT_DECODE_AUDIO_ONLY": "Software Decode for Audio Only",
       "MEDIA3_SOFT_DECODE_AUDIO_ONLY_DESC": "Only applies to the Media3 core: forced software decoding affects audio only, video remains hardware-decoded;\nIJK/VLC always decode audio with ffmpeg, so this switch is not needed for them",
       "SUPER_RESOLUTION": "Video Super-Resolution Path",
-      "SUPER_RESOLUTION_DESC": "Choose a real-time super-resolution path: GPU spatial enhancement and the Anime4K shader process frames after decoding during playback. QuickOP opens a selection panel for this setting.",
+      "SUPER_RESOLUTION_DESC": "Choose a real-time super-resolution path: GPU spatial enhancement, the Anime4K shader, an FSR/CAS-style GPU path, and an online AI Lite model process frames after decoding. QuickOP opens a selection panel for this setting.",
       "FRAME_INTERPOLATION": "Video Frame-Interpolation Path",
       "FRAME_INTERPOLATION_DESC": "Choose a real-time interpolation path: GPU frame blending creates intermediate display frames after decoding during playback. QuickOP opens a selection panel for this setting.",
       "STOP_PREVIOUS_MEDIA_ITEM": "Stop Previous Media Item",
@@ -311,7 +311,9 @@
     "VIDEO_PLAYER_SUPER_RESOLUTION_MODE": {
       "OFF": "Video Super-Resolution: Off",
       "GPU_SPATIAL": "GPU Spatial Enhancement (Real Time)",
-      "ANIME4K": "Anime4K Shader (Real Time)"
+      "ANIME4K": "Anime4K Shader (Real Time)",
+      "GPU_FSR": "GPU FSR/CAS Style (Real Time)",
+      "AI_LITE": "AI Lite Super Resolution (Online Model)"
     },
     "VIDEO_PLAYER_FRAME_INTERPOLATION_MODE": {
       "OFF": "Video Frame Interpolation: Off",

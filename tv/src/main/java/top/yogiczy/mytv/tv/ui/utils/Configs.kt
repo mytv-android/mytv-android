@@ -1504,6 +1504,18 @@ object Configs {
             descriptionResId = R.string.ui_player_view_super_resolution_mode_anime4k_desc,
             isRuntimeSupported = true,
         ),
+        GPU_FSR(
+            value = 4,
+            labelResId = R.string.ui_player_view_super_resolution_mode_fsr,
+            descriptionResId = R.string.ui_player_view_super_resolution_mode_fsr_desc,
+            isRuntimeSupported = true,
+        ),
+        AI_LITE(
+            value = 5,
+            labelResId = R.string.ui_player_view_super_resolution_mode_ai_lite,
+            descriptionResId = R.string.ui_player_view_super_resolution_mode_ai_lite_desc,
+            isRuntimeSupported = true,
+        ),
         /** Kept only so older cloud backups can be read and normalized to OFF. */
         @SerialName("REAL_ESRGAN")
         LEGACY_REAL_ESRGAN(
@@ -1520,6 +1532,8 @@ object Configs {
                     OFF.value -> OFF
                     GPU_SPATIAL.value -> GPU_SPATIAL
                     ANIME4K.value -> ANIME4K
+                    GPU_FSR.value -> GPU_FSR
+                    AI_LITE.value -> AI_LITE
                     else -> OFF
                 }
             }

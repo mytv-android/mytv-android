@@ -46,6 +46,8 @@ fun VideoPlayerSuperResolutionScreen(
         Configs.VideoPlayerSuperResolutionMode.OFF to Outlined.VisibilityOff,
         Configs.VideoPlayerSuperResolutionMode.GPU_SPATIAL to Outlined.VideoEnhancementGpu,
         Configs.VideoPlayerSuperResolutionMode.ANIME4K to Outlined.VideoEnhancementAnime4k,
+        Configs.VideoPlayerSuperResolutionMode.GPU_FSR to Outlined.VideoEnhancementFsr,
+        Configs.VideoPlayerSuperResolutionMode.AI_LITE to Outlined.VideoEnhancementAi,
     )
 
     VideoEnhancementModeDrawer(

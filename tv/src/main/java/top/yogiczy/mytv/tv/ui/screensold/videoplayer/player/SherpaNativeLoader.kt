@@ -113,15 +113,16 @@ object SherpaNativeLoader {
             val abi = pickAbi()
             val artifact = runtimeArtifact(abi)
             val abiDir = File(File(baseDir, artifact.version), abi)
+            val packagedOnnxRuntimeLoaded = loadPackagedOnnxRuntime()
             val onnx = File(abiDir, LIB_ONNX)
             val cApi = File(abiDir, LIB_C_API)
             val cxxApi = File(abiDir, LIB_CXX_API)
             val jni = File(abiDir, LIB_JNI)
 
-            if (!onnx.exists() || !jni.exists()) {
+            if ((!packagedOnnxRuntimeLoaded && !onnx.exists()) || !jni.exists()) {
                 downloadAndExtract(abi, abiDir)
             }
-            if (!onnx.exists() || !jni.exists()) {
+            if ((!packagedOnnxRuntimeLoaded && !onnx.exists()) || !jni.exists()) {
                 throw IllegalStateException("Libs missing after extract: $abiDir")
             }
 
@@ -136,7 +137,7 @@ object SherpaNativeLoader {
 
             _state.value = State.Loading
             // 按依赖顺序加载：onnxruntime → c-api → cxx-api → jni
-            System.load(onnx.absolutePath)
+            if (!packagedOnnxRuntimeLoaded) System.load(onnx.absolutePath)
             if (cApi.exists()) System.load(cApi.absolutePath)
             if (cxxApi.exists()) System.load(cxxApi.absolutePath)
             System.load(jni.absolutePath)
@@ -148,6 +149,21 @@ object SherpaNativeLoader {
         } catch (e: Throwable) {
             Log.e(TAG, "Failed to load sherpa-onnx native libs: ${e.message}", e)
             _state.value = State.Error(e.message ?: "Unknown error")
+            false
+        }
+    }
+
+    /**
+     * ONNX Runtime Android AAR 与 sherpa-onnx 共享同名核心库。优先加载 APK 中的 ABI 版本，
+     * 让两个 JNI 入口使用同一个进程级 runtime；只有没有打包核心库时才走旧的在线下载路径。
+     */
+    private fun loadPackagedOnnxRuntime(): Boolean {
+        return try {
+            System.loadLibrary("onnxruntime")
+            Log.i(TAG, "Using packaged ONNX Runtime native library")
+            true
+        } catch (error: Throwable) {
+            Log.i(TAG, "Packaged ONNX Runtime native library is unavailable", error)
             false
         }
     }

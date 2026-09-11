@@ -111,10 +111,11 @@ android {
             // sherpa-onnx 原生库改为运行时下载（见 SherpaNativeLoader），不打入 APK
             excludes += listOf(
                 "**/libsherpa-onnx-jni.so",
-                "**/libonnxruntime.so",
                 "**/libsherpa-onnx-c-api.so",
                 "**/libsherpa-onnx-cxx-api.so",
             )
+            // Sherpa 和 ONNX Runtime Android AAR 都提供同名核心库，保留一份供两套 JNI 共用。
+            pickFirsts += "**/libonnxruntime.so"
             // VLC 原生库改为运行时下载（见 VLCNativeLoader），不打入 APK
             excludes += listOf(
                 "**/libvlc.so",
@@ -227,6 +228,9 @@ dependencies {
     implementation(libs.dnsjava)
     implementation(libs.newpipe.extractor)
     implementation(libs.commons.compress)
+    // 第二阶段在线轻量模型：运行库包含标准 Android ABI，模型按需下载。
+    implementation(libs.onnxruntime.android)
+    implementation(libs.onnxruntime.extensions.android)
     implementation(libs.sherpa.onnx)
     implementation(libs.dev.chrisbanes.haze)
     implementation(libs.dev.chrisbanes.hazematerial)
