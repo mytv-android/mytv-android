@@ -23,7 +23,7 @@ import kotlin.math.max
  * texture and draws the processed frame to GLSurfaceView's output surface. The currently
  * runnable modes are GPU upscaling plus local detail reconstruction, Anime4K's lightweight
  * DoG line-deblur shader, and a low-latency blend between adjacent decoded frames. Neural
- * frame engines use [NeuralVideoEnhancementEngine] from a VOD/frame-processing pipeline.
+ * All enhancement modes run after decoding and before the frame reaches the display surface.
  */
 class VideoEnhancementSurfaceView @JvmOverloads constructor(
     context: Context,

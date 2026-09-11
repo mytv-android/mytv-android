@@ -46,7 +46,6 @@ fun VideoPlayerSuperResolutionScreen(
         Configs.VideoPlayerSuperResolutionMode.OFF to Outlined.VisibilityOff,
         Configs.VideoPlayerSuperResolutionMode.GPU_SPATIAL to Outlined.VideoEnhancementGpu,
         Configs.VideoPlayerSuperResolutionMode.ANIME4K to Outlined.VideoEnhancementAnime4k,
-        Configs.VideoPlayerSuperResolutionMode.REAL_ESRGAN to Outlined.VideoEnhancementRealEsrgan,
     )
 
     VideoEnhancementModeDrawer(
@@ -80,7 +79,6 @@ fun VideoPlayerFrameInterpolationScreen(
     val modes = listOf(
         Configs.VideoPlayerFrameInterpolationMode.OFF to Outlined.VisibilityOff,
         Configs.VideoPlayerFrameInterpolationMode.GPU_BLEND to Outlined.VideoFrameBlend,
-        Configs.VideoPlayerFrameInterpolationMode.RIFE to Outlined.VideoFrameRife,
     )
 
     VideoEnhancementModeDrawer(

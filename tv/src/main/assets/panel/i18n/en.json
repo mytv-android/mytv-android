@@ -155,9 +155,9 @@
       "MEDIA3_SOFT_DECODE_AUDIO_ONLY": "Software Decode for Audio Only",
       "MEDIA3_SOFT_DECODE_AUDIO_ONLY_DESC": "Only applies to the Media3 core: forced software decoding affects audio only, video remains hardware-decoded;\nIJK/VLC always decode audio with ffmpeg, so this switch is not needed for them",
       "SUPER_RESOLUTION": "Video Super-Resolution Path",
-      "SUPER_RESOLUTION_DESC": "Choose the super-resolution path: GPU spatial enhancement and the Anime4K shader run during playback, while Real-ESRGAN preprocesses file VOD into a normal cached MP4. QuickOP opens a selection panel for this setting.",
+      "SUPER_RESOLUTION_DESC": "Choose a real-time super-resolution path: GPU spatial enhancement and the Anime4K shader process frames after decoding during playback. QuickOP opens a selection panel for this setting.",
       "FRAME_INTERPOLATION": "Video Frame-Interpolation Path",
-      "FRAME_INTERPOLATION_DESC": "Choose the interpolation path: GPU frame blending runs during playback, while RIFE preprocesses file VOD into a 2x frame sequence. QuickOP opens a selection panel for this setting.",
+      "FRAME_INTERPOLATION_DESC": "Choose a real-time interpolation path: GPU frame blending creates intermediate display frames after decoding during playback. QuickOP opens a selection panel for this setting.",
       "STOP_PREVIOUS_MEDIA_ITEM": "Stop Previous Media Item",
     "FIT_FRAME_RATE": "Match Video Frame Rate",
     "FIT_FRAME_RATE_DESC": "Match display refresh rate to video frame rate",
@@ -311,13 +311,11 @@
     "VIDEO_PLAYER_SUPER_RESOLUTION_MODE": {
       "OFF": "Video Super-Resolution: Off",
       "GPU_SPATIAL": "GPU Spatial Enhancement (Real Time)",
-      "ANIME4K": "Anime4K Shader (Real Time)",
-      "REAL_ESRGAN": "Real-ESRGAN (VOD Preprocessing)"
+      "ANIME4K": "Anime4K Shader (Real Time)"
     },
     "VIDEO_PLAYER_FRAME_INTERPOLATION_MODE": {
       "OFF": "Video Frame Interpolation: Off",
-      "GPU_BLEND": "GPU Frame Blend (Real Time)",
-      "RIFE": "RIFE Optical Flow (VOD Preprocessing)"
+      "GPU_BLEND": "GPU Frame Blend (Real Time)"
     },
     "KEY_DOWN_ACTION": {
       "ChangeCurrentChannelToPrev": "Previous Channel",

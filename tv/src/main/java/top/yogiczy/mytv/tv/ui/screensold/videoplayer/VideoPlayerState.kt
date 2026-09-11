@@ -3,7 +3,6 @@ package top.yogiczy.mytv.tv.ui.screensold.videoplayer
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import androidx.core.net.toUri
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.TextureView
@@ -22,17 +21,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
 import top.yogiczy.mytv.core.data.entities.channel.ChannelLine
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.IjkVideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.Media3VideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VLCVideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.NativeComponent
-import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.NeuralVideoVodPreprocessor
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.WebViewVideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.WindowDisplayModeRequester
@@ -42,7 +35,6 @@ import top.yogiczy.mytv.tv.ui.utils.Configs
 class VideoPlayerState(
     val instance: VideoPlayer,
     private var defaultDisplayModeProvider: () -> VideoPlayerDisplayMode = { VideoPlayerDisplayMode.ORIGINAL },
-    private val preparationScope: CoroutineScope = CoroutineScope(Dispatchers.Main.immediate),
 ) {
     /** 显示模式 */
     var displayMode by mutableStateOf(defaultDisplayModeProvider())
@@ -95,13 +87,8 @@ class VideoPlayerState(
     private var recallVideoDone = false
     private var recallAudioDone = false
     private var recallSubtitleDone = false
-    private var neuralVodPreparationJob: Job? = null
-    private var preparationGeneration = 0L
 
     fun prepare(line: ChannelLine, isReplay: Boolean = false, replayWindowMs: Long = 0L) {
-        neuralVodPreparationJob?.cancel()
-        neuralVodPreparationJob = null
-        val currentGeneration = ++preparationGeneration
         userPaused = false
         (instance as? IjkVideoPlayer)?.setReplayPlayback(isReplay, replayWindowMs)
         error = null
@@ -112,49 +99,7 @@ class VideoPlayerState(
         recallVideoDone = false
         recallAudioDone = false
         recallSubtitleDone = false
-
-        val selectedSuperResolution = Configs.videoPlayerSuperResolutionMode
-        val selectedFrameInterpolation = Configs.videoPlayerFrameInterpolationMode
-        val source = if (
-            selectedSuperResolution == Configs.VideoPlayerSuperResolutionMode.REAL_ESRGAN ||
-            selectedFrameInterpolation == Configs.VideoPlayerFrameInterpolationMode.RIFE
-        ) {
-            NeuralVideoVodPreprocessor.directVodSource(line, isReplay)
-        } else {
-            null
-        }
-        if (source == null) {
-            instance.prepare(line)
-            return
-        }
-
-        // Neural models are deliberately a VOD path. Live HLS/DASH and lines carrying request
-        // headers are rejected by directVodSource, so ordinary channel switching remains instant.
-        isBuffering = true
-        neuralVodPreparationJob = preparationScope.launch {
-            val cachedOutput = NeuralVideoVodPreprocessor.cacheFile(
-                source,
-                selectedSuperResolution,
-                selectedFrameInterpolation,
-            )
-            val processedOutput = if (cachedOutput.isFile && cachedOutput.length() > 0L) {
-                cachedOutput
-            } else {
-                NeuralVideoVodPreprocessor.preprocess(
-                    context = top.yogiczy.mytv.core.data.utils.Globals.context,
-                    source = source,
-                    output = cachedOutput,
-                    superResolution = selectedSuperResolution,
-                    frameInterpolation = selectedFrameInterpolation,
-                )
-            }
-            if (!isActive || currentGeneration != preparationGeneration) return@launch
-            instance.prepare(
-                processedOutput?.let { output ->
-                    line.copy(url = output.toUri().toString(), proceedUrl = null)
-                } ?: line,
-            )
-        }
+        instance.prepare(line)
     }
 
     fun play() {
@@ -434,8 +379,6 @@ class VideoPlayerState(
     }
 
     fun release() {
-        neuralVodPreparationJob?.cancel()
-        neuralVodPreparationJob = null
         clearVideoEnhancementView()
         surfaceHolderCallback?.let { cachedSurfaceView?.holder?.removeCallback(it) }
         subtitleHolderCallback?.let { cachedSubtitleSurfaceView?.holder?.removeCallback(it) }
@@ -505,7 +448,6 @@ fun rememberVideoPlayerState(
         VideoPlayerState(
             player,
             { defaultDisplayMode },
-            preparationScope = coroutineScope,
         )
     }
 

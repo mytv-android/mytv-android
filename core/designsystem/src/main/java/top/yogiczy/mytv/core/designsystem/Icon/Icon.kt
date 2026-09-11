@@ -251,9 +251,7 @@ object Outlined {
     @DrawableRes val VideoLibraryRes = R.drawable.video_library_outlined
     @DrawableRes val VideoEnhancementGpuRes = R.drawable.video_enhancement_gpu_outlined
     @DrawableRes val VideoEnhancementAnime4kRes = R.drawable.video_enhancement_anime4k_outlined
-    @DrawableRes val VideoEnhancementRealEsrganRes = R.drawable.video_enhancement_realesrgan_outlined
     @DrawableRes val VideoFrameBlendRes = R.drawable.video_frame_blend_outlined
-    @DrawableRes val VideoFrameRifeRes = R.drawable.video_frame_rife_outlined
     @DrawableRes val VideocamRes = R.drawable.videocam_outlined
     @DrawableRes val ViewCozyRes = R.drawable.view_cozy_outlined
     @DrawableRes val VisibilityOffRes = R.drawable.visibility_off_outlined
@@ -339,9 +337,7 @@ object Outlined {
     val VideoLibrary: ImageVector @Composable get() = ImageVector.vectorResource(VideoLibraryRes)
     val VideoEnhancementGpu: ImageVector @Composable get() = ImageVector.vectorResource(VideoEnhancementGpuRes)
     val VideoEnhancementAnime4k: ImageVector @Composable get() = ImageVector.vectorResource(VideoEnhancementAnime4kRes)
-    val VideoEnhancementRealEsrgan: ImageVector @Composable get() = ImageVector.vectorResource(VideoEnhancementRealEsrganRes)
     val VideoFrameBlend: ImageVector @Composable get() = ImageVector.vectorResource(VideoFrameBlendRes)
-    val VideoFrameRife: ImageVector @Composable get() = ImageVector.vectorResource(VideoFrameRifeRes)
     val Videocam: ImageVector @Composable get() = ImageVector.vectorResource(VideocamRes)
     val ViewCozy: ImageVector @Composable get() = ImageVector.vectorResource(ViewCozyRes)
     val VisibilityOff: ImageVector @Composable get() = ImageVector.vectorResource(VisibilityOffRes)

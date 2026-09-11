@@ -3,6 +3,7 @@ package top.yogiczy.mytv.tv.ui.utils
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.encodeToString
@@ -1045,11 +1046,18 @@ object Configs {
         { VideoPlayerSuperResolutionMode.fromValue(it) },
     )
 
+    private fun VideoPlayerSuperResolutionMode.normalizedForPlayback(): VideoPlayerSuperResolutionMode =
+        if (isLegacy) VideoPlayerSuperResolutionMode.OFF else this
+
+    private fun VideoPlayerFrameInterpolationMode.normalizedForPlayback(): VideoPlayerFrameInterpolationMode =
+        if (isLegacy) VideoPlayerFrameInterpolationMode.OFF else this
+
     var globalVideoPlayerSuperResolutionMode: VideoPlayerSuperResolutionMode
         get() = globalVideoPlayerSuperResolutionModeState
         set(value) {
-            globalVideoPlayerSuperResolutionModeState = value
-            legacyGlobalVideoPlayerSuperResolution = value.isRuntimeSupported
+            val normalized = value.normalizedForPlayback()
+            globalVideoPlayerSuperResolutionModeState = normalized
+            legacyGlobalVideoPlayerSuperResolution = normalized.isRuntimeSupported
         }
 
     /** 全局播放器实时插帧模式。 */
@@ -1067,8 +1075,9 @@ object Configs {
     var globalVideoPlayerFrameInterpolationMode: VideoPlayerFrameInterpolationMode
         get() = globalVideoPlayerFrameInterpolationModeState
         set(value) {
-            globalVideoPlayerFrameInterpolationModeState = value
-            legacyGlobalVideoPlayerFrameInterpolation = value.isRuntimeSupported
+            val normalized = value.normalizedForPlayback()
+            globalVideoPlayerFrameInterpolationModeState = normalized
+            legacyGlobalVideoPlayerFrameInterpolation = normalized.isRuntimeSupported
         }
 
     /** 全局播放器实时超分开关兼容属性。 */
@@ -1104,7 +1113,7 @@ object Configs {
     var videoPlayerSuperResolutionMode: VideoPlayerSuperResolutionMode
         get() = videoPlayerSuperResolutionModeState
         set(value) {
-            videoPlayerSuperResolutionModeState = value
+            videoPlayerSuperResolutionModeState = value.normalizedForPlayback()
         }
 
     /** 当前播放器实时插帧模式。换台时由全局设置初始化。 */
@@ -1118,7 +1127,7 @@ object Configs {
     var videoPlayerFrameInterpolationMode: VideoPlayerFrameInterpolationMode
         get() = videoPlayerFrameInterpolationModeState
         set(value) {
-            videoPlayerFrameInterpolationModeState = value
+            videoPlayerFrameInterpolationModeState = value.normalizedForPlayback()
         }
 
     /** 当前播放器实时超分开关兼容属性。 */
@@ -1475,6 +1484,7 @@ object Configs {
         val labelResId: Int,
         val descriptionResId: Int,
         val isRuntimeSupported: Boolean,
+        val isLegacy: Boolean = false,
     ) {
         OFF(
             value = 0,
@@ -1494,16 +1504,24 @@ object Configs {
             descriptionResId = R.string.ui_player_view_super_resolution_mode_anime4k_desc,
             isRuntimeSupported = true,
         ),
-        REAL_ESRGAN(
+        /** Kept only so older cloud backups can be read and normalized to OFF. */
+        @SerialName("REAL_ESRGAN")
+        LEGACY_REAL_ESRGAN(
             value = 3,
-            labelResId = R.string.ui_player_view_super_resolution_mode_realesrgan,
-            descriptionResId = R.string.ui_player_view_super_resolution_mode_realesrgan_desc,
+            labelResId = R.string.ui_player_view_super_resolution_mode_off,
+            descriptionResId = R.string.ui_player_view_super_resolution_mode_off_desc,
             isRuntimeSupported = false,
+            isLegacy = true,
         );
 
         companion object {
             fun fromValue(value: Int): VideoPlayerSuperResolutionMode {
-                return entries.firstOrNull { it.value == value } ?: OFF
+                return when (value) {
+                    OFF.value -> OFF
+                    GPU_SPATIAL.value -> GPU_SPATIAL
+                    ANIME4K.value -> ANIME4K
+                    else -> OFF
+                }
             }
         }
     }
@@ -1513,6 +1531,7 @@ object Configs {
         val labelResId: Int,
         val descriptionResId: Int,
         val isRuntimeSupported: Boolean,
+        val isLegacy: Boolean = false,
     ) {
         OFF(
             value = 0,
@@ -1526,16 +1545,23 @@ object Configs {
             descriptionResId = R.string.ui_player_view_frame_interpolation_mode_gpu_desc,
             isRuntimeSupported = true,
         ),
-        RIFE(
+        /** Kept only so older cloud backups can be read and normalized to OFF. */
+        @SerialName("RIFE")
+        LEGACY_RIFE(
             value = 2,
-            labelResId = R.string.ui_player_view_frame_interpolation_mode_rife,
-            descriptionResId = R.string.ui_player_view_frame_interpolation_mode_rife_desc,
+            labelResId = R.string.ui_player_view_frame_interpolation_mode_off,
+            descriptionResId = R.string.ui_player_view_frame_interpolation_mode_off_desc,
             isRuntimeSupported = false,
+            isLegacy = true,
         );
 
         companion object {
             fun fromValue(value: Int): VideoPlayerFrameInterpolationMode {
-                return entries.firstOrNull { it.value == value } ?: OFF
+                return when (value) {
+                    OFF.value -> OFF
+                    GPU_BLEND.value -> GPU_BLEND
+                    else -> OFF
+                }
             }
         }
     }
