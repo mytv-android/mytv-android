@@ -150,6 +150,7 @@ fun VideoPlayerScreen(
                         view.setEnhancementModes(
                             superResolution = Configs.videoPlayerSuperResolutionMode,
                             frameInterpolation = Configs.videoPlayerFrameInterpolationMode,
+                            interpolationTargetFps = Configs.videoPlayerInterpolationTargetFps,
                         )
                         state.setVideoEnhancementView(view)
                     },

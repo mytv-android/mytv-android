@@ -2,11 +2,16 @@ package top.yogiczy.mytv.tv.ui.screensold.videoplayer.player
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.util.Log
 import ai.onnxruntime.OnnxJavaType
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import ai.onnxruntime.extensions.OrtxPackage
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import top.yogiczy.mytv.tv.ui.utils.Configs
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.io.File
@@ -36,6 +41,12 @@ class RealtimeAiSuperResolution(
 
     private var session: OrtSession? = null
     private var sessionPath: String? = null
+    private var sessionBackend: Configs.VideoPlayerAiExecutionBackend? = null
+
+    enum class ActiveBackend {
+        NNAPI,
+        CPU,
+    }
 
     fun canAccept(): Boolean = !closed.get() && !inFlight.get()
 
@@ -86,21 +97,55 @@ class RealtimeAiSuperResolution(
         session?.close()
         session = null
         sessionPath = null
+        sessionBackend = null
+        _activeBackend.value = null
     }
 
     private fun getOrCreateSession(modelFile: File): OrtSession {
         val currentSession = session
-        if (currentSession != null && sessionPath == modelFile.absolutePath) {
+        val requestedBackend = Configs.videoPlayerAiExecutionBackend
+        if (currentSession != null && sessionPath == modelFile.absolutePath &&
+            sessionBackend == requestedBackend
+        ) {
             return currentSession
         }
 
         currentSession?.close()
-        val options = OrtSession.SessionOptions()
-        options.registerCustomOpLibrary(OrtxPackage.getLibraryPath())
-        return environment.createSession(modelFile.absolutePath, options).also {
+        session = null
+        sessionPath = null
+        sessionBackend = null
+        _activeBackend.value = null
+        val (createdSession, activeBackend) = when (requestedBackend) {
+            Configs.VideoPlayerAiExecutionBackend.CPU -> {
+                createSession(modelFile, useNnapi = false) to ActiveBackend.CPU
+            }
+
+            Configs.VideoPlayerAiExecutionBackend.NNAPI -> {
+                createSession(modelFile, useNnapi = true) to ActiveBackend.NNAPI
+            }
+
+            Configs.VideoPlayerAiExecutionBackend.AUTO -> {
+                try {
+                    createSession(modelFile, useNnapi = true) to ActiveBackend.NNAPI
+                } catch (error: Throwable) {
+                    Log.w(TAG, "NNAPI session creation failed; falling back to CPU", error)
+                    createSession(modelFile, useNnapi = false) to ActiveBackend.CPU
+                }
+            }
+        }
+        return createdSession.also {
             session = it
             sessionPath = modelFile.absolutePath
+            sessionBackend = requestedBackend
+            _activeBackend.value = activeBackend
         }
+    }
+
+    private fun createSession(modelFile: File, useNnapi: Boolean): OrtSession {
+        val options = OrtSession.SessionOptions()
+        options.registerCustomOpLibrary(OrtxPackage.getLibraryPath())
+        if (useNnapi) options.addNnapi()
+        return environment.createSession(modelFile.absolutePath, options)
     }
 
     private fun runModel(modelSession: OrtSession, frame: Bitmap): Bitmap {
@@ -138,7 +183,11 @@ class RealtimeAiSuperResolution(
         }
     }
 
-    private companion object {
+    companion object {
+        const val TAG = "RealtimeAiSuperResolution"
         const val INPUT_NAME = "image"
+        private val _activeBackend = MutableStateFlow<ActiveBackend?>(null)
+
+        val activeBackend: StateFlow<ActiveBackend?> = _activeBackend.asStateFlow()
     }
 }

@@ -163,7 +163,14 @@ fun SettingsVideoPlayerScreen(
                 headlineContent = stringResource(R.string.ui_player_view_video_enhancement),
                 supportingContent = stringResource(R.string.ui_player_view_video_enhancement_desc),
                 trailingContent = "${stringResource(Configs.globalVideoPlayerSuperResolutionMode.labelResId)} / " +
-                    stringResource(Configs.globalVideoPlayerFrameInterpolationMode.labelResId),
+                    stringResource(Configs.globalVideoPlayerFrameInterpolationMode.labelResId) +
+                    if (Configs.globalVideoPlayerInterpolationTargetFps ==
+                        Configs.VideoPlayerInterpolationTargetFps.AUTO
+                    ) {
+                        ""
+                    } else {
+                        " · ${stringResource(Configs.globalVideoPlayerInterpolationTargetFps.labelResId)}"
+                    },
                 onSelect = toVideoPlayerEnhancementScreen,
                 link = true,
                 beta = true,

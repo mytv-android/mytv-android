@@ -8,6 +8,7 @@ import android.opengl.GLES11Ext
 import android.opengl.GLES20
 import android.opengl.GLUtils
 import android.opengl.GLSurfaceView
+import android.os.Build
 import android.util.AttributeSet
 import android.util.Log
 import android.view.Surface
@@ -50,8 +51,11 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
     fun setEnhancementModes(
         superResolution: Configs.VideoPlayerSuperResolutionMode,
         frameInterpolation: Configs.VideoPlayerFrameInterpolationMode,
+        interpolationTargetFps: Configs.VideoPlayerInterpolationTargetFps =
+            Configs.VideoPlayerInterpolationTargetFps.AUTO,
     ) {
-        renderer.setEnhancementModes(superResolution, frameInterpolation)
+        renderer.setEnhancementModes(superResolution, frameInterpolation, interpolationTargetFps)
+        post { renderer.applyOutputFrameRateHint() }
         requestRender()
     }
 
@@ -98,16 +102,27 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
         @Volatile
         var frameInterpolationMode = Configs.VideoPlayerFrameInterpolationMode.OFF
 
+        @Volatile
+        var interpolationTargetFps = Configs.VideoPlayerInterpolationTargetFps.AUTO
+
         fun setEnhancementModes(
             superResolution: Configs.VideoPlayerSuperResolutionMode,
             frameInterpolation: Configs.VideoPlayerFrameInterpolationMode,
+            targetFps: Configs.VideoPlayerInterpolationTargetFps,
         ) {
             val wasAiMode = superResolutionMode == Configs.VideoPlayerSuperResolutionMode.AI_LITE
+            val wasInterpolationMode = frameInterpolationMode
+            val wasTargetFps = interpolationTargetFps
             superResolutionMode = superResolution
             frameInterpolationMode = frameInterpolation
+            interpolationTargetFps = targetFps
             val isAiMode = superResolution == Configs.VideoPlayerSuperResolutionMode.AI_LITE
             if (wasAiMode != isAiMode) {
                 aiEngine?.reset()
+            }
+            if (wasInterpolationMode != frameInterpolationMode || wasTargetFps != targetFps) {
+                hasPreviousFrame = false
+                blendStartNs = 0L
             }
         }
 
@@ -197,6 +212,7 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
             val createdSurface = Surface(createdTexture)
             currentSurface = createdSurface
             applySourceSize()
+            applyOutputFrameRateHint()
             inputSurfaceListener?.invoke(createdSurface)
         }
 
@@ -207,6 +223,7 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
             allocatedHeight = 0
             hasAiPreviousFrame = false
             GLES20.glViewport(0, 0, width, height)
+            applyOutputFrameRateHint()
             outputSizeListener?.invoke(width, height)
         }
 
@@ -222,7 +239,8 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
             uploadPendingAiFrame()
             if (frameAvailable.compareAndSet(true, false)) {
                 val frameInterpolationEnabled =
-                    frameInterpolationMode == Configs.VideoPlayerFrameInterpolationMode.GPU_BLEND
+                    shaderFrameInterpolationMode() ==
+                        Configs.VideoPlayerFrameInterpolationMode.GPU_BLEND
                 val aiMode = superResolutionMode == Configs.VideoPlayerSuperResolutionMode.AI_LITE
                 if (frameInterpolationEnabled && !aiMode && hasCurrentFrame && previousTexture != 0) {
                     copyCurrentFrame()
@@ -241,7 +259,7 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
                 blendDurationNs = if (continuousFrameSequence) {
                     observedInterval
                 } else {
-                    DEFAULT_FRAME_INTERVAL_NS
+                    configuredFrameIntervalNs()
                 }
                 if (!continuousFrameSequence) {
                     hasPreviousFrame = false
@@ -266,6 +284,34 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
             val texture = surfaceTexture ?: return
             if (sourceWidth > 0 && sourceHeight > 0) {
                 texture.setDefaultBufferSize(sourceWidth, sourceHeight)
+            }
+        }
+
+        fun applyOutputFrameRateHint() {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+            val outputSurface = holder.surface.takeIf { it.isValid } ?: return
+            val frameRate = if (
+                shaderFrameInterpolationMode() != Configs.VideoPlayerFrameInterpolationMode.OFF
+            ) {
+                interpolationTargetFps.fps
+            } else {
+                0f
+            }
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    outputSurface.setFrameRate(
+                        frameRate,
+                        Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE,
+                        Surface.CHANGE_FRAME_RATE_ALWAYS,
+                    )
+                } else {
+                    outputSurface.setFrameRate(
+                        frameRate,
+                        Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE,
+                    )
+                }
+            } catch (error: Exception) {
+                Log.w(TAG, "Unable to set enhancement output frame rate: $frameRate", error)
             }
         }
 
@@ -508,7 +554,7 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
             setMatrix(renderProgram, "uTexMatrix", currentTransform)
 
             val frameInterpolationEnabled =
-                frameInterpolationMode == Configs.VideoPlayerFrameInterpolationMode.GPU_BLEND
+                shaderFrameInterpolationMode() == Configs.VideoPlayerFrameInterpolationMode.GPU_BLEND
             val aiOutputActive = superResolutionMode == Configs.VideoPlayerSuperResolutionMode.AI_LITE &&
                 hasAiOutput && System.nanoTime() - aiOutputReceivedNs <= AI_OUTPUT_MAX_AGE_NS
             val hasInterpolationFrame = if (aiOutputActive) {
@@ -536,7 +582,7 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
             )
             GLES20.glUniform1f(
                 GLES20.glGetUniformLocation(renderProgram, "uSharpness"),
-                if (superResolutionMode == Configs.VideoPlayerSuperResolutionMode.GPU_SPATIAL) {
+                if (shaderSuperResolutionMode() == Configs.VideoPlayerSuperResolutionMode.GPU_SPATIAL) {
                     0.32f
                 } else {
                     0f
@@ -544,7 +590,7 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
             )
             GLES20.glUniform1i(
                 GLES20.glGetUniformLocation(renderProgram, "uSpatialMode"),
-                when (superResolutionMode) {
+                when (shaderSuperResolutionMode()) {
                     Configs.VideoPlayerSuperResolutionMode.GPU_FSR -> 2
                     Configs.VideoPlayerSuperResolutionMode.GPU_SPATIAL -> 1
                     else -> 0
@@ -552,7 +598,7 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
             )
             GLES20.glUniform1i(
                 GLES20.glGetUniformLocation(renderProgram, "uAnime4K"),
-                if (superResolutionMode == Configs.VideoPlayerSuperResolutionMode.ANIME4K) 1 else 0,
+                if (shaderSuperResolutionMode() == Configs.VideoPlayerSuperResolutionMode.ANIME4K) 1 else 0,
             )
             GLES20.glUniform2f(
                 GLES20.glGetUniformLocation(renderProgram, "uTexelSize"),
@@ -560,6 +606,35 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
                 1f / max(1, if (sourceHeight > 0) sourceHeight else outputHeight),
             )
             drawQuad()
+        }
+
+        private fun shaderSuperResolutionMode(): Configs.VideoPlayerSuperResolutionMode {
+            return when (superResolutionMode) {
+                // The online Vulkan bridge is loaded independently. Until it exposes a native
+                // frame processor to this GLES output path, keep the selected mode visible while
+                // using the closest runnable GPU path.
+                Configs.VideoPlayerSuperResolutionMode.REAL_ESRGAN_VULKAN ->
+                    Configs.VideoPlayerSuperResolutionMode.GPU_FSR
+                else -> superResolutionMode
+            }
+        }
+
+        private fun shaderFrameInterpolationMode(): Configs.VideoPlayerFrameInterpolationMode {
+            return when (frameInterpolationMode) {
+                // RIFE requires the online Vulkan frame processor. GPU blend remains the active
+                // renderer until that bridge is available for this surface.
+                Configs.VideoPlayerFrameInterpolationMode.RIFE_VULKAN ->
+                    Configs.VideoPlayerFrameInterpolationMode.GPU_BLEND
+                else -> frameInterpolationMode
+            }
+        }
+
+        private fun configuredFrameIntervalNs(): Long {
+            return interpolationTargetFps.fps
+                .takeIf { it > 0f }
+                ?.let { (1_000_000_000f / it).toLong() }
+                ?.coerceIn(MIN_FRAME_INTERVAL_NS, MAX_FRAME_INTERVAL_NS)
+                ?: DEFAULT_FRAME_INTERVAL_NS
         }
 
         private fun bindQuad(program: Int) {

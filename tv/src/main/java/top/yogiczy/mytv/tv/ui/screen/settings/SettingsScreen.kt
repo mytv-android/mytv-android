@@ -85,6 +85,8 @@ import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerT
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerRenderModeScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerRtspTransportScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsWebViewPlayerLoadTimeoutScreen
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.RealtimeVulkanEnhancementRuntimeManager
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.RealtimeVulkanRuntimeKind
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.DevicePerformance
 import top.yogiczy.mytv.tv.ui.utils.navigateSingleTop
@@ -723,12 +725,38 @@ fun SettingsScreen(
                         onSuperResolutionChanged = {
                             Configs.globalVideoPlayerSuperResolutionMode = it
                             Configs.videoPlayerSuperResolutionMode = it
+                            if (it == Configs.VideoPlayerSuperResolutionMode.REAL_ESRGAN_VULKAN) {
+                                RealtimeVulkanEnhancementRuntimeManager.requestDownload(
+                                    RealtimeVulkanRuntimeKind.REAL_ESRGAN,
+                                )
+                            }
                             navController.navigateUp()
                         },
                         frameInterpolationProvider = { Configs.globalVideoPlayerFrameInterpolationMode },
                         onFrameInterpolationChanged = {
                             Configs.globalVideoPlayerFrameInterpolationMode = it
                             Configs.videoPlayerFrameInterpolationMode = it
+                            if (it == Configs.VideoPlayerFrameInterpolationMode.RIFE_VULKAN) {
+                                RealtimeVulkanEnhancementRuntimeManager.requestDownload(
+                                    RealtimeVulkanRuntimeKind.RIFE,
+                                )
+                            }
+                            navController.navigateUp()
+                        },
+                        interpolationTargetFpsProvider = {
+                            Configs.globalVideoPlayerInterpolationTargetFps
+                        },
+                        onInterpolationTargetFpsChanged = {
+                            Configs.globalVideoPlayerInterpolationTargetFps = it
+                            Configs.videoPlayerInterpolationTargetFps = it
+                            navController.navigateUp()
+                        },
+                        aiExecutionBackendProvider = {
+                            Configs.globalVideoPlayerAiExecutionBackend
+                        },
+                        onAiExecutionBackendChanged = {
+                            Configs.globalVideoPlayerAiExecutionBackend = it
+                            Configs.videoPlayerAiExecutionBackend = it
                             navController.navigateUp()
                         },
                         onBackPressed = { navController.navigateUp() },

@@ -760,6 +760,8 @@ class MainContentState(
         }
         Configs.videoPlayerSuperResolutionMode = Configs.globalVideoPlayerSuperResolutionMode
         Configs.videoPlayerFrameInterpolationMode = Configs.globalVideoPlayerFrameInterpolationMode
+        Configs.videoPlayerInterpolationTargetFps = Configs.globalVideoPlayerInterpolationTargetFps
+        Configs.videoPlayerAiExecutionBackend = Configs.globalVideoPlayerAiExecutionBackend
     }
 }
 

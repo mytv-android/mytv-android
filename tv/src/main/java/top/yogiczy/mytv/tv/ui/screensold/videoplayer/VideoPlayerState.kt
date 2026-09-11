@@ -192,6 +192,7 @@ class VideoPlayerState(
         view.setEnhancementModes(
             superResolution = Configs.videoPlayerSuperResolutionMode,
             frameInterpolation = Configs.videoPlayerFrameInterpolationMode,
+            interpolationTargetFps = Configs.videoPlayerInterpolationTargetFps,
         )
         view.setVideoSize(videoWidth, videoHeight)
     }

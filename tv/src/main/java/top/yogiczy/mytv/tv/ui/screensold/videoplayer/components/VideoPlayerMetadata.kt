@@ -18,6 +18,10 @@ import top.yogiczy.mytv.core.util.utils.humanizeBitrate
 import top.yogiczy.mytv.tv.ui.material.Surface
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.RealtimeSuperResolutionModelManager
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.RealtimeAiSuperResolution
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.RealtimeVulkanEnhancementRuntimeManager
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.RealtimeVulkanRuntimeKind
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.RealtimeVulkanRuntimeState
 import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.Configs
@@ -32,6 +36,19 @@ fun VideoPlayerMetadata(
     val metadata = metadataProvider()
     val dynamicCinema = LocalDynamicCinemaTokens.current
     val realtimeModelState by RealtimeSuperResolutionModelManager.state.collectAsState()
+    val aiBackend by RealtimeAiSuperResolution.activeBackend.collectAsState()
+    val rifeRuntimeState by RealtimeVulkanEnhancementRuntimeManager
+        .state(RealtimeVulkanRuntimeKind.RIFE)
+        .collectAsState()
+    val esrganRuntimeState by RealtimeVulkanEnhancementRuntimeManager
+        .state(RealtimeVulkanRuntimeKind.REAL_ESRGAN)
+        .collectAsState()
+    val selectedSuperResolution = Configs.videoPlayerSuperResolutionMode
+    val selectedFrameInterpolation = Configs.videoPlayerFrameInterpolationMode
+    val activeSuperResolution = RealtimeVulkanEnhancementRuntimeManager
+        .effectiveSuperResolutionMode(selectedSuperResolution)
+    val activeFrameInterpolation = RealtimeVulkanEnhancementRuntimeManager
+        .effectiveFrameInterpolationMode(selectedFrameInterpolation)
 
     CompositionLocalProvider(
         LocalTextStyle provides MaterialTheme.typography.bodySmall,
@@ -56,22 +73,74 @@ fun VideoPlayerMetadata(
                         Text(
                             stringResource(
                                 R.string.ui_player_view_debug_super_resolution_path,
-                                stringResource(Configs.videoPlayerSuperResolutionMode.labelResId),
+                                stringResource(selectedSuperResolution.labelResId),
                             ),
                         )
                         Text(
                             stringResource(
                                 R.string.ui_player_view_debug_frame_interpolation_path,
-                                stringResource(Configs.videoPlayerFrameInterpolationMode.labelResId),
+                                stringResource(selectedFrameInterpolation.labelResId),
                             ),
                         )
-                        if (Configs.videoPlayerSuperResolutionMode ==
+                        Text(
+                            stringResource(
+                                R.string.ui_player_view_debug_active_super_resolution_path,
+                                stringResource(activeSuperResolution.labelResId),
+                            ),
+                        )
+                        Text(
+                            stringResource(
+                                R.string.ui_player_view_debug_active_frame_interpolation_path,
+                                stringResource(activeFrameInterpolation.labelResId),
+                            ),
+                        )
+                        if (selectedFrameInterpolation !=
+                            Configs.VideoPlayerFrameInterpolationMode.OFF
+                        ) {
+                            Text(
+                                stringResource(
+                                    R.string.ui_player_view_debug_interpolation_target_fps,
+                                    stringResource(
+                                        Configs.videoPlayerInterpolationTargetFps.labelResId,
+                                    ),
+                                ),
+                            )
+                        }
+                        if (selectedSuperResolution ==
                             Configs.VideoPlayerSuperResolutionMode.AI_LITE
                         ) {
                             Text(
                                 stringResource(
                                     R.string.ui_player_view_debug_ai_model_state,
                                     realtimeModelState.debugLabel(),
+                                ),
+                            )
+                            Text(
+                                stringResource(
+                                    R.string.ui_player_view_debug_ai_backend,
+                                    aiBackend.debugLabel(),
+                                ),
+                            )
+                        }
+                        if (selectedSuperResolution ==
+                            Configs.VideoPlayerSuperResolutionMode.REAL_ESRGAN_VULKAN
+                        ) {
+                            Text(
+                                stringResource(
+                                    R.string.ui_player_view_debug_vulkan_runtime_state,
+                                    stringResource(selectedSuperResolution.labelResId),
+                                    esrganRuntimeState.debugLabel(),
+                                ),
+                            )
+                        }
+                        if (selectedFrameInterpolation ==
+                            Configs.VideoPlayerFrameInterpolationMode.RIFE_VULKAN
+                        ) {
+                            Text(
+                                stringResource(
+                                    R.string.ui_player_view_debug_vulkan_runtime_state,
+                                    stringResource(selectedFrameInterpolation.labelResId),
+                                    rifeRuntimeState.debugLabel(),
                                 ),
                             )
                         }
@@ -142,6 +211,42 @@ private fun RealtimeSuperResolutionModelManager.State.debugLabel(): String {
             R.string.ui_player_view_debug_ai_model_error,
             message,
         )
+    }
+}
+
+@Composable
+private fun RealtimeAiSuperResolution.ActiveBackend?.debugLabel(): String {
+    return when (this) {
+        RealtimeAiSuperResolution.ActiveBackend.NNAPI ->
+            stringResource(R.string.ui_player_view_debug_ai_backend_nnapi)
+        RealtimeAiSuperResolution.ActiveBackend.CPU ->
+            stringResource(R.string.ui_player_view_debug_ai_backend_cpu)
+        null -> stringResource(R.string.ui_player_view_debug_ai_backend_not_started)
+    }
+}
+
+@Composable
+private fun RealtimeVulkanRuntimeState.debugLabel(): String {
+    return when (this) {
+        RealtimeVulkanRuntimeState.NotPublished ->
+            stringResource(R.string.ui_player_view_debug_vulkan_runtime_not_published)
+        RealtimeVulkanRuntimeState.NotDownloaded ->
+            stringResource(R.string.ui_player_view_debug_vulkan_runtime_not_downloaded)
+        is RealtimeVulkanRuntimeState.Downloading ->
+            stringResource(
+                R.string.ui_player_view_debug_vulkan_runtime_downloading,
+                (progress * 100).toInt(),
+            )
+        RealtimeVulkanRuntimeState.Verifying ->
+            stringResource(R.string.ui_player_view_debug_vulkan_runtime_verifying)
+        RealtimeVulkanRuntimeState.Extracting ->
+            stringResource(R.string.ui_player_view_debug_vulkan_runtime_extracting)
+        RealtimeVulkanRuntimeState.Loading ->
+            stringResource(R.string.ui_player_view_debug_vulkan_runtime_loading)
+        RealtimeVulkanRuntimeState.Ready ->
+            stringResource(R.string.ui_player_view_debug_vulkan_runtime_ready)
+        is RealtimeVulkanRuntimeState.Error ->
+            stringResource(R.string.ui_player_view_debug_vulkan_runtime_error, message)
     }
 }
 

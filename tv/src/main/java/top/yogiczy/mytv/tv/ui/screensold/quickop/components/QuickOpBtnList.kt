@@ -180,7 +180,10 @@ fun QuickOpBtnList(
             item(key = 9) {
                 QuickOpBtn(
                     pos = 1,
-                    title = FrameInterpolationLabel(Configs.videoPlayerFrameInterpolationMode),
+                    title = FrameInterpolationLabel(
+                        Configs.videoPlayerFrameInterpolationMode,
+                        Configs.videoPlayerInterpolationTargetFps,
+                    ),
                     imageVector = Filled.SyncAlt,
                     onSelect = onShowVideoPlayerFrameInterpolation,
                 )
@@ -275,4 +278,17 @@ fun SuperResolutionLabel(mode: Configs.VideoPlayerSuperResolutionMode): String {
 @Composable
 fun FrameInterpolationLabel(mode: Configs.VideoPlayerFrameInterpolationMode): String {
     return stringResource(mode.labelResId)
+}
+
+@Composable
+fun FrameInterpolationLabel(
+    mode: Configs.VideoPlayerFrameInterpolationMode,
+    targetFps: Configs.VideoPlayerInterpolationTargetFps,
+): String {
+    val modeLabel = stringResource(mode.labelResId)
+    return if (targetFps == Configs.VideoPlayerInterpolationTargetFps.AUTO) {
+        modeLabel
+    } else {
+        "$modeLabel · ${stringResource(targetFps.labelResId)}"
+    }
 }

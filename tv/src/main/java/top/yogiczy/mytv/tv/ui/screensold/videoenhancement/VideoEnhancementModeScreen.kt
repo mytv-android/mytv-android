@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
@@ -48,6 +49,7 @@ fun VideoPlayerSuperResolutionScreen(
         Configs.VideoPlayerSuperResolutionMode.ANIME4K to Outlined.VideoEnhancementAnime4k,
         Configs.VideoPlayerSuperResolutionMode.GPU_FSR to Outlined.VideoEnhancementFsr,
         Configs.VideoPlayerSuperResolutionMode.AI_LITE to Outlined.VideoEnhancementAi,
+        Configs.VideoPlayerSuperResolutionMode.REAL_ESRGAN_VULKAN to Outlined.VideoEnhancementEsrgan,
     )
 
     VideoEnhancementModeDrawer(
@@ -75,12 +77,17 @@ fun VideoPlayerFrameInterpolationScreen(
     currentModeProvider: () -> Configs.VideoPlayerFrameInterpolationMode = {
         Configs.VideoPlayerFrameInterpolationMode.OFF
     },
+    targetFpsProvider: () -> Configs.VideoPlayerInterpolationTargetFps = {
+        Configs.VideoPlayerInterpolationTargetFps.AUTO
+    },
     onModeChanged: (Configs.VideoPlayerFrameInterpolationMode) -> Unit = {},
+    onTargetFpsChanged: (Configs.VideoPlayerInterpolationTargetFps) -> Unit = {},
     onClose: () -> Unit = {},
 ) {
     val modes = listOf(
         Configs.VideoPlayerFrameInterpolationMode.OFF to Outlined.VisibilityOff,
         Configs.VideoPlayerFrameInterpolationMode.GPU_BLEND to Outlined.VideoFrameBlend,
+        Configs.VideoPlayerFrameInterpolationMode.RIFE_VULKAN to Outlined.VideoEnhancementRife,
     )
 
     VideoEnhancementModeDrawer(
@@ -97,6 +104,35 @@ fun VideoPlayerFrameInterpolationScreen(
         currentValueProvider = { currentModeProvider().value },
         onModeChanged = { value ->
             onModeChanged(Configs.VideoPlayerFrameInterpolationMode.fromValue(value))
+        },
+        footerContent = {
+            item(key = "interpolation-target-fps-title") {
+                Text(stringResource(R.string.ui_player_view_interpolation_target_fps))
+            }
+            items(
+                Configs.VideoPlayerInterpolationTargetFps.entries,
+                key = { option -> "interpolation-target-fps-${option.value}" },
+            ) { option ->
+                val isSelected = option == targetFpsProvider()
+                ListItem(
+                    modifier = Modifier
+                        .ifElse(isSelected, Modifier.focusOnLaunchedSaveable())
+                        .handleKeyEvents(onSelect = { onTargetFpsChanged(option) }),
+                    selected = isSelected,
+                    leadingContent = {
+                        Icon(Outlined.DisplaySettings, contentDescription = null)
+                    },
+                    headlineContent = {
+                        Text(stringResource(option.labelResId))
+                    },
+                    supportingContent = {
+                        Text(stringResource(option.descriptionResId))
+                    },
+                    trailingContent = {
+                        RadioButton(selected = isSelected, onClick = {})
+                    },
+                )
+            }
         },
         onClose = onClose,
     )
@@ -116,6 +152,7 @@ private fun VideoEnhancementModeDrawer(
     options: List<VideoEnhancementModeOption>,
     currentValueProvider: () -> Int,
     onModeChanged: (Int) -> Unit,
+    footerContent: LazyListScope.() -> Unit = {},
     onClose: () -> Unit,
 ) {
     val screenAutoCloseState = rememberScreenAutoCloseState(onTimeout = onClose)
@@ -163,6 +200,7 @@ private fun VideoEnhancementModeDrawer(
                     },
                 )
             }
+            footerContent()
         }
     }
 }

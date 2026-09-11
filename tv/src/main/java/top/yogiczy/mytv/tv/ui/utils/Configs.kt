@@ -353,6 +353,12 @@ object Configs {
         /** 全局播放器实时插帧模式 */
         GLOBAL_VIDEO_PLAYER_FRAME_INTERPOLATION_MODE,
 
+        /** 全局播放器实时插帧目标帧率 */
+        GLOBAL_VIDEO_PLAYER_INTERPOLATION_TARGET_FPS,
+
+        /** 全局播放器 AI 超分执行后端 */
+        GLOBAL_VIDEO_PLAYER_AI_EXECUTION_BACKEND,
+
         /** 当前播放器实时超分 */
         VIDEO_PLAYER_SUPER_RESOLUTION,
 
@@ -364,6 +370,12 @@ object Configs {
 
         /** 当前播放器实时插帧模式 */
         VIDEO_PLAYER_FRAME_INTERPOLATION_MODE,
+
+        /** 当前播放器实时插帧目标帧率 */
+        VIDEO_PLAYER_INTERPOLATION_TARGET_FPS,
+
+        /** 当前播放器 AI 超分执行后端 */
+        VIDEO_PLAYER_AI_EXECUTION_BACKEND,
 
         /** 播放器 停止上一媒体项 */
         VIDEO_PLAYER_STOP_PREVIOUS_MEDIA_ITEM,
@@ -1080,6 +1092,34 @@ object Configs {
             legacyGlobalVideoPlayerFrameInterpolation = normalized.isRuntimeSupported
         }
 
+    /** 全局播放器实时插帧目标帧率。AUTO 跟随解码帧间隔。 */
+    private var globalVideoPlayerInterpolationTargetFpsState by SpState.enumInt(
+        KEY.GLOBAL_VIDEO_PLAYER_INTERPOLATION_TARGET_FPS.name,
+        VideoPlayerInterpolationTargetFps.AUTO,
+        { it.value },
+        { VideoPlayerInterpolationTargetFps.fromValue(it) },
+    )
+
+    var globalVideoPlayerInterpolationTargetFps: VideoPlayerInterpolationTargetFps
+        get() = globalVideoPlayerInterpolationTargetFpsState
+        set(value) {
+            globalVideoPlayerInterpolationTargetFpsState = value
+        }
+
+    /** 全局播放器 AI 超分执行后端。 */
+    private var globalVideoPlayerAiExecutionBackendState by SpState.enumInt(
+        KEY.GLOBAL_VIDEO_PLAYER_AI_EXECUTION_BACKEND.name,
+        VideoPlayerAiExecutionBackend.AUTO,
+        { it.value },
+        { VideoPlayerAiExecutionBackend.fromValue(it) },
+    )
+
+    var globalVideoPlayerAiExecutionBackend: VideoPlayerAiExecutionBackend
+        get() = globalVideoPlayerAiExecutionBackendState
+        set(value) {
+            globalVideoPlayerAiExecutionBackendState = value
+        }
+
     /** 全局播放器实时超分开关兼容属性。 */
     var globalVideoPlayerSuperResolution: Boolean
         get() = globalVideoPlayerSuperResolutionMode.isRuntimeSupported
@@ -1128,6 +1168,34 @@ object Configs {
         get() = videoPlayerFrameInterpolationModeState
         set(value) {
             videoPlayerFrameInterpolationModeState = value.normalizedForPlayback()
+        }
+
+    /** 当前播放器实时插帧目标帧率。换台时由全局设置初始化。 */
+    private var videoPlayerInterpolationTargetFpsState by SpState.enumInt(
+        KEY.VIDEO_PLAYER_INTERPOLATION_TARGET_FPS.name,
+        VideoPlayerInterpolationTargetFps.AUTO,
+        { it.value },
+        { VideoPlayerInterpolationTargetFps.fromValue(it) },
+    )
+
+    var videoPlayerInterpolationTargetFps: VideoPlayerInterpolationTargetFps
+        get() = videoPlayerInterpolationTargetFpsState
+        set(value) {
+            videoPlayerInterpolationTargetFpsState = value
+        }
+
+    /** 当前播放器 AI 超分执行后端。换台时由全局设置初始化。 */
+    private var videoPlayerAiExecutionBackendState by SpState.enumInt(
+        KEY.VIDEO_PLAYER_AI_EXECUTION_BACKEND.name,
+        VideoPlayerAiExecutionBackend.AUTO,
+        { it.value },
+        { VideoPlayerAiExecutionBackend.fromValue(it) },
+    )
+
+    var videoPlayerAiExecutionBackend: VideoPlayerAiExecutionBackend
+        get() = videoPlayerAiExecutionBackendState
+        set(value) {
+            videoPlayerAiExecutionBackendState = value
         }
 
     /** 当前播放器实时超分开关兼容属性。 */
@@ -1516,6 +1584,12 @@ object Configs {
             descriptionResId = R.string.ui_player_view_super_resolution_mode_ai_lite_desc,
             isRuntimeSupported = true,
         ),
+        REAL_ESRGAN_VULKAN(
+            value = 6,
+            labelResId = R.string.ui_player_view_super_resolution_mode_real_esrgan_vulkan,
+            descriptionResId = R.string.ui_player_view_super_resolution_mode_real_esrgan_vulkan_desc,
+            isRuntimeSupported = true,
+        ),
         /** Kept only so older cloud backups can be read and normalized to OFF. */
         @SerialName("REAL_ESRGAN")
         LEGACY_REAL_ESRGAN(
@@ -1534,6 +1608,7 @@ object Configs {
                     ANIME4K.value -> ANIME4K
                     GPU_FSR.value -> GPU_FSR
                     AI_LITE.value -> AI_LITE
+                    REAL_ESRGAN_VULKAN.value -> REAL_ESRGAN_VULKAN
                     else -> OFF
                 }
             }
@@ -1559,6 +1634,12 @@ object Configs {
             descriptionResId = R.string.ui_player_view_frame_interpolation_mode_gpu_desc,
             isRuntimeSupported = true,
         ),
+        RIFE_VULKAN(
+            value = 3,
+            labelResId = R.string.ui_player_view_frame_interpolation_mode_rife_vulkan,
+            descriptionResId = R.string.ui_player_view_frame_interpolation_mode_rife_vulkan_desc,
+            isRuntimeSupported = true,
+        ),
         /** Kept only so older cloud backups can be read and normalized to OFF. */
         @SerialName("RIFE")
         LEGACY_RIFE(
@@ -1574,8 +1655,83 @@ object Configs {
                 return when (value) {
                     OFF.value -> OFF
                     GPU_BLEND.value -> GPU_BLEND
+                    RIFE_VULKAN.value -> RIFE_VULKAN
                     else -> OFF
                 }
+            }
+        }
+    }
+
+    enum class VideoPlayerInterpolationTargetFps(
+        val value: Int,
+        val labelResId: Int,
+        val descriptionResId: Int,
+        val fps: Float,
+    ) {
+        AUTO(
+            value = 0,
+            labelResId = R.string.ui_player_view_interpolation_target_fps_auto,
+            descriptionResId = R.string.ui_player_view_interpolation_target_fps_auto_desc,
+            fps = 0f,
+        ),
+        FPS_30(
+            value = 30,
+            labelResId = R.string.ui_player_view_interpolation_target_fps_30,
+            descriptionResId = R.string.ui_player_view_interpolation_target_fps_fixed_desc,
+            fps = 30f,
+        ),
+        FPS_50(
+            value = 50,
+            labelResId = R.string.ui_player_view_interpolation_target_fps_50,
+            descriptionResId = R.string.ui_player_view_interpolation_target_fps_fixed_desc,
+            fps = 50f,
+        ),
+        FPS_60(
+            value = 60,
+            labelResId = R.string.ui_player_view_interpolation_target_fps_60,
+            descriptionResId = R.string.ui_player_view_interpolation_target_fps_fixed_desc,
+            fps = 60f,
+        ),
+        FPS_120(
+            value = 120,
+            labelResId = R.string.ui_player_view_interpolation_target_fps_120,
+            descriptionResId = R.string.ui_player_view_interpolation_target_fps_fixed_desc,
+            fps = 120f,
+        ),
+        ;
+
+        companion object {
+            fun fromValue(value: Int): VideoPlayerInterpolationTargetFps {
+                return entries.firstOrNull { it.value == value } ?: AUTO
+            }
+        }
+    }
+
+    enum class VideoPlayerAiExecutionBackend(
+        val value: Int,
+        val labelResId: Int,
+        val descriptionResId: Int,
+    ) {
+        AUTO(
+            value = 0,
+            labelResId = R.string.ui_player_view_ai_execution_backend_auto,
+            descriptionResId = R.string.ui_player_view_ai_execution_backend_auto_desc,
+        ),
+        NNAPI(
+            value = 1,
+            labelResId = R.string.ui_player_view_ai_execution_backend_nnapi,
+            descriptionResId = R.string.ui_player_view_ai_execution_backend_nnapi_desc,
+        ),
+        CPU(
+            value = 2,
+            labelResId = R.string.ui_player_view_ai_execution_backend_cpu,
+            descriptionResId = R.string.ui_player_view_ai_execution_backend_cpu_desc,
+        ),
+        ;
+
+        companion object {
+            fun fromValue(value: Int): VideoPlayerAiExecutionBackend {
+                return entries.firstOrNull { it.value == value } ?: AUTO
             }
         }
     }
@@ -1789,6 +1945,8 @@ object Configs {
             globalVideoPlayerSuperResolutionMode = globalVideoPlayerSuperResolutionMode,
             globalVideoPlayerFrameInterpolation = globalVideoPlayerFrameInterpolation,
             globalVideoPlayerFrameInterpolationMode = globalVideoPlayerFrameInterpolationMode,
+            globalVideoPlayerInterpolationTargetFps = globalVideoPlayerInterpolationTargetFps,
+            globalVideoPlayerAiExecutionBackend = globalVideoPlayerAiExecutionBackend,
             videoPlayerStopPreviousMediaItem = videoPlayerStopPreviousMediaItem,
             videoPlayerSeekToMode = videoPlayerSeekToMode,
             videoPlayerSkipMultipleFramesOnSameVSync = videoPlayerSkipMultipleFramesOnSameVSync,
@@ -1943,6 +2101,12 @@ object Configs {
         configs.globalVideoPlayerFrameInterpolation?.let { globalVideoPlayerFrameInterpolation = it }
         configs.globalVideoPlayerSuperResolutionMode?.let { globalVideoPlayerSuperResolutionMode = it }
         configs.globalVideoPlayerFrameInterpolationMode?.let { globalVideoPlayerFrameInterpolationMode = it }
+        configs.globalVideoPlayerInterpolationTargetFps?.let {
+            globalVideoPlayerInterpolationTargetFps = it
+        }
+        configs.globalVideoPlayerAiExecutionBackend?.let {
+            globalVideoPlayerAiExecutionBackend = it
+        }
         configs.videoPlayerStopPreviousMediaItem?.let { videoPlayerStopPreviousMediaItem = it }
         configs.videoPlayerSeekToMode?.let { videoPlayerSeekToMode = it }
         configs.videoPlayerSkipMultipleFramesOnSameVSync?.let { videoPlayerSkipMultipleFramesOnSameVSync = it }
@@ -2068,6 +2232,8 @@ object Configs {
         val globalVideoPlayerSuperResolutionMode: VideoPlayerSuperResolutionMode? = null,
         val globalVideoPlayerFrameInterpolation: Boolean? = null,
         val globalVideoPlayerFrameInterpolationMode: VideoPlayerFrameInterpolationMode? = null,
+        val globalVideoPlayerInterpolationTargetFps: VideoPlayerInterpolationTargetFps? = null,
+        val globalVideoPlayerAiExecutionBackend: VideoPlayerAiExecutionBackend? = null,
         val webViewCore: WebViewCore? = null,
         val replaceSystemWebView: Boolean? = null,
         val videoPlayerRenderMode: VideoPlayerRenderMode? = null,
@@ -2146,6 +2312,8 @@ object Configs {
             globalVideoPlayerSuperResolutionMode = null,
             globalVideoPlayerFrameInterpolation = null,
             globalVideoPlayerFrameInterpolationMode = null,
+            globalVideoPlayerInterpolationTargetFps = null,
+            globalVideoPlayerAiExecutionBackend = null,
             // cloudSyncGithubGistId = null,
             // cloudSyncGithubGistToken = null,
             // cloudSyncGiteeGistId = null,

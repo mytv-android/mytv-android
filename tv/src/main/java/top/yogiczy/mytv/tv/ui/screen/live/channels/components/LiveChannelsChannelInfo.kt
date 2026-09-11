@@ -255,6 +255,15 @@ private fun LiveChannelsChannelInfoTags(
                 size = TagSize.Large,
                 colors = enhancementTagColors,
             )
+            Configs.VideoPlayerSuperResolutionMode.REAL_ESRGAN_VULKAN -> Tag(
+                imageVector = Outlined.VideoEnhancementEsrgan,
+                text = stringResource(R.string.ui_player_view_tag_real_esrgan_vulkan_fallback),
+                contentDescription = stringResource(
+                    Configs.videoPlayerSuperResolutionMode.labelResId,
+                ),
+                size = TagSize.Large,
+                colors = enhancementTagColors,
+            )
         }
 
         when (Configs.videoPlayerFrameInterpolationMode) {
@@ -264,6 +273,30 @@ private fun LiveChannelsChannelInfoTags(
                 text = stringResource(R.string.ui_player_view_tag_gpu_blend),
                 contentDescription = stringResource(
                     Configs.videoPlayerFrameInterpolationMode.labelResId,
+                ),
+                size = TagSize.Large,
+                colors = enhancementTagColors,
+            )
+            Configs.VideoPlayerFrameInterpolationMode.RIFE_VULKAN -> Tag(
+                imageVector = Outlined.VideoEnhancementRife,
+                text = stringResource(R.string.ui_player_view_tag_rife_vulkan_fallback),
+                contentDescription = stringResource(
+                    Configs.videoPlayerFrameInterpolationMode.labelResId,
+                ),
+                size = TagSize.Large,
+                colors = enhancementTagColors,
+            )
+        }
+
+        if (Configs.videoPlayerFrameInterpolationMode !=
+            Configs.VideoPlayerFrameInterpolationMode.OFF &&
+            Configs.videoPlayerInterpolationTargetFps !=
+            Configs.VideoPlayerInterpolationTargetFps.AUTO
+        ) {
+            Tag(
+                text = stringResource(
+                    R.string.ui_player_view_tag_interpolation_target_fps,
+                    stringResource(Configs.videoPlayerInterpolationTargetFps.labelResId),
                 ),
                 size = TagSize.Large,
                 colors = enhancementTagColors,

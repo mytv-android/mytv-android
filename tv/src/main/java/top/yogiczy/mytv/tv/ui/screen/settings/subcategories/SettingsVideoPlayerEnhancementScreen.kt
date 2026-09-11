@@ -32,11 +32,21 @@ fun SettingsVideoPlayerEnhancementScreen(
         Configs.VideoPlayerFrameInterpolationMode.OFF
     },
     onFrameInterpolationChanged: (Configs.VideoPlayerFrameInterpolationMode) -> Unit = {},
+    interpolationTargetFpsProvider: () -> Configs.VideoPlayerInterpolationTargetFps = {
+        Configs.VideoPlayerInterpolationTargetFps.AUTO
+    },
+    onInterpolationTargetFpsChanged: (Configs.VideoPlayerInterpolationTargetFps) -> Unit = {},
+    aiExecutionBackendProvider: () -> Configs.VideoPlayerAiExecutionBackend = {
+        Configs.VideoPlayerAiExecutionBackend.AUTO
+    },
+    onAiExecutionBackendChanged: (Configs.VideoPlayerAiExecutionBackend) -> Unit = {},
     onBackPressed: () -> Unit = {},
 ) {
     val childPadding = rememberChildPadding()
     val currentSuperResolution = superResolutionProvider()
     val currentFrameInterpolation = frameInterpolationProvider()
+    val currentTargetFps = interpolationTargetFpsProvider()
+    val currentAiExecutionBackend = aiExecutionBackendProvider()
 
     AppScreen(
         modifier = modifier.padding(top = 10.dp),
@@ -103,6 +113,64 @@ fun SettingsVideoPlayerEnhancementScreen(
                     },
                     trailingContent = {
                         if (mode == currentFrameInterpolation) {
+                            Icon(Filled.CheckCircle, contentDescription = null)
+                        }
+                    },
+                )
+            }
+
+            item {
+                Text(
+                    text = stringResource(R.string.ui_player_view_interpolation_target_fps),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(
+                        horizontal = childPadding.start,
+                        vertical = 6.dp,
+                    ),
+                )
+            }
+            items(Configs.VideoPlayerInterpolationTargetFps.entries) { targetFps ->
+                ListItem(
+                    modifier = Modifier.handleKeyEvents(
+                        onSelect = { onInterpolationTargetFpsChanged(targetFps) },
+                    ),
+                    enabled = true,
+                    selected = targetFps == currentTargetFps,
+                    headlineContent = { Text(stringResource(targetFps.labelResId)) },
+                    supportingContent = {
+                        Text(stringResource(targetFps.descriptionResId))
+                    },
+                    trailingContent = {
+                        if (targetFps == currentTargetFps) {
+                            Icon(Filled.CheckCircle, contentDescription = null)
+                        }
+                    },
+                )
+            }
+
+            item {
+                Text(
+                    text = stringResource(R.string.ui_player_view_ai_execution_backend),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(
+                        horizontal = childPadding.start,
+                        vertical = 6.dp,
+                    ),
+                )
+            }
+            items(Configs.VideoPlayerAiExecutionBackend.entries) { backend ->
+                ListItem(
+                    modifier = Modifier.handleKeyEvents(
+                        onSelect = { onAiExecutionBackendChanged(backend) },
+                    ),
+                    enabled = true,
+                    selected = backend == currentAiExecutionBackend,
+                    headlineContent = { Text(stringResource(backend.labelResId)) },
+                    supportingContent = {
+                        Text(stringResource(backend.descriptionResId))
+                    },
+                    trailingContent = {
+                        if (backend == currentAiExecutionBackend) {
                             Icon(Filled.CheckCircle, contentDescription = null)
                         }
                     },

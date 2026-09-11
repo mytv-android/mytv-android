@@ -84,6 +84,8 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerScreen
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerSeekToMode
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.rememberVideoPlayerState
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.WebViewVideoPlayer
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.RealtimeVulkanRuntimeKind
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.RealtimeVulkanEnhancementRuntimeManager
 import top.yogiczy.mytv.tv.ui.screensold.videoplayercontroller.VideoPlayerControllerScreen
 import top.yogiczy.mytv.tv.ui.screensold.videoplayerdiaplaymode.VideoPlayerDisplayModeScreen
 import top.yogiczy.mytv.tv.ui.screensold.videoplayercore.VideoPlayerCoreScreen
@@ -736,6 +738,19 @@ fun MainContent(
                 onModeChanged = {
                     Configs.videoPlayerSuperResolutionMode = it
                     Configs.globalVideoPlayerSuperResolutionMode = it
+                    when (it) {
+                        Configs.VideoPlayerSuperResolutionMode.REAL_ESRGAN_VULKAN -> {
+                            RealtimeVulkanEnhancementRuntimeManager.requestDownload(
+                                RealtimeVulkanRuntimeKind.REAL_ESRGAN,
+                            )
+                            Snackbar.show(
+                                Globals.context.getString(
+                                    R.string.ui_player_view_enhancement_runtime_download_started,
+                                ),
+                            )
+                        }
+                        else -> Unit
+                    }
                     mainContentState.isVideoPlayerSuperResolutionScreenVisible = false
                 },
                 onClose = { mainContentState.isVideoPlayerSuperResolutionScreenVisible = false },
@@ -748,9 +763,25 @@ fun MainContent(
         ) {
             VideoPlayerFrameInterpolationScreen(
                 currentModeProvider = { Configs.videoPlayerFrameInterpolationMode },
+                targetFpsProvider = { Configs.videoPlayerInterpolationTargetFps },
                 onModeChanged = {
                     Configs.videoPlayerFrameInterpolationMode = it
                     Configs.globalVideoPlayerFrameInterpolationMode = it
+                    if (it == Configs.VideoPlayerFrameInterpolationMode.RIFE_VULKAN) {
+                        RealtimeVulkanEnhancementRuntimeManager.requestDownload(
+                            RealtimeVulkanRuntimeKind.RIFE,
+                        )
+                        Snackbar.show(
+                            Globals.context.getString(
+                                R.string.ui_player_view_enhancement_runtime_download_started,
+                            ),
+                        )
+                    }
+                    mainContentState.isVideoPlayerFrameInterpolationScreenVisible = false
+                },
+                onTargetFpsChanged = {
+                    Configs.videoPlayerInterpolationTargetFps = it
+                    Configs.globalVideoPlayerInterpolationTargetFps = it
                     mainContentState.isVideoPlayerFrameInterpolationScreenVisible = false
                 },
                 onClose = { mainContentState.isVideoPlayerFrameInterpolationScreenVisible = false },
