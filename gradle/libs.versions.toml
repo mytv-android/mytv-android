@@ -42,7 +42,7 @@ sherpaOnnx = "v1.13.4"
 metricsPerformance = "1.0.0"
 datastore = "1.2.1"
 room = "2.8.4"
-onnxruntime = "1.29.0"
+onnxruntime = "1.20.0"
 onnxruntimeExtensions = "0.13.0"
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
