@@ -32,6 +32,9 @@ enum class NativeComponent(
     val soFiles: List<String>,
     val sha256ByAbi: Map<String, String>,
     val urlPrefix: String,
+    val requiredFiles: List<String> = soFiles,
+    val archiveIntoAbiDirectory: Boolean = false,
+    val releaseTag: String = "$urlPrefix-v$version",
 ) {
     VLC(
         displayName = "VLC播放组件",
@@ -58,6 +61,58 @@ enum class NativeComponent(
             "x86_64" to "5b21a3d208827756fc42bdfe0f493306855acbf0b6c80bb8eda7210adf781bb9",
         ),
         urlPrefix = "ijk-libs",
+    ),
+    RIFE_VULKAN(
+        displayName = "RIFE Vulkan运行库",
+        version = "0.1.0",
+        dirName = "realtime_vulkan_enhancement/rife-vulkan",
+        soFiles = listOf(
+            "libc++_shared.so",
+            "libncnn.so",
+            "libmytv_rife_vulkan.so",
+        ),
+        requiredFiles = listOf(
+            "libc++_shared.so",
+            "libncnn.so",
+            "libmytv_rife_vulkan.so",
+            "models/rife/flownet.bin",
+            "models/rife/flownet.param",
+        ),
+        sha256ByAbi = mapOf(
+            "arm64-v8a" to "d734d1b645339a70ba50dc2ecd0caff55501a8ad905f5fdd5f3794ae2c8ed169",
+            "armeabi-v7a" to "9b9c186567915e8eec21e8e75fc529cc1f2d93417fe0c10cf630e710746b6bc9",
+            "x86" to "5d2ad6a16aef8bd2680dfc8afa417adb6f7b22c0f3a28eb15508476b0107e4b5",
+            "x86_64" to "71478ea2c96a24d3641200952d53495131012dc7aaf11bb8bdd95a16f94b56e1",
+        ),
+        urlPrefix = "rife-vulkan",
+        archiveIntoAbiDirectory = true,
+        releaseTag = "realtime-enhancement-v0.1.0",
+    ),
+    REAL_ESRGAN_VULKAN(
+        displayName = "Real-ESRGAN Vulkan运行库",
+        version = "0.1.0",
+        dirName = "realtime_vulkan_enhancement/real-esrgan-vulkan",
+        soFiles = listOf(
+            "libc++_shared.so",
+            "libncnn.so",
+            "libmytv_real_esrgan_vulkan.so",
+        ),
+        requiredFiles = listOf(
+            "libc++_shared.so",
+            "libncnn.so",
+            "libmytv_real_esrgan_vulkan.so",
+            "models/real-esrgan/x4.bin",
+            "models/real-esrgan/x4.param",
+        ),
+        sha256ByAbi = mapOf(
+            "arm64-v8a" to "e061237af1902cf196756957de04b45bb73316064a8bd093d781fad9ae0e9dda",
+            "armeabi-v7a" to "9e7bbaa1225fa05cb28137a4c5fdb8ea7f944034a17bde49ffca64b0b76cc651",
+            "x86" to "34decce306073539375363bd6b1758e67165d22c11bcd40644e83ed5675b9570",
+            "x86_64" to "ccc79d446545ad05c0b48e6f06e0bb751628cf9a34aa3f7666bcce994e99ad2c",
+        ),
+        urlPrefix = "real-esrgan-vulkan",
+        archiveIntoAbiDirectory = true,
+        releaseTag = "realtime-enhancement-v0.1.0",
     );
 }
 
@@ -66,6 +121,7 @@ sealed class ComponentState {
     data class Downloading(val progress: Float) : ComponentState()
     data object Verifying : ComponentState()
     data object Extracting : ComponentState()
+    data object Loading : ComponentState()
     data object Ready : ComponentState()
     data class Error(val message: String) : ComponentState()
 }
@@ -99,7 +155,7 @@ object NativeLibraryManager {
             return ComponentState.Error("No supported ABI")
         }
         val abiDir = File(baseDir(component), abi)
-        val allExist = component.soFiles.all { File(abiDir, it).exists() }
+        val allExist = component.requiredFiles.all { File(abiDir, it).exists() }
         if (!allExist) return ComponentState.NotDownloaded
         val vf = versionFile(component)
         val storedVersion = if (vf.exists()) vf.readText().trim() else ""
@@ -131,7 +187,7 @@ object NativeLibraryManager {
 
     private fun urlFor(component: NativeComponent, abi: String): String =
         "https://gitee.com/mytv-android/mytv_lib/releases/download/" +
-            "${component.urlPrefix}-v${component.version}/${component.urlPrefix}-${component.version}-$abi.tar.bz2"
+            "${component.releaseTag}/${component.urlPrefix}-${component.version}-$abi.tar.bz2"
 
     private fun baseDir(component: NativeComponent): File =
         File(Globals.fileDir, component.dirName)
@@ -160,7 +216,7 @@ object NativeLibraryManager {
             }
 
             val abiDir = File(baseDir(component), abi)
-            val allFilesExist = component.soFiles.all { File(abiDir, it).exists() }
+            val allFilesExist = component.requiredFiles.all { File(abiDir, it).exists() }
             if (!allFilesExist) {
                 setState(component, ComponentState.NotDownloaded)
                 Log.w(TAG, "${component.displayName} libs missing: $abiDir")
@@ -177,6 +233,7 @@ object NativeLibraryManager {
                 return@withLock false
             }
 
+            setState(component, ComponentState.Loading)
             val loaded = loadSoFiles(component)
             if (loaded) {
                 loadedFlags[component] = true
@@ -192,26 +249,37 @@ object NativeLibraryManager {
      * 若同一组件的下载已在进行中，重复调用只会触发一次实际下载。
      */
     fun download(component: NativeComponent) {
-        managerScope.launch {
-            mutex(component).withLock {
-                try {
-                    val abi = pickAbi(component)
-                    val abiDir = File(baseDir(component), abi)
-                    cleanComponentDir(component, abi)
-                    downloadAndExtract(component, abi, abiDir)
-                    checkStatus(component)
-                } catch (e: Throwable) {
-                    Log.e(TAG, "Failed to download ${component.displayName}: ${e.message}", e)
-                    try {
-                        cleanComponentDir(component, pickAbi(component))
-                    } catch (_: Exception) {
-                        // best effort
-                    }
-                    setState(component, ComponentState.Error(e.message ?: "Unknown error"))
-                }
+        managerScope.launch { downloadAndWait(component, force = true) }
+    }
+
+    /**
+     * 与 [download] 使用同一套安装流程，但由调用方等待结果。
+     *
+     * RIFE/Real-ESRGAN 需要在下载完成后继续加载 JNI 和模型，所以实时增强管理器使用这个
+     * 挂起入口；设置页和播放器组件仍然使用不阻塞调用方的 [download]。
+     */
+    suspend fun downloadAndWait(
+        component: NativeComponent,
+        force: Boolean = false,
+    ): ComponentState =
+        mutex(component).withLock {
+            try {
+                val current = checkStatus(component)
+                if (!force && current is ComponentState.Ready) return@withLock current
+
+                val abi = pickAbi(component)
+                val abiDir = File(baseDir(component), abi)
+                cleanComponentDir(component, abi)
+                downloadAndExtract(component, abi, abiDir)
+                checkStatus(component)
+            } catch (e: Throwable) {
+                Log.e(TAG, "Failed to download ${component.displayName}: ${e.message}", e)
+                runCatching { cleanComponentDir(component, pickAbi(component)) }
+                val error = ComponentState.Error(e.message ?: "Unknown error")
+                setState(component, error)
+                error
             }
         }
-    }
 
     suspend fun delete(component: NativeComponent) = mutex(component).withLock {
         val abi = try {
@@ -224,6 +292,22 @@ object NativeLibraryManager {
         loadedFlags[component] = false
         setState(component, ComponentState.NotDownloaded)
         Log.i(TAG, "Deleted ${component.displayName}")
+    }
+
+    /** 返回已安装组件当前 ABI 的目录，供需要读取模型文件的运行库使用。 */
+    fun installedAbiDirectory(component: NativeComponent): File =
+        File(baseDir(component), pickAbi(component))
+
+    fun markError(component: NativeComponent, message: String) {
+        setState(component, ComponentState.Error(message))
+    }
+
+    fun markLoading(component: NativeComponent) {
+        setState(component, ComponentState.Loading)
+    }
+
+    fun markReady(component: NativeComponent) {
+        setState(component, ComponentState.Ready)
     }
 
     fun loadSoFiles(component: NativeComponent): Boolean {
@@ -264,7 +348,7 @@ object NativeLibraryManager {
             return ComponentState.Error("No supported ABI")
         }
         val abiDir = File(baseDir(component), abi)
-        val allExist = component.soFiles.all { File(abiDir, it).exists() }
+        val allExist = component.requiredFiles.all { File(abiDir, it).exists() }
         if (!allExist) {
             setState(component, ComponentState.NotDownloaded)
             return ComponentState.NotDownloaded
@@ -301,7 +385,8 @@ object NativeLibraryManager {
 
             setState(component, ComponentState.Extracting)
             if (abiDir.exists()) abiDir.deleteRecursively()
-            extractTarBz2(tmp, baseDir(component))
+            val extractDirectory = if (component.archiveIntoAbiDirectory) abiDir else baseDir(component)
+            extractTarBz2(tmp, extractDirectory)
             versionFile(component).writeText(component.version)
         } finally {
             tmp.delete()
@@ -360,12 +445,19 @@ object NativeLibraryManager {
     }
 
     private fun extractTarBz2(archive: File, destDir: File) {
+        val canonicalDestination = destDir.canonicalFile
         TarArchiveInputStream(
             BZip2CompressorInputStream(BufferedInputStream(FileInputStream(archive)))
         ).use { tis ->
             var entry = tis.nextTarEntry
             while (entry != null) {
-                val outputFile = File(destDir, entry.name)
+                val outputFile = File(destDir, entry.name).canonicalFile
+                check(
+                    outputFile == canonicalDestination ||
+                        outputFile.path.startsWith(canonicalDestination.path + File.separator),
+                ) {
+                    "Component archive entry escapes destination: ${entry.name}"
+                }
                 if (entry.isDirectory) {
                     outputFile.mkdirs()
                 } else {

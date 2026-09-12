@@ -22,6 +22,7 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.RealtimeAiSuperResol
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.RealtimeVulkanEnhancementRuntimeManager
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.RealtimeVulkanRuntimeKind
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.RealtimeVulkanRuntimeState
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.ComponentState
 import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.Configs
@@ -129,7 +130,9 @@ fun VideoPlayerMetadata(
                                 stringResource(
                                     R.string.ui_player_view_debug_vulkan_runtime_state,
                                     stringResource(selectedSuperResolution.labelResId),
-                                    esrganRuntimeState.debugLabel(),
+                                    esrganRuntimeState.debugLabel(
+                                        RealtimeVulkanRuntimeKind.REAL_ESRGAN,
+                                    ),
                                 ),
                             )
                         }
@@ -140,7 +143,9 @@ fun VideoPlayerMetadata(
                                 stringResource(
                                     R.string.ui_player_view_debug_vulkan_runtime_state,
                                     stringResource(selectedFrameInterpolation.labelResId),
-                                    rifeRuntimeState.debugLabel(),
+                                    rifeRuntimeState.debugLabel(
+                                        RealtimeVulkanRuntimeKind.RIFE,
+                                    ),
                                 ),
                             )
                         }
@@ -226,26 +231,31 @@ private fun RealtimeAiSuperResolution.ActiveBackend?.debugLabel(): String {
 }
 
 @Composable
-private fun RealtimeVulkanRuntimeState.debugLabel(): String {
+private fun RealtimeVulkanRuntimeState.debugLabel(
+    kind: RealtimeVulkanRuntimeKind,
+): String {
     return when (this) {
-        RealtimeVulkanRuntimeState.NotPublished ->
-            stringResource(R.string.ui_player_view_debug_vulkan_runtime_not_published)
-        RealtimeVulkanRuntimeState.NotDownloaded ->
+        ComponentState.NotDownloaded ->
             stringResource(R.string.ui_player_view_debug_vulkan_runtime_not_downloaded)
-        is RealtimeVulkanRuntimeState.Downloading ->
+        is ComponentState.Downloading ->
             stringResource(
                 R.string.ui_player_view_debug_vulkan_runtime_downloading,
                 (progress * 100).toInt(),
             )
-        RealtimeVulkanRuntimeState.Verifying ->
+        ComponentState.Verifying ->
             stringResource(R.string.ui_player_view_debug_vulkan_runtime_verifying)
-        RealtimeVulkanRuntimeState.Extracting ->
+        ComponentState.Extracting ->
             stringResource(R.string.ui_player_view_debug_vulkan_runtime_extracting)
-        RealtimeVulkanRuntimeState.Loading ->
+        ComponentState.Loading ->
             stringResource(R.string.ui_player_view_debug_vulkan_runtime_loading)
-        RealtimeVulkanRuntimeState.Ready ->
-            stringResource(R.string.ui_player_view_debug_vulkan_runtime_ready)
-        is RealtimeVulkanRuntimeState.Error ->
+        ComponentState.Ready -> stringResource(
+            if (RealtimeVulkanEnhancementRuntimeManager.isReady(kind)) {
+                R.string.ui_player_view_debug_vulkan_runtime_ready
+            } else {
+                R.string.ui_player_view_debug_vulkan_runtime_loading
+            },
+        )
+        is ComponentState.Error ->
             stringResource(R.string.ui_player_view_debug_vulkan_runtime_error, message)
     }
 }

@@ -346,6 +346,7 @@ private fun videoPlayerLoadingMessage(
         is ComponentState.Downloading -> "正在下载组件 ${(componentState.progress * 100).toInt()}%"
         is ComponentState.Verifying -> "正在校验组件…"
         is ComponentState.Extracting -> "正在解压组件…"
+        is ComponentState.Loading -> "正在加载组件…"
         is ComponentState.NotDownloaded -> null
         ComponentState.Ready -> null
         is ComponentState.Error -> null

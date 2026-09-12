@@ -13,6 +13,9 @@ import android.util.AttributeSet
 import android.util.Log
 import android.view.Surface
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.RealtimeAiSuperResolution
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.RealtimeVulkanEnhancementRuntimeManager
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.RealtimeVulkanFrameProcessor
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.RealtimeVulkanRuntimeKind
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -111,11 +114,22 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
             targetFps: Configs.VideoPlayerInterpolationTargetFps,
         ) {
             val wasAiMode = superResolutionMode == Configs.VideoPlayerSuperResolutionMode.AI_LITE
+            val wasSuperResolutionMode = superResolutionMode
             val wasInterpolationMode = frameInterpolationMode
             val wasTargetFps = interpolationTargetFps
             superResolutionMode = superResolution
             frameInterpolationMode = frameInterpolation
             interpolationTargetFps = targetFps
+            if (superResolution == Configs.VideoPlayerSuperResolutionMode.REAL_ESRGAN_VULKAN) {
+                RealtimeVulkanEnhancementRuntimeManager.requestDownload(
+                    RealtimeVulkanRuntimeKind.REAL_ESRGAN,
+                )
+            }
+            if (frameInterpolation == Configs.VideoPlayerFrameInterpolationMode.RIFE_VULKAN) {
+                RealtimeVulkanEnhancementRuntimeManager.requestDownload(
+                    RealtimeVulkanRuntimeKind.RIFE,
+                )
+            }
             val isAiMode = superResolution == Configs.VideoPlayerSuperResolutionMode.AI_LITE
             if (wasAiMode != isAiMode) {
                 aiEngine?.reset()
@@ -123,6 +137,16 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
             if (wasInterpolationMode != frameInterpolationMode || wasTargetFps != targetFps) {
                 hasPreviousFrame = false
                 blendStartNs = 0L
+            }
+            if (wasInterpolationMode != frameInterpolationMode ||
+                wasAiMode != isAiMode ||
+                wasSuperResolutionMode != superResolution
+            ) {
+                nativeRifeProcessor?.reset()
+                nativeEsrganProcessor?.reset()
+                clearPendingNativeFrame()
+                hasNativeOutput = false
+                nativeOutputKind = null
             }
         }
 
@@ -187,9 +211,35 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
         private val pendingAiFrameLock = Any()
         private var pendingAiFrame: PendingAiFrame? = null
 
+        private var nativeCaptureTexture = 0
+        private var nativeCaptureFrameBuffer = 0
+        private var nativeCaptureWidth = 0
+        private var nativeCaptureHeight = 0
+        private var nativeReadBuffer: ByteBuffer? = null
+        private var nativeOutputTexture = 0
+        private var nativeOutputWidth = 0
+        private var nativeOutputHeight = 0
+        private var nativeOutputKind: RealtimeVulkanFrameProcessor.OutputKind? = null
+        private var hasNativeOutput = false
+        private var nativeOutputReceivedNs = 0L
+        private var lastNativeCaptureNs = 0L
+        private var nativeModeWasEnabled = false
+        private var nativeRifeProcessor: RealtimeVulkanFrameProcessor? = null
+        private var nativeEsrganProcessor: RealtimeVulkanFrameProcessor? = null
+        private val pendingNativeFrameLock = Any()
+        private var pendingNativeFrame: PendingNativeFrame? = null
+
         private data class PendingAiFrame(
             val bitmap: Bitmap,
             val timestampNs: Long,
+        )
+
+        private data class PendingNativeFrame(
+            val buffer: ByteBuffer,
+            val width: Int,
+            val height: Int,
+            val timestampNs: Long,
+            val kind: RealtimeVulkanFrameProcessor.OutputKind,
         )
 
         override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
@@ -236,7 +286,9 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
 
             ensurePreviousTexture()
             updateAiModeState()
+            updateNativeModeState()
             uploadPendingAiFrame()
+            uploadPendingNativeFrame()
             if (frameAvailable.compareAndSet(true, false)) {
                 val frameInterpolationEnabled =
                     shaderFrameInterpolationMode() ==
@@ -270,6 +322,7 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
                 if (aiMode) {
                     captureAiFrame()
                 }
+                captureNativeFrame()
             }
 
             if (!hasCurrentFrame) {
@@ -318,7 +371,12 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
         fun releaseInputSurface() {
             aiEngine?.close()
             aiEngine = null
+            nativeRifeProcessor?.close()
+            nativeRifeProcessor = null
+            nativeEsrganProcessor?.close()
+            nativeEsrganProcessor = null
             clearPendingAiFrame()
+            clearPendingNativeFrame()
             currentSurface?.release()
             currentSurface = null
             surfaceTexture?.release()
@@ -328,7 +386,10 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
             hasPreviousFrame = false
             hasAiOutput = false
             hasAiPreviousFrame = false
+            hasNativeOutput = false
+            nativeOutputKind = null
             aiModeWasEnabled = false
+            nativeModeWasEnabled = false
         }
 
         private fun updateAiModeState() {
@@ -366,6 +427,203 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
                 pendingAiFrame?.bitmap?.recycle()
                 pendingAiFrame = null
             }
+        }
+
+        private fun updateNativeModeState() {
+            val rifeEnabled = frameInterpolationMode ==
+                Configs.VideoPlayerFrameInterpolationMode.RIFE_VULKAN &&
+                RealtimeVulkanEnhancementRuntimeManager.isReady(RealtimeVulkanRuntimeKind.RIFE)
+            val esrganEnabled = superResolutionMode ==
+                Configs.VideoPlayerSuperResolutionMode.REAL_ESRGAN_VULKAN &&
+                RealtimeVulkanEnhancementRuntimeManager.isReady(RealtimeVulkanRuntimeKind.REAL_ESRGAN)
+            val nativeEnabled = rifeEnabled || esrganEnabled
+
+            if (rifeEnabled && nativeRifeProcessor == null) {
+                nativeRifeProcessor = RealtimeVulkanFrameProcessor(
+                    onFrameReady = { buffer, width, height, timestampNs, kind ->
+                        synchronized(pendingNativeFrameLock) {
+                            pendingNativeFrame = PendingNativeFrame(
+                                buffer,
+                                width,
+                                height,
+                                timestampNs,
+                                kind,
+                            )
+                        }
+                        this@VideoEnhancementSurfaceView.requestRender()
+                    },
+                    onError = { error ->
+                        Log.w(TAG, "RIFE Vulkan frame processing failed", error)
+                    },
+                )
+            } else if (!rifeEnabled) {
+                nativeRifeProcessor?.reset()
+            }
+
+            if (esrganEnabled && nativeEsrganProcessor == null) {
+                nativeEsrganProcessor = RealtimeVulkanFrameProcessor(
+                    onFrameReady = { buffer, width, height, timestampNs, kind ->
+                        synchronized(pendingNativeFrameLock) {
+                            pendingNativeFrame = PendingNativeFrame(
+                                buffer,
+                                width,
+                                height,
+                                timestampNs,
+                                kind,
+                            )
+                        }
+                        this@VideoEnhancementSurfaceView.requestRender()
+                    },
+                    onError = { error ->
+                        Log.w(TAG, "Real-ESRGAN Vulkan frame processing failed", error)
+                    },
+                )
+            } else if (!esrganEnabled) {
+                nativeEsrganProcessor?.reset()
+            }
+
+            if (!nativeEnabled && nativeModeWasEnabled) {
+                clearPendingNativeFrame()
+                hasNativeOutput = false
+                nativeOutputKind = null
+            }
+            nativeModeWasEnabled = nativeEnabled
+        }
+
+        private fun clearPendingNativeFrame() {
+            synchronized(pendingNativeFrameLock) {
+                pendingNativeFrame = null
+            }
+        }
+
+        private fun uploadPendingNativeFrame() {
+            val pending = synchronized(pendingNativeFrameLock) {
+                pendingNativeFrame.also { pendingNativeFrame = null }
+            } ?: return
+
+            val selectedKind = when {
+                superResolutionMode == Configs.VideoPlayerSuperResolutionMode.REAL_ESRGAN_VULKAN ->
+                    RealtimeVulkanFrameProcessor.OutputKind.REAL_ESRGAN
+                frameInterpolationMode == Configs.VideoPlayerFrameInterpolationMode.RIFE_VULKAN ->
+                    RealtimeVulkanFrameProcessor.OutputKind.RIFE
+                else -> null
+            }
+            if (selectedKind != pending.kind) return
+
+            if (nativeOutputTexture == 0 || nativeOutputWidth != pending.width ||
+                nativeOutputHeight != pending.height
+            ) {
+                if (nativeOutputTexture != 0) {
+                    GLES20.glDeleteTextures(1, intArrayOf(nativeOutputTexture), 0)
+                }
+                nativeOutputTexture = createTexture2d(pending.width, pending.height)
+                nativeOutputWidth = pending.width
+                nativeOutputHeight = pending.height
+            }
+
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, nativeOutputTexture)
+            pending.buffer.position(0)
+            GLES20.glTexImage2D(
+                GLES20.GL_TEXTURE_2D,
+                0,
+                GLES20.GL_RGBA,
+                pending.width,
+                pending.height,
+                0,
+                GLES20.GL_RGBA,
+                GLES20.GL_UNSIGNED_BYTE,
+                pending.buffer,
+            )
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0)
+            hasNativeOutput = true
+            nativeOutputKind = pending.kind
+            nativeOutputReceivedNs = System.nanoTime()
+            blendStartNs = nativeOutputReceivedNs
+            blendDurationNs = DEFAULT_FRAME_INTERVAL_NS
+        }
+
+        private fun captureNativeFrame() {
+            val rifeEnabled = frameInterpolationMode ==
+                Configs.VideoPlayerFrameInterpolationMode.RIFE_VULKAN &&
+                RealtimeVulkanEnhancementRuntimeManager.isReady(RealtimeVulkanRuntimeKind.RIFE)
+            val esrganEnabled = superResolutionMode ==
+                Configs.VideoPlayerSuperResolutionMode.REAL_ESRGAN_VULKAN &&
+                RealtimeVulkanEnhancementRuntimeManager.isReady(RealtimeVulkanRuntimeKind.REAL_ESRGAN)
+            if (!rifeEnabled && !esrganEnabled) return
+
+            val nowNs = System.nanoTime()
+            if (nowNs - lastNativeCaptureNs < NATIVE_CAPTURE_INTERVAL_NS) return
+            val (width, height) = nativeCaptureDimensions()
+            ensureNativeCaptureResources(width, height)
+            val readBuffer = nativeReadBuffer ?: return
+
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, nativeCaptureFrameBuffer)
+            GLES20.glViewport(0, 0, width, height)
+            GLES20.glUseProgram(copyProgram)
+            bindQuad(copyProgram)
+            bindExternalTexture(copyProgram, "uTexture", externalTexture, 0)
+            setMatrix(copyProgram, "uTexMatrix", currentTransform)
+            drawQuad()
+            readBuffer.position(0)
+            GLES20.glReadPixels(
+                0,
+                0,
+                width,
+                height,
+                GLES20.GL_RGBA,
+                GLES20.GL_UNSIGNED_BYTE,
+                readBuffer,
+            )
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
+            lastNativeCaptureNs = nowNs
+
+            if (rifeEnabled) {
+                nativeRifeProcessor?.submitRife(readBuffer, width, height, currentFrameTimestampNs)
+            }
+            if (esrganEnabled) {
+                nativeEsrganProcessor?.submitRealEsrgan(
+                    readBuffer,
+                    width,
+                    height,
+                    currentFrameTimestampNs,
+                )
+            }
+        }
+
+        private fun nativeCaptureDimensions(): Pair<Int, Int> {
+            val inputWidth = if (sourceWidth > 0) sourceWidth else outputWidth
+            val inputHeight = if (sourceHeight > 0) sourceHeight else outputHeight
+            val scale = min(
+                1f,
+                min(
+                    NATIVE_MAX_INPUT_WIDTH.toFloat() / max(1, inputWidth),
+                    NATIVE_MAX_INPUT_HEIGHT.toFloat() / max(1, inputHeight),
+                ),
+            )
+            return Pair(
+                max(1, (inputWidth * scale).roundToInt()),
+                max(1, (inputHeight * scale).roundToInt()),
+            )
+        }
+
+        private fun ensureNativeCaptureResources(width: Int, height: Int) {
+            if (nativeCaptureTexture != 0 && nativeCaptureWidth == width &&
+                nativeCaptureHeight == height
+            ) return
+
+            if (nativeCaptureTexture != 0) {
+                GLES20.glDeleteTextures(1, intArrayOf(nativeCaptureTexture), 0)
+            }
+            if (nativeCaptureFrameBuffer != 0) {
+                GLES20.glDeleteFramebuffers(1, intArrayOf(nativeCaptureFrameBuffer), 0)
+            }
+            nativeCaptureTexture = createTexture2d(width, height)
+            nativeCaptureFrameBuffer = createFrameBuffer(nativeCaptureTexture)
+            nativeCaptureWidth = width
+            nativeCaptureHeight = height
+            nativeReadBuffer = ByteBuffer
+                .allocateDirect(width * height * BYTES_PER_PIXEL)
+                .order(ByteOrder.nativeOrder())
         }
 
         private fun uploadPendingAiFrame() {
@@ -551,11 +809,16 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
             bindExternalTexture(renderProgram, "uCurrentTexture", externalTexture, 0)
             bindTexture2d(renderProgram, "uPreviousTexture", previousTexture, 1)
             bindTexture2d(renderProgram, "uAiTexture", aiOutputTexture, 2)
+            bindTexture2d(renderProgram, "uNativeTexture", nativeOutputTexture, 3)
             setMatrix(renderProgram, "uTexMatrix", currentTransform)
 
-            val frameInterpolationEnabled =
+            val nativeOutputActive = isNativeOutputActive()
+            val nativeInterpolationActive = nativeOutputActive &&
+                nativeOutputKind == RealtimeVulkanFrameProcessor.OutputKind.RIFE
+            val frameInterpolationEnabled = !nativeInterpolationActive &&
                 shaderFrameInterpolationMode() == Configs.VideoPlayerFrameInterpolationMode.GPU_BLEND
-            val aiOutputActive = superResolutionMode == Configs.VideoPlayerSuperResolutionMode.AI_LITE &&
+            val aiOutputActive = !nativeOutputActive &&
+                superResolutionMode == Configs.VideoPlayerSuperResolutionMode.AI_LITE &&
                 hasAiOutput && System.nanoTime() - aiOutputReceivedNs <= AI_OUTPUT_MAX_AGE_NS
             val hasInterpolationFrame = if (aiOutputActive) {
                 hasAiPreviousFrame
@@ -580,9 +843,22 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
                 GLES20.glGetUniformLocation(renderProgram, "uUseAi"),
                 if (aiOutputActive) 1 else 0,
             )
+            GLES20.glUniform1i(
+                GLES20.glGetUniformLocation(renderProgram, "uUseNative"),
+                if (nativeOutputActive) 1 else 0,
+            )
+            GLES20.glUniform1i(
+                GLES20.glGetUniformLocation(renderProgram, "uNativeInterpolation"),
+                if (nativeInterpolationActive) 1 else 0,
+            )
+            val shaderSuperResolution = if (nativeOutputActive) {
+                Configs.VideoPlayerSuperResolutionMode.OFF
+            } else {
+                shaderSuperResolutionMode()
+            }
             GLES20.glUniform1f(
                 GLES20.glGetUniformLocation(renderProgram, "uSharpness"),
-                if (shaderSuperResolutionMode() == Configs.VideoPlayerSuperResolutionMode.GPU_SPATIAL) {
+                if (shaderSuperResolution == Configs.VideoPlayerSuperResolutionMode.GPU_SPATIAL) {
                     0.32f
                 } else {
                     0f
@@ -590,7 +866,7 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
             )
             GLES20.glUniform1i(
                 GLES20.glGetUniformLocation(renderProgram, "uSpatialMode"),
-                when (shaderSuperResolutionMode()) {
+                when (shaderSuperResolution) {
                     Configs.VideoPlayerSuperResolutionMode.GPU_FSR -> 2
                     Configs.VideoPlayerSuperResolutionMode.GPU_SPATIAL -> 1
                     else -> 0
@@ -598,7 +874,7 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
             )
             GLES20.glUniform1i(
                 GLES20.glGetUniformLocation(renderProgram, "uAnime4K"),
-                if (shaderSuperResolutionMode() == Configs.VideoPlayerSuperResolutionMode.ANIME4K) 1 else 0,
+                if (shaderSuperResolution == Configs.VideoPlayerSuperResolutionMode.ANIME4K) 1 else 0,
             )
             GLES20.glUniform2f(
                 GLES20.glGetUniformLocation(renderProgram, "uTexelSize"),
@@ -608,11 +884,25 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
             drawQuad()
         }
 
+        private fun isNativeOutputActive(): Boolean {
+            if (!hasNativeOutput || nativeOutputKind == null) return false
+            if (System.nanoTime() - nativeOutputReceivedNs > NATIVE_OUTPUT_MAX_AGE_NS) {
+                hasNativeOutput = false
+                return false
+            }
+            return when (nativeOutputKind) {
+                RealtimeVulkanFrameProcessor.OutputKind.RIFE ->
+                    frameInterpolationMode == Configs.VideoPlayerFrameInterpolationMode.RIFE_VULKAN
+                RealtimeVulkanFrameProcessor.OutputKind.REAL_ESRGAN ->
+                    superResolutionMode == Configs.VideoPlayerSuperResolutionMode.REAL_ESRGAN_VULKAN
+                null -> false
+            }
+        }
+
         private fun shaderSuperResolutionMode(): Configs.VideoPlayerSuperResolutionMode {
             return when (superResolutionMode) {
-                // The online Vulkan bridge is loaded independently. Until it exposes a native
-                // frame processor to this GLES output path, keep the selected mode visible while
-                // using the closest runnable GPU path.
+                // The GLES surface uses the native output texture when a Vulkan result is ready.
+                // During runtime download or model warm-up, keep a runnable GPU path visible.
                 Configs.VideoPlayerSuperResolutionMode.REAL_ESRGAN_VULKAN ->
                     Configs.VideoPlayerSuperResolutionMode.GPU_FSR
                 else -> superResolutionMode
@@ -621,8 +911,7 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
 
         private fun shaderFrameInterpolationMode(): Configs.VideoPlayerFrameInterpolationMode {
             return when (frameInterpolationMode) {
-                // RIFE requires the online Vulkan frame processor. GPU blend remains the active
-                // renderer until that bridge is available for this surface.
+                // GPU blend remains the active renderer until a native RIFE result is available.
                 Configs.VideoPlayerFrameInterpolationMode.RIFE_VULKAN ->
                     Configs.VideoPlayerFrameInterpolationMode.GPU_BLEND
                 else -> frameInterpolationMode
@@ -797,6 +1086,15 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
                 GLES20.glDeleteFramebuffers(1, intArrayOf(aiCaptureFrameBuffer), 0)
             }
             if (aiOutputTexture != 0) GLES20.glDeleteTextures(1, intArrayOf(aiOutputTexture), 0)
+            if (nativeCaptureTexture != 0) {
+                GLES20.glDeleteTextures(1, intArrayOf(nativeCaptureTexture), 0)
+            }
+            if (nativeCaptureFrameBuffer != 0) {
+                GLES20.glDeleteFramebuffers(1, intArrayOf(nativeCaptureFrameBuffer), 0)
+            }
+            if (nativeOutputTexture != 0) {
+                GLES20.glDeleteTextures(1, intArrayOf(nativeOutputTexture), 0)
+            }
             if (externalTexture != 0) GLES20.glDeleteTextures(1, intArrayOf(externalTexture), 0)
             copyProgram = 0
             textureCopyProgram = 0
@@ -813,6 +1111,16 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
             aiOutputHeight = 0
             hasAiOutput = false
             hasAiPreviousFrame = false
+            nativeCaptureTexture = 0
+            nativeCaptureFrameBuffer = 0
+            nativeCaptureWidth = 0
+            nativeCaptureHeight = 0
+            nativeReadBuffer = null
+            nativeOutputTexture = 0
+            nativeOutputWidth = 0
+            nativeOutputHeight = 0
+            nativeOutputKind = null
+            hasNativeOutput = false
             externalTexture = 0
             allocatedWidth = 0
             allocatedHeight = 0
@@ -831,6 +1139,10 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
         const val AI_CAPTURE_INTERVAL_NS = 100_000_000L
         const val AI_OUTPUT_MAX_AGE_NS = 500_000_000L
         const val AI_RETRY_DELAY_NS = 5_000_000_000L
+        const val NATIVE_MAX_INPUT_WIDTH = 960
+        const val NATIVE_MAX_INPUT_HEIGHT = 540
+        const val NATIVE_CAPTURE_INTERVAL_NS = 50_000_000L
+        const val NATIVE_OUTPUT_MAX_AGE_NS = 750_000_000L
         val QUAD_DATA = floatArrayOf(
             -1f, -1f, 0f, 0f,
              1f, -1f, 1f, 0f,
@@ -871,9 +1183,12 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
             uniform samplerExternalOES uCurrentTexture;
             uniform sampler2D uPreviousTexture;
             uniform sampler2D uAiTexture;
+            uniform sampler2D uNativeTexture;
             uniform mat4 uTexMatrix;
             uniform int uHasPrevious;
             uniform int uUseAi;
+            uniform int uUseNative;
+            uniform int uNativeInterpolation;
             uniform float uBlend;
             uniform float uSharpness;
             uniform int uSpatialMode;
@@ -887,6 +1202,9 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
             }
 
             vec4 sampleCurrent(vec2 position) {
+                if (uUseNative == 1) {
+                    return texture2D(uNativeTexture, vec2(position.x, 1.0 - position.y));
+                }
                 if (uUseAi == 1) {
                     return texture2D(uAiTexture, vec2(position.x, 1.0 - position.y));
                 }
@@ -976,6 +1294,10 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
 
             void main() {
                 vec4 current = sampleCurrent(vTexCoord);
+                if (uNativeInterpolation == 1) {
+                    gl_FragColor = current;
+                    return;
+                }
                 if (uHasPrevious == 1) {
                     vec4 previous = texture2D(uPreviousTexture, vTexCoord);
                     current = mix(previous, current, uBlend);

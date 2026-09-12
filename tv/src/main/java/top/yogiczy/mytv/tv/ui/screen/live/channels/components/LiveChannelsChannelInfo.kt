@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -55,6 +56,9 @@ import top.yogiczy.mytv.tv.ui.material.TagSize
 import top.yogiczy.mytv.tv.ui.material.TagDefaults
 import top.yogiczy.mytv.tv.ui.screen.channels.components.ChannelsChannelItemLogo
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VideoPlayer
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.ComponentState
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.RealtimeVulkanEnhancementRuntimeManager
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.RealtimeVulkanRuntimeKind
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.gridColumns
 import top.yogiczy.mytv.tv.ui.utils.getHybridWebViewUrlTagName
@@ -170,7 +174,12 @@ private fun LiveChannelsChannelInfoTags(
     val isInTimeShift = isInTimeShiftProvider()
     val currentPlaybackEpgProgramme = currentPlaybackEpgProgrammeProvider()
     val playerMetadata = playerMetadataProvider()
-
+    val rifeRuntimeState by RealtimeVulkanEnhancementRuntimeManager
+        .state(RealtimeVulkanRuntimeKind.RIFE)
+        .collectAsState()
+    val esrganRuntimeState by RealtimeVulkanEnhancementRuntimeManager
+        .state(RealtimeVulkanRuntimeKind.REAL_ESRGAN)
+        .collectAsState()
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -257,7 +266,17 @@ private fun LiveChannelsChannelInfoTags(
             )
             Configs.VideoPlayerSuperResolutionMode.REAL_ESRGAN_VULKAN -> Tag(
                 imageVector = Outlined.VideoEnhancementEsrgan,
-                text = stringResource(R.string.ui_player_view_tag_real_esrgan_vulkan_fallback),
+                text = stringResource(
+                    if (esrganRuntimeState is ComponentState.Ready &&
+                        RealtimeVulkanEnhancementRuntimeManager.isReady(
+                            RealtimeVulkanRuntimeKind.REAL_ESRGAN,
+                        )
+                    ) {
+                        R.string.ui_player_view_tag_real_esrgan_vulkan
+                    } else {
+                        R.string.ui_player_view_tag_real_esrgan_vulkan_fallback
+                    },
+                ),
                 contentDescription = stringResource(
                     Configs.videoPlayerSuperResolutionMode.labelResId,
                 ),
@@ -279,7 +298,17 @@ private fun LiveChannelsChannelInfoTags(
             )
             Configs.VideoPlayerFrameInterpolationMode.RIFE_VULKAN -> Tag(
                 imageVector = Outlined.VideoEnhancementRife,
-                text = stringResource(R.string.ui_player_view_tag_rife_vulkan_fallback),
+                text = stringResource(
+                    if (rifeRuntimeState is ComponentState.Ready &&
+                        RealtimeVulkanEnhancementRuntimeManager.isReady(
+                            RealtimeVulkanRuntimeKind.RIFE,
+                        )
+                    ) {
+                        R.string.ui_player_view_tag_rife_vulkan
+                    } else {
+                        R.string.ui_player_view_tag_rife_vulkan_fallback
+                    },
+                ),
                 contentDescription = stringResource(
                     Configs.videoPlayerFrameInterpolationMode.labelResId,
                 ),

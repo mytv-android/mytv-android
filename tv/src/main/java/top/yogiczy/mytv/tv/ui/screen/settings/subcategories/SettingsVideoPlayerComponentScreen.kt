@@ -28,7 +28,14 @@ import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsListItem
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.ComponentState
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.NativeComponent
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.NativeLibraryManager
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.RealtimeVulkanEnhancementRuntimeManager
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.RealtimeVulkanRuntimeKind
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
+
+private data class ComponentDeleteTarget(
+    val displayName: String,
+    val delete: suspend () -> Unit,
+)
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -39,14 +46,22 @@ fun SettingsVideoPlayerComponentScreen(
     val coroutineScope = rememberCoroutineScope()
     val vlcState by NativeLibraryManager.state(NativeComponent.VLC).collectAsState()
     val ijkState by NativeLibraryManager.state(NativeComponent.IJK).collectAsState()
-    var pendingDeleteComponent by remember { mutableStateOf<NativeComponent?>(null) }
+    val rifeState by RealtimeVulkanEnhancementRuntimeManager
+        .state(RealtimeVulkanRuntimeKind.RIFE)
+        .collectAsState()
+    val esrganState by RealtimeVulkanEnhancementRuntimeManager
+        .state(RealtimeVulkanRuntimeKind.REAL_ESRGAN)
+        .collectAsState()
+    var pendingDeleteComponent by remember { mutableStateOf<ComponentDeleteTarget?>(null) }
 
     LaunchedEffect(Unit) {
         NativeLibraryManager.checkStatus(NativeComponent.VLC)
         NativeLibraryManager.checkStatus(NativeComponent.IJK)
+        RealtimeVulkanEnhancementRuntimeManager.checkStatus(RealtimeVulkanRuntimeKind.RIFE)
+        RealtimeVulkanEnhancementRuntimeManager.checkStatus(RealtimeVulkanRuntimeKind.REAL_ESRGAN)
     }
 
-    pendingDeleteComponent?.let { component ->
+    pendingDeleteComponent?.let { target ->
         val dismissFocusRequester = remember { FocusRequester() }
         LaunchedEffect(Unit) { dismissFocusRequester.requestFocus() }
 
@@ -61,7 +76,7 @@ fun SettingsVideoPlayerComponentScreen(
             },
             text = {
                 Text(
-                    text = "确定删除「${component.displayName}」组件？删除后需重新下载才能使用。",
+                    text = "确定删除「${target.displayName}」组件？删除后需重新下载才能使用。",
                     modifier = Modifier.fillMaxWidth(),
                     textAlign = TextAlign.Center,
                 )
@@ -70,7 +85,7 @@ fun SettingsVideoPlayerComponentScreen(
                 Surface(
                     onSelect = {
                         coroutineScope.launch {
-                            NativeLibraryManager.delete(component)
+                            target.delete()
                         }
                         pendingDeleteComponent = null
                     },
@@ -121,6 +136,7 @@ fun SettingsVideoPlayerComponentScreen(
                             is ComponentState.Downloading -> "下载中 ${(state.progress * 100).toInt()}%"
                             is ComponentState.Verifying -> "校验中…"
                             is ComponentState.Extracting -> "解压中…"
+                            is ComponentState.Loading -> "加载中…"
                             is ComponentState.Error -> "下载失败"
                         }
                     )
@@ -132,7 +148,9 @@ fun SettingsVideoPlayerComponentScreen(
                 },
                 onLongSelect = {
                     if (isReady) {
-                        pendingDeleteComponent = NativeComponent.VLC
+                        pendingDeleteComponent = ComponentDeleteTarget(NativeComponent.VLC.displayName) {
+                            NativeLibraryManager.delete(NativeComponent.VLC)
+                        }
                     }
                 },
             )
@@ -159,6 +177,7 @@ fun SettingsVideoPlayerComponentScreen(
                             is ComponentState.Downloading -> "下载中 ${(state.progress * 100).toInt()}%"
                             is ComponentState.Verifying -> "校验中…"
                             is ComponentState.Extracting -> "解压中…"
+                            is ComponentState.Loading -> "加载中…"
                             is ComponentState.Error -> "下载失败"
                         }
                     )
@@ -170,7 +189,97 @@ fun SettingsVideoPlayerComponentScreen(
                 },
                 onLongSelect = {
                     if (isReady) {
-                        pendingDeleteComponent = NativeComponent.IJK
+                        pendingDeleteComponent = ComponentDeleteTarget(NativeComponent.IJK.displayName) {
+                            NativeLibraryManager.delete(NativeComponent.IJK)
+                        }
+                    }
+                },
+            )
+        }
+
+        item {
+            val state = rifeState
+            val isReady = state is ComponentState.Ready
+            val canDownload = state is ComponentState.NotDownloaded || state is ComponentState.Error
+
+            SettingsListItem(
+                modifier = Modifier.fillMaxWidth(),
+                headlineContent = "${NativeComponent.RIFE_VULKAN.displayName}组件",
+                supportingContent = if (state is ComponentState.Error) {
+                    "下载失败：${state.message.take(200)}"
+                } else {
+                    "按设备 ABI 下载 RIFE 光流插帧运行库和模型，供实时播放使用"
+                },
+                trailingContent = {
+                    Text(
+                        when (state) {
+                            is ComponentState.Ready -> "已安装"
+                            is ComponentState.NotDownloaded -> "未下载"
+                            is ComponentState.Downloading -> "下载中 ${(state.progress * 100).toInt()}%"
+                            is ComponentState.Verifying -> "校验中…"
+                            is ComponentState.Extracting -> "解压中…"
+                            is ComponentState.Loading -> "加载中…"
+                            is ComponentState.Error -> "下载失败"
+                        }
+                    )
+                },
+                onSelect = {
+                    if (canDownload) {
+                        RealtimeVulkanEnhancementRuntimeManager.download(RealtimeVulkanRuntimeKind.RIFE)
+                    }
+                },
+                onLongSelect = {
+                    if (isReady) {
+                        pendingDeleteComponent = ComponentDeleteTarget(
+                            NativeComponent.RIFE_VULKAN.displayName,
+                        ) {
+                            RealtimeVulkanEnhancementRuntimeManager.delete(RealtimeVulkanRuntimeKind.RIFE)
+                        }
+                    }
+                },
+            )
+        }
+
+        item {
+            val state = esrganState
+            val isReady = state is ComponentState.Ready
+            val canDownload = state is ComponentState.NotDownloaded || state is ComponentState.Error
+
+            SettingsListItem(
+                modifier = Modifier.fillMaxWidth(),
+                headlineContent = "${NativeComponent.REAL_ESRGAN_VULKAN.displayName}组件",
+                supportingContent = if (state is ComponentState.Error) {
+                    "下载失败：${state.message.take(200)}"
+                } else {
+                    "按设备 ABI 下载 Real-ESRGAN 超分运行库和 4 倍模型，供实时播放使用"
+                },
+                trailingContent = {
+                    Text(
+                        when (state) {
+                            is ComponentState.Ready -> "已安装"
+                            is ComponentState.NotDownloaded -> "未下载"
+                            is ComponentState.Downloading -> "下载中 ${(state.progress * 100).toInt()}%"
+                            is ComponentState.Verifying -> "校验中…"
+                            is ComponentState.Extracting -> "解压中…"
+                            is ComponentState.Loading -> "加载中…"
+                            is ComponentState.Error -> "下载失败"
+                        }
+                    )
+                },
+                onSelect = {
+                    if (canDownload) {
+                        RealtimeVulkanEnhancementRuntimeManager.download(RealtimeVulkanRuntimeKind.REAL_ESRGAN)
+                    }
+                },
+                onLongSelect = {
+                    if (isReady) {
+                        pendingDeleteComponent = ComponentDeleteTarget(
+                            NativeComponent.REAL_ESRGAN_VULKAN.displayName,
+                        ) {
+                            RealtimeVulkanEnhancementRuntimeManager.delete(
+                                RealtimeVulkanRuntimeKind.REAL_ESRGAN,
+                            )
+                        }
                     }
                 },
             )

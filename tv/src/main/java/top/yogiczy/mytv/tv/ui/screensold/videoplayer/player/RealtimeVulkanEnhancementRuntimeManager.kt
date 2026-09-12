@@ -1,116 +1,108 @@
 package top.yogiczy.mytv.tv.ui.screensold.videoplayer.player
 
-import android.os.Build
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
-import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
-import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
-import org.json.JSONObject
-import top.yogiczy.mytv.core.data.utils.Globals
 import top.yogiczy.mytv.tv.ui.utils.Configs
-import java.io.BufferedInputStream
 import java.io.File
-import java.io.FileInputStream
-import java.io.FileOutputStream
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
-import java.security.MessageDigest
+import java.nio.ByteBuffer
 import java.util.concurrent.ConcurrentHashMap
 
 enum class RealtimeVulkanRuntimeKind(
-    val packageId: String,
-    val displayName: String,
+    val nativeComponent: NativeComponent,
+    val modelDirectoryName: String,
 ) {
     RIFE(
-        packageId = "rife-vulkan",
-        displayName = "RIFE Vulkan",
+        nativeComponent = NativeComponent.RIFE_VULKAN,
+        modelDirectoryName = "rife",
     ),
     REAL_ESRGAN(
-        packageId = "real-esrgan-vulkan",
-        displayName = "Real-ESRGAN Vulkan",
-    ),
+        nativeComponent = NativeComponent.REAL_ESRGAN_VULKAN,
+        modelDirectoryName = "real-esrgan",
+    );
+
+    val displayName: String
+        get() = nativeComponent.displayName
 }
 
-sealed interface RealtimeVulkanRuntimeState {
-    data object NotPublished : RealtimeVulkanRuntimeState
-    data object NotDownloaded : RealtimeVulkanRuntimeState
-    data class Downloading(val progress: Float) : RealtimeVulkanRuntimeState
-    data object Verifying : RealtimeVulkanRuntimeState
-    data object Extracting : RealtimeVulkanRuntimeState
-    data object Loading : RealtimeVulkanRuntimeState
-    data object Ready : RealtimeVulkanRuntimeState
-    data class Error(val message: String) : RealtimeVulkanRuntimeState
-}
+/** 与 VLC/IJK 共用下载管理器的状态类型，保证设置页和调试面板使用同一套状态定义。 */
+typealias RealtimeVulkanRuntimeState = ComponentState
 
 /**
- * 在线 Vulkan 增强运行库的安装边界。
+ * 在线 Vulkan 增强运行库的运行时适配层。
  *
- * 运行库包采用 Gitee 上的 manifest + ABI archive 形式，archive 内包含 JNI bridge、ncnn
- * 和模型文件。当前官方 RIFE/Real-ESRGAN ncnn Vulkan 项目没有 Android AAR，因此播放器
- * 先把下载、校验、解包、加载和降级路径固定下来；manifest 发布对应 Android bridge 后，
- * 不需要随 APK 重新打包运行库。
+ * ABI 选择、目录、版本、硬编码 Release 地址、SHA-256、下载、解包、状态流和删除都由
+ * [NativeLibraryManager] 统一管理。这里仅负责安装完成后的 .so/模型初始化以及推理调用。
+ * 运行库包不使用远程 manifest，包信息集中在 [NativeComponent] 中，随应用代码发布。
  */
 object RealtimeVulkanEnhancementRuntimeManager {
     private const val TAG = "RealtimeVulkanRuntime"
-    private const val RUNTIME_DIR_NAME = "realtime_vulkan_enhancement"
-    private const val MANIFEST_URL =
-        "https://gitee.com/mytv-android/mytv_lib/raw/beta/realtime-enhancement.json"
-    private const val CONNECT_TIMEOUT_MS = 30_000
-    private const val READ_TIMEOUT_MS = 120_000
-    private const val MAX_REDIRECTS = 5
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val states = ConcurrentHashMap<RealtimeVulkanRuntimeKind, MutableStateFlow<RealtimeVulkanRuntimeState>>()
     private val mutexes = ConcurrentHashMap<RealtimeVulkanRuntimeKind, Mutex>()
     private val loadedFlags = ConcurrentHashMap<RealtimeVulkanRuntimeKind, Boolean>()
 
-    private fun <V : Any> ConcurrentHashMap<RealtimeVulkanRuntimeKind, V>.getOrCreate(
-        kind: RealtimeVulkanRuntimeKind,
-        create: () -> V,
-    ): V = get(kind) ?: create().let { putIfAbsent(kind, it) ?: it }
-
-    private fun stateFlow(kind: RealtimeVulkanRuntimeKind): MutableStateFlow<RealtimeVulkanRuntimeState> =
-        states.getOrCreate(kind) { MutableStateFlow(initialState()) }
-
     private fun mutex(kind: RealtimeVulkanRuntimeKind): Mutex =
-        mutexes.getOrCreate(kind) { Mutex() }
+        mutexes[kind] ?: Mutex().let { created -> mutexes.putIfAbsent(kind, created) ?: created }
 
     fun state(kind: RealtimeVulkanRuntimeKind): StateFlow<RealtimeVulkanRuntimeState> =
-        stateFlow(kind).asStateFlow()
+        NativeLibraryManager.state(kind.nativeComponent)
 
     fun currentState(kind: RealtimeVulkanRuntimeKind): RealtimeVulkanRuntimeState =
-        stateFlow(kind).value
+        NativeLibraryManager.currentState(kind.nativeComponent)
 
+    /** 已安装并完成 JNI、GPU 和模型初始化，播放器可以实际调用对应路径。 */
     fun isReady(kind: RealtimeVulkanRuntimeKind): Boolean = loadedFlags[kind] == true
 
+    /** 供设置页使用，行为与 VLC/IJK 的组件下载入口一致。 */
+    fun download(kind: RealtimeVulkanRuntimeKind) {
+        loadedFlags[kind] = false
+        NativeLibraryManager.download(kind.nativeComponent)
+    }
+
+    /** 供跨进程页面打开时重新读取磁盘状态。 */
+    fun checkStatus(kind: RealtimeVulkanRuntimeKind): RealtimeVulkanRuntimeState {
+        val state = NativeLibraryManager.checkStatus(kind.nativeComponent)
+        if (state !is ComponentState.Ready) loadedFlags[kind] = false
+        return state
+    }
+
+    /** 供设置页长按删除，保持与 VLC/IJK 相同的挂起删除接口。 */
+    suspend fun delete(kind: RealtimeVulkanRuntimeKind) = mutex(kind).withLock {
+        loadedFlags[kind] = false
+        NativeLibraryManager.delete(kind.nativeComponent)
+    }
+
+    /**
+     * 播放器选择在线模型后调用：已安装组件直接加载，未安装组件先下载，完成后初始化模型。
+     * 下载由 NativeLibraryManager 的后台 scope 执行；这里等待同一个安装锁，避免重复下载。
+     */
     fun requestDownload(kind: RealtimeVulkanRuntimeKind) {
         scope.launch {
             mutex(kind).withLock {
                 if (isReady(kind)) return@withLock
                 try {
-                    if (loadInstalled(kind)) return@withLock
-                    downloadAndInstall(kind)
+                    val installedState = NativeLibraryManager.checkStatus(kind.nativeComponent)
+                    if (installedState !is ComponentState.Ready) {
+                        val downloadedState = NativeLibraryManager.downloadAndWait(kind.nativeComponent)
+                        if (downloadedState !is ComponentState.Ready) {
+                            loadedFlags[kind] = false
+                            return@withLock
+                        }
+                    }
                     loadInstalled(kind)
-                } catch (_: NotPublishedException) {
-                    loadedFlags[kind] = false
-                    stateFlow(kind).value = RealtimeVulkanRuntimeState.NotPublished
-                    Log.i(TAG, "${kind.displayName} package is not published yet")
                 } catch (error: Throwable) {
                     loadedFlags[kind] = false
-                    stateFlow(kind).value = RealtimeVulkanRuntimeState.Error(
-                        error.message ?: "${kind.displayName} runtime is unavailable",
+                    NativeLibraryManager.markError(
+                        kind.nativeComponent,
+                        error.message ?: "${kind.displayName}运行库不可用",
                     )
-                    Log.e(TAG, "Failed to install ${kind.displayName}", error)
+                    Log.e(TAG, "Failed to prepare ${kind.displayName}", error)
                 }
             }
         }
@@ -121,7 +113,11 @@ object RealtimeVulkanEnhancementRuntimeManager {
     ): Configs.VideoPlayerSuperResolutionMode {
         return when (selected) {
             Configs.VideoPlayerSuperResolutionMode.REAL_ESRGAN_VULKAN ->
-                Configs.VideoPlayerSuperResolutionMode.GPU_FSR
+                if (isReady(RealtimeVulkanRuntimeKind.REAL_ESRGAN)) {
+                    selected
+                } else {
+                    Configs.VideoPlayerSuperResolutionMode.GPU_FSR
+                }
             else -> selected
         }
     }
@@ -131,245 +127,78 @@ object RealtimeVulkanEnhancementRuntimeManager {
     ): Configs.VideoPlayerFrameInterpolationMode {
         return when (selected) {
             Configs.VideoPlayerFrameInterpolationMode.RIFE_VULKAN ->
-                Configs.VideoPlayerFrameInterpolationMode.GPU_BLEND
+                if (isReady(RealtimeVulkanRuntimeKind.RIFE)) {
+                    selected
+                } else {
+                    Configs.VideoPlayerFrameInterpolationMode.GPU_BLEND
+                }
             else -> selected
         }
     }
 
-    private fun initialState(): RealtimeVulkanRuntimeState {
-        supportedAbi() ?: return RealtimeVulkanRuntimeState.Error("No supported ABI")
-        return RealtimeVulkanRuntimeState.NotDownloaded
-    }
+    fun processRife(
+        firstFrame: ByteBuffer,
+        secondFrame: ByteBuffer,
+        width: Int,
+        height: Int,
+        outputFrame: ByteBuffer,
+    ): Boolean = isReady(RealtimeVulkanRuntimeKind.RIFE) &&
+        RealtimeVulkanEnhancementBridge.nativeProcessRife(
+            firstFrame,
+            secondFrame,
+            width,
+            height,
+            outputFrame,
+        ) == 0
 
-    private suspend fun downloadAndInstall(kind: RealtimeVulkanRuntimeKind) = withContext(Dispatchers.IO) {
-        val abi = supportedAbi() ?: error("No supported ABI for ${kind.displayName}")
-        val manifest = loadManifest()
-        val packageJson = manifest
-            .optJSONObject("packages")
-            ?.optJSONObject(kind.packageId)
-            ?: throw NotPublishedException()
-        val artifacts = packageJson.optJSONObject("artifacts") ?: packageJson
-        val artifact = artifacts.optJSONObject(abi) ?: throw NotPublishedException()
-        val url = artifact.optString("url").takeIf { it.isNotBlank() }
-            ?: throw NotPublishedException()
-        val expectedSha256 = artifact.optString("sha256").takeIf { it.isNotBlank() }
-            ?: throw IOException("${kind.displayName} package has no SHA-256")
-        require(URL(url).protocol.equals("https", ignoreCase = true)) {
-            "Only HTTPS runtime packages are allowed"
-        }
+    fun processRealEsrgan(
+        inputFrame: ByteBuffer,
+        width: Int,
+        height: Int,
+        outputFrame: ByteBuffer,
+    ): Boolean = isReady(RealtimeVulkanRuntimeKind.REAL_ESRGAN) &&
+        RealtimeVulkanEnhancementBridge.nativeProcessRealEsrgan(
+            inputFrame,
+            width,
+            height,
+            outputFrame,
+        ) == 0
 
-        val runtimeBaseDir = baseDir(kind)
-        val abiDir = abiDir(kind, abi)
-        runtimeBaseDir.mkdirs()
-        if (abiDir.exists()) abiDir.deleteRecursively()
-        val temporaryFile = File(runtimeBaseDir, "$abi.tar.bz2.tmp")
-        try {
-            stateFlow(kind).value = RealtimeVulkanRuntimeState.Downloading(0f)
-            downloadFile(url, temporaryFile) { progress ->
-                stateFlow(kind).value = RealtimeVulkanRuntimeState.Downloading(progress)
-            }
-            stateFlow(kind).value = RealtimeVulkanRuntimeState.Verifying
-            val actualSha256 = sha256(temporaryFile)
-            check(actualSha256.equals(expectedSha256, ignoreCase = true)) {
-                "SHA-256 mismatch: expected=$expectedSha256 actual=$actualSha256"
-            }
-            stateFlow(kind).value = RealtimeVulkanRuntimeState.Extracting
-            extractTarBz2(temporaryFile, abiDir)
-            check(abiDir.walkTopDown().any { it.isFile && it.extension == "so" }) {
-                "${kind.displayName} archive contains no native library"
-            }
-            File(runtimeBaseDir, ".version").writeText(packageJson.optString("version", "unknown"))
-        } finally {
-            temporaryFile.delete()
-        }
-    }
-
-    private fun loadInstalled(kind: RealtimeVulkanRuntimeKind): Boolean {
-        val abi = supportedAbi() ?: return false
-        val abiDir = abiDir(kind, abi)
-        val versionFile = File(baseDir(kind), ".version")
-        if (!versionFile.isFile || !abiDir.isDirectory) {
-            stateFlow(kind).value = RealtimeVulkanRuntimeState.NotDownloaded
+    private suspend fun loadInstalled(kind: RealtimeVulkanRuntimeKind): Boolean {
+        if (!NativeLibraryManager.ensureLoaded(kind.nativeComponent)) {
+            loadedFlags[kind] = false
             return false
         }
-        val libraries = abiDir.walkTopDown()
-            .filter { it.isFile && it.extension == "so" }
-            .sortedBy { if (it.name.contains("c++")) 0 else 1 }
-            .toList()
-        if (libraries.isEmpty()) {
-            stateFlow(kind).value = RealtimeVulkanRuntimeState.NotDownloaded
-            return false
-        }
-        stateFlow(kind).value = RealtimeVulkanRuntimeState.Loading
+
+        NativeLibraryManager.markLoading(kind.nativeComponent)
         return try {
-            libraries.forEach { library -> System.load(library.absolutePath) }
-            check(RealtimeVulkanEnhancementBridge.nativeIsAvailable(kind.packageId)) {
-                "${kind.displayName} JNI bridge is unavailable"
+            check(RealtimeVulkanEnhancementBridge.nativeIsAvailable(kind.nativeComponent.urlPrefix)) {
+                "${kind.displayName} JNI bridge不可用"
+            }
+            val abiDirectory = NativeLibraryManager.installedAbiDirectory(kind.nativeComponent)
+            val modelDirectory = File(abiDirectory, "models/${kind.modelDirectoryName}")
+            val initResult = when (kind) {
+                RealtimeVulkanRuntimeKind.RIFE ->
+                    RealtimeVulkanEnhancementBridge.nativeInitRife(modelDirectory.absolutePath)
+                RealtimeVulkanRuntimeKind.REAL_ESRGAN ->
+                    RealtimeVulkanEnhancementBridge.nativeInitRealEsrgan(modelDirectory.absolutePath)
+            }
+            check(initResult == 0) {
+                "${kind.displayName}模型初始化失败：$initResult"
             }
             loadedFlags[kind] = true
-            stateFlow(kind).value = RealtimeVulkanRuntimeState.Ready
+            NativeLibraryManager.markReady(kind.nativeComponent)
             true
         } catch (error: Throwable) {
             loadedFlags[kind] = false
-            stateFlow(kind).value = RealtimeVulkanRuntimeState.Error(
-                error.message ?: "${kind.displayName} runtime load failed",
+            NativeLibraryManager.markError(
+                kind.nativeComponent,
+                error.message ?: "${kind.displayName}运行库加载失败",
             )
             Log.e(TAG, "Failed to load ${kind.displayName} runtime", error)
             false
         }
     }
-
-    private fun loadManifest(): JSONObject {
-        var currentUrl = MANIFEST_URL
-        var redirectCount = 0
-        var connection: HttpURLConnection? = null
-        try {
-            while (true) {
-                if (redirectCount >= MAX_REDIRECTS) throw IOException("Too many redirects")
-                connection = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = CONNECT_TIMEOUT_MS
-                    readTimeout = READ_TIMEOUT_MS
-                    instanceFollowRedirects = false
-                    setRequestProperty("User-Agent", "mytv-android-realtime-vulkan")
-                }
-                when (val responseCode = connection.responseCode) {
-                    HttpURLConnection.HTTP_MOVED_PERM,
-                    HttpURLConnection.HTTP_MOVED_TEMP,
-                    HttpURLConnection.HTTP_SEE_OTHER,
-                    307,
-                    308,
-                    -> {
-                        val location = connection.getHeaderField("Location")
-                            ?: throw IOException("Redirect without Location")
-                        val nextUrl = URL(URL(currentUrl), location)
-                        if (!nextUrl.protocol.equals("https", ignoreCase = true)) {
-                            throw IOException("Insecure runtime manifest redirect")
-                        }
-                        currentUrl = nextUrl.toString()
-                        connection.disconnect()
-                        connection = null
-                        redirectCount++
-                    }
-
-                    404 -> throw NotPublishedException()
-                    in 200..299 -> break
-                    else -> throw IOException("HTTP $responseCode: $currentUrl")
-                }
-            }
-            val connected = connection ?: throw IOException("Unable to connect to runtime manifest")
-            return connected.inputStream.bufferedReader().use { JSONObject(it.readText()) }
-        } finally {
-            connection?.disconnect()
-        }
-    }
-
-    private fun supportedAbi(): String? = Build.SUPPORTED_ABIS.firstOrNull()
-
-    private fun baseDir(kind: RealtimeVulkanRuntimeKind): File =
-        File(File(Globals.fileDir, RUNTIME_DIR_NAME), kind.packageId)
-
-    private fun abiDir(kind: RealtimeVulkanRuntimeKind, abi: String): File =
-        File(baseDir(kind), abi)
-
-    private fun downloadFile(urlString: String, destination: File, onProgress: (Float) -> Unit) {
-        var currentUrl = urlString
-        var redirectCount = 0
-        var connection: HttpURLConnection? = null
-        try {
-            while (true) {
-                if (redirectCount >= MAX_REDIRECTS) throw IOException("Too many redirects")
-                connection = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = CONNECT_TIMEOUT_MS
-                    readTimeout = READ_TIMEOUT_MS
-                    instanceFollowRedirects = false
-                    setRequestProperty("User-Agent", "mytv-android-realtime-vulkan")
-                }
-                when (val responseCode = connection.responseCode) {
-                    HttpURLConnection.HTTP_MOVED_PERM,
-                    HttpURLConnection.HTTP_MOVED_TEMP,
-                    HttpURLConnection.HTTP_SEE_OTHER,
-                    307,
-                    308,
-                    -> {
-                        val location = connection.getHeaderField("Location")
-                            ?: throw IOException("Redirect without Location")
-                        val nextUrl = URL(URL(currentUrl), location)
-                        if (!nextUrl.protocol.equals("https", ignoreCase = true)) {
-                            throw IOException("Insecure runtime package redirect")
-                        }
-                        currentUrl = nextUrl.toString()
-                        connection.disconnect()
-                        connection = null
-                        redirectCount++
-                    }
-
-                    in 200..299 -> break
-                    else -> throw IOException("HTTP $responseCode: $currentUrl")
-                }
-            }
-            val connected = connection ?: throw IOException("Unable to connect to runtime package")
-            val contentLength = connected.contentLengthLong.coerceAtLeast(1L)
-            connected.inputStream.use { input ->
-                FileOutputStream(destination).use { output ->
-                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                    var totalRead = 0L
-                    var bytesRead: Int
-                    while (input.read(buffer).also { bytesRead = it } != -1) {
-                        output.write(buffer, 0, bytesRead)
-                        totalRead += bytesRead
-                        onProgress((totalRead.toFloat() / contentLength).coerceIn(0f, 1f))
-                    }
-                }
-            }
-        } finally {
-            connection?.disconnect()
-        }
-    }
-
-    private fun extractTarBz2(archive: File, destination: File) {
-        val canonicalDestination = destination.canonicalFile
-        TarArchiveInputStream(
-            BZip2CompressorInputStream(BufferedInputStream(FileInputStream(archive)))
-        ).use { input ->
-            var entry = input.nextTarEntry
-            while (entry != null) {
-                val outputFile = File(destination, entry.name).canonicalFile
-                check(
-                    outputFile == canonicalDestination ||
-                        outputFile.path.startsWith(canonicalDestination.path + File.separator),
-                ) {
-                    "Runtime archive entry escapes destination: ${entry.name}"
-                }
-                if (entry.isDirectory) {
-                    outputFile.mkdirs()
-                } else {
-                    outputFile.parentFile?.mkdirs()
-                    FileOutputStream(outputFile).use { output ->
-                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                        var bytesRead: Int
-                        while (input.read(buffer).also { bytesRead = it } != -1) {
-                            output.write(buffer, 0, bytesRead)
-                        }
-                    }
-                }
-                entry = input.nextTarEntry
-            }
-        }
-    }
-
-    private fun sha256(file: File): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        FileInputStream(file).use { input ->
-            val buffer = ByteArray(1 shl 16)
-            var bytesRead: Int
-            while (input.read(buffer).also { bytesRead = it } != -1) {
-                digest.update(buffer, 0, bytesRead)
-            }
-        }
-        return digest.digest().joinToString("") { "%02x".format(it) }
-    }
-
-    private class NotPublishedException : IOException()
 }
 
 /**
@@ -378,4 +207,20 @@ object RealtimeVulkanEnhancementRuntimeManager {
  */
 internal object RealtimeVulkanEnhancementBridge {
     external fun nativeIsAvailable(runtimeId: String): Boolean
+    external fun nativeInitRife(modelDirectory: String): Int
+    external fun nativeInitRealEsrgan(modelDirectory: String): Int
+    external fun nativeProcessRife(
+        firstFrame: ByteBuffer,
+        secondFrame: ByteBuffer,
+        width: Int,
+        height: Int,
+        outputFrame: ByteBuffer,
+    ): Int
+    external fun nativeProcessRealEsrgan(
+        inputFrame: ByteBuffer,
+        width: Int,
+        height: Int,
+        outputFrame: ByteBuffer,
+    ): Int
+    external fun nativeRelease()
 }
