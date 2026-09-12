@@ -69,24 +69,28 @@ fun SettingsVideoPlayerComponentScreen(
         RealtimeVulkanEnhancementRuntimeManager.checkStatus(RealtimeVulkanRuntimeKind.REAL_ESRGAN)
     }
 
+    val currentOnnxRuntimeState = onnxRuntimeState
+    val currentOnnxModelState = onnxModelState
     val aiComponentState: ComponentState = when {
-        onnxRuntimeState is ComponentState.Error -> onnxRuntimeState
-        onnxModelState is RealtimeSuperResolutionModelManager.State.Error -> {
-            ComponentState.Error(onnxModelState.message)
+        currentOnnxRuntimeState is ComponentState.Error -> currentOnnxRuntimeState
+        currentOnnxModelState is RealtimeSuperResolutionModelManager.State.Error -> {
+            ComponentState.Error(currentOnnxModelState.message)
         }
-        onnxRuntimeState is ComponentState.Downloading -> {
-            ComponentState.Downloading((onnxRuntimeState.progress * 0.7f).coerceIn(0f, 0.7f))
-        }
-        onnxRuntimeState is ComponentState.Verifying -> ComponentState.Verifying
-        onnxRuntimeState is ComponentState.Extracting -> ComponentState.Extracting
-        onnxRuntimeState is ComponentState.Loading -> ComponentState.Loading
-        onnxRuntimeState !is ComponentState.Ready -> ComponentState.NotDownloaded
-        onnxModelState is RealtimeSuperResolutionModelManager.State.Downloading -> {
+        currentOnnxRuntimeState is ComponentState.Downloading -> {
             ComponentState.Downloading(
-                (0.7f + onnxModelState.progress * 0.3f).coerceIn(0.7f, 1f),
+                (currentOnnxRuntimeState.progress * 0.7f).coerceIn(0f, 0.7f),
             )
         }
-        onnxModelState is RealtimeSuperResolutionModelManager.State.Ready -> ComponentState.Ready
+        currentOnnxRuntimeState is ComponentState.Verifying -> ComponentState.Verifying
+        currentOnnxRuntimeState is ComponentState.Extracting -> ComponentState.Extracting
+        currentOnnxRuntimeState is ComponentState.Loading -> ComponentState.Loading
+        currentOnnxRuntimeState !is ComponentState.Ready -> ComponentState.NotDownloaded
+        currentOnnxModelState is RealtimeSuperResolutionModelManager.State.Downloading -> {
+            ComponentState.Downloading(
+                (0.7f + currentOnnxModelState.progress * 0.3f).coerceIn(0.7f, 1f),
+            )
+        }
+        currentOnnxModelState is RealtimeSuperResolutionModelManager.State.Ready -> ComponentState.Ready
         else -> ComponentState.NotDownloaded
     }
 
@@ -234,8 +238,8 @@ fun SettingsVideoPlayerComponentScreen(
                 state is ComponentState.Extracting ||
                 state is ComponentState.Loading
             val canDelete = !isBusy && (isReady || state is ComponentState.Error ||
-                onnxRuntimeState is ComponentState.Ready ||
-                onnxModelState is RealtimeSuperResolutionModelManager.State.Ready)
+                currentOnnxRuntimeState is ComponentState.Ready ||
+                currentOnnxModelState is RealtimeSuperResolutionModelManager.State.Ready)
             val canDownload = state is ComponentState.NotDownloaded || state is ComponentState.Error
 
             SettingsListItem(
