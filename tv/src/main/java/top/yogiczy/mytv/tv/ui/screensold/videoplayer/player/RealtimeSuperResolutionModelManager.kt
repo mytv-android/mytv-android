@@ -51,16 +51,17 @@ object RealtimeSuperResolutionModelManager {
 
     private val modelScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val downloadLock = Any()
-    private val modelFile: File
+    private val cachedModelFile: File
         get() = File(File(Globals.fileDir, MODEL_DIR_NAME), MODEL_FILE_NAME)
 
     private val _state = MutableStateFlow<State>(State.NotDownloaded)
 
     val state: StateFlow<State> = _state.asStateFlow()
 
-    fun isDownloaded(): Boolean = modelFile.isFile && modelFile.length() >= MIN_MODEL_SIZE_BYTES
+    fun isDownloaded(): Boolean = cachedModelFile.isFile &&
+        cachedModelFile.length() >= MIN_MODEL_SIZE_BYTES
 
-    fun getModelFile(): File? = modelFile.takeIf { isDownloaded() }
+    fun getModelFile(): File? = cachedModelFile.takeIf { isDownloaded() }
 
     /** 供设置页或其他入口主动开始下载，重复调用共享同一把下载锁。 */
     fun download() {
@@ -78,10 +79,10 @@ object RealtimeSuperResolutionModelManager {
     fun ensureDownloadedBlocking(): File = synchronized(downloadLock) {
         if (isDownloaded()) {
             _state.value = State.Ready
-            return@synchronized modelFile
+            return@synchronized cachedModelFile
         }
 
-        val parent = modelFile.parentFile ?: error("Unable to create realtime model directory")
+        val parent = cachedModelFile.parentFile ?: error("Unable to create realtime model directory")
         parent.mkdirs()
         var lastError: Throwable? = null
         for (url in model.urls) {
@@ -94,15 +95,15 @@ object RealtimeSuperResolutionModelManager {
                 if (temporaryFile.length() < MIN_MODEL_SIZE_BYTES) {
                     throw IOException("Downloaded model is too small: ${temporaryFile.length()} bytes")
                 }
-                if (modelFile.exists() && !modelFile.delete()) {
+                if (cachedModelFile.exists() && !cachedModelFile.delete()) {
                     throw IOException("Unable to replace cached realtime model")
                 }
-                if (!temporaryFile.renameTo(modelFile)) {
-                    temporaryFile.copyTo(modelFile, overwrite = true)
+                if (!temporaryFile.renameTo(cachedModelFile)) {
+                    temporaryFile.copyTo(cachedModelFile, overwrite = true)
                     temporaryFile.delete()
                 }
                 _state.value = State.Ready
-                return@synchronized modelFile
+                return@synchronized cachedModelFile
             } catch (error: Throwable) {
                 lastError = error
                 temporaryFile.delete()
@@ -114,7 +115,7 @@ object RealtimeSuperResolutionModelManager {
     }
 
     fun delete() = synchronized(downloadLock) {
-        modelFile.delete()
+        cachedModelFile.delete()
         _state.value = State.NotDownloaded
     }
 
