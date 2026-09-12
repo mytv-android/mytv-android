@@ -79,6 +79,12 @@ object SherpaNativeLoader {
 
     fun isLoaded(): Boolean = loaded
 
+    /** 让其他按需下载的 JNI 组件也能被 Java 的 System.loadLibrary() 找到。 */
+    internal fun prepareNativeLibraryPath(dir: File) {
+        addNativeLibraryDir(dir)
+        addRuntimeLibPath(dir)
+    }
+
     private fun pickAbi(): String {
         for (abi in Build.SUPPORTED_ABIS.orEmpty()) {
             if (abi in runtimeByAbi) return abi
@@ -132,8 +138,7 @@ object SherpaNativeLoader {
             // the APK, the default ClassLoader cannot resolve the name. Adding our
             // download directory to the ClassLoader's native library search path
             // makes it discoverable.
-            addNativeLibraryDir(abiDir)
-            addRuntimeLibPath(abiDir)
+            prepareNativeLibraryPath(abiDir)
 
             _state.value = State.Loading
             // 按依赖顺序加载：onnxruntime → c-api → cxx-api → jni

@@ -61,6 +61,14 @@ object RealtimeSuperResolutionModelManager {
     fun isDownloaded(): Boolean = cachedModelFile.isFile &&
         cachedModelFile.length() >= MIN_MODEL_SIZE_BYTES
 
+    /** 同步磁盘状态，供设置页在进入时恢复模型组件状态。 */
+    fun checkStatus(): State {
+        if (_state.value !is State.Downloading) {
+            _state.value = if (isDownloaded()) State.Ready else State.NotDownloaded
+        }
+        return _state.value
+    }
+
     fun getModelFile(): File? = cachedModelFile.takeIf { isDownloaded() }
 
     /** 供设置页或其他入口主动开始下载，重复调用共享同一把下载锁。 */
@@ -111,11 +119,16 @@ object RealtimeSuperResolutionModelManager {
             }
         }
 
-        throw lastError ?: IOException("No realtime model endpoint available")
+        val failure = lastError ?: IOException("No realtime model endpoint available")
+        _state.value = State.Error(failure.message ?: "Model download failed")
+        throw failure
     }
 
     fun delete() = synchronized(downloadLock) {
         cachedModelFile.delete()
+        cachedModelFile.parentFile?.let { parent ->
+            File(parent, "$MODEL_FILE_NAME.tmp").delete()
+        }
         _state.value = State.NotDownloaded
     }
 

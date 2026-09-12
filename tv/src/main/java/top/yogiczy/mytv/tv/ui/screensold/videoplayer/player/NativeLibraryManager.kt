@@ -24,6 +24,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
+import java.util.zip.ZipInputStream
 
 enum class NativeComponent(
     val displayName: String,
@@ -61,6 +62,31 @@ enum class NativeComponent(
             "x86_64" to "5b21a3d208827756fc42bdfe0f493306855acbf0b6c80bb8eda7210adf781bb9",
         ),
         urlPrefix = "ijk-libs",
+    ),
+    ONNX_RUNTIME_AI(
+        displayName = "AI Lite ONNX运行库",
+        version = "1.20.0-0.13.0",
+        dirName = "onnxruntime_ai_lite",
+        soFiles = listOf(
+            "libonnxruntime.so",
+            "libonnxruntime4j_jni.so",
+            "libortextensions.so",
+            "libonnxruntime_extensions4j_jni.so",
+        ),
+        requiredFiles = listOf(
+            "libonnxruntime.so",
+            "libonnxruntime4j_jni.so",
+            "libortextensions.so",
+            "libonnxruntime_extensions4j_jni.so",
+        ),
+        // AAR 的校验值在 archiveSpecs() 中分别维护；这里的 key 仅用于 ABI 选择。
+        sha256ByAbi = mapOf(
+            "arm64-v8a" to "onnxruntime-android-1.20.0",
+            "armeabi-v7a" to "onnxruntime-android-1.20.0",
+            "x86" to "onnxruntime-android-1.20.0",
+            "x86_64" to "onnxruntime-android-1.20.0",
+        ),
+        urlPrefix = "onnxruntime-ai",
     ),
     RIFE_VULKAN(
         displayName = "RIFE Vulkan运行库",
@@ -125,6 +151,17 @@ sealed class ComponentState {
     data object Ready : ComponentState()
     data class Error(val message: String) : ComponentState()
 }
+
+private enum class ComponentArchiveFormat {
+    TAR_BZ2,
+    AAR,
+}
+
+private data class ComponentArchive(
+    val url: String,
+    val sha256: String,
+    val format: ComponentArchiveFormat,
+)
 
 object NativeLibraryManager {
     private const val TAG = "NativeLibraryManager"
@@ -281,6 +318,13 @@ object NativeLibraryManager {
             }
         }
 
+    /** 下载并加载一个外置原生组件，供播放器的异步增强线程使用。 */
+    suspend fun ensureDownloadedAndLoaded(component: NativeComponent): Boolean {
+        val downloaded = downloadAndWait(component, force = false)
+        if (downloaded !is ComponentState.Ready) return false
+        return ensureLoaded(component)
+    }
+
     suspend fun delete(component: NativeComponent) = mutex(component).withLock {
         val abi = try {
             pickAbi(component)
@@ -298,6 +342,9 @@ object NativeLibraryManager {
     fun installedAbiDirectory(component: NativeComponent): File =
         File(baseDir(component), pickAbi(component))
 
+    fun installedFile(component: NativeComponent, relativePath: String): File =
+        File(installedAbiDirectory(component), relativePath)
+
     fun markError(component: NativeComponent, message: String) {
         setState(component, ComponentState.Error(message))
     }
@@ -314,6 +361,7 @@ object NativeLibraryManager {
         val abi = pickAbi(component)
         val abiDir = File(baseDir(component), abi)
         return try {
+            SherpaNativeLoader.prepareNativeLibraryPath(abiDir)
             for (so in component.soFiles) {
                 System.load(File(abiDir, so).absolutePath)
             }
@@ -366,32 +414,74 @@ object NativeLibraryManager {
         abiDir: File,
     ) = withContext(Dispatchers.IO) {
         baseDir(component).mkdirs()
-        val tmp = File(baseDir(component), "$abi.tar.bz2.tmp")
-        try {
-            setState(component, ComponentState.Downloading(0f))
-            downloadFile(urlFor(component, abi), tmp) { p ->
-                setState(component, ComponentState.Downloading(p))
-            }
+        if (abiDir.exists()) abiDir.deleteRecursively()
+        val archives = archiveSpecs(component, abi)
+        archives.forEachIndexed { index, archive ->
+            val tmp = File(baseDir(component), "$abi-${component.version}-$index.download")
+            try {
+                setState(component, ComponentState.Downloading(index.toFloat() / archives.size))
+                downloadFile(archive.url, tmp) { progress ->
+                    setState(
+                        component,
+                        ComponentState.Downloading(
+                            ((index + progress) / archives.size).coerceIn(0f, 1f),
+                        ),
+                    )
+                }
 
-            setState(component, ComponentState.Verifying)
-            val expected = component.sha256ByAbi[abi]
-                ?: throw IllegalStateException("No SHA256 entry for $abi")
-            val actual = sha256(tmp)
-            if (!actual.equals(expected, ignoreCase = true)) {
-                throw IllegalStateException(
-                    "SHA256 mismatch for ${component.displayName} $abi: expected=$expected actual=$actual"
-                )
-            }
+                setState(component, ComponentState.Verifying)
+                val actual = sha256(tmp)
+                if (!actual.equals(archive.sha256, ignoreCase = true)) {
+                    throw IllegalStateException(
+                        "SHA256 mismatch for ${component.displayName} $abi: " +
+                            "expected=${archive.sha256} actual=$actual",
+                    )
+                }
 
-            setState(component, ComponentState.Extracting)
-            if (abiDir.exists()) abiDir.deleteRecursively()
-            val extractDirectory = if (component.archiveIntoAbiDirectory) abiDir else baseDir(component)
-            extractTarBz2(tmp, extractDirectory)
-            versionFile(component).writeText(component.version)
-        } finally {
-            tmp.delete()
+                setState(component, ComponentState.Extracting)
+                when (archive.format) {
+                    ComponentArchiveFormat.TAR_BZ2 -> {
+                        val extractDirectory = if (component.archiveIntoAbiDirectory) {
+                            abiDir
+                        } else {
+                            baseDir(component)
+                        }
+                        extractTarBz2(tmp, extractDirectory)
+                    }
+
+                    ComponentArchiveFormat.AAR -> extractAarAbi(tmp, abi, abiDir)
+                }
+            } finally {
+                tmp.delete()
+            }
         }
+        versionFile(component).writeText(component.version)
     }
+
+    private fun archiveSpecs(component: NativeComponent, abi: String): List<ComponentArchive> =
+        when (component) {
+            NativeComponent.ONNX_RUNTIME_AI -> listOf(
+                ComponentArchive(
+                    url = ONNX_RUNTIME_AAR_URL,
+                    sha256 = ONNX_RUNTIME_AAR_SHA256,
+                    format = ComponentArchiveFormat.AAR,
+                ),
+                ComponentArchive(
+                    url = ONNX_RUNTIME_EXTENSIONS_AAR_URL,
+                    sha256 = ONNX_RUNTIME_EXTENSIONS_AAR_SHA256,
+                    format = ComponentArchiveFormat.AAR,
+                ),
+            )
+
+            else -> listOf(
+                ComponentArchive(
+                    url = urlFor(component, abi),
+                    sha256 = component.sha256ByAbi[abi]
+                        ?: throw IllegalStateException("No SHA256 entry for $abi"),
+                    format = ComponentArchiveFormat.TAR_BZ2,
+                ),
+            )
+        }
 
     private fun downloadFile(urlStr: String, dest: File, onProgress: (Float) -> Unit) {
         var connection: HttpURLConnection? = null
@@ -475,6 +565,30 @@ object NativeLibraryManager {
         }
     }
 
+    /** 从官方 AAR 只解出当前 ABI 的 jni 文件，避免把其他 ABI 写入应用私有目录。 */
+    private fun extractAarAbi(archive: File, abi: String, destDir: File) {
+        val prefix = "jni/$abi/"
+        val canonicalDestination = destDir.canonicalFile
+        ZipInputStream(FileInputStream(archive).buffered()).use { input ->
+            var entry = input.nextEntry
+            while (entry != null) {
+                if (!entry.isDirectory && entry.name.startsWith(prefix)) {
+                    val relativePath = entry.name.removePrefix(prefix)
+                    val outputFile = File(destDir, relativePath).canonicalFile
+                    check(
+                        outputFile.path.startsWith(canonicalDestination.path + File.separator),
+                    ) {
+                        "AAR entry escapes destination: ${entry.name}"
+                    }
+                    outputFile.parentFile?.mkdirs()
+                    FileOutputStream(outputFile).use { output -> input.copyTo(output) }
+                }
+                input.closeEntry()
+                entry = input.nextEntry
+            }
+        }
+    }
+
     private fun sha256(file: File): String {
         val md = MessageDigest.getInstance("SHA-256")
         FileInputStream(file).use { fis ->
@@ -484,4 +598,15 @@ object NativeLibraryManager {
         }
         return md.digest().joinToString("") { "%02x".format(it) }
     }
+
+    private const val ONNX_RUNTIME_AAR_URL =
+        "https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/" +
+            "onnxruntime-android/1.20.0/onnxruntime-android-1.20.0.aar"
+    private const val ONNX_RUNTIME_AAR_SHA256 =
+        "07a8f71ef890afed8c6087a56220e6d558a492804276ee2dd7cb7f6262242027"
+    private const val ONNX_RUNTIME_EXTENSIONS_AAR_URL =
+        "https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/" +
+            "onnxruntime-extensions-android/0.13.0/onnxruntime-extensions-android-0.13.0.aar"
+    private const val ONNX_RUNTIME_EXTENSIONS_AAR_SHA256 =
+        "cb98c6fbeac1a9707228c4b76cfbb395b4dc4d310900aefaa672561d17fd6d9d"
 }

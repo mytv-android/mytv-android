@@ -7,10 +7,10 @@ import ai.onnxruntime.OnnxJavaType
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
-import ai.onnxruntime.extensions.OrtxPackage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.runBlocking
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
@@ -64,6 +64,13 @@ class RealtimeAiSuperResolution(
         try {
             executor.execute {
                 try {
+                    check(
+                        runBlocking {
+                            NativeLibraryManager.ensureDownloadedAndLoaded(
+                                NativeComponent.ONNX_RUNTIME_AI,
+                            )
+                        },
+                    ) { "AI Lite ONNX运行库不可用" }
                     val modelFile = RealtimeSuperResolutionModelManager.ensureDownloadedBlocking()
                     val modelSession = getOrCreateSession(modelFile)
                     val outputBitmap = runModel(modelSession, frame)
@@ -143,7 +150,14 @@ class RealtimeAiSuperResolution(
 
     private fun createSession(modelFile: File, useNnapi: Boolean): OrtSession {
         val options = OrtSession.SessionOptions()
-        options.registerCustomOpLibrary(OrtxPackage.getLibraryPath())
+        val customOpLibrary = NativeLibraryManager.installedFile(
+            NativeComponent.ONNX_RUNTIME_AI,
+            "libortextensions.so",
+        )
+        check(customOpLibrary.isFile) {
+            "AI Lite ONNX Extensions运行库不可用：${customOpLibrary.absolutePath}"
+        }
+        options.registerCustomOpLibrary(customOpLibrary.absolutePath)
         if (useNnapi) options.addNnapi()
         return environment.createSession(modelFile.absolutePath, options)
     }

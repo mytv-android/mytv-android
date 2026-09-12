@@ -30,6 +30,8 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.NativeComponent
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.NativeLibraryManager
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.RealtimeVulkanEnhancementRuntimeManager
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.RealtimeVulkanRuntimeKind
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.RealtimeAiComponentManager
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.RealtimeSuperResolutionModelManager
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 
 private data class ComponentDeleteTarget(
@@ -46,6 +48,10 @@ fun SettingsVideoPlayerComponentScreen(
     val coroutineScope = rememberCoroutineScope()
     val vlcState by NativeLibraryManager.state(NativeComponent.VLC).collectAsState()
     val ijkState by NativeLibraryManager.state(NativeComponent.IJK).collectAsState()
+    val onnxRuntimeState by NativeLibraryManager
+        .state(NativeComponent.ONNX_RUNTIME_AI)
+        .collectAsState()
+    val onnxModelState by RealtimeSuperResolutionModelManager.state.collectAsState()
     val rifeState by RealtimeVulkanEnhancementRuntimeManager
         .state(RealtimeVulkanRuntimeKind.RIFE)
         .collectAsState()
@@ -57,8 +63,31 @@ fun SettingsVideoPlayerComponentScreen(
     LaunchedEffect(Unit) {
         NativeLibraryManager.checkStatus(NativeComponent.VLC)
         NativeLibraryManager.checkStatus(NativeComponent.IJK)
+        NativeLibraryManager.checkStatus(NativeComponent.ONNX_RUNTIME_AI)
+        RealtimeSuperResolutionModelManager.checkStatus()
         RealtimeVulkanEnhancementRuntimeManager.checkStatus(RealtimeVulkanRuntimeKind.RIFE)
         RealtimeVulkanEnhancementRuntimeManager.checkStatus(RealtimeVulkanRuntimeKind.REAL_ESRGAN)
+    }
+
+    val aiComponentState: ComponentState = when {
+        onnxRuntimeState is ComponentState.Error -> onnxRuntimeState
+        onnxModelState is RealtimeSuperResolutionModelManager.State.Error -> {
+            ComponentState.Error(onnxModelState.message)
+        }
+        onnxRuntimeState is ComponentState.Downloading -> {
+            ComponentState.Downloading((onnxRuntimeState.progress * 0.7f).coerceIn(0f, 0.7f))
+        }
+        onnxRuntimeState is ComponentState.Verifying -> ComponentState.Verifying
+        onnxRuntimeState is ComponentState.Extracting -> ComponentState.Extracting
+        onnxRuntimeState is ComponentState.Loading -> ComponentState.Loading
+        onnxRuntimeState !is ComponentState.Ready -> ComponentState.NotDownloaded
+        onnxModelState is RealtimeSuperResolutionModelManager.State.Downloading -> {
+            ComponentState.Downloading(
+                (0.7f + onnxModelState.progress * 0.3f).coerceIn(0.7f, 1f),
+            )
+        }
+        onnxModelState is RealtimeSuperResolutionModelManager.State.Ready -> ComponentState.Ready
+        else -> ComponentState.NotDownloaded
     }
 
     pendingDeleteComponent?.let { target ->
@@ -191,6 +220,56 @@ fun SettingsVideoPlayerComponentScreen(
                     if (isReady) {
                         pendingDeleteComponent = ComponentDeleteTarget(NativeComponent.IJK.displayName) {
                             NativeLibraryManager.delete(NativeComponent.IJK)
+                        }
+                    }
+                },
+            )
+        }
+
+        item {
+            val state = aiComponentState
+            val isReady = state is ComponentState.Ready
+            val isBusy = state is ComponentState.Downloading ||
+                state is ComponentState.Verifying ||
+                state is ComponentState.Extracting ||
+                state is ComponentState.Loading
+            val canDelete = !isBusy && (isReady || state is ComponentState.Error ||
+                onnxRuntimeState is ComponentState.Ready ||
+                onnxModelState is RealtimeSuperResolutionModelManager.State.Ready)
+            val canDownload = state is ComponentState.NotDownloaded || state is ComponentState.Error
+
+            SettingsListItem(
+                modifier = Modifier.fillMaxWidth(),
+                headlineContent = "${NativeComponent.ONNX_RUNTIME_AI.displayName}组件",
+                supportingContent = if (state is ComponentState.Error) {
+                    "下载失败：${state.message.take(200)}"
+                } else {
+                    "按设备 ABI 下载 ONNX Runtime 原生库和 AI Lite 超分模型，供实时播放使用"
+                },
+                trailingContent = {
+                    Text(
+                        when (state) {
+                            is ComponentState.Ready -> "已安装"
+                            is ComponentState.NotDownloaded -> "未下载"
+                            is ComponentState.Downloading -> "下载中 ${(state.progress * 100).toInt()}%"
+                            is ComponentState.Verifying -> "校验中…"
+                            is ComponentState.Extracting -> "解压中…"
+                            is ComponentState.Loading -> "加载中…"
+                            is ComponentState.Error -> "下载失败"
+                        },
+                    )
+                },
+                onSelect = {
+                    if (canDownload) {
+                        RealtimeAiComponentManager.download()
+                    }
+                },
+                onLongSelect = {
+                    if (canDelete) {
+                        pendingDeleteComponent = ComponentDeleteTarget(
+                            NativeComponent.ONNX_RUNTIME_AI.displayName,
+                        ) {
+                            RealtimeAiComponentManager.delete()
                         }
                     }
                 },
