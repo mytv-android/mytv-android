@@ -58,7 +58,8 @@ fun ChannelItemGrid(
 
     var key by remember { mutableIntStateOf(0) }
     val channelList = remember(key) { channelListProvider() }
-    val listState = rememberLazyGridState(max(0, channelList.indexOf(currentChannel)))
+    val currentChannelIndex = channelList.indexOfFirst { it.name == currentChannel.name }
+    val listState = rememberLazyGridState(max(0, currentChannelIndex))
     val epgSourceFollowIptv = Configs.epgSourceFollowIptv
 
     var hasItemFocused by remember { mutableStateOf(false) }
@@ -119,7 +120,7 @@ fun ChannelItemGrid(
                     recentEpgProgrammeProvider = recentEpgProgrammeProvider,
                     showEpgProgrammeProgressProvider = showEpgProgrammeProgressProvider,
                     initialFocusedProvider = {
-                        if (channelList.contains(currentChannel)) channel == currentChannel && !hasItemFocused
+                        if (currentChannelIndex >= 0) index == currentChannelIndex && !hasItemFocused
                         else index == 0
                     },
                     onInitialFocused = { hasItemFocused = true },

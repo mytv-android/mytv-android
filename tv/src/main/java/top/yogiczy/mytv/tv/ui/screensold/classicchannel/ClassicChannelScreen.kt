@@ -54,7 +54,6 @@ import kotlinx.coroutines.flow.first
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroup
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
-import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelGroupIdx
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelList
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelListUnique
 import top.yogiczy.mytv.core.data.entities.channel.ChannelList
@@ -136,6 +135,7 @@ fun ClassicChannelScreen(
         if (!showPasswordDialog) onClose()
     })
     val channelGroupList = channelGroupListProvider()
+    val currentChannel = currentChannelProvider()
     val channelFavoriteListVisible = channelFavoriteListVisibleProvider()
     val channelHistoryListVisible = channelHistoryListVisibleProvider()
     val coroutineScope = rememberCoroutineScope()
@@ -173,7 +173,11 @@ fun ClassicChannelScreen(
         )
     }
     val initCurrentGroupIdx by remember {
-        mutableStateOf(channelGroupList.channelGroupIdx(currentChannelProvider()))
+        mutableStateOf(
+            channelGroupList.indexOfFirst { group ->
+                group.channelList.any { it.name == currentChannel.name }
+            }
+        )
     }
     val favoriteListEmpty = favoriteChannelListProvider().isEmpty()
     val historyListEmpty = historyChannelListProvider().isEmpty()
@@ -191,7 +195,7 @@ fun ClassicChannelScreen(
     }
     var focusedChannel by remember { mutableStateOf(
         if (initCurrentGroupIdx >= 0)
-            currentChannelProvider()
+            currentChannel
         else
             focusedChannelGroup.channelList.firstOrNull() ?: Channel()
     ) }
@@ -240,7 +244,8 @@ fun ClassicChannelScreen(
         }
     fun focusFirstAvailableChannel(group: ChannelGroup) {
         val channels = channelListForGroup(group)
-        focusedChannel = channels.firstOrNull { it == currentChannelProvider() }
+        val currentChannelName = currentChannelProvider().name
+        focusedChannel = channels.firstOrNull { it.name == currentChannelName }
             ?: channels.firstOrNull()
             ?: Channel()
     }

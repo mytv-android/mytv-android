@@ -38,7 +38,6 @@ import androidx.compose.ui.res.stringResource
 import kotlinx.coroutines.flow.distinctUntilChanged
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
-import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelGroupIdx
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
 import top.yogiczy.mytv.tv.R
@@ -70,8 +69,10 @@ fun ChannelItemGroupList(
     var pendingGroup by remember { mutableStateOf<ChannelGroup?>(null) }
     val unlockedGroups = remember { mutableStateListOf<String>() }
 
-    val groupListState =
-        rememberLazyListState(max(0, channelGroupList.channelGroupIdx(currentChannel)))
+    val currentChannelGroupIndex = channelGroupList.indexOfFirst { group ->
+        group.channelList.any { it.name == currentChannel.name }
+    }
+    val groupListState = rememberLazyListState(max(0, currentChannelGroupIndex))
 
     LaunchedEffect(groupListState) {
         snapshotFlow { groupListState.isScrollInProgress }

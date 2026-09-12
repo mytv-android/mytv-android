@@ -46,7 +46,8 @@ fun ChannelItemList(
     val currentChannel = currentChannelProvider()
 
     val childPadding = rememberChildPadding()
-    val listState = rememberLazyListState(max(0, channelList.indexOf(currentChannel) - 2))
+    val currentChannelIndex = channelList.indexOfFirst { it.name == currentChannel.name }
+    val listState = rememberLazyListState(max(0, currentChannelIndex - 2))
     var hasItemFocused by rememberSaveable { mutableStateOf(false) }
     val epgSourceFollowIptv = Configs.epgSourceFollowIptv
 
@@ -93,7 +94,7 @@ fun ChannelItemList(
                 onChannelFavoriteToggle = { onChannelFavoriteToggle(channel) },
                 recentEpgProgrammeProvider = recentEpgProgrammeProvider,
                 showEpgProgrammeProgressProvider = showEpgProgrammeProgressProvider,
-                initialFocusedProvider = { channel == currentChannel && !hasItemFocused },
+                initialFocusedProvider = { index == currentChannelIndex && !hasItemFocused },
                 onInitialFocused = { hasItemFocused = true },
             )
         }
