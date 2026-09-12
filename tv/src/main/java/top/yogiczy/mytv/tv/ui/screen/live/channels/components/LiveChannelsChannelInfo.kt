@@ -228,6 +228,7 @@ private fun LiveChannelsChannelInfoTags(
 
         when (Configs.videoPlayerSuperResolutionMode) {
             Configs.VideoPlayerSuperResolutionMode.OFF -> Unit
+            Configs.VideoPlayerSuperResolutionMode.LEGACY_REAL_ESRGAN -> Unit
             Configs.VideoPlayerSuperResolutionMode.GPU_SPATIAL -> Tag(
                 imageVector = Outlined.VideoEnhancementGpu,
                 text = stringResource(R.string.ui_player_view_tag_gpu_spatial),
@@ -287,6 +288,7 @@ private fun LiveChannelsChannelInfoTags(
 
         when (Configs.videoPlayerFrameInterpolationMode) {
             Configs.VideoPlayerFrameInterpolationMode.OFF -> Unit
+            Configs.VideoPlayerFrameInterpolationMode.LEGACY_RIFE -> Unit
             Configs.VideoPlayerFrameInterpolationMode.GPU_BLEND -> Tag(
                 imageVector = Outlined.VideoFrameBlend,
                 text = stringResource(R.string.ui_player_view_tag_gpu_blend),

@@ -92,6 +92,19 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
         super.onDetachedFromWindow()
     }
 
+    private data class PendingAiFrame(
+        val bitmap: Bitmap,
+        val timestampNs: Long,
+    )
+
+    private data class PendingNativeFrame(
+        val buffer: ByteBuffer,
+        val width: Int,
+        val height: Int,
+        val timestampNs: Long,
+        val kind: RealtimeVulkanFrameProcessor.OutputKind,
+    )
+
     private inner class EnhancementRenderer : GLSurfaceView.Renderer {
         @Volatile
         var inputSurfaceListener: ((Surface?) -> Unit)? = null
@@ -228,19 +241,6 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
         private var nativeEsrganProcessor: RealtimeVulkanFrameProcessor? = null
         private val pendingNativeFrameLock = Any()
         private var pendingNativeFrame: PendingNativeFrame? = null
-
-        private data class PendingAiFrame(
-            val bitmap: Bitmap,
-            val timestampNs: Long,
-        )
-
-        private data class PendingNativeFrame(
-            val buffer: ByteBuffer,
-            val width: Int,
-            val height: Int,
-            val timestampNs: Long,
-            val kind: RealtimeVulkanFrameProcessor.OutputKind,
-        )
 
         override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
             GLES20.glClearColor(0f, 0f, 0f, 1f)
