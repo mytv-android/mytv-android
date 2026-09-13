@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -146,6 +147,16 @@ fun SettingsVideoPlayerComponentScreen(
         },
         onBackPressed = onBackPressed,
     ) { firstItemFocusRequester ->
+        item {
+            Text(
+                text = stringResource(R.string.ui_player_view_enhancement_compatibility_warning),
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp),
+            )
+        }
+
         item {
             val state = vlcState
             val isReady = state is ComponentState.Ready

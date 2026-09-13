@@ -66,6 +66,14 @@ fun SettingsVideoPlayerEnhancementScreen(
         ) {
             item {
                 Text(
+                    text = stringResource(R.string.ui_player_view_enhancement_compatibility_warning),
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(horizontal = childPadding.start),
+                )
+            }
+
+            item {
+                Text(
                     text = stringResource(R.string.ui_player_view_super_resolution),
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.padding(horizontal = childPadding.start),
