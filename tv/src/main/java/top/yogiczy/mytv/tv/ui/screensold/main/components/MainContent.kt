@@ -32,6 +32,7 @@ import kotlinx.coroutines.launch
 import android.widget.Toast
 import android.content.Context
 import android.content.Intent
+import android.view.KeyEvent
 import androidx.compose.runtime.remember
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LocalContentColor
@@ -100,6 +101,7 @@ import top.yogiczy.mytv.tv.ui.utils.handleAppRemoteKeys
 import top.yogiczy.mytv.tv.ui.utils.handleDragGestures
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.Configs
+import top.yogiczy.mytv.tv.ui.utils.PlayerMediaKeyBridge
 import top.yogiczy.mytv.tv.ui.utils.VoiceChannelMatcher
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
 import top.yogiczy.mytv.tv.X5CorePreLoadService
@@ -176,6 +178,37 @@ fun MainContent(
     DisposableEffect(mainContentState) {
         BackgroundPlayBridge.attach(mainContentState)
         onDispose { BackgroundPlayBridge.detach(mainContentState) }
+    }
+
+    // 原生 SurfaceView/WebView 可能截断 Compose 的媒体键事件，补充播放器 Activity 级入口。
+    DisposableEffect(mainContentState) {
+        val mediaKeyHandler: (Int) -> Boolean = { keyCode ->
+            when (keyCode) {
+                KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> {
+                    getKeyDownEvent(
+                        KeyDownAction.SeekForward,
+                        settingsViewModel,
+                        mainContentState,
+                        isLoading,
+                    )
+                    true
+                }
+
+                KeyEvent.KEYCODE_MEDIA_REWIND -> {
+                    getKeyDownEvent(
+                        KeyDownAction.SeekBackward,
+                        settingsViewModel,
+                        mainContentState,
+                        isLoading,
+                    )
+                    true
+                }
+
+                else -> false
+            }
+        }
+        PlayerMediaKeyBridge.attach(mainContentState, mediaKeyHandler)
+        onDispose { PlayerMediaKeyBridge.detach(mainContentState) }
     }
 
     LaunchedEffect(mainContentState, videoPlayerState) {

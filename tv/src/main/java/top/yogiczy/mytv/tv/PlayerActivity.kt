@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Rational
+import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -41,6 +42,7 @@ import top.yogiczy.mytv.tv.ui.theme.DESIGN_WIDTH
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 import top.yogiczy.mytv.tv.ui.utils.Configs
+import top.yogiczy.mytv.tv.ui.utils.PlayerMediaKeyBridge
 import top.yogiczy.mytv.tv.ui.utils.SpStateRegistry
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme
 import top.yogiczy.mytv.core.data.utils.Globals
@@ -149,6 +151,22 @@ class PlayerActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         applyVoiceKeyword(intent)
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val isSeekKey = event.keyCode == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD ||
+            event.keyCode == KeyEvent.KEYCODE_MEDIA_REWIND
+
+        if (isSeekKey) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                if (PlayerMediaKeyBridge.dispatch(event.keyCode)) return true
+            } else if (PlayerMediaKeyBridge.isAttached()) {
+                // 首次按下已经完成 seek；重复和抬起事件只消费，避免交给原生播放器再次处理。
+                return true
+            }
+        }
+
+        return super.dispatchKeyEvent(event)
     }
 
     private fun applyVoiceKeyword(intent: Intent?) {
