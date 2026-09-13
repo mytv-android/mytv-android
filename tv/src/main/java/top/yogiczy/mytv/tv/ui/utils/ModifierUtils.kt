@@ -3,9 +3,9 @@ package top.yogiczy.mytv.tv.ui.utils
 import android.os.Build
 import android.view.KeyEvent
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -31,6 +31,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusEvent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
@@ -39,8 +40,9 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.core.view.HapticFeedbackConstantsCompat
@@ -211,60 +213,86 @@ fun Modifier.handleDragGestures(
     val currentOnSwipeLeft by rememberUpdatedState(onSwipeLeft)
     val currentOnSwipeRight by rememberUpdatedState(onSwipeRight)
 
-    val speedThreshold = 100.dp
+    // A swipe can be slow on a touchpad/remote, so displacement rather than velocity
+    // determines whether the gesture is accepted.
     val distanceThreshold = 10.dp
-
-    val verticalTracker = VelocityTracker()
-    var verticalDragOffset = 0f
-    val horizontalTracker = VelocityTracker()
-    var horizontalDragOffset = 0f
     val view = LocalView.current
     val scope = rememberCoroutineScope()
 
     pointerInput(Unit) {
-        detectVerticalDragGestures(
-            onDragEnd = {
-                if (verticalDragOffset.absoluteValue > distanceThreshold.toPx()) {
-                    if (verticalTracker.calculateVelocity().y > speedThreshold.toPx()) {
-                        scope.launch {
-                            view.performHapticFeedback(HapticFeedbackConstantsCompat.KEYBOARD_TAP)
-                        }
-                        currentOnSwipeDown()
-                    } else if (verticalTracker.calculateVelocity().y < -speedThreshold.toPx()) {
-                        scope.launch {
-                            view.performHapticFeedback(HapticFeedbackConstantsCompat.KEYBOARD_TAP)
-                        }
-                        currentOnSwipeUp()
-                    }
-                }
-            },
-        ) { change, dragAmount ->
-            verticalDragOffset += dragAmount
-            verticalTracker.addPosition(change.uptimeMillis, change.position)
+        fun triggerSwipe(action: () -> Unit) {
+            scope.launch {
+                view.performHapticFeedback(HapticFeedbackConstantsCompat.KEYBOARD_TAP)
+            }
+            action()
         }
-    }
-        .pointerInput(Unit) {
-            detectHorizontalDragGestures(
-                onDragEnd = {
-                    if (horizontalDragOffset.absoluteValue > distanceThreshold.toPx()) {
-                        if (horizontalTracker.calculateVelocity().x > speedThreshold.toPx()) {
-                            scope.launch {
-                                view.performHapticFeedback(HapticFeedbackConstantsCompat.KEYBOARD_TAP)
+
+        val threshold = distanceThreshold.toPx()
+        awaitEachGesture {
+            val down = awaitFirstDown(
+                requireUnconsumed = false,
+                pass = PointerEventPass.Initial,
+            )
+
+            var activePointerId = down.id
+            var previousPosition = down.position
+            var dragOffset = Offset.Zero
+            var swipeStarted = false
+            var multiPointer = false
+
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                if (event.changes.size > 1) {
+                    multiPointer = true
+                }
+
+                val change = event.changes.firstOrNull { it.id == activePointerId } ?: break
+                dragOffset += change.position - previousPosition
+                previousPosition = change.position
+
+                if (!swipeStarted &&
+                    (dragOffset.x.absoluteValue > threshold || dragOffset.y.absoluteValue > threshold)
+                ) {
+                    swipeStarted = true
+                }
+                if (swipeStarted) {
+                    change.consume()
+                }
+
+                if (change.changedToUpIgnoreConsumed()) {
+                    val nextPointer = event.changes.firstOrNull { it.pressed }
+                    if (nextPointer == null) {
+                        if (swipeStarted && !multiPointer) {
+                            val horizontalDistance = dragOffset.x.absoluteValue
+                            val verticalDistance = dragOffset.y.absoluteValue
+
+                            when {
+                                horizontalDistance > verticalDistance -> {
+                                    if (dragOffset.x > 0f) {
+                                        triggerSwipe(currentOnSwipeRight)
+                                    } else {
+                                        triggerSwipe(currentOnSwipeLeft)
+                                    }
+                                }
+
+                                verticalDistance > 0f -> {
+                                    if (dragOffset.y > 0f) {
+                                        triggerSwipe(currentOnSwipeDown)
+                                    } else {
+                                        triggerSwipe(currentOnSwipeUp)
+                                    }
+                                }
                             }
-                            currentOnSwipeRight()
-                        } else if (horizontalTracker.calculateVelocity().x < -speedThreshold.toPx()) {
-                            scope.launch {
-                                view.performHapticFeedback(HapticFeedbackConstantsCompat.KEYBOARD_TAP)
-                            }
-                            currentOnSwipeLeft()
                         }
+                        break
                     }
-                },
-            ) { change, dragAmount ->
-                horizontalDragOffset += dragAmount
-                horizontalTracker.addPosition(change.uptimeMillis, change.position)
+
+                    activePointerId = nextPointer.id
+                    previousPosition = nextPointer.position
+                }
             }
         }
+    }
 }
 
 fun Modifier.clickableNoIndication(
