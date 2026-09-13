@@ -36,6 +36,7 @@ import android.view.KeyEvent
 import androidx.compose.runtime.remember
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LocalContentColor
+import top.yogiczy.mytv.core.designsystem.Icon.Filled
 import top.yogiczy.mytv.core.data.utils.Constants
 import top.yogiczy.mytv.core.data.utils.Globals
 import top.yogiczy.mytv.core.data.utils.Logger
@@ -1213,13 +1214,23 @@ private fun getKeyDownEvent(
         KeyDownAction.ToVideoPlayerControllerScreen -> { mainContentState.isVideoPlayerControllerScreenVisible = true }
         KeyDownAction.SeekForward -> {
             if (showSeekFeedback) {
-                Snackbar.show(Globals.context.getString(R.string.ui_keydown_seek_forward_feedback))
+                Snackbar.show(
+                    text = Globals.context.getString(R.string.ui_keydown_seek_forward_feedback),
+                    leadingIcon = Filled.KeyboardDoubleArrowRightRes,
+                    isCompact = true,
+                    id = "seek_feedback",
+                )
             }
             seekByKey(mainContentState, KEY_SEEK_STEP_MS)
         }
         KeyDownAction.SeekBackward -> {
             if (showSeekFeedback) {
-                Snackbar.show(Globals.context.getString(R.string.ui_keydown_seek_backward_feedback))
+                Snackbar.show(
+                    text = Globals.context.getString(R.string.ui_keydown_seek_backward_feedback),
+                    leadingIcon = Filled.KeyboardDoubleArrowLeftRes,
+                    isCompact = true,
+                    id = "seek_feedback",
+                )
             }
             seekByKey(mainContentState, -KEY_SEEK_STEP_MS)
         }

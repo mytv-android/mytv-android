@@ -44,11 +44,16 @@ fun SnackbarUI(
         modifier = Modifier
             .fillMaxSize()
     ) {
+        val contentModifier = if (currentData.isCompact) {
+            modifier.align(Alignment.Center)
+        } else {
+            modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 48.dp)
+        }
         Visibility(
             { visible },
-            modifier = modifier
-                .align(Alignment.TopCenter)
-                .padding(top = 48.dp),
+            modifier = contentModifier,
         ) {
             SnackbarContent(
                 text = currentData.text,
@@ -59,6 +64,7 @@ fun SnackbarUI(
                 trailingIcon = currentData.trailingIcon,
                 trailingLoading = currentData.trailingLoading,
                 type = currentData.type,
+                isCompact = currentData.isCompact,
             )
         }
     }
@@ -116,6 +122,7 @@ private fun SnackbarContent(
     trailingIcon: Int = Outlined.InfoRes,
     trailingLoading: Boolean = false,
     type: SnackbarType = SnackbarType.DEFAULT,
+    isCompact: Boolean = false,
 ) {
     val dynamicCinema = LocalDynamicCinemaTokens.current
     val color = when (type) {
@@ -152,33 +159,71 @@ private fun SnackbarContent(
     val leadingIcons = leadingIcon.asImageVector()
     val trailingIcons = trailingIcon.asImageVector()
 
-    Box(
-        modifier = modifier
-            .sizeIn(maxWidth = 556.dp)
-            .background(color.containerColors, dynamicCinema.shapes.utility)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-    ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+    if (isCompact) {
+        Box(
+            modifier = modifier
+                .size(112.dp)
+                .background(
+                    color.containerColors.copy(alpha = 0.78f),
+                    dynamicCinema.shapes.utility,
+                ),
+            contentAlignment = Alignment.Center,
         ) {
-            SnackbarContentIcon(
-                showIcon = showLeadingIcon,
-                icon = leadingIcons,
-                iconColor = color.contentColor,
-                iconContainerColors = color.iconContainerColors,
-                loading = leadingLoading,
-            )
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (showLeadingIcon) {
+                    if (leadingLoading) {
+                        ProgressIndicator(
+                            modifier = Modifier.size(40.dp),
+                            color = color.contentColor,
+                        )
+                    } else {
+                        Icon(
+                            imageVector = leadingIcons,
+                            contentDescription = null,
+                            modifier = Modifier.size(40.dp),
+                            tint = color.contentColor,
+                        )
+                    }
+                }
+                Text(
+                    text = text,
+                    color = color.contentColor,
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+        }
+    } else {
+        Box(
+            modifier = modifier
+                .sizeIn(maxWidth = 556.dp)
+                .background(color.containerColors, dynamicCinema.shapes.utility)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SnackbarContentIcon(
+                    showIcon = showLeadingIcon,
+                    icon = leadingIcons,
+                    iconColor = color.contentColor,
+                    iconContainerColors = color.iconContainerColors,
+                    loading = leadingLoading,
+                )
 
-            Text(text, color = color.contentColor)
+                Text(text, color = color.contentColor)
 
-            SnackbarContentIcon(
-                showIcon = showTrailingIcon,
-                icon = trailingIcons,
-                iconColor = color.contentColor,
-                iconContainerColors = color.iconContainerColors,
-                loading = trailingLoading,
-            )
+                SnackbarContentIcon(
+                    showIcon = showTrailingIcon,
+                    icon = trailingIcons,
+                    iconColor = color.contentColor,
+                    iconContainerColors = color.iconContainerColors,
+                    loading = trailingLoading,
+                )
+            }
         }
     }
 }

@@ -543,8 +543,8 @@
     <string name="ui_keydown_action_no_action">无操作</string>
     <string name="ui_keydown_action_seek_forward">快进</string>
     <string name="ui_keydown_action_seek_backward">快退</string>
-    <string name="ui_keydown_seek_forward_feedback">快进 10 秒</string>
-    <string name="ui_keydown_seek_backward_feedback">快退 10 秒</string>
+    <string name="ui_keydown_seek_forward_feedback">+10秒</string>
+    <string name="ui_keydown_seek_backward_feedback">-10秒</string>
     <string name="ui_x5_core_preload_success">X5内核加载成功,重启应用以生效</string>
     <string name="ui_x5_core_preload_failure">X5WebView内核加载失败</string>
     <string name="ui_x5_core_preload_downloading">正在远程下载X5Core，下载完成前请不要关闭应用</string>
