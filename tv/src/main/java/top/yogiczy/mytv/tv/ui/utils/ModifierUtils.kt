@@ -113,6 +113,7 @@ fun Modifier.handleKeyEvents(
     onKeyDown: Map<Int, (() -> Unit)?> = emptyMap(),
     onKeyTap: Map<Int, (() -> Unit)?> = emptyMap(),
     onKeyLongTap: Map<Int, (() -> Unit)?> = emptyMap(),
+    onKeyLongPressStart: Map<Int, (() -> Unit)?> = emptyMap(),
     onKeyContinuousLongTap: Map<Int, (() -> Unit)?> = emptyMap(),
 ): Modifier = composed {
     val keyDownMap = remember { mutableMapOf<Int, Boolean>() }
@@ -138,7 +139,11 @@ fun Modifier.handleKeyEvents(
                         false
                     }
                 } else if (it.nativeKeyEvent.repeatCount == 1) {
-                    if (onKeyLongTap[it.nativeKeyEvent.keyCode] != null) {
+                    // repeatCount == 1 是系统确认长按的第一个重复事件：先执行
+                    // 长按开始回调，后续 repeatCount >= 2 再持续执行连续回调。
+                    if (onKeyLongTap[it.nativeKeyEvent.keyCode] != null ||
+                        onKeyLongPressStart[it.nativeKeyEvent.keyCode] != null
+                    ) {
                         keyDownMap.remove(it.nativeKeyEvent.keyCode)
                         keyDownLongMap[it.nativeKeyEvent.keyCode] = true
                         scope.launch {
@@ -148,6 +153,7 @@ fun Modifier.handleKeyEvents(
                             else
                                 view.playSoundEffect(SoundEffectConstants.CLICK)
                         }
+                        onKeyLongPressStart[it.nativeKeyEvent.keyCode]?.invoke()
                         true
                     } else {
                         // 没有长按回调时保留点按状态，让只注册点按的键在抬起时仍能触发。
@@ -191,7 +197,7 @@ fun Modifier.handleKeyEvents(
                 }else if (keyDownLongMap[it.nativeKeyEvent.keyCode] == true) {
                     keyDownLongMap.remove(it.nativeKeyEvent.keyCode)
                     onKeyLongTap[it.nativeKeyEvent.keyCode]?.invoke()
-                    true // 此抬起关联到长按事件，应该消费该事件
+                    return@onPreviewKeyEvent true // 此抬起关联到长按事件，应该消费该事件
                 }
 
                 false
@@ -479,6 +485,15 @@ fun Modifier.handleKeyEvents(
     onContinuousLongSelect: (() -> Unit)? = null,
     onSettings: (() -> Unit)? = null,
     onNumber: ((Int) -> Unit)? = null,
+    // 仅作用于真正的方向键长按，不影响 W/A/S/D 这类直接映射到 onLong* 的键。
+    onLongPressStartLeft: (() -> Unit)? = null,
+    onLongPressStartRight: (() -> Unit)? = null,
+    onLongPressStartUp: (() -> Unit)? = null,
+    onLongPressStartDown: (() -> Unit)? = null,
+    onLongPressEndLeft: (() -> Unit)? = null,
+    onLongPressEndRight: (() -> Unit)? = null,
+    onLongPressEndUp: (() -> Unit)? = null,
+    onLongPressEndDown: (() -> Unit)? = null,
     clickableNoIndication: Boolean = true,
     role: Role? = null,
     interactionSource: MutableInteractionSource? = null,
@@ -530,8 +545,38 @@ fun Modifier.handleKeyEvents(
             onNumber = onNumber,
         )
     }
-    val onKeyLongTap = remember(onLongLeft, onLongRight, onLongUp, onLongDown, onLongSelect) {
-        buildDirectionalKeyLongTapMap(onLongLeft, onLongRight, onLongUp, onLongDown, onLongSelect)
+    val onKeyLongTap = remember(
+        onLongLeft,
+        onLongRight,
+        onLongUp,
+        onLongDown,
+        onLongSelect,
+        onLongPressEndLeft,
+        onLongPressEndRight,
+        onLongPressEndUp,
+        onLongPressEndDown,
+    ) {
+        buildDirectionalKeyLongTapMap(
+            onLongLeft = onLongPressEndLeft ?: onLongLeft,
+            onLongRight = onLongPressEndRight ?: onLongRight,
+            onLongUp = onLongPressEndUp ?: onLongUp,
+            onLongDown = onLongPressEndDown ?: onLongDown,
+            onLongSelect = onLongSelect,
+        )
+    }
+    val onKeyLongPressStart = remember(
+        onLongPressStartLeft,
+        onLongPressStartRight,
+        onLongPressStartUp,
+        onLongPressStartDown,
+    ) {
+        buildDirectionalKeyLongTapMap(
+            onLongLeft = onLongPressStartLeft,
+            onLongRight = onLongPressStartRight,
+            onLongUp = onLongPressStartUp,
+            onLongDown = onLongPressStartDown,
+            onLongSelect = null,
+        )
     }
     val onKeyContinuousLongTap = remember(
         onContinuousLongLeft,
@@ -551,6 +596,7 @@ fun Modifier.handleKeyEvents(
     Modifier.handleKeyEvents(
         onKeyTap = onKeyTap,
         onKeyLongTap = onKeyLongTap,
+        onKeyLongPressStart = onKeyLongPressStart,
         onKeyContinuousLongTap = onKeyContinuousLongTap,
     ).ifElse(clickableNoIndication,
         Modifier.clickableNoIndication(

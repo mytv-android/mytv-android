@@ -335,9 +335,21 @@ fun MainContent(
                     onLongUp = {
                         getKeyDownEvent(Configs.keyDownEventLongUp, settingsViewModel, mainContentState, isLoading)
                     },
+                    onLongPressStartUp = {
+                        val action = Configs.keyDownEventLongUp
+                        if (action.isSeekAction()) {
+                            getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading)
+                        }
+                    },
+                    onLongPressEndUp = {
+                        val action = Configs.keyDownEventLongUp
+                        if (!action.isSeekAction()) {
+                            getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading)
+                        }
+                    },
                     onContinuousLongUp = {
                         val action = Configs.keyDownEventLongUp
-                        if (action == KeyDownAction.SeekForward || action == KeyDownAction.SeekBackward) {
+                        if (action.isSeekAction()) {
                             getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading, showSeekFeedback = false)
                         }
                     },
@@ -348,27 +360,63 @@ fun MainContent(
                     onLongLeft = {
                         getKeyDownEvent(Configs.keyDownEventLongLeft, settingsViewModel, mainContentState, isLoading)
                     },
+                    onLongPressStartLeft = {
+                        val action = Configs.keyDownEventLongLeft
+                        if (action.isSeekAction()) {
+                            getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading)
+                        }
+                    },
+                    onLongPressEndLeft = {
+                        val action = Configs.keyDownEventLongLeft
+                        if (!action.isSeekAction()) {
+                            getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading)
+                        }
+                    },
                     onContinuousLongLeft = {
                         val action = Configs.keyDownEventLongLeft
-                        if (action == KeyDownAction.SeekForward || action == KeyDownAction.SeekBackward) {
+                        if (action.isSeekAction()) {
                             getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading, showSeekFeedback = false)
                         }
                     },
                     onLongRight = {
                         getKeyDownEvent(Configs.keyDownEventLongRight, settingsViewModel, mainContentState, isLoading)
                     },
+                    onLongPressStartRight = {
+                        val action = Configs.keyDownEventLongRight
+                        if (action.isSeekAction()) {
+                            getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading)
+                        }
+                    },
+                    onLongPressEndRight = {
+                        val action = Configs.keyDownEventLongRight
+                        if (!action.isSeekAction()) {
+                            getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading)
+                        }
+                    },
                     onContinuousLongRight = {
                         val action = Configs.keyDownEventLongRight
-                        if (action == KeyDownAction.SeekForward || action == KeyDownAction.SeekBackward) {
+                        if (action.isSeekAction()) {
                             getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading, showSeekFeedback = false)
                         }
                     },
                     onLongDown = {
                         getKeyDownEvent(Configs.keyDownEventLongDown, settingsViewModel, mainContentState, isLoading)
                     },
+                    onLongPressStartDown = {
+                        val action = Configs.keyDownEventLongDown
+                        if (action.isSeekAction()) {
+                            getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading)
+                        }
+                    },
+                    onLongPressEndDown = {
+                        val action = Configs.keyDownEventLongDown
+                        if (!action.isSeekAction()) {
+                            getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading)
+                        }
+                    },
                     onContinuousLongDown = {
                         val action = Configs.keyDownEventLongDown
-                        if (action == KeyDownAction.SeekForward || action == KeyDownAction.SeekBackward) {
+                        if (action.isSeekAction()) {
                             getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading, showSeekFeedback = false)
                         }
                     },
@@ -1130,6 +1178,9 @@ private fun preInitX5Core(context: Context) { // Accept context as a parameter
 }
 
 private const val KEY_SEEK_STEP_MS = 10_000L
+
+private fun KeyDownAction.isSeekAction(): Boolean =
+    this == KeyDownAction.SeekForward || this == KeyDownAction.SeekBackward
 
 private fun seekByKey(mainContentState: MainContentState, deltaMs: Long): Boolean {
     if (mainContentState.videoPlayerState.componentNotReady != null) return false
