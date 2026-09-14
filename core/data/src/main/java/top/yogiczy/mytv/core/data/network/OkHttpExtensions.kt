@@ -182,8 +182,8 @@ suspend fun <T> String.request(
             DownloadProxy.proxyClient(
                 proxyUri,
                 timeoutMs = 20_000L,
-                base = { builder ->
-                    builder.cookieJar(okhttp3.JavaNetCookieJar(java.net.CookieManager()))
+                base = {
+                    cookieJar(okhttp3.JavaNetCookieJar(java.net.CookieManager()))
                         .sslSocketFactory(
                             TrustAllSSLSocketFactory.sslSocketFactory,
                             TrustAllSSLSocketFactory.trustManager,
