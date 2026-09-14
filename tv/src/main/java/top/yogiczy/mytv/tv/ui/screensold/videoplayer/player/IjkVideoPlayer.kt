@@ -438,13 +438,14 @@ class IjkVideoPlayer(
                 setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "mediacodec-hevc", 1)
                 setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "mediacodec-handle-resolution-change", 1)
             }
-            setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "protocol_whitelist", "async,cache,crypto,file,http,https,ijkhttphook,ijkinject,ijklivehook,ijklongurl,ijksegment,ijktcphook,pipe,rtp,tcp,tls,udp,rtmp,rtsp,data")
+            // socks/socks5 为 socks 代理协议，必须加入白名单，否则 FFmpeg 打开代理子连接时被拦截
+            setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "protocol_whitelist", "async,cache,crypto,file,http,https,ijkhttphook,ijkinject,ijklivehook,ijklongurl,ijksegment,ijktcphook,pipe,rtp,tcp,tls,udp,rtmp,rtsp,data,socks,socks5")
             setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "opensles", 0)
             setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "framedrop", 5)
             setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "fast", 1)
 
             if (!proxy.isNullOrBlank()) {
-                // FFmpeg支持HTTP/HTTPS/SOCKS5代理
+                // FFmpeg http_proxy 选项仅支持 HTTP 代理；socks5 需走 socks 协议（socks5://host:port）
                 setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "http_proxy", proxy)
                 try {
                     val proxyUri = android.net.Uri.parse(proxy)
@@ -976,9 +977,6 @@ class IjkVideoPlayer(
             )
 
             val effectiveProxy = resolveEffectiveProxy(uri)
-            if (!effectiveProxy.isNullOrBlank()) {
-                logger.i("应用HTTP代理")
-            }
 
             val av3aModelFile = copyModelBinToCache()
             if (sourceOwnershipToken.get() != prepareToken || _player !== playerInstance) return@launch
