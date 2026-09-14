@@ -9,6 +9,7 @@ import kotlinx.serialization.json.encodeToStream
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelListUnique
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
+import top.yogiczy.mytv.core.data.network.DownloadProxy
 import top.yogiczy.mytv.core.data.network.HttpException
 import top.yogiczy.mytv.core.data.network.request
 import top.yogiczy.mytv.core.data.repositories.FileCacheRepository
@@ -184,7 +185,10 @@ private class IptvRawRepository(private val source: IptvSource) : FileCacheRepos
                 else -> throw IllegalArgumentException("不支持的订阅源类型: ${source.sourceType}")
             }
 
-            stalkerPortalToken = if(source.sourceType == 3) getStalkerPortalToken(source) else ""
+            // 与播放器一致的代理解析：规则列表 > 订阅源代理 > 全局代理
+            val proxyUri = DownloadProxy.resolve(url, source.httpProxy).proxyUri
+
+            stalkerPortalToken = if(source.sourceType == 3) getStalkerPortalToken(source, proxyUri) else ""
             log.d("获取订阅源: $source")
 
             try {
@@ -202,7 +206,7 @@ private class IptvRawRepository(private val source: IptvSource) : FileCacheRepos
                         builder.addHeader("Host", java.net.URL(source.url).host)
                     }
                     builder
-                }) { responseBody -> readBodyText(responseBody, url) } ?: ""
+                }, proxyUri) { responseBody -> readBodyText(responseBody, url) } ?: ""
                 if(source.sourceType == 3){
                     val groupNameUrl = "${source.url}/portal.php?type=itv&action=get_genres"
                     val groupBody = groupNameUrl.request(Globals.context, { builder ->
@@ -211,7 +215,7 @@ private class IptvRawRepository(private val source: IptvSource) : FileCacheRepos
                         builder.addHeader("Authorization", "Bearer ${stalkerPortalToken}")
                         builder.addHeader("Host", java.net.URL(source.url).host)
                         builder
-                    }) { responseBody -> readBodyText(responseBody, groupNameUrl) } ?: ""
+                    }, proxyUri) { responseBody -> readBodyText(responseBody, groupNameUrl) } ?: ""
                     body = "{\"groupName\":${groupBody},\"channel\":${body}}"
                 }
                 body
@@ -234,7 +238,7 @@ private fun getXtreamUrl(source: IptvSource): String {
         .also { Logger.create("IptvRepository").d("获取xtream订阅源URL: $it") }
 }
 
-private suspend fun getStalkerPortalToken(source: IptvSource): String {
+private suspend fun getStalkerPortalToken(source: IptvSource, proxyUri: String? = null): String {
     try {
         val shakeUrl = "${source.url}/portal.php?type=stb&action=handshake"
         val cookie = "mac=${source.mac};stb_lang=en;timezone=${java.util.TimeZone.getDefault().id}"
@@ -245,7 +249,7 @@ private suspend fun getStalkerPortalToken(source: IptvSource): String {
             builder.addHeader("Host", java.net.URL(source.url).host)
             source.mac?.let { builder.addHeader("Cookie", cookie) }
             builder
-        }) { body -> body.string() }
+        }, proxyUri) { body -> body.string() }
         val jsonElement = Globals.json.parseToJsonElement(tokenJson!!)
         val token = jsonElement.jsonObject["js"]?.jsonObject?.get("token")?.jsonPrimitive?.content
         return token!!

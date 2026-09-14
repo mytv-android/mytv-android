@@ -114,6 +114,15 @@ suspend fun <T> String.request(
     builder: (Request.Builder) -> Request.Builder = { it -> it },
     action: suspend CoroutineScope.(ResponseBody) -> T,
 ) : T? {
+    return request(context, builder, proxyUri = null, action = action)
+}
+
+suspend fun <T> String.request(
+    context: Context,
+    builder: (Request.Builder) -> Request.Builder = { it -> it },
+    proxyUri: String?,
+    action: suspend CoroutineScope.(ResponseBody) -> T,
+) : T? {
     val url = this
     val assetPrefix = "file:///android_asset/"
     val filePrefix = "file://"
@@ -123,7 +132,7 @@ suspend fun <T> String.request(
         url.startsWith(filePrefix, ignoreCase = true) -> requestFile(Uri.parse(url).path ?: url.substringAfter(filePrefix), action)
         url.startsWith(contentPrefix, ignoreCase = true) -> requestContent(Uri.parse(url), context, action)
         url.startsWith("/") -> requestFile(url, action)
-        else -> url.request(builder, action)
+        else -> url.request(builder, proxyUri, action)
     }
 }
 
@@ -134,6 +143,17 @@ suspend fun <T> String.request(
 
 suspend fun <T> String.request(
     builder: (Request.Builder) -> Request.Builder = { it -> it },
+    action: suspend CoroutineScope.(Response, Request) -> T,
+): T {
+    return request(builder, proxyUri = null, action = action)
+}
+
+/**
+ * 通过指定代理发起请求（proxyUri 为 null 时走共享直连客户端）。
+ */
+suspend fun <T> String.request(
+    builder: (Request.Builder) -> Request.Builder = { it -> it },
+    proxyUri: String?,
     action: suspend CoroutineScope.(Response, Request) -> T,
 ): T {
     var url = this
@@ -157,13 +177,32 @@ suspend fun <T> String.request(
             .let(effectiveBuilder)
             .build()
 
-        val response = sharedOkHttpClient.newCall(request).await()
+        val client = if (proxyUri.isNullOrBlank()) sharedOkHttpClient
+        else proxyClientCache.getOrPut(proxyUri) {
+            DownloadProxy.proxyClient(
+                proxyUri,
+                timeoutMs = 20_000L,
+            ) {
+                it.cookieJar(okhttp3.JavaNetCookieJar(java.net.CookieManager()))
+                    .sslSocketFactory(
+                        TrustAllSSLSocketFactory.sslSocketFactory,
+                        TrustAllSSLSocketFactory.trustManager,
+                    )
+                    .hostnameVerifier { _, _ -> true }
+                    .followRedirects(true)
+                    .dns(DynamicDns)
+            } ?: sharedOkHttpClient
+        }
+
+        val response = client.newCall(request).await()
 
         if (!response.isSuccessful) throw Exception("${response.code}: ${response.message}")
 
         action(response, response.request)
     }
 }
+
+private val proxyClientCache = java.util.concurrent.ConcurrentHashMap<String, OkHttpClient>()
 
 private suspend fun <T> requestAsset(
     url: String,
