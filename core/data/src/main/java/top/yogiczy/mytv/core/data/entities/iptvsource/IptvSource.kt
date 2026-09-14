@@ -55,7 +55,7 @@ data class IptvSource(
     val httpUserAgent: String? = null,
 
     /**
-     * HTTP代理
+     * 代理
      */
     val httpProxy: String? = null,
 ) {

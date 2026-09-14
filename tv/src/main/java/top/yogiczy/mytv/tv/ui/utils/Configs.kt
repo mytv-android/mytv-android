@@ -416,7 +416,7 @@ object Configs {
         /** 播放器 自定义DNS */
         VIDEO_PLAYER_DNS,
 
-        /** 播放器 HTTP代理 */
+        /** 播放器 代理 */
         VIDEO_PLAYER_PROXY,
 
         /** 播放器 代理规则列表 */
@@ -1314,7 +1314,7 @@ object Configs {
     /** 播放器 自定义DNS（仅Media3生效） */
     var videoPlayerDns by SpState.string(KEY.VIDEO_PLAYER_DNS.name, "")
 
-    /** 播放器 全局HTTP代理 */
+    /** 播放器 全局代理 */
     var videoPlayerProxy by SpState.string(KEY.VIDEO_PLAYER_PROXY.name, "")
 
     /** 播放器 代理规则列表 */

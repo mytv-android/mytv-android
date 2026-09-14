@@ -614,10 +614,10 @@
     <string name="ui_channel_group_encrypted_unlock_tip">This group is encrypted, click to unlock</string>
     <string name="ui_player_view_dns">Custom DNS</string>
     <string name="ui_player_view_dns_desc">Only effective for Media3 core</string>
-    <string name="ui_player_view_proxy">HTTP Proxy</string>
+    <string name="ui_player_view_proxy">Proxy</string>
     <string name="ui_player_view_proxy_rules">Proxy Rules</string>
     <string name="ui_player_view_proxy_rules_count">%1$d rules in total</string>
-    <string name="ui_iptv_source_proxy">HTTP Proxy</string>
+    <string name="ui_iptv_source_proxy">Proxy</string>
     <string name="ui_epg_guide_play_now">Play Now</string>
     <string name="ui_epg_guide_reserve">Reserve</string>
     <string name="ui_epg_guide_reserve_cancel">Cancel reservation</string>

@@ -642,10 +642,10 @@
     <string name="ui_player_view_player_config_url_desc">根据源的链接区分记忆播放器和解码配置（更改选项会清空现有记忆设置）</string>
     <string name="ui_player_view_dns">自定义DNS</string>
     <string name="ui_player_view_dns_desc">仅Media3内核生效</string>
-    <string name="ui_player_view_proxy">HTTP代理</string>
+    <string name="ui_player_view_proxy">代理</string>
     <string name="ui_player_view_proxy_rules">代理规则</string>
     <string name="ui_player_view_proxy_rules_count">共%1$d条规则</string>
-    <string name="ui_iptv_source_proxy">HTTP代理</string>
+    <string name="ui_iptv_source_proxy">代理</string>
     <string name="ui_epg_guide_play_now">立即观看</string>
     <string name="ui_epg_guide_reserve">预约</string>
     <string name="ui_epg_guide_reserve_cancel">取消预约</string>
