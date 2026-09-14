@@ -132,7 +132,7 @@ suspend fun <T> String.request(
         url.startsWith(filePrefix, ignoreCase = true) -> requestFile(Uri.parse(url).path ?: url.substringAfter(filePrefix), action)
         url.startsWith(contentPrefix, ignoreCase = true) -> requestContent(Uri.parse(url), context, action)
         url.startsWith("/") -> requestFile(url, action)
-        else -> url.request(builder, proxyUri, action)
+        else -> url.request(builder, proxyUri) { response, _ -> response.body?.let { action(it) } }
     }
 }
 
@@ -182,16 +182,17 @@ suspend fun <T> String.request(
             DownloadProxy.proxyClient(
                 proxyUri,
                 timeoutMs = 20_000L,
-            ) {
-                it.cookieJar(okhttp3.JavaNetCookieJar(java.net.CookieManager()))
-                    .sslSocketFactory(
-                        TrustAllSSLSocketFactory.sslSocketFactory,
-                        TrustAllSSLSocketFactory.trustManager,
-                    )
-                    .hostnameVerifier { _, _ -> true }
-                    .followRedirects(true)
-                    .dns(DynamicDns)
-            } ?: sharedOkHttpClient
+                base = { builder ->
+                    builder.cookieJar(okhttp3.JavaNetCookieJar(java.net.CookieManager()))
+                        .sslSocketFactory(
+                            TrustAllSSLSocketFactory.sslSocketFactory,
+                            TrustAllSSLSocketFactory.trustManager,
+                        )
+                        .hostnameVerifier { _, _ -> true }
+                        .followRedirects(true)
+                        .dns(DynamicDns)
+                },
+            ) ?: sharedOkHttpClient
         }
 
         val response = client.newCall(request).await()

@@ -14,6 +14,7 @@ object DownloadProxy {
 
     private val logger = Logger.create("DownloadProxy")
 
+    @kotlinx.serialization.Serializable
     data class ProxyRule(val pattern: String, val proxy: String)
 
     data class Resolved(val proxyUri: String?, val matchedBy: String)
