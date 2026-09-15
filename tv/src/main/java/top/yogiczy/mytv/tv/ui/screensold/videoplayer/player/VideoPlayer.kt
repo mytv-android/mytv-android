@@ -468,6 +468,8 @@ abstract class VideoPlayer(
 
     open fun release() {
         playbackActive = false
+        retrySameLineJob?.cancel()
+        retrySameLineAttempt = 0
         loadTimeoutJob?.cancel()
         interruptJob?.cancel()
         interruptJob = null
@@ -807,6 +809,8 @@ abstract class VideoPlayer(
 
     open fun prepare(line: ChannelLine){
         this.line = line
+        retrySameLineJob?.cancel()
+        retrySameLineAttempt = 0
         subtitleTrackAvailable = false
         // 停止之前的动态m3u8刷新任务（不清除HttpServer数据，避免竞态条件下新数据尚未设置就被清除）
         cancelDynamicM3u8Refresh()
@@ -831,6 +835,8 @@ abstract class VideoPlayer(
 
     open fun stop() {
         playbackActive = false
+        retrySameLineJob?.cancel()
+        retrySameLineAttempt = 0
         loadTimeoutJob?.cancel()
         interruptJob?.cancel()
         interruptJob = null
@@ -912,12 +918,50 @@ abstract class VideoPlayer(
 
     protected fun triggerError(error: PlaybackException?) {
         coroutineScope.launch {
+            if (error != null && shouldRetrySameLine(error)) {
+                retrySameLineJob?.cancel()
+                retrySameLineJob = launch { retrySameLine(error) }
+                return@launch
+            }
+            // error 为 null（如进入缓冲态）时不重置计数，避免重试循环被清零
+            if (error != null) retrySameLineAttempt = 0
             onErrorListeners.forEach { it(error) }
             if (error != PlaybackException.LOAD_TIMEOUT) {
                 loadTimeoutJob?.cancel()
                 loadTimeoutJob = null
             }
         }
+    }
+
+    /**
+     * 同线路断线重试：播放出错时不立即上报，先延迟重新 prepare 当前线路。
+     * 重试次数/间隔复用 networkRetryCount/networkRetryInterval 配置；重试耗尽后正常上报错误，
+     * 上层据此切换到下一线路。换台（prepare）、停止、播放结束、WebView 回退都会取消挂起的重试。
+     */
+    private var retrySameLineJob: Job? = null
+    private var retrySameLineAttempt = 0
+
+    private fun shouldRetrySameLine(error: PlaybackException?): Boolean {
+        if (error == null) return false
+        // 换容器不重试（Media3 内部已逐容器尝试）；组件未就绪重试无意义；
+        // 加载超时由中断看门狗（onInterrupt → 同线路重载）处理，避免坏线路起播时额外等待
+        if (error == PlaybackException.UNSUPPORTED_TYPE || error == PlaybackException.LOAD_TIMEOUT) return false
+        if (error == PlaybackException.COMPONENT_NOT_READY) return false
+        return retrySameLineAttempt < Configs.networkRetryCount
+    }
+
+    private suspend fun retrySameLine(error: PlaybackException) {
+        val currentLine = line ?: run {
+            retrySameLineAttempt = 0
+            onErrorListeners.forEach { it(error) }
+            return
+        }
+        retrySameLineAttempt++
+        logger.i("同线路重试 ${retrySameLineAttempt}/${Configs.networkRetryCount}: ${error.errorCodeName} (${currentLine.name})")
+        delay(Configs.networkRetryInterval)
+        // 置空避免 prepare 内的取消逻辑作用于当前协程；prepare 会重置计数
+        retrySameLineJob = null
+        prepare(currentLine)
     }
 
     protected fun triggerReady() {
@@ -1053,6 +1097,8 @@ abstract class VideoPlayer(
 
     protected fun triggerPlaybackEnded() {
         playbackActive = false
+        retrySameLineJob?.cancel()
+        retrySameLineAttempt = 0
         loadTimeoutJob?.cancel()
         interruptJob?.cancel()
         interruptJob = null
@@ -1063,6 +1109,8 @@ abstract class VideoPlayer(
 
     protected fun triggerFallbackToWebView(url: String) {
         playbackActive = false
+        retrySameLineJob?.cancel()
+        retrySameLineAttempt = 0
         loadTimeoutJob?.cancel()
         interruptJob?.cancel()
         interruptJob = null
