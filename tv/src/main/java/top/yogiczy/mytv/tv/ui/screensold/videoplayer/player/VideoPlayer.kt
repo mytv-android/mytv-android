@@ -468,11 +468,12 @@ abstract class VideoPlayer(
 
     open fun release() {
         playbackActive = false
+        playbackBuffering = false
+        retryInProgress = false
         retrySameLineJob?.cancel()
         retrySameLineAttempt = 0
         loadTimeoutJob?.cancel()
-        interruptJob?.cancel()
-        interruptJob = null
+        cancelInterruptWatchdog()
         displayModeRequester?.restoreDefault()
         clearAllListeners()
         resetASRSentenceState()
@@ -809,8 +810,12 @@ abstract class VideoPlayer(
 
     open fun prepare(line: ChannelLine){
         this.line = line
+        playbackActive = false
+        playbackBuffering = false
+        retryInProgress = false
         retrySameLineJob?.cancel()
         retrySameLineAttempt = 0
+        cancelInterruptWatchdog()
         subtitleTrackAvailable = false
         // 停止之前的动态m3u8刷新任务（不清除HttpServer数据，避免竞态条件下新数据尚未设置就被清除）
         cancelDynamicM3u8Refresh()
@@ -835,11 +840,12 @@ abstract class VideoPlayer(
 
     open fun stop() {
         playbackActive = false
+        playbackBuffering = false
+        retryInProgress = false
         retrySameLineJob?.cancel()
         retrySameLineAttempt = 0
         loadTimeoutJob?.cancel()
-        interruptJob?.cancel()
-        interruptJob = null
+        cancelInterruptWatchdog()
         currentPosition = 0L
         currentAsrPosition = 0L
         // 停止动态m3u8刷新任务
@@ -879,6 +885,9 @@ abstract class VideoPlayer(
     private var currentPosition = 0L
     private var currentAsrPosition = 0L
     @Volatile private var playbackActive = false
+    @Volatile private var playbackBuffering = false
+    @Volatile private var retryInProgress = false
+    @Volatile private var interruptGeneration = 0L
 
     private val onResolutionListeners = mutableListOf<(width: Int, height: Int) -> Unit>()
     private val onErrorListeners = mutableListOf<(error: PlaybackException?) -> Unit>()
@@ -918,10 +927,20 @@ abstract class VideoPlayer(
 
     protected fun triggerError(error: PlaybackException?) {
         coroutineScope.launch {
-            if (error != null && shouldRetrySameLine(error)) {
-                retrySameLineJob?.cancel()
-                retrySameLineJob = launch { retrySameLine(error) }
-                return@launch
+            if (error != null) {
+                // 已经进入同线路重试或停滞重载流程时，忽略旧播放器随后补发的错误，
+                // 避免同一故障并发启动多条重试链。
+                if (isPlaybackRetrying()) return@launch
+                if (shouldRetrySameLine(error)) {
+                    retryInProgress = true
+                    cancelInterruptWatchdog()
+                    retrySameLineJob = launch { retrySameLine(error) }
+                    return@launch
+                }
+                playbackActive = false
+                playbackBuffering = false
+                retryInProgress = false
+                cancelInterruptWatchdog()
             }
             // error 为 null（如进入缓冲态）时不重置计数，避免重试循环被清零
             if (error != null) retrySameLineAttempt = 0
@@ -941,6 +960,9 @@ abstract class VideoPlayer(
     private var retrySameLineJob: Job? = null
     private var retrySameLineAttempt = 0
 
+    private fun isPlaybackRetrying(): Boolean =
+        retryInProgress || retrySameLineJob?.isActive == true
+
     private fun shouldRetrySameLine(error: PlaybackException?): Boolean {
         if (error == null) return false
         // 换容器不重试（Media3 内部已逐容器尝试）；组件未就绪重试无意义；
@@ -952,6 +974,7 @@ abstract class VideoPlayer(
 
     private suspend fun retrySameLine(error: PlaybackException) {
         val currentLine = line ?: run {
+            retryInProgress = false
             retrySameLineAttempt = 0
             onErrorListeners.forEach { it(error) }
             return
@@ -972,13 +995,22 @@ abstract class VideoPlayer(
     }
 
     protected fun triggerBuffering(buffering: Boolean) {
+        val wasBuffering = playbackBuffering
+        playbackBuffering = buffering
+        applyInterruptWatchdogAction(
+            nextPlaybackInterruptWatchdogAction(
+                isPlaying = playbackActive,
+                positionChanged = wasBuffering && !buffering,
+                isBuffering = buffering,
+                isRetrying = isPlaybackRetrying(),
+            ),
+        )
         coroutineScope.launch {
             onBufferingListeners.forEach { it(buffering) }
         }
     }
 
     protected fun triggerPrepared() {
-        playbackActive = true
         // Reset synchronously at the source lifecycle boundary.  If this stayed at the
         // end of the launched callback, an early native metadata invalidation could publish
         // the new source snapshot first and then be overwritten by stale async work.
@@ -990,8 +1022,7 @@ abstract class VideoPlayer(
                 delay(Configs.videoPlayerLoadTimeout)
                 triggerError(PlaybackException.LOAD_TIMEOUT)
             }
-            interruptJob?.cancel()
-            interruptJob = null
+            cancelInterruptWatchdog()
         }
     }
 
@@ -1020,11 +1051,14 @@ abstract class VideoPlayer(
     }
 
     protected fun triggerIsPlayingChanged(isPlaying: Boolean) {
+        val wasPlaying = playbackActive
         playbackActive = isPlaying
         applyInterruptWatchdogAction(
             nextPlaybackInterruptWatchdogAction(
                 isPlaying = isPlaying,
-                positionChanged = isPlaying && currentPosition > 0L,
+                positionChanged = isPlaying && !wasPlaying,
+                isBuffering = playbackBuffering,
+                isRetrying = isPlaybackRetrying(),
             ),
         )
         coroutineScope.launch {
@@ -1034,19 +1068,42 @@ abstract class VideoPlayer(
 
     private fun applyInterruptWatchdogAction(action: PlaybackInterruptWatchdogAction) {
         when (action) {
-            PlaybackInterruptWatchdogAction.KEEP -> Unit
-            PlaybackInterruptWatchdogAction.CANCEL -> {
-                interruptJob?.cancel()
-                interruptJob = null
+            PlaybackInterruptWatchdogAction.KEEP -> {
+                if (!isPlaybackStallEligible()) cancelInterruptWatchdog()
             }
+            PlaybackInterruptWatchdogAction.CANCEL -> cancelInterruptWatchdog()
             PlaybackInterruptWatchdogAction.RESTART -> {
+                if (!isPlaybackStallEligible()) {
+                    cancelInterruptWatchdog()
+                    return
+                }
+                interruptGeneration += 1L
                 interruptJob?.cancel()
+                val generation = interruptGeneration
+                val positionAtStart = currentPosition
                 interruptJob = coroutineScope.launch {
-                    delay(Configs.videoPlayerLoadTimeout)
+                    delay(PLAYBACK_STALL_TIMEOUT_MS)
+                    if (generation != interruptGeneration ||
+                        !isPlaybackStallEligible() ||
+                        currentPosition != positionAtStart
+                    ) return@launch
+
+                    interruptJob = null
+                    retryInProgress = true
+                    logger.w("播放位置 ${positionAtStart} 在 ${PLAYBACK_STALL_TIMEOUT_MS}ms 内未变化，触发同线路重试")
                     onInterruptListeners.forEach { it() }
                 }
             }
         }
+    }
+
+    private fun isPlaybackStallEligible(): Boolean =
+        playbackActive && !playbackBuffering && !isPlaybackRetrying()
+
+    private fun cancelInterruptWatchdog() {
+        interruptGeneration += 1L
+        interruptJob?.cancel()
+        interruptJob = null
     }
 
     protected fun triggerDuration(duration: Long) {
@@ -1079,14 +1136,16 @@ abstract class VideoPlayer(
     protected fun triggerCurrentPosition(position: Long, asrPosition: Long = position) {
         coroutineScope.launch {
             val positionChanged = currentPosition != position
+            currentPosition = position
+            currentAsrPosition = asrPosition
             applyInterruptWatchdogAction(
                 nextPlaybackInterruptWatchdogAction(
                     isPlaying = playbackActive,
                     positionChanged = positionChanged,
+                    isBuffering = playbackBuffering,
+                    isRetrying = isPlaybackRetrying(),
                 ),
             )
-            currentPosition = position
-            currentAsrPosition = asrPosition
             onCurrentPositionChanged.forEach { it(position) }
             // 领先字幕：随播放位置刷新一次 cue，让 ptsStore 中已就绪的文本按时显示
             if (asrUseGatedDisplay && !subtitleTrackAvailable) {
@@ -1097,11 +1156,12 @@ abstract class VideoPlayer(
 
     protected fun triggerPlaybackEnded() {
         playbackActive = false
+        playbackBuffering = false
+        retryInProgress = false
         retrySameLineJob?.cancel()
         retrySameLineAttempt = 0
         loadTimeoutJob?.cancel()
-        interruptJob?.cancel()
-        interruptJob = null
+        cancelInterruptWatchdog()
         coroutineScope.launch {
             onPlaybackEndedListeners.forEach { it() }
         }
@@ -1109,11 +1169,12 @@ abstract class VideoPlayer(
 
     protected fun triggerFallbackToWebView(url: String) {
         playbackActive = false
+        playbackBuffering = false
+        retryInProgress = false
         retrySameLineJob?.cancel()
         retrySameLineAttempt = 0
         loadTimeoutJob?.cancel()
-        interruptJob?.cancel()
-        interruptJob = null
+        cancelInterruptWatchdog()
         coroutineScope.launch {
             onFallbackToWebViewListeners.forEach { it(url) }
         }
@@ -1429,6 +1490,9 @@ abstract class VideoPlayer(
     }
 
     companion object {
+        /** 播放中位置连续不变达到该时长时，认为流已断开并触发同线路重试。 */
+        private const val PLAYBACK_STALL_TIMEOUT_MS = 2_000L
+
         /** 有结束 PTS 的字幕在语音段结束后额外保留一点时间，避免刚说完就闪掉。 */
         private const val GATED_DISPLAY_TAIL_US = 500_000L
 
@@ -1670,8 +1734,10 @@ abstract class VideoPlayer(
 internal fun nextPlaybackInterruptWatchdogAction(
     isPlaying: Boolean,
     positionChanged: Boolean,
+    isBuffering: Boolean = false,
+    isRetrying: Boolean = false,
 ): PlaybackInterruptWatchdogAction = when {
-    !isPlaying -> PlaybackInterruptWatchdogAction.CANCEL
+    !isPlaying || isBuffering || isRetrying -> PlaybackInterruptWatchdogAction.CANCEL
     positionChanged -> PlaybackInterruptWatchdogAction.RESTART
     else -> PlaybackInterruptWatchdogAction.KEEP
 }

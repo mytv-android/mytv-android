@@ -1636,10 +1636,23 @@ class IjkVideoPlayer(
     }
 
     override fun onInfo(player: IMediaPlayer, what: Int, extra: Int): Boolean {
-        if (player !== _player || what != IMediaPlayer.MEDIA_INFO_METADATA_UPDATE) return false
-        // 802 is invalidation only. Every fact comes from one complete atomic snapshot.
-        refreshMediaSnapshot(player)
-        return true
+        if (player !== _player) return false
+        return when (what) {
+            IMediaPlayer.MEDIA_INFO_BUFFERING_START -> {
+                triggerBuffering(true)
+                true
+            }
+            IMediaPlayer.MEDIA_INFO_BUFFERING_END -> {
+                triggerBuffering(false)
+                true
+            }
+            IMediaPlayer.MEDIA_INFO_METADATA_UPDATE -> {
+                // 802 is invalidation only. Every fact comes from one complete atomic snapshot.
+                refreshMediaSnapshot(player)
+                true
+            }
+            else -> false
+        }
     }
 
     override fun onSeekComplete(player: IMediaPlayer) {

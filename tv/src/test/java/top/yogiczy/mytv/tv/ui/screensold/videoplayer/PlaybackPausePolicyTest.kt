@@ -50,6 +50,26 @@ class PlaybackPausePolicyTest {
     }
 
     @Test
+    fun bufferingAndRetryingPositionUpdatesCancelInterruptReload() {
+        assertEquals(
+            PlaybackInterruptWatchdogAction.CANCEL,
+            nextPlaybackInterruptWatchdogAction(
+                isPlaying = true,
+                positionChanged = true,
+                isBuffering = true,
+            ),
+        )
+        assertEquals(
+            PlaybackInterruptWatchdogAction.CANCEL,
+            nextPlaybackInterruptWatchdogAction(
+                isPlaying = true,
+                positionChanged = true,
+                isRetrying = true,
+            ),
+        )
+    }
+
+    @Test
     fun stoppedOrEndedPositionCallbacksCancelInterruptReload() {
         assertEquals(
             PlaybackInterruptWatchdogAction.CANCEL,
