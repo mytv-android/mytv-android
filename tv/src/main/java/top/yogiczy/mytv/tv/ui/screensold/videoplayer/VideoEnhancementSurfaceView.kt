@@ -715,16 +715,9 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
         private fun aiCaptureDimensions(): Pair<Int, Int> {
             val inputWidth = if (sourceWidth > 0) sourceWidth else outputWidth
             val inputHeight = if (sourceHeight > 0) sourceHeight else outputHeight
-            val scale = min(
-                1f,
-                min(
-                    AI_MAX_INPUT_WIDTH.toFloat() / max(1, inputWidth),
-                    AI_MAX_INPUT_HEIGHT.toFloat() / max(1, inputHeight),
-                ),
-            )
             return Pair(
-                max(1, (inputWidth * scale).roundToInt()),
-                max(1, (inputHeight * scale).roundToInt()),
+                max(1, inputWidth),
+                max(1, inputHeight),
             )
         }
 
@@ -1134,8 +1127,6 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
         const val DEFAULT_FRAME_INTERVAL_NS = 16_666_667L
         const val MIN_FRAME_INTERVAL_NS = 5_000_000L
         const val MAX_FRAME_INTERVAL_NS = 250_000_000L
-        const val AI_MAX_INPUT_WIDTH = 640
-        const val AI_MAX_INPUT_HEIGHT = 360
         const val AI_CAPTURE_INTERVAL_NS = 100_000_000L
         const val AI_OUTPUT_MAX_AGE_NS = 500_000_000L
         const val AI_RETRY_DELAY_NS = 5_000_000_000L
