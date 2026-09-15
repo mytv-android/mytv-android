@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme.Companion.progress
 import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
@@ -26,6 +27,7 @@ fun EpgProgrammeProgressScreen(
     modifier: Modifier = Modifier,
     currentEpgProgrammeProvider: () -> EpgProgramme? = { null },
     videoPlayerCurrentPositionProvider: () -> Long = { -1L },
+    refreshKeyProvider: () -> Any? = { null },
 ) {
     val videoPlayerCurrentPosition = videoPlayerCurrentPositionProvider()
     var realPosition by remember { mutableStateOf(videoPlayerCurrentPosition) }
@@ -37,7 +39,22 @@ fun EpgProgrammeProgressScreen(
         realPosition = videoPlayerCurrentPosition
     }
 
-    val currentEpgProgramme = remember(realPosition) { currentEpgProgrammeProvider() } ?: return
+    // 节目查询代价较高（EPG 匹配 + 二分），缓存上次查询结果，仅当播放位置跨过当前节目
+    // 档期边界或 refreshKey（频道/回放）变化时才重新查询，而不是每次进度刷新都查。
+    val currentEpgProgramme = remember { mutableStateOf(currentEpgProgrammeProvider()) }
+    LaunchedEffect(currentEpgProgramme) {
+        snapshotFlow { Triple(realPosition, currentEpgProgramme.value, refreshKeyProvider()) }
+            .distinctUntilChanged { old, new ->
+                val (oldPos, oldProgramme, oldKey) = old
+                val (newPos, _, newKey) = new
+                oldKey == newKey && oldProgramme != null &&
+                    oldProgramme.startAt <= newPos &&
+                    (oldProgramme.endAt < 0 || newPos < oldProgramme.endAt)
+            }
+            .collect { currentEpgProgramme.value = currentEpgProgrammeProvider() }
+    }
+
+    if (currentEpgProgramme.value == null) return
 
     val dynamicCinema = LocalDynamicCinemaTokens.current
     Box(modifier = modifier.fillMaxSize()) {
@@ -51,7 +68,7 @@ fun EpgProgrammeProgressScreen(
             Box(
                 modifier = Modifier
                     .height(3.dp)
-                    .fillMaxWidth(currentEpgProgramme.progress(realPosition))
+                    .fillMaxWidth(currentEpgProgramme.value!!.progress(realPosition))
                     .background(dynamicCinema.focus.container),
             ) {}
         }
@@ -64,6 +81,7 @@ private fun EpgProgrammeProgressScreenPreview() {
     MyTvTheme {
         EpgProgrammeProgressScreen(
             currentEpgProgrammeProvider = { EpgProgramme.EXAMPLE },
+            refreshKeyProvider = { EpgProgramme.EXAMPLE.title },
         )
     }
 }

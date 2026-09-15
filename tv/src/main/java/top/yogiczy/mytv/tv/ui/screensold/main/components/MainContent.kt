@@ -535,6 +535,9 @@ fun MainContent(
                 currentEpgProgrammeProvider = {
                     mainContentState.currentPlaybackEpgProgramme ?: mainContentState.currentEpgProgramme
                 },
+                refreshKeyProvider = {
+                    mainContentState.currentChannel.hash to mainContentState.currentPlaybackEpgProgramme?.startAt
+                },
                 videoPlayerCurrentPositionProvider = {
                     val playback = mainContentState.currentPlaybackEpgProgramme
                     if(playback != null){
