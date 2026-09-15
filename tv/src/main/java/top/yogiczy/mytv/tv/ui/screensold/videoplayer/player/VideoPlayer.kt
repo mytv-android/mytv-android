@@ -1491,7 +1491,7 @@ abstract class VideoPlayer(
 
     companion object {
         /** 播放中位置连续不变达到该时长时，认为流已断开并触发同线路重试。 */
-        private const val PLAYBACK_STALL_TIMEOUT_MS = 100L
+        private const val PLAYBACK_STALL_TIMEOUT_MS = 1000L
 
         /** 有结束 PTS 的字幕在语音段结束后额外保留一点时间，避免刚说完就闪掉。 */
         private const val GATED_DISPLAY_TAIL_US = 500_000L
