@@ -386,3 +386,7 @@
 # sherpa-onnx (.so 运行时下载，类通过 SherpaOnnxASREngine 间接持有；保留所有符号以匹配 JNI)
 -keep class com.k2fsa.sherpa.onnx.** { *; }
 -keepclassmembers class com.k2fsa.sherpa.onnx.** { *; }
+
+# ONNX Runtime 的 native JNI 会按原始类名查找推理结果元数据类型。
+# 保留整个 Java API 包，避免 R8 移除或重命名 TensorInfo、ValueInfo 等类。
+-keep class ai.onnxruntime.** { *; }
