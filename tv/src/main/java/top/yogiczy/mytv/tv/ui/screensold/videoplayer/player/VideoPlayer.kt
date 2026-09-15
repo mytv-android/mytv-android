@@ -1491,7 +1491,7 @@ abstract class VideoPlayer(
 
     companion object {
         /** 播放中位置连续不变达到该时长时，认为流已断开并触发同线路重试。 */
-        private const val PLAYBACK_STALL_TIMEOUT_MS = 2_000L
+        private const val PLAYBACK_STALL_TIMEOUT_MS = 100L
 
         /** 有结束 PTS 的字幕在语音段结束后额外保留一点时间，避免刚说完就闪掉。 */
         private const val GATED_DISPLAY_TAIL_US = 500_000L
@@ -1741,6 +1741,9 @@ internal fun nextPlaybackInterruptWatchdogAction(
     positionChanged -> PlaybackInterruptWatchdogAction.RESTART
     else -> PlaybackInterruptWatchdogAction.KEEP
 }
+
+/** 播放位置采样间隔必须小于卡顿判定阈值，避免正常播放在两次采样之间被误判。 */
+internal const val PLAYBACK_POSITION_POLL_INTERVAL_MS = 50L
 
 internal enum class PlaybackInterruptWatchdogAction {
     KEEP,

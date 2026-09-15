@@ -153,7 +153,7 @@ class Media3VideoPlayer(
         adapter = Media3AheadAdapter(),
     )
 
-    // 主线程播放/ASR 时间轴快照：startUpdatePositionJob 每 500ms 在主线程更新，
+    // 主线程播放/ASR 时间轴快照：startUpdatePositionJob 每 50ms 在主线程更新，
     // 供 Ahead 在 IO 线程原子读取同一轮的两个坐标，避免跨线程访问 ExoPlayer。
     @Volatile
     private var lastMainPlaybackPositionsMs = Media3PlaybackPositions(0L, 0L)
@@ -1269,7 +1269,7 @@ class Media3VideoPlayer(
                     position = positions.playerPositionMs,
                     asrPosition = positions.asrPositionMs,
                 )
-                delay(500)
+                delay(PLAYBACK_POSITION_POLL_INTERVAL_MS)
             }
         }
     }

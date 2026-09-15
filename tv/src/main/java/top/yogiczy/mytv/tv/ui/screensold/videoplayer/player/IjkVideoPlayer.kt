@@ -1400,7 +1400,7 @@ class IjkVideoPlayer(
                 lastPlaybackPositionMs = positionMs
                 triggerIsPlayingChanged(playbackIsPlaying)
                 triggerCurrentPosition(lastPlaybackPositionMs)
-                delay(500)
+                delay(PLAYBACK_POSITION_POLL_INTERVAL_MS)
             }
         }
     }

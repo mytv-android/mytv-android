@@ -19,6 +19,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -219,6 +220,7 @@ class VLCVideoPlayer(
     private val activeNativeSourceToken = AtomicLong(Long.MIN_VALUE)
     private val mainHandler = Handler(Looper.getMainLooper())
     private var prepareJob: Job? = null
+    private var updatePositionJob: Job? = null
 
     private val aheadCoordinator = HlsAheadCoordinator(
         scope = coroutineScope,
@@ -853,6 +855,7 @@ class VLCVideoPlayer(
         selectedAudioIdentity = null
         lastPlaybackPositionMs = 0L
         val prepareToken = sourceOwnershipToken.incrementAndGet()
+        stopUpdatePositionJob()
         prepareJob?.cancel()
         isMediaParsed = false
         super.prepare(line)
@@ -1003,6 +1006,31 @@ class VLCVideoPlayer(
             }
         }
     }
+
+    private fun startUpdatePositionJob(sourceToken: Long) {
+        if (updatePositionJob?.isActive == true) return
+        updatePositionJob?.cancel()
+        val player = mediaPlayer ?: return
+        updatePositionJob = coroutineScope.launch {
+            while (
+                sourceToken == sourceOwnershipToken.get() &&
+                sourceToken == activeNativeSourceToken.get() &&
+                !player.isReleased
+            ) {
+                if (player.isPlaying()) {
+                    lastPlaybackPositionMs = player.time.coerceAtLeast(0L)
+                    triggerCurrentPosition(lastPlaybackPositionMs)
+                }
+                delay(PLAYBACK_POSITION_POLL_INTERVAL_MS)
+            }
+        }
+    }
+
+    private fun stopUpdatePositionJob() {
+        updatePositionJob?.cancel()
+        updatePositionJob = null
+    }
+
     override fun play() {
         if (!initialized) return
         // Resume ahead only if the same valid eligible source remains (resume intent
@@ -1049,6 +1077,7 @@ class VLCVideoPlayer(
         activeAheadSource = null
         selectedAudioIdentity = null
         lastPlaybackPositionMs = 0L
+        stopUpdatePositionJob()
         sourceOwnershipToken.incrementAndGet()
         activeNativeSourceToken.set(Long.MIN_VALUE)
         prepareJob?.cancel()
@@ -1503,6 +1532,7 @@ class VLCVideoPlayer(
     
     override fun release() {
         aheadCoordinator.close()
+        stopUpdatePositionJob()
         sourceOwnershipToken.incrementAndGet()
         activeNativeSourceToken.set(Long.MIN_VALUE)
         prepareJob?.cancel()
@@ -1582,6 +1612,7 @@ class VLCVideoPlayer(
             sourceToken != activeNativeSourceToken.get()
         ) return
 
+        stopUpdatePositionJob()
         val policy = vlcTerminalPlaybackPolicy(terminalEvent)
         if (policy.stopAhead) stopAheadForTerminalPlayback()
         triggerBuffering(false)
@@ -1617,12 +1648,15 @@ class VLCVideoPlayer(
                 triggerReady()
                 triggerIsPlayingChanged(true)
                 triggerBuffering(false)
+                startUpdatePositionJob(activeToken)
             }
             MediaPlayer.Event.Paused -> {
+                stopUpdatePositionJob()
                 triggerBuffering(false)
                 triggerIsPlayingChanged(false)
             }
             MediaPlayer.Event.Stopped -> {
+                stopUpdatePositionJob()
                 triggerBuffering(false)
                 triggerIsPlayingChanged(false)
             }
