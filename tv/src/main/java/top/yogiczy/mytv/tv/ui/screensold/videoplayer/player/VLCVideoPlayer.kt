@@ -284,7 +284,12 @@ class VLCVideoPlayer(
         fun alpha(c: Int) = (c ushr 24) and 0xFF
 
         val options = ArrayList<String>().apply {
-            // add("--http-reconnect")
+            // VLC 3 的 http access 支持 --http-reconnect（VLC 4 已移除该选项），
+            // 服务端断开时自动重连
+            if (!isVLC4) {
+                add("--http-reconnect")
+            }
+
             add("--preparse-timeout=${Configs.videoPlayerLoadTimeout}") // 网络超时
             add("--network-caching=${Configs.videoPlayerBufferTime}") // 网络缓存
             add("--live-caching=${Configs.videoPlayerBufferTime}") // 直播缓存
