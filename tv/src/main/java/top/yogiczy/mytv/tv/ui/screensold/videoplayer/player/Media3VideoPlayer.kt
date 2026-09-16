@@ -279,8 +279,8 @@ class Media3VideoPlayer(
                 minBufferMs, // bufferForPlaybackMs
                 minBufferMs, // bufferForPlaybackAfterRebufferMs
             )
-            // .setPrioritizeTimeOverSizeThresholds(true) // 优先大小而非时间
-            // .setTargetBufferBytes(getAvailableMemory(context)) // 限制目标缓冲字节数
+            .setPrioritizeTimeOverSizeThresholds(false) // 以缓冲大小为优先，遵守可用内存预算
+            .setTargetBufferBytes(getAvailableMemory(context)) // 按可用内存限制目标缓冲字节数
             // .setBackBuffer(minBufferMs, true)
             .build()
 
