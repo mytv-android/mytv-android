@@ -229,15 +229,6 @@ private fun LiveChannelsChannelInfoTags(
         when (Configs.videoPlayerSuperResolutionMode) {
             Configs.VideoPlayerSuperResolutionMode.OFF -> Unit
             Configs.VideoPlayerSuperResolutionMode.LEGACY_REAL_ESRGAN -> Unit
-            Configs.VideoPlayerSuperResolutionMode.GPU_SPATIAL -> Tag(
-                imageVector = Outlined.VideoEnhancementGpu,
-                text = stringResource(R.string.ui_player_view_tag_gpu_spatial),
-                contentDescription = stringResource(
-                    Configs.videoPlayerSuperResolutionMode.labelResId,
-                ),
-                size = TagSize.Large,
-                colors = enhancementTagColors,
-            )
             Configs.VideoPlayerSuperResolutionMode.ANIME4K -> Tag(
                 imageVector = Outlined.VideoEnhancementAnime4k,
                 text = stringResource(R.string.ui_player_view_tag_anime4k),
@@ -250,6 +241,33 @@ private fun LiveChannelsChannelInfoTags(
             Configs.VideoPlayerSuperResolutionMode.GPU_FSR -> Tag(
                 imageVector = Outlined.VideoEnhancementFsr,
                 text = stringResource(R.string.ui_player_view_tag_fsr),
+                contentDescription = stringResource(
+                    Configs.videoPlayerSuperResolutionMode.labelResId,
+                ),
+                size = TagSize.Large,
+                colors = enhancementTagColors,
+            )
+            Configs.VideoPlayerSuperResolutionMode.SGSR1 -> Tag(
+                imageVector = Outlined.VideoEnhancementFsr,
+                text = stringResource(R.string.ui_player_view_tag_sgsr1),
+                contentDescription = stringResource(
+                    Configs.videoPlayerSuperResolutionMode.labelResId,
+                ),
+                size = TagSize.Large,
+                colors = enhancementTagColors,
+            )
+            Configs.VideoPlayerSuperResolutionMode.SGSR2 -> Tag(
+                imageVector = Outlined.VideoEnhancementFsr,
+                text = stringResource(R.string.ui_player_view_tag_sgsr2),
+                contentDescription = stringResource(
+                    Configs.videoPlayerSuperResolutionMode.labelResId,
+                ),
+                size = TagSize.Large,
+                colors = enhancementTagColors,
+            )
+            Configs.VideoPlayerSuperResolutionMode.ARM_ASR -> Tag(
+                imageVector = Outlined.VideoEnhancementFsr,
+                text = stringResource(R.string.ui_player_view_tag_arm_asr),
                 contentDescription = stringResource(
                     Configs.videoPlayerSuperResolutionMode.labelResId,
                 ),

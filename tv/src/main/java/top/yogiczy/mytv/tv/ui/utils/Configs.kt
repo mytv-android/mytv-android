@@ -1050,7 +1050,7 @@ object Configs {
     private var globalVideoPlayerSuperResolutionModeState by SpState.enumInt(
         KEY.GLOBAL_VIDEO_PLAYER_SUPER_RESOLUTION_MODE.name,
         if (legacyGlobalVideoPlayerSuperResolution) {
-            VideoPlayerSuperResolutionMode.GPU_SPATIAL
+            VideoPlayerSuperResolutionMode.GPU_FSR
         } else {
             VideoPlayerSuperResolutionMode.OFF
         },
@@ -1125,7 +1125,7 @@ object Configs {
         get() = globalVideoPlayerSuperResolutionMode.isRuntimeSupported
         set(value) {
             globalVideoPlayerSuperResolutionMode = if (value) {
-                VideoPlayerSuperResolutionMode.GPU_SPATIAL
+                VideoPlayerSuperResolutionMode.GPU_FSR
             } else {
                 VideoPlayerSuperResolutionMode.OFF
             }
@@ -1203,7 +1203,7 @@ object Configs {
         get() = videoPlayerSuperResolutionMode.isRuntimeSupported
         set(value) {
             videoPlayerSuperResolutionMode = if (value) {
-                VideoPlayerSuperResolutionMode.GPU_SPATIAL
+                VideoPlayerSuperResolutionMode.GPU_FSR
             } else {
                 VideoPlayerSuperResolutionMode.OFF
             }
@@ -1560,12 +1560,6 @@ object Configs {
             descriptionResId = R.string.ui_player_view_super_resolution_mode_off_desc,
             isRuntimeSupported = false,
         ),
-        GPU_SPATIAL(
-            value = 1,
-            labelResId = R.string.ui_player_view_super_resolution_mode_gpu,
-            descriptionResId = R.string.ui_player_view_super_resolution_mode_gpu_desc,
-            isRuntimeSupported = true,
-        ),
         ANIME4K(
             value = 2,
             labelResId = R.string.ui_player_view_super_resolution_mode_anime4k,
@@ -1576,6 +1570,24 @@ object Configs {
             value = 4,
             labelResId = R.string.ui_player_view_super_resolution_mode_fsr,
             descriptionResId = R.string.ui_player_view_super_resolution_mode_fsr_desc,
+            isRuntimeSupported = true,
+        ),
+        SGSR1(
+            value = 7,
+            labelResId = R.string.ui_player_view_super_resolution_mode_sgsr1,
+            descriptionResId = R.string.ui_player_view_super_resolution_mode_sgsr1_desc,
+            isRuntimeSupported = true,
+        ),
+        SGSR2(
+            value = 8,
+            labelResId = R.string.ui_player_view_super_resolution_mode_sgsr2,
+            descriptionResId = R.string.ui_player_view_super_resolution_mode_sgsr2_desc,
+            isRuntimeSupported = true,
+        ),
+        ARM_ASR(
+            value = 9,
+            labelResId = R.string.ui_player_view_super_resolution_mode_arm_asr,
+            descriptionResId = R.string.ui_player_view_super_resolution_mode_arm_asr_desc,
             isRuntimeSupported = true,
         ),
         AI_LITE(
@@ -1604,9 +1616,14 @@ object Configs {
             fun fromValue(value: Int): VideoPlayerSuperResolutionMode {
                 return when (value) {
                     OFF.value -> OFF
-                    GPU_SPATIAL.value -> GPU_SPATIAL
+                    // Value 1 belonged to the removed spatial GPU mode. Preserve
+                    // old settings by upgrading it to the real FSR path.
+                    1 -> GPU_FSR
                     ANIME4K.value -> ANIME4K
                     GPU_FSR.value -> GPU_FSR
+                    SGSR1.value -> SGSR1
+                    SGSR2.value -> SGSR2
+                    ARM_ASR.value -> ARM_ASR
                     AI_LITE.value -> AI_LITE
                     REAL_ESRGAN_VULKAN.value -> REAL_ESRGAN_VULKAN
                     else -> OFF

@@ -32,10 +32,10 @@ import kotlin.math.roundToInt
  *
  * The player writes decoded frames into [inputSurface]. The renderer samples that external
  * texture and draws the processed frame to GLSurfaceView's output surface. The currently
- * runnable modes are GPU upscaling plus local detail reconstruction, Anime4K's lightweight
- * DoG line-deblur shader, a FSR/CAS-style edge-adaptive shader, an optional asynchronous ONNX
- * model, and a low-latency blend between adjacent decoded frames. All enhancement modes run
- * after decoding and before the frame reaches the display surface.
+ * runnable modes are AMD FSR 1 EASU/RCAS spatial upscaling, SGSR1's mobile spatial path,
+ * SGSR2 and Arm ASR current/history fallbacks, Anime4K's lightweight DoG line-deblur shader,
+ * an optional asynchronous ONNX model, and a low-latency blend between adjacent decoded frames.
+ * All enhancement modes run after decoding and before the frame reaches the display surface.
  */
 class VideoEnhancementSurfaceView @JvmOverloads constructor(
     context: Context,
@@ -147,8 +147,13 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
             if (wasAiMode != isAiMode) {
                 aiEngine?.reset()
             }
-            if (wasInterpolationMode != frameInterpolationMode || wasTargetFps != targetFps) {
+            if (wasInterpolationMode != frameInterpolationMode ||
+                wasTargetFps != targetFps ||
+                wasSuperResolutionMode != superResolution
+            ) {
                 hasPreviousFrame = false
+                hasAiPreviousFrame = false
+                hasFsrEasuOutput = false
                 blendStartNs = 0L
             }
             if (wasInterpolationMode != frameInterpolationMode ||
@@ -195,6 +200,9 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
         private var frameBuffer = 0
         private var copyProgram = 0
         private var textureCopyProgram = 0
+        private var processedTextureCopyProgram = 0
+        private var fsrEasuProgram = 0
+        private var mobileGpuProgram = 0
         private var renderProgram = 0
         private var hasCurrentFrame = false
         private var hasPreviousFrame = false
@@ -204,6 +212,12 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
         private var blendDurationNs = DEFAULT_FRAME_INTERVAL_NS
         private var allocatedWidth = 0
         private var allocatedHeight = 0
+
+        private var fsrEasuTexture = 0
+        private var fsrEasuFrameBuffer = 0
+        private var fsrEasuWidth = 0
+        private var fsrEasuHeight = 0
+        private var hasFsrEasuOutput = false
 
         private var aiCaptureTexture = 0
         private var aiCaptureFrameBuffer = 0
@@ -251,6 +265,15 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
             externalTexture = createExternalTexture()
             copyProgram = createProgram(VERTEX_SHADER, COPY_FRAGMENT_SHADER)
             textureCopyProgram = createProgram(VERTEX_SHADER, TEXTURE_COPY_FRAGMENT_SHADER)
+            processedTextureCopyProgram = createProgram(
+                VERTEX_SHADER,
+                PROCESSED_TEXTURE_COPY_FRAGMENT_SHADER,
+            )
+            fsrEasuProgram = createProgram(VERTEX_SHADER, Fsr1Shaders.EASU_FRAGMENT_SHADER)
+            mobileGpuProgram = createProgram(
+                VERTEX_SHADER,
+                MobileGpuShaders.SGSR_FRAGMENT_SHADER,
+            )
             renderProgram = createProgram(VERTEX_SHADER, RENDER_FRAGMENT_SHADER)
 
             val createdTexture = SurfaceTexture(externalTexture)
@@ -272,6 +295,7 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
             allocatedWidth = 0
             allocatedHeight = 0
             hasAiPreviousFrame = false
+            hasFsrEasuOutput = false
             GLES20.glViewport(0, 0, width, height)
             applyOutputFrameRateHint()
             outputSizeListener?.invoke(width, height)
@@ -294,10 +318,16 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
                     shaderFrameInterpolationMode() ==
                         Configs.VideoPlayerFrameInterpolationMode.GPU_BLEND
                 val aiMode = superResolutionMode == Configs.VideoPlayerSuperResolutionMode.AI_LITE
-                if (frameInterpolationEnabled && !aiMode && hasCurrentFrame && previousTexture != 0) {
+                val temporalSuperResolutionEnabled = !isNativeOutputActive() &&
+                    isTemporalMobileGpuShaderMode(shaderSuperResolutionMode())
+                if (!aiMode && hasCurrentFrame && previousTexture != 0 &&
+                    (frameInterpolationEnabled || temporalSuperResolutionEnabled)
+                ) {
                     copyCurrentFrame()
-                    hasPreviousFrame = true
-                    previousFrameTimestampNs = currentFrameTimestampNs
+                    if (frameInterpolationEnabled) {
+                        hasPreviousFrame = true
+                        previousFrameTimestampNs = currentFrameTimestampNs
+                    }
                 } else if (!frameInterpolationEnabled) {
                     hasPreviousFrame = false
                 }
@@ -786,15 +816,41 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
         private fun copyCurrentFrame() {
             GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, frameBuffer)
             GLES20.glViewport(0, 0, outputWidth, outputHeight)
-            GLES20.glUseProgram(copyProgram)
-            bindQuad(copyProgram)
-            bindExternalTexture(copyProgram, "uTexture", externalTexture, 0)
-            setMatrix(copyProgram, "uTexMatrix", currentTransform)
+            val useProcessedOutput = !isNativeOutputActive() &&
+                isProcessedShaderMode(shaderSuperResolutionMode()) &&
+                hasFsrEasuOutput && fsrEasuTexture != 0
+            val program = if (useProcessedOutput) processedTextureCopyProgram else copyProgram
+            GLES20.glUseProgram(program)
+            bindQuad(program)
+            if (useProcessedOutput) {
+                bindTexture2d(program, "uTexture", fsrEasuTexture, 0)
+            } else {
+                bindExternalTexture(program, "uTexture", externalTexture, 0)
+                setMatrix(program, "uTexMatrix", currentTransform)
+            }
             drawQuad()
             GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
         }
 
         private fun drawCurrentFrame() {
+            val nativeOutputActive = isNativeOutputActive()
+            val shaderSuperResolution = if (nativeOutputActive) {
+                Configs.VideoPlayerSuperResolutionMode.OFF
+            } else {
+                shaderSuperResolutionMode()
+            }
+            val fsrOutputActive = !nativeOutputActive &&
+                shaderSuperResolution == Configs.VideoPlayerSuperResolutionMode.GPU_FSR
+            val mobileGpuOutputActive = !nativeOutputActive &&
+                isMobileGpuShaderMode(shaderSuperResolution)
+            if (fsrOutputActive) {
+                drawFsrEasuPass()
+            } else if (mobileGpuOutputActive) {
+                drawMobileGpuPass(shaderSuperResolution)
+            } else {
+                hasFsrEasuOutput = false
+            }
+
             GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
             GLES20.glViewport(0, 0, outputWidth, outputHeight)
             GLES20.glUseProgram(renderProgram)
@@ -803,9 +859,9 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
             bindTexture2d(renderProgram, "uPreviousTexture", previousTexture, 1)
             bindTexture2d(renderProgram, "uAiTexture", aiOutputTexture, 2)
             bindTexture2d(renderProgram, "uNativeTexture", nativeOutputTexture, 3)
+            bindTexture2d(renderProgram, "uFsrTexture", fsrEasuTexture, 4)
             setMatrix(renderProgram, "uTexMatrix", currentTransform)
 
-            val nativeOutputActive = isNativeOutputActive()
             val nativeInterpolationActive = nativeOutputActive &&
                 nativeOutputKind == RealtimeVulkanFrameProcessor.OutputKind.RIFE
             val frameInterpolationEnabled = !nativeInterpolationActive &&
@@ -844,37 +900,129 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
                 GLES20.glGetUniformLocation(renderProgram, "uNativeInterpolation"),
                 if (nativeInterpolationActive) 1 else 0,
             )
-            val shaderSuperResolution = if (nativeOutputActive) {
-                Configs.VideoPlayerSuperResolutionMode.OFF
-            } else {
-                shaderSuperResolutionMode()
-            }
-            GLES20.glUniform1f(
-                GLES20.glGetUniformLocation(renderProgram, "uSharpness"),
-                if (shaderSuperResolution == Configs.VideoPlayerSuperResolutionMode.GPU_SPATIAL) {
-                    0.32f
-                } else {
-                    0f
-                },
-            )
-            GLES20.glUniform1i(
-                GLES20.glGetUniformLocation(renderProgram, "uSpatialMode"),
-                when (shaderSuperResolution) {
-                    Configs.VideoPlayerSuperResolutionMode.GPU_FSR -> 2
-                    Configs.VideoPlayerSuperResolutionMode.GPU_SPATIAL -> 1
-                    else -> 0
-                },
-            )
             GLES20.glUniform1i(
                 GLES20.glGetUniformLocation(renderProgram, "uAnime4K"),
                 if (shaderSuperResolution == Configs.VideoPlayerSuperResolutionMode.ANIME4K) 1 else 0,
+            )
+            val processedOutputReady =
+                (fsrOutputActive || mobileGpuOutputActive) && hasFsrEasuOutput
+            GLES20.glUniform1i(
+                GLES20.glGetUniformLocation(renderProgram, "uUseProcessed"),
+                if (processedOutputReady) 1 else 0,
+            )
+            GLES20.glUniform1i(
+                GLES20.glGetUniformLocation(renderProgram, "uUseFsr"),
+                if (fsrOutputActive && hasFsrEasuOutput) 1 else 0,
             )
             GLES20.glUniform2f(
                 GLES20.glGetUniformLocation(renderProgram, "uTexelSize"),
                 1f / max(1, if (sourceWidth > 0) sourceWidth else outputWidth),
                 1f / max(1, if (sourceHeight > 0) sourceHeight else outputHeight),
             )
+            GLES20.glUniform2f(
+                GLES20.glGetUniformLocation(renderProgram, "uFsrTexelSize"),
+                1f / max(1, outputWidth),
+                1f / max(1, outputHeight),
+            )
             drawQuad()
+        }
+
+        private fun drawFsrEasuPass() {
+            if (outputWidth <= 0 || outputHeight <= 0 || fsrEasuProgram == 0) {
+                hasFsrEasuOutput = false
+                return
+            }
+
+            val inputWidth = max(1, if (sourceWidth > 0) sourceWidth else outputWidth)
+            val inputHeight = max(1, if (sourceHeight > 0) sourceHeight else outputHeight)
+            ensureFsrEasuResources(outputWidth, outputHeight)
+            if (fsrEasuTexture == 0 || fsrEasuFrameBuffer == 0) {
+                hasFsrEasuOutput = false
+                return
+            }
+
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fsrEasuFrameBuffer)
+            GLES20.glViewport(0, 0, outputWidth, outputHeight)
+            GLES20.glUseProgram(fsrEasuProgram)
+            bindQuad(fsrEasuProgram)
+            bindExternalTexture(fsrEasuProgram, "uInputTexture", externalTexture, 0)
+            setMatrix(fsrEasuProgram, "uTexMatrix", currentTransform)
+            GLES20.glUniform2f(
+                GLES20.glGetUniformLocation(fsrEasuProgram, "uInputSize"),
+                inputWidth.toFloat(),
+                inputHeight.toFloat(),
+            )
+            GLES20.glUniform2f(
+                GLES20.glGetUniformLocation(fsrEasuProgram, "uOutputSize"),
+                outputWidth.toFloat(),
+                outputHeight.toFloat(),
+            )
+            drawQuad()
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
+            hasFsrEasuOutput = true
+        }
+
+        private fun drawMobileGpuPass(mode: Configs.VideoPlayerSuperResolutionMode) {
+            if (outputWidth <= 0 || outputHeight <= 0 || mobileGpuProgram == 0) {
+                hasFsrEasuOutput = false
+                return
+            }
+
+            val inputWidth = max(1, if (sourceWidth > 0) sourceWidth else outputWidth)
+            val inputHeight = max(1, if (sourceHeight > 0) sourceHeight else outputHeight)
+            val hasHistory = hasFsrEasuOutput && previousTexture != 0
+            ensureFsrEasuResources(outputWidth, outputHeight)
+            if (fsrEasuTexture == 0 || fsrEasuFrameBuffer == 0) {
+                hasFsrEasuOutput = false
+                return
+            }
+
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fsrEasuFrameBuffer)
+            GLES20.glViewport(0, 0, outputWidth, outputHeight)
+            GLES20.glUseProgram(mobileGpuProgram)
+            bindQuad(mobileGpuProgram)
+            bindExternalTexture(mobileGpuProgram, "uInputTexture", externalTexture, 0)
+            bindTexture2d(mobileGpuProgram, "uHistoryTexture", previousTexture, 1)
+            setMatrix(mobileGpuProgram, "uTexMatrix", currentTransform)
+            GLES20.glUniform2f(
+                GLES20.glGetUniformLocation(mobileGpuProgram, "uInputSize"),
+                inputWidth.toFloat(),
+                inputHeight.toFloat(),
+            )
+            GLES20.glUniform2f(
+                GLES20.glGetUniformLocation(mobileGpuProgram, "uOutputSize"),
+                outputWidth.toFloat(),
+                outputHeight.toFloat(),
+            )
+            GLES20.glUniform1i(
+                GLES20.glGetUniformLocation(mobileGpuProgram, "uMode"),
+                mobileGpuShaderMode(mode),
+            )
+            GLES20.glUniform1i(
+                GLES20.glGetUniformLocation(mobileGpuProgram, "uHasHistory"),
+                if (hasHistory && mode != Configs.VideoPlayerSuperResolutionMode.SGSR1) 1 else 0,
+            )
+            drawQuad()
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
+            hasFsrEasuOutput = true
+        }
+
+        private fun ensureFsrEasuResources(width: Int, height: Int) {
+            if (fsrEasuTexture != 0 && fsrEasuWidth == width && fsrEasuHeight == height) {
+                return
+            }
+
+            if (fsrEasuTexture != 0) {
+                GLES20.glDeleteTextures(1, intArrayOf(fsrEasuTexture), 0)
+            }
+            if (fsrEasuFrameBuffer != 0) {
+                GLES20.glDeleteFramebuffers(1, intArrayOf(fsrEasuFrameBuffer), 0)
+            }
+            fsrEasuTexture = createTexture2d(width, height)
+            fsrEasuFrameBuffer = createFrameBuffer(fsrEasuTexture)
+            fsrEasuWidth = width
+            fsrEasuHeight = height
+            hasFsrEasuOutput = false
         }
 
         private fun isNativeOutputActive(): Boolean {
@@ -899,6 +1047,39 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
                 Configs.VideoPlayerSuperResolutionMode.REAL_ESRGAN_VULKAN ->
                     Configs.VideoPlayerSuperResolutionMode.GPU_FSR
                 else -> superResolutionMode
+            }
+        }
+
+        private fun isMobileGpuShaderMode(
+            mode: Configs.VideoPlayerSuperResolutionMode,
+        ): Boolean {
+            return mode == Configs.VideoPlayerSuperResolutionMode.SGSR1 ||
+                mode == Configs.VideoPlayerSuperResolutionMode.SGSR2 ||
+                mode == Configs.VideoPlayerSuperResolutionMode.ARM_ASR
+        }
+
+        private fun isTemporalMobileGpuShaderMode(
+            mode: Configs.VideoPlayerSuperResolutionMode,
+        ): Boolean {
+            return mode == Configs.VideoPlayerSuperResolutionMode.SGSR2 ||
+                mode == Configs.VideoPlayerSuperResolutionMode.ARM_ASR
+        }
+
+        private fun isProcessedShaderMode(
+            mode: Configs.VideoPlayerSuperResolutionMode,
+        ): Boolean {
+            return mode == Configs.VideoPlayerSuperResolutionMode.GPU_FSR ||
+                isMobileGpuShaderMode(mode)
+        }
+
+        private fun mobileGpuShaderMode(
+            mode: Configs.VideoPlayerSuperResolutionMode,
+        ): Int {
+            return when (mode) {
+                Configs.VideoPlayerSuperResolutionMode.SGSR1 -> 1
+                Configs.VideoPlayerSuperResolutionMode.SGSR2 -> 2
+                Configs.VideoPlayerSuperResolutionMode.ARM_ASR -> 3
+                else -> 1
             }
         }
 
@@ -1071,9 +1252,16 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
         private fun deleteGlResources() {
             if (copyProgram != 0) GLES20.glDeleteProgram(copyProgram)
             if (textureCopyProgram != 0) GLES20.glDeleteProgram(textureCopyProgram)
+            if (processedTextureCopyProgram != 0) GLES20.glDeleteProgram(processedTextureCopyProgram)
+            if (fsrEasuProgram != 0) GLES20.glDeleteProgram(fsrEasuProgram)
+            if (mobileGpuProgram != 0) GLES20.glDeleteProgram(mobileGpuProgram)
             if (renderProgram != 0) GLES20.glDeleteProgram(renderProgram)
             if (previousTexture != 0) GLES20.glDeleteTextures(1, intArrayOf(previousTexture), 0)
             if (frameBuffer != 0) GLES20.glDeleteFramebuffers(1, intArrayOf(frameBuffer), 0)
+            if (fsrEasuTexture != 0) GLES20.glDeleteTextures(1, intArrayOf(fsrEasuTexture), 0)
+            if (fsrEasuFrameBuffer != 0) {
+                GLES20.glDeleteFramebuffers(1, intArrayOf(fsrEasuFrameBuffer), 0)
+            }
             if (aiCaptureTexture != 0) GLES20.glDeleteTextures(1, intArrayOf(aiCaptureTexture), 0)
             if (aiCaptureFrameBuffer != 0) {
                 GLES20.glDeleteFramebuffers(1, intArrayOf(aiCaptureFrameBuffer), 0)
@@ -1091,9 +1279,17 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
             if (externalTexture != 0) GLES20.glDeleteTextures(1, intArrayOf(externalTexture), 0)
             copyProgram = 0
             textureCopyProgram = 0
+            processedTextureCopyProgram = 0
+            fsrEasuProgram = 0
+            mobileGpuProgram = 0
             renderProgram = 0
             previousTexture = 0
             frameBuffer = 0
+            fsrEasuTexture = 0
+            fsrEasuFrameBuffer = 0
+            fsrEasuWidth = 0
+            fsrEasuHeight = 0
+            hasFsrEasuOutput = false
             aiCaptureTexture = 0
             aiCaptureFrameBuffer = 0
             aiCaptureWidth = 0
@@ -1168,23 +1364,37 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
                 gl_FragColor = texture2D(uTexture, vec2(vTexCoord.x, 1.0 - vTexCoord.y));
             }
         """
+        const val PROCESSED_TEXTURE_COPY_FRAGMENT_SHADER = """
+            precision mediump float;
+            uniform sampler2D uTexture;
+            varying vec2 vTexCoord;
+            void main() {
+                gl_FragColor = texture2D(uTexture, vTexCoord);
+            }
+        """
         const val RENDER_FRAGMENT_SHADER = """
             #extension GL_OES_EGL_image_external : require
+            #ifdef GL_FRAGMENT_PRECISION_HIGH
+            precision highp float;
+            #else
             precision mediump float;
+            #endif
             uniform samplerExternalOES uCurrentTexture;
             uniform sampler2D uPreviousTexture;
             uniform sampler2D uAiTexture;
             uniform sampler2D uNativeTexture;
+            uniform sampler2D uFsrTexture;
             uniform mat4 uTexMatrix;
             uniform int uHasPrevious;
             uniform int uUseAi;
             uniform int uUseNative;
+            uniform int uUseProcessed;
+            uniform int uUseFsr;
             uniform int uNativeInterpolation;
             uniform float uBlend;
-            uniform float uSharpness;
-            uniform int uSpatialMode;
             uniform int uAnime4K;
             uniform vec2 uTexelSize;
+            uniform vec2 uFsrTexelSize;
             varying vec2 vTexCoord;
 
             vec4 sampleRaw(vec2 position) {
@@ -1198,6 +1408,9 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
                 }
                 if (uUseAi == 1) {
                     return texture2D(uAiTexture, vec2(position.x, 1.0 - position.y));
+                }
+                if (uUseProcessed == 1) {
+                    return texture2D(uFsrTexture, position);
                 }
                 return sampleRaw(position);
             }
@@ -1260,27 +1473,72 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
                 return clamp(color + vec3(correctedLuma - luma), 0.0, 1.0);
             }
 
-            vec3 fsrCasSharpen(vec2 position, vec3 color) {
-                vec3 north = sampleCurrent(position + vec2(0.0, uTexelSize.y)).rgb;
-                vec3 south = sampleCurrent(position - vec2(0.0, uTexelSize.y)).rgb;
-                vec3 east = sampleCurrent(position + vec2(uTexelSize.x, 0.0)).rgb;
-                vec3 west = sampleCurrent(position - vec2(uTexelSize.x, 0.0)).rgb;
-                vec3 northEast = sampleCurrent(position + uTexelSize).rgb;
-                vec3 southWest = sampleCurrent(position - uTexelSize).rgb;
-                vec3 northWest = sampleCurrent(position + vec2(-uTexelSize.x, uTexelSize.y)).rgb;
-                vec3 southEast = sampleCurrent(position + vec2(uTexelSize.x, -uTexelSize.y)).rgb;
+            float fsrRcasSafeReciprocal(float value) {
+                if (abs(value) < 0.000001) {
+                    return value < 0.0 ? -1000000.0 : 1000000.0;
+                }
+                return 1.0 / value;
+            }
 
-                vec3 lowPass = (north + south + east + west + northEast + southWest +
-                    northWest + southEast) * 0.125;
-                float northLuma = dot(north, vec3(0.299, 0.587, 0.114));
-                float southLuma = dot(south, vec3(0.299, 0.587, 0.114));
-                float eastLuma = dot(east, vec3(0.299, 0.587, 0.114));
-                float westLuma = dot(west, vec3(0.299, 0.587, 0.114));
-                float edgeStrength = max(abs(northLuma - southLuma), abs(eastLuma - westLuma));
-                float localContrast = clamp(edgeStrength * 3.0, 0.0, 1.0);
-                float gain = 0.18 + localContrast * 0.20;
-                vec3 result = color + (color - lowPass) * gain;
-                return clamp(result, 0.0, 1.0);
+            float fsrRcasLuma(vec3 color) {
+                return color.b * 0.5 + (color.r * 0.5 + color.g);
+            }
+
+            vec3 fsrRcasSample(vec2 position) {
+                return texture2D(
+                    uFsrTexture,
+                    clamp(position, vec2(0.0), vec2(1.0))
+                ).rgb;
+            }
+
+            vec3 fsrRcasSharpen(vec2 position, vec3 centerColor) {
+                // AMD RCAS uses a 5-tap cross over the EASU output.
+                vec3 b = fsrRcasSample(position + vec2(0.0, -uFsrTexelSize.y));
+                vec3 d = fsrRcasSample(position - vec2(uFsrTexelSize.x, 0.0));
+                vec3 e = centerColor;
+                vec3 f = fsrRcasSample(position + vec2(uFsrTexelSize.x, 0.0));
+                vec3 h = fsrRcasSample(position + vec2(0.0, uFsrTexelSize.y));
+
+                float bL = fsrRcasLuma(b);
+                float dL = fsrRcasLuma(d);
+                float eL = fsrRcasLuma(e);
+                float fL = fsrRcasLuma(f);
+                float hL = fsrRcasLuma(h);
+
+                // RCAS noise detection reduces sharpening on isolated grain.
+                float noise = 0.25 * (bL + dL + fL + hL) - eL;
+                float lumaRange = max(max(bL, dL), max(eL, max(fL, hL))) -
+                    min(min(bL, dL), min(eL, min(fL, hL)));
+                noise = clamp(abs(noise) / max(lumaRange, 0.000001), 0.0, 1.0);
+                noise = 1.0 - 0.5 * noise;
+
+                vec3 minimumColor = min(min(b, d), min(f, h));
+                vec3 maximumColor = max(max(b, d), max(f, h));
+                // The limiter solves the no-clipping weight independently per
+                // channel, matching FsrRcasF's high-precision reciprocal path.
+                vec3 hitMin = min(minimumColor, e) * vec3(
+                    fsrRcasSafeReciprocal(4.0 * maximumColor.r),
+                    fsrRcasSafeReciprocal(4.0 * maximumColor.g),
+                    fsrRcasSafeReciprocal(4.0 * maximumColor.b)
+                );
+                vec3 hitMax = (vec3(1.0) - max(maximumColor, e)) * vec3(
+                    fsrRcasSafeReciprocal(4.0 * minimumColor.r - 4.0),
+                    fsrRcasSafeReciprocal(4.0 * minimumColor.g - 4.0),
+                    fsrRcasSafeReciprocal(4.0 * minimumColor.b - 4.0)
+                );
+                vec3 lobeByChannel = max(-hitMin, hitMax);
+                float lobe = max(-0.1875, min(
+                    max(lobeByChannel.r, max(lobeByChannel.g, lobeByChannel.b)),
+                    0.0
+                ));
+                lobe *= noise;
+
+                float reciprocalLuma = 1.0 / (4.0 * lobe + 1.0);
+                return clamp(
+                    (lobe * (b + d + h + f) + e) * reciprocalLuma,
+                    0.0,
+                    1.0
+                );
             }
 
             void main() {
@@ -1294,17 +1552,10 @@ class VideoEnhancementSurfaceView @JvmOverloads constructor(
                     current = mix(previous, current, uBlend);
                 }
 
-                if (uAnime4K == 1) {
+                if (uUseFsr == 1) {
+                    current.rgb = fsrRcasSharpen(vTexCoord, current.rgb);
+                } else if (uAnime4K == 1) {
                     current.rgb = anime4kDeblur(vTexCoord, current.rgb);
-                } else if (uSpatialMode == 2) {
-                    current.rgb = fsrCasSharpen(vTexCoord, current.rgb);
-                } else if (uSpatialMode == 1 && uSharpness > 0.0) {
-                    vec4 north = sampleCurrent(vTexCoord + vec2(0.0, uTexelSize.y));
-                    vec4 south = sampleCurrent(vTexCoord - vec2(0.0, uTexelSize.y));
-                    vec4 east = sampleCurrent(vTexCoord + vec2(uTexelSize.x, 0.0));
-                    vec4 west = sampleCurrent(vTexCoord - vec2(uTexelSize.x, 0.0));
-                    vec4 average = (north + south + east + west) * 0.25;
-                    current.rgb = clamp(current.rgb + (current.rgb - average.rgb) * uSharpness, 0.0, 1.0);
                 }
                 gl_FragColor = current;
             }

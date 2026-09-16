@@ -155,7 +155,7 @@
     "MEDIA3_SOFT_DECODE_AUDIO_ONLY": "Software Decode for Audio Only",
     "MEDIA3_SOFT_DECODE_AUDIO_ONLY_DESC": "Only applies to the Media3 core: forced software decoding affects audio only, video remains hardware-decoded;\nIJK/VLC always decode audio with ffmpeg, so this switch is not needed for them",
     "SUPER_RESOLUTION": "Video Super-Resolution Path",
-    "SUPER_RESOLUTION_DESC": "Choose a real-time super-resolution path: GPU spatial enhancement, the Anime4K shader, an FSR/CAS-style GPU path, an online AI Lite model, or the Real-ESRGAN Vulkan runtime. QuickOP opens a selection panel for this setting.",
+    "SUPER_RESOLUTION_DESC": "Choose a real-time super-resolution path: AMD FSR 1, SGSR1, SGSR2, Arm ASR, the Anime4K shader, an online AI Lite model, or the Real-ESRGAN Vulkan runtime. QuickOP opens a selection panel for this setting.",
     "FRAME_INTERPOLATION": "Video Frame-Interpolation Path",
     "FRAME_INTERPOLATION_DESC": "Choose a real-time interpolation path: GPU frame blending or the RIFE Vulkan runtime creates intermediate display frames after decoding during playback. QuickOP opens a selection panel for this setting.",
     "INTERPOLATION_TARGET_FPS": "Interpolation Target Frame Rate",
@@ -314,9 +314,11 @@
     },
     "VIDEO_PLAYER_SUPER_RESOLUTION_MODE": {
       "OFF": "Video Super-Resolution: Off",
-      "GPU_SPATIAL": "GPU Spatial Enhancement (Real Time)",
       "ANIME4K": "Anime4K Shader (Real Time)",
-      "GPU_FSR": "GPU FSR/CAS Style (Real Time)",
+      "GPU_FSR": "AMD FSR 1 (EASU + RCAS) (Real Time)",
+      "SGSR1": "SGSR1 (Real Time)",
+      "SGSR2": "SGSR2 (No-motion fallback)",
+      "ARM_ASR": "Arm ASR (No-motion fallback)",
       "AI_LITE": "AI Lite Super Resolution (Online Model)",
       "REAL_ESRGAN_VULKAN": "Real-ESRGAN Vulkan (Online Runtime)"
     },
