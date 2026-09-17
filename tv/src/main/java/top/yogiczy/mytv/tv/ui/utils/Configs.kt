@@ -681,7 +681,7 @@ object Configs {
                     Globals.json.encodeToString(ChannelList())
                 )
             )
-            return ChannelList(historyList.distinctBy { it.name })
+            return ChannelList(historyList.distinctBy { it.hash })
         }
         set(value) = SP.putString(
             KEY.IPTV_CHANNEL_HISTORY_LIST.name,
