@@ -58,6 +58,26 @@ data class IptvSource(
      * 代理
      */
     val httpProxy: String? = null,
+
+    /**
+     * 自定义节目单地址（节目单"跟随订阅源"时优先于源内容内嵌的 x-tvg-url）
+     */
+    val epg: String? = null,
+
+    /**
+     * 关闭频道预览图
+     */
+    val disableChannelPreview: Boolean = false,
+
+    /**
+     * 关闭线路延迟检测
+     */
+    val disableDelayDetection: Boolean = false,
+
+    /**
+     * 自动刷新间隔（小时），0=关闭；应用运行期间按此间隔静默刷新当前源
+     */
+    val autoRefresh: Int = 0,
 ) {
     fun cacheFileName(ext: String) =
         "${cacheDir.name}/iptv_source_${hashCode().toUInt().toString(16)}.$ext"

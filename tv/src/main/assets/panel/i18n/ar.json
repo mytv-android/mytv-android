@@ -155,7 +155,7 @@
     "MEDIA3_SOFT_DECODE_AUDIO_ONLY": "فك التشفير البرمجي للصوت فقط",
     "MEDIA3_SOFT_DECODE_AUDIO_ONLY_DESC": "ينطبق فقط على نواة Media3: يقتصر فك التشفير البرمجي القسري على الصوت ويبقى الفيديو على فك تشفير الأجهزة؛\nيقوم IJK/VLC دائمًا بفك تشفير الصوت عبر ffmpeg، لذا لا حاجة لهذا المفتاح معهما",
     "SUPER_RESOLUTION": "مسار تحسين دقة الفيديو",
-    "SUPER_RESOLUTION_DESC": "اختر مسارًا فوريًا لتحسين الدقة: يعالج AMD FSR 1 وSGSR1 وSGSR2 وArm ASR ومظلل Anime4K ونموذج AI Lite وبيئة Real-ESRGAN Vulkan الإطارات بعد فك التشفير. يفتح QuickOP لوحة اختيار لهذا الإعداد.",
+    "SUPER_RESOLUTION_DESC": "اختر مسارًا فوريًا لتحسين الدقة: يعالج مسار GPU المكاني ومظلل Anime4K ومسار GPU بأسلوب FSR/CAS ونموذج AI Lite وبيئة Real-ESRGAN Vulkan الإطارات بعد فك التشفير. يفتح QuickOP لوحة اختيار لهذا الإعداد.",
     "FRAME_INTERPOLATION": "مسار استيفاء إطارات الفيديو",
     "FRAME_INTERPOLATION_DESC": "اختر مسارًا فوريًا لاستيفاء الإطارات: ينشئ دمج الإطارات عبر GPU أو بيئة RIFE Vulkan إطارات عرض وسيطة بعد فك التشفير أثناء التشغيل. يفتح QuickOP لوحة اختيار لهذا الإعداد.",
     "INTERPOLATION_TARGET_FPS": "معدل إطارات الاستيفاء المستهدف",
@@ -314,11 +314,9 @@
     },
     "VIDEO_PLAYER_SUPER_RESOLUTION_MODE": {
       "OFF": "تحسين دقة الفيديو: إيقاف",
+      "GPU_SPATIAL": "تحسين مكاني عبر GPU (فوري)",
       "ANIME4K": "مظلل Anime4K (فوري)",
-      "GPU_FSR": "AMD FSR 1 (EASU + RCAS) (فوري)",
-      "SGSR1": "SGSR1 (فوري)",
-      "SGSR2": "SGSR2 (بديل بلا حركة)",
-      "ARM_ASR": "Arm ASR (بديل بلا حركة)",
+      "GPU_FSR": "GPU بأسلوب FSR/CAS (فوري)",
       "AI_LITE": "تحسين دقة AI Lite (نموذج عبر الإنترنت)",
       "REAL_ESRGAN_VULKAN": "Real-ESRGAN Vulkan (بيئة تشغيل عبر الإنترنت)"
     },
@@ -458,7 +456,13 @@
     "MOVE_DOWN": "تحريك لأسفل",
     "DELETE_SOURCE": "حذف المصدر",
     "USER_AGENT": "وكيل المستخدم (UA)",
-    "PROXY": "وكيل"
+    "PROXY": "وكيل",
+    "EPG_URL": "رابط EPG",
+    "EPG_URL_HINT": "يُستخدم أولاً عند تمكين «متابعة المصدر» لجدول البرامج",
+    "AUTO_REFRESH": "التحديث التلقائي (ساعات)",
+    "AUTO_REFRESH_HINT": "0 = إيقاف؛ تحديث المصدر الحالي بصمت وفق هذا الفاصل",
+    "DISABLE_PREVIEW": "تعطيل معاينة القناة",
+    "DISABLE_DELAY_DETECT": "تعطيل فحص التأخير"
   },
   "设置 / 节目单": "الإعدادات / دليل البرامج",
   "THEME_MODE": "وضع المظهر",

@@ -52,6 +52,7 @@ class MainViewModel : ViewModel() {
     private var _lastJob: Job? = null
     private var _epgJob: Job? = null
     private var _epgRolloverJob: Job? = null
+    private var _autoRefreshJob: Job? = null
     private var lastEpgRefreshDate: String? = null
 
     private data class EpgLoadResult(
@@ -99,6 +100,29 @@ class MainViewModel : ViewModel() {
         }
     }
 
+    /**
+     * 启动订阅源自动刷新循环（source.autoRefresh 间隔，小时，0=关闭）：
+     * 运行期间静默强制重新下载当前源并更新频道列表与节目单，不打断播放。
+     */
+    private fun startAutoRefreshJob(source: IptvSource) {
+        _autoRefreshJob?.cancel()
+        if (source.autoRefresh <= 0) return
+        val intervalMs = source.autoRefresh * 3_600_000L
+        _autoRefreshJob = viewModelScope.launch {
+            while (true) {
+                delay(intervalMs)
+                // 源已切换或配置被修改时终止，由下一次 init 重新启动
+                if (Configs.iptvSourceCurrent != source) return@launch
+                log.i("自动刷新订阅源（${source.name}）")
+                refreshChannel(source, cacheTime = 0, silent = true)
+                _epgJob = viewModelScope.launch {
+                    refreshEpg()
+                    mergeEpgMetadata()
+                }
+            }
+        }
+    }
+
     var needRefresh: () -> Unit = {}
 
     init {
@@ -120,6 +144,7 @@ class MainViewModel : ViewModel() {
             context?.getString(R.string.ui_iptv_source_loading) ?: ""
         )
         _epgRolloverJob?.cancel()
+        _autoRefreshJob?.cancel()
         _lastJob = viewModelScope.launch {
             ChannelAlias.refresh()
             refreshChannel(source)
@@ -129,12 +154,14 @@ class MainViewModel : ViewModel() {
             }
         }
         startEpgRolloverJob()
+        startAutoRefreshJob(source)
     }
 
     fun clearCacheAndReload() {
         _lastJob?.cancel()
         _epgJob?.cancel()
         _epgRolloverJob?.cancel()
+        _autoRefreshJob?.cancel()
         val source = Configs.iptvSourceCurrent
         _uiState.value = MainUiState.Loading(
             context?.getString(R.string.ui_iptv_source_loading) ?: ""
@@ -149,12 +176,14 @@ class MainViewModel : ViewModel() {
             }
         }
         startEpgRolloverJob()
+        startAutoRefreshJob(source)
     }
 
     fun init() {
         _lastJob?.cancel()
         _epgJob?.cancel()
         _epgRolloverJob?.cancel()
+        _autoRefreshJob?.cancel()
         val source = Configs.iptvSourceCurrent
         _uiState.value = MainUiState.Loading(
             context?.getString(R.string.ui_iptv_source_loading) ?: ""
@@ -171,6 +200,7 @@ class MainViewModel : ViewModel() {
             }
         }
         startEpgRolloverJob()
+        startAutoRefreshJob(source)
     }
 
     private suspend fun pullCloudSyncData() {
@@ -188,25 +218,31 @@ class MainViewModel : ViewModel() {
         }
     }
 
-    private suspend fun refreshChannel(source: IptvSource = Configs.iptvSourceCurrent) {
+    private suspend fun refreshChannel(
+        source: IptvSource = Configs.iptvSourceCurrent,
+        cacheTime: Long = Configs.iptvSourceCacheTime,
+        silent: Boolean = false,
+    ) {
         try {
             flow {
                 emit(
                     IptvRepository(source)
-                        .getChannelGroupList(Configs.iptvSourceCacheTime)
+                        .getChannelGroupList(cacheTime)
                 )
             }
                 .retryWhen { e, attempt ->
                     if (attempt >= Configs.networkRetryCount) return@retryWhen false
                     if (e !is HttpException) return@retryWhen false
 
-                    _uiState.value =
-                        MainUiState.Loading("${context?.getString(R.string.ui_iptv_source_loading)  ?: ""}(${attempt + 1}/${Configs.networkRetryCount})...")
+                    if (!silent) {
+                        _uiState.value =
+                            MainUiState.Loading("${context?.getString(R.string.ui_iptv_source_loading)  ?: ""}(${attempt + 1}/${Configs.networkRetryCount})...")
+                    }
                     delay(Configs.networkRetryInterval)
                     true
                 }
                 .map {
-                    if (Configs.iptvSimilarChannelMerge) {
+                    if (Configs.iptvSimilarChannelMerge && !silent) {
                         _uiState.value = MainUiState.Loading(
                             context?.getString(R.string.ui_iptv_channel_merge) ?: ""
                         )
@@ -214,7 +250,7 @@ class MainViewModel : ViewModel() {
                     IptvChannelProcessor.mergeSimilarChannels(it)
                 }
                 .map {
-                    if (Configs.iptvHybridMode != Configs.IptvHybridMode.DISABLE) {
+                    if (Configs.iptvHybridMode != Configs.IptvHybridMode.DISABLE && !silent) {
                         _uiState.value = MainUiState.Loading(
                             context?.getString(R.string.ui_iptv_channel_hybrid) ?: ""
                         )
@@ -244,7 +280,7 @@ class MainViewModel : ViewModel() {
             throw e
         } catch (e: Throwable) {
             log.e("加载订阅源失败", e)
-            _uiState.value = MainUiState.Error(e.message)
+            if (!silent) _uiState.value = MainUiState.Error(e.message)
         }
     }
 
@@ -314,10 +350,14 @@ class MainViewModel : ViewModel() {
         val epgSources = Configs.epgSourceFollowIptv
             .takeIf { it }
             ?.let {
-                val iptvRepository = IptvRepository(Configs.iptvSourceCurrent)
-                iptvRepository.getEpgUrls().map { epgUrl ->
+                val currentSource = Configs.iptvSourceCurrent
+                // 源级自定义节目单优先；未配置时回落到源内容内嵌的 x-tvg-url
+                val urls = currentSource.epg?.takeIf { url -> url.isNotBlank() }
+                    ?.let(::listOf)
+                    ?: IptvRepository(currentSource).getEpgUrls()
+                urls.map { epgUrl ->
                     EpgSource(
-                        name = Configs.iptvSourceCurrent.name,
+                        name = currentSource.name,
                         url = epgUrl,
                     )
                 }

@@ -242,7 +242,9 @@ fun ChannelsChannelItemImage(
 
     val channel = channelProvider()
 
-    val showChannelPreview = isShowPreviewProvider() && Configs.uiShowChannelPreview
+    // 订阅源级开关：当前源勾选「关闭预览图」时禁用预览抓帧，优先生效
+    val showChannelPreview =
+        isShowPreviewProvider() && Configs.uiShowChannelPreview && !Configs.iptvSourceCurrent.disableChannelPreview
     val isScrollingProvider = LocalListScrolling.current
 
     var preview by remember { mutableStateOf<Bitmap?>(null) }
