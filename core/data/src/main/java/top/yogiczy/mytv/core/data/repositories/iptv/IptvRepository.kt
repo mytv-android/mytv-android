@@ -25,10 +25,16 @@ import java.io.FilterInputStream
 import java.io.InputStream
 import java.util.zip.GZIPInputStream
 import kotlin.time.measureTimedValue
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import top.yogiczy.mytv.core.data.utils.JSEngine
+import java.net.URLDecoder
+import java.net.URLEncoder
 
 private var stalkerPortalToken: String? = null // used to exchange data, for convenience
 
@@ -177,10 +183,11 @@ private class IptvRawRepository(private val source: IptvSource) : FileCacheRepos
     suspend fun getRaw(cacheTime: Long = 0): String {
         return getOrRefresh(if (source.sourceType == 1) Long.MAX_VALUE else cacheTime) {
 
+            val xtreamEndpoint = if (source.sourceType == 2) resolveXtreamEndpoint(source) else null
             val url = when (source.sourceType) {
                 0 -> source.url
                 1 -> source.url // 本地文件直接使用url
-                2 -> getXtreamUrl(source)
+                2 -> xtreamEndpoint?.baseUrl ?: source.url
                 3 -> getStalkerPortalUrl(source)
                 else -> throw IllegalArgumentException("不支持的订阅源类型: ${source.sourceType}")
             }
@@ -192,36 +199,44 @@ private class IptvRawRepository(private val source: IptvSource) : FileCacheRepos
             log.d("获取订阅源: $source")
 
             try {
-                var body = url.request(Globals.context, { builder ->
-                    if (source.sourceType != 3){
+                val body = when (source.sourceType) {
+                    2 -> fetchXtreamRaw(xtreamEndpoint!!, source, proxyUri)
+                    3 -> {
+                        var stalkerBody = url.request(Globals.context, { builder ->
+                            val cookie = "mac=${source.mac};stb_lang=en;timezone=${java.util.TimeZone.getDefault().id}"
+                            builder.addHeader("Cookie", cookie)
+                            builder.addHeader("Authorization", "Bearer ${stalkerPortalToken}")
+                            builder.addHeader("User-Agent", "Mozilla/5.0 (QtEmbedded; U; Linux; C) AppleWebKit/533.3 (KHTML, like Gecko) MAG200 stbapp ver: 2 rev: 250 Safari/533.3")
+                            builder.addHeader("Referer", "${source.url}/stalker_portal/c/index.html")
+                            builder.addHeader("X-User-Agent", "Model: MAG250; Link: WiFi")
+                            builder.addHeader("Host", java.net.URL(source.url).host)
+                            builder
+                        }, proxyUri) { responseBody -> readBodyText(responseBody, url) } ?: ""
+                        val groupNameUrl = "${source.url}/portal.php?type=itv&action=get_genres"
+                        val groupBody = groupNameUrl.request(Globals.context, { builder ->
+                            val cookie = "mac=${source.mac};stb_lang=en;timezone=${java.util.TimeZone.getDefault().id}"
+                            builder.addHeader("Cookie", cookie)
+                            builder.addHeader("Authorization", "Bearer ${stalkerPortalToken}")
+                            builder.addHeader("Host", java.net.URL(source.url).host)
+                            builder
+                        }, proxyUri) { responseBody -> readBodyText(responseBody, groupNameUrl) } ?: ""
+                        stalkerBody = "{\"groupName\":${groupBody},\"channel\":${stalkerBody}}"
+                        stalkerBody
+                    }
+                    else -> url.request(Globals.context, { builder ->
                         source.httpUserAgent?.let { builder.addHeader("User-Agent", it) }
-                    }
-                    if (source.sourceType == 3){
-                        val cookie = "mac=${source.mac};stb_lang=en;timezone=${java.util.TimeZone.getDefault().id}"
-                        builder.addHeader("Cookie", cookie)
-                        builder.addHeader("Authorization", "Bearer ${stalkerPortalToken}")
-                        builder.addHeader("User-Agent", "Mozilla/5.0 (QtEmbedded; U; Linux; C) AppleWebKit/533.3 (KHTML, like Gecko) MAG200 stbapp ver: 2 rev: 250 Safari/533.3")
-                        builder.addHeader("Referer", "${source.url}/stalker_portal/c/index.html")
-                        builder.addHeader("X-User-Agent", "Model: MAG250; Link: WiFi")
-                        builder.addHeader("Host", java.net.URL(source.url).host)
-                    }
-                    builder
-                }, proxyUri) { responseBody -> readBodyText(responseBody, url) } ?: ""
-                if(source.sourceType == 3){
-                    val groupNameUrl = "${source.url}/portal.php?type=itv&action=get_genres"
-                    val groupBody = groupNameUrl.request(Globals.context, { builder ->
-                        val cookie = "mac=${source.mac};stb_lang=en;timezone=${java.util.TimeZone.getDefault().id}"
-                        builder.addHeader("Cookie", cookie)
-                        builder.addHeader("Authorization", "Bearer ${stalkerPortalToken}")
-                        builder.addHeader("Host", java.net.URL(source.url).host)
                         builder
-                    }, proxyUri) { responseBody -> readBodyText(responseBody, groupNameUrl) } ?: ""
-                    body = "{\"groupName\":${groupBody},\"channel\":${body}}"
+                    }, proxyUri) { responseBody -> readBodyText(responseBody, url) } ?: ""
                 }
                 body
             } catch (ex: Exception) {
                 log.e("获取订阅源（${source.name}）失败", ex)
-                throw HttpException("获取订阅源失败，请检查网络连接", ex)
+                val detail = ex.message?.takeIf { it.isNotBlank() }
+                throw HttpException(
+                    if (source.sourceType == 2 && detail != null) "获取订阅源失败：$detail"
+                    else "获取订阅源失败，请检查网络连接",
+                    ex,
+                )
             }
         }
     }
@@ -233,10 +248,184 @@ private class IptvRawRepository(private val source: IptvSource) : FileCacheRepos
     }
 }
 
-private fun getXtreamUrl(source: IptvSource): String {
-    return "${source.url}/get.php?username=${source.userName}&password=${source.password}" + if (source.format.isNullOrBlank()) "" else "&type=${source.format}"
-        .also { Logger.create("IptvRepository").d("获取xtream订阅源URL: $it") }
+/**
+ * Xtream请求统一UA（对齐IPTVnator）：部分面板会拦截通用HTTP客户端（如okhttp）的UA，只放行成熟播放器
+ */
+private const val XTREAM_CLIENT_USER_AGENT = "VLC/3.0.18 LibVLC/3.0.18"
+
+private class XtreamEndpoint(val baseUrl: String, val userName: String, val password: String)
+
+/**
+ * 规范化Xtream服务器地址（对齐IPTVnator的normalizeXtreamServerUrl/extractXtreamCredentialsFromUrl）：
+ * 无协议时补http、去尾部斜杠、剥离粘贴整链时附带的get.php/player_api.php/panel_api.php端点，
+ * 账号密码为空时尝试从URL查询参数中提取
+ */
+private fun resolveXtreamEndpoint(source: IptvSource): XtreamEndpoint {
+    val raw = source.url.trim()
+    val hasScheme = raw.startsWith("http://", true) || raw.startsWith("https://", true)
+    val withScheme = if (hasScheme) raw else "http://$raw"
+    val query = withScheme.substringAfter("?", "")
+    val baseUrl = withScheme.substringBefore("?").trimEnd('/')
+        .replace(Regex("/(?:get|player_api|panel_api)\\.php$"), "")
+
+    val urlParams = if (query.isEmpty()) emptyMap() else query.split("&").mapNotNull {
+        val idx = it.indexOf('=')
+        if (idx <= 0) return@mapNotNull null
+        runCatching {
+            URLDecoder.decode(it.substring(0, idx), "UTF-8") to
+                URLDecoder.decode(it.substring(idx + 1), "UTF-8")
+        }.getOrNull()
+    }.toMap()
+
+    val userName =
+        source.userName?.trim().takeUnless { it.isNullOrEmpty() } ?: urlParams["username"].orEmpty().trim()
+    val password =
+        source.password?.trim().takeUnless { it.isNullOrEmpty() } ?: urlParams["password"].orEmpty().trim()
+    return XtreamEndpoint(baseUrl, userName, password)
 }
+
+private suspend fun fetchXtreamRaw(endpoint: XtreamEndpoint, source: IptvSource, proxyUri: String?): String {
+    val log = Logger.create("IptvRepository")
+    try {
+        return fetchXtreamFromPlayerApi(endpoint, source, proxyUri)
+    } catch (ex: Exception) {
+        log.w("Xtream player_api获取失败，回退get.php（${endpoint.baseUrl}）: ${ex.message}", ex)
+        return fetchXtreamFromGetPhp(endpoint, source, proxyUri)
+    }
+}
+
+/**
+ * 通过player_api.php JSON接口获取直播列表并生成m3u（对齐IPTVnator的Xtream请求方式）
+ */
+private suspend fun fetchXtreamFromPlayerApi(
+    endpoint: XtreamEndpoint,
+    source: IptvSource,
+    proxyUri: String?,
+): String {
+    val userAgent = source.httpUserAgent?.takeIf { it.isNotBlank() } ?: XTREAM_CLIENT_USER_AGENT
+    val apiBase = "${endpoint.baseUrl}/player_api.php?username=${xtreamQuery(endpoint.userName)}&password=${xtreamQuery(endpoint.password)}"
+
+    // 账号验证：依次尝试无action/get_account_info/get_profile，取首个含user_info的响应
+    var allowedOutputFormats = emptyList<String>()
+    val accountValid = listOf("", "&action=get_account_info", "&action=get_profile").any { action ->
+        runCatching {
+            val obj = xtreamHttpGet(apiBase + action, proxyUri, userAgent).let {
+                Globals.json.parseToJsonElement(it)
+            }.jsonObject
+            if (obj["user_info"] !is JsonObject) return@runCatching false
+            if (action.isEmpty()) {
+                allowedOutputFormats = obj["server_info"]?.jsonObject?.get("allowed_output_formats")
+                    ?.let { el -> el as? JsonArray }
+                    ?.mapNotNull { (it as? JsonPrimitive)?.content?.trim()?.lowercase() }
+                    ?.filter { it.isNotEmpty() }
+                    ?: emptyList()
+            }
+            true
+        }.getOrDefault(false)
+    }
+    if (!accountValid) throw IllegalStateException("player_api账号验证失败")
+
+    val categoryNames = runCatching {
+        parseXtreamCategories(xtreamHttpGet("$apiBase&action=get_live_categories", proxyUri, userAgent))
+    }.getOrDefault(emptyMap())
+
+    val streamsBody = xtreamHttpGet("$apiBase&action=get_live_streams", proxyUri, userAgent)
+    val m3u = buildXtreamLiveM3u(
+        endpoint,
+        streamsBody,
+        categoryNames,
+        resolveXtreamLiveExtension(source, allowedOutputFormats),
+    )
+    if (!m3u.contains("\n#EXTINF:")) throw IllegalStateException("player_api未返回直播频道")
+    Logger.create("IptvRepository").d("Xtream player_api获取成功（${endpoint.baseUrl}）：${categoryNames.size}个分类")
+    return m3u
+}
+
+/**
+ * 旧版get.php m3u输出，作为player_api失败时的兜底（部分面板仅开放m3u输出）
+ */
+private suspend fun fetchXtreamFromGetPhp(endpoint: XtreamEndpoint, source: IptvSource, proxyUri: String?): String {
+    val url = "${endpoint.baseUrl}/get.php?username=${xtreamQuery(endpoint.userName)}&password=${xtreamQuery(endpoint.password)}" +
+        if (source.format.isNullOrBlank()) "" else "&type=${source.format}"
+    val userAgent = source.httpUserAgent?.takeIf { it.isNotBlank() } ?: XTREAM_CLIENT_USER_AGENT
+    return xtreamHttpGet(url, proxyUri, userAgent)
+}
+
+private suspend fun xtreamHttpGet(url: String, proxyUri: String?, userAgent: String): String {
+    return url.request(Globals.context, { builder ->
+        builder.addHeader("User-Agent", userAgent)
+        builder.addHeader("Accept", "application/json")
+        builder
+    }, proxyUri) { responseBody -> readBodyText(responseBody, url) } ?: ""
+}
+
+/**
+ * 直播流容器扩展名：显式配置优先，其次按面板allowed_output_formats优先m3u8、再次ts（对齐IPTVnator），缺省m3u8
+ */
+private fun resolveXtreamLiveExtension(source: IptvSource, allowedOutputFormats: List<String>): String {
+    when (source.format?.trim()?.lowercase()) {
+        "ts", "mpegts" -> return "ts"
+        "m3u8", "hls" -> return "m3u8"
+    }
+    return when {
+        allowedOutputFormats.any { it.contains("m3u8") || it.contains("hls") } -> "m3u8"
+        allowedOutputFormats.any { it.contains("ts") } -> "ts"
+        else -> "m3u8"
+    }
+}
+
+private fun parseXtreamCategories(body: String): Map<String, String> {
+    val arr = (runCatching { Globals.json.parseToJsonElement(body) }.getOrNull() as? JsonArray)
+        ?: return emptyMap()
+    return arr.mapNotNull { element ->
+        val obj = element as? JsonObject ?: return@mapNotNull null
+        val id = obj["category_id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+        val name = obj["category_name"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+        if (id.isEmpty() || name.isEmpty()) null else id to name
+    }.toMap()
+}
+
+private fun buildXtreamLiveM3u(
+    endpoint: XtreamEndpoint,
+    streamsBody: String,
+    categoryNames: Map<String, String>,
+    extension: String,
+): String {
+    val streams = runCatching { Globals.json.parseToJsonElement(streamsBody) }.getOrNull() as? JsonArray
+        ?: throw IllegalStateException("player_api直播频道列表解析失败")
+    val epgUrl =
+        "${endpoint.baseUrl}/xmltv.php?username=${xtreamQuery(endpoint.userName)}&password=${xtreamQuery(endpoint.password)}"
+    val sb = StringBuilder("#EXTM3U x-tvg-url=\"").append(epgUrl).append("\"\n")
+    streams.forEach { element ->
+        val obj = element as? JsonObject ?: return@forEach
+        val streamId = obj["stream_id"]?.jsonPrimitive?.contentOrNull ?: return@forEach
+        if (streamId.isBlank()) return@forEach
+        val name = obj["name"]?.jsonPrimitive?.contentOrNull.orEmpty().replace("\r", " ").replace("\n", " ")
+        val epgId = obj["epg_channel_id"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        val logo = obj["stream_icon"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        val num = obj["num"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        val group = categoryNames[obj["category_id"]?.jsonPrimitive?.contentOrNull.orEmpty()] ?: "其他"
+        // tv_archive=1的频道标记xtream codes回放，播放端会从/live/地址推导timeshift地址
+        val catchup = if (obj["tv_archive"]?.jsonPrimitive?.contentOrNull == "1") " catchup=\"xtream codes\"" else ""
+        sb.append("#EXTINF:-1")
+            .append(" tvg-id=\"").append(xtreamAttr(epgId)).append('"')
+            .append(" tvg-name=\"").append(xtreamAttr(name)).append('"')
+            .append(" tvg-chno=\"").append(xtreamAttr(num)).append('"')
+            .append(" tvg-logo=\"").append(xtreamAttr(logo)).append('"')
+            .append(" group-title=\"").append(xtreamAttr(group)).append('"')
+            .append(catchup)
+            .append(',').append(name).append('\n')
+            .append("${endpoint.baseUrl}/live/${xtreamPath(endpoint.userName)}/${xtreamPath(endpoint.password)}/$streamId.$extension")
+            .append('\n')
+    }
+    return sb.toString()
+}
+
+private fun xtreamAttr(value: String) = value.trim().replace("\"", "'")
+
+private fun xtreamQuery(value: String) = URLEncoder.encode(value, "UTF-8")
+
+private fun xtreamPath(value: String) = URLEncoder.encode(value, "UTF-8").replace("+", "%20")
 
 private suspend fun getStalkerPortalToken(source: IptvSource, proxyUri: String? = null): String {
     try {
