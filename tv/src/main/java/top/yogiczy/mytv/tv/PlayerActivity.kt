@@ -11,6 +11,7 @@ import android.os.Looper
 import android.util.Rational
 import android.view.KeyEvent
 import android.view.WindowManager
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
@@ -24,10 +25,8 @@ import androidx.compose.ui.unit.Density
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import top.yogiczy.mytv.tv.ui.material.Snackbar
 import top.yogiczy.mytv.tv.ui.material.SnackbarUI
 import top.yogiczy.mytv.tv.ui.material.Visibility
-import top.yogiczy.mytv.tv.ui.rememberDoubleBackPressedExitState
 import top.yogiczy.mytv.tv.ui.screen.components.AppThemeWrapper
 import top.yogiczy.mytv.tv.ui.screen.monitor.MonitorPopup
 import top.yogiczy.mytv.tv.ui.screen.player.PlayerScreen
@@ -89,6 +88,18 @@ class PlayerActivity : AppCompatActivity() {
 
         applyVoiceKeyword(intent)
         val exitOnBack = intent?.getBooleanExtra(EXTRA_EXIT_ON_BACK, false) ?: false
+        if (exitOnBack) {
+            // 开机直进直播时，系统返回键可能不会经过 MainContent 的遥控器按键处理，
+            // 必须在 Activity 层兜底，否则默认行为会先销毁 PlayerActivity，露出 Dashboard。
+            onBackPressedDispatcher.addCallback(
+                this,
+                object : OnBackPressedCallback(true) {
+                    override fun handleOnBackPressed() {
+                        finishAffinity()
+                    }
+                },
+            )
+        }
         // 回看节目随 Intent 传递（同一 IPC 信道，避免跨进程 SP 缓存时序竞争）。
         // 落到 SP，由 MainContent 就绪后统一消费，复用既有入口回看链路。
         intent?.getStringExtra(EXTRA_PENDING_PLAYBACK_PROGRAMME)
@@ -110,8 +121,6 @@ class PlayerActivity : AppCompatActivity() {
                     }
                 }
                 val configuration = LocalConfiguration.current
-                val doubleBackState = rememberDoubleBackPressedExitState()
-                val exitString = getString(R.string.ui_app_exit)
                 CompositionLocalProvider(
                     LocalDensity provides Density(
                         density = LocalDensity.current.density * when (Configs.uiDensityScaleRatio) {
@@ -126,16 +135,7 @@ class PlayerActivity : AppCompatActivity() {
                             voiceKeyword = voiceKeywordState.value,
                             onVoiceKeywordConsumed = { voiceKeywordState.value = null },
                             onExitToHome = { target ->
-                                when {
-                                    target is PlayerExitTarget.Back && exitOnBack -> {
-                                        if (doubleBackState.allowExit) handleExit(target, exitOnBack)
-                                        else {
-                                            doubleBackState.backPress()
-                                            Snackbar.show(exitString)
-                                        }
-                                    }
-                                    else -> handleExit(target, exitOnBack)
-                                }
+                                handleExit(target, exitOnBack)
                             },
                         )
                     }
