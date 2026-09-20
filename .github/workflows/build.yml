@@ -77,10 +77,19 @@ jobs:
             SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
             VERSION_CODE: ${{ github.run_number }}
       run: |
-        ./gradlew :tv:assembleRelease --stacktrace --info
-        ./gradlew tv:copyAndRenameOriginalReleaseApk
-        ./gradlew tv:copyAndRenameDisguisedReleaseApk
-        ./gradlew tv:copyAndRenameX5offlineReleaseApk
+        free -h
+        df -h
+        nproc
+        gradle_args=(
+          --no-daemon
+          --no-parallel
+          --max-workers=1
+          '-Dorg.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8'
+        )
+        ./gradlew "${gradle_args[@]}" :tv:assembleRelease --stacktrace --info
+        ./gradlew "${gradle_args[@]}" tv:copyAndRenameOriginalReleaseApk
+        ./gradlew "${gradle_args[@]}" tv:copyAndRenameDisguisedReleaseApk
+        ./gradlew "${gradle_args[@]}" tv:copyAndRenameX5offlineReleaseApk
     
     - name: Build with Gradle (Dev)
       if: github.ref == 'refs/heads/dev'
