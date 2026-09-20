@@ -75,6 +75,6 @@ interface EpgDao {
     @Query("DELETE FROM epg_channels WHERE epgSourceId = :epgSourceId")
     suspend fun deleteEpgChannelsForSource(epgSourceId: String)
 
-    @Query("DELETE FROM channel_epg_matches WHERE epgChannelId IN (SELECT id FROM epg_channels WHERE epgSourceId = :epgSourceId)")
-    suspend fun deleteMatchesForSource(epgSourceId: String)
+    @Query("DELETE FROM channel_epg_matches")
+    suspend fun deleteAllMatches()
 }

@@ -270,14 +270,14 @@ class PlayerViewModel : ViewModel() {
                 } ?: Configs.epgSourceList
 
             val epgLoadResult = if (Configs.epgSourceLoadAll) {
-                var mergedEpgList = EpgList()
+                val sourceEpgLists = mutableListOf<Pair<EpgSource, EpgList>>()
                 var completed = false
                 epgSources.forEach { epgSourceItem ->
                     val sourceResult = loadSingleEpg(epgSourceItem, filteredChannels, cacheOnly)
-                    mergedEpgList = EpgList.merge(mergedEpgList, sourceResult.epgList)
+                    sourceEpgLists += epgSourceItem to sourceResult.epgList
                     completed = completed || sourceResult.completed
                 }
-                EpgLoadResult(mergedEpgList, completed)
+                EpgLoadResult(EpgList.mergeWithSources(sourceEpgLists).epgList, completed)
             } else {
                 val epgSource = Configs.epgSourceFollowIptv
                     .takeIf { it }

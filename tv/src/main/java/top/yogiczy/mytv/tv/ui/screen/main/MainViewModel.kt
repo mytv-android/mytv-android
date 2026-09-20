@@ -363,26 +363,28 @@ class MainViewModel : ViewModel() {
                 }
             } ?: Configs.epgSourceList
 
-        val epgLoadResult = if (Configs.epgSourceLoadAll) {
-            var mergedEpgList = EpgList()
-            var completed = false
+        var completed = false
+        val mergedEpgList = if (Configs.epgSourceLoadAll) {
+            val sourceEpgLists = mutableListOf<Pair<EpgSource, EpgList>>()
             epgSources.forEach { epgSourceItem ->
                 val sourceResult = refreshSingleEpg(epgSourceItem, filteredChannels, cacheOnly)
-                mergedEpgList = EpgList.merge(mergedEpgList, sourceResult.epgList)
+                sourceEpgLists += epgSourceItem to sourceResult.epgList
                 completed = completed || sourceResult.completed
             }
-            EpgLoadResult(mergedEpgList, completed)
+            EpgList.mergeWithSources(sourceEpgLists)
         } else {
             val epgSource = Configs.epgSourceFollowIptv
                 .takeIf { it }
                 ?.let { epgSources.firstOrNull() }
                 ?: Configs.epgSourceCurrent
-            refreshSingleEpg(epgSource, filteredChannels, cacheOnly)
+            val sourceResult = refreshSingleEpg(epgSource, filteredChannels, cacheOnly)
+            completed = sourceResult.completed
+            EpgList.mergeWithSources(listOf(epgSource to sourceResult.epgList))
         }
-        if (!cacheOnly && epgLoadResult.completed) {
+        if (!cacheOnly && completed) {
             lastEpgRefreshDate = todayDateString()
         }
-        val epgList = epgLoadResult.epgList
+        val epgList = mergedEpgList.epgList
         val currentState = _uiState.value
         if (currentState is MainUiState.Ready) {
             _uiState.value = currentState.copy(epgList = epgList)
@@ -390,16 +392,10 @@ class MainViewModel : ViewModel() {
             // Persist EPG indexes to Room asynchronously — do not block UI.
             if (AppStores.initialized) {
                 val currentSource = Configs.iptvSourceCurrent
-                val currentEpgSource = if (Configs.epgSourceFollowIptv) {
-                    epgSources.firstOrNull() ?: Configs.epgSourceCurrent
-                } else {
-                    Configs.epgSourceCurrent
-                }
                 viewModelScope.launch(Dispatchers.IO) {
                     runCatching {
                         AppStores.roomLibraryStore.persistEpg(
-                            epgSource = currentEpgSource,
-                            epgList = epgList,
+                            mergedEpgList = mergedEpgList,
                             channelGroupList = currentState.channelGroupList,
                             iptvSource = currentSource,
                         )

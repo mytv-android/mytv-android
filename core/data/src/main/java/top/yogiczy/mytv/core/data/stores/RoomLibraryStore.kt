@@ -11,8 +11,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
-import top.yogiczy.mytv.core.data.entities.epg.EpgList
-import top.yogiczy.mytv.core.data.entities.epgsource.EpgSource
+import top.yogiczy.mytv.core.data.entities.epg.MergedEpgList
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
 import top.yogiczy.mytv.core.data.local.AppDatabase
 import top.yogiczy.mytv.core.data.local.dao.EpgDao
@@ -105,23 +104,26 @@ class RoomLibraryStore(
 
     /**
      * Persist EPG data (channels, programmes, matches) to Room after a successful EPG refresh.
-     * Replaces all existing data for the given EPG source.
+     * Replaces all existing data for every EPG source present in [mergedEpgList].
      */
     suspend fun persistEpg(
-        epgSource: EpgSource,
-        epgList: EpgList,
+        mergedEpgList: MergedEpgList,
         channelGroupList: ChannelGroupList,
         iptvSource: IptvSource,
     ) {
         withContext(Dispatchers.IO) {
-            val epgSourceId = epgSource.toEpgSourceId()
-            val (epgChannels, programmes) = epgList.toEpgEntities(epgSource)
-            val matches = channelGroupList.toMatchEntities(iptvSource, epgList, epgSource)
+            val (epgChannels, programmes) = mergedEpgList.toEpgEntities()
+            val matches = channelGroupList.toMatchEntities(iptvSource, mergedEpgList)
+            // 合并多个源时列表里混着各个源的数据，清理必须逐个源来，
+            // 只删其中一个源会把其他源本次写入的数据删掉。
+            val epgSourceIds = mergedEpgList.sourceList
+                .mapTo(mutableSetOf<String>()) { it.toEpgSourceId() }
 
             database.withTransaction {
-                epgDao.deleteMatchesForSource(epgSourceId)
-                epgDao.deleteProgrammesForSource(epgSourceId)
-                epgDao.deleteEpgChannelsForSource(epgSourceId)
+                // matches 是「IPTV 频道 -> 胜出的 epgChannelId」的全量映射，不属于任何单个源
+                epgDao.deleteAllMatches()
+                epgSourceIds.forEach { epgDao.deleteProgrammesForSource(it) }
+                epgSourceIds.forEach { epgDao.deleteEpgChannelsForSource(it) }
                 epgDao.insertEpgChannels(epgChannels)
                 epgDao.insertProgrammes(programmes)
                 epgDao.insertMatches(matches)
@@ -138,7 +140,7 @@ class RoomLibraryStore(
                 DataChangeEvent(
                     domain = DataChangeDomain.EPG,
                     version = newVersion,
-                    changedIds = setOf(epgSourceId),
+                    changedIds = epgSourceIds,
                 )
             )
         }

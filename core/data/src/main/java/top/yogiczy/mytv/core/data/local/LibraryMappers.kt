@@ -3,6 +3,8 @@ package top.yogiczy.mytv.core.data.local
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
 import top.yogiczy.mytv.core.data.entities.channel.ChannelLine
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
+import top.yogiczy.mytv.core.data.entities.epg.EpgList.Companion.match
+import top.yogiczy.mytv.core.data.entities.epg.MergedEpgList
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
 import top.yogiczy.mytv.core.data.entities.epgsource.EpgSource
 import top.yogiczy.mytv.core.data.local.entities.ChannelEpgMatchEntity
@@ -111,18 +113,17 @@ fun EpgSource.toEpgSourceId(): String =
     "epg:${name}:${url.hashCode().toUInt().toString(16)}"
 
 /**
- * Map [EpgList] to a pair of (epgChannels, programmes) Room entities.
+ * Map [MergedEpgList] to a pair of (epgChannels, programmes) Room entities.
  *
- * @param epgSource the EPG source these entries belong to
+ * 行 ID 按条目在合并时的归属源生成 —— 合并视图里同一个 id 可能来自不同源，
+ * 统一按单个源归户会让它们的行 ID 撞车、节目互相覆盖。
  */
-fun EpgList.toEpgEntities(
-    epgSource: EpgSource,
-): Pair<List<EpgChannelEntity>, List<EpgProgrammeEntity>> {
-    val epgSourceId = epgSource.toEpgSourceId()
+fun MergedEpgList.toEpgEntities(): Pair<List<EpgChannelEntity>, List<EpgProgrammeEntity>> {
     val epgChannels = mutableListOf<EpgChannelEntity>()
     val programmes = mutableListOf<EpgProgrammeEntity>()
 
-    forEach { epg ->
+    epgList.forEach { epg ->
+        val epgSourceId = sourceOf(epg).toEpgSourceId()
         val epgChannelId = "${epgSourceId}:ec:${epg.id}"
         epgChannels += EpgChannelEntity(
             id = epgChannelId,
@@ -150,24 +151,20 @@ fun EpgList.toEpgEntities(
 
 /**
  * Build [ChannelEpgMatchEntity] list by matching channels from [ChannelGroupList]
- * against [EpgList].
+ * against its merged [EpgList].
  *
  * Match key uses channel id (not standardName only) so that the Room-indexed
  * match table can be queried by channelId directly.
  *
- * Matching priority:
- * 1. epgID exact match (case-insensitive)
- * 2. epgName in epg.channelList (case-insensitive)
- * 3. standardName in epg.channelList (case-insensitive)
- * 4. channel display name in epg.channelList (case-insensitive)
+ * 匹配本身复用 [EpgList.match]，与 UI 侧共用同一套逻辑（含同 id 多候选时按频道名裁决），
+ * 避免两处规则漂移。
  */
 fun ChannelGroupList.toMatchEntities(
     source: IptvSource,
-    epgList: EpgList,
-    epgSource: EpgSource,
+    mergedEpgList: MergedEpgList,
 ): List<ChannelEpgMatchEntity> {
     val sourceId = source.toSourceId()
-    val epgSourceId = epgSource.toEpgSourceId()
+    val epgList = mergedEpgList.epgList
     val now = System.currentTimeMillis()
     val matches = mutableListOf<ChannelEpgMatchEntity>()
 
@@ -175,20 +172,12 @@ fun ChannelGroupList.toMatchEntities(
         group.channelList.forEachIndexed { channelIdx, channel ->
             val channelId = "${sourceId}:ch:${groupIdx}:${channelIdx}"
 
-            // Try matching by epgID first, then by name variants
-            val matchedEpg = epgList.firstOrNull { epg ->
-                if (channel.epgID.isNotBlank() && epg.id.equals(channel.epgID, ignoreCase = true)) {
-                    return@firstOrNull true
-                }
-                epg.channelList.any { epgName ->
-                    epgName.equals(channel.epgName, ignoreCase = true) ||
-                        epgName.equals(channel.standardName, ignoreCase = true) ||
-                        epgName.equals(channel.name, ignoreCase = true)
-                }
-            }
+            // match() 用空 Epg 兜底「匹配不到」，这里按 id 为空过滤掉
+            val matchedEpg = epgList.match(channel)?.takeIf { it.id.isNotEmpty() }
 
             if (matchedEpg != null) {
-                val epgChannelId = "${epgSourceId}:ec:${matchedEpg.id}"
+                val matchedSourceId = mergedEpgList.sourceOf(matchedEpg).toEpgSourceId()
+                val epgChannelId = "${matchedSourceId}:ec:${matchedEpg.id}"
                 val matchType = if (channel.epgID.isNotBlank() &&
                     matchedEpg.id.equals(channel.epgID, ignoreCase = true)
                 ) {
