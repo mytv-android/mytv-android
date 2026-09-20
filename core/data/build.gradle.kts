@@ -46,12 +46,7 @@ dependencies {
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
-    val mediaSettingsFile = file("../../media/core_settings.gradle") //file("../../media/core_settings.gradle")
-    if (mediaSettingsFile.exists()) {
-        implementation(project(":media3-lib-ui"))
-    } else {
-        implementation(libs.androidx.media3.ui)
-    }
+    implementation(libs.androidx.media3.ui)
 
     implementation(libs.okhttp)
     implementation(libs.okhttp.urlconnection)

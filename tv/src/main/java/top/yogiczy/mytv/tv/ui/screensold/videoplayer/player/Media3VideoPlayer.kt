@@ -61,8 +61,6 @@ import top.yogiczy.mytv.core.data.utils.Globals
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.extractor.DefaultExtractorsFactory
-import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES
-import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS
 import androidx.media3.extractor.mp4.PsshAtomUtil
 import com.google.common.base.Ascii
 import com.google.common.collect.ImmutableList
@@ -220,10 +218,13 @@ class Media3VideoPlayer(
                         eventHandler, eventListener, allowedVideoJoiningTimeMs, out,
                     )
                     // 仅音频软解时剔除 ffmpeg 视频扩展渲染器，避免 EXTENSION_RENDERER_MODE_PREFER 下视频落入软解
-                    // （用类名过滤以免 import 需要 @OptIn(ExperimentalApi) 的 ExperimentalFfmpegVideoRenderer）
+                    // （用类名过滤以兼容 Media3 1.10/1.11 的 FFmpeg 视频渲染器类名）
                     if (audioOnlySoftDecode) {
                         out.removeAll {
-                            it.javaClass.name == "androidx.media3.decoder.ffmpeg.ExperimentalFfmpegVideoRenderer"
+                            it.javaClass.name in setOf(
+                                "androidx.media3.decoder.ffmpeg.ExperimentalFfmpegVideoRenderer",
+                                "androidx.media3.decoder.ffmpeg.FfmpegVideoRenderer",
+                            )
                         }
                     }
                 }
@@ -701,14 +702,7 @@ class Media3VideoPlayer(
                     val mediaItem = MediaItem.Builder().setUri(uri)
                                             .setMimeType(mimeType)
                                             .build()
-                    val extractorsFactory = DefaultExtractorsFactory().apply {
-                        if (Configs.videoPlayerApplyBetterDetection) {
-                            setTsExtractorFlags(
-                                FLAG_DETECT_ACCESS_UNITS or
-                                FLAG_ALLOW_NON_IDR_KEYFRAMES
-                            )
-                        }
-                    }
+                    val extractorsFactory = DefaultExtractorsFactory()
                     return DefaultMediaSourceFactory(context, extractorsFactory)
                         .setDataSourceFactory(effectiveFactory)
                         .createMediaSource(mediaItem)
@@ -821,7 +815,7 @@ class Media3VideoPlayer(
                             if (Configs.videoPlayerApplyBetterDetection) {
                                 setExtractorFactory(
                                     DefaultHlsExtractorFactory(
-                                        FLAG_DETECT_ACCESS_UNITS or FLAG_ALLOW_NON_IDR_KEYFRAMES,
+                                        0,
                                         true
                                     )
                                 )
@@ -853,14 +847,7 @@ class Media3VideoPlayer(
                 }
 
                 C.CONTENT_TYPE_OTHER -> {
-                    val extractorsFactory = DefaultExtractorsFactory().apply {
-                        if (Configs.videoPlayerApplyBetterDetection) {
-                            setTsExtractorFlags(
-                                FLAG_DETECT_ACCESS_UNITS or
-                                FLAG_ALLOW_NON_IDR_KEYFRAMES
-                            )
-                        }
-                    }
+                    val extractorsFactory = DefaultExtractorsFactory()
                     if (uri.toString().startsWith("rtmp://")) {
                         ProgressiveMediaSource.Factory(RtmpDataSource.Factory(), extractorsFactory).createMediaSource(mediaItem)
                     } else {

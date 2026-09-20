@@ -1,4 +1,5 @@
 pluginManagement {
+    includeBuild("media/build-logic-settings")
     repositories {
         google {
             content {
@@ -10,6 +11,9 @@ pluginManagement {
         mavenCentral()
         gradlePluginPortal()
     }
+}
+plugins {
+    id("gradlebuild.media3-settings-logic")
 }
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
@@ -31,8 +35,6 @@ include(":tv")
 include(":ijkplayer-java")
 include(":webview")
 
-val mediaSettingsFile = file("./media/core_settings.gradle") //file("./media/core_settings.gradle")
-if (mediaSettingsFile.exists()) {
-    (gradle as ExtensionAware).extra["androidxMediaModulePrefix"] = "media3-"
-    apply(from = mediaSettingsFile)
-}
+@Suppress("UNCHECKED_CAST")
+val includeMedia3 = extensions.getByName("includeMedia3") as org.gradle.api.Action<java.io.File>
+includeMedia3.execute(file("./media"))
