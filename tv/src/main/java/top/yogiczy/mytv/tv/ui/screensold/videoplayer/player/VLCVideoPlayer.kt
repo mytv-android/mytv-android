@@ -28,6 +28,7 @@ import okhttp3.Call
 import okhttp3.Request
 import okhttp3.Response
 import org.videolan.libvlc.LibVLC
+import org.videolan.libvlc.Dialog
 import org.videolan.libvlc.Media
 import org.videolan.libvlc.MediaPlayer
 import org.videolan.libvlc.interfaces.IVLCVout
@@ -172,6 +173,60 @@ internal fun isVlcSidecarEligible(
     media3SourceEvidence: Boolean,
     hasLicenseOrDrm: Boolean,
 ): Boolean = sourceTapPreferred && isHttp && media3SourceEvidence && !hasLicenseOrDrm
+
+/**
+ * VLC 把真实失败原因放在错误对话框（Dialog.ErrorMessage）里，而 Dialog.sCallbacks 是进程级单槽，
+ * 派发时才读取（null 则静默丢弃）。多画面同时播放时每个 LibVLC 实例都要注册，
+ * 某个实例退出后需把槽位重新指向仍存活的实例。
+ * owners 只在主线程访问（createLibVLC / release 均在主线程）。
+ */
+private object VlcErrorDialogRegistry : Dialog.Callbacks {
+    private val owners = LinkedHashSet<LibVLC>()
+
+    @Volatile var title: String? = null
+    @Volatile var text: String? = null
+        private set
+
+    fun acquire(libVLC: LibVLC) {
+        owners.add(libVLC)
+        Dialog.setCallbacks(libVLC, this)
+    }
+
+    fun release(libVLC: LibVLC) {
+        owners.remove(libVLC)
+        Dialog.setCallbacks(libVLC, null)
+        owners.lastOrNull()?.let { Dialog.setCallbacks(it, this) }
+    }
+
+    /** 换源时丢弃上一条源残留的报错文本 */
+    fun clear() {
+        title = null
+        text = null
+    }
+
+    override fun onDisplay(errorMessage: Dialog.ErrorMessage) {
+        title = errorMessage.title
+        text = errorMessage.text
+    }
+
+    override fun onDisplay(loginDialog: Dialog.LoginDialog) = Unit
+
+    override fun onDisplay(questionDialog: Dialog.QuestionDialog) = Unit
+
+    override fun onDisplay(progressDialog: Dialog.ProgressDialog) = Unit
+
+    override fun onCanceled(dialog: Dialog) = Unit
+
+    override fun onProgressUpdate(progressDialog: Dialog.ProgressDialog) = Unit
+}
+
+/** 合并 VLC 错误对话框的 title/text，两者相同时只保留一个 */
+internal fun vlcErrorDetail(title: String?, text: String?): String? =
+    listOfNotNull(title?.trim(), text?.trim())
+        .filter { it.isNotEmpty() }
+        .distinct()
+        .takeIf { it.isNotEmpty() }
+        ?.joinToString("\n")
 
 @OptIn(UnstableApi::class)
 class VLCVideoPlayer(
@@ -355,6 +410,7 @@ class VLCVideoPlayer(
             add("--preferred-resolution=-1")
         }
         libVLC = LibVLC(context, options)
+        VlcErrorDialogRegistry.acquire(libVLC)
         mediaPlayer = MediaPlayer(libVLC)
         mediaPlayer?.setVideoScale(MediaPlayer.ScaleType.SURFACE_FILL)
         // 应用初始化前缓存的音量（多屏同播初始静音为 0）
@@ -858,6 +914,7 @@ class VLCVideoPlayer(
         stopUpdatePositionJob()
         prepareJob?.cancel()
         isMediaParsed = false
+        VlcErrorDialogRegistry.clear()
         super.prepare(line)
         clearAheadSubtitleState()
         if (mediaPlayer == null && initJob?.isActive != true) startNativeInitIfNeeded()
@@ -1552,6 +1609,7 @@ class VLCVideoPlayer(
         initJob = null
         initialized = false
         super.release()
+        libVLC?.let { VlcErrorDialogRegistry.release(it) }
         val player = mediaPlayer
         val vlc = libVLC
         mediaPlayer = null
@@ -1621,7 +1679,15 @@ class VLCVideoPlayer(
             triggerPlaybackEnded()
         }
         if (policy.notifyPlaybackError) {
-            triggerError(PlaybackException("Play Failed", checkNotNull(errorCode)))
+            triggerError(
+                PlaybackException(
+                    "VLC_ERROR_ENCOUNTERED_ERROR",
+                    checkNotNull(errorCode),
+                    sanitizePlaybackErrorDetail(
+                        vlcErrorDetail(VlcErrorDialogRegistry.title, VlcErrorDialogRegistry.text),
+                    ),
+                )
+            )
         }
     }
 

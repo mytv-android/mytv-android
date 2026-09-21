@@ -1434,8 +1434,16 @@ abstract class VideoPlayer(
         onFallbackToWebViewListeners.add(listener)
     }
 
-    data class PlaybackException(val errorCodeName: String, val errorCode: Int) :
-        Exception(errorCodeName) {
+    /**
+     * @param errorCodeName 符号化错误名，如 MEDIA3_ERROR_IO_BAD_HTTP_STATUS
+     * @param errorCode 与 errorCodeName 对应的错误码
+     * @param detail 播放器给出的原始报错文本，可能为空
+     */
+    data class PlaybackException(
+        val errorCodeName: String,
+        val errorCode: Int,
+        val detail: String? = null,
+    ) : Exception(errorCodeName) {
         companion object {
             val UNSUPPORTED_TYPE = PlaybackException("ERROR_UNSUPPORTED_TYPE", 10002)
             val LOAD_TIMEOUT = PlaybackException("ERROR_LOAD_TIMEOUT", 10003)
@@ -1738,6 +1746,17 @@ abstract class VideoPlayer(
                     .joinToString(", ")
         }
     }
+}
+
+private val DETAIL_URL_QUERY = Regex("""([a-zA-Z][a-zA-Z0-9+.\-]*://[^\s'"]*)\?[^\s'"]*""")
+
+/**
+ * 播放器原始报错文本常带完整 URL，查询串里可能有 token 或会话 ID，展示前统一抹掉。
+ * 与 [AheadLogSanitizer] 同一原则：查询串不进日志、不进 UI，只保留 scheme://host/path。
+ */
+internal fun sanitizePlaybackErrorDetail(detail: String?): String? {
+    val trimmed = detail?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    return DETAIL_URL_QUERY.replace(trimmed) { it.groupValues[1] }
 }
 
 internal fun nextPlaybackInterruptWatchdogAction(

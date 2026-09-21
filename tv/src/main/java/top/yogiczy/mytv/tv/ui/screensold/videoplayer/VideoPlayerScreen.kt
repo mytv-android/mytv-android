@@ -251,6 +251,7 @@ fun VideoPlayerScreen(
             showMetadataProvider = showMetadataProvider,
             metadataProvider = state::metadata,
             errorProvider = state::error,
+            errorDetailProvider = state::errorDetail,
             componentNotReadyProvider = { state.componentNotReady },
             loadingMessageProvider = {
                 if (state.error != null) null
@@ -273,6 +274,7 @@ fun VideoPlayerScreenCover(
     showMetadataProvider: () -> Boolean = { false },
     metadataProvider: () -> VideoPlayer.Metadata = { VideoPlayer.Metadata() },
     errorProvider: () -> String? = { null },
+    errorDetailProvider: () -> String? = { null },
     componentNotReadyProvider: () -> NativeComponent? = { null },
     loadingMessageProvider: () -> String? = { null },
 ) {
@@ -301,6 +303,7 @@ fun VideoPlayerScreenCover(
             VideoPlayerError(
                 modifier = Modifier.align(Alignment.Center),
                 errorProvider = errorProvider,
+                errorDetailProvider = errorDetailProvider,
             )
         }
     }

@@ -74,6 +74,35 @@ import okhttp3.Call
 import okhttp3.Request
 import okhttp3.Response
 
+private val IJK_ERROR_NAMES = mapOf(
+    IMediaPlayer.MEDIA_ERROR_SERVER_DIED to "SERVER_DIED",
+    IMediaPlayer.MEDIA_ERROR_NOT_VALID_FOR_PROGRESSIVE_PLAYBACK to "NOT_VALID_FOR_PROGRESSIVE_PLAYBACK",
+    IMediaPlayer.MEDIA_ERROR_IO to "IO",
+    IMediaPlayer.MEDIA_ERROR_MALFORMED to "MALFORMED",
+    IMediaPlayer.MEDIA_ERROR_UNSUPPORTED to "UNSUPPORTED",
+    IMediaPlayer.MEDIA_ERROR_TIMED_OUT to "TIMED_OUT",
+    IMediaPlayer.MEDIA_ERROR_UNKNOWN to "UNKNOWN",
+)
+
+/**
+ * onError 的 what 是 MEDIA_ERROR_* 分类，extra 在不同内核版本里可能是具体错误码。
+ * 取能识别出符号名的那个值作为主错误，避免 UI 上只出现笼统的 WHAT_<n>。
+ */
+internal fun ijkPlaybackException(what: Int, extra: Int): VideoPlayer.PlaybackException {
+    val code = when {
+        what != IMediaPlayer.MEDIA_ERROR_UNKNOWN && what in IJK_ERROR_NAMES -> what
+        extra in IJK_ERROR_NAMES -> extra
+        else -> what
+    }
+    // 两个值都无法识别时，extra 是唯一可能携带真实原因的数字
+    val detail = extra.takeIf { code == what && extra != what && extra != 0 }?.let { "extra=$it" }
+    return VideoPlayer.PlaybackException(
+        errorCodeName = IJK_ERROR_NAMES[code]?.let { "IJK_ERROR_$it" } ?: "IJK_ERROR_WHAT_$code",
+        errorCode = code,
+        detail = detail,
+    )
+}
+
 internal data class IjkAudioTrackIdentity(
     val nativeTrackId: String?,
     val language: String?,
@@ -1612,7 +1641,9 @@ class IjkVideoPlayer(
     override fun onError(player: IMediaPlayer, what: Int, extra: Int): Boolean {
         if (player !== _player) return false
         readAcceptedMediaInfo(player)?.let(::applyMediaSnapshot)
-        triggerError(PlaybackException("IJK_ERROR_WHAT_$what", extra))
+        val exception = ijkPlaybackException(what, extra)
+        logger.e("IJK onError: what=$what extra=$extra -> ${exception.errorCodeName}(${exception.errorCode})")
+        triggerError(exception)
         return true
     }
 

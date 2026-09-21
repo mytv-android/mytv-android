@@ -26,20 +26,26 @@ import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 fun VideoPlayerError(
     modifier: Modifier = Modifier,
     errorProvider: () -> String? = { null },
+    errorDetailProvider: () -> String? = { null },
 ) {
     val errorTarget by remember(errorProvider) { derivedStateOf { errorProvider() } }
     var displayedError by remember { mutableStateOf<String?>(null) }
+    var displayedDetail by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(errorTarget) {
         if (errorTarget == null) {
             displayedError = null
+            displayedDetail = null
         } else {
             delay(3000)
             displayedError = errorTarget
+            // 延迟后再读一次：播放器原始文本通常比错误码晚一步到达
+            displayedDetail = errorDetailProvider()
         }
     }
 
     val error = displayedError ?: return
+    val detail = displayedDetail
 
     val dynamicCinema = LocalDynamicCinemaTokens.current
 
@@ -64,6 +70,14 @@ fun VideoPlayerError(
                 style = MaterialTheme.typography.bodyMedium,
                 color = dynamicCinema.surfaces.overlayContent.copy(alpha = 0.8f),
             )
+
+            detail?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = dynamicCinema.surfaces.overlayContent.copy(alpha = 0.6f),
+                )
+            }
 
             getErrorCodeDesc(error)?.let { nnDesc ->
                 Text(
@@ -125,6 +139,14 @@ private fun getErrorCodeDesc(error: String): String? {
         "MEDIA3_ERROR_DRM_SYSTEM_ERROR" -> "DRM系统错误，请检查视频源。"
         "MEDIA3_ERROR_DRM_DEVICE_REVOKED" -> "DRM设备被吊销，请检查视频源。"
         "MEDIA3_ERROR_DRM_LICENSE_EXPIRED" -> "DRM授权已过期，请检查视频源。"
+        "IJK_ERROR_IO" -> "IO错误，请检查网络连接或视频源。"
+        "IJK_ERROR_MALFORMED" -> "数据格式错误，请检查视频源。"
+        "IJK_ERROR_UNSUPPORTED" -> "不支持的视频格式，请检查视频源。"
+        "IJK_ERROR_TIMED_OUT" -> "连接超时，请检查网络连接。"
+        "IJK_ERROR_SERVER_DIED" -> "播放服务异常退出，请稍后再试。"
+        "IJK_ERROR_NOT_VALID_FOR_PROGRESSIVE_PLAYBACK" -> "该视频不支持渐进式播放，请检查视频源。"
+        "IJK_ERROR_UNKNOWN" -> "未知错误，请稍后再试。"
+        "VLC_ERROR_ENCOUNTERED_ERROR" -> "VLC 播放器报错，请查看上方详情。"
         else -> error
     }
 }

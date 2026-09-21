@@ -900,7 +900,8 @@ class Media3VideoPlayer(
                         triggerError(
                             PlaybackException(
                                 ex.errorCodeName.replace("ERROR_CODE", "MEDIA3_ERROR"),
-                                ex.errorCode
+                                ex.errorCode,
+                                sanitizePlaybackErrorDetail(ex.message),
                             )
                         )
                     } else {
@@ -913,7 +914,8 @@ class Media3VideoPlayer(
                     triggerError(
                         PlaybackException(
                             ex.errorCodeName.replace("ERROR_CODE", "MEDIA3_ERROR"),
-                            ex.errorCode
+                            ex.errorCode,
+                            sanitizePlaybackErrorDetail(ex.message),
                         )
                     )
                 }

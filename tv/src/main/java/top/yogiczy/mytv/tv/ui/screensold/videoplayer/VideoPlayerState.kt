@@ -42,8 +42,13 @@ class VideoPlayerState(
     /** 视频宽高比 */
     var aspectRatio by mutableFloatStateOf(16f / 9f)
 
-    /** 错误 */
+    /** 错误码，形如 NAME(code) */
     var error by mutableStateOf<String?>(null)
+        private set
+
+    /** 播放器给出的原始报错文本（如 VLC 错误对话框内容），与 [error] 同时失效 */
+    var errorDetail by mutableStateOf<String?>(null)
+        private set
 
     /** 未就绪的原生组件 */
     var componentNotReady by mutableStateOf<NativeComponent?>(null)
@@ -91,7 +96,7 @@ class VideoPlayerState(
     fun prepare(line: ChannelLine, isReplay: Boolean = false, replayWindowMs: Long = 0L) {
         userPaused = false
         (instance as? IjkVideoPlayer)?.setReplayPlayback(isReplay, replayWindowMs)
-        error = null
+        clearError()
         componentNotReady = null
         metadata = VideoPlayer.Metadata()
         trackMemoryKey = line.url.takeIf { it.isNotBlank() }
@@ -283,19 +288,26 @@ class VideoPlayerState(
         onIsBufferingListeners.add(listener)
     }
 
+    private fun clearError() {
+        error = null
+        errorDetail = null
+    }
+
     fun triggerError(error: String) {
         this.error = error
+        this.errorDetail = null
         this.componentNotReady = null
         onErrorListeners.forEach { it.invoke() }
     }
 
     fun triggerComponentNotReady(component: NativeComponent) {
         this.error = "${VideoPlayer.PlaybackException.COMPONENT_NOT_READY.errorCodeName}(${VideoPlayer.PlaybackException.COMPONENT_NOT_READY.errorCode})"
+        this.errorDetail = null
         this.componentNotReady = component
     }
 
     fun triggerInit(){
-        this.error = null
+        clearError()
     }
 
     fun initialize() {
@@ -309,6 +321,7 @@ class VideoPlayerState(
             }
         }
         instance.onError { ex ->
+            errorDetail = ex?.detail
             if (ex?.errorCode == VideoPlayer.PlaybackException.COMPONENT_NOT_READY.errorCode) {
                 val component = when (instance) {
                     is VLCVideoPlayer -> NativeComponent.VLC
@@ -327,13 +340,13 @@ class VideoPlayerState(
         }
         instance.onReady {
             onReadyListeners.forEach { it.invoke() }
-            error = null
+            clearError()
             componentNotReady = null
             displayMode = defaultDisplayModeProvider()
         }
         instance.onBuffering {
             isBuffering = it
-            if (it) error = null
+            if (it) clearError()
             onIsBufferingListeners.forEach { cb -> cb(isBuffering) }
         }
         instance.onPrepared { }
