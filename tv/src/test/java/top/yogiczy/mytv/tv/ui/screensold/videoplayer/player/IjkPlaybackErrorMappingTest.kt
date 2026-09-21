@@ -3,6 +3,7 @@ package top.yogiczy.mytv.tv.ui.screensold.videoplayer.player
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import tv.danmaku.ijk.media.player.IMediaPlayer
 
 class IjkPlaybackErrorMappingTest {
 

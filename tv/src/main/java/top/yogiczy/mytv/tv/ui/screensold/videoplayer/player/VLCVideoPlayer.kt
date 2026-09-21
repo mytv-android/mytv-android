@@ -178,13 +178,14 @@ internal fun isVlcSidecarEligible(
  * VLC 把真实失败原因放在错误对话框（Dialog.ErrorMessage）里，而 Dialog.sCallbacks 是进程级单槽，
  * 派发时才读取（null 则静默丢弃）。多画面同时播放时每个 LibVLC 实例都要注册，
  * 某个实例退出后需把槽位重新指向仍存活的实例。
- * owners 只在主线程访问（createLibVLC / release 均在主线程）。
  */
 private object VlcErrorDialogRegistry : Dialog.Callbacks {
     private val owners = LinkedHashSet<LibVLC>()
 
-    @Volatile var title: String? = null
-    @Volatile var text: String? = null
+    /** 只经主线程访问：对话框由 Dialog.sHandler 派发，读取方 handleTerminalPlayback 也会 repost 到主线程 */
+    var title: String? = null
+        private set
+    var text: String? = null
         private set
 
     fun acquire(libVLC: LibVLC) {
@@ -409,9 +410,10 @@ class VLCVideoPlayer(
             add("--stats")
             add("--preferred-resolution=-1")
         }
-        libVLC = LibVLC(context, options)
-        VlcErrorDialogRegistry.acquire(libVLC)
-        mediaPlayer = MediaPlayer(libVLC)
+        val vlc = LibVLC(context, options)
+        libVLC = vlc
+        VlcErrorDialogRegistry.acquire(vlc)
+        mediaPlayer = MediaPlayer(vlc)
         mediaPlayer?.setVideoScale(MediaPlayer.ScaleType.SURFACE_FILL)
         // 应用初始化前缓存的音量（多屏同播初始静音为 0）
         mediaPlayer?.setVolume((cachedVolume * 100).roundToInt())
