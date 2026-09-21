@@ -2,7 +2,6 @@ package top.yogiczy.mytv.tv.ui.screensold.videoplayer.player
 
 import android.content.Context
 import android.net.Uri
-import android.os.Handler
 import android.util.Base64
 import android.util.Log
 import android.view.Surface
@@ -32,7 +31,6 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.rtmp.RtmpDataSource
 import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.DefaultRenderersFactory
-import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.ExoPlayer
@@ -55,7 +53,6 @@ import androidx.media3.exoplayer.smoothstreaming.SsMediaSource
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
-import androidx.media3.exoplayer.video.VideoRendererEventListener
 import androidx.media3.exoplayer.util.EventLogger
 import top.yogiczy.mytv.core.data.utils.Globals
 import androidx.media3.datasource.okhttp.OkHttpDataSource
@@ -201,32 +198,6 @@ class Media3VideoPlayer(
                         .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
                         .setAudioProcessors(audioProcessors)
                         .build()
-                }
-
-                override fun buildVideoRenderers(
-                    context: Context,
-                    extensionRendererMode: Int,
-                    mediaCodecSelector: MediaCodecSelector,
-                    enableDecoderFallback: Boolean,
-                    eventHandler: Handler,
-                    eventListener: VideoRendererEventListener,
-                    allowedVideoJoiningTimeMs: Long,
-                    out: ArrayList<Renderer>,
-                ) {
-                    super.buildVideoRenderers(
-                        context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback,
-                        eventHandler, eventListener, allowedVideoJoiningTimeMs, out,
-                    )
-                    // 仅音频软解时剔除 ffmpeg 视频扩展渲染器，避免 EXTENSION_RENDERER_MODE_PREFER 下视频落入软解
-                    // （用类名过滤以兼容 Media3 1.10/1.11 的 FFmpeg 视频渲染器类名）
-                    if (audioOnlySoftDecode) {
-                        out.removeAll {
-                            it.javaClass.name in setOf(
-                                "androidx.media3.decoder.ffmpeg.ExperimentalFfmpegVideoRenderer",
-                                "androidx.media3.decoder.ffmpeg.FfmpegVideoRenderer",
-                            )
-                        }
-                    }
                 }
             }
                 .setExtensionRendererMode(
