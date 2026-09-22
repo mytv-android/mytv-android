@@ -45,12 +45,16 @@ fun EpgProgrammeItemList(
     onReserve: (EpgProgramme) -> Unit = {},
     onLive: () -> Unit = {},
     shouldRequestInitialFocusProvider: () -> Boolean = { false },
+    // 列表获得焦点时重定向到初始（当前播放/直播）节目；独立节目单页依赖它保持首焦语义。
+    // 经典选台面板由外部在展开动画结束后显式请求，保持 false 避免与交接竞争。
+    shouldRefocusOnListFocusProvider: () -> Boolean = { false },
     onInitialFocusRequested: () -> Unit = {},
     onUserAction: () -> Unit = {},
 ) {
     val epgProgrammeList = epgProgrammeListProvider()
     val currentPlayback = currentPlaybackProvider()
     val shouldRequestInitialFocus = shouldRequestInitialFocusProvider()
+    val shouldRefocusOnListFocus = shouldRefocusOnListFocusProvider()
 
     val initialFocusIndex = remember(epgProgrammeList, currentPlayback) {
         val playbackIndex = if (currentPlayback != null) epgProgrammeList.indexOf(currentPlayback) else -1
@@ -82,8 +86,8 @@ fun EpgProgrammeItemList(
     }
 
     var hasFocus by remember { mutableStateOf(false) }
-    LaunchedEffect(hasFocus, initialFocusIndex) {
-        if (hasFocus) {
+    LaunchedEffect(hasFocus, initialFocusIndex, shouldRefocusOnListFocus) {
+        if (hasFocus && shouldRefocusOnListFocus) {
             itemFocusRequesterList.getOrElse(initialFocusIndex) { FocusRequester.Default }
                 .tryRequestFocus()
         }
@@ -92,9 +96,12 @@ fun EpgProgrammeItemList(
     LaunchedEffect(shouldRequestInitialFocus, initialFocusIndex, epgProgrammeList, itemFocusRequesterList) {
         if (shouldRequestInitialFocus && initialFocusIndex in epgProgrammeList.indices) {
             listState.scrollToItem(initialFocusIndex)
-            itemFocusRequesterList.getOrElse(initialFocusIndex) { FocusRequester.Default }
-                .tryRequestFocus()
-            onInitialFocusRequested()
+            // 聚焦失败（目标项尚未被列表布局出来时）不消费请求，待后续重组重试，避免焦点无人接管。
+            if (itemFocusRequesterList.getOrElse(initialFocusIndex) { FocusRequester.Default }
+                    .tryRequestFocus()
+            ) {
+                onInitialFocusRequested()
+            }
         }
     }
 

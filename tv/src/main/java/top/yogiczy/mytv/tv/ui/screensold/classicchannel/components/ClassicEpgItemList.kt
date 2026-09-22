@@ -42,6 +42,8 @@ fun ClassicEpgItemList(
     onEpgProgrammePlayback: (EpgProgramme) -> Unit = {},
     onEpgProgrammeReserve: (EpgProgramme) -> Unit = {},
     onEpgProgrammeLive: () -> Unit = {},
+    shouldRequestInitialProgrammeFocusProvider: () -> Boolean = { false },
+    onInitialProgrammeFocusRequested: () -> Unit = {},
     onUserAction: () -> Unit = {},
 ) {
     val epg = epgProvider() ?: return
@@ -92,8 +94,13 @@ fun ClassicEpgItemList(
             onPlayback = onEpgProgrammePlayback,
             onReserve = onEpgProgrammeReserve,
             onLive = onEpgProgrammeLive,
-            shouldRequestInitialFocusProvider = { programmeInitialFocusPending },
-            onInitialFocusRequested = { programmeInitialFocusPending = false },
+            shouldRequestInitialFocusProvider = {
+                programmeInitialFocusPending || shouldRequestInitialProgrammeFocusProvider()
+            },
+            onInitialFocusRequested = {
+                programmeInitialFocusPending = false
+                onInitialProgrammeFocusRequested()
+            },
             onUserAction = onUserAction,
         )
     }

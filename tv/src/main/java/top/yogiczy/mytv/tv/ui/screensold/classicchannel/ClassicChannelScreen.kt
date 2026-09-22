@@ -202,6 +202,16 @@ fun ClassicChannelScreen(
     var channelGroupListInitialFocusPending by remember { mutableStateOf(false) }
     var channelListInitialFocusPending by remember { mutableStateOf(true) }
     var epgListVisible by remember { mutableStateOf(false) }
+    // 节目单面板过渡状态：右键展开后需等展开动画真正结束（布局稳定）再请求节目焦点，
+    // 否则焦点会在动画中被裁剪的布局里交接失败，导致整个面板丢焦点。
+    val epgListTransitionState = remember { MutableTransitionState(epgListVisible) }
+    val epgListTransition = rememberTransition(epgListTransitionState, label = "epgListVisibility")
+    var epgListInitialFocusPending by remember { mutableStateOf(false) }
+    LaunchedEffect(epgListVisible) {
+        epgListTransitionState.targetState = epgListVisible
+        // 面板收起时丢弃未消费的焦点请求，避免它滞留在频道浏览之后才被意外接管。
+        if (!epgListVisible) epgListInitialFocusPending = false
+    }
     var sourceListVisible by remember { mutableStateOf(false) }
     // 源面板过渡状态：持有后可在退出动画真正结束（布局稳定）再请求分组焦点，避免与收起动画竞争丢焦点。
     val sourceListTransitionState = remember { MutableTransitionState(sourceListVisible) }
@@ -213,8 +223,9 @@ fun ClassicChannelScreen(
     var channelListWidth by remember { mutableIntStateOf(0) }
     var epgListIsFocused by remember { mutableStateOf(false) }
     val showSourceListFeature = Configs.uiClassicShowSourceList
-    // 与 Visibility 判定一致：低端机/API<29 无面板动画，无需等待退出结束。
-    val sourcePanelAnimated =
+    // 与 Visibility 判定一致：低端机/API<29 无面板动画，无需等待过渡结束。
+    // 源面板与节目单面板（animateLevel 5）共用此判定，展开/收起交接焦点时都要等动画结束。
+    val panelAnimated =
         android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q && !performanceMode
 
     val targetOffset = if (epgListVisible) {
@@ -297,7 +308,7 @@ fun ClassicChannelScreen(
                         if (previewChannelGroupList == emptyChannelGroupList) return@ClassicIptvSourceItemList
                         sourceListVisible = false
                         coroutineScope.launch {
-                            if (sourcePanelAnimated) {
+                            if (panelAnimated) {
                                 // 等源面板退出动画结束、布局稳定后再请求分组焦点，避免与收起动画竞争丢焦点。
                                 snapshotFlow {
                                     // 动画结束判定：当前状态已收敛到目标态且没有正在运行的动画。
@@ -428,6 +439,7 @@ fun ClassicChannelScreen(
                         onExit = {
                             val direction = requestedFocusDirection
                             if (epgListVisible && direction == FocusDirection.Left) {
+                                // 此时焦点在频道列表上，收起后按正常方向键走向分组列表，无需补焦点。
                                 epgListVisible = false
                             } else if (!epgListVisible && direction == FocusDirection.Right) {
                                 // 节目单为空（无匹配或无节目）时不展开节目单面板，焦点留在频道列表
@@ -436,6 +448,27 @@ fun ClassicChannelScreen(
                                     epgListVisible = true
                                 }
                                 cancelFocusChange()
+                            } else if (epgListVisible && direction == FocusDirection.Right && !epgAlways) {
+                                // 节目单已展开，再次右键把焦点显式交接到节目单；内容为空时保持默认行为
+                                // （无可聚焦项，焦点留在频道列表）。展开动画期间被裁剪的列表几何焦点搜
+                                // 不到节目项（呼出后立刻连按右键即触发），因此先取消本次移动，等展开过渡
+                                // 结束、布局稳定后再请求节目焦点，避免整个面板丢焦点。
+                                val epg = epgListProvider().match(focusedChannel, Configs.epgSourceFollowIptv)
+                                if (epg != null && epg.programmeList.isNotEmpty()) {
+                                    coroutineScope.launch {
+                                        if (panelAnimated) {
+                                            snapshotFlow {
+                                                epgListTransition.currentState == epgListTransition.targetState &&
+                                                    epgListTransition.currentState == true &&
+                                                    !epgListTransition.isRunning
+                                            }.filter { it }.first()
+                                        } else {
+                                            withFrameNanos { }
+                                        }
+                                        epgListInitialFocusPending = true
+                                    }
+                                    cancelFocusChange()
+                                }
                             }
                         }
                     },
@@ -483,6 +516,7 @@ fun ClassicChannelScreen(
                 Visibility(
                     { epgListVisible || epgAlways },
                     animateLevel = 5,
+                    transitionState = if (epgAlways) null else epgListTransitionState,
                 ) {
                     ClassicEpgItemList(
                         modifier = Modifier
@@ -502,6 +536,8 @@ fun ClassicChannelScreen(
                         onEpgProgrammeReserve = { onEpgProgrammeReserve(focusedChannel, it) },
                         onEpgProgrammeLive = { onEpgProgrammeLive(focusedChannel) },
                         onUserAction = { screenAutoCloseState.active() },
+                        shouldRequestInitialProgrammeFocusProvider = { epgListInitialFocusPending && !epgAlways },
+                        onInitialProgrammeFocusRequested = { epgListInitialFocusPending = false },
                     )
                 }
                 Visibility(

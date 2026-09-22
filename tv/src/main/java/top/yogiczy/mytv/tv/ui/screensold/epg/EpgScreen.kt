@@ -94,6 +94,7 @@ fun EpgScreen(
                 onPlayback = onEpgProgrammePlayback,
                 onReserve = onEpgProgrammeReserve,
                 onLive = onEpgProgrammeLive,
+                shouldRefocusOnListFocusProvider = { true },
                 onUserAction = { screenAutoCloseState.active() },
             )
         }
