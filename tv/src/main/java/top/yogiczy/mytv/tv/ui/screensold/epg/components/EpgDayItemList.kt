@@ -55,9 +55,12 @@ fun EpgDayItemList(
         if (shouldRequestInitialFocus && dayList.isNotEmpty()) {
             val targetIndex = dayList.indexOf(currentDay).takeIf { it >= 0 } ?: 0
             listState.scrollToItem(targetIndex)
-            itemFocusRequesterList.getOrElse(targetIndex) { FocusRequester.Default }
-                .tryRequestFocus()
-            onInitialFocusRequested()
+            // 聚焦失败（目标项尚未被列表布局出来时）不消费请求，待后续重组重试，避免焦点无人接管。
+            if (itemFocusRequesterList.getOrElse(targetIndex) { FocusRequester.Default }
+                    .tryRequestFocus()
+            ) {
+                onInitialFocusRequested()
+            }
         }
     }
 

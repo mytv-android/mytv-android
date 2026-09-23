@@ -536,8 +536,8 @@ fun ClassicChannelScreen(
                         onEpgProgrammeReserve = { onEpgProgrammeReserve(focusedChannel, it) },
                         onEpgProgrammeLive = { onEpgProgrammeLive(focusedChannel) },
                         onUserAction = { screenAutoCloseState.active() },
-                        shouldRequestInitialProgrammeFocusProvider = { epgListInitialFocusPending && !epgAlways },
-                        onInitialProgrammeFocusRequested = { epgListInitialFocusPending = false },
+                        shouldRequestInitialFocusProvider = { epgListInitialFocusPending && !epgAlways },
+                        onInitialFocusRequested = { epgListInitialFocusPending = false },
                     )
                 }
                 Visibility(

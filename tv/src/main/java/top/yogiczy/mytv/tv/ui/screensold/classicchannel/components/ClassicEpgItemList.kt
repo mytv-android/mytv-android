@@ -42,8 +42,9 @@ fun ClassicEpgItemList(
     onEpgProgrammePlayback: (EpgProgramme) -> Unit = {},
     onEpgProgrammeReserve: (EpgProgramme) -> Unit = {},
     onEpgProgrammeLive: () -> Unit = {},
-    shouldRequestInitialProgrammeFocusProvider: () -> Boolean = { false },
-    onInitialProgrammeFocusRequested: () -> Unit = {},
+    // 外部（右键呼出）的初始焦点请求：有日期列表时落在日期上，否则直接落到节目列表。
+    shouldRequestInitialFocusProvider: () -> Boolean = { false },
+    onInitialFocusRequested: () -> Unit = {},
     onUserAction: () -> Unit = {},
 ) {
     val epg = epgProvider() ?: return
@@ -60,6 +61,7 @@ fun ClassicEpgItemList(
         mutableStateOf(dateFormat.format(anchorStart))
     }
     var programmeInitialFocusPending by remember { mutableStateOf(false) }
+    val showDayList = programDayGroup.size > 1
 
 
     Row(
@@ -69,7 +71,7 @@ fun ClassicEpgItemList(
             .padding(start = 12.dp, end = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        if (programDayGroup.size > 1) {
+        if (showDayList) {
             EpgDayItemList(
                 modifier = Modifier.width(80.dp),
                 dayListProvider = { programDayGroup.keys.toPersistentList() },
@@ -79,6 +81,8 @@ fun ClassicEpgItemList(
                     currentDay = it
                     programmeInitialFocusPending = true
                 },
+                shouldRequestInitialFocusProvider = shouldRequestInitialFocusProvider,
+                onInitialFocusRequested = onInitialFocusRequested,
                 onUserAction = onUserAction,
             )
         }
@@ -94,12 +98,13 @@ fun ClassicEpgItemList(
             onPlayback = onEpgProgrammePlayback,
             onReserve = onEpgProgrammeReserve,
             onLive = onEpgProgrammeLive,
+            // 无日期列表时外部请求直接落到节目列表；有日期列表时只有日期确认后的转移请求。
             shouldRequestInitialFocusProvider = {
-                programmeInitialFocusPending || shouldRequestInitialProgrammeFocusProvider()
+                programmeInitialFocusPending || (!showDayList && shouldRequestInitialFocusProvider())
             },
             onInitialFocusRequested = {
-                programmeInitialFocusPending = false
-                onInitialProgrammeFocusRequested()
+                if (programmeInitialFocusPending) programmeInitialFocusPending = false
+                else onInitialFocusRequested()
             },
             onUserAction = onUserAction,
         )
