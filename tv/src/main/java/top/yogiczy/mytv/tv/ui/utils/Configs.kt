@@ -633,15 +633,31 @@ object Configs {
     /**
      * 解析频道台标 URL：模板替换 + 追加 10 天周期参数。
      * 周期参数使 Coil 磁盘缓存的 key 每 10 天自动变化，避免服务器图片更新后本地缓存永不过期。
+     * 地址非法时返回 null，见 [loadableChannelLogo]。
      */
-    fun resolveChannelLogoUrl(standardName: String): String {
+    fun resolveChannelLogoUrl(standardName: String): String? {
         val url = iptvChannelLogoProvider
             .replace("{name}", standardName)
             .replace("{name|lowercase}", standardName.lowercase())
             .replace("{name|uppercase}", standardName.uppercase())
         val epoch10d = System.currentTimeMillis() / (10L * 24 * 60 * 60 * 1000)
         val sep = if ('?' in url) '&' else '?'
-        return "$url${sep}_t=$epoch10d"
+        return loadableChannelLogo("$url${sep}_t=$epoch10d")
+    }
+
+    /**
+     * 过滤可加载的台标地址。台标来源（用户填写的提供者、订阅源 tvg-logo、EPG icon）都不做校验，
+     * 地址填错（缺 scheme、写成包名/资源路径等）时 Coil 会退化成按本地文件或
+     * android.resource:// 解析资源，进而抛出 Resources.NotFoundException 让应用直接崩溃。
+     * 这里只放行 Coil 真正按网络/文件/内容加载的 scheme，其余返回 null 让界面回落占位图。
+     */
+    fun loadableChannelLogo(url: String?): String? {
+        val logo = url?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        return logo.takeIf {
+            it.startsWith("http://", true) || it.startsWith("https://", true) ||
+                it.startsWith("file://", true) || it.startsWith("content://", true) ||
+                it.startsWith("data:", true)
+        }
     }
 
     /** PLTV转换至TVOD */

@@ -816,7 +816,7 @@ private fun ChannelNameBlock(
 
     val logo = if (Configs.iptvChannelLogoOverride || channel.logo.isNullOrBlank()) {
         Configs.resolveChannelLogoUrl(channel.standardName)
-    } else channel.logo
+    } else Configs.loadableChannelLogo(channel.logo)
     Surface(
         modifier = modifier,
         isFocusable = true,

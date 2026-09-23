@@ -325,9 +325,9 @@ fun ChannelsChannelItemLogo(
 
     val primaryLogo = if (Configs.iptvChannelLogoOverride || channel.logo.isNullOrBlank()) {
         Configs.resolveChannelLogoUrl(channel.standardName)
-    } else channel.logo
+    } else Configs.loadableChannelLogo(channel.logo)
 
-    val fallbackLogo = channel.logo
+    val fallbackLogo = Configs.loadableChannelLogo(channel.logo)
 
     // 之前嵌套 SubcomposeAsyncImage 实现 primary -> fallback 兜底，子组合会叠加。
     // 改成同一个 AsyncImage：onState 拿到 Error 时切换到 fallback URL；

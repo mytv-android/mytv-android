@@ -45,7 +45,7 @@ object BackgroundPlayBridge {
             val channel = state?.currentChannel ?: return null
             return if (Configs.iptvChannelLogoOverride || channel.logo.isNullOrBlank()) {
                 Configs.resolveChannelLogoUrl(channel.standardName)
-            } else channel.logo
+            } else Configs.loadableChannelLogo(channel.logo)
         }
 
     /** 走 VideoPlayerState 而非 instance，以便正确维护 userPaused（通知里暂停后回前台不应自动续播） */
