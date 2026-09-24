@@ -11,7 +11,9 @@ import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.ch
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
 import top.yogiczy.mytv.core.data.network.DownloadProxy
 import top.yogiczy.mytv.core.data.network.HttpException
+import top.yogiczy.mytv.core.data.network.fetchRawText
 import top.yogiczy.mytv.core.data.network.request
+import top.yogiczy.mytv.core.data.network.resolveNetworkEndpoint
 import top.yogiczy.mytv.core.data.repositories.FileCacheRepository
 import okhttp3.ResponseBody
 import top.yogiczy.mytv.core.data.repositories.iptv.parser.IptvParser
@@ -194,14 +196,17 @@ private class IptvRawRepository(private val source: IptvSource) : FileCacheRepos
 
             // 与播放器一致的代理解析：规则列表 > 订阅源代理 > 全局代理
             val proxyUri = DownloadProxy.resolve(url, source.httpProxy).proxyUri
+            val networkEndpoint = source.resolveNetworkEndpoint()
 
             stalkerPortalToken = if(source.sourceType == 3) getStalkerPortalToken(source, proxyUri) else ""
             log.d("获取订阅源: $source")
 
             try {
-                val body = when (source.sourceType) {
-                    2 -> fetchXtreamRaw(xtreamEndpoint!!, source, proxyUri)
-                    3 -> {
+                val body = when {
+                    // FTP/SMB/WebDAV 等网络协议源（代理仅 WebDAV 生效）
+                    networkEndpoint != null -> networkEndpoint.fetchRawText(source, proxyUri)
+                    source.sourceType == 2 -> fetchXtreamRaw(xtreamEndpoint!!, source, proxyUri)
+                    source.sourceType == 3 -> {
                         var stalkerBody = url.request(Globals.context, { builder ->
                             val cookie = "mac=${source.mac};stb_lang=en;timezone=${java.util.TimeZone.getDefault().id}"
                             builder.addHeader("Cookie", cookie)
@@ -233,7 +238,8 @@ private class IptvRawRepository(private val source: IptvSource) : FileCacheRepos
                 log.e("获取订阅源（${source.name}）失败", ex)
                 val detail = ex.message?.takeIf { it.isNotBlank() }
                 throw HttpException(
-                    if (source.sourceType == 2 && detail != null) "获取订阅源失败：$detail"
+                    // Xtream 与网络协议源的具体失败原因反馈给用户，其余只提示检查网络
+                    if ((source.sourceType == 2 || networkEndpoint != null) && detail != null) "获取订阅源失败：$detail"
                     else "获取订阅源失败，请检查网络连接",
                     ex,
                 )

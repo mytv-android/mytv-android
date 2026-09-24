@@ -1,6 +1,7 @@
 package top.yogiczy.mytv.core.data.repositories.iptv.parser
 
 import kotlinx.serialization.Serializable
+import java.util.Locale
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroup
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
@@ -34,11 +35,47 @@ interface IptvParser {
             TxtIptvParser(),
             DefaultIptvParser(),
         )
+
+        /**
+         * 解析分组级参数字符串，如 `DE=1#SC=3#HEADERS={"User-Agent":"x"}`
+         *
+         * - 多个 `KEY=VALUE` 之间以 `#` 分隔，key 统一按大写归一
+         * - 历史写法 `SP` / `JS` / `PY` 归一化为 `SCRIPT`
+         * - 同一分组内同 key 的第一次非空声明生效（先到先得），后续同 key 声明被忽略
+         */
+        fun parseGroupConfig(text: String): Map<String, String> {
+            val config = LinkedHashMap<String, String>()
+            text.split("#").forEach { segment ->
+                val content = segment.trim()
+                if (content.isBlank()) return@forEach
+                val match = REGEX_GROUP_CONFIG.find(content) ?: return@forEach
+                val key = normalizeGroupConfigKey(match.groupValues[1])
+                if (config.containsKey(key)) return@forEach
+                val value = match.groupValues[2].trim()
+                if (value.isEmpty()) return@forEach
+                config[key] = value
+            }
+            return config
+        }
+
+        private fun normalizeGroupConfigKey(key: String): String {
+            return when (key.uppercase(Locale.ROOT)) {
+                "JS", "PY", "SP" -> "SCRIPT"
+                else -> key.uppercase(Locale.ROOT)
+            }
+        }
+
+        private val REGEX_GROUP_CONFIG = Regex("^([A-Za-z]+)=(.*)$")
     }
 
     @Serializable
     data class ChannelItem(
         val groupName: String,
+
+        /**
+         * 分组级参数，见 [parseGroupConfig]
+         */
+        val groupConfig: Map<String, String> = emptyMap(),
         val name: String,
         val epgName: String = name,
         val epgID: String = "",
@@ -103,11 +140,22 @@ interface IptvParser {
 
             fun List<ChannelItem>.toChannelGroupList(): ChannelGroupList {
                 var groupNum = 1
+                // 分组级参数按分组收集：同一分组内同 key 先到先得，跨声明的不同 key 合并
+                val groupConfigMap = mutableMapOf<String, MutableMap<String, String>>()
+                forEach { item ->
+                    if (item.groupConfig.isNotEmpty()) {
+                        val config = groupConfigMap.getOrPut(item.groupName) { mutableMapOf() }
+                        item.groupConfig.forEach { (key, value) ->
+                            if (!config.containsKey(key)) config[key] = value
+                        }
+                    }
+                }
                 return ChannelGroupList(groupBy { it.groupName }
                     .map { (groupName, channelList) ->
                         ChannelGroup(
                             name = groupName,
                             channelList = channelList.toChannelList(groupNum++),
+                            config = groupConfigMap[groupName] ?: emptyMap(),
                         )
                     })
             }

@@ -154,6 +154,11 @@ class Media3VideoPlayer(
     private var lastMainPlaybackPositionsMs = Media3PlaybackPositions(0L, 0L)
 
     private var softDecode: Boolean? = null
+
+    /**
+     * 分组级参数 EXOBM：起播缓冲（毫秒），仅对当前频道生效，不写入全局设置
+     */
+    private var lineStartBufferMs: Int? = null
     private var videoPlayer = getPlayer()
     private var surfaceView: SurfaceView? = null
     private var textureView: TextureView? = null
@@ -244,12 +249,14 @@ class Media3VideoPlayer(
         //     Configs.videoPlayerSkipMultipleFramesOnSameVSync
         // Ensure minimum buffer thresholds to handle host-switching latency in multi-CDN HLS
         val minBufferMs = Configs.videoPlayerBufferTime.toInt()
+        // 分组级参数 EXOBM：起播缓冲（毫秒），仅对当前频道生效，见 [lineStartBufferMs]
+        val bufferForPlaybackMs = max(minBufferMs, lineStartBufferMs ?: 0)
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
-                minBufferMs, // minBufferMs - at least 2s for multi-host HLS
-                max(minBufferMs * 5, 60 * 1000), // maxBufferMs
-                minBufferMs, // bufferForPlaybackMs
-                minBufferMs, // bufferForPlaybackAfterRebufferMs
+                bufferForPlaybackMs, // minBufferMs - at least 2s for multi-host HLS
+                max(bufferForPlaybackMs * 5, 60 * 1000), // maxBufferMs
+                bufferForPlaybackMs, // bufferForPlaybackMs
+                bufferForPlaybackMs, // bufferForPlaybackAfterRebufferMs
             )
             .setPrioritizeTimeOverSizeThresholds(false) // 以缓冲大小为优先，遵守可用内存预算
             .setTargetBufferBytes(getAvailableMemory(context)) // 按可用内存限制目标缓冲字节数
@@ -519,6 +526,11 @@ class Media3VideoPlayer(
         audioObservationGeneration = 0L
         selectedAudioObservation = null
         onCuesListeners.clear()
+        rebuildPlayer()
+        prepare()
+    }
+
+    private fun rebuildPlayer() {
         videoPlayer.removeListener(playerListener)
         videoPlayer.removeAnalyticsListener(metadataListener)
         videoPlayer.removeAnalyticsListener(eventLogger)
@@ -533,7 +545,6 @@ class Media3VideoPlayer(
 
         surfaceView?.let { setVideoSurfaceView(it) }
         textureView?.let { setVideoTextureView(it) }
-        prepare()
     }
 
     private fun createDataSourceFactory(stack: PlayerHttpStack): DefaultDataSource.Factory {
@@ -1180,6 +1191,11 @@ class Media3VideoPlayer(
         selectedAudioObservation = null
         failedPlaybackStreamingFallbackModelId = null
         super.prepare(line)
+        // 分组级参数 EXOBM（起播缓冲）只对当前频道生效，参数变化时重建播放器以套用新缓冲
+        if (line.exoStartBufferMs != lineStartBufferMs) {
+            lineStartBufferMs = line.exoStartBufferMs
+            rebuildPlayer()
+        }
         ptsStore.clear()
         translationStore.clear()
         resetASRSentenceState()

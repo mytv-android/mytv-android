@@ -20,6 +20,16 @@ data class ChannelLine(
     val playbackType: Int? = null,
     val playbackFormat: String? = null,
     val hosts: Map<String, String> = emptyMap(),
+
+    /**
+     * 分组级参数 IJKAD：IJK analyzeduration（微秒），仅对当前频道生效，不写入全局设置
+     */
+    val ijkAnalyzeDurationUs: Long? = null,
+
+    /**
+     * 分组级参数 EXOBM：Media3 起播缓冲（毫秒），仅对当前频道生效，不写入全局设置
+     */
+    val exoStartBufferMs: Int? = null,
     var proceedUrl: String? = null,
 ) {
     val playableUrl:String

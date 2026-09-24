@@ -138,6 +138,22 @@ fun SettingsIptvScreen(
         }
 
         item {
+            SettingsListItem(
+                headlineContent = stringResource(R.string.ui_settings_iptv_channel_group_config),
+                supportingContent = stringResource(R.string.ui_settings_iptv_channel_group_config_desc),
+                trailingContent = {
+                    Switch(
+                        checked = Configs.iptvChannelGroupConfigEnable,
+                        onCheckedChange = null,
+                    )
+                },
+                onSelect = {
+                    Configs.iptvChannelGroupConfigEnable = !Configs.iptvChannelGroupConfigEnable
+                },
+            )
+        }
+
+        item {
             val aliasMap = remember(Configs.iptvChannelNameAlias) {
                 runCatching {
                     Globals.json.decodeFromString<Map<String, List<String>>>(Configs.iptvChannelNameAlias)

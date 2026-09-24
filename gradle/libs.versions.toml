@@ -35,6 +35,7 @@ minSdk = "23"
 targetSdk = "36"
 compileSdk = "37"
 dnsjava = "3.6.5"
+smbj = "0.14.0"
 androidxProfileinstaller = "1.4.1"
 newpipeExtractor = "0.24.6"
 commonsCompress = "1.28.0"
@@ -97,6 +98,7 @@ dev-chrisbanes-hazematerial = { group = "dev.chrisbanes.haze", name = "haze-mate
 materialKolor = { module = "com.materialkolor:material-kolor", version.ref = "materialKolor" }
 zxing = { module = "com.google.zxing:core", version.ref = "zxing" }
 dnsjava = { module = "dnsjava:dnsjava", version.ref = "dnsjava" }
+smbj = { module = "com.hierynomus:smbj", version.ref = "smbj" }
 newpipe-extractor = { module = "com.github.TeamNewPipe:NewPipeExtractor", version.ref = "newpipeExtractor" }
 commons-compress = { group = "org.apache.commons", name = "commons-compress", version.ref = "commonsCompress" }
 sherpa-onnx = { module = "com.github.k2-fsa:sherpa-onnx", version.ref = "sherpaOnnx" }

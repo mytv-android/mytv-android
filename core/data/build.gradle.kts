@@ -36,6 +36,12 @@ android {
             jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11
         }
     }
+
+    testOptions {
+        // 解析器单测经 Logger 调用 android.util.Log；非 mock 环境下返回默认值，
+        // 使纯 JVM 单元测试可运行（M3uIptvParserTest / *GroupConfigTest 依赖此配置）。
+        unitTests.isReturnDefaultValues = true
+    }
 }
 
 dependencies {
@@ -59,6 +65,7 @@ dependencies {
     implementation(libs.androidx.tvprovider)
     implementation(project(":core:designsystem"))
     implementation(libs.dnsjava)
+    implementation(libs.smbj)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)

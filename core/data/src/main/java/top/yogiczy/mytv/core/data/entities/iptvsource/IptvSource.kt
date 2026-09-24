@@ -48,6 +48,19 @@ data class IptvSource(
      * 转换js
      */
     val transformJs: String? = null,
+
+    /**
+     * 网络协议（仅网络源 sourceType=0 有效）
+     * 不填或 auto/http：按 url scheme 自动识别（http/https 走普通请求，
+     * ftp/ftps/smb/smb2/webdav/webdavs/dav/davs 走对应协议客户端）
+     * ftp、ftps、smb、webdav、webdavs：强制使用对应协议获取
+     */
+    val protocol: String? = null,
+
+    /**
+     * 端口（仅 FTP/SMB/WebDAV 等网络协议有效；不填则取 url 中的端口，再取协议默认端口）
+     */
+    val port: Int? = null,
     
     /**
      * 自定义UA
@@ -80,7 +93,29 @@ data class IptvSource(
     val autoRefresh: Int = 0,
 ) {
     fun cacheFileName(ext: String) =
-        "${cacheDir.name}/iptv_source_${hashCode().toUInt().toString(16)}.$ext"
+        "${cacheDir.name}/iptv_source_${cacheKey().toUInt().toString(16)}.$ext"
+
+    /**
+     * 缓存文件名的稳定标识：手工展开 data class 的 hashCode 算法（按字段添加顺序，31 倍增），
+     * 只覆盖订阅源身份字段，新增字段（如 protocol/port）不会改变既有源的缓存文件名
+     */
+    private fun cacheKey(): Int {
+        var result = name.hashCode()
+        result = 31 * result + url.hashCode()
+        result = 31 * result + sourceType
+        result = 31 * result + (mac?.hashCode() ?: 0)
+        result = 31 * result + (userName?.hashCode() ?: 0)
+        result = 31 * result + (password?.hashCode() ?: 0)
+        result = 31 * result + (format?.hashCode() ?: 0)
+        result = 31 * result + (transformJs?.hashCode() ?: 0)
+        result = 31 * result + (httpUserAgent?.hashCode() ?: 0)
+        result = 31 * result + (httpProxy?.hashCode() ?: 0)
+        result = 31 * result + (epg?.hashCode() ?: 0)
+        result = 31 * result + disableChannelPreview.hashCode()
+        result = 31 * result + disableDelayDetection.hashCode()
+        result = 31 * result + autoRefresh
+        return result
+    }
 
     companion object {
         val cacheDir by lazy { File(Globals.cacheDir, "iptv_source_cache") }

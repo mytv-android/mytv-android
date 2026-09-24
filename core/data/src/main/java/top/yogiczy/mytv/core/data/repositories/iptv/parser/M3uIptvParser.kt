@@ -38,9 +38,26 @@ class M3uIptvParser : IptvParser {
                 playbackFormat = null,
                 hosts = emptyMap(),
             )
+            // 分组级参数：按分组累计，key 先到先得；声明可放在组内任一频道的地址之后，
+            // 也可放在 #EXTINF 与地址之间（此时取最近一条 #EXTINF 的 group-title 作为目标分组）。
+            // 解析完成后统一回填到该分组的所有频道上。
+            val groupConfigs = mutableMapOf<String, MutableMap<String, String>>()
             var acceptNewConfig = true
             lines.forEach { line ->
                 if (line.isBlank()) return@forEach
+                if (line.startsWith("#EXTKU9OPT")) {
+                    val parsed = IptvParser.parseGroupConfig(
+                        line.substringAfter("#EXTKU9OPT:")
+                    )
+                    val targetGroups = groupNameList.ifEmpty { listOf("其他") }
+                    targetGroups.forEach { groupName ->
+                        val config = groupConfigs.getOrPut(groupName) { mutableMapOf() }
+                        parsed.forEach { (key, value) ->
+                            if (!config.containsKey(key)) config[key] = value
+                        }
+                    }
+                    return@forEach
+                }
                 if(!acceptNewConfig && (
                     line.startsWith("#EXTINF")
                     || line.startsWith("#EXTM3U")
@@ -229,6 +246,7 @@ class M3uIptvParser : IptvParser {
                             channelList.addAll(groupNameList.map { groupName ->
                                 addedChannel.copy(
                                     groupName = groupName,
+                                    groupConfig = emptyMap(),
                                     url = trimmedUrl.removePrefix("webview://"),
                                     hybridType = IptvParser.ChannelItem.HybridType.WebView
                                 )
@@ -238,6 +256,7 @@ class M3uIptvParser : IptvParser {
                             channelList.addAll(groupNameList.map { groupName ->
                                 addedChannel.copy(
                                     groupName = groupName,
+                                    groupConfig = emptyMap(),
                                     url = trimmedUrl.removePrefix("video://"),
                                     hybridType = IptvParser.ChannelItem.HybridType.WebViewVideo
                                 )
@@ -247,6 +266,7 @@ class M3uIptvParser : IptvParser {
                             channelList.addAll(groupNameList.map { groupName ->
                                 addedChannel.copy(
                                     groupName = groupName,
+                                    groupConfig = emptyMap(),
                                     url = trimmedUrl.removePrefix("javascript://"),
                                     hybridType = IptvParser.ChannelItem.HybridType.JavaScript
                                 )
@@ -255,6 +275,7 @@ class M3uIptvParser : IptvParser {
                             channelList.addAll(groupNameList.map { groupName ->
                                 addedChannel.copy(
                                     groupName = groupName,
+                                    groupConfig = emptyMap(),
                                     url = trimmedUrl,
                                     hybridType = IptvParser.ChannelItem.HybridType.None
                                 )
@@ -265,7 +286,15 @@ class M3uIptvParser : IptvParser {
                 }
             }
 
-            channelList
+            // 分组级参数按分组回填到该组全部频道（声明可出现在组内任意频道的地址之前或之后）
+            if (groupConfigs.isEmpty()) {
+                channelList
+            } else {
+                channelList.map { item ->
+                    val config = groupConfigs[item.groupName]
+                    if (config.isNullOrEmpty()) item else item.copy(groupConfig = config.toMap())
+                }
+            }
         }
 
     override suspend fun getEpgUrls(data: String): List<String> {

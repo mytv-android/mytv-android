@@ -7,6 +7,7 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.decodeFromStream
 import kotlinx.serialization.json.encodeToStream
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
+import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeList
 import top.yogiczy.mytv.core.data.entities.epgsource.EpgSource
 import top.yogiczy.mytv.core.data.entities.epgsource.EpgSourceType
 import top.yogiczy.mytv.core.data.network.HttpException
@@ -27,20 +28,49 @@ import kotlin.time.measureTimedValue
  * 节目单获取
  */
 class EpgRepository(private val source: EpgSource) :
-    FileCacheRepository(source.cacheFileName("json")) {
+    FileCacheRepository(source.cacheFile("json").absolutePath, true) {
 
     private val log = Logger.create("EpgRepository")
     private val epgXmlRepository = EpgXmlRepository(source)
 
+    /**
+     * 缓存是否过期：
+     * - [EpgSource.cacheHour] > 0：按该时段（小时）过期；
+     * - [EpgSource.cacheHour] = 0：不缓存，每次都重新拉取；
+     * - [EpgSource.cacheHour] < 0：跟随全局，按自然日过期。
+     */
     private fun isExpired(lastModified: Long, noCache: Boolean): Boolean {
         if (noCache) return true
+        val cacheHour = source.cacheHour
+        if (cacheHour >= 0) {
+            if (cacheHour == 0) return true
+            return System.currentTimeMillis() - lastModified >= cacheHour * 3_600_000L
+        }
         val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
         return dateFormat.format(System.currentTimeMillis()) != dateFormat.format(lastModified)
     }
 
+    /**
+     * 按 [EpgSource.timeZoneOffset] 平移节目起止时间，偏移为 0（默认时区）时保持原样。
+     */
+    private fun EpgList.shiftTimeZone(): EpgList {
+        val offsetMillis = source.timeZoneOffset * 3_600_000L
+        if (offsetMillis == 0L) return this
+        return EpgList(map { epg ->
+            epg.copy(
+                programmeList = EpgProgrammeList(epg.programmeList.map { programme ->
+                    programme.copy(
+                        startAt = programme.startAt + offsetMillis,
+                        endAt = if (programme.endAt > 0) programme.endAt + offsetMillis else programme.endAt,
+                    )
+                })
+            )
+        })
+    }
+
     @OptIn(ExperimentalSerializationApi::class)
     private suspend fun refreshAsStream(): InputStream {
-        val epgList = EpgParser.fromXml(epgXmlRepository.getXml())
+        val epgList = EpgParser.fromXml(epgXmlRepository.getXml()).shiftTimeZone()
         if (epgList.isEmpty()) throw Exception("获取节目单为空")
         // 写入临时文件后返回流，避免 ByteArrayOutputStream 将完整 JSON 驻留堆内存。
         val tempFile = File.createTempFile("epg_", ".json", Globals.cacheDir)
@@ -59,11 +89,11 @@ class EpgRepository(private val source: EpgSource) :
     }
 
     /**
-     * DIYP/Lovetv（每频道每日期一次请求）的抓取与聚合，产出 EpgList 并写入 JSON 缓存流。
+     * DIYP/Lovetv/SPTV（每频道若干次请求）的抓取与聚合，产出 EpgList 并写入 JSON 缓存流。
      */
     @OptIn(ExperimentalSerializationApi::class)
     private suspend fun refreshAsStreamByChannelKeys(channelKeys: Set<String>): InputStream {
-        val epgList = JsonTemplateEpgFetcher.fetch(source, channelKeys)
+        val epgList = JsonTemplateEpgFetcher.fetch(source, channelKeys).shiftTimeZone()
         if (epgList.isEmpty()) throw Exception("获取节目单为空")
         val tempFile = File.createTempFile("epg_", ".json", Globals.cacheDir)
         try {
@@ -83,7 +113,7 @@ class EpgRepository(private val source: EpgSource) :
     /**
      * 获取节目单列表
      *
-     * @param channelKeys 频道名集合，仅对 DIYP/Lovetv 类型源生效（每频道抓取）；XML 源忽略此参数。
+     * @param channelKeys 频道名集合，仅对 DIYP/Lovetv/SPTV 类型源生效（每频道抓取）；XML 源忽略此参数。
      */
     @OptIn(ExperimentalSerializationApi::class)
     suspend fun getEpgList(noCache: Boolean, channelKeys: Set<String>? = null): EpgList =
@@ -92,7 +122,7 @@ class EpgRepository(private val source: EpgSource) :
                 val stream = getOrRefreshInputStream(
                     { lastModified, _ -> isExpired(lastModified, noCache) },
                 ) {
-                    if (source.type == EpgSourceType.DIYP || source.type == EpgSourceType.LOVETV) {
+                    if (source.type in CHANNEL_BASED_TYPES) {
                         refreshAsStreamByChannelKeys(channelKeys ?: emptySet())
                     } else {
                         refreshAsStream()
@@ -127,8 +157,15 @@ class EpgRepository(private val source: EpgSource) :
     }
 
     companion object {
+        /** 按频道逐次请求的节目单源类型（JSON 模板 / SPTV） */
+        private val CHANNEL_BASED_TYPES = setOf(
+            EpgSourceType.DIYP,
+            EpgSourceType.SPTV,
+            EpgSourceType.LOVETV,
+        )
+
         suspend fun clearAllCache() = withContext(Dispatchers.IO) {
-            EpgSource.cacheDir.deleteRecursively()
+            EpgSource.clearAllCacheDir()
         }
     }
 }
@@ -137,7 +174,7 @@ class EpgRepository(private val source: EpgSource) :
  * 节目单xml获取
  */
 private class EpgXmlRepository(private val source: EpgSource) :
-    FileCacheRepository(source.cacheFileName("xml")) {
+    FileCacheRepository(source.cacheFile("xml").absolutePath, true) {
 
     private val log = Logger.create("EpgXmlRepository")
 

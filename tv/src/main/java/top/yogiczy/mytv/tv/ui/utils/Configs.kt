@@ -59,6 +59,9 @@ object Configs {
         /** 上一次最新版本 */
         APP_LAST_LATEST_VERSION,
 
+        /** 缓存写入外部存储 */
+        CACHE_PATH_EXTERNAL,
+
         /** 协议已同意 */
         APP_AGREEMENT_AGREED,
 
@@ -97,6 +100,9 @@ object Configs {
 
         /** 订阅源分组加密 */
         IPTV_CHANNEL_GROUP_ENCRYPTED,
+
+        /** 订阅源分组级参数 */
+        IPTV_CHANNEL_GROUP_CONFIG_ENABLE,
 
         /** 网页源 */
         IPTV_HYBRID_MODE,
@@ -326,6 +332,21 @@ object Configs {
         /** WebView 加载超时 */
         WEBVIEW_LOAD_TIMEOUT,
 
+        /** WebView 加载风格 */
+        WEBVIEW_LOADING_STYLE,
+
+        /** WebView 分辨率 */
+        WEBVIEW_RESOLUTION,
+
+        /** WebView UA */
+        WEBVIEW_UA_PRESET,
+
+        /** WebView 加载网页图片 */
+        WEBVIEW_LOAD_IMAGE,
+
+        /** WebView 图层加速 */
+        WEBVIEW_LAYER_ACCEL,
+
         /** 播放器 缓存加载时间 */
         VIDEO_PLAYER_BUFFER_TIME,
 
@@ -532,6 +553,9 @@ object Configs {
     /** 上一次最新版本 */
     var appLastLatestVersion by SpState.string(KEY.APP_LAST_LATEST_VERSION.name, "")
 
+    /** 缓存写入外部存储 */
+    var cachePathExternal by SpState.boolean(KEY.CACHE_PATH_EXTERNAL.name, false)
+
     /** 协议已同意 */
     var appAgreementAgreed by SpState.boolean(KEY.APP_AGREEMENT_AGREED.name, false)
 
@@ -596,6 +620,9 @@ object Configs {
 
     /** 订阅源分组加密 */
     var iptvChannelGroupEncrypted by SpState.boolean(KEY.IPTV_CHANNEL_GROUP_ENCRYPTED.name, false)
+
+    /** 订阅源分组级参数 */
+    var iptvChannelGroupConfigEnable by SpState.boolean(KEY.IPTV_CHANNEL_GROUP_CONFIG_ENABLE.name, true)
 
     /** 网页源 */
     var iptvHybridMode by SpState.enumInt(
@@ -1030,6 +1057,21 @@ object Configs {
 
     /** WebView 加载超时 */
     var webViewLoadTimeout by SpState.long(KEY.WEBVIEW_LOAD_TIMEOUT.name, Constants.WEBVIEW_LOAD_TIMEOUT)
+
+    /** WebView 加载风格 */
+    var webViewLoadingStyle by SpState.int(KEY.WEBVIEW_LOADING_STYLE.name, 0)
+
+    /** WebView 分辨率 */
+    var webViewResolution by SpState.int(KEY.WEBVIEW_RESOLUTION.name, 0)
+
+    /** WebView UA */
+    var webViewUaPreset by SpState.int(KEY.WEBVIEW_UA_PRESET.name, 0)
+
+    /** WebView 加载网页图片 */
+    var webViewLoadImage by SpState.boolean(KEY.WEBVIEW_LOAD_IMAGE.name, true)
+
+    /** WebView 图层加速 */
+    var webViewLayerAccel by SpState.int(KEY.WEBVIEW_LAYER_ACCEL.name, 0)
 
     /** 播放器 缓存加载时间 */
     var videoPlayerBufferTime by SpState.long(KEY.VIDEO_PLAYER_BUFFER_TIME.name, Constants.VIDEO_PLAYER_BUFFER_TIME)
@@ -1869,6 +1911,7 @@ object Configs {
             appPipEnable = appPipEnable,
             appBackgroundPlayEnable = appBackgroundPlayEnable,
             appLastLatestVersion = appLastLatestVersion,
+            cachePathExternal = cachePathExternal,
             appAgreementAgreed = appAgreementAgreed,
             appStartupScreen = appStartupScreen,
             debugDeveloperMode = debugDeveloperMode,
@@ -1881,6 +1924,7 @@ object Configs {
             iptvChannelGroupHiddenList = iptvChannelGroupHiddenList,
             iptvChannelHiddenList = iptvChannelHiddenList,
             iptvChannelGroupEncrypted = iptvChannelGroupEncrypted,
+            iptvChannelGroupConfigEnable = iptvChannelGroupConfigEnable,
             iptvHybridMode = iptvHybridMode,
             iptvHybridYangshipinCookie = iptvHybridYangshipinCookie,
             iptvSimilarChannelMerge = iptvSimilarChannelMerge,
@@ -1953,6 +1997,11 @@ object Configs {
             videoPlayerHeaders = videoPlayerHeaders,
             videoPlayerLoadTimeout = videoPlayerLoadTimeout,
             webViewLoadTimeout = webViewLoadTimeout,
+            webViewLoadingStyle = webViewLoadingStyle,
+            webViewResolution = webViewResolution,
+            webViewUaPreset = webViewUaPreset,
+            webViewLoadImage = webViewLoadImage,
+            webViewLayerAccel = webViewLayerAccel,
             videoPlayerBufferTime = videoPlayerBufferTime,
             videoPlayerRealTimeASR = videoPlayerRealTimeASR,
             videoPlayerASRModel = videoPlayerASRModel,
@@ -2021,6 +2070,7 @@ object Configs {
         configs.appPipEnable?.let { appPipEnable = it }
         configs.appBackgroundPlayEnable?.let { appBackgroundPlayEnable = it }
         configs.appLastLatestVersion?.let { appLastLatestVersion = it }
+        configs.cachePathExternal?.let { cachePathExternal = it }
         configs.appAgreementAgreed?.let { appAgreementAgreed = it }
         configs.appStartupScreen?.let { appStartupScreen = it }
         configs.debugDeveloperMode?.let { debugDeveloperMode = it }
@@ -2035,6 +2085,7 @@ object Configs {
         configs.iptvChannelGroupHiddenList?.let { iptvChannelGroupHiddenList = it }
         configs.iptvChannelHiddenList?.let { iptvChannelHiddenList = it }
         configs.iptvChannelGroupEncrypted?.let { iptvChannelGroupEncrypted = it }
+        configs.iptvChannelGroupConfigEnable?.let { iptvChannelGroupConfigEnable = it }
         configs.iptvHybridMode?.let { iptvHybridMode = it }
         configs.iptvHybridYangshipinCookie?.let { iptvHybridYangshipinCookie = it }
         configs.iptvSimilarChannelMerge?.let { iptvSimilarChannelMerge = it }
@@ -2109,6 +2160,11 @@ object Configs {
         configs.videoPlayerHeaders?.let { videoPlayerHeaders = it }
         configs.videoPlayerLoadTimeout?.let { videoPlayerLoadTimeout = it }
         configs.webViewLoadTimeout?.let { webViewLoadTimeout = it }
+        configs.webViewLoadingStyle?.let { webViewLoadingStyle = it }
+        configs.webViewResolution?.let { webViewResolution = it }
+        configs.webViewUaPreset?.let { webViewUaPreset = it }
+        configs.webViewLoadImage?.let { webViewLoadImage = it }
+        configs.webViewLayerAccel?.let { webViewLayerAccel = it }
         configs.videoPlayerBufferTime?.let { videoPlayerBufferTime = it }
         configs.videoPlayerRealTimeASR?.let { videoPlayerRealTimeASR = it }
         configs.videoPlayerASRModel?.let { videoPlayerASRModel = it }
@@ -2183,6 +2239,7 @@ object Configs {
         val appPipEnable: Boolean? = null,
         val appBackgroundPlayEnable: Boolean? = null,
         val appLastLatestVersion: String? = null,
+        val cachePathExternal: Boolean? = null,
         val appAgreementAgreed: Boolean? = null,
         val appStartupScreen: String? = null,
         val debugDeveloperMode: Boolean? = null,
@@ -2195,6 +2252,7 @@ object Configs {
         val iptvChannelGroupHiddenList: Set<String>? = null,
         val iptvChannelHiddenList: Set<String>? = null,
         val iptvChannelGroupEncrypted: Boolean? = null,
+        val iptvChannelGroupConfigEnable: Boolean? = null,
         val iptvHybridMode: IptvHybridMode? = null,
         val iptvHybridYangshipinCookie: String? = null,
         val iptvSimilarChannelMerge: Boolean? = null,
@@ -2275,6 +2333,11 @@ object Configs {
         val videoPlayerHeaders: String? = null,
         val videoPlayerLoadTimeout: Long? = null,
         val webViewLoadTimeout: Long? = null,
+        val webViewLoadingStyle: Int? = null,
+        val webViewResolution: Int? = null,
+        val webViewUaPreset: Int? = null,
+        val webViewLoadImage: Boolean? = null,
+        val webViewLayerAccel: Int? = null,
         val videoPlayerBufferTime: Long? = null,
         val videoPlayerRealTimeASR: Boolean? = null,
         val videoPlayerASRModel: String? = null,

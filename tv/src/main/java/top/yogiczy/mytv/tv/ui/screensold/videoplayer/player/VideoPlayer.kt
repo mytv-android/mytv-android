@@ -34,6 +34,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import androidx.lifecycle.viewModelScope
 import java.util.Locale
 import top.yogiczy.mytv.core.data.entities.channel.ChannelLine
+import top.yogiczy.mytv.core.data.network.Ku9Json
 import top.yogiczy.mytv.core.data.network.request
 import top.yogiczy.mytv.core.data.utils.JSEngine
 import top.yogiczy.mytv.core.data.utils.Globals
@@ -499,7 +500,22 @@ abstract class VideoPlayer(
                 (line.httpUserAgent.nullIfBlank() ?: Configs.videoPlayerUserAgent.nullIfBlank())
                     ?.let { put("User-Agent", it) }
             }.filterBlankValues()
-                
+
+            // ku9-json:// 地址：取 JSON 中的可播放地址与请求头，不执行任何脚本
+            if (Ku9Json.isKu9Json(uri)) {
+                val ku9JsonData = withContext(Dispatchers.IO) {
+                    runCatching { Ku9Json.resolve(uri) }.getOrNull()
+                }
+                if (ku9JsonData != null && ku9JsonData.url.isNotBlank()) {
+                    logger.i("ku9-json 解析成功: ${ku9JsonData.url}")
+                    return ExtractedPlayData(
+                        url = ku9JsonData.url,
+                        headers = (headers + ku9JsonData.headers).filterBlankValues(),
+                    )
+                }
+                logger.w("ku9-json 解析失败，回退原始地址: $uri")
+            }
+
             if (line.hybridType == ChannelLine.HybridType.StalkerPortal) {
                 val streamCmd = uri
                 val portalUrl = line.httpReferrer ?: ""

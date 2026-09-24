@@ -100,7 +100,7 @@ fun SettingsEpgSourceScreen(
                     val (cacheSize, lastModified) = settingsViewModel.getEpgFileCacheInfo(epgSource)
                     if (cacheSize > 0) {
                         try {
-                            val jsonFile = java.io.File(top.yogiczy.mytv.core.data.utils.Globals.cacheDir, epgSource.cacheFileName("json"))
+                            val jsonFile = epgSource.cacheFile("json")
                             if (jsonFile.exists()) {
                                 val json = jsonFile.readText()
                                 val epgList = top.yogiczy.mytv.core.data.utils.Globals.json.decodeFromString<top.yogiczy.mytv.core.data.entities.epg.EpgList>(json)

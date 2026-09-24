@@ -20,6 +20,12 @@ data class ChannelGroup(
     val channelList: ChannelList = ChannelList(),
 
     /**
+     * 分组级参数（#EXTKU9OPT / txt #genre# 行尾声明）
+     * key 统一大写，同一分组内同 key 先到先得；为空表示该分组未声明
+     */
+    val config: Map<String, String> = emptyMap(),
+
+    /**
      * 分组哈希值
      */
     val hash: Int = name.hashCode() * 31 + channelList.hashCode(),

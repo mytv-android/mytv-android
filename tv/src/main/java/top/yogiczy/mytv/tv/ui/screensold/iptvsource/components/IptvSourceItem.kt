@@ -39,6 +39,8 @@ import androidx.compose.material3.Text
 import kotlinx.coroutines.launch
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelList
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
+import top.yogiczy.mytv.core.data.network.NetworkProtocol
+import top.yogiczy.mytv.core.data.network.resolveNetworkEndpoint
 import top.yogiczy.mytv.core.data.repositories.iptv.IptvRepository
 import top.yogiczy.mytv.core.data.utils.Constants
 import top.yogiczy.mytv.tv.ui.material.ProgressIndicator
@@ -94,6 +96,25 @@ fun IptvSourceItem(
                         containerColor = LocalContentColor.current.copy(0.1f)
                     ),
                 )
+
+                // 网络协议源（FTP/SMB/WebDAV）额外显示协议，便于确认识别结果
+                val networkProtocol = remember(line.protocol, line.url) {
+                    line.resolveNetworkEndpoint()?.protocol
+                }
+                if (networkProtocol != null) {
+                    Tag(
+                        stringResource(
+                            when (networkProtocol) {
+                                NetworkProtocol.FTP -> R.string.iptv_source_protocol_ftp
+                                NetworkProtocol.SMB -> R.string.iptv_source_protocol_smb
+                                NetworkProtocol.WEBDAV -> R.string.iptv_source_protocol_webdav
+                            },
+                        ),
+                        colors = TagDefaults.colors(
+                            containerColor = LocalContentColor.current.copy(0.1f)
+                        ),
+                    )
+                }
 
                 if (!line.transformJs.isNullOrEmpty()) {
                     Tag(

@@ -13,9 +13,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.serialization.decodeFromString
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelFirstOrNull
+import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelGroup
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelGroupIdx
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelIdx
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelLastOrNull
@@ -44,12 +46,14 @@ import top.yogiczy.mytv.tv.ui.material.Snackbar
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerState
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerDisplayMode
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerSeekToMode
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.VideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.Media3VideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.rememberVideoPlayerState
 import java.net.URI
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
@@ -541,19 +545,27 @@ class MainContentState(
         }else{
             _videoPlayerStartPosOnReloadMode = playbackEpgProgramme?.startAt ?: -1
         }
+        // 分组级参数：开关关闭时不生效
+        val groupConfig = currentChannelGroupConfig()
+        // 分组级参数 PBO/TSO 偏移后的回放时间窗
+        val playbackWindow = playbackEpgProgramme?.let { resolvePlaybackWindow(it, groupConfig) }
         _replayWindowMs = playbackEpgProgramme
             ?.takeIf { !it.isVirtual && it.endAt > it.startAt }
-            ?.let { it.endAt - it.startAt }
+            ?.let { (playbackWindow?.second ?: it.endAt) - (playbackWindow?.first ?: it.startAt) }
             ?: 0L
-        
-        val line = currentChannelLine
+
+        val line = if (groupConfig.isEmpty()) currentChannelLine
+            else applyChannelGroupLineConfig(currentChannelLine, groupConfig)
         var url = line.url
 
         // 根据回放方式设置处理回放
         if (playbackEpgProgramme != null) {
             val playbackType = line.playbackType
             if (playbackType != null) {
-                var playbackFormat = line.playbackFormat ?: ""
+                // PB：分组级回看格式，仅在线路自身未指定时生效
+                var playbackFormat = line.playbackFormat
+                    ?: groupConfig["PB"]?.takeIf { it.isNotBlank() }
+                    ?: ""
                 if (playbackType <= 2) {
                     if (playbackType == 2) {
                         playbackFormat =  "?utc={utc}&lutc={lutc}"
@@ -609,7 +621,12 @@ class MainContentState(
                     }
                 }
                 val nowTime = System.currentTimeMillis()
-                playbackFormat = ChannelUtil.replacePlaybackFormat(playbackFormat, playbackEpgProgramme!!.startAt, nowTime, playbackEpgProgramme!!.endAt)?:""
+                playbackFormat = ChannelUtil.replacePlaybackFormat(
+                    playbackFormat,
+                    playbackWindow?.first ?: playbackEpgProgramme.startAt,
+                    nowTime,
+                    playbackWindow?.second ?: playbackEpgProgramme.endAt,
+                )?:""
                 url = when (playbackType) {
                     0 -> playbackFormat
                     1 -> "$url$playbackFormat"
@@ -622,9 +639,9 @@ class MainContentState(
                 val timeFormat = SimpleDateFormat("yyyyMMddHHmmss", Locale.getDefault())
                 val query = listOf(
                     "playseek=",
-                    timeFormat.format(playbackEpgProgramme.startAt),
+                    timeFormat.format(playbackWindow?.first ?: playbackEpgProgramme.startAt),
                     "-",
-                    timeFormat.format(playbackEpgProgramme.endAt),
+                    timeFormat.format(playbackWindow?.second ?: playbackEpgProgramme.endAt),
                 ).joinToString("")
                 url = if (URI(url).query.isNullOrBlank()) "$url?$query" else "$url&$query"
                 if (Configs.iptvPLTVToTVOD){
@@ -725,10 +742,135 @@ class MainContentState(
         ChannelUtil.urlSupportPlayback(channel.lineList[currentLineIdx].url)
     }
 
+    /**
+     * 当前频道所属分组的分组级参数（#EXTKU9OPT / txt #genre# 行尾声明）。
+     * 关闭 [Configs.iptvChannelGroupConfigEnable] 时全部不生效。
+     */
+    private fun currentChannelGroupConfig(): Map<String, String> {
+        if (!Configs.iptvChannelGroupConfigEnable) return emptyMap()
+
+        return runCatching {
+            channelGroupListProvider().channelGroup(currentChannel).config
+        }.getOrDefault(emptyMap())
+    }
+
+    /**
+     * 应用分组级参数到线路：SCRIPT / HEADERS / HOST / IJKAD / EXOBM。
+     * 线路自身已声明的值优先，分组只补齐缺项。
+     */
+    private fun applyChannelGroupLineConfig(
+        line: ChannelLine,
+        config: Map<String, String>,
+    ): ChannelLine {
+        var result = line
+
+        // SCRIPT：把线路改为 QuickJS 脚本线路（与 javascript:// 同一套机制），脚本地址拼在线路 URL 之前
+        val script = config["SCRIPT"]?.trim()
+        if (!script.isNullOrEmpty() && line.hybridType != ChannelLine.HybridType.JavaScript) {
+            result = result.copy(
+                url = script + line.url,
+                hybridType = ChannelLine.HybridType.JavaScript,
+            )
+        }
+
+        // HEADERS：补齐缺项的请求头
+        val headers = parseGroupHeaders(config["HEADERS"])
+        if (headers.isNotEmpty()) {
+            result = result.copy(
+                httpUserAgent = result.httpUserAgent?.takeIf { it.isNotBlank() }
+                    ?: headers["User-Agent"]?.takeIf { it.isNotBlank() },
+                httpReferrer = result.httpReferrer?.takeIf { it.isNotBlank() }
+                    ?: headers["Referer"]?.takeIf { it.isNotBlank() },
+                httpOrigin = result.httpOrigin?.takeIf { it.isNotBlank() }
+                    ?: headers["Origin"]?.takeIf { it.isNotBlank() },
+                httpCookie = result.httpCookie?.takeIf { it.isNotBlank() }
+                    ?: headers["Cookie"]?.takeIf { it.isNotBlank() },
+            )
+        }
+
+        // HOST：合并 host 覆写，线路自身已指定的优先
+        val hosts = parseGroupHosts(config["HOST"])
+        if (hosts.isNotEmpty()) {
+            result = result.copy(hosts = result.hosts + hosts)
+        }
+
+        // IJKAD / EXOBM：仅对当前频道生效，不写入全局设置
+        result = result.copy(
+            ijkAnalyzeDurationUs = config["IJKAD"]?.trim()?.toLongOrNull()
+                ?: result.ijkAnalyzeDurationUs,
+            exoStartBufferMs = config["EXOBM"]?.trim()?.toIntOrNull()
+                ?: result.exoStartBufferMs,
+        )
+
+        return result
+    }
+
+    /** 解析分组级参数 HEADERS，如 {"User-Agent":"xxx","Referer":"yyy"} */
+    private fun parseGroupHeaders(text: String?): Map<String, String> {
+        val content = text?.trim()?.takeIf { it.isNotEmpty() } ?: return emptyMap()
+
+        return runCatching {
+            Globals.json.decodeFromString<Map<String, String>>(content)
+                .filterKeys { it.isNotBlank() }
+                .filterValues { it.isNotBlank() }
+        }.getOrElse { emptyMap() }
+    }
+
+    /** 解析分组级参数 HOST，支持 {"a.com":"1.2.3.4"} 与 a.com=1.2.3.4;b.com=2.2.2.2 两种写法 */
+    private fun parseGroupHosts(text: String?): Map<String, String> {
+        val content = text?.trim()?.takeIf { it.isNotEmpty() } ?: return emptyMap()
+
+        runCatching {
+            Globals.json.decodeFromString<Map<String, String>>(content)
+                .filterKeys { it.isNotBlank() }
+                .filterValues { it.isNotBlank() }
+                .mapKeys { it.key.lowercase(Locale.ROOT) }
+        }.getOrNull()?.let { return it }
+
+        return content.split(";").mapNotNull { rule ->
+            val parts = rule.split("=")
+            if (parts.size != 2) return@mapNotNull null
+            val host = parts[0].trim().lowercase(Locale.ROOT)
+            val address = parts[1].trim()
+            if (host.isEmpty() || address.isEmpty()) null else host to address
+        }.toMap()
+    }
+
+    /**
+     * 分组级参数 PBO/TSO 偏移后的回放时间窗：
+     * PBO 同时加到开始与结束时间；TSO 只加到结束时间，-1 表示钳到开始时间所在日的 23:59:59
+     */
+    private fun resolvePlaybackWindow(
+        programme: EpgProgramme,
+        groupConfig: Map<String, String>,
+    ): Pair<Long, Long> {
+        val offsetMs = (groupConfig["PBO"]?.trim()?.toIntOrNull() ?: 0).toLong() * 1000L
+        val startAt = programme.startAt + offsetMs
+        val tsoSeconds = groupConfig["TSO"]?.trim()?.toIntOrNull()
+        val endAt = when {
+            tsoSeconds == null -> programme.endAt + offsetMs
+            tsoSeconds < 0 -> clampToEndOfDay(startAt)
+            else -> programme.endAt + offsetMs + tsoSeconds.toLong() * 1000L
+        }
+        return startAt to endAt
+    }
+
+    private fun clampToEndOfDay(timeMs: Long): Long {
+        val calendar = Calendar.getInstance().apply {
+            timeInMillis = timeMs
+            set(Calendar.HOUR_OF_DAY, 23)
+            set(Calendar.MINUTE, 59)
+            set(Calendar.SECOND, 59)
+            set(Calendar.MILLISECOND, 999)
+        }
+        return calendar.timeInMillis
+    }
+
     fun applyVideoPlayConfig(
         settingsViewModel: SettingsViewModel,
         url: String,
     ) {
+        val groupConfig = currentChannelGroupConfig()
         val regexList = Configs.videoPlayerDecoderConfigRegexList
         val deviceList = Configs.videoPlayerDecoderConfigDeviceList
         val decoderConfig = Configs.videoPlayerDecoderConfig
@@ -757,6 +899,14 @@ class MainContentState(
             log.i("未匹配到视频播放器解码配置，使用全局设置: 核心: ${Configs.globalVideoPlayerCore}, 软解: ${Configs.globalVideoPlayerForceSoftDecode}")
             Configs.videoPlayerCore = Configs.globalVideoPlayerCore
             Configs.videoPlayerForceSoftDecode = Configs.globalVideoPlayerForceSoftDecode
+            // 分组级参数 DE：仅覆盖全局内核，优先级低于按 Host/URL/设备 记忆的解码配置
+            groupConfig["DE"]?.trim()?.toIntOrNull()?.let {
+                Configs.videoPlayerCore = Configs.VideoPlayerCore.fromValue(it)
+            }
+        }
+        // 分组级参数 SC：显示模式，仅覆盖全局设置
+        groupConfig["SC"]?.trim()?.toIntOrNull()?.let {
+            Configs.videoPlayerDisplayMode = VideoPlayerDisplayMode.fromValue(it)
         }
         Configs.videoPlayerSuperResolutionMode = Configs.globalVideoPlayerSuperResolutionMode
         Configs.videoPlayerFrameInterpolationMode = Configs.globalVideoPlayerFrameInterpolationMode

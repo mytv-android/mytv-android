@@ -374,16 +374,19 @@ object HttpServer : Loggable("HttpServer") {
         val content = body.get("content").toString()
         val httpUserAgent = body.opt("httpUserAgent")?.toString()
         val httpProxy = body.opt("httpProxy")?.toString()
+        // 网络协议源（FTP/SMB/WebDAV）：协议与端口可选，未传时按 url scheme 识别
+        val protocol = body.opt("protocol")?.toString()
+        val port = body.opt("port")?.toString()?.toIntOrNull()
 
         var newIptvSource: IptvSource? = null
 
         when (type) {
             "url" -> {
-                newIptvSource = IptvSource(name = name, url = url, sourceType = 0, httpUserAgent = httpUserAgent, httpProxy = httpProxy)
+                newIptvSource = IptvSource(name = name, url = url, sourceType = 0, httpUserAgent = httpUserAgent, httpProxy = httpProxy, protocol = protocol, port = port)
             }
 
             "file" -> {
-                newIptvSource = IptvSource(name = name, url = filePath, sourceType = 1, httpUserAgent = httpUserAgent, httpProxy = httpProxy)
+                newIptvSource = IptvSource(name = name, url = filePath, sourceType = 1, httpUserAgent = httpUserAgent, httpProxy = httpProxy, protocol = protocol, port = port)
             }
 
             "content" -> {

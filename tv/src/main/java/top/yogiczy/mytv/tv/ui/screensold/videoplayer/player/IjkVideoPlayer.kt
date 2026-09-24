@@ -409,11 +409,15 @@ class IjkVideoPlayer(
         userAgent: String = "okhttp",
         proxy: String? = null,
         av3aModelFile: File? = null,
+        analyzedurationUs: Long? = null,
     ) {
         // IjkMediaPlayer.native_setLogLevel(IjkMediaPlayer.IJK_LOG_DEBUG)
         av3aModelFile?.let { file ->
             player.setOption(IjkMediaPlayer.OPT_CATEGORY_CODEC, "av3a_model_path", file.absolutePath)
         }
+        // 分组级参数 IJKAD：仅对当前频道生效，未声明时按原有策略
+        val analyzeduration = analyzedurationUs
+            ?: if (Configs.videoPlayerApplyBetterDetection) 2500000L else 1L
         player.apply {
             // setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "dns_cache_clear", 1)
             // setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "dns_cache_timeout", 0)
@@ -437,14 +441,14 @@ class IjkVideoPlayer(
                 setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "enable-accurate-seek", 1)
                 setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "seek2any", 1)
                 fflags = "+discardcorrupt+genpts+nobuffer"
-                setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "analyzeduration", 2500000L) //2.5s
+                setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "analyzeduration", analyzeduration) //分组级参数 IJKAD 可覆盖
                 setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "probesize", 5000000L) //5MB
                 // setOption(IjkMediaPlayer.OPT_CATEGORY_CODEC, "skip_loop_filter",0) //设置是否开启环路过滤: 0开启，画面质量高，解码开销大，48关闭，画面质量差点，解码开销小
             }else{
                 fflags = "+fastseek+nobuffer"
                 setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "seek2any", 0)
                 setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "enable-accurate-seek", 0)
-                setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "analyzeduration", 1L) //0.001ms
+                setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "analyzeduration", analyzeduration) //分组级参数 IJKAD 可覆盖
                 setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "probesize", 102400L) //100KB
                 // setOption(IjkMediaPlayer.OPT_CATEGORY_CODEC, "skip_loop_filter",48) //设置是否开启环路过滤: 0开启，画面质量高，解码开销大，48关闭，画面质量差点，解码开销小
             }
@@ -1009,7 +1013,7 @@ class IjkVideoPlayer(
 
             val av3aModelFile = copyModelBinToCache()
             if (sourceOwnershipToken.get() != prepareToken || _player !== playerInstance) return@launch
-            setOption(userAgent, effectiveProxy, av3aModelFile)
+            setOption(userAgent, effectiveProxy, av3aModelFile, line.ijkAnalyzeDurationUs)
             // reset() 会把音量还原为默认，prepare 前重新应用缓存音量（多屏静音依赖此值）
             playerInstance.setVolume(cachedVolume, cachedVolume)
             awaitingPreparedSourceToken.set(prepareToken)
