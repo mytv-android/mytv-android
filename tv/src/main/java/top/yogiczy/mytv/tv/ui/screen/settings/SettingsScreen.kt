@@ -72,6 +72,10 @@ import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerC
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerConfigScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerVolumeBalanceScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsWebViewCoreScreen
+import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsWebViewLayerAccelScreen
+import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsWebViewLoadingStyleScreen
+import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsWebViewResolutionScreen
+import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsWebViewUaPresetScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerDisplayModeScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerFrameRateFallbackScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerEnhancementScreen
@@ -281,6 +285,18 @@ fun SettingsScreen(
                         },
                         toWebViewLoadTimeoutScreen = {
                             navController.navigateSingleTop(SettingsSubCategories.WEBVIEW_PLAYER_LOAD_TIMEOUT.name)
+                        },
+                        toWebViewLoadingStyleScreen = {
+                            navController.navigateSingleTop(SettingsSubCategories.WEBVIEW_LOADING_STYLE.name)
+                        },
+                        toWebViewResolutionScreen = {
+                            navController.navigateSingleTop(SettingsSubCategories.WEBVIEW_RESOLUTION.name)
+                        },
+                        toWebViewUaPresetScreen = {
+                            navController.navigateSingleTop(SettingsSubCategories.WEBVIEW_UA_PRESET.name)
+                        },
+                        toWebViewLayerAccelScreen = {
+                            navController.navigateSingleTop(SettingsSubCategories.WEBVIEW_LAYER_ACCEL.name)
                         },
                         onBackPressed = { navController.navigateUp() },
                     )
@@ -658,6 +674,50 @@ fun SettingsScreen(
                         coreProvider = { Configs.webViewCore },
                         onCoreChanged = {
                             Configs.webViewCore = it
+                            navController.navigateUp()
+                        },
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
+
+                composable(SettingsSubCategories.WEBVIEW_LOADING_STYLE.name) {
+                    SettingsWebViewLoadingStyleScreen(
+                        styleProvider = { Configs.webViewLoadingStyle },
+                        onStyleChanged = {
+                            Configs.webViewLoadingStyle = it
+                            navController.navigateUp()
+                        },
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
+
+                composable(SettingsSubCategories.WEBVIEW_RESOLUTION.name) {
+                    SettingsWebViewResolutionScreen(
+                        resolutionProvider = { Configs.webViewResolution },
+                        onResolutionChanged = {
+                            Configs.webViewResolution = it
+                            navController.navigateUp()
+                        },
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
+
+                composable(SettingsSubCategories.WEBVIEW_UA_PRESET.name) {
+                    SettingsWebViewUaPresetScreen(
+                        uaPresetProvider = { Configs.webViewUaPreset },
+                        onUaPresetChanged = {
+                            Configs.webViewUaPreset = it
+                            navController.navigateUp()
+                        },
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
+
+                composable(SettingsSubCategories.WEBVIEW_LAYER_ACCEL.name) {
+                    SettingsWebViewLayerAccelScreen(
+                        layerAccelProvider = { Configs.webViewLayerAccel },
+                        onLayerAccelChanged = {
+                            Configs.webViewLayerAccel = it
                             navController.navigateUp()
                         },
                         onBackPressed = { navController.navigateUp() },

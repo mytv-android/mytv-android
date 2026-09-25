@@ -8,6 +8,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -42,6 +43,7 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.WebViewVideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.rememberVideoPlayerState
 import top.yogiczy.mytv.tv.ui.screensold.webview.components.WebViewPlaceholder
 import top.yogiczy.mytv.tv.ui.utils.Configs
+import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.core.data.utils.Logger
 import top.yogiczy.mytv.tv.BuildConfig
 import java.net.URI
@@ -63,7 +65,10 @@ fun WebViewScreen(
     if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
     val line = lineProvider()
     val url = line.playableUrl
-    val httpUserAgent = line.httpUserAgent ?: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 Edg/126.0.0.0"
+    val httpUserAgent = line.httpUserAgent ?: webViewPresetUserAgent(Configs.webViewUaPreset) ?: WEBVIEW_UA_DEFAULT
+    // 加载风格：0=正常显示网页，1/2 时隐藏网页本体，仅显示加载百分比或黑屏
+    val loadingStyle = Configs.webViewLoadingStyle
+    val hideWebPage = loadingStyle != WEBVIEW_LOADING_STYLE_NORMAL
     var placeholderVisible by remember { mutableStateOf(true) }
     var placeholderMessage by remember { mutableStateOf("正在加载...") }
     val logger = remember { Logger.create("WebViewScreen") }
@@ -93,6 +98,9 @@ fun WebViewScreen(
 
     var webViewRef by remember { mutableStateOf<MyWebView?>(null) }
 
+    // 加载阶段隐藏网页本体；脚本报告取到流后（placeholderVisible=false）恢复显示，视频本身仍渲染在 WebView 内
+    val pageAlpha = if (hideWebPage && placeholderVisible) 0f else 1f
+
     val displayModeModifier = when (state.displayMode) {
         VideoPlayerDisplayMode.ORIGINAL -> Modifier.aspectRatio(state.aspectRatio)
         VideoPlayerDisplayMode.FILL -> Modifier.fillMaxSize()
@@ -113,25 +121,44 @@ fun WebViewScreen(
             modifier = Modifier
                 .align(Alignment.Center)
                 .then(displayModeModifier),
-            factory = {
-                MyWebView(it).apply {
+            factory = { context ->
+                MyWebView(context).apply {
                     webViewRef = this
                     webViewPlayer.setSystemWebView(this)
-                    setLayerType(View.LAYER_TYPE_HARDWARE, null)
+                    // 图层加速：0=关 1=硬件 2=软件
+                    setLayerType(
+                        when (Configs.webViewLayerAccel) {
+                            1 -> View.LAYER_TYPE_HARDWARE
+                            2 -> View.LAYER_TYPE_SOFTWARE
+                            else -> View.LAYER_TYPE_NONE
+                        },
+                        null,
+                    )
+                    // 加载阶段不绘制网页本体，取流仍在后台继续
+                    alpha = pageAlpha
                     webViewClient = MyClient(
-                        onPageStarted = { 
+                        onPageStarted = {
                             placeholderVisible = true
                             placeholderMessage = "正在加载网页，请稍候..."
                             logger.i("WebView开始加载页面")
                             // placeholderVisible = false
                         },
-                        onPageFinished = { 
+                        onPageFinished = {
                             placeholderMessage = "网页页面加载完成，正在初始化..."
                             logger.i("WebView页面加载完成")
                             // placeholderVisible = false
                         },
                         blacklist = blacklist,
                         backgroundArgb = backgroundArgb,
+                    )
+                    // 只显示百分比时，用页面加载进度刷新提示文案
+                    webChromeClient = MyChromeClient(
+                        onProgressChanged = { progress ->
+                            if (loadingStyle == WEBVIEW_LOADING_STYLE_PERCENT) {
+                                placeholderMessage =
+                                    context.getString(R.string.ui_webview_loading_percent, progress)
+                            }
+                        },
                     )
                     val cookieManager = CookieManager.getInstance()
                     cookieManager.setAcceptCookie(true)
@@ -147,11 +174,27 @@ fun WebViewScreen(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                     )
                     settings.javaScriptEnabled = true
-                    settings.useWideViewPort = true
-                    settings.loadWithOverviewMode = true
+                    // 网页缩放：0=自适应（宽视口+概览模式）；1/2/3 分别按 100%/75%/50% 初始缩放，
+                    // 此时关闭宽视口与概览模式，避免两者叠加导致缩放比例不生效
+                    when (Configs.webViewResolution) {
+                        0 -> {
+                            settings.useWideViewPort = true
+                            settings.loadWithOverviewMode = true
+                        }
+
+                        else -> {
+                            settings.useWideViewPort = false
+                            settings.loadWithOverviewMode = false
+                            settings.initialScale = when (Configs.webViewResolution) {
+                                1 -> 100
+                                2 -> 75
+                                else -> 50
+                            }
+                        }
+                    }
                     settings.domStorageEnabled = true
-                    settings.loadsImagesAutomatically = false
-                    settings.blockNetworkImage = true
+                    settings.loadsImagesAutomatically = Configs.webViewLoadImage
+                    settings.blockNetworkImage = !Configs.webViewLoadImage
                     if(!url.startsWith("https://passer-by.com/browser")){
                         settings.userAgentString = httpUserAgent
                     }
@@ -181,6 +224,7 @@ fun WebViewScreen(
             },
             update = { webView ->
                 if (webView.url != url) webView.loadUrl(url)
+                if (webView.alpha != pageAlpha) webView.alpha = pageAlpha
             },
         )
 
@@ -192,14 +236,60 @@ fun WebViewScreen(
             }
         }
 
+        // 只显示百分比时占位层展示进度文案，只显示黑屏时整屏黑色；取到流后占位层消失，与默认风格一致
         Visibility({ placeholderVisible }) {
-            WebViewPlaceholder(message = placeholderMessage)
+            if (loadingStyle == WEBVIEW_LOADING_STYLE_BLACK) {
+                WebViewPlaceholder(message = "", containerColor = Color.Black)
+            } else {
+                WebViewPlaceholder(message = placeholderMessage)
+            }
         }
         VideoPlayerScreenCover(
             showMetadataProvider = showMetadataProvider,
             metadataProvider = state::metadata,
             errorProvider = state::error,
         )
+    }
+}
+
+/** WebView 加载风格：正常显示网页 */
+const val WEBVIEW_LOADING_STYLE_NORMAL = 0
+
+/** WebView 加载风格：隐藏网页，只显示加载百分比 */
+const val WEBVIEW_LOADING_STYLE_PERCENT = 1
+
+/** WebView 加载风格：隐藏网页，只显示黑屏 */
+const val WEBVIEW_LOADING_STYLE_BLACK = 2
+
+/** 未命中 UA 预设时使用的默认 UA（Edge on Windows） */
+const val WEBVIEW_UA_DEFAULT =
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 Edg/126.0.0.0"
+
+private const val WEBVIEW_UA_WINDOWS =
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+
+private const val WEBVIEW_UA_MACOS =
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+
+private const val WEBVIEW_UA_IPAD =
+    "Mozilla/5.0 (iPad; CPU OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1"
+
+/**
+ * 网页 UA 预设：0=系统默认（沿用 [WEBVIEW_UA_DEFAULT]） 1=Windows 2=macOS 3=iPad
+ * 返回 null 表示无预设 UA，交由调用方回退到默认 UA。
+ */
+fun webViewPresetUserAgent(preset: Int): String? = when (preset) {
+    1 -> WEBVIEW_UA_WINDOWS
+    2 -> WEBVIEW_UA_MACOS
+    3 -> WEBVIEW_UA_IPAD
+    else -> null
+}
+
+class MyChromeClient(
+    private val onProgressChanged: (Int) -> Unit,
+) : WebChromeClient() {
+    override fun onProgressChanged(view: WebView?, newProgress: Int) {
+        onProgressChanged(newProgress)
     }
 }
 

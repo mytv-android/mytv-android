@@ -16,11 +16,12 @@ import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 fun WebViewPlaceholder(
     modifier: Modifier = Modifier,
     message: String = "加载中...",
+    containerColor: Color = MaterialTheme.colorScheme.surface,
 ) {
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surface),
+            .background(containerColor),
     ) {
         Text(
             text = message,

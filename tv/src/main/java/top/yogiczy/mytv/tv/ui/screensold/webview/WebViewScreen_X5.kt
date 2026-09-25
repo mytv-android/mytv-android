@@ -9,6 +9,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout 
+import com.tencent.smtt.sdk.WebChromeClient
 import com.tencent.smtt.sdk.WebSettings
 import com.tencent.smtt.sdk.WebView
 import com.tencent.smtt.sdk.WebViewClient
@@ -42,6 +43,7 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerDisplayMode
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.rememberVideoPlayerState
 import top.yogiczy.mytv.tv.ui.screensold.webview.components.WebViewPlaceholder
 import top.yogiczy.mytv.tv.ui.utils.Configs
+import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.core.data.utils.Logger
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
@@ -61,7 +63,10 @@ fun WebViewScreen_X5(
     state.triggerInit()
     val line = lineProvider()
     val url = line.playableUrl
-    val httpUserAgent = line.httpUserAgent ?: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 Edg/126.0.0.0"
+    val httpUserAgent = line.httpUserAgent ?: webViewPresetUserAgent(Configs.webViewUaPreset) ?: WEBVIEW_UA_DEFAULT
+    // 加载风格：0=正常显示网页，1/2 时隐藏网页本体，仅显示加载百分比或黑屏
+    val loadingStyle = Configs.webViewLoadingStyle
+    val hideWebPage = loadingStyle != WEBVIEW_LOADING_STYLE_NORMAL
     var placeholderVisible by remember { mutableStateOf(true) }
     var placeholderMessage by remember { mutableStateOf("正在加载...") }
     val logger = remember { Logger.create("WebViewScreen_X5") }
@@ -104,6 +109,9 @@ fun WebViewScreen_X5(
 
     var webViewRef by remember { mutableStateOf<MyWebView_X5?>(null) }
 
+    // 加载阶段隐藏网页本体；脚本报告取到流后（placeholderVisible=false）恢复显示，视频本身仍渲染在 WebView 内
+    val pageAlpha = if (hideWebPage && placeholderVisible) 0f else 1f
+
     Box(modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
@@ -112,28 +120,51 @@ fun WebViewScreen_X5(
             modifier = Modifier
                 .align(Alignment.Center)
                 .then(displayModeModifier),
-            factory = {
-                FrameLayout(it).apply {
+            factory = { context ->
+                FrameLayout(context).apply {
                     addView(
-                        MyWebView_X5(it).apply {
+                        MyWebView_X5(context).apply {
                             webViewRef = this
                             tag = WEBVIEW_TAG
                             webViewPlayer.setX5WebView(this)
-                            setLayerType(View.LAYER_TYPE_HARDWARE, null)
+                            // 图层加速：0=关 1=硬件 2=软件
+                            setLayerType(
+                                when (Configs.webViewLayerAccel) {
+                                    1 -> View.LAYER_TYPE_HARDWARE
+                                    2 -> View.LAYER_TYPE_SOFTWARE
+                                    else -> View.LAYER_TYPE_NONE
+                                },
+                                null,
+                            )
+                            // 加载阶段不绘制网页本体，取流仍在后台继续
+                            alpha = pageAlpha
                             webViewClient = MyClient_X5(
-                                onPageStarted = { 
+                                onPageStarted = {
                                     placeholderVisible = true
                                     placeholderMessage = "正在加载网页，请稍候..."
                                     logger.i("WebView开始加载页面")
                                     // placeholderVisible = false
                                 },
-                                onPageFinished = { 
+                                onPageFinished = {
                                     placeholderMessage = "网页页面加载完成，正在初始化..."
                                     logger.i("WebView页面加载完成")
                                     // placeholderVisible = false
                                 },
                                 blacklist = blacklist,
                                 backgroundArgb = backgroundArgb,
+                            )
+                            // 只显示百分比时，用页面加载进度刷新提示文案
+                            setWebChromeClient(
+                                MyChromeClient_X5(
+                                    onProgressChanged = { progress ->
+                                        if (loadingStyle == WEBVIEW_LOADING_STYLE_PERCENT) {
+                                            placeholderMessage = context.getString(
+                                                R.string.ui_webview_loading_percent,
+                                                progress,
+                                            )
+                                        }
+                                    },
+                                )
                             )
                             val cookieManager = CookieManager.getInstance()
                             cookieManager.setAcceptCookie(true)
@@ -150,11 +181,30 @@ fun WebViewScreen_X5(
                             )
                             getSettings().setDefaultTextEncodingName("UTF-8")
                             getSettings().setJavaScriptEnabled(true)
-                            getSettings().setUseWideViewPort(true)
-                            getSettings().setLoadWithOverviewMode(true)
+                            // 网页缩放：0=自适应（宽视口+概览模式）；1/2/3 分别按 100%/75%/50% 初始缩放，
+                            // 此时关闭宽视口与概览模式，避免两者叠加导致缩放比例不生效。
+                            // X5 的 WebSettings 没有 initialScale，需在 WebView 上设置。
+                            when (Configs.webViewResolution) {
+                                0 -> {
+                                    getSettings().setUseWideViewPort(true)
+                                    getSettings().setLoadWithOverviewMode(true)
+                                }
+
+                                else -> {
+                                    getSettings().setUseWideViewPort(false)
+                                    getSettings().setLoadWithOverviewMode(false)
+                                    setInitialScale(
+                                        when (Configs.webViewResolution) {
+                                            1 -> 100
+                                            2 -> 75
+                                            else -> 50
+                                        }
+                                    )
+                                }
+                            }
                             getSettings().setDomStorageEnabled(true)
-                            getSettings().setLoadsImagesAutomatically(false)
-                            getSettings().setBlockNetworkImage(true)
+                            getSettings().setLoadsImagesAutomatically(Configs.webViewLoadImage)
+                            getSettings().setBlockNetworkImage(!Configs.webViewLoadImage)
                             if(!url.startsWith("https://passer-by.com/browser")){
                                 getSettings().setUserAgentString(httpUserAgent)
                             }
@@ -201,7 +251,10 @@ fun WebViewScreen_X5(
             },
             update = { frameLayout ->
                 val webView = frameLayout.findViewWithTag<WebView>(WEBVIEW_TAG)
-                if (webView != null && webView.url != url) webView.loadUrl(url)
+                if (webView != null) {
+                    if (webView.url != url) webView.loadUrl(url)
+                    if (webView.alpha != pageAlpha) webView.alpha = pageAlpha
+                }
             },
         )
 
@@ -213,14 +266,27 @@ fun WebViewScreen_X5(
             }
         }
 
+        // 只显示百分比时占位层展示进度文案，只显示黑屏时整屏黑色；取到流后占位层消失，与默认风格一致
         Visibility({ placeholderVisible }) {
-            WebViewPlaceholder(message = placeholderMessage)
+            if (loadingStyle == WEBVIEW_LOADING_STYLE_BLACK) {
+                WebViewPlaceholder(message = "", containerColor = Color.Black)
+            } else {
+                WebViewPlaceholder(message = placeholderMessage)
+            }
         }
         VideoPlayerScreenCover(
             showMetadataProvider = showMetadataProvider,
             metadataProvider = state::metadata,
             errorProvider = state::error,
         )
+    }
+}
+
+class MyChromeClient_X5(
+    private val onProgressChanged: (Int) -> Unit,
+) : WebChromeClient() {
+    override fun onProgressChanged(view: WebView?, newProgress: Int) {
+        onProgressChanged(newProgress)
     }
 }
 
