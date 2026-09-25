@@ -30,6 +30,16 @@ object AppData {
             .getOrDefault("未知设备")
 
         SP.init(context)
+
+        // 缓存写入外部存储（网页面板「常规」页 cachePathExternal），重启应用后生效
+        if (SP.getBoolean("CACHE_PATH_EXTERNAL", false)) {
+            val externalCacheDir = context.getExternalFilesDir(null)?.let { File(it, "cache") }
+            if (externalCacheDir != null) {
+                externalCacheDir.mkdirs()
+                Globals.cacheDir = externalCacheDir
+            }
+        }
+
         AppStores.init(context)
     }
 }
