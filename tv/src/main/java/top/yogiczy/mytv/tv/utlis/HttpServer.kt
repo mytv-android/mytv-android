@@ -218,6 +218,42 @@ object HttpServer : Loggable("HttpServer") {
                     handleFileContentWithDirPost(request, response)
                 }
 
+                server.get("/api/file/list") { request, response ->
+                    handleFileListGet(request, response)
+                }
+
+                server.post("/api/file/mkdir") { request, response ->
+                    handleFileMkdirPost(request, response)
+                }
+
+                server.post("/api/file/rename") { request, response ->
+                    handleFileRenamePost(request, response)
+                }
+
+                server.post("/api/file/delete") { request, response ->
+                    handleFileDeletePost(request, response)
+                }
+
+                server.post("/api/file/upload") { request, response ->
+                    handleFileUploadPost(request, response)
+                }
+
+                server.get("/api/backup/list") { _, response ->
+                    handleBackupListGet(response)
+                }
+
+                server.post("/api/backup/create") { request, response ->
+                    handleBackupCreatePost(request, response)
+                }
+
+                server.post("/api/backup/restore") { request, response ->
+                    handleBackupRestorePost(request, response)
+                }
+
+                server.post("/api/backup/delete") { request, response ->
+                    handleBackupDeletePost(request, response)
+                }
+
                 // 动态m3u8 API
                 server.get("/api/local.m3u8") { _, response ->
                     handleDynamicM3u8Get(response)
@@ -697,6 +733,241 @@ object HttpServer : Loggable("HttpServer") {
         wrapResponse(response).send(file.path)
     }
 
+    /**
+     * 错误响应
+     *
+     * 面板统一读取 error.message，因此错误体必须是含 message 字段的 JSON
+     */
+    private fun responseError(response: AsyncHttpServerResponse, code: Int, message: String) {
+        wrapResponse(response).apply {
+            this.code(code)
+            setContentType("application/json")
+            send(Globals.json.encodeToString(ApiError(message = message)))
+        }
+    }
+
+    private fun handleFileListGet(
+        request: AsyncHttpServerRequest,
+        response: AsyncHttpServerResponse
+    ) {
+        val dir = FileSandbox.resolve(request.query.getString("path"))
+            ?: return responseError(response, 400, "非法路径")
+
+        if (!dir.isDirectory) {
+            return responseError(response, 404, "目录不存在")
+        }
+
+        // 目录在前，同类按名称排序
+        val entries = dir.listFiles()
+            ?.sortedWith(compareBy<File> { !it.isDirectory }.thenBy { it.name })
+            ?.map { FileEntry(name = it.name, isDir = it.isDirectory, size = it.length(), mtime = it.lastModified()) }
+            ?: emptyList()
+
+        wrapResponse(response).apply {
+            setContentType("application/json")
+            send(
+                Globals.json.encodeToString(
+                    FileList(
+                        code = 0,
+                        data = FileListData(
+                            path = dir.path,
+                            parent = FileSandbox.parentOf(dir),
+                            entries = entries,
+                        ),
+                    )
+                )
+            )
+        }
+    }
+
+    private fun handleFileMkdirPost(
+        request: AsyncHttpServerRequest,
+        response: AsyncHttpServerResponse
+    ) {
+        val body = request.getBody<JSONObjectBody>().get()
+        val dir = FileSandbox.resolve(body.optString("path", ""))
+            ?: return responseError(response, 400, "非法路径")
+
+        if (dir.exists()) {
+            return responseError(response, 400, "目标已存在")
+        }
+
+        if (!dir.mkdirs()) {
+            return responseError(response, 500, "创建目录失败")
+        }
+
+        responseSuccess(response)
+    }
+
+    private fun handleFileRenamePost(
+        request: AsyncHttpServerRequest,
+        response: AsyncHttpServerResponse
+    ) {
+        val body = request.getBody<JSONObjectBody>().get()
+        val file = FileSandbox.resolve(body.optString("path", ""))
+            ?: return responseError(response, 400, "非法路径")
+
+        if (FileSandbox.isRoot(file)) {
+            return responseError(response, 400, "沙箱根目录不可操作")
+        }
+
+        if (!file.exists()) {
+            return responseError(response, 404, "文件不存在")
+        }
+
+        val newName = body.optString("newName", "").trim()
+        if (newName.isBlank() || newName == "." || newName == ".." ||
+            newName.contains('/') || newName.contains('\\')
+        ) {
+            return responseError(response, 400, "新名称不合法")
+        }
+
+        val target = FileSandbox.resolve(File(file.parentFile, newName).path)
+            ?: return responseError(response, 400, "非法路径")
+
+        if (target.exists()) {
+            return responseError(response, 400, "同名文件已存在")
+        }
+
+        if (!file.renameTo(target)) {
+            return responseError(response, 500, "重命名失败")
+        }
+
+        responseSuccess(response)
+    }
+
+    private fun handleFileDeletePost(
+        request: AsyncHttpServerRequest,
+        response: AsyncHttpServerResponse
+    ) {
+        val body = request.getBody<JSONObjectBody>().get()
+        val file = FileSandbox.resolve(body.optString("path", ""))
+            ?: return responseError(response, 400, "非法路径")
+
+        if (FileSandbox.isRoot(file)) {
+            return responseError(response, 400, "沙箱根目录不可删除")
+        }
+
+        if (!file.exists()) {
+            return responseError(response, 404, "文件不存在")
+        }
+
+        if (!file.deleteRecursively()) {
+            return responseError(response, 500, "删除失败")
+        }
+
+        responseSuccess(response)
+    }
+
+    private fun handleFileUploadPost(
+        request: AsyncHttpServerRequest,
+        response: AsyncHttpServerResponse
+    ) {
+        val target = FileSandbox.resolve(request.query.getString("path"))
+            ?: return responseError(response, 400, "非法路径")
+
+        if (FileSandbox.isRoot(target) || target.isDirectory) {
+            return responseError(response, 400, "上传目标不是文件")
+        }
+
+        target.parentFile?.mkdirs()
+        val targetExisted = target.exists()
+        val os = target.outputStream()
+        val body = request.getBody<MultipartFormDataBody>()
+        var received = false
+
+        body.setMultipartCallback { part ->
+            if (part.isFile && !received) {
+                received = true
+                body.setDataCallback { _, bb -> os.write(bb.allByteArray) }
+            }
+        }
+
+        // 替换原始回调后需继续向下传递，否则请求不会正常结束
+        val originalEndCallback = body.endCallback
+        body.setEndCallback { ex ->
+            runCatching { os.flush() }
+            runCatching { os.close() }
+
+            val failed = when {
+                ex != null -> "上传失败"
+                !received -> "未收到文件内容"
+                else -> null
+            }
+
+            if (failed != null) {
+                // 上传失败时只清理本次新建的文件，避免误删原有文件
+                if (!targetExisted) runCatching { target.delete() }
+                responseError(response, 500, failed)
+            } else {
+                responseSuccess(response)
+            }
+
+            originalEndCallback?.onCompleted(ex)
+        }
+    }
+
+    private fun handleBackupListGet(response: AsyncHttpServerResponse) {
+        wrapResponse(response).apply {
+            setContentType("application/json")
+            send(Globals.json.encodeToString(BackupList(code = 0, data = BackupManager.list())))
+        }
+    }
+
+    private fun handleBackupCreatePost(
+        request: AsyncHttpServerRequest,
+        response: AsyncHttpServerResponse
+    ) {
+        val body = request.getBody<JSONObjectBody>().get()
+
+        try {
+            BackupManager.create(body.optString("name", "").trim())
+        } catch (e: BackupException) {
+            return responseError(response, 400, e.message ?: "创建备份失败")
+        } catch (e: Exception) {
+            log.e("创建备份失败: ${e.message}", e)
+            return responseError(response, 500, "创建备份失败")
+        }
+
+        responseSuccess(response)
+    }
+
+    private fun handleBackupRestorePost(
+        request: AsyncHttpServerRequest,
+        response: AsyncHttpServerResponse
+    ) {
+        val body = request.getBody<JSONObjectBody>().get()
+
+        try {
+            BackupManager.restore(body.optString("name", "").trim())
+        } catch (e: BackupException) {
+            return responseError(response, 400, e.message ?: "恢复备份失败")
+        } catch (e: Exception) {
+            log.e("恢复备份失败: ${e.message}", e)
+            return responseError(response, 500, "恢复备份失败")
+        }
+
+        responseSuccess(response)
+    }
+
+    private fun handleBackupDeletePost(
+        request: AsyncHttpServerRequest,
+        response: AsyncHttpServerResponse
+    ) {
+        val body = request.getBody<JSONObjectBody>().get()
+
+        try {
+            BackupManager.delete(body.optString("name", "").trim())
+        } catch (e: BackupException) {
+            return responseError(response, 400, e.message ?: "删除备份失败")
+        } catch (e: Exception) {
+            log.e("删除备份失败: ${e.message}", e)
+            return responseError(response, 500, "删除备份失败")
+        }
+
+        responseSuccess(response)
+    }
+
     private fun ku9ScriptFile(id: String): File {
         return File(ku9DebugDir, normalizeKu9ScriptId(id) + ".js")
     }
@@ -786,6 +1057,39 @@ object HttpServer : Loggable("HttpServer") {
 private data class DynamicM3u8Info(
     val jsCode: String?,
     val jsData: String?,
+)
+
+@Serializable
+private data class ApiError(
+    val code: Int = 1,
+    val message: String,
+)
+
+@Serializable
+private data class FileEntry(
+    val name: String,
+    val isDir: Boolean,
+    val size: Long,
+    val mtime: Long,
+)
+
+@Serializable
+private data class FileListData(
+    val path: String,
+    val parent: String?,
+    val entries: List<FileEntry>,
+)
+
+@Serializable
+private data class FileList(
+    val code: Int,
+    val data: FileListData,
+)
+
+@Serializable
+private data class BackupList(
+    val code: Int,
+    val data: List<BackupItem>,
 )
 
 @Serializable
