@@ -32,6 +32,7 @@ import top.yogiczy.mytv.tv.ui.screen.components.QrcodePopup
 import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
+import top.yogiczy.mytv.tv.utlis.SystemInfo
 import androidx.compose.ui.res.stringResource
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
 @Composable
@@ -43,6 +44,8 @@ fun AboutScreen(
 ) {
     val childPadding = rememberChildPadding()
     val dynamicCinema = LocalDynamicCinemaTokens.current
+    // 系统信息在进入页面时读取一次快照（关于页为短时停留页面）
+    val systemInfo = remember { SystemInfo.snapshot() }
 
     AppScreen(
         modifier = modifier,
@@ -174,6 +177,78 @@ fun AboutScreen(
                     visibleProvider = { visible },
                     onDismissRequest = { visible = false },
                     text = Globals.deviceId,
+                )
+            }
+
+            item {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.ui_about_system_version)) },
+                    trailingContent = { Text(systemInfo.systemVersion) },
+                    selected = false,
+                    index = 0,
+                )
+            }
+
+            item {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.ui_about_device_brand)) },
+                    trailingContent = { Text(systemInfo.brand) },
+                    selected = false,
+                    index = 0,
+                )
+            }
+
+            item {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.ui_about_device_model)) },
+                    trailingContent = { Text(systemInfo.model) },
+                    selected = false,
+                    index = 0,
+                )
+            }
+
+            item {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.ui_about_sdk_version)) },
+                    trailingContent = { Text(systemInfo.sdk.toString()) },
+                    selected = false,
+                    index = 0,
+                )
+            }
+
+            item {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.ui_about_network_name)) },
+                    trailingContent = { Text(systemInfo.networkName) },
+                    selected = false,
+                    index = 0,
+                )
+            }
+
+            item {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.ui_about_network_type)) },
+                    trailingContent = { Text(systemInfo.networkType) },
+                    selected = false,
+                    index = 0,
+                )
+            }
+
+            item {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.ui_about_network_status)) },
+                    trailingContent = { Text(systemInfo.networkStatus) },
+                    selected = false,
+                    index = 0,
+                )
+            }
+
+            item {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.ui_about_ip_address)) },
+                    trailingContent = { Text(systemInfo.ipAddress) },
+                    selected = false,
+                    index = 0,
                 )
             }
 
