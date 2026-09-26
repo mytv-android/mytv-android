@@ -185,11 +185,14 @@ fun WebViewScreen(
                         else -> {
                             settings.useWideViewPort = false
                             settings.loadWithOverviewMode = false
-                            settings.initialScale = when (Configs.webViewResolution) {
-                                1 -> 100
-                                2 -> 75
-                                else -> 50
-                            }
+                            // 系统 WebSettings 没有 initialScale，需在 WebView 上设置
+                            setInitialScale(
+                                when (Configs.webViewResolution) {
+                                    1 -> 100
+                                    2 -> 75
+                                    else -> 50
+                                },
+                            )
                         }
                     }
                     settings.domStorageEnabled = true
