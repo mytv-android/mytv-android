@@ -250,19 +250,13 @@ class Media3VideoPlayer(
         // Ensure minimum buffer thresholds to handle host-switching latency in multi-CDN HLS
         val minBufferMs = Configs.videoPlayerBufferTime.toInt()
         // 分组级参数 EXOBM：起播缓冲（毫秒），仅对当前频道生效，见 [lineStartBufferMs]
-        val configuredBufferMs = max(minBufferMs, lineStartBufferMs ?: 0)
-        // 起播/回中阈值保底：配置为 0 时播放器在零缓冲状态下起播与恢复，对按小片涓流
-        // 供数的源（如时移 catchup 的 range 输出）会形成 ~20Hz 的“饿死→恢复”抖动，
-        // 每次只推进一帧；给这两个阈值设下限以吸收抖动、撑住播出连续性。
-        val bufferForPlaybackMs = max(configuredBufferMs, MIN_BUFFER_FOR_PLAYBACK_MS)
-        val bufferForPlaybackAfterRebufferMs =
-            max(configuredBufferMs, MIN_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS)
+        val bufferForPlaybackMs = max(minBufferMs, lineStartBufferMs ?: 0)
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
                 bufferForPlaybackMs, // minBufferMs - at least 2s for multi-host HLS
                 max(bufferForPlaybackMs * 5, 60 * 1000), // maxBufferMs
                 bufferForPlaybackMs, // bufferForPlaybackMs
-                bufferForPlaybackAfterRebufferMs, // bufferForPlaybackAfterRebufferMs
+                bufferForPlaybackMs, // bufferForPlaybackAfterRebufferMs
             )
             .setPrioritizeTimeOverSizeThresholds(false) // 以缓冲大小为优先，遵守可用内存预算
             .setTargetBufferBytes(getAvailableMemory(context)) // 按可用内存限制目标缓冲字节数
@@ -1402,14 +1396,6 @@ class Media3VideoPlayer(
         rawVideoSurface?.let { videoPlayer.setVideoSurface(it) }
             ?: surfaceView?.let { videoPlayer.setVideoSurfaceView(it) }
             ?: textureView?.let { videoPlayer.setVideoTextureView(it) }
-    }
-
-    companion object {
-        /** 起播缓冲阈值下限：避免零缓冲即起播 */
-        private const val MIN_BUFFER_FOR_PLAYBACK_MS = 1_000
-
-        /** 回中（缓冲中断后恢复）阈值下限：吸收涓流源/网络抖动，避免高频“饿死→恢复”翻转 */
-        private const val MIN_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS = 2_000
     }
 }
 
