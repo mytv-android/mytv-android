@@ -78,6 +78,15 @@ class MainContentState(
         }
     companion object {
         const val PLAYBACK_END_AUTO_NEXT_SECONDS = 5
+
+        /** 停滞自动重载的计数窗口：距上次重载超过该窗口视为已有进展，重新计数 */
+        private const val INTERRUPT_RELOAD_WINDOW_MS = 120_000L
+
+        /** 窗口内连续自动重载上限：仍无进展时停止重载，避免形成“重载→再停滞”死循环 */
+        private const val MAX_INTERRUPT_RELOADS = 3
+
+        /** 无节目命中（EPG 空档）时的重查间隔，避免高频读取反复做匹配查询 */
+        private const val EPG_QUERY_MIN_INTERVAL_MS = 5_000L
     }
 
     private var _currentChannel by mutableStateOf(Channel())
@@ -100,12 +109,40 @@ class MainContentState(
             }
         }
 
-    val currentEpgProgramme get() = epgListProvider().recentProgramme(_currentChannel, Configs.epgSourceFollowIptv)?.now
+    private var epgProgrammeCacheChannel: Channel? = null
+    private var epgProgrammeCacheAtMs: Long = 0L
+    private var epgProgrammeCacheProgramme: EpgProgramme? = null
+
+    /**
+     * 当前频道正在播出的节目。带缓存：播放状态（isPlaying/isBuffering/位置）高频变化时
+     * 每次重组都会读该属性，若每次都做 EPG 匹配 + 二分查询，会在主线程形成每秒几十次的
+     * 重复查询与日志。同一频道同一档期内直接命中缓存；无节目空档期按
+     * [EPG_QUERY_MIN_INTERVAL_MS] 限频。
+     */
+    val currentEpgProgramme: EpgProgramme?
+        get() {
+            val channel = _currentChannel
+            val now = System.currentTimeMillis()
+            if (epgProgrammeCacheChannel === channel) {
+                val cached = epgProgrammeCacheProgramme
+                if (cached != null && now <= cached.endAt) return cached
+                if (cached == null && now - epgProgrammeCacheAtMs < EPG_QUERY_MIN_INTERVAL_MS) return null
+            }
+            val fresh = epgListProvider().recentProgramme(channel, Configs.epgSourceFollowIptv)?.now
+            epgProgrammeCacheChannel = channel
+            epgProgrammeCacheAtMs = now
+            epgProgrammeCacheProgramme = fresh
+            return fresh
+        }
 
     private var _currentPlaybackEpgProgramme by mutableStateOf<EpgProgramme?>(null)
     val currentPlaybackEpgProgramme get() = _currentPlaybackEpgProgramme
 
     private var lastProcessedLine: ChannelLine? = null
+
+    /** 停滞自动重载计数与时间戳（见 [INTERRUPT_RELOAD_WINDOW_MS] / [MAX_INTERRUPT_RELOADS]） */
+    private var interruptReloadAttempts = 0
+    private var lastInterruptReloadAtMs = 0L
 
     // 在VideoPlayerSeekToMode.RELOAD_URL模式下，播放器SeekTo会覆盖playbackEPG的startAt时间，在这种情况下，播放器中获取的seekto偏差需要加上这里的值
     private var _videoPlayerStartPosOnReloadMode by mutableStateOf(-1L)
@@ -291,6 +328,18 @@ class MainContentState(
 
         videoPlayerState.onInterrupt {
             if (_isPlaybackEndedOptionScreenVisible) return@onInterrupt
+            val now = System.currentTimeMillis()
+            if (now - lastInterruptReloadAtMs > INTERRUPT_RELOAD_WINDOW_MS) {
+                interruptReloadAttempts = 0
+            }
+            if (interruptReloadAttempts >= MAX_INTERRUPT_RELOADS) {
+                // 停滞重载只解决瞬时断流；反复重载仍无进展时继续重载只会变成
+                // “重载→重新缓冲→再停滞”的循环（时移涓流源尤其明显），此处封顶。
+                log.w("播放停滞自动重载已连续 $interruptReloadAttempts 次仍无进展，暂停自动重载（${_currentChannel.name}）")
+                return@onInterrupt
+            }
+            interruptReloadAttempts++
+            lastInterruptReloadAtMs = now
             changeCurrentChannel(
                 _currentChannel,
                 _currentChannelLineIdx,
@@ -515,6 +564,14 @@ class MainContentState(
         _webViewVideoFallbackActive = false
         settingsViewModel.iptvChannelLastPlay = channel
         val realLineIdx = getLineIdx(channel.lineList, lineIdx)
+        // 换台/换线/更换回看节目视为新的播放目标，重置停滞自动重载计数
+        if (channel != _currentChannel ||
+            realLineIdx != _currentChannelLineIdx ||
+            playbackEpgProgramme !== _currentPlaybackEpgProgramme
+        ) {
+            interruptReloadAttempts = 0
+            lastInterruptReloadAtMs = 0L
+        }
         val shouldResetSpeedForLivePlayback =
             playbackEpgProgramme == null &&
                 videoPlayerState.currentSpeed != 1f &&

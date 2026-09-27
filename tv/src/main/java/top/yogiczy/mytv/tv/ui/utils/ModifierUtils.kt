@@ -23,6 +23,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -778,7 +779,16 @@ fun Modifier.saveFocusRestorer(onRestoreFailed: (() -> FocusRequester)? = null):
 fun Modifier.requestFocusRestorer(onRestoreFailed: (() -> FocusRequester)? = null): Modifier {
     // if (!Configs.uiFocusOptimize) return this
     val focusRequesterParam = onRestoreFailed?.invoke() ?: FocusRequester.Default
-    runCatching { focusRequesterParam.requestFocus() }
+    // 组合中直接 requestFocus 时目标节点可能尚未挂上焦点树（如列表首项还没布局），
+    // 系统会打印 “FocusRequester is not initialized” 警告且本次请求落空。
+    // 推迟到组合应用完成后再请求，并留一次下一帧重试。
+    LaunchedEffect(focusRequesterParam) {
+        withFrameNanos { }
+        if (!runCatching { focusRequesterParam.requestFocus() }.getOrDefault(false)) {
+            withFrameNanos { }
+            runCatching { focusRequesterParam.requestFocus() }
+        }
+    }
     return focusRestorer(focusRequesterParam)
 }
 

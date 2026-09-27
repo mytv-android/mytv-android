@@ -145,7 +145,10 @@ class IptvRepository(private val source: IptvSource) :
                 }
             }
 
-            return stream.use { Globals.json.decodeFromStream<ChannelGroupList>(it) }.also { groupList ->
+            // 解码可能较大（频道与线路 JSON），固定放到 IO 线程，避免占用调用方主线程
+            return withContext(Dispatchers.IO) {
+                stream.use { Globals.json.decodeFromStream<ChannelGroupList>(it) }
+            }.also { groupList ->
                 log.i("加载订阅源（${source.name}）：${groupList.size}个分组，${groupList.channelListUnique.size}个频道")
             }
         } catch (ex: Exception) {
