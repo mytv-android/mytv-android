@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.media3.common.text.Cue
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
@@ -66,6 +67,26 @@ import top.yogiczy.mytv.tv.ui.utils.Configs
 private fun preInitX5Core(context: Context) {
     val intent = Intent(context, X5CorePreLoadService::class.java)
     X5CorePreLoadService.enqueueWork(context, intent)
+}
+
+/**
+ * The app's subtitle vertical position setting (bottomPaddingFraction) is applied by
+ * [SubtitleView] only when the cue has no embedded line position; cues from DASH/TTML,
+ * WebVTT and similar in-stream subtitle tracks always carry one (region origin), which
+ * silently overrides the setting. Strip the embedded line from text cues before handing
+ * them to the app's subtitle view so the setting stays in control. Bitmap cues keep their
+ * line: they are positioned by it and would jump to the top without one.
+ */
+@OptIn(UnstableApi::class)
+private fun List<Cue>.withoutEmbeddedLine(): List<Cue> = map { cue ->
+    if (cue.bitmap == null && cue.line != Cue.DIMEN_UNSET) {
+        cue.buildUpon()
+            .setLine(Cue.DIMEN_UNSET, Cue.TYPE_UNSET)
+            .setLineAnchor(Cue.TYPE_UNSET)
+            .build()
+    } else {
+        cue
+    }
 }
 
 @OptIn(UnstableApi::class)
@@ -192,7 +213,7 @@ fun VideoPlayerScreen(
                         subtitleView.setApplyEmbeddedFontSizes(subtitleStyle.isApplyEmbeddedStyles)
                         subtitleView.setBottomPaddingFraction(subtitleStyle.bottomPaddingFraction)
                         state.instance.onCues { cues ->
-                            subtitleView.setCues(cues)
+                            subtitleView.setCues(cues.withoutEmbeddedLine())
                         }
                     },
                 )
