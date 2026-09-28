@@ -762,7 +762,14 @@ fun MainContent(
                         if (playback != null) {
                             // 使用用户点击的原始节目信息作为时间范围
                             val updatedEnd = if (playback.isVirtual) System.currentTimeMillis() else playback.endAt
-                            val currentPos = (playback.startAt + deltaMs).coerceIn(playback.startAt, updatedEnd)
+                            // 目标贴近回放结束会生成 start == end 的退化 playseek 区间（服务端 400），
+                            // 按场景留出最小可播窗口后再重载。
+                            val seekHi = resolveReloadSeekUpperBound(
+                                playback.startAt,
+                                updatedEnd,
+                                playback.isVirtual,
+                            )
+                            val currentPos = (playback.startAt + deltaMs).coerceIn(playback.startAt, seekHi)
                             val updatedPlayback = playback.copy(startAt = currentPos, endAt = updatedEnd)
                             mainContentState.changeCurrentChannel(
                                 mainContentState.currentChannel,
@@ -1186,6 +1193,33 @@ internal fun resolveReloadEpochAnchor(
 ): Long =
     if (isPlaying && playerPosition >= EPOCH_SCALE_MIN_MS) playerPosition else wallClockMs
 
+/** RELOAD_URL 回放 seek 的尾部保护：目标距回放结束至少留出该窗口，避免 start == end 的退化区间 */
+private const val RELOAD_SEEK_MIN_WINDOW_MS = 60_000L
+
+/** 直播时移（虚拟节目单）的窗口边缘保护：等于一次常规步进，后退一步（10 秒）不受影响 */
+private const val LIVE_TIMESHIFT_EDGE_GAP_MS = 10_000L
+
+/**
+ * RELOAD_URL 模式的 seek 目标上限。拖到最右 / 连按快进会把目标夹到回放结束时刻，
+ * start == end 的 playseek 区间会被服务端拒绝（HTTP 400），回放随即陷入重试循环；
+ * 这里按场景留出最小可播窗口：有限回放留 [RELOAD_SEEK_MIN_WINDOW_MS]（保证时移源有若干分片可起播），
+ * 直播时移只留 [LIVE_TIMESHIFT_EDGE_GAP_MS]（保留 10 秒步进在直播边缘的精确后退）。
+ * 窗口本身小于保护值时按整个窗口处理，不把上限压到起点之前。
+ */
+internal fun resolveReloadSeekUpperBound(
+    startBound: Long,
+    endBound: Long,
+    isVirtualPlayback: Boolean,
+): Long {
+    val window = (endBound - startBound).coerceAtLeast(0L)
+    val gap = if (isVirtualPlayback) {
+        minOf(LIVE_TIMESHIFT_EDGE_GAP_MS, window)
+    } else {
+        minOf(RELOAD_SEEK_MIN_WINDOW_MS, window)
+    }
+    return (endBound - gap).coerceAtLeast(startBound)
+}
+
 private fun saveVideoPlayerConfigSync(url: String?, core: Configs.VideoPlayerCore) {
     if (url.isNullOrBlank()) return
     val configList = Configs.videoPlayerDecoderConfigDeviceList.list.toMutableList()
@@ -1252,7 +1286,13 @@ private fun seekByKey(mainContentState: MainContentState, deltaMs: Long): Boolea
             ).coerceAtLeast(startBound)
             val newStart = (currentPosition + deltaMs).coerceIn(startBound, updatedEnd)
             if (newStart == currentPosition) return false
-            val updatedPlayback = playback.copy(startAt = newStart, endAt = updatedEnd)
+            // 目标贴着回放结束会生成 start == end 的退化 playseek 区间（服务端 400），
+            // 夹回「距结束留出最小可播窗口」的位置；该夹取只允许后退，向前操作不做倒退跳变。
+            val reloadStart = newStart.coerceAtMost(
+                resolveReloadSeekUpperBound(startBound, updatedEnd, playback.isVirtual)
+            )
+            if (reloadStart == currentPosition || (reloadStart < currentPosition && deltaMs > 0)) return false
+            val updatedPlayback = playback.copy(startAt = reloadStart, endAt = updatedEnd)
             mainContentState.changeCurrentChannel(
                 mainContentState.currentChannel,
                 mainContentState.currentChannelLineIdx,
