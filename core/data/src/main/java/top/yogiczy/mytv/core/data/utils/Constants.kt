@@ -122,6 +122,11 @@ object Constants {
     const val VIDEO_PLAYER_BUFFER_TIME = 0L
 
     /**
+     * 播放器 停滞重试超时（0=关闭）
+     */
+    const val VIDEO_PLAYER_STALL_RETRY_TIMEOUT = 0L
+
+    /**
      * 日志历史最大保留条数
      */
     const val LOG_HISTORY_MAX_SIZE = 100

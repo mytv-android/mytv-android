@@ -350,6 +350,9 @@ object Configs {
         /** 播放器 缓存加载时间 */
         VIDEO_PLAYER_BUFFER_TIME,
 
+        /** 播放器 停滞重试超时（0=关闭） */
+        VIDEO_PLAYER_STALL_RETRY_TIMEOUT,
+
         /** 播放器 显示模式 */
         VIDEO_PLAYER_DISPLAY_MODE,
 
@@ -1075,6 +1078,9 @@ object Configs {
 
     /** 播放器 缓存加载时间 */
     var videoPlayerBufferTime by SpState.long(KEY.VIDEO_PLAYER_BUFFER_TIME.name, Constants.VIDEO_PLAYER_BUFFER_TIME)
+
+    /** 播放器 停滞重试超时（0=关闭）：播放位置连续不变达到该时长时触发同线路重试 */
+    var videoPlayerStallRetryTimeout by SpState.long(KEY.VIDEO_PLAYER_STALL_RETRY_TIMEOUT.name, Constants.VIDEO_PLAYER_STALL_RETRY_TIMEOUT)
 
     /** 播放器 显示模式 */
     var videoPlayerDisplayMode by SpState.enumInt(
@@ -2003,6 +2009,7 @@ object Configs {
             webViewLoadImage = webViewLoadImage,
             webViewLayerAccel = webViewLayerAccel,
             videoPlayerBufferTime = videoPlayerBufferTime,
+            videoPlayerStallRetryTimeout = videoPlayerStallRetryTimeout,
             videoPlayerRealTimeASR = videoPlayerRealTimeASR,
             videoPlayerASRModel = videoPlayerASRModel,
             videoPlayerASRTranslationEngine = videoPlayerASRTranslationEngine,
@@ -2166,6 +2173,7 @@ object Configs {
         configs.webViewLoadImage?.let { webViewLoadImage = it }
         configs.webViewLayerAccel?.let { webViewLayerAccel = it }
         configs.videoPlayerBufferTime?.let { videoPlayerBufferTime = it }
+        configs.videoPlayerStallRetryTimeout?.let { videoPlayerStallRetryTimeout = it }
         configs.videoPlayerRealTimeASR?.let { videoPlayerRealTimeASR = it }
         configs.videoPlayerASRModel?.let { videoPlayerASRModel = it }
         configs.videoPlayerASRTranslationEngine?.let { videoPlayerASRTranslationEngine = it }
@@ -2339,6 +2347,7 @@ object Configs {
         val webViewLoadImage: Boolean? = null,
         val webViewLayerAccel: Int? = null,
         val videoPlayerBufferTime: Long? = null,
+        val videoPlayerStallRetryTimeout: Long? = null,
         val videoPlayerRealTimeASR: Boolean? = null,
         val videoPlayerASRModel: String? = null,
         val videoPlayerASRTranslationEngine: String? = null,

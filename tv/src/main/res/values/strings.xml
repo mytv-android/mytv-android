@@ -370,6 +370,9 @@
     <string name="ui_player_view_load_timeout_desc">影响超时换源、断线重连</string>
     <string name="ui_player_view_buffer_time">播放缓冲</string>
     <string name="ui_player_view_buffer_time_desc">对于Media3和VLC, 为播放前的最小缓存加载时间（秒）  \n对于Ijk，为播放前的最小缓存加载帧（f）</string>
+    <string name="ui_player_view_stall_retry">停滞重试</string>
+    <string name="ui_player_view_stall_retry_desc">播放位置长时间不变时，自动重试当前线路；默认关闭</string>
+    <string name="ui_player_view_stall_retry_off">关闭</string>
     <string name="ui_player_view_user_agent">全局UA</string>
     <string name="ui_player_view_rtsp_transport">RTSP 传输方式</string>
     <string name="ui_player_view_custom_headers">自定义headers</string>

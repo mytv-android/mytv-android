@@ -82,6 +82,7 @@ import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerE
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerSeekToModeScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerLoadTimeoutScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerBufferTimeScreen
+import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerStallRetryScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerASRScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerTranslationScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerTranslationEngineScreen
@@ -267,6 +268,9 @@ fun SettingsScreen(
                         },
                         toVideoPlayerBufferTimeScreen = {
                             navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_BUFFER_TIME.name)
+                        },
+                        toVideoPlayerStallRetryScreen = {
+                            navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_STALL_RETRY.name)
                         },
                         toVideoPlayerASRScreen = {
                             navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_ASR.name)
@@ -850,6 +854,17 @@ fun SettingsScreen(
                         bufferTimeProvider = { Configs.videoPlayerBufferTime },
                         onBufferTimeChanged = {
                             Configs.videoPlayerBufferTime = it
+                            navController.navigateUp()
+                        },
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
+
+                composable(SettingsSubCategories.VIDEO_PLAYER_STALL_RETRY.name) {
+                    SettingsVideoPlayerStallRetryScreen(
+                        timeoutProvider = { Configs.videoPlayerStallRetryTimeout },
+                        onTimeoutChanged = {
+                            Configs.videoPlayerStallRetryTimeout = it
                             navController.navigateUp()
                         },
                         onBackPressed = { navController.navigateUp() },

@@ -35,6 +35,7 @@ fun SettingsVideoPlayerScreen(
     toVideoPlayerEnhancementScreen: () -> Unit = {},
     toVideoPlayerLoadTimeoutScreen: () -> Unit = {},
     toVideoPlayerBufferTimeScreen: () -> Unit = {},
+    toVideoPlayerStallRetryScreen: () -> Unit = {},
     toVideoPlayerASRScreen: () -> Unit = {},
     toVideoPlayerTranslationScreen: () -> Unit = {},
     onBackPressed: () -> Unit = {},
@@ -292,6 +293,20 @@ fun SettingsVideoPlayerScreen(
                 supportingContent = stringResource(R.string.ui_player_view_buffer_time_desc),
                 trailingContent = Configs.videoPlayerBufferTime.humanizeBufferNum(),
                 onSelect = toVideoPlayerBufferTimeScreen,
+                link = true,
+            )
+        }
+
+        item {
+            SettingsListItem(
+                headlineContent = stringResource(R.string.ui_player_view_stall_retry),
+                supportingContent = stringResource(R.string.ui_player_view_stall_retry_desc),
+                trailingContent = if (Configs.videoPlayerStallRetryTimeout <= 0) {
+                    stringResource(R.string.ui_player_view_stall_retry_off)
+                } else {
+                    Configs.videoPlayerStallRetryTimeout.humanizeMs()
+                },
+                onSelect = toVideoPlayerStallRetryScreen,
                 link = true,
             )
         }

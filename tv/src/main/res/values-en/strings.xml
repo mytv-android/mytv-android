@@ -359,6 +359,9 @@
     <string name="ui_player_view_load_timeout_desc">Affects source switching and reconnection on timeout</string>
     <string name="ui_player_view_buffer_time">Playback Buffer</string>
     <string name="ui_player_view_buffer_time_desc">For Media3 and VLC, it is minimum buffer load time before playback (seconds);\n For Ijk, it is minimum buffer load frames (f) before playback</string>
+    <string name="ui_player_view_stall_retry">Stall Retry</string>
+    <string name="ui_player_view_stall_retry_desc">Automatically retry the current line when the playback position stops advancing; off by default</string>
+    <string name="ui_player_view_stall_retry_off">Off</string>
     <string name="ui_player_view_user_agent">Global UA</string>
     <string name="ui_player_view_rtsp_transport">RTSP Transport</string>
     <string name="ui_player_view_custom_headers">Custom Headers</string>
