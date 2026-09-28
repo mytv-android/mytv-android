@@ -1106,8 +1106,9 @@ abstract class VideoPlayer(
                 interruptJob?.cancel()
                 val generation = interruptGeneration
                 val positionAtStart = currentPosition
+                val stallTimeoutMs = playbackStallTimeoutMs()
                 interruptJob = coroutineScope.launch {
-                    delay(PLAYBACK_STALL_TIMEOUT_MS)
+                    delay(stallTimeoutMs)
                     if (generation != interruptGeneration ||
                         !isPlaybackStallEligible() ||
                         currentPosition != positionAtStart
@@ -1115,7 +1116,7 @@ abstract class VideoPlayer(
 
                     interruptJob = null
                     retryInProgress = true
-                    logger.w("播放位置 ${positionAtStart} 在 ${PLAYBACK_STALL_TIMEOUT_MS}ms 内未变化，触发同线路重试")
+                    logger.w("播放位置 ${positionAtStart} 在 ${stallTimeoutMs}ms 内未变化，触发同线路重试")
                     onInterruptListeners.forEach { it() }
                 }
             }
@@ -1124,6 +1125,14 @@ abstract class VideoPlayer(
 
     private fun isPlaybackStallEligible(): Boolean =
         playbackActive && !playbackBuffering && !isPlaybackRetrying()
+
+    /**
+     * 停滞判定时长 = 基础 3s + 用户「缓冲时长」设置。
+     * 叠加设置的目的是给缓冲留出与设置等长的余量：缓冲时间调大时，
+     * 允许流在恢复前静默更久，避免看门狗先于缓冲把同一路重试掉。
+     */
+    private fun playbackStallTimeoutMs(): Long =
+        PLAYBACK_STALL_TIMEOUT_BASE_MS + Configs.videoPlayerBufferTime
 
     private fun cancelInterruptWatchdog() {
         interruptGeneration += 1L
@@ -1523,8 +1532,9 @@ abstract class VideoPlayer(
     }
 
     companion object {
-        /** 播放中位置连续不变达到该时长时，认为流已断开并触发同线路重试。 */
-        private const val PLAYBACK_STALL_TIMEOUT_MS = 1000L
+        /** 播放中位置连续不变达到该时长（再叠加用户「缓冲时长」设置，见 [playbackStallTimeoutMs]）时，
+         *  认为流已断开并触发同线路重试。 */
+        private const val PLAYBACK_STALL_TIMEOUT_BASE_MS = 3000L
 
         /** 有结束 PTS 的字幕在语音段结束后额外保留一点时间，避免刚说完就闪掉。 */
         private const val GATED_DISPLAY_TAIL_US = 500_000L
