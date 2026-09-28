@@ -160,6 +160,9 @@ class Media3VideoPlayer(
     private var softDecodeAudioFallback = false
     private var softDecodeVideoFallback = false
 
+    /** 每实例一次的 FFmpeg 原生库可用性探测，保证加载失败在日志里一眼可见 */
+    private var ffmpegAvailabilityLogged = false
+
     /**
      * 分组级参数 EXOBM：起播缓冲（毫秒），仅对当前频道生效，不写入全局设置
      */
@@ -173,6 +176,10 @@ class Media3VideoPlayer(
     private var updatePositionJob: Job? = null
 
     private fun getPlayer(): ExoPlayer {
+        if (!ffmpegAvailabilityLogged) {
+            ffmpegAvailabilityLogged = true
+            logger.i("FFmpeg 音频解码库: available=${FfmpegLibrary.isAvailable()}, version=${FfmpegLibrary.getVersion()}")
+        }
         val audioBalanceLevel = Configs.videoPlayerVolumeBalanceLevel
         loudnessBalanceAudioProcessor = LoudnessBalanceAudioProcessor(audioBalanceLevel)
 
