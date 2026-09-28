@@ -148,6 +148,12 @@ class MainContentState(
     private var _videoPlayerStartPosOnReloadMode by mutableStateOf(-1L)
     val videoPlayerStartPosOnReloadMode get() = _videoPlayerStartPosOnReloadMode
 
+    // 直播型动态流播放中，播放器位置是“墙钟 - 直播偏移”的 epoch 毫秒（非相对流内偏移）。
+    // RELOAD_URL 模式把它与回放起点（同为 epoch）相加会双重叠加成巨值（进度条钉在最右、
+    // 位置与总长显示同一个值）。这里记录每次重载 URL 时的位置锚点，展示时用“当前位置 - 锚点”换算相对秒差。
+    private var _videoPlayerEpochAnchorMs by mutableStateOf(-1L)
+    val videoPlayerEpochAnchorMs get() = _videoPlayerEpochAnchorMs
+
     /** 当前回放窗口长度，用于源提前结束时兜底判定回放结束；0 表示非回放或直播时移 */
     private var _replayWindowMs = 0L
 
@@ -602,6 +608,13 @@ class MainContentState(
         }else{
             _videoPlayerStartPosOnReloadMode = playbackEpgProgramme?.startAt ?: -1
         }
+        // 重载前记录位置锚点：优先取仍在播放中的 epoch 位置（与墙钟同源），
+        // 暂停/未就绪时位置是相对值或已过期，退化到当前墙钟。
+        _videoPlayerEpochAnchorMs = resolveReloadEpochAnchor(
+            playerPosition = videoPlayerState.currentPosition,
+            isPlaying = videoPlayerState.isPlaying,
+            wallClockMs = System.currentTimeMillis(),
+        )
         // 分组级参数：开关关闭时不生效
         val groupConfig = currentChannelGroupConfig()
         // 分组级参数 PBO/TSO 偏移后的回放时间窗

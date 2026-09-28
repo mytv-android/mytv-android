@@ -3,7 +3,9 @@ package top.yogiczy.mytv.tv.ui.screensold.videoplayercontroller.components
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import top.yogiczy.mytv.tv.ui.screensold.main.components.normalizeEpochPlayerPosition
 import top.yogiczy.mytv.tv.ui.screensold.main.components.reloadPlaybackControllerPosition
+import top.yogiczy.mytv.tv.ui.screensold.main.components.resolveReloadEpochAnchor
 
 class VideoPlayerControllerPositionMappingTest {
     @Test
@@ -223,5 +225,186 @@ class VideoPlayerControllerPositionMappingTest {
 
         assertEquals(programmeEnd, bounds.latestEnd)
         assertEquals(programmeEnd, bounds.sliderEnd)
+    }
+
+    @Test
+    fun epochPlayerPositionIsConvertedToElapsedOnFiniteReplay() {
+        val playbackStartAt = 1_790_553_600_000L
+        val epochAnchorMs = 1_790_579_500_000L
+
+        assertEquals(
+            playbackStartAt + 30_000L,
+            reloadPlaybackControllerPosition(
+                playbackStartAt = playbackStartAt,
+                isVirtualPlayback = false,
+                reloadStartAt = -1L,
+                playerPosition = epochAnchorMs + 30_000L,
+                isPlaying = true,
+                pausedVirtualPosition = -1L,
+                pausedVirtualPlayerPosition = -1L,
+                now = epochAnchorMs + 60_000L,
+                epochAnchorMs = epochAnchorMs,
+            ),
+        )
+    }
+
+    @Test
+    fun reloadStartAtAlsoUsesEpochElapsed() {
+        val playbackStartAt = 1_790_553_600_000L
+        val seekTarget = 1_790_560_000_000L
+        val epochAnchorMs = 1_790_579_500_000L
+
+        assertEquals(
+            seekTarget + 20_000L,
+            reloadPlaybackControllerPosition(
+                playbackStartAt = playbackStartAt,
+                isVirtualPlayback = false,
+                reloadStartAt = seekTarget,
+                playerPosition = epochAnchorMs + 20_000L,
+                isPlaying = true,
+                pausedVirtualPosition = -1L,
+                pausedVirtualPlayerPosition = -1L,
+                now = epochAnchorMs + 60_000L,
+                epochAnchorMs = epochAnchorMs,
+            ),
+        )
+    }
+
+    @Test
+    fun virtualReloadStartAlsoUsesEpochElapsed() {
+        val reloadStartAt = 1_790_553_600_000L
+        val epochAnchorMs = 1_790_579_500_000L
+
+        assertEquals(
+            reloadStartAt + 15_000L,
+            reloadPlaybackControllerPosition(
+                playbackStartAt = reloadStartAt - 172_800_000L,
+                isVirtualPlayback = true,
+                reloadStartAt = reloadStartAt,
+                playerPosition = epochAnchorMs + 15_000L,
+                isPlaying = true,
+                pausedVirtualPosition = -1L,
+                pausedVirtualPlayerPosition = -1L,
+                now = epochAnchorMs + 60_000L,
+                epochAnchorMs = epochAnchorMs,
+            ),
+        )
+    }
+
+    @Test
+    fun timeShiftedPastPositionIsNotAddedTwice() {
+        // 回归：直播型动态流播放中播放器位置是 epoch 毫秒，直接与节目起点相加会得到
+        // 约两倍 epoch 的巨值，导致进度条钉在最右、位置与总长显示同一个值。
+        val playbackStartAt = 1_790_553_600_000L
+        val epochAnchorMs = 1_790_579_500_000L
+        val playerPosition = epochAnchorMs + 5_000L
+
+        val position = reloadPlaybackControllerPosition(
+            playbackStartAt = playbackStartAt,
+            isVirtualPlayback = false,
+            reloadStartAt = -1L,
+            playerPosition = playerPosition,
+            isPlaying = true,
+            pausedVirtualPosition = -1L,
+            pausedVirtualPlayerPosition = -1L,
+            now = epochAnchorMs + 60_000L,
+            epochAnchorMs = epochAnchorMs,
+        )
+
+        assertEquals(playbackStartAt + 5_000L, position)
+        assertTrue(position < playbackStartAt + 900_000L)
+    }
+
+    @Test
+    fun relativePlayerPositionIgnoresEpochAnchor() {
+        val playbackStartAt = 1_790_553_600_000L
+        val epochAnchorMs = 1_790_579_500_000L
+
+        assertEquals(
+            playbackStartAt + 30_000L,
+            reloadPlaybackControllerPosition(
+                playbackStartAt = playbackStartAt,
+                isVirtualPlayback = false,
+                reloadStartAt = -1L,
+                playerPosition = 30_000L,
+                isPlaying = false,
+                pausedVirtualPosition = -1L,
+                pausedVirtualPlayerPosition = -1L,
+                now = epochAnchorMs + 60_000L,
+                epochAnchorMs = epochAnchorMs,
+            ),
+        )
+    }
+
+    @Test
+    fun elapsedBelowAnchorClampsToZero() {
+        val playbackStartAt = 1_790_553_600_000L
+        val epochAnchorMs = 1_790_579_500_000L
+
+        assertEquals(
+            playbackStartAt,
+            reloadPlaybackControllerPosition(
+                playbackStartAt = playbackStartAt,
+                isVirtualPlayback = false,
+                reloadStartAt = -1L,
+                playerPosition = epochAnchorMs - 5_000L,
+                isPlaying = true,
+                pausedVirtualPosition = -1L,
+                pausedVirtualPlayerPosition = -1L,
+                now = epochAnchorMs + 60_000L,
+                epochAnchorMs = epochAnchorMs,
+            ),
+        )
+    }
+
+    @Test
+    fun reloadAnchorPrefersPlayingEpochPosition() {
+        assertEquals(
+            1_790_579_500_000L,
+            resolveReloadEpochAnchor(
+                playerPosition = 1_790_579_500_000L,
+                isPlaying = true,
+                wallClockMs = 1_790_579_600_000L,
+            ),
+        )
+    }
+
+    @Test
+    fun reloadAnchorFallsBackToWallClockWhenPaused() {
+        assertEquals(
+            1_790_579_600_000L,
+            resolveReloadEpochAnchor(
+                playerPosition = 1_790_579_500_000L,
+                isPlaying = false,
+                wallClockMs = 1_790_579_600_000L,
+            ),
+        )
+    }
+
+    @Test
+    fun reloadAnchorFallsBackToWallClockForRelativePosition() {
+        assertEquals(
+            1_790_579_600_000L,
+            resolveReloadEpochAnchor(
+                playerPosition = 30_000L,
+                isPlaying = true,
+                wallClockMs = 1_790_579_600_000L,
+            ),
+        )
+    }
+
+    @Test
+    fun normalizeEpochPlayerPositionConvertsEpochScaleOnly() {
+        val epochAnchorMs = 1_790_579_500_000L
+
+        assertEquals(
+            30_000L,
+            normalizeEpochPlayerPosition(epochAnchorMs + 30_000L, epochAnchorMs),
+        )
+        assertEquals(30_000L, normalizeEpochPlayerPosition(30_000L, epochAnchorMs))
+        assertEquals(
+            epochAnchorMs + 30_000L,
+            normalizeEpochPlayerPosition(epochAnchorMs + 30_000L, -1L),
+        )
     }
 }

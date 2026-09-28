@@ -540,16 +540,20 @@ fun MainContent(
                 },
                 videoPlayerCurrentPositionProvider = {
                     val playback = mainContentState.currentPlaybackEpgProgramme
+                    val normalizedPosition = normalizeEpochPlayerPosition(
+                        videoPlayerState.currentPosition,
+                        mainContentState.videoPlayerEpochAnchorMs,
+                    )
                     if(playback != null){
                         var startAt = mainContentState.videoPlayerStartPosOnReloadMode
                         if(startAt < 0L) startAt = playback.startAt
-                        startAt + videoPlayerState.currentPosition
+                        startAt + normalizedPosition
                     }else{
                         // val programme = mainContentState.currentEpgProgramme
                         // if(programme?.startAt != null) programme.startAt + videoPlayerState.currentPosition
                         // else System.currentTimeMillis()
                         var startAt = mainContentState.videoPlayerStartPosOnReloadMode
-                        if(startAt > 0L) startAt + videoPlayerState.currentPosition
+                        if(startAt > 0L) startAt + normalizedPosition
                         else -1L
                     }
                 },
@@ -695,6 +699,7 @@ fun MainContent(
                     pausedVirtualPosition = pausedVirtualPosition,
                     pausedVirtualPlayerPosition = pausedVirtualPlayerPosition,
                     now = System.currentTimeMillis(),
+                    epochAnchorMs = mainContentState.videoPlayerEpochAnchorMs,
                 )
             }
             VideoPlayerControllerScreen(
@@ -1130,9 +1135,14 @@ internal fun reloadPlaybackControllerPosition(
     pausedVirtualPosition: Long,
     pausedVirtualPlayerPosition: Long,
     now: Long,
+    epochAnchorMs: Long = -1L,
 ): Long {
-    if (reloadStartAt >= 0L) return reloadStartAt + playerPosition
-    if (!isVirtualPlayback) return playbackStartAt + playerPosition
+    if (reloadStartAt >= 0L) {
+        return reloadStartAt + normalizeEpochPlayerPosition(playerPosition, epochAnchorMs)
+    }
+    if (!isVirtualPlayback) {
+        return playbackStartAt + normalizeEpochPlayerPosition(playerPosition, epochAnchorMs)
+    }
     if (pausedVirtualPosition >= 0L) {
         if (!isPlaying) return pausedVirtualPosition
         if (pausedVirtualPlayerPosition >= 0L) {
@@ -1149,6 +1159,32 @@ internal fun reloadPlaybackControllerPosition(
         now
     }
 }
+
+/** epoch 与相对偏移的量级分界：2001 年后的时间戳都大于它，相对偏移（最多数天）远小于它 */
+private const val EPOCH_SCALE_MIN_MS = 1_000_000_000_000L
+
+/**
+ * 直播型动态流播放中，播放器位置是“墙钟时间 - 直播偏移”的 epoch 毫秒（见 Media3AsrPlaybackPosition），
+ * 直接与回放窗口起点（同为 epoch）相加会得到约两倍 epoch 的巨值：进度条钉在最右、位置与总长同值重复。
+ * 这里减去重载 URL 时的位置锚点，换算成“距起播的相对秒差”再参与叠加；相对偏移原样返回。
+ */
+internal fun normalizeEpochPlayerPosition(playerPosition: Long, epochAnchorMs: Long): Long =
+    if (playerPosition >= EPOCH_SCALE_MIN_MS && epochAnchorMs >= EPOCH_SCALE_MIN_MS) {
+        (playerPosition - epochAnchorMs).coerceAtLeast(0L)
+    } else {
+        playerPosition
+    }
+
+/**
+ * 重载 URL 时的位置锚点：播放中的 epoch 位置与墙钟同源（同一台钟），可直接作锚点；
+ * 暂停/未就绪时位置是相对值或已过期，退化到当前墙钟。
+ */
+internal fun resolveReloadEpochAnchor(
+    playerPosition: Long,
+    isPlaying: Boolean,
+    wallClockMs: Long,
+): Long =
+    if (isPlaying && playerPosition >= EPOCH_SCALE_MIN_MS) playerPosition else wallClockMs
 
 private fun saveVideoPlayerConfigSync(url: String?, core: Configs.VideoPlayerCore) {
     if (url.isNullOrBlank()) return
@@ -1208,6 +1244,7 @@ private fun seekByKey(mainContentState: MainContentState, deltaMs: Long): Boolea
                 pausedVirtualPosition = -1L,
                 pausedVirtualPlayerPosition = -1L,
                 now = now,
+                epochAnchorMs = mainContentState.videoPlayerEpochAnchorMs,
             )
             val startBound = playback.startAt
             val updatedEnd = (
