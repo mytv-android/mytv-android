@@ -144,8 +144,8 @@ class IptvRepository(private val source: IptvSource) :
             }
 
             // 解码可能较大（频道与线路 JSON），固定放到 IO 线程，避免占用调用方主线程。
-            // 不走 decodeFromStream：其内部 CharsetReader（R8 混淆类 p41）持有的 CharsetDecoder
-            // 并发下会抛 MalformedInputException（Input length = -16138），整读转 String 后一次性解码。
+            // 不走 decodeFromStream：CharsetReader（p41）把 16K 词法器缓冲的尾片切片喂给内部
+            // ICU 解码器，会抛 IllegalArgumentException: Bad position（-16138）；整读后一次性解码。
             return withContext(Dispatchers.IO) {
                 stream.use { Globals.json.decodeFromString<ChannelGroupList>(String(it.readBytes(), Charsets.UTF_8)) }
             }.also { groupList ->

@@ -126,8 +126,8 @@ class EpgRepository(private val source: EpgSource) :
                         refreshAsStream()
                     }
                 }
-                // 不走 decodeFromStream：其内部 CharsetReader（R8 混淆类 p41）持有的 CharsetDecoder
-                // 并发下会抛 MalformedInputException（Input length = -16138），整读转 String 后一次性解码。
+                // 不走 decodeFromStream：CharsetReader（p41）把 16K 词法器缓冲的尾片切片喂给内部
+                // ICU 解码器，会抛 IllegalArgumentException: Bad position（-16138）；整读后一次性解码。
                 return@withContext stream.use {
                     Globals.json.decodeFromString<EpgList>(String(it.readBytes(), Charsets.UTF_8))
                 }.also { epgList ->
