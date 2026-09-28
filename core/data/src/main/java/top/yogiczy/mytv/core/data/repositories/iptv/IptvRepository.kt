@@ -144,8 +144,9 @@ class IptvRepository(private val source: IptvSource) :
             }
 
             // 解码可能较大（频道与线路 JSON），固定放到 IO 线程，避免占用调用方主线程。
-            // 不走 decodeFromStream：CharsetReader（p41）把 16K 词法器缓冲的尾片切片喂给内部
-            // ICU 解码器，会抛 IllegalArgumentException: Bad position（-16138）；整读后一次性解码。
+            // 不走 decodeFromStream：CharsetReader（p41）把 16K 词法器缓冲的尾片切片（arrayOffset≠0）
+            // 喂给 ICU 解码器；Android 6.0.1 的 CharsetDecoderICU.setPosition 对切片多减一次
+            // arrayOffset，抛 IllegalArgumentException: Bad position（-16138）。整读后一次性解码。
             return withContext(Dispatchers.IO) {
                 stream.use { Globals.json.decodeFromString<ChannelGroupList>(String(it.readBytes(), Charsets.UTF_8)) }
             }.also { groupList ->

@@ -126,8 +126,9 @@ class EpgRepository(private val source: EpgSource) :
                         refreshAsStream()
                     }
                 }
-                // 不走 decodeFromStream：CharsetReader（p41）把 16K 词法器缓冲的尾片切片喂给内部
-                // ICU 解码器，会抛 IllegalArgumentException: Bad position（-16138）；整读后一次性解码。
+                // 不走 decodeFromStream：CharsetReader（p41）把 16K 词法器缓冲的尾片切片（arrayOffset≠0）
+                // 喂给 ICU 解码器；Android 6.0.1 的 CharsetDecoderICU.setPosition 对切片多减一次
+                // arrayOffset，抛 IllegalArgumentException: Bad position（-16138）。整读后一次性解码。
                 return@withContext stream.use {
                     Globals.json.decodeFromString<EpgList>(String(it.readBytes(), Charsets.UTF_8))
                 }.also { epgList ->
