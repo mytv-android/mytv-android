@@ -29,6 +29,7 @@ import androidx.media3.common.util.XmlPullParserUtil
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.rtmp.RtmpDataSource
+import androidx.media3.decoder.ffmpeg.FfmpegLibrary
 import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.DefaultLoadControl
@@ -43,6 +44,7 @@ import androidx.media3.exoplayer.drm.DefaultDrmSessionManager
 import androidx.media3.exoplayer.drm.FrameworkMediaDrm
 import androidx.media3.exoplayer.drm.LocalMediaDrmCallback
 import androidx.media3.exoplayer.drm.HttpMediaDrmCallback
+import androidx.media3.exoplayer.mediacodec.MediaCodecRenderer
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.hls.HlsManifest
@@ -153,7 +155,10 @@ class Media3VideoPlayer(
     @Volatile
     private var lastMainPlaybackPositionsMs = Media3PlaybackPositions(0L, 0L)
 
-    private var softDecode: Boolean? = null
+    /** 自动软解回退已针对的轨道类型。只软解真正初始化失败的那个轨道，
+     *  避免音频解码失败把视频也拖入软解（硬件解码器被弃用导致卡顿）。 */
+    private var softDecodeAudioFallback = false
+    private var softDecodeVideoFallback = false
 
     /**
      * 分组级参数 EXOBM：起播缓冲（毫秒），仅对当前频道生效，不写入全局设置
@@ -171,11 +176,12 @@ class Media3VideoPlayer(
         val audioBalanceLevel = Configs.videoPlayerVolumeBalanceLevel
         loudnessBalanceAudioProcessor = LoudnessBalanceAudioProcessor(audioBalanceLevel)
 
-        val forceSoftDecode = Configs.videoPlayerForceSoftDecode || softDecode ?: false
-        // 「软解仅用于音频」只作用于用户强制软解；解码器初始化失败的自动回退（softDecode）
-        // 通常由视频解码失败触发，回退时必须放开视频软解才能恢复
+        // 用户强制软解（可配合「软解仅用于音频」）；自动回退只软解解码器初始化失败的轨道类型
+        val userForceSoftDecode = Configs.videoPlayerForceSoftDecode
         val audioOnlySoftDecode =
-            Configs.globalVideoPlayerMedia3SoftDecodeAudioOnly && Configs.videoPlayerForceSoftDecode && softDecode != true
+            Configs.globalVideoPlayerMedia3SoftDecodeAudioOnly && userForceSoftDecode
+        val softAudio = userForceSoftDecode || softDecodeAudioFallback
+        val softVideo = (userForceSoftDecode && !audioOnlySoftDecode) || softDecodeVideoFallback
 
         val renderersFactory =
             object : DefaultRenderersFactory(context) {
@@ -206,27 +212,26 @@ class Media3VideoPlayer(
                 }
             }
                 .setExtensionRendererMode(
-                    if (forceSoftDecode)
+                    // 音频软解时让 FFmpeg 音频渲染器优先于 MediaCodec（HLS 清单可能谎报音频编码）
+                    if (softAudio)
                         DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
                     else DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
                 )
                 .setEnableDecoderFallback(true)
                 .setMediaCodecSelector(
-                    when {
-                        // 仅音频软解：音频优先软解码器，视频维持默认（硬解优先）
-                        audioOnlySoftDecode -> MediaCodecSelector { mimeType, requiresSecureDecoder, requiresTunnelingDecoder ->
-                            if (MimeTypes.isAudio(mimeType))
-                                MediaCodecSelector.PREFER_SOFTWARE.getDecoderInfos(
-                                    mimeType, requiresSecureDecoder, requiresTunnelingDecoder,
-                                )
-                            else
-                                MediaCodecSelector.DEFAULT.getDecoderInfos(
-                                    mimeType, requiresSecureDecoder, requiresTunnelingDecoder,
-                                )
-                        }
-
-                        forceSoftDecode -> MediaCodecSelector.PREFER_SOFTWARE
-                        else -> MediaCodecSelector.DEFAULT
+                    if (!softAudio && !softVideo)
+                        MediaCodecSelector.DEFAULT
+                    else MediaCodecSelector { mimeType, requiresSecureDecoder, requiresTunnelingDecoder ->
+                        if ((MimeTypes.isAudio(mimeType) && softAudio) ||
+                            (MimeTypes.isVideo(mimeType) && softVideo)
+                        )
+                            MediaCodecSelector.PREFER_SOFTWARE.getDecoderInfos(
+                                mimeType, requiresSecureDecoder, requiresTunnelingDecoder,
+                            )
+                        else
+                            MediaCodecSelector.DEFAULT.getDecoderInfos(
+                                mimeType, requiresSecureDecoder, requiresTunnelingDecoder,
+                            )
                     }
                 )
                 // .experimentalSetEnableMediaCodecBufferDecodeOnlyFlag(Configs.videoPlayerApplyBetterDetection != true)
@@ -545,6 +550,16 @@ class Media3VideoPlayer(
 
         surfaceView?.let { setVideoSurfaceView(it) }
         textureView?.let { setVideoTextureView(it) }
+    }
+
+    /** 在异常链中查找解码器初始化失败异常，用于区分失败的是音频还是视频轨道 */
+    private fun findDecoderInitException(throwable: Throwable?): MediaCodecRenderer.DecoderInitializationException? {
+        var cause: Throwable? = throwable
+        while (cause != null) {
+            if (cause is MediaCodecRenderer.DecoderInitializationException) return cause
+            cause = cause.cause
+        }
+        return null
     }
 
     private fun createDataSourceFactory(stack: PlayerHttpStack): DefaultDataSource.Factory {
@@ -907,7 +922,14 @@ class Media3VideoPlayer(
                 }
 
                 androidx.media3.common.PlaybackException.ERROR_CODE_DECODER_INIT_FAILED -> {
-                    if (softDecode == true) {
+                    // 解码器初始化失败：只对失败的那个轨道类型做一次自动软解回退
+                    // （音频失败不再把视频拖入软解；同一轨道再次失败则上报，由上层换线）
+                    val failedMimeType = findDecoderInitException(ex)?.mimeType
+                    val audioFailed = failedMimeType != null && MimeTypes.isAudio(failedMimeType)
+                    val videoFailed = failedMimeType != null && MimeTypes.isVideo(failedMimeType)
+                    val fallbackConsumed =
+                        (audioFailed && softDecodeAudioFallback) || (videoFailed && softDecodeVideoFallback)
+                    if ((!audioFailed && !videoFailed) || fallbackConsumed) {
                         triggerError(
                             PlaybackException(
                                 ex.errorCodeName.replace("ERROR_CODE", "MEDIA3_ERROR"),
@@ -916,7 +938,13 @@ class Media3VideoPlayer(
                             )
                         )
                     } else {
-                        softDecode = true
+                        if (audioFailed) softDecodeAudioFallback = true
+                        if (videoFailed) softDecodeVideoFallback = true
+                        logger.w(
+                            "解码器初始化失败（$failedMimeType），自动软解回退" +
+                                " audio=$audioFailed video=$videoFailed" +
+                                "，FFmpeg 音频解码=${FfmpegLibrary.getVersion() ?: "unavailable"}"
+                        )
                         reInitPlayer()
                     }
                 }

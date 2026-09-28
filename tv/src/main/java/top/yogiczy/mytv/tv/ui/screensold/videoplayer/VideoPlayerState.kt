@@ -104,6 +104,8 @@ class VideoPlayerState(
         recallVideoDone = false
         recallAudioDone = false
         recallSubtitleDone = false
+        // 新的播放目标（换台/换线/换回看）：重置同线路重试计数
+        instance.resetSameLineRetryCount()
         instance.prepare(line)
     }
 

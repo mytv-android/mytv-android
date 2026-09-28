@@ -839,7 +839,9 @@ abstract class VideoPlayer(
         playbackBuffering = false
         retryInProgress = false
         retrySameLineJob?.cancel()
-        retrySameLineAttempt = 0
+        // 注意：不在此重置 retrySameLineAttempt。同线路重试复用本方法重新起播，
+        // 若在此清零，重试计数永远到不了上限（日志恒为「1/N」），失败线路无限循环重试。
+        // 新播放目标建立时由 VideoPlayerState.prepare 调用 resetSameLineRetryCount() 重置。
         cancelInterruptWatchdog()
         subtitleTrackAvailable = false
         // 停止之前的动态m3u8刷新任务（不清除HttpServer数据，避免竞态条件下新数据尚未设置就被清除）
@@ -985,6 +987,15 @@ abstract class VideoPlayer(
     private var retrySameLineJob: Job? = null
     private var retrySameLineAttempt = 0
 
+    /**
+     * 重置同线路断线重试计数。仅由新的播放目标建立时调用（换台/换线/换回看，
+     * 见 VideoPlayerState.prepare）；同线路重试自身的重新 [prepare] 不得重置，
+     * 否则计数永远到不了上限、上层永远收不到错误。
+     */
+    fun resetSameLineRetryCount() {
+        retrySameLineAttempt = 0
+    }
+
     private fun isPlaybackRetrying(): Boolean =
         retryInProgress || retrySameLineJob?.isActive == true
 
@@ -994,6 +1005,10 @@ abstract class VideoPlayer(
         // 加载超时由中断看门狗（onInterrupt → 同线路重载）处理，避免坏线路起播时额外等待
         if (error == PlaybackException.UNSUPPORTED_TYPE || error == PlaybackException.LOAD_TIMEOUT) return false
         if (error == PlaybackException.COMPONENT_NOT_READY) return false
+        // 解码器初始化失败（Media3 ERROR_CODE_DECODER_INIT_FAILED）：上报前播放器已经历过
+        // 自动软解回退（见 Media3VideoPlayer），仍失败说明是解码能力不匹配的确定性错误
+        // （如 TS 实际音频为设备不支持的编码），同一线路重试不可能成功，直接上报换线
+        if (error.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_DECODER_INIT_FAILED) return false
         return retrySameLineAttempt < Configs.networkRetryCount
     }
 
@@ -1007,7 +1022,7 @@ abstract class VideoPlayer(
         retrySameLineAttempt++
         logger.i("同线路重试 ${retrySameLineAttempt}/${Configs.networkRetryCount}: ${error.errorCodeName} (${currentLine.name})")
         delay(Configs.networkRetryInterval)
-        // 置空避免 prepare 内的取消逻辑作用于当前协程；prepare 会重置计数
+        // 置空避免 prepare 内的取消逻辑作用于当前协程；prepare 不再重置重试计数，预算跨本轮保留
         retrySameLineJob = null
         prepare(currentLine)
     }
