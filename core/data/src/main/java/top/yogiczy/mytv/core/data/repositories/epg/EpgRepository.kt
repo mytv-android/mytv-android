@@ -129,7 +129,7 @@ class EpgRepository(private val source: EpgSource) :
                 // 不走 decodeFromStream：其内部 CharsetReader（R8 混淆类 p41）持有的 CharsetDecoder
                 // 并发下会抛 MalformedInputException（Input length = -16138），整读转 String 后一次性解码。
                 return@withContext stream.use {
-                    Globals.json.decodeFromString<EpgList>(it.readBytes().toString(Charsets.UTF_8))
+                    Globals.json.decodeFromString<EpgList>(String(it.readBytes(), Charsets.UTF_8))
                 }.also { epgList ->
                     log.i("加载节目单（${source.name}）：${epgList.size}个频道，${epgList.sumOf { it.programmeList.size }}个节目")
                 }
@@ -143,7 +143,7 @@ class EpgRepository(private val source: EpgSource) :
         val stream = getCacheInputStream() ?: return@withContext null
         runCatching {
             stream.use {
-                Globals.json.decodeFromString<EpgList>(it.readBytes().toString(Charsets.UTF_8))
+                Globals.json.decodeFromString<EpgList>(String(it.readBytes(), Charsets.UTF_8))
             }
         }.onSuccess { epgList ->
             log.i("加载节目单缓存（${source.name}）：${epgList.size}个频道，${epgList.sumOf { it.programmeList.size }}个节目")

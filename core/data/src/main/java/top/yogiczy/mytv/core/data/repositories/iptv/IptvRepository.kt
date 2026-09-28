@@ -147,7 +147,7 @@ class IptvRepository(private val source: IptvSource) :
             // 不走 decodeFromStream：其内部 CharsetReader（R8 混淆类 p41）持有的 CharsetDecoder
             // 并发下会抛 MalformedInputException（Input length = -16138），整读转 String 后一次性解码。
             return withContext(Dispatchers.IO) {
-                stream.use { Globals.json.decodeFromString<ChannelGroupList>(it.readBytes().toString(Charsets.UTF_8)) }
+                stream.use { Globals.json.decodeFromString<ChannelGroupList>(String(it.readBytes(), Charsets.UTF_8)) }
             }.also { groupList ->
                 log.i("加载订阅源（${source.name}）：${groupList.size}个分组，${groupList.channelListUnique.size}个频道")
             }
