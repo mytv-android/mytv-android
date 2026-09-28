@@ -158,8 +158,6 @@ class M3uIptvParser : IptvParser {
                             ?.ifBlank { null } ?: null
                         }
                     }
-                    // 大列表（数千频道）热路径：每行 INFO 日志会触发 Logger history 的 add+takeLast 重分配。降级到 d。
-                    logger.d("解析结果: name=$name, epgID=$epgID, epgName=$epgName, groupNames=$groupNames, logo=$logo, httpUserAgent=$httpUserAgent, httpReferrer=$httpReferrer, httpOrigin=$httpOrigin, httpCookie=$httpCookie, playbackType=$playbackType, playbackFormat=$playbackFormat")
 
                     groupNameList = groupNames
                     addedChannel = addedChannel.copy(
@@ -236,8 +234,6 @@ class M3uIptvParser : IptvParser {
                     else if (line.startsWith("#") || line.startsWith("//")) {
                         return@forEach
                     } else{
-                        // 大列表热路径：URL 行日志降级到 d，避免 history 写入开销。
-                        logger.d("解析URL行: $line")
                         val trimmedUrl = line.trim()
 
                         // 检查是否是webview链接

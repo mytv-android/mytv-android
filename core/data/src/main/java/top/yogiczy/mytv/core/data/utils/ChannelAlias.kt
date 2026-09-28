@@ -3,7 +3,6 @@ package top.yogiczy.mytv.core.data.utils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yogiczy.mytv.core.data.R
-import kotlin.time.measureTimedValue
 
 object ChannelAlias : Loggable("ChannelAlias") {
 
@@ -67,23 +66,12 @@ object ChannelAlias : Loggable("ChannelAlias") {
 
     fun standardChannelName(name: String): String {
         return nameCache.getOrPut(name) {
-            measureTimedValue {
-                val normalizedSuffixes = getNormalizedSuffixes()
-                val nameWithoutSuffix =
-                    normalizedSuffixes.fold(name) { acc, suffix -> acc.removeSuffix(suffix) }
-                        .trim()
+            val normalizedSuffixes = getNormalizedSuffixes()
+            val nameWithoutSuffix =
+                normalizedSuffixes.fold(name) { acc, suffix -> acc.removeSuffix(suffix) }
+                    .trim()
 
-                findAliasName(nameWithoutSuffix) ?: nameWithoutSuffix
-            }.let {
-                if (it.value != name) {
-                    log.d(
-                        "standardChannelName(${nameCache.size()}): $name -> ${it.value}",
-                        null,
-                        it.duration
-                    )
-                }
-                it.value
-            }
+            findAliasName(nameWithoutSuffix) ?: nameWithoutSuffix
         }
     }
 

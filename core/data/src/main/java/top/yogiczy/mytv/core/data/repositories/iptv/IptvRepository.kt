@@ -4,7 +4,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.decodeFromStream
 import kotlinx.serialization.json.encodeToStream
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelListUnique
@@ -125,7 +124,6 @@ class IptvRepository(private val source: IptvSource) :
     /**
      * 获取订阅源分组列表
      */
-    @OptIn(ExperimentalSerializationApi::class)
     suspend fun getChannelGroupList(cacheTime: Long): ChannelGroupList {
         try {
             val stream = try {
@@ -145,9 +143,11 @@ class IptvRepository(private val source: IptvSource) :
                 }
             }
 
-            // 解码可能较大（频道与线路 JSON），固定放到 IO 线程，避免占用调用方主线程
+            // 解码可能较大（频道与线路 JSON），固定放到 IO 线程，避免占用调用方主线程。
+            // 不走 decodeFromStream：其内部 CharsetReader（R8 混淆类 p41）持有的 CharsetDecoder
+            // 并发下会抛 MalformedInputException（Input length = -16138），整读转 String 后一次性解码。
             return withContext(Dispatchers.IO) {
-                stream.use { Globals.json.decodeFromStream<ChannelGroupList>(it) }
+                stream.use { Globals.json.decodeFromString<ChannelGroupList>(it.readBytes().toString(Charsets.UTF_8)) }
             }.also { groupList ->
                 log.i("加载订阅源（${source.name}）：${groupList.size}个分组，${groupList.channelListUnique.size}个频道")
             }

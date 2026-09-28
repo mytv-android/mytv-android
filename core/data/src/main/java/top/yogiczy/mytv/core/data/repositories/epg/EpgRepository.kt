@@ -4,7 +4,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.ExperimentalSerializationApi
-import kotlinx.serialization.json.decodeFromStream
 import kotlinx.serialization.json.encodeToStream
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeList
@@ -115,7 +114,6 @@ class EpgRepository(private val source: EpgSource) :
      *
      * @param channelKeys 频道名集合，仅对 DIYP/Lovetv/SPTV 类型源生效（每频道抓取）；XML 源忽略此参数。
      */
-    @OptIn(ExperimentalSerializationApi::class)
     suspend fun getEpgList(noCache: Boolean, channelKeys: Set<String>? = null): EpgList =
         withContext(Dispatchers.Default) {
             try {
@@ -128,21 +126,25 @@ class EpgRepository(private val source: EpgSource) :
                         refreshAsStream()
                     }
                 }
-                return@withContext stream.use { Globals.json.decodeFromStream<EpgList>(it) }
-                    .also { epgList ->
-                        log.i("加载节目单（${source.name}）：${epgList.size}个频道，${epgList.sumOf { it.programmeList.size }}个节目")
-                    }
+                // 不走 decodeFromStream：其内部 CharsetReader（R8 混淆类 p41）持有的 CharsetDecoder
+                // 并发下会抛 MalformedInputException（Input length = -16138），整读转 String 后一次性解码。
+                return@withContext stream.use {
+                    Globals.json.decodeFromString<EpgList>(it.readBytes().toString(Charsets.UTF_8))
+                }.also { epgList ->
+                    log.i("加载节目单（${source.name}）：${epgList.size}个频道，${epgList.sumOf { it.programmeList.size }}个节目")
+                }
             } catch (ex: Exception) {
                 log.e("加载节目单（${source.name}）失败", ex)
                 throw ex
             }
         }
 
-    @OptIn(ExperimentalSerializationApi::class)
     suspend fun getCachedEpgListOrNull(): EpgList? = withContext(Dispatchers.Default) {
         val stream = getCacheInputStream() ?: return@withContext null
         runCatching {
-            stream.use { Globals.json.decodeFromStream<EpgList>(it) }
+            stream.use {
+                Globals.json.decodeFromString<EpgList>(it.readBytes().toString(Charsets.UTF_8))
+            }
         }.onSuccess { epgList ->
             log.i("加载节目单缓存（${source.name}）：${epgList.size}个频道，${epgList.sumOf { it.programmeList.size }}个节目")
         }.onFailure { ex ->
