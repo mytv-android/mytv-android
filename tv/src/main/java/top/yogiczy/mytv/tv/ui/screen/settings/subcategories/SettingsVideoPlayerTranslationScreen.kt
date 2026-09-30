@@ -11,6 +11,7 @@ import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsCategoryScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsListItem
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
+import java.text.DecimalFormat
 
 @Composable
 fun SettingsVideoPlayerTranslationScreen(
@@ -19,6 +20,8 @@ fun SettingsVideoPlayerTranslationScreen(
     toTranslationEngineScreen: () -> Unit = {},
     targetLangProvider: () -> String = { "en" },
     toTranslationTargetLangScreen: () -> Unit = {},
+    fontScaleProvider: () -> Float = { 1f },
+    toTranslationFontScaleScreen: () -> Unit = {},
     tencentSecretIdProvider: () -> String = { "" },
     onTencentSecretIdChanged: (String) -> Unit = {},
     tencentSecretKeyProvider: () -> String = { "" },
@@ -91,6 +94,17 @@ fun SettingsVideoPlayerTranslationScreen(
                 supportingContent = stringResource(R.string.ui_player_view_asr_translation_target_lang_desc),
                 trailingContent = langOptions.find { it.first == currentLang }?.second ?: currentLang,
                 onSelect = toTranslationTargetLangScreen,
+                link = true,
+            )
+        }
+
+        item {
+            SettingsListItem(
+                modifier = Modifier.fillMaxWidth(),
+                headlineContent = stringResource(R.string.ui_player_view_asr_translation_font_scale),
+                supportingContent = stringResource(R.string.ui_player_view_asr_translation_font_scale_desc),
+                trailingContent = "×${DecimalFormat("#.#").format(fontScaleProvider())}",
+                onSelect = toTranslationFontScaleScreen,
                 link = true,
             )
         }

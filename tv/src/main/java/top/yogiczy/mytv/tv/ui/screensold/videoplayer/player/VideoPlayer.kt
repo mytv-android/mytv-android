@@ -57,6 +57,9 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.TranslationSente
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr.AheadLogSanitizer
@@ -83,7 +86,7 @@ abstract class VideoPlayer(
     private val onAheadStateListeners = mutableListOf<(AheadStateSnapshot) -> Unit>()
 
     protected var lastCues: ImmutableList<Cue> = ImmutableList.of()
-    protected var lastASRText: String? = null
+    protected var lastASRText: CharSequence? = null
     protected val ptsStore = PtsSubtitleStore()
     protected val translationStore = TranslationSentenceStore()
 
@@ -114,6 +117,7 @@ abstract class VideoPlayer(
 
     protected open fun onSubtitleTrackAvailable() = Unit
 
+    @OptIn(UnstableApi::class)
     protected fun triggerCues(cues: ImmutableList<Cue>) {
         lastCues = cues
         val translatedSubtitleText = translateSubtitleCues(cues)
@@ -124,9 +128,15 @@ abstract class VideoPlayer(
         } else {
             lastASRText
         }
-        val combinedBuilder = ImmutableList.builder<Cue>().addAll(cues)
+        val combinedBuilder = ImmutableList.builder<Cue>()
+        cues.forEach { combinedBuilder.add(it.avoidingCollisionUpward()) }
         translatedSubtitleText?.let {
-            combinedBuilder.add(Cue.Builder().setText(it).build())
+            combinedBuilder.add(
+                Cue.Builder()
+                    .setText(translationCueText(it))
+                    .setCollisionAvoidance(Cue.COLLISION_AVOIDANCE_UP)
+                    .build(),
+            )
         }
         asrText?.let {
             combinedBuilder.add(Cue.Builder().setText(it).build())
@@ -136,6 +146,32 @@ abstract class VideoPlayer(
             onCuesListeners.forEach { it(combined) }
         }
     }
+
+    /**
+     * 文本 cue 打开向上避让：SubtitleView 只对声明了 collisionAvoidance 的 cue 做堆叠，
+     * 字幕轨原文默认 NONE，会和后追加的译文落在同一底部位置完全重叠。原文与译文统一标记后，
+     * 列表靠后的译文被推到原文之上。位图 cue 按自身 line 定位，不参与避让。
+     */
+    @OptIn(UnstableApi::class)
+    private fun Cue.avoidingCollisionUpward(): Cue =
+        if (bitmap == null && collisionAvoidance != Cue.COLLISION_AVOIDANCE_UP) {
+            buildUpon().setCollisionAvoidance(Cue.COLLISION_AVOIDANCE_UP).build()
+        } else {
+            this
+        }
+
+    /** 译文相对原文的缩放；RelativeSizeSpan 跟随系统/固定字幕字号一起生效。 */
+    private fun translationCueText(text: String): CharSequence {
+        val scale = Configs.videoPlayerASRTranslationFontScale
+        if (scale <= 0f || scale == 1f) return text
+        return SpannableStringBuilder(text).apply {
+            setSpan(RelativeSizeSpan(scale), 0, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+    }
+
+    /** ASR 原文与译文合成一条 cue 文本（原文在上、译文在下），译文段按「译文大小」缩放。 */
+    private fun withTranslation(original: CharSequence, translation: String): CharSequence =
+        SpannableStringBuilder().append(original).append("\n").append(translationCueText(translation))
 
     /**
      * Native subtitle tracks from Media3/IJK arrive here as text [Cue]s. Reuse the
@@ -223,7 +259,7 @@ abstract class VideoPlayer(
         } else effectiveEntry.text
         val translation = translationStore.queryExact(entry.first)
         return if (translation != null) {
-            SpannableStringBuilder().append(orig).append("\n").append(translation)
+            withTranslation(orig, translation)
         } else orig
     }
 
@@ -325,7 +361,7 @@ abstract class VideoPlayer(
             ptsStore.put(startPtsUs, sentence, endPtsUs, tokens)
             if (translation != null) translationStore.put(startPtsUs, translation)
         } else if (!gatedAtCompletion) {
-            lastASRText = if (translation != null) "$sentence\n$translation" else sentence
+            lastASRText = if (translation != null) withTranslation(sentence, translation) else sentence
         }
         coroutineScope.launch {
             onASRResultListeners.forEach { it(sentence) }
@@ -386,9 +422,9 @@ abstract class VideoPlayer(
                         if (task.gatedDisplay && task.startPtsUs >= 0) {
                             translationStore.put(task.startPtsUs, translated)
                         } else {
-                            lastASRText = "${task.sentence}\n$translated"
+                            lastASRText = withTranslation(task.sentence, translated)
                             withContext(Dispatchers.Main) {
-                                onASRResultListeners.forEach { it(lastASRText!!) }
+                                onASRResultListeners.forEach { it(lastASRText.toString()) }
                                 triggerCues(lastCues)
                             }
                         }

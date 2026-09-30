@@ -498,6 +498,8 @@
     <string name="ui_player_view_asr_translation_mtranserver_url_desc">MTranServer 服务地址，如：http://192.168.1.100:8989</string>
     <string name="ui_player_view_asr_translation_mtranserver_token">API Token</string>
     <string name="ui_player_view_asr_translation_mtranserver_token_desc">可选，留空表示无认证服务器</string>
+    <string name="ui_player_view_asr_translation_font_scale">译文大小</string>
+    <string name="ui_player_view_asr_translation_font_scale_desc">翻译字幕相对原文字幕的字号比例</string>
     <string name="ui_player_view_asr_translation_not_configured">未配置</string>
     <string name="ui_player_view_asr_translation_configured">已配置</string>
     <string name="ui_player_view_asr_gemini_api_key">Gemini API Key</string>

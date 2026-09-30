@@ -87,6 +87,7 @@ import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerA
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerTranslationScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerTranslationEngineScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerTranslationTargetLangScreen
+import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerTranslationFontScaleScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerRenderModeScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerRtspTransportScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsWebViewPlayerLoadTimeoutScreen
@@ -925,6 +926,10 @@ fun SettingsScreen(
                         toTranslationTargetLangScreen = {
                             navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_TRANSLATION_TARGET_LANG.name)
                         },
+                        fontScaleProvider = { Configs.videoPlayerASRTranslationFontScale },
+                        toTranslationFontScaleScreen = {
+                            navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_TRANSLATION_FONT_SCALE.name)
+                        },
                         tencentSecretIdProvider = { Configs.videoPlayerASRTranslationTencentSecretId },
                         onTencentSecretIdChanged = { Configs.videoPlayerASRTranslationTencentSecretId = it },
                         tencentSecretKeyProvider = { Configs.videoPlayerASRTranslationTencentSecretKey },
@@ -959,6 +964,14 @@ fun SettingsScreen(
                             Configs.videoPlayerASRTranslationTargetLang = it
                             navController.navigateUp()
                         },
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
+
+                composable(SettingsSubCategories.VIDEO_PLAYER_TRANSLATION_FONT_SCALE.name) {
+                    SettingsVideoPlayerTranslationFontScaleScreen(
+                        scaleRatioProvider = { Configs.videoPlayerASRTranslationFontScale },
+                        onScaleRatioChanged = { Configs.videoPlayerASRTranslationFontScale = it },
                         onBackPressed = { navController.navigateUp() },
                     )
                 }

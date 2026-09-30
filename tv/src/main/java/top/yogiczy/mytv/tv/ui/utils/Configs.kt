@@ -476,6 +476,9 @@ object Configs {
         /** 播放器 ASR翻译MTranServer Token */
         VIDEO_PLAYER_ASR_TRANSLATION_MTRANSERVER_TOKEN,
 
+        /** 播放器 字幕翻译译文缩放比例（相对原文） */
+        VIDEO_PLAYER_ASR_TRANSLATION_FONT_SCALE,
+
         /** 播放器 ASR 模式 (OFF / RENDERER_ONLY / SOURCE_TAP_PREFERRED) */
         VIDEO_PLAYER_ASR_MODE,
 
@@ -1424,6 +1427,9 @@ object Configs {
     /** 播放器 ASR翻译MTranServer Token */
     var videoPlayerASRTranslationMTranServerToken by SpState.string(KEY.VIDEO_PLAYER_ASR_TRANSLATION_MTRANSERVER_TOKEN.name, "")
 
+    /** 播放器 字幕翻译译文缩放比例（相对原文） */
+    var videoPlayerASRTranslationFontScale by SpState.float(KEY.VIDEO_PLAYER_ASR_TRANSLATION_FONT_SCALE.name, 1f)
+
     /** 播放器 ASR 模式 */
     var videoPlayerASRMode by SpState.enumInt(
         KEY.VIDEO_PLAYER_ASR_MODE.name,
@@ -2020,6 +2026,7 @@ object Configs {
             videoPlayerASRTranslationBaiduSecretKey = videoPlayerASRTranslationBaiduSecretKey,
             videoPlayerASRTranslationMTranServerUrl = videoPlayerASRTranslationMTranServerUrl,
             videoPlayerASRTranslationMTranServerToken = videoPlayerASRTranslationMTranServerToken,
+            videoPlayerASRTranslationFontScale = videoPlayerASRTranslationFontScale,
             videoPlayerASRMode = videoPlayerASRMode,
             videoPlayerASRLeadTimeMs = videoPlayerASRLeadTimeMs,
             videoPlayerASRAutoStreamingFallback = videoPlayerASRAutoStreamingFallback,
@@ -2184,6 +2191,9 @@ object Configs {
         configs.videoPlayerASRTranslationBaiduSecretKey?.let { videoPlayerASRTranslationBaiduSecretKey = it }
         configs.videoPlayerASRTranslationMTranServerUrl?.let { videoPlayerASRTranslationMTranServerUrl = it }
         configs.videoPlayerASRTranslationMTranServerToken?.let { videoPlayerASRTranslationMTranServerToken = it }
+        configs.videoPlayerASRTranslationFontScale?.let {
+            videoPlayerASRTranslationFontScale = it.coerceIn(0.5f, 2f)
+        }
         configs.videoPlayerASRMode?.let { videoPlayerASRMode = it }
         configs.videoPlayerASRLeadTimeMs?.let { videoPlayerASRLeadTimeMs = it.coerceIn(0, 10_000) }
         configs.videoPlayerASRAutoStreamingFallback?.let { videoPlayerASRAutoStreamingFallback = it }
@@ -2358,6 +2368,7 @@ object Configs {
         val videoPlayerASRTranslationBaiduSecretKey: String? = null,
         val videoPlayerASRTranslationMTranServerUrl: String? = null,
         val videoPlayerASRTranslationMTranServerToken: String? = null,
+        val videoPlayerASRTranslationFontScale: Float? = null,
         val videoPlayerASRMode: ASRMode? = null,
         val videoPlayerASRLeadTimeMs: Int? = null,
         val videoPlayerASRAutoStreamingFallback: Boolean? = null,
