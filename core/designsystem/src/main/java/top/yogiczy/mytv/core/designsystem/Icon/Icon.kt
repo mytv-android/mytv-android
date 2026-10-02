@@ -2,7 +2,9 @@ package top.yogiczy.mytv.core.designsystem.Icon
 
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.vectorResource
 import top.yogiczy.mytv.core.designsystem.R
 
@@ -363,6 +365,8 @@ object Outlined {
 fun @receiver:DrawableRes Int.asImageVector(): ImageVector = ImageVector.vectorResource(this)
 
 // 品牌 Logo 图标（播放信息页 Tag 用），不区分 Filled/Outlined
+// 走 painterResource 而非 vectorResource：前者按资源文件后缀分流，遇 AAPT2 为 API 23 生成的
+// PNG 兜底图会退回 BitmapPainter；后者无条件调 Resources.getXml，拿到 PNG 直接抛 NotFoundException。
 object Logo {
     @DrawableRes val DolbyVisionRes = R.drawable.dolby_vision
     @DrawableRes val DolbyAtmosRes = R.drawable.dolby_atmos
@@ -370,9 +374,9 @@ object Logo {
     @DrawableRes val Hdr10Res = R.drawable.hdr10
     @DrawableRes val Hdr10PlusRes = R.drawable.hdr10_plus
 
-    val DolbyVision: ImageVector @Composable get() = ImageVector.vectorResource(DolbyVisionRes)
-    val DolbyAtmos: ImageVector @Composable get() = ImageVector.vectorResource(DolbyAtmosRes)
-    val DolbyDigital: ImageVector @Composable get() = ImageVector.vectorResource(DolbyDigitalRes)
-    val Hdr10: ImageVector @Composable get() = ImageVector.vectorResource(Hdr10Res)
-    val Hdr10Plus: ImageVector @Composable get() = ImageVector.vectorResource(Hdr10PlusRes)
+    val DolbyVision: Painter @Composable get() = painterResource(DolbyVisionRes)
+    val DolbyAtmos: Painter @Composable get() = painterResource(DolbyAtmosRes)
+    val DolbyDigital: Painter @Composable get() = painterResource(DolbyDigitalRes)
+    val Hdr10: Painter @Composable get() = painterResource(Hdr10Res)
+    val Hdr10Plus: Painter @Composable get() = painterResource(Hdr10PlusRes)
 }

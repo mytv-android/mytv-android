@@ -13,7 +13,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.TextUnitType
@@ -69,6 +71,25 @@ fun Tag(
     colors: TagColors = TagDefaults.colors(),
     text: String? = null,
     contentDescription: String? = null,
+) = Tag(
+    painter = rememberVectorPainter(imageVector),
+    modifier = modifier,
+    outline = outline,
+    size = size,
+    colors = colors,
+    text = text,
+    contentDescription = contentDescription,
+)
+
+@Composable
+fun Tag(
+    painter: Painter,
+    modifier: Modifier = Modifier,
+    outline: Boolean = false,
+    size: TagSize = TagSize.Default,
+    colors: TagColors = TagDefaults.colors(),
+    text: String? = null,
+    contentDescription: String? = null,
 ) {
     val tagShape = LocalDynamicCinemaTokens.current.shapes.utility
     Box(
@@ -91,7 +112,7 @@ fun Tag(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Image(
-                imageVector = imageVector,
+                painter = painter,
                 contentDescription = if (text == null) contentDescription else null,
                 colorFilter = ColorFilter.tint(colors.contentColor),
             )
