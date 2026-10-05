@@ -125,6 +125,9 @@ fun SettingsScreen(
     val dynamicCinema = LocalDynamicCinemaTokens.current
     val panelDuration = dynamicCinema.motion.panelDurationMillis
 
+    // 子页面可能本身就是起始路由（深链/播放器跳转），栈内无可回退项时需退出整个设置页
+    val innerBackPressed: () -> Unit = { if (!navController.navigateUp()) onBackPressed() }
+
     AppScreen(modifier = modifier, onBackPressed = onBackPressed) {
         NavHost(
             navController = navController,
@@ -146,7 +149,7 @@ fun SettingsScreen(
                         toLanguageScreen  = { navController.navigateSingleTop(SettingsSubCategories.APP_LANGUAGE.name) },
                         toStartupScreen = { navController.navigateSingleTop(SettingsSubCategories.APP_STARTUP_PAGE.name) },
                         onReload = onReload,
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -169,7 +172,7 @@ fun SettingsScreen(
                         toPythonServiceScreen = {
                             navController.navigateSingleTop(SettingsSubCategories.PYTHON_SERVICE.name)
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -179,7 +182,7 @@ fun SettingsScreen(
                         toEpgRefreshTimeThresholdScreen = {
                             navController.navigateSingleTop(SettingsSubCategories.EPG_REFRESH_TIME_THRESHOLD.name)
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -209,7 +212,7 @@ fun SettingsScreen(
                         toUiLazyRenderIntervalScreen = {
                             navController.navigateSingleTop(SettingsSubCategories.UI_LAZY_RENDER_INTERVAL.name)
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -222,7 +225,7 @@ fun SettingsScreen(
                         toNetworkRetryIntervalScreen = {
                             navController.navigateSingleTop(SettingsSubCategories.NETWORK_RETRY_INTERVAL.name)
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -232,7 +235,7 @@ fun SettingsScreen(
                         toUiControlActionSettingsScreen = {
                             navController.navigateSingleTop(SettingsSubCategories.UI_CONTROL_ACTION.name)
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -280,7 +283,7 @@ fun SettingsScreen(
                         toVideoPlayerTranslationScreen = {
                             navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_TRANSLATION.name)
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -304,7 +307,7 @@ fun SettingsScreen(
                         toWebViewLayerAccelScreen = {
                             navController.navigateSingleTop(SettingsSubCategories.WEBVIEW_LAYER_ACCEL.name)
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -313,13 +316,13 @@ fun SettingsScreen(
                         toUpdateChannelScreen = {
                             navController.navigateSingleTop(SettingsSubCategories.UPDATE_CHANNEL.name)
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
                 composable(SettingsCategories.THEME.name) {
                     SettingsThemeScreen(
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -329,7 +332,7 @@ fun SettingsScreen(
                             navController.navigateSingleTop(SettingsSubCategories.CLOUD_SYNC_PROVIDER.name)
                         },
                         onReload = onReload,
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -338,25 +341,25 @@ fun SettingsScreen(
                         toUiSettingsDecoderInfoScreen = {
                             navController.navigateSingleTop(SettingsSubCategories.UI_SETTINGS_DECODER_INFO.name)
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
                 composable(SettingsCategories.LOG.name) {
                     SettingsLogScreen(
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
                 composable(SettingsCategories.PERMISSIONS.name) {
                     SettingsPermissionsScreen(
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
                 composable(SettingsSubCategories.APP_LANGUAGE.name) {
                     SettingsLanguageScreen(
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -366,7 +369,7 @@ fun SettingsScreen(
                         onSelect = {
                             Configs.appStartupScreen = it
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -394,9 +397,7 @@ fun SettingsScreen(
                         refresh = {
                             settingsViewModel.iptvSourceList = Configs.iptvSourceList
                         },
-                        onBackPressed = {
-                            if (!navController.navigateUp()) onBackPressed()
-                        },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -405,7 +406,7 @@ fun SettingsScreen(
                         toComponentsScreen = {
                             navController.navigateSingleTop(SettingsCategories.COMPONENTS.name)
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -416,7 +417,7 @@ fun SettingsScreen(
                             Configs.iptvSourceCacheTime = it
                             navController.navigateUp()
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -462,7 +463,7 @@ fun SettingsScreen(
                         onkeyDownEventLongRightChanged = {
                             Configs.keyDownEventLongRight = it
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -477,7 +478,7 @@ fun SettingsScreen(
                         },
                         onBackPressed = {
                             if (hasChanged) onReload()
-                            else navController.navigateUp()
+                            else innerBackPressed()
                         },
                     )
                 }
@@ -492,7 +493,7 @@ fun SettingsScreen(
                         },
                         onBackPressed = {
                             if (hasChanged) onReload()
-                            else navController.navigateUp()
+                            else innerBackPressed()
                         },
                     )
                 }
@@ -504,7 +505,7 @@ fun SettingsScreen(
                             Configs.iptvHybridMode = it
                             navController.navigateUp()
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -527,7 +528,7 @@ fun SettingsScreen(
                                 Snackbar.show("${context.getString(R.string.ui_cache_cleared)}")
                             }
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -535,7 +536,7 @@ fun SettingsScreen(
                     SettingsEpgRefreshTimeThresholdScreen(
                         timeThresholdProvider = { Configs.epgRefreshTimeThreshold },
                         onTimeThresholdChanged = { Configs.epgRefreshTimeThreshold = it },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -546,7 +547,7 @@ fun SettingsScreen(
                             Configs.uiTimeShowMode = it
                             navController.navigateUp()
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -557,7 +558,7 @@ fun SettingsScreen(
                             Configs.uiScreenAutoCloseDelay = it
                             navController.navigateUp()
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -569,7 +570,7 @@ fun SettingsScreen(
                             top.yogiczy.mytv.core.util.utils.M3u8AnalysisUtil.updateParallelCount()
                             navController.navigateUp()
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -580,7 +581,7 @@ fun SettingsScreen(
                             Configs.uiLazyRenderParallelCount = it
                             navController.navigateUp()
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -591,7 +592,7 @@ fun SettingsScreen(
                             Configs.uiLazyRenderInterval = it
                             navController.navigateUp()
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -599,7 +600,7 @@ fun SettingsScreen(
                     SettingsUiDensityScaleRatioScreen(
                         scaleRatioProvider = { Configs.uiDensityScaleRatio },
                         onScaleRatioChanged = { Configs.uiDensityScaleRatio = it },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -607,7 +608,7 @@ fun SettingsScreen(
                     SettingsUiFontScaleRatioScreen(
                         scaleRatioProvider = { Configs.uiFontScaleRatio },
                         onScaleRatioChanged = { Configs.uiFontScaleRatio = it },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -618,7 +619,7 @@ fun SettingsScreen(
                             settingsViewModel.uiVideoPlayerSubtitle = it
                             // navController.navigateUp()
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -629,7 +630,7 @@ fun SettingsScreen(
                             Configs.networkRetryCount = count
                             navController.navigateUp()
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -640,7 +641,7 @@ fun SettingsScreen(
                             Configs.networkRetryInterval = interval
                             navController.navigateUp()
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -652,7 +653,7 @@ fun SettingsScreen(
                             Configs.videoPlayerDecoderConfigDeviceList = Configs.VideoPlayerDecoderConfigList()
                             navController.navigateUp()
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -663,13 +664,13 @@ fun SettingsScreen(
                             Configs.globalVideoPlayerCore = it
                             navController.navigateUp()
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
                 composable(SettingsCategories.COMPONENTS.name) {
                     SettingsComponentsScreen(
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -680,7 +681,7 @@ fun SettingsScreen(
                             settingsViewModel.videoPlayerVolumeBalanceLevel = it
                             navController.navigateUp()
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -691,7 +692,7 @@ fun SettingsScreen(
                             Configs.webViewCore = it
                             navController.navigateUp()
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -702,7 +703,7 @@ fun SettingsScreen(
                             Configs.webViewLoadingStyle = it
                             navController.navigateUp()
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -713,7 +714,7 @@ fun SettingsScreen(
                             Configs.webViewResolution = it
                             navController.navigateUp()
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -724,7 +725,7 @@ fun SettingsScreen(
                             Configs.webViewUaPreset = it
                             navController.navigateUp()
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -735,7 +736,7 @@ fun SettingsScreen(
                             Configs.webViewLayerAccel = it
                             navController.navigateUp()
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -746,7 +747,7 @@ fun SettingsScreen(
                             Configs.videoPlayerRenderMode = it
                             navController.navigateUp()
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -757,7 +758,7 @@ fun SettingsScreen(
                             Configs.videoPlayerRtspTransport = it
                             navController.navigateUp()
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -768,7 +769,7 @@ fun SettingsScreen(
                             Configs.videoPlayerDisplayMode = it
                             navController.navigateUp()
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -779,7 +780,7 @@ fun SettingsScreen(
                             Configs.videoPlayerSeekToMode = it
                             navController.navigateUp()
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -790,7 +791,7 @@ fun SettingsScreen(
                             Configs.videoPlayerFrameRateFallback = it
                             navController.navigateUp()
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -834,7 +835,7 @@ fun SettingsScreen(
                             Configs.videoPlayerAiExecutionBackend = it
                             navController.navigateUp()
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -845,7 +846,7 @@ fun SettingsScreen(
                             Configs.videoPlayerLoadTimeout = it
                             navController.navigateUp()
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -856,7 +857,7 @@ fun SettingsScreen(
                             Configs.webViewLoadTimeout = it
                             navController.navigateUp()
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -867,7 +868,7 @@ fun SettingsScreen(
                             Configs.videoPlayerBufferTime = it
                             navController.navigateUp()
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -878,7 +879,7 @@ fun SettingsScreen(
                             Configs.videoPlayerStallRetryTimeout = it
                             navController.navigateUp()
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -922,7 +923,7 @@ fun SettingsScreen(
                         onVadTypeChanged = { Configs.videoPlayerASRVadType = it },
                         geminiApiKeyProvider = { Configs.videoPlayerASRGeminiApiKey },
                         geminiEndpointProvider = { Configs.videoPlayerASRGeminiEndpoint },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -952,7 +953,7 @@ fun SettingsScreen(
                         onMTranServerUrlChanged = { Configs.videoPlayerASRTranslationMTranServerUrl = it },
                         mtranserverTokenProvider = { Configs.videoPlayerASRTranslationMTranServerToken },
                         onMTranServerTokenChanged = { Configs.videoPlayerASRTranslationMTranServerToken = it },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -963,7 +964,7 @@ fun SettingsScreen(
                             Configs.videoPlayerASRTranslationEngine = it
                             navController.navigateUp()
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -974,7 +975,7 @@ fun SettingsScreen(
                             Configs.videoPlayerASRTranslationTargetLang = it
                             navController.navigateUp()
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -982,7 +983,7 @@ fun SettingsScreen(
                     SettingsVideoPlayerTranslationFontScaleScreen(
                         scaleRatioProvider = { Configs.videoPlayerASRTranslationFontScale },
                         onScaleRatioChanged = { Configs.videoPlayerASRTranslationFontScale = it },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -994,7 +995,7 @@ fun SettingsScreen(
                             navController.navigateUp()
                             onCheckUpdate()
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
@@ -1005,13 +1006,13 @@ fun SettingsScreen(
                             Configs.cloudSyncProvider = it
                             navController.navigateUp()
                         },
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
 
                 composable(SettingsSubCategories.UI_SETTINGS_DECODER_INFO.name) {
                     SettingsDecoderInfoScreen(
-                        onBackPressed = { navController.navigateUp() },
+                        onBackPressed = innerBackPressed,
                     )
                 }
             }

@@ -688,7 +688,7 @@
     <string name="ui_epg_guide_today_format">\'Today\' - EEEE</string>
     <string name="ui_epg_guide_date_format">MMM d</string>
     <!-- Python 服务 -->
-    <string name="ui_python_service">Python Services</string>
+    <string name="ui_python_service">Services</string>
     <string name="ui_python_service_desc">Run Python scripts as local subscriptions (runtime download required)</string>
     <string name="ui_python_service_runtime">Python Runtime</string>
     <string name="ui_python_service_runtime_desc">CPython 3.11 + standard library, downloaded per ABI (~7MB)</string>

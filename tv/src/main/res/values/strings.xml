@@ -716,7 +716,7 @@
     <string name="ui_epg_guide_today_format">\'今天\' - EEEE</string>
     <string name="ui_epg_guide_date_format">M月d日</string>
     <!-- Python 服务 -->
-    <string name="ui_python_service">Python 服务</string>
+    <string name="ui_python_service">服务</string>
     <string name="ui_python_service_desc">运行 Python 脚本提供本地订阅（需下载运行环境）</string>
     <string name="ui_python_service_runtime">Python 运行环境</string>
     <string name="ui_python_service_runtime_desc">CPython 3.11 + 标准库，按 ABI 下载（约 7MB）</string>
