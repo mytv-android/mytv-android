@@ -26,7 +26,7 @@ data class PythonService(
     val httpProxy: String = "",
     /** 自动更新间隔（小时），0=不自动更新 */
     val refreshIntervalHours: Int = DEFAULT_REFRESH_HOURS,
-    /** 附加启动参数（空格分隔，追加在端口/--bind 之后） */
+    /** 附加启动参数（空格分隔，追加在端口之后） */
     val extraArgs: String = "",
     /** 环境变量（每行一条 KEY=VALUE） */
     val envVars: String = "",

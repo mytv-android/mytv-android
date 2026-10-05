@@ -508,10 +508,13 @@ object PythonServiceManager {
         markRunningLock(service.id)
         val bind = if (service.lanShare) "0.0.0.0" else "127.0.0.1"
         val extraArgs = service.extraArgs.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
-        val argv = (listOf(script.absolutePath, service.port.toString(), "--bind", bind) + extraArgs)
+        // argv 只带位置参数端口：APTV 生态脚本普遍用 argparse 严格解析，多传 --bind 会直接报错退出。
+        // 绑定地址改用环境变量 MYTV_BIND 传递，脚本按需读取。
+        val argv = (listOf(script.absolutePath, service.port.toString()) + extraArgs)
             .joinToString(", ") { "r'${escapePyString(it)}'" }
-        val envEntries = (parseEnvVars(service.envVars) + proxyEnv(service.httpProxy))
-            .entries.joinToString(", ") { "'${escapePyString(it.key)}': '${escapePyString(it.value)}'" }
+        val envEntries =
+            (parseEnvVars(service.envVars) + proxyEnv(service.httpProxy) + mapOf("MYTV_BIND" to bind))
+                .entries.joinToString(", ") { "'${escapePyString(it.key)}': '${escapePyString(it.value)}'" }
         val code = buildString {
             append("import mytv_service; mytv_service.run_service('${service.id}', ")
             append("r'${escapePyString(script.absolutePath)}', ")
