@@ -29,6 +29,7 @@ import weakref
 
 _SERVICES_DIR = None
 _CACERT = None
+_LOG_MAX_BYTES = 2 * 1024 * 1024
 
 # 当前服务 id（线程级），由 run_service 设置，并被 _patched_start 复制到脚本新建的线程
 _local = threading.local()
@@ -99,6 +100,13 @@ class _ServiceStream(io.TextIOBase):
                     _streams[path] = handle
                 handle.write(text)
                 handle.flush()
+                # 长期运行的服务（逐请求打日志）不能无限写满存储：超过上限时清空重来
+                if handle.tell() > _LOG_MAX_BYTES:
+                    handle.close()
+                    handle = open(path, "w", encoding="utf-8", errors="replace")
+                    handle.write("=== mytv: 日志超过 %d MB，已清空旧内容 ===\n" % (_LOG_MAX_BYTES // 1024 // 1024))
+                    handle.flush()
+                    _streams[path] = handle
         except Exception:
             pass
         return len(text)
@@ -213,7 +221,7 @@ def configure(services_dir, cacert_path, site_packages=None):
         traceback.print_exc()
 
 
-def run_service(sid, script_path, argv=None, cwd=None):
+def run_service(sid, script_path, argv=None, cwd=None, env=None):
     """在调用线程内运行一个服务脚本（Kotlin 侧每个服务一个独立线程）。"""
     _local.service_id = sid
     os.makedirs(_service_dir(sid), exist_ok=True)
@@ -235,6 +243,10 @@ def run_service(sid, script_path, argv=None, cwd=None):
     except Exception:
         pass
     _write_state(sid, running=True, ready=False)
+
+    if env:
+        # 按服务注入环境变量（如 HTTP(S)_PROXY），脚本可用 os.environ 读取
+        os.environ.update({str(k): str(v) for k, v in env.items()})
 
     sys.argv = argv if argv else [script_path]
     if cwd:

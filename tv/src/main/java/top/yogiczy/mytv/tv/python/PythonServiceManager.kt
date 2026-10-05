@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonArray
@@ -67,6 +68,12 @@ object PythonServiceManager {
     /** 运行哨兵在窗口期内残留视为崩溃循环（脚本 native crash 会连带杀死应用进程） */
     private const val CRASH_SENTINEL_WINDOW_MS = 5 * 60 * 1000L
 
+    /** 脚本自动更新检查间隔（每个服务的到期判断基于其自身的更新频率） */
+    private const val AUTO_REFRESH_TICK_MS = 30 * 60 * 1000L
+
+    /** 脚本自行退出后自动重启的冷却时间 */
+    private const val AUTO_RESTART_COOLDOWN_MS = 10 * 1000L
+
     sealed class ServiceState {
         data object Stopped : ServiceState()
         data object Starting : ServiceState()
@@ -95,7 +102,15 @@ object PythonServiceManager {
         val state: String,
         val ready: Boolean,
         val scriptExists: Boolean,
+        val codeSource: Int,
         val codeUrl: String,
+        val httpUserAgent: String,
+        val httpProxy: String,
+        val refreshIntervalHours: Int,
+        val extraArgs: String,
+        val envVars: String,
+        val autoRestart: Boolean,
+        val lastFetchedAt: Long,
         val localUrl: String,
         val lanUrl: String,
         val error: String? = null,
@@ -124,6 +139,13 @@ object PythonServiceManager {
 
     private val threads = ConcurrentHashMap<String, Thread>()
     private val _states = MutableStateFlow<Map<String, ServiceState>>(emptyMap())
+    private val autoRefreshStarted = AtomicBoolean(false)
+
+    /** 主动停止请求标记：线程退出时据此区分“用户/系统要求停止”与“脚本自行退出” */
+    private val stopRequested = ConcurrentHashMap.newKeySet<String>()
+    private val lastStarted = ConcurrentHashMap<String, PythonService>()
+    private val startedAtMs = ConcurrentHashMap<String, Long>()
+    private val quickExitCounts = ConcurrentHashMap<String, Int>()
 
     val states: StateFlow<Map<String, ServiceState>> = _states.asStateFlow()
 
@@ -369,7 +391,15 @@ object PythonServiceManager {
                 },
                 ready = state is ServiceState.Running && state.ready,
                 scriptExists = PythonRuntimeManager.serviceScriptFile(svc.id).exists(),
+                codeSource = svc.codeSource,
                 codeUrl = svc.codeUrl,
+                httpUserAgent = svc.httpUserAgent,
+                httpProxy = svc.httpProxy,
+                refreshIntervalHours = svc.refreshIntervalHours,
+                extraArgs = svc.extraArgs,
+                envVars = svc.envVars,
+                autoRestart = svc.autoRestart,
+                lastFetchedAt = svc.lastFetchedAt,
                 localUrl = localUrl(svc),
                 lanUrl = lanUrl(svc),
                 error = (state as? ServiceState.Error)?.message,
@@ -417,10 +447,23 @@ object PythonServiceManager {
         managerScope.launch { startServiceNow(service) }
     }
 
-    /** 停止后重新启动：改端口/局域网共享/代码后应用新配置 */
-    fun restartService(service: PythonService) {
+    /**
+     * 停止后重新启动：改端口/局域网共享/代码后应用新配置。
+     * 启动前先同步脚本（远程到期才拉取、本地文件按内容变化）；
+     * [onRefreshed] 用于调用方持久化 lastFetchedAt。
+     */
+    fun restartService(service: PythonService, onRefreshed: (PythonService) -> Unit = {}) {
         managerScope.launch {
             stopServiceNow(service.id)
+            if (service.codeUrl.isNotBlank()) {
+                refreshServiceCode(service).onSuccess {
+                    if (service.codeSource != PythonService.CODE_SOURCE_FILE) {
+                        onRefreshed(service.copy(lastFetchedAt = System.currentTimeMillis()))
+                    }
+                }.onFailure {
+                    Log.w(TAG, "启动前拉取脚本失败(${service.name}): ${it.message}")
+                }
+            }
             startServiceNow(service)
         }
     }
@@ -463,14 +506,22 @@ object PythonServiceManager {
         setState(service.id, ServiceState.Starting)
         PythonRuntimeManager.ensureServiceDir(service.id)
         markRunningLock(service.id)
-        val argv0 = script.absolutePath
         val bind = if (service.lanShare) "0.0.0.0" else "127.0.0.1"
+        val extraArgs = service.extraArgs.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+        val argv = (listOf(script.absolutePath, service.port.toString(), "--bind", bind) + extraArgs)
+            .joinToString(", ") { "r'${escapePyString(it)}'" }
+        val envEntries = (parseEnvVars(service.envVars) + proxyEnv(service.httpProxy))
+            .entries.joinToString(", ") { "'${escapePyString(it.key)}': '${escapePyString(it.value)}'" }
         val code = buildString {
             append("import mytv_service; mytv_service.run_service('${service.id}', ")
             append("r'${escapePyString(script.absolutePath)}', ")
-            append("[r'${escapePyString(argv0)}', '${service.port}', '--bind', '$bind'], ")
-            append("r'${escapePyString(PythonRuntimeManager.serviceDir(service.id).absolutePath)}')")
+            append("[$argv], ")
+            append("r'${escapePyString(PythonRuntimeManager.serviceDir(service.id).absolutePath)}', ")
+            append("{$envEntries})")
         }
+        stopRequested.remove(service.id)
+        lastStarted[service.id] = service
+        startedAtMs[service.id] = System.currentTimeMillis()
         val t = thread(name = "python-service-${service.id}") {
             try {
                 runPython(code)
@@ -491,6 +542,31 @@ object PythonServiceManager {
         clearRunningLock(id)
         // 线程退出后按 state.json 决定终态（脚本异常时保留错误信息）
         setState(id, computeState(id))
+
+        val requested = stopRequested.remove(id)
+        val service = lastStarted.remove(id)
+        val startedAt = startedAtMs.remove(id) ?: 0L
+        if (requested || service == null || !service.autoRestart) return
+
+        // 频繁秒退视为脚本自身问题，避免无意义的重启循环
+        if (System.currentTimeMillis() - startedAt < 5_000L) {
+            val count = (quickExitCounts[id] ?: 0) + 1
+            quickExitCounts[id] = count
+            if (count >= 3) {
+                setState(id, ServiceState.Error("脚本启动后立即退出（已连续 $count 次），已停止自动重启"))
+                return
+            }
+        } else {
+            quickExitCounts.remove(id)
+        }
+
+        managerScope.launch {
+            delay(AUTO_RESTART_COOLDOWN_MS)
+            if (!stopRequested.contains(id)) {
+                Log.i(TAG, "脚本退出，自动重启：${service.name}")
+                startServiceNow(service)
+            }
+        }
     }
 
     private fun runningLockFile(id: String): File =
@@ -526,9 +602,12 @@ object PythonServiceManager {
     private suspend fun stopServiceNow(id: String) {
         val t = threads[id]
         if (t == null || !t.isAlive) {
+            stopRequested.remove(id)
+            lastStarted.remove(id)
             setState(id, ServiceState.Stopped)
             return
         }
+        stopRequested.add(id)
         setState(id, ServiceState.Stopping)
         // 主动停止即视为正常退出，先清哨兵：进程随后被杀不应被判定为崩溃循环
         clearRunningLock(id)
@@ -547,6 +626,7 @@ object PythonServiceManager {
             setState(id, ServiceState.Error("脚本未通过 http.server 监听，无法停止（可重新加载代码后重试）"))
         } else {
             clearRunningLock(id)
+            lastStarted.remove(id)
             setState(id, computeState(id).let { if (it is ServiceState.Error) it else ServiceState.Stopped })
         }
     }
@@ -574,6 +654,11 @@ object PythonServiceManager {
                         ServiceState.Error("上次启动后异常退出（可能崩溃），已跳过自动启动；请在网页面板检查脚本后手动启动"),
                     )
                     continue
+                }
+                // 启动前先同步脚本（远程到期才拉取、本地文件按内容变化），避免运行旧版本
+                if (service.codeUrl.isNotBlank()) {
+                    withTimeoutOrNull(20_000) { refreshServiceCode(service) }
+                        ?.onFailure { Log.w(TAG, "启动前拉取脚本失败(${service.name}): ${it.message}") }
                 }
                 startServiceNow(service)
                 delay(3000)
@@ -616,20 +701,32 @@ object PythonServiceManager {
     }.getOrDefault("")
 
     /** 从远程链接拉取脚本代码（应用侧发起，避免浏览器跨域/网络差异） */
-    suspend fun fetchCode(urlStr: String): Result<String> = withContext(Dispatchers.IO) {
+    suspend fun fetchCode(
+        urlStr: String,
+        userAgent: String = "",
+        proxy: String = "",
+    ): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
             var currentUrl = urlStr.trim()
             require(currentUrl.startsWith("http://") || currentUrl.startsWith("https://")) {
                 "仅支持 http/https 链接"
             }
+            val javaProxy = parseProxy(proxy)?.first
             var redirects = 0
             var connection: HttpURLConnection
             while (true) {
-                connection = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                connection = (if (javaProxy != null) {
+                    URL(currentUrl).openConnection(javaProxy)
+                } else {
+                    URL(currentUrl).openConnection()
+                } as HttpURLConnection).apply {
                     connectTimeout = 30_000
                     readTimeout = 60_000
                     instanceFollowRedirects = false
-                    setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) mytv-android")
+                    setRequestProperty(
+                        "User-Agent",
+                        userAgent.ifBlank { PythonService.DEFAULT_USER_AGENT },
+                    )
                     setRequestProperty("Accept-Encoding", "identity")
                 }
                 val code = connection.responseCode
@@ -665,6 +762,112 @@ object PythonServiceManager {
                     buffer.write(chunk, 0, n)
                 }
                 buffer.toByteArray().decodeToString()
+            }
+        }
+    }
+
+    /**
+     * 解析代理配置，返回 (Java 代理, 供脚本使用的环境变量值)。
+     * 支持 `host:port` / `http://host:port` / `socks5://host:port`。
+     */
+    private fun parseProxy(raw: String): Pair<java.net.Proxy, String>? {
+        val text = raw.trim().ifBlank { return null }
+        val isSocks = text.startsWith("socks", ignoreCase = true)
+        val hostPort = text.substringAfter("://", text).trim().trimEnd('/')
+        val host = hostPort.substringBeforeLast(":", "")
+        val port = hostPort.substringAfterLast(":", "").toIntOrNull() ?: return null
+        if (host.isBlank() || port !in 1..65535) return null
+        val address = java.net.InetSocketAddress(host, port)
+        val type = if (isSocks) java.net.Proxy.Type.SOCKS else java.net.Proxy.Type.HTTP
+        val envValue = (if (isSocks) "socks5://" else "http://") + "$host:$port"
+        return java.net.Proxy(type, address) to envValue
+    }
+
+    /** 脚本自身的网络请求也走同一代理：注入 HTTP(S)_PROXY（urllib 等标准库会读取） */
+    private fun proxyEnv(proxy: String): Map<String, String> {
+        val envValue = parseProxy(proxy)?.second ?: return emptyMap()
+        return mapOf(
+            "HTTP_PROXY" to envValue,
+            "HTTPS_PROXY" to envValue,
+            "http_proxy" to envValue,
+            "https_proxy" to envValue,
+        )
+    }
+
+    /** 解析每行一条 KEY=VALUE 的环境变量配置 */
+    private fun parseEnvVars(raw: String): Map<String, String> = raw.lineSequence()
+        .map { it.trim() }
+        .filter { it.isNotBlank() && !it.startsWith("#") && it.contains('=') }
+        .associate { line -> line.substringBefore('=').trim() to line.substringAfter('=').trim() }
+
+    /**
+     * 拉取/更新服务脚本：远程链接按更新间隔判断是否到期；本地文件按内容变化同步。
+     * 返回是否发生变化（调用方据此决定是否重启服务并持久化 lastFetchedAt）。
+     */
+    suspend fun refreshServiceCode(
+        service: PythonService,
+        force: Boolean = false,
+    ): Result<Boolean> = withContext(Dispatchers.IO) {
+        runCatching {
+            if (service.codeUrl.isBlank()) error("未配置代码来源")
+
+            if (service.codeSource == PythonService.CODE_SOURCE_FILE) {
+                val source = File(service.codeUrl.trim())
+                if (!source.isFile) error("本地文件不存在：${service.codeUrl}")
+                val content = source.readText()
+                val changed = writeIfChanged(service.id, content)
+                return@runCatching changed
+            }
+
+            val intervalMs = service.refreshIntervalHours.toLong() * 60L * 60L * 1000L
+            if (!force && intervalMs > 0 && System.currentTimeMillis() - service.lastFetchedAt < intervalMs) {
+                return@runCatching false
+            }
+            val content = fetchCode(service.codeUrl, service.httpUserAgent, service.httpProxy).getOrThrow()
+            writeIfChanged(service.id, content)
+        }
+    }
+
+    private fun writeIfChanged(serviceId: String, content: String): Boolean {
+        val target = PythonRuntimeManager.serviceScriptFile(serviceId)
+        if (target.exists() && target.readText() == content) return false
+        writeScript(serviceId, content)
+        return true
+    }
+
+    /**
+     * 后台自动更新循环：应用运行期间周期检查各服务的脚本是否到期。
+     * 远程脚本按 refreshIntervalHours 决定是否拉取；本地文件每次检查时同步内容。
+     */
+    fun startAutoRefreshLoop(
+        servicesProvider: () -> List<PythonService>,
+        onServiceUpdated: (PythonService) -> Unit,
+    ) {
+        if (!autoRefreshStarted.compareAndSet(false, true)) return
+        managerScope.launch {
+            while (true) {
+                val services = servicesProvider().filter { it.enabled }
+                for (service in services) {
+                    val intervalMs = service.refreshIntervalHours.toLong() * 60L * 60L * 1000L
+                    val due = service.codeSource == PythonService.CODE_SOURCE_FILE ||
+                        intervalMs <= 0 ||
+                        System.currentTimeMillis() - service.lastFetchedAt >= intervalMs
+                    if (!due) continue
+
+                    refreshServiceCode(service).onSuccess { changed ->
+                        if (service.codeSource != PythonService.CODE_SOURCE_FILE) {
+                            onServiceUpdated(service.copy(lastFetchedAt = System.currentTimeMillis()))
+                        }
+                        if (changed && threads[service.id]?.isAlive == true) {
+                            Log.i(TAG, "脚本已更新，重启服务：${service.name}")
+                            restartService(service)
+                        }
+                    }.onFailure {
+                        Log.w(TAG, "自动更新脚本失败(${service.name}): ${it.message}")
+                    }
+                    delay(2_000)
+                }
+                delay(AUTO_REFRESH_TICK_MS)
             }
         }
     }

@@ -296,6 +296,10 @@ object HttpServer : Loggable("HttpServer") {
                     handlePythonServiceSave(request, response)
                 }
 
+                server.post("/api/python/service/refresh") { request, response ->
+                    handlePythonServiceRefresh(request, response)
+                }
+
                 server.post("/api/python/service/delete") { request, response ->
                     handlePythonServiceDelete(request, response)
                 }
@@ -1049,8 +1053,10 @@ object HttpServer : Loggable("HttpServer") {
         if (url.isBlank()) {
             return responseError(response, 400, "缺少 url")
         }
+        val userAgent = body.optString("httpUserAgent", "")
+        val proxy = body.optString("httpProxy", "")
 
-        runBlocking { PythonServiceManager.fetchCode(url) }
+        runBlocking { PythonServiceManager.fetchCode(url, userAgent, proxy) }
             .onSuccess { content ->
                 wrapResponse(response).apply {
                     setContentType("application/json")
@@ -1128,30 +1134,99 @@ object HttpServer : Loggable("HttpServer") {
         }
 
         val code = body.optString("code", "")
-        if (code.isNotBlank()) {
-            PythonServiceManager.writeScript(id, code)
-        } else if (existing == null && !PythonRuntimeManager.serviceScriptFile(id).exists()) {
-            return responseError(response, 400, "缺少脚本代码，请先加载代码")
-        }
-
         val lanShare = if (body.has("lanShare")) body.optBoolean("lanShare") else existing?.lanShare ?: false
         val enabled = if (body.has("enabled")) body.optBoolean("enabled") else existing?.enabled ?: false
-        val codeUrl = if (body.has("codeUrl")) body.optString("codeUrl", "") else existing?.codeUrl ?: ""
+        val codeSource = if (body.has("codeSource")) {
+            body.optInt("codeSource", PythonService.CODE_SOURCE_URL)
+        } else {
+            existing?.codeSource ?: PythonService.CODE_SOURCE_URL
+        }
+        if (codeSource !in listOf(PythonService.CODE_SOURCE_URL, PythonService.CODE_SOURCE_FILE)) {
+            return responseError(response, 400, "代码来源不合法")
+        }
+        val codeUrl = if (body.has("codeUrl")) {
+            body.optString("codeUrl", "").trim()
+        } else {
+            existing?.codeUrl ?: ""
+        }
+        val httpUserAgent = if (body.has("httpUserAgent")) {
+            body.optString("httpUserAgent", "").trim()
+        } else {
+            existing?.httpUserAgent ?: ""
+        }
+        val httpProxy = if (body.has("httpProxy")) {
+            body.optString("httpProxy", "").trim()
+        } else {
+            existing?.httpProxy ?: ""
+        }
+        val refreshIntervalHours = if (body.has("refreshIntervalHours")) {
+            body.optInt("refreshIntervalHours", PythonService.DEFAULT_REFRESH_HOURS).coerceAtLeast(0)
+        } else {
+            existing?.refreshIntervalHours ?: PythonService.DEFAULT_REFRESH_HOURS
+        }
+        val extraArgs = if (body.has("extraArgs")) {
+            body.optString("extraArgs", "").trim()
+        } else {
+            existing?.extraArgs ?: ""
+        }
+        val envVars = if (body.has("envVars")) {
+            body.optString("envVars", "").trim()
+        } else {
+            existing?.envVars ?: ""
+        }
+        val autoRestart = if (body.has("autoRestart")) {
+            body.optBoolean("autoRestart")
+        } else {
+            existing?.autoRestart ?: true
+        }
 
-        val service = PythonService(
+        var service = PythonService(
             id = id,
             name = name,
             enabled = enabled,
             port = port,
             lanShare = lanShare,
+            codeSource = codeSource,
             codeUrl = codeUrl,
+            httpUserAgent = httpUserAgent,
+            httpProxy = httpProxy,
+            refreshIntervalHours = refreshIntervalHours,
+            extraArgs = extraArgs,
+            envVars = envVars,
+            autoRestart = autoRestart,
+            lastFetchedAt = existing?.lastFetchedAt ?: 0L,
             updatedAt = System.currentTimeMillis(),
         )
+
+        if (code.isNotBlank()) {
+            PythonServiceManager.writeScript(id, code)
+        } else if (codeSource == PythonService.CODE_SOURCE_FILE) {
+            if (codeUrl.isBlank()) {
+                return responseError(response, 400, "请填写本地脚本文件路径")
+            }
+            if (!File(codeUrl).isFile) {
+                return responseError(response, 400, "本地脚本文件不存在")
+            }
+        } else if (codeUrl.isBlank()) {
+            return responseError(response, 400, "请填写远程链接")
+        } else if (existing == null && !PythonRuntimeManager.serviceScriptFile(id).exists()) {
+            // 新建的远程服务：保存时先拉取一次，失败再提示（之后由后台自动更新）
+            val fetched = runBlocking { PythonServiceManager.refreshServiceCode(service, force = true) }
+            fetched.onFailure {
+                return responseError(response, 400, "拉取脚本失败：${it.message}")
+            }
+            service = service.copy(lastFetchedAt = System.currentTimeMillis())
+        }
+
         Configs.pythonServiceList =
             PythonServiceList(Configs.pythonServiceList.filter { it.id != id } + service)
 
         if (enabled) {
-            PythonServiceManager.restartService(service)
+            PythonServiceManager.restartService(service) { refreshed ->
+                Configs.pythonServiceList = PythonServiceList(
+                    Configs.pythonServiceList.map { if (it.id == refreshed.id) refreshed else it }
+                )
+            }
         } else {
             PythonServiceManager.stopService(id)
         }
@@ -1160,6 +1235,44 @@ object HttpServer : Loggable("HttpServer") {
             setContentType("application/json")
             send(Globals.json.encodeToString(PythonSaveResponse(data = PythonServiceSaved(id = id))))
         }
+    }
+
+    /** 立即拉取/同步脚本（不受更新间隔限制），脚本有变化且服务在运行时自动重启 */
+    private fun handlePythonServiceRefresh(
+        request: AsyncHttpServerRequest,
+        response: AsyncHttpServerResponse,
+    ) {
+        val service = findPythonService(request, response) ?: return
+        if (service.codeUrl.isBlank()) {
+            return responseError(response, 400, "该服务未配置代码来源")
+        }
+
+        runBlocking { PythonServiceManager.refreshServiceCode(service, force = true) }
+            .onSuccess { changed ->
+                Configs.pythonServiceList = PythonServiceList(
+                    Configs.pythonServiceList.map {
+                        if (it.id == service.id) {
+                            it.copy(lastFetchedAt = System.currentTimeMillis())
+                        } else {
+                            it
+                        }
+                    }
+                )
+                if (changed) {
+                    PythonServiceManager.restartService(service) { refreshed ->
+                        Configs.pythonServiceList = PythonServiceList(
+                            Configs.pythonServiceList.map {
+                                if (it.id == refreshed.id) refreshed else it
+                            }
+                        )
+                    }
+                }
+                wrapResponse(response).apply {
+                    setContentType("application/json")
+                    send(Globals.json.encodeToString(PythonSaveResponse(data = PythonServiceSaved(id = service.id))))
+                }
+            }
+            .onFailure { responseError(response, 500, "更新脚本失败：${it.message}") }
     }
 
     private fun handlePythonServiceDelete(

@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import top.yogiczy.mytv.tv.R
+import top.yogiczy.mytv.tv.python.PythonServiceList
 import top.yogiczy.mytv.tv.python.PythonServiceManager
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.utlis.HttpServer
@@ -20,6 +21,15 @@ class HttpServerService : Service() {
         HttpServer.start(applicationContext)
         // Python 服务跟随面板服务生命周期（同样在主进程运行）
         PythonServiceManager.startEnabledServices(Configs.pythonServiceList)
+        // 后台按各自更新频率检查远程脚本更新（本地文件按内容变化同步）
+        PythonServiceManager.startAutoRefreshLoop(
+            servicesProvider = { Configs.pythonServiceList },
+            onServiceUpdated = { updated ->
+                Configs.pythonServiceList = PythonServiceList(
+                    Configs.pythonServiceList.map { if (it.id == updated.id) updated else it }
+                )
+            },
+        )
         return START_STICKY
     }
 
