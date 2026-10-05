@@ -585,7 +585,15 @@ object HttpServer : Loggable("HttpServer") {
         response: AsyncHttpServerResponse,
     ) {
         val body = request.getBody<JSONObjectBody>().get()
-        val configs = Globals.json.decodeFromString<Configs.Partial>(body.toString())
+        // 解码/应用失败返回 400 而非抛异常：面板整包回传配置，任一字段类型不符都会
+        // 导致整包失败，必须把错误暴露给调用方，否则面板静默丢配置
+        val configs = runCatching {
+            Globals.json.decodeFromString<Configs.Partial>(body.toString())
+        }.getOrElse {
+            log.e("配置推送解析失败", it as? Exception ?: Exception(it))
+            wrapResponse(response).code(400).send("configs parse failed: ${it.message}")
+            return
+        }
         Configs.fromPartial(configs)
         applyChannelAliasConfig()
 

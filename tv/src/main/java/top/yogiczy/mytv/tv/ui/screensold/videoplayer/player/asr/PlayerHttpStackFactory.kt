@@ -1,13 +1,14 @@
 package top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.asr
 
 import android.content.Context
-import android.net.Uri
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import okhttp3.ConnectionPool
 import okhttp3.Dns
 import okhttp3.OkHttpClient
+import top.yogiczy.mytv.core.data.network.DownloadProxy
+import top.yogiczy.mytv.core.data.network.applyProxy
 import top.yogiczy.mytv.core.data.utils.LruMutableCache
 import top.yogiczy.mytv.core.data.utils.Logger
 import top.yogiczy.mytv.tv.ui.utils.Configs
@@ -101,7 +102,7 @@ object PlayerHeaderPolicy {
  * - System DNS final fallback
  * - JavaNetCookieJar with CookieManager
  * - Connect/read timeouts from [PlayerHttpRequestConfig]
- * - Proxy (HTTP/SOCKS) with scheme-based type detection and default port
+ * - Proxy (HTTP/SOCKS) via shared [DownloadProxy] parsing, incl. user:pass@ credentials
  */
 object PlayerHttpStackFactory {
 
@@ -167,35 +168,17 @@ object PlayerHttpStackFactory {
             .connectTimeout(config.connectTimeoutMs, TimeUnit.MILLISECONDS)
             .readTimeout(config.readTimeoutMs, TimeUnit.MILLISECONDS)
 
-        // Proxy configuration: same scheme-based type and port detection as VideoPlayer
+        // Proxy configuration: shared parsing with DownloadProxy (scheme/port/auth)
         if (!config.proxyUri.isNullOrBlank()) {
             try {
-                val originalScheme = Uri.parse(config.proxyUri).scheme?.lowercase()
-                val (proxyType, defaultPort) = parseProxyTypeAndPort(originalScheme)
-                // Uri.parse cannot extract host/port from non-standard schemes like socks5.
-                // Temporarily replace the scheme with http so the URI is parsed as hierarchical.
-                val normalizedUri = config.proxyUri.replaceFirst(
-                    Regex("^([a-zA-Z][a-zA-Z0-9+.-]*)://", RegexOption.IGNORE_CASE), "http://"
-                )
-                val proxyUri = Uri.parse(normalizedUri)
-                val proxyHost = proxyUri.host
-                val proxyPort = proxyUri.port.takeIf { it > 0 } ?: defaultPort
-                if (proxyHost != null) {
-                    builder.proxy(java.net.Proxy(proxyType, java.net.InetSocketAddress.createUnresolved(proxyHost, proxyPort)))
-                    val proxyTypeName = if (proxyType == java.net.Proxy.Type.SOCKS) "SOCKS5" else "HTTP"
-                    logger.i("应用${proxyTypeName}代理: $proxyHost:$proxyPort")
+                val parsed = DownloadProxy.parseProxyDetailed(config.proxyUri)
+                if (parsed != null) {
+                    builder.applyProxy(parsed)
+                    val address = parsed.proxy.address() as java.net.InetSocketAddress
+                    val proxyTypeName = if (parsed.proxy.type() == java.net.Proxy.Type.SOCKS) "SOCKS5" else "HTTP"
+                    logger.i("应用${proxyTypeName}代理: ${address.hostName}:${address.port}")
                 } else {
-                    // Fallback: try java.net.URI which handles more formats
-                    val juri = try { java.net.URI(normalizedUri) } catch (_: Exception) { null }
-                    val fallbackHost = juri?.host
-                    val fallbackPort = juri?.port?.takeIf { it > 0 } ?: proxyPort
-                    if (fallbackHost != null) {
-                        builder.proxy(java.net.Proxy(proxyType, java.net.InetSocketAddress.createUnresolved(fallbackHost, fallbackPort)))
-                        val proxyTypeName = if (proxyType == java.net.Proxy.Type.SOCKS) "SOCKS5" else "HTTP"
-                        logger.i("应用${proxyTypeName}代理: $fallbackHost:$fallbackPort")
-                    } else {
-                        logger.e("代理地址解析失败: ${config.proxyUri} (normalized=$normalizedUri)")
-                    }
+                    logger.e("代理地址解析失败: ${config.proxyUri}")
                 }
             } catch (e: Exception) {
                 logger.e("代理地址设置失败: ${config.proxyUri}", e)
@@ -212,16 +195,6 @@ object PlayerHttpStackFactory {
             sensitiveHeaderNames = config.sensitiveHeaderNames,
             userAgent = preparedHeaders.userAgent,
         )
-    }
-
-    private fun parseProxyTypeAndPort(scheme: String?): Pair<java.net.Proxy.Type, Int> {
-        return when (scheme?.lowercase()) {
-            "socks", "socks5" -> Pair(java.net.Proxy.Type.SOCKS, 1080)
-            "socks4" -> Pair(java.net.Proxy.Type.SOCKS, 1080)
-            "https" -> Pair(java.net.Proxy.Type.HTTP, 443)
-            "http", null -> Pair(java.net.Proxy.Type.HTTP, 80)
-            else -> Pair(java.net.Proxy.Type.HTTP, 80)
-        }
     }
 }
 

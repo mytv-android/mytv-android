@@ -442,6 +442,9 @@ object Configs {
         /** 播放器 设备解码配置 */
         VIDEO_PLAYER_DECODER_CONFIG_DEVICE_LIST,
 
+        /** 播放器 Media3隧道解码 */
+        VIDEO_PLAYER_MEDIA3_TUNNELED,
+
         /** 播放器 自定义DNS */
         VIDEO_PLAYER_DNS,
 
@@ -1105,6 +1108,9 @@ object Configs {
 
     /** 全局播放器 Media3软解仅用于音频 */
     var globalVideoPlayerMedia3SoftDecodeAudioOnly by SpState.boolean(KEY.GLOBAL_VIDEO_PLAYER_MEDIA3_SOFT_DECODE_AUDIO_ONLY.name, false)
+
+    /** 播放器 Media3隧道解码（依赖设备解码器支持，部分设备可能花屏或无声） */
+    var videoPlayerMedia3Tunneled by SpState.boolean(KEY.VIDEO_PLAYER_MEDIA3_TUNNELED.name, false)
 
     /** 旧版全局播放器实时超分开关，仅用于迁移和兼容旧面板。 */
     private var legacyGlobalVideoPlayerSuperResolution by SpState.boolean(
@@ -2072,6 +2078,7 @@ object Configs {
             videoPlayerExtractHeaderFromLink = videoPlayerExtractHeaderFromLink,
             videoPlayerDecoderConfig = videoPlayerDecoderConfig,
             videoPlayerDecoderConfigRegexList = videoPlayerDecoderConfigRegexList,
+            videoPlayerMedia3Tunneled = videoPlayerMedia3Tunneled,
             videoPlayerVolumeNormalization = videoPlayerVolumeNormalization,
             videoPlayerVolumeBalanceLevel = videoPlayerVolumeBalanceLevel,
             videoPlayerDns = videoPlayerDns,
@@ -2244,6 +2251,7 @@ object Configs {
         configs.videoPlayerExtractHeaderFromLink?.let { videoPlayerExtractHeaderFromLink = it }
         configs.videoPlayerDecoderConfig?.let { videoPlayerDecoderConfig = it }
         configs.videoPlayerDecoderConfigRegexList?.let { videoPlayerDecoderConfigRegexList = it }
+        configs.videoPlayerMedia3Tunneled?.let { videoPlayerMedia3Tunneled = it }
         configs.videoPlayerVolumeBalanceLevel?.let { videoPlayerVolumeBalanceLevel = it }
         if (configs.videoPlayerVolumeBalanceLevel == null) {
             configs.videoPlayerVolumeNormalization?.let { videoPlayerVolumeNormalization = it }
@@ -2409,6 +2417,7 @@ object Configs {
         val videoPlayerExtractHeaderFromLink: Boolean? = null,
         val videoPlayerDecoderConfig: Int? = null,
         val videoPlayerDecoderConfigRegexList: VideoPlayerDecoderConfigList? = null,
+        val videoPlayerMedia3Tunneled: Boolean? = null,
         val videoPlayerVolumeNormalization : Boolean? = null,
         val videoPlayerVolumeBalanceLevel: AudioBalanceLevel? = null,
         val videoPlayerDns: String? = null,
@@ -2446,6 +2455,8 @@ object Configs {
             // iptvChannelFavoriteList = null,
             globalVideoPlayerForceSoftDecode = null,
             globalVideoPlayerMedia3SoftDecodeAudioOnly = null,
+            // Media3 隧道解码依赖设备解码器，属于设备本地配置
+            videoPlayerMedia3Tunneled = null,
             globalVideoPlayerSuperResolution = null,
             globalVideoPlayerSuperResolutionMode = null,
             globalVideoPlayerFrameInterpolation = null,

@@ -254,6 +254,8 @@ class Media3VideoPlayer(
                 .setPreferredVideoLanguage(Locale.getDefault().language)
                 .setPreferredAudioLanguage(Locale.getDefault().language)
                 .setPreferredTextLanguage(Locale.getDefault().language)
+                // 隧道解码：依赖设备解码器支持，不支持时选择器自动忽略
+                .setTunnelingEnabled(Configs.videoPlayerMedia3Tunneled)
                 .build()
         }
 

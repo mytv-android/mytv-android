@@ -1,9 +1,14 @@
 package top.yogiczy.mytv.core.data.network
 
 import android.net.Uri
+import okhttp3.Credentials
 import okhttp3.OkHttpClient
 import top.yogiczy.mytv.core.data.utils.Logger
 import top.yogiczy.mytv.core.data.utils.SP
+import java.net.Authenticator
+import java.net.InetSocketAddress
+import java.net.PasswordAuthentication
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 /**
@@ -51,15 +56,22 @@ object DownloadProxy {
         return Resolved(null, "none")
     }
 
+    /** 解析结果：代理对象及可选的认证信息（user:pass@host:port）。 */
+    data class ParsedProxy(
+        val proxy: java.net.Proxy,
+        val username: String? = null,
+        val password: String? = null,
+    )
+
     /**
      * 按代理地址构建客户端；代理格式 http://host:port / socks5://host:port（含带认证的 user:pass@host:port）。
      * 返回 null 表示代理地址无效，调用方回退直连。
      */
     fun proxyClient(proxyUri: String, timeoutMs: Long, base: OkHttpClient.Builder.() -> OkHttpClient.Builder = { this }): OkHttpClient? {
         return try {
-            val proxy = parseProxy(proxyUri) ?: return null
+            val parsed = parseProxyDetailed(proxyUri) ?: return null
             base(OkHttpClient.Builder())
-                .proxy(proxy)
+                .applyProxy(parsed)
                 .connectTimeout(timeoutMs, TimeUnit.MILLISECONDS)
                 .readTimeout(timeoutMs, TimeUnit.MILLISECONDS)
                 .build()
@@ -71,6 +83,15 @@ object DownloadProxy {
 
     /** 解析代理地址为 java.net.Proxy，失败返回 null。 */
     fun parseProxy(proxyUri: String): java.net.Proxy? {
+        return parseProxyDetailed(proxyUri)?.proxy
+    }
+
+    /**
+     * 解析代理地址（含 user:pass@ 认证信息），失败返回 null。
+     * 认证信息由 [applyProxy] 应用：HTTP 代理走 Proxy-Authorization，
+     * SOCKS5 依赖 libcore SocksSocketImpl 通过全局 Authenticator 做 RFC 1929 用户名密码认证。
+     */
+    fun parseProxyDetailed(proxyUri: String): ParsedProxy? {
         return try {
             val originalScheme = Uri.parse(proxyUri).scheme?.lowercase()
             val (proxyType, defaultPort) = when (originalScheme) {
@@ -89,7 +110,15 @@ object DownloadProxy {
             val port = parsed.port.takeIf { it > 0 }
                 ?: runCatching { java.net.URI(normalizedUri).port }.getOrNull()?.takeIf { it > 0 }
                 ?: defaultPort
-            java.net.Proxy(proxyType, java.net.InetSocketAddress.createUnresolved(host, port))
+            val userInfo = parsed.userInfo
+                ?: runCatching { java.net.URI(normalizedUri).userInfo }.getOrNull()
+            val (username, password) = userInfo?.split(":", limit = 2)
+                ?.let { it.getOrNull(0) to it.getOrNull(1) } ?: (null to null)
+            ParsedProxy(
+                proxy = java.net.Proxy(proxyType, java.net.InetSocketAddress.createUnresolved(host, port)),
+                username = username,
+                password = password,
+            )
         } catch (e: Exception) {
             logger.e("代理地址解析失败: $proxyUri", e)
             null
@@ -104,5 +133,48 @@ object DownloadProxy {
 
         fun decode(text: String): List<ProxyRule> =
             json.decodeFromString<RuleList>(text).list
+    }
+}
+
+/** 为客户端应用代理及认证信息（无认证时等价于仅设置代理）。 */
+fun OkHttpClient.Builder.applyProxy(parsed: DownloadProxy.ParsedProxy): OkHttpClient.Builder {
+    proxy(parsed.proxy)
+    val username = parsed.username ?: return this
+    val password = parsed.password ?: ""
+    if (parsed.proxy.type() == java.net.Proxy.Type.HTTP) {
+        val headerValue = Credentials.basic(username, password)
+        proxyAuthenticator { _, response ->
+            response.request.newBuilder()
+                .header("Proxy-Authorization", headerValue)
+                .build()
+        }
+    } else {
+        SocksAuthRegistry.register(parsed)
+    }
+    return this
+}
+
+/**
+ * SOCKS5 用户名密码认证注册表。OkHttp 的 SOCKS 代理走 libcore SocksSocketImpl，
+ * 其认证只认全局 java.net.Authenticator，因此按 host:port 注册凭据后安装一次性转发器。
+ */
+private object SocksAuthRegistry {
+    private val credentials = ConcurrentHashMap<String, PasswordAuthentication>()
+    @Volatile
+    private var installed = false
+
+    fun register(parsed: DownloadProxy.ParsedProxy) {
+        val username = parsed.username ?: return
+        val address = parsed.proxy.address() as? InetSocketAddress ?: return
+        credentials["${address.hostName}:${address.port}"] =
+            PasswordAuthentication(username, parsed.password?.toCharArray() ?: CharArray(0))
+        if (!installed) {
+            installed = true
+            Authenticator.setDefault(object : Authenticator() {
+                override fun getPasswordAuthentication(): PasswordAuthentication? {
+                    return credentials["${requestingHost}:${requestingPort}"]
+                }
+            })
+        }
     }
 }
