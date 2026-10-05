@@ -138,9 +138,9 @@ object PythonServiceManager {
      * 初始化解释器（幂等）。需在主进程调用。
      *
      * 顺序关键：设置 PYTHONHOME 等环境变量（路径探测只在初始化时读取一次）→ 按依赖顺序
-     * System.load 原生库 → JNA 以 RTLD_GLOBAL 加载 libpython → Py_InitializeEx → 执行引导
-     * 模块 → PyEval_SaveThread 释放主线程的 GIL（此后其他线程才能通过 PyGILState_Ensure
-     * 进入 Python）。
+     * System.load 原生库 → 加载 SONAME 垫片（把 libpython 带进来）→ JNA 绑定 → Py_InitializeEx
+     * → 执行引导模块 → PyEval_SaveThread 释放主线程的 GIL（此后其他线程才能通过
+     * PyGILState_Ensure 进入 Python）。
      *
      * 解释器每个进程只能初始化一次：失败后本进程内固定失败（Py_InitializeEx 对已初始化的
      * 解释器不再生效），重启应用才能重试。
@@ -180,19 +180,16 @@ object PythonServiceManager {
             System.load(File(abiDir, so).absolutePath)
         }
 
-        // libpython 必须以 RTLD_GLOBAL 加载：lib-dynload 里的扩展模块（_socket/_ssl/...）需要
-        // 解析 Python C API 符号，而该预编译库没有 DT_SONAME、也不在 APK 的 lib 目录，bionic
-        // 无法按名字找到它（打包脚本已把扩展模块的 DT_NEEDED 改写为系统库，符号只能来自全局
-        // 作用域）。System.load / JNA 默认都不是 GLOBAL，所以这里显式指定打开标志。
+        // 垫片先加载：把真正的 libpython 通过 NEEDED 带进本进程，供扩展模块按 SONAME 命中
+        System.load(prepareSonameShim(abiDir).absolutePath)
+
         val libPython = File(abiDir, "lib/libpython3.11.so").absolutePath
-        val openFlags = 0x2 or 0x100 // RTLD_NOW | RTLD_GLOBAL
-        val loadOptions = mapOf(Library.OPTION_OPEN_FLAGS to openFlags)
         val binding = runCatching {
-            Native.load(libPython, PythonCapi::class.java, loadOptions)
+            Native.load(libPython, PythonCapi::class.java)
         }.getOrElse {
             // 个别 ROM 对按绝对路径 dlopen 有限制；退化为按名字加载
             Log.w(TAG, "Native.load($libPython) failed: ${it.message}, retry by name")
-            Native.load("libpython3.11.so", PythonCapi::class.java, loadOptions)
+            Native.load("libpython3.11.so", PythonCapi::class.java)
         }
 
         val stderrLog = File(Globals.cacheDir, "python_stderr.log")
@@ -259,6 +256,54 @@ object PythonServiceManager {
             Os.dup2(saved, 2)
             Os.close(saved)
         }
+    }
+
+    /**
+     * 准备并返回 SONAME 垫片（见 build_python_shim.py）。
+     *
+     * Chaquopy 的 libpython3.11.so 没有 DT_SONAME 又不在 APK 的 lib 目录，bionic 无法把
+     * lib-dynload 扩展模块的 DT_NEEDED("libpython3.11.so") 解析到它（实测 dlopen 失败）。
+     * 垫片（assets/python/shim-<abi>.so，链接器生成）SONAME 正是该名字，NEEDED 指向真正的
+     * libpython；这里只需把 NEEDED 里的占位路径等长改写为运行时真实路径（不改动任何 ELF
+     * 布局）。加载后扩展模块按 SONAME 命中垫片，Python C API 符号沿依赖闭包解析。
+     */
+    private fun prepareSonameShim(abiDir: File): File {
+        val assetName = "python/shim-${PythonRuntimeManager.abi()}.so"
+        val template = Globals.context.assets.open(assetName).use { it.readBytes() }
+
+        val marker = "MYTV_PY_SHIM/".toByteArray(Charsets.US_ASCII)
+        val start = template.indexOfBytes(marker)
+        require(start >= 0) { "垫片缺少占位标记：$assetName" }
+        val end = template.indexOf(0, start)
+        require(end > start) { "垫片占位路径未终止：$assetName" }
+
+        val realPath = File(abiDir, "lib/libpython3.11.so").absolutePath
+        val realBytes = realPath.toByteArray(Charsets.UTF_8)
+        require(realBytes.size <= end - start) {
+            "运行时路径过长（${realBytes.size} > ${end - start}），无法写入垫片"
+        }
+
+        val patched = template.copyOf()
+        System.arraycopy(realBytes, 0, patched, start, realBytes.size)
+        for (i in start + realBytes.size until end) patched[i] = 0
+
+        val shimFile = File(abiDir, "lib/mytv-python-shim.so")
+        if (!shimFile.exists() || !shimFile.readBytes().contentEquals(patched)) {
+            shimFile.parentFile?.mkdirs()
+            shimFile.writeBytes(patched)
+        }
+        return shimFile
+    }
+
+    private fun ByteArray.indexOfBytes(needle: ByteArray, from: Int = 0): Int {
+        if (needle.isEmpty() || size < needle.size) return -1
+        outer@ for (i in from..(size - needle.size)) {
+            for (j in needle.indices) {
+                if (this[i + j] != needle[j]) continue@outer
+            }
+            return i
+        }
+        return -1
     }
 
     private fun installBootstrapAsset() {
