@@ -14,6 +14,10 @@ taskId 固定用 `ci-watch-verify`，侧栏「Scheduled」可见、可手动 Run
 
 ## 1. 查最新 run
 
+开工先看标记文件 `$TEMP/ci-watch-verify-passed.json`：若其中的 `sha` 与最新 run 的 headSha
+一致，说明本轮验证已通过（每个 run 都是新会话、互不知情）——直接汇报「已通过（版本 V…），
+请删除定时任务」并结束，不要重复下载 / 安装 / 验证。
+
 ```bash
 gh run list --repo mytv-android/mytv-Internal --branch beta --limit 1 \
   --json databaseId,status,conclusion,headSha,displayTitle
@@ -75,8 +79,13 @@ grep -E "e: file|error:" "$TEMP/ci.log"
 
 ## 4. 收尾
 
-用户要求「跑完就取消」：验证成功或确认不用再跟时，
-`mcp__scheduled-tasks__delete_scheduled_task(taskId="ci-watch-verify")`。
+用户要求「跑完就取消」：验证成功或确认不用再跟时，取消本定时任务。注意调度器
+**不允许任务删除（或停用）启动它的那次会话自身**（实测自删会被拒），因此：
+
+1. 先尝试 `mcp__scheduled-tasks__update_scheduled_task(taskId="ci-watch-verify", enabled=false)` 停用；
+2. 被拒则写标记文件 `$TEMP/ci-watch-verify-passed.json`
+   （`{"sha": "<headSha前8位>", "version": "V…", "time": "…"}`），并在汇报中注明
+   「请在普通会话里删除 ci-watch-verify 定时任务」；任务保留期间靠 §1 的标记文件去重。
 
 ## 已知坑
 
