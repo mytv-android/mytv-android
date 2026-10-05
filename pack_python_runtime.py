@@ -20,7 +20,7 @@
   <abi>/lib/libcrypto_python.so
   <abi>/lib/libsqlite3_python.so
   <abi>/lib/python3.11/*.py             标准库（解压为真实目录，可缓存 .pyc，与上游 Chaquopy 解包方式一致）
-  <abi>/lib/python3.11/lib-dynload/*.so C 扩展模块
+  <abi>/lib/python3.11/lib-dynload/*.so C 扩展模块（DT_NEEDED 已改写，见 rewrite_needed）
   <abi>/cacert.pem                      Mozilla CA 根证书（certifi，MPL-2.0）
   <abi>/NOTICE.txt                      许可说明
 """
@@ -45,6 +45,24 @@ ABIS = ["arm64-v8a", "armeabi-v7a", "x86", "x86_64"]
 RUNTIME_SO_PATTERN = re.compile(
     r"^lib(python3\.\d+\.so|ssl_python\.so|crypto_python\.so|sqlite3_python\.so)$"
 )
+
+# lib-dynload 扩展模块的 DT_NEEDED 里都是 "libpython3.11.so"，但 Chaquopy 的 libpython
+# 没有 DT_SONAME，也不在 APK 的 lib 目录里（是运行时下载到应用私有目录的），所以 bionic
+# 既无法按 soname 匹配已加载的库，也无法在默认搜索路径里找到它 —— 扩展模块会直接
+# dlopen 失败（"library libpython3.11.so not found"，已在 Android 12 模拟器上复现）。
+# 处理方式：把 NEEDED 名字等长改写为 "libc.so"（系统库，必有 SONAME 且已加载），
+# Python 符号则由应用侧以 RTLD_GLOBAL 加载 libpython 后从全局作用域解析
+# （见 PythonServiceManager 的注释）。等长改写不改变任何 ELF 布局，可安全就地替换。
+NEEDED_FROM = b"libpython3.11.so"
+NEEDED_TO = b"libc.so"
+
+
+def rewrite_needed(data: bytes) -> bytes:
+    """把扩展模块 DT_NEEDED 中的 libpython3.11.so 等长改写为 libc.so。"""
+    count = data.count(NEEDED_FROM)
+    if count != 1:
+        raise RuntimeError(f"扩展模块中 libpython3.11.so 出现 {count} 次，预期 1 次")
+    return data.replace(NEEDED_FROM, NEEDED_TO.ljust(len(NEEDED_FROM), b"\x00"))
 
 CHAQUOPY_MAVEN_URL = (
     "https://repo1.maven.org/maven2/com/chaquo/python/target/"
@@ -143,7 +161,14 @@ def pack_abi(
         for so_file in lib_files:
             add_file_to_tar(tf, so_file, f"{abi}/lib/{so_file.name}")
         for so_file in sorted(dynload_dir.glob("*.so")):
-            add_file_to_tar(tf, so_file, f"{abi}/lib/python3.11/lib-dynload/{so_file.name}")
+            data = rewrite_needed(so_file.read_bytes())
+            info = tarfile.TarInfo(f"{abi}/lib/python3.11/lib-dynload/{so_file.name}")
+            info.size = len(data)
+            info.mode = 0o755
+            info.mtime = 0
+            info.uid = info.gid = 0
+            info.uname = info.gname = ""
+            tf.addfile(info, io.BytesIO(data))
         with zipfile.ZipFile(stdlib_zip) as zf:
             for info in sorted(zf.infolist(), key=lambda i: i.filename):
                 if info.is_dir():

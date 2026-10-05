@@ -45,10 +45,10 @@ object PythonRuntimeManager {
     private const val DIR_NAME = "python_runtime"
 
     private val SHA256_BY_ABI = mapOf(
-        "arm64-v8a" to "080231e3d06693089b1296696cee7f7a6309b8ef7f38f061e14afb63bce09e8f",
-        "armeabi-v7a" to "713527b15c8c7e50c983e0dc626ae126cf35b92bc7e3f63a97dab8f5c6a728a9",
-        "x86" to "2fb197350cc49dec7a8d48dafad93fb6bc872d557918c66eba321e4696c4a17d",
-        "x86_64" to "ba51aae387989b2703d59d3ab884efa00af23059224316856eda523da7432a23",
+        "arm64-v8a" to "cbc623f055a8acd4780b2d7b07600751b14f5e8298bd9602a05dc0e2523c1192",
+        "armeabi-v7a" to "a1dd8731981502a1021206c154da4a55474eebaf64d00fe392a3ccb397eddb04",
+        "x86" to "d1a862bf435a6f9a81323111370dce2f4ceb7d7414e99eb11c9403157976665b",
+        "x86_64" to "09429d796a76724848bf7ea53364dbbb9955a9156c9795c3539f2c0dc7dabd8b",
     )
 
     private val REQUIRED_FILES = listOf(
@@ -61,12 +61,15 @@ object PythonRuntimeManager {
         "cacert.pem",
     )
 
-    /** 加载顺序即依赖顺序：_ssl 依赖 libssl_python/libcrypto_python，扩展模块依赖 libpython */
+    /**
+     * 需要 System.load 的依赖库，顺序即依赖顺序（_ssl 依赖 libssl_python/libcrypto_python）。
+     * libpython3.11.so 不在此列：它必须经 JNA 以 RTLD_GLOBAL 加载，供 lib-dynload 扩展模块
+     * 解析 Python C API 符号（见 PythonServiceManager.initInterpreterLocked）。
+     */
     val SO_FILES = listOf(
         "lib/libcrypto_python.so",
         "lib/libssl_python.so",
         "lib/libsqlite3_python.so",
-        "lib/libpython3.11.so",
     )
 
     sealed class State {

@@ -1,6 +1,7 @@
 package top.yogiczy.mytv.tv.python
 
 import android.system.Os
+import android.system.OsConstants
 import android.util.Log
 import com.sun.jna.Library
 import com.sun.jna.Native
@@ -23,6 +24,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import top.yogiczy.mytv.core.data.utils.Globals
 import java.io.File
+import java.io.FileDescriptor
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.Inet4Address
@@ -109,6 +111,10 @@ object PythonServiceManager {
     private val initMutex = Mutex()
     private val interpreterReady = AtomicBoolean(false)
 
+    /** 解释器初始化失败后固定失败到进程结束（Py_InitializeEx 对已初始化的解释器无效） */
+    @Volatile
+    private var initError: String? = null
+
     @Volatile
     private var api: PythonCapi? = null
 
@@ -131,20 +137,30 @@ object PythonServiceManager {
     /**
      * 初始化解释器（幂等）。需在主进程调用。
      *
-     * 顺序关键：先设置 PYTHONHOME/PYTHONPATH/TMPDIR/HOME（CPython 的路径探测只在
-     * Py_InitializeEx 时读取一次），再按依赖顺序 System.load 原生库，最后 JNA 绑定并
-     * 初始化；初始化完成后立刻 PyEval_SaveThread 释放主线程的 GIL，其他线程才能通过
-     * PyGILState_Ensure 进入 Python。
+     * 顺序关键：设置 PYTHONHOME 等环境变量（路径探测只在初始化时读取一次）→ 按依赖顺序
+     * System.load 原生库 → JNA 以 RTLD_GLOBAL 加载 libpython → Py_InitializeEx → 执行引导
+     * 模块 → PyEval_SaveThread 释放主线程的 GIL（此后其他线程才能通过 PyGILState_Ensure
+     * 进入 Python）。
+     *
+     * 解释器每个进程只能初始化一次：失败后本进程内固定失败（Py_InitializeEx 对已初始化的
+     * 解释器不再生效），重启应用才能重试。
      */
     suspend fun ensureInterpreter(): Result<Unit> = initMutex.withLock {
         if (interpreterReady.get()) return@withLock Result.success(Unit)
+        initError?.let { return@withLock Result.failure(IllegalStateException(it)) }
         if (!PythonRuntimeManager.isDeviceSupported()) {
             return@withLock Result.failure(IllegalStateException("Python 服务需要 Android 7.0 及以上"))
         }
         if (PythonRuntimeManager.checkStatus() !is PythonRuntimeManager.State.Ready) {
             return@withLock Result.failure(IllegalStateException("Python 运行环境未安装"))
         }
-        runCatching { withContext(Dispatchers.IO) { initInterpreterLocked() } }
+        val result = runCatching { withContext(Dispatchers.IO) { initInterpreterLocked() } }
+        if (result.isFailure) {
+            initError = "Python 运行时初始化失败（重启应用后可重试）：" +
+                (result.exceptionOrNull()?.message ?: "未知错误")
+            Log.e(TAG, "解释器初始化失败", result.exceptionOrNull())
+        }
+        result
     }
 
     private fun initInterpreterLocked() {
@@ -152,42 +168,97 @@ object PythonServiceManager {
         val abiDir = PythonRuntimeManager.abiDir()
         installBootstrapAsset()
 
+        // PYTHONHOME 决定标准库搜索路径（初始化时读取一次）；HOME/TMPDIR 由 Python 代码在
+        // 运行时读取（os.path.expanduser / tempfile）；CA 证书以引导模块的
+        // set_default_verify_paths 补丁为主，SSL_CERT_FILE 只是兜底。
         Os.setenv("PYTHONHOME", abiDir.absolutePath, true)
         Os.setenv("HOME", Globals.fileDir.absolutePath, true)
         Os.setenv("TMPDIR", PythonRuntimeManager.tmpDir().absolutePath, true)
-        // Chaquopy 的 OpenSSL 构建忽略了 AT_SECURE，环境变量可以作为兜底路径
         Os.setenv("SSL_CERT_FILE", PythonRuntimeManager.cacertFile().absolutePath, true)
 
         for (so in PythonRuntimeManager.SO_FILES) {
             System.load(File(abiDir, so).absolutePath)
         }
 
+        // libpython 必须以 RTLD_GLOBAL 加载：lib-dynload 里的扩展模块（_socket/_ssl/...）需要
+        // 解析 Python C API 符号，而该预编译库没有 DT_SONAME、也不在 APK 的 lib 目录，bionic
+        // 无法按名字找到它（打包脚本已把扩展模块的 DT_NEEDED 改写为系统库，符号只能来自全局
+        // 作用域）。System.load / JNA 默认都不是 GLOBAL，所以这里显式指定打开标志。
         val libPython = File(abiDir, "lib/libpython3.11.so").absolutePath
+        val openFlags = 0x2 or 0x100 // RTLD_NOW | RTLD_GLOBAL
+        val loadOptions = mapOf(Library.OPTION_OPEN_FLAGS to openFlags)
         val binding = runCatching {
-            Native.load(libPython, PythonCapi::class.java)
+            Native.load(libPython, PythonCapi::class.java, loadOptions)
         }.getOrElse {
-            // 个别 ROM 对按绝对路径 dlopen 有限制；退化为按 soname 绑定已 System.load 的库
-            Log.w(TAG, "Native.load($libPython) failed: ${it.message}, retry by soname")
-            Native.load("libpython3.11.so", PythonCapi::class.java)
+            // 个别 ROM 对按绝对路径 dlopen 有限制；退化为按名字加载
+            Log.w(TAG, "Native.load($libPython) failed: ${it.message}, retry by name")
+            Native.load("libpython3.11.so", PythonCapi::class.java, loadOptions)
         }
 
-        binding.Py_InitializeEx(0)
-        // site-packages 追加在 sys.path 末尾（不能走 PYTHONPATH：会排在标准库之前造成遮蔽）
-        val configureCode = buildString {
-            append("import sys; sys.path.append(r'${escapePyString(PythonRuntimeManager.sitePackagesDir().absolutePath)}'); ")
-            append("import mytv_service; mytv_service.configure(")
-            append("r'${escapePyString(PythonRuntimeManager.servicesDir().absolutePath)}', ")
-            append("r'${escapePyString(PythonRuntimeManager.cacertFile().absolutePath)}', ")
-            append("r'${escapePyString(PythonRuntimeManager.sitePackagesDir().absolutePath)}')")
+        val stderrLog = File(Globals.cacheDir, "python_stderr.log")
+        val savedStderr = redirectNativeStderr(stderrLog)
+        var initialized = false
+        var configured = false
+        try {
+            binding.Py_InitializeEx(0)
+            initialized = true
+
+            // site-packages 追加在 sys.path 末尾（不并入 PYTHONHOME：用户包必须排在标准库之后）
+            val configureCode = buildString {
+                append("import sys; sys.path.append(r'${escapePyString(PythonRuntimeManager.sitePackagesDir().absolutePath)}'); ")
+                append("import mytv_service; mytv_service.configure(")
+                append("r'${escapePyString(PythonRuntimeManager.servicesDir().absolutePath)}', ")
+                append("r'${escapePyString(PythonRuntimeManager.cacertFile().absolutePath)}', ")
+                append("r'${escapePyString(PythonRuntimeManager.sitePackagesDir().absolutePath)}')")
+            }
+            if (binding.PyRun_SimpleString(configureCode) != 0) {
+                val detail = stderrLog.takeIf { it.exists() }?.readText()?.trim()?.takeLast(1200).orEmpty()
+                Log.e(TAG, "Python 初始化脚本执行失败: ${detail.ifBlank { "(no stderr output)" }}")
+                throw IllegalStateException(
+                    if (detail.isBlank()) "Python 初始化脚本执行失败（无 stderr 输出）" else "Python 初始化失败：$detail"
+                )
+            }
+            mainThreadState = binding.PyEval_SaveThread()
+            configured = true
+        } finally {
+            restoreNativeStderr(savedStderr)
+            if (initialized && !configured) {
+                // 初始化失败也要释放主线程的 GIL，否则后续线程 PyGILState_Ensure 会永久等待
+                runCatching { binding.PyEval_SaveThread() }
+            }
         }
-        if (binding.PyRun_SimpleString(configureCode) != 0) {
-            throw IllegalStateException("mytv_service.configure 执行失败，详见 logcat")
-        }
-        mainThreadState = binding.PyEval_SaveThread()
 
         api = binding
         interpreterReady.set(true)
         Log.i(TAG, "Python 运行时初始化完成: ${binding.Py_GetVersion()}")
+    }
+
+    /**
+     * 把原生 fd 2 临时重定向到日志文件。
+     * 解释器初始化阶段的 Python 错误输出默认写入 /dev/null（Android 应用进程的 stderr 不接
+     * logcat），重定向后才能在初始化失败时把真实原因带回给面板与日志。
+     */
+    private fun redirectNativeStderr(logFile: File): FileDescriptor? = runCatching {
+        val saved = Os.dup(FileDescriptor.err)
+        val fd = Os.open(
+            logFile.absolutePath,
+            OsConstants.O_CREAT or OsConstants.O_TRUNC or OsConstants.O_WRONLY,
+            0x180, // 0600
+        )
+        Os.dup2(fd, 2)
+        Os.close(fd)
+        saved
+    }.getOrElse {
+        Log.w(TAG, "redirectNativeStderr failed: ${it.message}")
+        null
+    }
+
+    private fun restoreNativeStderr(saved: FileDescriptor?) {
+        if (saved == null) return
+        runCatching {
+            Os.dup2(saved, 2)
+            Os.close(saved)
+        }
     }
 
     private fun installBootstrapAsset() {
