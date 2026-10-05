@@ -61,6 +61,7 @@ import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsIptvSourceSc
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsLanguageScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsStartupScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsNetworkRetryCountScreen
+import top.yogiczy.mytv.tv.ui.screen.settings.categories.SettingsComponentsScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsPythonServiceScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsUiDensityScaleRatioScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsUiFontScaleRatioScreen

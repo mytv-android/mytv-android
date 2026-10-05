@@ -296,7 +296,7 @@ object PythonServiceManager {
         val marker = "MYTV_PY_SHIM/".toByteArray(Charsets.US_ASCII)
         val start = template.indexOfBytes(marker)
         require(start >= 0) { "垫片缺少占位标记：$assetName" }
-        val end = template.indexOf(0, start)
+        val end = template.indexOfBytes(byteArrayOf(0), start)
         require(end > start) { "垫片占位路径未终止：$assetName" }
 
         val realPath = File(abiDir, "lib/libpython3.11.so").absolutePath

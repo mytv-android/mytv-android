@@ -185,11 +185,12 @@ fun SettingsComponentsScreen(
     ) { firstItemFocusRequester ->
         item {
             val state = pythonRuntimeState
+            val runtimeTitle = stringResource(R.string.ui_python_service_runtime)
             ComponentDownloadRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(firstItemFocusRequester),
-                title = stringResource(R.string.ui_python_service_runtime),
+                title = runtimeTitle,
                 description = stringResource(R.string.ui_python_service_runtime_desc),
                 stateText = when (state) {
                     is PythonRuntimeManager.State.Ready -> "已安装"
@@ -207,9 +208,9 @@ fun SettingsComponentsScreen(
                 isReady = state is PythonRuntimeManager.State.Ready,
                 onDownload = { PythonRuntimeManager.download() },
                 onDelete = {
-                    pendingDeleteComponent = ComponentDeleteTarget(
-                        stringResource(R.string.ui_python_service_runtime),
-                    ) { PythonRuntimeManager.delete() }
+                    pendingDeleteComponent = ComponentDeleteTarget(runtimeTitle) {
+                        PythonRuntimeManager.delete()
+                    }
                 },
             )
         }
@@ -375,7 +376,7 @@ fun SettingsComponentsScreen(
                             (it is ASRModelManager.DownloadState.Extracting && it.modelId == model.id))
                     }
                     val error = (asrDownloadState as? ASRModelManager.DownloadState.Error)
-                        ?.takeIf { it.modelId == model.id }?.message
+                        ?.let { if (it.modelId == model.id) it.message else null }
 
                     ComponentDownloadRow(
                         modifier = Modifier.fillMaxWidth(),
