@@ -71,11 +71,11 @@ fun SettingsVideoPlayerCoreScreen(
                             when (core) {
                                 Configs.VideoPlayerCore.MEDIA3 -> stringResource(R.string.ui_video_player_core_media3_desc)
                                 Configs.VideoPlayerCore.IJK -> {
-                                    if (notReady) "未下载，请先到播放组件管理下载"
+                                    if (notReady) "未下载，请先到「组件下载」中下载"
                                     else stringResource(R.string.ui_video_player_core_ijk_desc)
                                 }
                                 Configs.VideoPlayerCore.VLC -> {
-                                    if (notReady) "未下载，请先到播放组件管理下载"
+                                    if (notReady) "未下载，请先到「组件下载」中下载"
                                     else stringResource(R.string.ui_video_player_core_vlc_desc)
                                 }
                             }

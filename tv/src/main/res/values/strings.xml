@@ -725,4 +725,12 @@
     <string name="ui_python_service_configure_panel_desc">添加/编辑服务、查看日志与地址</string>
     <string name="ui_python_service_empty">尚未添加服务，可在网页面板中添加</string>
     <string name="ui_python_service_need_runtime">请先下载 Python 运行环境</string>
+    <string name="ui_python_service_runtime_managed">在「组件下载」中管理</string>
+    <string name="ui_python_service_none">未添加</string>
+    <string name="ui_python_service_count_fmt">共 %1$d 个（启用 %2$d）</string>
+    <!-- 组件下载 -->
+    <string name="ui_settings_components">组件下载</string>
+    <string name="ui_components_sherpa">语音识别运行库（sherpa-onnx）</string>
+    <string name="ui_components_sherpa_desc">用于实时字幕识别，需下载后使用</string>
+    <string name="ui_components_asr_models">语音识别模型</string>
 </resources>

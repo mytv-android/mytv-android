@@ -94,9 +94,13 @@ fun SettingsIptvScreen(
                 headlineContent = stringResource(R.string.ui_python_service),
                 supportingContent = stringResource(R.string.ui_python_service_desc),
                 trailingContent = if (pythonServices.isEmpty()) {
-                    stringResource(R.string.ui_subscription_source_cache_time_none)
+                    stringResource(R.string.ui_python_service_none)
                 } else {
-                    "${pythonServices.count { it.enabled }} / ${pythonServices.size}"
+                    stringResource(
+                        R.string.ui_python_service_count_fmt,
+                        pythonServices.size,
+                        pythonServices.count { it.enabled },
+                    )
                 },
                 onSelect = toPythonServiceScreen,
                 link = true,

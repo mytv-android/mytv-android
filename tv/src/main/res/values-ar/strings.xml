@@ -604,4 +604,12 @@
     <string name="ui_python_service_configure_panel_desc">إضافة/تعديل الخدمات وعرض السجلات والعناوين</string>
     <string name="ui_python_service_empty">لا توجد خدمات بعد — أضف واحدة من لوحة الويب</string>
     <string name="ui_python_service_need_runtime">نزّل بيئة تشغيل Python أولاً</string>
+    <string name="ui_python_service_runtime_managed">تُدار من «المكوّنات»</string>
+    <string name="ui_python_service_none">لا يوجد</string>
+    <string name="ui_python_service_count_fmt">الإجمالي %1$d (مفعّل %2$d)</string>
+    <!-- 组件下载 -->
+    <string name="ui_settings_components">المكوّنات</string>
+    <string name="ui_components_sherpa">مكتبة التعرف على الكلام (sherpa-onnx)</string>
+    <string name="ui_components_sherpa_desc">مطلوبة للتعرف الفوري على الكلام في الترجمة</string>
+    <string name="ui_components_asr_models">نماذج التعرف على الكلام</string>
 </resources>

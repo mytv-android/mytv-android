@@ -79,6 +79,13 @@ object SherpaNativeLoader {
 
     fun isLoaded(): Boolean = loaded
 
+    /** 运行库是否已解压到本地（供组件管理页显示状态用，不触发加载） */
+    fun isRuntimeInstalled(): Boolean = runCatching {
+        val abi = pickAbi()
+        val abiDir = File(File(baseDir, runtimeArtifact(abi).version), abi)
+        abiDir.listFiles()?.any { it.name.endsWith(".so") } == true
+    }.getOrDefault(false)
+
     /** 让其他按需下载的 JNI 组件也能被 Java 的 System.loadLibrary() 找到。 */
     internal fun prepareNativeLibraryPath(dir: File) {
         addNativeLibraryDir(dir)

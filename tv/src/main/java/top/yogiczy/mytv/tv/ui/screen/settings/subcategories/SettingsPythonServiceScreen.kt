@@ -12,7 +12,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,7 +22,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.tv.python.PythonRuntimeManager
 import top.yogiczy.mytv.tv.python.PythonService
@@ -45,15 +43,15 @@ import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 fun SettingsPythonServiceScreen(
     modifier: Modifier = Modifier,
     settingsViewModel: SettingsViewModel = settingsVM,
+    toComponentsScreen: () -> Unit = {},
     onBackPressed: () -> Unit = {},
 ) {
     val runtimeState by PythonRuntimeManager.state.collectAsState()
     val serviceStates by PythonServiceManager.states.collectAsState()
     val services = settingsViewModel.pythonServiceList
     var pendingDelete by remember { mutableStateOf<PythonService?>(null) }
-    var pendingRuntimeDelete by remember { mutableStateOf(false) }
     val stringNeedRuntime = stringResource(R.string.ui_python_service_need_runtime)
-    val coroutineScope = rememberCoroutineScope()
+    val stringRuntimeManaged = stringResource(R.string.ui_python_service_runtime_managed)
 
     LaunchedEffect(Unit) {
         PythonRuntimeManager.checkStatus()
@@ -109,47 +107,6 @@ fun SettingsPythonServiceScreen(
         )
     }
 
-    if (pendingRuntimeDelete) {
-        val dismissFocusRequester = remember { FocusRequester() }
-        LaunchedEffect(Unit) { dismissFocusRequester.requestFocus() }
-
-        AlertDialog(
-            onDismissRequest = { pendingRuntimeDelete = false },
-            title = {
-                Text(
-                    text = "删除运行环境",
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center,
-                )
-            },
-            text = {
-                Text(
-                    text = "确定删除 Python 运行环境？已添加的服务脚本会保留，重新下载后可继续使用。",
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center,
-                )
-            },
-            confirmButton = {
-                Surface(
-                    onSelect = {
-                        coroutineScope.launch { PythonRuntimeManager.delete() }
-                        pendingRuntimeDelete = false
-                    },
-                ) {
-                    Text("删除", textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(12.dp))
-                }
-            },
-            dismissButton = {
-                Surface(
-                    modifier = Modifier.focusRequester(dismissFocusRequester),
-                    onSelect = { pendingRuntimeDelete = false },
-                ) {
-                    Text("取消", textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(12.dp))
-                }
-            },
-        )
-    }
-
     SettingsCategoryScreen(
         modifier = modifier,
         header = {
@@ -162,41 +119,28 @@ fun SettingsPythonServiceScreen(
     ) { firstItemFocusRequester ->
         item {
             val state = runtimeState
-            val isReady = state is PythonRuntimeManager.State.Ready
-            val canDownload = state is PythonRuntimeManager.State.NotDownloaded ||
-                state is PythonRuntimeManager.State.Error
+            val stateText = when (state) {
+                is PythonRuntimeManager.State.Ready -> "已安装"
+                is PythonRuntimeManager.State.NotDownloaded -> "未下载"
+                is PythonRuntimeManager.State.Downloading ->
+                    "下载中 ${((state as PythonRuntimeManager.State.Downloading).progress * 100).toInt()}%"
+
+                is PythonRuntimeManager.State.Verifying -> "校验中…"
+                is PythonRuntimeManager.State.Extracting -> "解压中…"
+                is PythonRuntimeManager.State.Error -> "下载失败"
+                is PythonRuntimeManager.State.Unsupported ->
+                    stringResource(R.string.ui_python_service_runtime_unsupported)
+            }
 
             SettingsListItem(
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(firstItemFocusRequester),
                 headlineContent = stringResource(R.string.ui_python_service_runtime),
-                supportingContent = if (state is PythonRuntimeManager.State.Error) {
-                    "下载失败：${state.message.take(200)}"
-                } else {
-                    stringResource(R.string.ui_python_service_runtime_desc)
-                },
-                trailingContent = {
-                    Text(
-                        when (state) {
-                            is PythonRuntimeManager.State.Ready -> "已安装"
-                            is PythonRuntimeManager.State.NotDownloaded -> "未下载"
-                            is PythonRuntimeManager.State.Downloading ->
-                                "下载中 ${(state.progress * 100).toInt()}%"
-                            is PythonRuntimeManager.State.Verifying -> "校验中…"
-                            is PythonRuntimeManager.State.Extracting -> "解压中…"
-                            is PythonRuntimeManager.State.Error -> "下载失败"
-                            is PythonRuntimeManager.State.Unsupported ->
-                                stringResource(R.string.ui_python_service_runtime_unsupported)
-                        }
-                    )
-                },
-                onSelect = {
-                    if (canDownload) PythonRuntimeManager.download()
-                },
-                onLongSelect = {
-                    if (isReady) pendingRuntimeDelete = true
-                },
+                supportingContent = "$stringRuntimeManaged（${stringResource(R.string.ui_python_service_runtime_desc)}）",
+                trailingContent = { Text(stateText) },
+                onSelect = toComponentsScreen,
+                link = true,
             )
         }
 

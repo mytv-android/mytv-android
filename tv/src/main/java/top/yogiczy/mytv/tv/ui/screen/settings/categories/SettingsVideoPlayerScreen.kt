@@ -25,7 +25,6 @@ fun SettingsVideoPlayerScreen(
     settingsViewModel: SettingsViewModel = settingsVM,
     toVideoPlayerConfigScreen: () -> Unit = {},
     toVideoPlayerCoreScreen: () -> Unit = {},
-    toVideoPlayerComponentScreen: () -> Unit = {},
     toVideoPlayerVolumeBalanceScreen: () -> Unit = {},
     toVideoPlayerRenderModeScreen: () -> Unit = {},
     toVideoPlayerRtspTransportScreen: () -> Unit = {},
@@ -75,15 +74,6 @@ fun SettingsVideoPlayerScreen(
                 headlineContent = stringResource(R.string.ui_player_view_player_core),
                 trailingContent = Configs.globalVideoPlayerCore.label,
                 onSelect = toVideoPlayerCoreScreen,
-                link = true,
-            )
-        }
-
-        item {
-            SettingsListItem(
-                headlineContent = "播放器组件管理",
-                supportingContent = "下载或删除VLC/IJK播放器组件",
-                onSelect = toVideoPlayerComponentScreen,
                 link = true,
             )
         }
