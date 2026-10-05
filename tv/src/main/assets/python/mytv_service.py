@@ -143,13 +143,22 @@ def _patch_socketserver():
     """注册脚本创建的 socketserver，供 stop_service 关闭。"""
     import socketserver
 
+    # BaseServer.__init__ 只有 (server_address, RequestHandlerClass)，
+    # bind_and_activate 属于 TCPServer 一层，因此按 *args/**kwargs 原样转发。
     original_init = socketserver.BaseServer.__init__
 
-    def patched_init(self, server_address, RequestHandlerClass, bind_and_activate=True):
-        original_init(self, server_address, RequestHandlerClass, bind_and_activate)
+    def patched_init(self, *args, **kwargs):
+        original_init(self, *args, **kwargs)
         sid = _service_id()
         with _lock:
             _servers.append((sid, weakref.ref(self)))
+
+    # 就绪状态在端口真正进入监听后写入：BaseServer.__init__ 执行时 socket 尚未创建
+    original_activate = socketserver.TCPServer.server_activate
+
+    def patched_activate(self):
+        original_activate(self)
+        sid = _service_id()
         if sid is not None:
             try:
                 address = self.socket.getsockname()
@@ -158,6 +167,7 @@ def _patch_socketserver():
                 _write_state(sid, ready=True)
 
     socketserver.BaseServer.__init__ = patched_init
+    socketserver.TCPServer.server_activate = patched_activate
 
 
 def _patch_os_exit():
