@@ -14,12 +14,17 @@ import top.yogiczy.mytv.tv.utlis.HttpServer
 
 class HttpServerService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        startForce()
+        if (!startForce()) return START_NOT_STICKY
         HttpServer.start(applicationContext)
         return START_STICKY
     }
 
-    private fun startForce() {
+    /**
+     * 进入前台，失败时返回 false（此时已 stopSelf）。
+     * 失败常见于系统限制前台服务启动（ForegroundServiceStartNotAllowedException）：
+     * 不能继续以普通后台服务身份运行，否则会被系统随时清理且无法感知。
+     */
+    private fun startForce(): Boolean {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val CHANNEL_ID = "top.yogiczy.mytv.tv.httpserver"
@@ -42,16 +47,28 @@ class HttpServerService : Service() {
                     .build()
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                    startForeground(11, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    startForeground(11, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+                    startForeground(11, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
                 } else {
+                    // API 34 以下不支持 specialUse，用两参重载让类型取 Manifest 声明
                     startForeground(11, notification)
                 }
             }
+            return true
         } catch (e: Exception) {
             e.printStackTrace()
+            stopSelf()
+            return false
         }
+    }
+
+    /**
+     * Android 15+ 限时前台服务（dataSync/mediaProcessing）额度耗尽时回调，
+     * 须在数秒内 stopSelf()，否则系统抛 RemoteServiceException。
+     * 本服务已改用 specialUse 不受限时，这里仅作兜底以防声明被改回限时类型。
+     */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        super.onTimeout(startId, fgsType)
+        stopSelf()
     }
 
     override fun onBind(intent: Intent?): IBinder? {

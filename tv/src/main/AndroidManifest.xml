@@ -27,7 +27,7 @@
         android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
         tools:ignore="ScopedStorage" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="com.peasun.aispeech.aiopen.control"/>
@@ -162,9 +162,16 @@
             android:permission="android.permission.BIND_JOB_SERVICE"
         />
 
-        <service 
-            android:name=".HttpServerService" 
-            android:foregroundServiceType="dataSync" />
+        <!-- 遥控面板服务（beta 上还承载 Python 服务）：
+             Android 15+ 对 dataSync 有 6 小时/24 小时累计限额，超额会被系统强制停服，
+             故改用不受限时的 specialUse；应用仅侧载分发，不涉及 Play 审核 -->
+        <service
+            android:name=".HttpServerService"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Remote control web panel and user-configured local Python services for this IPTV app" />
+        </service>
 
         <!-- 后台播放前台服务：必须与 PlayerActivity 同在 :player 进程，
              否则拿到的是主进程里另一份（空的）BackgroundPlayBridge -->
