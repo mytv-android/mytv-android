@@ -5,8 +5,12 @@ description: push 之后观察 Kotlin CI（mytv-android/mytv-Internal 的 beta �
 
 # CI 观察 → APK 模拟器验证
 
-节奏：**push 之后创建 5 分钟一次的定时任务**（CronCreate，`*/5 * * * *`，session 级即可），
-每轮只做一次检查，**不要在对话里 sleep/轮询**；验证成功或不再需要时 CronDelete 取消。
+节奏：**push 之后创建 5 分钟一次的定时任务**——用应用自带的定时任务
+（`mcp__scheduled-tasks__create_scheduled_task`，cronExpression `*/5 * * * *`，
+taskId 固定用 `ci-watch-verify`，侧栏「Scheduled」可见、可手动 Run now）。
+**不要用 SDK 的 CronCreate**：实测在本应用里会话级 cron 几乎不触发，别浪费时间。
+每轮只做一次检查，**不要在对话里 sleep/轮询**；验证成功或不再需要时用
+`mcp__scheduled-tasks__delete_scheduled_task(taskId="ci-watch-verify")` 删除。
 
 ## 1. 查最新 run
 
@@ -71,7 +75,8 @@ grep -E "e: file|error:" "$TEMP/ci.log"
 
 ## 4. 收尾
 
-用户要求「跑完就取消」：验证成功或确认不用再跟时，`CronList` 找到本任务的 id 并 `CronDelete`。
+用户要求「跑完就取消」：验证成功或确认不用再跟时，
+`mcp__scheduled-tasks__delete_scheduled_task(taskId="ci-watch-verify")`。
 
 ## 已知坑
 
