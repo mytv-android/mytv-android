@@ -23,6 +23,7 @@ import top.yogiczy.mytv.core.data.utils.Globals
 import top.yogiczy.mytv.core.data.utils.Logger
 import top.yogiczy.mytv.core.data.utils.SP
 import top.yogiczy.mytv.core.util.utils.humanizeBytes
+import top.yogiczy.mytv.tv.python.PythonServiceList
 import top.yogiczy.mytv.tv.ui.screen.components.AppThemeDef
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.SpStateRegistry
@@ -63,6 +64,14 @@ class SettingsViewModel : ViewModel() {
         }
         set(value) {
             Configs.iptvSourceCurrentIdx = _iptvSourceList.indexOf(value)
+        }
+
+    private var _pythonServiceList by mutableStateOf(PythonServiceList(emptyList()))
+    var pythonServiceList: PythonServiceList
+        get() = _pythonServiceList
+        set(value) {
+            _pythonServiceList = value
+            Configs.pythonServiceList = value
         }
 
     private var _iptvChannelFavoriteList by mutableStateOf(ChannelFavoriteList())
@@ -260,6 +269,7 @@ class SettingsViewModel : ViewModel() {
     fun refresh() {
         SpStateRegistry.refreshAll()
         updateIfChanged(_iptvSourceList, Configs.iptvSourceList) { _iptvSourceList = it }
+        updateIfChanged(_pythonServiceList, Configs.pythonServiceList) { _pythonServiceList = it }
         updateIfChanged(_iptvChannelFavoriteList, Configs.iptvChannelFavoriteList) { _iptvChannelFavoriteList = it }
         updateIfChanged(_iptvChannelHistoryList, Configs.iptvChannelHistoryList) { _iptvChannelHistoryList = it }
         updateIfChanged(_iptvChannelLastPlay, Configs.iptvChannelLastPlay) { _iptvChannelLastPlay = it }
@@ -284,6 +294,8 @@ class SettingsViewModel : ViewModel() {
         when (changedKey) {
             Configs.KEY.IPTV_SOURCE_LIST.name ->
                 updateIfChanged(_iptvSourceList, Configs.iptvSourceList) { _iptvSourceList = it }
+            Configs.KEY.PYTHON_SERVICE_LIST.name ->
+                updateIfChanged(_pythonServiceList, Configs.pythonServiceList) { _pythonServiceList = it }
             Configs.KEY.IPTV_CHANNEL_FAVORITE_LIST.name ->
                 updateIfChanged(_iptvChannelFavoriteList, Configs.iptvChannelFavoriteList) { _iptvChannelFavoriteList = it }
             Configs.KEY.IPTV_CHANNEL_HISTORY_LIST.name ->

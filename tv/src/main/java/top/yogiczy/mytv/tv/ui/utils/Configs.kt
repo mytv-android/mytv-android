@@ -24,6 +24,7 @@ import top.yogiczy.mytv.core.data.utils.Globals
 import top.yogiczy.mytv.core.data.utils.Logger
 import top.yogiczy.mytv.core.data.utils.SP
 import top.yogiczy.mytv.tv.R
+import top.yogiczy.mytv.tv.python.PythonServiceList
 import top.yogiczy.mytv.tv.sync.CloudSyncProvider
 import top.yogiczy.mytv.tv.ui.screen.Screens
 import top.yogiczy.mytv.tv.ui.screen.components.AppThemeDef
@@ -169,6 +170,10 @@ object Configs {
 
         /** 换台时显示频道信息面板 **/
         IPTV_CHANNEL_CHANGE_SHOW_INFO_PANEL,
+
+        /** ==================== Python 服务 ==================== */
+        /** Python 服务列表 */
+        PYTHON_SERVICE_LIST,
 
         /** ==================== 按键行为控制 ==================== */
 
@@ -1917,6 +1922,20 @@ object Configs {
         }
     }
 
+    /** ==================== Python 服务 ==================== */
+
+    /** Python 服务列表（脚本文件在 filesDir/python_services/<id>/，本项只存元数据） */
+    var pythonServiceList: PythonServiceList
+        get() = Globals.json.decodeFromString(
+            SP.getString(
+                KEY.PYTHON_SERVICE_LIST.name,
+                Globals.json.encodeToString(PythonServiceList(emptyList()))
+            )
+        )
+        set(value) {
+            SP.putString(KEY.PYTHON_SERVICE_LIST.name, Globals.json.encodeToString(value))
+        }
+
     fun toPartial(): Partial {
         return Partial(
             appBootLaunch = appBootLaunch,
@@ -1933,6 +1952,7 @@ object Configs {
             iptvSourceCacheTime = iptvSourceCacheTime,
             iptvSourceCurrentIdx = iptvSourceCurrentIdx,
             iptvSourceList = iptvSourceList,
+            pythonServiceList = pythonServiceList,
             iptvChannelGroupHiddenList = iptvChannelGroupHiddenList,
             iptvChannelHiddenList = iptvChannelHiddenList,
             iptvChannelGroupEncrypted = iptvChannelGroupEncrypted,
@@ -2095,6 +2115,7 @@ object Configs {
         // 先应用列表（setter 按 name+url 找回当前源），再应用索引：云端 idx+列表成对生效；
         // 只有列表时用户当前源得以保留。反向顺序会拿"旧列表在新 idx 处的源"去解析，列表不一致时索引错乱。
         configs.iptvSourceList?.let { iptvSourceList = it }
+        configs.pythonServiceList?.let { pythonServiceList = it }
         configs.iptvSourceCurrentIdx?.let { iptvSourceCurrentIdx = it }
         configs.iptvChannelGroupHiddenList?.let { iptvChannelGroupHiddenList = it }
         configs.iptvChannelHiddenList?.let { iptvChannelHiddenList = it }
@@ -2267,6 +2288,7 @@ object Configs {
         val iptvSourceCacheTime: Long? = null,
         val iptvSourceCurrentIdx: Int? = null,
         val iptvSourceList: IptvSourceList? = null,
+        val pythonServiceList: PythonServiceList? = null,
         val iptvChannelGroupHiddenList: Set<String>? = null,
         val iptvChannelHiddenList: Set<String>? = null,
         val iptvChannelGroupEncrypted: Boolean? = null,

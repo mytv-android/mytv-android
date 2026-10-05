@@ -594,4 +594,14 @@
     <string name="ui_epg_today">اليوم</string>
     <string name="ui_channel_count_short">%1$d قناة</string>
     <string name="ui_channel_group_encrypted_unlock_tip">هذه المجموعة مشفرة، انقر لإلغاء القفل</string>
+    <!-- Python 服务 -->
+    <string name="ui_python_service">خدمات Python</string>
+    <string name="ui_python_service_desc">تشغيل نصوص Python كاشتراكات محلية (يتطلب تنزيل بيئة التشغيل)</string>
+    <string name="ui_python_service_runtime">بيئة تشغيل Python</string>
+    <string name="ui_python_service_runtime_desc">CPython 3.11 + المكتبة القياسية، يتم تنزيلها حسب ABI (حوالي 7 ميجابايت)</string>
+    <string name="ui_python_service_runtime_unsupported">يتطلب Android 7.0 أو أحدث</string>
+    <string name="ui_python_service_configure_panel">التهيئة من لوحة الويب</string>
+    <string name="ui_python_service_configure_panel_desc">إضافة/تعديل الخدمات وعرض السجلات والعناوين</string>
+    <string name="ui_python_service_empty">لا توجد خدمات بعد — أضف واحدة من لوحة الويب</string>
+    <string name="ui_python_service_need_runtime">نزّل بيئة تشغيل Python أولاً</string>
 </resources>

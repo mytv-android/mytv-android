@@ -27,3 +27,5 @@ keystore.jks
 /release
 .vscode
 output
+# Python 工具脚本产生的字节码
+__pycache__/

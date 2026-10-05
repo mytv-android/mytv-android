@@ -390,3 +390,9 @@
 # ONNX Runtime 的 native JNI 会按原始类名查找推理结果元数据类型。
 # 保留整个 Java API 包，避免 R8 移除或重命名 TensorInfo、ValueInfo 等类。
 -keep class ai.onnxruntime.** { *; }
+
+# Python 服务：JNA 按方法名 dlsym CPython 符号（PythonCapi），接口与方法名不能被重命名。
+-keep class com.sun.jna.** { *; }
+-keep interface com.sun.jna.** { *; }
+-keep class * implements com.sun.jna.Library { *; }
+-keepclassmembers class * implements com.sun.jna.Library { <methods>; }

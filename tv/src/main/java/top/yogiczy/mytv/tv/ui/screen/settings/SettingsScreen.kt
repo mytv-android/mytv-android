@@ -61,6 +61,7 @@ import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsIptvSourceSc
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsLanguageScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsStartupScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsNetworkRetryCountScreen
+import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsPythonServiceScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsUiDensityScaleRatioScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsUiFontScaleRatioScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsUiScreenAutoCloseScreen
@@ -164,6 +165,9 @@ fun SettingsScreen(
                         },
                         toIptvHybridModeScreen = {
                             navController.navigateSingleTop(SettingsSubCategories.IPTV_HYBRID_MODE.name)
+                        },
+                        toPythonServiceScreen = {
+                            navController.navigateSingleTop(SettingsSubCategories.PYTHON_SERVICE.name)
                         },
                         onBackPressed = { navController.navigateUp() },
                     )
@@ -396,6 +400,12 @@ fun SettingsScreen(
                         onBackPressed = {
                             if (!navController.navigateUp()) onBackPressed()
                         },
+                    )
+                }
+
+                composable(SettingsSubCategories.PYTHON_SERVICE.name) {
+                    SettingsPythonServiceScreen(
+                        onBackPressed = { navController.navigateUp() },
                     )
                 }
 

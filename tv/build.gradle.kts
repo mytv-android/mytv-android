@@ -221,6 +221,8 @@ dependencies {
     // 仅保留 ONNX Runtime Java API 绑定；原生运行库和模型均按需外置下载。
     implementation(libs.onnxruntime.android)
     implementation(libs.sherpa.onnx)
+    // Python 服务：JNA 绑定 CPython C API（AAR 内含 libjnidispatch.so）
+    implementation("${libs.jna.get()}@aar")
     implementation(libs.dev.chrisbanes.haze)
     implementation(libs.dev.chrisbanes.hazematerial)
 

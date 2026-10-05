@@ -279,7 +279,8 @@ enum class SettingsSubCategories {
     CLOUD_SYNC_PROVIDER,
     UI_SETTINGS_DECODER_INFO,
     NETWORK_RETRY_COUNT,
-    NETWORK_RETRY_INTERVAL
+    NETWORK_RETRY_INTERVAL,
+    PYTHON_SERVICE
 }
 
 @Preview(device = "id:automotive_1408p_landscape_with_play")

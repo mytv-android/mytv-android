@@ -10,12 +10,16 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import top.yogiczy.mytv.tv.R
+import top.yogiczy.mytv.tv.python.PythonServiceManager
+import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.utlis.HttpServer
 
 class HttpServerService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startForce()
         HttpServer.start(applicationContext)
+        // Python 服务跟随面板服务生命周期（同样在主进程运行）
+        PythonServiceManager.startEnabledServices(Configs.pythonServiceList)
         return START_STICKY
     }
 
@@ -60,6 +64,7 @@ class HttpServerService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
+        PythonServiceManager.stopAll()
         HttpServer.stop()
     }
 }

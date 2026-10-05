@@ -34,6 +34,12 @@ import top.yogiczy.mytv.core.util.utils.ApkInstaller
 import top.yogiczy.mytv.tv.BuildConfig
 import top.yogiczy.mytv.tv.HttpServerService
 import top.yogiczy.mytv.tv.R
+import top.yogiczy.mytv.tv.python.PythonCheckResult
+import top.yogiczy.mytv.tv.python.PythonRuntimeManager
+import top.yogiczy.mytv.tv.python.PythonSelfTest
+import top.yogiczy.mytv.tv.python.PythonService
+import top.yogiczy.mytv.tv.python.PythonServiceList
+import top.yogiczy.mytv.tv.python.PythonServiceManager
 import top.yogiczy.mytv.tv.sync.CloudSync
 import top.yogiczy.mytv.tv.sync.CloudSyncData
 import top.yogiczy.mytv.tv.ui.material.Snackbar
@@ -257,6 +263,57 @@ object HttpServer : Loggable("HttpServer") {
                 // 动态m3u8 API
                 server.get("/api/local.m3u8") { _, response ->
                     handleDynamicM3u8Get(response)
+                }
+
+                // Python 服务 API
+                server.get("/api/python/status") { _, response ->
+                    handlePythonStatusGet(response)
+                }
+
+                server.post("/api/python/runtime/download") { _, response ->
+                    PythonRuntimeManager.download()
+                    responseSuccess(response)
+                }
+
+                server.post("/api/python/runtime/delete") { _, response ->
+                    runBlocking { PythonRuntimeManager.delete() }
+                    responseSuccess(response)
+                }
+
+                server.post("/api/python/fetch-code") { request, response ->
+                    handlePythonFetchCode(request, response)
+                }
+
+                server.post("/api/python/check") { request, response ->
+                    handlePythonCheck(request, response)
+                }
+
+                server.post("/api/python/selftest") { _, response ->
+                    handlePythonSelfTest(response)
+                }
+
+                server.post("/api/python/service/save") { request, response ->
+                    handlePythonServiceSave(request, response)
+                }
+
+                server.post("/api/python/service/delete") { request, response ->
+                    handlePythonServiceDelete(request, response)
+                }
+
+                server.post("/api/python/service/start") { request, response ->
+                    handlePythonServiceStart(request, response)
+                }
+
+                server.post("/api/python/service/stop") { request, response ->
+                    handlePythonServiceStop(request, response)
+                }
+
+                server.get("/api/python/service/log") { request, response ->
+                    handlePythonServiceLog(request, response)
+                }
+
+                server.get("/api/python/service/code") { request, response ->
+                    handlePythonServiceCodeGet(request, response)
                 }
 
                 // server.post("/api/upload/allinone") { request, response ->
@@ -968,6 +1025,229 @@ object HttpServer : Loggable("HttpServer") {
         responseSuccess(response)
     }
 
+    // ==================== Python 服务 ====================
+
+    private fun handlePythonStatusGet(response: AsyncHttpServerResponse) {
+        val services = Configs.pythonServiceList
+        PythonServiceManager.refreshStatuses(services)
+        wrapResponse(response).apply {
+            setContentType("application/json")
+            send(
+                Globals.json.encodeToString(
+                    PythonStatusResponse(data = PythonServiceManager.status(services))
+                )
+            )
+        }
+    }
+
+    private fun handlePythonFetchCode(
+        request: AsyncHttpServerRequest,
+        response: AsyncHttpServerResponse,
+    ) {
+        val body = request.getBody<JSONObjectBody>().get()
+        val url = body.optString("url", "").trim()
+        if (url.isBlank()) {
+            return responseError(response, 400, "缺少 url")
+        }
+
+        runBlocking { PythonServiceManager.fetchCode(url) }
+            .onSuccess { content ->
+                wrapResponse(response).apply {
+                    setContentType("application/json")
+                    send(
+                        Globals.json.encodeToString(
+                            PythonCodeResponse(data = PythonCodeData(url = url, content = content))
+                        )
+                    )
+                }
+            }
+            .onFailure { responseError(response, 500, it.message ?: "加载代码失败") }
+    }
+
+    private fun handlePythonCheck(
+        request: AsyncHttpServerRequest,
+        response: AsyncHttpServerResponse,
+    ) {
+        val body = request.getBody<JSONObjectBody>().get()
+        val id = body.optString("id", "").trim()
+        val code = body.optString("code", "")
+        if (id.isBlank() && code.isBlank()) {
+            return responseError(response, 400, "缺少服务 id 或代码内容")
+        }
+
+        runBlocking {
+            PythonServiceManager.checkCode(
+                code = code.takeIf { it.isNotBlank() },
+                serviceId = id.takeIf { it.isNotBlank() },
+            )
+        }
+            .onSuccess { result ->
+                wrapResponse(response).apply {
+                    setContentType("application/json")
+                    send(Globals.json.encodeToString(PythonCheckResponse(data = result)))
+                }
+            }
+            .onFailure { responseError(response, 500, it.message ?: "检查代码失败") }
+    }
+
+    private fun handlePythonSelfTest(response: AsyncHttpServerResponse) {
+        runBlocking { PythonServiceManager.selfTest() }
+            .onSuccess { result ->
+                wrapResponse(response).apply {
+                    setContentType("application/json")
+                    send(Globals.json.encodeToString(PythonSelfTestResponse(data = result)))
+                }
+            }
+            .onFailure { responseError(response, 500, it.message ?: "自检失败") }
+    }
+
+    private fun handlePythonServiceSave(
+        request: AsyncHttpServerRequest,
+        response: AsyncHttpServerResponse,
+    ) {
+        val body = request.getBody<JSONObjectBody>().get()
+        val id = body.optString("id", "").trim().ifBlank {
+            "py_" + java.util.UUID.randomUUID().toString().replace("-", "").take(12)
+        }
+        val name = body.optString("name", "").trim()
+        if (name.isBlank()) {
+            return responseError(response, 400, "服务名称不能为空")
+        }
+
+        val port = body.optInt("port", PythonService.DEFAULT_PORT)
+        if (port !in 1..65535) {
+            return responseError(response, 400, "端口不合法")
+        }
+
+        val existing = Configs.pythonServiceList.firstOrNull { it.id == id }
+        val conflict = Configs.pythonServiceList.firstOrNull {
+            it.id != id && it.enabled && it.port == port
+        }
+        if (conflict != null) {
+            return responseError(response, 400, "端口 $port 已被服务「${conflict.name}」占用")
+        }
+
+        val code = body.optString("code", "")
+        if (code.isNotBlank()) {
+            PythonServiceManager.writeScript(id, code)
+        } else if (existing == null && !PythonRuntimeManager.serviceScriptFile(id).exists()) {
+            return responseError(response, 400, "缺少脚本代码，请先加载代码")
+        }
+
+        val lanShare = if (body.has("lanShare")) body.optBoolean("lanShare") else existing?.lanShare ?: false
+        val enabled = if (body.has("enabled")) body.optBoolean("enabled") else existing?.enabled ?: false
+        val codeUrl = if (body.has("codeUrl")) body.optString("codeUrl", "") else existing?.codeUrl ?: ""
+
+        val service = PythonService(
+            id = id,
+            name = name,
+            enabled = enabled,
+            port = port,
+            lanShare = lanShare,
+            codeUrl = codeUrl,
+            updatedAt = System.currentTimeMillis(),
+        )
+        Configs.pythonServiceList =
+            PythonServiceList(Configs.pythonServiceList.filter { it.id != id } + service)
+
+        if (enabled) {
+            PythonServiceManager.restartService(service)
+        } else {
+            PythonServiceManager.stopService(id)
+        }
+
+        wrapResponse(response).apply {
+            setContentType("application/json")
+            send(Globals.json.encodeToString(PythonSaveResponse(data = PythonServiceSaved(id = id))))
+        }
+    }
+
+    private fun handlePythonServiceDelete(
+        request: AsyncHttpServerRequest,
+        response: AsyncHttpServerResponse,
+    ) {
+        val body = request.getBody<JSONObjectBody>().get()
+        val id = body.optString("id", "").trim()
+        if (id.isBlank()) {
+            return responseError(response, 400, "缺少服务 id")
+        }
+
+        Configs.pythonServiceList = PythonServiceList(Configs.pythonServiceList.filter { it.id != id })
+        PythonServiceManager.removeService(id)
+        responseSuccess(response)
+    }
+
+    private fun handlePythonServiceStart(
+        request: AsyncHttpServerRequest,
+        response: AsyncHttpServerResponse,
+    ) {
+        val service = findPythonService(request, response) ?: return
+        PythonServiceManager.startService(service)
+        responseSuccess(response)
+    }
+
+    private fun handlePythonServiceStop(
+        request: AsyncHttpServerRequest,
+        response: AsyncHttpServerResponse,
+    ) {
+        val service = findPythonService(request, response) ?: return
+        PythonServiceManager.stopService(service.id)
+        responseSuccess(response)
+    }
+
+    private fun handlePythonServiceLog(
+        request: AsyncHttpServerRequest,
+        response: AsyncHttpServerResponse,
+    ) {
+        val id = request.query.getString("id")?.trim().orEmpty()
+        if (id.isBlank()) {
+            return responseError(response, 400, "缺少服务 id")
+        }
+
+        wrapResponse(response).apply {
+            setContentType("text/plain; charset=utf-8")
+            send(PythonServiceManager.readLogTail(id))
+        }
+    }
+
+    private fun handlePythonServiceCodeGet(
+        request: AsyncHttpServerRequest,
+        response: AsyncHttpServerResponse,
+    ) {
+        val id = request.query.getString("id")?.trim().orEmpty()
+        if (id.isBlank()) {
+            return responseError(response, 400, "缺少服务 id")
+        }
+
+        val code = PythonServiceManager.readScript(id)
+        if (code == null) {
+            return responseError(response, 404, "脚本文件不存在")
+        }
+
+        wrapResponse(response).apply {
+            setContentType("text/plain; charset=utf-8")
+            send(code)
+        }
+    }
+
+    private fun findPythonService(
+        request: AsyncHttpServerRequest,
+        response: AsyncHttpServerResponse,
+    ): PythonService? {
+        val body = request.getBody<JSONObjectBody>().get()
+        val id = body.optString("id", "").trim()
+        if (id.isBlank()) {
+            responseError(response, 400, "缺少服务 id")
+            return null
+        }
+        val service = Configs.pythonServiceList.firstOrNull { it.id == id }
+        if (service == null) {
+            responseError(response, 404, "服务不存在")
+            return null
+        }
+        return service
+    }
+
     private fun ku9ScriptFile(id: String): File {
         return File(ku9DebugDir, normalizeKu9ScriptId(id) + ".js")
     }
@@ -1108,4 +1388,45 @@ private data class AppAbout(
     val versionName: String,
     val deviceName: String,
     val deviceId: String,
+)
+
+@Serializable
+private data class PythonStatusResponse(
+    val code: Int = 0,
+    val data: PythonServiceManager.Status,
+)
+
+@Serializable
+private data class PythonCodeData(
+    val url: String,
+    val content: String,
+)
+
+@Serializable
+private data class PythonCodeResponse(
+    val code: Int = 0,
+    val data: PythonCodeData,
+)
+
+@Serializable
+private data class PythonCheckResponse(
+    val code: Int = 0,
+    val data: PythonCheckResult,
+)
+
+@Serializable
+private data class PythonSelfTestResponse(
+    val code: Int = 0,
+    val data: PythonSelfTest,
+)
+
+@Serializable
+private data class PythonServiceSaved(
+    val id: String,
+)
+
+@Serializable
+private data class PythonSaveResponse(
+    val code: Int = 0,
+    val data: PythonServiceSaved,
 )
