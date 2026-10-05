@@ -689,7 +689,6 @@
     <string name="ui_epg_guide_date_format">MMM d</string>
     <!-- Python 服务 -->
     <string name="ui_python_service">Services</string>
-    <string name="ui_python_service_desc">Run Python scripts as local subscriptions (runtime download required)</string>
     <string name="ui_python_service_runtime">Python Runtime</string>
     <string name="ui_python_service_runtime_desc">CPython 3.11 + standard library, downloaded per ABI (~7MB)</string>
     <string name="ui_python_service_runtime_unsupported">Requires Android 7.0 or later</string>
@@ -698,8 +697,6 @@
     <string name="ui_python_service_empty">No services yet — add one from the web panel</string>
     <string name="ui_python_service_need_runtime">Download the Python runtime first</string>
     <string name="ui_python_service_runtime_managed">Manage in Components</string>
-    <string name="ui_python_service_none">None</string>
-    <string name="ui_python_service_count_fmt">%1$d total (%2$d enabled)</string>
     <!-- 组件下载 -->
     <string name="ui_settings_components">Components</string>
     <string name="ui_components_sherpa">Speech runtime (sherpa-onnx)</string>

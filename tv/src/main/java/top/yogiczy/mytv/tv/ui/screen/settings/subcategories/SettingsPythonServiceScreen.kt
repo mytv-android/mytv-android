@@ -112,7 +112,7 @@ fun SettingsPythonServiceScreen(
         header = {
             Text(
                 "${stringResource(R.string.ui_dashboard_module_settings)} / " +
-                    "${stringResource(R.string.ui_channel_view_source)} / ${stringResource(R.string.ui_python_service)}"
+                    stringResource(R.string.ui_python_service)
             )
         },
         onBackPressed = onBackPressed,

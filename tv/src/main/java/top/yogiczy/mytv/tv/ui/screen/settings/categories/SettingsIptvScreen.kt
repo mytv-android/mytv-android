@@ -36,7 +36,6 @@ fun SettingsIptvScreen(
     toChannelGroupVisibilityScreen: () -> Unit = {},
     toChannelHiddenListScreen: () -> Unit = {},
     toIptvHybridModeScreen: () -> Unit = {},
-    toPythonServiceScreen: () -> Unit = {},
     onBackPressed: () -> Unit = {},
 ) {
     SettingsCategoryScreen(
@@ -83,26 +82,6 @@ fun SettingsIptvScreen(
                     else -> cacheTime.humanizeMs()
                 },
                 onSelect = toIptvSourceCacheTimeScreen,
-                link = true,
-            )
-        }
-
-        item {
-            val pythonServices = settingsViewModel.pythonServiceList
-
-            SettingsListItem(
-                headlineContent = stringResource(R.string.ui_python_service),
-                supportingContent = stringResource(R.string.ui_python_service_desc),
-                trailingContent = if (pythonServices.isEmpty()) {
-                    stringResource(R.string.ui_python_service_none)
-                } else {
-                    stringResource(
-                        R.string.ui_python_service_count_fmt,
-                        pythonServices.size,
-                        pythonServices.count { it.enabled },
-                    )
-                },
-                onSelect = toPythonServiceScreen,
                 link = true,
             )
         }

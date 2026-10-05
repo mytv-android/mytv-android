@@ -216,6 +216,7 @@ enum class SettingsCategories(
 ) {
     APP(Outlined.DevicesRes, R.string.ui_channel_view_general),
     IPTV(Outlined.SubscriptionsRes, R.string.ui_channel_view_source),
+    SERVICE(Outlined.SettingsInputSvideoRes, R.string.ui_python_service),
     EPG(Outlined.TvGuideRes, R.string.ui_channel_view_epg),
     UI(Outlined.DisplaySettingsRes, R.string.ui_channel_view_interface),
     THEME(Outlined.PaletteRes, R.string.ui_channel_view_theme),
@@ -280,7 +281,6 @@ enum class SettingsSubCategories {
     UI_SETTINGS_DECODER_INFO,
     NETWORK_RETRY_COUNT,
     NETWORK_RETRY_INTERVAL,
-    PYTHON_SERVICE
 }
 
 @Preview(device = "id:automotive_1408p_landscape_with_play")
