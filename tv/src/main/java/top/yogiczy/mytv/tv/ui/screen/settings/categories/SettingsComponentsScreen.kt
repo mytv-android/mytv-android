@@ -324,7 +324,7 @@ fun SettingsComponentsScreen(
             val state = vlcState
             ComponentDownloadRow(
                 modifier = Modifier.fillMaxWidth(),
-                title = "${NativeComponent.VLC.displayName}组件",
+                title = NativeComponent.VLC.displayName,
                 description = "用于VLC播放内核，需下载后使用",
                 stateText = componentStateText(state),
                 error = (state as? ComponentState.Error)?.message,
@@ -332,7 +332,7 @@ fun SettingsComponentsScreen(
                 isReady = state is ComponentState.Ready,
                 onDownload = { NativeLibraryManager.download(NativeComponent.VLC) },
                 onDelete = {
-                    pendingDeleteComponent = ComponentDeleteTarget(NativeComponent.VLC.displayName) {
+                    pendingDeleteComponent = ComponentDeleteTarget("VLC 播放内核") {
                         NativeLibraryManager.delete(NativeComponent.VLC)
                     }
                 },
@@ -343,7 +343,7 @@ fun SettingsComponentsScreen(
             val state = ijkState
             ComponentDownloadRow(
                 modifier = Modifier.fillMaxWidth(),
-                title = "${NativeComponent.IJK.displayName}组件",
+                title = NativeComponent.IJK.displayName,
                 description = "用于IJK播放内核，需下载后使用",
                 stateText = componentStateText(state),
                 error = (state as? ComponentState.Error)?.message,
@@ -351,7 +351,7 @@ fun SettingsComponentsScreen(
                 isReady = state is ComponentState.Ready,
                 onDownload = { NativeLibraryManager.download(NativeComponent.IJK) },
                 onDelete = {
-                    pendingDeleteComponent = ComponentDeleteTarget(NativeComponent.IJK.displayName) {
+                    pendingDeleteComponent = ComponentDeleteTarget("IJK 播放内核") {
                         NativeLibraryManager.delete(NativeComponent.IJK)
                     }
                 },
