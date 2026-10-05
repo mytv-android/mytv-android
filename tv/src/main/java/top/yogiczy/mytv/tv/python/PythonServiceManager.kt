@@ -23,6 +23,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import top.yogiczy.mytv.core.data.network.DownloadProxy
 import top.yogiczy.mytv.core.data.utils.Globals
 import java.io.File
 import java.io.FileDescriptor
@@ -771,19 +772,21 @@ object PythonServiceManager {
 
     /**
      * 解析代理配置，返回 (Java 代理, 供脚本使用的环境变量值)。
-     * 支持 `host:port` / `http://host:port` / `socks5://host:port`。
+     * 复用 DownloadProxy 解析：支持 `host:port` / `http://host:port` / `socks5://host:port`，
+     * 含 `user:pass@` 认证；凭据同时注册给全局 Authenticator，HttpURLConnection 的 407
+     * 代理认证会用到（原实现把 user:pass@ 并进主机名，带认证的代理完全连不上）。
      */
     private fun parseProxy(raw: String): Pair<java.net.Proxy, String>? {
         val text = raw.trim().ifBlank { return null }
-        val isSocks = text.startsWith("socks", ignoreCase = true)
-        val hostPort = text.substringAfter("://", text).trim().trimEnd('/')
-        val host = hostPort.substringBeforeLast(":", "")
-        val port = hostPort.substringAfterLast(":", "").toIntOrNull() ?: return null
-        if (host.isBlank() || port !in 1..65535) return null
-        val address = java.net.InetSocketAddress(host, port)
-        val type = if (isSocks) java.net.Proxy.Type.SOCKS else java.net.Proxy.Type.HTTP
-        val envValue = (if (isSocks) "socks5://" else "http://") + "$host:$port"
-        return java.net.Proxy(type, address) to envValue
+        val uri = if (text.contains("://")) text else "http://$text"
+        val parsed = DownloadProxy.parseProxyDetailed(uri) ?: return null
+        DownloadProxy.registerProxyAuth(parsed)
+        val address = parsed.proxy.address() as? java.net.InetSocketAddress ?: return null
+        val scheme = if (parsed.proxy.type() == java.net.Proxy.Type.SOCKS) "socks5" else "http"
+        val userInfo = parsed.username?.let { user ->
+            if (parsed.password.isNullOrEmpty()) "$user@" else "$user:${parsed.password}@"
+        } ?: ""
+        return parsed.proxy to "$scheme://$userInfo${address.hostName}:${address.port}"
     }
 
     /** 脚本自身的网络请求也走同一代理：注入 HTTP(S)_PROXY（urllib 等标准库会读取） */

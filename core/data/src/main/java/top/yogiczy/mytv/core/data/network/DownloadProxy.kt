@@ -87,6 +87,14 @@ object DownloadProxy {
     }
 
     /**
+     * 注册代理凭据供全局 Authenticator 应答，供 HttpURLConnection 等其它网络栈复用
+     * （HTTP 代理的 407 与 SOCKS5 的 RFC 1929 认证查同一注册表，无凭据时为空操作）。
+     */
+    fun registerProxyAuth(parsed: ParsedProxy) {
+        ProxyAuthRegistry.register(parsed)
+    }
+
+    /**
      * 解析代理地址（含 user:pass@ 认证信息），失败返回 null。
      * 认证信息由 [applyProxy] 应用：HTTP 代理走 Proxy-Authorization，
      * SOCKS5 依赖 libcore SocksSocketImpl 通过全局 Authenticator 做 RFC 1929 用户名密码认证。
@@ -149,16 +157,17 @@ fun OkHttpClient.Builder.applyProxy(parsed: DownloadProxy.ParsedProxy): OkHttpCl
                 .build()
         }
     } else {
-        SocksAuthRegistry.register(parsed)
+        ProxyAuthRegistry.register(parsed)
     }
     return this
 }
 
 /**
- * SOCKS5 用户名密码认证注册表。OkHttp 的 SOCKS 代理走 libcore SocksSocketImpl，
- * 其认证只认全局 java.net.Authenticator，因此按 host:port 注册凭据后安装一次性转发器。
+ * 代理用户名密码认证注册表。OkHttp 的 SOCKS 代理走 libcore SocksSocketImpl，
+ * HttpURLConnection 的代理认证同样只认全局 java.net.Authenticator，
+ * 因此按 host:port 注册凭据后安装一次性转发器。
  */
-private object SocksAuthRegistry {
+private object ProxyAuthRegistry {
     private val credentials = ConcurrentHashMap<String, PasswordAuthentication>()
     @Volatile
     private var installed = false
