@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # 交叉编译 mytv 的 PHP 运行环境（单文件 libmytv_php.so），供「服务」功能在线下发。
 #
-# 只在 Linux（CI ubuntu-latest）运行；本机 Windows 不编译。
+# 在本机 MSYS2（C:\msys64，安装 make pkgconf diffutils patch）或 Linux 下运行；
+# MSYS2 用法示例：
+#   MSYSTEM=MSYS /c/msys64/usr/bin/bash -lc \
+#     'cd /c/PythonProject/mytv-android && bash php_wrapper/build.sh --abi arm64-v8a'
 # 产物: <out>/<abi>/libmytv_php.so（仅依赖系统库），由 pack_php_runtime.py 打包。
 #
 # 依赖构建参照 phpToro/runtimes（android-arm64 配方）与 NativePHP/mobile-air 的
@@ -54,9 +57,26 @@ esac
 
 # ---------- NDK 工具链 ----------
 NDK_ROOT="${ANDROID_NDK_ROOT:-${ANDROID_NDK_HOME:-${ANDROID_NDK_LATEST_HOME:-}}}"
+if [[ -z "$NDK_ROOT" || ! -d "$NDK_ROOT" ]]; then
+    # 本机（MSYS2）默认路径：Windows SDK 下的最新 NDK
+    for base in "$HOME/AppData/Local/Android/Sdk/ndk" "/c/Users/$(id -un)/AppData/Local/Android/Sdk/ndk"; do
+        if [[ -d "$base" ]]; then
+            NDK_ROOT="$(ls -d "$base"/*/ 2>/dev/null | sort -V | tail -1)"
+            NDK_ROOT="${NDK_ROOT%/}"
+            [[ -d "$NDK_ROOT" ]] && break
+        fi
+    done
+fi
 [[ -n "$NDK_ROOT" && -d "$NDK_ROOT" ]] || { echo "NDK not found (ANDROID_NDK_ROOT/HOME/LATEST_HOME)" >&2; exit 1; }
 
-TOOLCHAIN="$NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64"
+case "$(uname -s)" in
+    Linux*)  HOST_TAG="linux-x86_64" ;;
+    Darwin*) HOST_TAG="darwin-x86_64" ;;
+    MSYS*|MINGW*|CYGWIN*) HOST_TAG="windows-x86_64" ;;
+    *) echo "unsupported host: $(uname -s)" >&2; exit 1 ;;
+esac
+
+TOOLCHAIN="$NDK_ROOT/toolchains/llvm/prebuilt/$HOST_TAG"
 [[ -d "$TOOLCHAIN" ]] || { echo "toolchain missing: $TOOLCHAIN" >&2; exit 1; }
 export PATH="$TOOLCHAIN/bin:$PATH"
 

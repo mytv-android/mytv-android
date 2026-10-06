@@ -11,7 +11,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -48,46 +47,8 @@ object PhpServiceManager {
         data class Error(val message: String) : ServiceState()
     }
 
-    @Serializable
-    data class RuntimeInfo(
-        val supported: Boolean,
-        val state: String,
-        val version: String,
-        val abi: String,
-        val error: String? = null,
-        val progress: Float? = null,
-    )
-
-    @Serializable
-    data class ServiceInfo(
-        val id: String,
-        val name: String,
-        val enabled: Boolean,
-        val port: Int,
-        val lanShare: Boolean,
-        val state: String,
-        val ready: Boolean,
-        val scriptExists: Boolean,
-        val codeSource: Int,
-        val codeUrl: String,
-        val httpUserAgent: String,
-        val httpProxy: String,
-        val refreshIntervalHours: Int,
-        val extraArgs: String,
-        val envVars: String,
-        val autoRestart: Boolean,
-        val lastFetchedAt: Long,
-        val localUrl: String,
-        val lanUrl: String,
-        val language: String = "php",
-        val error: String? = null,
-    )
-
-    @Serializable
-    data class Status(
-        val runtime: RuntimeInfo,
-        val services: List<ServiceInfo>,
-    )
+    // 状态 DTO 复用 PythonServiceManager 的 RuntimeInfo/ServiceInfo/Status，
+    // 使面板 /api/python/status 能把两类服务混排进同一个数组。
 
     private val managerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val servers = ConcurrentHashMap<String, PhpHttpServer>()
@@ -107,9 +68,9 @@ object PhpServiceManager {
     fun lanUrl(service: PythonService): String = "http://${localIpAddress()}:${service.port}"
 
     /** 把运行时状态与各服务状态整理成面板/设置页需要的 JSON 结构 */
-    fun status(services: List<PythonService>): Status {
+    fun status(services: List<PythonService>): PythonServiceManager.Status {
         val runtimeState = PhpRuntimeManager.checkStatus()
-        val runtime = RuntimeInfo(
+        val runtime = PythonServiceManager.RuntimeInfo(
             supported = PhpRuntimeManager.isDeviceSupported(),
             state = when (runtimeState) {
                 is PhpRuntimeManager.State.Ready -> "ready"
@@ -127,7 +88,7 @@ object PhpServiceManager {
         )
         val infos = services.map { svc ->
             val state = computeState(svc.id)
-            ServiceInfo(
+            PythonServiceManager.ServiceInfo(
                 id = svc.id,
                 name = svc.name,
                 enabled = svc.enabled,
@@ -156,7 +117,7 @@ object PhpServiceManager {
                 error = (state as? ServiceState.Error)?.message,
             )
         }
-        return Status(runtime = runtime, services = infos)
+        return PythonServiceManager.Status(runtime = runtime, services = infos)
     }
 
     /** 刷新状态表（读取监听线程存活 + state.json），供 UI/面板轮询 */

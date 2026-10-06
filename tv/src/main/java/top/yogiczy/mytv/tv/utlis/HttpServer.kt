@@ -1570,7 +1570,7 @@ private data class AppAbout(
 private data class PythonStatusData(
     val runtime: PythonServiceManager.RuntimeInfo,
     /** PHP 运行环境状态；services 为两类服务混排，按条目 language 字段区分 */
-    val phpRuntime: PhpServiceManager.RuntimeInfo,
+    val phpRuntime: PythonServiceManager.RuntimeInfo,
     val services: List<PythonServiceManager.ServiceInfo>,
 )
 

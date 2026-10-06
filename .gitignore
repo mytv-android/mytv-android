@@ -27,5 +27,8 @@ keystore.jks
 /release
 .vscode
 output
+# 本地交叉编译 PHP 运行环境（php_wrapper/build.sh）的中间目录与产物
+/cache
+/dist
 # Python 工具脚本产生的字节码
 __pycache__/
