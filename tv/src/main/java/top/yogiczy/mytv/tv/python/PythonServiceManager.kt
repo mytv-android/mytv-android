@@ -650,7 +650,12 @@ object PythonServiceManager {
         managerScope.launch {
             val enabled = services.filter { it.enabled && it.language == PythonService.LANGUAGE_PYTHON }
             if (enabled.isEmpty()) return@launch
-            if (PythonRuntimeManager.checkStatus() !is PythonRuntimeManager.State.Ready) return@launch
+            if (PythonRuntimeManager.checkStatus() !is PythonRuntimeManager.State.Ready) {
+                // 因运行环境缺失而跳过并非脚本崩溃，清掉启动哨兵：
+                // 否则运行环境后装好时补拉起会被 suspectCrashLoop 误判为崩溃循环而跳过
+                enabled.forEach { clearRunningLock(it.id) }
+                return@launch
+            }
             for (service in enabled) {
                 // 本进程已拉起过（哨兵属于当前运行）时无需检查
                 if (threads[service.id]?.isAlive == true) continue
