@@ -141,6 +141,19 @@ class VideoPlayerState(
         trackMemoryKey?.let { TrackSelectionMemoryStore.putAudio(it, track) }
     }
 
+    /**
+     * 音频屏保关视频轨：只作用于当前播放，不写入轨道记忆，
+     * 避免切回带画面的频道时被当成用户主动关掉了视频轨。
+     */
+    fun setVideoTrackEnabled(enabled: Boolean) {
+        if (enabled) {
+            metadata.videoTracks.firstOrNull { it.isSelected == true }
+                ?.let { instance.selectVideoTrack(it) }
+        } else {
+            instance.selectVideoTrack(null)
+        }
+    }
+
     fun selectSubtitleTrack(track: VideoPlayer.Metadata.Subtitle?) {
         instance.selectSubtitleTrack(track)
         trackMemoryKey?.let { TrackSelectionMemoryStore.putSubtitle(it, track) }
@@ -373,20 +386,26 @@ class VideoPlayerState(
      * 包装）以免把召回当作新的手动设置再次写入记忆。
      */
     private fun applyTrackRecall(md: VideoPlayer.Metadata) {
-        val recall = pendingTrackRecall ?: return
-        if (!recallVideoDone && recall.video != null && md.videoTracks.isNotEmpty()) {
+        val recall = pendingTrackRecall
+        if (!recallVideoDone && recall?.video != null && md.videoTracks.isNotEmpty()) {
             val want = recall.video.toMetadata()
             md.videoTracks.firstOrNull { it == want }?.takeIf { it.isSelected != true }
                 ?.let { instance.selectVideoTrack(it) }
             recallVideoDone = true
         }
-        if (!recallAudioDone && recall.audio != null && md.audioTracks.isNotEmpty()) {
-            val want = recall.audio.toMetadata()
-            md.audioTracks.firstOrNull { it == want }?.takeIf { it.isSelected != true }
-                ?.let { instance.selectAudioTrack(it) }
+        if (!recallAudioDone && md.audioTracks.isNotEmpty()) {
+            val want = recall?.audio?.toMetadata()
+            val remembered = want?.let { target ->
+                md.audioTracks.firstOrNull { it == target }?.takeIf { it.isSelected != true }
+            }
+            // 用户手动选过音轨的频道以记忆为准；没有记忆且开启 AAC 优先时，才选第一条 AAC。
+            val preferred = remembered
+                ?: md.audioTracks.preferredAacTrack()
+                    ?.takeIf { Configs.videoPlayerAacPrefer && it.isSelected != true }
+            preferred?.let { instance.selectAudioTrack(it) }
             recallAudioDone = true
         }
-        if (!recallSubtitleDone && recall.subtitle != null && md.subtitleTracks.isNotEmpty()) {
+        if (!recallSubtitleDone && recall?.subtitle != null && md.subtitleTracks.isNotEmpty()) {
             val want = recall.subtitle.toMetadata()
             md.subtitleTracks.firstOrNull { it == want }?.takeIf { it.isSelected != true }
                 ?.let { instance.selectSubtitleTrack(it) }

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -39,6 +40,7 @@ import top.yogiczy.mytv.tv.ui.material.ProgressIndicator
 import top.yogiczy.mytv.tv.ui.material.Surface
 import top.yogiczy.mytv.tv.ui.material.Visibility
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
+import top.yogiczy.mytv.tv.ui.screen.components.AppThemeWrapper
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.components.VideoPlayerComponentNotReady
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.components.VideoPlayerError
@@ -63,6 +65,29 @@ import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 import top.yogiczy.mytv.tv.ui.utils.Configs
+
+/**
+ * 音频屏保触发条件：开关开启，且当前流已确认没有视频轨。
+ * 轨道列表未就绪（还没探测到）时不触发，避免起播瞬间误把正常频道判成纯音频。
+ */
+internal fun shouldShowAudioScreensaver(
+    enabled: Boolean,
+    videoTracks: List<VideoPlayer.Metadata.Video>,
+    tracksReady: Boolean,
+): Boolean = enabled && tracksReady && videoTracks.isEmpty()
+
+/**
+ * AAC 优先：在多音轨里挑第一条 AAC。
+ * Media3 的 mime 是 "audio/mp4a-latm"，IJK 是裸 codec 名 "aac"，两种都认；
+ * VLC 3.x 的轨道描述不带编码，返回 null，保持播放器默认选择。
+ */
+internal fun List<VideoPlayer.Metadata.Audio>.preferredAacTrack(): VideoPlayer.Metadata.Audio? =
+    firstOrNull { it.mimeType.isAacAudio() }
+
+private fun String?.isAacAudio(): Boolean {
+    val codec = this?.substringAfter('/')?.lowercase() ?: return false
+    return codec == "aac" || codec == "mp4a-latm" || codec.startsWith("mp4a.")
+}
 
 private fun preInitX5Core(context: Context) {
     val intent = Intent(context, X5CorePreLoadService::class.java)
@@ -138,6 +163,16 @@ fun VideoPlayerScreen(
         }
 
         val context = LocalContext.current
+        // 音频屏保：纯音频频道关掉视频轨（SurfaceView 不渲染，不会被 Compose 遮罩盖住），
+        // 再铺上当前主题背景。切回带画面的频道时重新打开视频轨。
+        val audioScreensaver = shouldShowAudioScreensaver(
+            enabled = Configs.videoPlayerAudioScreensaver,
+            videoTracks = state.metadata.videoTracks,
+            tracksReady = state.metadata.audioTracks.isNotEmpty(),
+        )
+        LaunchedEffect(audioScreensaver) {
+            state.setVideoTrackEnabled(!audioScreensaver)
+        }
         // Keep IJK on an opaque SurfaceView from the start. Hardware HDR formats use the
         // MediaCodec -> Surface path; software-decoded PQ/HLG uses the GLES SDR tone map
         // on the same SurfaceView. TextureView is intentionally not used for either path.
@@ -161,7 +196,10 @@ fun VideoPlayerScreen(
                 VideoPlayerDisplayMode.SIXTEEN_NINE -> Modifier.aspectRatio(16f / 9)
                 VideoPlayerDisplayMode.WIDE -> Modifier.aspectRatio(2.35f / 1)
             }
-            if (useVideoEnhancement) {
+            if (audioScreensaver) {
+                // 视频轨已关闭，Surface 不再出画；铺当前主题背景替代黑屏。
+                AppThemeWrapper {}
+            } else if (useVideoEnhancement) {
                 AndroidView(
                     modifier = Modifier
                         .align(Alignment.Center)

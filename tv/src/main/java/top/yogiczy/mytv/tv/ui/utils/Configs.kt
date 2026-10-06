@@ -445,6 +445,12 @@ object Configs {
         /** 播放器 Media3隧道解码 */
         VIDEO_PLAYER_MEDIA3_TUNNELED,
 
+        /** 播放器 音频屏保：纯音频频道隐藏画面，改显主题背景 */
+        VIDEO_PLAYER_AUDIO_SCREENSAVER,
+
+        /** 播放器 AAC 优先：多音轨时优先选择 AAC */
+        VIDEO_PLAYER_AAC_PREFER,
+
         /** 播放器 自定义DNS */
         VIDEO_PLAYER_DNS,
 
@@ -1111,6 +1117,12 @@ object Configs {
 
     /** 播放器 Media3隧道解码（依赖设备解码器支持，部分设备可能花屏或无声） */
     var videoPlayerMedia3Tunneled by SpState.boolean(KEY.VIDEO_PLAYER_MEDIA3_TUNNELED.name, false)
+
+    /** 播放器 音频屏保：纯音频频道（无视频轨）隐藏画面，改显当前主题背景 */
+    var videoPlayerAudioScreensaver by SpState.boolean(KEY.VIDEO_PLAYER_AUDIO_SCREENSAVER.name, false)
+
+    /** 播放器 AAC 优先：多音轨时优先选择 AAC（用户手动选过音轨的频道仍以记忆为准） */
+    var videoPlayerAacPrefer by SpState.boolean(KEY.VIDEO_PLAYER_AAC_PREFER.name, false)
 
     /** 旧版全局播放器实时超分开关，仅用于迁移和兼容旧面板。 */
     private var legacyGlobalVideoPlayerSuperResolution by SpState.boolean(
@@ -2079,6 +2091,8 @@ object Configs {
             videoPlayerDecoderConfig = videoPlayerDecoderConfig,
             videoPlayerDecoderConfigRegexList = videoPlayerDecoderConfigRegexList,
             videoPlayerMedia3Tunneled = videoPlayerMedia3Tunneled,
+            videoPlayerAudioScreensaver = videoPlayerAudioScreensaver,
+            videoPlayerAacPrefer = videoPlayerAacPrefer,
             videoPlayerVolumeNormalization = videoPlayerVolumeNormalization,
             videoPlayerVolumeBalanceLevel = videoPlayerVolumeBalanceLevel,
             videoPlayerDns = videoPlayerDns,
@@ -2252,6 +2266,8 @@ object Configs {
         configs.videoPlayerDecoderConfig?.let { videoPlayerDecoderConfig = it }
         configs.videoPlayerDecoderConfigRegexList?.let { videoPlayerDecoderConfigRegexList = it }
         configs.videoPlayerMedia3Tunneled?.let { videoPlayerMedia3Tunneled = it }
+        configs.videoPlayerAudioScreensaver?.let { videoPlayerAudioScreensaver = it }
+        configs.videoPlayerAacPrefer?.let { videoPlayerAacPrefer = it }
         configs.videoPlayerVolumeBalanceLevel?.let { videoPlayerVolumeBalanceLevel = it }
         if (configs.videoPlayerVolumeBalanceLevel == null) {
             configs.videoPlayerVolumeNormalization?.let { videoPlayerVolumeNormalization = it }
@@ -2418,6 +2434,8 @@ object Configs {
         val videoPlayerDecoderConfig: Int? = null,
         val videoPlayerDecoderConfigRegexList: VideoPlayerDecoderConfigList? = null,
         val videoPlayerMedia3Tunneled: Boolean? = null,
+        val videoPlayerAudioScreensaver: Boolean? = null,
+        val videoPlayerAacPrefer: Boolean? = null,
         val videoPlayerVolumeNormalization : Boolean? = null,
         val videoPlayerVolumeBalanceLevel: AudioBalanceLevel? = null,
         val videoPlayerDns: String? = null,
