@@ -1217,8 +1217,8 @@ object HttpServer : Loggable("HttpServer") {
             }
         } else if (codeUrl.isBlank()) {
             return responseError(response, 400, "请填写远程链接")
-        } else if (existing == null && !PythonRuntimeManager.serviceScriptFile(id).exists()) {
-            // 新建的远程服务：保存时先拉取一次，失败再提示（之后由后台自动更新）
+        } else if (existing == null || existing.codeUrl != codeUrl) {
+            // 新建服务或更换了远程链接：保存时先拉取一次，失败再提示（之后由后台自动更新）
             val fetched = runBlocking { PythonServiceManager.refreshServiceCode(service, force = true) }
             fetched.onFailure {
                 return responseError(response, 400, "拉取脚本失败：${it.message}")
