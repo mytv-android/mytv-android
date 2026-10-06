@@ -65,6 +65,15 @@ adb forward tcp:10591 tcp:10591; adb forward tcp:8767 tcp:8767
    `COMPONENTS`「组件下载」）。注意：深链进入的页面即内层导航起始路由，返回键不会退出设置页，
    这是既有行为，不是 bug。
 
+9.5 PHP 服务（验证 PHP 支持时）：
+   - `POST /api/php/runtime/download` → 轮询 `/api/python/status` 的 `phpRuntime` 到 `ready`；
+     `POST /api/php/selftest` 期望 version=8.4.26、curl/openssl 均有值。
+   - 保存 PHP 测试服务（`POST /api/python/service/save`，`language=php` + `code` 内联）→ start → curl 服务端口，
+     验证超全局 / `php://input` / `header()` / 状态码；更真实的脚本可用「拉取 HLS m3u8 并改写分片地址」的小代理。
+   - 注意：运行环境包更新后必须 `am force-stop` 重启应用进程才会加载新的 libmytv_php.so（解释器进程内只 load 一次）。
+   - 运行环境更新流程：本机 MSYS2 跑 `php_wrapper/build.sh`（4 ABI）→ `pack_php_runtime.py` → 由用户上传 gitee
+     （tag `php-runtime-v<版本>`，覆盖旧文件）→ 更新 `PhpRuntimeManager.SHA256_BY_ABI` → 复验。
+
 结果连同 APK 版本号报告给用户。
 
 ## 3. 修错（CI 失败）
@@ -93,5 +102,8 @@ grep -E "e: file|error:" "$TEMP/ci.log"
   `PythonRuntimeManager.SHA256_BY_ABI` **逐字节一致**；换包后必须重新上传，否则下载校验失败。
 - APK 是 release 构建：`run-as` 不可用；设备文件用面板 `/api/file/content` 读写。
 - 模拟器为 user 构建（`ro.debuggable=0`），zygote `wrap.` 机制不可用。
+- 模拟器网络栈（QEMU slirp）在服务端 close 时会丢响应最后 2~30 字节：脚本里大响应按 EOF 读取会
+  `IncompleteRead(...N more expected)`（小响应/keep-alive 读满 Content-Length 则完整；主机直连完整）。
+  与运行环境无关，真机不受影响，勿据此改脚本或运行时。
 - `adb push <dir> <已存在目录>` 会嵌套一层；多个文件要逐个 push。
 - 前台服务在 Android 15+ 受 `dataSync` 限额影响，本流程在 Android 12 上不受影响。
