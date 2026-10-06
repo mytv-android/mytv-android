@@ -108,10 +108,14 @@ download() { # url dest
     local url="$1" dest="$2"
     if [[ -f "$dest" ]]; then
         echo "  cached: $(basename "$dest")"
+        return 0
+    fi
+    echo "  download: $url"
+    if curl -fSL --retry 3 --connect-timeout 20 --max-time 600 -o "$dest.tmp.$$" "$url"; then
+        mv "$dest.tmp.$$" "$dest"
     else
-        echo "  download: $url"
-        curl -fSL --retry 3 --connect-timeout 20 --max-time 600 -o "$dest.tmp" "$url"
-        mv "$dest.tmp" "$dest"
+        rm -f "$dest.tmp.$$"
+        return 1
     fi
 }
 
@@ -234,7 +238,9 @@ fi
 step "PHP $PHP_VERSION"
 PHP_BUILD="$WORK/php-$PHP_VERSION"
 if [[ ! -f "$PREFIX/lib/libphp.a" ]]; then
-    download "https://www.php.net/distributions/php-$PHP_VERSION.tar.xz" "$DL/php-$PHP_VERSION.tar.xz"
+    # php.net 对部分网络 TLS 不稳定，失败时回退到南大镜像（同步 php.net/distributions）
+    download "https://www.php.net/distributions/php-$PHP_VERSION.tar.xz" "$DL/php-$PHP_VERSION.tar.xz" \
+        || download "https://mirror.nju.edu.cn/php/php-$PHP_VERSION.tar.xz" "$DL/php-$PHP_VERSION.tar.xz"
     rm -rf "$PHP_BUILD"
     tar xf "$DL/php-$PHP_VERSION.tar.xz" -C "$WORK"
     ( cd "$PHP_BUILD"
@@ -266,10 +272,13 @@ if [[ ! -f "$PREFIX/lib/libphp.a" ]]; then
           PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig" \
           > "$WORK/php-configure.log" 2>&1
 
-      # Android 缺失 API 的补丁（同 phpToro 配方）
+      # Android 缺失 API 的补丁（同 phpToro 配方：resolver/getdtablesize 等）
       sed -i 's/dtablesize = getdtablesize();/dtablesize = (int)sysconf(_SC_OPEN_MAX);/' \
           ext/standard/php_fopen_wrapper.c
       sed -i \
+          -e 's/^#define HAVE_DNS_SEARCH 1/\/* #undef HAVE_DNS_SEARCH *\//' \
+          -e 's/^#define HAVE_RES_SEARCH 1/\/* #undef HAVE_RES_SEARCH *\//' \
+          -e 's/^#define HAVE_FULL_WRITE_BUFFER 1/\/* #undef HAVE_FULL_WRITE_BUFFER *\//' \
           -e 's/^#define HAVE_RES_NSEARCH 1/\/* #undef HAVE_RES_NSEARCH *\//' \
           -e 's/^#define HAVE_RES_NINIT 1/\/* #undef HAVE_RES_NINIT *\//' \
           -e 's/^#define HAVE_RES_NCLOSE 1/\/* #undef HAVE_RES_NCLOSE *\//' \
@@ -277,6 +286,15 @@ if [[ ! -f "$PREFIX/lib/libphp.a" ]]; then
           -e 's/^#define HAVE_RESOLV_H 1/\/* #undef HAVE_RESOLV_H *\//' \
           -e 's/^#define HAVE_GETDTABLESIZE 1/\/* #undef HAVE_GETDTABLESIZE *\//' \
           main/php_config.h
+
+      # Android funopen 分支的 fpos_t 类型对齐（同 Termux main-streams-cast.c.patch：
+      # 32 位 ABI 上 zend_off_t=int 与 fpos_t=long 不同型；64 位二者同为 8 字节无此差异）
+      sed -i \
+          -e 's|^#  define PHP_FPOS_T off_t$|#  define PHP_FPOS_T off_t\n# elif defined(__ANDROID__)\n#  if defined(__LP64__)\n#   define PHP_FPOS_T int64_t\n#  else\n#   define PHP_FPOS_T __kernel_off_t\n#  endif|' \
+          -e 's|stream_cookie_seeker(void \*cookie, zend_off_t position, int whence)|stream_cookie_seeker(void *cookie, PHP_FPOS_T position, int whence)|' \
+          main/streams/cast.c
+      grep -q "define PHP_FPOS_T __kernel_off_t" main/streams/cast.c \
+          || { echo "cast.c 补丁未生效，请检查锚点" >&2; exit 1; }
 
       make -j"$JOBS" > "$WORK/php-make.log" 2>&1
       make install-sapi install-headers >> "$WORK/php-make.log" 2>&1 )

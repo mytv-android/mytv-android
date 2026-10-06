@@ -44,12 +44,12 @@ object PhpRuntimeManager {
     private const val RELEASE_TAG = "php-runtime-v$VERSION"
     private const val DIR_NAME = "php_runtime"
 
-    /** 占位：首次 CI 产物打包后由 pack_php_runtime.py 输出替换（必须与 gitee 包逐字节一致） */
+    /** 由 pack_php_runtime.py 输出；与 gitee mytv_lib 的 php-runtime-v8.4.26 包逐字节一致 */
     private val SHA256_BY_ABI = mapOf(
-        "arm64-v8a" to "PENDING_BUILD",
-        "armeabi-v7a" to "PENDING_BUILD",
-        "x86" to "PENDING_BUILD",
-        "x86_64" to "PENDING_BUILD",
+        "arm64-v8a" to "5ce9218539a696148f45e89185e4cc78640ccb3691220b4889f884ac0ef6ee4f",
+        "armeabi-v7a" to "c45dbda72926a525d83f158d2db91b3fe079fc19eae158b8e37af61670c9cb7e",
+        "x86" to "768afa9f69d5ba93f897f96a3c197687d5af85987c49c496b074f06f5659f552",
+        "x86_64" to "5f65b4f2f061bf201ec1dc9e96e744f3e4a5121fa3bbd9a1cfeda1aff0c5838e",
     )
 
     private val REQUIRED_FILES = listOf(
@@ -192,9 +192,6 @@ object PhpRuntimeManager {
             "$RELEASE_TAG/$URL_PREFIX-$VERSION-$abi.tar.bz2"
         val expectedSha = SHA256_BY_ABI[abi]
             ?: throw IllegalStateException("No SHA256 entry for $abi")
-        if (expectedSha == "PENDING_BUILD") {
-            throw IllegalStateException("PHP 运行环境尚未发布（SHA256_BY_ABI 待 CI 产物替换）")
-        }
         val tmp = File(baseDir(), "$abi-$VERSION.download")
         try {
             _state.value = State.Downloading(0f)

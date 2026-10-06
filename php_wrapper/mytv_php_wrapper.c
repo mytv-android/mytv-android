@@ -38,6 +38,9 @@
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
 
+/* 导出给 JNA 的符号必须显式默认可见（编译时整体用 -fvisibility=hidden 隐藏 libphp 符号） */
+#define MYTV_EXPORT __attribute__((visibility("default")))
+
 #define CAPTURE_CHUNK (256 * 1024)
 #define CAPTURE_MAX (32 * 1024 * 1024)
 #define BODY_MAX (8 * 1024 * 1024)
@@ -162,7 +165,7 @@ static php_stream *read_body_stream(const char *path, size_t *out_len) {
 /* ---------------- 生命周期 ---------------- */
 
 /* PHPRC 指向包含 php.ini 的目录（应用侧生成 php.ini 后传入该目录） */
-int mytv_php_init(const char *ini_dir) {
+MYTV_EXPORT int mytv_php_init(const char *ini_dir) {
     if (g_initialized) return 0;
     if (g_broken) return -1;
 
@@ -197,7 +200,7 @@ int mytv_php_init(const char *ini_dir) {
  *   body_path      原始请求体文件路径（可为 NULL）
  * 返回 MYTV_* 状态码；输出经 mytv_php_output() 读取。
  */
-int mytv_php_run(const char *bootstrap_path,
+MYTV_EXPORT int mytv_php_run(const char *bootstrap_path,
                  const char *method,
                  const char *uri,
                  const char *query,
@@ -276,25 +279,25 @@ int mytv_php_run(const char *bootstrap_path,
     return status;
 }
 
-const char *mytv_php_output(void) {
+MYTV_EXPORT const char *mytv_php_output(void) {
     return g_capture.data ? g_capture.data : "";
 }
 
-unsigned long mytv_php_output_len(void) {
+MYTV_EXPORT unsigned long mytv_php_output_len(void) {
     return (unsigned long) g_capture.len;
 }
 
-const char *mytv_php_version(void) {
+MYTV_EXPORT const char *mytv_php_version(void) {
     return PHP_VERSION;
 }
 
-int mytv_php_status(void) {
+MYTV_EXPORT int mytv_php_status(void) {
     if (g_broken) return -1;
     return g_initialized ? 1 : 0;
 }
 
 /* 仅进程退出前调用；调用后不可再 init（embed 限制） */
-void mytv_php_shutdown(void) {
+MYTV_EXPORT void mytv_php_shutdown(void) {
     pthread_mutex_lock(&g_lock);
     if (g_initialized && !g_broken) {
         sigset_t mask, oldmask;
