@@ -3,6 +3,7 @@ package top.yogiczy.mytv.tv.ui.screensold.main.components
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -94,6 +95,7 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayercore.VideoPlayerCoreScreen
 import top.yogiczy.mytv.tv.ui.screensold.videoenhancement.VideoPlayerFrameInterpolationScreen
 import top.yogiczy.mytv.tv.ui.screensold.videoenhancement.VideoPlayerSuperResolutionScreen
 import top.yogiczy.mytv.tv.ui.screensold.videotracks.VideoTracksScreen
+import top.yogiczy.mytv.tv.ui.screensold.update.UpdateRemindScreen
 import top.yogiczy.mytv.tv.ui.screensold.webview.WebViewScreen
 import top.yogiczy.mytv.tv.ui.screensold.webview.WebViewScreen_X5
 import top.yogiczy.mytv.tv.ui.utils.AppCacheCleaner
@@ -474,6 +476,17 @@ fun MainContent(
                     },
                 ),
         ) {
+            // 更新强提醒：播放器进程（开机直进直播）没有 MainScreen 的启动检查，
+            // 全屏提醒必须挂在这里，否则开关打开也只会漏掉提醒。
+            // 回看结束、预约到点这类提示出现时让位，避免全屏层把它们盖住。
+            UpdateRemindScreen(
+                modifier = Modifier.fillMaxSize(),
+                suppressedProvider = {
+                    mainContentState.isPlaybackEndedOptionScreenVisible
+                        || settingsViewModel.epgChannelReserveList.any { System.currentTimeMillis() > it.startAt }
+                },
+            )
+
             VideoPlayerScreen(
                 state = videoPlayerState,
                 showMetadataProvider = { Configs.debugShowVideoPlayerMetadata },
@@ -1113,7 +1126,7 @@ fun MainContent(
                     EpgProgrammeReserveList(settingsViewModel.epgChannelReserveList - reserve)
             },
         )
-        
+
         PlaybackEndedOptionScreen(
             visibleProvider = { mainContentState.isPlaybackEndedOptionScreenVisible },
             autoNextSecondsProvider = { MainContentState.PLAYBACK_END_AUTO_NEXT_SECONDS },
