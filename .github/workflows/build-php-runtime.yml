@@ -1,10 +1,17 @@
 name: Build PHP Runtime
 
-# 手动触发：交叉编译「服务」功能的 PHP 运行环境（每 ABI 一个 libmytv_php.so）。
+# 交叉编译「服务」功能的 PHP 运行环境（每 ABI 一个 libmytv_php.so）。
+# 触发：php_wrapper/ 变更的 push（beta 分支）自动重建；workflow_dispatch 待文件进入
+# 默认分支后可用（GitHub 限制：手动触发要求工作流存在于默认分支）。
 # 产物在 Actions artifacts（php-wrapper-<abi>），由本地 pack_php_runtime.py 打包后
 # 上传 gitee mytv_lib release（见仓库根 pack_php_runtime.py 与 .claude 技能说明）。
 
 on:
+  push:
+    branches: [beta]
+    paths:
+      - 'php_wrapper/**'
+      - '.github/workflows/build-php-runtime.yml'
   workflow_dispatch:
     inputs:
       php_version:
@@ -16,6 +23,8 @@ jobs:
   build:
     name: ${{ matrix.abi }}
     runs-on: ubuntu-latest
+    env:
+      PHP_VERSION: ${{ inputs.php_version || '8.4.26' }}
     strategy:
       fail-fast: false
       matrix:
@@ -41,10 +50,10 @@ jobs:
           path: |
             cache/downloads
             cache/${{ matrix.abi }}/prefix
-          key: php-runtime-v2-${{ matrix.abi }}-${{ inputs.php_version }}-${{ hashFiles('php_wrapper/build.sh') }}
+          key: php-runtime-v2-${{ matrix.abi }}-${{ env.PHP_VERSION }}-${{ hashFiles('php_wrapper/build.sh') }}
 
       - name: Build libmytv_php.so
-        run: bash php_wrapper/build.sh --abi ${{ matrix.abi }} --php ${{ inputs.php_version }} --jobs $(nproc) --out dist
+        run: bash php_wrapper/build.sh --abi ${{ matrix.abi }} --php ${{ env.PHP_VERSION }} --jobs $(nproc) --out dist
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
