@@ -46,10 +46,10 @@ object PhpRuntimeManager {
 
     /** 由 pack_php_runtime.py 输出；与 gitee mytv_lib 的 php-runtime-v8.4.26 包逐字节一致 */
     private val SHA256_BY_ABI = mapOf(
-        "arm64-v8a" to "5ce9218539a696148f45e89185e4cc78640ccb3691220b4889f884ac0ef6ee4f",
-        "armeabi-v7a" to "c45dbda72926a525d83f158d2db91b3fe079fc19eae158b8e37af61670c9cb7e",
-        "x86" to "768afa9f69d5ba93f897f96a3c197687d5af85987c49c496b074f06f5659f552",
-        "x86_64" to "5f65b4f2f061bf201ec1dc9e96e744f3e4a5121fa3bbd9a1cfeda1aff0c5838e",
+        "arm64-v8a" to "7f0c57c721d7af55fbf1ec21c724a6320687922ef4d3b9d343faa6d877badef0",
+        "armeabi-v7a" to "40671fd879d1f1e4767e677cc964a39f1d852454f99849e7a829348d9e7055f3",
+        "x86" to "3598b0371fc591ed7ca085bf97f847cd01ad42db77f145d265db3c1afc70668f",
+        "x86_64" to "80ebfa6b6326d16ae1e0c893055fe4e51a09152f88e96ad04422483a08a23f66",
     )
 
     private val REQUIRED_FILES = listOf(

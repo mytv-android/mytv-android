@@ -296,8 +296,22 @@ if [[ ! -f "$PREFIX/lib/libphp.a" ]]; then
       grep -q "define PHP_FPOS_T __kernel_off_t" main/streams/cast.c \
           || { echo "cast.c 补丁未生效，请检查锚点" >&2; exit 1; }
 
-      make -j"$JOBS" > "$WORK/php-make.log" 2>&1
-      make install-sapi install-headers >> "$WORK/php-make.log" 2>&1 )
+      # PHP_OS 被写成构建机 uname（MSYS_NT…）；对齐 Linux 语义（FAMILY 已是 Linux）
+      sed -i 's|^#define PHP_OS .*|#define PHP_OS "Linux"|' main/php_config.h
+      grep -q '#define PHP_OS "Linux"' main/php_config.h \
+          || { echo "PHP_OS 补丁未生效" >&2; exit 1; }
+
+      make -j"$JOBS" > "$WORK/php-make.log" 2>&1 || true
+      make install-headers >> "$WORK/php-make.log" 2>&1 || true
+      if [[ ! -f "$PREFIX/lib/libphp.a" && -f .libs/libphp.a ]]; then
+          make install-sapi >> "$WORK/php-make.log" 2>&1 || true
+      fi
+      if [[ ! -f "$PREFIX/lib/libphp.a" ]]; then
+          # libtool 的 piecewise 归档在 MSYS 上可能整体失败（x86_64 实测必现）；
+          # 兜底：用 llvm-ar 分批归档全部 .lo 的 PIC 对象，得到等价 libphp.a
+          bash "$SCRIPT_DIR/archive_php.sh" "$PHP_BUILD" "$PREFIX/lib/libphp.a" "$AR" "$WORK" \
+              >> "$WORK/php-make.log" 2>&1
+      fi )
     echo "  ok"
 fi
 

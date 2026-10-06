@@ -114,6 +114,7 @@ object PhpServiceManager {
                 lastFetchedAt = svc.lastFetchedAt,
                 localUrl = localUrl(svc),
                 lanUrl = lanUrl(svc),
+                language = PythonService.LANGUAGE_PHP,
                 error = (state as? ServiceState.Error)?.message,
             )
         }

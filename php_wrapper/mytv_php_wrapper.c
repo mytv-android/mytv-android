@@ -227,10 +227,10 @@ MYTV_EXPORT int mytv_php_run(const char *bootstrap_path,
 
     size_t body_len = 0;
     php_stream *body = read_body_stream(body_path, &body_len);
-    if (body) {
-        SG(request_info).request_body = body;
-        SG(request_info).content_length = (zend_long) body_len;
-    }
+    // request_body 会被 request_startup 里的 sapi_activate 清空，
+    // 必须先读出、startup 之后再挂回（php://input 才能读到原始请求体）
+    SG(request_info).request_body = NULL;
+    SG(request_info).content_length = 0;
 
     SG(headers_sent) = 0;
     SG(request_info).no_headers = 0;
@@ -242,6 +242,10 @@ MYTV_EXPORT int mytv_php_run(const char *bootstrap_path,
         if (php_request_startup() != SUCCESS) {
             status = MYTV_E_STARTUP;
         } else {
+            if (body) {
+                SG(request_info).request_body = body;
+                SG(request_info).content_length = (zend_long) body_len;
+            }
             zend_file_handle fh;
             zend_stream_init_filename(&fh, bootstrap_path);
             if (!php_execute_script(&fh)) {
