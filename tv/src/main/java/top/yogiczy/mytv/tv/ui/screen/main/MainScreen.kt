@@ -215,7 +215,10 @@ fun MainScreen(
             }
 
             if (!updateViewModel.isUpdateAvailable) return@launch
-            if (Configs.appLastLatestVersion == updateViewModel.latestRelease.version) return@launch
+
+            // 强提醒：只要还有新版本，每次启动都全屏提醒，不因忽略过而跳过。
+            // 关闭强提醒时维持原行为，同一版本只消息提示一次。
+            if (!Configs.updateForceRemind && Configs.appLastLatestVersion == updateViewModel.latestRelease.version) return@launch
 
             Configs.appLastLatestVersion = updateViewModel.latestRelease.version
             if (Configs.updateForceRemind) {

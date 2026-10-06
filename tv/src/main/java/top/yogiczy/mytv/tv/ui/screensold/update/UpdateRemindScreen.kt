@@ -52,8 +52,8 @@ import java.io.File
  * 更新强提醒的全屏覆盖层。
  *
  * 开机直进直播时应用停在播放器进程，[top.yogiczy.mytv.tv.ui.screen.main.MainScreen] 里的
- * 启动检查根本不会执行，所以强提醒必须挂在播放器内容上。检查与「忽略」语义与 MainScreen 保持一致：
- * 同一版本只提醒一次，忽略后写入 [Configs.appLastLatestVersion]。
+ * 启动检查根本不会执行，所以强提醒必须挂在播放器内容上。强提醒不记「已忽略」：
+ * 只要还有新版本，每次进入都重新提醒。
  */
 @Composable
 fun BoxScope.UpdateRemindScreen(
@@ -87,7 +87,6 @@ fun BoxScope.UpdateRemindScreen(
     LaunchedEffect(Unit) {
         updateViewModel.checkUpdate(BuildConfig.VERSION_NAME, Configs.updateChannel)
         if (!updateViewModel.isUpdateAvailable) return@LaunchedEffect
-        if (Configs.appLastLatestVersion == updateViewModel.latestRelease.version) return@LaunchedEffect
         visible = true
     }
 
@@ -98,7 +97,6 @@ fun BoxScope.UpdateRemindScreen(
     val latestRelease = updateViewModel.latestRelease
 
     fun dismiss() {
-        Configs.appLastLatestVersion = latestRelease.version
         visible = false
     }
 
