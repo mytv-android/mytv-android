@@ -276,7 +276,9 @@ object HttpServer : Loggable("HttpServer") {
                 }
 
                 server.post("/api/python/runtime/download") { _, response ->
-                    PythonRuntimeManager.download()
+                    PythonRuntimeManager.download {
+                        ServiceRegistry.startEnabled(Configs.pythonServiceList)
+                    }
                     responseSuccess(response)
                 }
 
@@ -327,7 +329,9 @@ object HttpServer : Loggable("HttpServer") {
 
                 // PHP 服务 API（服务 CRUD 复用上面的 /api/python/service/*，按 language 分发）
                 server.post("/api/php/runtime/download") { _, response ->
-                    PhpRuntimeManager.download()
+                    PhpRuntimeManager.download {
+                        ServiceRegistry.startEnabled(Configs.pythonServiceList)
+                    }
                     responseSuccess(response)
                 }
 
@@ -1203,7 +1207,12 @@ object HttpServer : Loggable("HttpServer") {
         } else {
             existing?.codeSource ?: PythonService.CODE_SOURCE_URL
         }
-        if (codeSource !in listOf(PythonService.CODE_SOURCE_URL, PythonService.CODE_SOURCE_FILE)) {
+        if (codeSource !in listOf(
+                PythonService.CODE_SOURCE_URL,
+                PythonService.CODE_SOURCE_FILE,
+                PythonService.CODE_SOURCE_UPLOAD,
+            )
+        ) {
             return responseError(response, 400, "代码来源不合法")
         }
         val codeUrl = if (body.has("codeUrl")) {
@@ -1261,24 +1270,38 @@ object HttpServer : Loggable("HttpServer") {
             updatedAt = System.currentTimeMillis(),
         )
 
-        if (code.isNotBlank()) {
-            ServiceRegistry.writeScript(service, code)
-        } else if (codeSource == PythonService.CODE_SOURCE_FILE) {
-            if (codeUrl.isBlank()) {
-                return responseError(response, 400, "请填写本地脚本文件路径")
+        when {
+            // 本地上传/直接填写：脚本随本次保存推送写入服务目录；未重新推送时沿用已保存脚本
+            codeSource == PythonService.CODE_SOURCE_UPLOAD -> {
+                if (code.isNotBlank()) {
+                    ServiceRegistry.writeScript(service, code)
+                } else if (ServiceRegistry.readScript(id) == null) {
+                    return responseError(response, 400, "请上传脚本文件或粘贴脚本代码")
+                }
             }
-            if (!File(codeUrl).isFile) {
-                return responseError(response, 400, "本地脚本文件不存在")
+            // 本地文件：设备上的路径必须存在；面板也可直接回传内容
+            codeSource == PythonService.CODE_SOURCE_FILE -> {
+                if (code.isNotBlank()) {
+                    ServiceRegistry.writeScript(service, code)
+                } else {
+                    if (codeUrl.isBlank()) {
+                        return responseError(response, 400, "请填写本地脚本文件路径")
+                    }
+                    if (!File(codeUrl).isFile) {
+                        return responseError(response, 400, "本地脚本文件不存在")
+                    }
+                }
             }
-        } else if (codeUrl.isBlank()) {
-            return responseError(response, 400, "请填写远程链接")
-        } else if (existing == null || existing.codeUrl != codeUrl) {
-            // 新建服务或更换了远程链接：保存时先拉取一次，失败再提示（之后由后台自动更新）
-            val fetched = runBlocking { ServiceRegistry.refreshCode(service, force = true) }
-            fetched.onFailure {
-                return responseError(response, 400, "拉取脚本失败：${it.message}")
+            // 远程链接：新建或换链时先拉取一次，失败再提示（之后由后台自动更新）
+            code.isNotBlank() -> ServiceRegistry.writeScript(service, code)
+            codeUrl.isBlank() -> return responseError(response, 400, "请填写远程链接")
+            existing == null || existing.codeUrl != codeUrl -> {
+                val fetched = runBlocking { ServiceRegistry.refreshCode(service, force = true) }
+                fetched.onFailure {
+                    return responseError(response, 400, "拉取脚本失败：${it.message}")
+                }
+                service = service.copy(lastFetchedAt = System.currentTimeMillis())
             }
-            service = service.copy(lastFetchedAt = System.currentTimeMillis())
         }
 
         Configs.pythonServiceList =
@@ -1306,7 +1329,7 @@ object HttpServer : Loggable("HttpServer") {
         response: AsyncHttpServerResponse,
     ) {
         val service = findPythonService(request, response) ?: return
-        if (service.codeUrl.isBlank()) {
+        if (!service.isUploadCode && service.codeUrl.isBlank()) {
             return responseError(response, 400, "该服务未配置代码来源")
         }
 

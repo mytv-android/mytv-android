@@ -318,13 +318,13 @@ object PhpServiceManager {
                 }
                 for (service in services) {
                     val intervalMs = service.refreshIntervalHours.toLong() * 60L * 60L * 1000L
-                    val due = service.codeSource == PythonService.CODE_SOURCE_FILE ||
+                    val due = !service.isRemoteCode ||
                         intervalMs <= 0 ||
                         System.currentTimeMillis() - service.lastFetchedAt >= intervalMs
                     if (!due) continue
 
                     refreshCode(service).onSuccess { changed ->
-                        if (service.codeSource != PythonService.CODE_SOURCE_FILE) {
+                        if (service.isRemoteCode) {
                             onServiceUpdated(service.copy(lastFetchedAt = System.currentTimeMillis()))
                         }
                         if (changed && servers[service.id]?.isAlive == true) {

@@ -24,6 +24,7 @@ import kotlinx.coroutines.launch
 import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.tv.php.PhpRuntimeManager
 import top.yogiczy.mytv.tv.python.PythonRuntimeManager
+import top.yogiczy.mytv.tv.services.ServiceRegistry
 import top.yogiczy.mytv.tv.ui.material.Surface
 import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsCategoryScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsListItem
@@ -39,6 +40,7 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.RealtimeVulkanEnhanc
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.RealtimeVulkanRuntimeKind
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.SherpaNativeLoader
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
+import top.yogiczy.mytv.tv.ui.utils.Configs
 
 private data class ComponentDeleteTarget(
     val displayName: String,
@@ -209,7 +211,11 @@ fun SettingsComponentsScreen(
                 canDownload = state is PythonRuntimeManager.State.NotDownloaded ||
                     state is PythonRuntimeManager.State.Error,
                 isReady = state is PythonRuntimeManager.State.Ready,
-                onDownload = { PythonRuntimeManager.download() },
+                onDownload = {
+                    PythonRuntimeManager.download {
+                        ServiceRegistry.startEnabled(Configs.pythonServiceList)
+                    }
+                },
                 onDelete = {
                     pendingDeleteComponent = ComponentDeleteTarget(runtimeTitle) {
                         PythonRuntimeManager.delete()
@@ -239,7 +245,11 @@ fun SettingsComponentsScreen(
                 canDownload = state is PhpRuntimeManager.State.NotDownloaded ||
                     state is PhpRuntimeManager.State.Error,
                 isReady = state is PhpRuntimeManager.State.Ready,
-                onDownload = { PhpRuntimeManager.download() },
+                onDownload = {
+                    PhpRuntimeManager.download {
+                        ServiceRegistry.startEnabled(Configs.pythonServiceList)
+                    }
+                },
                 onDelete = {
                     pendingDeleteComponent = ComponentDeleteTarget(runtimeTitle) {
                         PhpRuntimeManager.delete()

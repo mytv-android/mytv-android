@@ -810,6 +810,7 @@ object PythonServiceManager {
 
     /**
      * 拉取/更新服务脚本：远程链接按更新间隔判断是否到期；本地文件按内容变化同步。
+     * 本地上传/直接填写的脚本已由面板推送至服务目录，无需同步。
      * 返回是否发生变化（调用方据此决定是否重启服务并持久化 lastFetchedAt）。
      * [targetFile] 参数化目标路径，供 PHP 服务复用（写入 php_services 目录）。
      */
@@ -819,6 +820,7 @@ object PythonServiceManager {
         targetFile: File = PythonRuntimeManager.serviceScriptFile(service.id),
     ): Result<Boolean> = withContext(Dispatchers.IO) {
         runCatching {
+            if (service.isUploadCode) return@runCatching false
             if (service.codeUrl.isBlank()) error("未配置代码来源")
 
             if (service.codeSource == PythonService.CODE_SOURCE_FILE) {
@@ -861,13 +863,13 @@ object PythonServiceManager {
                 }
                 for (service in services) {
                     val intervalMs = service.refreshIntervalHours.toLong() * 60L * 60L * 1000L
-                    val due = service.codeSource == PythonService.CODE_SOURCE_FILE ||
+                    val due = !service.isRemoteCode ||
                         intervalMs <= 0 ||
                         System.currentTimeMillis() - service.lastFetchedAt >= intervalMs
                     if (!due) continue
 
                     refreshServiceCode(service).onSuccess { changed ->
-                        if (service.codeSource != PythonService.CODE_SOURCE_FILE) {
+                        if (service.isRemoteCode) {
                             onServiceUpdated(service.copy(lastFetchedAt = System.currentTimeMillis()))
                         }
                         if (changed && threads[service.id]?.isAlive == true) {

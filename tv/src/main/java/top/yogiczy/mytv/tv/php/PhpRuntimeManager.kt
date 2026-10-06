@@ -152,8 +152,14 @@ object PhpRuntimeManager {
         return current
     }
 
-    fun download() {
-        managerScope.launch { downloadAndWait(force = true) }
+    /**
+     * 下载运行环境。[onReady] 在安装成功后回调（本就已安装时也会触发），
+     * 用于补拉起启动时因运行环境缺失而跳过的启用服务。
+     */
+    fun download(onReady: () -> Unit = {}) {
+        managerScope.launch {
+            if (downloadAndWait(force = true) is State.Ready) onReady()
+        }
     }
 
     suspend fun downloadAndWait(force: Boolean = false): State = mutex.withLock {

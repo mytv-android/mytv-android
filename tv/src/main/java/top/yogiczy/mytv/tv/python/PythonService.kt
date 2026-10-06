@@ -18,9 +18,9 @@ data class PythonService(
     val port: Int = DEFAULT_PORT,
     /** 局域网共享：允许其他设备访问（脚本绑定 0.0.0.0，关闭时绑定 127.0.0.1） */
     val lanShare: Boolean = false,
-    /** 代码来源：0=远程链接，1=本地文件 */
+    /** 代码来源：0=远程链接，1=本地文件，2=本地上传/直接填写 */
     val codeSource: Int = CODE_SOURCE_URL,
-    /** 远程链接或本地文件路径 */
+    /** 远程链接或本地文件路径；本地上传/直接填写时留空（脚本已存于服务目录） */
     val codeUrl: String = "",
     /** 拉取脚本使用的 User-Agent（空则用内置默认值） */
     val httpUserAgent: String = "",
@@ -40,10 +40,14 @@ data class PythonService(
 ) {
     val isRemoteCode: Boolean get() = codeSource == CODE_SOURCE_URL
 
+    /** 本地上传/直接填写：脚本由面板推送写入服务目录，启动与更新时都无需再同步 */
+    val isUploadCode: Boolean get() = codeSource == CODE_SOURCE_UPLOAD
+
     companion object {
         const val DEFAULT_PORT = 8767
         const val CODE_SOURCE_URL = 0
         const val CODE_SOURCE_FILE = 1
+        const val CODE_SOURCE_UPLOAD = 2
         const val DEFAULT_REFRESH_HOURS = 24
 
         const val LANGUAGE_PYTHON = "python"
