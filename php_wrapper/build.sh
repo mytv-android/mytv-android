@@ -90,7 +90,7 @@ download() { # url dest
         echo "  cached: $(basename "$dest")"
     else
         echo "  download: $url"
-        curl -fSL --retry 3 -o "$dest.tmp" "$url"
+        curl -fSL --retry 3 --connect-timeout 20 --max-time 600 -o "$dest.tmp" "$url"
         mv "$dest.tmp" "$dest"
     fi
 }
@@ -100,7 +100,7 @@ step() { echo; echo "### $*"; }
 # ---------- 依赖 ----------
 step "libiconv $ICONV_VERSION"
 if [[ ! -f "$PREFIX/lib/libiconv.a" ]]; then
-    download "https://ftp.gnu.org/pub/gnu/libiconv/libiconv-$ICONV_VERSION.tar.gz" "$DL/libiconv-$ICONV_VERSION.tar.gz"
+    download "https://mirrors.kernel.org/gnu/libiconv/libiconv-$ICONV_VERSION.tar.gz" "$DL/libiconv-$ICONV_VERSION.tar.gz"
     rm -rf "$WORK/libiconv-$ICONV_VERSION"
     tar xzf "$DL/libiconv-$ICONV_VERSION.tar.gz" -C "$WORK"
     ( cd "$WORK/libiconv-$ICONV_VERSION"
