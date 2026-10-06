@@ -114,6 +114,7 @@ object PythonServiceManager {
         val lastFetchedAt: Long,
         val localUrl: String,
         val lanUrl: String,
+        val language: String = PythonService.LANGUAGE_PYTHON,
         val error: String? = null,
     )
 
@@ -403,6 +404,7 @@ object PythonServiceManager {
                 lastFetchedAt = svc.lastFetchedAt,
                 localUrl = localUrl(svc),
                 lanUrl = lanUrl(svc),
+                language = svc.language,
                 error = (state as? ServiceState.Error)?.message,
             )
         }
@@ -646,7 +648,7 @@ object PythonServiceManager {
     /** 应用/服务启动时拉起所有启用项（顺序启动，避免脚本 sys.argv/cwd 竞态） */
     fun startEnabledServices(services: List<PythonService>) {
         managerScope.launch {
-            val enabled = services.filter { it.enabled }
+            val enabled = services.filter { it.enabled && it.language == PythonService.LANGUAGE_PYTHON }
             if (enabled.isEmpty()) return@launch
             if (PythonRuntimeManager.checkStatus() !is PythonRuntimeManager.State.Ready) return@launch
             for (service in enabled) {
@@ -809,10 +811,12 @@ object PythonServiceManager {
     /**
      * 拉取/更新服务脚本：远程链接按更新间隔判断是否到期；本地文件按内容变化同步。
      * 返回是否发生变化（调用方据此决定是否重启服务并持久化 lastFetchedAt）。
+     * [targetFile] 参数化目标路径，供 PHP 服务复用（写入 php_services 目录）。
      */
     suspend fun refreshServiceCode(
         service: PythonService,
         force: Boolean = false,
+        targetFile: File = PythonRuntimeManager.serviceScriptFile(service.id),
     ): Result<Boolean> = withContext(Dispatchers.IO) {
         runCatching {
             if (service.codeUrl.isBlank()) error("未配置代码来源")
@@ -821,7 +825,7 @@ object PythonServiceManager {
                 val source = File(service.codeUrl.trim())
                 if (!source.isFile) error("本地文件不存在：${service.codeUrl}")
                 val content = source.readText()
-                val changed = writeIfChanged(service.id, content)
+                val changed = writeIfChanged(targetFile, content)
                 return@runCatching changed
             }
 
@@ -830,14 +834,14 @@ object PythonServiceManager {
                 return@runCatching false
             }
             val content = fetchCode(service.codeUrl, service.httpUserAgent, service.httpProxy).getOrThrow()
-            writeIfChanged(service.id, content)
+            writeIfChanged(targetFile, content)
         }
     }
 
-    private fun writeIfChanged(serviceId: String, content: String): Boolean {
-        val target = PythonRuntimeManager.serviceScriptFile(serviceId)
-        if (target.exists() && target.readText() == content) return false
-        writeScript(serviceId, content)
+    private fun writeIfChanged(targetFile: File, content: String): Boolean {
+        if (targetFile.exists() && targetFile.readText() == content) return false
+        targetFile.parentFile?.mkdirs()
+        targetFile.writeText(content)
         return true
     }
 
@@ -852,7 +856,9 @@ object PythonServiceManager {
         if (!autoRefreshStarted.compareAndSet(false, true)) return
         managerScope.launch {
             while (true) {
-                val services = servicesProvider().filter { it.enabled }
+                val services = servicesProvider().filter {
+                    it.enabled && it.language == PythonService.LANGUAGE_PYTHON
+                }
                 for (service in services) {
                     val intervalMs = service.refreshIntervalHours.toLong() * 60L * 60L * 1000L
                     val due = service.codeSource == PythonService.CODE_SOURCE_FILE ||

@@ -23,10 +23,13 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import top.yogiczy.mytv.tv.R
+import top.yogiczy.mytv.tv.php.PhpRuntimeManager
+import top.yogiczy.mytv.tv.php.PhpServiceManager
 import top.yogiczy.mytv.tv.python.PythonRuntimeManager
 import top.yogiczy.mytv.tv.python.PythonService
 import top.yogiczy.mytv.tv.python.PythonServiceList
 import top.yogiczy.mytv.tv.python.PythonServiceManager
+import top.yogiczy.mytv.tv.services.ServiceRegistry
 import top.yogiczy.mytv.tv.ui.material.Snackbar
 import top.yogiczy.mytv.tv.ui.material.Surface
 import top.yogiczy.mytv.tv.ui.material.Switch
@@ -47,19 +50,25 @@ fun SettingsPythonServiceScreen(
     onBackPressed: () -> Unit = {},
 ) {
     val runtimeState by PythonRuntimeManager.state.collectAsState()
+    val phpRuntimeState by PhpRuntimeManager.state.collectAsState()
     val serviceStates by PythonServiceManager.states.collectAsState()
+    val phpServiceStates by PhpServiceManager.states.collectAsState()
     val services = settingsViewModel.pythonServiceList
     var pendingDelete by remember { mutableStateOf<PythonService?>(null) }
     val stringNeedRuntime = stringResource(R.string.ui_python_service_need_runtime)
+    val stringNeedPhpRuntime = stringResource(R.string.ui_php_service_need_runtime)
     val stringRuntimeManaged = stringResource(R.string.ui_python_service_runtime_managed)
 
     LaunchedEffect(Unit) {
         PythonRuntimeManager.checkStatus()
+        PhpRuntimeManager.checkStatus()
     }
     // 就绪状态由脚本写入的 state.json 决定，页面停留期间轮询刷新
     LaunchedEffect(Unit) {
         while (true) {
-            PythonServiceManager.refreshStatuses(settingsViewModel.pythonServiceList)
+            val all = settingsViewModel.pythonServiceList
+            PythonServiceManager.refreshStatuses(all.filter { it.language != PythonService.LANGUAGE_PHP })
+            PhpServiceManager.refreshStatuses(all.filter { it.language == PythonService.LANGUAGE_PHP })
             delay(3000)
         }
     }
@@ -87,9 +96,9 @@ fun SettingsPythonServiceScreen(
             confirmButton = {
                 Surface(
                     onSelect = {
+                        ServiceRegistry.remove(target.id)
                         settingsViewModel.pythonServiceList =
                             PythonServiceList(services.filter { it.id != target.id })
-                        PythonServiceManager.removeService(target.id)
                         pendingDelete = null
                     },
                 ) {
@@ -144,6 +153,31 @@ fun SettingsPythonServiceScreen(
             )
         }
 
+        item {
+            val state = phpRuntimeState
+            val stateText = when (state) {
+                is PhpRuntimeManager.State.Ready -> "已安装"
+                is PhpRuntimeManager.State.NotDownloaded -> "未下载"
+                is PhpRuntimeManager.State.Downloading ->
+                    "下载中 ${((state as PhpRuntimeManager.State.Downloading).progress * 100).toInt()}%"
+
+                is PhpRuntimeManager.State.Verifying -> "校验中…"
+                is PhpRuntimeManager.State.Extracting -> "解压中…"
+                is PhpRuntimeManager.State.Error -> "下载失败"
+                is PhpRuntimeManager.State.Unsupported ->
+                    stringResource(R.string.ui_python_service_runtime_unsupported)
+            }
+
+            SettingsListItem(
+                modifier = Modifier.fillMaxWidth(),
+                headlineContent = stringResource(R.string.ui_php_service_runtime),
+                supportingContent = "$stringRuntimeManaged（${stringResource(R.string.ui_php_service_runtime_desc)}）",
+                trailingContent = { Text(stateText) },
+                onSelect = toComponentsScreen,
+                link = true,
+            )
+        }
+
         if (services.isEmpty()) {
             item {
                 Text(
@@ -155,22 +189,37 @@ fun SettingsPythonServiceScreen(
 
         services.forEach { service ->
             item(key = service.id) {
-                val state = serviceStates[service.id]
-                val error = (state as? PythonServiceManager.ServiceState.Error)?.message
+                val isPhp = service.language == PythonService.LANGUAGE_PHP
+                val label: String
+                val error: String?
+                val address: String?
+                if (isPhp) {
+                    val state = phpServiceStates[service.id]
+                    error = (state as? PhpServiceManager.ServiceState.Error)?.message
+                    address = (state as? PhpServiceManager.ServiceState.Running)?.address
+                    label = phpServiceStateLabel(state)
+                } else {
+                    val state = serviceStates[service.id]
+                    error = (state as? PythonServiceManager.ServiceState.Error)?.message
+                    address = (state as? PythonServiceManager.ServiceState.Running)?.address
+                    label = serviceStateLabel(state)
+                }
 
                 SettingsListItem(
                     modifier = Modifier.fillMaxWidth(),
-                    headlineContent = service.name,
+                    headlineContent = if (isPhp) "${service.name}（PHP）" else service.name,
                     supportingContent = buildString {
-                        if (service.lanShare) {
-                            append("局域网 ${PythonServiceManager.lanUrl(service)}")
+                        val url = if (isPhp) {
+                            if (service.lanShare) PhpServiceManager.lanUrl(service)
+                            else PhpServiceManager.localUrl(service)
                         } else {
-                            append("本机 ${PythonServiceManager.localUrl(service)}")
+                            if (service.lanShare) PythonServiceManager.lanUrl(service)
+                            else PythonServiceManager.localUrl(service)
                         }
+                        append(if (service.lanShare) "局域网 $url" else "本机 $url")
                         when {
                             !error.isNullOrBlank() -> append("\n$error")
-                            state is PythonServiceManager.ServiceState.Running && state.ready ->
-                                state.address?.let { append("\n监听 $it") }
+                            address != null -> append("\n监听 $address")
                         }
                     },
                     trailingContent = {
@@ -178,7 +227,7 @@ fun SettingsPythonServiceScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Text(serviceStateLabel(state))
+                            Text(label)
                             Switch(service.enabled, null)
                         }
                     },
@@ -188,10 +237,14 @@ fun SettingsPythonServiceScreen(
                             services.map { if (it.id == service.id) updated else it }
                         )
                         if (updated.enabled) {
-                            PythonServiceManager.startService(updated)
-                            if (!PythonRuntimeManager.isReady()) Snackbar.show(stringNeedRuntime)
+                            ServiceRegistry.start(updated)
+                            val runtimeReady =
+                                if (isPhp) PhpRuntimeManager.isReady() else PythonRuntimeManager.isReady()
+                            if (!runtimeReady) {
+                                Snackbar.show(if (isPhp) stringNeedPhpRuntime else stringNeedRuntime)
+                            }
                         } else {
-                            PythonServiceManager.stopService(updated.id)
+                            ServiceRegistry.stop(updated.id)
                         }
                     },
                     onLongSelect = { pendingDelete = service },
@@ -215,6 +268,14 @@ private fun serviceStateLabel(state: PythonServiceManager.ServiceState?): String
     PythonServiceManager.ServiceState.Stopping -> "停止中…"
     is PythonServiceManager.ServiceState.Running -> if (state.ready) "运行中" else "启动中…"
     is PythonServiceManager.ServiceState.Error -> "异常"
+}
+
+private fun phpServiceStateLabel(state: PhpServiceManager.ServiceState?): String = when (state) {
+    null, PhpServiceManager.ServiceState.Stopped -> "已停止"
+    PhpServiceManager.ServiceState.Starting -> "启动中…"
+    PhpServiceManager.ServiceState.Stopping -> "停止中…"
+    is PhpServiceManager.ServiceState.Running -> if (state.ready) "运行中" else "启动中…"
+    is PhpServiceManager.ServiceState.Error -> "异常"
 }
 
 @Preview(device = "id:automotive_1408p_landscape_with_play")

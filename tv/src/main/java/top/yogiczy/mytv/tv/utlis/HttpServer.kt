@@ -40,6 +40,11 @@ import top.yogiczy.mytv.tv.python.PythonSelfTest
 import top.yogiczy.mytv.tv.python.PythonService
 import top.yogiczy.mytv.tv.python.PythonServiceList
 import top.yogiczy.mytv.tv.python.PythonServiceManager
+import top.yogiczy.mytv.tv.php.PhpExecutor
+import top.yogiczy.mytv.tv.php.PhpRuntimeManager
+import top.yogiczy.mytv.tv.php.PhpSelfTest
+import top.yogiczy.mytv.tv.php.PhpServiceManager
+import top.yogiczy.mytv.tv.services.ServiceRegistry
 import top.yogiczy.mytv.tv.sync.CloudSync
 import top.yogiczy.mytv.tv.sync.CloudSyncData
 import top.yogiczy.mytv.tv.ui.material.Snackbar
@@ -318,6 +323,21 @@ object HttpServer : Loggable("HttpServer") {
 
                 server.get("/api/python/service/code") { request, response ->
                     handlePythonServiceCodeGet(request, response)
+                }
+
+                // PHP 服务 API（服务 CRUD 复用上面的 /api/python/service/*，按 language 分发）
+                server.post("/api/php/runtime/download") { _, response ->
+                    PhpRuntimeManager.download()
+                    responseSuccess(response)
+                }
+
+                server.post("/api/php/runtime/delete") { _, response ->
+                    runBlocking { PhpRuntimeManager.delete() }
+                    responseSuccess(response)
+                }
+
+                server.post("/api/php/selftest") { _, response ->
+                    handlePhpSelfTest(response)
                 }
 
                 // server.post("/api/upload/allinone") { request, response ->
@@ -1041,12 +1061,23 @@ object HttpServer : Loggable("HttpServer") {
 
     private fun handlePythonStatusGet(response: AsyncHttpServerResponse) {
         val services = Configs.pythonServiceList
-        PythonServiceManager.refreshStatuses(services)
+        val pythonServices = services.filter { it.language != PythonService.LANGUAGE_PHP }
+        val phpServices = services.filter { it.language == PythonService.LANGUAGE_PHP }
+        PythonServiceManager.refreshStatuses(pythonServices)
+        PhpServiceManager.refreshStatuses(phpServices)
+        val pythonStatus = PythonServiceManager.status(pythonServices)
+        val phpStatus = PhpServiceManager.status(phpServices)
         wrapResponse(response).apply {
             setContentType("application/json")
             send(
                 Globals.json.encodeToString(
-                    PythonStatusResponse(data = PythonServiceManager.status(services))
+                    PythonStatusResponse(
+                        data = PythonStatusData(
+                            runtime = pythonStatus.runtime,
+                            phpRuntime = phpStatus.runtime,
+                            services = pythonStatus.services + phpStatus.services,
+                        )
+                    )
                 )
             )
         }
@@ -1115,25 +1146,48 @@ object HttpServer : Loggable("HttpServer") {
             .onFailure { responseError(response, 500, it.message ?: "自检失败") }
     }
 
+    private fun handlePhpSelfTest(response: AsyncHttpServerResponse) {
+        runBlocking { PhpExecutor.selfTest() }
+            .onSuccess { result ->
+                wrapResponse(response).apply {
+                    setContentType("application/json")
+                    send(Globals.json.encodeToString(PhpSelfTestResponse(data = result)))
+                }
+            }
+            .onFailure { responseError(response, 500, it.message ?: "自检失败") }
+    }
+
     private fun handlePythonServiceSave(
         request: AsyncHttpServerRequest,
         response: AsyncHttpServerResponse,
     ) {
         val body = request.getBody<JSONObjectBody>().get()
-        val id = body.optString("id", "").trim().ifBlank {
-            "py_" + java.util.UUID.randomUUID().toString().replace("-", "").take(12)
+        val rawId = body.optString("id", "").trim()
+        val existing = Configs.pythonServiceList.firstOrNull { it.id == rawId }
+        val language = body.optString("language", existing?.language ?: PythonService.LANGUAGE_PYTHON)
+            .trim().ifBlank { PythonService.LANGUAGE_PYTHON }
+        if (language !in listOf(PythonService.LANGUAGE_PYTHON, PythonService.LANGUAGE_PHP)) {
+            return responseError(response, 400, "脚本语言不合法")
+        }
+        val id = rawId.ifBlank {
+            (if (language == PythonService.LANGUAGE_PHP) "php_" else "py_") +
+                java.util.UUID.randomUUID().toString().replace("-", "").take(12)
         }
         val name = body.optString("name", "").trim()
         if (name.isBlank()) {
             return responseError(response, 400, "服务名称不能为空")
         }
 
-        val port = body.optInt("port", PythonService.DEFAULT_PORT)
+        val defaultPort = if (language == PythonService.LANGUAGE_PHP) {
+            PythonService.DEFAULT_PORT_PHP
+        } else {
+            PythonService.DEFAULT_PORT
+        }
+        val port = body.optInt("port", defaultPort)
         if (port !in 1..65535) {
             return responseError(response, 400, "端口不合法")
         }
 
-        val existing = Configs.pythonServiceList.firstOrNull { it.id == id }
         val conflict = Configs.pythonServiceList.firstOrNull {
             it.id != id && it.enabled && it.port == port
         }
@@ -1192,6 +1246,7 @@ object HttpServer : Loggable("HttpServer") {
             id = id,
             name = name,
             enabled = enabled,
+            language = language,
             port = port,
             lanShare = lanShare,
             codeSource = codeSource,
@@ -1207,7 +1262,7 @@ object HttpServer : Loggable("HttpServer") {
         )
 
         if (code.isNotBlank()) {
-            PythonServiceManager.writeScript(id, code)
+            ServiceRegistry.writeScript(service, code)
         } else if (codeSource == PythonService.CODE_SOURCE_FILE) {
             if (codeUrl.isBlank()) {
                 return responseError(response, 400, "请填写本地脚本文件路径")
@@ -1219,7 +1274,7 @@ object HttpServer : Loggable("HttpServer") {
             return responseError(response, 400, "请填写远程链接")
         } else if (existing == null || existing.codeUrl != codeUrl) {
             // 新建服务或更换了远程链接：保存时先拉取一次，失败再提示（之后由后台自动更新）
-            val fetched = runBlocking { PythonServiceManager.refreshServiceCode(service, force = true) }
+            val fetched = runBlocking { ServiceRegistry.refreshCode(service, force = true) }
             fetched.onFailure {
                 return responseError(response, 400, "拉取脚本失败：${it.message}")
             }
@@ -1230,13 +1285,13 @@ object HttpServer : Loggable("HttpServer") {
             PythonServiceList(Configs.pythonServiceList.filter { it.id != id } + service)
 
         if (enabled) {
-            PythonServiceManager.restartService(service) { refreshed ->
+            ServiceRegistry.restart(service) { refreshed ->
                 Configs.pythonServiceList = PythonServiceList(
                     Configs.pythonServiceList.map { if (it.id == refreshed.id) refreshed else it }
                 )
             }
         } else {
-            PythonServiceManager.stopService(id)
+            ServiceRegistry.stop(id)
         }
 
         wrapResponse(response).apply {
@@ -1255,7 +1310,7 @@ object HttpServer : Loggable("HttpServer") {
             return responseError(response, 400, "该服务未配置代码来源")
         }
 
-        runBlocking { PythonServiceManager.refreshServiceCode(service, force = true) }
+        runBlocking { ServiceRegistry.refreshCode(service, force = true) }
             .onSuccess { changed ->
                 Configs.pythonServiceList = PythonServiceList(
                     Configs.pythonServiceList.map {
@@ -1267,7 +1322,7 @@ object HttpServer : Loggable("HttpServer") {
                     }
                 )
                 if (changed) {
-                    PythonServiceManager.restartService(service) { refreshed ->
+                    ServiceRegistry.restart(service) { refreshed ->
                         Configs.pythonServiceList = PythonServiceList(
                             Configs.pythonServiceList.map {
                                 if (it.id == refreshed.id) refreshed else it
@@ -1293,8 +1348,8 @@ object HttpServer : Loggable("HttpServer") {
             return responseError(response, 400, "缺少服务 id")
         }
 
+        ServiceRegistry.remove(id)
         Configs.pythonServiceList = PythonServiceList(Configs.pythonServiceList.filter { it.id != id })
-        PythonServiceManager.removeService(id)
         responseSuccess(response)
     }
 
@@ -1303,7 +1358,7 @@ object HttpServer : Loggable("HttpServer") {
         response: AsyncHttpServerResponse,
     ) {
         val service = findPythonService(request, response) ?: return
-        PythonServiceManager.startService(service)
+        ServiceRegistry.start(service)
         responseSuccess(response)
     }
 
@@ -1312,7 +1367,7 @@ object HttpServer : Loggable("HttpServer") {
         response: AsyncHttpServerResponse,
     ) {
         val service = findPythonService(request, response) ?: return
-        PythonServiceManager.stopService(service.id)
+        ServiceRegistry.stop(service.id)
         responseSuccess(response)
     }
 
@@ -1327,7 +1382,7 @@ object HttpServer : Loggable("HttpServer") {
 
         wrapResponse(response).apply {
             setContentType("text/plain; charset=utf-8")
-            send(PythonServiceManager.readLogTail(id))
+            send(ServiceRegistry.readLogTail(id))
         }
     }
 
@@ -1340,7 +1395,7 @@ object HttpServer : Loggable("HttpServer") {
             return responseError(response, 400, "缺少服务 id")
         }
 
-        val code = PythonServiceManager.readScript(id)
+        val code = ServiceRegistry.readScript(id)
         if (code == null) {
             return responseError(response, 404, "脚本文件不存在")
         }
@@ -1512,9 +1567,17 @@ private data class AppAbout(
 )
 
 @Serializable
+private data class PythonStatusData(
+    val runtime: PythonServiceManager.RuntimeInfo,
+    /** PHP 运行环境状态；services 为两类服务混排，按条目 language 字段区分 */
+    val phpRuntime: PhpServiceManager.RuntimeInfo,
+    val services: List<PythonServiceManager.ServiceInfo>,
+)
+
+@Serializable
 private data class PythonStatusResponse(
     val code: Int = 0,
-    val data: PythonServiceManager.Status,
+    val data: PythonStatusData,
 )
 
 @Serializable
@@ -1539,6 +1602,12 @@ private data class PythonCheckResponse(
 private data class PythonSelfTestResponse(
     val code: Int = 0,
     val data: PythonSelfTest,
+)
+
+@Serializable
+private data class PhpSelfTestResponse(
+    val code: Int = 0,
+    val data: PhpSelfTest,
 )
 
 @Serializable

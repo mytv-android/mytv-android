@@ -3,8 +3,8 @@ package top.yogiczy.mytv.tv.python
 import kotlinx.serialization.Serializable
 
 /**
- * Python 服务：由用户添加的 Python 脚本（通常是一个本地 HTTP 服务，对外提供 m3u 订阅）。
- * 脚本内容存放在 filesDir/python_services/<id>/service.py，本模型只保存元数据。
+ * 服务：由用户添加的脚本（Python 或 PHP，通常是一个本地 HTTP 服务，对外提供 m3u 订阅）。
+ * 脚本内容存放在 filesDir/{python_services,php_services}/<id>/service.<ext>，本模型只保存元数据。
  */
 @Serializable
 data class PythonService(
@@ -12,6 +12,8 @@ data class PythonService(
     val name: String = "",
     /** 是否启用（启用后应用启动时自动运行） */
     val enabled: Boolean = false,
+    /** 脚本语言：LANGUAGE_PYTHON（默认）/ LANGUAGE_PHP */
+    val language: String = LANGUAGE_PYTHON,
     /** 服务监听端口，脚本默认 8767 */
     val port: Int = DEFAULT_PORT,
     /** 局域网共享：允许其他设备访问（脚本绑定 0.0.0.0，关闭时绑定 127.0.0.1） */
@@ -43,6 +45,12 @@ data class PythonService(
         const val CODE_SOURCE_URL = 0
         const val CODE_SOURCE_FILE = 1
         const val DEFAULT_REFRESH_HOURS = 24
+
+        const val LANGUAGE_PYTHON = "python"
+        const val LANGUAGE_PHP = "php"
+
+        /** PHP 服务默认端口（与 Python 默认端口错开，便于两类服务并存） */
+        const val DEFAULT_PORT_PHP = 8768
 
         /** 内置默认 UA（部分站点会拒绝空 UA 的请求） */
         const val DEFAULT_USER_AGENT = "Mozilla/5.0 (Linux; Android) mytv-android"

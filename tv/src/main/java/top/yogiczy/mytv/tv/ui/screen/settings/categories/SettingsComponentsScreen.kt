@@ -22,6 +22,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import top.yogiczy.mytv.tv.R
+import top.yogiczy.mytv.tv.php.PhpRuntimeManager
 import top.yogiczy.mytv.tv.python.PythonRuntimeManager
 import top.yogiczy.mytv.tv.ui.material.Surface
 import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsCategoryScreen
@@ -67,6 +68,7 @@ fun SettingsComponentsScreen(
         .collectAsState()
     val sherpaState by SherpaNativeLoader.state.collectAsState()
     val pythonRuntimeState by PythonRuntimeManager.state.collectAsState()
+    val phpRuntimeState by PhpRuntimeManager.state.collectAsState()
     val asrDownloadState by ASRModelManager.downloadState.collectAsState()
 
     var asrModelRevision by remember { mutableStateOf(0L) }
@@ -81,6 +83,7 @@ fun SettingsComponentsScreen(
         RealtimeVulkanEnhancementRuntimeManager.checkStatus(RealtimeVulkanRuntimeKind.RIFE)
         RealtimeVulkanEnhancementRuntimeManager.checkStatus(RealtimeVulkanRuntimeKind.REAL_ESRGAN)
         PythonRuntimeManager.checkStatus()
+        PhpRuntimeManager.checkStatus()
     }
     LaunchedEffect(asrDownloadState) {
         if (asrDownloadState is ASRModelManager.DownloadState.Done ||
@@ -210,6 +213,36 @@ fun SettingsComponentsScreen(
                 onDelete = {
                     pendingDeleteComponent = ComponentDeleteTarget(runtimeTitle) {
                         PythonRuntimeManager.delete()
+                    }
+                },
+            )
+        }
+
+        item {
+            val state = phpRuntimeState
+            val runtimeTitle = stringResource(R.string.ui_php_service_runtime)
+            ComponentDownloadRow(
+                modifier = Modifier.fillMaxWidth(),
+                title = runtimeTitle,
+                description = stringResource(R.string.ui_php_service_runtime_desc),
+                stateText = when (state) {
+                    is PhpRuntimeManager.State.Ready -> "已安装"
+                    is PhpRuntimeManager.State.NotDownloaded -> "未下载"
+                    is PhpRuntimeManager.State.Downloading -> "下载中 ${(state.progress * 100).toInt()}%"
+                    is PhpRuntimeManager.State.Verifying -> "校验中…"
+                    is PhpRuntimeManager.State.Extracting -> "解压中…"
+                    is PhpRuntimeManager.State.Error -> "下载失败"
+                    is PhpRuntimeManager.State.Unsupported ->
+                        stringResource(R.string.ui_python_service_runtime_unsupported)
+                },
+                error = (state as? PhpRuntimeManager.State.Error)?.message,
+                canDownload = state is PhpRuntimeManager.State.NotDownloaded ||
+                    state is PhpRuntimeManager.State.Error,
+                isReady = state is PhpRuntimeManager.State.Ready,
+                onDownload = { PhpRuntimeManager.download() },
+                onDelete = {
+                    pendingDeleteComponent = ComponentDeleteTarget(runtimeTitle) {
+                        PhpRuntimeManager.delete()
                     }
                 },
             )

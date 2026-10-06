@@ -11,7 +11,7 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.tv.python.PythonServiceList
-import top.yogiczy.mytv.tv.python.PythonServiceManager
+import top.yogiczy.mytv.tv.services.ServiceRegistry
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.utlis.HttpServer
 
@@ -19,10 +19,10 @@ class HttpServerService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (!startForce()) return START_NOT_STICKY
         HttpServer.start(applicationContext)
-        // Python 服务跟随面板服务生命周期（同样在主进程运行）
-        PythonServiceManager.startEnabledServices(Configs.pythonServiceList)
+        // Python/PHP 服务跟随面板服务生命周期（同样在主进程运行）
+        ServiceRegistry.startEnabled(Configs.pythonServiceList)
         // 后台按各自更新频率检查远程脚本更新（本地文件按内容变化同步）
-        PythonServiceManager.startAutoRefreshLoop(
+        ServiceRegistry.startAutoRefreshLoops(
             servicesProvider = { Configs.pythonServiceList },
             onServiceUpdated = { updated ->
                 Configs.pythonServiceList = PythonServiceList(
@@ -91,7 +91,7 @@ class HttpServerService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
-        PythonServiceManager.stopAll()
+        ServiceRegistry.stopAll()
         HttpServer.stop()
     }
 }
