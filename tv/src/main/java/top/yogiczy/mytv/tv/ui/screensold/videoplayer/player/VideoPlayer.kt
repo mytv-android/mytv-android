@@ -822,7 +822,7 @@ abstract class VideoPlayer(
 
     /**
      * 解析有效的代理地址
-     * 优先级: 代理规则列表匹配 > 订阅源的全局代理 > 设置的全局代理
+     * 优先级: 代理规则列表匹配 > 线路级代理 > 订阅源的全局代理 > 设置的全局代理
      */
     protected fun resolveEffectiveProxy(url: String): String? {
         // 1. 尝试正则匹配代理规则列表
@@ -835,14 +835,17 @@ abstract class VideoPlayer(
                 // 忽略无效的正则
             }
         }
-        
-        // 2. 订阅源的全局代理
+
+        // 2. 线路级代理（聚合配置的线路继承来源子源的代理）
+        line?.httpProxy?.takeIf { it.isNotBlank() }?.let { return it }
+
+        // 3. 订阅源的全局代理
         val iptvSourceProxy = Configs.iptvSourceCurrent.httpProxy
         if (!iptvSourceProxy.isNullOrBlank()) {
             return iptvSourceProxy
         }
-        
-        // 3. 回退全局代理
+
+        // 4. 回退全局代理
         return Configs.videoPlayerProxy.ifBlank { null }
     }
 

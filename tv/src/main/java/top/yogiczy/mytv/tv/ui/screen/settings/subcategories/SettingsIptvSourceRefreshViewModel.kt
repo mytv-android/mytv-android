@@ -12,9 +12,9 @@ import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.ch
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelListUnique
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSourceList
-import top.yogiczy.mytv.core.data.repositories.iptv.IptvRepository
 import top.yogiczy.mytv.core.data.utils.Globals
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
+import top.yogiczy.mytv.tv.ui.utils.IptvSourceLoader
 import java.io.File
 
 class SettingsIptvSourceRefreshViewModel : ViewModel() {
@@ -66,7 +66,7 @@ class SettingsIptvSourceRefreshViewModel : ViewModel() {
             }
             iptvSourceList.forEach { iptvSource ->
                 try {
-                    val channelGroupList = IptvRepository(iptvSource).getChannelGroupList(0)
+                    val channelGroupList = IptvSourceLoader.loadChannelGroupList(iptvSource, 0)
                     val (cacheSize, lastModified) = settingsViewModel.getIptvFileCacheInfo(iptvSource)
                     iptvSourceDetails[iptvSource.hashCode()] = IptvSourceDetail.Ready(
                         channelGroupCount = channelGroupList.size,

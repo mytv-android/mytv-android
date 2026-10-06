@@ -6,7 +6,6 @@ import kotlinx.coroutines.withContext
 import top.yogiczy.mytv.core.data.entities.epgsource.EpgSource
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
 import top.yogiczy.mytv.core.data.repositories.epg.EpgRepository
-import top.yogiczy.mytv.core.data.repositories.iptv.IptvRepository
 import top.yogiczy.mytv.core.data.utils.Globals
 
 object AppCacheCleaner {
@@ -20,7 +19,7 @@ object AppCacheCleaner {
         iptvSource: IptvSource,
         epgSource: EpgSource,
     ) {
-        IptvRepository(iptvSource).clearCache()
+        IptvSourceLoader.clearCache(iptvSource)
         EpgRepository(epgSource).clearCache()
         clearCoilCaches()
     }

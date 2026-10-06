@@ -426,6 +426,12 @@
     <string name="ui_hybrid_mode_auto_add_web_source_to_front">将自动添加的网页源线路排在订阅源的前面</string>
     <string name="ui_refresh_all">刷新全部</string>
     <string name="ui_add_other_iptv_sources">添加其他订阅源</string>
+    <string name="ui_add_iptv_aggregate_source">添加聚合配置</string>
+    <string name="ui_edit_iptv_aggregate_source">编辑聚合配置</string>
+    <string name="ui_iptv_aggregate_name_hint">名称</string>
+    <string name="ui_iptv_aggregate_source_select">选择要聚合的订阅源（勾选顺序即线路优先级）</string>
+    <string name="ui_iptv_aggregate_source_empty">暂无可聚合的订阅源，请先添加订阅源</string>
+    <string name="ui_iptv_aggregate_sources">聚合：%1$s</string>
     <string name="ui_convert_js">转换JS</string>
     <string name="ui_settings_iptv_source_item_info">分组：%1$d,频道：%2$d | 缓存：%3$s | 更新：%4$s</string>
     <string name="ui_settings_epg_source_item_info">频道：%1$d | 节目：%2$d | 缓存：%3$s | 更新：%4$s</string>
@@ -593,6 +599,7 @@
     <string name="ui_channel_info_timeout">超时</string>
     <string name="iptv_source_local">本地</string>
     <string name="iptv_source_remote">远程</string>
+    <string name="iptv_source_aggregate">聚合</string>
     <string name="iptv_source_protocol_ftp">FTP</string>
     <string name="iptv_source_protocol_smb">SMB</string>
     <string name="iptv_source_protocol_webdav">WebDAV</string>

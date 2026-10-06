@@ -413,6 +413,12 @@
     <string name="ui_hybrid_mode_auto_add_web_source_to_front">Place Auto-added Web Source Lines Before Subscription Source</string>
     <string name="ui_refresh_all">Refresh All</string>
     <string name="ui_add_other_iptv_sources">Add Other Subscription Sources</string>
+    <string name="ui_add_iptv_aggregate_source">Add Aggregated Source</string>
+    <string name="ui_edit_iptv_aggregate_source">Edit Aggregated Source</string>
+    <string name="ui_iptv_aggregate_name_hint">Name</string>
+    <string name="ui_iptv_aggregate_source_select">Select sources to aggregate (selection order = line priority)</string>
+    <string name="ui_iptv_aggregate_source_empty">No sources available, add a source first</string>
+    <string name="ui_iptv_aggregate_sources">Aggregated: %1$s</string>
     <string name="ui_convert_js">Convert JS</string>
     <string name="ui_time_unit_seconds">Seconds</string>
     <string name="ui_time_unit_minutes">Minutes</string>
@@ -577,6 +583,7 @@
     <string name="ui_channel_info_timeout">Timeout</string>
     <string name="iptv_source_local">Local</string>
     <string name="iptv_source_remote">Remote</string>
+    <string name="iptv_source_aggregate">Aggregated</string>
     <string name="iptv_source_protocol_ftp">FTP</string>
     <string name="iptv_source_protocol_smb">SMB</string>
     <string name="iptv_source_protocol_webdav">WebDAV</string>

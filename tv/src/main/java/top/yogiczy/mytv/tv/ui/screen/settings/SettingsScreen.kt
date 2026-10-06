@@ -27,7 +27,6 @@ import top.yogiczy.mytv.core.data.entities.epg.EpgList
 import top.yogiczy.mytv.core.data.entities.epgsource.EpgSourceList
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSourceList
 import top.yogiczy.mytv.core.data.repositories.epg.EpgRepository
-import top.yogiczy.mytv.core.data.repositories.iptv.IptvRepository
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsIptvSourceRefreshViewModel
 import top.yogiczy.mytv.tv.ui.material.Snackbar
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
@@ -96,6 +95,7 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.RealtimeVulkanEnhanc
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.RealtimeVulkanRuntimeKind
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.DevicePerformance
+import top.yogiczy.mytv.tv.ui.utils.IptvSourceLoader
 import top.yogiczy.mytv.tv.ui.utils.navigateSingleTop
 import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
@@ -392,10 +392,30 @@ fun SettingsScreen(
                         },
                         onClearCache = {
                             coroutineScope.launch {
-                                IptvRepository(it).clearCache()
+                                IptvSourceLoader.clearCache(it)
                                 SettingsIptvSourceRefreshViewModel.instance?.iptvSourceDetails?.remove(it.hashCode())
                                 Snackbar.show("${context.getString(R.string.ui_cache_cleared)}")
                             }
+                        },
+                        onAddIptvSource = { source ->
+                            settingsViewModel.iptvSourceList =
+                                IptvSourceList(settingsViewModel.iptvSourceList + source)
+                            settingsViewModel.iptvSourceCurrent = source
+                            settingsViewModel.iptvChannelLastPlay = Channel.EMPTY
+                            settingsViewModel.iptvChannelLastPlayLineIdx = 0
+                            onReload()
+                        },
+                        onUpdateIptvSource = { original, updated ->
+                            // 按 name+url 身份替换；编辑当前源时清空最近播放，避免还原到已变更的旧频道
+                            val isCurrent = settingsViewModel.iptvSourceCurrent == original
+                            settingsViewModel.iptvSourceList = IptvSourceList(
+                                settingsViewModel.iptvSourceList.map { if (it == original) updated else it }
+                            )
+                            if (isCurrent) {
+                                settingsViewModel.iptvChannelLastPlay = Channel.EMPTY
+                                settingsViewModel.iptvChannelLastPlayLineIdx = 0
+                            }
+                            onReload()
                         },
                         refresh = {
                             settingsViewModel.iptvSourceList = Configs.iptvSourceList

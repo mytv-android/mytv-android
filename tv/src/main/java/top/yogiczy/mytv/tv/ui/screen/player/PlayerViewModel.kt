@@ -23,9 +23,7 @@ import top.yogiczy.mytv.core.data.entities.epgsource.EpgSource
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
 import top.yogiczy.mytv.core.data.network.HttpException
 import top.yogiczy.mytv.core.data.repositories.epg.EpgRepository
-import top.yogiczy.mytv.core.data.repositories.iptv.IptvRepository
 import top.yogiczy.mytv.core.data.utils.ChannelAlias
-import top.yogiczy.mytv.core.data.utils.Globals
 import top.yogiczy.mytv.core.data.utils.Logger
 import top.yogiczy.mytv.tv.ui.material.Snackbar
 import top.yogiczy.mytv.tv.ui.material.SnackbarType
@@ -33,7 +31,7 @@ import top.yogiczy.mytv.tv.ui.screen.main.MainUiState
 import top.yogiczy.mytv.tv.ui.screen.shouldRefreshEpgForRollover
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.IptvChannelProcessor
-import java.io.File
+import top.yogiczy.mytv.tv.ui.utils.IptvSourceLoader
 import java.util.Calendar
 import java.util.Objects
 
@@ -167,7 +165,7 @@ class PlayerViewModel : ViewModel() {
         try {
             ChannelAlias.refresh()
             val groupList = flow {
-                emit(IptvRepository(source).getChannelGroupList(Configs.iptvSourceCacheTime))
+                emit(IptvSourceLoader.loadChannelGroupList(source, Configs.iptvSourceCacheTime))
             }
                 .retryWhen { e, attempt ->
                     if (attempt >= Configs.networkRetryCount) return@retryWhen false
@@ -204,11 +202,8 @@ class PlayerViewModel : ViewModel() {
 
     private suspend fun loadFullCachedChannelGroupListInternal(source: IptvSource): Boolean {
         return try {
-            val jsonFile = File(Globals.cacheDir, source.cacheFileName("json"))
-            if (!jsonFile.exists() || jsonFile.length() == 0L) return false
+            val groupList = IptvSourceLoader.loadCachedChannelGroupList(source) ?: return false
 
-            val json = jsonFile.readText()
-            val groupList = Globals.json.decodeFromString<ChannelGroupList>(json)
             val filteredGroupList = IptvChannelProcessor.processForDisplay(groupList)
 
             publishChannelGroupList(filteredGroupList, catalogReady = true)
@@ -263,8 +258,8 @@ class PlayerViewModel : ViewModel() {
             val epgSources = Configs.epgSourceFollowIptv
                 .takeIf { it }
                 ?.let {
-                    val iptvRepository = IptvRepository(Configs.iptvSourceCurrent)
-                    iptvRepository.getEpgUrls().map { epgUrl ->
+                    val epgUrls = IptvSourceLoader.loadEpgUrls(Configs.iptvSourceCurrent)
+                    epgUrls.map { epgUrl ->
                         EpgSource(name = Configs.iptvSourceCurrent.name, url = epgUrl)
                     }
                 } ?: Configs.epgSourceList

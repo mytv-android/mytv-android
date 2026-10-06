@@ -28,7 +28,6 @@ import top.yogiczy.mytv.core.data.entities.epgsource.EpgSource
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
 import top.yogiczy.mytv.core.data.network.HttpException
 import top.yogiczy.mytv.core.data.repositories.epg.EpgRepository
-import top.yogiczy.mytv.core.data.repositories.iptv.IptvRepository
 import top.yogiczy.mytv.core.data.stores.AppStores
 import top.yogiczy.mytv.core.data.utils.ChannelAlias
 import top.yogiczy.mytv.core.data.utils.Logger
@@ -40,6 +39,7 @@ import top.yogiczy.mytv.tv.ui.screen.shouldRefreshEpgForRollover
 import top.yogiczy.mytv.tv.ui.utils.AppRefreshCoordinator
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.IptvChannelProcessor
+import top.yogiczy.mytv.tv.ui.utils.IptvSourceLoader
 import java.util.Calendar
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.platform.LocalContext
@@ -167,7 +167,7 @@ class MainViewModel : ViewModel() {
             context?.getString(R.string.ui_iptv_source_loading) ?: ""
         )
         _lastJob = viewModelScope.launch {
-            IptvRepository(source).clearCache()
+            IptvSourceLoader.clearCache(source)
             ChannelAlias.refresh()
             refreshChannel(source)
             _epgJob = viewModelScope.launch {
@@ -226,8 +226,7 @@ class MainViewModel : ViewModel() {
         try {
             flow {
                 emit(
-                    IptvRepository(source)
-                        .getChannelGroupList(cacheTime)
+                    IptvSourceLoader.loadChannelGroupList(source, cacheTime)
                 )
             }
                 .retryWhen { e, attempt ->
@@ -354,7 +353,7 @@ class MainViewModel : ViewModel() {
                 // 源级自定义节目单优先；未配置时回落到源内容内嵌的 x-tvg-url
                 val urls = currentSource.epg?.takeIf { url -> url.isNotBlank() }
                     ?.let(::listOf)
-                    ?: IptvRepository(currentSource).getEpgUrls()
+                    ?: IptvSourceLoader.loadEpgUrls(currentSource)
                 urls.map { epgUrl ->
                     EpgSource(
                         name = currentSource.name,
@@ -425,11 +424,11 @@ class MainViewModel : ViewModel() {
 
         (Configs.iptvSourceList)
             .filter { it.name in needRefreshNames }
-            .filter { it.url.isNotBlank() }
+            .filter { it.url.isNotBlank() || it.isAggregate }
             .forEach { iptvSource ->
                 runCatching {
                     val channelGroupList =
-                        IptvRepository(iptvSource).getChannelGroupList(Configs.iptvSourceCacheTime)
+                        IptvSourceLoader.loadChannelGroupList(iptvSource, Configs.iptvSourceCacheTime)
 
                     refreshChannelFavoriteList(iptvSource, channelGroupList)
                 }

@@ -12,6 +12,12 @@ data class ChannelLine(
     val httpReferrer: String? = null,
     val httpOrigin: String? = null,
     val httpCookie: String? = null,
+
+    /**
+     * 线路级代理：聚合配置合并线路时继承来源子源的代理，
+     * 为空时播放端按当前订阅源代理、全局代理依次回落
+     */
+    val httpProxy: String? = null,
     val hybridType: HybridType = HybridType.None,
     val name: String? = if (url.contains("$")) url.split("$").lastOrNull() else null,
     val manifestType: String? = null,
@@ -36,9 +42,10 @@ data class ChannelLine(
         get() = (proceedUrl ?: url).getPlayableUrl()
     override fun equals(other: Any?): Boolean {
         if (other !is ChannelLine) return false
-        return url == other.url && httpUserAgent == other.httpUserAgent 
+        return url == other.url && httpUserAgent == other.httpUserAgent
             && httpReferrer == other.httpReferrer && hybridType == other.hybridType
             && httpOrigin == other.httpOrigin && httpCookie == other.httpCookie
+            && httpProxy == other.httpProxy
             && name == other.name && manifestType == other.manifestType
             && licenseType == other.licenseType && licenseKey == other.licenseKey
             && playbackType == other.playbackType && playbackFormat == other.playbackFormat
@@ -51,6 +58,7 @@ data class ChannelLine(
         result = 31 * result + (httpReferrer?.hashCode() ?: 0)
         result = 31 * result + (httpOrigin?.hashCode() ?: 0)
         result = 31 * result + (httpCookie?.hashCode() ?: 0)
+        result = 31 * result + (httpProxy?.hashCode() ?: 0)
         result = 31 * result + hybridType.hashCode()
         result = 31 * result + (name?.hashCode() ?: 0)
         result = 31 * result + (manifestType?.hashCode() ?: 0)

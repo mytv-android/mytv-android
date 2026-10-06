@@ -7,9 +7,10 @@ import androidx.compose.ui.res.stringResource
 
 @Composable
 fun IptvSource.TagName(): String {
-    return if (sourceType == 1) stringResource(R.string.iptv_source_local) 
+    return if (sourceType == 1) stringResource(R.string.iptv_source_local)
         else if (sourceType == 2) "XTREAM"
         else if (sourceType == 3) "STALKER PORTAL"
+        else if (sourceType == IptvSource.SOURCE_TYPE_AGGREGATE) stringResource(R.string.iptv_source_aggregate)
         else stringResource(R.string.iptv_source_remote)
 }
 

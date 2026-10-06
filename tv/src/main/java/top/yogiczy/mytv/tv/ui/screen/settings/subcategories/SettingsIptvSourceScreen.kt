@@ -50,6 +50,7 @@ import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
 import top.yogiczy.mytv.tv.ui.utils.gridColumns
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.ifElse
+import top.yogiczy.mytv.tv.ui.utils.IptvSourceLoader
 import top.yogiczy.mytv.tv.ui.utils.TagName
 import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.core.designsystem.Icon.Outlined
@@ -67,6 +68,8 @@ fun SettingsIptvSourceScreen(
     onSetCurrent: (IptvSource) -> Unit = {},
     onDelete: (IptvSource) -> Unit = {},
     onClearCache: (IptvSource) -> Unit = {},
+    onAddIptvSource: (IptvSource) -> Unit = {},
+    onUpdateIptvSource: (IptvSource, IptvSource) -> Unit = { _, _ -> },
     refresh: () -> Unit = {},
     onBackPressed: () -> Unit = {},
 ) {
@@ -103,6 +106,8 @@ fun SettingsIptvSourceScreen(
             onSetCurrent = onSetCurrent,
             onDelete = onDelete,
             onClearCache = onClearCache,
+            onAddIptvSource = onAddIptvSource,
+            onUpdateIptvSource = onUpdateIptvSource,
         )
     }
 }
@@ -116,8 +121,25 @@ private fun SettingsIptvSourceContent(
     onSetCurrent: (IptvSource) -> Unit = {},
     onDelete: (IptvSource) -> Unit = {},
     onClearCache: (IptvSource) -> Unit = {},
+    onAddIptvSource: (IptvSource) -> Unit = {},
+    onUpdateIptvSource: (IptvSource, IptvSource) -> Unit = { _, _ -> },
 ) {
     val iptvSourceList = iptvSourceListProvider()
+
+    // 聚合配置只能引用普通订阅源，按身份去重避免同名同址项重复出现
+    val aggregateCandidateSources = iptvSourceList
+        .filter { !it.isAggregate }
+        .distinctBy { it.name to it.url }
+
+    // 成员解析依赖全局源列表，按列表整体缓存，避免条目重组时反复解码配置
+    val aggregateMemberNames = remember(iptvSourceList) {
+        iptvSourceList.filter { it.isAggregate }.associate { source ->
+            source to IptvSourceLoader.resolveAggregateSubSources(source).joinToString("、") { it.name }
+        }
+    }
+
+    var isCreateAggregateVisible by remember { mutableStateOf(false) }
+    var editingAggregateSource by remember { mutableStateOf<IptvSource?>(null) }
 
     val childPadding = rememberChildPadding()
     val listLen = iptvSourceList.size
@@ -139,9 +161,11 @@ private fun SettingsIptvSourceContent(
                     iptvSourceDetailsProvider()[iptvSource.hashCode()] ?: IptvSourceDetail.None
                 },
                 isSelectedProvider = { currentIptvSourceProvider() == iptvSource },
+                aggregateMemberNamesProvider = { aggregateMemberNames[iptvSource].orEmpty() },
                 onSetCurrent = { onSetCurrent(iptvSource) },
                 onDelete = { onDelete(iptvSource) },
                 onClearCache = { onClearCache(iptvSource) },
+                onEditAggregate = { editingAggregateSource = iptvSource },
             )
         }
 
@@ -161,6 +185,48 @@ private fun SettingsIptvSourceContent(
                 PushContent()
             }
         }
+
+        item {
+            ListItem(
+                modifier = Modifier.handleKeyEvents(onSelect = { isCreateAggregateVisible = true }),
+                headlineContent = { Text(stringResource(R.string.ui_add_iptv_aggregate_source)) },
+                selected = false,
+            )
+        }
+    }
+
+    if (isCreateAggregateVisible) {
+        val aggregateBaseName = stringResource(R.string.iptv_source_aggregate)
+
+        AggregateIptvSourceDialog(
+            candidateSourcesProvider = { aggregateCandidateSources },
+            defaultNameProvider = {
+                var name = aggregateBaseName
+                var suffix = 1
+                while (iptvSourceList.any { it.name == name }) {
+                    suffix++
+                    name = "$aggregateBaseName$suffix"
+                }
+                name
+            },
+            onConfirm = {
+                isCreateAggregateVisible = false
+                onAddIptvSource(it)
+            },
+            onDismissRequest = { isCreateAggregateVisible = false },
+        )
+    }
+
+    editingAggregateSource?.let { source ->
+        AggregateIptvSourceDialog(
+            candidateSourcesProvider = { aggregateCandidateSources },
+            editSource = source,
+            onConfirm = {
+                editingAggregateSource = null
+                onUpdateIptvSource(source, it)
+            },
+            onDismissRequest = { editingAggregateSource = null },
+        )
     }
 }
 
@@ -171,9 +237,11 @@ private fun IptvSourceItem(
     iptvSourceProvider: () -> IptvSource = { IptvSource() },
     iptvSourceDetailProvider: () -> IptvSourceDetail = { IptvSourceDetail.Loading },
     isSelectedProvider: () -> Boolean = { false },
+    aggregateMemberNamesProvider: () -> String = { "" },
     onSetCurrent: () -> Unit = {},
     onDelete: () -> Unit = {},
     onClearCache: () -> Unit = {},
+    onEditAggregate: () -> Unit = {},
 ) {
     val iptvSource = iptvSourceProvider()
     val iptvSourceDetail = iptvSourceDetailProvider()
@@ -228,7 +296,11 @@ private fun IptvSourceItem(
             Column(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Text(iptvSource.url)
+                if (iptvSource.isAggregate) {
+                    Text(stringResource(R.string.ui_iptv_aggregate_sources, aggregateMemberNamesProvider()))
+                } else {
+                    Text(iptvSource.url)
+                }
 
                 if (!iptvSource.httpUserAgent.isNullOrBlank()) {
                     Text("UA: ${iptvSource.httpUserAgent}")
@@ -293,6 +365,10 @@ private fun IptvSourceItem(
                 onClearCache()
                 actionsVisible = false
             },
+            onEditAggregate = {
+                onEditAggregate()
+                actionsVisible = false
+            },
         )
     }
 }
@@ -306,6 +382,7 @@ private fun SettingsIptvSourceActions(
     onSetCurrent: () -> Unit = {},
     onDelete: () -> Unit = {},
     onClearCache: () -> Unit = {},
+    onEditAggregate: () -> Unit = {},
 ) {
     val currentIptvSource = currentIptvSourceProvider()
     val iptvSource = iptvSourceProvider()
@@ -346,6 +423,16 @@ private fun SettingsIptvSourceActions(
                     imageVector = Outlined.Delete,
                     onSelected = onDelete,
                 )
+            }
+
+            if (iptvSource.isAggregate) {
+                item {
+                    SettingsIptvSourceActionItem(
+                        title = stringResource(R.string.ui_edit_iptv_aggregate_source),
+                        imageVector = Outlined.FormatListBulleted,
+                        onSelected = onEditAggregate,
+                    )
+                }
             }
 
             item {

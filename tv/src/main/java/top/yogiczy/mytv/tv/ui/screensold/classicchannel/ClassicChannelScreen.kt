@@ -64,7 +64,6 @@ import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeReserveList
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSourceList
-import top.yogiczy.mytv.core.data.repositories.iptv.IptvRepository
 import top.yogiczy.mytv.tv.ui.material.Visibility
 import top.yogiczy.mytv.tv.ui.screen.live.channels.components.LiveChannelsChannelInfo
 import top.yogiczy.mytv.tv.ui.screensold.channel.ChannelScreenTopRight
@@ -81,6 +80,7 @@ import top.yogiczy.mytv.tv.ui.utils.gridColumns
 import kotlin.math.max
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.DevicePerformance
+import top.yogiczy.mytv.tv.ui.utils.IptvSourceLoader
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.res.stringResource
 import dev.chrisbanes.haze.HazeInputScale
@@ -290,7 +290,7 @@ fun ClassicChannelScreen(
                                 if (previewIptvSource != source) {
                                     previewIptvSource = source
                                     previewChannelGroupList = emptyChannelGroupList
-                                    val loaded = IptvRepository(source).getChannelGroupList(Configs.iptvSourceCacheTime)
+                                    val loaded = IptvSourceLoader.loadChannelGroupList(source, Configs.iptvSourceCacheTime)
                                     if (previewIptvSource == source) {
                                         previewChannelGroupList = loaded
                                         sourceSelectionTargetGroupIndex(loaded) { it.name != channel_empty_string }

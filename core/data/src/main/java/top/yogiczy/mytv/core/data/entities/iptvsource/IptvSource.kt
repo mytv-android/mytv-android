@@ -21,10 +21,16 @@ data class IptvSource(
 
     /**
      * 源类型
-     * 0:网络m3u/txt 1:本地 2:xtream 3:stalker portal
+     * 0:网络m3u/txt 1:本地 2:xtream 3:stalker portal 4:聚合配置
      */
     val sourceType: Int = if (url.startsWith("/")) 1 else 0,
-    
+
+    /**
+     * 聚合配置包含的订阅源（按选择顺序，即同名频道线路的优先级顺序）
+     * 仅 sourceType=4 使用：聚合本身不抓取内容，取数时按引用解析各子源并合并同名频道
+     */
+    val aggregateSources: List<IptvSourceRef> = emptyList(),
+
     /**
     * MAC地址（仅STALKER PORTAL使用）
     */
@@ -92,6 +98,10 @@ data class IptvSource(
      */
     val autoRefresh: Int = 0,
 ) {
+    /** 是否为聚合配置（自身不抓取内容，合并引用子源的频道） */
+    val isAggregate: Boolean
+        get() = sourceType == SOURCE_TYPE_AGGREGATE
+
     fun cacheFileName(ext: String) =
         "${cacheDir.name}/iptv_source_${cacheKey().toUInt().toString(16)}.$ext"
 
@@ -118,6 +128,9 @@ data class IptvSource(
     }
 
     companion object {
+        /** 聚合配置的源类型取值 */
+        const val SOURCE_TYPE_AGGREGATE = 4
+
         val cacheDir by lazy { File(Globals.cacheDir, "iptv_source_cache") }
 
         val EXAMPLE = IptvSource(
