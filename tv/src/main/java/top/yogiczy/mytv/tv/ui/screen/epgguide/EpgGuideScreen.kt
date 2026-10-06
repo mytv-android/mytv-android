@@ -65,6 +65,7 @@ import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme.Companion.progress
 import top.yogiczy.mytv.tv.ui.material.ProgressBar
 import top.yogiczy.mytv.tv.ui.material.ProgressBarDefaults
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
+import top.yogiczy.mytv.tv.ui.screensold.update.UpdateRemindScreen
 import top.yogiczy.mytv.tv.ui.screen.epgguide.components.EpgGuideCombinedGrid
 import top.yogiczy.mytv.tv.ui.screen.epgguide.components.EpgGuideProgramDetail
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
@@ -446,6 +447,10 @@ fun EpgGuideScreen(
                 }
             }
         }
+
+        // 更新强提醒：EpgGuideActivity 没有承载更新页的导航，启动时发现新版本无处可去。
+        // 节目详情弹窗显示时让位，避免全屏层盖住详情。
+        UpdateRemindScreen(suppressedProvider = { showProgramDetail })
     }
 
     if (showProgramDetail && selectedProgram != null) {

@@ -5,8 +5,8 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -56,7 +56,7 @@ import java.io.File
  * 同一版本只提醒一次，忽略后写入 [Configs.appLastLatestVersion]。
  */
 @Composable
-fun UpdateRemindScreen(
+fun BoxScope.UpdateRemindScreen(
     modifier: Modifier = Modifier,
     suppressedProvider: () -> Boolean = { false },
 ) {
@@ -104,7 +104,7 @@ fun UpdateRemindScreen(
 
     Box(
         modifier = modifier
-            .fillMaxSize()
+            .matchParentSize()
             .background(dynamicCinema.surfaces.overlay.copy(alpha = 0.92f))
             // 播放器根节点在更外层监听按键，这里必须在预览阶段消费掉换台、返回等键，
             // 只放行方向键和确认键给提醒页自己的焦点导航。

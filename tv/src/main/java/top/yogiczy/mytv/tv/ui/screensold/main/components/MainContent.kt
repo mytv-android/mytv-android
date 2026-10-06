@@ -3,7 +3,6 @@ package top.yogiczy.mytv.tv.ui.screensold.main.components
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -480,7 +479,6 @@ fun MainContent(
             // 全屏提醒必须挂在这里，否则开关打开也只会漏掉提醒。
             // 回看结束、预约到点这类提示出现时让位，避免全屏层把它们盖住。
             UpdateRemindScreen(
-                modifier = Modifier.fillMaxSize(),
                 suppressedProvider = {
                     mainContentState.isPlaybackEndedOptionScreenVisible
                         || settingsViewModel.epgChannelReserveList.any { System.currentTimeMillis() > it.startAt }

@@ -30,6 +30,7 @@ import top.yogiczy.mytv.core.data.repositories.epg.EpgRepository
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsIptvSourceRefreshViewModel
 import top.yogiczy.mytv.tv.ui.material.Snackbar
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
+import top.yogiczy.mytv.tv.ui.screensold.update.UpdateRemindScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.categories.SettingsAppScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.categories.SettingsCloudSyncScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.categories.SettingsControlScreen
@@ -1033,5 +1034,9 @@ fun SettingsScreen(
                 }
             }
         )
+
+        // 更新强提醒：SettingsActivity 没有承载更新页的 NavHost，启动检查发现新版本时
+        // 只能消息提示。这里补上全屏覆盖层，与播放器侧同一套检查与忽略语义。
+        UpdateRemindScreen()
     }
 }
