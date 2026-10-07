@@ -306,6 +306,13 @@ fun VideoPlayerScreen(
             }
         }
 
+        // 组件状态用 collectAsState 订阅：currentState() 是一次性读值，不触发重组，
+        // 组件下载/加载完成后提示不会消失（看起来一直"正在加载组件"）
+        val componentState = when (state.instance) {
+            is VLCVideoPlayer -> NativeLibraryManager.state(NativeComponent.VLC).collectAsState().value
+            is IjkVideoPlayer -> NativeLibraryManager.state(NativeComponent.IJK).collectAsState().value
+            else -> null
+        }
         VideoPlayerScreenCover(
             showMetadataProvider = showMetadataProvider,
             metadataProvider = state::metadata,
@@ -316,11 +323,7 @@ fun VideoPlayerScreen(
                 if (state.error != null) null
                 else videoPlayerLoadingMessage(
                     isBuffering = state.isBuffering,
-                    componentState = when (state.instance) {
-                        is VLCVideoPlayer -> NativeLibraryManager.currentState(NativeComponent.VLC)
-                        is IjkVideoPlayer -> NativeLibraryManager.currentState(NativeComponent.IJK)
-                        else -> null
-                    },
+                    componentState = componentState,
                 )
             },
         )

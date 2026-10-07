@@ -21,6 +21,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -302,6 +303,11 @@ class VLCVideoPlayer(
     private var initialized = false
     private var cachedVolume = 1f
 
+    override val supportsColdStartLoadTimeoutRetry = true
+
+    /** 组件未就绪报错后挂起的观察者：组件变为 Ready 时自动重试初始化并重新起播 */
+    private var componentReadyRetryJob: Job? = null
+
     override fun initialize() {
         super.initialize()
         startNativeInitIfNeeded()
@@ -312,12 +318,30 @@ class VLCVideoPlayer(
         initJob = coroutineScope.launch(Dispatchers.IO) {
             if (!NativeLibraryManager.ensureLoaded(NativeComponent.VLC)) {
                 triggerError(PlaybackException.COMPONENT_NOT_READY)
+                watchComponentReadyForRetry()
                 return@launch
             }
             withContext(Dispatchers.Main) {
                 createLibVLC()
             }
             initialized = true
+        }
+    }
+
+    /**
+     * 组件未就绪而中止起播后，等组件状态变为 Ready（如用户在设置里补下好组件）时
+     * 自动重试。状态已是 Ready 仍失败说明问题不在组件本身，重试无意义，不再挂起。
+     */
+    private fun watchComponentReadyForRetry() {
+        if (componentReadyRetryJob?.isActive == true) return
+        if (NativeLibraryManager.currentState(NativeComponent.VLC) is ComponentState.Ready) return
+        componentReadyRetryJob = coroutineScope.launch {
+            NativeLibraryManager.state(NativeComponent.VLC).first { it is ComponentState.Ready }
+            if (initialized) return@launch
+            logger.i("VLC组件就绪，自动重试起播")
+            startNativeInitIfNeeded()
+            initJob?.join()
+            line?.let { prepare(it) }
         }
     }
 
@@ -924,7 +948,10 @@ class VLCVideoPlayer(
         prepareJob = coroutineScope.launch {
             initJob?.join()
             if (sourceOwnershipToken.get() != prepareToken || mediaPlayer == null) {
-                if (mediaPlayer == null) logger.e("LibVLC unavailable after init, skip prepare")
+                if (mediaPlayer == null) {
+                    logger.e("LibVLC unavailable after init, skip prepare")
+                    watchComponentReadyForRetry()
+                }
                 return@launch
             }
 
@@ -1607,6 +1634,8 @@ class VLCVideoPlayer(
         // individually (idempotent). super.release() clears the remaining global listeners.
         detachAppCueListener()
         stopAheadPipeline()
+        componentReadyRetryJob?.cancel()
+        componentReadyRetryJob = null
         initJob?.cancel()
         initJob = null
         initialized = false

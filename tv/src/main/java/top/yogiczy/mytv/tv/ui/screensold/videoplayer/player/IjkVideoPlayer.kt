@@ -24,6 +24,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -241,6 +242,11 @@ class IjkVideoPlayer(
     private var ijkLibLoader: IjkLibLoader? = null
     private var initJob: Job? = null
     private var initialized = false
+
+    override val supportsColdStartLoadTimeoutRetry = true
+
+    /** 组件未就绪报错后挂起的观察者：组件变为 Ready 时自动重试初始化并重新起播 */
+    private var componentReadyRetryJob: Job? = null
 
     private fun createIjkLibLoader(): IjkLibLoader {
         val abi = Build.SUPPORTED_ABIS.firstOrNull { it in NativeComponent.IJK.sha256ByAbi }
@@ -926,7 +932,10 @@ class IjkVideoPlayer(
         prepareJob = coroutineScope.launch {
             initJob?.join()
             if (!initialized || sourceOwnershipToken.get() != prepareToken) {
-                if (!initialized) triggerError(PlaybackException.COMPONENT_NOT_READY)
+                if (!initialized) {
+                    triggerError(PlaybackException.COMPONENT_NOT_READY)
+                    watchComponentReadyForRetry()
+                }
                 return@launch
             }
             // Capture player instance to avoid race condition with release()
@@ -934,6 +943,7 @@ class IjkVideoPlayer(
                 player
             } catch (e: IllegalStateException) {
                 triggerError(PlaybackException.COMPONENT_NOT_READY)
+                watchComponentReadyForRetry()
                 return@launch
             }
 
@@ -1307,6 +1317,7 @@ class IjkVideoPlayer(
         initJob = coroutineScope.launch(Dispatchers.IO) {
             if (!NativeLibraryManager.ensureLoaded(NativeComponent.IJK)) {
                 triggerError(PlaybackException.COMPONENT_NOT_READY)
+                watchComponentReadyForRetry()
                 return@launch
             }
             ijkLibLoader = createIjkLibLoader()
@@ -1318,6 +1329,23 @@ class IjkVideoPlayer(
                 player.setOnInfoListener(this@IjkVideoPlayer)
                 player.setOnCompletionListener(this@IjkVideoPlayer)
             }
+        }
+    }
+
+    /**
+     * 组件未就绪而中止起播后，等组件状态变为 Ready（如用户在设置里补下好组件）时
+     * 自动重试。状态已是 Ready 仍失败说明问题不在组件本身，重试无意义，不再挂起。
+     */
+    private fun watchComponentReadyForRetry() {
+        if (componentReadyRetryJob?.isActive == true) return
+        if (NativeLibraryManager.currentState(NativeComponent.IJK) is ComponentState.Ready) return
+        componentReadyRetryJob = coroutineScope.launch {
+            NativeLibraryManager.state(NativeComponent.IJK).first { it is ComponentState.Ready }
+            if (initialized) return@launch
+            logger.i("IJK组件就绪，自动重试起播")
+            startNativeInitIfNeeded()
+            initJob?.join()
+            line?.let { prepare(it) }
         }
     }
 
@@ -1340,6 +1368,8 @@ class IjkVideoPlayer(
         stopNativeFallback()
         updateJob?.cancel()
         updateJob = null
+        componentReadyRetryJob?.cancel()
+        componentReadyRetryJob = null
         initJob?.cancel()
         initJob = null
         initialized = false

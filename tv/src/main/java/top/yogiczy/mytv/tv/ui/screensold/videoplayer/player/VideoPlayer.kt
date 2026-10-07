@@ -1026,6 +1026,15 @@ abstract class VideoPlayer(
     private var retrySameLineJob: Job? = null
     private var retrySameLineAttempt = 0
 
+    /** 本实例是否成功就绪过；冷启动加载超时的同线路重试仅在从未就绪时放行一次。 */
+    private var hasEverTriggeredReady = false
+
+    /**
+     * IJK/VLC 冷启动首次起播偶发无任何播放器事件直到加载超时（此前只能手动换台恢复），
+     * 允许这些内核在冷启动超时时做一次同线路重试自愈；其他内核维持旧行为。
+     */
+    protected open val supportsColdStartLoadTimeoutRetry: Boolean = false
+
     /**
      * 重置同线路断线重试计数。仅由新的播放目标建立时调用（换台/换线/换回看，
      * 见 VideoPlayerState.prepare）；同线路重试自身的重新 [prepare] 不得重置，
@@ -1041,9 +1050,18 @@ abstract class VideoPlayer(
     private fun shouldRetrySameLine(error: PlaybackException?): Boolean {
         if (error == null) return false
         // 换容器不重试（Media3 内部已逐容器尝试）；组件未就绪重试无意义；
-        // 加载超时由中断看门狗（onInterrupt → 同线路重载）处理，避免坏线路起播时额外等待
-        if (error == PlaybackException.UNSUPPORTED_TYPE || error == PlaybackException.LOAD_TIMEOUT) return false
+        // 加载超时原则上由中断看门狗（onInterrupt → 同线路重载）处理，避免坏线路起播时额外等待，
+        // 冷启动卡死例外（见下方 LOAD_TIMEOUT 分支）
+        if (error == PlaybackException.UNSUPPORTED_TYPE) return false
         if (error == PlaybackException.COMPONENT_NOT_READY) return false
+        if (error == PlaybackException.LOAD_TIMEOUT) {
+            // 例外：冷启动首次起播卡死（无任何事件直到超时）与手动换台等效的自愈是
+            // 重新 prepare 一次。仅对从未就绪过的 IJK/VLC 实例放行一次；
+            // 其后维持“超时直接换线”的原行为，坏线路扫描不额外等待。
+            return supportsColdStartLoadTimeoutRetry && !hasEverTriggeredReady &&
+                retrySameLineAttempt < 1 &&
+                retrySameLineAttempt < Configs.networkRetryCount
+        }
         // 解码器初始化失败（Media3 ERROR_CODE_DECODER_INIT_FAILED）：上报前播放器已经历过
         // 自动软解回退（见 Media3VideoPlayer），仍失败说明是解码能力不匹配的确定性错误
         // （如 TS 实际音频为设备不支持的编码），同一线路重试不可能成功，直接上报换线
@@ -1067,6 +1085,7 @@ abstract class VideoPlayer(
     }
 
     protected fun triggerReady() {
+        hasEverTriggeredReady = true
         coroutineScope.launch {
             onReadyListeners.forEach { it() }
             loadTimeoutJob?.cancel()
