@@ -77,6 +77,7 @@ import kotlinx.coroutines.withContext
 import kotlin.math.max
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserException
+import java.io.File
 import java.io.IOException
 import java.util.UUID
 import java.util.Locale
@@ -880,6 +881,7 @@ class Media3VideoPlayer(
 
     private fun prepare(contentType: Int? = null) {
         coroutineScope.launch {
+            copyAv3aModelToCache()?.let { FfmpegLibrary.setAv3aModelPath(it.absolutePath) }
             val playData = getPlayableData()
             if (playData == null)
                 return@launch
@@ -893,6 +895,20 @@ class Media3VideoPlayer(
             }
             updatePositionJob?.cancel()
             updatePositionJob = null
+        }
+    }
+
+    /** 复用 IJK 播放器同一份 av3a 模型（assets/model.bin），拷到缓存后交给 FFmpeg 解码器。 */
+    private suspend fun copyAv3aModelToCache(): File? = withContext(Dispatchers.IO) {
+        val file = File(context.cacheDir, "model.bin")
+        try {
+            context.assets.open("model.bin").use { input ->
+                file.outputStream().use { output -> input.copyTo(output) }
+            }
+            file
+        } catch (e: IOException) {
+            logger.e("复制av3a模型文件失败: ${e.message}")
+            null
         }
     }
 
