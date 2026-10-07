@@ -1,8 +1,12 @@
 package top.yogiczy.mytv.tv.ui.screensold.videoplayer
 
 import android.app.Activity
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.Build
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.TextureView
@@ -510,27 +514,35 @@ fun rememberVideoPlayerState(
         // 后台播放期间被关掉的视频轨，回前台时原样恢复；null 表示未关轨
         var suspendedVideoTrack: VideoPlayer.Metadata.Video? = null
 
+        fun dropVideoTrackForBackgroundPlay() {
+            // 仅 Media3 需要显式关轨；IJK/VLC 在 Surface 销毁时由各自内核自动停止视频解码
+            // （IJK 硬解换 dummy codec，libVLC 自行 setVideoTrackEnabled(false)），
+            // 且 IJK 恢复视频轨会触发 seek，直播源上必然重缓冲，故不碰。
+            // 只在拿得到视频轨（可原样恢复）时才关，避免回前台后画面恢复不了。
+            val videoTrack = state.metadata.video
+            if (state.instance is Media3VideoPlayer && videoTrack?.index != null) {
+                suspendedVideoTrack = videoTrack
+                state.instance.selectVideoTrack(null)
+            }
+        }
+
+        fun resumeFromBackground() {
+            state.reattachSurface()
+            suspendedVideoTrack?.let { track ->
+                suspendedVideoTrack = null
+                // 直接走 instance，避免把轨道变更写进 TrackSelectionMemoryStore
+                state.instance.selectVideoTrack(track)
+            }
+            if (shouldResumeAfterLifecycle(state.userPaused)) state.instance.play()
+        }
+
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                state.reattachSurface()
-                suspendedVideoTrack?.let { track ->
-                    suspendedVideoTrack = null
-                    // 直接走 instance，避免把轨道变更写进 TrackSelectionMemoryStore
-                    state.instance.selectVideoTrack(track)
-                }
-                if (shouldResumeAfterLifecycle(state.userPaused)) state.instance.play()
+                resumeFromBackground()
             }
             else if (event == Lifecycle.Event.ON_STOP) {
                 if (Configs.appBackgroundPlayEnable && state.isPlaying) {
-                    // 仅 Media3 需要显式关轨；IJK/VLC 在 Surface 销毁时由各自内核自动停止视频解码
-                    // （IJK 硬解换 dummy codec，libVLC 自行 setVideoTrackEnabled(false)），
-                    // 且 IJK 恢复视频轨会触发 seek，直播源上必然重缓冲，故不碰。
-                    // 只在拿得到视频轨（可原样恢复）时才关，避免回前台后画面恢复不了。
-                    val videoTrack = state.metadata.video
-                    if (state.instance is Media3VideoPlayer && videoTrack?.index != null) {
-                        suspendedVideoTrack = videoTrack
-                        state.instance.selectVideoTrack(null)
-                    }
+                    dropVideoTrackForBackgroundPlay()
                 } else if (!Configs.appPipEnable) {
                     state.pauseForLifecycle()
                 }
@@ -538,7 +550,40 @@ fun rememberVideoPlayerState(
         }
 
         lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+
+        // 电视盒子按电源键 sleep 只关显示：不触发 ON_STOP，Activity 保持 RESUMED，
+        // 播放会继续拉流跑流量。用系统息屏/亮屏广播补齐与 ON_STOP/ON_RESUME 一致的暂停与恢复；
+        // 与 ON_STOP 的差异：不做画中画豁免——息屏后画面完全不可见，继续播放没有意义。
+        val screenStateReceiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                // 只处理当前前台界面，避免亮屏时把压在底下的其它 Activity 播放器误拉起
+                if (!lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
+                when (intent.action) {
+                    Intent.ACTION_SCREEN_OFF -> {
+                        if (Configs.appBackgroundPlayEnable && state.isPlaying) {
+                            dropVideoTrackForBackgroundPlay()
+                        } else {
+                            state.pauseForLifecycle()
+                        }
+                    }
+                    Intent.ACTION_SCREEN_ON -> resumeFromBackground()
+                }
+            }
+        }
+        val screenStateFilter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.registerReceiver(screenStateReceiver, screenStateFilter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            context.registerReceiver(screenStateReceiver, screenStateFilter)
+        }
+
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            context.unregisterReceiver(screenStateReceiver)
+        }
     }
     return state
 }
