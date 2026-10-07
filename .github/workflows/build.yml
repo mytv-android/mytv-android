@@ -86,7 +86,7 @@ jobs:
           --max-workers=1
           '-Dorg.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8'
         )
-        ./gradlew "${gradle_args[@]}" :tv:assembleRelease --stacktrace --info
+        ./gradlew "${gradle_args[@]}" :tv:assembleRelease --stacktrace
         ./gradlew "${gradle_args[@]}" tv:copyAndRenameOriginalReleaseApk
         ./gradlew "${gradle_args[@]}" tv:copyAndRenameDisguisedReleaseApk
         ./gradlew "${gradle_args[@]}" tv:copyAndRenameX5offlineReleaseApk
@@ -98,7 +98,7 @@ jobs:
             SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
             VERSION_CODE: ${{ github.run_number }}
       run: |
-        ./gradlew :tv:assembleDebug --warning-mode=all
+        ./gradlew :tv:assembleDebug --stacktrace
         ./gradlew tv:copyAndRenameOriginalDebugApk
         ./gradlew tv:copyAndRenameDisguisedDebugApk
         ./gradlew tv:copyAndRenameX5offlineDebugApk
