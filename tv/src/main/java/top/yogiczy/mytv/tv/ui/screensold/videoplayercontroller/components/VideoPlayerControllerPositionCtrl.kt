@@ -193,6 +193,7 @@ private fun VideoPlayerControllerPositionProgress(
                 programmesProvider = { epgProgrammes },
                 displayPositionProvider = { displayPos },
                 isFocused = isTimelineFocused,
+                isSeeking = isInteracting,
             )
         } else {
             Slider(

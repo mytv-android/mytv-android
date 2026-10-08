@@ -26,10 +26,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -58,15 +64,21 @@ internal const val EPG_TIMELINE_LIVE_GAP_MS = 60_000L
 private const val EPG_TIMELINE_GRID_MS = 30 * 60_000L
 private const val EPG_TIMELINE_DAY_MS = 24 * 60 * 60_000L
 
-private val EPG_TIMELINE_LABEL_HEIGHT = 18.dp
-private val EPG_TIMELINE_BAND_HEIGHT = 44.dp
-private val EPG_TIMELINE_BLOCK_SHAPE = RoundedCornerShape(6.dp)
-private val EPG_TIMELINE_BLOCK_VERTICAL_PADDING = 5.dp
+private val EPG_TIMELINE_LABEL_HEIGHT = 20.dp
+private val EPG_TIMELINE_BAND_HEIGHT = 52.dp
+private val EPG_TIMELINE_BAND_SHAPE = RoundedCornerShape(10.dp)
+private val EPG_TIMELINE_BLOCK_CORNER = 8.dp
+private val EPG_TIMELINE_BLOCK_SHAPE = RoundedCornerShape(EPG_TIMELINE_BLOCK_CORNER)
+private val EPG_TIMELINE_BLOCK_VERTICAL_PADDING = 6.dp
 private val EPG_TIMELINE_MIN_TITLE_WIDTH = 56.dp
 private val EPG_TIMELINE_MIN_BLOCK_WIDTH = 4.dp
-private val EPG_TIMELINE_BLOCK_GAP = 2.dp
+private val EPG_TIMELINE_BLOCK_GAP = 4.dp
 private val EPG_TIMELINE_DATE_LABEL_RESERVE = 88.dp
 private val EPG_TIMELINE_LABEL_TAIL_RESERVE = 44.dp
+
+/** 播放位置上的时间牌尺寸，固定宽度即可容纳 24 小时制的 HH:mm */
+private val EPG_TIMELINE_PLAYHEAD_CHIP_WIDTH = 46.dp
+private val EPG_TIMELINE_PLAYHEAD_CHIP_HEIGHT = 18.dp
 
 internal enum class EpgTimelineProgrammeState { PAST, LIVE, FUTURE }
 
@@ -187,6 +199,8 @@ internal fun VideoPlayerControllerEpgTimeline(
     programmesProvider: () -> List<EpgProgramme> = { emptyList() },
     displayPositionProvider: () -> Long = { 0L },
     isFocused: Boolean = false,
+    /** 正在左右微调 seek（有未生效的 seek 目标）时，播放位置上显示时间牌 */
+    isSeeking: Boolean = false,
 ) {
     val dynamicCinema = LocalDynamicCinemaTokens.current
     val programmes = programmesProvider()
@@ -230,22 +244,22 @@ internal fun VideoPlayerControllerEpgTimeline(
         )
     }
 
-    val pastFill = dynamicCinema.surfaces.content.copy(alpha = 0.55f)
-    val liveFill = dynamicCinema.surfaces.contentHigh
-    val futureFill = dynamicCinema.surfaces.content.copy(alpha = 0.30f)
-    val pastContent = dynamicCinema.surfaces.overlayContent.copy(alpha = 0.62f)
-    val liveContent = dynamicCinema.surfaces.overlayContent
-    val futureContent = dynamicCinema.surfaces.overlayContent.copy(alpha = 0.72f)
+    val trackColor = dynamicCinema.surfaces.background.copy(alpha = 0.35f)
+    val pastFill = dynamicCinema.surfaces.content.copy(alpha = 0.85f)
+    val liveFill = dynamicCinema.focus.container.copy(alpha = 0.95f)
+    val pastContent = dynamicCinema.surfaces.overlayContent.copy(alpha = 0.60f)
+    val liveContent = dynamicCinema.focus.content
+    val futureContent = dynamicCinema.surfaces.overlayContent.copy(alpha = 0.50f)
     val accentColor = MaterialTheme.colorScheme.primary
-    val nowLineColor = MaterialTheme.colorScheme.error
-    val gridHourColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-    val gridHalfColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
-    val liveBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.75f)
-    val futureBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-    val bandBorderColor = if (isFocused) dynamicCinema.focus.border
-    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-    val bandBorderWidth = if (isFocused) 2.dp else 1.dp
-    val labelColor = dynamicCinema.surfaces.overlayContent.copy(alpha = 0.62f)
+    val nowLineColor = MaterialTheme.colorScheme.error.copy(alpha = 0.75f)
+    val gridHourColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.16f)
+    val gridHalfColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.07f)
+    val futureOutlineColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+    val bandBorderColor = if (isFocused) dynamicCinema.focus.border.copy(alpha = 0.75f)
+    else Color.Transparent
+    val bandBorderWidth = if (isFocused) 1.5.dp else 0.dp
+    val labelColor = dynamicCinema.surfaces.overlayContent.copy(alpha = 0.55f)
+    val playheadChipContentColor = MaterialTheme.colorScheme.onPrimary
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val density = LocalDensity.current
@@ -286,8 +300,9 @@ internal fun VideoPlayerControllerEpgTimeline(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(EPG_TIMELINE_BAND_HEIGHT)
-                    .clip(EPG_TIMELINE_BLOCK_SHAPE)
-                    .border(bandBorderWidth, bandBorderColor, EPG_TIMELINE_BLOCK_SHAPE),
+                    .clip(EPG_TIMELINE_BAND_SHAPE)
+                    .background(trackColor)
+                    .border(bandBorderWidth, bandBorderColor, EPG_TIMELINE_BAND_SHAPE),
             ) {
                 Canvas(modifier = Modifier.matchParentSize()) {
                     gridMarks.forEach { mark ->
@@ -305,6 +320,7 @@ internal fun VideoPlayerControllerEpgTimeline(
                     val xPx = widthPx * block.leftFraction + blockGapPx / 2
                     val widthPxOfBlock =
                         (widthPx * block.widthFraction - blockGapPx).coerceAtLeast(minBlockWidthPx)
+                    // 已播：实底压暗；正在播出：主题强调底色；未播出：透明底 + 虚线描边
                     Box(
                         modifier = Modifier
                             .offset { IntOffset(xPx.roundToInt(), 0) }
@@ -315,36 +331,24 @@ internal fun VideoPlayerControllerEpgTimeline(
                                 color = when (block.state) {
                                     EpgTimelineProgrammeState.PAST -> pastFill
                                     EpgTimelineProgrammeState.LIVE -> liveFill
-                                    EpgTimelineProgrammeState.FUTURE -> futureFill
+                                    EpgTimelineProgrammeState.FUTURE -> Color.Transparent
                                 },
                                 shape = EPG_TIMELINE_BLOCK_SHAPE,
                             )
-                            .border(
-                                width = 1.dp,
-                                color = when (block.state) {
-                                    EpgTimelineProgrammeState.PAST -> Color.Transparent
-                                    EpgTimelineProgrammeState.LIVE -> liveBorderColor
-                                    EpgTimelineProgrammeState.FUTURE -> futureBorderColor
-                                },
-                                shape = EPG_TIMELINE_BLOCK_SHAPE,
+                            .dashedOutline(
+                                visible = block.state == EpgTimelineProgrammeState.FUTURE,
+                                color = futureOutlineColor,
                             ),
                     ) {
-                        if (block.state == EpgTimelineProgrammeState.LIVE) {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.CenterStart)
-                                    .width(3.dp)
-                                    .fillMaxHeight()
-                                    .background(accentColor),
-                            )
-                        }
                         if (widthPxOfBlock >= minTitleWidthPx) {
                             Text(
                                 text = block.programme.title,
                                 modifier = Modifier
                                     .align(Alignment.Center)
-                                    .padding(horizontal = 8.dp),
+                                    .padding(horizontal = 10.dp),
                                 style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (block.state == EpgTimelineProgrammeState.LIVE)
+                                    FontWeight.Medium else null,
                                 color = when (block.state) {
                                     EpgTimelineProgrammeState.PAST -> pastContent
                                     EpgTimelineProgrammeState.LIVE -> liveContent
@@ -358,33 +362,91 @@ internal fun VideoPlayerControllerEpgTimeline(
                     }
                 }
 
+                val bandHeightPx = with(density) { EPG_TIMELINE_BAND_HEIGHT.toPx() }
                 if (showNowLine && nowFraction in 0f..1f) {
+                    val nowX = widthPx * nowFraction
                     Box(
                         modifier = Modifier
-                            .offset { IntOffset((widthPx * nowFraction - 1.dp.toPx()).roundToInt(), 0) }
-                            .width(2.dp)
+                            .offset { IntOffset((nowX - 1.5.dp.toPx() / 2).roundToInt(), 0) }
+                            .width(1.5.dp)
                             .fillMaxHeight()
-                            .background(nowLineColor.copy(alpha = 0.85f)),
+                            .background(nowLineColor),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .offset {
+                                IntOffset(
+                                    (nowX - 2.dp.toPx()).roundToInt(),
+                                    (bandHeightPx - 5.dp.toPx()).roundToInt(),
+                                )
+                            }
+                            .size(4.dp)
+                            .background(nowLineColor, CircleShape),
                     )
                 }
 
+                // 播放位置：贯穿整带的竖线；静止时顶部一个小圆点，微调 seek 时改为跟随的时间牌
+                val playheadX = widthPx * playheadFraction
                 Box(
                     modifier = Modifier
-                        .offset { IntOffset((widthPx * playheadFraction - 1.dp.toPx()).roundToInt(), 0) }
-                        .width(3.dp)
+                        .offset { IntOffset((playheadX - 1.25.dp.toPx()).roundToInt(), 0) }
+                        .width(2.5.dp)
                         .fillMaxHeight()
-                        .background(accentColor),
+                        .background(accentColor, RoundedCornerShape(2.dp)),
                 )
-                Box(
-                    modifier = Modifier
-                        .offset { IntOffset((widthPx * playheadFraction - 4.dp.toPx()).roundToInt(), 0) }
-                        .size(8.dp)
-                        .background(accentColor, CircleShape),
-                )
+                if (isSeeking) {
+                    val chipWidthPx = with(density) { EPG_TIMELINE_PLAYHEAD_CHIP_WIDTH.toPx() }
+                    val chipLeftPx = (playheadX - chipWidthPx / 2)
+                        .coerceIn(0f, (widthPx - chipWidthPx).coerceAtLeast(0f))
+                    Box(
+                        modifier = Modifier
+                            .offset { IntOffset(chipLeftPx.roundToInt(), 3.dp.toPx().roundToInt()) }
+                            .width(EPG_TIMELINE_PLAYHEAD_CHIP_WIDTH)
+                            .height(EPG_TIMELINE_PLAYHEAD_CHIP_HEIGHT)
+                            .background(
+                                accentColor,
+                                RoundedCornerShape(EPG_TIMELINE_PLAYHEAD_CHIP_HEIGHT / 2),
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = hourFormatter.format(Date(displayPosition)),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = playheadChipContentColor,
+                            maxLines = 1,
+                        )
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .offset { IntOffset((playheadX - 2.5.dp.toPx()).roundToInt(), 3.dp.toPx().roundToInt()) }
+                            .size(5.dp)
+                            .background(accentColor, CircleShape),
+                    )
+                }
             }
         }
     }
 }
+
+/**
+ * 未播出节目的虚线描边：Compose 没有内建虚线边框，这里按描边宽度内缩绘制圆角虚线矩形，
+ * 避免描边被块边缘裁掉一半。
+ */
+private fun Modifier.dashedOutline(visible: Boolean, color: Color): Modifier =
+    if (!visible) this else drawBehind {
+        val stroke = 1.dp.toPx()
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(stroke / 2f, stroke / 2f),
+            size = Size(size.width - stroke, size.height - stroke),
+            cornerRadius = CornerRadius((EPG_TIMELINE_BLOCK_CORNER.toPx() - stroke / 2f).coerceAtLeast(0f)),
+            style = Stroke(
+                width = stroke,
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f)),
+            ),
+        )
+    }
 
 /** 常驻日期标签：今天/明天带前缀，跨天窗口显示“起日 – 止日”，如“10/7 – 今天 10/8” */
 private fun epgTimelineDateLabel(
