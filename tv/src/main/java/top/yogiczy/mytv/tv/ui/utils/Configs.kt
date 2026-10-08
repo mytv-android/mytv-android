@@ -412,6 +412,9 @@ object Configs {
         /** 播放器 跳转方式 */
         VIDEO_PLAYER_SEEKTO_MODE,
 
+        /** 播放器 播放控制界面以EPG时间轴代替进度条 */
+        VIDEO_PLAYER_EPG_TIMELINE,
+
         /** 播放器 跳过同一VSync渲染多帧 */
         VIDEO_PLAYER_SKIP_MULTIPLE_FRAMES_ON_SAME_VSYNC,
 
@@ -1321,6 +1324,9 @@ object Configs {
         { VideoPlayerSeekToMode.fromValue(it) }
     )
 
+    /** 播放器 播放控制界面以EPG时间轴代替进度条 */
+    var videoPlayerEpgTimeline by SpState.boolean(KEY.VIDEO_PLAYER_EPG_TIMELINE.name, false)
+
     /** 播放器 跳过同一VSync渲染多帧 */
     var videoPlayerSkipMultipleFramesOnSameVSync by SpState.boolean(KEY.VIDEO_PLAYER_SKIP_MULTIPLE_FRAMES_ON_SAME_VSYNC.name, true)
 
@@ -2083,6 +2089,7 @@ object Configs {
             globalVideoPlayerAiExecutionBackend = globalVideoPlayerAiExecutionBackend,
             videoPlayerStopPreviousMediaItem = videoPlayerStopPreviousMediaItem,
             videoPlayerSeekToMode = videoPlayerSeekToMode,
+            videoPlayerEpgTimeline = videoPlayerEpgTimeline,
             videoPlayerSkipMultipleFramesOnSameVSync = videoPlayerSkipMultipleFramesOnSameVSync,
             videoPlayerFitFrameRate = videoPlayerFitFrameRate,
             videoPlayerFrameRateFallback = videoPlayerFrameRateFallback,
@@ -2258,6 +2265,7 @@ object Configs {
         }
         configs.videoPlayerStopPreviousMediaItem?.let { videoPlayerStopPreviousMediaItem = it }
         configs.videoPlayerSeekToMode?.let { videoPlayerSeekToMode = it }
+        configs.videoPlayerEpgTimeline?.let { videoPlayerEpgTimeline = it }
         configs.videoPlayerSkipMultipleFramesOnSameVSync?.let { videoPlayerSkipMultipleFramesOnSameVSync = it }
         configs.videoPlayerFitFrameRate?.let { videoPlayerFitFrameRate = it }
         configs.videoPlayerFrameRateFallback?.let { videoPlayerFrameRateFallback = it }
@@ -2426,6 +2434,7 @@ object Configs {
         val videoPlayerForceSoftDecode: Boolean? = null,
         val videoPlayerStopPreviousMediaItem: Boolean? = null,
         val videoPlayerSeekToMode: VideoPlayerSeekToMode? = null,
+        val videoPlayerEpgTimeline: Boolean? = null,
         val videoPlayerSkipMultipleFramesOnSameVSync: Boolean? = null,
         val videoPlayerFitFrameRate: Boolean? = null,
         val videoPlayerFrameRateFallback: VideoPlayerFrameRateFallback? = null,

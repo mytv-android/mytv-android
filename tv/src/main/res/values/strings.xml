@@ -365,6 +365,8 @@
     <string name="ui_player_view_extract_header_from_link_desc">支持在链接中提取 以|分隔的 Header 信息</string>
     <string name="ui_player_view_display_mode">全局显示模式</string>
     <string name="ui_player_view_seekto_mode">SeekTo方式</string>
+    <string name="ui_player_view_epg_timeline">EPG时间轴</string>
+    <string name="ui_player_view_epg_timeline_desc">seek方式为「重载URL跳转」、当前线路支持回看且频道有节目单时，播放控制界面以EPG时间轴代替进度条</string>
     <string name="ui_player_view_webview_core">WebView内核</string>
     <string name="ui_player_view_load_timeout">加载超时</string>
     <string name="ui_player_view_load_timeout_desc">影响超时换源、断线重连</string>
@@ -605,6 +607,7 @@
     <string name="iptv_source_protocol_webdav">WebDAV</string>
     <string name="ui_epg_item_today">今天</string>
     <string name="ui_epg_item_tomorrow">明天</string>
+    <string name="ui_player_epg_timeline_not_aired">该节目尚未播出</string>
     <string name="ui_epg_item_day_after_tomorrow">后天</string>
     <string name="ui_x5_core_preload_not_supported">X5内核不可用，将进行初始化。已切换为系统内核</string>
     <string name="ui_video_player_track_closed">关闭</string>

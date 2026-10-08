@@ -3,6 +3,7 @@ package top.yogiczy.mytv.tv.ui.screen.settings.subcategories
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.runtime.Composable
@@ -11,12 +12,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import top.yogiczy.mytv.tv.ui.material.ListItem
+import top.yogiczy.mytv.tv.ui.material.Switch
 import androidx.compose.material3.Icon
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
+import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsListItem
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerSeekToMode
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
@@ -27,6 +30,8 @@ fun SettingsVideoPlayerSeekToModeScreen(
     modifier: Modifier = Modifier,
     seekToModeProvider: () -> VideoPlayerSeekToMode = { VideoPlayerSeekToMode.RELOAD_URL },
     onSeekToModeChanged: (VideoPlayerSeekToMode) -> Unit = {},
+    epgTimelineProvider: () -> Boolean = { false },
+    onEpgTimelineChanged: (Boolean) -> Unit = {},
     onBackPressed: () -> Unit = {},
 ) {
     val currentSeekToMode = seekToModeProvider()
@@ -56,6 +61,19 @@ fun SettingsVideoPlayerSeekToModeScreen(
                         if (currentSeekToMode == mode) {
                             Icon(Filled.CheckCircle, contentDescription = null)
                         }
+                    },
+                )
+            }
+
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                SettingsListItem(
+                    headlineContent = stringResource(R.string.ui_player_view_epg_timeline),
+                    supportingContent = stringResource(R.string.ui_player_view_epg_timeline_desc),
+                    trailingContent = {
+                        Switch(epgTimelineProvider(), null)
+                    },
+                    onSelect = {
+                        onEpgTimelineChanged(!epgTimelineProvider())
                     },
                 )
             }

@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Text
 import top.yogiczy.mytv.tv.ui.material.Drawer
 import top.yogiczy.mytv.tv.ui.material.DrawerPosition
+import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme
 import top.yogiczy.mytv.tv.ui.screensold.videoplayercontroller.components.VideoPlayerControllerPositionCtrl
 import top.yogiczy.mytv.tv.ui.screensold.videoplayercontroller.components.VideoPlayerControllerStateCtrl
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
@@ -41,10 +42,13 @@ fun VideoPlayerControllerScreen(
     videoPlayerCurrentPositionProvider: () -> Long = { 0L },
     videoPlayerDurationProvider: () -> Pair<Long, Long> = { 0L to 0L },
     videoPlayerSpeedProvider: () -> Float = { 1f },
+    epgTimelineProgrammesProvider: () -> List<EpgProgramme>? = { null },
     onVideoPlayerPlay: () -> Unit = {},
     onVideoPlayerPause: () -> Unit = {},
     onVideoPlayerSeekTo: (Long) -> Unit = {},
     onVideoPlayerSetSpeed: (Float) -> Unit = {},
+    onVideoPlayerPlayProgramme: ((EpgProgramme) -> Unit)? = null,
+    onVideoPlayerBackToLive: (() -> Unit)? = null,
     onClose: () -> Unit = {},
 ) {
     var seekToPosition by remember { mutableStateOf<Long?>(null) }
@@ -130,6 +134,9 @@ fun VideoPlayerControllerScreen(
                 durationProvider = videoPlayerDurationProvider,
                 seekToPositionProvider = { seekToPosition},
                 isPlayingProvider = isVideoPlayerPlayingProvider,
+                epgTimelineProgrammesProvider = epgTimelineProgrammesProvider,
+                onPlayProgramme = onVideoPlayerPlayProgramme,
+                onBackToLive = onVideoPlayerBackToLive,
                 seekTo = ::seekTo,
                 onDown = { playPauseFocusRequester.requestFocus() },
             )

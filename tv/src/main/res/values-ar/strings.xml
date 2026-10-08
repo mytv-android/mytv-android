@@ -345,6 +345,8 @@
     <string name="ui_player_view_extract_header_from_link_desc">يدعم استخراج معلومات الرأس المفصولة بـ | من الرابط</string>
     <string name="ui_player_view_display_mode">وضع العرض العام</string>
     <string name="ui_player_view_seekto_mode">وضع الانتقال إلى</string>
+    <string name="ui_player_view_epg_timeline">الخط الزمني للدليل</string>
+    <string name="ui_player_view_epg_timeline_desc">عندما يكون وضع الانتقال «إعادة تحميل الرابط» والمصدر الحالي يدعم الإرجاع وللقناة دليل برامج، يُعرض الخط الزمني للدليل بدلاً من شريط التقدم في أدوات التحكم</string>
     <string name="ui_player_view_webview_core">نواة WebView</string>
     <string name="ui_player_view_load_timeout">مهلة التحميل</string>
     <string name="ui_player_view_load_timeout_desc">يؤثر على تغيير المصدر عند انتهاء المهلة وإعادة الاتصال عند انقطاعه</string>
@@ -517,6 +519,7 @@
     <string name="iptv_source_protocol_webdav">WebDAV</string>
     <string name="ui_epg_item_today">اليوم</string>
     <string name="ui_epg_item_tomorrow">غدًا</string>
+    <string name="ui_player_epg_timeline_not_aired">لم يُعرض هذا البرنامج بعد</string>
     <string name="ui_epg_item_day_after_tomorrow">بعد غد</string>
     <string name="ui_x5_core_preload_not_supported">نواة X5 غير متاحة، سيتم التهيئة. تم التبديل إلى نواة النظام</string>
     <string name="ui_video_player_track_closed">مغلق</string>

@@ -1,5 +1,6 @@
 package top.yogiczy.mytv.tv.ui.screensold.videoplayercontroller.components
 
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -12,17 +13,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.material3.Text
 import androidx.compose.ui.draw.scale
+import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme
+import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.tv.ui.material.Slider
+import top.yogiczy.mytv.tv.ui.material.Snackbar
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunchedSaveable
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import java.text.SimpleDateFormat
@@ -38,6 +44,9 @@ fun VideoPlayerControllerPositionCtrl(
     durationProvider: () -> Pair<Long, Long> = { 0L to 0L },
     seekToPositionProvider: () -> Long? = { null },
     isPlayingProvider: () -> Boolean = { true },
+    epgTimelineProgrammesProvider: () -> List<EpgProgramme>? = { null },
+    onPlayProgramme: ((EpgProgramme) -> Unit)? = null,
+    onBackToLive: (() -> Unit)? = null,
     seekTo: (Long) -> Unit = {},
     onDown: (() -> Unit)? = null,
 ) {
@@ -67,6 +76,9 @@ fun VideoPlayerControllerPositionCtrl(
         sliderEndProvider = { sliderDuration.second },
         isDynamicDuration = duration.second == -1L,
         seekToPositionProvider = seekToPositionProvider,
+        epgTimelineProgrammesProvider = epgTimelineProgrammesProvider,
+        onPlayProgramme = onPlayProgramme,
+        onBackToLive = onBackToLive,
         onProcessUpdate = { progress -> seekTo(progress) },
         onDown = onDown,
     )
@@ -80,16 +92,22 @@ private fun VideoPlayerControllerPositionProgress(
     sliderEndProvider: () -> Long = { 0L },
     isDynamicDuration: Boolean = false,
     seekToPositionProvider: () -> Long? = { null },
+    epgTimelineProgrammesProvider: () -> List<EpgProgramme>? = { null },
+    onPlayProgramme: ((EpgProgramme) -> Unit)? = null,
+    onBackToLive: (() -> Unit)? = null,
     onProcessUpdate: (Long) -> Unit = {},
     onDown: (() -> Unit)? = null,
 ) {
     val currentPosition = currentPositionProvider()
     val seekToPosition = seekToPositionProvider()
     val duration = durationProvider()
+    val epgProgrammes = epgTimelineProgrammesProvider()
+    val notAiredText = stringResource(R.string.ui_player_epg_timeline_not_aired)
     val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
     val focusManager = LocalFocusManager.current
 
     var pendingSeek by remember { mutableStateOf<Long?>(null) }
+    var isTimelineFocused by remember { mutableStateOf(false) }
     val displayPos = pendingSeek ?: seekToPosition ?: currentPosition
     val isInteracting = pendingSeek != null || seekToPosition != null
 
@@ -143,20 +161,51 @@ private fun VideoPlayerControllerPositionProgress(
             .handleKeyEvents(
                 onUp = { focusManager.moveFocus(FocusDirection.Up) },
                 onDown = { onDown?.invoke() ?: focusManager.moveFocus(FocusDirection.Down) },
+                onSelect = if (epgProgrammes != null) {
+                    {
+                        // OK 键：历史节目从节目开头回看，直播节目回到直播
+                        when (
+                            val action = resolveEpgTimelineSelectAction(
+                                programmes = epgProgrammes,
+                                positionMs = displayPos,
+                                nowMs = System.currentTimeMillis(),
+                            )
+                        ) {
+                            is EpgTimelineSelectAction.PlayProgramme ->
+                                onPlayProgramme?.invoke(action.programme)
+                            EpgTimelineSelectAction.BackToLive -> onBackToLive?.invoke()
+                            EpgTimelineSelectAction.NotAired -> Snackbar.show(notAiredText)
+                            EpgTimelineSelectAction.None -> Unit
+                        }
+                    }
+                } else null,
             ),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Slider(
-            first = 0f,
-            current = max(1f, (displayPos - startMs).toFloat()),
-            last = max(1f, (sliderBounds.sliderEnd - startMs).toFloat()),
-            modifier = Modifier
-                .focusOnLaunchedSaveable()
-                .weight(1f)
-                .scale(1f, 0.5f),
-            onProcessUpdate = { pendingSeek = startMs + it.toLong() },
-        )
+        if (epgProgrammes != null) {
+            VideoPlayerControllerEpgTimeline(
+                modifier = Modifier
+                    .weight(1f)
+                    .focusOnLaunchedSaveable()
+                    .onFocusChanged { isTimelineFocused = it.hasFocus }
+                    .focusable(),
+                programmesProvider = { epgProgrammes },
+                displayPositionProvider = { displayPos },
+                isFocused = isTimelineFocused,
+            )
+        } else {
+            Slider(
+                first = 0f,
+                current = max(1f, (displayPos - startMs).toFloat()),
+                last = max(1f, (sliderBounds.sliderEnd - startMs).toFloat()),
+                modifier = Modifier
+                    .focusOnLaunchedSaveable()
+                    .weight(1f)
+                    .scale(1f, 0.5f),
+                onProcessUpdate = { pendingSeek = startMs + it.toLong() },
+            )
+        }
 
         Text(
             text = "${timeFormat.format(displayPos)} / ${timeFormat.format(sliderBounds.latestEnd)}",

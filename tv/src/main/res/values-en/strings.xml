@@ -354,6 +354,8 @@
     <string name="ui_player_view_extract_header_from_link_desc">Support extracting header info separated by | in the link</string>
     <string name="ui_player_view_display_mode">Global Display Mode</string>
     <string name="ui_player_view_seekto_mode">SeekTo Mode</string>
+    <string name="ui_player_view_epg_timeline">EPG Timeline</string>
+    <string name="ui_player_view_epg_timeline_desc">When SeekTo mode is "Reload URL", the current line supports catch-up and the channel has EPG, show an EPG timeline instead of the progress bar in the player controls</string>
     <string name="ui_player_view_webview_core">WebView Core</string>
     <string name="ui_player_view_load_timeout">Load Timeout</string>
     <string name="ui_player_view_load_timeout_desc">Affects source switching and reconnection on timeout</string>
@@ -589,6 +591,7 @@
     <string name="iptv_source_protocol_webdav">WebDAV</string>
     <string name="ui_epg_item_today">Today</string>
     <string name="ui_epg_item_tomorrow">Tom.</string>
+    <string name="ui_player_epg_timeline_not_aired">This programme has not aired yet</string>
     <string name="ui_epg_item_day_after_tomorrow">Overmorrow</string>
     <string name="ui_x5_core_preload_not_supported">X5 Core not available, initializing. Switched to system core.</string>
     <string name="ui_video_player_track_closed">Closed</string>

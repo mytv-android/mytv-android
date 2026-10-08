@@ -688,6 +688,20 @@ fun MainContent(
             val epgSourceFollowIptv = Configs.epgSourceFollowIptv
             val hour0 = 0L - TimeZone.getDefault().getRawOffset().toLong() // 用于调整时区偏移，避免进度条显示异常
             val playback = mainContentState.currentPlaybackEpgProgramme
+            // EPG 时间轴：seek 方式为重载URL且线路支持回看、频道有真实节目单时，
+            // 播放控制界面以 EPG 时间轴代替进度条；节目单按频道缓存，浮层打开期间不随 EPG 刷新变化。
+            val epgTimelineEnabled = Configs.videoPlayerEpgTimeline &&
+                Configs.videoPlayerSeekToMode == VideoPlayerSeekToMode.RELOAD_URL &&
+                mainContentState.supportPlayback
+            val epgTimelineProgrammes = remember(
+                mainContentState.currentChannel,
+                epgTimelineEnabled,
+            ) {
+                if (!epgTimelineEnabled) emptyList()
+                else epgListProvider()
+                    .match(mainContentState.currentChannel, Configs.epgSourceFollowIptv)
+                    ?.programmeList.value.orEmpty()
+            }
             var pausedVirtualPosition by remember(playback) { mutableLongStateOf(-1L) }
             var pausedVirtualPlayerPosition by remember(playback) { mutableLongStateOf(-1L) }
             val currentPositionProvider = {
@@ -740,6 +754,9 @@ fun MainContent(
                     }
                 },
                 videoPlayerSpeedProvider = { videoPlayerState.currentSpeed },
+                epgTimelineProgrammesProvider = {
+                    if (epgTimelineEnabled) epgTimelineProgrammes.takeIf { it.isNotEmpty() } else null
+                },
                 onVideoPlayerSetSpeed = { speed -> videoPlayerState.setSpeed(speed) },
                 onVideoPlayerPlay = {
                     videoPlayerState.play()
@@ -785,6 +802,25 @@ fun MainContent(
                     } else {
                         videoPlayerState.seekTo(deltaMs)
                     }
+                },
+                onVideoPlayerBackToLive = {
+                    // 与播放结束/EPG 界面的回直播一致：清除回放节目单并按直播重载，
+                    // 同时收起控制器，避免浮层里残留旧的时移节目状态。
+                    mainContentState.isVideoPlayerControllerScreenVisible = false
+                    mainContentState.changeCurrentChannel(
+                        mainContentState.currentChannel,
+                        mainContentState.currentChannelLineIdx,
+                        null,
+                    )
+                },
+                onVideoPlayerPlayProgramme = { programme ->
+                    // 与 EPG 界面点选回看节目一致：按该节目时间窗重载，收起控制器
+                    mainContentState.isVideoPlayerControllerScreenVisible = false
+                    mainContentState.changeCurrentChannel(
+                        mainContentState.currentChannel,
+                        mainContentState.currentChannelLineIdx,
+                        programme,
+                    )
                 },
                 onClose = { mainContentState.isVideoPlayerControllerScreenVisible = false },
             )

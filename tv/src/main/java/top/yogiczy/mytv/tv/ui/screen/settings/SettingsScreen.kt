@@ -797,6 +797,8 @@ fun SettingsScreen(
                             Configs.videoPlayerSeekToMode = it
                             navController.navigateUp()
                         },
+                        epgTimelineProvider = { Configs.videoPlayerEpgTimeline },
+                        onEpgTimelineChanged = { Configs.videoPlayerEpgTimeline = it },
                         onBackPressed = { navController.navigateUp() },
                     )
                 }
