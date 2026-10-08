@@ -26,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.ComponentState
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.NativeComponent
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.NativeLibraryManager
+import top.yogiczy.mytv.tv.ui.utils.adaptiveColumns
 
 @Composable
 fun SettingsVideoPlayerCoreScreen(
@@ -50,7 +51,7 @@ fun SettingsVideoPlayerCoreScreen(
         onBackPressed = onBackPressed,
     ) {
         LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
+            columns = GridCells.Fixed(adaptiveColumns(landscape = 2, portrait = 1)),
             contentPadding = childPadding.copy(top = 10.dp).paddingValues,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),

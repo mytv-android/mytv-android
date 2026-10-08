@@ -715,4 +715,44 @@
     <string name="ui_components_sherpa">Speech runtime (sherpa-onnx)</string>
     <string name="ui_components_sherpa_desc">Required for real-time subtitle recognition</string>
     <string name="ui_components_asr_models">Speech models</string>
+    <!-- 屏幕方向 -->
+    <string name="ui_screen_orientation">Screen orientation</string>
+    <string name="ui_screen_orientation_desc">Phones can use the portrait layout; TV devices always stay landscape</string>
+    <string name="ui_screen_orientation_auto">Auto</string>
+    <string name="ui_screen_orientation_auto_desc">Tablets stay landscape, phones follow system auto-rotate</string>
+    <string name="ui_screen_orientation_landscape">Landscape</string>
+    <string name="ui_screen_orientation_landscape_desc">Always use the landscape TV layout</string>
+    <string name="ui_screen_orientation_portrait">Portrait</string>
+    <string name="ui_screen_orientation_portrait_desc">Lock to portrait; the player can still go fullscreen in landscape</string>
+    <!-- 竖屏播放页 -->
+    <string name="ui_portrait_tab_channels">Channels</string>
+    <string name="ui_portrait_tab_more">More</string>
+    <string name="ui_portrait_live_badge">LIVE</string>
+    <string name="ui_portrait_on_air">On air</string>
+    <string name="ui_portrait_fullscreen">Fullscreen</string>
+    <string name="ui_portrait_history_group">History</string>
+    <string name="ui_portrait_no_programme">No programme info</string>
+    <string name="ui_portrait_epg_empty">No guide data</string>
+    <string name="ui_portrait_no_channel">No channels</string>
+    <string name="ui_portrait_line_format">Line %1$d/%2$d</string>
+    <string name="ui_portrait_remaining_minutes">%1$d min left</string>
+    <string name="ui_portrait_prev_channel">Previous channel</string>
+    <string name="ui_portrait_next_channel">Next channel</string>
+    <string name="ui_portrait_play_pause">Play or pause</string>
+    <string name="ui_portrait_tile_display_mode">Aspect ratio</string>
+    <string name="ui_portrait_tile_player">Player</string>
+    <string name="ui_portrait_tile_decode">Decoding</string>
+    <string name="ui_portrait_tile_super_resolution">Super resolution</string>
+    <string name="ui_portrait_tile_interpolation">Frame interpolation</string>
+    <!-- 竖屏首页 / 频道 / 搜索 -->
+    <string name="ui_portrait_continue_watching">Continue watching</string>
+    <string name="ui_portrait_continue_play">Resume</string>
+    <string name="ui_portrait_view_all">View all</string>
+    <string name="ui_portrait_recent">Recently watched</string>
+    <string name="ui_portrait_search_tip">Type a channel name or pinyin initials</string>
+    <string name="ui_portrait_favorites_empty_hint">No favorites yet. Long-press any channel to add it.</string>
+    <!-- 竖屏设置页 -->
+    <string name="ui_portrait_settings_group_common">General</string>
+    <string name="ui_portrait_settings_group_playback">Playback</string>
+    <string name="ui_portrait_settings_group_system">System</string>
 </resources>

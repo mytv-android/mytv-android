@@ -743,4 +743,44 @@
     <string name="ui_components_sherpa">语音识别运行库（sherpa-onnx）</string>
     <string name="ui_components_sherpa_desc">用于实时字幕识别，需下载后使用</string>
     <string name="ui_components_asr_models">语音识别模型</string>
+    <!-- 屏幕方向 -->
+    <string name="ui_screen_orientation">屏幕方向</string>
+    <string name="ui_screen_orientation_desc">手机可使用竖屏界面，电视设备始终横屏</string>
+    <string name="ui_screen_orientation_auto">自动</string>
+    <string name="ui_screen_orientation_auto_desc">平板保持横屏，手机跟随系统自动旋转</string>
+    <string name="ui_screen_orientation_landscape">横屏</string>
+    <string name="ui_screen_orientation_landscape_desc">始终使用横屏电视界面</string>
+    <string name="ui_screen_orientation_portrait">竖屏</string>
+    <string name="ui_screen_orientation_portrait_desc">锁定竖屏，播放页仍可点「全屏」临时横屏</string>
+    <!-- 竖屏播放页 -->
+    <string name="ui_portrait_tab_channels">频道</string>
+    <string name="ui_portrait_tab_more">更多</string>
+    <string name="ui_portrait_live_badge">直播</string>
+    <string name="ui_portrait_on_air">直播中</string>
+    <string name="ui_portrait_fullscreen">全屏</string>
+    <string name="ui_portrait_history_group">历史</string>
+    <string name="ui_portrait_no_programme">暂无节目信息</string>
+    <string name="ui_portrait_epg_empty">暂无节目单</string>
+    <string name="ui_portrait_no_channel">暂无频道</string>
+    <string name="ui_portrait_line_format">线路 %1$d/%2$d</string>
+    <string name="ui_portrait_remaining_minutes">还剩 %1$d 分钟</string>
+    <string name="ui_portrait_prev_channel">上一个频道</string>
+    <string name="ui_portrait_next_channel">下一个频道</string>
+    <string name="ui_portrait_play_pause">播放或暂停</string>
+    <string name="ui_portrait_tile_display_mode">画面比例</string>
+    <string name="ui_portrait_tile_player">播放器</string>
+    <string name="ui_portrait_tile_decode">解码</string>
+    <string name="ui_portrait_tile_super_resolution">超分</string>
+    <string name="ui_portrait_tile_interpolation">插帧</string>
+    <!-- 竖屏首页 / 频道 / 搜索 -->
+    <string name="ui_portrait_continue_watching">继续观看</string>
+    <string name="ui_portrait_continue_play">继续播放</string>
+    <string name="ui_portrait_view_all">全部</string>
+    <string name="ui_portrait_recent">最近观看</string>
+    <string name="ui_portrait_search_tip">输入频道名或拼音首字母</string>
+    <string name="ui_portrait_favorites_empty_hint">还没有收藏的频道，长按任意频道即可收藏</string>
+    <!-- 竖屏设置页 -->
+    <string name="ui_portrait_settings_group_common">常用</string>
+    <string name="ui_portrait_settings_group_playback">播放</string>
+    <string name="ui_portrait_settings_group_system">系统</string>
 </resources>

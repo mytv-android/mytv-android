@@ -47,6 +47,7 @@ import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
 import top.yogiczy.mytv.tv.ui.utils.gridColumns
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.ifElse
+import top.yogiczy.mytv.tv.ui.utils.adaptiveColumns
 
 @Composable
 fun SettingsChannelHiddenListScreen(
@@ -87,7 +88,7 @@ fun SettingsChannelHiddenListScreen(
                 )
             } else {
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(4),
+                    columns = GridCells.Fixed(adaptiveColumns(landscape = 4, portrait = 2)),
                     horizontalArrangement = Arrangement.spacedBy(20.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {

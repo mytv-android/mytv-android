@@ -76,6 +76,7 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayer.rememberVideoPlayerState
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
 import top.yogiczy.mytv.tv.ui.utils.TrackScreen
+import top.yogiczy.mytv.tv.ui.utils.isPortraitLayout
 import top.yogiczy.mytv.core.util.utils.urlHost
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
 import java.text.SimpleDateFormat
@@ -167,6 +168,20 @@ fun EpgGuideScreen(
     isReservedProvider: (Channel, EpgProgramme) -> Boolean = { _, _ -> false },
     onBackPressed: () -> Unit = {},
 ) {
+    if (isPortraitLayout()) {
+        EpgGuidePortraitScreen(
+            channelGroupListProvider = channelGroupListProvider,
+            epgListProvider = epgListProvider,
+            initialChannelHash = initialChannelHash,
+            initialPlaybackStartAt = initialPlaybackStartAt,
+            onChannelSelected = onChannelSelected,
+            onPlaybackSelected = onPlaybackSelected,
+            onReserveSelected = onReserveSelected,
+            isReservedProvider = isReservedProvider,
+            onBackPressed = onBackPressed,
+        )
+        return
+    }
     TrackScreen("epgguide")
     val settingsViewModel = settingsVM
     val channelGroupList = channelGroupListProvider()

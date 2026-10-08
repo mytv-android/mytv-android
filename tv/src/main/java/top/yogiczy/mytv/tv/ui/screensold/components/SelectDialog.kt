@@ -25,6 +25,7 @@ import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunchedSaveable
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.ifElse
+import top.yogiczy.mytv.tv.ui.utils.adaptiveColumns
 
 @Composable
 fun <T> SelectDialog(
@@ -51,7 +52,7 @@ fun <T> SelectDialog(
         ) {
             LazyVerticalGrid(
                 modifier = modifier,
-                columns = GridCells.Fixed(10),
+                columns = GridCells.Fixed(adaptiveColumns(landscape = 10, portrait = 5)),
                 contentPadding = PaddingValues(4.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),

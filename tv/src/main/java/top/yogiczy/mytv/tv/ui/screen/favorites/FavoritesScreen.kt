@@ -30,9 +30,11 @@ import top.yogiczy.mytv.tv.ui.screen.channels.components.ChannelsChannelGrid
 import top.yogiczy.mytv.tv.ui.screen.channels.components.ChannelsChannelGroupList
 import top.yogiczy.mytv.tv.ui.screen.components.AppScaffoldHeaderBtn
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
+import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitChannelBrowser
 import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.TrackScreen
+import top.yogiczy.mytv.tv.ui.utils.isPortraitLayout
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.res.stringResource
 import top.yogiczy.mytv.core.designsystem.Icon.Outlined
@@ -93,26 +95,40 @@ fun FavoritesScreen(
         onBackPressed = onBackPressed,
     ) { updateTopBarVisibility ->
         if (hasFavorites) {
-            Column(
-                modifier = Modifier.padding(top = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                ChannelsChannelGroupList(
-                    channelGroupListProvider = { channelFavoriteGroupList },
-                    currentChannelGroupProvider = { currentChannelGroup },
-                    onChannelGroupSelected = {
-                        currentChannelGroupIdx = channelFavoriteGroupList.indexOf(it)
-                    },
-                )
-
-                ChannelsChannelGrid(
-                    channelListProvider = { currentChannelGroup.channelList },
-                    onChannelSelected = onChannelSelected,
-                    onChannelFavoriteToggle = onChannelFavoriteToggle,
+            if (isPortraitLayout()) {
+                PortraitChannelBrowser(
+                    modifier = Modifier.fillMaxSize(),
+                    groupLabels = channelFavoriteGroupList.map { it.name },
+                    selectedGroupIndex = currentChannelGroupIdx,
+                    onGroupSelected = { currentChannelGroupIdx = it },
+                    channels = currentChannelGroup.channelList,
                     epgListProvider = epgListProvider,
-                    inFavoriteMode = true,
-                    updateTopBarVisibility = updateTopBarVisibility,
+                    onChannelClick = onChannelSelected,
+                    // 收藏页里长按 = 取消收藏，与横屏 inFavoriteMode 行为一致
+                    onChannelLongClick = onChannelFavoriteToggle,
                 )
+            } else {
+                Column(
+                    modifier = Modifier.padding(top = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    ChannelsChannelGroupList(
+                        channelGroupListProvider = { channelFavoriteGroupList },
+                        currentChannelGroupProvider = { currentChannelGroup },
+                        onChannelGroupSelected = {
+                            currentChannelGroupIdx = channelFavoriteGroupList.indexOf(it)
+                        },
+                    )
+
+                    ChannelsChannelGrid(
+                        channelListProvider = { currentChannelGroup.channelList },
+                        onChannelSelected = onChannelSelected,
+                        onChannelFavoriteToggle = onChannelFavoriteToggle,
+                        epgListProvider = epgListProvider,
+                        inFavoriteMode = true,
+                        updateTopBarVisibility = updateTopBarVisibility,
+                    )
+                }
             }
         } else {
             // Calm empty state: non-error tone, clear next-step guidance

@@ -3,14 +3,21 @@ package top.yogiczy.mytv.tv.ui.material
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -24,6 +31,7 @@ import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 import top.yogiczy.mytv.tv.ui.utils.clickableNoIndication
+import top.yogiczy.mytv.tv.ui.utils.isPortraitLayout
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -41,6 +49,8 @@ fun Drawer(
     if (!showProvider()) return
 
     val dynamicCinema = LocalDynamicCinemaTokens.current
+    // 竖屏：除 Top 外一律按 M3 Bottom sheet 规格画成底部弹层。横屏完全保持原样。
+    val asBottomSheet = isPortraitLayout() && position != DrawerPosition.Top
     val alignment = when (position) {
         DrawerPosition.Start -> Alignment.TopStart
         DrawerPosition.End -> Alignment.TopEnd
@@ -60,29 +70,61 @@ fun Drawer(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(outerPadding)
+            // Bottom sheet 遮罩：32% 黑色。横屏不加，保持原样。
+            .then(if (asBottomSheet) Modifier.background(BottomSheetScrim) else Modifier)
+            .padding(if (asBottomSheet) 0.dp else outerPadding)
             .clickableNoIndication { onDismissRequest?.invoke() },
     ) {
-        Box(
-            modifier = modifier
+        val panelModifier = if (asBottomSheet) {
+            // widthIn → fillMaxWidth 写在调用方 modifier 之前：调用方给的 width(…) 因此失效，
+            // 弹层永远铺满宽度（最宽 640dp），最高 75% 屏高
+            Modifier
+                .align(Alignment.BottomCenter)
+                .widthIn(max = 640.dp)
+                .fillMaxWidth()
+                .maxHeightFraction(0.75f)
+                .then(modifier)
+        } else {
+            modifier
                 .align(alignment)
                 .then(positionModifier)
+        }
+
+        Box(
+            modifier = panelModifier
                 .background(
-                    dynamicCinema.surfaces.overlay.copy(backgroundAlpha),
-                    dynamicCinema.shapes.utility,
+                    if (asBottomSheet) MaterialTheme.colorScheme.surfaceContainerLow
+                    else dynamicCinema.surfaces.overlay.copy(backgroundAlpha),
+                    if (asBottomSheet) BottomSheetShape else dynamicCinema.shapes.utility,
                 )
                 .clickableNoIndication { }
-                .padding(contentPadding),
+                .padding(
+                    if (asBottomSheet) PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp)
+                    else PaddingValues(contentPadding)
+                ),
         ) {
-            Column {
+            Column(
+                horizontalAlignment = if (asBottomSheet) Alignment.CenterHorizontally else Alignment.Start,
+            ) {
+                if (asBottomSheet) {
+                    // 拖拽条：32×4dp、onSurfaceVariant 40%，上下各 22dp（只做视觉，关闭靠点遮罩与返回键）
+                    Box(
+                        modifier = Modifier
+                            .padding(vertical = 22.dp)
+                            .size(width = 32.dp, height = 4.dp)
+                            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f), CircleShape),
+                    )
+                }
+
                 header?.let { nnHeader ->
                     CompositionLocalProvider(
-                        LocalContentColor provides dynamicCinema.surfaces.overlayContent,
+                        LocalContentColor provides if (asBottomSheet) MaterialTheme.colorScheme.onSurface
+                        else dynamicCinema.surfaces.overlayContent,
                         LocalTextStyle provides MaterialTheme.typography.titleLargeEmphasized
                     ) {
                         Box(
                             modifier = Modifier.padding(
-                                top = 8.dp,
+                                top = if (asBottomSheet) 0.dp else 8.dp,
                                 bottom = 16.dp,
                                 start = 16.dp,
                                 end = 16.dp
@@ -97,6 +139,20 @@ fun Drawer(
             }
         }
     }
+}
+
+private val BottomSheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+private val BottomSheetScrim = Color.Black.copy(alpha = 0.32f)
+
+/** 把最大高度限制为父容器可用高度的 [fraction]，内容少时不撑满 */
+private fun Modifier.maxHeightFraction(fraction: Float): Modifier = layout { measurable, constraints ->
+    val maxHeight = if (constraints.hasBoundedHeight) {
+        (constraints.maxHeight * fraction).toInt()
+    } else {
+        constraints.maxHeight
+    }
+    val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = maxHeight))
+    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
 }
 
 enum class DrawerPosition {

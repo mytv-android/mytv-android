@@ -39,6 +39,7 @@ import top.yogiczy.mytv.tv.ui.screen.multiview.components.MultiViewLayout
 import top.yogiczy.mytv.tv.ui.screen.search.components.SearchKeyboard
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.utils.Configs
+import top.yogiczy.mytv.tv.ui.utils.ForceLandscapeEffect
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
 import top.yogiczy.mytv.tv.ui.utils.gridColumns
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
@@ -70,6 +71,7 @@ fun MultiViewScreen(
     epgListProvider: () -> EpgList = { EpgList() },
     onBackPressed: () -> Unit = {},
 ) {
+    ForceLandscapeEffect()
     TrackScreen("multiview")
     val context = LocalContext.current
     val firstChannel = channelGroupListProvider().channelFirstOrNull() ?: Channel.EMPTY

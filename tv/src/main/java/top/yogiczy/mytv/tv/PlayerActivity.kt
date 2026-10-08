@@ -3,7 +3,6 @@ package top.yogiczy.mytv.tv
 import android.app.PictureInPictureParams
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ActivityInfo
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -15,13 +14,10 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Density
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -37,11 +33,13 @@ import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.background.BackgroundPlayBridge
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.NativeComponent
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.NativeLibraryManager
-import top.yogiczy.mytv.tv.ui.theme.DESIGN_WIDTH
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 import top.yogiczy.mytv.tv.ui.utils.Configs
+import top.yogiczy.mytv.tv.ui.utils.OrientationPolicy
 import top.yogiczy.mytv.tv.ui.utils.PlayerMediaKeyBridge
+import top.yogiczy.mytv.tv.ui.utils.PlayerOrientationController
+import top.yogiczy.mytv.tv.ui.utils.ProvideAdaptiveLayout
 import top.yogiczy.mytv.tv.ui.utils.SpStateRegistry
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme
 import top.yogiczy.mytv.core.data.utils.Globals
@@ -58,6 +56,7 @@ class PlayerActivity : AppCompatActivity() {
     private val voiceKeywordState = mutableStateOf<String?>(null)
     private var needsForegroundRefresh = true
     private val mainHandler = Handler(Looper.getMainLooper())
+    private lateinit var orientationController: PlayerOrientationController
     private val startBackgroundPlayTask = Runnable {
         if (
             shouldStartBackgroundPlay(
@@ -75,7 +74,8 @@ class PlayerActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        orientationController = PlayerOrientationController(this)
+        OrientationPolicy.apply(this)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -120,16 +120,7 @@ class PlayerActivity : AppCompatActivity() {
                         applyThemeAppColor(ctx, settingsViewModel, theme)
                     }
                 }
-                val configuration = LocalConfiguration.current
-                CompositionLocalProvider(
-                    LocalDensity provides Density(
-                        density = LocalDensity.current.density * when (Configs.uiDensityScaleRatio) {
-                            0f -> configuration.screenWidthDp.toFloat() / DESIGN_WIDTH
-                            else -> Configs.uiDensityScaleRatio
-                        },
-                        fontScale = LocalDensity.current.fontScale * Configs.uiFontScaleRatio,
-                    ),
-                ) {
+                ProvideAdaptiveLayout(portraitBackground = Color.Black) {
                     AppThemeWrapper {
                         PlayerScreen(
                             voiceKeyword = voiceKeywordState.value,
@@ -137,6 +128,9 @@ class PlayerActivity : AppCompatActivity() {
                             onExitToHome = { target ->
                                 handleExit(target, exitOnBack)
                             },
+                            onRequestFullscreen = { orientationController.enterFullscreen() },
+                            onExitFullscreen = { orientationController.exitFullscreen() },
+                            isPortraitCapableProvider = { OrientationPolicy.isPortraitCapable(this@PlayerActivity) },
                         )
                     }
                     SnackbarUI()
@@ -227,6 +221,7 @@ class PlayerActivity : AppCompatActivity() {
         // 拉全量 SP / 解 JSON / 扫 so，这正是夏杰换台卡顿甚至卡死的来源。
         SP.invalidateRemoteCache()
         SpStateRegistry.refreshAll()
+        orientationController.reapplyPolicy()
         NativeComponent.entries.forEach { NativeLibraryManager.checkStatus(it) }
         SettingsViewModel.instance?.refresh()
         PlayerViewModel.instance?.applyDisplaySettingsIfChanged(Configs.iptvSourceCurrent)
@@ -254,6 +249,7 @@ class PlayerActivity : AppCompatActivity() {
     override fun onDestroy() {
         mainHandler.removeCallbacks(startBackgroundPlayTask)
         BackgroundPlayService.stop(this)
+        orientationController.release()
         super.onDestroy()
     }
 

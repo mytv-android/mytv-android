@@ -2,13 +2,23 @@ package top.yogiczy.mytv.tv.ui.screen.search
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -18,6 +28,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -40,9 +51,14 @@ import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelList
 import top.yogiczy.mytv.core.data.entities.channel.ChannelList
 import top.yogiczy.mytv.core.data.entities.epg.EpgList
+import top.yogiczy.mytv.core.data.entities.epg.EpgList.Companion.recentProgramme
+import top.yogiczy.mytv.core.designsystem.Icon.Filled
 import top.yogiczy.mytv.tv.ui.material.Surface
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
+import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitChannelListItem
+import top.yogiczy.mytv.tv.ui.screen.components.portrait.SegmentedGap
+import top.yogiczy.mytv.tv.ui.screen.components.portrait.segmentedCorners
 import top.yogiczy.mytv.tv.ui.screen.search.components.SearchKeyboard
 import top.yogiczy.mytv.tv.ui.screen.search.components.SearchResult
 import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
@@ -53,6 +69,8 @@ import top.yogiczy.mytv.tv.ui.utils.TrackScreen
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.res.stringResource
 import top.yogiczy.mytv.tv.ui.utils.Configs
+import top.yogiczy.mytv.tv.ui.utils.isPortraitLayout
+import top.yogiczy.mytv.tv.ui.utils.tryRequestFocus
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class, FlowPreview::class)
 @Composable
@@ -123,70 +141,125 @@ fun SearchScreen(
         canBack = true,
         onBackPressed = onBackPressed,
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-            // Input + keyboard in a tonal container, visually separated from results
-            Surface(
-                modifier = Modifier
-                    .padding(start = childPadding.start)
-                    .width(4.gridColumns())
-                    .weight(1f),
-                color = dynamicCinema.surfaces.content,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                shape = dynamicCinema.shapes.content,
-            ) {
-                Column(
+        if (isPortraitLayout()) {
+            val inputFocusRequester = remember { FocusRequester() }
+            LaunchedEffect(Unit) { inputFocusRequester.tryRequestFocus() }
+            val colors = MaterialTheme.colorScheme
+
+            Column(modifier = Modifier.fillMaxSize()) {
+                // Search bar 外观：56dp 高、全圆角、surfaceContainerHigh、无下划线
+                TextField(
+                    value = keyWord,
+                    onValueChange = { keyWord = it },
+                    placeholder = { Text(stringResource(R.string.ui_search_keyword_hint)) },
+                    leadingIcon = { Icon(Filled.Search, contentDescription = null) },
+                    singleLine = true,
+                    shape = CircleShape,
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = colors.surfaceContainerHigh,
+                        unfocusedContainerColor = colors.surfaceContainerHigh,
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                    ),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     modifier = Modifier
-                        .padding(16.dp)
-                        .fillMaxHeight(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    OutlinedTextField(
-                        value = keyWord,
-                        onValueChange = { keyWord = it },
-                        label = { Text(stringResource(R.string.ui_search_keyword_hint)) },
-                        modifier = Modifier.width(4.gridColumns() - 32.dp)
-                            .focusProperties {
-                                previous = prevFieldFocus
-                                next = nextFieldFocus
-                            },
-                        singleLine = true,
-                        maxLines = 1,
-                        keyboardOptions = KeyboardOptions(
-                            imeAction = ImeAction.Search,
-                            showKeyboardOnFocus = true
-                        ),
-                        keyboardActions = KeyboardActions(
-                            onNext = {
-                                focusManager.moveFocus(
-                                    FocusDirection.Next
-                                )
-                            },
-                            onPrevious = {
-                                focusManager.moveFocus(
-                                    FocusDirection.Previous
-                                )
-                            },
-                        )
-                    )
-                    SearchKeyboard(
-                        modifier = Modifier.width(4.gridColumns() - 32.dp),
-                        focusRequesterProvider = { nextFieldFocus },
-                        onInput = { keyWord += it },
-                        onDelete = { if (keyWord.isNotEmpty()) keyWord = keyWord.dropLast(1) },
-                        onClear = { keyWord = "" },
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .focusRequester(inputFocusRequester),
+                )
+                if (keyWord.isBlank()) {
+                    Text(
+                        text = stringResource(R.string.ui_portrait_search_tip),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 32.dp, vertical = 8.dp),
                     )
                 }
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(SegmentedGap),
+                ) {
+                    itemsIndexed(searchResult) { index, channel ->
+                        PortraitChannelListItem(
+                            channelProvider = { channel },
+                            corners = segmentedCorners(index, searchResult.size),
+                            recentEpgProgrammeProvider = {
+                                epgListProvider().recentProgramme(channel, Configs.epgSourceFollowIptv)
+                            },
+                            onClick = { onChannelSelected(channel) },
+                            onLongClick = { onChannelFavoriteToggle(channel) },
+                        )
+                    }
+                }
             }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                // Input + keyboard in a tonal container, visually separated from results
+                Surface(
+                    modifier = Modifier
+                        .padding(start = childPadding.start)
+                        .width(4.gridColumns())
+                        .weight(1f),
+                    color = dynamicCinema.surfaces.content,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    shape = dynamicCinema.shapes.content,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .padding(16.dp)
+                            .fillMaxHeight(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        OutlinedTextField(
+                            value = keyWord,
+                            onValueChange = { keyWord = it },
+                            label = { Text(stringResource(R.string.ui_search_keyword_hint)) },
+                            modifier = Modifier.width(4.gridColumns() - 32.dp)
+                                .focusProperties {
+                                    previous = prevFieldFocus
+                                    next = nextFieldFocus
+                                },
+                            singleLine = true,
+                            maxLines = 1,
+                            keyboardOptions = KeyboardOptions(
+                                imeAction = ImeAction.Search,
+                                showKeyboardOnFocus = true
+                            ),
+                            keyboardActions = KeyboardActions(
+                                onNext = {
+                                    focusManager.moveFocus(
+                                        FocusDirection.Next
+                                    )
+                                },
+                                onPrevious = {
+                                    focusManager.moveFocus(
+                                        FocusDirection.Previous
+                                    )
+                                },
+                            )
+                        )
+                        SearchKeyboard(
+                            modifier = Modifier.width(4.gridColumns() - 32.dp),
+                            focusRequesterProvider = { nextFieldFocus },
+                            onInput = { keyWord += it },
+                            onDelete = { if (keyWord.isNotEmpty()) keyWord = keyWord.dropLast(1) },
+                            onClear = { keyWord = "" },
+                        )
+                    }
+                }
 
-            SearchResult(
-                modifier = Modifier
-                    .weight(2f),
-                keywordProvider = { keyWord },
-                channelListProvider = { searchResult },
-                onChannelSelected = onChannelSelected,
-                onChannelFavoriteToggle = onChannelFavoriteToggle,
-                epgListProvider = epgListProvider,
-            )
+                SearchResult(
+                    modifier = Modifier
+                        .weight(2f),
+                    keywordProvider = { keyWord },
+                    channelListProvider = { searchResult },
+                    onChannelSelected = onChannelSelected,
+                    onChannelFavoriteToggle = onChannelFavoriteToggle,
+                    epgListProvider = epgListProvider,
+                )
+            }
         }
     }
 }

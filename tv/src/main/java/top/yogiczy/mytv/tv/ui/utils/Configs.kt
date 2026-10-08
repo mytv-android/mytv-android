@@ -257,6 +257,9 @@ object Configs {
         /** 界面字体缩放比例 */
         UI_FONT_SCALE_RATIO,
 
+        /** 屏幕方向 */
+        UI_SCREEN_ORIENTATION,
+
         /** 播放器字幕样式 */
         UI_VIDEO_PLAYER_SUBTITLE,
 
@@ -897,6 +900,14 @@ object Configs {
 
     /** 界面字体缩放比例 */
     var uiFontScaleRatio by SpState.float(KEY.UI_FONT_SCALE_RATIO.name, 1f)
+
+    /** 屏幕方向 */
+    var uiScreenOrientation by SpState.enumInt(
+        KEY.UI_SCREEN_ORIENTATION.name,
+        UiScreenOrientation.AUTO,
+        { it.value },
+        { UiScreenOrientation.fromValue(it) },
+    )
 
     /** 播放器字幕样式 */
     var uiVideoPlayerSubtitle: VideoPlayerSubtitleStyle
@@ -1587,6 +1598,22 @@ object Configs {
         }
     }
 
+    enum class UiScreenOrientation(val value: Int) {
+        /** 自动：电视、平板横屏；手机跟随系统自动旋转 */
+        AUTO(0),
+
+        /** 始终横屏（旧行为） */
+        LANDSCAPE(1),
+
+        /** 竖屏：播放页仍可点「全屏」临时横屏 */
+        PORTRAIT(2);
+
+        companion object {
+            fun fromValue(value: Int): UiScreenOrientation =
+                entries.firstOrNull { it.value == value } ?: LANDSCAPE
+        }
+    }
+
     enum class IptvHybridMode(val value: Int) {
         /** 禁用 */
         DISABLE(0),
@@ -2027,6 +2054,7 @@ object Configs {
             uiClassicShowAllChannels = uiClassicShowAllChannels,
             uiDensityScaleRatio = uiDensityScaleRatio,
             uiFontScaleRatio = uiFontScaleRatio,
+            uiScreenOrientation = uiScreenOrientation,
             uiVideoPlayerSubtitle = uiVideoPlayerSubtitle,
             uiTimeShowMode = uiTimeShowMode,
             uiFocusOptimize = uiFocusOptimize,
@@ -2197,6 +2225,7 @@ object Configs {
         configs.uiClassicShowAllChannels?.let { uiClassicShowAllChannels = it }
         configs.uiDensityScaleRatio?.let { uiDensityScaleRatio = it }
         configs.uiFontScaleRatio?.let { uiFontScaleRatio = it }
+        configs.uiScreenOrientation?.let { uiScreenOrientation = it }
         configs.uiVideoPlayerSubtitle?.let { uiVideoPlayerSubtitle = it }
         configs.uiTimeShowMode?.let { uiTimeShowMode = it }
         configs.uiFocusOptimize?.let { uiFocusOptimize = it }
@@ -2371,6 +2400,7 @@ object Configs {
         val uiClassicShowAllChannels: Boolean? = null,
         val uiDensityScaleRatio: Float? = null,
         val uiFontScaleRatio: Float? = null,
+        val uiScreenOrientation: UiScreenOrientation? = null,
         val uiVideoPlayerSubtitle: @Contextual VideoPlayerSubtitleStyle? = null,
         val uiTimeShowMode: UiTimeShowMode? = null,
         val uiFocusOptimize: Boolean? = null,
@@ -2474,6 +2504,8 @@ object Configs {
             cloudSyncAutoPull = null,
             cloudSyncProvider = null,
             uiFocusOptimize = null,
+            // 方向是设备相关设置，云同步不能把手机的「竖屏」带到电视上
+            uiScreenOrientation = null,
             globalVideoPlayerCore = null,
             webViewCore = null,
             replaceSystemWebView = null,

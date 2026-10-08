@@ -24,6 +24,7 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerSeekToMode
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
+import top.yogiczy.mytv.tv.ui.utils.adaptiveColumns
 
 @Composable
 fun SettingsVideoPlayerSeekToModeScreen(
@@ -45,7 +46,7 @@ fun SettingsVideoPlayerSeekToModeScreen(
     ) {
         LazyVerticalGrid(
             modifier = Modifier,
-            columns = GridCells.Fixed(2),
+            columns = GridCells.Fixed(adaptiveColumns(landscape = 2, portrait = 1)),
             contentPadding = childPadding.copy(top = 10.dp).paddingValues,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),

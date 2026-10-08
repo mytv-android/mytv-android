@@ -65,6 +65,7 @@ import top.yogiczy.mytv.tv.ui.utils.saveFocusRestorer
 import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.core.designsystem.Icon.Outlined
 import androidx.compose.ui.res.stringResource
+import top.yogiczy.mytv.tv.ui.utils.adaptiveColumns
 
 val LocalEpgSourceDetails = mutableStateMapOf<Int, EpgSourceDetail>()
 
@@ -353,7 +354,7 @@ private fun SettingsEpgSourceActions(
         },
     ) {
         LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
+            columns = GridCells.Fixed(adaptiveColumns(landscape = 2, portrait = 1)),
             contentPadding = PaddingValues(vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),

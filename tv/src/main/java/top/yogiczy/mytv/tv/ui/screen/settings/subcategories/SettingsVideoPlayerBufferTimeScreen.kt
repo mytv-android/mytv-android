@@ -22,6 +22,7 @@ import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
 import androidx.compose.ui.res.stringResource
+import top.yogiczy.mytv.tv.ui.utils.adaptiveColumns
 
 @Composable
 fun SettingsVideoPlayerBufferTimeScreen(
@@ -43,7 +44,7 @@ fun SettingsVideoPlayerBufferTimeScreen(
     ) {
         LazyVerticalGrid(
             modifier = Modifier,
-            columns = GridCells.Fixed(5),
+            columns = GridCells.Fixed(adaptiveColumns(landscape = 5, portrait = 3)),
             contentPadding = childPadding.copy(top = 10.dp).paddingValues,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),

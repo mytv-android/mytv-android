@@ -22,6 +22,7 @@ import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import java.text.DecimalFormat
+import top.yogiczy.mytv.tv.ui.utils.adaptiveColumns
 
 @Composable
 fun SettingsVideoPlayerTranslationFontScaleScreen(
@@ -49,7 +50,7 @@ fun SettingsVideoPlayerTranslationFontScaleScreen(
     ) {
         LazyVerticalGrid(
             modifier = modifier,
-            columns = GridCells.Fixed(6),
+            columns = GridCells.Fixed(adaptiveColumns(landscape = 6, portrait = 3)),
             contentPadding = childPadding.copy(top = 10.dp).paddingValues,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),

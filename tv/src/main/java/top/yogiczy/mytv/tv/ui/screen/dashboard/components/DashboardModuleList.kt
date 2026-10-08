@@ -99,7 +99,7 @@ fun DashboardModuleList(
 }
 
 @Immutable
-private data class DashboardModuleSpec(
+internal data class DashboardModuleSpec(
     val imageVector: ImageVector,
     val title: Int,
     val tag: String? = null,
@@ -108,7 +108,7 @@ private data class DashboardModuleSpec(
 )
 
 @Composable
-private fun dashboardModules(
+internal fun dashboardModules(
     favoriteEnable: Boolean,
     toLiveScreen: () -> Unit,
     toChannelsScreen: () -> Unit,

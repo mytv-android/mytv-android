@@ -2,6 +2,7 @@ package top.yogiczy.mytv.tv.ui.screen.channels
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,8 +28,10 @@ import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.res.stringResource
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.TrackScreen
+import top.yogiczy.mytv.tv.ui.utils.isPortraitLayout
 import androidx.compose.runtime.mutableStateOf
 import top.yogiczy.mytv.tv.ui.screen.components.PasswordDialog
+import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitChannelBrowser
 
 @Composable
 fun ChannelsScreen(
@@ -57,34 +60,66 @@ fun ChannelsScreen(
         enableTopBarHidden = true,
         onBackPressed = onBackPressed,
     ) { updateTopBarVisibility ->
-        Column(
-            modifier = Modifier.padding(top = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            ChannelsChannelGroupList(
-                channelGroupListProvider = channelGroupListProvider,
-                currentChannelGroupProvider = { currentChannelGroup },
-                onChannelGroupSelected = { group ->
+        if (isPortraitLayout()) {
+            val groupList = channelGroupListProvider()
+            PortraitChannelBrowser(
+                modifier = Modifier.fillMaxSize(),
+                groupLabels = groupList.map { group ->
+                    if (Configs.iptvChannelGroupEncrypted && group.name.matches(Regex(".*_\\d+$"))) {
+                        group.name.substringBeforeLast("_")
+                    } else {
+                        group.name
+                    }
+                },
+                selectedGroupIndex = currentChannelGroupIdx,
+                onGroupSelected = { index ->
+                    val group = groupList[index]
+                    // 与横屏 onChannelGroupSelected 相同的加密判断
                     if (Configs.iptvChannelGroupEncrypted && group.name.matches(Regex(".*_\\d+$"))) {
                         pendingGroup = group
                         showPasswordDialog = true
                     } else {
-                        currentChannelGroupIdx = channelGroupListProvider().indexOf(group)
+                        currentChannelGroupIdx = index
                     }
                 },
-            )
-
-            ChannelsChannelGrid(
-                channelListProvider = { currentChannelGroup.channelList },
-                onChannelSelected = onChannelSelected,
-                onChannelFavoriteToggle = onChannelFavoriteToggle,
+                channels = currentChannelGroup.channelList,
                 epgListProvider = epgListProvider,
-                updateTopBarVisibility = updateTopBarVisibility,
-                currentPlayingChannelProvider = currentPlayingChannelProvider,
-                favoriteChannelNameListProvider = {
-                    channelFavoriteListProvider().map { it.channel.name }
-                },
+                scrollTargetName = currentPlayingChannelProvider()?.name,
+                isSelected = { it.name == currentPlayingChannelProvider()?.name },
+                isFavorite = { channel -> channelFavoriteListProvider().any { it.channel.name == channel.name } },
+                onChannelClick = onChannelSelected,
+                onChannelLongClick = onChannelFavoriteToggle,
             )
+        } else {
+            Column(
+                modifier = Modifier.padding(top = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                ChannelsChannelGroupList(
+                    channelGroupListProvider = channelGroupListProvider,
+                    currentChannelGroupProvider = { currentChannelGroup },
+                    onChannelGroupSelected = { group ->
+                        if (Configs.iptvChannelGroupEncrypted && group.name.matches(Regex(".*_\\d+$"))) {
+                            pendingGroup = group
+                            showPasswordDialog = true
+                        } else {
+                            currentChannelGroupIdx = channelGroupListProvider().indexOf(group)
+                        }
+                    },
+                )
+
+                ChannelsChannelGrid(
+                    channelListProvider = { currentChannelGroup.channelList },
+                    onChannelSelected = onChannelSelected,
+                    onChannelFavoriteToggle = onChannelFavoriteToggle,
+                    epgListProvider = epgListProvider,
+                    updateTopBarVisibility = updateTopBarVisibility,
+                    currentPlayingChannelProvider = currentPlayingChannelProvider,
+                    favoriteChannelNameListProvider = {
+                        channelFavoriteListProvider().map { it.channel.name }
+                    },
+                )
+            }
         }
 
         if (showPasswordDialog) {

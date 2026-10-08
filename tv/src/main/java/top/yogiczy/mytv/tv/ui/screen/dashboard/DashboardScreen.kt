@@ -43,6 +43,7 @@ import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.TrackScreen
+import top.yogiczy.mytv.tv.ui.utils.isPortraitLayout
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
 
@@ -69,6 +70,27 @@ fun DashboardScreen(
     onBackPressed: () -> Unit = {},
 ) {
     TrackScreen("dashboard")
+    if (isPortraitLayout()) {
+        DashboardPortraitScreen(
+            currentIptvSourceProvider = currentIptvSourceProvider,
+            channelFavoriteListProvider = channelFavoriteListProvider,
+            channelHistoryListProvider = channelHistoryListProvider,
+            onChannelSelected = onChannelSelected,
+            epgListProvider = epgListProvider,
+            toLiveScreen = toLiveScreen,
+            toChannelsScreen = toChannelsScreen,
+            toFavoritesScreen = toFavoritesScreen,
+            toSearchScreen = toSearchScreen,
+            toEPGScreen = toEPGScreen,
+            toMultiViewScreen = toMultiViewScreen,
+            toPushScreen = toPushScreen,
+            toSettingsScreen = toSettingsScreen,
+            toAboutScreen = toAboutScreen,
+            toSettingsIptvSourceScreen = toSettingsIptvSourceScreen,
+            onBackPressed = onBackPressed,
+        )
+        return
+    }
     val childPadding = rememberChildPadding()
 
     val historyEnable = settingsVM.iptvChannelHistoryEnable

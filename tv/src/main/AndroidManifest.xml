@@ -58,7 +58,6 @@
             android:exported="true"
             android:resizeableActivity="true"
             android:canDisplayOnRemoteDevices="true"
-            android:screenOrientation="sensorLandscape"
             tools:ignore="DiscouragedApi">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -101,7 +100,7 @@
             android:exported="false"
             android:resizeableActivity="true"
             android:canDisplayOnRemoteDevices="true"
-            android:screenOrientation="sensorLandscape"
+            android:screenOrientation="behind"
             android:supportsPictureInPicture="true"
             tools:ignore="DiscouragedApi" />
 
@@ -111,7 +110,7 @@
             android:exported="false"
             android:resizeableActivity="true"
             android:canDisplayOnRemoteDevices="true"
-            android:screenOrientation="sensorLandscape"
+            android:screenOrientation="behind"
             tools:ignore="DiscouragedApi" />
 
         <activity
@@ -120,7 +119,7 @@
             android:exported="false"
             android:resizeableActivity="true"
             android:canDisplayOnRemoteDevices="true"
-            android:screenOrientation="sensorLandscape"
+            android:screenOrientation="behind"
             tools:ignore="DiscouragedApi" />
 
         <activity android:name=".CrashHandlerActivity" android:canDisplayOnRemoteDevices="true" />

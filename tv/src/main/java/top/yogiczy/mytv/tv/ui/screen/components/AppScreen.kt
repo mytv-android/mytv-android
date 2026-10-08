@@ -65,11 +65,13 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import top.yogiczy.mytv.tv.ui.material.ProgressIndicator
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
+import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitIconButton
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
+import top.yogiczy.mytv.tv.ui.utils.isPortraitLayout
 import kotlin.math.roundToInt
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.res.stringResource
@@ -164,6 +166,16 @@ private fun AppScaffoldTopBar(
     canBack: Boolean = false,
     onBackPressed: () -> Unit = {},
 ) {
+    if (isPortraitLayout()) {
+        PortraitSmallTopBar(
+            modifier = modifier,
+            header = header,
+            headerExtra = headerExtra,
+            canBack = canBack,
+            onBackPressed = onBackPressed,
+        )
+        return
+    }
     val childPadding = rememberChildPadding()
     val focusRequester = focusRequesterProvider()
     if (header != null || headerExtra != null) {
@@ -194,6 +206,42 @@ private fun AppScaffoldTopBar(
             }
             Box { headerExtra?.let { nnHeaderExtra -> nnHeaderExtra() } }
         }
+    }
+}
+
+@Composable
+private fun PortraitSmallTopBar(
+    modifier: Modifier,
+    header: @Composable (() -> Unit)?,
+    headerExtra: @Composable (() -> Unit)?,
+    canBack: Boolean,
+    onBackPressed: () -> Unit,
+) {
+    if (header == null && headerExtra == null) return
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (canBack) {
+            PortraitIconButton(
+                imageVector = Filled.ArrowBack,
+                contentDescription = stringResource(R.string.ui_return),
+                onClick = onBackPressed,
+            )
+        }
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = if (canBack) 4.dp else 12.dp, end = 4.dp),
+        ) {
+            CompositionLocalProvider(
+                LocalTextStyle provides MaterialTheme.typography.titleLarge,
+                LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+            ) { header?.invoke() }
+        }
+        headerExtra?.invoke()
     }
 }
 

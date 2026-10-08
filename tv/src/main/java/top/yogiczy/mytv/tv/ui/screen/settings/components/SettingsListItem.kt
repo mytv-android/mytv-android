@@ -29,6 +29,7 @@ import top.yogiczy.mytv.tv.ui.screen.push.PushContent
 import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
+import top.yogiczy.mytv.tv.ui.utils.isPortraitLayout
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
 
 @Composable
@@ -49,6 +50,7 @@ fun SettingsListItem(
     val popupManager = LocalPopupManager.current
     val focusRequester = remember { FocusRequester() }
     val dynamicCinema = LocalDynamicCinemaTokens.current
+    val isPortrait = isPortraitLayout()
 
     var showPush by remember { mutableStateOf(false) }
 
@@ -112,12 +114,13 @@ fun SettingsListItem(
         selectedContainerColor = dynamicCinema.surfaces.contentHigh,
         selectedContentColor = dynamicCinema.surfaces.overlayContent,
         supportingContent = { supportingContent?.let { Text(it) } },
+        shape = if (isPortrait) RoundedCornerShape(4.dp) else MaterialTheme.shapes.extraExtraLarge,
         modifier = modifier
             .focusRequester(focusRequester)
             .handleKeyEvents(
                 onSelect = {
                     if (onSelect != null) {
-                        focusRequester.requestFocus()
+                        if (!isPortrait) focusRequester.requestFocus()
                         onSelect()
                     }
                     else if (remoteConfig) {

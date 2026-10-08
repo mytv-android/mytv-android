@@ -622,4 +622,44 @@
     <string name="ui_components_sherpa">مكتبة التعرف على الكلام (sherpa-onnx)</string>
     <string name="ui_components_sherpa_desc">مطلوبة للتعرف الفوري على الكلام في الترجمة</string>
     <string name="ui_components_asr_models">نماذج التعرف على الكلام</string>
+    <!-- 屏幕方向 -->
+    <string name="ui_screen_orientation">اتجاه الشاشة</string>
+    <string name="ui_screen_orientation_desc">يمكن للهواتف استخدام الواجهة العمودية، وتبقى أجهزة التلفاز أفقية دائمًا</string>
+    <string name="ui_screen_orientation_auto">تلقائي</string>
+    <string name="ui_screen_orientation_auto_desc">تبقى الأجهزة اللوحية أفقية، وتتبع الهواتف التدوير التلقائي للنظام</string>
+    <string name="ui_screen_orientation_landscape">أفقي</string>
+    <string name="ui_screen_orientation_landscape_desc">استخدام واجهة التلفاز الأفقية دائمًا</string>
+    <string name="ui_screen_orientation_portrait">عمودي</string>
+    <string name="ui_screen_orientation_portrait_desc">قفل الوضع العمودي، ويمكن للمشغل الانتقال مؤقتًا إلى ملء الشاشة أفقيًا</string>
+    <!-- 竖屏播放页 -->
+    <string name="ui_portrait_tab_channels">القنوات</string>
+    <string name="ui_portrait_tab_more">المزيد</string>
+    <string name="ui_portrait_live_badge">مباشر</string>
+    <string name="ui_portrait_on_air">على الهواء</string>
+    <string name="ui_portrait_fullscreen">ملء الشاشة</string>
+    <string name="ui_portrait_history_group">السجل</string>
+    <string name="ui_portrait_no_programme">لا توجد معلومات عن البرنامج</string>
+    <string name="ui_portrait_epg_empty">لا يوجد دليل برامج</string>
+    <string name="ui_portrait_no_channel">لا توجد قنوات</string>
+    <string name="ui_portrait_line_format">الخط %1$d/%2$d</string>
+    <string name="ui_portrait_remaining_minutes">متبقٍ %1$d دقيقة</string>
+    <string name="ui_portrait_prev_channel">القناة السابقة</string>
+    <string name="ui_portrait_next_channel">القناة التالية</string>
+    <string name="ui_portrait_play_pause">تشغيل أو إيقاف مؤقت</string>
+    <string name="ui_portrait_tile_display_mode">نسبة العرض</string>
+    <string name="ui_portrait_tile_player">المشغل</string>
+    <string name="ui_portrait_tile_decode">فك الترميز</string>
+    <string name="ui_portrait_tile_super_resolution">الدقة الفائقة</string>
+    <string name="ui_portrait_tile_interpolation">استيفاء الإطارات</string>
+    <!-- 竖屏首页 / 频道 / 搜索 -->
+    <string name="ui_portrait_continue_watching">متابعة المشاهدة</string>
+    <string name="ui_portrait_continue_play">استئناف</string>
+    <string name="ui_portrait_view_all">عرض الكل</string>
+    <string name="ui_portrait_recent">شوهدت مؤخرًا</string>
+    <string name="ui_portrait_search_tip">أدخل اسم القناة أو الأحرف الأولى من البينيين</string>
+    <string name="ui_portrait_favorites_empty_hint">لا توجد قنوات مفضلة بعد، اضغط مطولًا على أي قناة لإضافتها</string>
+    <!-- 竖屏设置页 -->
+    <string name="ui_portrait_settings_group_common">عام</string>
+    <string name="ui_portrait_settings_group_playback">التشغيل</string>
+    <string name="ui_portrait_settings_group_system">النظام</string>
 </resources>

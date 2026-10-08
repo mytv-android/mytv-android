@@ -21,6 +21,7 @@ import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
+import top.yogiczy.mytv.tv.ui.utils.adaptiveColumns
 
 @Composable
 fun SettingsUiLazyRenderIntervalScreen(
@@ -43,7 +44,7 @@ fun SettingsUiLazyRenderIntervalScreen(
     ) {
         LazyVerticalGrid(
             modifier = Modifier,
-            columns = GridCells.Fixed(4),
+            columns = GridCells.Fixed(adaptiveColumns(landscape = 4, portrait = 2)),
             contentPadding = childPadding.copy(top = 10.dp).paddingValues,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),

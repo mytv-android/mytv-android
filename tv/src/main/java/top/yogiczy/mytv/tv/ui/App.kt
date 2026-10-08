@@ -6,8 +6,8 @@ import androidx.annotation.IntRange
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,11 +15,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.navigation.NavHostController
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.FlowPreview
@@ -39,10 +36,11 @@ import top.yogiczy.mytv.tv.ui.screen.monitor.MonitorPopup
 import top.yogiczy.mytv.tv.ui.screen.settings.categories.applyThemeAppColor
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
-import top.yogiczy.mytv.tv.ui.theme.DESIGN_WIDTH
 import top.yogiczy.mytv.tv.ui.theme.SAFE_AREA_HORIZONTAL_PADDING
 import top.yogiczy.mytv.tv.ui.theme.SAFE_AREA_VERTICAL_PADDING
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
+import top.yogiczy.mytv.tv.ui.utils.ProvideAdaptiveLayout
+import top.yogiczy.mytv.tv.ui.utils.isPortraitLayout
 import top.yogiczy.mytv.tv.ui.utils.rememberReadExternalStoragePermission
 import java.io.File
 import top.yogiczy.mytv.core.data.utils.Globals
@@ -70,7 +68,6 @@ fun App(
     onNavControllerReady: (NavHostController) -> Unit = {},
 ) {
     val context = LocalContext.current
-    val configuration = LocalConfiguration.current
     val doubleBackPressedExitState = rememberDoubleBackPressedExitState()
     val exitString = stringResource(R.string.ui_app_exit)
 
@@ -91,15 +88,7 @@ fun App(
         }
     }
 
-    CompositionLocalProvider(
-        LocalDensity provides Density(
-            density = LocalDensity.current.density * when (Configs.uiDensityScaleRatio) {
-                0f -> configuration.screenWidthDp.toFloat() / DESIGN_WIDTH
-                else -> Configs.uiDensityScaleRatio
-            },
-            fontScale = LocalDensity.current.fontScale * Configs.uiFontScaleRatio,
-        ),
-    ) {
+    ProvideAdaptiveLayout(portraitBackground = MaterialTheme.colorScheme.background) {
         PopupHandleableApplication {
             MainScreen(
                 modifier = modifier,
@@ -208,12 +197,18 @@ val ParentPadding = PaddingValues(
 )
 
 @Composable
-fun rememberChildPadding(direction: LayoutDirection = LocalLayoutDirection.current) =
-    remember {
-        Padding(
-            start = ParentPadding.calculateStartPadding(direction),
-            top = ParentPadding.calculateTopPadding(),
-            end = ParentPadding.calculateEndPadding(direction),
-            bottom = ParentPadding.calculateBottomPadding()
-        )
+fun rememberChildPadding(direction: LayoutDirection = LocalLayoutDirection.current): Padding {
+    val isPortrait = isPortraitLayout()
+    return remember(isPortrait, direction) {
+        if (isPortrait) {
+            Padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 12.dp)
+        } else {
+            Padding(
+                start = ParentPadding.calculateStartPadding(direction),
+                top = ParentPadding.calculateTopPadding(),
+                end = ParentPadding.calculateEndPadding(direction),
+                bottom = ParentPadding.calculateBottomPadding()
+            )
+        }
     }
+}

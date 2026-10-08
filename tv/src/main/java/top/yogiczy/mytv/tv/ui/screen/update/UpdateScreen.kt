@@ -3,10 +3,8 @@ package top.yogiczy.mytv.tv.ui.screen.update
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -33,9 +31,12 @@ import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.theme.SAFE_AREA_HORIZONTAL_PADDING
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
+import top.yogiczy.mytv.tv.ui.utils.AdaptiveRowOrColumn
+import top.yogiczy.mytv.tv.ui.utils.adaptiveWidth
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
 import top.yogiczy.mytv.tv.ui.utils.gridColumns
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
+import top.yogiczy.mytv.tv.ui.utils.isPortraitLayout
 import top.yogiczy.mytv.tv.ui.utils.rememberCanRequestPackageInstallsPermission
 import java.io.File
 import androidx.compose.ui.input.key.onKeyEvent
@@ -76,14 +77,15 @@ fun UpdateScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(SAFE_AREA_HORIZONTAL_PADDING.dp),
+                .padding(if (isPortraitLayout()) 16.dp else SAFE_AREA_HORIZONTAL_PADDING.dp),
         ) {
-            Row(
+            AdaptiveRowOrColumn(
                 modifier = Modifier.align(Alignment.Center),
-                horizontalArrangement = Arrangement.spacedBy(2.gridColumns()),
+                landscapeSpacing = 2.gridColumns(),
+                portraitSpacing = 24.dp,
             ) {
                 Column(
-                    modifier = Modifier.width(5.gridColumns()),
+                    modifier = Modifier.adaptiveWidth(5.gridColumns()),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     Text(
@@ -181,7 +183,7 @@ private fun UpdateActionBtn(
 ) {
     ListItem(
         modifier = modifier
-            .width(4.gridColumns())
+            .adaptiveWidth(4.gridColumns())
             .handleKeyEvents(onSelect = onSelected),
         selected = false,
         headlineContent = { Text(title) },

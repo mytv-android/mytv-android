@@ -28,10 +28,12 @@ import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
 import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
+import top.yogiczy.mytv.tv.ui.utils.adaptiveWidth
 import top.yogiczy.mytv.tv.ui.utils.clickableNoIndication
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
 import top.yogiczy.mytv.tv.ui.utils.gridColumns
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
+import top.yogiczy.mytv.tv.ui.utils.isPortraitLayout
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.res.stringResource
 
@@ -69,7 +71,9 @@ fun AgreementScreen(
                 LocalTextStyle provides MaterialTheme.typography.bodyLarge
             ) {
                 LazyColumn(
-                    modifier = Modifier.width(8.gridColumns()),
+                    modifier = Modifier
+                        .adaptiveWidth(8.gridColumns())
+                        .padding(horizontal = if (isPortraitLayout()) 16.dp else 0.dp),
                     contentPadding = PaddingValues(top = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {

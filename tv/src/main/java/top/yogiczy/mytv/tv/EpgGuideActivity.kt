@@ -2,21 +2,17 @@ package top.yogiczy.mytv.tv
 
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ActivityInfo
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
-import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Density
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -39,7 +35,8 @@ import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
 import top.yogiczy.mytv.tv.ui.screen.settings.categories.applyThemeAppColor
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.utils.Configs
-import top.yogiczy.mytv.tv.ui.theme.DESIGN_WIDTH
+import top.yogiczy.mytv.tv.ui.utils.OrientationPolicy
+import top.yogiczy.mytv.tv.ui.utils.ProvideAdaptiveLayout
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 
@@ -59,7 +56,7 @@ class EpgGuideActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        OrientationPolicy.apply(this)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -84,7 +81,6 @@ class EpgGuideActivity : AppCompatActivity() {
                 }
                 val settingsViewModel = settingsVM
                 val mainViewModel = mainVM
-                val configuration = LocalConfiguration.current
                 val context = LocalContext.current
                 val uiState by mainViewModel.uiState.collectAsState()
 
@@ -106,15 +102,7 @@ class EpgGuideActivity : AppCompatActivity() {
                     { (uiState as? MainUiState.Ready)?.epgList ?: EpgList() }
                 }
 
-                CompositionLocalProvider(
-                    LocalDensity provides Density(
-                        density = LocalDensity.current.density * when (Configs.uiDensityScaleRatio) {
-                            0f -> configuration.screenWidthDp.toFloat() / DESIGN_WIDTH
-                            else -> Configs.uiDensityScaleRatio
-                        },
-                        fontScale = LocalDensity.current.fontScale * Configs.uiFontScaleRatio,
-                    ),
-                ) {
+                ProvideAdaptiveLayout(portraitBackground = MaterialTheme.colorScheme.background) {
                     AppThemeWrapper {
                         // 节目详情用 SimplePopup，必须有 PopupHandleableApplication 宿主来渲染，
                         // 否则弹窗被推进 LocalPopupState 的默认实例，本 Activity 里永远不显示。
@@ -182,6 +170,11 @@ class EpgGuideActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        OrientationPolicy.apply(this)
     }
 
     companion object {

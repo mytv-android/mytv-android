@@ -2,12 +2,14 @@ package top.yogiczy.mytv.tv.ui.screen.settings.components
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -17,10 +19,12 @@ import androidx.compose.ui.unit.dp
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
+import top.yogiczy.mytv.tv.ui.screen.components.portrait.SegmentedGap
 import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
 import top.yogiczy.mytv.tv.ui.utils.ifElse
+import top.yogiczy.mytv.tv.ui.utils.isPortraitLayout
 import top.yogiczy.mytv.tv.ui.utils.saveFocusRestorer
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -47,17 +51,26 @@ fun SettingsCategoryScreen(
         val firstItemFocusRequester = remember { FocusRequester() }
         val listState = rememberLazyListState()
 
+        val isPortrait = isPortraitLayout()
         LazyColumn(
-            modifier = Modifier.ifElse(
-                Configs.uiFocusOptimize,
-                Modifier.saveFocusRestorer {
-                    if (listState.firstVisibleItemIndex == 0) firstItemFocusRequester
-                    else FocusRequester.Default
-                },
-            ),
+            modifier = Modifier
+                .ifElse(
+                    Configs.uiFocusOptimize,
+                    Modifier.saveFocusRestorer {
+                        if (listState.firstVisibleItemIndex == 0) firstItemFocusRequester
+                        else FocusRequester.Default
+                    },
+                )
+                // 竖屏：整组裁成 16dp 圆角，配合下面 4dp 的项形状，得到分段列表外观
+                .ifElse(
+                    isPortrait,
+                    Modifier
+                        .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp)
+                        .clip(RoundedCornerShape(16.dp)),
+                ),
             state = listState,
-            contentPadding = childPadding.copy(top = 10.dp).paddingValues,
-            verticalArrangement = Arrangement.spacedBy(dynamicCinema.spacing.compact),
+            contentPadding = if (isPortrait) PaddingValues(0.dp) else childPadding.copy(top = 10.dp).paddingValues,
+            verticalArrangement = Arrangement.spacedBy(if (isPortrait) SegmentedGap else dynamicCinema.spacing.compact),
         ) {
             content(firstItemFocusRequester)
         }

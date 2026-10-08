@@ -1,8 +1,10 @@
 package top.yogiczy.mytv.tv.ui.screen.settings.categories
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import top.yogiczy.mytv.tv.ui.material.Switch
 import androidx.compose.material3.Text
@@ -13,6 +15,7 @@ import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsListItem
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.Configs
+import top.yogiczy.mytv.tv.ui.utils.OrientationPolicy
 import java.text.DecimalFormat
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.res.stringResource
@@ -25,12 +28,16 @@ fun SettingsUiScreen(
     toUiScreenAutoCloseDelayScreen: () -> Unit = {},
     toUiDensityScaleRatioScreen: () -> Unit = {},
     toUiFontScaleRatioScreen: () -> Unit = {},
+    toUiScreenOrientationScreen: () -> Unit = {},
     toUiVideoPlayerSubtitleSettingsScreen: () -> Unit = {},
     toChannelPreviewParallelCountScreen: () -> Unit = {},
     toUiLazyRenderParallelCountScreen: () -> Unit = {},
     toUiLazyRenderIntervalScreen: () -> Unit = {},
     onBackPressed: () -> Unit = {},
 ) {
+    val context = LocalContext.current
+    val isTvDevice = remember { OrientationPolicy.isTvDevice(context) }
+
     SettingsCategoryScreen(
         modifier = modifier,
         header = { Text("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_interface)}") },
@@ -268,6 +275,24 @@ fun SettingsUiScreen(
             onSelect = toUiScreenAutoCloseDelayScreen,
             link = true,
             )
+        }
+
+        if (!isTvDevice) {
+            item {
+                SettingsListItem(
+                    headlineContent = stringResource(R.string.ui_screen_orientation),
+                    supportingContent = stringResource(R.string.ui_screen_orientation_desc),
+                    trailingContent = stringResource(
+                        when (Configs.uiScreenOrientation) {
+                            Configs.UiScreenOrientation.AUTO -> R.string.ui_screen_orientation_auto
+                            Configs.UiScreenOrientation.LANDSCAPE -> R.string.ui_screen_orientation_landscape
+                            Configs.UiScreenOrientation.PORTRAIT -> R.string.ui_screen_orientation_portrait
+                        }
+                    ),
+                    onSelect = toUiScreenOrientationScreen,
+                    link = true,
+                )
+            }
         }
 
         item {

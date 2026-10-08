@@ -40,6 +40,7 @@ object Filled {
     @DrawableRes val FavoriteRes = R.drawable.favorite_filled
     @DrawableRes val FormatListBulletedRes = R.drawable.format_list_bulleted_filled
     @DrawableRes val FullHdRes = R.drawable.full_hd_filled
+    @DrawableRes val FullscreenRes = R.drawable.fullscreen_filled
     @DrawableRes val GridViewRes = R.drawable.grid_view_filled
     @DrawableRes val HdrOnRes = R.drawable.hdr_on_filled
     @DrawableRes val HdrPlusRes = R.drawable.hdr_plus_filled
@@ -123,6 +124,7 @@ object Filled {
     val Favorite: ImageVector @Composable get() = ImageVector.vectorResource(FavoriteRes)
     val FormatListBulleted: ImageVector @Composable get() = ImageVector.vectorResource(FormatListBulletedRes)
     val FullHd: ImageVector @Composable get() = ImageVector.vectorResource(FullHdRes)
+    val Fullscreen: ImageVector @Composable get() = ImageVector.vectorResource(FullscreenRes)
     val GridView: ImageVector @Composable get() = ImageVector.vectorResource(GridViewRes)
     val HdrOn: ImageVector @Composable get() = ImageVector.vectorResource(HdrOnRes)
     val HdrPlus: ImageVector @Composable get() = ImageVector.vectorResource(HdrPlusRes)

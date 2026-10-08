@@ -52,6 +52,7 @@ import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsChannelHidde
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsChannelPreviewParallelCountScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsUiLazyRenderIntervalScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsUiLazyRenderParallelCountScreen
+import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsUiScreenOrientationScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsEpgRefreshTimeThresholdScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsEpgSourceScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsIptvHybridModeScreen
@@ -97,6 +98,7 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.RealtimeVulkanRuntim
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.DevicePerformance
 import top.yogiczy.mytv.tv.ui.utils.IptvSourceLoader
+import top.yogiczy.mytv.tv.ui.utils.OrientationPolicy
 import top.yogiczy.mytv.tv.ui.utils.navigateSingleTop
 import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
@@ -203,6 +205,9 @@ fun SettingsScreen(
                         },
                         toUiFontScaleRatioScreen = {
                             navController.navigateSingleTop(SettingsSubCategories.UI_FONT_SCALE_RATIO.name)
+                        },
+                        toUiScreenOrientationScreen = {
+                            navController.navigateSingleTop(SettingsSubCategories.UI_SCREEN_ORIENTATION.name)
                         },
                         toUiVideoPlayerSubtitleSettingsScreen = {
                             navController.navigateSingleTop(SettingsSubCategories.UI_VIDEO_PLAYER_SUBTITLE.name)
@@ -562,6 +567,18 @@ fun SettingsScreen(
                         timeShowModeProvider = { Configs.uiTimeShowMode },
                         onTimeShowModeChanged = {
                             Configs.uiTimeShowMode = it
+                            navController.navigateUp()
+                        },
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
+
+                composable(SettingsSubCategories.UI_SCREEN_ORIENTATION.name) {
+                    SettingsUiScreenOrientationScreen(
+                        orientationProvider = { Configs.uiScreenOrientation },
+                        onOrientationChanged = {
+                            Configs.uiScreenOrientation = it
+                            OrientationPolicy.applyTo(context)
                             navController.navigateUp()
                         },
                         onBackPressed = { navController.navigateUp() },

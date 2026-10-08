@@ -40,6 +40,7 @@ import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
 import top.yogiczy.mytv.tv.ui.material.Surface
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
+import top.yogiczy.mytv.tv.ui.utils.isPortraitLayout
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -69,7 +70,7 @@ fun EpgGuideProgramDetail(
     MaterialSurface(
         modifier = modifier
             // 手机上固定 720dp 会顶满甚至溢出屏幕；改为屏宽 1/3 居中，窄屏也有余量。
-            .fillMaxWidth(1f / 3f)
+            .fillMaxWidth(if (isPortraitLayout()) 0.92f else 1f / 3f)
             .padding(horizontal = 24.dp, vertical = 16.dp),
         shape = RoundedCornerShape(28.dp),
         color = dynamicCinema.surfaces.overlay.copy(alpha = 0.78f),

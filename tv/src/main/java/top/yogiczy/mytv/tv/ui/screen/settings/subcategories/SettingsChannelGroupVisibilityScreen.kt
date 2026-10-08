@@ -28,6 +28,7 @@ import top.yogiczy.mytv.tv.ui.utils.ifElse
 import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
 import androidx.compose.ui.res.stringResource
+import top.yogiczy.mytv.tv.ui.utils.adaptiveColumns
 
 @Composable
 fun SettingsChannelGroupVisibilityScreen(
@@ -46,7 +47,7 @@ fun SettingsChannelGroupVisibilityScreen(
         onBackPressed = onBackPressed,
     ) {
         LazyVerticalGrid(
-            columns = GridCells.Fixed(4),
+            columns = GridCells.Fixed(adaptiveColumns(landscape = 4, portrait = 2)),
             contentPadding = childPadding.copy(top = 10.dp).paddingValues,
             horizontalArrangement = Arrangement.spacedBy(20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),

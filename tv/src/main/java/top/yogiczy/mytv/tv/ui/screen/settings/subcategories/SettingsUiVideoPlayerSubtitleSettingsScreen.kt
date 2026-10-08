@@ -57,6 +57,7 @@ import java.text.DecimalFormat
 import kotlin.math.roundToInt
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.res.stringResource
+import top.yogiczy.mytv.tv.ui.utils.adaptiveColumns
 
 @Composable
 fun SettingsUiVideoPlayerSubtitleSettingsScreen(
@@ -309,7 +310,7 @@ fun ColorPicker(
     ) {
         LazyVerticalGrid(
             modifier = modifier.fillMaxWidth(),
-            columns = GridCells.Fixed(12),
+            columns = GridCells.Fixed(adaptiveColumns(landscape = 12, portrait = 6)),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items( listOf(Color.Red, Color.Magenta, Color.Green, Color.Blue, Color.Cyan, Color.Yellow, 
@@ -355,7 +356,7 @@ fun SizePicker(
     ) {
         LazyVerticalGrid(
             modifier = modifier.fillMaxWidth(),
-            columns = GridCells.Fixed(6),
+            columns = GridCells.Fixed(adaptiveColumns(landscape = 6, portrait = 3)),
             verticalArrangement = Arrangement.spacedBy(4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {

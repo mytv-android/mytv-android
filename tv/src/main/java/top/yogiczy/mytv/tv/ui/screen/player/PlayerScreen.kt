@@ -6,6 +6,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import top.yogiczy.mytv.core.data.entities.channel.Channel
@@ -26,6 +27,7 @@ import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.screensold.main.components.MainContent
 import top.yogiczy.mytv.tv.ui.utils.Configs
+import top.yogiczy.mytv.tv.ui.utils.isPortraitLayout
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.platform.LocalContext
 
@@ -39,6 +41,9 @@ fun PlayerScreen(
     onExitToHome: (PlayerExitTarget) -> Unit,
     voiceKeyword: String? = null,
     onVoiceKeywordConsumed: () -> Unit = {},
+    onRequestFullscreen: () -> Unit = {},
+    onExitFullscreen: () -> Unit = {},
+    isPortraitCapableProvider: () -> Boolean = { false },
     settingsViewModel: SettingsViewModel = settingsVM,
 ) {
     val viewModel = playerVM
@@ -110,6 +115,9 @@ fun PlayerScreen(
         }
     }
 
+    val isPortrait = isPortraitLayout()
+    val currentIsPortrait by rememberUpdatedState(isPortrait)
+
     MainContent(
         modifier = Modifier.fillMaxSize(),
         voiceKeyword = voiceKeyword,
@@ -128,7 +136,12 @@ fun PlayerScreen(
             onExitToHome(PlayerExitTarget.EpgGuide(channelHash, playbackStartAt))
         },
         onReload = { onExitToHome(PlayerExitTarget.Reload) },
-        onBackPressed = { onExitToHome(PlayerExitTarget.Back) },
+        onBackPressed = {
+            // 可竖屏的设备上，横屏 = 全屏态：返回先退出全屏回到竖屏，不关闭播放器
+            if (!currentIsPortrait && isPortraitCapableProvider()) onExitFullscreen()
+            else onExitToHome(PlayerExitTarget.Back)
+        },
+        onRequestFullscreen = onRequestFullscreen,
         onIptvSourceChangedInPlace = onIptvSourceChangedInPlaceCb,
     )
 

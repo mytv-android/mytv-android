@@ -498,6 +498,8 @@ fun Modifier.handleKeyEvents(
     clickableNoIndication: Boolean = true,
     role: Role? = null,
     interactionSource: MutableInteractionSource? = null,
+    // false 时只处理按键、不挂点击手势；竖屏播放页根节点用它，避免抢走下方面板的触摸
+    enableTouch: Boolean = true,
 ) = composed {
     val scope = rememberCoroutineScope()
     if(interactionSource != null && !clickableNoIndication){
@@ -594,25 +596,30 @@ fun Modifier.handleKeyEvents(
             onContinuousLongSelect,
         )
     }
-    Modifier.handleKeyEvents(
+    val keyModifier = Modifier.handleKeyEvents(
         onKeyTap = onKeyTap,
         onKeyLongTap = onKeyLongTap,
         onKeyLongPressStart = onKeyLongPressStart,
         onKeyContinuousLongTap = onKeyContinuousLongTap,
-    ).ifElse(clickableNoIndication,
-        Modifier.clickableNoIndication(
-            onClick = onSelect,
-            onLongClick = onLongSelect,
-            onDoubleClick = null,//onSettings,
-        ),
-        Modifier.combinedClickable(
-            interactionSource = interactionSource,
-            onClick = onSelect ?: {},
-            role = null,
-            onLongClick = onLongSelect,
-            onDoubleClick = null,//onSettings,
-        )
     )
+    if (!enableTouch) {
+        keyModifier
+    } else {
+        keyModifier.ifElse(clickableNoIndication,
+            Modifier.clickableNoIndication(
+                onClick = onSelect,
+                onLongClick = onLongSelect,
+                onDoubleClick = null,//onSettings,
+            ),
+            Modifier.combinedClickable(
+                interactionSource = interactionSource,
+                onClick = onSelect ?: {},
+                role = null,
+                onLongClick = onLongSelect,
+                onDoubleClick = null,//onSettings,
+            )
+        )
+    }
 }
 
 fun Modifier.handleKeyEvents(

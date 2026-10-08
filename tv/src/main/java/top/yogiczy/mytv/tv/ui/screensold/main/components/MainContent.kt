@@ -3,6 +3,9 @@ package top.yogiczy.mytv.tv.ui.screensold.main.components
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,12 +21,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -65,6 +70,9 @@ import top.yogiczy.mytv.tv.ui.screen.settings.SettingsSubCategories
 import top.yogiczy.mytv.tv.ui.screen.main.MainViewModel
 import top.yogiczy.mytv.tv.ui.screen.main.mainVM
 import top.yogiczy.mytv.tv.ui.screen.main.MainUiState
+import top.yogiczy.mytv.tv.ui.screen.player.portrait.PortraitPlayerPanel
+import top.yogiczy.mytv.tv.ui.screen.player.portrait.PortraitSwipe
+import top.yogiczy.mytv.tv.ui.screen.player.portrait.PortraitVideoOverlay
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.screensold.audiotracks.AudioTracksScreen
@@ -106,6 +114,8 @@ import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.PlayerMediaKeyBridge
 import top.yogiczy.mytv.tv.ui.utils.VoiceChannelMatcher
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
+import top.yogiczy.mytv.tv.ui.utils.ifElse
+import top.yogiczy.mytv.tv.ui.utils.isPortraitLayout
 import top.yogiczy.mytv.tv.X5CorePreLoadService
 import top.yogiczy.mytv.tv.R
 import java.util.TimeZone
@@ -133,6 +143,7 @@ fun MainContent(
     onVoiceKeywordConsumed: () -> Unit = {},
     channelCatalogReady: Boolean = true,
     onIptvSourceChangedInPlace: (IptvSource) -> Unit = {},
+    onRequestFullscreen: () -> Unit = {},
 ) {
     val isLoading = isLoadingProvider()
     val coroutineScope = rememberCoroutineScope()
@@ -288,6 +299,46 @@ fun MainContent(
     val epgSourceFollowIptv = Configs.epgSourceFollowIptv
     val hazeState = rememberHazeState()
     val childPadding = rememberChildPadding()
+    val isPortrait = isPortraitLayout()
+    var portraitVideoHeightPx by remember { mutableIntStateOf(0) }
+    // 竖屏没有这些横屏浮层（由下方面板代替）。只要竖屏期间它们被按键打开，立刻关掉，
+    // 防止转回横屏时突然弹出。
+    LaunchedEffect(isPortrait) {
+        if (!isPortrait) return@LaunchedEffect
+        snapshotFlow {
+            mainContentState.isChannelScreenVisible ||
+                mainContentState.isEpgScreenVisible ||
+                mainContentState.isQuickOpScreenVisible ||
+                mainContentState.isTempChannelScreenVisible
+        }.collect { anyVisible ->
+            if (anyVisible) {
+                mainContentState.isChannelScreenVisible = false
+                mainContentState.isEpgScreenVisible = false
+                mainContentState.isQuickOpScreenVisible = false
+                mainContentState.isTempChannelScreenVisible = false
+            }
+        }
+    }
+    // 从 QuickOpScreen 的两个回调里原样搬出来，竖屏「更多」Tab 也要用
+    val onClearCacheCb: () -> Unit = {
+        settingsViewModel.iptvChannelLinePlayableHostList = emptySet()
+        settingsViewModel.iptvChannelLinePlayableUrlList = emptySet()
+        coroutineScope.launch {
+            AppCacheCleaner.clearCurrentSourceCaches(
+                settingsViewModel.iptvSourceCurrent,
+                settingsViewModel.epgSourceCurrent,
+            )
+            Snackbar.show("缓存已清除，请重启应用")
+        }
+    }
+    val onForceSoftDecodeModifiedCb: () -> Unit = {
+        if (Configs.videoPlayerDecoderConfig == 0) {
+            Configs.globalVideoPlayerForceSoftDecode = Configs.videoPlayerForceSoftDecode
+        } else {
+            saveVideoPlayerConfigSync(mainContentState.currentChannelLine?.playableUrl, Configs.videoPlayerCore)
+        }
+    }
+
     val parentSelectHandler: (() -> Unit)? =
         {
             if (channelNumberSelectState.channelNumber.isNotEmpty()) {
@@ -412,20 +463,24 @@ fun MainContent(
                         handleLongPressSeek(Configs.keyDownEventLongDown, isPressStart = false)
                     },
                     onNumber = { channelNumberSelectState.input(it) },
+                    enableTouch = !isPortrait,
                 )
-                .handleDragGestures(
-                    onSwipeDown = {
-                        getKeyDownEvent(Configs.keyDownEventDown, settingsViewModel, mainContentState, isLoading)
-                    },
-                    onSwipeUp = {
-                        getKeyDownEvent(Configs.keyDownEventUp, settingsViewModel, mainContentState, isLoading)
-                    },
-                    onSwipeRight = {
-                        getKeyDownEvent(Configs.keyDownEventRight, settingsViewModel, mainContentState, isLoading)
-                    },
-                    onSwipeLeft = {
-                        getKeyDownEvent(Configs.keyDownEventLeft, settingsViewModel, mainContentState, isLoading)
-                    },
+                .ifElse(
+                    !isPortrait,
+                    Modifier.handleDragGestures(
+                        onSwipeDown = {
+                            getKeyDownEvent(Configs.keyDownEventDown, settingsViewModel, mainContentState, isLoading)
+                        },
+                        onSwipeUp = {
+                            getKeyDownEvent(Configs.keyDownEventUp, settingsViewModel, mainContentState, isLoading)
+                        },
+                        onSwipeRight = {
+                            getKeyDownEvent(Configs.keyDownEventRight, settingsViewModel, mainContentState, isLoading)
+                        },
+                        onSwipeLeft = {
+                            getKeyDownEvent(Configs.keyDownEventLeft, settingsViewModel, mainContentState, isLoading)
+                        },
+                    ),
                 )
                 .handleAppRemoteKeys(
                     onFastForward = {
@@ -485,53 +540,114 @@ fun MainContent(
                 },
             )
 
-            VideoPlayerScreen(
-                state = videoPlayerState,
-                showMetadataProvider = { Configs.debugShowVideoPlayerMetadata },
-                forceTextureView = false,
-                lineProvider = {
-                    // 读取令牌以建立重组依赖：RELOAD_URL 模式 seek 后令牌自增，
-                    // 即使 ChannelLine 引用未变也能让 WebViewScreen 重算 playableUrl 并 loadUrl。
-                    mainContentState.webViewReloadToken
-                    mainContentState.currentChannelLine
+            // 视频容器：横竖屏是同一个调用点，只换 modifier —— 旋转时播放器不会被销毁重建
+            Box(
+                modifier = if (isPortrait) {
+                    Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(16f / 9f)
+                        .onSizeChanged { portraitVideoHeightPx = it.height }
+                } else {
+                    Modifier.fillMaxSize()
                 },
-                closeTempChannelScreen = { mainContentState.isTempChannelScreenVisible = false },
-                onSelect = { mainContentState.isChannelScreenVisible = true },
-                onLongSelect = { mainContentState.isQuickOpScreenVisible = true },
-            )
+            ) {
+                VideoPlayerScreen(
+                    state = videoPlayerState,
+                    showMetadataProvider = { Configs.debugShowVideoPlayerMetadata },
+                    forceTextureView = false,
+                    lineProvider = {
+                        // 读取令牌以建立重组依赖：RELOAD_URL 模式 seek 后令牌自增，
+                        // 即使 ChannelLine 引用未变也能让 WebViewScreen 重算 playableUrl 并 loadUrl。
+                        mainContentState.webViewReloadToken
+                        mainContentState.currentChannelLine
+                    },
+                    closeTempChannelScreen = { mainContentState.isTempChannelScreenVisible = false },
+                    onSelect = { mainContentState.isChannelScreenVisible = true },
+                    onLongSelect = { mainContentState.isQuickOpScreenVisible = true },
+                )
 
-            if (Configs.uiShowReplayBadge && mainContentState.currentPlaybackEpgProgramme?.isVirtual == false) {
-                val outlineWidth = with(LocalDensity.current) { 1.dp.toPx() }
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(start = childPadding.start, bottom = childPadding.bottom)
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        val replayBadgeStyle = MaterialTheme.typography.labelMedium.copy(fontSize = 24.sp)
-                        Text(
-                            text = stringResource(R.string.ui_channel_info_replay),
-                            style = replayBadgeStyle.copy(
-                                drawStyle = Stroke(
-                                    width = outlineWidth,
-                                    join = StrokeJoin.Round,
+                if (Configs.uiShowReplayBadge && mainContentState.currentPlaybackEpgProgramme?.isVirtual == false) {
+                    val outlineWidth = with(LocalDensity.current) { 1.dp.toPx() }
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(start = childPadding.start, bottom = childPadding.bottom)
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            val replayBadgeStyle = MaterialTheme.typography.labelMedium.copy(fontSize = 24.sp)
+                            Text(
+                                text = stringResource(R.string.ui_channel_info_replay),
+                                style = replayBadgeStyle.copy(
+                                    drawStyle = Stroke(
+                                        width = outlineWidth,
+                                        join = StrokeJoin.Round,
+                                    ),
                                 ),
-                            ),
-                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
-                        )
-                        Text(
-                            text = stringResource(R.string.ui_channel_info_replay),
-                            style = replayBadgeStyle,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
-                        )
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
+                            )
+                            Text(
+                                text = stringResource(R.string.ui_channel_info_replay),
+                                style = replayBadgeStyle,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                            )
+                        }
                     }
                 }
+
+                if (isPortrait) {
+                    PortraitVideoOverlay(
+                        titleProvider = { mainContentState.currentChannel.name },
+                        isPlayingProvider = { videoPlayerState.isPlaying },
+                        isPlaybackProvider = { mainContentState.currentPlaybackEpgProgramme?.isVirtual == false },
+                        onTogglePlay = {
+                            if (videoPlayerState.isPlaying) videoPlayerState.pause() else videoPlayerState.play()
+                        },
+                        onPrevChannel = { mainContentState.changeCurrentChannelToPrev() },
+                        onNextChannel = { mainContentState.changeCurrentChannelToNext() },
+                        onSwipe = { swipe ->
+                            when (swipe) {
+                                PortraitSwipe.UP -> mainContentState.changeCurrentChannelToNext()
+                                PortraitSwipe.DOWN -> mainContentState.changeCurrentChannelToPrev()
+                                PortraitSwipe.LEFT -> getKeyDownEvent(
+                                    KeyDownAction.SeekBackward, settingsViewModel, mainContentState, isLoading,
+                                )
+                                PortraitSwipe.RIGHT -> getKeyDownEvent(
+                                    KeyDownAction.SeekForward, settingsViewModel, mainContentState, isLoading,
+                                )
+                            }
+                        },
+                        onBack = onBackPressed,
+                        onShowController = { mainContentState.isVideoPlayerControllerScreenVisible = true },
+                        onFullscreen = onRequestFullscreen,
+                    )
+                }
+            }
+
+            if (isPortrait && portraitVideoHeightPx > 0) {
+                PortraitPlayerPanel(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = with(LocalDensity.current) { portraitVideoHeightPx.toDp() }),
+                    mainContentState = mainContentState,
+                    isLoadingProvider = { uiState is MainUiState.Loading },
+                    filteredChannelGroupListProvider = filteredChannelGroupListProvider,
+                    favoriteChannelListProvider = favoriteChannelListProvider,
+                    historyChannelListProvider = historyChannelListProvider,
+                    epgListProvider = epgListProvider,
+                    onChannelFavoriteToggle = onChannelFavoriteToggle,
+                    onRequestFullscreen = onRequestFullscreen,
+                    toSettingsScreen = toSettingsScreen,
+                    toDashboardScreen = toDashboardScreen,
+                    toEpgGuideScreen = toEpgGuideScreen,
+                    onClearCache = onClearCacheCb,
+                    onForceSoftDecodeModified = onForceSoftDecodeModifiedCb,
+                )
             }
         }
 
-        Visibility({ Configs.uiShowEpgProgrammePermanentProgress }) {
+        Visibility({ !isPortrait && Configs.uiShowEpgProgrammePermanentProgress }) {
             EpgProgrammeProgressScreen(
                 currentEpgProgrammeProvider = {
                     mainContentState.currentPlaybackEpgProgramme ?: mainContentState.currentEpgProgramme
@@ -563,7 +679,8 @@ fun MainContent(
         }
 
         Visibility({
-            !mainContentState.isTempChannelScreenVisible
+            !isPortrait
+                && !mainContentState.isTempChannelScreenVisible
                     && !mainContentState.isChannelScreenVisible
                     && !mainContentState.isIptvSourceScreenVisible
                     && !mainContentState.isQuickOpScreenVisible
@@ -577,7 +694,8 @@ fun MainContent(
         ChannelNumberSelectScreen(hazeStateProvider = { hazeState },channelNumberProvider = { channelNumberSelectState.channelNumber })
 
         Visibility({
-            mainContentState.isTempChannelScreenVisible
+            !isPortrait
+                && mainContentState.isTempChannelScreenVisible
                     && Configs.iptvChannelChangeShowInfoPanel
                     && !mainContentState.isChannelScreenVisible
                     && !mainContentState.isIptvSourceScreenVisible
@@ -600,7 +718,7 @@ fun MainContent(
         }
 
         PopupContent(
-            visibleProvider = { mainContentState.isEpgScreenVisible },
+            visibleProvider = { !isPortrait && mainContentState.isEpgScreenVisible },
             onDismissRequest = { mainContentState.isEpgScreenVisible = false },
         ) {
             EpgScreen(
@@ -965,7 +1083,7 @@ fun MainContent(
         }
 
         PopupContent(
-            visibleProvider = { mainContentState.isQuickOpScreenVisible },
+            visibleProvider = { !isPortrait && mainContentState.isQuickOpScreenVisible },
             onDismissRequest = { mainContentState.isQuickOpScreenVisible = false },
         ) {
             QuickOpScreen(
@@ -1011,13 +1129,7 @@ fun MainContent(
                     mainContentState.isQuickOpScreenVisible = false
                     mainContentState.isVideoPlayerFrameInterpolationScreenVisible = true
                 },
-                onVideoPlayerForceSoftDecodeModified ={
-                    if (Configs.videoPlayerDecoderConfig == 0) {
-                        Configs.globalVideoPlayerForceSoftDecode = Configs.videoPlayerForceSoftDecode
-                    } else {
-                        saveVideoPlayerConfigSync(mainContentState.currentChannelLine?.playableUrl, Configs.videoPlayerCore)
-                    }
-                },
+                onVideoPlayerForceSoftDecodeModified = onForceSoftDecodeModifiedCb,
                 onShowVideoTracks = {
                     mainContentState.isQuickOpScreenVisible = false
                     mainContentState.isVideoTracksScreenVisible = true
@@ -1038,23 +1150,13 @@ fun MainContent(
                     mainContentState.isQuickOpScreenVisible = false
                     toDashboardScreen()
                 },
-                onClearCache = {
-                    settingsViewModel.iptvChannelLinePlayableHostList = emptySet()
-                    settingsViewModel.iptvChannelLinePlayableUrlList = emptySet()
-                    coroutineScope.launch {
-                        AppCacheCleaner.clearCurrentSourceCaches(
-                            settingsViewModel.iptvSourceCurrent,
-                            settingsViewModel.epgSourceCurrent,
-                        )
-                        Snackbar.show("缓存已清除，请重启应用")
-                    }
-                },
+                onClearCache = onClearCacheCb,
                 onClose = { mainContentState.isQuickOpScreenVisible = false },
             )
         }
 
         PopupContent(
-            visibleProvider = { mainContentState.isChannelScreenVisible && !Configs.uiUseClassicPanelScreen },
+            visibleProvider = { !isPortrait && mainContentState.isChannelScreenVisible && !Configs.uiUseClassicPanelScreen },
             onDismissRequest = { mainContentState.isChannelScreenVisible = false },
         ) {
             ChannelScreen(
@@ -1088,7 +1190,7 @@ fun MainContent(
         }
 
         PopupContent(
-            visibleProvider = { mainContentState.isChannelScreenVisible && Configs.uiUseClassicPanelScreen },
+            visibleProvider = { !isPortrait && mainContentState.isChannelScreenVisible && Configs.uiUseClassicPanelScreen },
             onDismissRequest = { mainContentState.isChannelScreenVisible = false },
         ) {
             ClassicChannelScreen(

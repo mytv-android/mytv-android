@@ -13,14 +13,21 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,6 +57,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
+import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitPressable
+import top.yogiczy.mytv.tv.ui.screen.components.portrait.SegmentedGap
+import top.yogiczy.mytv.tv.ui.screen.components.portrait.SegmentedSelectedCorners
+import top.yogiczy.mytv.tv.ui.screen.components.portrait.segmentedCorners
 import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
@@ -57,6 +68,7 @@ import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
 import top.yogiczy.mytv.tv.ui.utils.gridColumns
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.ifElse
+import top.yogiczy.mytv.tv.ui.utils.isPortraitLayout
 import top.yogiczy.mytv.tv.ui.utils.requestFocusRestorer
 import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.core.designsystem.Icon.Outlined
@@ -80,28 +92,114 @@ fun SettingsCategoriesScreen(
         canBack = true,
         onBackPressed = onBackPressed,
     ) {
-        val firstItemFocusRequester = remember { FocusRequester() }
+        if (isPortraitLayout()) {
+            PortraitSettingsCategoryList(onSelect = toSettingsCategoryScreen)
+        } else {
+            val firstItemFocusRequester = remember { FocusRequester() }
 
-        LazyVerticalGrid(
-            modifier = Modifier.ifElse(
-                Configs.uiFocusOptimize,
-                Modifier.requestFocusRestorer { firstItemFocusRequester },
-            ),
-            columns = GridCells.Fixed(6),
-            contentPadding = childPadding.copy(top = 10.dp).paddingValues,
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-            horizontalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            items(SettingsCategories.entries) {
-                SettingsCategoryItem(
-                    modifier = Modifier.ifElse(
-                        it == SettingsCategories.entries.first(),
-                        Modifier.focusRequester(firstItemFocusRequester)
-                    ),
-                    title = it.title,
-                    imageVector = it.icon,
-                    onSelected = { toSettingsCategoryScreen(it) },
+            LazyVerticalGrid(
+                modifier = Modifier.ifElse(
+                    Configs.uiFocusOptimize,
+                    Modifier.requestFocusRestorer { firstItemFocusRequester },
+                ),
+                columns = GridCells.Fixed(6),
+                contentPadding = childPadding.copy(top = 10.dp).paddingValues,
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
+                items(SettingsCategories.entries) {
+                    SettingsCategoryItem(
+                        modifier = Modifier.ifElse(
+                            it == SettingsCategories.entries.first(),
+                            Modifier.focusRequester(firstItemFocusRequester)
+                        ),
+                        title = it.title,
+                        imageVector = it.icon,
+                        onSelected = { toSettingsCategoryScreen(it) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+private val PortraitSettingsGroups: List<Pair<Int, List<SettingsCategories>>> = listOf(
+    R.string.ui_portrait_settings_group_common to listOf(
+        SettingsCategories.APP, SettingsCategories.IPTV, SettingsCategories.SERVICE,
+        SettingsCategories.EPG, SettingsCategories.UI, SettingsCategories.THEME,
+    ),
+    R.string.ui_portrait_settings_group_playback to listOf(
+        SettingsCategories.VIDEO_PLAYER, SettingsCategories.CONTROL,
+        SettingsCategories.WEBVIEW_PLAYER, SettingsCategories.COMPONENTS,
+    ),
+    R.string.ui_portrait_settings_group_system to listOf(
+        SettingsCategories.NETWORK, SettingsCategories.CLOUD_SYNC, SettingsCategories.UPDATE,
+        SettingsCategories.PERMISSIONS, SettingsCategories.DEBUG, SettingsCategories.LOG,
+    ),
+)
+
+@Composable
+private fun PortraitSettingsCategoryList(onSelect: (SettingsCategories) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    // 每组一个色调的图标底：常用 primary、播放 secondary、系统 tertiary
+    val groupContainers = listOf(
+        colors.primaryContainer to colors.onPrimaryContainer,
+        colors.secondaryContainer to colors.onSecondaryContainer,
+        colors.tertiaryContainer to colors.onTertiaryContainer,
+    )
+    LazyColumn(
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(SegmentedGap),
+    ) {
+        PortraitSettingsGroups.forEachIndexed { groupIndex, (titleRes, categories) ->
+            item {
+                Text(
+                    text = stringResource(titleRes),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.primary,
+                    modifier = Modifier.padding(start = 16.dp, top = if (groupIndex == 0) 8.dp else 24.dp, bottom = 8.dp),
                 )
+            }
+            itemsIndexed(categories) { index, category ->
+                val (iconContainer, iconContent) = groupContainers[groupIndex]
+                PortraitPressable(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 64.dp),
+                    corners = segmentedCorners(index, categories.size),
+                    pressedCorners = SegmentedSelectedCorners,
+                    color = colors.surfaceContainerHigh,
+                    contentColor = colors.onSurface,
+                    onClick = { onSelect(category) },
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(iconContainer),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                category.icon.asImageVector(),
+                                contentDescription = null,
+                                tint = iconContent,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                        Text(
+                            text = stringResource(category.title),
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Icon(Filled.ChevronRight, contentDescription = null, tint = colors.onSurfaceVariant)
+                    }
+                }
             }
         }
     }
@@ -252,6 +350,7 @@ enum class SettingsSubCategories {
     UI_LAZY_RENDER_INTERVAL,
     UI_DENSITY_SCALE_RATIO,
     UI_FONT_SCALE_RATIO,
+    UI_SCREEN_ORIENTATION,
     UI_VIDEO_PLAYER_SUBTITLE,
     VIDEO_PLAYER_CONFIG,
     VIDEO_PLAYER_CORE,

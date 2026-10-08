@@ -1,0 +1,236 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
+package top.yogiczy.mytv.tv.ui.screen.player.portrait
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FloatingToolbarDefaults
+import androidx.compose.material3.HorizontalFloatingToolbar
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import top.yogiczy.mytv.core.designsystem.Icon.Filled
+import top.yogiczy.mytv.tv.R
+import top.yogiczy.mytv.tv.ui.screen.components.portrait.Corners
+import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitIconButton
+import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitPressable
+import top.yogiczy.mytv.tv.ui.utils.clickableNoIndication
+import top.yogiczy.mytv.tv.ui.utils.handleDragGestures
+
+enum class PortraitSwipe { UP, DOWN, LEFT, RIGHT }
+
+private const val CONTROLS_AUTO_HIDE_MS = 4_000L
+
+/**
+ * 竖屏视频区的手势层与控制层，叠在 VideoPlayerScreen 之上。
+ * 单击显隐、双击播放/暂停、四向滑动交给 [onSwipe]。
+ * 控制层 = 顶部渐隐条（返回 + 台名 + 直播/回放标签）+ 底部 M3E 浮动工具栏。
+ */
+@Composable
+fun PortraitVideoOverlay(
+    modifier: Modifier = Modifier,
+    titleProvider: () -> String,
+    isPlayingProvider: () -> Boolean,
+    isPlaybackProvider: () -> Boolean,
+    onTogglePlay: () -> Unit,
+    onPrevChannel: () -> Unit,
+    onNextChannel: () -> Unit,
+    onSwipe: (PortraitSwipe) -> Unit,
+    onBack: () -> Unit,
+    onShowController: () -> Unit,
+    onFullscreen: () -> Unit,
+) {
+    var controlsVisible by remember { mutableStateOf(true) }
+    var lastInteractionAt by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(controlsVisible, lastInteractionAt) {
+        if (controlsVisible) {
+            delay(CONTROLS_AUTO_HIDE_MS)
+            controlsVisible = false
+        }
+    }
+    val keepVisible = {
+        controlsVisible = true
+        lastInteractionAt = System.currentTimeMillis()
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .handleDragGestures(
+                onSwipeUp = { onSwipe(PortraitSwipe.UP) },
+                onSwipeDown = { onSwipe(PortraitSwipe.DOWN) },
+                onSwipeLeft = { onSwipe(PortraitSwipe.LEFT) },
+                onSwipeRight = { onSwipe(PortraitSwipe.RIGHT) },
+            )
+            .clickableNoIndication(
+                onDoubleClick = {
+                    onTogglePlay()
+                    keepVisible()
+                },
+                onClick = {
+                    if (controlsVisible) controlsVisible = false else keepVisible()
+                },
+            ),
+    ) {
+        AnimatedVisibility(
+            visible = controlsVisible,
+            modifier = Modifier.align(Alignment.TopStart),
+            enter = fadeIn(),
+            exit = fadeOut(),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent)))
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                PortraitIconButton(
+                    imageVector = Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.ui_return),
+                    onClick = onBack,
+                    contentColor = Color.White,
+                )
+                Text(
+                    text = titleProvider(),
+                    modifier = Modifier.weight(1f),
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                LiveBadge(isPlayback = isPlaybackProvider())
+            }
+        }
+
+        AnimatedVisibility(
+            visible = controlsVisible,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 12.dp),
+            enter = fadeIn(),
+            exit = fadeOut(),
+        ) {
+            HorizontalFloatingToolbar(
+                expanded = true,
+                colors = FloatingToolbarDefaults.standardFloatingToolbarColors(),
+            ) {
+                PortraitIconButton(
+                    imageVector = Filled.ChevronLeft,
+                    contentDescription = stringResource(R.string.ui_portrait_prev_channel),
+                    onClick = {
+                        onPrevChannel()
+                        keepVisible()
+                    },
+                )
+                PlayPauseButton(
+                    isPlaying = isPlayingProvider(),
+                    onClick = {
+                        onTogglePlay()
+                        keepVisible()
+                    },
+                )
+                PortraitIconButton(
+                    imageVector = Filled.ChevronRight,
+                    contentDescription = stringResource(R.string.ui_portrait_next_channel),
+                    onClick = {
+                        onNextChannel()
+                        keepVisible()
+                    },
+                )
+                PortraitIconButton(
+                    imageVector = Filled.ControlCamera,
+                    contentDescription = stringResource(R.string.ui_channel_view_playback_control),
+                    onClick = {
+                        onShowController()
+                        keepVisible()
+                    },
+                )
+                PortraitIconButton(
+                    imageVector = Filled.Fullscreen,
+                    contentDescription = stringResource(R.string.ui_portrait_fullscreen),
+                    onClick = onFullscreen,
+                )
+            }
+        }
+    }
+}
+
+/** 浮动工具栏里唯一的实心按钮：播放中是方圆（选中态），暂停时是圆形，切换时圆角弹性过渡。 */
+@Composable
+private fun PlayPauseButton(isPlaying: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    PortraitPressable(
+        modifier = Modifier
+            .padding(horizontal = 4.dp)
+            .size(width = 56.dp, height = 48.dp),
+        corners = Corners.all(if (isPlaying) 14.dp else 24.dp),
+        pressedCorners = Corners.all(10.dp),
+        color = colors.primary,
+        contentColor = colors.onPrimary,
+        onClick = onClick,
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = if (isPlaying) Filled.Pause else Filled.PlayArrow,
+            contentDescription = stringResource(R.string.ui_portrait_play_pause),
+            modifier = Modifier.size(24.dp),
+        )
+    }
+}
+
+@Composable
+private fun LiveBadge(isPlayback: Boolean) {
+    Row(
+        modifier = Modifier
+            .padding(end = 8.dp)
+            .clip(CircleShape)
+            .background(Color.Black.copy(alpha = 0.45f))
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(6.dp)
+                .clip(CircleShape)
+                // 直播红点是广播行业惯例的固定色，不占用 error 语义；回放用 tertiary
+                .background(if (isPlayback) MaterialTheme.colorScheme.tertiary else LiveRed),
+        )
+        Text(
+            text = stringResource(if (isPlayback) R.string.ui_channel_info_replay else R.string.ui_portrait_live_badge),
+            color = Color.White,
+            style = MaterialTheme.typography.labelMediumEmphasized,
+        )
+    }
+}
+
+private val LiveRed = Color(0xFFFF5449)
