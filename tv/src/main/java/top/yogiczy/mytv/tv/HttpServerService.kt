@@ -89,8 +89,15 @@ class HttpServerService : Service() {
         return null
     }
 
+    /** 用户从最近任务划掉应用：进程随后可能被回收，按正常终止清理运行哨兵 */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        ServiceRegistry.markCleanExit()
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onDestroy() {
         super.onDestroy()
+        ServiceRegistry.markCleanExit()
         ServiceRegistry.stopAll()
         HttpServer.stop()
     }

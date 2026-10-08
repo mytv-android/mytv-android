@@ -21,6 +21,7 @@ import top.yogiczy.mytv.tv.ui.screen.main.MainViewModel
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.navigateSingleTop
+import top.yogiczy.mytv.tv.services.ServiceRegistry
 import top.yogiczy.mytv.tv.utlis.DeepLinkHandler
 import top.yogiczy.mytv.tv.utlis.HttpServer
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSourceList
@@ -104,6 +105,8 @@ class MainActivity : AppCompatActivity() {
                         toReloadState.value = false
                     },
                     onBackPressed = {
+                        // 进程即将被主动结束：先清运行哨兵，避免下次冷启动被误判为崩溃循环
+                        ServiceRegistry.markCleanExit()
                         startTVProcessJob(applicationContext)
                         finish()
                         exitProcess(0)

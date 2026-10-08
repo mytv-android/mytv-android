@@ -66,8 +66,11 @@ object PythonServiceManager {
     private const val BOOTSTRAP_ASSET = "python/mytv_service.py"
     private const val MAX_FETCH_BYTES = 4 * 1024 * 1024
 
-    /** 运行哨兵在窗口期内残留视为崩溃循环（脚本 native crash 会连带杀死应用进程） */
+    /** 运行哨兵残留窗口：窗口期内首次异常死亡放行一次，连续第二次才按崩溃循环跳过自动启动 */
     private const val CRASH_SENTINEL_WINDOW_MS = 5 * 60 * 1000L
+
+    /** 运行哨兵文件名（各服务的运行目录下） */
+    private const val RUNNING_LOCK_FILE_NAME = "running.lock"
 
     /** 脚本自动更新检查间隔（每个服务的到期判断基于其自身的更新频率） */
     private const val AUTO_REFRESH_TICK_MS = 30 * 60 * 1000L
@@ -148,6 +151,9 @@ object PythonServiceManager {
     private val lastStarted = ConcurrentHashMap<String, PythonService>()
     private val startedAtMs = ConcurrentHashMap<String, Long>()
     private val quickExitCounts = ConcurrentHashMap<String, Int>()
+
+    /** 窗口期内首次异常死亡放行一次：由下次 markRunningLock 把 strike 计数写进哨兵 */
+    private val pendingCrashStrikes = ConcurrentHashMap<String, Int>()
 
     val states: StateFlow<Map<String, ServiceState>> = _states.asStateFlow()
 
@@ -576,28 +582,54 @@ object PythonServiceManager {
     }
 
     private fun runningLockFile(id: String): File =
-        File(PythonRuntimeManager.serviceDir(id), "running.lock")
+        File(PythonRuntimeManager.serviceDir(id), RUNNING_LOCK_FILE_NAME)
 
     /**
      * 运行哨兵：启动时写入，正常结束/停止时清除。
+     * 内容为「写入时刻:strike 计数」，strike 由 suspectCrashLoop 放行时记入。
      * 脚本硬崩溃（native crash）或被强杀会留下哨兵，下次启动据此跳过自动启动，
      * 避免崩溃-重启死循环；运行超过窗口期后退出（如被杀进程/内存回收）则视为正常。
      */
     private fun markRunningLock(id: String) {
-        runCatching { runningLockFile(id).writeText(System.currentTimeMillis().toString()) }
+        val strikes = pendingCrashStrikes.remove(id) ?: 0
+        runCatching { runningLockFile(id).writeText("${System.currentTimeMillis()}:$strikes") }
     }
 
     private fun clearRunningLock(id: String) {
         runCatching { runningLockFile(id).delete() }
     }
 
+    /**
+     * 窗口期内的异常死亡不直接判为崩溃循环：强杀、内存回收、设备重启等正常终止同样不会清理哨兵，
+     * 首次一律放行（strike 记入哨兵），只有紧接着再次在窗口期内异常死亡才跳过自动启动。
+     */
     private fun suspectCrashLoop(id: String): Boolean {
         val lock = runningLockFile(id)
         if (!lock.exists()) return false
         val age = System.currentTimeMillis() - lock.lastModified()
-        if (age in 0..CRASH_SENTINEL_WINDOW_MS) return true
-        clearRunningLock(id)
-        return false
+        if (age !in 0..CRASH_SENTINEL_WINDOW_MS) {
+            clearRunningLock(id)
+            return false
+        }
+        val strikes = runCatching { lock.readText() }.getOrDefault("")
+            .substringAfter(':').toIntOrNull() ?: 0
+        if (strikes <= 0) {
+            pendingCrashStrikes[id] = 1
+            Log.i(TAG, "窗口期内检测到上次异常退出，首次放行自动启动：$id")
+            return false
+        }
+        return true
+    }
+
+    /**
+     * 正常终止通知：主动退出应用、任务被移除等路径调用，清除所有运行哨兵，
+     * 避免下次启动把正常终止误判为崩溃循环而静默跳过自动启动。
+     */
+    fun markCleanExit() {
+        pendingCrashStrikes.clear()
+        PythonRuntimeManager.servicesDir().listFiles().orEmpty().forEach { dir ->
+            runCatching { File(dir, RUNNING_LOCK_FILE_NAME).delete() }
+        }
     }
 
     /** 请求停止服务：关闭脚本创建的 socketserver；脚本未使用 http.server 时无法停止 */
@@ -660,6 +692,7 @@ object PythonServiceManager {
                 // 本进程已拉起过（哨兵属于当前运行）时无需检查
                 if (threads[service.id]?.isAlive == true) continue
                 if (suspectCrashLoop(service.id)) {
+                    Log.w(TAG, "窗口期内连续异常退出，跳过自动启动：${service.name}")
                     setState(
                         service.id,
                         ServiceState.Error("上次启动后异常退出（可能崩溃），已跳过自动启动；请在网页面板检查脚本后手动启动"),

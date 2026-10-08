@@ -63,6 +63,9 @@ object ServiceRegistry {
         PhpServiceManager.stopAll()
     }
 
+    /** 应用正常退出路径调用（主动退出、任务被移除、面板服务销毁）：清除运行哨兵，避免下次启动误判为崩溃循环 */
+    fun markCleanExit() = PythonServiceManager.markCleanExit()
+
     fun startAutoRefreshLoops(
         servicesProvider: () -> List<PythonService>,
         onServiceUpdated: (PythonService) -> Unit,
