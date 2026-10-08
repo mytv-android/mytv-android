@@ -700,7 +700,7 @@ fun MainContent(
                 if (!epgTimelineEnabled) emptyList()
                 else epgListProvider()
                     .match(mainContentState.currentChannel, Configs.epgSourceFollowIptv)
-                    ?.programmeList.value.orEmpty()
+                    ?.programmeList.orEmpty()
             }
             var pausedVirtualPosition by remember(playback) { mutableLongStateOf(-1L) }
             var pausedVirtualPlayerPosition by remember(playback) { mutableLongStateOf(-1L) }
