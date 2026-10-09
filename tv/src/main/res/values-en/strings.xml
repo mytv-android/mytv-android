@@ -518,7 +518,6 @@
     <string name="ui_about_repo_qrcode_desc">Scan to visit the code repository, and this project also owes its existence to Tianguangyunying, you can learn more there.</string>
     <string name="ui_about_telegram">Discussion Telegram(Chinese language only)</string>
     <string name="ui_about_device_name">Device Name</string>
-    <string name="ui_about_device_id">Device ID</string>
     <string name="ui_about_system_version">System Version</string>
     <string name="ui_about_device_brand">Device Brand</string>
     <string name="ui_about_device_model">Device Model</string>
@@ -669,7 +668,6 @@
     <string name="ui_crash_handler_time_prefix">Crash Time: </string>
     <string name="ui_crash_handler_error_message_prefix">Error Message: </string>
     <string name="ui_crash_handler_stack_trace_prefix">Stack Trace: </string>
-    <string name="ui_crash_handler_device_id_fmt">Device ID: %1$s</string>
     <string name="ui_crash_handler_time_fmt">Time: %1$s</string>
     <string name="ui_dashboard_module_epg_guide">EPG Guide</string>
     <string name="ui_no_program">No Programs</string>

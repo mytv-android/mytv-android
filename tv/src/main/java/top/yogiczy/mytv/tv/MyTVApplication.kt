@@ -19,14 +19,11 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import okio.Path.Companion.toOkioPath
 import okhttp3.OkHttpClient
 import top.yogiczy.mytv.core.data.AppData
-import top.yogiczy.mytv.core.data.utils.Globals
 import top.yogiczy.mytv.core.data.utils.ProcessUtil
-import top.yogiczy.mytv.core.data.utils.SP
 import kotlin.system.exitProcess
 import java.lang.reflect.InvocationHandler
 import java.lang.reflect.Method
 import java.lang.reflect.Proxy
-import java.util.UUID
 
 class MyTVApplication : Application(), SingletonImageLoader.Factory, InvocationHandler {
 
@@ -59,11 +56,6 @@ class MyTVApplication : Application(), SingletonImageLoader.Factory, InvocationH
         AppData.init(applicationContext)
 
         if (isMain) {
-            // 设备 ID：Sentry 移除前取自 Sentry installation id，现改为本地生成并持久化，
-            // 供关于页展示与网页面板 /about 读取。
-            Globals.deviceId = SP.getString("DEVICE_ID", "").ifEmpty {
-                UUID.randomUUID().toString().also { SP.putString("DEVICE_ID", it) }
-            }
             // ChannelAlias 默认映射表可由网页面板/云同步覆盖，在此把当前配置注入到 core:data。
             // ChannelAlias.defaultAlias 延迟加载，首次使用前注入即可生效。
             top.yogiczy.mytv.core.data.utils.ChannelAlias.configuredDefaultAlias =

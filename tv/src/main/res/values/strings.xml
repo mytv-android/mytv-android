@@ -534,7 +534,6 @@
     <string name="ui_about_repo_qrcode_desc">扫码前往代码仓库，本项目的诞生亦离不开天光云影项目，您可在仓库中查看详情</string>
     <string name="ui_about_telegram">讨论交流 Telegram</string>
     <string name="ui_about_device_name">设备名称</string>
-    <string name="ui_about_device_id">设备ID</string>
     <string name="ui_about_system_version">系统版本</string>
     <string name="ui_about_device_brand">设备品牌</string>
     <string name="ui_about_device_model">设备型号</string>
@@ -688,7 +687,6 @@
     <string name="ui_crash_handler_time_prefix">崩溃时间：</string>
     <string name="ui_crash_handler_error_message_prefix">错误信息：</string>
     <string name="ui_crash_handler_stack_trace_prefix">堆栈跟踪：</string>
-    <string name="ui_crash_handler_device_id_fmt">设备 ID: %1$s</string>
     <string name="ui_crash_handler_time_fmt">时间: %1$s</string>
     <string name="ui_dashboard_module_epg_guide">节目单</string>
     <string name="ui_no_program">暂无节目</string>

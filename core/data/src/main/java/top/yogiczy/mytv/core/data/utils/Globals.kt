@@ -19,7 +19,6 @@ object Globals {
     lateinit var deviceName: String
 
     lateinit var context: Context
-    var deviceId: String = "Unknown"
 
     val json = Json {
         encodeDefaults = true

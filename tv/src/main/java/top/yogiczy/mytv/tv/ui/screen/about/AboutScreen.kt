@@ -175,39 +175,6 @@ fun AboutScreen(
             }
 
             item {
-                var visible by remember { mutableStateOf(false) }
-
-                ListItem(
-                    modifier = Modifier.handleKeyEvents(onSelect = {
-                    visible = true
-                    }),
-                    headlineContent = { Text(stringResource(R.string.ui_about_device_id)) },
-                    trailingContent = {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(Globals.deviceId)
-
-                        Icon(
-                            Filled.OpenInNew,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
-                    },
-                    selected = false,
-                    index = 0,
-                )
-
-                QrcodePopup(
-                    visibleProvider = { visible },
-                    onDismissRequest = { visible = false },
-                    text = Globals.deviceId,
-                )
-            }
-
-            item {
                 ListItem(
                     headlineContent = { Text(stringResource(R.string.ui_about_system_version)) },
                     trailingContent = { Text(systemInfo.systemVersion) },
@@ -357,11 +324,6 @@ private fun AboutPortraitContent(
         ),
         stringResource(R.string.ui_portrait_about_group_device) to listOf(
             AboutRow(stringResource(R.string.ui_about_device_name), Globals.deviceName),
-            AboutRow(
-                title = stringResource(R.string.ui_about_device_id),
-                value = Globals.deviceId,
-                qrcode = AboutQrcode(Globals.deviceId),
-            ),
             AboutRow(stringResource(R.string.ui_about_system_version), systemInfo.systemVersion),
             AboutRow(stringResource(R.string.ui_about_device_brand), systemInfo.brand),
             AboutRow(stringResource(R.string.ui_about_device_model), systemInfo.model),

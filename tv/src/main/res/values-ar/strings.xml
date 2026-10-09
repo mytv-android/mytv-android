@@ -451,7 +451,6 @@
     <string name="ui_about_repo_qrcode_desc">مسح للذهاب إلى مستودع الكود</string>
     <string name="ui_about_telegram">Telegram للمناقشة</string>
     <string name="ui_about_device_name">اسم الجهاز</string>
-    <string name="ui_about_device_id">معرف الجهاز</string>
     <string name="ui_about_system_version">إصدار النظام</string>
     <string name="ui_about_device_brand">علامة الجهاز</string>
     <string name="ui_about_device_model">طراز الجهاز</string>
@@ -597,7 +596,6 @@
     <string name="ui_crash_handler_time_prefix">وقت التعطل: </string>
     <string name="ui_crash_handler_error_message_prefix">رسالة الخطأ: </string>
     <string name="ui_crash_handler_stack_trace_prefix">تتبع المكدس: </string>
-    <string name="ui_crash_handler_device_id_fmt">معرف الجهاز: %1$s</string>
     <string name="ui_crash_handler_time_fmt">الوقت: %1$s</string>
     <string name="ui_dashboard_module_epg_guide">دليل البرامج</string>
     <string name="ui_no_program">لا توجد برامج</string>
