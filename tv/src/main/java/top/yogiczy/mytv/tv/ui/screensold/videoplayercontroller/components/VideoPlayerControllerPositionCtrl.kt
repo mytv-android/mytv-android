@@ -2,9 +2,13 @@ package top.yogiczy.mytv.tv.ui.screensold.videoplayercontroller.components
 
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +35,7 @@ import top.yogiczy.mytv.tv.ui.material.Slider
 import top.yogiczy.mytv.tv.ui.material.Snackbar
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunchedSaveable
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
+import top.yogiczy.mytv.tv.ui.utils.isPortraitLayout
 import java.text.SimpleDateFormat
 import java.util.Locale
 import kotlin.math.max
@@ -141,52 +146,51 @@ private fun VideoPlayerControllerPositionProgress(
         pendingSeek = null
     }
 
-    Row(
-        modifier = modifier
-            // 在 Slider 之前拦截左右方向键并自行步进 pendingSeek，
-            // 屏蔽 Material3 Slider 自带的遥控步进（它会与 pendingSeek/seekToPosition
-            // 去抖动逻辑冲突，导致第二次 seek 弹回到第一次的目标位置）。
-            .onPreviewKeyEvent {
-                if (it.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                val isLeft = it.key == Key.DirectionLeft
-                val isRight = it.key == Key.DirectionRight
-                if (!isLeft && !isRight) return@onPreviewKeyEvent false
-                val hi = max(startMs, sliderBounds.latestEnd)
-                val base = pendingSeek ?: displayPos
-                // 长按/连按时按 1 分钟步进，单次按 5s 步进
-                val step = if (it.nativeKeyEvent.repeatCount >= 1) 60_000L else 5000L
-                pendingSeek = (if (isLeft) base - step else base + step).coerceIn(startMs, hi)
-                true
-            }
-            .handleKeyEvents(
-                onUp = { focusManager.moveFocus(FocusDirection.Up) },
-                onDown = { onDown?.invoke() ?: focusManager.moveFocus(FocusDirection.Down) },
-                onSelect = if (epgProgrammes != null) {
-                    {
-                        // OK 键：历史节目从节目开头回看，直播节目回到直播
-                        when (
-                            val action = resolveEpgTimelineSelectAction(
-                                programmes = epgProgrammes,
-                                positionMs = displayPos,
-                                nowMs = System.currentTimeMillis(),
-                            )
-                        ) {
-                            is EpgTimelineSelectAction.PlayProgramme ->
-                                onPlayProgramme?.invoke(action.programme)
-                            EpgTimelineSelectAction.BackToLive -> onBackToLive?.invoke()
-                            EpgTimelineSelectAction.NotAired -> Snackbar.show(notAiredText)
-                            EpgTimelineSelectAction.None -> Unit
-                        }
+    val isPortrait = isPortraitLayout()
+    val controlModifier = modifier
+        // 在 Slider 之前拦截左右方向键并自行步进 pendingSeek，
+        // 屏蔽 Material3 Slider 自带的遥控步进（它会与 pendingSeek/seekToPosition
+        // 去抖动逻辑冲突，导致第二次 seek 弹回到第一次的目标位置）。
+        .onPreviewKeyEvent {
+            if (it.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+            val isLeft = it.key == Key.DirectionLeft
+            val isRight = it.key == Key.DirectionRight
+            if (!isLeft && !isRight) return@onPreviewKeyEvent false
+            val hi = max(startMs, sliderBounds.latestEnd)
+            val base = pendingSeek ?: displayPos
+            // 长按/连按时按 1 分钟步进，单次按 5s 步进
+            val step = if (it.nativeKeyEvent.repeatCount >= 1) 60_000L else 5000L
+            pendingSeek = (if (isLeft) base - step else base + step).coerceIn(startMs, hi)
+            true
+        }
+        .handleKeyEvents(
+            onUp = { focusManager.moveFocus(FocusDirection.Up) },
+            onDown = { onDown?.invoke() ?: focusManager.moveFocus(FocusDirection.Down) },
+            onSelect = if (epgProgrammes != null) {
+                {
+                    // OK 键：历史节目从节目开头回看，直播节目回到直播
+                    when (
+                        val action = resolveEpgTimelineSelectAction(
+                            programmes = epgProgrammes,
+                            positionMs = displayPos,
+                            nowMs = System.currentTimeMillis(),
+                        )
+                    ) {
+                        is EpgTimelineSelectAction.PlayProgramme ->
+                            onPlayProgramme?.invoke(action.programme)
+                        EpgTimelineSelectAction.BackToLive -> onBackToLive?.invoke()
+                        EpgTimelineSelectAction.NotAired -> Snackbar.show(notAiredText)
+                        EpgTimelineSelectAction.None -> Unit
                     }
-                } else null,
-            ),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+                }
+            } else null,
+        )
+
+    @Composable
+    fun Track(sizeModifier: Modifier) {
         if (epgProgrammes != null) {
             VideoPlayerControllerEpgTimeline(
-                modifier = Modifier
-                    .weight(1f)
+                modifier = sizeModifier
                     .focusOnLaunchedSaveable()
                     .onFocusChanged { isTimelineFocused = it.hasFocus }
                     .focusable(),
@@ -200,17 +204,50 @@ private fun VideoPlayerControllerPositionProgress(
                 first = 0f,
                 current = max(1f, (displayPos - startMs).toFloat()),
                 last = max(1f, (sliderBounds.sliderEnd - startMs).toFloat()),
+                // 横屏把电视滑块压扁一半；竖屏是手指拖动，保持原高度
                 modifier = Modifier
                     .focusOnLaunchedSaveable()
-                    .weight(1f)
-                    .scale(1f, 0.5f),
+                    .then(sizeModifier)
+                    .then(if (isPortrait) Modifier else Modifier.scale(1f, 0.5f)),
                 onProcessUpdate = { pendingSeek = startMs + it.toLong() },
             )
         }
+    }
 
-        Text(
-            text = "${timeFormat.format(displayPos)} / ${timeFormat.format(sliderBounds.latestEnd)}",
-        )
+    if (isPortrait) {
+        // 竖屏：进度条铺满整宽，当前时间与结束时间放在下面一行两端，不再挤在进度条右侧
+        Column(
+            modifier = controlModifier,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Track(Modifier.fillMaxWidth())
+            Row(modifier = Modifier.fillMaxWidth()) {
+                val timeStyle = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
+                Text(
+                    text = timeFormat.format(displayPos),
+                    style = timeStyle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.weight(1f))
+                Text(
+                    text = timeFormat.format(sliderBounds.latestEnd),
+                    style = timeStyle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    } else {
+        Row(
+            modifier = controlModifier,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Track(Modifier.weight(1f))
+
+            Text(
+                text = "${timeFormat.format(displayPos)} / ${timeFormat.format(sliderBounds.latestEnd)}",
+            )
+        }
     }
 }
 

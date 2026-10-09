@@ -310,6 +310,15 @@ class MainContentState(
             _isSubtitleTracksScreenVisible = value
         }
 
+    /** 是否有任一浮层 / 弹层正在显示 */
+    fun isAnyScreenVisible(): Boolean =
+        isTempChannelScreenVisible || isChannelScreenVisible || isVideoPlayerControllerScreenVisible ||
+            isIptvSourceScreenVisible || isQuickOpScreenVisible || isEpgScreenVisible ||
+            isChannelLineScreenVisible || isPlaybackEndedOptionScreenVisible ||
+            isVideoPlayerDisplayModeScreenVisible || isVideoPlayerCoreScreenVisible ||
+            isVideoPlayerSuperResolutionScreenVisible || isVideoPlayerFrameInterpolationScreenVisible ||
+            isVideoTracksScreenVisible || isAudioTracksScreenVisible || isSubtitleTracksScreenVisible
+
     private fun registerPlayerListeners() {
         videoPlayerState.onInited{ state->
             lastProcessedLine?.let {

@@ -25,6 +25,7 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayercontroller.components.VideoP
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.tooling.PreviewWithLayoutGrids
 import top.yogiczy.mytv.tv.ui.utils.backHandler
+import top.yogiczy.mytv.tv.ui.utils.isPortraitLayout
 import top.yogiczy.mytv.tv.R
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.Channel
@@ -124,6 +125,12 @@ fun VideoPlayerControllerScreen(
         outerPadding = 6.dp,
         contentPadding = 6.dp,
         backgroundAlpha = 0.60f,
+        // 竖屏是底部弹层，按弹层规格给个标题；横屏保持无标题的贴底条
+        header = if (isPortraitLayout()) {
+            { Text(stringResource(R.string.ui_channel_view_playback_control)) }
+        } else {
+            null
+        },
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(0.dp),

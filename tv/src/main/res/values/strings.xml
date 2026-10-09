@@ -783,4 +783,6 @@
     <string name="ui_portrait_settings_group_common">常用</string>
     <string name="ui_portrait_settings_group_playback">播放</string>
     <string name="ui_portrait_settings_group_system">系统</string>
+    <string name="ui_portrait_about_group_project">项目</string>
+    <string name="ui_portrait_about_group_device">设备</string>
 </resources>

@@ -107,8 +107,11 @@ class SettingsViewModel : ViewModel() {
         set(value) {
             _iptvChannelLastPlay = value
             if (_iptvChannelHistoryEnable && value != Channel.EMPTY && value != Channel.EXAMPLE) {
+                // 按「台名 + 线路」去重：hash 还含 index，收藏 / 历史分组里的频道是 index = -1 的副本，
+                // 从那里点播放会被当成另一个频道再记一条，最近观看里出现同一频道多次。顺带清掉已有的重复。
                 val newList = _iptvChannelHistoryList
-                    .filter { it.hash != value.hash }
+                    .filter { it.name != value.name || it.lineList != value.lineList }
+                    .distinctBy { it.name to it.lineList }
                     .toMutableList()
                     .apply {
                         if (size >= Constants.MAX_CHANNEL_HISTORY_SIZE) {

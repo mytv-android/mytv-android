@@ -107,8 +107,10 @@ fun EpgGuidePortraitScreen(
             )
 
             Row(Modifier.weight(1f)) {
+                // 竖条左边留 12dp：加上指示胶囊在 80dp 竖条里的 4dp 余量，胶囊与屏幕边缘距离 16dp，与页面其余内容对齐
                 LazyColumn(
                     modifier = Modifier
+                        .padding(start = 12.dp)
                         .width(80.dp)
                         .fillMaxHeight(),
                     contentPadding = PaddingValues(bottom = 16.dp),
@@ -128,6 +130,21 @@ fun EpgGuidePortraitScreen(
                         .weight(1f)
                         .fillMaxHeight(),
                 ) {
+                    if (days.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(end = 16.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.ui_portrait_epg_empty),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        return@Column
+                    }
                     PortraitChipRow(
                         modifier = Modifier.padding(bottom = 12.dp),
                         labels = days,

@@ -7,7 +7,9 @@ import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.provider.Settings
 import android.view.OrientationEventListener
+import androidx.activity.OnBackPressedCallback
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalView
@@ -74,19 +76,28 @@ internal fun Context.findHostActivity(): Activity? {
  * 播放页专用：可竖屏设备上的「临时全屏横屏」。
  * 进入全屏强制横屏；退出全屏先锁竖屏，等手机真正竖起来后再交还给策略，
  * 避免横握手机时一退出全屏就被传感器转回横屏。
+ * - 系统开着自动旋转时，全屏后手机横过来再竖回去即退出全屏（常见视频应用的做法）；关着自动旋转则尊重方向锁，只能按返回退出。
+ * - [backCallback]：横屏（全屏态）时返回键先退出全屏。Compose 里没有焦点时返回键走不到 MainContent 的处理，由 Activity 层兜底。
  */
 class PlayerOrientationController(private val activity: Activity) {
     private var restoreListener: OrientationEventListener? = null
+    private var fullscreenWatcher: OrientationEventListener? = null
     private var forcedLandscape = false
+
+    val backCallback = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = exitFullscreen()
+    }
 
     fun enterFullscreen() {
         cancelRestoreListener()
         forcedLandscape = true
         activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        startFullscreenWatcher()
     }
 
     fun exitFullscreen() {
         forcedLandscape = false
+        cancelFullscreenWatcher()
         val policy = OrientationPolicy.resolve(activity)
         if (policy == ActivityInfo.SCREEN_ORIENTATION_FULL_USER) {
             activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT
@@ -96,13 +107,22 @@ class PlayerOrientationController(private val activity: Activity) {
         }
     }
 
+    /** onCreate 与 onConfigurationChanged 调用：横屏且本可以竖屏（即全屏态）时启用 [backCallback]。电视永远不启用。 */
+    fun onConfigurationChanged(configuration: Configuration) {
+        backCallback.isEnabled = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE &&
+            OrientationPolicy.isPortraitCapable(activity)
+    }
+
     /** onResume 调用：方向设置可能在设置页被改过。全屏中或等待复位时不打断。 */
     fun reapplyPolicy() {
         if (forcedLandscape || restoreListener != null) return
         OrientationPolicy.apply(activity)
     }
 
-    fun release() = cancelRestoreListener()
+    fun release() {
+        cancelRestoreListener()
+        cancelFullscreenWatcher()
+    }
 
     private fun startRestoreListener(policy: Int) {
         cancelRestoreListener()
@@ -126,6 +146,37 @@ class PlayerOrientationController(private val activity: Activity) {
     private fun cancelRestoreListener() {
         restoreListener?.disable()
         restoreListener = null
+    }
+
+    /** 全屏后：先等手机真正横过来，再等它竖回去（±20°），才退出全屏；防止刚点全屏、手机还竖着就被判成退出 */
+    private fun startFullscreenWatcher() {
+        cancelFullscreenWatcher()
+        val autoRotate = Settings.System.getInt(
+            activity.contentResolver,
+            Settings.System.ACCELEROMETER_ROTATION,
+            0,
+        ) == 1
+        if (!autoRotate) return
+        var seenLandscape = false
+        val listener = object : OrientationEventListener(activity) {
+            override fun onOrientationChanged(orientation: Int) {
+                if (orientation == ORIENTATION_UNKNOWN) return
+                if (orientation in 60..120 || orientation in 240..300) {
+                    seenLandscape = true
+                } else if (seenLandscape && (orientation <= 20 || orientation >= 340)) {
+                    exitFullscreen()
+                }
+            }
+        }
+        if (listener.canDetectOrientation()) {
+            fullscreenWatcher = listener
+            listener.enable()
+        }
+    }
+
+    private fun cancelFullscreenWatcher() {
+        fullscreenWatcher?.disable()
+        fullscreenWatcher = null
     }
 }
 

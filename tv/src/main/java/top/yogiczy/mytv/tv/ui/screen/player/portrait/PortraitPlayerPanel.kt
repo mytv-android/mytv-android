@@ -54,6 +54,7 @@ import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitPressable
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitProgressBar
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitSegment
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.portraitContainerColor
+import top.yogiczy.mytv.tv.ui.screen.components.portrait.rememberLiveProgramme
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsSubCategories
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
@@ -92,6 +93,7 @@ fun PortraitPlayerPanel(
     Column(modifier = modifier) {
         NowPlayingCard(
             mainContentState = mainContentState,
+            epgListProvider = epgListProvider,
             isFavoriteProvider = {
                 settingsViewModel.iptvChannelFavoriteList.any {
                     it.channel.name == mainContentState.currentChannel.name
@@ -162,6 +164,7 @@ fun PortraitPlayerPanel(
 @Composable
 private fun NowPlayingCard(
     mainContentState: MainContentState,
+    epgListProvider: () -> EpgList,
     isFavoriteProvider: () -> Boolean,
     onToggleFavorite: () -> Unit,
     onNextLine: () -> Unit,
@@ -169,7 +172,9 @@ private fun NowPlayingCard(
 ) {
     val channel = mainContentState.currentChannel
     val playback = mainContentState.currentPlaybackEpgProgramme?.takeIf { !it.isVirtual }
-    val programme = playback ?: mainContentState.currentEpgProgramme
+    // 不用 mainContentState.currentEpgProgramme：它不可观察，节目单晚到时会一直停在「暂无节目信息」
+    val liveNow = rememberLiveProgramme(channel, epgListProvider)
+    val programme = playback ?: liveNow
     // 直播且有节目信息时才有进度与剩余时间；回看进度在「播放控制」里看
     val liveProgramme = programme?.takeIf { playback == null }
     val hasLines = channel.lineList.size > 1

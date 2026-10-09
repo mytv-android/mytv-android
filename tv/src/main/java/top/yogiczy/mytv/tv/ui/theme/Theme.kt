@@ -32,7 +32,8 @@ fun MyTvTheme(
     val themeColorProvider = Configs.themeColorProvider
     val themeColor = settingsVM.themeColor
     val systemInDarkTheme = isSystemInDarkTheme()
-    val isInDarkTheme = remember(themeMode) {
+    // Activity 自己处理 uiMode 变化（不重建），「跟随系统」时要随系统深浅色重新计算
+    val isInDarkTheme = remember(themeMode, systemInDarkTheme) {
         when (themeMode) {
             0 -> false
             1 -> true

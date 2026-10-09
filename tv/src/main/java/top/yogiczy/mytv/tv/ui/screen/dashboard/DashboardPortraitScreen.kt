@@ -24,6 +24,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.text.SimpleDateFormat
 import java.util.Locale
+import kotlinx.coroutines.delay
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelFavoriteList
 import top.yogiczy.mytv.core.data.entities.channel.ChannelList
@@ -45,7 +48,6 @@ import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme.Companion.remainingM
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
 import top.yogiczy.mytv.tv.R
-import top.yogiczy.mytv.tv.ui.screen.channels.components.rememberEpgProgrammeRecent
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.Corners
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitChannelLogo
@@ -56,6 +58,7 @@ import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitProgressBar
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.SegmentedGap
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.emphasized
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.portraitContainerColor
+import top.yogiczy.mytv.tv.ui.screen.components.portrait.rememberLiveProgramme
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.segmentedCorners
 import top.yogiczy.mytv.tv.ui.screen.dashboard.components.DashboardModuleSpec
 import top.yogiczy.mytv.tv.ui.screen.dashboard.components.dashboardModules
@@ -225,10 +228,14 @@ private fun ContinueWatchingCard(
     onPlay: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val recent = rememberEpgProgrammeRecent({
-        epgListProvider().recentProgramme(channel, Configs.epgSourceFollowIptv)
-    })
-    val now = recent?.now
+    val now = rememberLiveProgramme(channel, epgListProvider)
+    // 进度与剩余时间每 30 秒刷新一次
+    val nowMs by produceState(System.currentTimeMillis()) {
+        while (true) {
+            delay(30_000)
+            value = System.currentTimeMillis()
+        }
+    }
     val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
     val timeStyle = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
     val continueWatching = stringResource(R.string.ui_portrait_continue_watching)
@@ -277,7 +284,7 @@ private fun ContinueWatchingCard(
                 ) {
                     Text(timeFormat.format(now.startAt), style = timeStyle, color = colors.onSurfaceVariant)
                     PortraitProgressBar(
-                        progress = now.progress(),
+                        progress = now.progress(nowMs),
                         modifier = Modifier
                             .weight(1f)
                             .height(4.dp),
@@ -314,7 +321,7 @@ private fun ContinueWatchingCard(
                 Spacer(modifier = Modifier.weight(1f))
                 if (now != null) {
                     Text(
-                        text = stringResource(R.string.ui_portrait_remaining_minutes, now.remainingMinutes()),
+                        text = stringResource(R.string.ui_portrait_remaining_minutes, now.remainingMinutes(nowMs)),
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.onSurfaceVariant,
                     )

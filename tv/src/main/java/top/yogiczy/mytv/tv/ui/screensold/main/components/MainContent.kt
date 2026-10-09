@@ -17,6 +17,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -97,6 +100,7 @@ import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.WebViewVideoPlayer
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.RealtimeVulkanRuntimeKind
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.RealtimeVulkanEnhancementRuntimeManager
 import top.yogiczy.mytv.tv.ui.screensold.videoplayercontroller.VideoPlayerControllerScreen
+import top.yogiczy.mytv.tv.ui.screensold.videoplayer.VideoPlayerDisplayMode
 import top.yogiczy.mytv.tv.ui.screensold.videoplayerdiaplaymode.VideoPlayerDisplayModeScreen
 import top.yogiczy.mytv.tv.ui.screensold.videoplayercore.VideoPlayerCoreScreen
 import top.yogiczy.mytv.tv.ui.screensold.videoenhancement.VideoPlayerFrameInterpolationScreen
@@ -185,6 +189,41 @@ fun MainContent(
     // hybridType 变化时 videoPlayerState 会重建，同步到 mainContentState 避免过期引用
     SideEffect {
         mainContentState.videoPlayerState = videoPlayerState
+    }
+
+    // 设置页在另一个 Activity（另一个进程）里改全局播放器设置，回到播放页时 PlayerActivity.onResume 会刷新 SpState，
+    // 但当前线路实际生效的会话值（内核、强制软解、超分、插帧、显示模式…）只在换台时按全局重算，回来后看不到变化。
+    // 离开时记下全局值，回来发现变了就按当前线路重新套一次；会话值一变，播放器状态随之重建并重新起播。
+    // 只比较「离开前后」，不干扰播放页里直接改会话值的快捷操作。
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, mainContentState) {
+        var pausedPlayerSettings: List<Any>? = null
+        var pausedDisplayMode: VideoPlayerDisplayMode? = null
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_PAUSE -> {
+                    pausedPlayerSettings = globalVideoPlayerSettingsSnapshot()
+                    pausedDisplayMode = Configs.videoPlayerDisplayMode
+                }
+
+                Lifecycle.Event.ON_RESUME -> {
+                    val beforeSettings = pausedPlayerSettings ?: return@LifecycleEventObserver
+                    pausedPlayerSettings = null
+                    if (beforeSettings != globalVideoPlayerSettingsSnapshot()) {
+                        mainContentState.currentChannelLine?.playableUrl?.let { url ->
+                            mainContentState.applyVideoPlayConfig(settingsViewModel, url)
+                        }
+                    }
+                    if (pausedDisplayMode != Configs.videoPlayerDisplayMode) {
+                        mainContentState.videoPlayerState.displayMode = Configs.videoPlayerDisplayMode
+                    }
+                }
+
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     // 后台播放：把 mainContentState 暴露给同进程的 BackgroundPlayService。
@@ -319,6 +358,17 @@ fun MainContent(
             }
         }
     }
+    // 竖屏：底部弹层关掉后焦点常回不到根节点（弹层销毁时 PopupManager 立即 requestFocus 会落空），
+    // 下一次按键（多半是返回键）会先被拿去恢复焦点而被吞掉，表现为「返回要按两次」「全屏后退不回竖屏」。
+    // 所有弹层都关掉后、以及横竖屏切换后，重新把焦点放回根节点。电视永远横屏，这个 key 恒为 false，行为不变。
+    var portraitRefocusCount by remember { mutableIntStateOf(0) }
+    LaunchedEffect(mainContentState) {
+        snapshotFlow { mainContentState.isAnyScreenVisible() }
+            .distinctUntilChanged()
+            .collect { anyVisible -> if (!anyVisible) portraitRefocusCount++ }
+    }
+    val rootFocusKey: Any = if (isPortrait) portraitRefocusCount else false
+
     // 从 QuickOpScreen 的两个回调里原样搬出来，竖屏「更多」Tab 也要用
     val onClearCacheCb: () -> Unit = {
         settingsViewModel.iptvChannelLinePlayableHostList = emptySet()
@@ -378,7 +428,7 @@ fun MainContent(
         Box(
             modifier = modifier
                 .focusable()
-                .focusOnLaunched()
+                .focusOnLaunched(rootFocusKey)
                 .popupable()
                 .backHandler(
                     condition = { channelNumberSelectState.channelNumber.isNotEmpty() },
@@ -606,17 +656,15 @@ fun MainContent(
                         },
                         onPrevChannel = { mainContentState.changeCurrentChannelToPrev() },
                         onNextChannel = { mainContentState.changeCurrentChannelToNext() },
+                        // 与横屏手势一致：按「控制」设置里上下左右键对应的动作执行，而不是写死换台/快进
                         onSwipe = { swipe ->
-                            when (swipe) {
-                                PortraitSwipe.UP -> mainContentState.changeCurrentChannelToNext()
-                                PortraitSwipe.DOWN -> mainContentState.changeCurrentChannelToPrev()
-                                PortraitSwipe.LEFT -> getKeyDownEvent(
-                                    KeyDownAction.SeekBackward, settingsViewModel, mainContentState, isLoading,
-                                )
-                                PortraitSwipe.RIGHT -> getKeyDownEvent(
-                                    KeyDownAction.SeekForward, settingsViewModel, mainContentState, isLoading,
-                                )
+                            val action = when (swipe) {
+                                PortraitSwipe.UP -> Configs.keyDownEventUp
+                                PortraitSwipe.DOWN -> Configs.keyDownEventDown
+                                PortraitSwipe.LEFT -> Configs.keyDownEventLeft
+                                PortraitSwipe.RIGHT -> Configs.keyDownEventRight
                             }
+                            getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading)
                         },
                         onBack = onBackPressed,
                         onShowController = { mainContentState.isVideoPlayerControllerScreenVisible = true },
@@ -1358,6 +1406,19 @@ internal fun resolveReloadSeekUpperBound(
     }
     return (endBound - gap).coerceAtLeast(startBound)
 }
+
+/** 决定当前线路会话值的全局播放器设置（见 MainContentState.applyVideoPlayConfig） */
+private fun globalVideoPlayerSettingsSnapshot(): List<Any> = listOf(
+    Configs.globalVideoPlayerCore,
+    Configs.globalVideoPlayerForceSoftDecode,
+    Configs.globalVideoPlayerSuperResolutionMode,
+    Configs.globalVideoPlayerFrameInterpolationMode,
+    Configs.globalVideoPlayerInterpolationTargetFps,
+    Configs.globalVideoPlayerAiExecutionBackend,
+    Configs.videoPlayerDecoderConfig,
+    Configs.videoPlayerDecoderConfigRegexList,
+    Configs.videoPlayerDecoderConfigDeviceList,
+)
 
 private fun saveVideoPlayerConfigSync(url: String?, core: Configs.VideoPlayerCore) {
     if (url.isNullOrBlank()) return

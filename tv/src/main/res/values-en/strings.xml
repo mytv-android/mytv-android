@@ -755,4 +755,6 @@
     <string name="ui_portrait_settings_group_common">General</string>
     <string name="ui_portrait_settings_group_playback">Playback</string>
     <string name="ui_portrait_settings_group_system">System</string>
+    <string name="ui_portrait_about_group_project">Project</string>
+    <string name="ui_portrait_about_group_device">Device</string>
 </resources>

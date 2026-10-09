@@ -662,4 +662,6 @@
     <string name="ui_portrait_settings_group_common">عام</string>
     <string name="ui_portrait_settings_group_playback">التشغيل</string>
     <string name="ui_portrait_settings_group_system">النظام</string>
+    <string name="ui_portrait_about_group_project">المشروع</string>
+    <string name="ui_portrait_about_group_device">الجهاز</string>
 </resources>

@@ -2,11 +2,15 @@ package top.yogiczy.mytv.tv.ui.screensold.videoplayercontroller.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.toShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,11 +21,16 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layoutId
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import top.yogiczy.mytv.tv.ui.material.ProgressIndicator
+import top.yogiczy.mytv.tv.ui.screen.components.portrait.Corners
+import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitIconButton
+import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitPressable
+import top.yogiczy.mytv.tv.ui.screen.components.portrait.portraitContainerColor
 import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
@@ -29,6 +38,7 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalFocusManager
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
+import top.yogiczy.mytv.tv.ui.utils.isPortraitLayout
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -49,6 +59,22 @@ fun VideoPlayerControllerStateCtrl(
     val speedText = "${String.format("%.2f", videoPlayerSpeedProvider())}x"
     val dynamicCinema = LocalDynamicCinemaTokens.current
     val focusManager = LocalFocusManager.current
+
+    if (isPortraitLayout()) {
+        PortraitStateCtrl(
+            modifier = modifier,
+            playPauseFocusRequester = playPauseFocusRequester,
+            isPlaying = isPlaying,
+            isBuffering = isBuffering,
+            speedText = speedText,
+            onPlay = onPlay,
+            onPause = onPause,
+            seekForward = seekForward,
+            seekNext = seekNext,
+            onSetSpeed = onSetSpeed,
+        )
+        return
+    }
 
     VideoPlayerControllerStateCtrlLayout(
         modifier = modifier
@@ -158,6 +184,138 @@ fun VideoPlayerControllerStateCtrl(
             )
         }
     )
+}
+
+/**
+ * 竖屏播放控制：横屏是一行 8 个小按钮 + 右侧倍速，竖屏宽度不够会被挤压、倍速被截断。
+ * 改成两行：上面是快退 1 分 / 10 秒、大号播放暂停、快进 10 秒 / 1 分；下面是倍速 −1 / −0.1、当前倍速、+0.1 / +1。
+ * 按钮语义与图标和横屏一一对应。播放暂停按钮：播放中是方圆，暂停时是圆（M3E 切换按钮的形变）。
+ */
+@Composable
+private fun PortraitStateCtrl(
+    modifier: Modifier,
+    playPauseFocusRequester: FocusRequester,
+    isPlaying: Boolean,
+    isBuffering: Boolean,
+    speedText: String,
+    onPlay: () -> Unit,
+    onPause: () -> Unit,
+    seekForward: (Long) -> Unit,
+    seekNext: (Long) -> Unit,
+    onSetSpeed: (Float) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val buttonColor = portraitContainerColor()
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = 16.dp, bottom = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            PortraitIconButton(
+                imageVector = Filled.KeyboardDoubleArrowLeft,
+                contentDescription = null,
+                onClick = { seekForward(1000L * 60) },
+                color = buttonColor,
+            )
+            PortraitIconButton(
+                imageVector = Filled.ChevronLeft,
+                contentDescription = null,
+                onClick = { seekForward(1000L * 10) },
+                color = buttonColor,
+            )
+            PortraitPressable(
+                modifier = Modifier
+                    .size(72.dp)
+                    .focusRequester(playPauseFocusRequester),
+                corners = Corners.all(if (isPlaying) 24.dp else 36.dp),
+                pressedCorners = Corners.all(16.dp),
+                color = colors.primary,
+                contentColor = colors.onPrimary,
+                onClick = {
+                    if (!isBuffering) {
+                        if (isPlaying) onPause() else onPlay()
+                    }
+                },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (isBuffering) {
+                    ProgressIndicator(
+                        modifier = Modifier.size(32.dp),
+                        color = LocalContentColor.current,
+                    )
+                } else {
+                    Icon(
+                        imageVector = if (isPlaying) Filled.Pause else Filled.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.size(36.dp),
+                    )
+                }
+            }
+            PortraitIconButton(
+                imageVector = Filled.ChevronRight,
+                contentDescription = null,
+                onClick = { seekNext(1000L * 10) },
+                color = buttonColor,
+            )
+            PortraitIconButton(
+                imageVector = Filled.KeyboardDoubleArrowRight,
+                contentDescription = null,
+                onClick = { seekNext(1000L * 60) },
+                color = buttonColor,
+            )
+        }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            PortraitIconButton(
+                imageVector = Filled.KeyboardDoubleArrowDown,
+                contentDescription = null,
+                onClick = { onSetSpeed(-1f) },
+                size = 40.dp,
+                iconSize = 20.dp,
+                color = buttonColor,
+            )
+            PortraitIconButton(
+                imageVector = Filled.KeyboardArrowDown,
+                contentDescription = null,
+                onClick = { onSetSpeed(-0.1f) },
+                size = 40.dp,
+                iconSize = 20.dp,
+                color = buttonColor,
+            )
+            Text(
+                text = speedText,
+                modifier = Modifier.widthIn(min = 72.dp),
+                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                textAlign = TextAlign.Center,
+            )
+            PortraitIconButton(
+                imageVector = Filled.KeyboardArrowUp,
+                contentDescription = null,
+                onClick = { onSetSpeed(0.1f) },
+                size = 40.dp,
+                iconSize = 20.dp,
+                color = buttonColor,
+            )
+            PortraitIconButton(
+                imageVector = Filled.KeyboardDoubleArrowUp,
+                contentDescription = null,
+                onClick = { onSetSpeed(1f) },
+                size = 40.dp,
+                iconSize = 20.dp,
+                color = buttonColor,
+            )
+        }
+    }
 }
 
 @Composable

@@ -3,6 +3,7 @@ package top.yogiczy.mytv.tv
 import android.app.PictureInPictureParams
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -99,6 +100,9 @@ class PlayerActivity : AppCompatActivity() {
                 },
             )
         }
+        // 横屏全屏时返回键先退出全屏。后加入的回调先执行，所以放在「开机直进直播」兜底之后。
+        onBackPressedDispatcher.addCallback(this, orientationController.backCallback)
+        orientationController.onConfigurationChanged(resources.configuration)
         // 回看节目随 Intent 传递（同一 IPC 信道，避免跨进程 SP 缓存时序竞争）。
         // 落到 SP，由 MainContent 就绪后统一消费，复用既有入口回看链路。
         intent?.getStringExtra(EXTRA_PENDING_PLAYBACK_PROGRAMME)
@@ -138,6 +142,11 @@ class PlayerActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        orientationController.onConfigurationChanged(newConfig)
     }
 
     override fun onNewIntent(intent: Intent) {
