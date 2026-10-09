@@ -29,6 +29,7 @@ import top.yogiczy.mytv.tv.ui.material.Surface
 import top.yogiczy.mytv.tv.ui.material.Switch
 import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsCategoryScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsListItem
+import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsTextListItem
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.ASRModelManager
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.ASRModels
@@ -57,7 +58,9 @@ fun SettingsVideoPlayerASRScreen(
     vadTypeProvider: () -> String = { "silero" },
     onVadTypeChanged: (String) -> Unit = {},
     geminiApiKeyProvider: () -> String = { "" },
+    onGeminiApiKeyChanged: (String) -> Unit = {},
     geminiEndpointProvider: () -> String = { "" },
+    onGeminiEndpointChanged: (String) -> Unit = {},
     onBackPressed: () -> Unit = {},
 ) {
     val asrEnabled = asrEnabledProvider()
@@ -319,28 +322,30 @@ fun SettingsVideoPlayerASRScreen(
             }
         }
 
-        // Gemini Live Translate 云端引擎凭据（仅选中云端模型时显示；值在网页面板配置）
+        // Gemini Live Translate 云端引擎凭据（仅选中云端模型时显示；应用内或网页面板均可配置）
         if (selectedModelId == "gemini-live-translate") {
             item {
-                SettingsListItem(
+                SettingsTextListItem(
                     modifier = Modifier.fillMaxWidth(),
                     headlineContent = stringResource(R.string.ui_player_view_asr_gemini_api_key),
                     supportingContent = stringResource(R.string.ui_player_view_asr_gemini_api_key_desc),
-                    trailingContent = if (geminiApiKeyProvider().isNotBlank())
+                    trailingText = if (geminiApiKeyProvider().isNotBlank())
                         stringResource(R.string.ui_player_view_asr_translation_configured)
                     else stringResource(R.string.ui_player_view_asr_translation_not_configured),
-                    remoteConfig = true,
+                    value = geminiApiKeyProvider(),
+                    onValueChange = onGeminiApiKeyChanged,
                 )
             }
             item {
-                SettingsListItem(
+                SettingsTextListItem(
                     modifier = Modifier.fillMaxWidth(),
                     headlineContent = stringResource(R.string.ui_player_view_asr_gemini_endpoint),
                     supportingContent = stringResource(R.string.ui_player_view_asr_gemini_endpoint_desc),
-                    trailingContent = if (geminiEndpointProvider().isNotBlank())
+                    trailingText = if (geminiEndpointProvider().isNotBlank())
                         stringResource(R.string.ui_player_view_asr_translation_configured)
                     else stringResource(R.string.ui_player_view_asr_translation_not_configured),
-                    remoteConfig = true,
+                    value = geminiEndpointProvider(),
+                    onValueChange = onGeminiEndpointChanged,
                 )
             }
         }

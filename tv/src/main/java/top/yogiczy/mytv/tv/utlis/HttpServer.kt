@@ -45,6 +45,7 @@ import top.yogiczy.mytv.tv.php.PhpRuntimeManager
 import top.yogiczy.mytv.tv.php.PhpSelfTest
 import top.yogiczy.mytv.tv.php.PhpServiceManager
 import top.yogiczy.mytv.tv.services.ServiceRegistry
+import top.yogiczy.mytv.tv.services.ServiceEditor
 import top.yogiczy.mytv.tv.sync.CloudSync
 import top.yogiczy.mytv.tv.sync.CloudSyncData
 import top.yogiczy.mytv.tv.ui.material.Snackbar
@@ -1165,155 +1166,37 @@ object HttpServer : Loggable("HttpServer") {
         response: AsyncHttpServerResponse,
     ) {
         val body = request.getBody<JSONObjectBody>().get()
-        val rawId = body.optString("id", "").trim()
-        val existing = Configs.pythonServiceList.firstOrNull { it.id == rawId }
-        val language = body.optString("language", existing?.language ?: PythonService.LANGUAGE_PYTHON)
-            .trim().ifBlank { PythonService.LANGUAGE_PYTHON }
-        if (language !in listOf(PythonService.LANGUAGE_PYTHON, PythonService.LANGUAGE_PHP)) {
-            return responseError(response, 400, "脚本语言不合法")
-        }
-        val id = rawId.ifBlank {
-            (if (language == PythonService.LANGUAGE_PHP) "php_" else "py_") +
-                java.util.UUID.randomUUID().toString().replace("-", "").take(12)
-        }
-        val name = body.optString("name", "").trim()
-        if (name.isBlank()) {
-            return responseError(response, 400, "服务名称不能为空")
-        }
-
-        val defaultPort = if (language == PythonService.LANGUAGE_PHP) {
-            PythonService.DEFAULT_PORT_PHP
-        } else {
-            PythonService.DEFAULT_PORT
-        }
-        val port = body.optInt("port", defaultPort)
-        if (port !in 1..65535) {
-            return responseError(response, 400, "端口不合法")
-        }
-
-        val conflict = Configs.pythonServiceList.firstOrNull {
-            it.id != id && it.enabled && it.port == port
-        }
-        if (conflict != null) {
-            return responseError(response, 400, "端口 $port 已被服务「${conflict.name}」占用")
-        }
-
-        val code = body.optString("code", "")
-        val lanShare = if (body.has("lanShare")) body.optBoolean("lanShare") else existing?.lanShare ?: false
-        val enabled = if (body.has("enabled")) body.optBoolean("enabled") else existing?.enabled ?: false
-        val codeSource = if (body.has("codeSource")) {
-            body.optInt("codeSource", PythonService.CODE_SOURCE_URL)
-        } else {
-            existing?.codeSource ?: PythonService.CODE_SOURCE_URL
-        }
-        if (codeSource !in listOf(
-                PythonService.CODE_SOURCE_URL,
-                PythonService.CODE_SOURCE_FILE,
-                PythonService.CODE_SOURCE_UPLOAD,
-            )
-        ) {
-            return responseError(response, 400, "代码来源不合法")
-        }
-        val codeUrl = if (body.has("codeUrl")) {
-            body.optString("codeUrl", "").trim()
-        } else {
-            existing?.codeUrl ?: ""
-        }
-        val httpUserAgent = if (body.has("httpUserAgent")) {
-            body.optString("httpUserAgent", "").trim()
-        } else {
-            existing?.httpUserAgent ?: ""
-        }
-        val httpProxy = if (body.has("httpProxy")) {
-            body.optString("httpProxy", "").trim()
-        } else {
-            existing?.httpProxy ?: ""
-        }
-        val refreshIntervalHours = if (body.has("refreshIntervalHours")) {
-            body.optInt("refreshIntervalHours", PythonService.DEFAULT_REFRESH_HOURS).coerceAtLeast(0)
-        } else {
-            existing?.refreshIntervalHours ?: PythonService.DEFAULT_REFRESH_HOURS
-        }
-        val extraArgs = if (body.has("extraArgs")) {
-            body.optString("extraArgs", "").trim()
-        } else {
-            existing?.extraArgs ?: ""
-        }
-        val envVars = if (body.has("envVars")) {
-            body.optString("envVars", "").trim()
-        } else {
-            existing?.envVars ?: ""
-        }
-        val autoRestart = if (body.has("autoRestart")) {
-            body.optBoolean("autoRestart")
-        } else {
-            existing?.autoRestart ?: true
-        }
-
-        var service = PythonService(
-            id = id,
-            name = name,
-            enabled = enabled,
-            language = language,
-            port = port,
-            lanShare = lanShare,
-            codeSource = codeSource,
-            codeUrl = codeUrl,
-            httpUserAgent = httpUserAgent,
-            httpProxy = httpProxy,
-            refreshIntervalHours = refreshIntervalHours,
-            extraArgs = extraArgs,
-            envVars = envVars,
-            autoRestart = autoRestart,
-            lastFetchedAt = existing?.lastFetchedAt ?: 0L,
-            updatedAt = System.currentTimeMillis(),
+        // 请求里没带的字段传 null，由 ServiceEditor 沿用已保存的值（与应用内编辑共用同一套保存逻辑）
+        val saveRequest = ServiceEditor.Request(
+            id = body.optString("id", ""),
+            name = body.optString("name", ""),
+            language = if (body.has("language")) body.optString("language", "") else null,
+            port = if (body.has("port")) body.optInt("port", Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE } else null,
+            enabled = if (body.has("enabled")) body.optBoolean("enabled") else null,
+            lanShare = if (body.has("lanShare")) body.optBoolean("lanShare") else null,
+            codeSource = if (body.has("codeSource")) {
+                body.optInt("codeSource", PythonService.CODE_SOURCE_URL)
+            } else {
+                null
+            },
+            codeUrl = if (body.has("codeUrl")) body.optString("codeUrl", "") else null,
+            code = body.optString("code", ""),
+            httpUserAgent = if (body.has("httpUserAgent")) body.optString("httpUserAgent", "") else null,
+            httpProxy = if (body.has("httpProxy")) body.optString("httpProxy", "") else null,
+            refreshIntervalHours = if (body.has("refreshIntervalHours")) {
+                body.optInt("refreshIntervalHours", PythonService.DEFAULT_REFRESH_HOURS)
+            } else {
+                null
+            },
+            extraArgs = if (body.has("extraArgs")) body.optString("extraArgs", "") else null,
+            envVars = if (body.has("envVars")) body.optString("envVars", "") else null,
+            autoRestart = if (body.has("autoRestart")) body.optBoolean("autoRestart") else null,
         )
 
-        when {
-            // 本地上传/直接填写：脚本随本次保存推送写入服务目录；未重新推送时沿用已保存脚本
-            codeSource == PythonService.CODE_SOURCE_UPLOAD -> {
-                if (code.isNotBlank()) {
-                    ServiceRegistry.writeScript(service, code)
-                } else if (ServiceRegistry.readScript(id) == null) {
-                    return responseError(response, 400, "请上传脚本文件或粘贴脚本代码")
-                }
-            }
-            // 本地文件：设备上的路径必须存在；面板也可直接回传内容
-            codeSource == PythonService.CODE_SOURCE_FILE -> {
-                if (code.isNotBlank()) {
-                    ServiceRegistry.writeScript(service, code)
-                } else {
-                    if (codeUrl.isBlank()) {
-                        return responseError(response, 400, "请填写本地脚本文件路径")
-                    }
-                    if (!File(codeUrl).isFile) {
-                        return responseError(response, 400, "本地脚本文件不存在")
-                    }
-                }
-            }
-            // 远程链接：新建或换链时先拉取一次，失败再提示（之后由后台自动更新）
-            code.isNotBlank() -> ServiceRegistry.writeScript(service, code)
-            codeUrl.isBlank() -> return responseError(response, 400, "请填写远程链接")
-            existing == null || existing.codeUrl != codeUrl -> {
-                val fetched = runBlocking { ServiceRegistry.refreshCode(service, force = true) }
-                fetched.onFailure {
-                    return responseError(response, 400, "拉取脚本失败：${it.message}")
-                }
-                service = service.copy(lastFetchedAt = System.currentTimeMillis())
-            }
-        }
-
-        Configs.pythonServiceList =
-            PythonServiceList(Configs.pythonServiceList.filter { it.id != id } + service)
-
-        if (enabled) {
-            ServiceRegistry.restart(service) { refreshed ->
-                Configs.pythonServiceList = PythonServiceList(
-                    Configs.pythonServiceList.map { if (it.id == refreshed.id) refreshed else it }
-                )
-            }
-        } else {
-            ServiceRegistry.stop(id)
+        val id = try {
+            runBlocking { ServiceEditor.save(saveRequest) }
+        } catch (e: ServiceEditor.SaveException) {
+            return responseError(response, 400, e.message ?: "保存服务失败")
         }
 
         wrapResponse(response).apply {
@@ -1332,26 +1215,8 @@ object HttpServer : Loggable("HttpServer") {
             return responseError(response, 400, "该服务未配置代码来源")
         }
 
-        runBlocking { ServiceRegistry.refreshCode(service, force = true) }
-            .onSuccess { changed ->
-                Configs.pythonServiceList = PythonServiceList(
-                    Configs.pythonServiceList.map {
-                        if (it.id == service.id) {
-                            it.copy(lastFetchedAt = System.currentTimeMillis())
-                        } else {
-                            it
-                        }
-                    }
-                )
-                if (changed) {
-                    ServiceRegistry.restart(service) { refreshed ->
-                        Configs.pythonServiceList = PythonServiceList(
-                            Configs.pythonServiceList.map {
-                                if (it.id == refreshed.id) refreshed else it
-                            }
-                        )
-                    }
-                }
+        runBlocking { ServiceEditor.refresh(service) }
+            .onSuccess {
                 wrapResponse(response).apply {
                     setContentType("application/json")
                     send(Globals.json.encodeToString(PythonSaveResponse(data = PythonServiceSaved(id = service.id))))

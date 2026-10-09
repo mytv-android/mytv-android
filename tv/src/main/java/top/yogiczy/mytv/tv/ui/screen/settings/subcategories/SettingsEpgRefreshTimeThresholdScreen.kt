@@ -31,7 +31,8 @@ fun SettingsEpgRefreshTimeThresholdScreen(
     onBackPressed: () -> Unit = {},
 ) {
     val currentTimeThreshold = timeThresholdProvider()
-    val timeThresholdList = (-1..<13).toList()
+    // 网页面板可设任意整点，这里与之对齐：启动时加载 + 0:00 ~ 23:00
+    val timeThresholdList = (-1..<24).toList()
     val epgLoadedOnStartupOptions = stringResource(R.string.epg_loaded_on_Startup)
     val childPadding = rememberChildPadding()
 

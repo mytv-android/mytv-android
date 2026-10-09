@@ -382,6 +382,9 @@ enum class SettingsSubCategories {
     UI_SETTINGS_DECODER_INFO,
     NETWORK_RETRY_COUNT,
     NETWORK_RETRY_INTERVAL,
+    VIDEO_PLAYER_DECODER_REGEX,
+    VIDEO_PLAYER_PROXY_RULES,
+    APP_BACKUP,
 }
 
 @Preview(device = "id:automotive_1408p_landscape_with_play")

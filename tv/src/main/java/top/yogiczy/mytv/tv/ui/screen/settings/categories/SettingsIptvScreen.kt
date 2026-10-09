@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
@@ -14,6 +15,7 @@ import top.yogiczy.mytv.tv.ui.material.Switch
 import androidx.compose.material3.Text
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
 import top.yogiczy.mytv.core.data.utils.Globals
+import top.yogiczy.mytv.core.data.utils.ChannelAlias
 import top.yogiczy.mytv.core.util.utils.humanizeMs
 import top.yogiczy.mytv.tv.ui.utils.Configs
 import top.yogiczy.mytv.tv.ui.utils.TagName
@@ -22,10 +24,12 @@ import top.yogiczy.mytv.tv.ui.material.TagDefaults
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
 import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsCategoryScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsListItem
+import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsTextListItem
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.R
 import androidx.compose.ui.res.stringResource
+import kotlinx.coroutines.launch
 @Composable
 fun SettingsIptvScreen(
     modifier: Modifier = Modifier,
@@ -38,6 +42,8 @@ fun SettingsIptvScreen(
     toIptvHybridModeScreen: () -> Unit = {},
     onBackPressed: () -> Unit = {},
 ) {
+    val coroutineScope = rememberCoroutineScope()
+
     SettingsCategoryScreen(
         modifier = modifier,
         header = { Text("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_source)}") },
@@ -160,12 +166,28 @@ fun SettingsIptvScreen(
                 }.getOrDefault(emptyMap())
             }
 
-            SettingsListItem(
+            val invalidJson = stringResource(R.string.ui_settings_edit_invalid_json)
+            SettingsTextListItem(
                 headlineContent = stringResource(R.string.ui_channel_alias),
                 trailingContent = {
                     Text(stringResource(R.string.ui_channel_alias_count, aliasMap.size, aliasMap.values.sumOf { it.size }))
                 },
-                remoteConfig = true,
+                value = Configs.iptvChannelNameAlias,
+                onValueChange = { alias ->
+                    // 与网页面板保存后一致：更新配置并重建别名表
+                    Configs.iptvChannelNameAlias = alias
+                    ChannelAlias.configuredDefaultAlias = alias
+                    coroutineScope.launch { ChannelAlias.refresh() }
+                },
+                hint = stringResource(R.string.ui_channel_alias_edit_hint),
+                singleLine = false,
+                monospace = true,
+                validate = { text ->
+                    if (text.isEmpty()) null
+                    else runCatching {
+                        Globals.json.decodeFromString<Map<String, List<String>>>(text)
+                    }.fold(onSuccess = { null }, onFailure = { invalidJson })
+                },
             )
         }
 
@@ -184,10 +206,12 @@ fun SettingsIptvScreen(
         }
 
         item {
-            SettingsListItem(
+            SettingsTextListItem(
                 headlineContent = stringResource(R.string.ui_channel_logo_provider),
-                trailingContent = Configs.iptvChannelLogoProvider,
-                remoteConfig = true,
+                trailingText = Configs.iptvChannelLogoProvider,
+                value = Configs.iptvChannelLogoProvider,
+                onValueChange = { Configs.iptvChannelLogoProvider = it },
+                hint = stringResource(R.string.ui_channel_logo_provider_edit_hint),
             )
         }
 
@@ -238,12 +262,14 @@ fun SettingsIptvScreen(
         }
 
         item {
-            SettingsListItem(
+            SettingsTextListItem(
                 headlineContent = stringResource(R.string.ui_iptv_hybrid_yangshipin_cookie),
                 supportingContent = stringResource(R.string.ui_iptv_hybrid_yangshipin_cookie_desc),
-                trailingContent = Configs.iptvHybridYangshipinCookie.take(50)+"...",
+                trailingText = Configs.iptvHybridYangshipinCookie.take(50)+"...",
                 index = -1,
-                remoteConfig = true,
+                value = Configs.iptvHybridYangshipinCookie,
+                onValueChange = { Configs.iptvHybridYangshipinCookie = it },
+                singleLine = false,
             )
         }
     }

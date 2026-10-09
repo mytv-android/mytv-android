@@ -10,6 +10,7 @@ import androidx.compose.material3.Text
 import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsCategoryScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsListItem
+import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsTextListItem
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import java.text.DecimalFormat
 
@@ -112,72 +113,78 @@ fun SettingsVideoPlayerTranslationScreen(
         when (engine) {
             "tencent" -> {
                 item {
-                    SettingsListItem(
+                    SettingsTextListItem(
                         modifier = Modifier.fillMaxWidth(),
                         headlineContent = stringResource(R.string.ui_player_view_asr_translation_tencent_secret_id),
-                        trailingContent = if (tencentSecretIdProvider().isNotBlank())
+                        trailingText = if (tencentSecretIdProvider().isNotBlank())
                             stringResource(R.string.ui_player_view_asr_translation_configured)
                         else stringResource(R.string.ui_player_view_asr_translation_not_configured),
-                        remoteConfig = true,
+                        value = tencentSecretIdProvider(),
+                        onValueChange = onTencentSecretIdChanged,
                     )
                 }
                 item {
-                    SettingsListItem(
+                    SettingsTextListItem(
                         modifier = Modifier.fillMaxWidth(),
                         headlineContent = stringResource(R.string.ui_player_view_asr_translation_tencent_secret_key),
-                        trailingContent = if (tencentSecretKeyProvider().isNotBlank())
+                        trailingText = if (tencentSecretKeyProvider().isNotBlank())
                             stringResource(R.string.ui_player_view_asr_translation_configured)
                         else stringResource(R.string.ui_player_view_asr_translation_not_configured),
                         index = -1,
-                        remoteConfig = true,
+                        value = tencentSecretKeyProvider(),
+                        onValueChange = onTencentSecretKeyChanged,
                     )
                 }
             }
             "baidu" -> {
                 item {
-                    SettingsListItem(
+                    SettingsTextListItem(
                         modifier = Modifier.fillMaxWidth(),
                         headlineContent = stringResource(R.string.ui_player_view_asr_translation_baidu_app_id),
-                        trailingContent = if (baiduAppIdProvider().isNotBlank())
+                        trailingText = if (baiduAppIdProvider().isNotBlank())
                             stringResource(R.string.ui_player_view_asr_translation_configured)
                         else stringResource(R.string.ui_player_view_asr_translation_not_configured),
-                        remoteConfig = true,
+                        value = baiduAppIdProvider(),
+                        onValueChange = onBaiduAppIdChanged,
                     )
                 }
                 item {
-                    SettingsListItem(
+                    SettingsTextListItem(
                         modifier = Modifier.fillMaxWidth(),
                         headlineContent = stringResource(R.string.ui_player_view_asr_translation_baidu_secret_key),
-                        trailingContent = if (baiduSecretKeyProvider().isNotBlank())
+                        trailingText = if (baiduSecretKeyProvider().isNotBlank())
                             stringResource(R.string.ui_player_view_asr_translation_configured)
                         else stringResource(R.string.ui_player_view_asr_translation_not_configured),
                         index = -1,
-                        remoteConfig = true,
+                        value = baiduSecretKeyProvider(),
+                        onValueChange = onBaiduSecretKeyChanged,
                     )
                 }
             }
             "mtranserver" -> {
                 item {
-                    SettingsListItem(
+                    SettingsTextListItem(
                         modifier = Modifier.fillMaxWidth(),
                         headlineContent = stringResource(R.string.ui_player_view_asr_translation_mtranserver_url),
                         supportingContent = stringResource(R.string.ui_player_view_asr_translation_mtranserver_url_desc),
-                        trailingContent = if (mtranserverUrlProvider().isNotBlank())
+                        trailingText = if (mtranserverUrlProvider().isNotBlank())
                             stringResource(R.string.ui_player_view_asr_translation_configured)
                         else stringResource(R.string.ui_player_view_asr_translation_not_configured),
-                        remoteConfig = true,
+                        value = mtranserverUrlProvider(),
+                        onValueChange = onMTranServerUrlChanged,
                     )
                 }
                 item {
-                    SettingsListItem(
+                    SettingsTextListItem(
                         modifier = Modifier.fillMaxWidth(),
                         headlineContent = stringResource(R.string.ui_player_view_asr_translation_mtranserver_token),
                         supportingContent = stringResource(R.string.ui_player_view_asr_translation_mtranserver_token_desc),
-                        trailingContent = if (mtranserverTokenProvider().isNotBlank())
+                        trailingText = if (mtranserverTokenProvider().isNotBlank())
                             stringResource(R.string.ui_player_view_asr_translation_configured)
                         else stringResource(R.string.ui_player_view_asr_translation_not_configured),
                         index = -1,
-                        remoteConfig = true,
+                        value = mtranserverTokenProvider(),
+                        onValueChange = onMTranServerTokenChanged,
                     )
                 }
             }

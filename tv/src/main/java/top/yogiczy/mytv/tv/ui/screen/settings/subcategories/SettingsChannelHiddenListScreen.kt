@@ -42,6 +42,7 @@ import top.yogiczy.mytv.tv.ui.material.LocalPopupManager
 import top.yogiczy.mytv.tv.ui.material.SimplePopup
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
+import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsTextEditDialog
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
 import top.yogiczy.mytv.tv.ui.utils.gridColumns
@@ -59,6 +60,7 @@ fun SettingsChannelHiddenListScreen(
     val childPadding = rememberChildPadding()
     val channelHiddenList = channelHiddenListProvider()
     var showAddDialog by remember { mutableStateOf(false) }
+    var editingRegex by remember { mutableStateOf<String?>(null) }
 
     AppScreen(
         modifier = modifier.padding(top = 10.dp),
@@ -98,6 +100,7 @@ fun SettingsChannelHiddenListScreen(
                             onDelete = {
                                 onChannelHiddenListChange(channelHiddenList - regexStr)
                             },
+                            onEdit = { editingRegex = regexStr },
                         )
                     }
                 }
@@ -166,6 +169,22 @@ fun SettingsChannelHiddenListScreen(
             focusRequester.requestFocus()
         }
     }
+
+    editingRegex?.let { original ->
+        SettingsTextEditDialog(
+            title = stringResource(R.string.ui_channel_hidden_list_edit),
+            initialValue = original,
+            label = stringResource(R.string.ui_channel_hidden_list),
+            placeholder = ".*测试.*",
+            onConfirm = { updated ->
+                if (updated.isNotBlank() && (updated == original || updated !in channelHiddenList)) {
+                    onChannelHiddenListChange(channelHiddenList.map { if (it == original) updated else it })
+                }
+                editingRegex = null
+            },
+            onDismissRequest = { editingRegex = null },
+        )
+    }
 }
 
 @Composable
@@ -173,6 +192,7 @@ private fun ChannelHiddenListItem(
     modifier: Modifier = Modifier,
     regexStr: String,
     onDelete: () -> Unit = {},
+    onEdit: () -> Unit = {},
 ) {
     val popupManager = LocalPopupManager.current
     val focusRequester = remember { FocusRequester() }
@@ -235,6 +255,17 @@ private fun ChannelHiddenListItem(
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusOnLaunched()
+                        .handleKeyEvents(onSelect = {
+                            onEdit()
+                            actionsVisible = false
+                        }),
+                    selected = false,
+                    leadingContent = { Icon(Outlined.Settings, contentDescription = null) },
+                    headlineContent = { Text(stringResource(R.string.ui_channel_hidden_list_edit)) },
+                )
+                ListItem(
+                    modifier = Modifier
+                        .fillMaxWidth()
                         .handleKeyEvents(onSelect = {
                             onDelete()
                             actionsVisible = false

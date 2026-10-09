@@ -53,7 +53,6 @@ import top.yogiczy.mytv.tv.ui.material.SimplePopup
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.components.AppScaffoldHeaderBtn
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
-import top.yogiczy.mytv.tv.ui.screen.push.PushContent
 import top.yogiczy.mytv.core.data.repositories.epg.EpgRepository
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
@@ -78,9 +77,14 @@ fun SettingsEpgSourceScreen(
     onSetCurrent: (EpgSource) -> Unit = {},
     onDelete: (EpgSource) -> Unit = {},
     onClearCache: (EpgSource) -> Unit = {},
+    onAddEpgSource: (EpgSource) -> Unit = {},
+    onUpdateEpgSource: (EpgSource, EpgSource) -> Unit = { _, _ -> },
+    onMoveEpgSource: (EpgSource, Int) -> Unit = { _, _ -> },
     onBackPressed: () -> Unit = {},
 ) {
     val epgSourceList = epgSourceListProvider()
+    var isCreateSourceVisible by remember { mutableStateOf(false) }
+    var editingSource by remember { mutableStateOf<EpgSource?>(null) }
 
     val childPadding = rememberChildPadding()
     val listState = rememberLazyListState()
@@ -201,26 +205,43 @@ fun SettingsEpgSourceScreen(
                     onSetCurrent = { onSetCurrent(epgSource) },
                     onDelete = { onDelete(epgSource) },
                     onClearCache = { onClearCache(epgSource) },
+                    onEdit = { editingSource = epgSource },
+                    onMoveUp = if (index > 0) ({ onMoveEpgSource(epgSource, -1) }) else null,
+                    onMoveDown = if (index < listLen - 1) ({ onMoveEpgSource(epgSource, 1) }) else null,
                 )
             }
 
             item {
-                var visible by remember { mutableStateOf(false) }
-
                 ListItem(
-                    modifier = Modifier.handleKeyEvents(onSelect = { visible = true }),
+                    modifier = Modifier.handleKeyEvents(onSelect = { isCreateSourceVisible = true }),
                     headlineContent = { Text(stringResource(R.string.ui_add_other_playlists)) },
                     selected = false,
                 )
-
-                SimplePopup(
-                    visibleProvider = { visible },
-                    onDismissRequest = { visible = false },
-                ) {
-                    PushContent()
-                }
             }
         }
+    }
+
+    if (isCreateSourceVisible) {
+        EpgSourceEditDialog(
+            existingSourcesProvider = { epgSourceList },
+            onConfirm = {
+                isCreateSourceVisible = false
+                onAddEpgSource(it)
+            },
+            onDismissRequest = { isCreateSourceVisible = false },
+        )
+    }
+
+    editingSource?.let { source ->
+        EpgSourceEditDialog(
+            editSource = source,
+            existingSourcesProvider = { epgSourceList },
+            onConfirm = {
+                editingSource = null
+                onUpdateEpgSource(source, it)
+            },
+            onDismissRequest = { editingSource = null },
+        )
     }
 }
 
@@ -234,6 +255,9 @@ private fun EpgSourceItem(
     onSetCurrent: () -> Unit = {},
     onDelete: () -> Unit = {},
     onClearCache: () -> Unit = {},
+    onEdit: () -> Unit = {},
+    onMoveUp: (() -> Unit)? = null,
+    onMoveDown: (() -> Unit)? = null,
 ) {
     val epgSource = epgSourceProvider()
     val epgSourceDetail = epgSourceDetailProvider()
@@ -322,6 +346,22 @@ private fun EpgSourceItem(
                 LocalEpgSourceDetails.remove(epgSource.hashCode())
                 actionsVisible = false
             },
+            onEdit = {
+                onEdit()
+                actionsVisible = false
+            },
+            onMoveUp = onMoveUp?.let {
+                {
+                    it()
+                    actionsVisible = false
+                }
+            },
+            onMoveDown = onMoveDown?.let {
+                {
+                    it()
+                    actionsVisible = false
+                }
+            },
         )
     }
 }
@@ -335,6 +375,9 @@ private fun SettingsEpgSourceActions(
     onSetCurrent: () -> Unit = {},
     onDelete: () -> Unit = {},
     onClearCache: () -> Unit = {},
+    onEdit: () -> Unit = {},
+    onMoveUp: (() -> Unit)? = null,
+    onMoveDown: (() -> Unit)? = null,
 ) {
     val currentEpgSource = currentEpgSourceProvider()
     val epgSource = epgSourceProvider()
@@ -374,6 +417,32 @@ private fun SettingsEpgSourceActions(
                     title = stringResource(R.string.ui_channel_view_delete),
                     imageVector = Outlined.Delete,
                     onSelected = onDelete,
+                )
+            }
+
+            item {
+                SettingsEpgSourceActionItem(
+                    title = stringResource(R.string.ui_epg_source_edit),
+                    imageVector = Outlined.Settings,
+                    onSelected = onEdit,
+                )
+            }
+
+            item {
+                SettingsEpgSourceActionItem(
+                    title = stringResource(R.string.ui_settings_move_up),
+                    imageVector = Outlined.KeyboardArrowUp,
+                    onSelected = { onMoveUp?.invoke() },
+                    disabled = onMoveUp == null,
+                )
+            }
+
+            item {
+                SettingsEpgSourceActionItem(
+                    title = stringResource(R.string.ui_settings_move_down),
+                    imageVector = Outlined.KeyboardArrowDown,
+                    onSelected = { onMoveDown?.invoke() },
+                    disabled = onMoveDown == null,
                 )
             }
 

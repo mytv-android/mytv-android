@@ -30,6 +30,7 @@ import top.yogiczy.mytv.tv.ui.screen.components.AppScaffoldHeaderBtn
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
 import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsCategoryScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsListItem
+import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsTextListItem
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.core.designsystem.Icon.Outlined
@@ -184,87 +185,96 @@ fun SettingsCloudSyncScreen(
         when (Configs.cloudSyncProvider) {
             CloudSyncProvider.GITHUB_GIST -> {
                 item {
-                    SettingsListItem(
+                    SettingsTextListItem(
                         headlineContent = stringResource(R.string.cloud_sync_github_gist_id),
-                        trailingContent = Configs.cloudSyncGithubGistId,
-                        remoteConfig = true,
+                        trailingText = Configs.cloudSyncGithubGistId,
+                        value = Configs.cloudSyncGithubGistId,
+                        onValueChange = { Configs.cloudSyncGithubGistId = it },
                     )
                 }
 
                 item {
-                    SettingsListItem(
+                    SettingsTextListItem(
                         headlineContent = stringResource(R.string.cloud_sync_github_gist_token),
-                        trailingContent = Configs.cloudSyncGithubGistToken,
                         index = -1,
-                        remoteConfig = true,
+                        trailingText = Configs.cloudSyncGithubGistToken,
+                        value = Configs.cloudSyncGithubGistToken,
+                        onValueChange = { Configs.cloudSyncGithubGistToken = it },
                     )
                 }
             }
 
             CloudSyncProvider.GITEE_GIST -> {
                 item {
-                    SettingsListItem(
+                    SettingsTextListItem(
                         headlineContent = stringResource(R.string.cloud_sync_gitee_gist_id),
-                        trailingContent = Configs.cloudSyncGiteeGistId,
-                        remoteConfig = true,
+                        trailingText = Configs.cloudSyncGiteeGistId,
+                        value = Configs.cloudSyncGiteeGistId,
+                        onValueChange = { Configs.cloudSyncGiteeGistId = it },
                     )
                 }
 
                 item {
-                    SettingsListItem(
+                    SettingsTextListItem(
                         headlineContent = stringResource(R.string.cloud_sync_gitee_gist_token),
                         index = -1,
-                        trailingContent = Configs.cloudSyncGiteeGistToken,
-                        remoteConfig = true,
+                        trailingText = Configs.cloudSyncGiteeGistToken,
+                        value = Configs.cloudSyncGiteeGistToken,
+                        onValueChange = { Configs.cloudSyncGiteeGistToken = it },
                     )
                 }
             }
 
             CloudSyncProvider.NETWORK_URL -> {
                 item {
-                    SettingsListItem(
+                    SettingsTextListItem(
                         headlineContent = stringResource(R.string.cloud_sync_network_url),
                         index = -1,
-                        trailingContent = Configs.cloudSyncNetworkUrl,
-                        remoteConfig = true,
+                        trailingText = Configs.cloudSyncNetworkUrl,
+                        value = Configs.cloudSyncNetworkUrl,
+                        onValueChange = { Configs.cloudSyncNetworkUrl = it },
                     )
                 }
             }
 
             CloudSyncProvider.LOCAL_FILE -> {
                 item {
-                    SettingsListItem(
+                    SettingsTextListItem(
                         headlineContent = stringResource(R.string.cloud_sync_local_file_path),
                         index = -1,
-                        trailingContent = Configs.cloudSyncLocalFilePath,
-                        remoteConfig = true,
+                        trailingText = Configs.cloudSyncLocalFilePath,
+                        value = Configs.cloudSyncLocalFilePath,
+                        onValueChange = { Configs.cloudSyncLocalFilePath = it },
                     )
                 }
             }
 
             CloudSyncProvider.WEBDAV -> {
                 item {
-                    SettingsListItem(
+                    SettingsTextListItem(
                         headlineContent = stringResource(R.string.cloud_sync_webdav_url),
-                        trailingContent = Configs.cloudSyncWebDavUrl,
-                        remoteConfig = true,
+                        trailingText = Configs.cloudSyncWebDavUrl,
+                        value = Configs.cloudSyncWebDavUrl,
+                        onValueChange = { Configs.cloudSyncWebDavUrl = it },
                     )
                 }
 
                 item {
-                    SettingsListItem(
+                    SettingsTextListItem(
                         headlineContent = stringResource(R.string.cloud_sync_webdav_username),
-                        trailingContent = Configs.cloudSyncWebDavUsername,
-                        remoteConfig = true,
+                        trailingText = Configs.cloudSyncWebDavUsername,
+                        value = Configs.cloudSyncWebDavUsername,
+                        onValueChange = { Configs.cloudSyncWebDavUsername = it },
                     )
                 }
 
                 item {
-                    SettingsListItem(
+                    SettingsTextListItem(
                         headlineContent = stringResource(R.string.cloud_sync_webdav_password),
                         index = -1,
-                        trailingContent = Configs.cloudSyncWebDavPassword,
-                        remoteConfig = true,
+                        trailingText = Configs.cloudSyncWebDavPassword,
+                        value = Configs.cloudSyncWebDavPassword,
+                        onValueChange = { Configs.cloudSyncWebDavPassword = it },
                     )
                 }
             }

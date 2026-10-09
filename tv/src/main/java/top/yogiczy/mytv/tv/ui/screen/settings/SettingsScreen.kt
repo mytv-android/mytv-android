@@ -93,6 +93,9 @@ import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerT
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerRenderModeScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerRtspTransportScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsWebViewPlayerLoadTimeoutScreen
+import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerProxyRuleScreen
+import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsVideoPlayerDecoderRegexScreen
+import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsBackupScreen
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.RealtimeVulkanEnhancementRuntimeManager
 import top.yogiczy.mytv.tv.ui.screensold.videoplayer.player.RealtimeVulkanRuntimeKind
 import top.yogiczy.mytv.tv.ui.utils.Configs
@@ -148,6 +151,7 @@ fun SettingsScreen(
                     SettingsAppScreen(
                         toLanguageScreen  = { navController.navigateSingleTop(SettingsSubCategories.APP_LANGUAGE.name) },
                         toStartupScreen = { navController.navigateSingleTop(SettingsSubCategories.APP_STARTUP_PAGE.name) },
+                        toBackupScreen = { navController.navigateSingleTop(SettingsSubCategories.APP_BACKUP.name) },
                         onReload = onReload,
                         onBackPressed = { navController.navigateUp() },
                     )
@@ -292,6 +296,12 @@ fun SettingsScreen(
                         toVideoPlayerTranslationScreen = {
                             navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_TRANSLATION.name)
                         },
+                        toVideoPlayerDecoderRegexScreen = {
+                            navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_DECODER_REGEX.name)
+                        },
+                        toVideoPlayerProxyRuleScreen = {
+                            navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_PROXY_RULES.name)
+                        },
                         onBackPressed = { navController.navigateUp() },
                     )
                 }
@@ -423,6 +433,16 @@ fun SettingsScreen(
                             }
                             onReload()
                         },
+                        onMoveIptvSource = { source, offset ->
+                            // 当前源按 name+url 找回（见 Configs.iptvSourceList），调整顺序不影响当前选择
+                            val list = settingsViewModel.iptvSourceList.toMutableList()
+                            val from = list.indexOf(source)
+                            val to = from + offset
+                            if (from >= 0 && to in list.indices) {
+                                list.add(to, list.removeAt(from))
+                                settingsViewModel.iptvSourceList = IptvSourceList(list)
+                            }
+                        },
                         refresh = {
                             settingsViewModel.iptvSourceList = Configs.iptvSourceList
                         },
@@ -548,6 +568,29 @@ fun SettingsScreen(
                                 EpgRepository(it).clearCache()
                                 EpgList.clearCache()
                                 Snackbar.show("${context.getString(R.string.ui_cache_cleared)}")
+                            }
+                        },
+                        onAddEpgSource = {
+                            settingsViewModel.epgSourceList = EpgSourceList(settingsViewModel.epgSourceList + it)
+                        },
+                        onUpdateEpgSource = { original, updated ->
+                            // 与网页面板一致：编辑的是当前节目单时一并更新当前项，并重新加载
+                            val isCurrent = settingsViewModel.epgSourceCurrent == original
+                            settingsViewModel.epgSourceList = EpgSourceList(
+                                settingsViewModel.epgSourceList.map { if (it == original) updated else it }
+                            )
+                            if (isCurrent) {
+                                settingsViewModel.epgSourceCurrent = updated
+                                onReload()
+                            }
+                        },
+                        onMoveEpgSource = { source, offset ->
+                            val list = settingsViewModel.epgSourceList.toMutableList()
+                            val from = list.indexOf(source)
+                            val to = from + offset
+                            if (from >= 0 && to in list.indices) {
+                                list.add(to, list.removeAt(from))
+                                settingsViewModel.epgSourceList = EpgSourceList(list)
                             }
                         },
                         onBackPressed = { navController.navigateUp() },
@@ -958,7 +1001,9 @@ fun SettingsScreen(
                         vadTypeProvider = { Configs.videoPlayerASRVadType },
                         onVadTypeChanged = { Configs.videoPlayerASRVadType = it },
                         geminiApiKeyProvider = { Configs.videoPlayerASRGeminiApiKey },
+                        onGeminiApiKeyChanged = { Configs.videoPlayerASRGeminiApiKey = it },
                         geminiEndpointProvider = { Configs.videoPlayerASRGeminiEndpoint },
+                        onGeminiEndpointChanged = { Configs.videoPlayerASRGeminiEndpoint = it },
                         onBackPressed = { navController.navigateUp() },
                     )
                 }
@@ -1042,6 +1087,28 @@ fun SettingsScreen(
                             Configs.cloudSyncProvider = it
                             navController.navigateUp()
                         },
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
+
+                composable(SettingsSubCategories.VIDEO_PLAYER_DECODER_REGEX.name) {
+                    SettingsVideoPlayerDecoderRegexScreen(
+                        configListProvider = { settingsViewModel.videoPlayerDecoderConfigRegexList },
+                        onConfigListChange = { settingsViewModel.videoPlayerDecoderConfigRegexList = it },
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
+
+                composable(SettingsSubCategories.VIDEO_PLAYER_PROXY_RULES.name) {
+                    SettingsVideoPlayerProxyRuleScreen(
+                        ruleListProvider = { settingsViewModel.videoPlayerProxyRuleList },
+                        onRuleListChange = { settingsViewModel.videoPlayerProxyRuleList = it },
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
+
+                composable(SettingsSubCategories.APP_BACKUP.name) {
+                    SettingsBackupScreen(
                         onBackPressed = { navController.navigateUp() },
                     )
                 }

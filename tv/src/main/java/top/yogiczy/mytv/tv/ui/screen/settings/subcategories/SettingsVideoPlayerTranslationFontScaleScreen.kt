@@ -32,7 +32,8 @@ fun SettingsVideoPlayerTranslationFontScaleScreen(
     onBackPressed: () -> Unit = {},
 ) {
     val currentScaleRatio = scaleRatioProvider()
-    val scaleRatioList = (5..15).map { it * 0.1f }
+    // 与网页面板一致：0.5 ~ 2.0
+    val scaleRatioList = (5..20).map { it * 0.1f }
 
     val childPadding = rememberChildPadding()
 

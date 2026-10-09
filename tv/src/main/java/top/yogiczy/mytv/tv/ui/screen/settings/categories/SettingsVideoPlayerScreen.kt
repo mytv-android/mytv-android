@@ -12,6 +12,7 @@ import top.yogiczy.mytv.core.util.utils.humanizeBufferNum
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
 import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsCategoryScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsListItem
+import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsTextListItem
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.R
@@ -37,6 +38,8 @@ fun SettingsVideoPlayerScreen(
     toVideoPlayerStallRetryScreen: () -> Unit = {},
     toVideoPlayerASRScreen: () -> Unit = {},
     toVideoPlayerTranslationScreen: () -> Unit = {},
+    toVideoPlayerDecoderRegexScreen: () -> Unit = {},
+    toVideoPlayerProxyRuleScreen: () -> Unit = {},
     onBackPressed: () -> Unit = {},
 ) {
     SettingsCategoryScreen(
@@ -65,6 +68,19 @@ fun SettingsVideoPlayerScreen(
                     else -> stringResource(R.string.ui_player_view_player_config_url)
                 },
                 onSelect = toVideoPlayerConfigScreen,
+                link = true,
+            )
+        }
+
+        item {
+            SettingsListItem(
+                headlineContent = stringResource(R.string.ui_player_view_decoder_regex),
+                supportingContent = stringResource(R.string.ui_player_view_decoder_regex_desc),
+                trailingContent = stringResource(
+                    R.string.ui_player_view_proxy_rules_count,
+                    settingsViewModel.videoPlayerDecoderConfigRegexList.list.size,
+                ),
+                onSelect = toVideoPlayerDecoderRegexScreen,
                 link = true,
             )
         }
@@ -145,6 +161,45 @@ fun SettingsVideoPlayerScreen(
                 onSelect = {
                     Configs.globalVideoPlayerMedia3SoftDecodeAudioOnly =
                         !Configs.globalVideoPlayerMedia3SoftDecodeAudioOnly
+                },
+            )
+        }
+
+        item {
+            SettingsListItem(
+                headlineContent = stringResource(R.string.ui_player_view_media3_tunneled),
+                supportingContent = stringResource(R.string.ui_player_view_media3_tunneled_desc),
+                trailingContent = {
+                    Switch(Configs.videoPlayerMedia3Tunneled, null)
+                },
+                onSelect = {
+                    Configs.videoPlayerMedia3Tunneled = !Configs.videoPlayerMedia3Tunneled
+                },
+            )
+        }
+
+        item {
+            SettingsListItem(
+                headlineContent = stringResource(R.string.ui_player_view_aac_prefer),
+                supportingContent = stringResource(R.string.ui_player_view_aac_prefer_desc),
+                trailingContent = {
+                    Switch(Configs.videoPlayerAacPrefer, null)
+                },
+                onSelect = {
+                    Configs.videoPlayerAacPrefer = !Configs.videoPlayerAacPrefer
+                },
+            )
+        }
+
+        item {
+            SettingsListItem(
+                headlineContent = stringResource(R.string.ui_player_view_audio_screensaver),
+                supportingContent = stringResource(R.string.ui_player_view_audio_screensaver_desc),
+                trailingContent = {
+                    Switch(Configs.videoPlayerAudioScreensaver, null)
+                },
+                onSelect = {
+                    Configs.videoPlayerAudioScreensaver = !Configs.videoPlayerAudioScreensaver
                 },
             )
         }
@@ -311,38 +366,50 @@ fun SettingsVideoPlayerScreen(
         }
 
         item {
-            SettingsListItem(
+            SettingsTextListItem(
                 headlineContent = stringResource(R.string.ui_player_view_user_agent),
-                trailingContent = Configs.videoPlayerUserAgent,
-                remoteConfig = true,
+                trailingText = Configs.videoPlayerUserAgent,
+                value = Configs.videoPlayerUserAgent,
+                onValueChange = { Configs.videoPlayerUserAgent = it },
             )
         }
 
         item {
             val isValid = Configs.videoPlayerHeaders.headersValid()
 
-            SettingsListItem(
+            val invalidHeaders = stringResource(R.string.ui_player_view_custom_headers_hint)
+            SettingsTextListItem(
                 headlineContent = stringResource(R.string.ui_player_view_custom_headers),
                 supportingContent = Configs.videoPlayerHeaders,
                 index = -1,
-                remoteConfig = true,
                 trailingIcon = if (!isValid) Outlined.Error else null,
+                value = Configs.videoPlayerHeaders,
+                onValueChange = { Configs.videoPlayerHeaders = it },
+                placeholder = "Referer: https://example.com",
+                hint = invalidHeaders,
+                singleLine = false,
+                monospace = true,
+                validate = { if (it.headersValid()) null else invalidHeaders },
             )
         }
 
         item {
-            SettingsListItem(
+            SettingsTextListItem(
                 headlineContent = stringResource(R.string.ui_player_view_dns),
                 supportingContent = Configs.videoPlayerDns.ifBlank { stringResource(R.string.ui_player_view_dns_desc) },
-                remoteConfig = true,
+                value = Configs.videoPlayerDns,
+                onValueChange = { Configs.videoPlayerDns = it },
+                hint = stringResource(R.string.ui_player_view_dns_desc),
             )
         }
 
         item {
-            SettingsListItem(
+            SettingsTextListItem(
                 headlineContent = stringResource(R.string.ui_player_view_proxy),
                 supportingContent = Configs.videoPlayerProxy.ifBlank { null },
-                remoteConfig = true,
+                value = Configs.videoPlayerProxy,
+                onValueChange = { Configs.videoPlayerProxy = it },
+                placeholder = "http://host:port / socks5://host:port",
             )
         }
 
@@ -351,9 +418,10 @@ fun SettingsVideoPlayerScreen(
                 headlineContent = stringResource(R.string.ui_player_view_proxy_rules),
                 trailingContent = String.format(
                     stringResource(R.string.ui_player_view_proxy_rules_count),
-                    Configs.videoPlayerProxyRuleList.list.size,
+                    settingsViewModel.videoPlayerProxyRuleList.list.size,
                 ),
-                remoteConfig = true,
+                onSelect = toVideoPlayerProxyRuleScreen,
+                link = true,
             )
         }
     }

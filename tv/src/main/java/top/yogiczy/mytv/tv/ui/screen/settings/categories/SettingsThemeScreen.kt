@@ -23,14 +23,18 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
@@ -53,9 +57,13 @@ import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
 import top.yogiczy.mytv.tv.ui.screen.components.AppThemeDef
 import top.yogiczy.mytv.tv.ui.screen.components.AppThemeWrapper
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
+import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsEditDialog
+import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsListItem
+import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsTextField
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.gridColumns
+import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.isPortraitLayout
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
@@ -119,6 +127,29 @@ fun SettingsThemeScreen(
                 )
             }
 
+            item {
+                var editing by remember { mutableStateOf(false) }
+
+                SettingsListItem(
+                    headlineContent = stringResource(R.string.ui_theme_custom),
+                    supportingContent = stringResource(R.string.ui_theme_custom_desc),
+                    trailingContent = { settingsViewModel.themeAppCurrent?.name?.let { Text(it) } },
+                    onSelect = { editing = true },
+                    remoteConfig = true,
+                )
+
+                if (editing) {
+                    AppThemeCustomDialog(
+                        onConfirm = { theme ->
+                            editing = false
+                            settingsViewModel.themeAppCurrent = theme
+                            applyThemeAppColor(context, settingsViewModel)
+                        },
+                        onDismissRequest = { editing = false },
+                    )
+                }
+            }
+
             items(allAppThemeDefGroup) { group ->
                 AppThemeDefList(
                     title = group.name,
@@ -141,6 +172,76 @@ fun SettingsThemeScreen(
                 )
             }
         }
+    }
+}
+
+/**
+ * 自定义主题：名称、背景、贴图与贴图透明度，与网页面板「主题」页相同；背景/贴图支持 base64、网络链接、本地文件。
+ */
+@Composable
+private fun AppThemeCustomDialog(
+    onConfirm: (AppThemeDef) -> Unit = {},
+    onDismissRequest: () -> Unit = {},
+) {
+    // 编辑原始配置（不做 {timestamp} 替换），保存后原样写回
+    val initial = remember { Configs.themeAppCurrent }
+    var name by remember { mutableStateOf(initial?.name ?: "") }
+    var background by remember { mutableStateOf(initial?.background ?: "") }
+    var texture by remember { mutableStateOf(initial?.texture ?: "") }
+    var textureAlpha by remember { mutableStateOf(initial?.textureAlpha?.toString() ?: "") }
+
+    val required = stringResource(R.string.ui_settings_edit_required)
+    val invalidNumber = stringResource(R.string.ui_settings_edit_invalid_number)
+    val backgroundError = if (background.isBlank()) required else null
+    val alphaValue = textureAlpha.trim().toFloatOrNull()
+    val alphaError = if (textureAlpha.isNotBlank() && (alphaValue == null || alphaValue !in 0f..1f)) invalidNumber else null
+    val canConfirm = backgroundError == null && alphaError == null
+
+    SettingsEditDialog(
+        title = stringResource(R.string.ui_theme_custom),
+        onDismissRequest = onDismissRequest,
+        confirmEnabled = canConfirm,
+        onConfirm = {
+            if (canConfirm) {
+                onConfirm(
+                    AppThemeDef(
+                        name = name.trim(),
+                        background = background.trim(),
+                        texture = texture.trim().ifBlank { null },
+                        textureAlpha = if (textureAlpha.isBlank()) null else alphaValue,
+                    )
+                )
+            }
+        },
+    ) {
+        SettingsTextField(
+            modifier = Modifier.focusOnLaunched(),
+            value = name,
+            onValueChange = { name = it },
+            label = stringResource(R.string.ui_theme_custom_name),
+        )
+        SettingsTextField(
+            value = background,
+            onValueChange = { background = it },
+            label = stringResource(R.string.ui_theme_custom_background),
+            placeholder = "http://image.dev/bg.png",
+            supportingText = backgroundError ?: stringResource(R.string.ui_theme_custom_format_hint),
+            isError = backgroundError != null,
+        )
+        SettingsTextField(
+            value = texture,
+            onValueChange = { texture = it },
+            label = stringResource(R.string.ui_theme_custom_texture),
+        )
+        SettingsTextField(
+            value = textureAlpha,
+            onValueChange = { textureAlpha = it },
+            label = stringResource(R.string.ui_theme_custom_texture_alpha),
+            placeholder = "0.5",
+            supportingText = alphaError ?: "0 ~ 1",
+            isError = alphaError != null,
+            keyboardType = KeyboardType.Decimal,
+        )
     }
 }
 

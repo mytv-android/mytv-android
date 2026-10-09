@@ -44,7 +44,6 @@ import top.yogiczy.mytv.tv.ui.material.TagDefaults
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.components.AppScaffoldHeaderBtn
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
-import top.yogiczy.mytv.tv.ui.screen.push.PushContent
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
 import top.yogiczy.mytv.tv.ui.utils.gridColumns
@@ -71,6 +70,7 @@ fun SettingsIptvSourceScreen(
     onClearCache: (IptvSource) -> Unit = {},
     onAddIptvSource: (IptvSource) -> Unit = {},
     onUpdateIptvSource: (IptvSource, IptvSource) -> Unit = { _, _ -> },
+    onMoveIptvSource: (IptvSource, Int) -> Unit = { _, _ -> },
     refresh: () -> Unit = {},
     onBackPressed: () -> Unit = {},
 ) {
@@ -109,6 +109,7 @@ fun SettingsIptvSourceScreen(
             onClearCache = onClearCache,
             onAddIptvSource = onAddIptvSource,
             onUpdateIptvSource = onUpdateIptvSource,
+            onMoveIptvSource = onMoveIptvSource,
         )
     }
 }
@@ -124,6 +125,7 @@ private fun SettingsIptvSourceContent(
     onClearCache: (IptvSource) -> Unit = {},
     onAddIptvSource: (IptvSource) -> Unit = {},
     onUpdateIptvSource: (IptvSource, IptvSource) -> Unit = { _, _ -> },
+    onMoveIptvSource: (IptvSource, Int) -> Unit = { _, _ -> },
 ) {
     val iptvSourceList = iptvSourceListProvider()
 
@@ -141,6 +143,8 @@ private fun SettingsIptvSourceContent(
 
     var isCreateAggregateVisible by remember { mutableStateOf(false) }
     var editingAggregateSource by remember { mutableStateOf<IptvSource?>(null) }
+    var isCreateSourceVisible by remember { mutableStateOf(false) }
+    var editingSource by remember { mutableStateOf<IptvSource?>(null) }
 
     val childPadding = rememberChildPadding()
     val listLen = iptvSourceList.size
@@ -167,24 +171,18 @@ private fun SettingsIptvSourceContent(
                 onDelete = { onDelete(iptvSource) },
                 onClearCache = { onClearCache(iptvSource) },
                 onEditAggregate = { editingAggregateSource = iptvSource },
+                onEdit = { editingSource = iptvSource },
+                onMoveUp = if (index > 0) ({ onMoveIptvSource(iptvSource, -1) }) else null,
+                onMoveDown = if (index < listLen - 1) ({ onMoveIptvSource(iptvSource, 1) }) else null,
             )
         }
 
         item {
-            var visible by remember { mutableStateOf(false) }
-
             ListItem(
-                modifier = Modifier.handleKeyEvents(onSelect = { visible = true }),
+                modifier = Modifier.handleKeyEvents(onSelect = { isCreateSourceVisible = true }),
                 headlineContent = { Text(stringResource(R.string.ui_add_other_iptv_sources)) },
                 selected = false,
             )
-
-            SimplePopup(
-                visibleProvider = { visible },
-                onDismissRequest = { visible = false },
-            ) {
-                PushContent()
-            }
         }
 
         item {
@@ -229,6 +227,29 @@ private fun SettingsIptvSourceContent(
             onDismissRequest = { editingAggregateSource = null },
         )
     }
+
+    if (isCreateSourceVisible) {
+        IptvSourceEditDialog(
+            existingSourcesProvider = { iptvSourceList },
+            onConfirm = {
+                isCreateSourceVisible = false
+                onAddIptvSource(it)
+            },
+            onDismissRequest = { isCreateSourceVisible = false },
+        )
+    }
+
+    editingSource?.let { source ->
+        IptvSourceEditDialog(
+            editSource = source,
+            existingSourcesProvider = { iptvSourceList },
+            onConfirm = {
+                editingSource = null
+                onUpdateIptvSource(source, it)
+            },
+            onDismissRequest = { editingSource = null },
+        )
+    }
 }
 
 @Composable
@@ -243,6 +264,9 @@ private fun IptvSourceItem(
     onDelete: () -> Unit = {},
     onClearCache: () -> Unit = {},
     onEditAggregate: () -> Unit = {},
+    onEdit: () -> Unit = {},
+    onMoveUp: (() -> Unit)? = null,
+    onMoveDown: (() -> Unit)? = null,
 ) {
     val iptvSource = iptvSourceProvider()
     val iptvSourceDetail = iptvSourceDetailProvider()
@@ -370,6 +394,22 @@ private fun IptvSourceItem(
                 onEditAggregate()
                 actionsVisible = false
             },
+            onEdit = {
+                onEdit()
+                actionsVisible = false
+            },
+            onMoveUp = onMoveUp?.let {
+                {
+                    it()
+                    actionsVisible = false
+                }
+            },
+            onMoveDown = onMoveDown?.let {
+                {
+                    it()
+                    actionsVisible = false
+                }
+            },
         )
     }
 }
@@ -384,6 +424,9 @@ private fun SettingsIptvSourceActions(
     onDelete: () -> Unit = {},
     onClearCache: () -> Unit = {},
     onEditAggregate: () -> Unit = {},
+    onEdit: () -> Unit = {},
+    onMoveUp: (() -> Unit)? = null,
+    onMoveDown: (() -> Unit)? = null,
 ) {
     val currentIptvSource = currentIptvSourceProvider()
     val iptvSource = iptvSourceProvider()
@@ -434,6 +477,32 @@ private fun SettingsIptvSourceActions(
                         onSelected = onEditAggregate,
                     )
                 }
+            } else {
+                item {
+                    SettingsIptvSourceActionItem(
+                        title = stringResource(R.string.ui_iptv_source_edit),
+                        imageVector = Outlined.Settings,
+                        onSelected = onEdit,
+                    )
+                }
+            }
+
+            item {
+                SettingsIptvSourceActionItem(
+                    title = stringResource(R.string.ui_settings_move_up),
+                    imageVector = Outlined.KeyboardArrowUp,
+                    onSelected = { onMoveUp?.invoke() },
+                    disabled = onMoveUp == null,
+                )
+            }
+
+            item {
+                SettingsIptvSourceActionItem(
+                    title = stringResource(R.string.ui_settings_move_down),
+                    imageVector = Outlined.KeyboardArrowDown,
+                    onSelected = { onMoveDown?.invoke() },
+                    disabled = onMoveDown == null,
+                )
             }
 
             item {

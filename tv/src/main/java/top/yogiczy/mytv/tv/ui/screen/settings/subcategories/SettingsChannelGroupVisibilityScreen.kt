@@ -4,6 +4,7 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.runtime.Composable
@@ -22,6 +23,7 @@ import top.yogiczy.mytv.core.data.entities.channel.ChannelGroup
 import top.yogiczy.mytv.core.data.entities.channel.ChannelGroupList
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
+import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsTextEditDialog
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.ifElse
@@ -39,6 +41,10 @@ fun SettingsChannelGroupVisibilityScreen(
     onBackPressed: () -> Unit = {},
 ) {
     val childPadding = rememberChildPadding()
+    var showAddDialog by remember { mutableStateOf(false) }
+    val groupNames = channelGroupListProvider().map { it.name }.toSet()
+    // 其他订阅源里隐藏的分组（或网页面板按名称加的）在当前源里看不到，单独列出来便于取消隐藏
+    val otherHiddenNames = channelGroupNameHiddenListProvider().filter { it !in groupNames }
 
     AppScreen(
         modifier = modifier.padding(top = 10.dp),
@@ -52,6 +58,25 @@ fun SettingsChannelGroupVisibilityScreen(
             horizontalArrangement = Arrangement.spacedBy(20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                ListItem(
+                    modifier = Modifier.handleKeyEvents(onSelect = { showAddDialog = true }),
+                    leadingContent = { Icon(Filled.Add, contentDescription = null) },
+                    headlineContent = { Text(stringResource(R.string.ui_channel_group_hide_by_name)) },
+                    supportingContent = { Text(stringResource(R.string.ui_channel_group_hide_by_name_desc)) },
+                    selected = false,
+                )
+            }
+
+            items(otherHiddenNames) { name ->
+                HiddenGroupNameItem(
+                    name = name,
+                    onUnhide = {
+                        onChannelGroupNameHiddenListChange(channelGroupNameHiddenListProvider() - name)
+                    },
+                )
+            }
+
             items(channelGroupListProvider()) { group ->
                 ChannelGroupVisibilityItem(
                     channelGroupProvider = { group },
@@ -73,6 +98,51 @@ fun SettingsChannelGroupVisibilityScreen(
             }
         }
     }
+
+    if (showAddDialog) {
+        SettingsTextEditDialog(
+            title = stringResource(R.string.ui_channel_group_hide_by_name),
+            initialValue = "",
+            label = stringResource(R.string.ui_channel_group_name),
+            onConfirm = { name ->
+                if (name.isNotBlank() && name !in channelGroupNameHiddenListProvider()) {
+                    onChannelGroupNameHiddenListChange(channelGroupNameHiddenListProvider() + name)
+                }
+                showAddDialog = false
+            },
+            onDismissRequest = { showAddDialog = false },
+        )
+    }
+}
+
+@Composable
+private fun HiddenGroupNameItem(
+    modifier: Modifier = Modifier,
+    name: String,
+    onUnhide: () -> Unit = {},
+) {
+    var isFocused by remember { mutableStateOf(false) }
+
+    ListItem(
+        modifier = modifier
+            .onFocusChanged { isFocused = it.isFocused || it.hasFocus }
+            .handleKeyEvents(onSelect = onUnhide),
+        headlineContent = {
+            Text(
+                name,
+                maxLines = 1,
+                modifier = Modifier.ifElse(isFocused, Modifier.basicMarquee()),
+            )
+        },
+        supportingContent = { Text(stringResource(R.string.ui_channel_group_hidden_not_in_source)) },
+        trailingContent = {
+            Icon(
+                Filled.VisibilityOff,
+                contentDescription = null,
+            )
+        },
+        selected = false,
+    )
 }
 
 @Composable

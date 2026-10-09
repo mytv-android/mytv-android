@@ -12,6 +12,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -22,6 +23,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.tv.php.PhpRuntimeManager
 import top.yogiczy.mytv.tv.php.PhpServiceManager
@@ -30,6 +34,7 @@ import top.yogiczy.mytv.tv.python.PythonService
 import top.yogiczy.mytv.tv.python.PythonServiceList
 import top.yogiczy.mytv.tv.python.PythonServiceManager
 import top.yogiczy.mytv.tv.services.ServiceRegistry
+import top.yogiczy.mytv.tv.services.ServiceEditor
 import top.yogiczy.mytv.tv.ui.material.Snackbar
 import top.yogiczy.mytv.tv.ui.material.Surface
 import top.yogiczy.mytv.tv.ui.material.Switch
@@ -38,9 +43,14 @@ import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsCategoryScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsListItem
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
+import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
+import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSourceList
+import top.yogiczy.mytv.core.designsystem.Icon.Filled
+import top.yogiczy.mytv.tv.ui.utils.Configs
 
 /**
- * Python 服务（应用内查看/开关；添加与编辑在网页面板完成）。
+ * Python / PHP 服务：选中切换启用，长按打开操作（编辑、日志、更新脚本、添加为订阅源、删除）。
+ * 添加与编辑在应用内或网页面板均可完成；从电脑上传脚本文件仍只在网页面板提供。
  */
 @Composable
 fun SettingsPythonServiceScreen(
@@ -55,6 +65,15 @@ fun SettingsPythonServiceScreen(
     val phpServiceStates by PhpServiceManager.states.collectAsState()
     val services = settingsViewModel.pythonServiceList
     var pendingDelete by remember { mutableStateOf<PythonService?>(null) }
+    var isCreateVisible by remember { mutableStateOf(false) }
+    var editingService by remember { mutableStateOf<PythonService?>(null) }
+    var actionsService by remember { mutableStateOf<PythonService?>(null) }
+    var logService by remember { mutableStateOf<PythonService?>(null) }
+    val coroutineScope = rememberCoroutineScope()
+    val stringRefreshDone = stringResource(R.string.ui_python_service_refresh_done)
+    val stringRefreshFailed = stringResource(R.string.ui_python_service_refresh_failed)
+    val stringSubscriptionAdded = stringResource(R.string.ui_python_service_subscription_added)
+    val stringSubscriptionExists = stringResource(R.string.ui_python_service_subscription_exists)
     val stringNeedRuntime = stringResource(R.string.ui_python_service_need_runtime)
     val stringNeedPhpRuntime = stringResource(R.string.ui_php_service_need_runtime)
     val stringRuntimeManaged = stringResource(R.string.ui_python_service_runtime_managed)
@@ -113,6 +132,86 @@ fun SettingsPythonServiceScreen(
                     Text("取消", textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(12.dp))
                 }
             },
+        )
+    }
+
+    if (isCreateVisible || editingService != null) {
+        PythonServiceEditDialog(
+            editService = editingService,
+            onSaved = { id ->
+                isCreateVisible = false
+                editingService = null
+                settingsViewModel.pythonServiceList = Configs.pythonServiceList
+                val saved = Configs.pythonServiceList.firstOrNull { it.id == id }
+                if (saved != null && saved.enabled) {
+                    val isPhp = saved.language == PythonService.LANGUAGE_PHP
+                    val runtimeReady = if (isPhp) PhpRuntimeManager.isReady() else PythonRuntimeManager.isReady()
+                    if (!runtimeReady) Snackbar.show(if (isPhp) stringNeedPhpRuntime else stringNeedRuntime)
+                }
+            },
+            onDismissRequest = {
+                isCreateVisible = false
+                editingService = null
+            },
+        )
+    }
+
+    actionsService?.let { service ->
+        PythonServiceActionsDialog(
+            service = service,
+            onDismissRequest = { actionsService = null },
+            onEdit = {
+                actionsService = null
+                editingService = service
+            },
+            onViewLog = {
+                actionsService = null
+                logService = service
+            },
+            onRefreshScript = if (!service.isUploadCode && service.codeUrl.isNotBlank()) {
+                {
+                    actionsService = null
+                    coroutineScope.launch {
+                        withContext(Dispatchers.IO) { ServiceEditor.refresh(service) }
+                            .onSuccess {
+                                settingsViewModel.pythonServiceList = Configs.pythonServiceList
+                                Snackbar.show(stringRefreshDone)
+                            }
+                            .onFailure { Snackbar.show(stringRefreshFailed.format(it.message ?: "")) }
+                    }
+                }
+            } else {
+                null
+            },
+            onAddSubscription = {
+                actionsService = null
+                // 与网页面板「一键添加订阅」一致：本机地址 + /all.m3u，已存在同地址时不重复添加
+                val localUrl = if (service.language == PythonService.LANGUAGE_PHP) {
+                    PhpServiceManager.localUrl(service)
+                } else {
+                    PythonServiceManager.localUrl(service)
+                }
+                val url = "$localUrl/all.m3u"
+                if (settingsViewModel.iptvSourceList.any { it.url == url }) {
+                    Snackbar.show(stringSubscriptionExists)
+                } else {
+                    settingsViewModel.iptvSourceList = IptvSourceList(
+                        settingsViewModel.iptvSourceList + IptvSource(name = service.name, url = url, sourceType = 0)
+                    )
+                    Snackbar.show(stringSubscriptionAdded)
+                }
+            },
+            onDelete = {
+                actionsService = null
+                pendingDelete = service
+            },
+        )
+    }
+
+    logService?.let { service ->
+        PythonServiceLogDialog(
+            service = service,
+            onDismissRequest = { logService = null },
         )
     }
 
@@ -247,9 +346,19 @@ fun SettingsPythonServiceScreen(
                             ServiceRegistry.stop(updated.id)
                         }
                     },
-                    onLongSelect = { pendingDelete = service },
+                    onLongSelect = { actionsService = service },
                 )
             }
+        }
+
+        item {
+            SettingsListItem(
+                modifier = Modifier.fillMaxWidth(),
+                headlineContent = stringResource(R.string.ui_python_service_add),
+                supportingContent = stringResource(R.string.ui_python_service_add_desc),
+                trailingIcon = Filled.Add,
+                onSelect = { isCreateVisible = true },
+            )
         }
 
         item {

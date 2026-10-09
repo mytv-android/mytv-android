@@ -34,6 +34,7 @@ fun SettingsAppScreen(
     settingsViewModel: SettingsViewModel = settingsVM,
     toLanguageScreen: () -> Unit = {},
     toStartupScreen: () -> Unit = {},
+    toBackupScreen: () -> Unit = {},
     onReload: () -> Unit = {},
     onBackPressed: () -> Unit = {},
 ) {
@@ -120,6 +121,19 @@ fun SettingsAppScreen(
         }
 
         item {
+            SettingsListItem(
+                headlineContent = stringResource(R.string.ui_app_cache_path_external),
+                supportingContent = stringResource(R.string.ui_app_cache_path_external_desc),
+                trailingContent = {
+                    Switch(Configs.cachePathExternal, null)
+                },
+                onSelect = {
+                    Configs.cachePathExternal = !Configs.cachePathExternal
+                },
+            )
+        }
+
+        item {
             var totalSize by remember { mutableLongStateOf(0L) }
             var cacheRefreshKey by remember { mutableLongStateOf(0L) }
             LaunchedEffect(cacheRefreshKey) {
@@ -140,6 +154,15 @@ fun SettingsAppScreen(
                         onReload()
                     }
                 },
+            )
+        }
+
+        item {
+            SettingsListItem(
+                headlineContent = stringResource(R.string.ui_backup_manager),
+                supportingContent = stringResource(R.string.ui_backup_manager_desc),
+                onSelect = toBackupScreen,
+                link = true,
             )
         }
 
