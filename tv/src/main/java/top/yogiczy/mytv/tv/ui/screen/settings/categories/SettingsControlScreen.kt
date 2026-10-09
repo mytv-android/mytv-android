@@ -28,26 +28,11 @@ fun SettingsControlScreen(
         onBackPressed = onBackPressed,
     ) { firstItemFocusRequester ->
         item {
-            val enable = Configs.iptvChannelNoSelectEnable
-
-            SettingsListItem(
-                modifier = Modifier.focusRequester(firstItemFocusRequester),
-                headlineContent = stringResource(R.string.ui_channel_no_select),
-                index = 1,
-                supportingContent = stringResource(R.string.ui_channel_no_select_desc),
-                trailingContent = {
-                    Switch(enable, null)
-                },
-                onSelect = {
-                    Configs.iptvChannelNoSelectEnable = !Configs.iptvChannelNoSelectEnable
-                },
-            )
-        }
-
-        item {
             val loop = Configs.iptvChannelChangeListLoop
 
             SettingsListItem(
+                modifier = Modifier.focusRequester(firstItemFocusRequester),
+                index = 1,
                 headlineContent = stringResource(R.string.ui_channel_list_loop),
                 supportingContent = stringResource(R.string.ui_channel_list_loop_desc),
                 trailingContent = {

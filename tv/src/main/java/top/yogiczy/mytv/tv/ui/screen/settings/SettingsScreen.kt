@@ -66,7 +66,6 @@ import top.yogiczy.mytv.tv.ui.screen.settings.categories.SettingsComponentsScree
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsPythonServiceScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsUiDensityScaleRatioScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsUiFontScaleRatioScreen
-import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsUiScreenAutoCloseScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsUiTimeShowModeScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsUiVideoPlayerSubtitleSettingsScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.subcategories.SettingsUpdateChannelScreen
@@ -200,9 +199,6 @@ fun SettingsScreen(
                     SettingsUiScreen(
                         toUiTimeShowModeScreen = {
                             navController.navigateSingleTop(SettingsSubCategories.UI_TIME_SHOW_MODE.name)
-                        },
-                        toUiScreenAutoCloseDelayScreen = {
-                            navController.navigateSingleTop(SettingsSubCategories.UI_SCREEN_AUTO_CLOSE_DELAY.name)
                         },
                         toUiDensityScaleRatioScreen = {
                             navController.navigateSingleTop(SettingsSubCategories.UI_DENSITY_SCALE_RATIO.name)
@@ -622,17 +618,6 @@ fun SettingsScreen(
                         onOrientationChanged = {
                             Configs.uiScreenOrientation = it
                             OrientationPolicy.applyTo(context)
-                            navController.navigateUp()
-                        },
-                        onBackPressed = { navController.navigateUp() },
-                    )
-                }
-
-                composable(SettingsSubCategories.UI_SCREEN_AUTO_CLOSE_DELAY.name) {
-                    SettingsUiScreenAutoCloseScreen(
-                        delayProvider = { Configs.uiScreenAutoCloseDelay },
-                        onDelayChanged = {
-                            Configs.uiScreenAutoCloseDelay = it
                             navController.navigateUp()
                         },
                         onBackPressed = { navController.navigateUp() },

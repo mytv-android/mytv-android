@@ -164,8 +164,6 @@
     <string name="cloud_sync_webdav_url">WebDAV Address</string>
     <string name="cloud_sync_webdav_username">WebDAV Username</string>
     <string name="cloud_sync_webdav_password">WebDAV Password</string>
-    <string name="ui_channel_no_select">Channel Number Selection</string>
-    <string name="ui_channel_no_select_desc">Select channels using number keys</string>
     <string name="ui_channel_list_loop">Channel List Loop</string>
     <string name="ui_channel_list_loop_desc">When enabled, reaching the end of the list will loop to the other end</string>
     <string name="ui_channel_change_cross_group">Channel Switch Across Groups</string>
@@ -242,8 +240,6 @@
     <string name="ui_classic_show_all_channels">Show All Channels</string>
     <string name="ui_classic_show_all_channels_desc">Show all channels of the current subscription source</string>
     <string name="ui_time_show_mode">Time Display</string>
-    <string name="ui_screen_auto_close_delay">Auto Close Screen Timeout</string>
-    <string name="ui_screen_auto_close_delay_never">Never Close</string>
     <string name="ui_density_scale_ratio">UI Scale Ratio</string>
     <string name="ui_density_scale_ratio_auto">Auto</string>
     <string name="ui_font_scale_ratio">Font Scale Ratio</string>
@@ -406,7 +402,6 @@
     <string name="ui_multiview_recent_four_applied">Switched to the %1$d most recently watched channels</string>
     <string name="ui_multiview_recent_four_empty">No watch history</string>
     <string name="ui_close">Close</string>
-    <string name="ui_close_not">Do Not Close</string>
     <string name="ui_add_other_playlists">Add Other Playlists</string>
     <string name="ui_channel_view_delete">Delete</string>
     <string name="ui_channel_view_set_current">Set as Current</string>

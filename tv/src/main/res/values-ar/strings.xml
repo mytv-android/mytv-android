@@ -165,8 +165,6 @@
     <string name="cloud_sync_webdav_url">عنوان WebDAV</string>
     <string name="cloud_sync_webdav_username">اسم مستخدم WebDAV</string>
     <string name="cloud_sync_webdav_password">كلمة مرور WebDAV</string>
-    <string name="ui_channel_no_select">اختيار القناة رقميًا</string>
-    <string name="ui_channel_no_select_desc">اختيار القناة باستخدام الأزرار الرقمية</string>
     <string name="ui_channel_list_loop">حلقة قائمة القنوات</string>
     <string name="ui_channel_list_loop_desc">عند التمكين، سيتم التبديل بشكل دائري عند الوصول إلى بداية أو نهاية القائمة</string>
     <string name="ui_channel_change_cross_group">تبديل القنوات عبر المجموعات</string>
@@ -233,8 +231,6 @@
     <string name="ui_classic_show_all_channels">عرض جميع القنوات</string>
     <string name="ui_classic_show_all_channels_desc">ما إذا كان سيتم عرض جميع قنوات مصدر الاشتراك الحالي</string>
     <string name="ui_time_show_mode">عرض الوقت</string>
-    <string name="ui_screen_auto_close_delay">إغلاق الواجهة تلقائيًا بعد وقت محدد</string>
-    <string name="ui_screen_auto_close_delay_never">لا تغلق</string>
     <string name="ui_density_scale_ratio">نسبة تحجيم الواجهة</string>
     <string name="ui_density_scale_ratio_auto">تلقائي</string>
     <string name="ui_font_scale_ratio">نسبة تحجيم خط الواجهة</string>
@@ -397,7 +393,6 @@
     <string name="ui_multiview_recent_four_applied">تم التبديل إلى آخر %1$d قنوات تمت مشاهدتها</string>
     <string name="ui_multiview_recent_four_empty">لا يوجد سجل مشاهدة</string>
     <string name="ui_close">إغلاق</string>
-    <string name="ui_close_not">لا تغلق</string>
     <string name="ui_add_other_playlists">إضافة قوائم تشغيل أخرى</string>
     <string name="ui_channel_view_delete">حذف</string>
     <string name="ui_channel_view_set_current">تعيين كحالي</string>

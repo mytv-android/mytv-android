@@ -8,7 +8,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import top.yogiczy.mytv.tv.ui.material.Switch
 import androidx.compose.material3.Text
-import top.yogiczy.mytv.core.util.utils.humanizeMs
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
 import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsCategoryScreen
 import top.yogiczy.mytv.tv.ui.screen.settings.components.SettingsListItem
@@ -25,7 +24,6 @@ fun SettingsUiScreen(
     modifier: Modifier = Modifier,
     settingsViewModel: SettingsViewModel = settingsVM,
     toUiTimeShowModeScreen: () -> Unit = {},
-    toUiScreenAutoCloseDelayScreen: () -> Unit = {},
     toUiDensityScaleRatioScreen: () -> Unit = {},
     toUiFontScaleRatioScreen: () -> Unit = {},
     toUiScreenOrientationScreen: () -> Unit = {},
@@ -259,20 +257,6 @@ fun SettingsUiScreen(
                 })
             },
             onSelect = toUiTimeShowModeScreen,
-            link = true,
-            )
-        }
-
-        item {
-            val delay = Configs.uiScreenAutoCloseDelay
-
-            SettingsListItem(
-            headlineContent = stringResource(R.string.ui_screen_auto_close_delay),
-            trailingContent = when (delay) {
-                Long.MAX_VALUE -> stringResource(R.string.ui_screen_auto_close_delay_never)
-                else -> delay.humanizeMs()
-            },
-            onSelect = toUiScreenAutoCloseDelayScreen,
             link = true,
             )
         }

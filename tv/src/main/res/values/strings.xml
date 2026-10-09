@@ -164,8 +164,6 @@
     <string name="cloud_sync_webdav_url">WebDAV 地址</string>
     <string name="cloud_sync_webdav_username">WebDAV 用户名</string>
     <string name="cloud_sync_webdav_password">WebDAV 密码</string>
-    <string name="ui_channel_no_select">数字选台</string>
-    <string name="ui_channel_no_select_desc">通过数字键选择频道</string>
     <string name="ui_channel_list_loop">频道列表首尾循环</string>
     <string name="ui_channel_list_loop_desc">启用后，到达列表首尾时将循环切换到另一端</string>
     <string name="ui_channel_change_cross_group">频道切换跨分组</string>
@@ -253,8 +251,6 @@
     <string name="ui_classic_show_all_channels">显示全部频道</string>
     <string name="ui_classic_show_all_channels_desc">是否显示当前订阅源全部频道列表</string>
     <string name="ui_time_show_mode">时间显示</string>
-    <string name="ui_screen_auto_close_delay">超时自动关闭界面</string>
-    <string name="ui_screen_auto_close_delay_never">不关闭</string>
     <string name="ui_density_scale_ratio">界面整体缩放比例</string>
     <string name="ui_density_scale_ratio_auto">自适应</string>
     <string name="ui_font_scale_ratio">界面字体缩放比例</string>
@@ -419,7 +415,6 @@
     <string name="ui_multiview_recent_four_applied">已切换为最近观看的前 %1$d 个频道</string>
     <string name="ui_multiview_recent_four_empty">暂无最近观看记录</string>
     <string name="ui_close">关闭</string>
-    <string name="ui_close_not">不关闭</string>
     <string name="ui_add_other_playlists">添加其他节目单</string>
     <string name="ui_channel_view_delete">删除</string>
     <string name="ui_channel_view_set_current">设为当前</string>

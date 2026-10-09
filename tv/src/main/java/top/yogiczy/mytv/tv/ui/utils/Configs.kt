@@ -160,7 +160,6 @@ object Configs {
         IPTV_CHANNEL_LINE_PLAYABLE_URL_LIST,
 
         /** 是否启用数字选台 */
-        IPTV_CHANNEL_NO_SELECT_ENABLE,
 
         /** 换台列表首尾循环 **/
         IPTV_CHANNEL_CHANGE_LIST_LOOP,
@@ -270,7 +269,6 @@ object Configs {
         UI_FOCUS_OPTIMIZE,
 
         /** 自动关闭界面延时 */
-        UI_SCREEN_AUTO_CLOSE_DELAY,
 
         /** 多屏同播方案列表 */
         UI_MULTI_VIEW_SCHEME_LIST,
@@ -791,9 +789,6 @@ object Configs {
     // IPTV_CHANNEL_LINE_PLAYABLE_URL_LIST,
     var iptvChannelLinePlayableUrlList by SpState.stringSet(KEY.IPTV_CHANNEL_LINE_PLAYABLE_URL_LIST.name, emptySet())
 
-    /** 是否启用数字选台 */
-    var iptvChannelNoSelectEnable by SpState.boolean(KEY.IPTV_CHANNEL_NO_SELECT_ENABLE.name, true)
-
     /** 换台列表首尾循环 **/
     var iptvChannelChangeListLoop by SpState.boolean(KEY.IPTV_CHANNEL_CHANGE_LIST_LOOP.name, true)
 
@@ -932,9 +927,6 @@ object Configs {
 
     /** 焦点优化 */
     var uiFocusOptimize by SpState.boolean(KEY.UI_FOCUS_OPTIMIZE.name, true)
-
-    /** 自动关闭界面延时 */
-    var uiScreenAutoCloseDelay by SpState.long(KEY.UI_SCREEN_AUTO_CLOSE_DELAY.name, Constants.UI_SCREEN_AUTO_CLOSE_DELAY)
 
     /** 多屏同播方案列表 */
     var uiMultiViewSchemeList: MultiViewSchemeList
@@ -2025,7 +2017,6 @@ object Configs {
             iptvChannelLastPlayLineIdx = iptvChannelLastPlayLineIdx,
             iptvChannelLinePlayableHostList = iptvChannelLinePlayableHostList,
             iptvChannelLinePlayableUrlList = iptvChannelLinePlayableUrlList,
-            iptvChannelNoSelectEnable = iptvChannelNoSelectEnable,
             iptvChannelChangeListLoop = iptvChannelChangeListLoop,
             iptvChannelChangeCrossGroup = iptvChannelChangeCrossGroup,
             iptvChannelChangeShowInfoPanel = iptvChannelChangeShowInfoPanel,
@@ -2058,7 +2049,6 @@ object Configs {
             uiVideoPlayerSubtitle = uiVideoPlayerSubtitle,
             uiTimeShowMode = uiTimeShowMode,
             uiFocusOptimize = uiFocusOptimize,
-            uiScreenAutoCloseDelay = uiScreenAutoCloseDelay,
             uiMultiViewSchemeList = uiMultiViewSchemeList,
             keyDownEventUp = keyDownEventUp,
             keyDownEventDown = keyDownEventDown,
@@ -2194,7 +2184,6 @@ object Configs {
         configs.iptvChannelLastPlayLineIdx?.let { iptvChannelLastPlayLineIdx = it }
         configs.iptvChannelLinePlayableHostList?.let { iptvChannelLinePlayableHostList = it }
         configs.iptvChannelLinePlayableUrlList?.let { iptvChannelLinePlayableUrlList = it }
-        configs.iptvChannelNoSelectEnable?.let { iptvChannelNoSelectEnable = it }
         configs.iptvChannelChangeListLoop?.let { iptvChannelChangeListLoop = it }
         configs.iptvChannelChangeCrossGroup?.let { iptvChannelChangeCrossGroup = it }
         configs.iptvChannelChangeShowInfoPanel?.let { iptvChannelChangeShowInfoPanel = it }
@@ -2229,7 +2218,6 @@ object Configs {
         configs.uiVideoPlayerSubtitle?.let { uiVideoPlayerSubtitle = it }
         configs.uiTimeShowMode?.let { uiTimeShowMode = it }
         configs.uiFocusOptimize?.let { uiFocusOptimize = it }
-        configs.uiScreenAutoCloseDelay?.let { uiScreenAutoCloseDelay = it }
         configs.uiMultiViewSchemeList?.let { uiMultiViewSchemeList = it }
         configs.keyDownEventUp?.let { keyDownEventUp = it }
         configs.keyDownEventDown?.let { keyDownEventDown = it }
@@ -2371,7 +2359,6 @@ object Configs {
         val iptvChannelLastPlayLineIdx: Int? = null,
         val iptvChannelLinePlayableHostList: Set<String>? = null,
         val iptvChannelLinePlayableUrlList: Set<String>? = null,
-        val iptvChannelNoSelectEnable: Boolean? = null,
         val iptvChannelChangeListLoop: Boolean? = null,
         val iptvChannelChangeCrossGroup: Boolean? = null,
         val iptvChannelChangeShowInfoPanel: Boolean? = null,
@@ -2404,7 +2391,6 @@ object Configs {
         val uiVideoPlayerSubtitle: @Contextual VideoPlayerSubtitleStyle? = null,
         val uiTimeShowMode: UiTimeShowMode? = null,
         val uiFocusOptimize: Boolean? = null,
-        val uiScreenAutoCloseDelay: Long? = null,
         val uiMultiViewSchemeList: MultiViewSchemeList? = null,
         val keyDownEventUp: KeyDownAction? = null,
         val keyDownEventDown: KeyDownAction? = null,
