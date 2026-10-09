@@ -33,6 +33,11 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -115,6 +120,7 @@ import top.yogiczy.mytv.tv.ui.utils.handleAppRemoteKeys
 import top.yogiczy.mytv.tv.ui.utils.handleDragGestures
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.Configs
+import top.yogiczy.mytv.tv.ui.utils.OrientationPolicy
 import top.yogiczy.mytv.tv.ui.utils.PlayerMediaKeyBridge
 import top.yogiczy.mytv.tv.ui.utils.VoiceChannelMatcher
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
@@ -358,16 +364,9 @@ fun MainContent(
             }
         }
     }
-    // 竖屏：底部弹层关掉后焦点常回不到根节点（弹层销毁时 PopupManager 立即 requestFocus 会落空），
-    // 下一次按键（多半是返回键）会先被拿去恢复焦点而被吞掉，表现为「返回要按两次」「全屏后退不回竖屏」。
-    // 所有弹层都关掉后、以及横竖屏切换后，重新把焦点放回根节点。电视永远横屏，这个 key 恒为 false，行为不变。
-    var portraitRefocusCount by remember { mutableIntStateOf(0) }
-    LaunchedEffect(mainContentState) {
-        snapshotFlow { mainContentState.isAnyScreenVisible() }
-            .distinctUntilChanged()
-            .collect { anyVisible -> if (!anyVisible) portraitRefocusCount++ }
-    }
-    val rootFocusKey: Any = if (isPortrait) portraitRefocusCount else false
+    // 手机（非电视）上返回键按下事件由根节点吃掉，见下面根 Box 的说明
+    val context = LocalContext.current
+    val consumeBackKeyDown = remember { !OrientationPolicy.isTvDevice(context) }
 
     // 从 QuickOpScreen 的两个回调里原样搬出来，竖屏「更多」Tab 也要用
     val onClearCacheCb: () -> Unit = {
@@ -427,8 +426,16 @@ fun MainContent(
     ) {
         Box(
             modifier = modifier
+                // Compose 把返回键「按下」当成 FocusDirection.Exit：焦点从下面 popupable 的焦点节点退到外层 focusable，
+                // 按键「抬起」时就到不了更下面的 backHandler，于是第一次返回只挪了焦点，要按两次才生效
+                // （竖屏退出播放页、全屏退回竖屏都是这样）。返回逻辑本来就在抬起时处理，按下在这里吃掉即可。
+                // 只在手机上这样做：电视的按键与焦点行为保持原样。
+                .ifElse(
+                    consumeBackKeyDown,
+                    Modifier.onPreviewKeyEvent { it.key == Key.Back && it.type == KeyEventType.KeyDown },
+                )
                 .focusable()
-                .focusOnLaunched(rootFocusKey)
+                .focusOnLaunched()
                 .popupable()
                 .backHandler(
                     condition = { channelNumberSelectState.channelNumber.isNotEmpty() },

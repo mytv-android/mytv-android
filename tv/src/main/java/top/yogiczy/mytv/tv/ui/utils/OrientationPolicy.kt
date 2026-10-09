@@ -77,7 +77,8 @@ internal fun Context.findHostActivity(): Activity? {
  * 进入全屏强制横屏；退出全屏先锁竖屏，等手机真正竖起来后再交还给策略，
  * 避免横握手机时一退出全屏就被传感器转回横屏。
  * - 系统开着自动旋转时，全屏后手机横过来再竖回去即退出全屏（常见视频应用的做法）；关着自动旋转则尊重方向锁，只能按返回退出。
- * - [backCallback]：横屏（全屏态）时返回键先退出全屏。Compose 里没有焦点时返回键走不到 MainContent 的处理，由 Activity 层兜底。
+ * - [backCallback]：横屏（全屏态）时返回键先退出全屏。平时由 MainContent 的返回处理负责；Compose 没有消费返回键时
+ *   （例如界面里没有任何焦点）由这里兜底，免得一按返回直接关掉播放器。
  */
 class PlayerOrientationController(private val activity: Activity) {
     private var restoreListener: OrientationEventListener? = null
