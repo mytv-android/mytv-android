@@ -4,7 +4,6 @@ package top.yogiczy.mytv.tv.ui.screen.dashboard
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -27,11 +26,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -56,10 +53,10 @@ import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme.Companion.remainingM
 import top.yogiczy.mytv.core.data.entities.iptvsource.IptvSource
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
 import top.yogiczy.mytv.tv.R
-import top.yogiczy.mytv.tv.ui.screen.channels.components.ChannelsChannelItemLogo
 import top.yogiczy.mytv.tv.ui.screen.channels.components.rememberEpgProgrammeRecent
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.Corners
+import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitChannelLogo
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitChannelListItem
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitIconButton
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitPressable
@@ -227,7 +224,8 @@ fun DashboardPortraitScreen(
 }
 
 /**
- * 英雄区：与播放页「正在播放」卡同一套语言——中性容器，主题色只做点缀（曲奇形台标、波浪进度、「继续播放」主按钮）。
+ * 英雄区：与播放页「正在播放」卡同一套语言——中性容器 + 80dp 宽的 16:9 台标位（真实台标优先），
+ * 主题色只做点缀（波浪进度、「继续播放」主按钮）。
  * - 首行：台标 + 小字（「继续观看」，有节目时接台名）+ 单行标题（节目名，没有节目信息时是台名）。
  * - 进度行：起止时间夹着波浪进度，有节目时出现。
  * - 底行：左边「继续播放」主按钮（关键操作保留文字标签），右边剩余时间，与上方的结束时间对齐。
@@ -261,22 +259,12 @@ private fun ContinueWatchingCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(52.dp)
-                        .clip(MaterialShapes.Cookie9Sided.toShape())
-                        .background(colors.primaryContainer)
-                        .padding(12.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    ChannelsChannelItemLogo(modifier = Modifier.fillMaxSize(), channelProvider = { channel }) {
-                        Text(
-                            text = channel.no,
-                            style = MaterialTheme.typography.labelLarge.emphasized(),
-                            color = colors.onPrimaryContainer,
-                        )
-                    }
-                }
+                PortraitChannelLogo(
+                    channelProvider = { channel },
+                    modifier = Modifier.width(80.dp),
+                    cornerRadius = 12.dp,
+                    numberStyle = MaterialTheme.typography.titleMedium,
+                )
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = if (now != null) "$continueWatching · ${channel.name}" else continueWatching,
@@ -417,9 +405,7 @@ private fun RecentChannelCard(channel: Channel, onClick: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            ChannelsChannelItemLogo(modifier = Modifier.size(width = 48.dp, height = 32.dp), channelProvider = { channel }) {
-                Text(channel.no, style = MaterialTheme.typography.labelLarge)
-            }
+            PortraitChannelLogo(channelProvider = { channel }, modifier = Modifier.fillMaxWidth())
             Text(channel.name, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }

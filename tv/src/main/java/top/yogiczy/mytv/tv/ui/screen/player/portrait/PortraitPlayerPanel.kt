@@ -9,22 +9,20 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -52,13 +50,12 @@ import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme.Companion.remainingM
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
 import top.yogiczy.mytv.core.designsystem.Icon.Outlined
 import top.yogiczy.mytv.tv.R
-import top.yogiczy.mytv.tv.ui.screen.channels.components.ChannelsChannelItemLogo
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.Corners
+import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitChannelLogo
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitConnectedButtonGroup
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitIconButton
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitPressable
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitSegment
-import top.yogiczy.mytv.tv.ui.screen.components.portrait.emphasized
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.portraitContainerColor
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsSubCategories
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
@@ -158,9 +155,9 @@ fun PortraitPlayerPanel(
 }
 
 /**
- * 「正在播放」卡：与列表同系的中性容器，主题色只做点缀（曲奇形台标 primaryContainer、波浪进度 primary、
- * 收藏 tertiaryContainer、线路 secondaryContainer）。整块铺 primaryContainer 在「跟随背景取色」等方案下
- * 是一大片高饱和亮色，压过视频，也和主题背景不协调。
+ * 「正在播放」卡：与列表同系的中性容器，主题色只做点缀（波浪进度 primary、收藏 tertiaryContainer、
+ * 线路 secondaryContainer）。整块铺 primaryContainer 在「跟随背景取色」等方案下是一大片高饱和亮色，
+ * 压过视频，也和主题背景不协调。台标用 80dp 宽的 16:9 台标位，真实台标优先（见 PortraitChannelLogo）。
  * - 首行：台标 + 小字（直播红点 + 台名；回看为 tertiary 点 +「回放 · 台名」；无节目信息时写明）+ 单行标题 + 收藏切换。
  * - 进度行：起止时间夹着波浪进度，只在直播且有节目时出现。
  * - 底行：左边线路分体按钮（多线路时），右边剩余时间，与上方的结束时间对齐；两者都没有就不出现，卡片只剩首行。
@@ -203,25 +200,12 @@ private fun NowPlayingCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(52.dp)
-                        .clip(MaterialShapes.Cookie9Sided.toShape())
-                        .background(colors.primaryContainer)
-                        .padding(12.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    ChannelsChannelItemLogo(
-                        modifier = Modifier.fillMaxSize(),
-                        channelProvider = { channel },
-                    ) {
-                        Text(
-                            text = channel.no,
-                            style = MaterialTheme.typography.labelLarge.emphasized(),
-                            color = colors.onPrimaryContainer,
-                        )
-                    }
-                }
+                PortraitChannelLogo(
+                    channelProvider = { channel },
+                    modifier = Modifier.width(80.dp),
+                    cornerRadius = 12.dp,
+                    numberStyle = MaterialTheme.typography.titleMedium,
+                )
 
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(

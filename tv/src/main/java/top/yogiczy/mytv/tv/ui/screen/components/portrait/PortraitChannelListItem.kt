@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -31,7 +30,6 @@ import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme.Companion.progress
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgrammeRecent
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
-import top.yogiczy.mytv.tv.ui.screen.channels.components.ChannelsChannelItemLogo
 import top.yogiczy.mytv.tv.ui.screen.channels.components.rememberEpgProgrammeRecent
 import top.yogiczy.mytv.tv.ui.utils.Configs
 
@@ -74,21 +72,7 @@ fun PortraitChannelListItem(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(width = 48.dp, height = 36.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(portraitInsetColor())
-                    .padding(4.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                ChannelsChannelItemLogo(
-                    modifier = Modifier.fillMaxSize(),
-                    channelProvider = channelProvider,
-                ) {
-                    Text(channel.no, style = MaterialTheme.typography.labelLarge)
-                }
-            }
+            PortraitChannelLogo(channelProvider = channelProvider, modifier = Modifier.width(64.dp))
 
             Column(
                 modifier = Modifier.weight(1f),

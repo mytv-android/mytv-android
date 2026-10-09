@@ -42,9 +42,9 @@ import top.yogiczy.mytv.core.data.entities.epg.EpgList.Companion.match
 import top.yogiczy.mytv.core.data.entities.epg.EpgProgramme
 import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.tv.ui.material.SimplePopup
-import top.yogiczy.mytv.tv.ui.screen.channels.components.ChannelsChannelItemLogo
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.Corners
+import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitChannelLogo
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitChipRow
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitPressable
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitProgrammeList
@@ -174,7 +174,10 @@ fun EpgGuidePortraitScreen(
     }
 }
 
-/** 频道竖条的一项：借用导航栏的指示器形态，选中时 secondaryContainer 胶囊（56×32dp）包住台标。 */
+/**
+ * 频道竖条的一项：借用导航栏的指示器形态，选中时 secondaryContainer 胶囊（72×44dp）包住台标位。
+ * 台标位是 60dp 宽的 16:9 深色小屏，真实台标优先（见 PortraitChannelLogo）。
+ */
 @Composable
 private fun ChannelRailItem(channel: Channel, selected: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
@@ -195,15 +198,16 @@ private fun ChannelRailItem(channel: Channel, selected: Boolean, onClick: () -> 
         ) {
             Box(
                 modifier = Modifier
-                    .size(width = 56.dp, height = 32.dp)
+                    .size(width = 72.dp, height = 44.dp)
                     .clip(CircleShape)
-                    .background(if (selected) colors.secondaryContainer else Color.Transparent)
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                    .background(if (selected) colors.secondaryContainer else Color.Transparent),
                 contentAlignment = Alignment.Center,
             ) {
-                ChannelsChannelItemLogo(modifier = Modifier.fillMaxSize(), channelProvider = { channel }) {
-                    Text(channel.no, style = MaterialTheme.typography.labelMedium)
-                }
+                PortraitChannelLogo(
+                    channelProvider = { channel },
+                    modifier = Modifier.width(60.dp),
+                    numberStyle = MaterialTheme.typography.labelMedium,
+                )
             }
             Text(
                 text = channel.name,
