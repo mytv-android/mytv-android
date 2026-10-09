@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.LazyColumn
@@ -25,6 +26,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ButtonGroup
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -39,6 +41,8 @@ import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
 import top.yogiczy.mytv.tv.ui.utils.ifElse
 import top.yogiczy.mytv.tv.ui.utils.saveFocusRestorer
 import top.yogiczy.mytv.core.designsystem.Icon.Outlined
+
+private const val KEYS_PER_ROW = 6
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalComposeUiApi::class)
 @Composable
@@ -59,6 +63,11 @@ fun SearchKeyboard(
     }
     LazyColumn(
         modifier = modifier
+            // material3 的 ButtonGroup 放不下各键间距时走「溢出」分支，那里 copy(maxWidth = 剩余宽度) 却保留了
+            // fillMaxWidth 带来的 minWidth，直接抛 IllegalArgumentException。手机竖屏转横屏时会有一帧按旧的竖屏窗口宽度
+            // 测量横屏布局（手势导航下更容易出现），键盘只剩五十多 dp，比一行 6 个键之间的 5 个间距还窄。
+            // 这里保证键盘至少有这么宽：过渡帧里多出的部分只是溢出一帧，正常尺寸（两百多 dp）不受影响。
+            .requiredWidthIn(min = ButtonGroupDefaults.HorizontalArrangement.spacing * KEYS_PER_ROW)
             .padding(top = 20.dp, bottom = childPadding.bottom),
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
@@ -104,7 +113,7 @@ fun SearchKeyboard(
             }
         }
 
-        keyList.chunked(6).forEachIndexed { groupIndex, group ->
+        keyList.chunked(KEYS_PER_ROW).forEachIndexed { groupIndex, group ->
             item{
                 val interactionSources = remember { List(group.size) { MutableInteractionSource() } }
                 ButtonGroup(
