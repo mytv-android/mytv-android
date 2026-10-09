@@ -34,6 +34,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,6 +44,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import java.text.SimpleDateFormat
+import java.util.Locale
 import top.yogiczy.mytv.core.data.entities.channel.Channel
 import top.yogiczy.mytv.core.data.entities.channel.ChannelFavoriteList
 import top.yogiczy.mytv.core.data.entities.channel.ChannelList
@@ -223,7 +226,12 @@ fun DashboardPortraitScreen(
     }
 }
 
-/** 英雄区：与播放页「正在播放」卡同一套语言，多一个带文字的主按钮。 */
+/**
+ * 英雄区：与播放页「正在播放」卡同一套语言——中性容器，主题色只做点缀（曲奇形台标、波浪进度、「继续播放」主按钮）。
+ * - 首行：台标 + 小字（「继续观看」，有节目时接台名）+ 单行标题（节目名，没有节目信息时是台名）。
+ * - 进度行：起止时间夹着波浪进度，有节目时出现。
+ * - 底行：左边「继续播放」主按钮（关键操作保留文字标签），右边剩余时间，与上方的结束时间对齐。
+ */
 @Composable
 private fun ContinueWatchingCard(
     channel: Channel,
@@ -235,79 +243,105 @@ private fun ContinueWatchingCard(
         epgListProvider().recentProgramme(channel, Configs.epgSourceFollowIptv)
     })
     val now = recent?.now
+    val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+    val timeStyle = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
+    val continueWatching = stringResource(R.string.ui_portrait_continue_watching)
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = 16.dp)
-            .clip(RoundedCornerShape(28.dp))
-            .background(colors.primaryContainer)
-            .padding(20.dp),
+            .clip(RoundedCornerShape(24.dp))
+            .background(portraitContainerColor())
+            .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        CompositionLocalProvider(LocalContentColor provides colors.onPrimaryContainer) {
+        CompositionLocalProvider(LocalContentColor provides colors.onSurface) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Box(
                     modifier = Modifier
-                        .size(72.dp)
-                        .clip(MaterialShapes.Cookie12Sided.toShape())
-                        .background(colors.surface)
-                        .padding(16.dp),
+                        .size(52.dp)
+                        .clip(MaterialShapes.Cookie9Sided.toShape())
+                        .background(colors.primaryContainer)
+                        .padding(12.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     ChannelsChannelItemLogo(modifier = Modifier.fillMaxSize(), channelProvider = { channel }) {
-                        Text(channel.no, style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
+                        Text(
+                            text = channel.no,
+                            style = MaterialTheme.typography.labelLarge.emphasized(),
+                            color = colors.onPrimaryContainer,
+                        )
                     }
                 }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(stringResource(R.string.ui_portrait_continue_watching), style = MaterialTheme.typography.labelLarge)
                     Text(
-                        text = channel.name,
-                        style = MaterialTheme.typography.headlineSmall.emphasized(),
+                        text = if (now != null) "$continueWatching · ${channel.name}" else continueWatching,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    if (now != null) {
-                        Text(
-                            text = "${now.title} · ${stringResource(R.string.ui_portrait_remaining_minutes, now.remainingMinutes())}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                    Text(
+                        text = now?.title ?: channel.name,
+                        style = MaterialTheme.typography.titleLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
 
             if (now != null) {
-                LinearWavyProgressIndicator(
-                    progress = { now.progress().coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth(),
-                    color = colors.onPrimaryContainer,
-                    trackColor = colors.onPrimaryContainer.copy(alpha = 0.24f),
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(timeFormat.format(now.startAt), style = timeStyle, color = colors.onSurfaceVariant)
+                    LinearWavyProgressIndicator(
+                        progress = { now.progress().coerceIn(0f, 1f) },
+                        modifier = Modifier.weight(1f),
+                        color = colors.primary,
+                        trackColor = colors.outlineVariant,
+                    )
+                    Text(timeFormat.format(now.endAt), style = timeStyle, color = colors.onSurfaceVariant)
+                }
             }
 
-            // 关键操作保留文字标签（M3E 研究结论：去掉标签会降低可用性）。
-            // 用 onPrimaryContainer 实心：有的配色方案里 primary 与 primaryContainer 几乎同色，按钮会看不见
-            PortraitPressable(
-                modifier = Modifier.height(48.dp),
-                corners = Corners.all(24.dp),
-                pressedCorners = Corners.all(12.dp),
-                color = colors.onPrimaryContainer,
-                contentColor = colors.primaryContainer,
-                onClick = onPlay,
-                contentAlignment = Alignment.Center,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    modifier = Modifier.padding(start = 16.dp, end = 24.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                PortraitPressable(
+                    modifier = Modifier.height(40.dp),
+                    corners = Corners.all(20.dp),
+                    pressedCorners = Corners.all(12.dp),
+                    color = colors.primary,
+                    contentColor = colors.onPrimary,
+                    onClick = onPlay,
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Text(stringResource(R.string.ui_portrait_continue_play), style = MaterialTheme.typography.labelLarge.emphasized())
+                    Row(
+                        modifier = Modifier.padding(start = 16.dp, end = 20.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Text(
+                            text = stringResource(R.string.ui_portrait_continue_play),
+                            style = MaterialTheme.typography.labelLarge.emphasized(),
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.weight(1f))
+                if (now != null) {
+                    Text(
+                        text = stringResource(R.string.ui_portrait_remaining_minutes, now.remainingMinutes()),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.onSurfaceVariant,
+                    )
                 }
             }
         }
