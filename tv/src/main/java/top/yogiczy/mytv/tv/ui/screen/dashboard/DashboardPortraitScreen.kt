@@ -1,14 +1,14 @@
-@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 
 package top.yogiczy.mytv.tv.ui.screen.dashboard
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,15 +20,12 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -36,7 +33,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -71,7 +67,7 @@ import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.utils.Configs
 
 /**
- * 竖屏首页：大号弹性应用栏（标题 + 订阅源副标题）、「继续观看」英雄卡、功能入口、收藏、最近观看。
+ * 竖屏首页：小应用栏（当前订阅源 + 搜索、设置）、「继续观看」英雄卡、功能入口、收藏、最近观看。
  * 参数与 DashboardScreen 相同（少一个用不到的 onChannelFavoriteToggle）。
  */
 @Composable
@@ -98,6 +94,7 @@ fun DashboardPortraitScreen(
     val lastPlay = settingsViewModel.iptvChannelLastPlay
     val favorites = channelFavoriteListProvider().take(6)
     val history = channelHistoryListProvider()
+    // 搜索、设置已在顶栏右侧，功能入口里不再重复
     val modules = dashboardModules(
         favoriteEnable = Configs.iptvChannelFavoriteEnable,
         toLiveScreen = toLiveScreen,
@@ -109,53 +106,47 @@ fun DashboardPortraitScreen(
         toPushScreen = toPushScreen,
         toSettingsScreen = toSettingsScreen,
         toAboutScreen = toAboutScreen,
-    )
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    ).filterNot {
+        it.title == R.string.ui_dashboard_module_search || it.title == R.string.ui_dashboard_module_settings
+    }
 
     AppScreen(onBackPressed = onBackPressed) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .nestedScroll(scrollBehavior.nestedScrollConnection),
-        ) {
-            LargeFlexibleTopAppBar(
-                title = { Text(stringResource(R.string.app_name)) },
-                subtitle = {
-                    // 副标题就是订阅源切换入口
+        Column(modifier = Modifier.fillMaxSize()) {
+            // 顶栏（小应用栏规格，64dp）：标题位就是当前订阅源，点开切换；右侧搜索、设置。不放应用名
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(64.dp)
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(modifier = Modifier.weight(1f)) {
                     PortraitPressable(
-                        corners = Corners.all(8.dp),
-                        pressedCorners = Corners.all(4.dp),
-                        color = colors.surface.copy(alpha = 0f),
-                        contentColor = colors.onSurfaceVariant,
+                        corners = Corners.all(12.dp),
+                        pressedCorners = Corners.all(8.dp),
+                        color = Color.Transparent,
+                        contentColor = colors.onSurface,
                         onClick = toSettingsIptvSourceScreen,
                     ) {
                         Row(
-                            modifier = Modifier.padding(vertical = 2.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             Text(
                                 text = currentIptvSourceProvider().name,
+                                style = MaterialTheme.typography.titleLarge,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
                             )
-                            Icon(Filled.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(Filled.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(24.dp))
                         }
                     }
-                },
-                actions = {
-                    PortraitIconButton(Filled.Search, stringResource(R.string.ui_dashboard_module_search), toSearchScreen)
-                    PortraitIconButton(Filled.Settings, stringResource(R.string.ui_dashboard_module_settings), toSettingsScreen)
-                },
-                // ProvideAdaptiveLayout 已经让出了状态栏，这里不能再加一次
-                windowInsets = WindowInsets(0),
-                // 透明：底下是整窗主题背景。列表排在应用栏下方而不是滚到它底下，滚动后也不需要换实色
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                    scrolledContainerColor = Color.Transparent,
-                ),
-                scrollBehavior = scrollBehavior,
-            )
+                }
+                PortraitIconButton(Filled.Search, stringResource(R.string.ui_dashboard_module_search), toSearchScreen)
+                PortraitIconButton(Filled.Settings, stringResource(R.string.ui_dashboard_module_settings), toSettingsScreen)
+            }
 
             LazyColumn(
                 modifier = Modifier.weight(1f),
@@ -336,11 +327,14 @@ private fun ContinueWatchingCard(
     }
 }
 
-/** 5 列功能入口：「直播」实心 primary + 圆形（唯一不同形状，强调主入口），主要浏览入口 secondaryContainer，工具类最安静。 */
+/**
+ * 4 列功能入口（搜索、设置在顶栏，不在这里）。除「直播」外一律同色：容器色比主题背景亮一级。
+ * 「直播」是唯一的强调：实心 primary + 全圆，其余是圆角方块。
+ */
 @Composable
 private fun ModuleGrid(modules: List<DashboardModuleSpec>) {
     val colors = MaterialTheme.colorScheme
-    val columns = 5
+    val columns = 4
     Column(
         modifier = Modifier.padding(bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -359,16 +353,8 @@ private fun ModuleGrid(modules: List<DashboardModuleSpec>) {
                             contentDescription = null,
                             onClick = module.onSelected,
                             size = 56.dp,
-                            color = when {
-                                isLive -> colors.primary
-                                module.isPrimary -> colors.secondaryContainer
-                                else -> portraitContainerColor()
-                            },
-                            contentColor = when {
-                                isLive -> colors.onPrimary
-                                module.isPrimary -> colors.onSecondaryContainer
-                                else -> colors.onSurface
-                            },
+                            color = if (isLive) colors.primary else portraitContainerColor(),
+                            contentColor = if (isLive) colors.onPrimary else colors.onSurface,
                             corners = Corners.all(if (isLive) 28.dp else 20.dp),
                             pressedCorners = Corners.all(if (isLive) 20.dp else 12.dp),
                         )
