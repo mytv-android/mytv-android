@@ -168,7 +168,6 @@ def parse_plugin_id(plugin_id: str) -> tuple[str, str]:
         'org.jetbrains.kotlin.plugin.compose': ('org.jetbrains.kotlin', 'kotlin-gradle-plugin'),
         'org.jetbrains.kotlin.plugin.serialization': ('org.jetbrains.kotlin', 'kotlin-gradle-plugin'),
         'com.google.devtools.ksp': ('com.google.devtools.ksp', 'com.google.devtools.ksp.gradle.plugin'),
-        'io.sentry.android.gradle': ('io.sentry', 'sentry-android-gradle-plugin'),
     }
     
     if plugin_id in plugin_mappings:

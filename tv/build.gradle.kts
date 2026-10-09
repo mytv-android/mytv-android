@@ -12,7 +12,6 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose)
     alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.sentry.android.gradle)
 }
 
 val keystorePropertiesFile = rootProject.file("signing.properties")
@@ -56,8 +55,6 @@ android {
         vectorDrawables {
             useSupportLibrary = true
         }
-
-        buildConfigField("String", "SENTRY_DSN", "\"${getProperty("sentry.dsn") ?: System.getenv("SENTRY_DSN")}\"")
     }
 
     buildTypes {
@@ -243,33 +240,6 @@ dependencies {
     debugImplementation(libs.androidx.ui.test.manifest)
     testImplementation(libs.junit)
     coreLibraryDesugaring(libs.desugar.jdk.libs)
-}
-
-sentry {
-    org.set("mytv-android")
-    projectName.set("mytv")
-    authToken.set(getProperty("sentry.auth_token") ?: System.getenv("SENTRY_AUTH_TOKEN"))
-    // autoUploadProguardMapping = false
-    includeSourceContext.set(true)
-
-    tracingInstrumentation {
-        features.set(
-            io.sentry.android.gradle.extensions.InstrumentationFeature.values()
-                .filter { it != io.sentry.android.gradle.extensions.InstrumentationFeature.OKHTTP }
-        )
-    }
-}
-
-fun getProperty(key: String): String? {
-    val propertiesFile = rootProject.file("local.properties")
-    if (propertiesFile.exists()) {
-        val properties = Properties()
-        properties.load(FileInputStream(propertiesFile))
-
-        return properties.getProperty(key)
-    }
-
-    return null
 }
 
 androidComponents {

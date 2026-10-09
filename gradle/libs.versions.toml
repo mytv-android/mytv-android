@@ -24,7 +24,6 @@ androidxMaterial = "1.5.0-alpha23"
 navigationCompose = "2.9.8"
 android_material = "1.14.0"
 androidx_tvprovider = "1.1.0"
-sentry = "6.23.0"
 quickjs = "3.2.3"
 libvlcAll = "3.7.4"
 lottie = "6.7.1"
@@ -117,4 +116,3 @@ compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
-sentry-android-gradle = { id = "io.sentry.android.gradle", version.ref = "sentry" }

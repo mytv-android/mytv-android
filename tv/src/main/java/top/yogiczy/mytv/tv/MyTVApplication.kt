@@ -18,19 +18,15 @@ import coil3.util.Logger
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import okio.Path.Companion.toOkioPath
 import okhttp3.OkHttpClient
-import io.sentry.Hint
-import io.sentry.Sentry
-import io.sentry.SentryEvent
-import io.sentry.SentryLevel
-import io.sentry.SentryOptions
-import io.sentry.android.core.SentryAndroid
 import top.yogiczy.mytv.core.data.AppData
 import top.yogiczy.mytv.core.data.utils.Globals
 import top.yogiczy.mytv.core.data.utils.ProcessUtil
+import top.yogiczy.mytv.core.data.utils.SP
 import kotlin.system.exitProcess
 import java.lang.reflect.InvocationHandler
 import java.lang.reflect.Method
 import java.lang.reflect.Proxy
+import java.util.UUID
 
 class MyTVApplication : Application(), SingletonImageLoader.Factory, InvocationHandler {
 
@@ -49,15 +45,12 @@ class MyTVApplication : Application(), SingletonImageLoader.Factory, InvocationH
 
         targetPackageName = generatePackageName()
 
-        // 进程隔离后，:player 进程不需要 Sentry session（避免与主进程二次崩溃 race）；
-        // 也不重启 BootReceiver 之类的主进程注册。AppData/UnsafeTrustManager/Coil 仍要跑（播放器自己读 SP、HTTPS）。
+        // 进程隔离后，:player 进程不重复注册 BootReceiver 之类只属于主进程的组件。
+        // AppData/UnsafeTrustManager/Coil 仍要跑（播放器自己读 SP、HTTPS）。
         // crashHandle 在所有进程注册，确保 :player 崩溃也能跳转 CrashHandlerActivity 而非静默回到 MainActivity。
         val isMain = ProcessUtil.isMainProcess(applicationContext)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && !isMain) {
             WebView.setDataDirectorySuffix(ProcessUtil.currentProcessName(applicationContext)?.substringAfter(':') ?: "player")
-        }
-        if (isMain) {
-            initSentry()
         }
         crashHandle()
         // QuickJSLoader.init() 已下沉到 JSEngine.createContext() 的 by lazy，
@@ -66,6 +59,11 @@ class MyTVApplication : Application(), SingletonImageLoader.Factory, InvocationH
         AppData.init(applicationContext)
 
         if (isMain) {
+            // 设备 ID：Sentry 移除前取自 Sentry installation id，现改为本地生成并持久化，
+            // 供关于页展示与网页面板 /about 读取。
+            Globals.deviceId = SP.getString("DEVICE_ID", "").ifEmpty {
+                UUID.randomUUID().toString().also { SP.putString("DEVICE_ID", it) }
+            }
             // ChannelAlias 默认映射表可由网页面板/云同步覆盖，在此把当前配置注入到 core:data。
             // ChannelAlias.defaultAlias 延迟加载，首次使用前注入即可生效。
             top.yogiczy.mytv.core.data.utils.ChannelAlias.configuredDefaultAlias =
@@ -207,48 +205,9 @@ class MyTVApplication : Application(), SingletonImageLoader.Factory, InvocationH
             .build()
     }
 
-    private fun initSentry() {
-        SentryAndroid.init(this) { options ->
-            options.environment = BuildConfig.BUILD_TYPE
-            options.dsn = BuildConfig.SENTRY_DSN
-
-            // 仅保留：崩溃/ANR 自动捕获 + Release Health（Sessions）用于 DAU 统计。
-            // 关闭以下高频/低价值数据通道：
-            // - Performance traces（每次启动/导航都上报性能数据）
-            // - Session Replay（屏幕录制，流量大、隐私敏感）
-            // - Continuous Profiling（采样栈数据）
-            options.tracesSampleRate = 0.0
-            options.sessionReplay.sessionSampleRate = 0.0
-            options.sessionReplay.onErrorSampleRate = 0.0
-            options.profileSessionSampleRate = 0.0
-            options.isStartProfilerOnAppStart = false
-
-            // Auto Session Tracking 默认开启，是 DAU/MAU 来源；显式写明避免后续误关。
-            options.isEnableAutoSessionTracking = true
-
-            options.beforeSend =
-                SentryOptions.BeforeSendCallback { event: SentryEvent, _: Hint ->
-                    if (event.level == null) event.level = SentryLevel.FATAL
-
-                    if (BuildConfig.DEBUG) return@BeforeSendCallback null
-                    if (SentryLevel.ERROR != event.level && SentryLevel.FATAL != event.level) return@BeforeSendCallback null
-                    if (event.exceptions?.any { ex -> ex.type?.contains("Http") == true } == true) return@BeforeSendCallback null
-
-                    event
-                }
-        }
-
-        @Suppress("UnstableApiUsage")
-        Sentry.withScope { scope ->
-            Globals.deviceId = scope.options.distinctId ?: ""
-        }
-    }
-
     private fun crashHandle() {
-        val isMain = ProcessUtil.isMainProcess(applicationContext)
         Thread.setDefaultUncaughtExceptionHandler { _, throwable ->
             throwable.printStackTrace()
-            if (isMain) Sentry.captureException(throwable)
 
             val intent = Intent(this, CrashHandlerActivity::class.java).apply {
                 putExtra("error_message", throwable.message)

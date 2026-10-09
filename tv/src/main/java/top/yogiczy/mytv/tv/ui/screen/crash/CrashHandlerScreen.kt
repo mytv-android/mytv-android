@@ -32,7 +32,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import io.sentry.Sentry
+import top.yogiczy.mytv.core.data.utils.Globals
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
 import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.tv.ui.material.Button
@@ -195,22 +195,13 @@ fun CrashHandlerScreen(
 
                     Spacer(modifier = Modifier.height(24.dp))
 
-                    @Suppress("UnstableApiUsage")
-                    val distinctId = remember {
-                        var id: String? = null
-                        Sentry.withScope { id = it.options.distinctId }
-                        id
-                    }
-
-                    if (distinctId != null) {
-                        Text(
-                            text = stringResource(R.string.ui_crash_handler_device_id_fmt, distinctId),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontFamily = FontFamily.Monospace,
-                            color = dynamicCinema.surfaces.overlayContent.copy(alpha = 0.7f)
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                    }
+                    Text(
+                        text = stringResource(R.string.ui_crash_handler_device_id_fmt, Globals.deviceId),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontFamily = FontFamily.Monospace,
+                        color = dynamicCinema.surfaces.overlayContent.copy(alpha = 0.7f)
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
 
                     val timeFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
                     Text(
