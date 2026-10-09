@@ -25,6 +25,7 @@ import top.yogiczy.mytv.tv.ui.material.ListItem
 import androidx.compose.material3.Text
 import top.yogiczy.mytv.tv.ui.material.LocalPopupManager
 import top.yogiczy.mytv.tv.ui.material.SimplePopup
+import top.yogiczy.mytv.tv.ui.screen.components.portrait.portraitContainerColor
 import top.yogiczy.mytv.tv.ui.screen.push.PushContent
 import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
@@ -107,7 +108,8 @@ fun SettingsListItem(
                 }
             }
         },
-        color = dynamicCinema.surfaces.content,
+        // 竖屏页面底是主题背景，项要比它亮一级（横屏不变）
+        color = if (isPortrait) portraitContainerColor() else dynamicCinema.surfaces.content,
         contentColor = dynamicCinema.surfaces.overlayContent,
         focusedContainerColor = dynamicCinema.focus.container,
         focusedContentColor = dynamicCinema.focus.content,

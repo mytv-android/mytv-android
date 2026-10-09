@@ -6,7 +6,6 @@ import androidx.annotation.IntRange
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -88,7 +87,7 @@ fun App(
         }
     }
 
-    ProvideAdaptiveLayout(portraitBackground = MaterialTheme.colorScheme.background) {
+    ProvideAdaptiveLayout {
         PopupHandleableApplication {
             MainScreen(
                 modifier = modifier,

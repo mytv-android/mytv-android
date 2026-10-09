@@ -23,7 +23,7 @@ data class PortraitSegment(val label: String, val icon: ImageVector)
 /**
  * 单选的连接式按钮组，尺寸照 ConnectedButtonGroupSmallTokens：
  * 高 40dp、按钮间 2dp、外角全圆（20dp）、内角 8dp、按下内角 4dp、选中全圆。
- * 选中 primary / onPrimary，未选 surfaceContainer / onSurfaceVariant（与官方 ToggleButton 默认色一致）。
+ * 选中 primary / onPrimary，未选 portraitContainerColor / onSurfaceVariant（页面底是主题背景，未选态要比它亮一级）。
  */
 @Composable
 fun PortraitConnectedButtonGroup(
@@ -61,7 +61,7 @@ fun PortraitConnectedButtonGroup(
                 } else {
                     Corners.horizontal(start = if (isFirst) full else pressedInner, end = if (isLast) full else pressedInner)
                 },
-                color = if (selected) colors.primary else colors.surfaceContainer,
+                color = if (selected) colors.primary else portraitContainerColor(),
                 contentColor = if (selected) colors.onPrimary else colors.onSurfaceVariant,
                 onClick = { onSelect(index) },
                 contentAlignment = Alignment.Center,
@@ -73,7 +73,7 @@ fun PortraitConnectedButtonGroup(
                     Icon(segment.icon, contentDescription = null, modifier = Modifier.size(18.dp))
                     Text(
                         text = segment.label,
-                        style = if (selected) MaterialTheme.typography.labelLargeEmphasized
+                        style = if (selected) MaterialTheme.typography.labelLarge.emphasized()
                         else MaterialTheme.typography.labelLarge,
                         maxLines = 1,
                     )

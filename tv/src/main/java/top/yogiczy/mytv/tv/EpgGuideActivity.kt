@@ -7,7 +7,6 @@ import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -102,8 +101,8 @@ class EpgGuideActivity : AppCompatActivity() {
                     { (uiState as? MainUiState.Ready)?.epgList ?: EpgList() }
                 }
 
-                ProvideAdaptiveLayout(portraitBackground = MaterialTheme.colorScheme.background) {
-                    AppThemeWrapper {
+                ProvideAdaptiveLayout {
+                    AppThemeWrapper(pageBackground = true) {
                         // 节目详情用 SimplePopup，必须有 PopupHandleableApplication 宿主来渲染，
                         // 否则弹窗被推进 LocalPopupState 的默认实例，本 Activity 里永远不显示。
                         PopupHandleableApplication {

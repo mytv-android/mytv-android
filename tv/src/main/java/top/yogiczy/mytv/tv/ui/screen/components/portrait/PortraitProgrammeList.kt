@@ -86,7 +86,7 @@ fun PortraitProgrammeList(
                     .heightIn(min = 56.dp),
                 corners = if (selected) SegmentedSelectedCorners else segmentedCorners(index, programmes.size),
                 pressedCorners = SegmentedSelectedCorners,
-                color = if (selected) colors.secondaryContainer else colors.surfaceContainerHigh,
+                color = if (selected) colors.secondaryContainer else portraitContainerColor(),
                 contentColor = if (selected) colors.onSecondaryContainer else colors.onSurface,
                 onClick = { onClick(programme, state) },
                 contentAlignment = Alignment.CenterStart,
@@ -104,7 +104,7 @@ fun PortraitProgrammeList(
                     Text(
                         text = programme.title,
                         modifier = Modifier.weight(1f),
-                        style = if (selected) MaterialTheme.typography.bodyLargeEmphasized
+                        style = if (selected) MaterialTheme.typography.bodyLarge.emphasized()
                         else MaterialTheme.typography.bodyLarge,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -123,7 +123,7 @@ private fun ProgrammeStateLabel(state: ProgrammeState) {
     when (state) {
         ProgrammeState.LIVE -> Text(
             text = stringResource(R.string.ui_portrait_on_air),
-            style = MaterialTheme.typography.labelMediumEmphasized,
+            style = MaterialTheme.typography.labelMedium.emphasized(),
             color = colors.onPrimary,
             modifier = Modifier
                 .clip(CircleShape)

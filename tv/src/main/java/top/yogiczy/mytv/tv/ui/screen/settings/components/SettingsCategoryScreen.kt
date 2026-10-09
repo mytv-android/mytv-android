@@ -42,7 +42,8 @@ fun SettingsCategoryScreen(
     AppScreen(
         modifier = modifier
             .padding(top = 10.dp)
-            .focusOnLaunched(),
+            // 竖屏是触摸操作，进页面就把焦点放到第一项会让它一直显示成高亮的「选中」样子
+            .ifElse(!isPortraitLayout(), Modifier.focusOnLaunched()),
         header = header,
         headerExtra = headerExtra,
         canBack = true,

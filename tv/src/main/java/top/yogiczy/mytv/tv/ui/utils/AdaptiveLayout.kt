@@ -1,6 +1,5 @@
 package top.yogiczy.mytv.tv.ui.utils
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -19,7 +19,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -29,6 +28,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import top.yogiczy.mytv.tv.ui.screen.components.AppThemeBackdrop
 import top.yogiczy.mytv.tv.ui.theme.DESIGN_WIDTH
 
 /** 界面布局形态：只由窗口实际宽高决定，与设备类型无关 */
@@ -55,11 +55,11 @@ internal fun resolveDensityScale(mode: LayoutMode, widthDp: Int, manualRatio: Fl
 
 /**
  * 每个 Activity 的 setContent 里包一层，取代原来的 LocalDensity 缩放代码。
- * 竖屏时：显示系统栏、背景铺满（含状态栏区域）、内容避开安全区与输入法。
+ * 竖屏时：显示系统栏；主题背景（背景图 / 纹理 / surfaceDim + 遮罩，与横屏 AppThemeWrapper 同一套）铺满整窗，
+ * 连状态栏、导航栏底下也画；内容避开安全区与输入法。竖屏页面自己不再画整页底色。
  */
 @Composable
 fun ProvideAdaptiveLayout(
-    portraitBackground: Color,
     content: @Composable () -> Unit,
 ) {
     val configuration = LocalConfiguration.current
@@ -67,7 +67,7 @@ fun ProvideAdaptiveLayout(
     val isPortrait = mode == LayoutMode.PORTRAIT
     val systemDensity = LocalDensity.current
 
-    SystemBarsEffect(showBars = isPortrait, lightBars = portraitBackground.luminance() > 0.5f)
+    SystemBarsEffect(showBars = isPortrait, lightBars = MaterialTheme.colorScheme.surface.luminance() > 0.5f)
 
     CompositionLocalProvider(
         LocalLayoutMode provides mode,
@@ -77,24 +77,18 @@ fun ProvideAdaptiveLayout(
             fontScale = systemDensity.fontScale * Configs.uiFontScaleRatio,
         ),
     ) {
-        // 两种形态必须是同一个 Box 调用点，只换 modifier；否则旋转会销毁整棵子树，播放器重新起播。
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .then(
-                    if (isPortrait) {
-                        Modifier
-                            .background(portraitBackground)
-                            .windowInsetsPadding(WindowInsets.safeDrawing)
-                    } else {
-                        Modifier
-                    }
-                ),
-            // 把最小约束传给子节点：原来这些子节点直接挂在 setContent 的根下，根节点给的是「固定为窗口大小」的约束；
-            // 普通 Box 会把最小约束放宽到 0。传递下去后，横屏下每个子节点拿到的约束与改动前逐一相同。
-            propagateMinConstraints = true,
-        ) {
-            content()
+        // 把最小约束传给子节点：原来这些子节点直接挂在 setContent 的根下，根节点给的是「固定为窗口大小」的约束；
+        // 普通 Box 会把最小约束放宽到 0。两层都传递下去后，横屏下每个子节点拿到的约束与改动前逐一相同。
+        Box(modifier = Modifier.fillMaxSize(), propagateMinConstraints = true) {
+            // 条件块是独立的组，切换时不影响下面内容 Box 的身份
+            if (isPortrait) AppThemeBackdrop()
+            // 两种形态必须是同一个 Box 调用点，只换 modifier；否则旋转会销毁整棵子树，播放器重新起播。
+            Box(
+                modifier = if (isPortrait) Modifier.windowInsetsPadding(WindowInsets.safeDrawing) else Modifier,
+                propagateMinConstraints = true,
+            ) {
+                content()
+            }
         }
     }
 }

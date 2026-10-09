@@ -54,6 +54,7 @@ import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitConnectedButton
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitIconButton
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitPressable
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitSegment
+import top.yogiczy.mytv.tv.ui.screen.components.portrait.emphasized
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsSubCategories
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
@@ -88,7 +89,8 @@ fun PortraitPlayerPanel(
         PortraitSegment(stringResource(R.string.ui_portrait_tab_more), Filled.GridView),
     )
 
-    Column(modifier = modifier.background(MaterialTheme.colorScheme.surface)) {
+    // 不画整页底色：下面是 ProvideAdaptiveLayout 铺满整窗的主题背景
+    Column(modifier = modifier) {
         NowPlayingCard(
             mainContentState = mainContentState,
             isFavoriteProvider = {
@@ -152,7 +154,9 @@ fun PortraitPlayerPanel(
 
 /**
  * 英雄区：primaryContainer、28dp 圆角、曲奇形台标、强调字体的节目名、波浪进度、收藏切换、线路分体按钮。
- * 回看时标题前缀「回放」，不画波浪进度（回放进度在「播放控制」里看）。
+ * 回看时标题前缀「回放」，不画波浪进度（回放进度在「播放控制」里看）；没有节目信息时台名升为标题。
+ * 卡内的按钮、进度只用 primaryContainer / onPrimaryContainer 这一对颜色：有的配色方案（例如跟随背景取色）里
+ * primary 与 primaryContainer 几乎同色，用 primary 画会看不见。
  */
 @Composable
 private fun NowPlayingCard(
@@ -192,6 +196,7 @@ private fun NowPlayingCard(
                     modifier = Modifier
                         .size(56.dp)
                         .clip(MaterialShapes.Cookie9Sided.toShape())
+                        // 台标图片按「放在页面底色上」设计（白色台标很常见），曲奇底跟页面同色系，不跟卡片色
                         .background(colors.surface)
                         .padding(12.dp),
                     contentAlignment = Alignment.Center,
@@ -200,24 +205,24 @@ private fun NowPlayingCard(
                         modifier = Modifier.fillMaxSize(),
                         channelProvider = { channel },
                     ) {
-                        Text(channel.no, style = MaterialTheme.typography.labelLarge, color = colors.onSurface)
+                        Text(channel.no, style = MaterialTheme.typography.labelLarge.emphasized(), color = colors.onSurface)
                     }
                 }
 
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = channel.name,
+                        text = if (programme == null) stringResource(R.string.ui_portrait_no_programme) else channel.name,
                         style = MaterialTheme.typography.labelLarge,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = when {
-                            programme == null -> stringResource(R.string.ui_portrait_no_programme)
+                            programme == null -> channel.name
                             playback != null -> "${stringResource(R.string.ui_channel_info_replay)} · ${programme.title}"
                             else -> programme.title
                         },
-                        style = MaterialTheme.typography.headlineSmallEmphasized,
+                        style = MaterialTheme.typography.headlineSmall.emphasized(),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -245,7 +250,7 @@ private fun NowPlayingCard(
                     LinearWavyProgressIndicator(
                         progress = { programme.progress(now).coerceIn(0f, 1f) },
                         modifier = Modifier.fillMaxWidth(),
-                        color = colors.primary,
+                        color = colors.onPrimaryContainer,
                         trackColor = colors.onPrimaryContainer.copy(alpha = 0.24f),
                     )
                     Row {
@@ -276,17 +281,21 @@ private fun NowPlayingCard(
     }
 }
 
-/** 分体按钮：左半切到下一条线路，右半打开线路弹层。内角 4dp，外角全圆（40dp 高 → 20dp）。 */
+/**
+ * 分体按钮：左半切到下一条线路，右半打开线路弹层。内角 4dp，外角全圆（40dp 高 → 20dp）。
+ * 色调用 onPrimaryContainer 12% 叠在英雄卡上：任何配色方案下都比卡片深/亮一级，文字对比有保证。
+ */
 @Composable
 private fun LineSplitButton(label: String, onNextLine: () -> Unit, onShowLines: () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val container = colors.onPrimaryContainer.copy(alpha = 0.12f)
     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         PortraitPressable(
             modifier = Modifier.height(40.dp),
             corners = Corners.horizontal(start = 20.dp, end = 4.dp),
             pressedCorners = Corners.horizontal(start = 12.dp, end = 4.dp),
-            color = colors.secondaryContainer,
-            contentColor = colors.onSecondaryContainer,
+            color = container,
+            contentColor = colors.onPrimaryContainer,
             onClick = onNextLine,
             contentAlignment = Alignment.Center,
         ) {
@@ -303,8 +312,8 @@ private fun LineSplitButton(label: String, onNextLine: () -> Unit, onShowLines: 
             modifier = Modifier.size(width = 40.dp, height = 40.dp),
             corners = Corners.horizontal(start = 4.dp, end = 20.dp),
             pressedCorners = Corners.all(20.dp),
-            color = colors.secondaryContainer,
-            contentColor = colors.onSecondaryContainer,
+            color = container,
+            contentColor = colors.onPrimaryContainer,
             onClick = onShowLines,
             contentAlignment = Alignment.Center,
         ) {

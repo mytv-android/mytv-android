@@ -48,6 +48,7 @@ import top.yogiczy.mytv.tv.ui.screen.components.portrait.Corners
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitChipRow
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitPressable
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitProgrammeList
+import top.yogiczy.mytv.tv.ui.screen.components.portrait.emphasized
 import top.yogiczy.mytv.tv.ui.screen.epgguide.components.EpgGuideProgramDetail
 import top.yogiczy.mytv.tv.ui.utils.Configs
 
@@ -206,7 +207,7 @@ private fun ChannelRailItem(channel: Channel, selected: Boolean, onClick: () -> 
             }
             Text(
                 text = channel.name,
-                style = if (selected) MaterialTheme.typography.labelMediumEmphasized
+                style = if (selected) MaterialTheme.typography.labelMedium.emphasized()
                 else MaterialTheme.typography.labelMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

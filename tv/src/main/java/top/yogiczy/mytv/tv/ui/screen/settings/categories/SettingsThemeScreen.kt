@@ -57,6 +57,7 @@ import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.gridColumns
 import top.yogiczy.mytv.tv.ui.utils.handleKeyEvents
+import top.yogiczy.mytv.tv.ui.utils.isPortraitLayout
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
 import androidx.compose.ui.res.stringResource
@@ -98,9 +99,11 @@ fun SettingsThemeScreen(
         canBack = true,
         onBackPressed = onBackPressed,
     ) {
+        val isPortrait = isPortraitLayout()
         LazyColumn(
-            contentPadding = PaddingValues(38.dp, 10.dp, 38.dp, 24.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+            contentPadding = if (isPortrait) PaddingValues(16.dp, 8.dp, 16.dp, 24.dp)
+            else PaddingValues(38.dp, 10.dp, 38.dp, 24.dp),
+            verticalArrangement = Arrangement.spacedBy(if (isPortrait) 16.dp else 20.dp),
         ) {
             item{
                 AppThemeMode(
@@ -247,17 +250,32 @@ private fun AppThemeSettingsGroup(
         shape = MaterialTheme.shapes.medium,
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier.padding(start = 20.dp, top = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(20.dp),
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                Text(title, style = MaterialTheme.typography.titleLarge)
-                Text(
-                    description,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.alpha(0.8f),
-                )
+            if (isPortraitLayout()) {
+                // 竖屏宽度不够标题与说明并排（说明会被挤成一窄条），改成上下两行
+                Column(
+                    modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(title, style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        description,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.alpha(0.8f),
+                    )
+                }
+            } else {
+                Row(
+                    modifier = Modifier.padding(start = 20.dp, top = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    Text(title, style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        description,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.alpha(0.8f),
+                    )
+                }
             }
             content()
         }

@@ -55,6 +55,8 @@ import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitChipRow
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitPressable
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitProgrammeList
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.ProgrammeState
+import top.yogiczy.mytv.tv.ui.screen.components.portrait.portraitContainerColor
+import top.yogiczy.mytv.tv.ui.screen.components.portrait.portraitInsetColor
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsSubCategories
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
@@ -421,7 +423,7 @@ private fun QuickTile(tile: PortraitTile) {
             .height(64.dp),
         corners = Corners.all(if (tile.active) 32.dp else 20.dp),
         pressedCorners = Corners.all(if (tile.active) 24.dp else 12.dp),
-        color = if (tile.active) colors.primary else colors.surfaceContainerHigh,
+        color = if (tile.active) colors.primary else portraitContainerColor(),
         contentColor = if (tile.active) colors.onPrimary else colors.onSurface,
         onClick = tile.onClick,
         contentAlignment = Alignment.CenterStart,
@@ -436,7 +438,7 @@ private fun QuickTile(tile: PortraitTile) {
                     .size(40.dp)
                     .clip(CircleShape)
                     .background(
-                        if (tile.active) colors.onPrimary.copy(alpha = 0.12f) else colors.surfaceContainerHighest
+                        if (tile.active) colors.onPrimary.copy(alpha = 0.12f) else portraitInsetColor()
                     ),
                 contentAlignment = Alignment.Center,
             ) {

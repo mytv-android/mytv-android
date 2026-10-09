@@ -37,6 +37,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -60,6 +61,8 @@ import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitChannelListItem
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitIconButton
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitPressable
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.SegmentedGap
+import top.yogiczy.mytv.tv.ui.screen.components.portrait.emphasized
+import top.yogiczy.mytv.tv.ui.screen.components.portrait.portraitContainerColor
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.segmentedCorners
 import top.yogiczy.mytv.tv.ui.screen.dashboard.components.DashboardModuleSpec
 import top.yogiczy.mytv.tv.ui.screen.dashboard.components.dashboardModules
@@ -146,9 +149,10 @@ fun DashboardPortraitScreen(
                 },
                 // ProvideAdaptiveLayout 已经让出了状态栏，这里不能再加一次
                 windowInsets = WindowInsets(0),
+                // 透明：底下是整窗主题背景。列表排在应用栏下方而不是滚到它底下，滚动后也不需要换实色
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = colors.surface,
-                    scrolledContainerColor = colors.surfaceContainer,
+                    containerColor = Color.Transparent,
+                    scrolledContainerColor = Color.Transparent,
                 ),
                 scrollBehavior = scrollBehavior,
             )
@@ -262,7 +266,7 @@ private fun ContinueWatchingCard(
                     Text(stringResource(R.string.ui_portrait_continue_watching), style = MaterialTheme.typography.labelLarge)
                     Text(
                         text = channel.name,
-                        style = MaterialTheme.typography.headlineSmallEmphasized,
+                        style = MaterialTheme.typography.headlineSmall.emphasized(),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -281,18 +285,19 @@ private fun ContinueWatchingCard(
                 LinearWavyProgressIndicator(
                     progress = { now.progress().coerceIn(0f, 1f) },
                     modifier = Modifier.fillMaxWidth(),
-                    color = colors.primary,
+                    color = colors.onPrimaryContainer,
                     trackColor = colors.onPrimaryContainer.copy(alpha = 0.24f),
                 )
             }
 
-            // 关键操作保留文字标签（M3E 研究结论：去掉标签会降低可用性）
+            // 关键操作保留文字标签（M3E 研究结论：去掉标签会降低可用性）。
+            // 用 onPrimaryContainer 实心：有的配色方案里 primary 与 primaryContainer 几乎同色，按钮会看不见
             PortraitPressable(
                 modifier = Modifier.height(48.dp),
                 corners = Corners.all(24.dp),
                 pressedCorners = Corners.all(12.dp),
-                color = colors.primary,
-                contentColor = colors.onPrimary,
+                color = colors.onPrimaryContainer,
+                contentColor = colors.primaryContainer,
                 onClick = onPlay,
                 contentAlignment = Alignment.Center,
             ) {
@@ -302,7 +307,7 @@ private fun ContinueWatchingCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Icon(Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Text(stringResource(R.string.ui_portrait_continue_play), style = MaterialTheme.typography.labelLargeEmphasized)
+                    Text(stringResource(R.string.ui_portrait_continue_play), style = MaterialTheme.typography.labelLarge.emphasized())
                 }
             }
         }
@@ -335,7 +340,7 @@ private fun ModuleGrid(modules: List<DashboardModuleSpec>) {
                             color = when {
                                 isLive -> colors.primary
                                 module.isPrimary -> colors.secondaryContainer
-                                else -> colors.surfaceContainerHigh
+                                else -> portraitContainerColor()
                             },
                             contentColor = when {
                                 isLive -> colors.onPrimary
@@ -367,7 +372,7 @@ private fun RecentChannelCard(channel: Channel, onClick: () -> Unit) {
         modifier = Modifier.width(96.dp),
         corners = Corners.all(16.dp),
         pressedCorners = Corners.all(24.dp),
-        color = colors.surfaceContainerHigh,
+        color = portraitContainerColor(),
         contentColor = colors.onSurface,
         onClick = onClick,
     ) {

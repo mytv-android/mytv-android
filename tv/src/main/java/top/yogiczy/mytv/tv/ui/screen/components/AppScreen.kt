@@ -115,7 +115,7 @@ fun AppScreen(
     CompositionLocalProvider(
             LocalContentColor provides MaterialTheme.colorScheme.onSurface,
     ) {
-        AppThemeWrapper {
+        AppThemeWrapper(pageBackground = true) {
             if (enableTopBarHidden) {
                 Box(
                     modifier = Modifier.offset { IntOffset(x = 0, y = topBarYOffsetPx) },
@@ -257,6 +257,26 @@ fun AppScaffoldHeaderBtn(
         if (!loading) onSelect()
     }
 
+    // 竖屏顶栏的操作按小应用栏规格画成图标按钮，标题文字当无障碍描述
+    if (isPortraitLayout()) {
+        if (loading) {
+            Box(modifier = modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                ProgressIndicator(
+                    modifier = Modifier.size(24.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        } else {
+            PortraitIconButton(
+                modifier = modifier,
+                imageVector = imageVector,
+                contentDescription = title,
+                onClick = ::selectIfReady,
+            )
+        }
+        return
+    }
+
     Button(
         modifier = modifier.handleKeyEvents(
             onKeyTap = mapOf(
@@ -301,11 +321,25 @@ data class AppThemeDef(
     val textureAlpha: Float? = null,
 )
 
+/**
+ * [pageBackground] 为 true 表示这是整页背景：竖屏时整窗主题背景已由 ProvideAdaptiveLayout 铺满（连状态栏、导航栏底下也画），
+ * 这里再画一次会在安全区边界留下接缝，所以竖屏跳过；横屏照常画。主题预览、音频屏保这类局部用法保持 false。
+ */
 @Composable
 fun AppThemeWrapper(
     appThemeDef: AppThemeDef? = settingsVM.themeAppCurrent,
+    pageBackground: Boolean = false,
     content: @Composable () -> Unit,
 ) {
+    if (!(pageBackground && isPortraitLayout())) {
+        AppThemeBackdrop(appThemeDef)
+    }
+    content()
+}
+
+/** 主题背景层：背景图 + 纹理（无主题时是 surfaceDim）+ 40% 遮罩。直接画进调用方的布局，不额外包容器。 */
+@Composable
+fun AppThemeBackdrop(appThemeDef: AppThemeDef? = settingsVM.themeAppCurrent) {
     val tokens = LocalDynamicCinemaTokens.current
     if (appThemeDef == null) {
         Box(
@@ -336,8 +370,6 @@ fun AppThemeWrapper(
             .fillMaxSize()
             .background(tokens.surfaces.content.copy(alpha = 0.4f)),
     ) {}
-
-    content()
 }
 
 @Composable

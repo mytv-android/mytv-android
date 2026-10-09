@@ -60,6 +60,7 @@ import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitPressable
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.SegmentedGap
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.SegmentedSelectedCorners
+import top.yogiczy.mytv.tv.ui.screen.components.portrait.portraitContainerColor
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.segmentedCorners
 import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
@@ -169,7 +170,7 @@ private fun PortraitSettingsCategoryList(onSelect: (SettingsCategories) -> Unit)
                         .heightIn(min = 64.dp),
                     corners = segmentedCorners(index, categories.size),
                     pressedCorners = SegmentedSelectedCorners,
-                    color = colors.surfaceContainerHigh,
+                    color = portraitContainerColor(),
                     contentColor = colors.onSurface,
                     onClick = { onSelect(category) },
                     contentAlignment = Alignment.CenterStart,

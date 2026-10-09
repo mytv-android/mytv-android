@@ -16,7 +16,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -120,8 +119,8 @@ class PlayerActivity : AppCompatActivity() {
                         applyThemeAppColor(ctx, settingsViewModel, theme)
                     }
                 }
-                ProvideAdaptiveLayout(portraitBackground = Color.Black) {
-                    AppThemeWrapper {
+                ProvideAdaptiveLayout {
+                    AppThemeWrapper(pageBackground = true) {
                         PlayerScreen(
                             voiceKeyword = voiceKeywordState.value,
                             onVoiceKeywordConsumed = { voiceKeywordState.value = null },

@@ -41,6 +41,7 @@ import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.Corners
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitIconButton
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitPressable
+import top.yogiczy.mytv.tv.ui.screen.components.portrait.emphasized
 import top.yogiczy.mytv.tv.ui.utils.clickableNoIndication
 import top.yogiczy.mytv.tv.ui.utils.handleDragGestures
 
@@ -228,7 +229,7 @@ private fun LiveBadge(isPlayback: Boolean) {
         Text(
             text = stringResource(if (isPlayback) R.string.ui_channel_info_replay else R.string.ui_portrait_live_badge),
             color = Color.White,
-            style = MaterialTheme.typography.labelMediumEmphasized,
+            style = MaterialTheme.typography.labelMedium.emphasized(),
         )
     }
 }

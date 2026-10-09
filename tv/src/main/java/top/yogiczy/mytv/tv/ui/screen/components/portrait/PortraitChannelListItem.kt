@@ -62,7 +62,7 @@ fun PortraitChannelListItem(
             .heightIn(min = 64.dp),
         corners = if (isSelected) SegmentedSelectedCorners else corners,
         pressedCorners = SegmentedSelectedCorners,
-        color = if (isSelected) colors.secondaryContainer else colors.surfaceContainerHigh,
+        color = if (isSelected) colors.secondaryContainer else portraitContainerColor(),
         contentColor = if (isSelected) colors.onSecondaryContainer else colors.onSurface,
         onClick = onClick,
         onLongClick = onLongClick,
@@ -78,7 +78,7 @@ fun PortraitChannelListItem(
                 modifier = Modifier
                     .size(width = 48.dp, height = 36.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(colors.surfaceContainerHighest)
+                    .background(portraitInsetColor())
                     .padding(4.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -96,7 +96,7 @@ fun PortraitChannelListItem(
             ) {
                 Text(
                     text = channel.name,
-                    style = if (isSelected) MaterialTheme.typography.titleMediumEmphasized
+                    style = if (isSelected) MaterialTheme.typography.titleMedium.emphasized()
                     else MaterialTheme.typography.titleMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

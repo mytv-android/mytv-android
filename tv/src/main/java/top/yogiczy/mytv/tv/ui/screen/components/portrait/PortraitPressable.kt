@@ -22,13 +22,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import top.yogiczy.mytv.tv.ui.utils.DevicePerformance
@@ -67,6 +71,31 @@ fun segmentedCorners(index: Int, count: Int): Corners {
         else -> Corners.all(inner)
     }
 }
+
+/**
+ * 竖屏容器色（列表项、磁贴、卡片）。竖屏页面底是主题背景：背景图，或 surfaceDim + 40% surfaceContainer 遮罩，
+ * 与横屏 AppThemeWrapper 同一套画法。容器要比它亮一级才分得出层次：浅色取 surfaceContainerLowest，深色取 surfaceContainerHigh。
+ */
+@Composable
+@ReadOnlyComposable
+fun portraitContainerColor(): Color {
+    val colors = MaterialTheme.colorScheme
+    return if (colors.surface.luminance() > 0.5f) colors.surfaceContainerLowest else colors.surfaceContainerHigh
+}
+
+/** 容器里再嵌一层的小块（台标底、磁贴图标圆），与 [portraitContainerColor] 再拉开一级 */
+@Composable
+@ReadOnlyComposable
+fun portraitInsetColor(): Color {
+    val colors = MaterialTheme.colorScheme
+    return if (colors.surface.luminance() > 0.5f) colors.surfaceContainer else colors.surfaceContainerHighest
+}
+
+/**
+ * 强调字重。主题的 Typography 只定义了基线样式，MaterialTheme.typography.xxxEmphasized 会回落到系统默认字体，
+ * 与周围的 HarmonyOS Sans 不是一个字族；竖屏一律在同一样式上加粗。
+ */
+fun TextStyle.emphasized(): TextStyle = copy(fontWeight = FontWeight.Bold)
 
 /**
  * 竖屏所有可点组件的底座。

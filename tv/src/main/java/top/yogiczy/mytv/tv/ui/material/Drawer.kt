@@ -17,8 +17,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -120,7 +122,9 @@ fun Drawer(
                     CompositionLocalProvider(
                         LocalContentColor provides if (asBottomSheet) MaterialTheme.colorScheme.onSurface
                         else dynamicCinema.surfaces.overlayContent,
-                        LocalTextStyle provides MaterialTheme.typography.titleLargeEmphasized
+                        // 弹层标题用主题字族的 titleLarge（已是粗体）；titleLargeEmphasized 会回落到系统字体
+                        LocalTextStyle provides if (asBottomSheet) MaterialTheme.typography.titleLarge
+                        else MaterialTheme.typography.titleLargeEmphasized
                     ) {
                         Box(
                             modifier = Modifier.padding(
@@ -135,7 +139,41 @@ fun Drawer(
                     }
                 }
 
-                content()
+                if (asBottomSheet) FillWidthColumn(content) else content()
+            }
+        }
+    }
+}
+
+/**
+ * 竖屏弹层的内容区：子元素依次纵向排列，宽度约束钉成弹层宽度。
+ * 电视端各弹层内容自带 width(268.dp) 这类固定宽度，普通 Column 下它们会缩在左边；
+ * 宽度约束的最小值等于最大值时，width(…) 只能取这个值，于是一律铺满，无需逐个改调用方。
+ */
+@Composable
+private fun FillWidthColumn(content: @Composable () -> Unit) {
+    Layout(content = content) { measurables, constraints ->
+        val width = constraints.maxWidth
+        var remainingHeight = constraints.maxHeight
+        val placeables = measurables.map { measurable ->
+            measurable.measure(
+                Constraints(
+                    minWidth = width,
+                    maxWidth = width,
+                    minHeight = 0,
+                    maxHeight = remainingHeight,
+                )
+            ).also { placeable ->
+                if (remainingHeight != Constraints.Infinity) {
+                    remainingHeight = (remainingHeight - placeable.height).coerceAtLeast(0)
+                }
+            }
+        }
+        layout(width, placeables.sumOf { it.height }.coerceAtMost(constraints.maxHeight)) {
+            var y = 0
+            placeables.forEach { placeable ->
+                placeable.place(0, y)
+                y += placeable.height
             }
         }
     }

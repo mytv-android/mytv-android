@@ -7,7 +7,6 @@ import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -93,8 +92,8 @@ class SettingsActivity : AppCompatActivity() {
                     }
                 }
 
-                ProvideAdaptiveLayout(portraitBackground = MaterialTheme.colorScheme.background) {
-                    AppThemeWrapper {
+                ProvideAdaptiveLayout {
+                    AppThemeWrapper(pageBackground = true) {
                         PopupHandleableApplication {
                             SettingsScreen(
                                 startDestinationProvider = { sub },

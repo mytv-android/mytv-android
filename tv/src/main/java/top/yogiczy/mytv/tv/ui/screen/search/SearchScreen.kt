@@ -58,6 +58,7 @@ import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitChannelListItem
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.SegmentedGap
+import top.yogiczy.mytv.tv.ui.screen.components.portrait.portraitContainerColor
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.segmentedCorners
 import top.yogiczy.mytv.tv.ui.screen.search.components.SearchKeyboard
 import top.yogiczy.mytv.tv.ui.screen.search.components.SearchResult
@@ -147,7 +148,7 @@ fun SearchScreen(
             val colors = MaterialTheme.colorScheme
 
             Column(modifier = Modifier.fillMaxSize()) {
-                // Search bar 外观：56dp 高、全圆角、surfaceContainerHigh、无下划线
+                // Search bar 外观：56dp 高、全圆角、容器色比主题背景亮一级、无下划线
                 TextField(
                     value = keyWord,
                     onValueChange = { keyWord = it },
@@ -156,8 +157,8 @@ fun SearchScreen(
                     singleLine = true,
                     shape = CircleShape,
                     colors = TextFieldDefaults.colors(
-                        focusedContainerColor = colors.surfaceContainerHigh,
-                        unfocusedContainerColor = colors.surfaceContainerHigh,
+                        focusedContainerColor = portraitContainerColor(),
+                        unfocusedContainerColor = portraitContainerColor(),
                         focusedIndicatorColor = Color.Transparent,
                         unfocusedIndicatorColor = Color.Transparent,
                     ),
