@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
-
 package top.yogiczy.mytv.tv.ui.screen.dashboard
 
 import androidx.compose.foundation.background
@@ -20,9 +18,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -56,6 +52,7 @@ import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitChannelLogo
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitChannelListItem
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitIconButton
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitPressable
+import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitProgressBar
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.SegmentedGap
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.emphasized
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.portraitContainerColor
@@ -216,9 +213,9 @@ fun DashboardPortraitScreen(
 
 /**
  * 英雄区：与播放页「正在播放」卡同一套语言——中性容器 + 80dp 宽的 16:9 台标位（真实台标优先），
- * 主题色只做点缀（波浪进度、「继续播放」主按钮）。
+ * 主题色只做点缀（进度条、「继续播放」主按钮）。
  * - 首行：台标 + 小字（「继续观看」，有节目时接台名）+ 单行标题（节目名，没有节目信息时是台名）。
- * - 进度行：起止时间夹着波浪进度，有节目时出现。
+ * - 进度行：起止时间夹着平直进度条，有节目时出现。
  * - 底行：左边「继续播放」主按钮（关键操作保留文字标签），右边剩余时间，与上方的结束时间对齐。
  */
 @Composable
@@ -279,11 +276,11 @@ private fun ContinueWatchingCard(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(timeFormat.format(now.startAt), style = timeStyle, color = colors.onSurfaceVariant)
-                    LinearWavyProgressIndicator(
-                        progress = { now.progress().coerceIn(0f, 1f) },
-                        modifier = Modifier.weight(1f),
-                        color = colors.primary,
-                        trackColor = colors.outlineVariant,
+                    PortraitProgressBar(
+                        progress = now.progress(),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(4.dp),
                     )
                     Text(timeFormat.format(now.endAt), style = timeStyle, color = colors.onSurfaceVariant)
                 }

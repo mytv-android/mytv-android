@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
-
 package top.yogiczy.mytv.tv.ui.screen.components.portrait
 
 import androidx.compose.foundation.background
@@ -14,9 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -95,14 +91,12 @@ fun PortraitChannelListItem(
                         overflow = TextOverflow.Ellipsis,
                     )
                     if (!isSelected && Configs.uiShowEpgProgrammeProgress) {
-                        LinearProgressIndicator(
-                            progress = { now.progress().coerceIn(0f, 1f) },
+                        PortraitProgressBar(
+                            progress = now.progress(),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = 4.dp)
                                 .height(3.dp),
-                            color = colors.primary,
-                            trackColor = colors.outlineVariant,
                         )
                     }
                 }
