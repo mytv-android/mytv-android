@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.material3.MaterialTheme
@@ -79,6 +80,7 @@ import top.yogiczy.mytv.tv.ui.screen.main.MainViewModel
 import top.yogiczy.mytv.tv.ui.screen.main.mainVM
 import top.yogiczy.mytv.tv.ui.screen.main.MainUiState
 import top.yogiczy.mytv.tv.ui.screen.player.portrait.PortraitPlayerPanel
+import top.yogiczy.mytv.tv.ui.screen.player.portrait.PortraitPlayerTab
 import top.yogiczy.mytv.tv.ui.screen.player.portrait.PortraitSwipe
 import top.yogiczy.mytv.tv.ui.screen.player.portrait.PortraitVideoOverlay
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
@@ -346,6 +348,8 @@ fun MainContent(
     val childPadding = rememberChildPadding()
     val isPortrait = isPortraitLayout()
     var portraitVideoHeightPx by remember { mutableIntStateOf(0) }
+    // 竖屏面板的当前 Tab 放在这里：全屏（横屏）时面板不在界面上，退回竖屏后仍回到原来的 Tab
+    var portraitTab by rememberSaveable { mutableStateOf(PortraitPlayerTab.CHANNELS) }
     // 竖屏没有这些横屏浮层（由下方面板代替）。只要竖屏期间它们被按键打开，立刻关掉，
     // 防止转回横屏时突然弹出。
     LaunchedEffect(isPortrait) {
@@ -685,6 +689,8 @@ fun MainContent(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(top = with(LocalDensity.current) { portraitVideoHeightPx.toDp() }),
+                    tab = portraitTab,
+                    onTabChange = { portraitTab = it },
                     mainContentState = mainContentState,
                     isLoadingProvider = { uiState is MainUiState.Loading },
                     filteredChannelGroupListProvider = filteredChannelGroupListProvider,

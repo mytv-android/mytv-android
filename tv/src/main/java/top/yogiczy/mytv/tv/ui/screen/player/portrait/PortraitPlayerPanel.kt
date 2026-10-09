@@ -22,11 +22,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -63,10 +60,15 @@ import top.yogiczy.mytv.tv.ui.utils.Configs
 
 enum class PortraitPlayerTab { CHANNELS, EPG, MORE }
 
-/** 竖屏播放页视频下方的面板：「正在播放」英雄卡 + 连接式按钮组 Tab + 当前 Tab 内容。 */
+/**
+ * 竖屏播放页视频下方的面板：「正在播放」英雄卡 + 连接式按钮组 Tab + 当前 Tab 内容。
+ * 当前 Tab 由调用方持有：全屏（横屏）时本面板不在界面上，状态放在这里会在退回竖屏后丢失。
+ */
 @Composable
 fun PortraitPlayerPanel(
     modifier: Modifier = Modifier,
+    tab: PortraitPlayerTab,
+    onTabChange: (PortraitPlayerTab) -> Unit,
     mainContentState: MainContentState,
     isLoadingProvider: () -> Boolean,
     filteredChannelGroupListProvider: () -> ChannelGroupList,
@@ -82,7 +84,6 @@ fun PortraitPlayerPanel(
     onForceSoftDecodeModified: () -> Unit,
     settingsViewModel: SettingsViewModel = settingsVM,
 ) {
-    var tab by rememberSaveable { mutableStateOf(PortraitPlayerTab.CHANNELS) }
     val segments = listOf(
         PortraitSegment(stringResource(R.string.ui_portrait_tab_channels), Filled.FormatListBulleted),
         PortraitSegment(stringResource(R.string.ui_channel_view_epg), Filled.TvGuide),
@@ -114,7 +115,7 @@ fun PortraitPlayerPanel(
             modifier = Modifier.padding(horizontal = 16.dp),
             segments = segments,
             selectedIndex = tab.ordinal,
-            onSelect = { tab = PortraitPlayerTab.entries[it] },
+            onSelect = { onTabChange(PortraitPlayerTab.entries[it]) },
         )
 
         val tabModifier = Modifier
