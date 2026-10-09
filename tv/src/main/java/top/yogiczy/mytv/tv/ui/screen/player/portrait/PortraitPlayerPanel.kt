@@ -8,11 +8,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -33,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -55,6 +59,7 @@ import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitIconButton
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitPressable
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitSegment
 import top.yogiczy.mytv.tv.ui.screen.components.portrait.emphasized
+import top.yogiczy.mytv.tv.ui.screen.components.portrait.portraitContainerColor
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsSubCategories
 import top.yogiczy.mytv.tv.ui.screen.settings.SettingsViewModel
 import top.yogiczy.mytv.tv.ui.screen.settings.settingsVM
@@ -153,10 +158,12 @@ fun PortraitPlayerPanel(
 }
 
 /**
- * 英雄区：primaryContainer、28dp 圆角、曲奇形台标、强调字体的节目名、波浪进度、收藏切换、线路分体按钮。
- * 回看时标题前缀「回放」，不画波浪进度（回放进度在「播放控制」里看）；没有节目信息时台名升为标题。
- * 卡内的按钮、进度只用 primaryContainer / onPrimaryContainer 这一对颜色：有的配色方案（例如跟随背景取色）里
- * primary 与 primaryContainer 几乎同色，用 primary 画会看不见。
+ * 「正在播放」卡：与列表同系的中性容器，主题色只做点缀（曲奇形台标 primaryContainer、波浪进度 primary、
+ * 收藏 tertiaryContainer、线路 secondaryContainer）。整块铺 primaryContainer 在「跟随背景取色」等方案下
+ * 是一大片高饱和亮色，压过视频，也和主题背景不协调。
+ * - 首行：台标 + 小字（直播红点 + 台名；回看为 tertiary 点 +「回放 · 台名」；无节目信息时写明）+ 单行标题 + 收藏切换。
+ * - 进度行：起止时间夹着波浪进度，只在直播且有节目时出现。
+ * - 底行：左边线路分体按钮（多线路时），右边剩余时间，与上方的结束时间对齐；两者都没有就不出现，卡片只剩首行。
  */
 @Composable
 private fun NowPlayingCard(
@@ -169,6 +176,9 @@ private fun NowPlayingCard(
     val channel = mainContentState.currentChannel
     val playback = mainContentState.currentPlaybackEpgProgramme?.takeIf { !it.isVirtual }
     val programme = playback ?: mainContentState.currentEpgProgramme
+    // 直播且有节目信息时才有进度与剩余时间；回看进度在「播放控制」里看
+    val liveProgramme = programme?.takeIf { playback == null }
+    val hasLines = channel.lineList.size > 1
     val now by produceState(System.currentTimeMillis()) {
         while (true) {
             delay(30_000)
@@ -177,27 +187,27 @@ private fun NowPlayingCard(
     }
     val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
     val colors = MaterialTheme.colorScheme
+    val timeStyle = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)
-            .clip(RoundedCornerShape(28.dp))
-            .background(colors.primaryContainer)
+            .clip(RoundedCornerShape(24.dp))
+            .background(portraitContainerColor())
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        CompositionLocalProvider(LocalContentColor provides colors.onPrimaryContainer) {
+        CompositionLocalProvider(LocalContentColor provides colors.onSurface) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Box(
                     modifier = Modifier
-                        .size(56.dp)
+                        .size(52.dp)
                         .clip(MaterialShapes.Cookie9Sided.toShape())
-                        // 台标图片按「放在页面底色上」设计（白色台标很常见），曲奇底跟页面同色系，不跟卡片色
-                        .background(colors.surface)
+                        .background(colors.primaryContainer)
                         .padding(12.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -205,119 +215,147 @@ private fun NowPlayingCard(
                         modifier = Modifier.fillMaxSize(),
                         channelProvider = { channel },
                     ) {
-                        Text(channel.no, style = MaterialTheme.typography.labelLarge.emphasized(), color = colors.onSurface)
+                        Text(
+                            text = channel.no,
+                            style = MaterialTheme.typography.labelLarge.emphasized(),
+                            color = colors.onPrimaryContainer,
+                        )
                     }
                 }
 
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                // 直播红点是广播行业惯例的固定色（同视频角标）；回看用 tertiary
+                                .background(if (playback != null) colors.tertiary else LiveDotRed),
+                        )
+                        Text(
+                            text = when {
+                                programme == null -> stringResource(R.string.ui_portrait_no_programme)
+                                playback != null -> "${stringResource(R.string.ui_channel_info_replay)} · ${channel.name}"
+                                else -> channel.name
+                            },
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colors.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     Text(
-                        text = if (programme == null) stringResource(R.string.ui_portrait_no_programme) else channel.name,
-                        style = MaterialTheme.typography.labelLarge,
+                        text = programme?.title ?: channel.name,
+                        style = MaterialTheme.typography.titleLarge,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = when {
-                            programme == null -> channel.name
-                            playback != null -> "${stringResource(R.string.ui_channel_info_replay)} · ${programme.title}"
-                            else -> programme.title
-                        },
-                        style = MaterialTheme.typography.headlineSmall.emphasized(),
-                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
 
                 if (Configs.iptvChannelFavoriteEnable) {
                     val isFavorite = isFavoriteProvider()
-                    // M3E 切换按钮：未选圆形描边，选中方圆实心
+                    // M3E 切换按钮：未选圆形描边，选中收成方圆并填 tertiaryContainer
                     PortraitIconButton(
                         imageVector = if (isFavorite) Filled.Favorite else Outlined.Favorite,
                         contentDescription = null,
                         onClick = onToggleFavorite,
-                        size = 48.dp,
-                        color = if (isFavorite) colors.tertiary else colors.primaryContainer,
-                        contentColor = if (isFavorite) colors.onTertiary else colors.onPrimaryContainer,
-                        border = if (isFavorite) null else BorderStroke(1.dp, colors.onPrimaryContainer.copy(alpha = 0.5f)),
-                        corners = Corners.all(if (isFavorite) 14.dp else 24.dp),
-                        pressedCorners = Corners.all(10.dp),
+                        size = 40.dp,
+                        iconSize = 20.dp,
+                        color = if (isFavorite) colors.tertiaryContainer else Color.Transparent,
+                        contentColor = if (isFavorite) colors.onTertiaryContainer else colors.onSurfaceVariant,
+                        border = if (isFavorite) null else BorderStroke(1.dp, colors.outlineVariant),
+                        corners = Corners.all(if (isFavorite) 12.dp else 20.dp),
+                        pressedCorners = Corners.all(8.dp),
                     )
                 }
             }
 
-            if (programme != null && playback == null) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (liveProgramme != null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(timeFormat.format(liveProgramme.startAt), style = timeStyle, color = colors.onSurfaceVariant)
                     LinearWavyProgressIndicator(
-                        progress = { programme.progress(now).coerceIn(0f, 1f) },
-                        modifier = Modifier.fillMaxWidth(),
-                        color = colors.onPrimaryContainer,
-                        trackColor = colors.onPrimaryContainer.copy(alpha = 0.24f),
+                        progress = { liveProgramme.progress(now).coerceIn(0f, 1f) },
+                        modifier = Modifier.weight(1f),
+                        color = colors.primary,
+                        trackColor = colors.outlineVariant,
                     )
-                    Row {
-                        Text(timeFormat.format(programme.startAt), style = MaterialTheme.typography.labelSmall)
-                        Text(
-                            text = stringResource(R.string.ui_portrait_remaining_minutes, programme.remainingMinutes(now)),
-                            modifier = Modifier.weight(1f),
-                            style = MaterialTheme.typography.labelSmall,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    Text(timeFormat.format(liveProgramme.endAt), style = timeStyle, color = colors.onSurfaceVariant)
+                }
+            }
+
+            if (hasLines || liveProgramme != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 32.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (hasLines) {
+                        LineSplitButton(
+                            label = stringResource(
+                                R.string.ui_portrait_line_format,
+                                mainContentState.currentChannelLineIdx + 1,
+                                channel.lineList.size,
+                            ),
+                            onNextLine = onNextLine,
+                            onShowLines = onShowLines,
                         )
-                        Text(timeFormat.format(programme.endAt), style = MaterialTheme.typography.labelSmall)
+                    }
+                    Spacer(modifier = Modifier.weight(1f))
+                    if (liveProgramme != null) {
+                        Text(
+                            text = stringResource(R.string.ui_portrait_remaining_minutes, liveProgramme.remainingMinutes(now)),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.onSurfaceVariant,
+                        )
                     }
                 }
-            }
-
-            if (channel.lineList.size > 1) {
-                LineSplitButton(
-                    label = stringResource(
-                        R.string.ui_portrait_line_format,
-                        mainContentState.currentChannelLineIdx + 1,
-                        channel.lineList.size,
-                    ),
-                    onNextLine = onNextLine,
-                    onShowLines = onShowLines,
-                )
             }
         }
     }
 }
 
-/**
- * 分体按钮：左半切到下一条线路，右半打开线路弹层。内角 4dp，外角全圆（40dp 高 → 20dp）。
- * 色调用 onPrimaryContainer 12% 叠在英雄卡上：任何配色方案下都比卡片深/亮一级，文字对比有保证。
- */
+/** 分体按钮（小号 32dp）：左半切到下一条线路，右半打开线路弹层。外角全圆 16dp、内角 4dp，secondaryContainer 色调。 */
 @Composable
 private fun LineSplitButton(label: String, onNextLine: () -> Unit, onShowLines: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val container = colors.onPrimaryContainer.copy(alpha = 0.12f)
     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         PortraitPressable(
-            modifier = Modifier.height(40.dp),
-            corners = Corners.horizontal(start = 20.dp, end = 4.dp),
-            pressedCorners = Corners.horizontal(start = 12.dp, end = 4.dp),
-            color = container,
-            contentColor = colors.onPrimaryContainer,
+            modifier = Modifier.height(32.dp),
+            corners = Corners.horizontal(start = 16.dp, end = 4.dp),
+            pressedCorners = Corners.horizontal(start = 10.dp, end = 4.dp),
+            color = colors.secondaryContainer,
+            contentColor = colors.onSecondaryContainer,
             onClick = onNextLine,
             contentAlignment = Alignment.Center,
         ) {
             Row(
-                modifier = Modifier.padding(start = 16.dp, end = 12.dp),
+                modifier = Modifier.padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Icon(Filled.FormatListBulleted, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(Filled.FormatListBulleted, contentDescription = null, modifier = Modifier.size(16.dp))
                 Text(label, style = MaterialTheme.typography.labelLarge)
             }
         }
         PortraitPressable(
-            modifier = Modifier.size(width = 40.dp, height = 40.dp),
-            corners = Corners.horizontal(start = 4.dp, end = 20.dp),
-            pressedCorners = Corners.all(20.dp),
-            color = container,
-            contentColor = colors.onPrimaryContainer,
+            modifier = Modifier.size(width = 36.dp, height = 32.dp),
+            corners = Corners.horizontal(start = 4.dp, end = 16.dp),
+            pressedCorners = Corners.all(16.dp),
+            color = colors.secondaryContainer,
+            contentColor = colors.onSecondaryContainer,
             onClick = onShowLines,
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Filled.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(20.dp))
+            Icon(Filled.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(18.dp))
         }
     }
 }
+
+private val LiveDotRed = Color(0xFFFF5449)
