@@ -1,17 +1,22 @@
 package top.yogiczy.mytv.tv
 
 import android.content.Intent
-import android.content.pm.ActivityInfo
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import top.yogiczy.mytv.tv.ui.screen.crash.CrashHandlerScreen
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
+import top.yogiczy.mytv.tv.ui.utils.LayoutMode
+import top.yogiczy.mytv.tv.ui.utils.OrientationPolicy
+import top.yogiczy.mytv.tv.ui.utils.ProvideAdaptiveLayout
+import top.yogiczy.mytv.tv.ui.utils.resolveLayoutMode
 import top.yogiczy.mytv.tv.utlis.HttpServer
 import kotlin.system.exitProcess
 
@@ -23,7 +28,8 @@ class CrashHandlerActivity : AppCompatActivity() {
         val errorStacktrace = intent.getStringExtra("error_stacktrace") ?: ""
 
         enableEdgeToEdge()
-        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        // 与其他页面同一套方向策略：电视、平板与「横屏」设置下照旧横屏，手机可竖屏
+        OrientationPolicy.apply(this)
 
         setContent {
             WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -37,26 +43,36 @@ class CrashHandlerActivity : AppCompatActivity() {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
             MyTvTheme {
-                CrashHandlerScreen(
-                    errorMessage = errorMessage,
-                    errorStacktrace = errorStacktrace,
-                    onRestart = {
-                        startActivity(Intent(this, MainActivity::class.java))
-                        finish()
-                    },
-                    onToSettings = {
-                        startActivity(
-                            Intent(this, MainActivity::class.java).apply {
-                                data = android.net.Uri.parse("mytv://settings")
-                            }
-                        )
-                        finish()
-                    },
-                    onBackPressed = {
-                        finish()
-                        exitProcess(0)
-                    },
-                )
+                val screen: @Composable () -> Unit = {
+                    CrashHandlerScreen(
+                        errorMessage = errorMessage,
+                        errorStacktrace = errorStacktrace,
+                        onRestart = {
+                            startActivity(Intent(this, MainActivity::class.java))
+                            finish()
+                        },
+                        onToSettings = {
+                            startActivity(
+                                Intent(this, MainActivity::class.java).apply {
+                                    data = android.net.Uri.parse("mytv://settings")
+                                }
+                            )
+                            finish()
+                        },
+                        onBackPressed = {
+                            finish()
+                            exitProcess(0)
+                        },
+                    )
+                }
+
+                // 横屏保持原样；竖屏套上自适应布局，拿到竖屏形态、缩放、系统栏与安全区
+                val configuration = LocalConfiguration.current
+                if (resolveLayoutMode(configuration.screenWidthDp, configuration.screenHeightDp) == LayoutMode.PORTRAIT) {
+                    ProvideAdaptiveLayout { screen() }
+                } else {
+                    screen()
+                }
             }
         }
 

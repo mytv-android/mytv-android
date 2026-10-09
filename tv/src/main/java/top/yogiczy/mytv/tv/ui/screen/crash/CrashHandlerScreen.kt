@@ -4,7 +4,9 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -17,6 +19,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -26,6 +30,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -37,9 +43,14 @@ import top.yogiczy.mytv.tv.R
 import top.yogiczy.mytv.tv.ui.material.Button
 import top.yogiczy.mytv.tv.ui.rememberChildPadding
 import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
+import top.yogiczy.mytv.tv.ui.screen.components.portrait.Corners
+import top.yogiczy.mytv.tv.ui.screen.components.portrait.PortraitPressable
+import top.yogiczy.mytv.tv.ui.screen.components.portrait.emphasized
+import top.yogiczy.mytv.tv.ui.screen.components.portrait.portraitContainerColor
 import top.yogiczy.mytv.tv.ui.theme.LocalDynamicCinemaTokens
 import top.yogiczy.mytv.tv.ui.theme.MyTvTheme
 import top.yogiczy.mytv.tv.ui.utils.focusOnLaunched
+import top.yogiczy.mytv.tv.ui.utils.isPortraitLayout
 import java.text.SimpleDateFormat
 import java.util.Locale
 import android.view.KeyEvent
@@ -83,6 +94,31 @@ fun CrashHandlerScreen(
         append("$crashTimePrefix${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(System.currentTimeMillis())}\n\n")
         append("$errorMessagePrefix\n$errorMessage\n\n")
         append("$stackTracePrefix\n$errorStacktrace")
+    }
+
+    val copyLog: () -> Unit = {
+        var clipboardManager = context.getSystemService(Context.CLIPBOARD_SERVICE)
+        if (clipboardManager != null) {
+            clipboardManager = clipboardManager as ClipboardManager
+            val clipData = ClipData.newPlainText(context.getString(R.string.ui_crash_handler_crash_log), fullCrashLog)
+            clipboardManager.setPrimaryClip(clipData)
+            Toast.makeText(context, R.string.ui_crash_handler_crash_log_copied, Toast.LENGTH_SHORT).show()
+        } else {
+            Toast.makeText(context, R.string.ui_error_clipboard_service_unavailable, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    if (isPortraitLayout()) {
+        CrashHandlerPortraitContent(
+            modifier = modifier,
+            errorMessage = errorMessage,
+            errorStacktrace = errorStacktrace,
+            onRestart = onRestart,
+            onCopyLog = copyLog,
+            onToSettings = onToSettings,
+            onBackPressed = onBackPressed,
+        )
+        return
     }
 
     AppScreen(
@@ -137,17 +173,7 @@ fun CrashHandlerScreen(
                     }
 
                     Button(
-                        onClick = {
-                            var clipboardManager = context.getSystemService(Context.CLIPBOARD_SERVICE)
-                            if (clipboardManager != null) {
-                                clipboardManager = clipboardManager as ClipboardManager
-                                val clipData = ClipData.newPlainText(context.getString(R.string.ui_crash_handler_crash_log), fullCrashLog)
-                                clipboardManager.setPrimaryClip(clipData)
-                                Toast.makeText(context, R.string.ui_crash_handler_crash_log_copied, Toast.LENGTH_SHORT).show()
-                            } else {
-                                Toast.makeText(context, R.string.ui_error_clipboard_service_unavailable, Toast.LENGTH_SHORT).show()
-                            }
-                        },
+                        onClick = copyLog,
                         containerColor = dynamicCinema.surfaces.content,
                         contentColor = dynamicCinema.surfaces.overlayContent,
                         focusedContainerColor = dynamicCinema.focus.container,
@@ -271,6 +297,158 @@ fun CrashHandlerScreen(
         }
     }
 }
+}
+
+/**
+ * 竖屏崩溃页。横屏是「标题 + 三个按钮」一行、「说明 | 日志」两栏，手机竖屏下会挤成一团；
+ * 竖屏改为：顶部错误图标与标题、说明，中间日志卡片占满剩余高度并可滚动，底部重启主按钮和复制日志、设置两个次按钮。
+ */
+@Composable
+private fun CrashHandlerPortraitContent(
+    modifier: Modifier,
+    errorMessage: String,
+    errorStacktrace: String,
+    onRestart: () -> Unit,
+    onCopyLog: () -> Unit,
+    onToSettings: () -> Unit,
+    onBackPressed: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val crashTime = remember {
+        SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(System.currentTimeMillis())
+    }
+
+    AppScreen(modifier = modifier, onBackPressed = onBackPressed) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(CircleShape)
+                        .background(colors.errorContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Filled.BugReport,
+                        contentDescription = null,
+                        modifier = Modifier.size(32.dp),
+                        tint = colors.onErrorContainer,
+                    )
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = stringResource(R.string.ui_crash_handler_app_crashed),
+                        style = MaterialTheme.typography.headlineSmall.emphasized(),
+                        color = colors.onSurface,
+                    )
+                    Text(
+                        text = stringResource(R.string.ui_crash_handler_time_fmt, crashTime),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
+            }
+
+            Text(
+                text = stringResource(R.string.ui_crash_handler_tip),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurfaceVariant,
+            )
+
+            LazyColumn(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(portraitContainerColor()),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                item {
+                    Text(
+                        text = errorMessage,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.error,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                }
+                item {
+                    Text(
+                        text = errorStacktrace,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                CrashPortraitButton(
+                    modifier = Modifier.fillMaxWidth(),
+                    imageVector = Filled.RestartAlt,
+                    text = stringResource(R.string.ui_crash_handler_restart),
+                    color = colors.primary,
+                    contentColor = colors.onPrimary,
+                    onClick = onRestart,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CrashPortraitButton(
+                        modifier = Modifier.weight(1f),
+                        imageVector = Filled.ContentCopy,
+                        text = stringResource(R.string.ui_crash_handler_copy_log),
+                        color = colors.secondaryContainer,
+                        contentColor = colors.onSecondaryContainer,
+                        onClick = onCopyLog,
+                    )
+                    CrashPortraitButton(
+                        modifier = Modifier.weight(1f),
+                        imageVector = Filled.Settings,
+                        text = stringResource(R.string.ui_dashboard_module_settings),
+                        color = colors.secondaryContainer,
+                        contentColor = colors.onSecondaryContainer,
+                        onClick = onToSettings,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CrashPortraitButton(
+    modifier: Modifier,
+    imageVector: ImageVector,
+    text: String,
+    color: Color,
+    contentColor: Color,
+    onClick: () -> Unit,
+) {
+    PortraitPressable(
+        modifier = modifier.height(48.dp),
+        corners = Corners.all(24.dp),
+        pressedCorners = Corners.all(12.dp),
+        color = color,
+        contentColor = contentColor,
+        onClick = onClick,
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(imageVector, contentDescription = null, modifier = Modifier.size(20.dp))
+            Text(text = text, style = MaterialTheme.typography.labelLarge.emphasized())
+        }
+    }
 }
 
 @Preview(device = "id:automotive_1408p_landscape_with_play")
