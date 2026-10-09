@@ -104,8 +104,8 @@ fun IptvSourceEditDialog(
             value = name,
             onValueChange = { name = it },
             label = stringResource(R.string.ui_iptv_source_name),
-            supportingText = nameError,
-            isError = nameError != null,
+            supportingText = nameError.takeIf { name.isNotEmpty() },
+            isError = nameError != null && name.isNotEmpty(),
         )
 
         SettingsOptionRow(
@@ -127,12 +127,12 @@ fun IptvSourceEditDialog(
                 if (sourceType == 1) R.string.ui_iptv_source_file_path else R.string.ui_iptv_source_url
             ),
             placeholder = if (sourceType == 1) "/storage/emulated/0/Download/tv.m3u" else "https://example.com/tv.m3u",
-            supportingText = urlError ?: if (showNetworkProtocolFields) {
+            supportingText = urlError.takeIf { url.isNotEmpty() } ?: if (showNetworkProtocolFields) {
                 stringResource(R.string.ui_iptv_source_network_url_hint)
             } else {
                 null
             },
-            isError = urlError != null,
+            isError = urlError != null && url.isNotEmpty(),
             keyboardType = KeyboardType.Uri,
         )
 

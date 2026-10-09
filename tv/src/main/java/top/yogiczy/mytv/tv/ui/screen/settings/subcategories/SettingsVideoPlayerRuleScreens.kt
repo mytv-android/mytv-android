@@ -125,16 +125,14 @@ fun SettingsVideoPlayerProxyRuleScreen(
                 onValueChange = { pattern = it },
                 label = stringResource(R.string.ui_settings_rule_pattern),
                 placeholder = ".*example\\.com.*",
-                supportingText = patternError,
-                isError = patternError != null,
+                supportingText = patternError.takeIf { pattern.isNotEmpty() },
+                isError = patternError != null && pattern.isNotEmpty(),
             )
             SettingsTextField(
                 value = proxy,
                 onValueChange = { proxy = it },
                 label = stringResource(R.string.ui_player_view_proxy),
                 placeholder = "http://host:port / socks5://host:port",
-                supportingText = proxyError,
-                isError = proxyError != null,
             )
         }
     }
@@ -234,8 +232,8 @@ fun SettingsVideoPlayerDecoderRegexScreen(
                 onValueChange = { pattern = it },
                 label = stringResource(R.string.ui_settings_rule_pattern),
                 placeholder = ".*example\\.com.*",
-                supportingText = patternError,
-                isError = patternError != null,
+                supportingText = patternError.takeIf { pattern.isNotEmpty() },
+                isError = patternError != null && pattern.isNotEmpty(),
             )
             SettingsOptionRow(
                 label = stringResource(R.string.ui_player_view_player_core),

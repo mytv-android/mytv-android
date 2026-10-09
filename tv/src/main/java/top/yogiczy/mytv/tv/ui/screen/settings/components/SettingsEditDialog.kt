@@ -133,7 +133,9 @@ private fun SettingsPanelQrcode() {
     val url = HttpServer.serverUrl + "?lang=${stringResource(R.string.lang_code)}"
 
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -204,13 +206,18 @@ fun SettingsTextField(
     keyboardType: KeyboardType = KeyboardType.Text,
     monospace: Boolean = false,
 ) {
+    // 可选文字的 lambda 无条件创建、按需传入。写成 `x?.let { { Text(it) } }` 时 ?.let 不生成分组，
+    // x 在空与非空之间变化会让 rememberComposableLambda 的槽位错位，读到别的值直接 ClassCastException 崩溃
+    val placeholderContent: @Composable () -> Unit = { Text(placeholder.orEmpty()) }
+    val supportingContent: @Composable () -> Unit = { Text(supportingText.orEmpty()) }
+
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier.fillMaxWidth(),
         label = { Text(label) },
-        placeholder = placeholder?.let { { Text(it) } },
-        supportingText = supportingText?.let { { Text(it) } },
+        placeholder = if (placeholder != null) placeholderContent else null,
+        supportingText = if (supportingText != null) supportingContent else null,
         isError = isError,
         singleLine = singleLine,
         minLines = if (singleLine) 1 else 3,
@@ -289,11 +296,14 @@ fun SettingsSwitchRow(
     modifier: Modifier = Modifier,
     supportingText: String? = null,
 ) {
+    // 同 SettingsTextField：lambda 无条件创建，避免 ?.let 里条件创建导致槽位错位
+    val supportingContent: @Composable () -> Unit = { Text(supportingText.orEmpty()) }
+
     ListItem(
         modifier = modifier.handleKeyEvents(onSelect = { onCheckedChange(!checked) }),
         selected = false,
         headlineContent = { Text(text) },
-        supportingContent = supportingText?.let { { Text(it) } },
+        supportingContent = if (supportingText != null) supportingContent else null,
         trailingContent = { Switch(checked, null) },
         color = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onSurface,

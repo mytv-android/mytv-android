@@ -78,16 +78,16 @@ fun EpgSourceEditDialog(
             value = name,
             onValueChange = { name = it },
             label = stringResource(R.string.ui_iptv_source_name),
-            supportingText = nameError,
-            isError = nameError != null,
+            supportingText = nameError.takeIf { name.isNotEmpty() },
+            isError = nameError != null && name.isNotEmpty(),
         )
         SettingsTextField(
             value = url,
             onValueChange = { url = it },
             label = stringResource(R.string.ui_iptv_source_url),
             placeholder = "https://example.com/epg.xml",
-            supportingText = urlError,
-            isError = urlError != null,
+            supportingText = urlError.takeIf { url.isNotEmpty() },
+            isError = urlError != null && url.isNotEmpty(),
             keyboardType = KeyboardType.Uri,
         )
         SettingsOptionRow(

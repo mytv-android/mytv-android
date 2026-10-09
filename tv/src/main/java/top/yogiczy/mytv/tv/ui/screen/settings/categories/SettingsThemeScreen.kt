@@ -225,8 +225,7 @@ private fun AppThemeCustomDialog(
             onValueChange = { background = it },
             label = stringResource(R.string.ui_theme_custom_background),
             placeholder = "http://image.dev/bg.png",
-            supportingText = backgroundError ?: stringResource(R.string.ui_theme_custom_format_hint),
-            isError = backgroundError != null,
+            supportingText = stringResource(R.string.ui_theme_custom_format_hint),
         )
         SettingsTextField(
             value = texture,

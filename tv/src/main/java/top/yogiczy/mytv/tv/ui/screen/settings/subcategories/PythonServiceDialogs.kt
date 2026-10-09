@@ -155,8 +155,8 @@ fun PythonServiceEditDialog(
             value = name,
             onValueChange = { name = it },
             label = stringResource(R.string.ui_python_service_name),
-            supportingText = nameError,
-            isError = nameError != null,
+            supportingText = nameError.takeIf { name.isNotEmpty() },
+            isError = nameError != null && name.isNotEmpty(),
         )
 
         // 语言决定脚本存放目录与运行环境，已保存的服务不可再改
@@ -205,8 +205,7 @@ fun PythonServiceEditDialog(
                     value = codeUrl,
                     onValueChange = { codeUrl = it },
                     label = stringResource(R.string.ui_python_service_code_url),
-                    supportingText = codeError ?: stringResource(R.string.ui_python_service_code_url_hint),
-                    isError = codeError != null,
+                    supportingText = stringResource(R.string.ui_python_service_code_url_hint),
                     keyboardType = KeyboardType.Uri,
                 )
                 SettingsTextField(
@@ -224,8 +223,6 @@ fun PythonServiceEditDialog(
                     onValueChange = { codeUrl = it },
                     label = stringResource(R.string.ui_python_service_code_file_path),
                     placeholder = "/storage/emulated/0/Download/service.py",
-                    supportingText = codeError,
-                    isError = codeError != null,
                 )
             }
 
@@ -234,8 +231,7 @@ fun PythonServiceEditDialog(
                     value = code,
                     onValueChange = { code = it },
                     label = stringResource(R.string.ui_python_service_code),
-                    supportingText = codeError ?: stringResource(R.string.ui_python_service_code_hint),
-                    isError = codeError != null,
+                    supportingText = stringResource(R.string.ui_python_service_code_hint),
                     singleLine = false,
                     monospace = true,
                 )
