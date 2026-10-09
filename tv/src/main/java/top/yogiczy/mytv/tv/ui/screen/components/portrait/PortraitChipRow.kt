@@ -2,7 +2,6 @@
 
 package top.yogiczy.mytv.tv.ui.screen.components.portrait
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -21,11 +20,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import top.yogiczy.mytv.core.designsystem.Icon.Filled
 
-/** Filter chip 规格：32dp 高、8dp 圆角；选中 secondaryContainer + 18dp 勾，未选 1dp outlineVariant 描边。 */
+/**
+ * Filter chip 规格：32dp 高、8dp 圆角；选中 secondaryContainer + 18dp 勾。
+ * 未选用实底（Elevated 变体的做法）而不是描边：底下是主题背景图，细描边加灰字在图上看不清。
+ */
 @Composable
 fun PortraitFilterChip(
     label: String,
@@ -38,9 +39,8 @@ fun PortraitFilterChip(
         modifier = modifier.height(32.dp),
         corners = Corners.all(8.dp),
         pressedCorners = Corners.all(12.dp),
-        color = if (selected) colors.secondaryContainer else Color.Transparent,
+        color = if (selected) colors.secondaryContainer else portraitContainerColor(),
         contentColor = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant,
-        border = if (selected) null else BorderStroke(1.dp, colors.outlineVariant),
         onClick = onClick,
         contentAlignment = Alignment.Center,
     ) {

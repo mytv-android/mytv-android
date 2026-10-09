@@ -58,8 +58,9 @@ fun VideoPlayerDisplayModeItemList(
 
         if (onApplyToGlobal != null) {
             item {
+                // 不复用列表的 modifier：列表传进来的是 width(…)，竖屏弹层把列表拉满后这一项会单独缩回原宽
                 ListItem(
-                    modifier = modifier
+                    modifier = Modifier
                         .handleKeyEvents(onSelect = onApplyToGlobal),
                     selected = false,
                     headlineContent = { Text("应用到全局") },
