@@ -34,10 +34,16 @@ import com.github.mytv.android.ui.screensold.videoplayer.player.VideoPlayer
 import com.github.mytv.android.ui.screensold.videoplayer.player.WebViewVideoPlayer
 import com.github.mytv.android.ui.screensold.videoplayer.player.WindowDisplayModeRequester
 import com.github.mytv.android.ui.utils.Configs
+import com.github.mytv.core.data.utils.Constants
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Stable
 class VideoPlayerState(
     val instance: VideoPlayer,
+    private val coroutineScope: CoroutineScope,
     private var defaultDisplayModeProvider: () -> VideoPlayerDisplayMode = { VideoPlayerDisplayMode.ORIGINAL },
 ) {
     /** 显示模式 */
@@ -57,8 +63,10 @@ class VideoPlayerState(
     /** 未就绪的原生组件 */
     var componentNotReady by mutableStateOf<NativeComponent?>(null)
 
-    /** 正在缓冲 */
+    /** 正在缓冲；短于 [Constants.UI_BUFFERING_INDICATOR_DELAY] 的缓冲不上屏 */
     var isBuffering by mutableStateOf(false)
+
+    private var bufferingIndicatorJob: Job? = null
 
     /** 正在播放 */
     var isPlaying by mutableStateOf(false)
@@ -307,6 +315,28 @@ class VideoPlayerState(
         onIsBufferingListeners.add(listener)
     }
 
+    /** 缓冲指示去抖：短于 [Constants.UI_BUFFERING_INDICATOR_DELAY] 的缓冲不上屏，避免抖动期指示灯长亮 */
+    private fun publishBuffering(buffering: Boolean) {
+        if (!buffering) {
+            bufferingIndicatorJob?.cancel()
+            bufferingIndicatorJob = null
+            applyBuffering(false)
+            return
+        }
+        // 缓冲期间会重复收到 true（如 VLC 的 Buffering 事件），已在计时或已上屏时不重开计时
+        if (isBuffering || bufferingIndicatorJob?.isActive == true) return
+        bufferingIndicatorJob = coroutineScope.launch {
+            delay(Constants.UI_BUFFERING_INDICATOR_DELAY)
+            applyBuffering(true)
+        }
+    }
+
+    private fun applyBuffering(buffering: Boolean) {
+        if (isBuffering == buffering) return
+        isBuffering = buffering
+        onIsBufferingListeners.forEach { cb -> cb(buffering) }
+    }
+
     private fun clearError() {
         error = null
         errorDetail = null
@@ -364,9 +394,8 @@ class VideoPlayerState(
             displayMode = defaultDisplayModeProvider()
         }
         instance.onBuffering {
-            isBuffering = it
             if (it) clearError()
-            onIsBufferingListeners.forEach { cb -> cb(isBuffering) }
+            publishBuffering(it)
         }
         instance.onPrepared { }
         instance.onIsPlayingChanged { isPlaying = it }
@@ -418,6 +447,8 @@ class VideoPlayerState(
     }
 
     fun release() {
+        bufferingIndicatorJob?.cancel()
+        bufferingIndicatorJob = null
         clearVideoEnhancementView()
         surfaceHolderCallback?.let { cachedSurfaceView?.holder?.removeCallback(it) }
         subtitleHolderCallback?.let { cachedSubtitleSurfaceView?.holder?.removeCallback(it) }
@@ -486,6 +517,7 @@ fun rememberVideoPlayerState(
 
         VideoPlayerState(
             player,
+            coroutineScope,
             { defaultDisplayMode },
         )
     }

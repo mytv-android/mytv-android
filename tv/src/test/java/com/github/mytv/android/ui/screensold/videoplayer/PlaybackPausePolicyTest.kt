@@ -20,7 +20,7 @@ class PlaybackPausePolicyTest {
     @Test
     fun lifecyclePauseDoesNotReplaceUserIntent() {
         val player = RecordingVideoPlayer()
-        val state = VideoPlayerState(player)
+        val state = VideoPlayerState(player, CoroutineScope(Dispatchers.Unconfined))
 
         state.pauseForLifecycle()
         assertFalse(state.userPaused)

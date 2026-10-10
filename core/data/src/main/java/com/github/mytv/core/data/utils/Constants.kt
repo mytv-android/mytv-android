@@ -147,6 +147,11 @@ object Constants {
     const val UI_TIME_SCREEN_SHOW_DURATION = 1000L * 30 // 前后30秒
 
     /**
+     * 界面 缓冲指示起显延迟：短于该时长的缓冲不上屏
+     */
+    const val UI_BUFFERING_INDICATOR_DELAY = 200L // 200毫秒
+
+    /**
      * 直播进度 最大回退时间
      */
     const val LIVE_SEEKTO_MAX_REWIND_HOURS = 48L // 48小时
