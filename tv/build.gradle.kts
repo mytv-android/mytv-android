@@ -221,6 +221,7 @@ dependencies {
     // Python 服务：JNA 绑定 CPython C API（AAR 内含 libjnidispatch.so）
     implementation("${libs.jna.get()}@aar")
     implementation(libs.dev.chrisbanes.haze)
+    implementation(libs.dev.chrisbanes.haze.blur)
     implementation(libs.dev.chrisbanes.hazematerial)
 
     implementation(project(":core:data"))

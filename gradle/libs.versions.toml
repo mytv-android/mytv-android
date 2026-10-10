@@ -27,8 +27,7 @@ androidx_tvprovider = "1.1.0"
 quickjs = "3.2.3"
 libvlcAll = "3.7.4"
 lottie = "6.7.1"
-haze = "1.6.10"
-hazeMaterials = "1.6.10"
+haze = "2.0.1"
 materialKolor = "5.0.0-alpha07"
 zxing = "3.5.4"
 minSdk = "23"
@@ -95,7 +94,8 @@ quickjs-kt = { group = "wang.harlon.quickjs", name = "wrapper-android", version.
 libvlc = { group = "org.videolan.android", name = "libvlc-all", version.ref = "libvlcAll" }
 lottie = { module = "com.airbnb.android:lottie-compose", version.ref = "lottie" }
 dev-chrisbanes-haze = { group = "dev.chrisbanes.haze", name = "haze-android", version.ref = "haze" }
-dev-chrisbanes-hazematerial = { group = "dev.chrisbanes.haze", name = "haze-materials-android", version.ref = "hazeMaterials" }
+dev-chrisbanes-haze-blur = { group = "dev.chrisbanes.haze", name = "haze-blur-android", version.ref = "haze" }
+dev-chrisbanes-hazematerial = { group = "dev.chrisbanes.haze", name = "haze-blur-materials-android", version.ref = "haze" }
 materialKolor = { module = "com.materialkolor:material-kolor", version.ref = "materialKolor" }
 zxing = { module = "com.google.zxing:core", version.ref = "zxing" }
 dnsjava = { module = "dnsjava:dnsjava", version.ref = "dnsjava" }

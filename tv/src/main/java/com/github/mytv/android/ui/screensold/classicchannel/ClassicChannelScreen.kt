@@ -83,10 +83,10 @@ import com.github.mytv.android.ui.utils.DevicePerformance
 import com.github.mytv.android.ui.utils.IptvSourceLoader
 import com.github.mytv.android.R
 import androidx.compose.ui.res.stringResource
-import dev.chrisbanes.haze.HazeInputScale
+import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeEffect
-import dev.chrisbanes.haze.materials.HazeMaterials
+import dev.chrisbanes.haze.blur.hazeBlur
+import dev.chrisbanes.haze.blur.materials.HazeMaterials
 import com.github.mytv.android.ui.screen.components.PasswordDialog
 
 private val ENCRYPTED_GROUP_REGEX = Regex(".*_\\d+$")
@@ -422,16 +422,10 @@ fun ClassicChannelScreen(
                         if (performanceMode) {
                             Modifier.background(panelBg)
                         } else {
-                            Modifier.hazeEffect(
-                                state = hazeState,
+                            Modifier.hazeBlur(
+                                input = HazeInput.Backdrop(hazeState),
                                 style = HazeMaterials.thin(MaterialTheme.colorScheme.surfaceContainerHighest),
-                            ) {
-                                inputScale = if (android.os.Build.VERSION.SDK_INT == android.os.Build.VERSION_CODES.TIRAMISU) {
-                                    HazeInputScale.None
-                                } else {
-                                    HazeInputScale.Auto
-                                }
-                            }
+                            )
                         }
                     )
                     .onSizeChanged { channelListWidth = it.width }

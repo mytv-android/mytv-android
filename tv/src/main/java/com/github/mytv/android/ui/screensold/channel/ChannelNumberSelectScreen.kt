@@ -27,10 +27,10 @@ import com.github.mytv.android.ui.screensold.channel.components.ChannelNumber
 import com.github.mytv.android.ui.screensold.main.components.MainContentState
 import com.github.mytv.android.ui.screensold.main.components.rememberMainContentState
 import com.github.mytv.android.ui.theme.MyTvTheme
+import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeEffect
-import dev.chrisbanes.haze.HazeInputScale
-import dev.chrisbanes.haze.materials.HazeMaterials
+import dev.chrisbanes.haze.blur.hazeBlur
+import dev.chrisbanes.haze.blur.materials.HazeMaterials
 
 @Composable
 fun ChannelNumberSelectScreen(
@@ -50,9 +50,7 @@ fun ChannelNumberSelectScreen(
         ChannelNumber(
             modifier = Modifier.align(Alignment.TopEnd)
                 .clip(MaterialTheme.shapes.medium)
-                .hazeEffect(state = hazeState, style = hazeStyle){
-                    inputScale = if(android.os.Build.VERSION.SDK_INT == android.os.Build.VERSION_CODES.TIRAMISU) HazeInputScale.None else HazeInputScale.Auto
-                },
+                .hazeBlur(input = HazeInput.Backdrop(hazeState), style = hazeStyle),
             channelNumberProvider = channelNumberProvider,
         )
     }
