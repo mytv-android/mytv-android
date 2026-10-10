@@ -2,6 +2,7 @@ package com.github.mytv.android.ui.screensold.videoplayer.player
 
 import android.content.Context
 import android.net.Uri
+import android.os.Handler
 import android.util.Base64
 import android.util.Log
 import android.view.Surface
@@ -44,8 +45,10 @@ import androidx.media3.exoplayer.drm.DefaultDrmSessionManager
 import androidx.media3.exoplayer.drm.FrameworkMediaDrm
 import androidx.media3.exoplayer.drm.LocalMediaDrmCallback
 import androidx.media3.exoplayer.drm.HttpMediaDrmCallback
+import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.mediacodec.MediaCodecRenderer
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.exoplayer.video.VideoRendererEventListener
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.hls.HlsManifest
 import androidx.media3.exoplayer.hls.HlsTrackMetadataEntry
@@ -64,6 +67,7 @@ import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.mp4.PsshAtomUtil
 import com.google.common.base.Ascii
 import com.google.common.collect.ImmutableList
+import java.util.ArrayList
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -192,8 +196,48 @@ class Media3VideoPlayer(
         val softAudio = userForceSoftDecode || softDecodeAudioFallback
         val softVideo = (userForceSoftDecode && !audioOnlySoftDecode) || softDecodeVideoFallback
 
+        // 流没解析出帧率时按设备国家的广播电视制式补，避免 Codec2 按 30fps 默认导致 1080i 错帧
+        val fallbackFrameRate = BroadcastFrameRate.frameRateFor(java.util.Locale.getDefault().country)
         val renderersFactory =
             object : DefaultRenderersFactory(context) {
+                override fun buildVideoRenderers(
+                    context: Context,
+                    extensionRendererMode: Int,
+                    mediaCodecSelector: MediaCodecSelector,
+                    enableDecoderFallback: Boolean,
+                    eventHandler: Handler,
+                    eventListener: VideoRendererEventListener,
+                    allowedVideoJoiningTimeMs: Long,
+                    out: ArrayList<Renderer>,
+                ) {
+                    // 先让默认实现加入硬解渲染器与其后的扩展软解渲染器，再把硬解那个换成带帧率兜底的
+                    val before = out.size
+                    super.buildVideoRenderers(
+                        context,
+                        extensionRendererMode,
+                        mediaCodecSelector,
+                        enableDecoderFallback,
+                        eventHandler,
+                        eventListener,
+                        allowedVideoJoiningTimeMs,
+                        out,
+                    )
+                    val hardwareIndex = (before until out.size).firstOrNull { index ->
+                        out[index].javaClass == androidx.media3.exoplayer.video.MediaCodecVideoRenderer::class.java
+                    } ?: return
+                    out[hardwareIndex] = FrameRateFallbackVideoRenderer(
+                        context,
+                        getCodecAdapterFactory(),
+                        mediaCodecSelector,
+                        allowedVideoJoiningTimeMs,
+                        enableDecoderFallback,
+                        eventHandler,
+                        eventListener,
+                        MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY,
+                        fallbackFrameRate,
+                    )
+                }
+
                 override fun buildAudioSink(
                     context: Context,
                     enableFloatOutput: Boolean,
