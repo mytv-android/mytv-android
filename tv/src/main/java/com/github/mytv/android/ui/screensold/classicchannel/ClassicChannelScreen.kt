@@ -83,10 +83,6 @@ import com.github.mytv.android.ui.utils.DevicePerformance
 import com.github.mytv.android.ui.utils.IptvSourceLoader
 import com.github.mytv.android.R
 import androidx.compose.ui.res.stringResource
-import dev.chrisbanes.haze.HazeInputScale
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeEffect
-import dev.chrisbanes.haze.materials.HazeMaterials
 import com.github.mytv.android.ui.screen.components.PasswordDialog
 
 private val ENCRYPTED_GROUP_REGEX = Regex(".*_\\d+$")
@@ -95,7 +91,6 @@ private val ENCRYPTED_GROUP_REGEX = Regex(".*_\\d+$")
 @Composable
 fun ClassicChannelScreen(
     modifier: Modifier = Modifier,
-    hazeStateProvider: () -> HazeState = { HazeState() },
     channelGroupListProvider: () -> ChannelGroupList = { ChannelGroupList() },
     favoriteChannelListProvider: () -> ChannelList = { ChannelList() },
     historyChannelListProvider: () -> ChannelList = { ChannelList() },
@@ -124,7 +119,6 @@ fun ClassicChannelScreen(
     onIptvSourceChanged: (IptvSource) -> Unit = {},
     onClose: () -> Unit = {},
 ) {
-    val hazeState = hazeStateProvider()
     val performanceMode = DevicePerformance.isLowPerformance
     val panelBg = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f)
 
@@ -418,22 +412,7 @@ fun ClassicChannelScreen(
 
             ClassicChannelItemList(
                 modifier = Modifier
-                    .then(
-                        if (performanceMode) {
-                            Modifier.background(panelBg)
-                        } else {
-                            Modifier.hazeEffect(
-                                state = hazeState,
-                                style = HazeMaterials.thin(MaterialTheme.colorScheme.surfaceContainerHighest),
-                            ) {
-                                inputScale = if (android.os.Build.VERSION.SDK_INT == android.os.Build.VERSION_CODES.TIRAMISU) {
-                                    HazeInputScale.None
-                                } else {
-                                    HazeInputScale.Auto
-                                }
-                            }
-                        }
-                    )
+                    .background(panelBg)
                     .onSizeChanged { channelListWidth = it.width }
                     .focusProperties {
                         onExit = {

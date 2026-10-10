@@ -1255,7 +1255,6 @@ fun MainContent(
             onDismissRequest = { mainContentState.isChannelScreenVisible = false },
         ) {
             ClassicChannelScreen(
-                hazeStateProvider = { hazeState },
                 channelGroupListProvider = filteredChannelGroupListProvider,
                 favoriteChannelListProvider = favoriteChannelListProvider,
                 historyChannelListProvider = historyChannelListProvider,
