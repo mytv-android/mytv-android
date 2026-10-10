@@ -1,22 +1,29 @@
 ---
 name: ci-watch-verify
 description: push 之后观察 Kotlin CI（mytv-android/mytv-Internal 的 beta 分支）：跑完则下载预发布 APK 在 TV 模拟器上验证 Python 服务全流程，失败则定位修复并重推，验证完成即取消定时任务。当用户说「盯着 CI」「push 后验证」「watch ci」「验证 APK」「跑完验证」时使用；每次 push 之后也应主动启动本流程。
+model: claude-sonnet-5-5
 ---
 
 # CI 观察 → APK 模拟器验证
 
-节奏：**push 之后创建 5 分钟一次的定时任务**——用应用自带的定时任务
-（`mcp__scheduled-tasks__create_scheduled_task`，cronExpression `*/5 * * * *`，
-taskId 固定用 `ci-watch-verify`，侧栏「Scheduled」可见、可手动 Run now）。
-**不要用 SDK 的 CronCreate**：实测在本应用里会话级 cron 几乎不触发，别浪费时间。
-每轮只做一次检查，**不要在对话里 sleep/轮询**；验证成功或不再需要时用
-`mcp__scheduled-tasks__delete_scheduled_task(taskId="ci-watch-verify")` 删除。
+节奏：**push 之后新建一个 5 分钟一次的应用定时任务（routines）**——用
+`mcp__scheduled-tasks__create_scheduled_task`（cronExpression `*/5 * * * *`），taskId **每轮新起**、
+带本轮 sha 前缀（重名可加 `-vN`），侧栏「Scheduled」可见、可手动 Run now。
+**禁用 SDK `CronCreate`**：2026-10-10 二次实测，会话级 cron 在本应用**一次都不触发**，死路，不要再用。
+**每轮必须新起任务，绝不复用/更新旧任务。**创建后立即用 Edit 给新任务的 SKILL.md frontmatter
+补 `model: claude-sonnet-5-5`（create/update 都会洗掉该字段）。
+**执行一律派 sub-agent；`model` 必须显式指定 `claude-sonnet-5-5`**（Agent 工具的枚举值写作 `"sonnet"`，
+不得省略、不得用其他模型）：轮次 session 自身模型可能仍是 fable（frontmatter 未必生效，历史多次发生），
+重活由 sub-agent 承担才能保证跑在 sonnet-5-5 上；主会话只做状态判断、去重与汇报。
+派发前先写 inprogress 标记防重入（见 §1）。
+每轮只做一次检查，**不要在对话里 sleep/轮询**；验证成功或不再需要时停用/删除本任务（见 §4）。
 
 ## 1. 查最新 run
 
-开工先看标记文件 `$TEMP/ci-watch-verify-passed.json`：若其中的 `sha` 与最新 run 的 headSha
-一致，说明本轮验证已通过（每个 run 都是新会话、互不知情）——直接汇报「已通过（版本 V…），
-请删除定时任务」并结束，不要重复下载 / 安装 / 验证。
+开工先看标记文件 `$TEMP/ci-watch-verify-<sha8>-passed.json`：若其中的 `sha` 与最新 run 的 headSha
+一致，说明本轮验证已通过——直接汇报「已通过（版本 V…）」并停用本任务（§4），
+不要重复下载 / 安装 / 验证。另：`$TEMP/ci-watch-<sha8>-inprogress.json` 存在且时间在 30 分钟内表示
+上一轮 sub-agent 仍在验证（多轮触发会重叠），本轮直接结束。
 
 ```bash
 gh run list --repo mytv-android/mytv-Internal --branch beta --limit 1 \
@@ -88,13 +95,11 @@ grep -E "e: file|error:" "$TEMP/ci.log"
 
 ## 4. 收尾
 
-用户要求「跑完就取消」：验证成功或确认不用再跟时，取消本定时任务。注意调度器
-**不允许任务删除（或停用）启动它的那次会话自身**（实测自删会被拒），因此：
-
-1. 先尝试 `mcp__scheduled-tasks__update_scheduled_task(taskId="ci-watch-verify", enabled=false)` 停用；
-2. 被拒则写标记文件 `$TEMP/ci-watch-verify-passed.json`
-   （`{"sha": "<headSha前8位>", "version": "V…", "time": "…"}`），并在汇报中注明
-   「请在普通会话里删除 ci-watch-verify 定时任务」；任务保留期间靠 §1 的标记文件去重。
+用户要求「跑完就取消」：验证成功或确认不用再跟时，先写标记文件
+`$TEMP/ci-watch-verify-<sha8>-passed.json`（`{"sha": "<headSha前8位>", "version": "V…", "time": "…"}`），
+再尝试 `mcp__scheduled-tasks__update_scheduled_task(taskId="<本轮taskId>", enabled=false)` 停用；
+被拒（调度器不允许任务停用启动它的那次会话自身，实测）就在汇报中注明
+「请在普通会话里删除 <本轮taskId> 任务」。只操作本轮自己的任务；不得借此更新/复用它轮的旧任务。
 
 ## 已知坑
 
