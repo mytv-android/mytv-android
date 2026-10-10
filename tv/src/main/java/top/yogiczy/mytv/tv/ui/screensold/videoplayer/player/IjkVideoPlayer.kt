@@ -505,8 +505,8 @@ class IjkVideoPlayer(
             val transport = if (Configs.videoPlayerRtspTransport == Configs.RtspTransport.TCP) "tcp" else "udp"
             setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "rtsp_transport", transport)
             // setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "buffer_size", 1316 * 512)
-            setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "max-buffer-size", getAvailableMemory(context).toLong())
-            setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "infbuf", 1)  // 无限读
+            // 包队列沿用 IJK 自带上限（max-buffer-size 默认即最大值 15MB，加上 min-frames），不按内存另算；
+            // 不开 infbuf：它取消这道上限，解码卡死时原生内存会无限增长
             setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "flush_packets", 1L)
             setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "min-frames",
                     max(25L, (Configs.videoPlayerBufferTime.toLong() * 0.03).toLong())

@@ -58,6 +58,7 @@ import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.exoplayer.util.EventLogger
 import top.yogiczy.mytv.core.data.utils.Globals
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.upstream.DefaultAllocator
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.mp4.PsshAtomUtil
@@ -266,7 +267,10 @@ class Media3VideoPlayer(
         val minBufferMs = Configs.videoPlayerBufferTime.toInt()
         // 分组级参数 EXOBM：起播缓冲（毫秒），仅对当前频道生效，见 [lineStartBufferMs]
         val bufferForPlaybackMs = max(minBufferMs, lineStartBufferMs ?: 0)
+        // 与 DefaultLoadControl 默认分配器一致；HeapAwareLoadControl 需要读取池内可复用的空闲块
+        val allocator = DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE)
         val loadControl = DefaultLoadControl.Builder()
+            .setAllocator(allocator)
             .setBufferDurationsMs(
                 bufferForPlaybackMs, // minBufferMs - at least 2s for multi-host HLS
                 max(bufferForPlaybackMs * 5, 60 * 1000), // maxBufferMs
@@ -274,14 +278,17 @@ class Media3VideoPlayer(
                 bufferForPlaybackMs, // bufferForPlaybackAfterRebufferMs
             )
             .setPrioritizeTimeOverSizeThresholds(false) // 以缓冲大小为优先，遵守可用内存预算
-            .setTargetBufferBytes(getAvailableMemory(context)) // 按可用内存限制目标缓冲字节数
             // .setBackBuffer(minBufferMs, true)
             .build()
 
         return ExoPlayer.Builder(context)
             .setRenderersFactory(renderersFactory)
             .setTrackSelector(trackSelector)
-            .setLoadControl(loadControl)
+            // 目标字节数用 Media3 按轨道类型的默认值；能否继续加载由实时堆余量决定
+            .setLoadControl(HeapAwareLoadControl(loadControl, allocator))
+            // 加载已停（到字节上限或堆余量不足）、解码却不消费（如 4K 解码跟不上）时会一直停在 BUFFERING，
+            // 停滞重试看门狗在缓冲态不生效；30 秒无加载进展即报 ERROR_CODE_TIMEOUT，走同线路重试/换线
+            .setStuckBufferingDetectionTimeoutMs(30_000)
             .build()
             .apply { playWhenReady = true }
     }

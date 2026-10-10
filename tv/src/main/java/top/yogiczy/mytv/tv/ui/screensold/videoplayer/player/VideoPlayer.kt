@@ -1,7 +1,5 @@
 package top.yogiczy.mytv.tv.ui.screensold.videoplayer.player
 
-import android.app.ActivityManager
-import android.content.Context
 import android.graphics.Bitmap
 import android.os.Build
 import android.os.Handler
@@ -795,29 +793,6 @@ abstract class VideoPlayer(
             return ExtractedPlayData(url = uri, headers = headers.filterBlankValues())
         }
         return null
-    }
-
-    /**
-     * Returns the per-player buffer budget in bytes.
-     *
-     * Player buffers may be allocated by native cores as well as by the app heap, so the common
-     * budget is based on the smaller of the system's available memory and the app heap headroom.
-     * Ninety percent is assigned to the player buffer, leaving the rest for decoded frames, UI,
-     * and native components.
-     */
-    fun getAvailableMemory(context: Context): Int {
-        val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-        val memoryInfo = ActivityManager.MemoryInfo()
-        activityManager.getMemoryInfo(memoryInfo)
-
-        val runtime = Runtime.getRuntime()
-        val appAvailableMemory = (
-            runtime.maxMemory() - runtime.totalMemory() + runtime.freeMemory()
-        ).coerceAtLeast(0L)
-        val availableMemory = minOf(memoryInfo.availMem.coerceAtLeast(0L), appAvailableMemory)
-        val bufferBudgetBytes = (availableMemory - availableMemory / 10L)
-            .coerceAtLeast(4L * 1024L)
-        return bufferBudgetBytes.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
     }
 
     /**

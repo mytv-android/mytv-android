@@ -375,7 +375,8 @@ class VLCVideoPlayer(
             add("--preparse-timeout=${Configs.videoPlayerLoadTimeout}") // 网络超时
             add("--network-caching=${Configs.videoPlayerBufferTime}") // 网络缓存
             add("--live-caching=${Configs.videoPlayerBufferTime}") // 直播缓存
-            add("--prefetch-buffer-size=${getAvailableMemory(context) / 1024}") // 网络缓存大小
+            // 预读缓冲（--prefetch-buffer-size）用 VLC 默认 16MiB：网络流打开时会一次性 malloc 整块原生内存，
+            // 播放缓冲由上面的 network-caching/live-caching 按时长控制，预读只需平滑网络读取
 
             add("--avcodec-skiploopfilter")
             add("" + deblocking)
