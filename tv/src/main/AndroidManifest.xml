@@ -223,7 +223,7 @@
         </provider>
 
         <provider
-            android:name="top.yogiczy.mytv.core.data.utils.SPContentProvider"
+            android:name="com.github.mytv.core.data.utils.SPContentProvider"
             android:authorities="${applicationId}.sp"
             android:exported="false"
             android:multiprocess="false" />

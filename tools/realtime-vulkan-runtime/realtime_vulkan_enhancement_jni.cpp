@@ -175,7 +175,7 @@ bool is_supported_runtime(const std::string& runtime_id)
 } // namespace
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_top_yogiczy_mytv_tv_ui_screensold_videoplayer_player_RealtimeVulkanEnhancementBridge_nativeIsAvailable(
+Java_com_github_mytv_android_ui_screensold_videoplayer_player_RealtimeVulkanEnhancementBridge_nativeIsAvailable(
     JNIEnv* env,
     jobject /* receiver */,
     jstring runtime_id)
@@ -185,7 +185,7 @@ Java_top_yogiczy_mytv_tv_ui_screensold_videoplayer_player_RealtimeVulkanEnhancem
 }
 
 extern "C" JNIEXPORT jint JNICALL
-Java_top_yogiczy_mytv_tv_ui_screensold_videoplayer_player_RealtimeVulkanEnhancementBridge_nativeInitRife(
+Java_com_github_mytv_android_ui_screensold_videoplayer_player_RealtimeVulkanEnhancementBridge_nativeInitRife(
     JNIEnv* env,
     jobject /* receiver */,
     jstring model_directory)
@@ -207,7 +207,7 @@ Java_top_yogiczy_mytv_tv_ui_screensold_videoplayer_player_RealtimeVulkanEnhancem
 }
 
 extern "C" JNIEXPORT jint JNICALL
-Java_top_yogiczy_mytv_tv_ui_screensold_videoplayer_player_RealtimeVulkanEnhancementBridge_nativeInitRealEsrgan(
+Java_com_github_mytv_android_ui_screensold_videoplayer_player_RealtimeVulkanEnhancementBridge_nativeInitRealEsrgan(
     JNIEnv* env,
     jobject /* receiver */,
     jstring model_directory)
@@ -229,7 +229,7 @@ Java_top_yogiczy_mytv_tv_ui_screensold_videoplayer_player_RealtimeVulkanEnhancem
 }
 
 extern "C" JNIEXPORT jint JNICALL
-Java_top_yogiczy_mytv_tv_ui_screensold_videoplayer_player_RealtimeVulkanEnhancementBridge_nativeProcessRife(
+Java_com_github_mytv_android_ui_screensold_videoplayer_player_RealtimeVulkanEnhancementBridge_nativeProcessRife(
     JNIEnv* env,
     jobject /* receiver */,
     jobject first_buffer,
@@ -296,7 +296,7 @@ Java_top_yogiczy_mytv_tv_ui_screensold_videoplayer_player_RealtimeVulkanEnhancem
 }
 
 extern "C" JNIEXPORT jint JNICALL
-Java_top_yogiczy_mytv_tv_ui_screensold_videoplayer_player_RealtimeVulkanEnhancementBridge_nativeProcessRealEsrgan(
+Java_com_github_mytv_android_ui_screensold_videoplayer_player_RealtimeVulkanEnhancementBridge_nativeProcessRealEsrgan(
     JNIEnv* env,
     jobject /* receiver */,
     jobject input_buffer,
@@ -405,7 +405,7 @@ Java_top_yogiczy_mytv_tv_ui_screensold_videoplayer_player_RealtimeVulkanEnhancem
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_top_yogiczy_mytv_tv_ui_screensold_videoplayer_player_RealtimeVulkanEnhancementBridge_nativeRelease(
+Java_com_github_mytv_android_ui_screensold_videoplayer_player_RealtimeVulkanEnhancementBridge_nativeRelease(
     JNIEnv* /* env */,
     jobject /* receiver */)
 {

@@ -60,7 +60,7 @@ adb forward tcp:10591 tcp:10591; adb forward tcp:8767 tcp:8767
 7. `GET /api/python/service/log?id=…` → 期望脚本请求日志。
 8. `POST /api/python/service/stop` → 端口关闭（curl 连接失败）。
 9. 截图：`adb shell screencap -p /sdcard/s1.png && adb pull /sdcard/s1.png`。
-   深链到设置页：`am start -n com.github.mytv.android/top.yogiczy.mytv.tv.MainActivity
+   深链到设置页：`am start -n com.github.mytv.android/com.github.mytv.android.MainActivity
    --es nav_target settings --es nav_sub IPTV`（nav_sub 为设置分类/子页路由名，如 `SERVICE`「服务」、
    `COMPONENTS`「组件下载」）。注意：深链进入的页面即内层导航起始路由，返回键不会退出设置页，
    这是既有行为，不是 bug。

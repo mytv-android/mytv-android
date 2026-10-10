@@ -1,0 +1,1898 @@
+package com.github.mytv.android.ui.screensold.videoplayer.player
+
+import android.graphics.Bitmap
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.view.Surface
+import android.view.SurfaceView
+import android.view.TextureView
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import java.net.URLEncoder
+import androidx.media3.common.text.Cue
+import com.google.common.collect.ImmutableList
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import androidx.lifecycle.viewModelScope
+import java.util.Locale
+import com.github.mytv.core.data.entities.channel.ChannelLine
+import com.github.mytv.core.data.network.Ku9Json
+import com.github.mytv.core.data.network.request
+import com.github.mytv.core.data.utils.JSEngine
+import com.github.mytv.core.data.utils.Globals
+import com.github.mytv.core.util.utils.humanizeAudioChannels
+import com.github.mytv.core.util.utils.humanizeBitrate
+import com.github.mytv.core.util.utils.humanizeLanguage
+import com.github.mytv.core.util.utils.filterBlankValues
+import com.github.mytv.core.util.utils.nullIfBlank
+import com.github.mytv.core.util.utils.toHeaders
+import com.github.mytv.android.ui.screensold.videoplayer.player.translation.TranslationEngine
+import com.github.mytv.android.ui.screensold.videoplayer.player.translation.TencentTranslationEngine
+import com.github.mytv.android.ui.screensold.videoplayer.player.translation.BaiduTranslationEngine
+import com.github.mytv.android.ui.screensold.videoplayer.player.translation.MTranServerTranslationEngine
+import com.github.mytv.android.ui.utils.Configs
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AsrResult
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AsrToken
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.PtsSubtitleStore
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.SentenceBuffer
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.TranslationSentenceStore
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AheadLogSanitizer
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AheadStateSnapshot
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.PlayerHeaderPolicy
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.PlayerHttpRequestConfig
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.SourceGeneration
+import com.github.mytv.core.data.utils.Logger
+import com.github.mytv.android.utlis.HttpServer
+
+abstract class VideoPlayer(
+    private val coroutineScope: CoroutineScope,
+) {
+    protected var metadata = Metadata()
+    protected var line: ChannelLine? = null
+    private val logger = Logger.create("VideoPlayer")
+    private var displayModeRequester: DisplayModeRequester? = null
+    
+    // 动态m3u8相关（JS代码和数据存储在HttpServer，请求时实时生成）
+    protected var dynamicM3u8Job: Job? = null // 保留用于其他定时任务
+
+    protected val onCuesListeners = mutableListOf<(ImmutableList<Cue>) -> Unit>()
+    private val onASRResultListeners = mutableListOf<(String) -> Unit>()
+    private val onAheadStateListeners = mutableListOf<(AheadStateSnapshot) -> Unit>()
+
+    protected var lastCues: ImmutableList<Cue> = ImmutableList.of()
+    protected var lastASRText: CharSequence? = null
+    protected val ptsStore = PtsSubtitleStore()
+    protected val translationStore = TranslationSentenceStore()
+
+    protected var sentenceBuffer: SentenceBuffer? = null
+    private var sentenceCollectJob: Job? = null
+    /** 词级卡拉OK高亮刷新：门控模式下 token 字幕需随播放位置前进重建 span。
+     *  仅当前门控查询命中的 entry 带 tokens 时才触发 triggerCues 重建。 */
+    private var karaokeTickJob: Job? = null
+
+    /**
+     * 当上游使用真正带 PTS 的 AudioTap（如 Media3 SourceTap、IJK 原生 PCM hook）时打开。
+     * 打开后，ASR 文本不再在识别完成时立即显示，而是按播放位置查 ptsStore 显示。
+     */
+    protected var asrUseGatedDisplay: Boolean = false
+    protected var asrUseVad: Boolean = false
+    /** 流式 ASR：true 时一次 feed 即整句结果，SentenceBuffer 走段模式拆分 */
+    protected var asrUseStreaming: Boolean = false
+
+    /**
+     * 当前播放源已经暴露可用字幕轨后，优先使用原生字幕，ASR 自动字幕不再生效。
+     * 按当前播放源锁存，避免轨道列表刷新时短暂重新启用 ASR。
+     */
+    @Volatile
+    private var subtitleTrackAvailable = false
+
+    protected val asrEnabledForCurrentSource: Boolean
+        get() = Configs.videoPlayerRealTimeASR && !subtitleTrackAvailable
+
+    protected open fun onSubtitleTrackAvailable() = Unit
+
+    @OptIn(UnstableApi::class)
+    protected fun triggerCues(cues: ImmutableList<Cue>) {
+        lastCues = cues
+        val translatedSubtitleText = translateSubtitleCues(cues)
+        val asrText: CharSequence? = if (subtitleTrackAvailable) {
+            null
+        } else if (asrUseGatedDisplay) {
+            queryGatedAsrText(currentAsrPosition)
+        } else {
+            lastASRText
+        }
+        val combinedBuilder = ImmutableList.builder<Cue>()
+        cues.forEach { combinedBuilder.add(it.avoidingCollisionUpward()) }
+        translatedSubtitleText?.let {
+            combinedBuilder.add(
+                Cue.Builder()
+                    .setText(translationCueText(it))
+                    .setCollisionAvoidance(Cue.COLLISION_AVOIDANCE_UP)
+                    .build(),
+            )
+        }
+        asrText?.let {
+            combinedBuilder.add(Cue.Builder().setText(it).build())
+        }
+        val combined = combinedBuilder.build()
+        coroutineScope.launch {
+            onCuesListeners.forEach { it(combined) }
+        }
+    }
+
+    /**
+     * 文本 cue 打开向上避让：SubtitleView 只对声明了 collisionAvoidance 的 cue 做堆叠，
+     * 字幕轨原文默认 NONE，会和后追加的译文落在同一底部位置完全重叠。原文与译文统一标记后，
+     * 列表靠后的译文被推到原文之上。位图 cue 按自身 line 定位，不参与避让。
+     */
+    @OptIn(UnstableApi::class)
+    private fun Cue.avoidingCollisionUpward(): Cue =
+        if (bitmap == null && collisionAvoidance != Cue.COLLISION_AVOIDANCE_UP) {
+            buildUpon().setCollisionAvoidance(Cue.COLLISION_AVOIDANCE_UP).build()
+        } else {
+            this
+        }
+
+    /** 译文相对原文的缩放；RelativeSizeSpan 跟随系统/固定字幕字号一起生效。 */
+    private fun translationCueText(text: String): CharSequence {
+        val scale = Configs.videoPlayerASRTranslationFontScale
+        if (scale <= 0f || scale == 1f) return text
+        return SpannableStringBuilder(text).apply {
+            setSpan(RelativeSizeSpan(scale), 0, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+    }
+
+    /** ASR 原文与译文合成一条 cue 文本（原文在上、译文在下），译文段按「译文大小」缩放。 */
+    private fun withTranslation(original: CharSequence, translation: String): CharSequence =
+        SpannableStringBuilder().append(original).append("\n").append(translationCueText(translation))
+
+    /**
+     * Native subtitle tracks from Media3/IJK arrive here as text [Cue]s. Reuse the
+     * ASR translation configuration, but keep the source cue untouched and append
+     * the translated text as a separate cue after the asynchronous request returns.
+     */
+    private fun translateSubtitleCues(cues: ImmutableList<Cue>): String? {
+        val sourceText = cues.asSequence()
+            .mapNotNull { cue ->
+                cue.text?.toString()?.trim()?.takeIf { it.isNotBlank() }
+            }
+            .joinToString("\n")
+        if (sourceText.isBlank()) {
+            currentSubtitleTranslationKey = null
+            return null
+        }
+
+        val engineType = Configs.videoPlayerASRTranslationEngine
+        val targetLang = Configs.videoPlayerASRTranslationTargetLang
+        if (engineType.isBlank() || targetLang.isBlank()) {
+            currentSubtitleTranslationKey = null
+            return null
+        }
+
+        val cacheKey = "$engineType\u0000$targetLang\u0000$sourceText"
+        currentSubtitleTranslationKey = cacheKey
+        synchronized(subtitleTranslationCache) {
+            subtitleTranslationCache[cacheKey]
+        }?.let { return it }
+
+        var shouldQueue = false
+        synchronized(subtitleTranslationCache) {
+            if (subtitleTranslationRequested.add(cacheKey)) {
+                shouldQueue = true
+            }
+        }
+        if (shouldQueue) {
+            if (getTranslationEngine() != null) {
+                ensureTranslationWorker()
+                translationChannel.trySend(
+                    TranslationTask.Subtitle(
+                        text = sourceText,
+                        cacheKey = cacheKey,
+                        generation = subtitleTranslationGeneration,
+                        targetLang = targetLang,
+                    ),
+                )
+            } else {
+                synchronized(subtitleTranslationCache) {
+                    subtitleTranslationRequested.remove(cacheKey)
+                }
+            }
+        }
+        return null
+    }
+
+    private fun resetSubtitleTranslationState() {
+        subtitleTranslationGeneration += 1L
+        currentSubtitleTranslationKey = null
+        synchronized(subtitleTranslationCache) {
+            subtitleTranslationCache.clear()
+            subtitleTranslationRequested.clear()
+        }
+        lastCues = ImmutableList.of()
+    }
+
+    private fun queryGatedAsrEntry(positionMs: Long): Pair<Long, PtsSubtitleStore.Entry>? {
+        val playbackPtsUs = positionMs * 1000L
+        val entry = ptsStore.queryEntry(playbackPtsUs) ?: return null
+        val entryPtsUs = entry.first
+        if (entryPtsUs > playbackPtsUs) return null
+        val entryEndPtsUs = entry.second.endPtsUs.takeIf { it >= entryPtsUs }
+        val displayEndPtsUs = entryEndPtsUs?.plus(GATED_DISPLAY_TAIL_US)
+            ?: (entryPtsUs + GATED_FALLBACK_DURATION_US)
+        if (playbackPtsUs > displayEndPtsUs) return null
+        return entry
+    }
+
+    private fun queryGatedAsrText(positionMs: Long): CharSequence? {
+        val playbackPtsUs = positionMs * 1000L
+        val entry = queryGatedAsrEntry(positionMs) ?: return null
+        val effectiveEntry = entry.second
+        val orig = if (effectiveEntry.tokens.isNotEmpty()) {
+            buildKaraokeSpannable(effectiveEntry, playbackPtsUs)
+        } else effectiveEntry.text
+        val translation = translationStore.queryExact(entry.first)
+        return if (translation != null) {
+            withTranslation(orig, translation)
+        } else orig
+    }
+
+    /**
+     * 把带 token 时间戳的字幕构造成逐 token 卡拉OK高亮的 Spannable。
+     *
+     * 已播放(positionUs >= token.ptsUs)的 token 不设 span(继承 SubtitleView 前景色)，
+     * 未播放的 token 设半透明灰。token.text 顺序拼接应等于 [entry] 的 text；
+     * 若任一 token 在 text 中定位失败(BPE 清洗漂移 / ITN 改写)，整体退回纯色 text 不做错位高亮。
+     */
+    private fun buildKaraokeSpannable(
+        entry: PtsSubtitleStore.Entry,
+        positionUs: Long,
+    ): CharSequence {
+        val text = entry.text
+        val sb = SpannableStringBuilder(text)
+        var searchFrom = 0
+        for (token in entry.tokens) {
+            if (token.text.isEmpty()) continue
+            val idx = text.indexOf(token.text, searchFrom)
+            if (idx < 0) return text // 定位失败：退回纯色整句
+            if (positionUs < token.ptsUs) {
+                sb.setSpan(
+                    ForegroundColorSpan(KARAOKE_UNPLAYED_COLOR),
+                    idx, idx + token.text.length,
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                )
+            }
+            searchFrom = idx + token.text.length
+        }
+        return sb
+    }
+
+    fun queryPtsSubtitle(positionUs: Long): String? {
+        return ptsStore.query(positionUs)
+    }
+
+    public open fun onCues(listener: (ImmutableList<Cue>) -> Unit) {
+        onCuesListeners.add(listener)
+    }
+
+    protected fun triggerASRResult(result: AsrResult) {
+        if (subtitleTrackAvailable) return
+        ensureSentenceBuffer().feed(
+            result.text, result.ptsUs, result.endPtsUs, result.isFinal, result.tokens, result.translation,
+        )
+    }
+
+    protected fun resetASRSentenceState() {
+        sentenceCollectJob?.cancel()
+        sentenceCollectJob = null
+        karaokeTickJob?.cancel()
+        karaokeTickJob = null
+        sentenceBuffer?.clear()
+        sentenceBuffer = null
+    }
+
+    private fun ensureSentenceBuffer(): SentenceBuffer {
+        sentenceBuffer?.let { return it }
+        val buffer = SentenceBuffer(segmentMode = asrUseVad || asrUseStreaming)
+        sentenceCollectJob = coroutineScope.launch {
+            buffer.sentenceFlow.collect { result ->
+                onSentenceComplete(
+                    result.sentence,
+                    result.ptsUs,
+                    result.endPtsUs,
+                    result.isFinal,
+                    result.tokens,
+                    result.translation,
+                )
+            }
+        }
+        // 词级卡拉OK高亮刷新：门控模式下随播放位置前进重建 span。
+        // 仅在当前门控查询命中的 entry 带 tokens 时才触发，避免无 token 字幕空转。
+        if (asrUseGatedDisplay && karaokeTickJob == null) {
+            karaokeTickJob = coroutineScope.launch {
+                while (true) {
+                    delay(KARAOKE_TICK_MS)
+                    val hit = queryGatedAsrEntry(currentAsrPosition)?.second?.tokens?.isNotEmpty() == true
+                    if (hit) triggerCues(lastCues)
+                }
+            }
+        }
+        sentenceBuffer = buffer
+        return buffer
+    }
+
+    private fun onSentenceComplete(
+        sentence: String,
+        startPtsUs: Long,
+        endPtsUs: Long,
+        isFinal: Boolean,
+        tokens: List<AsrToken>,
+        translation: String?,
+    ) {
+        if (subtitleTrackAvailable) return
+        val gatedAtCompletion = asrUseGatedDisplay
+        if (gatedAtCompletion && startPtsUs >= 0) {
+            ptsStore.put(startPtsUs, sentence, endPtsUs, tokens)
+            if (translation != null) translationStore.put(startPtsUs, translation)
+        } else if (!gatedAtCompletion) {
+            lastASRText = if (translation != null) withTranslation(sentence, translation) else sentence
+        }
+        coroutineScope.launch {
+            onASRResultListeners.forEach { it(sentence) }
+            if (!gatedAtCompletion) triggerCues(lastCues)
+        }
+        // 翻译只对终态结果做：流式 partial 句子还会继续变化，没必要烧 API
+        // 引擎自带译文（Gemini live-translate）时不再调用外部翻译引擎
+        if (isFinal && translation == null) {
+            translateCompleteSentence(sentence, startPtsUs, gatedAtCompletion)
+        }
+    }
+
+    private var translationEngine: TranslationEngine? = null
+
+    private sealed interface TranslationTask {
+        val text: String
+
+        data class Asr(
+            val sentence: String,
+            val startPtsUs: Long,
+            val gatedDisplay: Boolean,
+        ) : TranslationTask {
+            override val text: String
+                get() = sentence
+        }
+
+        data class Subtitle(
+            override val text: String,
+            val cacheKey: String,
+            val generation: Long,
+            val targetLang: String,
+        ) : TranslationTask
+    }
+
+    private val translationChannel = kotlinx.coroutines.channels.Channel<TranslationTask>(
+        capacity = kotlinx.coroutines.channels.Channel.UNLIMITED,
+    )
+    private var translationWorkerJob: Job? = null
+    private val subtitleTranslationCache = mutableMapOf<String, String>()
+    private val subtitleTranslationRequested = mutableSetOf<String>()
+    @Volatile private var currentSubtitleTranslationKey: String? = null
+    @Volatile private var subtitleTranslationGeneration = 0L
+
+    private fun ensureTranslationWorker() {
+        if (translationWorkerJob != null) return
+        translationWorkerJob = coroutineScope.launch(Dispatchers.IO) {
+            for (task in translationChannel) {
+                val engine = getTranslationEngine() ?: continue
+                val targetLang = when (task) {
+                    is TranslationTask.Asr -> Configs.videoPlayerASRTranslationTargetLang
+                    is TranslationTask.Subtitle -> task.targetLang
+                }
+                if (targetLang.isBlank()) continue
+                val translated = engine.translate(task.text, "auto", targetLang) ?: continue
+                when (task) {
+                    is TranslationTask.Asr -> {
+                        if (subtitleTrackAvailable) continue
+                        if (task.gatedDisplay && task.startPtsUs >= 0) {
+                            translationStore.put(task.startPtsUs, translated)
+                        } else {
+                            lastASRText = withTranslation(task.sentence, translated)
+                            withContext(Dispatchers.Main) {
+                                onASRResultListeners.forEach { it(lastASRText.toString()) }
+                                triggerCues(lastCues)
+                            }
+                        }
+                    }
+                    is TranslationTask.Subtitle -> {
+                        if (task.generation != subtitleTranslationGeneration) continue
+                        synchronized(subtitleTranslationCache) {
+                            subtitleTranslationCache[task.cacheKey] = translated
+                        }
+                        withContext(Dispatchers.Main) {
+                            if (task.generation == subtitleTranslationGeneration &&
+                                task.cacheKey == currentSubtitleTranslationKey
+                            ) {
+                                triggerCues(lastCues)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun getTranslationEngine(): TranslationEngine? {
+        translationEngine?.let { return it }
+        val engineType = Configs.videoPlayerASRTranslationEngine
+        if (engineType.isBlank()) return null
+        val engine = when (engineType) {
+            "tencent" -> {
+                val secretId = Configs.videoPlayerASRTranslationTencentSecretId
+                val secretKey = Configs.videoPlayerASRTranslationTencentSecretKey
+                if (secretId.isBlank() || secretKey.isBlank()) null
+                else TencentTranslationEngine(secretId, secretKey)
+            }
+            "baidu" -> {
+                val appId = Configs.videoPlayerASRTranslationBaiduAppId
+                val secretKey = Configs.videoPlayerASRTranslationBaiduSecretKey
+                if (appId.isBlank() || secretKey.isBlank()) null
+                else BaiduTranslationEngine(appId, secretKey)
+            }
+            "mtranserver" -> {
+                val url = Configs.videoPlayerASRTranslationMTranServerUrl
+                val token = Configs.videoPlayerASRTranslationMTranServerToken
+                if (url.isBlank()) null
+                else MTranServerTranslationEngine(url, token)
+            }
+            else -> null
+        }
+        translationEngine = engine
+        return engine
+    }
+
+    private fun translateCompleteSentence(sentence: String, startPtsUs: Long, gatedDisplay: Boolean) {
+        if (subtitleTrackAvailable) return
+        if (Configs.videoPlayerASRTranslationEngine.isBlank()) return
+        if (Configs.videoPlayerASRTranslationTargetLang.isBlank()) return
+        ensureTranslationWorker()
+        translationChannel.trySend(TranslationTask.Asr(sentence, startPtsUs, gatedDisplay))
+    }
+
+    fun onASRResult(listener: (String) -> Unit) {
+        onASRResultListeners.add(listener)
+    }
+
+    internal fun onAheadState(listener: (AheadStateSnapshot) -> Unit) {
+        onAheadStateListeners.add(listener)
+    }
+
+    protected fun triggerAheadState(snapshot: AheadStateSnapshot) {
+        coroutineScope.launch {
+            onAheadStateListeners.forEach { it(snapshot) }
+        }
+    }
+
+    open fun initialize() {
+        clearAllListeners()
+    }
+
+    open fun release() {
+        playbackActive = false
+        playbackBuffering = false
+        retryInProgress = false
+        retrySameLineJob?.cancel()
+        retrySameLineAttempt = 0
+        loadTimeoutJob?.cancel()
+        cancelInterruptWatchdog()
+        displayModeRequester?.restoreDefault()
+        clearAllListeners()
+        resetASRSentenceState()
+        translationStore.clear()
+        resetSubtitleTranslationState()
+        subtitleTrackAvailable = false
+        translationChannel.close()
+        translationWorkerJob?.cancel()
+        translationWorkerJob = null
+    }
+
+    fun setDisplayModeRequester(requester: DisplayModeRequester?) {
+        displayModeRequester = requester
+    }
+    
+    suspend fun getPlayableData(): ExtractedPlayData? {
+        line?.let { line ->
+            var uri = line.playableUrl
+            var headers = buildMap {
+                putAll(Configs.videoPlayerHeaders.toHeaders())
+                line.httpReferrer.nullIfBlank()?.let { put("Referer", it) }
+                line.httpOrigin.nullIfBlank()?.let { put("Origin", it) }
+                line.httpCookie.nullIfBlank()?.let { put("Cookie", it) }
+                (line.httpUserAgent.nullIfBlank() ?: Configs.videoPlayerUserAgent.nullIfBlank())
+                    ?.let { put("User-Agent", it) }
+            }.filterBlankValues()
+
+            // ku9-json:// 地址：取 JSON 中的可播放地址与请求头，不执行任何脚本
+            if (Ku9Json.isKu9Json(uri)) {
+                val ku9JsonData = withContext(Dispatchers.IO) {
+                    runCatching { Ku9Json.resolve(uri) }.getOrNull()
+                }
+                if (ku9JsonData != null && ku9JsonData.url.isNotBlank()) {
+                    logger.i("ku9-json 解析成功: ${ku9JsonData.url}")
+                    return ExtractedPlayData(
+                        url = ku9JsonData.url,
+                        headers = (headers + ku9JsonData.headers).filterBlankValues(),
+                    )
+                }
+                logger.w("ku9-json 解析失败，回退原始地址: $uri")
+            }
+
+            if (line.hybridType == ChannelLine.HybridType.StalkerPortal) {
+                val streamCmd = uri
+                val portalUrl = line.httpReferrer ?: ""
+                val mac = line.httpCookie ?: ""
+                val token = line.httpOrigin ?: ""
+                val streamId = line.licenseKey?.toString() ?: ""
+                headers = headers - "Origin" - "Cookie" - "Referer"
+                headers = headers + mapOf(
+                    "Cookie" to "mac=$mac;stb_lang=en;timezone=${java.util.TimeZone.getDefault().id}",
+                    "Authorization" to "Bearer ${token}"
+                )
+                if (portalUrl.isNotEmpty() && mac.isNotEmpty()) {
+                    val createLinkUrl = "${portalUrl}/portal.php?type=itv&action=create_link&cmd=${java.net.URLEncoder.encode(streamCmd, "UTF-8")}&JsHttpRequest=1-xml"
+
+                    try {
+                        val responseBody = createLinkUrl.request(Globals.context, { builder ->
+                                builder.addHeader("User-Agent", "Mozilla/5.0 (QtEmbedded; U; Linux; C) AppleWebKit/533.3 (KHTML, like Gecko) MAG200 stbapp ver: 2 rev: 250 Safari/533.3")
+                                builder.addHeader("Cookie", "mac=$mac;stb_lang=en;timezone=${java.util.TimeZone.getDefault().id}")
+                                builder.addHeader("Referer", "${portalUrl}/stalker_portal/c/index.html")
+                                builder.addHeader("Authorization", "Bearer ${token}")
+                                builder.addHeader("X-User-Agent", "Model: MAG250; Link: WiFi")
+                                builder.addHeader("Host", java.net.URL(portalUrl).host)
+                            }) { body -> body.string() }
+
+                        if (!(responseBody.isNullOrBlank())) {
+                            val json = Globals.json.parseToJsonElement(responseBody!!).jsonObject
+                            val js = json["js"]?.jsonObject
+                            var returnedCmd = js?.get("cmd")?.jsonPrimitive?.content 
+                            returnedCmd?.let {
+                                var returnedCmd = it
+                                val ffmpegRegex = Regex("""(?i)^ffmpeg\s*(.*)""")
+                                val match = ffmpegRegex.find(returnedCmd)
+                                if (match != null) {
+                                    returnedCmd = match.groupValues[1].trim()
+                                }
+                                if (!returnedCmd.isNullOrBlank()) {
+                                    if (returnedCmd.contains("play_token=")) {
+                                        val playToken = returnedCmd.substringAfter("play_token=").substringBefore("&")
+                                        uri = when {
+                                            returnedCmd.startsWith("http") && "live.php" in returnedCmd ->
+                                                "${returnedCmd.substringBefore("live.php")}live.php?mac=${mac}&stream=${streamId}&extension=ts&play_token=${playToken}"
+                                            uri.startsWith("http") && "live.php" in uri ->
+                                                "${returnedCmd.substringBefore("live.php")}live.php?mac=${mac}&stream=${streamId}&play_token=${playToken}"
+                                            else ->
+                                                "${portalUrl}/play/live.php?mac=${mac}&stream=${streamId}&extension=ts&play_token=${playToken}"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } catch (e: Exception) {
+                        triggerError(PlaybackException("Stalker Portal create_link failed: ${e.message}", 10096))
+                        logger.e("Stalker Portal create_link failed: ${e.message}", e)
+                        return null
+                    }
+                }
+            }
+            else if (line.hybridType == ChannelLine.HybridType.WebViewVideo) {
+                // WebViewVideo: 从网页中提取视频链接
+                val videoRegex = Regex(
+                    """http((?!http).){20,}\.(m3u8|mp4|avi|wmv|rm|rmvb|mkv|f4v|fiv)((\?|&.*)|$)""",
+                    RegexOption.IGNORE_CASE
+                )
+
+                // 第一步：尝试直接 fetch HTML 提取（适用于静态页面）
+                try {
+                    val htmlContent = withContext(Dispatchers.IO) {
+                        uri.request(Globals.context, { builder ->
+                            headers.forEach { (key, value) ->
+                                builder.addHeader(key, value)
+                            }
+                            builder
+                        }) { body ->
+                            body.string()
+                        }
+                    } ?: ""
+
+                    if (htmlContent.isNotBlank()) {
+                        val match = videoRegex.find(htmlContent)
+                        if (match != null) {
+                            val videoUrl = match.value
+                            logger.i("WebViewVideo: 从静态HTML中提取到视频链接: $videoUrl")
+                            return ExtractedPlayData(url = videoUrl, headers = headers.filterBlankValues())
+                        }
+                        logger.i("WebViewVideo: 静态HTML中未找到视频链接，尝试WebView加载提取")
+                    } else {
+                        logger.i("WebViewVideo: 网页内容为空，尝试WebView加载提取")
+                    }
+                } catch (e: Exception) {
+                    logger.i("WebViewVideo: 直接获取网页内容失败: ${e.message}，尝试WebView加载提取")
+                }
+
+                // 第二步：使用 WebView 加载页面并拦截网络请求提取视频链接
+                try {
+                    val webViewVideoUrl = extractVideoUrlWithWebView(uri, headers, videoRegex)
+                    if (webViewVideoUrl != null) {
+                        logger.i("WebViewVideo: 通过WebView加载提取到视频链接: $webViewVideoUrl")
+                        return ExtractedPlayData(url = webViewVideoUrl, headers = headers.filterBlankValues())
+                    } else {
+                        logger.i("WebViewVideo: WebView加载后仍未提取到视频链接，回退到WebView模式")
+                        triggerFallbackToWebView(uri)
+                        return null
+                    }
+                } catch (e: Exception) {
+                    logger.i("WebViewVideo: WebView加载提取失败: ${e.message}，回退到WebView模式")
+                    triggerFallbackToWebView(uri)
+                    return null
+                }
+            }
+            else if (line.hybridType == ChannelLine.HybridType.JavaScript) {
+                var sdata = ""
+                uri.split("?").let { parts ->
+                    if (parts.size > 1) {
+                        uri = parts[0]
+                        sdata = parts[1]
+                    }
+                }
+                // 解析JavaScript链接
+                val jsCode = try {
+                    withContext(Dispatchers.IO) {
+                        uri.request(Globals.context, { builder ->
+                            headers.forEach { (key, value) ->
+                                builder.addHeader(key, value)
+                            }
+                            builder
+                        }) { body ->
+                            body.string()
+                        }
+                    } ?: ""
+                }catch (e: Exception) {
+                    triggerError(PlaybackException("Failed to fetch JavaScript code: ${e.message}", 10086))
+                    logger.e("Failed to fetch JavaScript code: ${e.message}", e)
+                    return null
+                }
+                if (jsCode.isBlank()) {
+                    triggerError(PlaybackException("JavaScript code is empty", 10087))
+                    logger.e("JavaScript code is empty")
+                    return null
+                }
+                try {
+                    val playData = withContext(Dispatchers.IO) {
+                        val jsonStr = JSEngine().executeJSString(jsCode, sdata).trim()
+                        val json = Globals.json.parseToJsonElement(jsonStr).jsonObject
+                        val error = json.get("error")?.jsonPrimitive?.content
+                        if (error != null) {
+                            throw Exception("$error")
+                        }
+                        
+                        // 判断返回的是URL还是m3u8文本
+                        val m3u8Content = json["m3u8"]?.jsonPrimitive?.content
+                        if (!m3u8Content.isNullOrBlank()) {
+                            // 返回的是m3u8文本，存储JS代码和数据到HttpServer（请求时实时生成）
+                            logger.i("JS返回m3u8文本内容，长度: ${m3u8Content.length}")
+                            logger.i("m3u8内容前200字符: ${m3u8Content.take(200)}")
+                            HttpServer.setDynamicM3u8JsInfo(jsCode, sdata)
+                            
+                            val m3u8Url = HttpServer.getDynamicM3u8Url()
+                            logger.i("动态m3u8播放URL: $m3u8Url")
+
+                            // 播放列表走本机HttpServer，但分片是CDN绝对地址，
+                            // 需把JS返回的请求头一并透传给播放器，否则分片请求缺少Referer/UA
+                            val headersMap = parseReturnedHeaders(json["headers"])
+                            ExtractedPlayData(
+                                url = m3u8Url,
+                                headers = (headers + headersMap).filterBlankValues(),
+                                m3u8Content = m3u8Content,
+                                jsCode = jsCode,
+                                jsData = sdata,
+                                isDynamicM3u8 = true
+                            )
+                        } else {
+                            // 返回的是URL
+                            val url = json["url"]?.jsonPrimitive?.content
+                            if (url.isNullOrBlank()) {
+                                throw Exception("JS返回结果缺少url或m3u8字段")
+                            }
+                            val headersMap = parseReturnedHeaders(json["headers"])
+                            ExtractedPlayData(
+                                url = url,
+                                headers = (headers + headersMap).filterBlankValues(),
+                                isDynamicM3u8 = false
+                            )
+                        }
+                    }
+                    return playData
+                } catch (e: Exception) { 
+                    triggerError(PlaybackException("JavaScript execution failed: ${e.message}", 10088))
+                    logger.e("JavaScript execution failed: ${e.message}", e)
+                    return null
+                }
+            }
+            val authority = uri.substringAfter("://").substringBefore("/")
+            if (authority.contains("@")) {
+                val userInfo = authority.substringBefore("@")
+                if (userInfo.contains(":")) {
+                    val (user, pass) = userInfo.split(":", limit = 2)
+                    val auth = android.util.Base64.encodeToString(
+                        "$user:$pass".toByteArray(),
+                        android.util.Base64.NO_WRAP
+                    )
+                    headers = headers + mapOf("Authorization" to "Basic $auth")
+                }
+                uri = uri.replace("$userInfo@", "")
+            }
+            if(Configs.videoPlayerExtractHeaderFromLink){
+                val regex = Regex("""([^=]+)=(?:"([^"]*)"|([^|]*))""")
+                val groups = uri.split("|")
+                var flag_firstvaildgroup = false
+                if (groups.size > 1 && regex.find(groups[1]) != null) {
+                    uri = groups[0]
+                    headers = (headers + groups.drop(1).mapNotNull {
+                        val match = regex.find(it)
+                        if (match != null) {
+                            val key = match.groupValues[1]
+                            val value = match.groupValues[2].ifEmpty { match.groupValues[3] }
+                            key to value
+                        } else {
+                            null
+                        }
+                    }.toMap()).filterBlankValues()
+                }
+            }
+
+            // YouTube URL 自动提取可播放流地址
+            if (YoutubeExtractor.isYoutubeUrl(uri)) {
+                try {
+                    val playableUrl = YoutubeExtractor.extract(uri)
+                    if (playableUrl.isNotBlank()) {
+                        return ExtractedPlayData(url = playableUrl, headers = emptyMap())
+                    } else {
+                        triggerError(PlaybackException("YouTube: 未找到可播放的流", 10097))
+                        return null
+                    }
+                } catch (e: Exception) {
+                    triggerError(PlaybackException("YouTube 提取失败: ${e.message}", 10098))
+                    logger.e("YouTube 提取失败: ${e.message}", e)
+                    return null
+                }
+            }
+
+            return ExtractedPlayData(url = uri, headers = headers.filterBlankValues())
+        }
+        return null
+    }
+
+    /**
+     * 解析有效的代理地址
+     * 优先级: 代理规则列表匹配 > 线路级代理 > 订阅源的全局代理 > 设置的全局代理
+     */
+    protected fun resolveEffectiveProxy(url: String): String? {
+        // 1. 尝试正则匹配代理规则列表
+        for (rule in Configs.videoPlayerProxyRuleList.list) {
+            try {
+                if (Regex(rule.pattern).containsMatchIn(url)) {
+                    return rule.proxy.ifBlank { null }
+                }
+            } catch (_: Exception) {
+                // 忽略无效的正则
+            }
+        }
+
+        // 2. 线路级代理（聚合配置的线路继承来源子源的代理）
+        line?.httpProxy?.takeIf { it.isNotBlank() }?.let { return it }
+
+        // 3. 订阅源的全局代理
+        val iptvSourceProxy = Configs.iptvSourceCurrent.httpProxy
+        if (!iptvSourceProxy.isNullOrBlank()) {
+            return iptvSourceProxy
+        }
+
+        // 4. 回退全局代理
+        return Configs.videoPlayerProxy.ifBlank { null }
+    }
+
+    /**
+     * Build a [PlayerHttpRequestConfig] from [playData] so that Media3 playback and
+     * ahead consumers share the same HTTP stack (DNS, proxy, cookie jar, timeouts,
+     * inherited headers, hosts rules).
+     *
+     * Uses [AheadLogSanitizer] for any URI logging to ensure query strings
+     * (which may contain tokens or session IDs) are never logged.
+     */
+    protected fun buildPlayerHttpRequestConfig(playData: ExtractedPlayData): PlayerHttpRequestConfig {
+        val proxyUri = resolveEffectiveProxy(playData.url)
+        val sourceUri = java.net.URI(playData.url)
+        logger.i("buildPlayerHttpRequestConfig: ${AheadLogSanitizer.describe(SourceGeneration(0L), sourceUri)}")
+        return PlayerHttpRequestConfig(
+            sourceUri = playData.url,
+            inheritedHeaders = playData.headers,
+            sensitiveHeaderNames = PlayerHeaderPolicy.sensitiveHeaderNames(playData.headers),
+            hosts = line?.hosts ?: emptyMap(),
+            proxyUri = proxyUri,
+            connectTimeoutMs = Configs.videoPlayerLoadTimeout,
+            readTimeoutMs = Configs.videoPlayerLoadTimeout,
+        )
+    }
+
+    open fun prepare(line: ChannelLine){
+        this.line = line
+        playbackActive = false
+        playbackBuffering = false
+        retryInProgress = false
+        retrySameLineJob?.cancel()
+        // 注意：不在此重置 retrySameLineAttempt。同线路重试复用本方法重新起播，
+        // 若在此清零，重试计数永远到不了上限（日志恒为「1/N」），失败线路无限循环重试。
+        // 新播放目标建立时由 VideoPlayerState.prepare 调用 resetSameLineRetryCount() 重置。
+        cancelInterruptWatchdog()
+        subtitleTrackAvailable = false
+        // 停止之前的动态m3u8刷新任务（不清除HttpServer数据，避免竞态条件下新数据尚未设置就被清除）
+        cancelDynamicM3u8Refresh()
+        // 换台清空兜底文本，避免上一频道字幕残留后被门控降级误显示
+        lastASRText = null
+        resetSubtitleTranslationState()
+    }
+
+    abstract fun play()
+
+    abstract fun pause()
+
+    abstract fun seekTo(position: Long)
+
+    abstract fun setVolume(volume: Float)
+
+    abstract fun getVolume(): Float
+
+    abstract fun setSpeed(speed: Float)
+
+    abstract fun getSpeed(): Float
+
+    open fun stop() {
+        playbackActive = false
+        playbackBuffering = false
+        retryInProgress = false
+        retrySameLineJob?.cancel()
+        retrySameLineAttempt = 0
+        loadTimeoutJob?.cancel()
+        cancelInterruptWatchdog()
+        currentPosition = 0L
+        currentAsrPosition = 0L
+        // 停止动态m3u8刷新任务
+        stopDynamicM3u8Refresh()
+        // 清理句子缓冲，下一路（可能切换 segmentMode 的模型）重新创建
+        resetASRSentenceState()
+    }
+
+    abstract fun selectVideoTrack(track: Metadata.Video?)
+
+    abstract fun selectAudioTrack(track: Metadata.Audio?)
+
+    abstract fun selectSubtitleTrack(track: Metadata.Subtitle?)
+
+    abstract fun setVideoSurfaceView(surfaceView: SurfaceView)
+
+    abstract fun setVideoTextureView(textureView: TextureView)
+
+    /** Set a raw video surface used by the shared GLES enhancement output. */
+    open fun setVideoSurface(surface: Surface?) {}
+
+    /** Update the raw video surface size used by native vout implementations. */
+    open fun setVideoSurfaceSize(width: Int, height: Int) {}
+
+    abstract fun setSubtitleSurfaceView(surfaceView: SurfaceView)
+
+    abstract fun setSubtitleTextureView(textureView: TextureView)
+
+    abstract fun setSurfaceFrameRate(frameRate: Float)
+
+    /** Re-bind the cached SurfaceView/TextureView to the underlying player engine.
+     *  Called when the Surface is recreated after the app returns from background. */
+    abstract fun reattachSurface()
+
+    private var loadTimeoutJob: Job? = null
+    private var interruptJob: Job? = null
+    private var currentPosition = 0L
+    private var currentAsrPosition = 0L
+    @Volatile private var playbackActive = false
+    @Volatile private var playbackBuffering = false
+    @Volatile private var retryInProgress = false
+    @Volatile private var interruptGeneration = 0L
+
+    private val onResolutionListeners = mutableListOf<(width: Int, height: Int) -> Unit>()
+    private val onErrorListeners = mutableListOf<(error: PlaybackException?) -> Unit>()
+    private val onReadyListeners = mutableListOf<() -> Unit>()
+    private val onBufferingListeners = mutableListOf<(buffering: Boolean) -> Unit>()
+    private val onPreparedListeners = mutableListOf<() -> Unit>()
+    private val onIsPlayingChanged = mutableListOf<(isPlaying: Boolean) -> Unit>()
+    private val onDurationChanged = mutableListOf<(duration: Long) -> Unit>()
+    private val onCurrentPositionChanged = mutableListOf<(position: Long) -> Unit>()
+    private val onMetadataListeners = mutableListOf<(metadata: Metadata) -> Unit>()
+    private val onInterruptListeners = mutableListOf<() -> Unit>()
+    private val onPlaybackEndedListeners = mutableListOf<() -> Unit>()
+    private val onFallbackToWebViewListeners = mutableListOf<(String) -> Unit>()
+
+    private fun clearAllListeners() {
+        onResolutionListeners.clear()
+        onErrorListeners.clear()
+        onReadyListeners.clear()
+        onBufferingListeners.clear()
+        onPreparedListeners.clear()
+        onIsPlayingChanged.clear()
+        onDurationChanged.clear()
+        onCurrentPositionChanged.clear()
+        onMetadataListeners.clear()
+        onInterruptListeners.clear()
+        onPlaybackEndedListeners.clear()
+        onFallbackToWebViewListeners.clear()
+        onASRResultListeners.clear()
+        onAheadStateListeners.clear()
+    }
+
+    protected fun triggerResolution(width: Int, height: Int) {
+        coroutineScope.launch {
+            onResolutionListeners.forEach { it(width, height) }
+        }
+    }
+
+    protected fun triggerError(error: PlaybackException?) {
+        coroutineScope.launch {
+            if (error != null) {
+                // 已经进入同线路重试或停滞重载流程时，忽略旧播放器随后补发的错误，
+                // 避免同一故障并发启动多条重试链。
+                if (isPlaybackRetrying()) return@launch
+                if (shouldRetrySameLine(error)) {
+                    retryInProgress = true
+                    cancelInterruptWatchdog()
+                    retrySameLineJob = launch { retrySameLine(error) }
+                    return@launch
+                }
+                playbackActive = false
+                playbackBuffering = false
+                retryInProgress = false
+                cancelInterruptWatchdog()
+            }
+            // error 为 null（如进入缓冲态）时不重置计数，避免重试循环被清零
+            if (error != null) retrySameLineAttempt = 0
+            onErrorListeners.forEach { it(error) }
+            if (error != PlaybackException.LOAD_TIMEOUT) {
+                loadTimeoutJob?.cancel()
+                loadTimeoutJob = null
+            }
+        }
+    }
+
+    /**
+     * 同线路断线重试：播放出错时不立即上报，先延迟重新 prepare 当前线路。
+     * 重试次数/间隔复用 networkRetryCount/networkRetryInterval 配置；重试耗尽后正常上报错误，
+     * 上层据此切换到下一线路。换台（prepare）、停止、播放结束、WebView 回退都会取消挂起的重试。
+     */
+    private var retrySameLineJob: Job? = null
+    private var retrySameLineAttempt = 0
+
+    /** 本实例是否成功就绪过；冷启动加载超时的同线路重试仅在从未就绪时放行一次。 */
+    private var hasEverTriggeredReady = false
+
+    /**
+     * IJK/VLC 冷启动首次起播偶发无任何播放器事件直到加载超时（此前只能手动换台恢复），
+     * 允许这些内核在冷启动超时时做一次同线路重试自愈；其他内核维持旧行为。
+     */
+    protected open val supportsColdStartLoadTimeoutRetry: Boolean = false
+
+    /**
+     * 重置同线路断线重试计数。仅由新的播放目标建立时调用（换台/换线/换回看，
+     * 见 VideoPlayerState.prepare）；同线路重试自身的重新 [prepare] 不得重置，
+     * 否则计数永远到不了上限、上层永远收不到错误。
+     */
+    fun resetSameLineRetryCount() {
+        retrySameLineAttempt = 0
+    }
+
+    private fun isPlaybackRetrying(): Boolean =
+        retryInProgress || retrySameLineJob?.isActive == true
+
+    private fun shouldRetrySameLine(error: PlaybackException?): Boolean {
+        if (error == null) return false
+        // 换容器不重试（Media3 内部已逐容器尝试）；组件未就绪重试无意义；
+        // 加载超时原则上由中断看门狗（onInterrupt → 同线路重载）处理，避免坏线路起播时额外等待，
+        // 冷启动卡死例外（见下方 LOAD_TIMEOUT 分支）
+        if (error == PlaybackException.UNSUPPORTED_TYPE) return false
+        if (error == PlaybackException.COMPONENT_NOT_READY) return false
+        if (error == PlaybackException.LOAD_TIMEOUT) {
+            // 例外：冷启动首次起播卡死（无任何事件直到超时）与手动换台等效的自愈是
+            // 重新 prepare 一次。仅对从未就绪过的 IJK/VLC 实例放行一次；
+            // 其后维持“超时直接换线”的原行为，坏线路扫描不额外等待。
+            return supportsColdStartLoadTimeoutRetry && !hasEverTriggeredReady &&
+                retrySameLineAttempt < 1 &&
+                retrySameLineAttempt < Configs.networkRetryCount
+        }
+        // 解码器初始化失败（Media3 ERROR_CODE_DECODER_INIT_FAILED）：上报前播放器已经历过
+        // 自动软解回退（见 Media3VideoPlayer），仍失败说明是解码能力不匹配的确定性错误
+        // （如 TS 实际音频为设备不支持的编码），同一线路重试不可能成功，直接上报换线
+        if (error.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_DECODER_INIT_FAILED) return false
+        return retrySameLineAttempt < Configs.networkRetryCount
+    }
+
+    private suspend fun retrySameLine(error: PlaybackException) {
+        val currentLine = line ?: run {
+            retryInProgress = false
+            retrySameLineAttempt = 0
+            onErrorListeners.forEach { it(error) }
+            return
+        }
+        retrySameLineAttempt++
+        logger.i("同线路重试 ${retrySameLineAttempt}/${Configs.networkRetryCount}: ${error.errorCodeName} (${currentLine.name})")
+        delay(Configs.networkRetryInterval)
+        // 置空避免 prepare 内的取消逻辑作用于当前协程；prepare 不再重置重试计数，预算跨本轮保留
+        retrySameLineJob = null
+        prepare(currentLine)
+    }
+
+    protected fun triggerReady() {
+        hasEverTriggeredReady = true
+        coroutineScope.launch {
+            onReadyListeners.forEach { it() }
+            loadTimeoutJob?.cancel()
+        }
+    }
+
+    protected fun triggerBuffering(buffering: Boolean) {
+        val wasBuffering = playbackBuffering
+        playbackBuffering = buffering
+        applyInterruptWatchdogAction(
+            nextPlaybackInterruptWatchdogAction(
+                isPlaying = playbackActive,
+                positionChanged = wasBuffering && !buffering,
+                isBuffering = buffering,
+                isRetrying = isPlaybackRetrying(),
+            ),
+        )
+        coroutineScope.launch {
+            onBufferingListeners.forEach { it(buffering) }
+        }
+    }
+
+    protected fun triggerPrepared() {
+        // Reset synchronously at the source lifecycle boundary.  If this stayed at the
+        // end of the launched callback, an early native metadata invalidation could publish
+        // the new source snapshot first and then be overwritten by stale async work.
+        metadata = Metadata()
+        coroutineScope.launch {
+            onPreparedListeners.forEach { it() }
+            loadTimeoutJob?.cancel()
+            loadTimeoutJob = launch {
+                delay(Configs.videoPlayerLoadTimeout)
+                triggerError(PlaybackException.LOAD_TIMEOUT)
+            }
+            cancelInterruptWatchdog()
+        }
+    }
+
+    protected fun triggerSurfaceFrameRate(frameRate: Float) {
+        coroutineScope.launch {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && frameRate >= 0) {
+                setSurfaceFrameRate(frameRate)
+            }
+        }
+    }
+    protected fun applySurfaceFrameRate(surface: Surface?, frameRate: Float) {
+        try{
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                logger.d("Requesting surface frame rate: frameRate=$frameRate, compatibility=FIXED_SOURCE, changeFrameRateStrategy=ALWAYS")
+                surface?.setFrameRate(frameRate,
+                        Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE,
+                        Surface.CHANGE_FRAME_RATE_ALWAYS)
+            } else if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                logger.d("Requesting surface frame rate: frameRate=$frameRate, compatibility=FIXED_SOURCE")
+                surface?.setFrameRate(
+                    frameRate, Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE)
+            }
+        }catch (e: Exception) {
+            logger.e("Failed to set surface frame rate: ${e.message}", e)
+        }
+    }
+
+    protected fun triggerIsPlayingChanged(isPlaying: Boolean) {
+        val wasPlaying = playbackActive
+        playbackActive = isPlaying
+        applyInterruptWatchdogAction(
+            nextPlaybackInterruptWatchdogAction(
+                isPlaying = isPlaying,
+                positionChanged = isPlaying && !wasPlaying,
+                isBuffering = playbackBuffering,
+                isRetrying = isPlaybackRetrying(),
+            ),
+        )
+        coroutineScope.launch {
+            onIsPlayingChanged.forEach { it(isPlaying) }
+        }
+    }
+
+    private fun applyInterruptWatchdogAction(action: PlaybackInterruptWatchdogAction) {
+        when (action) {
+            PlaybackInterruptWatchdogAction.KEEP -> {
+                if (!isPlaybackStallEligible() || playbackStallTimeoutMs() <= 0) {
+                    cancelInterruptWatchdog()
+                }
+            }
+            PlaybackInterruptWatchdogAction.CANCEL -> cancelInterruptWatchdog()
+            PlaybackInterruptWatchdogAction.RESTART -> {
+                val stallTimeoutMs = playbackStallTimeoutMs()
+                if (stallTimeoutMs <= 0 || !isPlaybackStallEligible()) {
+                    cancelInterruptWatchdog()
+                    return
+                }
+                interruptGeneration += 1L
+                interruptJob?.cancel()
+                val generation = interruptGeneration
+                val positionAtStart = currentPosition
+                interruptJob = coroutineScope.launch {
+                    delay(stallTimeoutMs)
+                    if (generation != interruptGeneration ||
+                        !isPlaybackStallEligible() ||
+                        currentPosition != positionAtStart
+                    ) return@launch
+
+                    interruptJob = null
+                    retryInProgress = true
+                    logger.w("播放位置 ${positionAtStart} 在 ${stallTimeoutMs}ms 内未变化，触发同线路重试")
+                    onInterruptListeners.forEach { it() }
+                }
+            }
+        }
+    }
+
+    private fun isPlaybackStallEligible(): Boolean =
+        playbackActive && !playbackBuffering && !isPlaybackRetrying()
+
+    /**
+     * 停滞判定时长，取自用户「停滞重试」设置（毫秒）；0 表示关闭看门狗。
+     * 时长不叠加缓冲设置：需要更宽容的时间就调大本项。
+     */
+    private fun playbackStallTimeoutMs(): Long = Configs.videoPlayerStallRetryTimeout
+
+    private fun cancelInterruptWatchdog() {
+        interruptGeneration += 1L
+        interruptJob?.cancel()
+        interruptJob = null
+    }
+
+    protected fun triggerDuration(duration: Long) {
+        coroutineScope.launch {
+            onDurationChanged.forEach { it(duration) }
+        }
+    }
+
+    protected fun triggerMetadata(metadata: Metadata) {
+        if (!subtitleTrackAvailable && metadata.subtitleTracks.isNotEmpty()) {
+            subtitleTrackAvailable = true
+            lastASRText = null
+            ptsStore.clear()
+            translationStore.clear()
+            resetASRSentenceState()
+            onSubtitleTrackAvailable()
+            // 清掉已经排队的 ASR cue，但保留当前原生字幕 cue 及其翻译。
+            triggerCues(lastCues)
+        }
+        coroutineScope.launch {
+            onMetadataListeners.forEach { it(metadata) }
+            val targetRefreshRate = metadata.video?.targetRefreshRate
+            triggerSurfaceFrameRate(targetRefreshRate ?: -1f)
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && targetRefreshRate != null && targetRefreshRate >= 0) {
+                displayModeRequester?.requestRefreshRate(targetRefreshRate)
+            }
+        }
+    }
+
+    protected fun triggerCurrentPosition(position: Long, asrPosition: Long = position) {
+        coroutineScope.launch {
+            val positionChanged = currentPosition != position
+            currentPosition = position
+            currentAsrPosition = asrPosition
+            applyInterruptWatchdogAction(
+                nextPlaybackInterruptWatchdogAction(
+                    isPlaying = playbackActive,
+                    positionChanged = positionChanged,
+                    isBuffering = playbackBuffering,
+                    isRetrying = isPlaybackRetrying(),
+                ),
+            )
+            onCurrentPositionChanged.forEach { it(position) }
+            // 领先字幕：随播放位置刷新一次 cue，让 ptsStore 中已就绪的文本按时显示
+            if (asrUseGatedDisplay && !subtitleTrackAvailable) {
+                triggerCues(lastCues)
+            }
+        }
+    }
+
+    protected fun triggerPlaybackEnded() {
+        playbackActive = false
+        playbackBuffering = false
+        retryInProgress = false
+        retrySameLineJob?.cancel()
+        retrySameLineAttempt = 0
+        loadTimeoutJob?.cancel()
+        cancelInterruptWatchdog()
+        coroutineScope.launch {
+            onPlaybackEndedListeners.forEach { it() }
+        }
+    }
+
+    protected fun triggerFallbackToWebView(url: String) {
+        playbackActive = false
+        playbackBuffering = false
+        retryInProgress = false
+        retrySameLineJob?.cancel()
+        retrySameLineAttempt = 0
+        loadTimeoutJob?.cancel()
+        cancelInterruptWatchdog()
+        coroutineScope.launch {
+            onFallbackToWebViewListeners.forEach { it(url) }
+        }
+    }
+
+    /**
+     * 使用无头 WebView 加载页面，通过拦截网络请求和页面源码提取视频链接。
+     * 适用于需要 JavaScript 渲染才能显示视频 URL 的动态网页。
+     */
+    private suspend fun extractVideoUrlWithWebView(
+        url: String,
+        headers: Map<String, String>,
+        videoRegex: Regex
+    ): String? = withContext(Dispatchers.Main) {
+        suspendCancellableCoroutine { continuation ->
+            val context = Globals.context
+            val mainHandler = Handler(Looper.getMainLooper())
+            var webView: WebView? = null
+            var foundVideoUrl: String? = null
+            var isContinuationResumed = false
+            val timeoutMs = Configs.webViewLoadTimeout
+
+            fun resumeOnce(result: String?) {
+                if (isContinuationResumed) return
+                isContinuationResumed = true
+                webView?.let { wv ->
+                    wv.stopLoading()
+                    wv.destroy()
+                }
+                webView = null
+                continuation.resume(result) {}
+            }
+
+            try {
+                webView = WebView(context).apply {
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    settings.mediaPlaybackRequiresUserGesture = false
+                    settings.userAgentString = headers["User-Agent"]
+                        ?: settings.userAgentString
+
+                    webViewClient = object : WebViewClient() {
+                        override fun shouldInterceptRequest(
+                            view: WebView?,
+                            request: WebResourceRequest?
+                        ): WebResourceResponse? {
+                            val requestUrl = request?.url?.toString() ?: return super.shouldInterceptRequest(view, request)
+                            val match = videoRegex.find(requestUrl)
+                            if (match != null) {
+                                val videoUrl = match.value
+                                logger.i("WebViewVideo: 从网络请求中拦截到视频链接: $videoUrl")
+                                foundVideoUrl = videoUrl
+                                mainHandler.post { resumeOnce(videoUrl) }
+                            }
+                            return super.shouldInterceptRequest(view, request)
+                        }
+
+                        override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                            logger.i("WebViewVideo: WebView开始加载页面: $url")
+                        }
+
+                        override fun onPageFinished(view: WebView, pageUrl: String) {
+                            logger.i("WebViewVideo: WebView页面加载完成: $pageUrl")
+                            // 页面加载完成后，通过JS检查页面中的视频元素和源码
+                            view.evaluateJavascript("""
+                                (function() {
+                                    var urls = [];
+                                    // 检查 video/audio 元素的 src
+                                    var videos = document.querySelectorAll('video, audio, source');
+                                    for (var i = 0; i < videos.length; i++) {
+                                        var src = videos[i].src || videos[i].getAttribute('src');
+                                        if (src) urls.push(src);
+                                    }
+                                    // 检查页面上所有包含视频扩展名的链接
+                                    var allElements = document.querySelectorAll('[src], [href], [data-src], [data-url]');
+                                    for (var i = 0; i < allElements.length; i++) {
+                                        var el = allElements[i];
+                                        ['src', 'href', 'data-src', 'data-url'].forEach(function(attr) {
+                                            var val = el.getAttribute(attr);
+                                            if (val) urls.push(val);
+                                        });
+                                    }
+                                    // 检查页面innerHTML中的视频链接
+                                    var bodyHtml = document.body ? document.body.innerHTML : '';
+                                    return JSON.stringify({elements: urls, html: bodyHtml});
+                                })();
+                            """.trimIndent()) { result ->
+                                if (isContinuationResumed) return@evaluateJavascript
+                                try {
+                                    val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+                                    val jsonObj = json.parseToJsonElement(result ?: "{}").jsonObject
+                                    val elementUrls = jsonObj["elements"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull } ?: emptyList()
+                                    val bodyHtml = jsonObj["html"]?.jsonPrimitive?.contentOrNull ?: ""
+                                    
+                                    // 先检查元素中的URL
+                                    for (elemUrl in elementUrls) {
+                                        val match = videoRegex.find(elemUrl)
+                                        if (match != null) {
+                                            logger.i("WebViewVideo: 从页面元素中提取到视频链接: ${match.value}")
+                                            resumeOnce(match.value)
+                                            return@evaluateJavascript
+                                        }
+                                    }
+                                    // 再检查innerHTML
+                                    val htmlMatch = videoRegex.find(bodyHtml)
+                                    if (htmlMatch != null) {
+                                        logger.i("WebViewVideo: 从页面HTML中提取到视频链接: ${htmlMatch.value}")
+                                        resumeOnce(htmlMatch.value)
+                                        return@evaluateJavascript
+                                    }
+                                    // 没有找到视频链接，继续等待后续的网络请求
+                                    logger.i("WebViewVideo: 页面加载完成但未在页面内容中找到视频链接，等待后续网络请求...")
+                                } catch (e: Exception) {
+                                    logger.i("WebViewVideo: 解析页面内容失败: ${e.message}")
+                                }
+                            }
+                        }
+                    }
+
+                    // 设置请求头
+                    val extraHeaders = mutableMapOf<String, String>()
+                    headers.forEach { (key, value) ->
+                        when (key.lowercase()) {
+                            "referer" -> extraHeaders["Referer"] = value
+                            "cookie" -> {}
+                            "user-agent" -> {}
+                            else -> extraHeaders[key] = value
+                        }
+                    }
+                    loadUrl(url, extraHeaders)
+                }
+
+                // 设置超时
+                mainHandler.postDelayed({
+                    if (!isContinuationResumed) {
+                        logger.i("WebViewVideo: WebView加载超时(${timeoutMs}ms)，尝试最后一次提取")
+                        // 超时时再做一次JS检查
+                        webView?.evaluateJavascript("""
+                            (function() {
+                                var urls = [];
+                                var videos = document.querySelectorAll('video, audio, source');
+                                for (var i = 0; i < videos.length; i++) {
+                                    var src = videos[i].src || videos[i].getAttribute('src');
+                                    if (src) urls.push(src);
+                                }
+                                var allElements = document.querySelectorAll('[src], [href], [data-src], [data-url]');
+                                for (var i = 0; i < allElements.length; i++) {
+                                    var el = allElements[i];
+                                    ['src', 'href', 'data-src', 'data-url'].forEach(function(attr) {
+                                        var val = el.getAttribute(attr);
+                                        if (val) urls.push(val);
+                                    });
+                                }
+                                var bodyHtml = document.body ? document.body.innerHTML : '';
+                                return JSON.stringify({elements: urls, html: bodyHtml});
+                            })();
+                        """.trimIndent()) { result ->
+                            if (isContinuationResumed) return@evaluateJavascript
+                            try {
+                                val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+                                val jsonObj = json.parseToJsonElement(result ?: "{}").jsonObject
+                                val elementUrls = jsonObj["elements"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull } ?: emptyList()
+                                val bodyHtml = jsonObj["html"]?.jsonPrimitive?.contentOrNull ?: ""
+                                for (elemUrl in elementUrls) {
+                                    val match = videoRegex.find(elemUrl)
+                                    if (match != null) {
+                                        resumeOnce(match.value)
+                                        return@evaluateJavascript
+                                    }
+                                }
+                                val htmlMatch = videoRegex.find(bodyHtml)
+                                if (htmlMatch != null) {
+                                    resumeOnce(htmlMatch.value)
+                                    return@evaluateJavascript
+                                }
+                            } catch (_: Exception) {}
+                            resumeOnce(null)
+                        }
+                        // 如果JS评估也失败了，确保最终会resume
+                        mainHandler.postDelayed({
+                            resumeOnce(null)
+                        }, 3000)
+                    }
+                }, timeoutMs)
+
+            } catch (e: Exception) {
+                logger.e("WebViewVideo: 创建WebView失败: ${e.message}", e)
+                resumeOnce(null)
+            }
+
+            continuation.invokeOnCancellation {
+                mainHandler.post {
+                    webView?.let { wv ->
+                        wv.stopLoading()
+                        wv.destroy()
+                    }
+                    webView = null
+                }
+            }
+        }
+    }
+
+    fun onResolution(listener: (width: Int, height: Int) -> Unit) {
+        onResolutionListeners.add(listener)
+    }
+
+    fun onError(listener: (error: PlaybackException?) -> Unit) {
+        onErrorListeners.add(listener)
+    }
+
+    fun onReady(listener: () -> Unit) {
+        onReadyListeners.add(listener)
+    }
+
+    fun onBuffering(listener: (buffering: Boolean) -> Unit) {
+        onBufferingListeners.add(listener)
+    }
+
+    fun onPrepared(listener: () -> Unit) {
+        onPreparedListeners.add(listener)
+    }
+
+    fun onIsPlayingChanged(listener: (isPlaying: Boolean) -> Unit) {
+        onIsPlayingChanged.add(listener)
+    }
+
+    fun onDurationChanged(listener: (duration: Long) -> Unit) {
+        onDurationChanged.add(listener)
+    }
+
+    fun onCurrentPositionChanged(listener: (position: Long) -> Unit) {
+        onCurrentPositionChanged.add(listener)
+    }
+
+    fun onMetadata(listener: (metadata: Metadata) -> Unit) {
+        onMetadataListeners.add(listener)
+    }
+
+    fun onInterrupt(listener: () -> Unit) {
+        onInterruptListeners.add(listener)
+    }
+
+    fun onPlaybackEnded(listener: () -> Unit) {
+        onPlaybackEndedListeners.add(listener)
+    }
+
+    fun onFallbackToWebView(listener: (url: String) -> Unit) {
+        onFallbackToWebViewListeners.add(listener)
+    }
+
+    /**
+     * @param errorCodeName 符号化错误名，如 MEDIA3_ERROR_IO_BAD_HTTP_STATUS
+     * @param errorCode 与 errorCodeName 对应的错误码
+     * @param detail 播放器给出的原始报错文本，可能为空
+     */
+    data class PlaybackException(
+        val errorCodeName: String,
+        val errorCode: Int,
+        val detail: String? = null,
+    ) : Exception(errorCodeName) {
+        companion object {
+            val UNSUPPORTED_TYPE = PlaybackException("ERROR_UNSUPPORTED_TYPE", 10002)
+            val LOAD_TIMEOUT = PlaybackException("ERROR_LOAD_TIMEOUT", 10003)
+            val COMPONENT_NOT_READY = PlaybackException("ERROR_COMPONENT_NOT_READY", 10004)
+        }
+    }
+
+    /**
+     * 仅取消动态m3u8刷新任务，不清除HttpServer中的JS数据
+     * 用于prepare()中，避免竞态条件下新数据尚未设置就被清除
+     */
+    protected fun cancelDynamicM3u8Refresh() {
+        dynamicM3u8Job?.cancel()
+        dynamicM3u8Job = null
+    }
+
+    /**
+     * 停止动态m3u8刷新任务
+     */
+    protected fun stopDynamicM3u8Refresh() {
+        cancelDynamicM3u8Refresh()
+    }
+
+    private fun parseReturnedHeaders(headersElement: JsonElement?): Map<String, String> {
+        val parsedHeaders = when (headersElement) {
+            is JsonObject -> headersElement.entries.mapNotNull { (key, value) ->
+                value.jsonPrimitive.contentOrNull?.let { key to it }
+            }.toMap()
+
+            is JsonPrimitive -> parseReturnedHeadersText(headersElement.contentOrNull)
+
+            else -> emptyMap()
+        }
+        return parsedHeaders.filterBlankValues()
+    }
+
+    private fun parseReturnedHeadersText(headersText: String?): Map<String, String> {
+        if (headersText.isNullOrBlank()) {
+            return emptyMap()
+        }
+
+        val trimmedText = headersText.trim()
+        if (trimmedText.startsWith("{") && trimmedText.endsWith("}")) {
+            val jsonHeaders = runCatching {
+                Globals.json.parseToJsonElement(trimmedText).jsonObject
+            }.getOrNull()
+            if (jsonHeaders != null) {
+                return jsonHeaders.entries.mapNotNull { (key, value) ->
+                    value.jsonPrimitive.contentOrNull?.let { key to it }
+                }.toMap().filterBlankValues()
+            }
+        }
+
+        return trimmedText.lineSequence()
+            .mapNotNull { line ->
+                val index = line.indexOf(":")
+                if (index > 0) line.substring(0, index) to line.substring(index + 1) else null
+            }
+            .toMap()
+            .filterBlankValues()
+    }
+
+    companion object {
+        /** 有结束 PTS 的字幕在语音段结束后额外保留一点时间，避免刚说完就闪掉。 */
+        private const val GATED_DISPLAY_TAIL_US = 500_000L
+
+        /** 缺少结束 PTS（如流式 partial）时的保守显示时长，避免字幕一直挂住。 */
+        private const val GATED_FALLBACK_DURATION_US = 2_500_000L
+
+        /** 词级卡拉OK高亮刷新间隔。10Hz：单句字幕重建 Spannable+Cue 开销可忽略，
+         *  且人眼对字幕高亮跟随语音的延迟感知下限约 100ms。 */
+        private const val KARAOKE_TICK_MS = 100L
+
+        /** 卡拉OK未播放 token 的半透明灰(已播放继承 SubtitleView 前景色)。 */
+        private const val KARAOKE_UNPLAYED_COLOR = 0x66FFFFFF
+    }
+
+    /** 元数据 */
+    data class Metadata(
+        val video: Video? = null,
+        val audio: Audio? = null,
+        val subtitle: Subtitle? = null,
+        val videoTracks: List<Video> = emptyList(),
+        val audioTracks: List<Audio> = emptyList(),
+        val subtitleTracks: List<Subtitle> = emptyList(),
+    ) {
+        data class Video(
+            val index: Int? = null,
+            val isSelected: Boolean? = null,
+            val width: Int? = null,
+            val height: Int? = null,
+            val color: String? = null,
+            val frameRate: Float? = null,
+            val fieldsPerSecond: Float? = null,
+            val scanType: ScanType = ScanType.UNKNOWN,
+            val bitrate: Int? = null,
+            val mimeType: String? = null,
+            val decoder: String? = null,
+            val language: String? = null
+        ) {
+            override fun equals(other: Any?): Boolean {
+                if (other !is Video) return false
+
+                return width == other.width &&
+                        height == other.height &&
+                        color == other.color &&
+                        frameRate == other.frameRate &&
+                        fieldsPerSecond == other.fieldsPerSecond &&
+                        scanType == other.scanType &&
+                        bitrate == other.bitrate &&
+                        mimeType == other.mimeType &&
+                        language == other.language
+            }
+
+            override fun hashCode(): Int {
+                var result = width ?: 0
+                result = 31 * result + (height ?: 0)
+                result = 31 * result + (color?.hashCode() ?: 0)
+                result = 31 * result + (frameRate?.hashCode() ?: 0)
+                result = 31 * result + (fieldsPerSecond?.hashCode() ?: 0)
+                result = 31 * result + scanType.hashCode()
+                result = 31 * result + (bitrate ?: 0)
+                result = 31 * result + (mimeType?.hashCode() ?: 0)
+                return result
+            }
+
+            val targetRefreshRate: Float?
+                get() {
+                    if (!Configs.videoPlayerFitFrameRate) return null
+                    val refreshRate = listOf(fieldsPerSecond, frameRate)
+                        .firstOrNull { it != null && it > 0 }
+                        ?: Configs.videoPlayerFrameRateFallback.refreshRate.takeIf { it >= 0 }
+                        ?: return null
+
+                    // Some streams expose only half-rate timing for interlaced content.
+                    // Prefer common display refresh rates to give Surface.setFrameRate a better HDMI/display-mode hint.
+                    return when {
+                        refreshRate.isCloseTo(25f) -> 50f
+                        refreshRate.isCloseTo(29.97f) -> 59.94f
+                        refreshRate.isCloseTo(30f) -> 60f
+                        else -> refreshRate
+                    }
+                }
+
+            val shortLabel: String
+                get() = listOfNotNull(
+                    "${width.toString()}x${height.toString()}",
+                    codecLabel,
+                    frameRate?.takeIf { it > 0 }?.let { "${it.roundToInt()}fps" },
+                    fieldsPerSecond?.takeIf { it > 0 && it != frameRate }?.let { "${it.roundToInt()}fields/s" },
+                    scanType.takeIf { it != ScanType.UNKNOWN }?.label,
+                    bitrate?.takeIf { nnBitrate -> nnBitrate > 0 }?.humanizeBitrate(),
+                    language?.humanizeLanguage(),
+                )
+                    .joinToString(", ")
+
+            /** 视轨编码短名（hevc/h264/av1 等），用于列表项显示。 */
+            private val codecLabel: String?
+                get() = mimeType?.substringAfter('/')?.takeIf { it.isNotBlank() }
+
+            /** 杜比视界：Media3/VLC 使用编码描述，IJK 将精确片源标记附在 color 中。 */
+            val isDolbyVision: Boolean
+                get() = color?.hasExactLabel("Dolby Vision") == true ||
+                        listOfNotNull(mimeType, decoder).any { it.isDolbyVisionCodec() }
+
+            /** IJK 将精确标记附在与 Media3 共用的 color 中。 */
+            val isHdr10Plus: Boolean
+                get() = color?.hasExactLabel("HDR10+") == true
+
+            /** HDR10（PQ 曲线）；IJK 的 generic PQ 会用同一 color 字段显式排除。 */
+            val isHdr10: Boolean
+                get() = !isDolbyVision && !isHdr10Plus &&
+                        color?.hasExactLabel("HDR (PQ-only)") != true &&
+                        (color?.hasExactLabel("HDR10") == true ||
+                            color?.contains("PQ", ignoreCase = true) == true)
+
+            /** HLG 广播 HDR。 */
+            val isHlg: Boolean
+                get() = !isDolbyVision && color?.contains("HLG", ignoreCase = true) == true
+
+            /** 播放器明确标注的通用 HDR+ 格式。 */
+            val isHdrPlus: Boolean
+                get() = !isDolbyVision && !isHdr10Plus &&
+                        listOfNotNull(color, mimeType, decoder).any { it.containsHdrPlusLabel() }
+
+            /** 播放器明确标注的通用 HDR 格式。 */
+            val isHdr: Boolean
+                get() = !isDolbyVision && !isHdr10Plus && !isHdr10 && !isHlg && !isHdrPlus &&
+                        listOfNotNull(color, mimeType, decoder).any { it.containsHdrLabel() }
+
+            val scanRateLabel: String?
+                get() = when (scanType) {
+                    ScanType.PROGRESSIVE -> frameRate
+                        ?.takeIf { it > 0 }
+                        ?.let { "${it.formatScanRate()}p" }
+                    ScanType.INTERLACED -> fieldsPerSecond
+                        ?.let { "${it.formatScanRate()}i" }
+                    ScanType.UNKNOWN -> frameRate
+                        ?.takeIf { it > 0 }
+                        ?.let { "${it.formatScanRate()}FPS" }
+                }
+
+            enum class ScanType(val label: String) {
+                PROGRESSIVE("progressive"),
+                INTERLACED("interlaced"),
+                UNKNOWN("unknown"),
+            }
+        }
+
+        data class Audio(
+            val index: Int? = null,
+            val isSelected: Boolean? = null,
+            val channels: Int? = null,
+            val channelsLabel: String? = null,
+            val sampleRate: Int? = null,
+            val bitrate: Int? = null,
+            val mimeType: String? = null,
+            val language: String? = null,
+            val decoder: String? = null,
+            val codecProfile: String? = null,
+        ) {
+            override fun equals(other: Any?): Boolean {
+                if (other !is Audio) return false
+
+                return channels == other.channels && sampleRate == other.sampleRate &&
+                        bitrate == other.bitrate && mimeType == other.mimeType &&
+                        language == other.language && codecProfile == other.codecProfile
+            }
+
+            override fun hashCode(): Int {
+                var result = channels ?: 0
+                result = 31 * result + (sampleRate ?: 0)
+                result = 31 * result + (bitrate ?: 0)
+                result = 31 * result + (mimeType?.hashCode() ?: 0)
+                result = 31 * result + (language?.hashCode() ?: 0)
+                result = 31 * result + (codecProfile?.hashCode() ?: 0)
+                return result
+            }
+
+            /** E-AC-3 JOC 或解码器明确给出的 Atmos profile。 */
+            val isDolbyAtmos: Boolean
+                get() = mimeType?.isDolbyAtmosMimeType() == true ||
+                        codecProfile?.contains("atmos", ignoreCase = true) == true
+
+            /** 杜比数字（AC-3/E-AC-3/AC-4）。IJK 用 codec name，media3 用 audio/ac3 等 mimeType。 */
+            val isDolbyDigital: Boolean
+                get() = !isDolbyAtmos && (
+                        mimeType?.equals("audio/ac3", ignoreCase = true) == true ||
+                                mimeType?.equals("ac3", ignoreCase = true) == true ||
+                                mimeType?.equals("audio/eac3", ignoreCase = true) == true ||
+                                mimeType?.equals("eac3", ignoreCase = true) == true ||
+                                mimeType?.equals("audio/ac4", ignoreCase = true) == true ||
+                                mimeType?.equals("ac4", ignoreCase = true) == true ||
+                                decoder?.contains("ac3", ignoreCase = true) == true ||
+                                decoder?.contains("eac3", ignoreCase = true) == true ||
+                                decoder?.contains("ac4", ignoreCase = true) == true
+                        )
+
+            val shortLabel: String
+                get() = listOfNotNull(
+                    codecLabel,
+                    channelsLabel ?: channels?.humanizeAudioChannels(),
+                    bitrate?.takeIf { nnBitrate -> nnBitrate > 0 }?.humanizeBitrate(),
+                    language?.humanizeLanguage(),
+                )
+                    .joinToString(", ")
+
+            /** 音轨编码短名（ac3/eac3/aac/truehd 等），用于列表项显示。 */
+            private val codecLabel: String?
+                get() = mimeType?.substringAfter('/')?.takeIf { it.isNotBlank() }
+        }
+
+        data class Subtitle(
+            val index: Int? = null,
+            val isSelected: Boolean? = null,
+            val bitrate: Int? = null,
+            val mimeType: String? = null,
+            val language: String? = null,
+        ) {
+            override fun equals(other: Any?): Boolean {
+                if (other !is Subtitle) return false
+
+                return bitrate == other.bitrate && mimeType == other.mimeType && language == other.language
+            }
+
+            override fun hashCode(): Int {
+                var result = (bitrate ?: 0)
+                result = 31 * result + (mimeType?.hashCode() ?: 0)
+                result = 31 * result + (language?.hashCode() ?: 0)
+                return result
+            }
+
+            val shortLabel: String
+                get() = listOfNotNull(
+                    language?.humanizeLanguage(),
+                )
+                    .joinToString(", ")
+        }
+    }
+}
+
+private val DETAIL_URL_QUERY = Regex("""([a-zA-Z][a-zA-Z0-9+.\-]*://[^\s'"]*)\?[^\s'"]*""")
+
+/**
+ * 播放器原始报错文本常带完整 URL，查询串里可能有 token 或会话 ID，展示前统一抹掉。
+ * 与 [AheadLogSanitizer] 同一原则：查询串不进日志、不进 UI，只保留 scheme://host/path。
+ */
+internal fun sanitizePlaybackErrorDetail(detail: String?): String? {
+    val trimmed = detail?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    return DETAIL_URL_QUERY.replace(trimmed) { it.groupValues[1] }
+}
+
+internal fun nextPlaybackInterruptWatchdogAction(
+    isPlaying: Boolean,
+    positionChanged: Boolean,
+    isBuffering: Boolean = false,
+    isRetrying: Boolean = false,
+): PlaybackInterruptWatchdogAction = when {
+    !isPlaying || isBuffering || isRetrying -> PlaybackInterruptWatchdogAction.CANCEL
+    positionChanged -> PlaybackInterruptWatchdogAction.RESTART
+    else -> PlaybackInterruptWatchdogAction.KEEP
+}
+
+/** 播放位置采样间隔必须小于卡顿判定阈值，避免正常播放在两次采样之间被误判。 */
+internal const val PLAYBACK_POSITION_POLL_INTERVAL_MS = 50L
+
+internal enum class PlaybackInterruptWatchdogAction {
+    KEEP,
+    RESTART,
+    CANCEL,
+}
+
+private fun Float.isCloseTo(value: Float): Boolean = abs(this - value) < 0.05f
+
+/**
+ * media3 把带杜比视界描述符的流暴露为 video/dolby-vision；VLC 的 IMedia.Track.codec /
+ * originalCodec 是描述串，其中 dvav/dva1（AVC 基层）与 dvhe/dvh1（HEVC 基层）表示杜比视界。
+ */
+private fun String.isDolbyVisionCodec(): Boolean {
+    val codec = lowercase()
+    return codec.contains("dolby-vision") ||
+            codec.startsWith("dvav") || codec.startsWith("dva1") ||
+            codec.startsWith("dvhe") || codec.startsWith("dvh1")
+}
+
+private fun String.containsHdrPlusLabel(): Boolean =
+    Regex("(^|[^a-z0-9])hdr\\+([^a-z0-9]|$)", RegexOption.IGNORE_CASE).containsMatchIn(this)
+
+private fun String.containsHdrLabel(): Boolean =
+    Regex("(^|[^a-z0-9])hdr(?![a-z0-9+])", RegexOption.IGNORE_CASE).containsMatchIn(this)
+
+private fun String.hasExactLabel(label: String): Boolean =
+    split('/', ',').any { it.trim().equals(label, ignoreCase = true) }
+
+/** E-AC-3 JOC 明确表示 Atmos；AC-4 本身不等于 Atmos。 */
+private fun String.isDolbyAtmosMimeType(): Boolean =
+    equals("audio/eac3-joc", ignoreCase = true)
+
+private fun Float.formatScanRate(): String {
+    return String.format(Locale.US, "%.2f", this).removeSuffix(".00")
+}
+
+/**
+ * 提取的播放数据
+ * @param url 播放URL（如果是m3u8文本，则为临时文件路径）
+ * @param headers 请求头
+ * @param m3u8Content m3u8文本内容（如果JS返回的是m3u8而非URL）
+ * @param jsCode JavaScript代码（用于后续刷新m3u8片段）
+ * @param jsData JavaScript数据参数
+ * @param isDynamicM3u8 是否为动态m3u8（需要定期刷新）
+ */
+data class ExtractedPlayData(
+    val url: String = "",
+    val headers: Map<String, String> = emptyMap(),
+    val m3u8Content: String? = null,
+    val jsCode: String? = null,
+    val jsData: String? = null,
+    val isDynamicM3u8: Boolean = false,
+)

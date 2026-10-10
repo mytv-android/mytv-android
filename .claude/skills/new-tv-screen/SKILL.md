@@ -14,18 +14,18 @@ Generate a new Android TV screen following project conventions.
 
 ## Pattern
 
-Create these files following the existing project structure under `tv/src/main/java/top/yogiczy/mytv/tv/ui/screen/<name>/`:
+Create these files following the existing project structure under `tv/src/main/java/com/github/mytv/android/ui/screen/<name>/`:
 
 ### 1. Screen composable
 
 ```kotlin
 // <Name>Screen.kt
-package top.yogiczy.mytv.tv.ui.screen.<name>
+package com.github.mytv.android.ui.screen.<name>
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import top.yogiczy.mytv.tv.ui.screen.components.AppScreen
+import com.github.mytv.android.ui.screen.components.AppScreen
 
 @Composable
 fun <Name>Screen(
@@ -45,7 +45,7 @@ fun <Name>Screen(
 
 ```kotlin
 // <Name>ViewModel.kt
-package top.yogiczy.mytv.tv.ui.screen.<name>
+package com.github.mytv.android.ui.screen.<name>
 
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -72,4 +72,4 @@ Add route to `Screens.kt` and register composable in the NavHost.
 - Wrap content in `AppScreen` for consistent back handling
 - Hoist state to ViewModel via `StateFlow`
 - Follow existing screen naming: `<Name>Screen.kt`, `<Name>ViewModel.kt`
-- Place in `tv/src/main/java/top/yogiczy/mytv/tv/ui/screen/<name>/`
+- Place in `tv/src/main/java/com/github/mytv/android/ui/screen/<name>/`

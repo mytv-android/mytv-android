@@ -22,7 +22,7 @@ if (keystorePropertiesFile.exists()) {
 
 
 android {
-    namespace = "top.yogiczy.mytv.tv"
+    namespace = "com.github.mytv.android"
     compileSdk = libs.versions.compileSdk.get().toInt()
 
     signingConfigs {

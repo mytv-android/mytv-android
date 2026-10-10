@@ -1,0 +1,312 @@
+package com.github.mytv.android
+
+import android.app.PictureInPictureParams
+import android.content.Context
+import android.content.Intent
+import android.content.res.Configuration
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.util.Rational
+import android.view.KeyEvent
+import android.view.WindowManager
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import com.github.mytv.android.ui.material.SnackbarUI
+import com.github.mytv.android.ui.material.Visibility
+import com.github.mytv.android.ui.screen.components.AppThemeWrapper
+import com.github.mytv.android.ui.screen.monitor.MonitorPopup
+import com.github.mytv.android.ui.screen.player.PlayerScreen
+import com.github.mytv.android.ui.screen.player.PlayerViewModel
+import com.github.mytv.android.ui.screen.settings.SettingsViewModel
+import com.github.mytv.android.ui.screen.settings.categories.applyThemeAppColor
+import com.github.mytv.android.ui.screen.settings.settingsVM
+import com.github.mytv.android.ui.screensold.videoplayer.background.BackgroundPlayBridge
+import com.github.mytv.android.ui.screensold.videoplayer.player.NativeComponent
+import com.github.mytv.android.ui.screensold.videoplayer.player.NativeLibraryManager
+import com.github.mytv.android.ui.theme.MyTvTheme
+import com.github.mytv.android.ui.tooling.PreviewWithLayoutGrids
+import com.github.mytv.android.ui.utils.Configs
+import com.github.mytv.android.ui.utils.OrientationPolicy
+import com.github.mytv.android.ui.utils.PlayerMediaKeyBridge
+import com.github.mytv.android.ui.utils.PlayerOrientationController
+import com.github.mytv.android.ui.utils.ProvideAdaptiveLayout
+import com.github.mytv.android.ui.utils.SpStateRegistry
+import com.github.mytv.core.data.entities.epg.EpgProgramme
+import com.github.mytv.core.data.utils.Globals
+import com.github.mytv.core.data.utils.SP
+
+/**
+ * 播放器独立 Activity。运行在 `:player` 进程（见 Manifest），与主进程共享数据但内存/崩溃隔离。
+ *
+ * 调用方约定：先把 `iptvChannelLastPlay` / `iptvChannelLastPlayLineIdx` 写入 SP，再 startActivity。
+ * 播放器进程通过 [com.github.mytv.core.data.utils.RemoteSPBackend] 读到同一值。
+ */
+class PlayerActivity : AppCompatActivity() {
+
+    private val voiceKeywordState = mutableStateOf<String?>(null)
+    private var needsForegroundRefresh = true
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private lateinit var orientationController: PlayerOrientationController
+    private val startBackgroundPlayTask = Runnable {
+        if (
+            shouldStartBackgroundPlay(
+                finishing = isFinishing,
+                destroyed = isDestroyed,
+                hasWindowFocus = hasWindowFocus(),
+                backgroundPlayEnabled = Configs.appBackgroundPlayEnable,
+                isPlaying = BackgroundPlayBridge.isPlaying,
+            )
+        ) {
+            BackgroundPlayService.start(this)
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        orientationController = PlayerOrientationController(this)
+        OrientationPolicy.apply(this)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowCompat.getInsetsController(window, window.decorView).let { controller ->
+            controller.hide(WindowInsetsCompat.Type.statusBars())
+            controller.hide(WindowInsetsCompat.Type.navigationBars())
+            controller.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+
+        applyVoiceKeyword(intent)
+        val exitOnBack = intent?.getBooleanExtra(EXTRA_EXIT_ON_BACK, false) ?: false
+        if (exitOnBack) {
+            // 开机直进直播时，系统返回键可能不会经过 MainContent 的遥控器按键处理，
+            // 必须在 Activity 层兜底，否则默认行为会先销毁 PlayerActivity，露出 Dashboard。
+            onBackPressedDispatcher.addCallback(
+                this,
+                object : OnBackPressedCallback(true) {
+                    override fun handleOnBackPressed() {
+                        finishAffinity()
+                    }
+                },
+            )
+        }
+        // 横屏全屏时返回键先退出全屏。后加入的回调先执行，所以放在「开机直进直播」兜底之后。
+        onBackPressedDispatcher.addCallback(this, orientationController.backCallback)
+        orientationController.onConfigurationChanged(resources.configuration)
+        // 回看节目随 Intent 传递（同一 IPC 信道，避免跨进程 SP 缓存时序竞争）。
+        // 落到 SP，由 MainContent 就绪后统一消费，复用既有入口回看链路。
+        intent?.getStringExtra(EXTRA_PENDING_PLAYBACK_PROGRAMME)
+            ?.takeIf { it.isNotBlank() }
+            ?.let { json ->
+                runCatching { Globals.json.decodeFromString<EpgProgramme>(json) }.getOrNull()
+            }
+            ?.let { Configs.iptvChannelPendingPlaybackProgramme = it }
+
+        setContent {
+            MyTvTheme {
+                val settingsViewModel = settingsVM
+                val ctx = LocalContext.current
+                val currentThemeName = settingsViewModel.themeAppCurrent?.name
+                LaunchedEffect(currentThemeName) {
+                    val theme = settingsViewModel.themeAppCurrent
+                    if (theme != null) {
+                        applyThemeAppColor(ctx, settingsViewModel, theme)
+                    }
+                }
+                ProvideAdaptiveLayout {
+                    AppThemeWrapper(pageBackground = true) {
+                        PlayerScreen(
+                            voiceKeyword = voiceKeywordState.value,
+                            onVoiceKeywordConsumed = { voiceKeywordState.value = null },
+                            onExitToHome = { target ->
+                                handleExit(target, exitOnBack)
+                            },
+                            onRequestFullscreen = { orientationController.enterFullscreen() },
+                            onExitFullscreen = { orientationController.exitFullscreen() },
+                            isPortraitCapableProvider = { OrientationPolicy.isPortraitCapable(this@PlayerActivity) },
+                        )
+                    }
+                    SnackbarUI()
+                    Visibility({ Configs.debugShowFps }) { MonitorPopup() }
+                    Visibility({ Configs.debugShowLayoutGrids }) { PreviewWithLayoutGrids { } }
+                }
+            }
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        orientationController.onConfigurationChanged(newConfig)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        applyVoiceKeyword(intent)
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val isSeekKey = event.keyCode == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD ||
+            event.keyCode == KeyEvent.KEYCODE_MEDIA_REWIND
+
+        if (isSeekKey) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                if (PlayerMediaKeyBridge.dispatch(event.keyCode)) return true
+            } else if (PlayerMediaKeyBridge.isAttached()) {
+                // 首次按下已经完成 seek；重复和抬起事件只消费，避免交给原生播放器再次处理。
+                return true
+            }
+        }
+
+        return super.dispatchKeyEvent(event)
+    }
+
+    private fun applyVoiceKeyword(intent: Intent?) {
+        intent?.getStringExtra(EXTRA_VOICE_KEYWORD)
+            ?.takeIf { it.isNotBlank() }
+            ?.let { keyword ->
+                voiceKeywordState.value = keyword
+                intent.removeExtra(EXTRA_VOICE_KEYWORD)
+            }
+    }
+
+    private fun handleExit(target: PlayerExitTarget, exitOnBack: Boolean) {
+        when (target) {
+            PlayerExitTarget.Back -> {
+                if (exitOnBack) finishAffinity() else finish()
+            }
+
+            PlayerExitTarget.Dashboard -> launchMain(MainActivity.NAV_DASHBOARD, null)
+            PlayerExitTarget.Reload -> launchMain(MainActivity.NAV_RELOAD, null)
+            is PlayerExitTarget.EpgGuide -> {
+                // 走独立 EpgGuideActivity（主进程），叠加在 PlayerActivity 之上。Back 自然回到 Player；
+                // 选频道则用 FLAG_ACTIVITY_CLEAR_TOP 重建 PlayerActivity 以读取新频道。
+                startActivity(
+                    EpgGuideActivity.intent(
+                        context = this,
+                        initialChannelHash = target.channelHash,
+                        initialPlaybackStartAt = target.playbackStartAt,
+                    )
+                )
+            }
+            is PlayerExitTarget.Settings -> {
+                // 走独立 SettingsActivity（主进程），叠加在 PlayerActivity 之上。Back 自然回到 Player，
+                // 不再绕道 MainActivity 的 NavHost → 不会闪现 Dashboard，也不会回到 Dashboard。
+                startActivity(SettingsActivity.intent(this, target.sub))
+            }
+        }
+    }
+
+    private fun launchMain(nav: String, sub: String?) {
+        val intent = Intent(this, MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            putExtra(MainActivity.EXTRA_NAV_TARGET, nav)
+            sub?.let { putExtra(MainActivity.EXTRA_NAV_SUB, it) }
+        }
+        startActivity(intent)
+        finish()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // 语音 SINGLE_TOP 会先 onPause 再立刻 onResume：取消尚未执行的启动，
+        // 避免 startForegroundService 后 5 秒内没 startForeground 被系统杀掉。
+        mainHandler.removeCallbacks(startBackgroundPlayTask)
+        BackgroundPlayService.stop(this)
+        if (!needsForegroundRefresh) return
+        needsForegroundRefresh = false
+        // 仅在真正离开过前台后刷新：语音 SINGLE_TOP 不会走 onStop，避免主线程反复
+        // 拉全量 SP / 解 JSON / 扫 so，这正是夏杰换台卡顿甚至卡死的来源。
+        SP.invalidateRemoteCache()
+        SpStateRegistry.refreshAll()
+        orientationController.reapplyPolicy()
+        NativeComponent.entries.forEach { NativeLibraryManager.checkStatus(it) }
+        SettingsViewModel.instance?.refresh()
+        PlayerViewModel.instance?.applyDisplaySettingsIfChanged(Configs.iptvSourceCurrent)
+        PlayerViewModel.instance?.checkEpgRollover()
+    }
+
+    /**
+     * 不在 onPause 同步 startForegroundService：语音 SINGLE_TOP / 透明覆盖层都会
+     * onPause 后立刻 onResume，服务来不及 startForeground 就会被系统杀掉。
+     * 延后到当前消息队列排空后再判断窗口是否仍无焦点，真正离开前台才启动。
+     */
+    override fun onPause() {
+        super.onPause()
+        if (!isFinishing && Configs.appBackgroundPlayEnable && BackgroundPlayBridge.isPlaying) {
+            mainHandler.removeCallbacks(startBackgroundPlayTask)
+            mainHandler.post(startBackgroundPlayTask)
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        needsForegroundRefresh = true
+    }
+
+    override fun onDestroy() {
+        mainHandler.removeCallbacks(startBackgroundPlayTask)
+        BackgroundPlayService.stop(this)
+        orientationController.release()
+        super.onDestroy()
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && Configs.appPipEnable) {
+            try {
+                val params = PictureInPictureParams.Builder()
+                    .setAspectRatio(Rational(16, 9))
+                    .build()
+                enterPictureInPictureMode(params)
+            } catch (e: Exception) {
+                // ignore
+            }
+        }
+    }
+
+    companion object {
+        /** 播放器 Back 时直接 `finishAffinity()` 退出应用（用于 `appStartupScreen == Live` 直进直播）。 */
+        const val EXTRA_EXIT_ON_BACK = "exit_on_back"
+
+        /** 待回看节目（JSON 序列化的 [EpgProgramme]），随启动 Intent 传入。 */
+        const val EXTRA_PENDING_PLAYBACK_PROGRAMME = "pending_playback_programme"
+
+        /** 夏杰语音换台关键词，随启动 Intent 传入，避免跨进程 SP + onResume 中转。 */
+        const val EXTRA_VOICE_KEYWORD = "voice_keyword"
+
+        fun intent(context: Context, exitOnBack: Boolean = false): Intent =
+            Intent(context, PlayerActivity::class.java).apply {
+                putExtra(EXTRA_EXIT_ON_BACK, exitOnBack)
+            }
+    }
+}
+
+internal fun shouldStartBackgroundPlay(
+    finishing: Boolean,
+    destroyed: Boolean,
+    hasWindowFocus: Boolean,
+    backgroundPlayEnabled: Boolean,
+    isPlaying: Boolean,
+): Boolean = !finishing && !destroyed && !hasWindowFocus && backgroundPlayEnabled && isPlaying
+
+sealed interface PlayerExitTarget {
+    data object Back : PlayerExitTarget
+    data object Dashboard : PlayerExitTarget
+    data object Reload : PlayerExitTarget
+    data class EpgGuide(
+        val channelHash: Int?,
+        val playbackStartAt: Long?,
+    ) : PlayerExitTarget
+    data class Settings(val sub: String?) : PlayerExitTarget
+}

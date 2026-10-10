@@ -1,0 +1,1655 @@
+package com.github.mytv.android.ui.screensold.videoplayer.player
+
+import android.content.Context
+import android.net.Uri
+import android.util.Base64
+import android.util.Log
+import android.view.Surface
+import android.view.SurfaceView
+import android.view.TextureView
+import androidx.annotation.OptIn
+import androidx.media3.common.C
+import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.common.DrmInitData
+import androidx.media3.common.DrmInitData.SchemeData
+import androidx.media3.common.Format
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.Player
+import androidx.media3.common.TrackGroup
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
+import androidx.media3.common.Timeline
+import androidx.media3.common.VideoSize
+import androidx.media3.common.text.Cue
+import androidx.media3.common.text.CueGroup
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.util.Util
+import androidx.media3.common.util.XmlPullParserUtil
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.rtmp.RtmpDataSource
+import androidx.media3.decoder.ffmpeg.FfmpegLibrary
+import androidx.media3.exoplayer.DecoderReuseEvaluation
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.dash.DashMediaSource
+import androidx.media3.exoplayer.dash.manifest.DashManifestParser
+import androidx.media3.exoplayer.drm.DefaultDrmSessionManager
+import androidx.media3.exoplayer.drm.FrameworkMediaDrm
+import androidx.media3.exoplayer.drm.LocalMediaDrmCallback
+import androidx.media3.exoplayer.drm.HttpMediaDrmCallback
+import androidx.media3.exoplayer.mediacodec.MediaCodecRenderer
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.exoplayer.hls.HlsMediaSource
+import androidx.media3.exoplayer.hls.HlsManifest
+import androidx.media3.exoplayer.hls.HlsTrackMetadataEntry
+import androidx.media3.exoplayer.hls.DefaultHlsExtractorFactory
+import androidx.media3.exoplayer.rtsp.RtspMediaSource
+import androidx.media3.exoplayer.smoothstreaming.SsMediaSource
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import androidx.media3.exoplayer.util.EventLogger
+import com.github.mytv.core.data.utils.Globals
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.upstream.DefaultAllocator
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.mp4.PsshAtomUtil
+import com.google.common.base.Ascii
+import com.google.common.collect.ImmutableList
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlin.math.max
+import org.xmlpull.v1.XmlPullParser
+import org.xmlpull.v1.XmlPullParserException
+import java.io.File
+import java.io.IOException
+import java.util.UUID
+import java.util.Locale
+import com.github.mytv.core.data.entities.channel.ChannelLine
+import com.github.mytv.android.ui.utils.Configs
+import com.github.mytv.core.data.utils.Logger
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AheadAsrState
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AheadHttpClient
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AheadHttpRequest
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AheadHttpResponse
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AheadHttpTransport
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AheadLogSanitizer
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AheadPipelineFactory
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AheadPipelineSession
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AheadStateSnapshot
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AsrOfflineScheduling
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AsrPipeline
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AsrResult
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.HlsAheadCoordinator
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.HlsAheadDecoderFactory
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.HlsAheadMediaDecoder
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.HlsAheadPlayerAdapter
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.HlsAheadSource
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.HlsAudioTrackObservation
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.PlayerHttpStack
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.PlayerHttpStackFactory
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.SourceGeneration
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.VadDetector
+import java.io.InputStream
+import java.net.URI
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.coroutines.resumeWithException
+import okhttp3.Call
+import okhttp3.Request
+import okhttp3.Response
+
+@OptIn(UnstableApi::class)
+class Media3VideoPlayer(
+    private val context: Context,
+    private val coroutineScope: CoroutineScope,
+) : VideoPlayer(coroutineScope) {
+
+    private val logger = Logger.create("Media3VideoPlayer")
+    private var loudnessBalanceAudioProcessor: LoudnessBalanceAudioProcessor? = null
+    private var realTimeASRProcessor: RealTimeASRProcessor? = null
+    private var fallbackPipeline: AsrPipeline? = null
+    private var fallbackPipelineInitJob: Job? = null
+    private var fallbackPipelineSubtitleJob: Job? = null
+    private var failedPlaybackStreamingFallbackModelId: String? = null
+    private var hlsAheadEnabled = false
+    private var selectedAudioIdentity: Media3AudioTrackIdentity? = null
+    private var audioObservationGeneration = 0L
+    private var selectedAudioObservation: HlsAudioTrackObservation? = null
+    private var latestAheadGeneration = SourceGeneration(0L)
+    private val fallbackFrameGeneration = AtomicLong(Long.MIN_VALUE)
+
+    private val aheadCoordinator = HlsAheadCoordinator(
+        scope = coroutineScope,
+        pipelineFactory = AheadPipelineFactory { createAheadPipelineSession() },
+        decoderFactory = HlsAheadDecoderFactory { source, playlistUri, playbackPositionsUsProvider ->
+            HlsAheadMediaDecoder(
+                source = source,
+                playlistUrl = playlistUri,
+                scope = coroutineScope,
+                playbackPositionsUsProvider = playbackPositionsUsProvider,
+                leadTimeUsProvider = {
+                    Configs.videoPlayerASRLeadTimeMs.coerceAtLeast(0) * 1_000L
+                },
+            )
+        },
+        adapter = Media3AheadAdapter(),
+    )
+
+    // 主线程播放/ASR 时间轴快照：startUpdatePositionJob 每 50ms 在主线程更新，
+    // 供 Ahead 在 IO 线程原子读取同一轮的两个坐标，避免跨线程访问 ExoPlayer。
+    @Volatile
+    private var lastMainPlaybackPositionsMs = Media3PlaybackPositions(0L, 0L)
+
+    /** 自动软解回退已针对的轨道类型。只软解真正初始化失败的那个轨道，
+     *  避免音频解码失败把视频也拖入软解（硬件解码器被弃用导致卡顿）。 */
+    private var softDecodeAudioFallback = false
+    private var softDecodeVideoFallback = false
+
+    /** 每实例一次的 FFmpeg 原生库可用性探测，保证加载失败在日志里一眼可见 */
+    private var ffmpegAvailabilityLogged = false
+
+    /**
+     * 分组级参数 EXOBM：起播缓冲（毫秒），仅对当前频道生效，不写入全局设置
+     */
+    private var lineStartBufferMs: Int? = null
+    private var videoPlayer = getPlayer()
+    private var surfaceView: SurfaceView? = null
+    private var textureView: TextureView? = null
+    private var rawVideoSurface: Surface? = null
+
+    private val contentTypeAttempts = mutableMapOf<Int, Boolean>()
+    private var updatePositionJob: Job? = null
+
+    private fun getPlayer(): ExoPlayer {
+        if (!ffmpegAvailabilityLogged) {
+            ffmpegAvailabilityLogged = true
+            logger.i("FFmpeg 音频解码库: available=${FfmpegLibrary.isAvailable()}, version=${FfmpegLibrary.getVersion()}")
+        }
+        val audioBalanceLevel = Configs.videoPlayerVolumeBalanceLevel
+        loudnessBalanceAudioProcessor = LoudnessBalanceAudioProcessor(audioBalanceLevel)
+
+        // 用户强制软解（可配合「软解仅用于音频」）；自动回退只软解解码器初始化失败的轨道类型
+        val userForceSoftDecode = Configs.videoPlayerForceSoftDecode
+        val audioOnlySoftDecode =
+            Configs.globalVideoPlayerMedia3SoftDecodeAudioOnly && userForceSoftDecode
+        val softAudio = userForceSoftDecode || softDecodeAudioFallback
+        val softVideo = (userForceSoftDecode && !audioOnlySoftDecode) || softDecodeVideoFallback
+
+        val renderersFactory =
+            object : DefaultRenderersFactory(context) {
+                override fun buildAudioSink(
+                    context: Context,
+                    enableFloatOutput: Boolean,
+                    enableAudioOutputPlaybackParams: Boolean,
+                ): AudioSink {
+                    val audioProcessors = buildList {
+                        if (Configs.videoPlayerRealTimeASR) {
+                            val processor = RealTimeASRProcessor(
+                                coroutineScope,
+                                NoOpASREngine(),
+                            )
+                            realTimeASRProcessor = processor
+                            add(processor)
+                        }
+                        loudnessBalanceAudioProcessor?.let { add(it) }
+                    }.toTypedArray()
+
+                    return DefaultAudioSink.Builder(context)
+                        .setEnableFloatOutput(
+                            enableFloatOutput && audioBalanceLevel == Configs.AudioBalanceLevel.Off,
+                        )
+                        .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
+                        .setAudioProcessors(audioProcessors)
+                        .build()
+                }
+            }
+                .setExtensionRendererMode(
+                    // 音频软解时让 FFmpeg 音频渲染器优先于 MediaCodec（HLS 清单可能谎报音频编码）
+                    if (softAudio)
+                        DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
+                    else DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
+                )
+                .setEnableDecoderFallback(true)
+                .setMediaCodecSelector(
+                    if (!softAudio && !softVideo)
+                        MediaCodecSelector.DEFAULT
+                    else MediaCodecSelector { mimeType, requiresSecureDecoder, requiresTunnelingDecoder ->
+                        if ((MimeTypes.isAudio(mimeType) && softAudio) ||
+                            (MimeTypes.isVideo(mimeType) && softVideo)
+                        )
+                            MediaCodecSelector.PREFER_SOFTWARE.getDecoderInfos(
+                                mimeType, requiresSecureDecoder, requiresTunnelingDecoder,
+                            )
+                        else
+                            MediaCodecSelector.DEFAULT.getDecoderInfos(
+                                mimeType, requiresSecureDecoder, requiresTunnelingDecoder,
+                            )
+                    }
+                )
+                // .experimentalSetEnableMediaCodecBufferDecodeOnlyFlag(Configs.videoPlayerApplyBetterDetection != true)
+
+        val trackSelector = DefaultTrackSelector(context).apply {
+            parameters = buildUponParameters()
+                .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false)
+                .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                .setMaxVideoSize(Integer.MAX_VALUE, Integer.MAX_VALUE)
+                .setForceHighestSupportedBitrate(true)
+                .setSelectUndeterminedTextLanguage(true)
+                .setPreferredVideoLanguage(Locale.getDefault().language)
+                .setPreferredAudioLanguage(Locale.getDefault().language)
+                .setPreferredTextLanguage(Locale.getDefault().language)
+                // 隧道解码：依赖设备解码器支持，不支持时选择器自动忽略
+                .setTunnelingEnabled(Configs.videoPlayerMedia3Tunneled)
+                .build()
+        }
+
+        // MediaCodecVideoRenderer.skipMultipleFramesOnSameVsync =
+        //     Configs.videoPlayerSkipMultipleFramesOnSameVSync
+        // Ensure minimum buffer thresholds to handle host-switching latency in multi-CDN HLS
+        val minBufferMs = Configs.videoPlayerBufferTime.toInt()
+        // 分组级参数 EXOBM：起播缓冲（毫秒），仅对当前频道生效，见 [lineStartBufferMs]
+        val bufferForPlaybackMs = max(minBufferMs, lineStartBufferMs ?: 0)
+        // 与 DefaultLoadControl 默认分配器一致；HeapAwareLoadControl 需要读取池内可复用的空闲块
+        val allocator = DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE)
+        val loadControl = DefaultLoadControl.Builder()
+            .setAllocator(allocator)
+            .setBufferDurationsMs(
+                bufferForPlaybackMs, // minBufferMs - at least 2s for multi-host HLS
+                max(bufferForPlaybackMs * 5, 60 * 1000), // maxBufferMs
+                bufferForPlaybackMs, // bufferForPlaybackMs
+                bufferForPlaybackMs, // bufferForPlaybackAfterRebufferMs
+            )
+            .setPrioritizeTimeOverSizeThresholds(false) // 以缓冲大小为优先，遵守可用内存预算
+            // .setBackBuffer(minBufferMs, true)
+            .build()
+
+        return ExoPlayer.Builder(context)
+            .setRenderersFactory(renderersFactory)
+            .setTrackSelector(trackSelector)
+            // 目标字节数用 Media3 按轨道类型的默认值；能否继续加载由实时堆余量决定
+            .setLoadControl(HeapAwareLoadControl(loadControl, allocator))
+            // 加载已停（到字节上限或堆余量不足）、解码却不消费（如 4K 解码跟不上）时会一直停在 BUFFERING，
+            // 停滞重试看门狗在缓冲态不生效；30 秒无加载进展即报 ERROR_CODE_TIMEOUT，走同线路重试/换线
+            .setStuckBufferingDetectionTimeoutMs(30_000)
+            .build()
+            .apply { playWhenReady = true }
+    }
+
+    private fun resolveASRModelForPlayback(ahead: Boolean): ASRModel? {
+        val selected = ASRModels.findById(Configs.videoPlayerASRModel) ?: return null
+        if (ahead || !Configs.videoPlayerASRAutoStreamingFallback || selected.isStreaming) return selected
+        val streaming = ASRModelManager.findDownloadedStreamingModel(selected.language)
+            ?.takeIf { it.id != failedPlaybackStreamingFallbackModelId }
+        return streaming ?: selected
+    }
+
+    private suspend fun createPipelineSession(ahead: Boolean): AheadPipelineSession? {
+        if (!asrEnabledForCurrentSource) return null
+        val configuredModelId = Configs.videoPlayerASRModel
+        var model = resolveASRModelForPlayback(ahead) ?: return null
+        // 云端引擎不需要 sherpa native 库
+        if (!model.isCloud && !withContext(Dispatchers.IO) { SherpaNativeLoader.ensureLoaded() }) return null
+        while (true) {
+            val session = createPipelineSession(model, ahead)
+            if (session != null) return session
+            val retryModelId = fallbackModelAfterInitFailure(model.id, configuredModelId) ?: return null
+            failedPlaybackStreamingFallbackModelId = model.id
+            model = ASRModels.findById(retryModelId) ?: return null
+        }
+    }
+
+    private suspend fun createPipelineSession(
+        model: ASRModel,
+        ahead: Boolean,
+    ): AheadPipelineSession? = withContext(Dispatchers.IO) {
+        if (model.isCloud) {
+            val engine = GeminiLiveASREngine(
+                apiKey = Configs.videoPlayerASRGeminiApiKey,
+                endpoint = Configs.videoPlayerASRGeminiEndpoint.ifBlank { GeminiLiveASREngine.DEFAULT_ENDPOINT },
+                targetLanguageCode = GeminiLiveASREngine.toBcp47(Configs.videoPlayerASRTranslationTargetLang),
+            )
+            try {
+                if (!engine.initialize()) {
+                    engine.release()
+                    return@withContext null
+                }
+                currentCoroutineContext().ensureActive()
+            } catch (e: CancellationException) {
+                engine.release()
+                throw e
+            }
+            return@withContext AheadPipelineSession(
+                AsrPipeline(engine, coroutineScope),
+                isStreaming = true,
+                usesVad = false,
+            )
+        }
+        if (model.isStreaming) {
+            val engine = SherpaOnnxStreamingASREngine(model)
+            try {
+                if (!engine.initialize()) {
+                    engine.release()
+                    return@withContext null
+                }
+                currentCoroutineContext().ensureActive()
+            } catch (e: CancellationException) {
+                engine.release()
+                throw e
+            }
+            return@withContext AheadPipelineSession(
+                AsrPipeline(engine, coroutineScope),
+                isStreaming = true,
+                usesVad = false,
+            )
+        }
+
+        val engine = SherpaOnnxASREngine(model)
+        try {
+            if (!engine.initialize()) {
+                engine.release()
+                return@withContext null
+            }
+            currentCoroutineContext().ensureActive()
+        } catch (e: CancellationException) {
+            engine.release()
+            throw e
+        }
+        val vad = VadDetector(
+            minSilenceDuration = Configs.videoPlayerASRSilenceThresholdMs / 1000f,
+            vadType = Configs.videoPlayerASRVadType,
+        )
+        val usesVad = try {
+            vad.initialize().also { currentCoroutineContext().ensureActive() }
+        } catch (e: CancellationException) {
+            vad.release()
+            engine.release()
+            throw e
+        }
+        if (!usesVad) vad.release()
+        AheadPipelineSession(
+            pipeline = AsrPipeline(
+                engine = engine,
+                scope = coroutineScope,
+                vadDetector = vad.takeIf { usesVad },
+                offlineScheduling = if (ahead) {
+                    AsrOfflineScheduling.FIFO_BACKPRESSURED
+                } else {
+                    AsrOfflineScheduling.CHASE_LATEST
+                },
+            ),
+            isStreaming = false,
+            usesVad = usesVad,
+        )
+    }
+
+    private suspend fun createAheadPipelineSession(): AheadPipelineSession? = createPipelineSession(ahead = true)
+
+    private fun startRendererFallback(generation: SourceGeneration) {
+        stopRendererFallback()
+        if (!asrEnabledForCurrentSource) {
+            aheadCoordinator.notifyFallbackUnavailable(generation)
+            return
+        }
+        fallbackFrameGeneration.set(generation.value)
+        fallbackPipelineInitJob = coroutineScope.launch(Dispatchers.IO) {
+            val session = createPipelineSession(ahead = false) ?: run {
+                aheadCoordinator.notifyFallbackUnavailable(generation)
+                return@launch
+            }
+            if (fallbackFrameGeneration.get() != generation.value) {
+                session.pipeline.stop()
+                return@launch
+            }
+            session.pipeline.start()
+            fallbackPipeline = session.pipeline
+            asrUseStreaming = session.isStreaming
+            asrUseVad = session.usesVad
+            realTimeASRProcessor?.onAudioFrame = { frame ->
+                if (fallbackFrameGeneration.compareAndSet(generation.value, Long.MIN_VALUE)) {
+                    aheadCoordinator.notifyFallbackFrame(generation)
+                }
+                fallbackPipeline?.feed(frame)
+            }
+            fallbackPipelineSubtitleJob = coroutineScope.launch {
+                session.pipeline.subtitleFlow.collect { result ->
+                    if (fallbackPipeline === session.pipeline) triggerASRResult(result)
+                }
+            }
+            logger.i("ASR input mode=${if (session.isStreaming) "RENDERER_STREAMING" else "RENDERER_OFFLINE"}")
+        }
+    }
+
+    private fun stopRendererFallback() {
+        fallbackFrameGeneration.set(Long.MIN_VALUE)
+        fallbackPipelineInitJob?.cancel()
+        fallbackPipelineInitJob = null
+        fallbackPipelineSubtitleJob?.cancel()
+        fallbackPipelineSubtitleJob = null
+        realTimeASRProcessor?.onAudioFrame = null
+        fallbackPipeline?.stop()
+        fallbackPipeline = null
+        asrUseStreaming = false
+        asrUseVad = false
+    }
+
+    override fun onSubtitleTrackAvailable() {
+        aheadCoordinator.stop()
+        hlsAheadEnabled = false
+        stopRendererFallback()
+        asrUseGatedDisplay = false
+    }
+
+    private fun clearAheadSubtitleState() {
+        ptsStore.clear()
+        translationStore.clear()
+        resetASRSentenceState()
+        lastASRText = null
+        triggerCues(lastCues)
+    }
+
+    private inner class Media3AheadAdapter : HlsAheadPlayerAdapter {
+        override val fallbackAvailable: Boolean
+            get() = asrEnabledForCurrentSource && realTimeASRProcessor != null
+
+        override fun playbackPositionUs(): Long =
+            lastMainPlaybackPositionsMs.asrPositionMs.coerceAtLeast(0L) * 1000L
+
+        override fun selectionPositionUs(): Long =
+            lastMainPlaybackPositionsMs.playerPositionMs.coerceAtLeast(0L) * 1000L
+
+        override fun selectedAudioObservation(): HlsAudioTrackObservation? = selectedAudioObservation
+
+        override fun startFallback(generation: SourceGeneration) {
+            if (!asrEnabledForCurrentSource) {
+                stopRendererFallback()
+                aheadCoordinator.notifyFallbackUnavailable(generation)
+                return
+            }
+            clearAheadSubtitleState()
+            asrUseGatedDisplay = false
+            startRendererFallback(generation)
+        }
+
+        override fun stopFallback() {
+            stopRendererFallback()
+        }
+
+        override fun onAheadState(snapshot: AheadStateSnapshot) {
+            latestAheadGeneration = snapshot.generation
+            if (!asrEnabledForCurrentSource) {
+                asrUseGatedDisplay = false
+                asrUseStreaming = false
+                asrUseVad = false
+                triggerAheadState(snapshot)
+                return
+            }
+            when (snapshot.state) {
+                AheadAsrState.STARTING_AHEAD -> {
+                    clearAheadSubtitleState()
+                    asrUseGatedDisplay = true
+                }
+                AheadAsrState.AHEAD_ACTIVE -> {
+                    realTimeASRProcessor?.onAudioFrame = null
+                    asrUseGatedDisplay = true
+                    logger.i("ASR input mode=AHEAD_HLS")
+                }
+                AheadAsrState.FALLBACK_STARTING,
+                AheadAsrState.FALLBACK_ACTIVE,
+                -> asrUseGatedDisplay = false
+                AheadAsrState.UNAVAILABLE,
+                AheadAsrState.DISABLED,
+                -> {
+                    asrUseGatedDisplay = false
+                    asrUseStreaming = false
+                    asrUseVad = false
+                }
+            }
+            triggerAheadState(snapshot)
+        }
+
+        override fun onAheadResult(generation: SourceGeneration, result: AsrResult) {
+            if (generation == latestAheadGeneration) triggerASRResult(result)
+        }
+
+        override fun onAheadPipelineConfigured(
+            generation: SourceGeneration,
+            isStreaming: Boolean,
+            usesVad: Boolean,
+        ) {
+            if (generation != latestAheadGeneration || !asrEnabledForCurrentSource) return
+            asrUseStreaming = isStreaming
+            asrUseVad = usesVad
+        }
+    }
+
+    private fun reInitPlayer() {
+        aheadCoordinator.stop()
+        hlsAheadEnabled = false
+        failedPlaybackStreamingFallbackModelId = null
+        selectedAudioIdentity = null
+        audioObservationGeneration = 0L
+        selectedAudioObservation = null
+        onCuesListeners.clear()
+        rebuildPlayer()
+        prepare()
+    }
+
+    private fun rebuildPlayer() {
+        videoPlayer.removeListener(playerListener)
+        videoPlayer.removeAnalyticsListener(metadataListener)
+        videoPlayer.removeAnalyticsListener(eventLogger)
+        videoPlayer.stop()
+        videoPlayer.release()
+
+        videoPlayer = getPlayer()
+
+        videoPlayer.addListener(playerListener)
+        videoPlayer.addAnalyticsListener(metadataListener)
+        videoPlayer.addAnalyticsListener(eventLogger)
+
+        surfaceView?.let { setVideoSurfaceView(it) }
+        textureView?.let { setVideoTextureView(it) }
+    }
+
+    /** 在异常链中查找解码器初始化失败异常，用于区分失败的是音频还是视频轨道 */
+    private fun findDecoderInitException(throwable: Throwable?): MediaCodecRenderer.DecoderInitializationException? {
+        var cause: Throwable? = throwable
+        while (cause != null) {
+            if (cause is MediaCodecRenderer.DecoderInitializationException) return cause
+            cause = cause.cause
+        }
+        return null
+    }
+
+    private fun createDataSourceFactory(stack: PlayerHttpStack): DefaultDataSource.Factory {
+        val okHttpDataSourceFactory = OkHttpDataSource.Factory(stack.client)
+
+        return DefaultDataSource.Factory(
+            context,
+            okHttpDataSourceFactory.apply {
+                setUserAgent(stack.userAgent ?: "")
+                setDefaultRequestProperties(stack.inheritedHeaders)
+            },
+        )
+    }
+
+    private fun createAheadHttpClient(stack: PlayerHttpStack): AheadHttpClient = AheadHttpClient(
+        AheadHttpTransport { request -> executeAheadRequest(stack, request) },
+    )
+
+    private suspend fun executeAheadRequest(
+        stack: PlayerHttpStack,
+        request: AheadHttpRequest,
+    ): AheadHttpResponse {
+        val builder = Request.Builder().url(request.uri.toString())
+        stack.userAgent?.let { builder.header("User-Agent", it) }
+        request.inheritedHeaders.forEach { (name, value) -> builder.header(name, value) }
+        request.range?.let { range ->
+            builder.header("Range", "bytes=${range.offset}-${range.offset + range.length - 1L}")
+        }
+        val call = stack.client.newBuilder().followRedirects(false).build().newCall(builder.build())
+        return call.awaitAheadResponse()
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private suspend fun Call.awaitAheadResponse(): AheadHttpResponse = suspendCancellableCoroutine { continuation ->
+        enqueue(object : okhttp3.Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                continuation.resumeWithException(e)
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                continuation.resume(
+                    OkHttpAheadResponse(call, response),
+                    onCancellation = { _, value, _ -> value.close() },
+                )
+            }
+        })
+        continuation.invokeOnCancellation { cancel() }
+    }
+
+    private class OkHttpAheadResponse(
+        private val call: Call,
+        private val response: Response,
+    ) : AheadHttpResponse {
+        override val status: Int get() = response.code
+        override val finalUri: URI get() = URI(response.request.url.toString())
+        override val responseHeaders: Map<String, List<String>> get() = response.headers.toMultimap()
+        override val byteStream: InputStream get() = checkNotNull(response.body).byteStream()
+        override fun cancel() = call.cancel()
+        override fun close() = response.close()
+    }
+
+
+    private fun getMediaSource(playData: ExtractedPlayData, contentType: Int? = null): MediaSource? {
+        line?.let { currentChannelLine ->
+            // 处理URL：本地文件需要添加file://协议头
+            val processedUrl = playData.url.let { url ->
+                if (url.startsWith("/") || url.startsWith("data/user") || !url.contains("://")) {
+                    "file://$url"
+                } else {
+                    url
+                }
+            }
+            var uri = Uri.parse(processedUrl)
+            var headers: Map<String, String> = playData.headers
+
+            logger.i("播放地址: ${AheadLogSanitizer.describe(SourceGeneration(0L), processedUrl)}")
+            
+            val mediaItem = MediaItem.Builder().apply {
+                    setUri(uri)
+                    if (playData.isDynamicM3u8){
+                        setMimeType(MimeTypes.APPLICATION_M3U8)
+                    }
+                }.build()
+            val httpStack = PlayerHttpStackFactory.create(buildPlayerHttpRequestConfig(playData))
+            val dataSourceFactory = createDataSourceFactory(httpStack)
+
+            val sourceTapPreferred = Configs.videoPlayerASRMode == Configs.ASRMode.SOURCE_TAP_PREFERRED
+            val isHttp = uri.scheme?.lowercase() in listOf("http", "https")
+            val hlsEvidence = uri.path?.lowercase()?.contains(".m3u8") == true ||
+                currentChannelLine.manifestType == "hls"
+            hlsAheadEnabled = shouldUseMedia3AheadPipeline(
+                sourceTapPreferred = sourceTapPreferred,
+                isHttp = isHttp,
+                hlsEvidence = hlsEvidence,
+                hasLicenseOrDrm = currentChannelLine.licenseKey != null,
+            )
+            if (hlsAheadEnabled) {
+                aheadCoordinator.start(
+                    HlsAheadSource(
+                        uri = uri.toString(),
+                        httpClient = createAheadHttpClient(httpStack),
+                        hasLicenseOrDrm = false,
+                        hlsEvidence = true,
+                        inheritedHeaders = httpStack.inheritedHeaders,
+                        sensitiveHeaderNames = httpStack.sensitiveHeaderNames,
+                    ),
+                )
+            } else if (asrEnabledForCurrentSource) {
+                startRendererFallback(latestAheadGeneration)
+            }
+
+            val effectiveFactory = dataSourceFactory
+
+            if (!uri.toString().startsWith("rtmp://") && currentChannelLine.licenseKey == null) {
+                var mimeType = if (uri.toString().startsWith("rtp://") || uri.toString().startsWith("rtsp://")) {
+                    MimeTypes.APPLICATION_RTSP
+                } else if (currentChannelLine.manifestType == "mpd" || currentChannelLine.manifestType == "dash") {
+                    MimeTypes.APPLICATION_MPD
+                } else if (currentChannelLine.manifestType == "hls") {
+                    MimeTypes.APPLICATION_M3U8
+                } else if (currentChannelLine.manifestType == "ism") {
+                    MimeTypes.APPLICATION_SS
+                } else {
+                    null
+                }
+                if(mimeType == null){
+                    mimeType = when(Util.inferContentType(uri)){
+                        C.CONTENT_TYPE_DASH -> MimeTypes.APPLICATION_MPD
+                        C.CONTENT_TYPE_HLS -> MimeTypes.APPLICATION_M3U8
+                        C.CONTENT_TYPE_SS -> MimeTypes.APPLICATION_SS
+                        C.CONTENT_TYPE_RTSP -> MimeTypes.APPLICATION_RTSP
+                        else -> null
+                    }
+                }
+                if (mimeType != null) {
+                    logger.i("使用默认媒体源工厂: $mimeType")
+                    val mediaItem = MediaItem.Builder().setUri(uri)
+                                            .setMimeType(mimeType)
+                                            .build()
+                    val extractorsFactory = DefaultExtractorsFactory()
+                    return DefaultMediaSourceFactory(context, extractorsFactory)
+                        .setDataSourceFactory(effectiveFactory)
+                        .createMediaSource(mediaItem)
+                }
+            }
+            
+            var contentTypeForce = contentType
+
+            if (contentTypeForce == null){
+                if (uri.toString().startsWith("rtp://") || uri.toString().startsWith("rtsp://")) {
+                    contentTypeForce = C.CONTENT_TYPE_RTSP
+                }
+
+                if (currentChannelLine.manifestType == "mpd" || currentChannelLine.manifestType == "dash") {
+                    contentTypeForce = C.CONTENT_TYPE_DASH
+                }
+
+                if (currentChannelLine.manifestType == "hls") {
+                    contentTypeForce = C.CONTENT_TYPE_HLS
+                }
+
+                if (uri.toString().startsWith("rtmp://")){
+                    contentTypeForce = C.CONTENT_TYPE_OTHER
+                }
+            }
+
+            val contentTypeInfer = contentTypeForce ?: Util.inferContentType(uri)
+            logger.i("使用自定义媒体源工厂: $contentTypeInfer")
+            var drmSessionManager: DefaultDrmSessionManager? = null
+
+            if (currentChannelLine.licenseType != null && currentChannelLine.licenseKey != null) {
+                logger.i("使用DRM保护: ${currentChannelLine.licenseType}")
+                runCatching {
+                    val uuid = when {
+                        currentChannelLine.licenseType?.contains("clearkey", true) == true -> C.CLEARKEY_UUID
+                        currentChannelLine.licenseType?.contains("widevine", true) == true -> C.WIDEVINE_UUID
+                        currentChannelLine.licenseType?.contains("playready", true) == true -> C.PLAYREADY_UUID
+                        else -> C.UUID_NIL
+                    }
+                    if (uuid == C.UUID_NIL ||( ! FrameworkMediaDrm.isCryptoSchemeSupported(uuid))) {
+                        triggerError(
+                            PlaybackException(
+                                "MEDIA3_ERROR_UNSUPPORTED_DRM_TYPE: ${currentChannelLine.licenseType}",
+                                11086
+                            )
+                        )
+                        return null
+                    }
+                    var licenseKey = currentChannelLine.licenseKey
+                    if (licenseKey == null || licenseKey.isEmpty()) {
+                        triggerError(
+                            PlaybackException(
+                                "MEDIA3_ERROR_DRM_LICENSE_KEY_EMPTY",
+                                12306
+                            )
+                        )
+                        return null
+                    }
+                    var multiSession = uuid != C.CLEARKEY_UUID
+                    val licenseDataSourceFactory = DefaultHttpDataSource.Factory()
+                    val drmCallback = if ((uuid == C.CLEARKEY_UUID) && !licenseKey.startsWith("http")) {
+                        if (!(licenseKey.startsWith("{") && licenseKey.endsWith("}"))) {
+                            val (drmKeyId, drmKey) = licenseKey!!.split(":")
+                            val encodedDrmKey = Base64.encodeToString(
+                                drmKey.chunked(2).map { it.toInt(16).toByte() }.toByteArray(),
+                                    Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP
+                                )
+                                val encodedDrmKeyId = Base64.encodeToString(
+                                    drmKeyId.chunked(2).map { it.toInt(16).toByte() }.toByteArray(),
+                                    Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP
+                                )
+                                multiSession = true
+                                licenseKey =
+                                    "{\"keys\":[{\"kty\":\"oct\",\"k\":\"${encodedDrmKey}\",\"kid\":\"${encodedDrmKeyId}\"}],\"type\":\"temporary\"}"
+                        }
+                        LocalMediaDrmCallback(licenseKey.toByteArray())
+                    }
+                    else {
+                        HttpMediaDrmCallback(licenseKey, true, licenseDataSourceFactory).apply {
+                            val userAgent = headers["User-Agent"] ?: headers["user-agent"] ?: currentChannelLine.httpUserAgent
+                            if (userAgent != null && userAgent.isNotEmpty()) {
+                                setKeyRequestProperty("User-Agent", userAgent)
+                            }
+                        }
+                    }
+                    logger.i("DRM license key configured (value redacted)")
+                    drmSessionManager = DefaultDrmSessionManager.Builder()
+                        .setPlayClearSamplesWithoutKeys(true)
+                        .setUuidAndExoMediaDrmProvider(uuid, FrameworkMediaDrm.DEFAULT_PROVIDER)
+                        .setMultiSession(
+                            multiSession
+                        )
+                        .build(drmCallback)
+                }.onFailure {
+                    logger.e("DRM初始化失败: ${it}")
+                    triggerError(
+                        PlaybackException(
+                            "MEDIA3_ERROR_DRM_LICENSE_EXPIRED",
+                            androidx.media3.common.PlaybackException.ERROR_CODE_DRM_LICENSE_EXPIRED
+                        )
+                    )
+                    return null
+                }
+            }
+            return when (contentTypeInfer) {
+                C.CONTENT_TYPE_HLS -> {
+                    HlsMediaSource.Factory(effectiveFactory)
+                        .apply {
+                            setAllowChunklessPreparation(Configs.videoPlayerApplyBetterDetection != true)
+                            if (Configs.videoPlayerApplyBetterDetection) {
+                                setExtractorFactory(
+                                    DefaultHlsExtractorFactory(
+                                        0,
+                                        true
+                                    )
+                                )
+                            }
+                            // Retry IO errors at segment level (handles DNS/connection timeouts on host switches)
+                            setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(3))
+                            if (drmSessionManager != null) {
+                                setDrmSessionManagerProvider { drmSessionManager }
+                            }
+                        }
+                        .createMediaSource(mediaItem)
+                }
+
+                C.CONTENT_TYPE_DASH -> {
+                    DashMediaSource.Factory(effectiveFactory)
+                        .apply {
+                            if (drmSessionManager != null) {
+                                setDrmSessionManagerProvider { drmSessionManager }
+                                setManifestParser(FixedDashManifestParser())
+                            }
+                        }
+                        .createMediaSource(mediaItem)
+                }
+
+                C.CONTENT_TYPE_RTSP -> {
+                    val factory = RtspMediaSource.Factory()
+                        .setForceUseRtpTcp(Configs.videoPlayerRtspTransport == Configs.RtspTransport.TCP)
+                    factory.createMediaSource(mediaItem)
+                }
+
+                C.CONTENT_TYPE_OTHER -> {
+                    val extractorsFactory = DefaultExtractorsFactory()
+                    if (uri.toString().startsWith("rtmp://")) {
+                        ProgressiveMediaSource.Factory(RtmpDataSource.Factory(), extractorsFactory).createMediaSource(mediaItem)
+                    } else {
+                        ProgressiveMediaSource.Factory(effectiveFactory, extractorsFactory)
+                            .apply {
+                                if (drmSessionManager != null) {
+                                    setDrmSessionManagerProvider { drmSessionManager }
+                                }
+                            }.createMediaSource(mediaItem)
+                    }
+                }
+
+                C.CONTENT_TYPE_SS -> {
+                    SsMediaSource.Factory(effectiveFactory).createMediaSource(mediaItem)
+                }
+                else -> {
+                    triggerError(PlaybackException.UNSUPPORTED_TYPE)
+                    null
+                }
+            }
+        }
+        return null
+    }
+
+    private fun prepare(contentType: Int? = null) {
+        coroutineScope.launch {
+            copyAv3aModelToCache()?.let { FfmpegLibrary.setAv3aModelPath(it.absolutePath) }
+            val playData = getPlayableData()
+            if (playData == null)
+                return@launch
+            val mediaSource = getMediaSource(playData, contentType)
+            if (mediaSource != null) {
+                contentTypeAttempts[contentType ?: Util.inferContentType(Uri.parse(playData.url))] = true
+                videoPlayer.setMediaSource(mediaSource)
+                videoPlayer.prepare()
+                videoPlayer.play()
+                triggerPrepared()
+            }
+            updatePositionJob?.cancel()
+            updatePositionJob = null
+        }
+    }
+
+    /** 复用 IJK 播放器同一份 av3a 模型（assets/model.bin），拷到缓存后交给 FFmpeg 解码器。 */
+    private suspend fun copyAv3aModelToCache(): File? = withContext(Dispatchers.IO) {
+        val file = File(context.cacheDir, "model.bin")
+        try {
+            context.assets.open("model.bin").use { input ->
+                file.outputStream().use { output -> input.copyTo(output) }
+            }
+            file
+        } catch (e: IOException) {
+            logger.e("复制av3a模型文件失败: ${e.message}")
+            null
+        }
+    }
+
+    private val playerListener = object : Player.Listener {
+        override fun onVideoSizeChanged(videoSize: VideoSize) {
+            triggerResolution(videoSize.width, videoSize.height)
+        }
+
+        override fun onPlayerError(ex: androidx.media3.common.PlaybackException) {
+            when (ex.errorCode) {
+                // 如果是直播加载位置错误，尝试重新播放
+                androidx.media3.common.PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW,
+                androidx.media3.common.PlaybackException.ERROR_CODE_DECODING_FAILED,
+                androidx.media3.common.PlaybackException.ERROR_CODE_IO_UNSPECIFIED -> {
+                    videoPlayer.seekToDefaultPosition()
+                    videoPlayer.prepare()
+                }
+
+                // 当解析容器不支持时，尝试使用其他解析容器
+                androidx.media3.common.PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED -> {
+                    videoPlayer.currentMediaItem?.localConfiguration?.uri?.let {
+                        if (contentTypeAttempts[C.CONTENT_TYPE_HLS] != true) {
+                            prepare(C.CONTENT_TYPE_HLS)
+                        } else if (contentTypeAttempts[C.CONTENT_TYPE_DASH] != true) {
+                            prepare(C.CONTENT_TYPE_DASH)
+                        } else if (contentTypeAttempts[C.CONTENT_TYPE_RTSP] != true) {
+                            prepare(C.CONTENT_TYPE_RTSP)
+                        } else if (contentTypeAttempts[C.CONTENT_TYPE_OTHER] != true) {
+                            prepare(C.CONTENT_TYPE_OTHER)
+                        } else if(contentTypeAttempts[C.CONTENT_TYPE_SS] != true){
+                            prepare(C.CONTENT_TYPE_SS)
+                        }else {
+                            triggerError(PlaybackException.UNSUPPORTED_TYPE)
+                        }
+                    }
+                }
+
+                androidx.media3.common.PlaybackException.ERROR_CODE_DECODER_INIT_FAILED -> {
+                    // 解码器初始化失败：只对失败的那个轨道类型做一次自动软解回退
+                    // （音频失败不再把视频拖入软解；同一轨道再次失败则上报，由上层换线）
+                    val failedMimeType = findDecoderInitException(ex)?.mimeType
+                    val audioFailed = failedMimeType != null && MimeTypes.isAudio(failedMimeType)
+                    val videoFailed = failedMimeType != null && MimeTypes.isVideo(failedMimeType)
+                    val fallbackConsumed =
+                        (audioFailed && softDecodeAudioFallback) || (videoFailed && softDecodeVideoFallback)
+                    if ((!audioFailed && !videoFailed) || fallbackConsumed) {
+                        triggerError(
+                            PlaybackException(
+                                ex.errorCodeName.replace("ERROR_CODE", "MEDIA3_ERROR"),
+                                ex.errorCode,
+                                sanitizePlaybackErrorDetail(ex.message),
+                            )
+                        )
+                    } else {
+                        if (audioFailed) softDecodeAudioFallback = true
+                        if (videoFailed) softDecodeVideoFallback = true
+                        logger.w(
+                            "解码器初始化失败（$failedMimeType），自动软解回退" +
+                                " audio=$audioFailed video=$videoFailed" +
+                                "，FFmpeg 音频解码=${FfmpegLibrary.getVersion() ?: "unavailable"}"
+                        )
+                        reInitPlayer()
+                    }
+                }
+
+                else -> {
+                    triggerError(
+                        PlaybackException(
+                            ex.errorCodeName.replace("ERROR_CODE", "MEDIA3_ERROR"),
+                            ex.errorCode,
+                            sanitizePlaybackErrorDetail(ex.message),
+                        )
+                    )
+                }
+            }
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_BUFFERING) {
+                triggerError(null)
+                triggerBuffering(true)
+            } else if (playbackState == Player.STATE_READY) {
+                triggerReady()
+                triggerDuration(videoPlayer.duration)
+                startUpdatePositionJob()
+            }
+
+            if (playbackState != Player.STATE_BUFFERING) {
+                triggerBuffering(false)
+            }
+
+            if (playbackState == Player.STATE_ENDED) {
+                triggerPlaybackEnded()
+            }
+        }
+
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            triggerIsPlayingChanged(isPlaying)
+            // 暂停时停止推进 currentPosition，避免直播时移/回看暂停后滑块漂移到直播边缘
+            // 触发自动重载（播放失败/跳回起播位置）。恢复播放后继续推进。
+            if (isPlaying) {
+                if (videoPlayer.playbackState == Player.STATE_READY) startUpdatePositionJob()
+            } else {
+                updatePositionJob?.cancel()
+            }
+        }
+
+        override fun onTracksChanged(tracks: Tracks) {
+            metadata = metadata.copy(
+                videoTracks = emptyList(),
+                audioTracks = emptyList(),
+                subtitleTracks = emptyList()
+            )
+            triggerMetadata(metadata)
+
+            val videoFormats = videoPlayer.currentTracks.groups
+                .filter { it.mediaTrackGroup.type == C.TRACK_TYPE_VIDEO }
+                .flatMap { group ->
+                    List(group.mediaTrackGroup.length) { trackIndex ->
+                        group.mediaTrackGroup
+                            .getFormat(trackIndex)
+                            .toVideoMetadata()
+                            .copy(isSelected = group.isTrackSelected(trackIndex))
+                    }
+                }
+                .mapIndexed { index, metadata ->
+                    metadata.copy(index = index)
+                }
+
+            metadata = metadata.copy(videoTracks = videoFormats)
+
+            val audioFormats = videoPlayer.currentTracks.groups
+                .filter { it.mediaTrackGroup.type == C.TRACK_TYPE_AUDIO }
+                .flatMap { group ->
+                    List(group.mediaTrackGroup.length) { trackIndex ->
+                        group.mediaTrackGroup
+                            .getFormat(trackIndex)
+                            .toAudioMetadata()
+                            .copy(isSelected = group.isTrackSelected(trackIndex))
+                    }
+                }
+                .mapIndexed { index, metadata ->
+                    metadata.copy(index = index)
+                }
+
+            metadata = metadata.copy(audioTracks = audioFormats)
+
+            val subtitleFormats = videoPlayer.currentTracks.groups
+                .filter { it.mediaTrackGroup.type == C.TRACK_TYPE_TEXT }
+                .flatMap { group ->
+                    List(group.mediaTrackGroup.length) { trackIndex ->
+                        group.mediaTrackGroup
+                            .getFormat(trackIndex)
+                            ?.toSubtitleMetadata()
+                            ?.copy(isSelected = group.isTrackSelected(trackIndex))
+                    }
+                }
+                .mapNotNull { it }
+                .mapIndexed { index, metadata ->
+                    metadata.copy(index = index, language = metadata.language ?: "Unknown$index")
+                }
+
+            val selectedIdentity = selectedAudioTrackIdentity(tracks)
+            val reduced = reduceSelectedAudioObservation(
+                previousIdentity = selectedAudioIdentity,
+                selectedIdentity = selectedIdentity,
+                generation = audioObservationGeneration,
+            )
+            if (reduced.changed) {
+                selectedAudioIdentity = reduced.identity
+                audioObservationGeneration = reduced.generation
+                if (hlsAheadEnabled) {
+                    selectedAudioObservation = selectedIdentity?.toObservation(latestAheadGeneration.value)
+                    clearAheadSubtitleState()
+                    aheadCoordinator.updateSelectedAudio(selectedAudioObservation)
+                }
+            }
+
+            metadata = metadata.copy(
+                subtitleTracks = subtitleFormats,
+                subtitle = subtitleFormats.firstOrNull { it.isSelected == true },
+            )
+            
+
+            triggerMetadata(metadata)
+        }
+
+        override fun onCues(cueGroup: CueGroup) {
+            triggerCues(cueGroup.cues)
+        }
+    }
+
+    private fun Int.fromIndexFindTrack(type: @C.TrackType Int): Pair<TrackGroup, Int> {
+        val groups = videoPlayer.currentTracks.groups
+            .filter { group -> group.mediaTrackGroup.type == type }
+            .map { it.mediaTrackGroup }
+
+        var trackCount = 0
+        val group = groups.first { group ->
+            trackCount += group.length
+            this < trackCount
+        }
+
+        val trackIndex = this - (trackCount - group.length)
+
+        return Pair(group, trackIndex)
+    }
+
+    private fun Format.toVideoMetadata(video: Metadata.Video? = null): Metadata.Video {
+        val videoMetadata = (video ?: Metadata.Video()).copy(
+            width = width,
+            height = height,
+            color = colorInfo?.toLogString(),
+            frameRate = frameRate,
+            fieldsPerSecond = -1f,
+            scanType = Metadata.Video.ScanType.UNKNOWN,
+            // TODO 帧率、比特率目前是从tag中获取，有的返回空，后续需要实时计算
+            bitrate = bitrate,
+            mimeType = sampleMimeType,
+            language = language,
+        )
+        logger.d(
+            "Detected media stream video metadata: " +
+                    "width=${videoMetadata.width}, " +
+                    "height=${videoMetadata.height}, " +
+                    "frameRate=${videoMetadata.frameRate}, " +
+                    "fieldsPerSecond=${videoMetadata.fieldsPerSecond}, " +
+                    "scanType=${videoMetadata.scanType}, " +
+                    "targetRefreshRate=${videoMetadata.targetRefreshRate}, " +
+                    "bitrate=${videoMetadata.bitrate}, " +
+                    "mimeType=${videoMetadata.mimeType}"
+        )
+        return videoMetadata
+    }
+
+    private fun Format.toAudioMetadata(audio: Metadata.Audio? = null): Metadata.Audio {
+        return (audio ?: Metadata.Audio()).copy(
+            channels = channelCount,
+            channelsLabel = if (sampleMimeType == "audio/av3a") "菁彩声" else null,
+            sampleRate = sampleRate,
+            bitrate = bitrate,
+            mimeType = sampleMimeType,
+            language = language,
+        )
+    }
+
+    private fun Format.toSubtitleMetadata(subtitle: Metadata.Subtitle? = null): Metadata.Subtitle {
+        return (subtitle ?: Metadata.Subtitle()).copy(
+            bitrate = bitrate,
+            mimeType = sampleMimeType,
+            language = language,
+        )
+    }
+
+    private val metadataListener = object : AnalyticsListener {
+        override fun onVideoInputFormatChanged(
+            eventTime: AnalyticsListener.EventTime,
+            format: Format,
+            decoderReuseEvaluation: DecoderReuseEvaluation?,
+        ) {
+            metadata = metadata.copy(video = format.toVideoMetadata(metadata.video))
+            triggerMetadata(metadata)
+        }
+
+        override fun onVideoDecoderInitialized(
+            eventTime: AnalyticsListener.EventTime,
+            decoderName: String,
+            initializedTimestampMs: Long,
+            initializationDurationMs: Long,
+        ) {
+            metadata = metadata.copy(
+                video = (metadata.video ?: Metadata.Video()).copy(decoder = decoderName)
+            )
+
+            triggerMetadata(metadata)
+        }
+
+        override fun onAudioInputFormatChanged(
+            eventTime: AnalyticsListener.EventTime,
+            format: Format,
+            decoderReuseEvaluation: DecoderReuseEvaluation?,
+        ) {
+            metadata = metadata.copy(audio = format.toAudioMetadata(metadata.audio))
+            triggerMetadata(metadata)
+        }
+
+        override fun onAudioDecoderInitialized(
+            eventTime: AnalyticsListener.EventTime,
+            decoderName: String,
+            initializedTimestampMs: Long,
+            initializationDurationMs: Long,
+        ) {
+            metadata = metadata.copy(
+                audio = (metadata.audio ?: Metadata.Audio()).copy(decoder = decoderName)
+            )
+
+            triggerMetadata(metadata)
+        }
+    }
+
+    private val eventLogger = EventLogger()
+
+    override fun initialize() {
+        super.initialize()
+        videoPlayer.addListener(playerListener)
+        videoPlayer.addAnalyticsListener(metadataListener)
+        videoPlayer.addAnalyticsListener(eventLogger)
+    }
+
+    override fun release() {
+        aheadCoordinator.close()
+        hlsAheadEnabled = false
+        failedPlaybackStreamingFallbackModelId = null
+        selectedAudioIdentity = null
+        audioObservationGeneration = 0L
+        selectedAudioObservation = null
+        onCuesListeners.clear()
+        videoPlayer.removeListener(playerListener)
+        videoPlayer.removeAnalyticsListener(metadataListener)
+        videoPlayer.removeAnalyticsListener(eventLogger)
+        videoPlayer.stop()
+        videoPlayer.setVideoSurface(null)
+        rawVideoSurface = null
+        videoPlayer.release()
+        super.release()
+    }
+
+    override fun prepare(line: ChannelLine) {
+        aheadCoordinator.stop()
+        hlsAheadEnabled = false
+        selectedAudioIdentity = null
+        audioObservationGeneration = 0L
+        selectedAudioObservation = null
+        failedPlaybackStreamingFallbackModelId = null
+        super.prepare(line)
+        // 分组级参数 EXOBM（起播缓冲）只对当前频道生效，参数变化时重建播放器以套用新缓冲
+        if (line.exoStartBufferMs != lineStartBufferMs) {
+            lineStartBufferMs = line.exoStartBufferMs
+            rebuildPlayer()
+        }
+        ptsStore.clear()
+        translationStore.clear()
+        resetASRSentenceState()
+        lastASRText = null
+        triggerCues(lastCues)
+        // 重置门控；若 SourceTap / ahead decoder 在本次 getMediaSource 中重新启用会再置为 true
+        asrUseGatedDisplay = false
+        // Re-attach renderer tap for a normal media source; coordinator state overrides it for HLS.
+        realTimeASRProcessor?.onAudioFrame = null
+        loudnessBalanceAudioProcessor?.setLevel(Configs.videoPlayerVolumeBalanceLevel)
+        if (Configs.videoPlayerStopPreviousMediaItem)
+            videoPlayer.stop()
+
+        contentTypeAttempts.clear()
+        prepare(null)
+    }
+
+    private fun readAsrPlaybackPositionState(): Media3AsrPlaybackPositionState {
+        val timeline = videoPlayer.currentTimeline
+        val mediaItemIndex = videoPlayer.currentMediaItemIndex
+        val window = if (!timeline.isEmpty && mediaItemIndex in 0 until timeline.windowCount) {
+            timeline.getWindow(mediaItemIndex, Timeline.Window())
+        } else {
+            null
+        }
+        return Media3AsrPlaybackPositionState(
+            currentPositionMs = videoPlayer.currentPosition,
+            currentLiveOffsetMs = videoPlayer.currentLiveOffset,
+            isLive = window?.isLive == true,
+            isHls = window?.manifest is HlsManifest,
+            positionInFirstPeriodMs = window?.getPositionInFirstPeriodMs()
+                ?.takeUnless { it == C.TIME_UNSET },
+        )
+    }
+
+    private fun startUpdatePositionJob() {
+        if (updatePositionJob?.isActive == true) return
+        updatePositionJob?.cancel()
+        updatePositionJob = coroutineScope.launch {
+            while (true) {
+                val positions = Media3AsrPlaybackPosition.resolve(
+                    state = readAsrPlaybackPositionState(),
+                    nowMs = System.currentTimeMillis(),
+                )
+                lastMainPlaybackPositionsMs = positions
+                triggerCurrentPosition(
+                    position = positions.playerPositionMs,
+                    asrPosition = positions.asrPositionMs,
+                )
+                delay(PLAYBACK_POSITION_POLL_INTERVAL_MS)
+            }
+        }
+    }
+
+    override fun play() {
+        videoPlayer.play()
+    }
+
+    override fun pause() {
+        videoPlayer.pause()
+    }
+
+    override fun seekTo(position: Long) {
+        val asrPosition = Media3AsrPlaybackPosition.resolveAsrSeekPositionMs(
+            requestedPlayerPositionMs = position,
+            state = readAsrPlaybackPositionState(),
+        )
+        clearAheadSubtitleState()
+        lastMainPlaybackPositionsMs = Media3PlaybackPositions(
+            playerPositionMs = position,
+            asrPositionMs = asrPosition,
+        )
+        if (hlsAheadEnabled) aheadCoordinator.seekTo(asrPosition * 1000L)
+        videoPlayer.seekTo(position)
+    }
+
+    override fun setVolume(volume: Float) {
+        videoPlayer.volume = volume
+    }
+
+    override fun getVolume(): Float {
+        return videoPlayer.volume
+    }
+
+    override fun setSpeed(speed: Float) {
+        videoPlayer.setPlaybackSpeed(speed)
+    }
+    
+    override fun getSpeed(): Float {
+        return videoPlayer.playbackParameters.speed
+    }
+
+    override fun stop() {
+        aheadCoordinator.stop()
+        hlsAheadEnabled = false
+        selectedAudioIdentity = null
+        audioObservationGeneration = 0L
+        selectedAudioObservation = null
+        failedPlaybackStreamingFallbackModelId = null
+        videoPlayer.stop()
+        updatePositionJob?.cancel()
+        super.stop()
+    }
+
+    override fun selectVideoTrack(track: Metadata.Video?) {
+        if (track?.index == null) {
+            videoPlayer.trackSelectionParameters = videoPlayer.trackSelectionParameters
+                .buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)
+                .build()
+
+            return
+        }
+
+        val (group, trackIndex) = track.index.fromIndexFindTrack(C.TRACK_TYPE_VIDEO)
+
+        videoPlayer.trackSelectionParameters = videoPlayer.trackSelectionParameters
+            .buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false)
+            .setOverrideForType(TrackSelectionOverride(group, trackIndex))
+            .build()
+    }
+
+    override fun selectAudioTrack(track: Metadata.Audio?) {
+        if (track?.index == null) {
+            videoPlayer.trackSelectionParameters = videoPlayer.trackSelectionParameters
+                .buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
+                .build()
+            if (hlsAheadEnabled) clearAheadSubtitleState()
+            return
+        }
+
+        val (group, trackIndex) = track.index.fromIndexFindTrack(C.TRACK_TYPE_AUDIO)
+
+        videoPlayer.trackSelectionParameters = videoPlayer.trackSelectionParameters
+            .buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
+            .setOverrideForType(TrackSelectionOverride(group, trackIndex))
+            .build()
+        if (hlsAheadEnabled) clearAheadSubtitleState()
+    }
+    
+    override fun selectSubtitleTrack(track: Metadata.Subtitle?) {
+        if (track?.index == null) {
+            logger.i("关闭字幕")
+            videoPlayer.trackSelectionParameters = videoPlayer.trackSelectionParameters
+                .buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                .build()
+            return
+        }
+        logger.i("选择字幕: ${track.language}")
+        val (group, trackIndex) = track.index.fromIndexFindTrack(C.TRACK_TYPE_TEXT)
+        videoPlayer.trackSelectionParameters = videoPlayer.trackSelectionParameters
+            .buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+            .setOverrideForType(TrackSelectionOverride(group, trackIndex))
+            // .setPreferredTextLanguage(track.language)
+            .build()
+    }
+
+    override fun setVideoSurfaceView(surfaceView: SurfaceView) {
+        rawVideoSurface = null
+        this.surfaceView = surfaceView
+        textureView = null
+        videoPlayer.setVideoSurfaceView(surfaceView)
+    }
+
+    override fun setSurfaceFrameRate(frameRate: Float) {
+        applySurfaceFrameRate(
+            rawVideoSurface ?: this.surfaceView?.getHolder()?.getSurface(),
+            frameRate,
+        )
+    }
+
+    override fun setVideoTextureView(textureView: TextureView) {
+        rawVideoSurface = null
+        surfaceView = null
+        this.textureView = textureView
+        videoPlayer.setVideoTextureView(textureView)
+    }
+
+    override fun setVideoSurface(surface: Surface?) {
+        surfaceView = null
+        textureView = null
+        rawVideoSurface = surface
+        videoPlayer.setVideoSurface(surface)
+    }
+
+    override fun setSubtitleSurfaceView(surfaceView: SurfaceView) {
+    }
+
+    override fun setSubtitleTextureView(textureView: TextureView) {
+    }
+
+    override fun reattachSurface() {
+        rawVideoSurface?.let { videoPlayer.setVideoSurface(it) }
+            ?: surfaceView?.let { videoPlayer.setVideoSurfaceView(it) }
+            ?: textureView?.let { videoPlayer.setVideoTextureView(it) }
+    }
+}
+
+internal fun shouldUseMedia3AheadPipeline(
+    sourceTapPreferred: Boolean,
+    isHttp: Boolean,
+    hlsEvidence: Boolean,
+    hasLicenseOrDrm: Boolean,
+): Boolean = sourceTapPreferred && isHttp && hlsEvidence && !hasLicenseOrDrm
+
+internal data class Media3AudioTrackIdentity(
+    val nativeTrackId: String?,
+    val audioGroupId: String?,
+    val renditionName: String?,
+    val language: String?,
+    val label: String?,
+    val channelCount: Int?,
+    val codec: String?,
+    val bitrate: Int?,
+) {
+    fun toObservation(generation: Long) = HlsAudioTrackObservation(
+        playlistUri = null,
+        audioGroupId = audioGroupId,
+        renditionName = renditionName,
+        language = language,
+        label = label,
+        channelCount = channelCount,
+        codec = codec,
+        bitrate = bitrate,
+        nativeTrackId = nativeTrackId,
+        generation = generation,
+    )
+}
+
+internal data class Media3AudioObservationReduction(
+    val identity: Media3AudioTrackIdentity?,
+    val generation: Long,
+    val changed: Boolean,
+)
+
+internal fun reduceSelectedAudioObservation(
+    previousIdentity: Media3AudioTrackIdentity?,
+    selectedIdentity: Media3AudioTrackIdentity?,
+    generation: Long,
+): Media3AudioObservationReduction = if (previousIdentity == selectedIdentity) {
+    Media3AudioObservationReduction(previousIdentity, generation, changed = false)
+} else {
+    Media3AudioObservationReduction(selectedIdentity, generation + 1L, changed = true)
+}
+
+internal fun fallbackModelAfterInitFailure(
+    attemptedModelId: String,
+    configuredModelId: String,
+): String? = configuredModelId.takeIf { attemptedModelId != configuredModelId }
+
+@OptIn(UnstableApi::class)
+internal fun selectedAudioTrackIdentity(tracks: Tracks): Media3AudioTrackIdentity? = tracks.groups
+    .asSequence()
+    .filter { it.type == C.TRACK_TYPE_AUDIO }
+    .flatMap { group ->
+        (0 until group.length).asSequence()
+            .filter(group::isTrackSelected)
+            .map(group::getTrackFormat)
+    }
+    .firstOrNull()
+    ?.toAudioTrackIdentity()
+
+@OptIn(UnstableApi::class)
+private fun Format.toAudioTrackIdentity(): Media3AudioTrackIdentity {
+    val hlsMetadata = (0 until (metadata?.length() ?: 0))
+        .asSequence()
+        .mapNotNull { index -> metadata?.get(index) as? HlsTrackMetadataEntry }
+        .firstOrNull()
+    return Media3AudioTrackIdentity(
+        nativeTrackId = id,
+        audioGroupId = hlsMetadata?.groupId,
+        renditionName = hlsMetadata?.name,
+        language = language,
+        label = label,
+        channelCount = channelCount.takeIf { it != Format.NO_VALUE },
+        codec = codecs ?: sampleMimeType,
+        bitrate = bitrate.takeIf { it != Format.NO_VALUE },
+    )
+}
+
+@OptIn(UnstableApi::class)
+internal fun selectedAudioTrackObservation(
+    tracks: Tracks,
+    generation: Long,
+): HlsAudioTrackObservation? = selectedAudioTrackIdentity(tracks)?.toObservation(generation)
+
+@OptIn(UnstableApi::class)
+internal fun selectedAudioTrackObservation(
+    format: Format,
+    generation: Long,
+): HlsAudioTrackObservation = format.toAudioTrackIdentity().toObservation(generation)
+
+
+class FixedDashManifestParser : DashManifestParser() {
+
+    @Throws(XmlPullParserException::class, IOException::class)
+    override fun parseContentProtection(
+        xpp: XmlPullParser
+    ): android.util.Pair<String?, SchemeData?> {
+        var schemeType: String? = null
+        var licenseServerUrl: String? = null
+        var data: ByteArray? = null
+        var uuid: UUID? = null
+
+        val schemeIdUri = xpp.getAttributeValue(null, "schemeIdUri")
+        if (schemeIdUri != null) {
+            when (Ascii.toLowerCase(schemeIdUri)) {
+                "urn:mpeg:dash:mp4protection:2011" -> {
+                    schemeType = xpp.getAttributeValue(null, "value")
+                    var defaultKid =
+                        XmlPullParserUtil.getAttributeValueIgnorePrefix(xpp, "default_KID")
+                    if (defaultKid.isNullOrEmpty() || defaultKid.length < 36) {
+                        defaultKid = UUID.randomUUID().toString()
+                    }
+                    if (!defaultKid.isNullOrEmpty() &&
+                        defaultKid != "00000000-0000-0000-0000-000000000000"
+                    ) {
+                        val defaultKidStrings = defaultKid.trim().split("\\s+".toRegex())
+                        val defaultKids = Array(defaultKidStrings.size) { index ->
+                            UUID.fromString(defaultKidStrings[index])
+                        }
+                        data = PsshAtomUtil.buildPsshAtom(C.COMMON_PSSH_UUID, defaultKids, null)
+                        uuid = C.COMMON_PSSH_UUID
+                    } else {
+                        Log.w(
+                            TAG,
+                            "Ignoring <ContentProtection> with schemeIdUri=\"urn:mpeg:dash:mp4protection:2011\"" +
+                                " (ClearKey) due to missing required default_KID attribute."
+                        )
+                    }
+                }
+
+                "urn:uuid:9a04f079-9840-4286-ab92-e65be0885f95" -> uuid = C.PLAYREADY_UUID
+                "urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed" -> uuid = C.WIDEVINE_UUID
+                "urn:uuid:e2719d58-a985-b3c9-781a-b030af78d30e" -> uuid = C.CLEARKEY_UUID
+            }
+        }
+
+        do {
+            xpp.next()
+            when {
+                (XmlPullParserUtil.isStartTag(xpp, "clearkey:Laurl") ||
+                    XmlPullParserUtil.isStartTag(xpp, "dashif:Laurl")) &&
+                    xpp.next() == XmlPullParser.TEXT -> {
+                    licenseServerUrl = xpp.text
+                }
+
+                XmlPullParserUtil.isStartTag(xpp, "ms:laurl") -> {
+                    licenseServerUrl = xpp.getAttributeValue(null, "licenseUrl")
+                }
+
+                data == null &&
+                    XmlPullParserUtil.isStartTagIgnorePrefix(xpp, "pssh") &&
+                    xpp.next() == XmlPullParser.TEXT -> {
+                    data = try {
+                        Base64.decode(xpp.text, Base64.DEFAULT)
+                    } catch (e: IllegalArgumentException) {
+                        Log.w(TAG, "Skipping malformed cenc:pssh data", e)
+                        null
+                    }
+                    uuid = data?.let { PsshAtomUtil.parseUuid(it) }
+                    if (uuid == null) {
+                        Log.w(TAG, "Skipping malformed cenc:pssh data")
+                        data = null
+                    }
+                }
+
+                data == null &&
+                    C.PLAYREADY_UUID == uuid &&
+                    XmlPullParserUtil.isStartTag(xpp, "mspr:pro") &&
+                    xpp.next() == XmlPullParser.TEXT -> {
+                    data = PsshAtomUtil.buildPsshAtom(
+                        C.PLAYREADY_UUID,
+                        Base64.decode(xpp.text, Base64.DEFAULT)
+                    )
+                }
+
+                else -> maybeSkipTag(xpp)
+            }
+        } while (!XmlPullParserUtil.isEndTag(xpp, "ContentProtection"))
+
+        val schemeData = uuid?.let {
+            SchemeData(it, licenseServerUrl, MimeTypes.VIDEO_MP4, data)
+        }
+
+        return android.util.Pair(schemeType, schemeData)
+    }
+
+    private companion object {
+        const val TAG = "FixedDashManifestParser"
+    }
+}

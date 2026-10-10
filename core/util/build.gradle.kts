@@ -3,7 +3,7 @@ plugins {
 }
 
 android {
-    namespace = "top.yogiczy.mytv.core.util"
+    namespace = "com.github.mytv.core.util"
     compileSdk = libs.versions.compileSdk.get().toInt()
 
     defaultConfig {
