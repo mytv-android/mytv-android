@@ -501,6 +501,14 @@
     <string name="ui_player_view_asr_translation_mtranserver_url_desc">MTranServer 服务地址，如：http://192.168.1.100:8989</string>
     <string name="ui_player_view_asr_translation_mtranserver_token">API Token</string>
     <string name="ui_player_view_asr_translation_mtranserver_token_desc">可选，留空表示无认证服务器</string>
+    <string name="ui_player_view_asr_translation_engine_youdao">有道翻译</string>
+    <string name="ui_player_view_asr_translation_engine_google">谷歌翻译</string>
+    <string name="ui_player_view_asr_translation_engine_microsoft">微软翻译</string>
+    <string name="ui_player_view_asr_translation_youdao_app_key">有道翻译 应用ID</string>
+    <string name="ui_player_view_asr_translation_youdao_app_secret">有道翻译 应用密钥</string>
+    <string name="ui_player_view_asr_translation_microsoft_key">微软翻译 密钥</string>
+    <string name="ui_player_view_asr_translation_microsoft_region">微软翻译 区域</string>
+    <string name="ui_player_view_asr_translation_microsoft_region_desc">Azure 资源区域，如 eastasia；全球资源可留空</string>
     <string name="ui_player_view_asr_translation_font_scale">译文大小</string>
     <string name="ui_player_view_asr_translation_font_scale_desc">翻译字幕相对原文字幕的字号比例</string>
     <string name="ui_player_view_asr_translation_not_configured">未配置</string>

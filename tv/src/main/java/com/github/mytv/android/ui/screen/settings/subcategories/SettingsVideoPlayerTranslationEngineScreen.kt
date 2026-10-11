@@ -30,6 +30,9 @@ private val translationEngineOptions = listOf(
     TranslationEngineOption("tencent", R.string.ui_player_view_asr_translation_engine_tencent),
     TranslationEngineOption("baidu", R.string.ui_player_view_asr_translation_engine_baidu),
     TranslationEngineOption("mtranserver", R.string.ui_player_view_asr_translation_engine_mtranserver),
+    TranslationEngineOption("youdao", R.string.ui_player_view_asr_translation_engine_youdao),
+    TranslationEngineOption("google", R.string.ui_player_view_asr_translation_engine_google),
+    TranslationEngineOption("microsoft", R.string.ui_player_view_asr_translation_engine_microsoft),
 )
 
 @Composable

@@ -494,6 +494,18 @@ object Configs {
         /** 播放器 ASR翻译MTranServer Token */
         VIDEO_PLAYER_ASR_TRANSLATION_MTRANSERVER_TOKEN,
 
+        /** 播放器 ASR翻译有道 应用ID */
+        VIDEO_PLAYER_ASR_TRANSLATION_YOUDAO_APP_KEY,
+
+        /** 播放器 ASR翻译有道 应用密钥 */
+        VIDEO_PLAYER_ASR_TRANSLATION_YOUDAO_APP_SECRET,
+
+        /** 播放器 ASR翻译微软 密钥 */
+        VIDEO_PLAYER_ASR_TRANSLATION_MICROSOFT_KEY,
+
+        /** 播放器 ASR翻译微软 区域 */
+        VIDEO_PLAYER_ASR_TRANSLATION_MICROSOFT_REGION,
+
         /** 播放器 字幕翻译译文缩放比例（相对原文） */
         VIDEO_PLAYER_ASR_TRANSLATION_FONT_SCALE,
 
@@ -1459,6 +1471,18 @@ object Configs {
     /** 播放器 ASR翻译MTranServer Token */
     var videoPlayerASRTranslationMTranServerToken by SpState.string(KEY.VIDEO_PLAYER_ASR_TRANSLATION_MTRANSERVER_TOKEN.name, "")
 
+    /** 播放器 ASR翻译有道 应用ID */
+    var videoPlayerASRTranslationYoudaoAppKey by SpState.string(KEY.VIDEO_PLAYER_ASR_TRANSLATION_YOUDAO_APP_KEY.name, "")
+
+    /** 播放器 ASR翻译有道 应用密钥 */
+    var videoPlayerASRTranslationYoudaoAppSecret by SpState.string(KEY.VIDEO_PLAYER_ASR_TRANSLATION_YOUDAO_APP_SECRET.name, "")
+
+    /** 播放器 ASR翻译微软 密钥 */
+    var videoPlayerASRTranslationMicrosoftKey by SpState.string(KEY.VIDEO_PLAYER_ASR_TRANSLATION_MICROSOFT_KEY.name, "")
+
+    /** 播放器 ASR翻译微软 区域 */
+    var videoPlayerASRTranslationMicrosoftRegion by SpState.string(KEY.VIDEO_PLAYER_ASR_TRANSLATION_MICROSOFT_REGION.name, "")
+
     /** 播放器 字幕翻译译文缩放比例（相对原文） */
     var videoPlayerASRTranslationFontScale by SpState.float(KEY.VIDEO_PLAYER_ASR_TRANSLATION_FONT_SCALE.name, 1f)
 
@@ -2088,6 +2112,10 @@ object Configs {
             videoPlayerASRTranslationBaiduSecretKey = videoPlayerASRTranslationBaiduSecretKey,
             videoPlayerASRTranslationMTranServerUrl = videoPlayerASRTranslationMTranServerUrl,
             videoPlayerASRTranslationMTranServerToken = videoPlayerASRTranslationMTranServerToken,
+            videoPlayerASRTranslationYoudaoAppKey = videoPlayerASRTranslationYoudaoAppKey,
+            videoPlayerASRTranslationYoudaoAppSecret = videoPlayerASRTranslationYoudaoAppSecret,
+            videoPlayerASRTranslationMicrosoftKey = videoPlayerASRTranslationMicrosoftKey,
+            videoPlayerASRTranslationMicrosoftRegion = videoPlayerASRTranslationMicrosoftRegion,
             videoPlayerASRTranslationFontScale = videoPlayerASRTranslationFontScale,
             videoPlayerASRMode = videoPlayerASRMode,
             videoPlayerASRLeadTimeMs = videoPlayerASRLeadTimeMs,
@@ -2257,6 +2285,10 @@ object Configs {
         configs.videoPlayerASRTranslationBaiduSecretKey?.let { videoPlayerASRTranslationBaiduSecretKey = it }
         configs.videoPlayerASRTranslationMTranServerUrl?.let { videoPlayerASRTranslationMTranServerUrl = it }
         configs.videoPlayerASRTranslationMTranServerToken?.let { videoPlayerASRTranslationMTranServerToken = it }
+        configs.videoPlayerASRTranslationYoudaoAppKey?.let { videoPlayerASRTranslationYoudaoAppKey = it }
+        configs.videoPlayerASRTranslationYoudaoAppSecret?.let { videoPlayerASRTranslationYoudaoAppSecret = it }
+        configs.videoPlayerASRTranslationMicrosoftKey?.let { videoPlayerASRTranslationMicrosoftKey = it }
+        configs.videoPlayerASRTranslationMicrosoftRegion?.let { videoPlayerASRTranslationMicrosoftRegion = it }
         configs.videoPlayerASRTranslationFontScale?.let {
             videoPlayerASRTranslationFontScale = it.coerceIn(0.5f, 2f)
         }
@@ -2438,6 +2470,10 @@ object Configs {
         val videoPlayerASRTranslationBaiduSecretKey: String? = null,
         val videoPlayerASRTranslationMTranServerUrl: String? = null,
         val videoPlayerASRTranslationMTranServerToken: String? = null,
+        val videoPlayerASRTranslationYoudaoAppKey: String? = null,
+        val videoPlayerASRTranslationYoudaoAppSecret: String? = null,
+        val videoPlayerASRTranslationMicrosoftKey: String? = null,
+        val videoPlayerASRTranslationMicrosoftRegion: String? = null,
         val videoPlayerASRTranslationFontScale: Float? = null,
         val videoPlayerASRMode: ASRMode? = null,
         val videoPlayerASRLeadTimeMs: Int? = null,
@@ -2533,6 +2569,10 @@ object Configs {
             videoPlayerASRTranslationBaiduSecretKey = null,
             videoPlayerASRTranslationMTranServerUrl = null,
             videoPlayerASRTranslationMTranServerToken = null,
+            videoPlayerASRTranslationYoudaoAppKey = null,
+            videoPlayerASRTranslationYoudaoAppSecret = null,
+            videoPlayerASRTranslationMicrosoftKey = null,
+            videoPlayerASRTranslationMicrosoftRegion = null,
             videoPlayerASRMode = null,
             videoPlayerASRLeadTimeMs = null,
             videoPlayerASRAutoStreamingFallback = null,

@@ -35,6 +35,14 @@ fun SettingsVideoPlayerTranslationScreen(
     onMTranServerUrlChanged: (String) -> Unit = {},
     mtranserverTokenProvider: () -> String = { "" },
     onMTranServerTokenChanged: (String) -> Unit = {},
+    youdaoAppKeyProvider: () -> String = { "" },
+    onYoudaoAppKeyChanged: (String) -> Unit = {},
+    youdaoAppSecretProvider: () -> String = { "" },
+    onYoudaoAppSecretChanged: (String) -> Unit = {},
+    microsoftKeyProvider: () -> String = { "" },
+    onMicrosoftKeyChanged: (String) -> Unit = {},
+    microsoftRegionProvider: () -> String = { "" },
+    onMicrosoftRegionChanged: (String) -> Unit = {},
     onBackPressed: () -> Unit = {},
 ) {
     val engine = engineProvider()
@@ -79,6 +87,9 @@ fun SettingsVideoPlayerTranslationScreen(
                     "tencent" -> stringResource(R.string.ui_player_view_asr_translation_engine_tencent)
                     "baidu" -> stringResource(R.string.ui_player_view_asr_translation_engine_baidu)
                     "mtranserver" -> stringResource(R.string.ui_player_view_asr_translation_engine_mtranserver)
+                    "youdao" -> stringResource(R.string.ui_player_view_asr_translation_engine_youdao)
+                    "google" -> stringResource(R.string.ui_player_view_asr_translation_engine_google)
+                    "microsoft" -> stringResource(R.string.ui_player_view_asr_translation_engine_microsoft)
                     else -> stringResource(R.string.ui_player_view_asr_translation_not_configured)
                 },
                 onSelect = toTranslationEngineScreen,
@@ -185,6 +196,57 @@ fun SettingsVideoPlayerTranslationScreen(
                         index = -1,
                         value = mtranserverTokenProvider(),
                         onValueChange = onMTranServerTokenChanged,
+                    )
+                }
+            }
+            "youdao" -> {
+                item {
+                    SettingsTextListItem(
+                        modifier = Modifier.fillMaxWidth(),
+                        headlineContent = stringResource(R.string.ui_player_view_asr_translation_youdao_app_key),
+                        trailingText = if (youdaoAppKeyProvider().isNotBlank())
+                            stringResource(R.string.ui_player_view_asr_translation_configured)
+                        else stringResource(R.string.ui_player_view_asr_translation_not_configured),
+                        value = youdaoAppKeyProvider(),
+                        onValueChange = onYoudaoAppKeyChanged,
+                    )
+                }
+                item {
+                    SettingsTextListItem(
+                        modifier = Modifier.fillMaxWidth(),
+                        headlineContent = stringResource(R.string.ui_player_view_asr_translation_youdao_app_secret),
+                        trailingText = if (youdaoAppSecretProvider().isNotBlank())
+                            stringResource(R.string.ui_player_view_asr_translation_configured)
+                        else stringResource(R.string.ui_player_view_asr_translation_not_configured),
+                        index = -1,
+                        value = youdaoAppSecretProvider(),
+                        onValueChange = onYoudaoAppSecretChanged,
+                    )
+                }
+            }
+            "microsoft" -> {
+                item {
+                    SettingsTextListItem(
+                        modifier = Modifier.fillMaxWidth(),
+                        headlineContent = stringResource(R.string.ui_player_view_asr_translation_microsoft_key),
+                        trailingText = if (microsoftKeyProvider().isNotBlank())
+                            stringResource(R.string.ui_player_view_asr_translation_configured)
+                        else stringResource(R.string.ui_player_view_asr_translation_not_configured),
+                        value = microsoftKeyProvider(),
+                        onValueChange = onMicrosoftKeyChanged,
+                    )
+                }
+                item {
+                    SettingsTextListItem(
+                        modifier = Modifier.fillMaxWidth(),
+                        headlineContent = stringResource(R.string.ui_player_view_asr_translation_microsoft_region),
+                        supportingContent = stringResource(R.string.ui_player_view_asr_translation_microsoft_region_desc),
+                        trailingText = if (microsoftRegionProvider().isNotBlank())
+                            stringResource(R.string.ui_player_view_asr_translation_configured)
+                        else stringResource(R.string.ui_player_view_asr_translation_not_configured),
+                        index = -1,
+                        value = microsoftRegionProvider(),
+                        onValueChange = onMicrosoftRegionChanged,
                     )
                 }
             }

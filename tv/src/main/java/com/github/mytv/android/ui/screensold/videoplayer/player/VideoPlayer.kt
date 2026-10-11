@@ -46,6 +46,9 @@ import com.github.mytv.android.ui.screensold.videoplayer.player.translation.Tran
 import com.github.mytv.android.ui.screensold.videoplayer.player.translation.TencentTranslationEngine
 import com.github.mytv.android.ui.screensold.videoplayer.player.translation.BaiduTranslationEngine
 import com.github.mytv.android.ui.screensold.videoplayer.player.translation.MTranServerTranslationEngine
+import com.github.mytv.android.ui.screensold.videoplayer.player.translation.YoudaoTranslationEngine
+import com.github.mytv.android.ui.screensold.videoplayer.player.translation.GoogleTranslationEngine
+import com.github.mytv.android.ui.screensold.videoplayer.player.translation.MicrosoftTranslationEngine
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AsrResult
 import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AsrToken
@@ -467,6 +470,19 @@ abstract class VideoPlayer(
                 val token = Configs.videoPlayerASRTranslationMTranServerToken
                 if (url.isBlank()) null
                 else MTranServerTranslationEngine(url, token)
+            }
+            "youdao" -> {
+                val appKey = Configs.videoPlayerASRTranslationYoudaoAppKey
+                val appSecret = Configs.videoPlayerASRTranslationYoudaoAppSecret
+                if (appKey.isBlank() || appSecret.isBlank()) null
+                else YoudaoTranslationEngine(appKey, appSecret)
+            }
+            "google" -> GoogleTranslationEngine()
+            "microsoft" -> {
+                val key = Configs.videoPlayerASRTranslationMicrosoftKey
+                val region = Configs.videoPlayerASRTranslationMicrosoftRegion
+                if (key.isBlank()) null
+                else MicrosoftTranslationEngine(key, region)
             }
             else -> null
         }
@@ -1673,9 +1689,9 @@ abstract class VideoPlayer(
                 )
                     .joinToString(", ")
 
-            /** 视轨编码短名（hevc/h264/av1 等），用于列表项显示。 */
+            /** 视轨编码短名（HEVC/H264/AV1 等），统一大写，用于列表项显示。 */
             private val codecLabel: String?
-                get() = mimeType?.substringAfter('/')?.takeIf { it.isNotBlank() }
+                get() = mimeType?.substringAfter('/')?.takeIf { it.isNotBlank() }?.uppercase()
 
             /** 杜比视界：Media3/VLC 使用编码描述，IJK 将精确片源标记附在 color 中。 */
             val isDolbyVision: Boolean
@@ -1784,9 +1800,9 @@ abstract class VideoPlayer(
                 )
                     .joinToString(", ")
 
-            /** 音轨编码短名（ac3/eac3/aac/truehd 等），用于列表项显示。 */
+            /** 音轨编码短名（AC3/EAC3/AAC/TRUEHD 等），统一大写，用于列表项显示。 */
             private val codecLabel: String?
-                get() = mimeType?.substringAfter('/')?.takeIf { it.isNotBlank() }
+                get() = mimeType?.substringAfter('/')?.takeIf { it.isNotBlank() }?.uppercase()
         }
 
         data class Subtitle(

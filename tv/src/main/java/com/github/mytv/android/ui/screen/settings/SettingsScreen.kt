@@ -1019,6 +1019,14 @@ fun SettingsScreen(
                         onMTranServerUrlChanged = { Configs.videoPlayerASRTranslationMTranServerUrl = it },
                         mtranserverTokenProvider = { Configs.videoPlayerASRTranslationMTranServerToken },
                         onMTranServerTokenChanged = { Configs.videoPlayerASRTranslationMTranServerToken = it },
+                        youdaoAppKeyProvider = { Configs.videoPlayerASRTranslationYoudaoAppKey },
+                        onYoudaoAppKeyChanged = { Configs.videoPlayerASRTranslationYoudaoAppKey = it },
+                        youdaoAppSecretProvider = { Configs.videoPlayerASRTranslationYoudaoAppSecret },
+                        onYoudaoAppSecretChanged = { Configs.videoPlayerASRTranslationYoudaoAppSecret = it },
+                        microsoftKeyProvider = { Configs.videoPlayerASRTranslationMicrosoftKey },
+                        onMicrosoftKeyChanged = { Configs.videoPlayerASRTranslationMicrosoftKey = it },
+                        microsoftRegionProvider = { Configs.videoPlayerASRTranslationMicrosoftRegion },
+                        onMicrosoftRegionChanged = { Configs.videoPlayerASRTranslationMicrosoftRegion = it },
                         onBackPressed = { navController.navigateUp() },
                     )
                 }
