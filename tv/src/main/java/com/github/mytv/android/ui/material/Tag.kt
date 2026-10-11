@@ -130,36 +130,6 @@ fun Tag(
     }
 }
 
-@Composable
-fun Tag(
-    tag: Any,
-    isApplyAny: Boolean, // no actual use, just to distinguish from other Tag functions
-    modifier: Modifier = Modifier,
-    outline: Boolean = false,
-    size: TagSize = TagSize.Default,
-    colors: TagColors = TagDefaults.colors(),
-) {
-    when (tag) {
-        is String -> Tag(
-            text = tag as String,
-            modifier = modifier,
-            outline = outline,
-            size = size,
-            colors = colors,
-        )
-
-        is ImageVector -> Tag(
-            imageVector = tag as ImageVector,
-            modifier = modifier,
-            outline = outline,
-            size = size,
-            colors = colors,
-        )
-
-        else -> {}
-    }
-}
-
 enum class TagSize {
     Default, Large
 }

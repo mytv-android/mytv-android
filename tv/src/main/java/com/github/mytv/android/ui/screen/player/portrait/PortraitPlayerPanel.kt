@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,6 +45,10 @@ import com.github.mytv.core.data.entities.epg.EpgProgramme.Companion.remainingMi
 import com.github.mytv.core.designsystem.Icon.Filled
 import com.github.mytv.core.designsystem.Icon.Outlined
 import com.github.mytv.android.R
+import com.github.mytv.android.ui.material.TagDefaults
+import com.github.mytv.android.ui.material.TagSize
+import com.github.mytv.android.ui.screen.components.PlayerQualityTagView
+import com.github.mytv.android.ui.screen.components.playerQualityTags
 import com.github.mytv.android.ui.screen.components.portrait.Corners
 import com.github.mytv.android.ui.screen.components.portrait.PortraitChannelLogo
 import com.github.mytv.android.ui.screen.components.portrait.PortraitConnectedButtonGroup
@@ -51,6 +57,7 @@ import com.github.mytv.android.ui.screen.components.portrait.PortraitPressable
 import com.github.mytv.android.ui.screen.components.portrait.PortraitProgressBar
 import com.github.mytv.android.ui.screen.components.portrait.PortraitSegment
 import com.github.mytv.android.ui.screen.components.portrait.portraitContainerColor
+import com.github.mytv.android.ui.screen.components.portrait.portraitInsetColor
 import com.github.mytv.android.ui.screen.components.portrait.rememberLiveProgramme
 import com.github.mytv.android.ui.screen.settings.SettingsSubCategories
 import com.github.mytv.android.ui.screen.settings.SettingsViewModel
@@ -159,9 +166,11 @@ fun PortraitPlayerPanel(
  * 线路 secondaryContainer）。整块铺 primaryContainer 在「跟随背景取色」等方案下是一大片高饱和亮色，
  * 压过视频，也和主题背景不协调。台标用 80dp 宽的 16:9 台标位，真实台标优先（见 PortraitChannelLogo）。
  * - 首行：台标 + 小字（直播红点 + 台名；回看为 tertiary 点 +「回放 · 台名」；无节目信息时写明）+ 单行标题 + 收藏切换。
+ * - Tag 行：画质与音轨 Tag（分辨率/HDR/声道等，判定见 playerQualityTags），横屏频道信息面板有同一批标记；无元数据时不占位。
  * - 进度行：起止时间夹着平直进度条（不用波浪，见 PortraitProgressBar），只在直播且有节目时出现。
  * - 底行：左边线路分体按钮（多线路时），右边剩余时间，与上方的结束时间对齐；两者都没有就不出现，卡片只剩首行。
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NowPlayingCard(
     mainContentState: MainContentState,
@@ -257,6 +266,27 @@ private fun NowPlayingCard(
                         corners = Corners.all(if (isFavorite) 12.dp else 20.dp),
                         pressedCorners = Corners.all(8.dp),
                     )
+                }
+            }
+
+            // 横屏频道信息面板的画质/音轨 Tag 在竖屏的落点：元数据没到时（WebView 线路等）整行不占位
+            val qualityTags = playerQualityTags(mainContentState.videoPlayerState.metadata)
+            if (qualityTags.isNotEmpty()) {
+                val qualityTagColors = TagDefaults.colors(
+                    containerColor = portraitInsetColor(),
+                    contentColor = colors.onSurfaceVariant,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    qualityTags.forEach { qualityTag ->
+                        PlayerQualityTagView(
+                            tag = qualityTag,
+                            size = TagSize.Default,
+                            colors = qualityTagColors,
+                        )
+                    }
                 }
             }
 

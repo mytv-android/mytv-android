@@ -47,7 +47,6 @@ import com.github.mytv.core.data.entities.epg.EpgProgramme.Companion.progress
 import com.github.mytv.core.data.entities.epg.EpgProgramme.Companion.remainingMinutes
 import com.github.mytv.core.data.entities.epg.EpgProgrammeRecent
 import com.github.mytv.core.data.utils.ChannelUtil
-import com.github.mytv.core.util.utils.humanizeAudioChannels
 import com.github.mytv.core.util.utils.isIPv6
 import com.github.mytv.android.ui.material.ProgressBar
 import com.github.mytv.android.ui.material.ProgressBarColors
@@ -55,6 +54,8 @@ import com.github.mytv.android.ui.material.Tag
 import com.github.mytv.android.ui.material.TagSize
 import com.github.mytv.android.ui.material.TagDefaults
 import com.github.mytv.android.ui.screen.channels.components.ChannelsChannelItemLogo
+import com.github.mytv.android.ui.screen.components.PlayerQualityTagView
+import com.github.mytv.android.ui.screen.components.playerQualityTags
 import com.github.mytv.android.ui.screensold.videoplayer.player.VideoPlayer
 import com.github.mytv.android.ui.screensold.videoplayer.player.ComponentState
 import com.github.mytv.android.ui.screensold.videoplayer.player.RealtimeVulkanEnhancementRuntimeManager
@@ -63,7 +64,6 @@ import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.utils.gridColumns
 import com.github.mytv.android.ui.utils.getHybridWebViewUrlTagName
 import com.github.mytv.core.designsystem.Icon.Outlined
-import com.github.mytv.core.designsystem.Icon.Logo
 import java.text.DecimalFormat
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -352,57 +352,8 @@ private fun LiveChannelsChannelInfoTags(
             )
         }
 
-        playerMetadata.video?.let { nnVideo ->
-            if ((nnVideo.height ?: 0) > 0) {
-                val tag = when (nnVideo.height) {
-                    720 -> Outlined.Hd
-                    1080 -> Outlined.FullHd
-                    2160 -> Outlined.FourK
-                    4320 -> Outlined.EightK
-                    240 -> "240P"
-                    360 -> "360P"
-                    480 -> "480P"
-                    1440 -> "QHD"
-                    else -> "${nnVideo.width}x${nnVideo.height}"
-                }
-                Tag(
-                    tag,
-                    isApplyAny = true,
-                    size = TagSize.Large,
-                    colors = tagColors,
-                )
-                if ((nnVideo.height ?: 0) < 720) {
-                    Tag(Outlined.Sd, size = TagSize.Large, colors = tagColors)
-                }
-            }
-
-            nnVideo.scanRateLabel?.let { Tag(it, size = TagSize.Large, colors = tagColors) }
-
-            // Dolby Vision / HDR10+ / HDR10 优先，其次 HLG / HDR+ / HDR
-            when {
-                nnVideo.isDolbyVision -> Tag(Logo.DolbyVision, size = TagSize.Large, colors = tagColors)
-                nnVideo.isHdr10Plus -> Tag(Logo.Hdr10Plus, size = TagSize.Large, colors = tagColors)
-                nnVideo.isHdr10 -> Tag(Logo.Hdr10, size = TagSize.Large, colors = tagColors)
-                nnVideo.isHlg -> Tag("HLG", size = TagSize.Large, colors = tagColors)
-                nnVideo.isHdrPlus -> Tag(Outlined.HdrPlus, size = TagSize.Large, colors = tagColors)
-                nnVideo.isHdr -> Tag(Outlined.HdrOn, size = TagSize.Large, colors = tagColors)
-            }
-        }
-
-        playerMetadata.audio?.let { nnAudio ->
-            nnAudio.channels?.takeIf { it > 0 }?.let { nnChannels ->
-                Tag(
-                    nnAudio.channelsLabel ?: nnChannels.humanizeAudioChannels(),
-                    size = TagSize.Large,
-                    colors = tagColors,
-                )
-            }
-
-            // Dolby Atmos 优先，其次 Dolby Digital
-            when {
-                nnAudio.isDolbyAtmos -> Tag(Logo.DolbyAtmos, size = TagSize.Large, colors = tagColors)
-                nnAudio.isDolbyDigital -> Tag(Logo.DolbyDigital, size = TagSize.Large, colors = tagColors)
-            }
+        playerQualityTags(playerMetadata).forEach { qualityTag ->
+            PlayerQualityTagView(qualityTag, size = TagSize.Large, colors = tagColors)
         }
     }
 }

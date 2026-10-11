@@ -232,6 +232,18 @@ fun QuickOpBtnList(
             )
         }
 
+        // 与设置 → 调试里的同名开关同源（也接遥控器的 INFO 键），放在快捷面板里省得进设置
+        item(key = 16) {
+            QuickOpBtn(
+                pos = 1,
+                title = stringResource(R.string.ui_debug_show_player_metadata),
+                imageVector = Filled.Info,
+                onSelect = {
+                    Configs.debugShowVideoPlayerMetadata = !Configs.debugShowVideoPlayerMetadata
+                },
+            )
+        }
+
         item(key = 14) {
             QuickOpBtn(
                 pos = 1,
