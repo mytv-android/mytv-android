@@ -61,6 +61,8 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.upstream.DefaultAllocator
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES
+import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS
 import androidx.media3.extractor.mp4.PsshAtomUtil
 import com.google.common.base.Ascii
 import com.google.common.collect.ImmutableList
@@ -716,7 +718,14 @@ class Media3VideoPlayer(
                     val mediaItem = MediaItem.Builder().setUri(uri)
                                             .setMimeType(mimeType)
                                             .build()
-                    val extractorsFactory = DefaultExtractorsFactory()
+                    val extractorsFactory = DefaultExtractorsFactory().apply {
+                        if (Configs.videoPlayerApplyBetterDetection) {
+                            setTsExtractorFlags(
+                                FLAG_DETECT_ACCESS_UNITS or
+                                FLAG_ALLOW_NON_IDR_KEYFRAMES
+                            )
+                        }
+                    }
                     return DefaultMediaSourceFactory(context, extractorsFactory)
                         .setDataSourceFactory(effectiveFactory)
                         .createMediaSource(mediaItem)
@@ -829,7 +838,7 @@ class Media3VideoPlayer(
                             if (Configs.videoPlayerApplyBetterDetection) {
                                 setExtractorFactory(
                                     DefaultHlsExtractorFactory(
-                                        0,
+                                        FLAG_DETECT_ACCESS_UNITS or FLAG_ALLOW_NON_IDR_KEYFRAMES,
                                         true
                                     )
                                 )
@@ -861,7 +870,14 @@ class Media3VideoPlayer(
                 }
 
                 C.CONTENT_TYPE_OTHER -> {
-                    val extractorsFactory = DefaultExtractorsFactory()
+                    val extractorsFactory = DefaultExtractorsFactory().apply {
+                        if (Configs.videoPlayerApplyBetterDetection) {
+                            setTsExtractorFlags(
+                                FLAG_DETECT_ACCESS_UNITS or
+                                FLAG_ALLOW_NON_IDR_KEYFRAMES
+                            )
+                        }
+                    }
                     if (uri.toString().startsWith("rtmp://")) {
                         ProgressiveMediaSource.Factory(RtmpDataSource.Factory(), extractorsFactory).createMediaSource(mediaItem)
                     } else {
