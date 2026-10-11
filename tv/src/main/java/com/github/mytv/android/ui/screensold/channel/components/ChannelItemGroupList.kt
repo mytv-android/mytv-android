@@ -106,16 +106,17 @@ fun ChannelItemGroupList(
 
             Row(
                 modifier = Modifier.padding(start = childPadding.start),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     if (isEncrypted) channelGroup.name.substringBeforeLast("_") else channelGroup.name,
-                    style = MaterialTheme.typography.labelMedium
+                    style = MaterialTheme.typography.titleSmall
                 )
                 Text(
                     stringResource(R.string.ui_channel_count_short, channelGroup.channelList.size),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = LocalContentColor.current.copy(0.8f),
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                    color = LocalContentColor.current.copy(0.74f),
                 )
             }
 

@@ -19,8 +19,8 @@ import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 @Composable
 fun Card(
     modifier: Modifier = Modifier,
-    shape: Shape = LocalDynamicCinemaTokens.current.shapes.content,
-    containerColor: Color = LocalDynamicCinemaTokens.current.surfaces.content,
+    shape: Shape = LocalDynamicCinemaTokens.current.shapes.item,
+    containerColor: Color = LocalDynamicCinemaTokens.current.pageCard,
     contentColor: Color = contentColorFor(containerColor),
     focusedContainerColor: Color = LocalDynamicCinemaTokens.current.focus.container,
     focusedContentColor: Color = LocalDynamicCinemaTokens.current.focus.content,

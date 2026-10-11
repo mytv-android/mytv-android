@@ -2,9 +2,6 @@
 
 package com.github.mytv.android.ui.screen.components.portrait
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,8 +12,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,7 +21,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -50,8 +46,8 @@ fun programmeState(
 
 /**
  * 节目分段列表。播放页节目单 Tab 与节目指南共用。
- * 选中态（secondaryContainer + 16dp 圆角）给「正在看的那个节目」：回看中是回看节目，否则是直播节目。
- * 尾部是只读标签，点击整行交给 [onClick]，由调用方按 [ProgrammeState] 决定动作。
+ * 选中态（secondaryContainer，圆角不变）给「正在看的那个节目」：回看中是回看节目，否则是直播节目。
+ * 尾部是只读的状态文字（不画胶囊），点击整行交给 [onClick]，由调用方按 [ProgrammeState] 决定动作。
  */
 @Composable
 fun PortraitProgrammeList(
@@ -84,8 +80,7 @@ fun PortraitProgrammeList(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 56.dp),
-                corners = if (selected) SegmentedSelectedCorners else segmentedCorners(index, programmes.size),
-                pressedCorners = SegmentedSelectedCorners,
+                corners = segmentedCorners(index, programmes.size),
                 color = if (selected) colors.secondaryContainer else portraitContainerColor(),
                 contentColor = if (selected) colors.onSecondaryContainer else colors.onSurface,
                 onClick = { onClick(programme, state) },
@@ -104,53 +99,46 @@ fun PortraitProgrammeList(
                     Text(
                         text = programme.title,
                         modifier = Modifier.weight(1f),
-                        style = if (selected) MaterialTheme.typography.bodyLarge.emphasized()
+                        style = if (selected) MaterialTheme.typography.bodyLargeEmphasized
                         else MaterialTheme.typography.bodyLarge,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    ProgrammeStateLabel(state)
+                    ProgrammeStateLabel(state, selected)
                 }
             }
         }
     }
 }
 
+/**
+ * 尾部状态文字：直播「直播中」、可回看、已预约用 primary（行处于已选态时跟随行内容色）；
+ * 未预约的「预约」用次要色。
+ */
 @Composable
-private fun ProgrammeStateLabel(state: ProgrammeState) {
+private fun ProgrammeStateLabel(state: ProgrammeState, selected: Boolean) {
     val colors = MaterialTheme.colorScheme
-    val labelModifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+    val accent = if (selected) LocalContentColor.current else colors.primary
     when (state) {
         ProgrammeState.LIVE -> Text(
             text = stringResource(R.string.ui_portrait_on_air),
-            style = MaterialTheme.typography.labelMedium.emphasized(),
-            color = colors.onPrimary,
-            modifier = Modifier
-                .clip(CircleShape)
-                .background(colors.primary)
-                .then(labelModifier),
+            style = MaterialTheme.typography.labelLargeEmphasized,
+            color = accent,
         )
         ProgrammeState.PAST_PLAYABLE -> Text(
             text = stringResource(R.string.ui_epg_guide_playback),
             style = MaterialTheme.typography.labelLarge,
-            color = colors.primary,
+            color = accent,
         )
         ProgrammeState.FUTURE -> Text(
             text = stringResource(R.string.ui_channel_info_reserve),
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelLarge,
             color = colors.onSurfaceVariant,
-            modifier = Modifier
-                .border(BorderStroke(1.dp, colors.outline), CircleShape)
-                .then(labelModifier),
         )
         ProgrammeState.FUTURE_RESERVED -> Text(
             text = stringResource(R.string.ui_channel_info_reserved),
-            style = MaterialTheme.typography.labelMedium,
-            color = colors.onTertiaryContainer,
-            modifier = Modifier
-                .clip(CircleShape)
-                .background(colors.tertiaryContainer)
-                .then(labelModifier),
+            style = MaterialTheme.typography.labelLarge,
+            color = accent,
         )
         ProgrammeState.PAST -> Unit
     }

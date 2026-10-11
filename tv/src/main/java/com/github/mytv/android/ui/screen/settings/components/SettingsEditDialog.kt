@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -70,6 +69,8 @@ fun SettingsEditDialog(
 
     AlertDialog(
         modifier = modifier,
+        // 对话框 20dp（低性能 8dp）
+        shape = LocalDynamicCinemaTokens.current.shapes.panel,
         onDismissRequest = onDismissRequest,
         title = {
             Text(
@@ -171,10 +172,11 @@ fun SettingsDialogButton(
     val dynamicCinema = LocalDynamicCinemaTokens.current
     val colors = MaterialTheme.colorScheme
 
+    // 主操作 filled primary，其余 tonal；聚焦反色，不缩放
     Surface(
         modifier = modifier.alpha(if (enabled) 1f else 0.38f),
         onSelect = { if (enabled) onSelect() },
-        shape = CircleShape,
+        shape = dynamicCinema.shapes.pill,
         color = if (primary) colors.primary else colors.secondaryContainer,
         contentColor = if (primary) colors.onPrimary else colors.onSecondaryContainer,
         focusedColor = dynamicCinema.focus.container,
@@ -257,15 +259,16 @@ fun <T> SettingsOptionRow(
         ) {
             options.forEach { (value, text) ->
                 val isSelected = value == selected
+                // 筛选 Chip 规格：8dp；已选 secondaryContainer + 前置 ✓（无描边），未选描边；聚焦反色
                 Surface(
                     onSelect = { onSelect(value) },
-                    shape = CircleShape,
-                    color = if (isSelected) colors.secondaryContainer else Color.Transparent,
-                    contentColor = if (isSelected) colors.onSecondaryContainer else colors.onSurface,
+                    shape = dynamicCinema.shapes.chip,
+                    color = if (isSelected) dynamicCinema.state.selected else Color.Transparent,
+                    contentColor = if (isSelected) dynamicCinema.state.onSelected else colors.onSurfaceVariant,
                     focusedColor = dynamicCinema.focus.container,
                     focusedContentColor = dynamicCinema.focus.content,
                     pressedColor = dynamicCinema.focus.container,
-                    border = BorderStroke(1.dp, colors.outline),
+                    border = if (isSelected) null else BorderStroke(1.dp, colors.outlineVariant),
                     focusedBorder = dynamicCinema.focus.borderStroke,
                 ) {
                     Row(
@@ -274,7 +277,7 @@ fun <T> SettingsOptionRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         if (isSelected) {
-                            Icon(Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                         }
                         Text(text, style = MaterialTheme.typography.labelLarge)
                     }

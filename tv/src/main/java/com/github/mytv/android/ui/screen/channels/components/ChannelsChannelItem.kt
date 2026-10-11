@@ -35,7 +35,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.onFocusChanged
@@ -49,13 +48,10 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.TextUnit
-import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.material3.Badge
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -87,6 +83,12 @@ import com.github.mytv.android.ui.utils.gridColumns
 import com.github.mytv.android.ui.utils.handleKeyEvents
 import com.github.mytv.android.ui.utils.ifElse
 import com.github.mytv.core.designsystem.Icon.Filled
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.res.stringResource
+import com.github.mytv.android.R
+import com.github.mytv.android.ui.material.ProgressBarDefaults
+import com.github.mytv.android.ui.screen.components.PlayingIndicator
 
 private class ValueRef<T>(var value: T? = null)
 
@@ -109,10 +111,6 @@ fun ChannelsChannelItem(
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
     val scope = rememberCoroutineScope()
     val coords = remember { ValueRef<LayoutCoordinates>() }
-
-    val cardColor = if (isCurrentPlaying) dynamicCinema.surfaces.contentHigh
-        else dynamicCinema.surfaces.content
-    val cardContentColor = MaterialTheme.colorScheme.onSurface
 
     Surface(
         modifier = modifier
@@ -141,47 +139,86 @@ fun ChannelsChannelItem(
                     onChannelFocused()
                 }
             },
-        color = cardColor,
+        // 卡片：静止 card 72%，聚焦反色 + 1.04 缩放，圆角固定 12；正在播放只在台名后加三竖条
+        color = dynamicCinema.pageCard,
         focusedColor = dynamicCinema.focus.container,
-        contentColor = cardContentColor,
+        contentColor = MaterialTheme.colorScheme.onSurface,
         focusedContentColor = dynamicCinema.focus.content,
-        shape = dynamicCinema.shapes.content,
-        focusedShape = dynamicCinema.shapes.contentFocused,
+        shape = dynamicCinema.shapes.item,
         focusedBorder = dynamicCinema.focus.borderStroke,
         focusedScale = dynamicCinema.focus.scale,
         isFocusable = true,
         interactionSource = interactionSource,
     ) {
         Column {
-            ChannelsChannelItemImage(
-                modifier = Modifier.aspectRatio(16 / 9f),
+            ChannelsChannelItemPlate(
                 channelProvider = channelProvider,
-                isShowPreviewProvider = { isFocused || isCurrentPlaying },
+                // 预览帧沿用原来的条件：开着台标显示，且聚焦或正在播放
+                isShowPreviewProvider = { Configs.uiShowChannelLogo && (isFocused || isCurrentPlaying) },
             )
-            Box(modifier = Modifier.height(60.dp)) {
-                ChannelsChannelItemProgress(
-                    recentEpgProgrammeProvider = recentEpgProgrammeProvider,
-                    indicatorColor = if (isFocused) MaterialTheme.colorScheme.onSurfaceVariant
-                    else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.9f),
-                )
-                ChannelsChannelItemContent(
-                    channelProvider = channelProvider,
-                    recentEpgProgrammeProvider = recentEpgProgrammeProvider,
-                    isFocusedProvider = { isFocused },
-                    isCurrentPlaying = isCurrentPlaying,
-                )
-            }
+            ChannelsChannelItemContent(
+                modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 10.dp),
+                channelProvider = channelProvider,
+                recentEpgProgrammeProvider = recentEpgProgrammeProvider,
+                isFocusedProvider = { isFocused },
+                isCurrentPlaying = isCurrentPlaying,
+                showProgress = true,
+            )
         }
         ChannelsChannelItemTagList(
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(8.dp),
+                .padding(4.dp),
             channelProvider = channelProvider,
-            isFocusedProvider = { isFocused },
             isFavorite = isFavorite,
         )
     }
 }
+
+/**
+ * 卡片顶部的 16:9 台标底板：深色固定（深色主题 surfaceContainerLowest，浅色主题 inverseSurface），
+ * 台标居中；没有台标（关闭台标显示、加载失败）时只显示频道号；开启预览时预览帧盖在上面。
+ */
+@Composable
+private fun ChannelsChannelItemPlate(
+    channelProvider: () -> Channel,
+    isShowPreviewProvider: () -> Boolean,
+) {
+    val colors = MaterialTheme.colorScheme
+    val isLight = colors.surface.luminance() > 0.5f
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .aspectRatio(16f / 9f)
+            .background(if (isLight) colors.inverseSurface else colors.surfaceContainerLowest),
+        contentAlignment = Alignment.Center,
+    ) {
+        ChannelsChannelItemLogo(
+            modifier = Modifier
+                .fillMaxWidth(0.6f)
+                .fillMaxHeight(0.5f),
+            channelProvider = channelProvider,
+        ) {
+            val channel = channelProvider()
+            if (channel.index > -1) {
+                Text(
+                    text = channel.no,
+                    style = MaterialTheme.typography.titleMediumEmphasized.copy(fontFeatureSettings = "tnum"),
+                    color = if (isLight) colors.inverseOnSurface else colors.onSurface,
+                    maxLines = 1,
+                )
+            }
+        }
+
+        ChannelsChannelItemPreview(
+            modifier = Modifier.fillMaxSize(),
+            channelProvider = channelProvider,
+            isShowPreviewProvider = isShowPreviewProvider,
+        )
+    }
+}
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ChannelsChannelImmersiveItem(
@@ -240,6 +277,36 @@ fun ChannelsChannelItemImage(
 ) {
     if (!Configs.uiShowChannelLogo) return
 
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .aspectRatio(16 / 9f),
+    ) {
+        // 台标垫在下面，预览帧取到后淡入盖住
+        ChannelsChannelItemLogo(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .fillMaxSize(0.8f),
+            channelProvider = channelProvider,
+        ) { ChannelsChannelItemNo(channelProvider = channelProvider) }
+
+        ChannelsChannelItemPreview(
+            modifier = Modifier.fillMaxSize(),
+            channelProvider = channelProvider,
+            isShowPreviewProvider = isShowPreviewProvider,
+        )
+
+        content()
+    }
+}
+
+/** 频道预览帧（首帧截图）：取到后淡入，没取到时什么都不画；尺寸由调用方给 */
+@Composable
+fun ChannelsChannelItemPreview(
+    modifier: Modifier = Modifier,
+    channelProvider: () -> Channel = { Channel() },
+    isShowPreviewProvider: () -> Boolean = { true },
+) {
     val channel = channelProvider()
 
     // 订阅源级开关：当前源勾选「关闭预览图」时禁用预览抓帧，优先生效
@@ -262,33 +329,18 @@ fun ChannelsChannelItemImage(
         }
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .aspectRatio(16 / 9f),
+    Visibility(
+        { preview != null },
+        modifier = modifier,
     ) {
-        Visibility(
-            { preview != null },
-        ) {
-            val emptyBitmap = ImageBitmap(1, 1)
+        val emptyBitmap = ImageBitmap(1, 1)
 
-            Image(
-                painter = BitmapPainter(preview?.asImageBitmap() ?: emptyBitmap),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-            )
-        }
-
-        if (preview == null) {
-            ChannelsChannelItemLogo(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .fillMaxSize(0.8f),
-                channelProvider = channelProvider,
-            ) { ChannelsChannelItemNo(channelProvider = channelProvider) }
-        }
-
-        content()
+        Image(
+            painter = BitmapPainter(preview?.asImageBitmap() ?: emptyBitmap),
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop,
+        )
     }
 }
 
@@ -397,48 +449,67 @@ fun ChannelsChannelItemContent(
     recentEpgProgrammeProvider: () -> EpgProgrammeRecent? = { null },
     isFocusedProvider: () -> Boolean = { false },
     isCurrentPlaying: Boolean = false,
+    showProgress: Boolean = false,
 ) {
     val isFocused = isFocusedProvider()
+    val dynamicCinema = LocalDynamicCinemaTokens.current
 
     val channel = channelProvider()
     val recentEpgProgramme = rememberEpgProgrammeRecent(recentEpgProgrammeProvider)
+    val nowProgramme = recentEpgProgramme?.now
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(horizontal = 6.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.Center,
-    ) {
+    Column(modifier = modifier.fillMaxWidth()) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (isCurrentPlaying) {
-                ChannelsChannelItemTag(
-                    text = "LIVE",
-                    isFocusedProvider = isFocusedProvider,
-                )
-            }
             Text(
                 channel.name,
                 maxLines = 1,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = if (isCurrentPlaying) androidx.compose.ui.text.font.FontWeight.Bold
-                        else androidx.compose.ui.text.font.FontWeight.Medium,
-                ),
-                modifier = Modifier.ifElse(isFocused, Modifier.basicMarquee()),
-            )
-        }
-        recentEpgProgramme?.now?.title?.let {
-            Text(
-                it,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier
-                    .alpha(0.8f)
+                    .weight(1f, fill = false)
                     .ifElse(isFocused, Modifier.basicMarquee()),
             )
+            // 正在播放：台名后的静态三竖条
+            if (isCurrentPlaying) {
+                PlayingIndicator(
+                    color = if (isFocused) dynamicCinema.focus.accent else MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+        Text(
+            nowProgramme?.title ?: stringResource(R.string.ui_dashboard_featured_no_program),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (isFocused) dynamicCinema.focus.content.copy(alpha = 0.74f)
+            else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.ifElse(isFocused, Modifier.basicMarquee()),
+        )
+        if (showProgress) {
+            // 进度条位置常驻，卡片高度不随有无节目单变化
+            Box(
+                modifier = Modifier
+                    .padding(top = 8.dp)
+                    .fillMaxWidth()
+                    .height(3.dp),
+            ) {
+                if (nowProgramme != null && Configs.uiShowEpgProgrammeProgress) {
+                    ProgressBar(
+                        progress = nowProgramme.progress(),
+                        modifier = Modifier.fillMaxSize(),
+                        colors = if (isFocused) {
+                            ProgressBarColors(
+                                barColor = dynamicCinema.focus.content.copy(alpha = 0.22f),
+                                progressColor = dynamicCinema.focus.accent,
+                            )
+                        } else {
+                            ProgressBarDefaults.colors()
+                        },
+                    )
+                }
+            }
         }
     }
 }
@@ -497,24 +568,31 @@ fun rememberEpgProgrammeRecent(
     return recentEpgProgramme
 }
 
+/** 角标：半透明黑底小标签，压在台标底板角上，不随焦点变色 */
 @Composable
 private fun ChannelsChannelItemTag(
-    modifier: Modifier = Modifier,
-    text: String,
-    isFocusedProvider: () -> Boolean = { false },
+    content: @Composable () -> Unit,
 ) {
-    val isFocused = isFocusedProvider()
-
-    Badge(
-        containerColor = if (isFocused) MaterialTheme.colorScheme.inverseSurface
-            else MaterialTheme.colorScheme.surfaceContainerHigh,
-        contentColor = if (isFocused) MaterialTheme.colorScheme.inverseOnSurface
-            else MaterialTheme.colorScheme.onSurface,
+    Box(
+        modifier = Modifier
+            .height(20.dp)
+            .background(Color.Black.copy(alpha = 0.55f), LocalDynamicCinemaTokens.current.shapes.tag)
+            .padding(horizontal = 6.dp),
+        contentAlignment = Alignment.Center,
     ) {
+        CompositionLocalProvider(LocalContentColor provides Color.White) {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun ChannelsChannelItemTag(text: String) {
+    ChannelsChannelItemTag {
         Text(
             text,
-            style = MaterialTheme.typography.labelSmall,
-            lineHeight = TextUnit(12f, TextUnitType.Sp),
+            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+            maxLines = 1,
         )
     }
 }
@@ -523,7 +601,6 @@ private fun ChannelsChannelItemTag(
 fun ChannelsChannelItemTagList(
     modifier: Modifier = Modifier,
     channelProvider: () -> Channel = { Channel() },
-    isFocusedProvider: () -> Boolean = { false },
     isFavorite: Boolean = false,
 ) {
     val channel = channelProvider()
@@ -533,25 +610,21 @@ fun ChannelsChannelItemTagList(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (isFavorite) {
-            Icon(
-                Filled.Favorite,
-                contentDescription = "Favorite",
-                modifier = Modifier.size(14.dp),
-            )
+            ChannelsChannelItemTag {
+                Icon(
+                    Filled.Favorite,
+                    contentDescription = "Favorite",
+                    modifier = Modifier.size(14.dp),
+                )
+            }
         }
 
         if (channel.lineList.size > 1) {
-            ChannelsChannelItemTag(
-                text = "${channel.lineList.size}",
-                isFocusedProvider = isFocusedProvider,
-            )
+            ChannelsChannelItemTag(text = "${channel.lineList.size}")
         }
 
         if (channel.lineList.all { it.url.isIPv6() }) {
-            ChannelsChannelItemTag(
-                text = "IPV6",
-                isFocusedProvider = isFocusedProvider,
-            )
+            ChannelsChannelItemTag(text = "IPv6")
         }
     }
 }

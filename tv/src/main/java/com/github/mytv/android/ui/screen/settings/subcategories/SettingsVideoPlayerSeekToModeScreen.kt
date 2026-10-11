@@ -1,5 +1,6 @@
 package com.github.mytv.android.ui.screen.settings.subcategories
 
+import com.github.mytv.android.ui.screen.components.BreadcrumbTitle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -40,7 +41,7 @@ fun SettingsVideoPlayerSeekToModeScreen(
 
     AppScreen(
         modifier = modifier.padding(top = 10.dp),
-        header = { Text("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_player)} / ${stringResource(R.string.ui_player_view_seekto_mode)}") },
+        header = { BreadcrumbTitle("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_player)} / ${stringResource(R.string.ui_player_view_seekto_mode)}") },
         canBack = true,
         onBackPressed = onBackPressed,
     ) {

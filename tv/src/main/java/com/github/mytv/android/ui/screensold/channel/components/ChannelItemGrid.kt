@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -76,13 +77,14 @@ fun ChannelItemGrid(
     Column(modifier = modifier) {
         Row(
             modifier = Modifier.padding(start = childPadding.start),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(text = title, style = MaterialTheme.typography.labelMedium)
+            Text(text = title, style = MaterialTheme.typography.titleSmall)
             Text(
                 text = stringResource(R.string.ui_channel_count_short, channelList.size),
-                style = MaterialTheme.typography.labelMedium,
-                color = LocalContentColor.current.copy(alpha = 0.8f),
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                color = LocalContentColor.current.copy(alpha = 0.74f),
             )
         }
 
@@ -124,6 +126,7 @@ fun ChannelItemGrid(
                         else index == 0
                     },
                     onInitialFocused = { hasItemFocused = true },
+                    isCurrentPlayingProvider = { index == currentChannelIndex },
                 )
             }
         }

@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlin.math.max
 import kotlin.math.min
 import androidx.compose.ui.res.stringResource
+import dev.chrisbanes.haze.HazeState
 
 @Composable
 fun VideoPlayerControllerScreen(
@@ -50,6 +51,7 @@ fun VideoPlayerControllerScreen(
     onVideoPlayerSetSpeed: (Float) -> Unit = {},
     onVideoPlayerPlayProgramme: ((EpgProgramme) -> Unit)? = null,
     onVideoPlayerBackToLive: (() -> Unit)? = null,
+    hazeState: HazeState? = null,
     onClose: () -> Unit = {},
 ) {
     var seekToPosition by remember { mutableStateOf<Long?>(null) }
@@ -122,9 +124,9 @@ fun VideoPlayerControllerScreen(
         modifier = modifier.backHandler { onClose() },
         onDismissRequest = onClose,
         position = DrawerPosition.Bottom,
-        outerPadding = 6.dp,
-        contentPadding = 6.dp,
-        backgroundAlpha = 0.60f,
+        // 横屏：底部渐变托底（高度 = 内容 + 60dp）+ 渐进 haze，代替原来的半透明底条
+        contentPadding = 16.dp,
+        hazeState = hazeState,
         // 竖屏是底部弹层，按弹层规格给个标题；横屏保持无标题的贴底条
         header = if (isPortraitLayout()) {
             { Text(stringResource(R.string.ui_channel_view_playback_control)) }

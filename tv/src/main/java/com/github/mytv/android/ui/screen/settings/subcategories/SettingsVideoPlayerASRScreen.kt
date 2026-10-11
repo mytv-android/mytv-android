@@ -1,5 +1,6 @@
 package com.github.mytv.android.ui.screen.settings.subcategories
 
+import com.github.mytv.android.ui.screen.components.BreadcrumbTitle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -171,7 +172,7 @@ fun SettingsVideoPlayerASRScreen(
     SettingsCategoryScreen(
         modifier = modifier,
         header = {
-            Text(
+            BreadcrumbTitle(
                 "${stringResource(R.string.ui_dashboard_module_settings)} / " +
                     "${stringResource(R.string.ui_channel_view_player)} / " +
                     "${stringResource(R.string.ui_player_view_asr_settings)}"

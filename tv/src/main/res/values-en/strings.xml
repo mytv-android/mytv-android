@@ -38,9 +38,11 @@
     <string name="ui_dashboard_module_settings">Settings</string>
     <string name="ui_dashboard_module_about">About</string>
     <string name="ui_dashboard_featured_watch_now">Watch now</string>
-    <string name="ui_dashboard_featured_now_playing">Now</string>
     <string name="ui_dashboard_featured_up_next">Up next</string>
     <string name="ui_dashboard_featured_no_program">No program info</string>
+    <string name="ui_dashboard_empty_title">Start with live TV</string>
+    <string name="ui_dashboard_empty_desc">Channels you watch or favorite will show up here.</string>
+    <string name="ui_dashboard_empty_action">Go to live TV</string>
     <string name="ui_dashboard_module_recently_watched">Recent Channel</string>
     <string name="ui_favorites_clear">Clear</string>
     <string name="ui_channel_group_all">All</string>
@@ -86,7 +88,6 @@
     <string name="ui_crash_handler_tip">Tip: You can click the "Copy Log" button to copy the full crash information for reporting issues.</string>
     <string name="ui_return">Return</string>
     <string name="ui_excellent_program">Featured Program</string>
-    <string name="ui_minutes">Minutes</string>
     <string name="ui_favorites_empty">No favorite channels</string>
     <string name="ui_favorites_empty_hint">Long-press a channel to add it to favorites</string>
     <string name="ui_history_empty">No recently watched channels</string>
@@ -562,6 +563,9 @@
     <string name="ui_keydown_seek_backward_feedback">-10 sec</string>
     <string name="ui_keydown_seek_forward_feedback_minutes">+%1$d min</string>
     <string name="ui_keydown_seek_backward_feedback_minutes">-%1$d min</string>
+    <string name="ui_player_controller_seek_backward_seconds">−%1$d s</string>
+    <string name="ui_player_controller_seek_forward_seconds">+%1$d s</string>
+    <string name="ui_player_controller_speed">Speed</string>
     <string name="ui_x5_core_preload_success">X5 Core loaded successfully. Restart the app to take effect.</string>
     <string name="ui_x5_core_preload_failure">Failed to load X5 WebView Core</string>
     <string name="ui_x5_core_preload_downloading">Downloading X5 Core remotely. Please do not close the app until the download is complete.</string>

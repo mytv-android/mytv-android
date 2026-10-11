@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.foundation.focusable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -18,18 +17,18 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.Button
 import kotlinx.coroutines.delay
 import com.github.mytv.core.data.entities.epg.EpgProgrammeReserve
 import com.github.mytv.core.data.entities.epg.EpgProgrammeReserveList
 import com.github.mytv.android.ui.material.Drawer
 import com.github.mytv.android.ui.material.DrawerPosition
 import com.github.mytv.android.ui.material.PopupContent
+import com.github.mytv.android.ui.screensold.components.OverlayButton
 import com.github.mytv.android.ui.screensold.components.rememberScreenAutoCloseState
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.tooling.PreviewWithLayoutGrids
 import com.github.mytv.android.ui.utils.focusOnLaunched
-import com.github.mytv.android.ui.utils.handleKeyEvents
+import dev.chrisbanes.haze.HazeState
 
 @Composable
 fun EpgReverseScreen(
@@ -37,6 +36,7 @@ fun EpgReverseScreen(
     epgProgrammeReserveListProvider: () -> EpgProgrammeReserveList = { EpgProgrammeReserveList() },
     onDeleteReserve: (EpgProgrammeReserve) -> Unit = {},
     onConfirmReserve: (EpgProgrammeReserve) -> Unit = {},
+    hazeState: HazeState? = null,
 ) {
     var activeProgrammeReserve by remember { mutableStateOf<EpgProgrammeReserve?>(null) }
 
@@ -62,6 +62,7 @@ fun EpgReverseScreen(
         EpgReverseScreenContent(
             modifier = modifier,
             activeProgrammeReserveProvider = { activeProgrammeReserve!! },
+            hazeState = hazeState,
             onIgnoreReserve = { activeProgrammeReserve = null },
             onConfirmReserve = {
                 onConfirmReserve(activeProgrammeReserve!!)
@@ -75,6 +76,7 @@ fun EpgReverseScreen(
 private fun EpgReverseScreenContent(
     modifier: Modifier = Modifier,
     activeProgrammeReserveProvider: () -> EpgProgrammeReserve = { EpgProgrammeReserve() },
+    hazeState: HazeState? = null,
     onIgnoreReserve: () -> Unit = {},
     onConfirmReserve: () -> Unit = {},
 ) {
@@ -84,6 +86,7 @@ private fun EpgReverseScreenContent(
     Drawer(
         onDismissRequest = onIgnoreReserve,
         position = DrawerPosition.Bottom,
+        hazeState = hazeState,
     ) {
         Row(
             modifier = modifier
@@ -105,21 +108,18 @@ private fun EpgReverseScreenContent(
             Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Button(
-                    modifier = Modifier
-                        .focusable()
-                        .focusOnLaunched()
-                        .handleKeyEvents(onSelect = onConfirmReserve),
-                    onClick = onConfirmReserve,
+                // 浮层里的按钮：没有底色，聚焦是浅色胶囊
+                OverlayButton(
+                    modifier = Modifier.focusOnLaunched(),
+                    onSelect = onConfirmReserve,
                 ) {
-                    Text("立即前往")
+                    Text("立即前往", style = MaterialTheme.typography.titleMedium)
                 }
 
-                Button(
-                    modifier = Modifier.focusable().handleKeyEvents(onSelect = onIgnoreReserve),
-                    onClick = onIgnoreReserve,
+                OverlayButton(
+                    onSelect = onIgnoreReserve,
                 ) {
-                    Text("忽略")
+                    Text("忽略", style = MaterialTheme.typography.titleMedium)
                 }
             }
         }

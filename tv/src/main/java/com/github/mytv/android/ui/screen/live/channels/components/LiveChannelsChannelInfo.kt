@@ -2,42 +2,35 @@ package com.github.mytv.android.ui.screen.live.channels.components
 
 import android.net.TrafficStats
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import com.github.mytv.android.ui.utils.Configs
-import com.github.mytv.android.ui.material.Surface
 import androidx.compose.material3.Text
 import kotlinx.coroutines.delay
 import com.github.mytv.core.data.entities.channel.Channel
@@ -48,11 +41,11 @@ import com.github.mytv.core.data.entities.epg.EpgProgramme.Companion.remainingMi
 import com.github.mytv.core.data.entities.epg.EpgProgrammeRecent
 import com.github.mytv.core.data.utils.ChannelUtil
 import com.github.mytv.core.util.utils.isIPv6
-import com.github.mytv.android.ui.material.ProgressBar
 import com.github.mytv.android.ui.material.ProgressBarColors
 import com.github.mytv.android.ui.material.Tag
 import com.github.mytv.android.ui.material.TagSize
 import com.github.mytv.android.ui.material.TagDefaults
+import com.github.mytv.android.ui.material.WavyProgressBar
 import com.github.mytv.android.ui.screen.channels.components.ChannelsChannelItemLogo
 import com.github.mytv.android.ui.screen.components.PlayerQualityTagView
 import com.github.mytv.android.ui.screen.components.playerQualityTags
@@ -60,6 +53,7 @@ import com.github.mytv.android.ui.screensold.videoplayer.player.VideoPlayer
 import com.github.mytv.android.ui.screensold.videoplayer.player.ComponentState
 import com.github.mytv.android.ui.screensold.videoplayer.player.RealtimeVulkanEnhancementRuntimeManager
 import com.github.mytv.android.ui.screensold.videoplayer.player.RealtimeVulkanRuntimeKind
+import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.utils.gridColumns
 import com.github.mytv.android.ui.utils.getHybridWebViewUrlTagName
@@ -70,6 +64,14 @@ import java.util.Locale
 import com.github.mytv.android.R
 import androidx.compose.ui.res.stringResource
 
+/**
+ * 频道信息：放在视频浮层渐变上（换台信息条、快捷操作、经典选台右下角、频道列表页共用），不画底板。
+ * 台标 | 频道组（频道号 · 台名 · 标签 · 网速）+ 20dp + 节目组（时间单独成列；当前节目 + 波浪进度 + 剩余分钟、
+ * 当前节目简介 1 行、下一档）。文字取 videoOverlay 令牌，固定浅色字，不随浅色主题变黑。
+ *
+ * @param dense 窄容器（经典选台右下角）：台名不限 5 栏，波浪进度缩短
+ * @param showProgrammeDetail 是否显示当前节目简介与下一档；快捷操作不显示，台标随内容缩到 120×68
+ */
 @Composable
 fun LiveChannelsChannelInfo(
     modifier: Modifier = Modifier,
@@ -81,54 +83,43 @@ fun LiveChannelsChannelInfo(
     playerMetadataProvider: () -> VideoPlayer.Metadata = { VideoPlayer.Metadata() },
     dense: Boolean = false,
     showChannelLogo: Boolean = true,
+    showProgrammeDetail: Boolean = true,
 ) {
-    val currentPlaybackEpgProgramme = currentPlaybackEpgProgrammeProvider()
-    Box(
+    Row(
         modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(if (showProgrammeDetail) 28.dp else 24.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier
-                .padding(horizontal = 25.dp, vertical = 15.dp)
-                .fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (showChannelLogo) {
-                ChannelsChannelItemLogo(
-                    modifier = Modifier
-                        .height(94.dp)
-                        .aspectRatio(16 / 9f),
-                    channelProvider = channelProvider,
-                ) {
-                    LiveChannelsChannelInfoNo(channelProvider = channelProvider)
-                }
+        // 关闭台标时不占位：频道号已经排在台名前
+        if (showChannelLogo && Configs.uiShowChannelLogo) {
+            // 台标直接放在渐变上，不加底板；没有台标时显示频道号
+            ChannelsChannelItemLogo(
+                modifier = if (showProgrammeDetail) Modifier.size(width = 160.dp, height = 90.dp)
+                else Modifier.size(width = 120.dp, height = 68.dp),
+                channelProvider = channelProvider,
+            ) {
+                LiveChannelsChannelInfoNo(channelProvider = channelProvider)
             }
+        }
 
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                LiveChannelsChannelInfoTitle(
-                    channelProvider = channelProvider,
-                    channelLineIdxProvider = channelLineIdxProvider,
-                    isInTimeShiftProvider = isInTimeShiftProvider,
-                    currentPlaybackEpgProgrammeProvider = currentPlaybackEpgProgrammeProvider,
-                    playerMetadataProvider = playerMetadataProvider,
-                    dense = dense,
-                )
+        Column(modifier = Modifier.weight(1f)) {
+            LiveChannelsChannelInfoTitle(
+                channelProvider = channelProvider,
+                channelLineIdxProvider = channelLineIdxProvider,
+                isInTimeShiftProvider = isInTimeShiftProvider,
+                currentPlaybackEpgProgrammeProvider = currentPlaybackEpgProgrammeProvider,
+                playerMetadataProvider = playerMetadataProvider,
+                dense = dense,
+            )
 
-                if (currentPlaybackEpgProgramme != null) {
-                    LiveChannelsChannelInfoEpgProgramme(
-                        programmeProvider = { currentPlaybackEpgProgramme },
-                    )
-
-                } else {
-                    LiveChannelsChannelInfoEpgProgramme(
-                        programmeProvider = { recentEpgProgrammeProvider()?.now },
-                        showProgress = true,
-                    )
-                    LiveChannelsChannelInfoEpgProgramme(
-                        programmeProvider = { recentEpgProgrammeProvider()?.next },
-                    )
-                }
-            }
+            // 频道组与节目组之间 20dp
+            LiveChannelsChannelInfoProgrammes(
+                modifier = Modifier.padding(top = 20.dp),
+                recentEpgProgrammeProvider = recentEpgProgrammeProvider,
+                currentPlaybackEpgProgrammeProvider = currentPlaybackEpgProgrammeProvider,
+                dense = dense,
+                showProgrammeDetail = showProgrammeDetail,
+            )
         }
     }
 }
@@ -139,26 +130,16 @@ private fun LiveChannelsChannelInfoNo(
     modifier: Modifier = Modifier,
     channelProvider: () -> Channel = { Channel() },
 ) {
-    val channel = channelProvider()
-    val style = MaterialTheme.typography.headlineLargeEmphasized.copy(
-        color = MaterialTheme.colorScheme.onPrimaryContainer,
-        shadow = LocalTextStyle.current.shadow,
+    Text(
+        channelProvider().no,
+        modifier = modifier,
+        style = MaterialTheme.typography.headlineLargeEmphasized.copy(fontFeatureSettings = "tnum"),
+        color = LocalDynamicCinemaTokens.current.videoOverlay.contentVariant,
+        maxLines = 1,
     )
-    Surface(
-        modifier = modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.primaryContainer.copy(0.5f),
-        shape = MaterialTheme.shapes.medium,
-    ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            Text(
-                channel.no,
-                style = style,
-                modifier = Modifier.align(Alignment.Center),
-            )
-        }
-    }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LiveChannelsChannelInfoTags(
     modifier: Modifier = Modifier,
@@ -180,9 +161,12 @@ private fun LiveChannelsChannelInfoTags(
     val esrganRuntimeState by RealtimeVulkanEnhancementRuntimeManager
         .state(RealtimeVulkanRuntimeKind.REAL_ESRGAN)
         .collectAsState()
-    Row(
+    // 标签组超过整行宽时组内再换行
+    FlowRow(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         val tagColors = TagDefaults.colors(
             containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(0.8f),
@@ -208,7 +192,7 @@ private fun LiveChannelsChannelInfoTags(
         if (line.hybridType == ChannelLine.HybridType.StalkerPortal) {
             Tag("Stalker Portal", size = TagSize.Large, colors = tagColors)
         }
-                
+
         if (line.hybridType == ChannelLine.HybridType.WebView) {
             Tag(
                 getHybridWebViewUrlTagName(ChannelUtil.getHybridWebViewUrlProvider(line.url)),
@@ -370,9 +354,10 @@ private fun LiveChannelsChannelInfoExtra(
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.Bottom,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         LiveChannelsChannelInfoTags(
+            modifier = Modifier.weight(1f, fill = false),
             channelProvider = channelProvider,
             channelLineIdxProvider = channelLineIdxProvider,
             isInTimeShiftProvider = isInTimeShiftProvider,
@@ -380,6 +365,7 @@ private fun LiveChannelsChannelInfoExtra(
             playerMetadataProvider = playerMetadataProvider,
         )
 
+        // 网速跟在标签后，次要色等宽数字
         LiveChannelsChannelInfoNetSpeed()
     }
 }
@@ -396,186 +382,184 @@ private fun LiveChannelsChannelInfoTitle(
     dense: Boolean = false,
 ) {
     val channel = channelProvider()
-    val style = MaterialTheme.typography.headlineMediumEmphasized.copy(
-        color = LocalTextStyle.current.color,
-        shadow = LocalTextStyle.current.shadow
-    )
-    if (dense) {
-        FlowRow(
-            modifier = modifier,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            val density = LocalDensity.current
-            var heightPx by remember { mutableIntStateOf(0) }
-            val heightDp = remember(heightPx) { with(density) { heightPx.toDp() } }
+    val videoOverlay = LocalDynamicCinemaTokens.current.videoOverlay
 
-            Text(
-                channel.name,
-                style = style,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.onSizeChanged { heightPx = it.height },
-            )
-
-            LiveChannelsChannelInfoExtra(
-                modifier = Modifier
-                    .height(heightDp)
-                    .padding(bottom = 5.dp),
-                channelProvider = channelProvider,
-                channelLineIdxProvider = channelLineIdxProvider,
-                isInTimeShiftProvider = isInTimeShiftProvider,
-                currentPlaybackEpgProgrammeProvider = currentPlaybackEpgProgrammeProvider,
-                playerMetadataProvider = playerMetadataProvider,
-            )
-        }
-    } else {
+    // 台名与标签组之间 20dp；标签组放不下时整组折到台名下一行，不挤台名
+    FlowRow(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(20.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
         Row(
-            modifier = modifier,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
+            // 频道号：次要色等宽数字，排在台名前
+            Text(
+                channel.no,
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontWeight = FontWeight.Medium,
+                    fontFeatureSettings = "tnum",
+                ),
+                color = videoOverlay.contentVariant,
+                maxLines = 1,
+            )
+
+            // 台名最长 5 栏，超出省略
             Text(
                 channel.name,
-                style = style,
-                modifier = Modifier.sizeIn(maxWidth = 5.gridColumns()),
+                style = MaterialTheme.typography.headlineMediumEmphasized,
+                color = videoOverlay.content,
+                modifier = if (dense) Modifier else Modifier.widthIn(max = 5.gridColumns()),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-
-            LiveChannelsChannelInfoExtra(
-                modifier = Modifier.padding(bottom = 5.dp),
-                channelProvider = channelProvider,
-                channelLineIdxProvider = channelLineIdxProvider,
-                isInTimeShiftProvider = isInTimeShiftProvider,
-                currentPlaybackEpgProgrammeProvider = currentPlaybackEpgProgrammeProvider,
-                playerMetadataProvider = playerMetadataProvider,
-            )
         }
+
+        LiveChannelsChannelInfoExtra(
+            channelProvider = channelProvider,
+            channelLineIdxProvider = channelLineIdxProvider,
+            isInTimeShiftProvider = isInTimeShiftProvider,
+            currentPlaybackEpgProgrammeProvider = currentPlaybackEpgProgrammeProvider,
+            playerMetadataProvider = playerMetadataProvider,
+        )
     }
 }
 
+/**
+ * 节目组：时间单独成一列（按最宽的 "00:00 — 00:00" 定列宽），节目名左缘对齐。
+ * 当前节目：主题色时间 + 节目名 + 波浪进度 + 剩余分钟；简介只给当前节目、最多 1 行；
+ * 下一档与当前节目间隔 14dp，只留时间和节目名。回放时只显示回放节目，不画进度。
+ */
 @Composable
-private fun LiveChannelsChannelInfoEpgProgramme(
+private fun LiveChannelsChannelInfoProgrammes(
     modifier: Modifier = Modifier,
-    programmeProvider: () -> EpgProgramme? = { null },
-    showProgress: Boolean = false,
+    recentEpgProgrammeProvider: () -> EpgProgrammeRecent? = { null },
+    currentPlaybackEpgProgrammeProvider: () -> EpgProgramme? = { null },
+    dense: Boolean = false,
+    showProgrammeDetail: Boolean = true,
 ) {
-    val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
-    val programme = programmeProvider()
-    val bodyStyle = MaterialTheme.typography.bodyLarge.copy(
-        color = LocalTextStyle.current.color,
-        shadow = LocalTextStyle.current.shadow
-    )
-    val bodyMediumStyle = MaterialTheme.typography.bodySmall.copy(
-        color = LocalTextStyle.current.color,
-        shadow = LocalTextStyle.current.shadow
-    )
-    if (programme == null) {
-        if (showProgress) {
-            Row(
-                modifier = modifier,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    "00:00 — 23:59",
-                    style = bodyStyle,
-                    modifier = Modifier.alpha(0.8f),
-                    maxLines = 1,
-                )
+    val videoOverlay = LocalDynamicCinemaTokens.current.videoOverlay
+    val playbackProgramme = currentPlaybackEpgProgrammeProvider()
+    val recentProgramme = if (playbackProgramme == null) recentEpgProgrammeProvider() else null
+    val currentProgramme = playbackProgramme ?: recentProgramme?.now
+    val nextProgramme = recentProgramme?.next
 
-                Text(
-                    stringResource(R.string.ui_excellent_program),
-                    style = bodyStyle,
-                    modifier = Modifier.alpha(0.8f),
-                    maxLines = 1,
-                )
-            }
+    val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+    fun timeRange(programme: EpgProgramme) =
+        "${timeFormat.format(programme.startAt)} — ${timeFormat.format(programme.endAt)}"
+
+    val timeStyle = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum")
+    val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val timeColumnWidth = remember(timeStyle, density, textMeasurer) {
+        with(density) {
+            textMeasurer.measure("00:00 — 00:00", timeStyle, maxLines = 1).size.width.toDp()
         }
-
-        return
     }
+    val columnGap = 16.dp
 
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(20.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            "${timeFormat.format(programme.startAt)} — ${timeFormat.format(programme.endAt)}",
-            style = bodyStyle,
-            modifier = Modifier.alpha(0.8f),
-            maxLines = 1,
-        )
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-            horizontalAlignment = Alignment.Start,
+    Column(modifier = modifier) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(columnGap),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
+            Text(
+                text = currentProgramme?.let { timeRange(it) } ?: "00:00 — 23:59",
+                style = timeStyle,
+                color = videoOverlay.accent,
+                modifier = Modifier.width(timeColumnWidth),
+                maxLines = 1,
+            )
+
             Row(
-                modifier = modifier,
-                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    programme.title,
-                    style = bodyStyle,
-                    modifier = Modifier.alpha(0.8f).weight(1f),
+                    text = currentProgramme?.title ?: stringResource(R.string.ui_excellent_program),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = videoOverlay.content,
+                    modifier = Modifier.weight(1f, fill = false),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (showProgress) {
-                    LiveChannelsChannelProgress(
-                        modifier = Modifier.weight(1f),
-                        programmeProvider = programmeProvider,
+
+                // 波浪进度只留在直播中的当前节目上
+                if (playbackProgramme == null && currentProgramme != null) {
+                    WavyProgressBar(
+                        progress = currentProgramme.progress(),
+                        modifier = Modifier
+                            .width(if (dense) 96.dp else 180.dp)
+                            .height(10.dp),
+                        colors = ProgressBarColors(
+                            barColor = videoOverlay.track,
+                            progressColor = videoOverlay.accent,
+                        ),
+                    )
+
+                    Text(
+                        text = stringResource(
+                            R.string.ui_portrait_remaining_minutes,
+                            currentProgramme.remainingMinutes(),
+                        ),
+                        style = timeStyle,
+                        color = videoOverlay.contentVariant,
+                        maxLines = 1,
                     )
                 }
             }
-            programme.description?.let {
+        }
+
+        if (showProgrammeDetail) {
+            currentProgramme?.description?.takeIf { it.isNotBlank() }?.let { description ->
                 Text(
-                    it,
-                    style = bodyMediumStyle,
-                    modifier = Modifier.alpha(0.8f),
-                    maxLines = 2,
+                    text = description,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = videoOverlay.contentVariant,
+                    modifier = Modifier.padding(start = timeColumnWidth + columnGap, top = 4.dp),
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+
+            if (nextProgramme != null) {
+                Row(
+                    modifier = Modifier.padding(top = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(columnGap),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = timeRange(nextProgramme),
+                        style = timeStyle,
+                        color = videoOverlay.contentVariant,
+                        modifier = Modifier.width(timeColumnWidth),
+                        maxLines = 1,
+                    )
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.ui_channel_info_next_play),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = videoOverlay.contentVariant,
+                            maxLines = 1,
+                        )
+                        Text(
+                            text = nextProgramme.title,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = videoOverlay.contentVariant,
+                            modifier = Modifier.weight(1f, fill = false),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
         }
-    }
-}
-
-@Composable
-fun LiveChannelsChannelProgress(
-    modifier: Modifier = Modifier,
-    programmeProvider: () -> EpgProgramme? = { null },
-    bodyStyle: TextStyle = MaterialTheme.typography.bodyLarge.copy(
-        color = LocalTextStyle.current.color,
-        shadow = LocalTextStyle.current.shadow
-    )
-) {
-    val programme = programmeProvider() ?: return
-
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            "${programme.remainingMinutes()}${stringResource(R.string.ui_minutes)}",
-            style = bodyStyle,
-            modifier = Modifier
-                .alpha(0.8f),
-        )
-        ProgressBar(
-            progress = programme.progress(),
-            modifier = Modifier
-                .weight(1f)
-                .height(7.dp),
-            colors = ProgressBarColors(
-                barColor = MaterialTheme.colorScheme.tertiaryContainer.copy(0.6f),
-                progressColor = MaterialTheme.colorScheme.onTertiaryContainer,
-            ),
-        )
     }
 }
 
@@ -588,6 +572,8 @@ fun LiveChannelsChannelInfoNetSpeed(
         text = if (netSpeed < 1024 * 999) "${netSpeed / 1024}KB/s"
         else "${DecimalFormat("#.#").format(netSpeed / 1024 / 1024f)}MB/s",
         modifier = modifier.sizeIn(minWidth = 60.dp),
+        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+        color = LocalDynamicCinemaTokens.current.videoOverlay.contentVariant,
         maxLines = 1,
     )
 }

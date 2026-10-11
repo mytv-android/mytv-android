@@ -1,5 +1,6 @@
 package com.github.mytv.android.ui.screen.settings.categories
 
+import com.github.mytv.android.ui.screen.components.BreadcrumbTitle
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
@@ -181,7 +182,7 @@ fun SettingsComponentsScreen(
     SettingsCategoryScreen(
         modifier = modifier,
         header = {
-            Text(
+            BreadcrumbTitle(
                 "${stringResource(R.string.ui_dashboard_module_settings)} / " +
                     "${stringResource(R.string.ui_settings_components)}"
             )

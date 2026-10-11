@@ -165,7 +165,7 @@ private fun SnackbarContent(
                 .size(112.dp)
                 .background(
                     color.containerColors.copy(alpha = 0.78f),
-                    dynamicCinema.shapes.utility,
+                    dynamicCinema.shapes.item,
                 ),
             contentAlignment = Alignment.Center,
         ) {
@@ -199,7 +199,7 @@ private fun SnackbarContent(
         Box(
             modifier = modifier
                 .sizeIn(maxWidth = 556.dp)
-                .background(color.containerColors, dynamicCinema.shapes.utility)
+                .background(color.containerColors, dynamicCinema.shapes.item)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
             Row(

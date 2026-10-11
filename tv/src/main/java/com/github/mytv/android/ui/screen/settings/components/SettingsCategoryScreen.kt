@@ -20,7 +20,6 @@ import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.rememberChildPadding
 import com.github.mytv.android.ui.screen.components.AppScreen
 import com.github.mytv.android.ui.screen.components.portrait.SegmentedGap
-import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.utils.focusOnLaunched
 import com.github.mytv.android.ui.utils.ifElse
@@ -37,7 +36,6 @@ fun SettingsCategoryScreen(
     content: LazyListScope.(FocusRequester) -> Unit,
 ) {
     val childPadding = rememberChildPadding()
-    val dynamicCinema = LocalDynamicCinemaTokens.current
 
     AppScreen(
         modifier = modifier
@@ -71,7 +69,8 @@ fun SettingsCategoryScreen(
                 ),
             state = listState,
             contentPadding = if (isPortrait) PaddingValues(0.dp) else childPadding.copy(top = 10.dp).paddingValues,
-            verticalArrangement = Arrangement.spacedBy(if (isPortrait) SegmentedGap else dynamicCinema.spacing.compact),
+            // 分组列表：行距 2dp（组首尾 16、中间 4 由各行的 index 决定），与手机、网页面板同一规格
+            verticalArrangement = Arrangement.spacedBy(if (isPortrait) SegmentedGap else 2.dp),
         ) {
             content(firstItemFocusRequester)
         }

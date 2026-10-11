@@ -25,7 +25,6 @@ import androidx.compose.material3.Text
 import com.github.mytv.core.data.utils.Constants
 import com.github.mytv.android.ui.rememberChildPadding
 import com.github.mytv.android.ui.screen.components.AppScreen
-import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.tooling.PreviewWithLayoutGrids
 import com.github.mytv.android.ui.utils.adaptiveWidth
@@ -46,7 +45,6 @@ fun AgreementScreen(
     onTouchTested: () -> Unit = {},
 ) {
     val childPadding = rememberChildPadding()
-    val dynamicCinema = LocalDynamicCinemaTokens.current
 
     val messages = listOf(
         "${stringResource(R.string.ui_welcome_sentence0)}${stringResource(R.string.app_name)}${stringResource(R.string.ui_welcome_sentence1)}",
@@ -97,8 +95,9 @@ fun AgreementScreen(
                                 onClick = {
                                     onAgree()
                                 },
-                                containerColor = dynamicCinema.focus.container,
-                                contentColor = dynamicCinema.focus.content,
+                                // 同意 = filled primary（主操作），聚焦反色；不再借用焦点色当静止色
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
                             ) {
                                 Text(stringResource(R.string.ui_agreement_agree))
                             }
@@ -109,7 +108,9 @@ fun AgreementScreen(
                                 modifier = Modifier
                                     .handleKeyEvents(onSelect = onDisagree),
                                 onClick = onDisagree,
-                                containerColor = dynamicCinema.surfaces.content,
+                                // 不同意 = tonal
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                             ) {
                                 Text(stringResource(R.string.ui_agreement_disagree))
                             }

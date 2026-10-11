@@ -1,148 +1,109 @@
 package com.github.mytv.android.ui.screen.dashboard.components
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Badge
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import com.github.mytv.android.ui.material.Surface
 import androidx.compose.material3.Text
 import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.theme.MyTvTheme
-import com.github.mytv.android.ui.utils.DevicePerformance
 import com.github.mytv.android.ui.utils.focusOnLaunched
-import com.github.mytv.android.ui.utils.gridColumns
 import com.github.mytv.android.ui.utils.handleKeyEvents
 import com.github.mytv.core.designsystem.Icon.Filled
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
+/**
+ * 首页导航磁贴：72dp 高、12dp 圆角，图标与文字都在磁贴里。
+ * 静止 card 72%，聚焦反色 + 1.04 缩放，形状不变。
+ */
 @Composable
 fun DashboardModuleItem(
     modifier: Modifier = Modifier,
     imageVector: ImageVector,
     title: String,
     tag: String? = null,
-    isPrimary: Boolean = true,
-    compact: Boolean = false,
     onSelected: () -> Unit = {},
 ) {
     val dynamicCinema = LocalDynamicCinemaTokens.current
 
-    val interactionSource = remember { MutableInteractionSource() }
-    val isFocused by interactionSource.collectIsFocusedAsState()
-
-    val targetScale = if (isFocused) {
-        if (isPrimary) dynamicCinema.focus.scale else 1.02f
-    } else 1.0f
-
-    val scale = if (DevicePerformance.isLowPerformance) {
-        targetScale
-    } else {
-        animateFloatAsState(
-            targetValue = targetScale,
-            label = "scale"
-        ).value
-    }
-
     val view = LocalView.current
     val density = LocalDensity.current
 
-    // Primary modules use content shape and stronger tonal lift;
-    // utility modules use utility shape and quieter surface.
-    val itemShape = dynamicCinema.shapes.utility
-    val itemFocusedShape = androidx.compose.foundation.shape.CircleShape
-    val itemColor = if (isPrimary) dynamicCinema.surfaces.contentHigh else dynamicCinema.surfaces.content
-    val itemFocusedColor = dynamicCinema.focus.container
-    val itemContentColor = MaterialTheme.colorScheme.onSurface
-    val itemFocusedContentColor = dynamicCinema.focus.content
-    val itemSize = when { compact -> 0.95f.gridColumns(); isPrimary -> 1.5f.gridColumns(); else -> 1.1f.gridColumns() }
-    val iconSize = when { compact -> 30.dp; isPrimary -> 45.dp; else -> 32.dp }
-
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Box {
-            Surface(
-                modifier = modifier
-                    .handleKeyEvents(onSelect = onSelected)
-                    .scale(scale)
-                    .size(itemSize)
-                    .onFocusEvent { focusState ->
-                        if (focusState.isFocused) {
-                            view.requestRectangleOnScreen(
-                                android.graphics.Rect(
-                                    0,
-                                    0,
-                                    view.width,
-                                    view.height + with(density) { 30.dp.toPx().toInt() }),
-                                true
-                            )
-                        }
-                    },
-                shape = itemShape,
-                focusedShape = itemFocusedShape,
-                interactionSource = interactionSource,
-                isFocusable = true,
-                color = itemColor,
-                contentColor = itemContentColor,
-                focusedColor = itemFocusedColor,
-                focusedContentColor = itemFocusedContentColor,
-            ) {
-                Icon(
-                    imageVector = imageVector,
-                    contentDescription = null,
-                    modifier = Modifier.size(iconSize)
-                        .align(Alignment.Center),
-                )
-            }
-            // tag badge
-            tag?.let {
-                Badge(
-                    modifier = Modifier.align(Alignment.TopEnd),
-                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                ) {
-                    Text(it)
+    Surface(
+        modifier = modifier
+            .handleKeyEvents(onSelect = onSelected)
+            .fillMaxWidth()
+            .height(72.dp)
+            .onFocusEvent { focusState ->
+                if (focusState.isFocused) {
+                    view.requestRectangleOnScreen(
+                        android.graphics.Rect(
+                            0,
+                            0,
+                            view.width,
+                            view.height + with(density) { 30.dp.toPx().toInt() }),
+                        true
+                    )
                 }
-            }
-        }
-        Text(
-            text = title,
-            modifier = Modifier
-                .padding(horizontal = 4.dp, vertical = 4.dp),
-            maxLines = 1,
-            softWrap = false,
-            style = if (isPrimary && !compact) {
-                MaterialTheme.typography.titleMediumEmphasized.copy(
-                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                )
-            } else {
-                MaterialTheme.typography.labelLarge.copy(
-                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
-                )
             },
-        )
+        shape = dynamicCinema.shapes.item,
+        isFocusable = true,
+        color = dynamicCinema.pageCard,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        focusedColor = dynamicCinema.focus.container,
+        focusedContentColor = dynamicCinema.focus.content,
+        focusedScale = dynamicCinema.focus.scale,
+    ) {
+        Column(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .padding(horizontal = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Icon(
+                imageVector = imageVector,
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
+            )
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        // 角标（BETA）：磁贴右上角的中性小标签，颜色跟随磁贴内容色
+        tag?.let {
+            Text(
+                text = it,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(6.dp)
+                    .background(LocalContentColor.current.copy(alpha = 0.1f), dynamicCinema.shapes.tag)
+                    .padding(horizontal = 5.dp),
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+            )
+        }
     }
 }
 
@@ -155,13 +116,16 @@ private fun DashboardModuleItemPreview() {
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             DashboardModuleItem(
+                modifier = Modifier.width(106.dp),
                 imageVector = Filled.Favorite,
                 title = "收藏",
                 tag = "BETA",
             )
 
             DashboardModuleItem(
-                modifier = Modifier.focusOnLaunched(),
+                modifier = Modifier
+                    .width(106.dp)
+                    .focusOnLaunched(),
                 imageVector = Filled.Favorite,
                 title = "收藏",
                 tag = "BETA",

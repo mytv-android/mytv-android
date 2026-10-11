@@ -1,10 +1,12 @@
 package com.github.mytv.android.ui.screensold.videoplayer.components
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -14,14 +16,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import com.github.mytv.android.ui.material.Surface
+import com.github.mytv.android.ui.material.VideoOverlayEdge
+import com.github.mytv.android.ui.material.VideoOverlayScrim
 import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.theme.MyTvTheme
+import com.github.mytv.core.designsystem.Icon.Filled
+import kotlin.math.min
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun VideoPlayerError(
     modifier: Modifier = Modifier,
@@ -47,35 +59,41 @@ fun VideoPlayerError(
     val error = displayedError ?: return
     val detail = displayedDetail
 
-    val dynamicCinema = LocalDynamicCinemaTokens.current
+    val videoOverlay = LocalDynamicCinemaTokens.current.videoOverlay
 
-    Surface(
-        modifier = modifier,
-        color = dynamicCinema.surfaces.overlay,
-        contentColor = dynamicCinema.surfaces.overlayContent,
-        shape = dynamicCinema.shapes.utility,
-    ) {
+    // 中心渐变托底，代替不透明卡片；不加按钮，行为不变
+    VideoPlayerCenterOverlay(modifier = modifier) {
         Column(
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
+            Icon(
+                painter = painterResource(Filled.ErrorRes),
+                contentDescription = null,
+                modifier = Modifier.size(36.dp),
+                tint = MaterialTheme.colorScheme.error,
+            )
+
             Text(
                 text = "播放失败",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.headlineSmallEmphasized,
+                color = videoOverlay.content,
             )
 
             Text(
                 text = error,
-                style = MaterialTheme.typography.bodyMedium,
-                color = dynamicCinema.surfaces.overlayContent.copy(alpha = 0.8f),
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                color = videoOverlay.contentVariant,
+                textAlign = TextAlign.Center,
             )
 
+            // 详细信息 14sp，不再压低透明度
             detail?.let {
                 Text(
                     text = it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = dynamicCinema.surfaces.overlayContent.copy(alpha = 0.6f),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = videoOverlay.content,
+                    textAlign = TextAlign.Center,
                 )
             }
 
@@ -83,17 +101,47 @@ fun VideoPlayerError(
                 Text(
                     text = nnDesc,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = dynamicCinema.surfaces.overlayContent.copy(alpha = 0.8f),
+                    color = videoOverlay.content,
+                    textAlign = TextAlign.Center,
                 )
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
-
             Text(
                 text = "请尝试切换线路或返回",
-                style = MaterialTheme.typography.labelLarge,
-                color = dynamicCinema.surfaces.overlayContent.copy(alpha = 0.6f),
+                style = MaterialTheme.typography.bodyMedium,
+                color = videoOverlay.contentVariant,
             )
+        }
+    }
+}
+
+/**
+ * 屏幕中央状态提示（播放失败、组件未就绪、加载中）的托底：中心径向渐变，不画卡片。
+ * VideoOverlayScrim(Center) 是以短边为直径的圆，这里按内容区宽高拉成椭圆，四周留出淡出区。
+ */
+@Composable
+internal fun VideoPlayerCenterOverlay(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    CompositionLocalProvider(LocalContentColor provides LocalDynamicCinemaTokens.current.videoOverlay.content) {
+        Box(modifier = modifier, contentAlignment = Alignment.Center) {
+            VideoOverlayScrim(
+                edge = VideoOverlayEdge.Center,
+                modifier = Modifier
+                    .matchParentSize()
+                    .graphicsLayer {
+                        val diameter = min(size.width, size.height)
+                        if (diameter > 0f) {
+                            scaleX = size.width / diameter
+                            scaleY = size.height / diameter
+                        }
+                    },
+            )
+
+            Box(modifier = Modifier.padding(horizontal = 64.dp, vertical = 40.dp)) {
+                content()
+            }
         }
     }
 }

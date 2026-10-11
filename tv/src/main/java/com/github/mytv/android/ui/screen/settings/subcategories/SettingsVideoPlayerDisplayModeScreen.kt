@@ -1,5 +1,6 @@
 package com.github.mytv.android.ui.screen.settings.subcategories
 
+import com.github.mytv.android.ui.screen.components.BreadcrumbTitle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -36,7 +37,7 @@ fun SettingsVideoPlayerDisplayModeScreen(
 
     AppScreen(
         modifier = modifier.padding(top = 10.dp),
-        header = { Text("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_player)} / ${stringResource(R.string.ui_player_view_display_mode)}") },
+        header = { BreadcrumbTitle("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_player)} / ${stringResource(R.string.ui_player_view_display_mode)}") },
         canBack = true,
         onBackPressed = onBackPressed,
     ) {
@@ -66,7 +67,7 @@ fun SettingsVideoPlayerDisplayModeScreen(
                             )
                         }
                     },
-                    selected = false,
+                    selected = currentDisplayMode == mode,
                 )
             }
         }

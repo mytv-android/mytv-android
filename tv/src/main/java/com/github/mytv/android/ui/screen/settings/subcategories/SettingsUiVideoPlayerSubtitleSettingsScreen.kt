@@ -1,5 +1,6 @@
 package com.github.mytv.android.ui.screen.settings.subcategories
 
+import com.github.mytv.android.ui.screen.components.BreadcrumbTitle
 import android.util.TypedValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -105,7 +106,7 @@ fun SettingsUiVideoPlayerSubtitleSettingsScreen(
 
     AppScreen(
         modifier = Modifier.padding(top = 10.dp),
-        header = { Text("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_interface)} / ${stringResource(R.string.ui_video_player_subtitle_settings)}") },
+        header = { BreadcrumbTitle("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_interface)} / ${stringResource(R.string.ui_video_player_subtitle_settings)}") },
         canBack = true,
         onBackPressed = onBackPressed,
     ) {
@@ -383,7 +384,7 @@ fun SizePicker(
                             )
                         }
                     },
-                    selected = false,
+                    selected = selectedSize == size,
                 )
             }
         }

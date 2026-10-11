@@ -1,31 +1,49 @@
 package com.github.mytv.android.ui.screensold.epg.components
 
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.github.mytv.android.ui.material.DenseListItem
-import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import com.github.mytv.core.data.entities.epg.EpgProgramme
 import com.github.mytv.core.data.entities.epg.EpgProgramme.Companion.isLive
+import com.github.mytv.core.data.entities.epg.EpgProgramme.Companion.progress
+import com.github.mytv.android.ui.material.ProgressBar
+import com.github.mytv.android.ui.material.ProgressBarColors
+import com.github.mytv.android.ui.screensold.components.overlayItemBackground
+import com.github.mytv.android.ui.screensold.components.overlayItemColors
+import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.theme.MyTvTheme
-import com.github.mytv.android.ui.utils.focusOnLaunchedSaveable
 import com.github.mytv.android.ui.utils.handleKeyEvents
 import java.text.SimpleDateFormat
 import java.util.Locale
 import com.github.mytv.android.R
-import com.github.mytv.core.designsystem.Icon.Filled
 import androidx.compose.ui.res.stringResource
 
+/**
+ * 节目行：纯文字（时间一列 + 节目名 + 状态文字），行不画框，焦点是浮层浅色胶囊。
+ * 直播中的节目：时间、节目名、状态用主题色，节目名下一条 2dp 细线只画已播部分；正在播放的节目加粗。
+ * 简介静止时一行、聚焦时展开（与原来一致）。
+ */
 @Composable
 fun EpgProgrammeItem(
     modifier: Modifier = Modifier,
@@ -44,8 +62,35 @@ fun EpgProgrammeItem(
     val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
 
     var isFocused by remember { mutableStateOf(false) }
+    val colors = overlayItemColors(isFocused)
+    val shape = LocalDynamicCinemaTokens.current.shapes.pill
+    val typography = MaterialTheme.typography
 
-    DenseListItem(
+    val nowMs = System.currentTimeMillis()
+    val isLive = programme.isLive()
+    val isPlayback = isPlaybackProvider()
+    val isPast = programme.endAt < nowMs
+    // 正在播放：回放中的节目，或没在回放时的直播节目
+    val isCurrent = isSelected && (isLive || isPlayback)
+
+    val status = when {
+        isLive -> stringResource(R.string.ui_portrait_on_air)
+        isPlayback -> stringResource(R.string.ui_channel_info_now_replay)
+        isPast && supportPlaybackProvider() -> stringResource(R.string.ui_channel_info_replay)
+        programme.startAt > nowMs -> {
+            if (hasReservedProvider()) stringResource(R.string.ui_channel_info_reserved)
+            else stringResource(R.string.ui_channel_info_reserve)
+        }
+
+        else -> null
+    }
+    val statusColor = when {
+        isLive || isPlayback || isPast -> colors.accent
+        hasReservedProvider() -> colors.accent
+        else -> colors.variant
+    }
+
+    Row(
         modifier = modifier
             .onFocusChanged { isFocused = it.isFocused || it.hasFocus }
             .handleKeyEvents(
@@ -62,30 +107,69 @@ fun EpgProgrammeItem(
                         programme.startAt > currentTime -> onReserve()
                     }
                 }
-            ),
-        selected = isSelected,
-        headlineContent = {
-            Text("${timeFormat.format(programme.startAt)}    ${programme.title}", maxLines = if (isFocused) Int.MAX_VALUE else 1)
-        },
-        trailingContent = {
-            if (programme.isLive()) {
-                Icon(Filled.PlayArrow, contentDescription = null)
-            } else if (isPlaybackProvider()) {
-                Text(stringResource(R.string.ui_channel_info_now_replay))
-            } else if (programme.endAt < System.currentTimeMillis() && supportPlaybackProvider()) {
-                Text(stringResource(R.string.ui_channel_info_replay))
-            } else if (programme.startAt > System.currentTimeMillis()) {
-                if (hasReservedProvider()) Text(stringResource(R.string.ui_channel_info_reserved))
-                else Text(stringResource(R.string.ui_channel_info_reserve))
+            )
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 46.dp)
+            .overlayItemBackground(colors, shape)
+            .focusable()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            text = timeFormat.format(programme.startAt),
+            modifier = Modifier.widthIn(min = 44.dp),
+            style = typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+            color = if (isLive) colors.accent else colors.variant,
+            maxLines = 1,
+        )
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = programme.title,
+                style = typography.titleMedium,
+                fontWeight = if (isCurrent) FontWeight.Bold else null,
+                color = when {
+                    isLive || isCurrent -> colors.accent
+                    isPast -> colors.variant
+                    else -> colors.content
+                },
+                maxLines = if (isFocused) Int.MAX_VALUE else 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (isLive) {
+                ProgressBar(
+                    progress = programme.progress(),
+                    modifier = Modifier
+                        .padding(top = 6.dp)
+                        .fillMaxWidth()
+                        .height(2.dp),
+                    colors = ProgressBarColors(barColor = Color.Transparent, progressColor = colors.accent),
+                )
             }
-        },
-        supportingContent = {
-            programme.description?.let {
-                Text(it, maxLines = if (isFocused) Int.MAX_VALUE else 1)
+            // 简介与原来一致：静止一行，聚焦时展开全文
+            val description = programme.description
+            if (!description.isNullOrBlank()) {
+                Text(
+                    text = description,
+                    modifier = Modifier.padding(top = 4.dp),
+                    style = typography.bodyMedium,
+                    color = colors.variant,
+                    maxLines = if (isFocused) Int.MAX_VALUE else 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
-        },
-        isFocused = isFocused,
-    )
+        }
+
+        if (status != null) {
+            Text(
+                text = status,
+                style = typography.labelLarge,
+                color = statusColor,
+                maxLines = 1,
+            )
+        }
+    }
 }
 
 @Preview

@@ -20,6 +20,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.contentColorFor
@@ -35,7 +36,7 @@ fun Tag(
     size: TagSize = TagSize.Default,
     colors: TagColors = TagDefaults.colors(),
 ) {
-    val tagShape = LocalDynamicCinemaTokens.current.shapes.utility
+    val tagShape = LocalDynamicCinemaTokens.current.shapes.tag
     Box(
         modifier = modifier
             .ifElse(
@@ -91,7 +92,7 @@ fun Tag(
     text: String? = null,
     contentDescription: String? = null,
 ) {
-    val tagShape = LocalDynamicCinemaTokens.current.shapes.utility
+    val tagShape = LocalDynamicCinemaTokens.current.shapes.tag
     Box(
         modifier = modifier
             .ifElse(
@@ -139,10 +140,16 @@ data class TagColors(
     val contentColor: Color,
 )
 
+/**
+ * 标签规格：6dp 圆角；Default 高 22，Large 高 24（换台信息条、快捷操作上的播放信息标签用 Large）。
+ * 默认中性底：当前内容色 10%，文字跟随内容色（页面上即 onSurface 10%，聚焦行与视频浮层里自动跟着变）。
+ * 当前线路等“已选”标签传 state.selected / state.onSelected；播放信息标签沿用调用方传入的
+ * secondaryContainer / tertiaryContainer 两组配色。
+ */
 object TagDefaults {
     @Composable
     fun colors(
-        containerColor: Color = LocalDynamicCinemaTokens.current.surfaces.content,
+        containerColor: Color = LocalContentColor.current.copy(alpha = 0.1f),
         contentColor: Color = contentColorFor(containerColor),
     ): TagColors = TagColors(containerColor, contentColor)
 }

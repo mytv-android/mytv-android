@@ -7,9 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.github.mytv.android.ui.material.ListItem
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Text
+import com.github.mytv.android.ui.screensold.components.OverlayListItem
 import com.github.mytv.android.ui.screensold.videoplayer.player.VideoPlayer
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.utils.focusOnLaunchedSaveable
@@ -24,15 +22,12 @@ fun VideoTrackItem(
 ) {
     val track = trackProvider()
 
-    ListItem(
+    OverlayListItem(
         modifier = modifier
             .ifElse(track.isSelected == true, Modifier.focusOnLaunchedSaveable())
             .handleKeyEvents(onSelect = onSelected),
         selected = track.isSelected == true,
-        headlineContent = { Text(track.shortLabel) },
-        trailingContent = {
-            RadioButton(selected = track.isSelected == true, onClick = {})
-        },
+        headline = track.shortLabel,
     )
 }
 

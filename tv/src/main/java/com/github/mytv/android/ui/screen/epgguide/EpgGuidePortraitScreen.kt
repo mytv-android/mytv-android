@@ -44,11 +44,10 @@ import com.github.mytv.android.R
 import com.github.mytv.android.ui.material.SimplePopup
 import com.github.mytv.android.ui.screen.components.AppScreen
 import com.github.mytv.android.ui.screen.components.portrait.Corners
-import com.github.mytv.android.ui.screen.components.portrait.PortraitChannelLogo
+import com.github.mytv.android.ui.screen.components.ChannelLogo
 import com.github.mytv.android.ui.screen.components.portrait.PortraitChipRow
 import com.github.mytv.android.ui.screen.components.portrait.PortraitPressable
 import com.github.mytv.android.ui.screen.components.portrait.PortraitProgrammeList
-import com.github.mytv.android.ui.screen.components.portrait.emphasized
 import com.github.mytv.android.ui.screen.epgguide.components.EpgGuideProgramDetail
 import com.github.mytv.android.ui.utils.Configs
 
@@ -193,7 +192,7 @@ fun EpgGuidePortraitScreen(
 
 /**
  * 频道竖条的一项：借用导航栏的指示器形态，选中时 secondaryContainer 胶囊（72×44dp）包住台标位。
- * 台标位是 60dp 宽的 16:9 深色小屏，真实台标优先（见 PortraitChannelLogo）。
+ * 台标位是 60dp 宽的 16:9 深色小屏，真实台标优先（见 ChannelLogo）。
  */
 @Composable
 private fun ChannelRailItem(channel: Channel, selected: Boolean, onClick: () -> Unit) {
@@ -201,7 +200,6 @@ private fun ChannelRailItem(channel: Channel, selected: Boolean, onClick: () -> 
     PortraitPressable(
         modifier = Modifier.fillMaxWidth(),
         corners = Corners.all(16.dp),
-        pressedCorners = Corners.all(8.dp),
         color = Color.Transparent,
         contentColor = if (selected) colors.onSurface else colors.onSurfaceVariant,
         onClick = onClick,
@@ -220,7 +218,7 @@ private fun ChannelRailItem(channel: Channel, selected: Boolean, onClick: () -> 
                     .background(if (selected) colors.secondaryContainer else Color.Transparent),
                 contentAlignment = Alignment.Center,
             ) {
-                PortraitChannelLogo(
+                ChannelLogo(
                     channelProvider = { channel },
                     modifier = Modifier.width(60.dp),
                     numberStyle = MaterialTheme.typography.labelMedium,
@@ -228,7 +226,7 @@ private fun ChannelRailItem(channel: Channel, selected: Boolean, onClick: () -> 
             }
             Text(
                 text = channel.name,
-                style = if (selected) MaterialTheme.typography.labelMedium.emphasized()
+                style = if (selected) MaterialTheme.typography.labelMediumEmphasized
                 else MaterialTheme.typography.labelMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

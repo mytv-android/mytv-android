@@ -1,8 +1,9 @@
 package com.github.mytv.android.ui.screen.dashboard.components
 
-import androidx.compose.foundation.layout.Box
+import android.text.format.DateFormat
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -18,13 +19,21 @@ import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import java.text.SimpleDateFormat
 import java.util.Locale
 
+/** 时钟胶囊：日期用次要色，时间用等宽数字（首页、节目指南顶栏共用） */
 @Composable
 fun DashboardTime(modifier: Modifier = Modifier) {
-    val timeFormat = remember { SimpleDateFormat("MM/dd EEE HH:mm:ss", Locale.getDefault()) }
-    val formatted by produceState(timeFormat.format(System.currentTimeMillis())) {
+    val locale = Locale.getDefault()
+    val dateFormat = remember(locale) {
+        SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "MMMdEEE"), locale)
+    }
+    val timeFormat = remember(locale) { SimpleDateFormat("HH:mm", locale) }
+    fun format(now: Long) = dateFormat.format(now) to timeFormat.format(now)
+
+    // 每秒取一次时间，文字不变时不触发重组
+    val formatted by produceState(format(System.currentTimeMillis())) {
         while (true) {
             delay(1000)
-            value = timeFormat.format(System.currentTimeMillis())
+            value = format(System.currentTimeMillis())
         }
     }
     val dynamicCinema = LocalDynamicCinemaTokens.current
@@ -32,20 +41,25 @@ fun DashboardTime(modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier,
         isFocusable = false,
-        color = dynamicCinema.surfaces.content.copy(alpha = 0.72f),
+        color = dynamicCinema.pageCard,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = CircleShape,
+        shape = dynamicCinema.shapes.pill,
     ) {
-        Box(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            contentAlignment = Alignment.Center,
+        Row(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .padding(horizontal = 18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
-                text = formatted,
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Normal,
-                )
+                text = formatted.first,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = formatted.second,
+                style = MaterialTheme.typography.titleLargeEmphasized.copy(fontFeatureSettings = "tnum"),
             )
         }
     }

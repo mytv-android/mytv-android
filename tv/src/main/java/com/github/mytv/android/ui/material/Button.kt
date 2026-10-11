@@ -42,12 +42,12 @@ fun Button(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     onClick: () -> Unit = {},
-    containerColor: Color = LocalDynamicCinemaTokens.current.surfaces.content,
+    containerColor: Color = LocalDynamicCinemaTokens.current.pageCard,
     contentColor: Color = contentColorFor(containerColor),
     focusedContainerColor: Color = LocalDynamicCinemaTokens.current.focus.container,
     focusedContentColor: Color = LocalDynamicCinemaTokens.current.focus.content,
-    shape: Shape = LocalDynamicCinemaTokens.current.shapes.utility,
-    focusedShape: Shape = LocalDynamicCinemaTokens.current.shapes.utilityFocused,
+    shape: Shape = LocalDynamicCinemaTokens.current.shapes.pill,
+    focusedShape: Shape = shape,
     disabledContainerColor: Color = ButtonDefaults.buttonColors().disabledContainerColor,
     disabledContentColor: Color = contentColorFor(disabledContainerColor),
     disabledShape: Shape = shape,
@@ -96,12 +96,12 @@ fun Button(
     onClick: () -> Unit = {},
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    containerColor: Color = LocalDynamicCinemaTokens.current.surfaces.content,
+    containerColor: Color = LocalDynamicCinemaTokens.current.pageCard,
     contentColor: Color = contentColorFor(containerColor),
     focusedContainerColor: Color = LocalDynamicCinemaTokens.current.focus.container,
     focusedContentColor: Color = LocalDynamicCinemaTokens.current.focus.content,
-    shape: Shape = LocalDynamicCinemaTokens.current.shapes.utility,
-    focusedShape: Shape = LocalDynamicCinemaTokens.current.shapes.utilityFocused,
+    shape: Shape = LocalDynamicCinemaTokens.current.shapes.pill,
+    focusedShape: Shape = shape,
     disabledShape: Shape = shape,
     disabledContainerColor: Color = ButtonDefaults.buttonColors().disabledContainerColor,
     disabledContentColor: Color = contentColorFor(disabledContainerColor),
@@ -154,7 +154,7 @@ fun GroupedButton(
     modifier: Modifier = Modifier,
     onSelect: () -> Unit,
     onLongSelect: () -> Unit = {},
-    containerColor: Color = LocalDynamicCinemaTokens.current.surfaces.content,
+    containerColor: Color = LocalDynamicCinemaTokens.current.pageCard,
     contentColor: Color = contentColorFor(containerColor),
     focusedContainerColor: Color = LocalDynamicCinemaTokens.current.focus.container,
     focusedContentColor: Color = LocalDynamicCinemaTokens.current.focus.content,
@@ -168,16 +168,11 @@ fun GroupedButton(
     content: @Composable RowScope.() -> Unit
 ){
     val interactionSource = interactionSource ?: remember { MutableInteractionSource() }
+    // 形状固定：聚焦、按下都不做圆角形变
     val buttonShape = when(index) {
         0 -> ButtonGroupDefaults.connectedLeadingButtonShape
         1 -> ShapeDefaults.Small
         else -> ButtonGroupDefaults.connectedTrailingButtonShape
-    }
-    val focusedShape = ButtonGroupDefaults.connectedButtonCheckedShape
-    val pressedShape = when(index) {
-        0 -> ButtonGroupDefaults.connectedLeadingButtonPressShape
-        1 -> ButtonGroupDefaults.connectedMiddleButtonPressShape
-        else -> ButtonGroupDefaults.connectedTrailingButtonPressShape
     }
 
     CompositionLocalProvider(
@@ -189,8 +184,6 @@ fun GroupedButton(
             onSelect = onSelect,
             onLongSelect = onLongSelect,
             shape = buttonShape,
-            focusedShape = focusedShape,
-            pressedShape = pressedShape,
             color = containerColor,
             focusedColor = focusedContainerColor,
             pressedColor = pressedContainerColor,

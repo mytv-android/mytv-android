@@ -1,5 +1,6 @@
 package com.github.mytv.android.ui.screen.settings.subcategories
 
+import com.github.mytv.android.ui.screen.components.BreadcrumbTitle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -85,7 +86,7 @@ fun SettingsIptvSourceScreen(
 
     AppScreen(
         modifier = modifier,
-        header = { Text("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_source)} / ${stringResource(R.string.ui_custom_subscription_source)}") },
+        header = { BreadcrumbTitle("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_source)} / ${stringResource(R.string.ui_custom_subscription_source)}") },
         headerExtra = {
             AppScaffoldHeaderBtn(
                 title = stringResource(R.string.ui_refresh_all),
@@ -368,7 +369,7 @@ private fun IptvSourceItem(
                 }
             }
         },
-        selected = false,
+        selected = isSelected,
     )
 
     SimplePopup(

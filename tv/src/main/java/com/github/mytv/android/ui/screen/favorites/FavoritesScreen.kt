@@ -1,12 +1,12 @@
 package com.github.mytv.android.ui.screen.favorites
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import com.github.mytv.core.data.entities.channel.Channel
@@ -131,28 +132,43 @@ fun FavoritesScreen(
                 }
             }
         } else {
-            // Calm empty state: non-error tone, clear next-step guidance
+            // 空状态（同首页空状态规格）：中性 12dp 方块里的图标 + 标题 + 说明，圆角 20；电视 card 72%，竖屏 card 不透明；不新增操作
             Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center,
             ) {
                 Surface(
-                    color = dynamicCinema.surfaces.content,
+                    color = if (isPortraitLayout()) dynamicCinema.state.card else dynamicCinema.pageCard,
                     contentColor = MaterialTheme.colorScheme.onSurface,
-                    shape = dynamicCinema.shapes.content,
+                    shape = dynamicCinema.shapes.hero,
                 ) {
                     Column(
-                        modifier = Modifier.padding(horizontal = 40.dp, vertical = 32.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier.padding(28.dp),
                     ) {
+                        Box(
+                            modifier = Modifier
+                                .size(52.dp)
+                                .background(
+                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f),
+                                    dynamicCinema.shapes.item,
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Outlined.Favorite,
+                                contentDescription = null,
+                                modifier = Modifier.size(28.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         Text(
                             text = stringResource(R.string.ui_favorites_empty),
-                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.padding(top = 18.dp),
+                            style = MaterialTheme.typography.headlineSmallEmphasized,
                         )
-                        Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = stringResource(R.string.ui_favorites_empty_hint),
+                            modifier = Modifier.padding(top = 4.dp),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

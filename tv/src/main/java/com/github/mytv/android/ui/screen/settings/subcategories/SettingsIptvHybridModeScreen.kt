@@ -1,5 +1,6 @@
 package com.github.mytv.android.ui.screen.settings.subcategories
 
+import com.github.mytv.android.ui.screen.components.BreadcrumbTitle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -31,7 +32,7 @@ fun SettingsIptvHybridModeScreen(
 
     AppScreen(
         modifier = modifier.padding(top = 10.dp),
-        header = { Text("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_source)} / ${stringResource(R.string.ui_auto_add_web_source)}") },
+        header = { BreadcrumbTitle("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_source)} / ${stringResource(R.string.ui_auto_add_web_source)}") },
         canBack = true,
         onBackPressed = onBackPressed,
     ) {
@@ -67,7 +68,7 @@ fun SettingsIptvHybridModeScreen(
                             Icon(Filled.CheckCircle, contentDescription = null)
                         }
                     },
-                    selected = false,
+                    selected = hybridModeProvider() == mode,
                 )
             }
         }

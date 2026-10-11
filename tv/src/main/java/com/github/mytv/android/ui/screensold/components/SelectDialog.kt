@@ -85,7 +85,7 @@ private fun SelectDialogItem(
     Card(
         modifier = modifier
             .handleKeyEvents(onSelect = onSelected),
-        shape = dynamicCinema.shapes.utility,
+        shape = dynamicCinema.shapes.item,
         containerColor = if (isCurrent) dynamicCinema.surfaces.contentHigh else dynamicCinema.surfaces.content,
         focusedContainerColor = dynamicCinema.focus.container,
         focusedContentColor = dynamicCinema.focus.content,

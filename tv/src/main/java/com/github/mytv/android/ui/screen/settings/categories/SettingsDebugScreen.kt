@@ -1,12 +1,12 @@
 package com.github.mytv.android.ui.screen.settings.categories
 
+import com.github.mytv.android.ui.screen.components.BreadcrumbTitle
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.tooling.preview.Preview
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.material.Switch
-import androidx.compose.material3.Text
 import com.github.mytv.android.ui.screen.settings.SettingsViewModel
 import com.github.mytv.android.ui.screen.settings.components.SettingsCategoryScreen
 import com.github.mytv.android.ui.screen.settings.components.SettingsListItem
@@ -24,7 +24,7 @@ fun SettingsDebugScreen(
 ) {
     SettingsCategoryScreen(
         modifier = modifier,
-        header = { Text("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_debug)}") },
+        header = { BreadcrumbTitle("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_debug)}") },
         onBackPressed = onBackPressed,
     ) { firstItemFocusRequester ->
         // item {

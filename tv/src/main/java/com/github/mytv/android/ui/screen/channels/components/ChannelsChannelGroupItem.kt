@@ -2,6 +2,7 @@ package com.github.mytv.android.ui.screen.channels.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -35,34 +36,42 @@ fun ChannelsChannelGroupItem(
     val channelGroup = channelGroupProvider()
     val isSelected = isSelectedProvider()
 
-    val containerColor = if (isSelected) dynamicCinema.surfaces.contentHigh
-        else dynamicCinema.surfaces.content
-    val contentColor = if (isSelected) dynamicCinema.focus.content
-        else MaterialTheme.colorScheme.onSurface
+    // 筛选 Chip：8dp；静止 card 72% + 次要色文字，已选 secondaryContainer + 前置 ✓，聚焦反色（不缩放）
+    val containerColor = if (isSelected) dynamicCinema.state.selected else dynamicCinema.pageCard
+    val contentColor = if (isSelected) dynamicCinema.state.onSelected
+        else MaterialTheme.colorScheme.onSurfaceVariant
 
     Surface(
-        modifier = modifier,
+        modifier = modifier.height(36.dp),
         onSelect = onChannelGroupSelected,
         onLongSelect = onChannelGroupSelected,
         color = containerColor,
         focusedColor = dynamicCinema.focus.container,
         contentColor = contentColor,
         focusedContentColor = dynamicCinema.focus.content,
-        shape = dynamicCinema.shapes.utility,
-        focusedShape = dynamicCinema.shapes.utilityFocused,
+        shape = dynamicCinema.shapes.chip,
         focusedBorder = dynamicCinema.focus.borderStroke,
         interactionSource = interactionSource,
     ) {
         Row(
             modifier = Modifier
+                .align(Alignment.Center)
                 .ifElse(
                     isSelected,
-                    Modifier.padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
-                    Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    Modifier.padding(start = 10.dp, end = 14.dp),
+                    Modifier.padding(horizontal = 14.dp),
                 ),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (isSelected) {
+                Icon(
+                    Filled.Check,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+
             Text(
                 if (Configs.iptvChannelGroupEncrypted && channelGroup.name.matches(Regex(".*_\\d+$"))) {
                     channelGroup.name.substringBeforeLast("_")
@@ -71,14 +80,6 @@ fun ChannelsChannelGroupItem(
                 },
                 style = MaterialTheme.typography.labelLarge,
             )
-
-            if (isSelected) {
-                Icon(
-                    Filled.CheckCircle,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
         }
     }
 }

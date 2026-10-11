@@ -53,6 +53,9 @@ fun MyTvTheme(
                 medium = rect,
                 large = rect,
                 extraLarge = rect,
+                largeIncreased = rect,
+                extraLargeIncreased = rect,
+                extraExtraLarge = rect,
             )
         } else {
             Shapes()
@@ -73,7 +76,7 @@ fun MyTvTheme(
         DynamicMaterialExpressiveTheme(
             seedColor = themeColor,
             shapes = shapes,
-            motionScheme = MotionScheme.expressive(),
+            motionScheme = MotionScheme.standard(),
             typography = Typography,
             isDark = isInDarkTheme,
             animate = true,
@@ -92,7 +95,7 @@ fun MyTvTheme(
         }
         MaterialExpressiveTheme(
             colorScheme = colorScheme,
-            motionScheme = MotionScheme.expressive(),
+            motionScheme = MotionScheme.standard(),
             shapes = shapes,
             typography = Typography,
         ) {

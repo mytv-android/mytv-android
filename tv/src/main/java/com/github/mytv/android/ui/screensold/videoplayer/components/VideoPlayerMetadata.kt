@@ -1,6 +1,7 @@
 package com.github.mytv.android.ui.screensold.videoplayer.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -15,7 +16,6 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import com.github.mytv.core.util.utils.humanizeBitrate
-import com.github.mytv.android.ui.material.Surface
 import com.github.mytv.android.ui.screensold.videoplayer.player.VideoPlayer
 import com.github.mytv.android.ui.screensold.videoplayer.player.RealtimeSuperResolutionModelManager
 import com.github.mytv.android.ui.screensold.videoplayer.player.RealtimeAiSuperResolution
@@ -51,16 +51,12 @@ fun VideoPlayerMetadata(
     val activeFrameInterpolation = RealtimeVulkanEnhancementRuntimeManager
         .effectiveFrameInterpolationMode(selectedFrameInterpolation)
 
+    // 不画实底卡片：文字直接放在调用方给的左边缘渐变上
     CompositionLocalProvider(
         LocalTextStyle provides MaterialTheme.typography.bodySmall,
-        LocalContentColor provides dynamicCinema.surfaces.overlayContent,
+        LocalContentColor provides dynamicCinema.videoOverlay.content,
     ) {
-        Surface(
-            modifier = modifier,
-            color = dynamicCinema.surfaces.overlay,
-            contentColor = dynamicCinema.surfaces.overlayContent,
-            shape = dynamicCinema.shapes.utility,
-        ) {
+        Box(modifier = modifier) {
             Column(
                 modifier = Modifier.padding(8.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)

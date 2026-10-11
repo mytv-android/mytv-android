@@ -51,27 +51,29 @@ fun ListItem(
     trailingContent: (@Composable () -> Unit)? = null,
     tonalElevation: Dp = M3ListItemDefaults.Elevation,
     shadowElevation: Dp = M3ListItemDefaults.Elevation,
-    color: Color = LocalDynamicCinemaTokens.current.surfaces.content,
+    color: Color = LocalDynamicCinemaTokens.current.pageCard,
     contentColor: Color = contentColorFor(color),
     focusedContainerColor: Color = LocalDynamicCinemaTokens.current.focus.container,
     focusedContentColor: Color = LocalDynamicCinemaTokens.current.focus.content,
-    selectedContainerColor: Color = LocalDynamicCinemaTokens.current.surfaces.contentHigh,
+    selectedContainerColor: Color = LocalDynamicCinemaTokens.current.state.selected,
     selectedContentColor: Color = contentColorFor(selectedContainerColor),
-    shape:Shape = MaterialTheme.shapes.extraExtraLarge,
-    selectedShape:Shape = MaterialTheme.shapes.medium,
-    focusedShape:Shape = MaterialTheme.shapes.large,
-    disabledShape: Shape = MaterialTheme.shapes.extraLarge,
+    // 形状固定 12dp：selectedShape / focusedShape / disabledShape 只为源码兼容保留，默认与 shape 相同，新代码不要传
+    shape:Shape = LocalDynamicCinemaTokens.current.shapes.item,
+    selectedShape:Shape = shape,
+    focusedShape:Shape = shape,
+    disabledShape: Shape = shape,
     index : Int? = null,
 ){
+    val dynamicCinema = LocalDynamicCinemaTokens.current
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused = interactionSource.collectIsFocusedAsState().value
     val containerColor by remember(selected, isFocused, enabled) {
         derivedStateOf{
             when {
                 !enabled ->  Color.Transparent
-                isFocused -> if (focusedContainerColor == Color.Transparent) Color.Transparent else focusedContainerColor.copy(alpha = 0.9f)
-                selected -> if (selectedContainerColor == Color.Transparent) Color.Transparent else selectedContainerColor.copy(alpha = 0.9f)
-                else -> if (color == Color.Transparent) Color.Transparent else color.copy(alpha = 0.9f)
+                isFocused -> focusedContainerColor
+                selected -> selectedContainerColor
+                else -> color
             }
         }
     }
@@ -79,10 +81,11 @@ fun ListItem(
         derivedStateOf{
             when {
                 !enabled ->  disabledShape
-                index == 1 -> RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 4.dp, bottomEnd = 4.dp)
-                index == 0 -> RoundedCornerShape(4.dp)
-                index == -1 -> RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp,bottomStart = 16.dp, bottomEnd = 16.dp)
-                index != null -> RoundedCornerShape(16.dp)
+                // 分组列表：组首 / 组中 / 组尾 / 单项，外角 segOuter、内角 segInner
+                index == 1 -> RoundedCornerShape(topStart = dynamicCinema.shapes.segOuter, topEnd = dynamicCinema.shapes.segOuter, bottomStart = dynamicCinema.shapes.segInner, bottomEnd = dynamicCinema.shapes.segInner)
+                index == 0 -> RoundedCornerShape(dynamicCinema.shapes.segInner)
+                index == -1 -> RoundedCornerShape(topStart = dynamicCinema.shapes.segInner, topEnd = dynamicCinema.shapes.segInner, bottomStart = dynamicCinema.shapes.segOuter, bottomEnd = dynamicCinema.shapes.segOuter)
+                index != null -> RoundedCornerShape(dynamicCinema.shapes.segOuter)
                 isFocused -> focusedShape
                 selected -> selectedShape
                 else -> shape
@@ -146,15 +149,16 @@ fun DenseListItem(
     supportingContent: (@Composable () -> Unit)? = null,
     leadingContent: (@Composable () -> Unit)? = null,
     trailingContent: (@Composable () -> Unit)? = null,
-    color: Color = LocalDynamicCinemaTokens.current.surfaces.content.copy(alpha = 0f),
+    color: Color = Color.Transparent,
     contentColor: Color = contentColorFor(color),
-    focusedContainerColor: Color = LocalDynamicCinemaTokens.current.focus.container.copy(alpha = 0.9f),
+    focusedContainerColor: Color = LocalDynamicCinemaTokens.current.focus.container,
     focusedContentColor: Color = LocalDynamicCinemaTokens.current.focus.content,
-    selectedContainerColor: Color = LocalDynamicCinemaTokens.current.surfaces.contentHigh.copy(alpha = 0.9f),
+    selectedContainerColor: Color = LocalDynamicCinemaTokens.current.state.selected,
     selectedContentColor: Color = contentColorFor(selectedContainerColor),
-    shape:Shape = MaterialTheme.shapes.extraExtraLarge,
-    selectedShape:Shape = MaterialTheme.shapes.medium,
-    focusedShape:Shape = MaterialTheme.shapes.large,
+    // 形状固定 12dp：selectedShape / focusedShape 只为源码兼容保留，默认与 shape 相同，新代码不要传
+    shape:Shape = LocalDynamicCinemaTokens.current.shapes.item,
+    selectedShape:Shape = shape,
+    focusedShape:Shape = shape,
     interactionSource: MutableInteractionSource? =  null,
     isFocused: Boolean = false,
 ){

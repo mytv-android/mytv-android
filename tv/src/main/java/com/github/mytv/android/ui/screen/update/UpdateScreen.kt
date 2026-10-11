@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -18,7 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.github.mytv.android.ui.material.ListItem
+import com.github.mytv.android.ui.material.Surface
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import kotlinx.coroutines.Dispatchers
@@ -35,7 +36,6 @@ import com.github.mytv.android.ui.utils.AdaptiveRowOrColumn
 import com.github.mytv.android.ui.utils.adaptiveWidth
 import com.github.mytv.android.ui.utils.focusOnLaunched
 import com.github.mytv.android.ui.utils.gridColumns
-import com.github.mytv.android.ui.utils.handleKeyEvents
 import com.github.mytv.android.ui.utils.isPortraitLayout
 import com.github.mytv.android.ui.utils.rememberCanRequestPackageInstallsPermission
 import java.io.File
@@ -57,7 +57,6 @@ fun UpdateScreen(
     val coroutineScope = rememberCoroutineScope()
     val latestRelease = updateViewModel.latestRelease
     val descriptionScrollState = rememberScrollState()
-    val dynamicCinema = LocalDynamicCinemaTokens.current
 
     val (hasPermission, requestPermission) = rememberCanRequestPackageInstallsPermission()
 
@@ -71,7 +70,10 @@ fun UpdateScreen(
         if (hasPermission) ApkInstaller.installApk(context, latestFile.path)
         else requestPermission()
     }
+    // 补顶栏（返回 + 标题）；「立即更新」仍在内容里 focusOnLaunched，后组合者拿到初始焦点
     AppScreen(modifier = modifier,
+        header = { Text(stringResource(R.string.ui_channel_view_update)) },
+        canBack = true,
         onBackPressed = onBackPressed,
     ) {
         Box(
@@ -90,8 +92,8 @@ fun UpdateScreen(
                 ) {
                     Text(
                         stringResource(R.string.ui_update_latest_version, latestRelease.version),
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = dynamicCinema.surfaces.overlayContent,
+                        style = MaterialTheme.typography.headlineSmallEmphasized,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                     Box(
                         modifier = Modifier
@@ -133,7 +135,7 @@ fun UpdateScreen(
                         Text(
                             latestRelease.description,
                             style = MaterialTheme.typography.bodyLarge,
-                            color = dynamicCinema.surfaces.overlayContent.copy(alpha = 0.8f),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
@@ -145,11 +147,13 @@ fun UpdateScreen(
                             UpdateActionBtn(
                                 modifier = Modifier.focusOnLaunched(),
                                 title = stringResource(R.string.ui_update_updating),
+                                primary = true,
                             )
                         } else {
                             UpdateActionBtn(
                                 modifier = Modifier.focusOnLaunched(),
                                 title = stringResource(R.string.ui_update_now),
+                                primary = true,
                                 onSelected = {
                                     coroutineScope.launch(Dispatchers.IO) {
                                         updateViewModel.downloadAndUpdate(latestFile)
@@ -175,19 +179,37 @@ fun UpdateScreen(
     }
 }
 
+/** 操作按钮：主操作 filled primary，其余 tonal；聚焦反色，不缩放 */
 @Composable
 private fun UpdateActionBtn(
     modifier: Modifier = Modifier,
     title: String,
+    primary: Boolean = false,
     onSelected: () -> Unit = {},
 ) {
-    ListItem(
+    val dynamicCinema = LocalDynamicCinemaTokens.current
+    val colors = MaterialTheme.colorScheme
+    Surface(
         modifier = modifier
             .adaptiveWidth(4.gridColumns())
-            .handleKeyEvents(onSelect = onSelected),
-        selected = false,
-        headlineContent = { Text(title) },
-    )
+            .height(48.dp),
+        onSelect = onSelected,
+        shape = dynamicCinema.shapes.pill,
+        color = if (primary) colors.primary else colors.secondaryContainer,
+        contentColor = if (primary) colors.onPrimary else colors.onSecondaryContainer,
+        focusedColor = dynamicCinema.focus.container,
+        focusedContentColor = dynamicCinema.focus.content,
+        focusedBorder = dynamicCinema.focus.borderStroke,
+    ) {
+        Text(
+            text = title,
+            modifier = Modifier
+                .align(Alignment.Center)
+                .padding(horizontal = 20.dp),
+            style = MaterialTheme.typography.labelLargeEmphasized,
+            maxLines = 1,
+        )
+    }
 }
 
 @Preview(device = "id:automotive_1408p_landscape_with_play")

@@ -1,5 +1,6 @@
 package com.github.mytv.android.ui.screen.settings.categories
 
+import com.github.mytv.android.ui.screen.components.BreadcrumbTitle
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,7 +43,7 @@ fun SettingsLogScreen(
     
     SettingsCategoryScreen(
         modifier = modifier,
-        header = { Text("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_log)}") },
+        header = { BreadcrumbTitle("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_log)}") },
         onBackPressed = onBackPressed,
     ) { firstItemFocusRequester ->
         itemsIndexed(logItems) { index, log ->

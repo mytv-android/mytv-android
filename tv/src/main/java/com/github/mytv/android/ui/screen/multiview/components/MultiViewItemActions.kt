@@ -1,29 +1,33 @@
 package com.github.mytv.android.ui.screen.multiview.components
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Icon
-import com.github.mytv.android.ui.material.ListItem
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import com.github.mytv.android.ui.material.DenseListItem
 import androidx.compose.material3.Text
 import com.github.mytv.android.ui.material.Drawer
+import com.github.mytv.android.ui.material.DrawerDefaults
 import com.github.mytv.android.ui.material.DrawerPosition
 import com.github.mytv.android.ui.screen.components.AppScreen
 import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.screen.multiview.MULTI_VIEW_MAX_COUNT
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.utils.focusOnLaunched
-import com.github.mytv.android.ui.utils.gridColumns
 import com.github.mytv.android.ui.utils.handleKeyEvents
 import com.github.mytv.android.ui.utils.ifElse
 import com.github.mytv.android.R
@@ -58,39 +62,38 @@ fun MultiViewItemActions(
 ) {
     val viewIndex = viewIndexProvider()
     val viewCount = viewCountProvider()
-    val dynamicCinema = LocalDynamicCinemaTokens.current
 
     val stateLabel = buildList {
         if (isZoomInProvider()) add(stringResource(R.string.ui_multiview_action_zoom_in))
         if (isMutedProvider()) add(stringResource(R.string.ui_multiview_action_mute))
     }.takeIf { it.isNotEmpty() }?.joinToString(" · ")
 
+    // 操作面板按右侧面板规格：右边缘渐变、焦点胶囊，标题下一行写当前状态（放大 · 静音）；
+    // 按钮仍是原来的两列网格（方向键左右可在两列间移动），「返回」占满一行
     Drawer(
-        modifier = modifier.width(5.gridColumns()),
+        modifier = modifier,
         onDismissRequest = onDismissRequest,
-        position = DrawerPosition.Center,
+        position = DrawerPosition.End,
+        contentWidth = DrawerDefaults.WideContentWidth,
         header = {
-            Text(
-                buildString {
-                    append(stringResource(R.string.ui_multiview_action_operate_screen))
-                    append(viewIndex + 1)
-                    if (stateLabel != null) {
-                        append(" · ")
-                        append(stateLabel)
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center,
-                color = if (stateLabel != null) dynamicCinema.focus.content
-                    else dynamicCinema.surfaces.overlayContent,
-            )
+            Column {
+                Text(stringResource(R.string.ui_multiview_action_operate_screen) + "${viewIndex + 1}")
+                if (stateLabel != null) {
+                    Text(
+                        text = stateLabel,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = LocalContentColor.current.copy(alpha = 0.74f),
+                        maxLines = 1,
+                    )
+                }
+            }
         },
-        ) {
+    ) {
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
-            contentPadding = PaddingValues(vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             item {
             MultiViewItemActionItem(
@@ -253,7 +256,12 @@ private fun MultiViewItemActionItem(
     onSelected: () -> Unit = {},
     disabled: Boolean = false,
 ) {
-    ListItem(
+    val dynamicCinema = LocalDynamicCinemaTokens.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+
+    // 浮层行：静止透明，聚焦 = 浮层焦点胶囊
+    DenseListItem(
         modifier = modifier
             .fillMaxWidth()
             .ifElse(
@@ -262,8 +270,13 @@ private fun MultiViewItemActionItem(
             ),
         selected = false,
         leadingContent = { Icon(imageVector, contentDescription = null) },
-        headlineContent = { Text(title) },
+        headlineContent = { Text(title, style = MaterialTheme.typography.titleMedium) },
         enabled = !disabled,
+        focusedContainerColor = dynamicCinema.videoOverlay.focus.container,
+        focusedContentColor = dynamicCinema.videoOverlay.focus.content,
+        shape = dynamicCinema.shapes.pill,
+        interactionSource = interactionSource,
+        isFocused = isFocused,
     )
 }
 

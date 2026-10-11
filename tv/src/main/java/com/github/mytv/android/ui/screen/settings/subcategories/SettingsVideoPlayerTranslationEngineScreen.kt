@@ -1,5 +1,6 @@
 package com.github.mytv.android.ui.screen.settings.subcategories
 
+import com.github.mytv.android.ui.screen.components.BreadcrumbTitle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -48,7 +49,7 @@ fun SettingsVideoPlayerTranslationEngineScreen(
     AppScreen(
         modifier = modifier.padding(top = 10.dp),
         header = {
-            Text(
+            BreadcrumbTitle(
                 "${stringResource(R.string.ui_dashboard_module_settings)} / " +
                     "${stringResource(R.string.ui_player_view_asr_translation_settings)} / " +
                     "${stringResource(R.string.ui_player_view_asr_translation_engine)}"
@@ -72,7 +73,7 @@ fun SettingsVideoPlayerTranslationEngineScreen(
                             modifier = Modifier.visible(currentEngine == option.value),
                         )
                     },
-                    selected = false,
+                    selected = currentEngine == option.value,
                 )
             }
         }

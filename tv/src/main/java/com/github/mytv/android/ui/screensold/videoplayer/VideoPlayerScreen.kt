@@ -8,8 +8,9 @@ import android.util.TypedValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -37,11 +38,13 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
 import com.github.mytv.android.ui.material.ProgressIndicator
-import com.github.mytv.android.ui.material.Surface
+import com.github.mytv.android.ui.material.VideoOverlayEdge
+import com.github.mytv.android.ui.material.VideoOverlayScrim
 import com.github.mytv.android.ui.material.Visibility
 import com.github.mytv.android.ui.rememberChildPadding
 import com.github.mytv.android.ui.screen.components.AppThemeWrapper
 import com.github.mytv.android.ui.screen.settings.settingsVM
+import com.github.mytv.android.ui.screensold.videoplayer.components.VideoPlayerCenterOverlay
 import com.github.mytv.android.ui.screensold.videoplayer.components.VideoPlayerComponentNotReady
 import com.github.mytv.android.ui.screensold.videoplayer.components.VideoPlayerError
 import com.github.mytv.android.ui.screensold.videoplayer.components.VideoPlayerMetadata
@@ -344,10 +347,17 @@ fun VideoPlayerScreenCover(
 
     Box(modifier = modifier.fillMaxSize()) {
         Visibility(showMetadataProvider) {
-            VideoPlayerMetadata(
-                modifier = Modifier.padding(start = childPadding.start, top = childPadding.top),
-                metadataProvider = metadataProvider,
-            )
+            // 播放器信息不画卡片：左边缘渐变托底，宽度 = 内容列 + 80dp
+            Box(modifier = Modifier.fillMaxHeight()) {
+                VideoOverlayScrim(
+                    edge = VideoOverlayEdge.Start,
+                    modifier = Modifier.matchParentSize(),
+                )
+                VideoPlayerMetadata(
+                    modifier = Modifier.padding(start = childPadding.start, top = childPadding.top, end = 80.dp),
+                    metadataProvider = metadataProvider,
+                )
+            }
         }
 
         VideoPlayerLoading(
@@ -377,27 +387,22 @@ private fun VideoPlayerLoading(
     messageProvider: () -> String? = { null },
 ) {
     val message = messageProvider() ?: return
-    val dynamicCinema = LocalDynamicCinemaTokens.current
+    val videoOverlay = LocalDynamicCinemaTokens.current.videoOverlay
 
-    Surface(
-        modifier = modifier,
-        color = dynamicCinema.surfaces.overlay,
-        contentColor = dynamicCinema.surfaces.overlayContent,
-        shape = dynamicCinema.shapes.utility,
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+    // 中心渐变托底；加载继续用共享 ProgressIndicator（M3E LoadingIndicator，低性能静态弧），颜色走主题色
+    VideoPlayerCenterOverlay(modifier = modifier) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             ProgressIndicator(
-                modifier = Modifier.size(36.dp),
-                color = dynamicCinema.surfaces.overlayContent,
+                modifier = Modifier.size(48.dp),
+                color = videoOverlay.accent,
             )
             Text(
                 text = message,
                 style = MaterialTheme.typography.bodyLarge,
-                color = dynamicCinema.surfaces.overlayContent.copy(alpha = 0.9f),
+                color = videoOverlay.content,
             )
         }
     }

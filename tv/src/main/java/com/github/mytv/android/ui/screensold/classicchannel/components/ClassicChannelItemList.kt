@@ -1,6 +1,5 @@
 package com.github.mytv.android.ui.screensold.classicchannel.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.gestures.ScrollableDefaults
@@ -9,12 +8,13 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import com.github.mytv.android.ui.utils.Configs
@@ -22,7 +22,6 @@ import com.github.mytv.android.ui.material.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,18 +33,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.github.mytv.android.ui.material.DenseListItem
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -58,9 +56,13 @@ import com.github.mytv.core.data.entities.epg.EpgList
 import com.github.mytv.core.data.entities.epg.EpgList.Companion.recentProgramme
 import com.github.mytv.core.data.entities.epg.EpgProgramme.Companion.progress
 import com.github.mytv.core.data.entities.epg.EpgProgrammeRecent
+import com.github.mytv.android.ui.material.ProgressBar
+import com.github.mytv.android.ui.material.ProgressBarColors
 import com.github.mytv.android.ui.material.rememberDebounceState
 import com.github.mytv.android.ui.screen.channels.components.ChannelsChannelItemLogo
 import com.github.mytv.android.ui.screen.channels.components.rememberEpgProgrammeRecent
+import com.github.mytv.android.ui.screen.components.PlayingIndicator
+import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.utils.handleKeyEvents
 import com.github.mytv.android.ui.utils.ifElse
@@ -72,7 +74,7 @@ import kotlin.math.max
 @Composable
 fun ClassicChannelItemList(
     modifier: Modifier = Modifier,
-    shape: Shape = MaterialTheme.shapes.extraExtraLarge,
+    shape: Shape = LocalDynamicCinemaTokens.current.shapes.pill,
     channelGroupProvider: () -> ChannelGroup = { ChannelGroup() },
     channelListProvider: () -> ChannelList = { ChannelList() },
     initialChannelProvider: () -> Channel = { Channel() },
@@ -231,7 +233,7 @@ fun ClassicChannelItemList(
 @Composable
 private fun ClassicChannelItem(
     modifier: Modifier = Modifier,
-    shape: Shape = MaterialTheme.shapes.extraExtraLarge,
+    shape: Shape = LocalDynamicCinemaTokens.current.shapes.pill,
     channelProvider: () -> Channel = { Channel() },
     onChannelSelected: () -> Unit = {},
     onChannelFavoriteToggle: () -> Unit = {},
@@ -255,19 +257,13 @@ private fun ClassicChannelItem(
         enabled = true,
     )
     val showFullItem = isFocused || isSelected
-    val progress = recentEpgProgramme?.now?.progress() ?: 0f
-    val colorScheme = MaterialTheme.colorScheme
-    val backgroundColor = remember(isFocused, isSelected, colorScheme) {
-        if (isFocused) colorScheme.primary.copy(alpha = 0.6f)
-        else if (isSelected) colorScheme.secondary.copy(alpha = 0.6f)
-        else Color.Transparent
-    }
-    val indicatorColor = remember(isFocused, isSelected, colorScheme) {
-        if (isFocused) colorScheme.primary.copy(alpha = 0.9f)
-        else if (isSelected) colorScheme.secondary.copy(alpha = 0.9f)
-        else colorScheme.surfaceContainerHighest.copy(alpha = 0.9f)
-    }
-    val widthFraction = if (showEpgProgrammeProgress) progress else 0f
+    val nowProgramme = recentEpgProgramme?.now
+    val videoOverlay = LocalDynamicCinemaTokens.current.videoOverlay
+    // 聚焦行里主题色元素用焦点强调色，次要文字用焦点内容色 74%
+    val accentColor = if (isFocused) videoOverlay.focus.accent else videoOverlay.accent
+    val supportingColor = if (isFocused) videoOverlay.focus.content.copy(alpha = 0.74f) else videoOverlay.contentVariant
+    // 正在播放：三竖条（lambda 无条件创建，按状态决定是否传入）
+    val playingIndicator: @Composable () -> Unit = { PlayingIndicator(color = accentColor) }
 
     val initialFocused = initialFocusedProvider()
     val shouldRequestInitialFocus = shouldRequestInitialFocusProvider()
@@ -282,92 +278,51 @@ private fun ClassicChannelItem(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // 台标直接放在渐变上，不加底板；没有台标时只显示文字
         val showChannelNo = Configs.uiClassicShowChannelNo
         Box(modifier = Modifier.width(if (showChannelNo) 120.dp else 60.dp).fillMaxHeight()) {
-            CompositionLocalProvider(LocalTextStyle provides MaterialTheme.typography.titleLarge) {
-                if (showChannelNo) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.35f),
-                                shape = MaterialTheme.shapes.large,
-                            )
-                            .padding(horizontal = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .background(
-                                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
-                                    shape = MaterialTheme.shapes.extraLarge,
-                                )
-                                .padding(horizontal = 10.dp, vertical = 4.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                channel.no,
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                        ChannelsChannelItemLogo(
-                            modifier = Modifier.weight(1f).fillMaxHeight().aspectRatio(16 / 9f),
-                            channelProvider = { channel },
-                        ) {
-                            Box(
-                                modifier = Modifier.fillMaxSize().background(
-                                    color = MaterialTheme.colorScheme.tertiary.copy(0.5f),
-                                    shape = MaterialTheme.shapes.large
-                                ),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    channel.name.take(1),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onTertiary,
-                                )
-                            }
-                        }
-                    }
-                } else {
+            if (showChannelNo) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        channel.no,
+                        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                        color = videoOverlay.contentVariant,
+                        maxLines = 1,
+                    )
                     ChannelsChannelItemLogo(
-                        modifier = Modifier.align(Alignment.Center),
+                        modifier = Modifier.weight(1f).fillMaxHeight().aspectRatio(16 / 9f),
                         channelProvider = { channel },
                     ) {
-                        Box(
-                            modifier = Modifier.fillMaxSize().background(
-                                color = MaterialTheme.colorScheme.tertiary.copy(0.5f),
-                                shape = MaterialTheme.shapes.large
-                            )
-                        ) {
-                            Text(
-                                channel.no,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onTertiary,
-                                modifier = Modifier.align(Alignment.Center).padding(vertical = 10.dp),
-                            )
-                        }
+                        Text(
+                            channel.name.take(1),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = videoOverlay.contentVariant,
+                        )
                     }
+                }
+            } else {
+                ChannelsChannelItemLogo(
+                    modifier = Modifier.align(Alignment.Center),
+                    channelProvider = { channel },
+                ) {
+                    Text(
+                        channel.no,
+                        style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                        color = videoOverlay.contentVariant,
+                        modifier = Modifier.padding(vertical = 10.dp),
+                    )
                 }
             }
         }
 
-        Box(modifier = modifier.clip(shape)) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .background(backgroundColor)
-            )
-            Box(modifier = Modifier.matchParentSize()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(widthFraction)
-                        .fillMaxHeight()
-                        .background(indicatorColor)
-                )
-            }
+        Box(modifier = modifier) {
+            // 行不画框：焦点是浅色胶囊；正在播放 = 主题色加粗 + 三竖条，不填色块
             DenseListItem(
                 modifier = Modifier
                     .focusRequester(focusRequester)
@@ -379,29 +334,49 @@ private fun ClassicChannelItem(
                         onSelect = onChannelSelected,
                         onLongSelect = onChannelFavoriteToggle
                     ),
+                shape = shape,
                 color = Color.Transparent,
-                focusedContainerColor = Color.Transparent,
+                focusedContainerColor = videoOverlay.focus.container,
                 selectedContainerColor = Color.Transparent,
-                contentColor = colorScheme.onSurface,
-                focusedContentColor = colorScheme.onPrimary,
-                selectedContentColor = colorScheme.onSecondary,
-                selected = isSelectedProvider(),
+                contentColor = videoOverlay.content,
+                focusedContentColor = if (isSelected) videoOverlay.focus.accent else videoOverlay.focus.content,
+                selectedContentColor = videoOverlay.accent,
+                selected = isSelected,
                 headlineContent = {
                     Text(
                         channel.name,
                         maxLines = 1,
                         style = MaterialTheme.typography.titleMedium,
+                        fontWeight = if (isSelected) FontWeight.Bold else null,
                         modifier = Modifier.ifElse(isFocused, Modifier.basicMarquee()),
                     )
                 },
                 supportingContent = {
-                    Text(
-                        text = recentEpgProgramme?.now?.title ?: "",
-                        maxLines = 1,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.ifElse(isFocused, Modifier.basicMarquee()),
-                    )
+                    Column {
+                        Text(
+                            text = nowProgramme?.title ?: "",
+                            maxLines = 1,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = supportingColor,
+                            modifier = Modifier.ifElse(isFocused, Modifier.basicMarquee()),
+                        )
+                        // 节目进度：2dp 细线，只画已播部分
+                        if (showEpgProgrammeProgress && nowProgramme != null) {
+                            ProgressBar(
+                                progress = nowProgramme.progress(),
+                                modifier = Modifier
+                                    .padding(top = 4.dp)
+                                    .width(120.dp)
+                                    .height(2.dp),
+                                colors = ProgressBarColors(
+                                    barColor = Color.Transparent,
+                                    progressColor = accentColor,
+                                ),
+                            )
+                        }
+                    }
                 },
+                trailingContent = if (isSelected) playingIndicator else null,
                 interactionSource = interactionSource,
                 isFocused = isFocused,
             )

@@ -1,5 +1,6 @@
 package com.github.mytv.android.ui.screen.settings.subcategories
 
+import com.github.mytv.android.ui.screen.components.BreadcrumbTitle
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
@@ -29,6 +31,7 @@ import com.github.mytv.android.ui.screen.Screens
 import com.github.mytv.android.ui.utils.handleKeyEvents
 import java.util.Locale
 import com.github.mytv.android.ui.utils.adaptiveColumns
+import com.github.mytv.core.designsystem.Icon.Filled
 
 @Composable
 fun SettingsStartupScreen(
@@ -58,7 +61,7 @@ fun SettingsStartupScreen(
     val childPadding = rememberChildPadding()
     AppScreen(
         modifier = modifier,
-        header = { Text("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_general)} / ${stringResource(R.string.ui_app_startup_page)}") },
+        header = { BreadcrumbTitle("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_general)} / ${stringResource(R.string.ui_app_startup_page)}") },
         canBack = true,
         onBackPressed = onBackPressed,
     ) {
@@ -86,6 +89,12 @@ fun SettingsStartupScreen(
                             overflow = TextOverflow.Ellipsis,
                             maxLines = 2
                         )
+                    },
+                    // 已选：secondaryContainer + 尾部 ✓（与其他选项页一致）
+                    trailingContent = {
+                        if (currentStartupPage == pageValueList[index]) {
+                            Icon(Filled.CheckCircle, contentDescription = null)
+                        }
                     },
                 )
             }

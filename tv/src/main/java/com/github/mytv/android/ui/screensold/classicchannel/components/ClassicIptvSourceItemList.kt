@@ -7,8 +7,9 @@ import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -22,24 +23,30 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.material.DenseListItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import com.github.mytv.core.data.entities.iptvsource.IptvSource
 import com.github.mytv.core.data.entities.iptvsource.IptvSourceList
 import com.github.mytv.android.ui.material.rememberDebounceState
+import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.theme.MyTvTheme
+import com.github.mytv.core.designsystem.Icon.Filled
 import com.github.mytv.android.ui.utils.focusOnLaunchedSaveable
 import com.github.mytv.android.ui.utils.handleKeyEvents
 import com.github.mytv.android.ui.utils.ifElse
@@ -154,9 +161,13 @@ private fun ClassicIptvSourceItem(
     onSelected: () -> Unit = {},
 ) {
     val iptvSource = iptvSourceProvider()
+    val isSelected = isSelectedProvider()
+    val dynamicCinema = LocalDynamicCinemaTokens.current
+    val videoOverlay = dynamicCinema.videoOverlay
 
     var isFocused by remember { mutableStateOf(false) }
 
+    // 视频浮层上的行：不画框，焦点是浅色胶囊；已选 = 主题色加粗 + ✓，不填色块
     DenseListItem(
         modifier = modifier
             .onFocusChanged {
@@ -170,25 +181,37 @@ private fun ClassicIptvSourceItem(
                 },
                 onLongSelect = onFocused,
             ),
-        shape = MaterialTheme.shapes.extraLarge,
-        selectedShape = MaterialTheme.shapes.large,
-        focusedShape = MaterialTheme.shapes.extraExtraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0f),
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        focusedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
-        focusedContentColor = MaterialTheme.colorScheme.onPrimary,
-        selectedContainerColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.8f),
-        selectedContentColor = MaterialTheme.colorScheme.onSecondary,
-        selected = isSelectedProvider(),
+        shape = dynamicCinema.shapes.pill,
+        color = Color.Transparent,
+        contentColor = videoOverlay.contentVariant,
+        focusedContainerColor = videoOverlay.focus.container,
+        focusedContentColor = if (isSelected) videoOverlay.focus.accent else videoOverlay.focus.content,
+        selectedContainerColor = Color.Transparent,
+        selectedContentColor = videoOverlay.accent,
+        selected = isSelected,
         headlineContent = {
-            Text(
-                text = iptvSource.name,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .ifElse(isFocused, Modifier.basicMarquee()),
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = iptvSource.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = if (isSelected) FontWeight.Bold else null,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .weight(1f)
+                        .ifElse(isFocused, Modifier.basicMarquee()),
+                )
+
+                if (isSelected) {
+                    Icon(
+                        painter = painterResource(Filled.CheckRes),
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
         },
         isFocused = isFocused,
     )

@@ -1,5 +1,6 @@
 package com.github.mytv.android.ui.screen.settings.categories
 
+import com.github.mytv.android.ui.screen.components.BreadcrumbTitle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -66,7 +67,7 @@ fun SettingsCloudSyncScreen(
 
     SettingsCategoryScreen(
         modifier = modifier,
-        header = { Text("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_cloud_sync)}") },
+        header = { BreadcrumbTitle("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_cloud_sync)}") },
         headerExtra = {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (Configs.cloudSyncProvider.supportPull) {

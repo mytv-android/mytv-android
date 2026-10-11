@@ -70,7 +70,7 @@ fun EpgProgrammeProgressScreen(
                 modifier = Modifier
                     .height(3.dp)
                     .fillMaxWidth(currentEpgProgramme.value!!.progress(realPosition))
-                    .background(dynamicCinema.focus.container),
+                    .background(dynamicCinema.state.live),
             ) {}
         }
     }

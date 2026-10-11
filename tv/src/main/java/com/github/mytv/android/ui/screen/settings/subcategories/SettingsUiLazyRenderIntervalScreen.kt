@@ -1,5 +1,6 @@
 package com.github.mytv.android.ui.screen.settings.subcategories
 
+import com.github.mytv.android.ui.screen.components.BreadcrumbTitle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -38,7 +39,7 @@ fun SettingsUiLazyRenderIntervalScreen(
 
     AppScreen(
         modifier = modifier.padding(top = 10.dp),
-        header = { Text("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_interface)} / ${stringResource(R.string.ui_lazy_render_interval)}") },
+        header = { BreadcrumbTitle("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_interface)} / ${stringResource(R.string.ui_lazy_render_interval)}") },
         canBack = true,
         onBackPressed = onBackPressed,
     ) {
@@ -65,7 +66,7 @@ fun SettingsUiLazyRenderIntervalScreen(
                             Icon(Filled.CheckCircle, contentDescription = null)
                         }
                     },
-                    selected = false,
+                    selected = current == interval,
                 )
             }
         }

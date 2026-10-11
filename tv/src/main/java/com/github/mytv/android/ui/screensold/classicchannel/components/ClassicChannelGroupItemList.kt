@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
@@ -28,15 +29,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.github.mytv.android.ui.material.DenseListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.ui.res.stringResource
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Alignment
@@ -47,8 +50,11 @@ import kotlinx.coroutines.yield
 import com.github.mytv.core.data.entities.channel.ChannelGroup
 import com.github.mytv.core.data.entities.channel.ChannelGroupList
 import com.github.mytv.core.data.entities.iptvsource.IptvSource
+import com.github.mytv.android.ui.material.ProgressIndicator
 import com.github.mytv.android.ui.material.rememberDebounceState
+import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.theme.MyTvTheme
+import com.github.mytv.core.designsystem.Icon.Filled
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.utils.focusOnLaunchedSaveable
 import com.github.mytv.android.ui.utils.handleKeyEvents
@@ -187,11 +193,15 @@ private fun ClassicChannelGroupItem(
     onSelected: () -> Unit = {},
 ) {
     val channelGroup = channelGroupProvider()
+    val isSelected = isSelectedProvider()
+    val dynamicCinema = LocalDynamicCinemaTokens.current
+    val videoOverlay = dynamicCinema.videoOverlay
 
     val focusRequester = focusRequesterProvider()
     val interactionSource = remember { MutableInteractionSource() }
     var isFocused by remember { mutableStateOf(false) }
 
+    // 视频浮层上的行：不画框，焦点是浅色胶囊；已选分组 = 主题色加粗 + ✓，不填色块
     DenseListItem(
         modifier = Modifier
             .focusRequester(focusRequester)
@@ -206,34 +216,46 @@ private fun ClassicChannelGroupItem(
                 },
                 onLongSelect = onFocused,
             ),
-        shape = MaterialTheme.shapes.extraLarge,
-        selectedShape = MaterialTheme.shapes.large,
-        focusedShape = MaterialTheme.shapes.extraExtraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0f),
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        focusedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
-        focusedContentColor = MaterialTheme.colorScheme.onPrimary,
-        selectedContainerColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.8f),
-        selectedContentColor = MaterialTheme.colorScheme.onSecondary,
-        selected = isSelectedProvider(),
+        shape = dynamicCinema.shapes.pill,
+        color = Color.Transparent,
+        contentColor = videoOverlay.contentVariant,
+        focusedContainerColor = videoOverlay.focus.container,
+        focusedContentColor = if (isSelected) videoOverlay.focus.accent else videoOverlay.focus.content,
+        selectedContainerColor = Color.Transparent,
+        selectedContentColor = videoOverlay.accent,
+        selected = isSelected,
         headlineContent = {
             if (channelGroup.name == stringResource(R.string.ui_channel_empty)) {
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth()) {
-                    LoadingIndicator()
+                    ProgressIndicator(color = videoOverlay.accent)
                 }
             } else {
-                Text(
-                    text = if (Configs.iptvChannelGroupEncrypted && channelGroup.name.matches(ENCRYPTED_GROUP_REGEX)) {
-                        channelGroup.name.substringBeforeLast("_")
-                    } else {
-                        channelGroup.name
-                    },
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .ifElse(isFocused, Modifier.basicMarquee()),
-                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = if (Configs.iptvChannelGroupEncrypted && channelGroup.name.matches(ENCRYPTED_GROUP_REGEX)) {
+                            channelGroup.name.substringBeforeLast("_")
+                        } else {
+                            channelGroup.name
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = if (isSelected) FontWeight.Bold else null,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .weight(1f)
+                            .ifElse(isFocused, Modifier.basicMarquee()),
+                    )
+
+                    if (isSelected) {
+                        Icon(
+                            painter = painterResource(Filled.CheckRes),
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
             }
         },
         interactionSource = interactionSource,

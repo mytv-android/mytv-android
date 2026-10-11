@@ -1,34 +1,33 @@
 package com.github.mytv.android.ui.screensold.channel
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import com.github.mytv.core.data.entities.channel.Channel
 import com.github.mytv.core.data.entities.epg.EpgProgramme
 import com.github.mytv.core.data.entities.epg.EpgProgrammeRecent
+import com.github.mytv.android.ui.material.VideoOverlayEdge
+import com.github.mytv.android.ui.material.VideoOverlayScrim
 import com.github.mytv.android.ui.rememberChildPadding
 import com.github.mytv.android.ui.screen.live.channels.components.LiveChannelsChannelInfo
-import com.github.mytv.android.ui.screensold.channel.components.ChannelNumber
 import com.github.mytv.android.ui.screensold.videoplayer.player.VideoPlayer
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.tooling.PreviewWithLayoutGrids
 import dev.chrisbanes.haze.HazeState
 import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 
+/**
+ * 换台信息条：底部渐变（高度 = 内容 + 60dp）+ 渐进 haze，信息直接放在渐变上。
+ * 右上角不再重复显示频道号（那个位置只留给数字选台）。
+ */
 @Composable
 fun ChannelTempScreen(
     modifier: Modifier = Modifier,
@@ -41,49 +40,37 @@ fun ChannelTempScreen(
     playerMetadataProvider: () -> VideoPlayer.Metadata = { VideoPlayer.Metadata() },
 ) {
     val childPadding = rememberChildPadding()
-    val offset = Offset(0f, 0f)
     val dynamicCinema = LocalDynamicCinemaTokens.current
-    val currentStyle = LocalTextStyle.current
-    val textStyle = remember(dynamicCinema, currentStyle) {
-        currentStyle.copy(
-            color = dynamicCinema.surfaces.overlayContent,
-            shadow = Shadow(
-                color = dynamicCinema.surfaces.overlay, offset = offset, blurRadius = 3f
-            )
-        )
-    }
-    val columnModifier = Modifier
-        .background(
-            brush = Brush.verticalGradient(
-                colors = listOf(
-                    dynamicCinema.surfaces.overlay.copy(alpha = 0f),
-                    dynamicCinema.surfaces.overlay.copy(alpha = 0.7f),
-                    dynamicCinema.surfaces.overlay,
-                ),
-            )
-        )
-    Box(modifier = modifier.fillMaxSize()) {
-        ChannelNumber(
-            modifier = Modifier
-                .padding(top = childPadding.top, end = childPadding.end)
-                .clip(MaterialTheme.shapes.medium)
-                .background(dynamicCinema.surfaces.content)
-                .align(Alignment.TopEnd),
-            channelNumberProvider = { channelProvider().no },
-        )
 
-        CompositionLocalProvider(LocalTextStyle provides textStyle) {
-            LiveChannelsChannelInfo(
-                modifier = columnModifier
-                    .align(Alignment.BottomStart)
-                    .padding(childPadding.copy(bottom = childPadding.bottom / 4).paddingValues),
-                channelProvider = channelProvider,
-                channelLineIdxProvider = channelLineIdxProvider,
-                recentEpgProgrammeProvider = recentEpgProgrammeProvider,
-                isInTimeShiftProvider = isInTimeShiftProvider,
-                currentPlaybackEpgProgrammeProvider = currentPlaybackEpgProgrammeProvider,
-                playerMetadataProvider = playerMetadataProvider,
+    Box(modifier = modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth(),
+        ) {
+            // 渐变只托住内容：内容上方再留 60dp 淡出
+            VideoOverlayScrim(
+                edge = VideoOverlayEdge.Bottom,
+                hazeState = hazeStateProvider(),
+                modifier = Modifier.matchParentSize(),
             )
+
+            CompositionLocalProvider(LocalContentColor provides dynamicCinema.videoOverlay.content) {
+                LiveChannelsChannelInfo(
+                    modifier = Modifier.padding(
+                        start = childPadding.start,
+                        top = 60.dp,
+                        end = childPadding.end,
+                        bottom = childPadding.bottom,
+                    ),
+                    channelProvider = channelProvider,
+                    channelLineIdxProvider = channelLineIdxProvider,
+                    recentEpgProgrammeProvider = recentEpgProgrammeProvider,
+                    isInTimeShiftProvider = isInTimeShiftProvider,
+                    currentPlaybackEpgProgrammeProvider = currentPlaybackEpgProgrammeProvider,
+                    playerMetadataProvider = playerMetadataProvider,
+                )
+            }
         }
     }
 }

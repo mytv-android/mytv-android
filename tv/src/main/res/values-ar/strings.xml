@@ -38,9 +38,11 @@
     <string name="ui_dashboard_module_settings">الإعدادات</string>
     <string name="ui_dashboard_module_about">حول</string>
     <string name="ui_dashboard_featured_watch_now">شاهد الآن</string>
-    <string name="ui_dashboard_featured_now_playing">الآن</string>
     <string name="ui_dashboard_featured_up_next">التالي</string>
     <string name="ui_dashboard_featured_no_program">لا توجد معلومات برنامج</string>
+    <string name="ui_dashboard_empty_title">ابدأ بالبث المباشر</string>
+    <string name="ui_dashboard_empty_desc">ستظهر هنا القنوات التي تشاهدها أو تضيفها إلى المفضلة.</string>
+    <string name="ui_dashboard_empty_action">الانتقال إلى البث المباشر</string>
     <string name="ui_dashboard_module_recently_watched">شوهدت مؤخرًا</string>
     <string name="ui_favorites_clear">مسح</string>
     <string name="ui_channel_group_all">الكل</string>
@@ -87,7 +89,6 @@
     <string name="ui_crash_handler_tip">ملاحظة: يمكنك النقر فوق زر \"نسخ السجل\" أعلاه لنسخ معلومات التعطل الكاملة للإبلاغ عن المشكلة.</string>
     <string name="ui_return">عودة</string>
     <string name="ui_excellent_program"> البرامج المفضلة</string>
-    <string name="ui_minutes">دقيقة</string>
     <string name="ui_favorites_empty">لا توجد قنوات مفضلة</string>
     <string name="ui_favorites_empty_hint">اضغط مطولاً على قناة لإضافتها إلى المفضلة</string>
     <string name="ui_history_empty">لا توجد قنوات شوهدت مؤخرًا</string>
@@ -487,6 +488,9 @@
     <string name="ui_keydown_seek_backward_feedback">-10 ثوانٍ</string>
     <string name="ui_keydown_seek_forward_feedback_minutes">+%1$d دقيقة</string>
     <string name="ui_keydown_seek_backward_feedback_minutes">-%1$d دقيقة</string>
+    <string name="ui_player_controller_seek_backward_seconds">−%1$d ث</string>
+    <string name="ui_player_controller_seek_forward_seconds">+%1$d ث</string>
+    <string name="ui_player_controller_speed">السرعة</string>
     <string name="ui_x5_core_preload_success">تم تحميل نواة X5 بنجاح، أعد تشغيل التطبيق لتفعيلها</string>
     <string name="ui_x5_core_preload_failure">فشل في تحميل نواة X5Webview</string>
     <string name="ui_x5_core_preload_downloading">جارٍ التنزيل عن بُعد لـ X5Core، يرجى عدم إغلاق التطبيق حتى اكتمال التنزيل</string>

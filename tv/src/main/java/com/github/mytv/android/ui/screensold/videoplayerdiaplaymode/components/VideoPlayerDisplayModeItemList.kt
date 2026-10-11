@@ -11,15 +11,15 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.github.mytv.android.ui.material.ListItem
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
+import com.github.mytv.android.ui.screensold.components.OverlayButton
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.flow.distinctUntilChanged
 import com.github.mytv.android.ui.screensold.videoplayer.VideoPlayerDisplayMode
 import com.github.mytv.android.ui.theme.MyTvTheme
-import com.github.mytv.android.ui.utils.handleKeyEvents
 import kotlin.math.max
 
 @Composable
@@ -46,7 +46,7 @@ fun VideoPlayerDisplayModeItemList(
         modifier = modifier,
         state = listState,
         contentPadding = PaddingValues(vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         items(displayModeList) { displayMode ->
             VideoPlayerDisplayModeItem(
@@ -58,13 +58,14 @@ fun VideoPlayerDisplayModeItemList(
 
         if (onApplyToGlobal != null) {
             item {
-                // 不复用列表的 modifier：列表传进来的是 width(…)，竖屏弹层把列表拉满后这一项会单独缩回原宽
-                ListItem(
-                    modifier = Modifier
-                        .handleKeyEvents(onSelect = onApplyToGlobal),
-                    selected = false,
-                    headlineContent = { Text("应用到全局") },
-                )
+                // 列表下方的文字按钮，与列表行文字同一左缘
+                OverlayButton(
+                    modifier = Modifier.padding(top = 4.dp),
+                    accentContent = true,
+                    onSelect = onApplyToGlobal,
+                ) {
+                    Text("应用到全局")
+                }
             }
         }
     }

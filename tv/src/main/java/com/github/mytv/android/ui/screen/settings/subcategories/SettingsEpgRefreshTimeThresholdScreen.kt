@@ -1,5 +1,6 @@
 package com.github.mytv.android.ui.screen.settings.subcategories
 
+import com.github.mytv.android.ui.screen.components.BreadcrumbTitle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -38,7 +39,7 @@ fun SettingsEpgRefreshTimeThresholdScreen(
 
     AppScreen(
         modifier = modifier.padding(top = 10.dp),
-        header = { Text("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_epg)} / ${stringResource(R.string.ui_epg_refresh_time_threshold)}") },
+        header = { BreadcrumbTitle("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_epg)} / ${stringResource(R.string.ui_epg_refresh_time_threshold)}") },
         canBack = true,
         onBackPressed = onBackPressed,
     ) {
@@ -72,7 +73,7 @@ fun SettingsEpgRefreshTimeThresholdScreen(
                             )
                         }
                     },
-                    selected = false,
+                    selected = currentTimeThreshold == timeThreshold,
                 )
             }
         }

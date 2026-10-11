@@ -1,24 +1,28 @@
 package com.github.mytv.android.ui.screensold.epg.components
 
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.github.mytv.android.ui.material.DenseListItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import com.github.mytv.android.ui.screensold.components.overlayItemBackground
+import com.github.mytv.android.ui.screensold.components.overlayItemColors
+import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.utils.handleKeyEvents
 import java.text.SimpleDateFormat
@@ -26,6 +30,7 @@ import java.util.Locale
 import com.github.mytv.android.R
 import androidx.compose.ui.res.stringResource
 
+/** 日期：两行文字（星期 / 日期），当前日期主题色加粗，不填色块；焦点是浮层浅色胶囊 */
 @Composable
 fun EpgDayItem(
     modifier: Modifier = Modifier,
@@ -35,6 +40,7 @@ fun EpgDayItem(
     onDayConfirmed: () -> Unit = onDaySelected,
 ) {
     val day = dayProvider()
+    val isSelected = isSelectedProvider()
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
     LaunchedEffect(isFocused) {
@@ -49,32 +55,44 @@ fun EpgDayItem(
     val dayAfterTomorrow =
         dateFormat.format(System.currentTimeMillis() + 48 * 3600 * 1000)
 
-    DenseListItem(
-        modifier = modifier
-            .handleKeyEvents(onSelect = onDayConfirmed),
-        selected = isSelectedProvider(),
-        headlineContent = {
-            val lines = day.split(" ")
+    val colors = overlayItemColors(isFocused)
+    val shape = LocalDynamicCinemaTokens.current.shapes.pill
+    val lines = day.split(" ")
 
-            Text(
-                when (day) {
-                    today -> stringResource(R.string.ui_epg_item_today)
-                    tomorrow -> stringResource(R.string.ui_epg_item_tomorrow)
-                    dayAfterTomorrow -> stringResource(R.string.ui_epg_item_day_after_tomorrow)
-                    else -> lines[0]
-                },
-                modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center,
-            )
-            Text(
-                lines[1],
-                modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center,
-            )
-        },
-        interactionSource = interactionSource,
-        isFocused = isFocused,
-    )
+    Column(
+        modifier = modifier
+            .handleKeyEvents(onSelect = onDayConfirmed)
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 50.dp)
+            .overlayItemBackground(colors, shape)
+            .focusable(interactionSource = interactionSource)
+            .padding(horizontal = 4.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            when (day) {
+                today -> stringResource(R.string.ui_epg_item_today)
+                tomorrow -> stringResource(R.string.ui_epg_item_tomorrow)
+                dayAfterTomorrow -> stringResource(R.string.ui_epg_item_day_after_tomorrow)
+                else -> lines[0]
+            },
+            modifier = Modifier.fillMaxWidth(),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = if (isSelected) FontWeight.Bold else null,
+            color = if (isSelected) colors.accent else colors.variant,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+        )
+        Text(
+            lines[1],
+            modifier = Modifier.fillMaxWidth(),
+            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+            color = if (isSelected) colors.accent else colors.variant,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+        )
+    }
 }
 
 @Preview

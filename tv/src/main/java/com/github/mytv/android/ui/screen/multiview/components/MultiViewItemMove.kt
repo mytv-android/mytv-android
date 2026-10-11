@@ -1,6 +1,5 @@
 package com.github.mytv.android.ui.screen.multiview.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -64,10 +63,11 @@ fun MultiViewItemMove(
                         .fillMaxSize()
                         .focusOnLaunched(),
                     isFocusable = true,
-                    color = dynamicCinema.surfaces.contentHigh,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                    border = BorderStroke(2.dp, dynamicCinema.focus.border),
-                    shape = dynamicCinema.shapes.utility,
+                    // 当前要移动的格子 = 已选色；聚焦时照常反色（不再靠方案 A 下透明的 focus.border）
+                    color = dynamicCinema.state.selected,
+                    contentColor = dynamicCinema.state.onSelected,
+                    shape = dynamicCinema.shapes.item,
+                    focusedScale = dynamicCinema.focus.scale,
                 ) {
                     Text(
                         stringResource(R.string.ui_multiview_action_move_screen) + "${index + 1}",
@@ -81,8 +81,9 @@ fun MultiViewItemMove(
                     onSelect = { onMoveTo(index) },
                     color = dynamicCinema.surfaces.content,
                     contentColor = MaterialTheme.colorScheme.onSurface,
-                    shape = dynamicCinema.shapes.utility,
+                    shape = dynamicCinema.shapes.item,
                     focusedShadowElevation = 8.dp,
+                    focusedScale = dynamicCinema.focus.scale,
                 ) {
                     Text(
                         stringResource(R.string.ui_multiview_action_move_to_screen) + "${index + 1}",

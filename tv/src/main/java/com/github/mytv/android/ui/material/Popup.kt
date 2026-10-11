@@ -5,6 +5,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.compositionLocalOf
@@ -73,12 +74,13 @@ fun PopupContent(
     onDismissRequest: (() -> Unit)? = null,
     requestFocus: Boolean = true,
     withBackground: Boolean = false,
-    backgroundAlpha: Float = 0.8f,
+    backgroundAlpha: Float = LocalDynamicCinemaTokens.current.alpha.scrim,
     content: @Composable BoxScope.() -> Unit,
 ) {
     if (!visibleProvider()) return
 
-    val dynamicCinema = LocalDynamicCinemaTokens.current
+    // 遮罩用 scrim（默认 60%）
+    val scrimColor = MaterialTheme.colorScheme.scrim
 
     Box(
         modifier
@@ -88,7 +90,7 @@ fun PopupContent(
             .backHandler { onDismissRequest?.invoke() }
             .ifElse(
                 withBackground,
-                Modifier.background(dynamicCinema.surfaces.overlay.copy(alpha = backgroundAlpha)),
+                Modifier.background(scrimColor.copy(alpha = backgroundAlpha)),
             ),
     ) {
         content()
@@ -102,7 +104,7 @@ fun SimplePopup(
     visibleProvider: () -> Boolean,
     onDismissRequest: (() -> Unit)? = null,
     requestFocus: Boolean = true,
-    backgroundAlpha: Float = 0.8f,
+    backgroundAlpha: Float = LocalDynamicCinemaTokens.current.alpha.scrim,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val visible = visibleProvider()

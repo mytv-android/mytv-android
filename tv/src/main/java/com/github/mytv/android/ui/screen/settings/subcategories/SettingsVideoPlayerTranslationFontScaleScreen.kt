@@ -1,5 +1,6 @@
 package com.github.mytv.android.ui.screen.settings.subcategories
 
+import com.github.mytv.android.ui.screen.components.BreadcrumbTitle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -40,7 +41,7 @@ fun SettingsVideoPlayerTranslationFontScaleScreen(
     AppScreen(
         modifier = Modifier.padding(top = 10.dp),
         header = {
-            Text(
+            BreadcrumbTitle(
                 "${stringResource(R.string.ui_dashboard_module_settings)} / " +
                     "${stringResource(R.string.ui_channel_view_player)} / " +
                     "${stringResource(R.string.ui_player_view_asr_translation_font_scale)}"
@@ -75,7 +76,7 @@ fun SettingsVideoPlayerTranslationFontScaleScreen(
                             )
                         }
                     },
-                    selected = false,
+                    selected = currentScaleRatio == scaleRatio,
                 )
             }
         }

@@ -42,7 +42,7 @@ fun VideoPlayerCoreItemList(
         modifier = modifier,
         state = listState,
         contentPadding = PaddingValues(vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         items(coreList) { core ->
             VideoPlayerCoreItem(

@@ -2,6 +2,7 @@
 
 package com.github.mytv.android.ui.screen.settings.subcategories
 
+import com.github.mytv.android.ui.screen.components.BreadcrumbTitle
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -73,7 +74,7 @@ fun SettingsDecoderInfoScreen(
         modifier = modifier
             .padding(top = 10.dp)
             .focusOnLaunched(),
-        header = { Text(stringResource(R.string.ui_dashboard_module_settings) + " / " + stringResource(R.string.ui_channel_view_debug) + " / " + stringResource(R.string.ui_debug_decoder_info)) },
+        header = { BreadcrumbTitle(stringResource(R.string.ui_dashboard_module_settings) + " / " + stringResource(R.string.ui_channel_view_debug) + " / " + stringResource(R.string.ui_debug_decoder_info)) },
         headerExtra = { null },
         canBack = true,
         onBackPressed = onBackPressed,

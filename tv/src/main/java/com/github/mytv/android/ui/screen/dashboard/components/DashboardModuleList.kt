@@ -20,7 +20,6 @@ import androidx.compose.material3.Text
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.screen.components.AppScreen
 import com.github.mytv.android.ui.theme.MyTvTheme
-import com.github.mytv.android.ui.utils.gridColumns
 import com.github.mytv.android.ui.utils.focusOnLaunched
 import com.github.mytv.android.R
 import com.github.mytv.core.designsystem.Icon.Outlined
@@ -51,25 +50,24 @@ fun DashboardModuleList(
         toAboutScreen = toAboutScreen,
     )
 
+    // 导航磁贴：3 列、12dp 间距，图标与文字都放进磁贴
     Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
             text = stringResource(R.string.ui_dashboard_module_list_title),
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 0.75f.gridColumns()),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             modules.chunked(3).forEachIndexed { chunkIndex, chunk ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     chunk.forEachIndexed { indexInChunk, module ->
                         val globalIndex = chunkIndex * 3 + indexInChunk
@@ -82,8 +80,6 @@ fun DashboardModuleList(
                                 imageVector = module.imageVector,
                                 title = stringResource(module.title),
                                 tag = module.tag,
-                                isPrimary = module.isPrimary,
-                                compact = true,
                                 onSelected = module.onSelected,
                             )
                         }
@@ -103,7 +99,6 @@ internal data class DashboardModuleSpec(
     val imageVector: ImageVector,
     val title: Int,
     val tag: String? = null,
-    val isPrimary: Boolean,
     val onSelected: () -> Unit,
 )
 
@@ -123,20 +118,17 @@ internal fun dashboardModules(
     add(DashboardModuleSpec(
         imageVector = Outlined.LiveTv,
         title = R.string.ui_dashboard_module_live,
-        isPrimary = true,
         onSelected = toLiveScreen,
     ))
     add(DashboardModuleSpec(
         imageVector = Outlined.GridView,
         title = R.string.ui_dashboard_module_all_channels,
-        isPrimary = true,
         onSelected = toChannelsScreen,
     ))
     if (favoriteEnable) {
         add(DashboardModuleSpec(
             imageVector = Outlined.Favorite,
             title = R.string.ui_dashboard_module_favorites,
-            isPrimary = true,
             onSelected = toFavoritesScreen,
         ))
     }
@@ -144,37 +136,31 @@ internal fun dashboardModules(
         imageVector = Outlined.TvGuide,
         title = R.string.ui_dashboard_module_epg_guide,
         tag = "BETA",
-        isPrimary = true,
         onSelected = toEPGScreen,
     ))
     add(DashboardModuleSpec(
         imageVector = Outlined.Search,
         title = R.string.ui_dashboard_module_search,
-        isPrimary = true,
         onSelected = toSearchScreen,
     ))
     add(DashboardModuleSpec(
         imageVector = Outlined.Settings,
         title = R.string.ui_dashboard_module_settings,
-        isPrimary = false,
         onSelected = toSettingsScreen,
     ))
     add(DashboardModuleSpec(
         imageVector = Outlined.Cards,
         title = R.string.ui_dashboard_module_multi_view,
-        isPrimary = false,
         onSelected = toMultiViewScreen,
     ))
     add(DashboardModuleSpec(
         imageVector = Outlined.CloudUpload,
         title = R.string.ui_dashboard_module_push,
-        isPrimary = false,
         onSelected = toPushScreen,
     ))
     add(DashboardModuleSpec(
         imageVector = Outlined.Info,
         title = R.string.ui_dashboard_module_about,
-        isPrimary = false,
         onSelected = toAboutScreen,
     ))
 }

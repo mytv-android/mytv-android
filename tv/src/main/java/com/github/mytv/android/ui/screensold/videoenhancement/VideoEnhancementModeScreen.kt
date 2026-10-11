@@ -2,13 +2,14 @@ package com.github.mytv.android.ui.screensold.videoenhancement
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Icon
-import androidx.compose.material3.RadioButton
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -18,12 +19,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.flow.distinctUntilChanged
 import com.github.mytv.core.designsystem.Icon.Outlined
 import com.github.mytv.android.R
 import com.github.mytv.android.ui.material.Drawer
+import com.github.mytv.android.ui.material.DrawerDefaults
 import com.github.mytv.android.ui.material.DrawerPosition
-import com.github.mytv.android.ui.material.ListItem
+import com.github.mytv.android.ui.screensold.components.OverlayListItem
 import com.github.mytv.android.ui.screensold.components.rememberScreenAutoCloseState
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.tooling.PreviewWithLayoutGrids
@@ -41,6 +44,7 @@ fun VideoPlayerSuperResolutionScreen(
         Configs.VideoPlayerSuperResolutionMode.OFF
     },
     onModeChanged: (Configs.VideoPlayerSuperResolutionMode) -> Unit = {},
+    hazeState: HazeState? = null,
     onClose: () -> Unit = {},
 ) {
     val modes = listOf(
@@ -69,6 +73,7 @@ fun VideoPlayerSuperResolutionScreen(
         onModeChanged = { value ->
             onModeChanged(Configs.VideoPlayerSuperResolutionMode.fromValue(value))
         },
+        hazeState = hazeState,
         onClose = onClose,
     )
 }
@@ -84,6 +89,7 @@ fun VideoPlayerFrameInterpolationScreen(
     },
     onModeChanged: (Configs.VideoPlayerFrameInterpolationMode) -> Unit = {},
     onTargetFpsChanged: (Configs.VideoPlayerInterpolationTargetFps) -> Unit = {},
+    hazeState: HazeState? = null,
     onClose: () -> Unit = {},
 ) {
     val modes = listOf(
@@ -109,33 +115,31 @@ fun VideoPlayerFrameInterpolationScreen(
         },
         footerContent = {
             item(key = "interpolation-target-fps-title") {
-                Text(stringResource(R.string.ui_player_view_interpolation_target_fps))
+                // 小节标题：次要色 labelLarge，与列表行文字同一左缘
+                Text(
+                    text = stringResource(R.string.ui_player_view_interpolation_target_fps),
+                    modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = LocalContentColor.current.copy(alpha = 0.74f),
+                )
             }
             items(
                 Configs.VideoPlayerInterpolationTargetFps.entries,
                 key = { option -> "interpolation-target-fps-${option.value}" },
             ) { option ->
                 val isSelected = option == targetFpsProvider()
-                ListItem(
+                OverlayListItem(
                     modifier = Modifier
                         .ifElse(isSelected, Modifier.focusOnLaunchedSaveable())
                         .handleKeyEvents(onSelect = { onTargetFpsChanged(option) }),
                     selected = isSelected,
-                    leadingContent = {
-                        Icon(Outlined.DisplaySettings, contentDescription = null)
-                    },
-                    headlineContent = {
-                        Text(stringResource(option.labelResId))
-                    },
-                    supportingContent = {
-                        Text(stringResource(option.descriptionResId))
-                    },
-                    trailingContent = {
-                        RadioButton(selected = isSelected, onClick = {})
-                    },
+                    leadingIcon = Outlined.DisplaySettings,
+                    headline = stringResource(option.labelResId),
+                    supporting = stringResource(option.descriptionResId),
                 )
             }
         },
+        hazeState = hazeState,
         onClose = onClose,
     )
 }
@@ -155,6 +159,7 @@ private fun VideoEnhancementModeDrawer(
     currentValueProvider: () -> Int,
     onModeChanged: (Int) -> Unit,
     footerContent: LazyListScope.() -> Unit = {},
+    hazeState: HazeState?,
     onClose: () -> Unit,
 ) {
     val screenAutoCloseState = rememberScreenAutoCloseState(onTimeout = onClose)
@@ -173,33 +178,26 @@ private fun VideoEnhancementModeDrawer(
         modifier = modifier.backHandler { onClose() },
         onDismissRequest = onClose,
         position = DrawerPosition.End,
+        contentWidth = DrawerDefaults.WideContentWidth,
+        hazeState = hazeState,
         header = { Text(stringResource(titleResId)) },
     ) {
         LazyColumn(
-            modifier = Modifier.width(360.dp),
+            modifier = Modifier.fillMaxWidth(),
             state = listState,
             contentPadding = PaddingValues(vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             items(options, key = { it.value }) { option ->
                 val isSelected = option.value == currentValue
-                ListItem(
+                OverlayListItem(
                     modifier = Modifier
                         .ifElse(isSelected, Modifier.focusOnLaunchedSaveable())
                         .handleKeyEvents(onSelect = { onModeChanged(option.value) }),
                     selected = isSelected,
-                    leadingContent = {
-                        Icon(option.icon, contentDescription = null)
-                    },
-                    headlineContent = {
-                        Text(stringResource(option.labelResId))
-                    },
-                    supportingContent = {
-                        Text(stringResource(option.descriptionResId))
-                    },
-                    trailingContent = {
-                        RadioButton(selected = isSelected, onClick = {})
-                    },
+                    leadingIcon = option.icon,
+                    headline = stringResource(option.labelResId),
+                    supporting = stringResource(option.descriptionResId),
                 )
             }
             footerContent()

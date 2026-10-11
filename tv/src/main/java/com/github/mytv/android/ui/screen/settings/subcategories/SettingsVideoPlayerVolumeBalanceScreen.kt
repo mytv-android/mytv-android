@@ -1,5 +1,6 @@
 package com.github.mytv.android.ui.screen.settings.subcategories
 
+import com.github.mytv.android.ui.screen.components.BreadcrumbTitle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -35,7 +36,7 @@ fun SettingsVideoPlayerVolumeBalanceScreen(
     AppScreen(
         modifier = modifier.padding(top = 10.dp),
         header = {
-            Text(
+            BreadcrumbTitle(
                 "${stringResource(R.string.ui_dashboard_module_settings)} / " +
                     "${stringResource(R.string.ui_channel_view_player)} / " +
                     stringResource(R.string.ui_player_view_volume_normalization),
@@ -64,7 +65,7 @@ fun SettingsVideoPlayerVolumeBalanceScreen(
                             Icon(Filled.CheckCircle, contentDescription = null)
                         }
                     },
-                    selected = false,
+                    selected = levelProvider() == level,
                 )
             }
         }

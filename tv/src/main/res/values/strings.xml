@@ -38,9 +38,11 @@
     <string name="ui_dashboard_module_settings">设置</string>
     <string name="ui_dashboard_module_about">关于</string>
     <string name="ui_dashboard_featured_watch_now">立即观看</string>
-    <string name="ui_dashboard_featured_now_playing">正在</string>
     <string name="ui_dashboard_featured_up_next">接下来</string>
     <string name="ui_dashboard_featured_no_program">暂无节目信息</string>
+    <string name="ui_dashboard_empty_title">从直播开始</string>
+    <string name="ui_dashboard_empty_desc">看过和收藏的频道会出现在这里。</string>
+    <string name="ui_dashboard_empty_action">进入直播</string>
     <string name="ui_dashboard_module_recently_watched">最近观看</string>
     <string name="ui_favorites_clear">清空</string>
     <string name="ui_channel_group_all">全部</string>
@@ -86,7 +88,6 @@
     <string name="ui_crash_handler_tip">提示：您可以点击\"复制日志\"按钮复制完整崩溃信息，以便报告问题。</string>
     <string name="ui_return">返回</string>
     <string name="ui_excellent_program">精彩节目</string>
-    <string name="ui_minutes">分钟</string>
     <string name="ui_favorites_empty">没有收藏的频道</string>
     <string name="ui_favorites_empty_hint">长按频道可添加收藏</string>
     <string name="ui_history_empty">没有最近观看的频道</string>
@@ -578,6 +579,9 @@
     <string name="ui_keydown_seek_backward_feedback">-10秒</string>
     <string name="ui_keydown_seek_forward_feedback_minutes">+%1$d分钟</string>
     <string name="ui_keydown_seek_backward_feedback_minutes">-%1$d分钟</string>
+    <string name="ui_player_controller_seek_backward_seconds">−%1$d 秒</string>
+    <string name="ui_player_controller_seek_forward_seconds">+%1$d 秒</string>
+    <string name="ui_player_controller_speed">倍速</string>
     <string name="ui_x5_core_preload_success">X5内核加载成功,重启应用以生效</string>
     <string name="ui_x5_core_preload_failure">X5WebView内核加载失败</string>
     <string name="ui_x5_core_preload_downloading">正在远程下载X5Core，下载完成前请不要关闭应用</string>

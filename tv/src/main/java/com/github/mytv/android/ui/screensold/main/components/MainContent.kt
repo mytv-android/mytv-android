@@ -816,6 +816,7 @@ fun MainContent(
                         null, // null 表示回到直播
                     )
                 },
+                hazeState = hazeState,
                 onClose = { mainContentState.isEpgScreenVisible = false },
             )
         }
@@ -838,6 +839,7 @@ fun MainContent(
                 refresh = {
                     settingsViewModel.iptvSourceList = Configs.iptvSourceList
                 },
+                hazeState = hazeState,
                 onClose = { mainContentState.isIptvSourceScreenVisible = false },
             )
         }
@@ -856,6 +858,7 @@ fun MainContent(
                         mainContentState.currentChannel.lineList.indexOf(it),
                     )
                 },
+                hazeState = hazeState,
                 onClose = { mainContentState.isChannelLineScreenVisible = false },
             )
         }
@@ -1001,6 +1004,7 @@ fun MainContent(
                         programme,
                     )
                 },
+                hazeState = hazeState,
                 onClose = { mainContentState.isVideoPlayerControllerScreenVisible = false },
             )
         }
@@ -1017,6 +1021,7 @@ fun MainContent(
                     Configs.videoPlayerDisplayMode = videoPlayerState.displayMode
                     Snackbar.show("已应用到全局")
                 },
+                hazeState = hazeState,
                 onClose = { mainContentState.isVideoPlayerDisplayModeScreenVisible = false },
             )
         }
@@ -1038,6 +1043,7 @@ fun MainContent(
                     Configs.videoPlayerCore = it
                     mainContentState.isVideoPlayerCoreScreenVisible = false
                 },
+                hazeState = hazeState,
                 onClose = { mainContentState.isVideoPlayerCoreScreenVisible = false },
             )
         }
@@ -1066,6 +1072,7 @@ fun MainContent(
                     }
                     mainContentState.isVideoPlayerSuperResolutionScreenVisible = false
                 },
+                hazeState = hazeState,
                 onClose = { mainContentState.isVideoPlayerSuperResolutionScreenVisible = false },
             )
         }
@@ -1097,6 +1104,7 @@ fun MainContent(
                     Configs.globalVideoPlayerInterpolationTargetFps = it
                     mainContentState.isVideoPlayerFrameInterpolationScreenVisible = false
                 },
+                hazeState = hazeState,
                 onClose = { mainContentState.isVideoPlayerFrameInterpolationScreenVisible = false },
             )
         }
@@ -1111,6 +1119,7 @@ fun MainContent(
                     videoPlayerState.selectVideoTrack(it)
                     mainContentState.isVideoTracksScreenVisible = false
                 },
+                hazeState = hazeState,
                 onClose = { mainContentState.isVideoTracksScreenVisible = false },
             )
         }
@@ -1125,6 +1134,7 @@ fun MainContent(
                     videoPlayerState.selectAudioTrack(it)
                     mainContentState.isAudioTracksScreenVisible = false
                 },
+                hazeState = hazeState,
                 onClose = { mainContentState.isAudioTracksScreenVisible = false },
             )
         }
@@ -1139,6 +1149,7 @@ fun MainContent(
                     videoPlayerState.selectSubtitleTrack(it)
                     mainContentState.isSubtitleTracksScreenVisible = false
                 },
+                hazeState = hazeState,
                 onClose = { mainContentState.isSubtitleTracksScreenVisible = false },
             )
         }
@@ -1322,6 +1333,7 @@ fun MainContent(
                 settingsViewModel.epgChannelReserveList =
                     EpgProgrammeReserveList(settingsViewModel.epgChannelReserveList - reserve)
             },
+            hazeState = hazeState,
         )
 
         PlaybackEndedOptionScreen(
@@ -1329,6 +1341,7 @@ fun MainContent(
             autoNextSecondsProvider = { MainContentState.PLAYBACK_END_AUTO_NEXT_SECONDS },
             onPlayNextProgramme = { mainContentState.playbackEndPlayNextProgramme() },
             onBackToLive = { mainContentState.playbackEndBackToLive() },
+            hazeState = hazeState,
         )
     }
 }

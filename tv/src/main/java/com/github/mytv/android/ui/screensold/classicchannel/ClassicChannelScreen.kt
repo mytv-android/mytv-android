@@ -5,7 +5,6 @@ import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.VectorConverter
-import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,19 +33,20 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.material3.Icon
+import androidx.compose.ui.res.painterResource
 import androidx.core.view.HapticFeedbackConstantsCompat
 import android.view.SoundEffectConstants
 import kotlinx.coroutines.launch
@@ -64,6 +65,8 @@ import com.github.mytv.core.data.entities.epg.EpgProgramme
 import com.github.mytv.core.data.entities.epg.EpgProgrammeReserveList
 import com.github.mytv.core.data.entities.iptvsource.IptvSource
 import com.github.mytv.core.data.entities.iptvsource.IptvSourceList
+import com.github.mytv.android.ui.material.VideoOverlayEdge
+import com.github.mytv.android.ui.material.VideoOverlayScrim
 import com.github.mytv.android.ui.material.Visibility
 import com.github.mytv.android.ui.screen.live.channels.components.LiveChannelsChannelInfo
 import com.github.mytv.android.ui.screensold.channel.ChannelScreenTopRight
@@ -73,6 +76,7 @@ import com.github.mytv.android.ui.screensold.classicchannel.components.ClassicEp
 import com.github.mytv.android.ui.screensold.classicchannel.components.ClassicIptvSourceItemList
 import com.github.mytv.android.ui.screensold.components.rememberScreenAutoCloseState
 import com.github.mytv.android.ui.screensold.videoplayer.player.VideoPlayer
+import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.theme.SAFE_AREA_VERTICAL_PADDING
 import com.github.mytv.android.ui.tooling.PreviewWithLayoutGrids
@@ -83,11 +87,9 @@ import com.github.mytv.android.ui.utils.DevicePerformance
 import com.github.mytv.android.ui.utils.IptvSourceLoader
 import com.github.mytv.android.R
 import androidx.compose.ui.res.stringResource
-import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.blur.hazeBlur
-import dev.chrisbanes.haze.blur.materials.HazeMaterials
 import com.github.mytv.android.ui.screen.components.PasswordDialog
+import com.github.mytv.core.designsystem.Icon.Filled
 
 private val ENCRYPTED_GROUP_REGEX = Regex(".*_\\d+$")
 
@@ -126,7 +128,6 @@ fun ClassicChannelScreen(
 ) {
     val hazeState = hazeStateProvider()
     val performanceMode = DevicePerformance.isLowPerformance
-    val panelBg = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f)
 
     var showPasswordDialog by remember { mutableStateOf(false) }
     var pendingGroup by remember { mutableStateOf<ChannelGroup?>(null) }
@@ -263,6 +264,8 @@ fun ClassicChannelScreen(
 
     ClassicChannelScreenWrapper(
         modifier = modifier.offset { IntOffset(x = offsetXPx, y = 0) },
+        hazeState = hazeState,
+        offsetXProvider = { offsetXPx },
         onClose = onClose,
     ) {
         Row {
@@ -273,7 +276,6 @@ fun ClassicChannelScreen(
             ) {
                 ClassicIptvSourceItemList(
                     modifier = Modifier
-                        .background(panelBg)
                         .focusProperties {
                             onExit = { 
                                 val direction = requestedFocusDirection
@@ -333,7 +335,6 @@ fun ClassicChannelScreen(
             ) {
                 ClassicPanelScreenShowSourceTip(
                     modifier = Modifier
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.75f))
                         .padding(horizontal = 4.dp)
                         .focusable(),
                     onTap = { sourceListVisible = true },
@@ -342,7 +343,6 @@ fun ClassicChannelScreen(
 
             ClassicChannelGroupItemList(
                 modifier = Modifier
-                    .background(panelBg)
                     .onSizeChanged { groupWidth = it.width }
                     .focusProperties {
                         onExit = {
@@ -418,16 +418,6 @@ fun ClassicChannelScreen(
 
             ClassicChannelItemList(
                 modifier = Modifier
-                    .then(
-                        if (performanceMode) {
-                            Modifier.background(panelBg)
-                        } else {
-                            Modifier.hazeBlur(
-                                input = HazeInput.Backdrop(hazeState),
-                                style = HazeMaterials.thin(MaterialTheme.colorScheme.surfaceContainerHighest),
-                            )
-                        }
-                    )
                     .onSizeChanged { channelListWidth = it.width }
                     .focusProperties {
                         onExit = {
@@ -514,7 +504,6 @@ fun ClassicChannelScreen(
                 ) {
                     ClassicEpgItemList(
                         modifier = Modifier
-                            .background(panelBg)
                             .onFocusChanged { epgListIsFocused = it.hasFocus },
                         programmeListModifier = Modifier
                             .width(if (epgListIsFocused) 5.gridColumns() else 4.gridColumns()),
@@ -540,7 +529,6 @@ fun ClassicChannelScreen(
                 ) {
                     ClassicPanelScreenShowEpgTip(
                         modifier = Modifier
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.75f))
                             .padding(horizontal = 4.dp)
                             .focusable(),
                         onTap = { epgListVisible = true },
@@ -553,7 +541,7 @@ fun ClassicChannelScreen(
         { !epgAlways},
         animateLevel = 5,
     ) {
-        ChannelScreenTopRight(channelNumberProvider = { currentChannelProvider().no })
+        ChannelScreenTopRight(channelNumberProvider = { currentChannelProvider().no }, hazeState = hazeState)
     }
 
     val showChannelInfoFeature = Configs.uiClassicShowChannelInfo
@@ -564,15 +552,28 @@ fun ClassicChannelScreen(
         animateLevel = 5,
     ) {
         Box(Modifier.fillMaxSize()) {
+            // 底部渐变托住右下角的当前频道信息（高度 = 内容 + 60dp），不画底板；
+            // 只铺右半屏（BottomEnd，不叠 haze），不压到左侧选台列表、不和左侧渐变叠成一片
             Box(
-                modifier = Modifier.align(Alignment.BottomEnd)
-                    .fillMaxWidth(0.5f)
-                    .padding(SAFE_AREA_VERTICAL_PADDING.dp)
-                    .clip(MaterialTheme.shapes.medium)
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .fillMaxWidth(),
             ) {
+                VideoOverlayScrim(
+                    edge = VideoOverlayEdge.BottomEnd,
+                    modifier = Modifier.matchParentSize(),
+                )
+
                 LiveChannelsChannelInfo(
                     modifier = Modifier
-                        .background(panelBg),
+                        .align(Alignment.BottomEnd)
+                        .fillMaxWidth(0.5f)
+                        .padding(
+                            top = 60.dp,
+                            start = SAFE_AREA_VERTICAL_PADDING.dp,
+                            end = SAFE_AREA_VERTICAL_PADDING.dp,
+                            bottom = SAFE_AREA_VERTICAL_PADDING.dp,
+                        ),
                     channelProvider = currentChannelProvider,
                     channelLineIdxProvider = currentChannelLineIdxProvider,
                     recentEpgProgrammeProvider = {
@@ -609,27 +610,50 @@ fun ClassicChannelScreen(
     }
 }
 
+/**
+ * 各栏不画底色与外框，整块放在一片左边缘渐变上：渐变宽度 = 当前露出的内容右缘 + 80dp
+ * （展开节目单时内容整体左移，渐变跟着收放）。渐变在布局阶段量完内容后再定宽，偏移动画只触发重新布局。
+ */
 @Composable
 private fun ClassicChannelScreenWrapper(
     modifier: Modifier = Modifier,
+    hazeState: HazeState? = null,
+    offsetXProvider: () -> Int = { 0 },
     onClose: () -> Unit = {},
     content: @Composable () -> Unit = {},
 ) {
-    Box(
+    Layout(
         modifier = Modifier
             .fillMaxSize()
-            .pointerInput(Unit) { detectTapGestures(onTap = { onClose() }) }
-    ) {
-        Box(
-            modifier = modifier
-                .pointerInput(Unit) { detectTapGestures(onTap = { }) }
-                .padding(24.dp)
-                .clip(MaterialTheme.shapes.medium),
-        ) {
-            content()
+            .pointerInput(Unit) { detectTapGestures(onTap = { onClose() }) },
+        content = {
+            VideoOverlayScrim(edge = VideoOverlayEdge.Start, hazeState = hazeState)
+
+            Box(
+                modifier = modifier
+                    .pointerInput(Unit) { detectTapGestures(onTap = { }) }
+                    .padding(ClassicPanelOuterPadding),
+            ) {
+                content()
+            }
+        },
+    ) { measurables, constraints ->
+        val width = constraints.maxWidth
+        val height = constraints.maxHeight
+        val panel = measurables[1].measure(constraints.copy(minWidth = 0, minHeight = 0))
+        val contentRight = panel.width - ClassicPanelOuterPadding.roundToPx() + offsetXProvider()
+        val scrimWidth = (contentRight + ClassicPanelScrimExtent.roundToPx()).coerceIn(0, width)
+        val scrim = measurables[0].measure(Constraints.fixed(scrimWidth, height))
+
+        layout(width, height) {
+            scrim.placeRelative(0, 0)
+            panel.placeRelative(0, 0)
         }
     }
 }
+
+private val ClassicPanelOuterPadding = 24.dp
+private val ClassicPanelScrimExtent = 80.dp
 
 @Composable
 private fun ClassicPanelScreenShowEpgTip(
@@ -654,9 +678,13 @@ private fun ClassicPanelScreenShowEpgTip(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        stringResource(R.string.ui_channel_view_schedule).map {
-            Text(text = it.toString(), style = MaterialTheme.typography.labelSmall)
-        }
+        // 竖排单字提示改成一个箭头，没有底条
+        Icon(
+            painter = painterResource(Filled.ChevronRightRes),
+            contentDescription = stringResource(R.string.ui_channel_view_schedule),
+            modifier = Modifier.size(20.dp),
+            tint = LocalDynamicCinemaTokens.current.videoOverlay.contentVariant,
+        )
     }
 }
 
@@ -683,9 +711,12 @@ private fun ClassicPanelScreenShowSourceTip(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        stringResource(R.string.ui_channel_view_subscription_left).map {
-            Text(text = it.toString(), style = MaterialTheme.typography.labelSmall)
-        }
+        Icon(
+            painter = painterResource(Filled.ChevronLeftRes),
+            contentDescription = stringResource(R.string.ui_channel_view_subscription_left),
+            modifier = Modifier.size(20.dp),
+            tint = LocalDynamicCinemaTokens.current.videoOverlay.contentVariant,
+        )
     }
 }
 

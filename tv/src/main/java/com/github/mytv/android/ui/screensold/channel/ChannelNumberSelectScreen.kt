@@ -13,24 +13,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.consumeAsFlow
 import kotlinx.coroutines.flow.debounce
 import com.github.mytv.core.data.entities.channel.ChannelGroupList
 import com.github.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelList
+import com.github.mytv.android.ui.material.VideoOverlayEdge
+import com.github.mytv.android.ui.material.VideoOverlayScrim
 import com.github.mytv.android.ui.rememberChildPadding
 import com.github.mytv.android.ui.screensold.channel.components.ChannelNumber
 import com.github.mytv.android.ui.screensold.main.components.MainContentState
 import com.github.mytv.android.ui.screensold.main.components.rememberMainContentState
+import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.theme.MyTvTheme
-import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.blur.hazeBlur
-import dev.chrisbanes.haze.blur.materials.HazeMaterials
 
 @Composable
 fun ChannelNumberSelectScreen(
@@ -38,21 +38,31 @@ fun ChannelNumberSelectScreen(
     hazeStateProvider: () -> HazeState = { HazeState() },
     channelNumberProvider: () -> String = { "" },
 ) {
-    val childPadding = rememberChildPadding()
-    val hazeState = hazeStateProvider()
-    val hazeStyle = HazeMaterials.thin(MaterialTheme.colorScheme.tertiary)
+    if (channelNumberProvider().isEmpty()) return
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(top = childPadding.top, end = childPadding.end)
-    ) {
-        ChannelNumber(
-            modifier = Modifier.align(Alignment.TopEnd)
-                .clip(MaterialTheme.shapes.medium)
-                .hazeBlur(input = HazeInput.Backdrop(hazeState), style = hazeStyle),
-            channelNumberProvider = channelNumberProvider,
-        )
+    val childPadding = rememberChildPadding()
+
+    // 号码直接用大号等宽数字放在右上角渐变上，不再是彩色色块；渐变比内容多出 80dp（横）/ 60dp（竖）
+    Box(modifier = modifier.fillMaxSize()) {
+        Box(modifier = Modifier.align(Alignment.TopEnd)) {
+            VideoOverlayScrim(
+                edge = VideoOverlayEdge.TopEnd,
+                hazeState = hazeStateProvider(),
+                modifier = Modifier.matchParentSize(),
+            )
+
+            ChannelNumber(
+                modifier = Modifier.padding(
+                    start = 80.dp,
+                    top = childPadding.top,
+                    end = childPadding.end,
+                    bottom = 60.dp,
+                ),
+                channelNumberProvider = channelNumberProvider,
+                style = MaterialTheme.typography.displayMedium,
+                color = LocalDynamicCinemaTokens.current.videoOverlay.content,
+            )
+        }
     }
 }
 

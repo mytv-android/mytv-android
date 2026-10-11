@@ -1,5 +1,6 @@
 package com.github.mytv.android.ui.screen.settings.subcategories
 
+import com.github.mytv.android.ui.screen.components.BreadcrumbTitle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -38,7 +39,7 @@ fun SettingsUiDensityScaleRatioScreen(
 
     AppScreen(
         modifier = Modifier.padding(top = 10.dp),
-        header = { Text("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_interface)} / ${stringResource(R.string.ui_density_scale_ratio)}") },
+        header = { BreadcrumbTitle("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_interface)} / ${stringResource(R.string.ui_density_scale_ratio)}") },
         canBack = true,
         onBackPressed = onBackPressed,
     ) {
@@ -71,7 +72,7 @@ fun SettingsUiDensityScaleRatioScreen(
                             )
                         }
                     },
-                    selected = false,
+                    selected = currentScaleRatio == scaleRatio,
                 )
             }
         }

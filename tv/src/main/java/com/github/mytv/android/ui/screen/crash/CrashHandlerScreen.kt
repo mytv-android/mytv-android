@@ -153,17 +153,18 @@ fun CrashHandlerScreen(
                         text = stringResource(R.string.ui_crash_handler_app_crashed),
                         style = MaterialTheme.typography.displaySmall,
                         fontWeight = FontWeight.Bold,
-                        color = dynamicCinema.surfaces.overlayContent
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
 
                 // 操作按钮
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    // 按钮统一：重启 = 主操作 filled primary，其余 tonal；聚焦反色
                     Button(
                         onClick = onRestart,
                         modifier = Modifier.focusOnLaunched(),
-                        containerColor = dynamicCinema.surfaces.content,
-                        contentColor = dynamicCinema.surfaces.overlayContent,
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
                         focusedContainerColor = dynamicCinema.focus.container,
                         focusedContentColor = dynamicCinema.focus.content,
                     ) {
@@ -174,8 +175,8 @@ fun CrashHandlerScreen(
 
                     Button(
                         onClick = copyLog,
-                        containerColor = dynamicCinema.surfaces.content,
-                        contentColor = dynamicCinema.surfaces.overlayContent,
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                         focusedContainerColor = dynamicCinema.focus.container,
                         focusedContentColor = dynamicCinema.focus.content,
                     ) {
@@ -186,8 +187,8 @@ fun CrashHandlerScreen(
 
                     Button(
                         onClick = onToSettings,
-                        containerColor = dynamicCinema.surfaces.content,
-                        contentColor = dynamicCinema.surfaces.overlayContent,
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                         focusedContainerColor = dynamicCinema.focus.container,
                         focusedContentColor = dynamicCinema.focus.content,
                     ) {
@@ -215,7 +216,7 @@ fun CrashHandlerScreen(
                     Text(
                         text = stringResource(R.string.ui_crash_handler_tip),
                         style = MaterialTheme.typography.bodyLarge,
-                        color = dynamicCinema.surfaces.overlayContent.copy(alpha = 0.7f)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
                     Spacer(modifier = Modifier.height(24.dp))
@@ -225,7 +226,7 @@ fun CrashHandlerScreen(
                         text = stringResource(R.string.ui_crash_handler_time_fmt, timeFormat.format(System.currentTimeMillis())),
                         style = MaterialTheme.typography.labelMedium,
                         fontFamily = FontFamily.Monospace,
-                        color = dynamicCinema.surfaces.overlayContent.copy(alpha = 0.7f)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
@@ -261,13 +262,14 @@ fun CrashHandlerScreen(
                     }
                     .border(
                         width = if (isFocused) 2.dp else 0.dp,
-                        color = if (isFocused) dynamicCinema.focus.border else Color.Transparent,
-                        shape = MaterialTheme.shapes.large
+                        color = if (isFocused) dynamicCinema.focus.container else Color.Transparent,
+                        shape = dynamicCinema.shapes.hero
                     ),
                 colors = CardDefaults.cardColors(
-                    containerColor = dynamicCinema.surfaces.overlay
+                    containerColor = dynamicCinema.pageCard,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
                 ),
-                shape = MaterialTheme.shapes.large
+                shape = dynamicCinema.shapes.hero
             ) {
                 LazyColumn(
                     state = listState,
@@ -289,7 +291,7 @@ fun CrashHandlerScreen(
                             text = errorStacktrace,
                             style = MaterialTheme.typography.bodySmall,
                             fontFamily = FontFamily.Monospace,
-                            color = dynamicCinema.surfaces.overlayContent.copy(alpha = 0.8f)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -435,7 +437,6 @@ private fun CrashPortraitButton(
     PortraitPressable(
         modifier = modifier.height(48.dp),
         corners = Corners.all(24.dp),
-        pressedCorners = Corners.all(12.dp),
         color = color,
         contentColor = contentColor,
         onClick = onClick,

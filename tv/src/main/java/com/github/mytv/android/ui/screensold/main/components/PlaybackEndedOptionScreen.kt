@@ -19,12 +19,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import com.github.mytv.android.R
-import com.github.mytv.android.ui.material.Button
 import com.github.mytv.android.ui.material.Drawer
 import com.github.mytv.android.ui.material.DrawerPosition
 import com.github.mytv.android.ui.material.PopupContent
+import com.github.mytv.android.ui.screensold.components.OverlayButton
 import com.github.mytv.android.ui.utils.focusOnLaunched
-import com.github.mytv.android.ui.utils.handleKeyEvents
+import dev.chrisbanes.haze.HazeState
 
 @Composable
 fun PlaybackEndedOptionScreen(
@@ -33,6 +33,7 @@ fun PlaybackEndedOptionScreen(
     autoNextSecondsProvider: () -> Int = { MainContentState.PLAYBACK_END_AUTO_NEXT_SECONDS },
     onPlayNextProgramme: () -> Unit = {},
     onBackToLive: () -> Unit = {},
+    hazeState: HazeState? = null,
 ) {
     val visible = visibleProvider()
     val initialSeconds = autoNextSecondsProvider().coerceAtLeast(1)
@@ -55,6 +56,7 @@ fun PlaybackEndedOptionScreen(
         Drawer(
             onDismissRequest = onBackToLive,
             position = DrawerPosition.Bottom,
+            hazeState = hazeState,
         ) {
             Row(
                 modifier = modifier
@@ -82,21 +84,24 @@ fun PlaybackEndedOptionScreen(
                 Column(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Button(
-                        modifier = Modifier
-                            .focusOnLaunched()
-                            .handleKeyEvents(onSelect = onPlayNextProgramme),
-                        onClick = onPlayNextProgramme,
+                    // 浮层里的按钮：没有底色，聚焦是浅色胶囊
+                    OverlayButton(
+                        modifier = Modifier.focusOnLaunched(),
+                        onSelect = onPlayNextProgramme,
                     ) {
-                        Text(stringResource(R.string.ui_playback_ended_play_next))
+                        Text(
+                            stringResource(R.string.ui_playback_ended_play_next),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
                     }
 
-                    Button(
-                        modifier = Modifier
-                            .handleKeyEvents(onSelect = onBackToLive),
-                        onClick = onBackToLive,
+                    OverlayButton(
+                        onSelect = onBackToLive,
                     ) {
-                        Text(stringResource(R.string.ui_playback_ended_back_live))
+                        Text(
+                            stringResource(R.string.ui_playback_ended_back_live),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
                     }
                 }
             }

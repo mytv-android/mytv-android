@@ -14,11 +14,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.material3.MaterialShapes
-import androidx.compose.material3.toShape
 import com.github.mytv.android.ui.material.Surface
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -46,7 +44,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.github.mytv.core.designsystem.Icon.Filled
 import com.github.mytv.android.R
+import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.theme.MyTvTheme
+import com.github.mytv.android.ui.utils.DevicePerformance
 import com.github.mytv.android.ui.utils.handleKeyEvents
 import com.github.mytv.android.ui.utils.ifElse
 
@@ -158,7 +158,7 @@ private fun PasswordKeyboard(
         }
     }
 }
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+/** 密码键盘按键：与搜索键盘同一规格，10dp 圆角方块（低性能 4dp），形状不随状态变；聚焦只反色 */
 @Composable
 private fun PasswordKeyButton(
     modifier: Modifier = Modifier,
@@ -166,7 +166,7 @@ private fun PasswordKeyButton(
     onClick: () -> Unit,
     interactionSource: MutableInteractionSource,
 ) {
-    val isFocused by interactionSource.collectIsFocusedAsState()
+    val dynamicCinema = LocalDynamicCinemaTokens.current
 
     Surface(
         modifier = modifier
@@ -176,14 +176,13 @@ private fun PasswordKeyButton(
                 interactionSource = interactionSource,
                 clickableNoIndication = false
             ),
-        shape = MaterialShapes.Circle.toShape(),
-        focusedShape = MaterialShapes.Square.toShape(),
-        pressedShape = MaterialShapes.Square.toShape(),
+        shape = if (DevicePerformance.isLowPerformance) dynamicCinema.shapes.item else RoundedCornerShape(10.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        focusedColor = MaterialTheme.colorScheme.primary,
-        focusedContentColor = MaterialTheme.colorScheme.onPrimary,
-        pressedColor = MaterialTheme.colorScheme.primary,
+        focusedColor = dynamicCinema.focus.container,
+        focusedContentColor = dynamicCinema.focus.content,
+        focusedBorder = dynamicCinema.focus.borderStroke,
+        pressedColor = dynamicCinema.focus.container,
         interactionSource = interactionSource,
         isFocusable = true,
     ) {
@@ -192,22 +191,18 @@ private fun PasswordKeyButton(
                 is PasswordKey.Number -> Text(
                     text = key.value.toString(),
                     style = MaterialTheme.typography.titleLarge,
-                    color = if (isFocused) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                 )
                 is PasswordKey.Delete -> Icon(
                     imageVector = Filled.Backspace,
                     contentDescription = stringResource(R.string.ui_password_dialog_delete),
-                    tint = if (isFocused) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                 )
                 is PasswordKey.Clear -> Text(
                     text = stringResource(R.string.ui_password_dialog_clear),
                     style = MaterialTheme.typography.labelLarge,
-                    color = if (isFocused) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                 )
                 is PasswordKey.Confirm -> Icon(
                     imageVector = Filled.Check,
                     contentDescription = stringResource(R.string.ui_password_dialog_confirm),
-                    tint = if (isFocused) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                 )
             }
         }

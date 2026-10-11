@@ -75,9 +75,9 @@ fun SearchResult(
             contentAlignment = Alignment.Center,
         ) {
             Surface(
-                color = dynamicCinema.surfaces.content,
+                color = dynamicCinema.pageCard,
                 contentColor = MaterialTheme.colorScheme.onSurface,
-                shape = dynamicCinema.shapes.content,
+                shape = dynamicCinema.shapes.hero,
             ) {
                 Column(
                     modifier = Modifier.padding(horizontal = 40.dp, vertical = 32.dp),

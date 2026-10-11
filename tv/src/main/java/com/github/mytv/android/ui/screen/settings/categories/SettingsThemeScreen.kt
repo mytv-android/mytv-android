@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.net.Uri
 import android.util.Base64
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,7 +32,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -56,15 +57,16 @@ import com.github.mytv.android.ui.screen.components.AppScaffoldHeaderBtn
 import com.github.mytv.android.ui.screen.components.AppScreen
 import com.github.mytv.android.ui.screen.components.AppThemeDef
 import com.github.mytv.android.ui.screen.components.AppThemeWrapper
+import com.github.mytv.android.ui.screen.components.BreadcrumbTitle
 import com.github.mytv.android.ui.screen.settings.SettingsViewModel
 import com.github.mytv.android.ui.screen.settings.components.SettingsEditDialog
 import com.github.mytv.android.ui.screen.settings.components.SettingsListItem
 import com.github.mytv.android.ui.screen.settings.components.SettingsTextField
 import com.github.mytv.android.ui.screen.settings.settingsVM
+import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.utils.gridColumns
 import com.github.mytv.android.ui.utils.focusOnLaunched
-import com.github.mytv.android.ui.utils.handleKeyEvents
 import com.github.mytv.android.ui.utils.isPortraitLayout
 import com.github.mytv.android.ui.rememberChildPadding
 import com.github.mytv.core.designsystem.Icon.Filled
@@ -96,7 +98,7 @@ fun SettingsThemeScreen(
 
     AppScreen(
         modifier = modifier.padding(top = 10.dp),
-        header = { Text("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_theme)}") },
+        header = { BreadcrumbTitle("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_theme)}") },
         headerExtra = {
             AppScaffoldHeaderBtn(
                 title = stringResource(R.string.ui_theme_reset_to_default),
@@ -155,6 +157,7 @@ fun SettingsThemeScreen(
                     title = group.name,
                     description = group.description,
                     appThemeDefList = group.list,
+                    currentAppThemeDef = settingsViewModel.themeAppCurrent,
                     onSelected = { 
                         settingsViewModel.themeAppCurrent = it
                         val theme = it.copy(
@@ -344,10 +347,13 @@ private fun AppThemeSettingsGroup(
     description: String,
     content: @Composable () -> Unit
 ) {
+    val dynamicCinema = LocalDynamicCinemaTokens.current
+    // 分组容器：电视 card 72%，竖屏 card 不透明；说明文字用次要色
     Surface(
         modifier = modifier,
-        color = MaterialTheme.colorScheme.surface.copy(0.7f),
-        shape = MaterialTheme.shapes.medium,
+        color = if (isPortraitLayout()) dynamicCinema.state.card else dynamicCinema.pageCard,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shape = dynamicCinema.shapes.hero,
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             if (isPortraitLayout()) {
@@ -360,7 +366,7 @@ private fun AppThemeSettingsGroup(
                     Text(
                         description,
                         style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.alpha(0.8f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             } else {
@@ -373,7 +379,7 @@ private fun AppThemeSettingsGroup(
                     Text(
                         description,
                         style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.alpha(0.8f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -382,18 +388,24 @@ private fun AppThemeSettingsGroup(
     }
 }
 
+/**
+ * 主题色板：磁贴聚焦 1.04 缩放 + 反色描边（内容是主题预览图，换底色看不见）；
+ * 当前主题右上角补一个已选标记（secondaryContainer + ✓）。
+ */
 @Composable
 private fun AppThemeDefItem(
     modifier: Modifier = Modifier,
     appThemeDef: AppThemeDef,
+    isSelected: Boolean = false,
     onSelected: () -> Unit = {},
 ) {
+    val dynamicCinema = LocalDynamicCinemaTokens.current
     Surface(
-        modifier = modifier
-            .size(2.4f.gridColumns(), 100.dp)
-            .handleKeyEvents(onSelect = onSelected),
-        focusedBorder = BorderStroke(2.dp, MaterialTheme.colorScheme.onSurface),
-        onClick = onSelected,
+        modifier = modifier.size(2.4f.gridColumns(), 100.dp),
+        onSelect = onSelected,
+        shape = dynamicCinema.shapes.item,
+        focusedBorder = dynamicCinema.focus.borderStroke ?: BorderStroke(2.dp, dynamicCinema.focus.container),
+        focusedScale = dynamicCinema.focus.scale,
     ) {
         AppThemeWrapper(appThemeDef) {
             Box(modifier = Modifier.fillMaxSize()) {
@@ -404,6 +416,23 @@ private fun AppThemeDefItem(
                         .align(Alignment.BottomCenter)
                         .padding(bottom = 10.dp),
                 )
+                if (isSelected) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(8.dp)
+                            .size(24.dp)
+                            .background(dynamicCinema.state.selected, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Filled.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = dynamicCinema.state.onSelected,
+                        )
+                    }
+                }
             }
         }
     }
@@ -514,6 +543,7 @@ private fun AppThemeDefList(
     title: String,
     description: String,
     appThemeDefList: List<AppThemeDef>,
+    currentAppThemeDef: AppThemeDef? = null,
     onSelected: (AppThemeDef) -> Unit = {},
 ) {
     AppThemeSettingsGroup(
@@ -528,6 +558,7 @@ private fun AppThemeDefList(
             items(appThemeDefList) { def ->
                 AppThemeDefItem(
                     appThemeDef = def,
+                    isSelected = def == currentAppThemeDef,
                     onSelected = { onSelected(def) },
                 )
             }

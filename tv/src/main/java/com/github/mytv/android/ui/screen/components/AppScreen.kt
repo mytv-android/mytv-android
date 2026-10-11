@@ -75,6 +75,11 @@ import com.github.mytv.android.ui.utils.isPortraitLayout
 import kotlin.math.roundToInt
 import com.github.mytv.android.R
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import com.github.mytv.core.designsystem.Icon.Filled
 @Composable
 fun AppScreen(
@@ -285,10 +290,8 @@ fun AppScaffoldHeaderBtn(
                 KeyEvent.KEYCODE_NUMPAD_ENTER to ::selectIfReady,
             ),
         ),
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        // 静止 card 72%，聚焦走焦点令牌（反色），不再借 primary
         contentColor = MaterialTheme.colorScheme.onSurface,
-        focusedContainerColor = MaterialTheme.colorScheme.primary,
-        focusedContentColor = MaterialTheme.colorScheme.onPrimary,
         onClick = ::selectIfReady,
     ) {
         Row(
@@ -312,6 +315,36 @@ fun AppScaffoldHeaderBtn(
         }
     }
 }
+
+/**
+ * 页面标题面包屑：整串按 " / " 拆开，前面的层级用次要色常规字重，当前页用当前标题样式（顶栏为 titleLargeEmphasized）。
+ * 用法：header = { BreadcrumbTitle("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_theme)}") }
+ */
+@Composable
+fun BreadcrumbTitle(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    val parentColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val separatorIndex = text.lastIndexOf(BREADCRUMB_SEPARATOR)
+    Text(
+        text = buildAnnotatedString {
+            if (separatorIndex >= 0) {
+                withStyle(SpanStyle(color = parentColor, fontWeight = FontWeight.Normal)) {
+                    append(text.substring(0, separatorIndex + BREADCRUMB_SEPARATOR.length))
+                }
+                append(text.substring(separatorIndex + BREADCRUMB_SEPARATOR.length))
+            } else {
+                append(text)
+            }
+        },
+        modifier = modifier,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+private const val BREADCRUMB_SEPARATOR = " / "
 
 @Serializable
 data class AppThemeDef(

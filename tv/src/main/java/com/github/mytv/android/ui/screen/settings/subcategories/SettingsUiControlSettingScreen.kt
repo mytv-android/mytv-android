@@ -1,5 +1,6 @@
 package com.github.mytv.android.ui.screen.settings.subcategories
 
+import com.github.mytv.android.ui.screen.components.BreadcrumbTitle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
@@ -82,7 +83,7 @@ fun SettingsUiControlSettingScreen(
     
     SettingsCategoryScreen(
         modifier = modifier,
-        header = { Text("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_control)} / ${stringResource(R.string.ui_control_action_settings)}") },
+        header = { BreadcrumbTitle("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_control)} / ${stringResource(R.string.ui_control_action_settings)}") },
         onBackPressed = onBackPressed,
     ) { firstItemFocusRequester ->
         
@@ -332,7 +333,7 @@ fun SettingsUiControlSettingSubMenu(
                             )
                         }
                     },
-                    selected = false,
+                    selected = currentValue == value,
                 )
             }
         }

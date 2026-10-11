@@ -1,5 +1,6 @@
 package com.github.mytv.android.ui.screen.settings.subcategories
 
+import com.github.mytv.android.ui.screen.components.BreadcrumbTitle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -155,7 +156,7 @@ fun SettingsEpgSourceScreen(
 
     AppScreen(
         modifier = modifier,
-        header = { Text("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_epg)} / ${stringResource(R.string.ui_epg_source_custom)}") },
+        header = { BreadcrumbTitle("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_epg)} / ${stringResource(R.string.ui_epg_source_custom)}") },
         headerExtra = {
             AppScaffoldHeaderBtn(
                 title = stringResource(R.string.ui_refresh_all),
@@ -323,7 +324,7 @@ private fun EpgSourceItem(
                 }
             }
         },
-        selected = false,
+        selected = isSelected,
     )
 
     SimplePopup(

@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -41,7 +42,6 @@ import com.github.mytv.android.ui.screen.components.QrcodePopup
 import com.github.mytv.android.ui.screen.components.portrait.Corners
 import com.github.mytv.android.ui.screen.components.portrait.PortraitPressable
 import com.github.mytv.android.ui.screen.components.portrait.SegmentedGap
-import com.github.mytv.android.ui.screen.components.portrait.SegmentedSelectedCorners
 import com.github.mytv.android.ui.screen.components.portrait.emphasized
 import com.github.mytv.android.ui.screen.components.portrait.portraitContainerColor
 import com.github.mytv.android.ui.screen.components.portrait.segmentedCorners
@@ -83,7 +83,8 @@ fun AboutScreen(
         LazyColumn(
             modifier = Modifier.padding(top = 10.dp),
             contentPadding = childPadding.copy(top = 10.dp).paddingValues,
-            verticalArrangement = Arrangement.spacedBy(3.dp),
+            // 分组列表：行距 2dp，组首尾 16、中间 4（index 决定）
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             item {
                 ListItem(
@@ -247,8 +248,12 @@ fun AboutScreen(
             }
 
             item {
+                // 「新版本」用 primary 文字；行聚焦（反色底）时换成 inversePrimary 同族色
+                var isUpdateRowFocused by remember { mutableStateOf(false) }
                 ListItem(
-                    modifier = Modifier.handleKeyEvents(onSelect = toUpdateScreen),
+                    modifier = Modifier
+                        .onFocusChanged { isUpdateRowFocused = it.hasFocus }
+                        .handleKeyEvents(onSelect = toUpdateScreen),
                     headlineContent = { Text(stringResource(R.string.ui_about_check_update)) },
                     trailingContent = {
                     val currentVersion = BuildConfig.VERSION_NAME
@@ -262,7 +267,8 @@ fun AboutScreen(
                         Text(
                             stringResource(R.string.ui_about_update_new, latestVersion),
                             style = MaterialTheme.typography.labelLarge,
-                            color = dynamicCinema.focus.content,
+                            color = if (isUpdateRowFocused) dynamicCinema.focus.accent
+                            else MaterialTheme.colorScheme.primary,
                         )
                         } else {
                         Text(stringResource(R.string.ui_about_update_none))
@@ -376,7 +382,6 @@ private fun AboutPortraitContent(
                         .fillMaxWidth()
                         .height(48.dp),
                     corners = Corners.all(24.dp),
-                    pressedCorners = Corners.all(12.dp),
                     color = colors.primary,
                     contentColor = colors.onPrimary,
                     onClick = toUpdateScreen,
@@ -450,7 +455,6 @@ private fun AboutPortraitRow(row: AboutRow, corners: Corners, onShowQrcode: (Abo
         PortraitPressable(
             modifier = Modifier.fillMaxWidth(),
             corners = corners,
-            pressedCorners = SegmentedSelectedCorners,
             color = portraitContainerColor(),
             contentColor = colors.onSurface,
             onClick = { onShowQrcode(qrcode) },

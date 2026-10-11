@@ -1,6 +1,6 @@
 package com.github.mytv.android.ui.screen.settings.subcategories
 
-import androidx.compose.material3.Text
+import com.github.mytv.android.ui.screen.components.BreadcrumbTitle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,7 +54,7 @@ fun SettingsVideoPlayerProxyRuleScreen(
     SettingsCategoryScreen(
         modifier = modifier,
         header = {
-            Text(
+            BreadcrumbTitle(
                 "${stringResource(R.string.ui_dashboard_module_settings)} / " +
                     "${stringResource(R.string.ui_channel_view_player)} / " +
                     stringResource(R.string.ui_player_view_proxy_rules)
@@ -154,7 +154,7 @@ fun SettingsVideoPlayerDecoderRegexScreen(
     SettingsCategoryScreen(
         modifier = modifier,
         header = {
-            Text(
+            BreadcrumbTitle(
                 "${stringResource(R.string.ui_dashboard_module_settings)} / " +
                     "${stringResource(R.string.ui_channel_view_player)} / " +
                     stringResource(R.string.ui_player_view_decoder_regex)

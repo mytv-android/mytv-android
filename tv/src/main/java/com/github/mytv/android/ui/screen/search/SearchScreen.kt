@@ -16,7 +16,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
@@ -197,26 +196,28 @@ fun SearchScreen(
             }
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                // Input + keyboard in a tonal container, visually separated from results
+                // 输入框与键盘放在一块 card 72% 的容器里，和结果区分开
                 Surface(
                     modifier = Modifier
                         .padding(start = childPadding.start)
                         .width(4.gridColumns())
                         .weight(1f),
-                    color = dynamicCinema.surfaces.content,
+                    color = dynamicCinema.pageCard,
                     contentColor = MaterialTheme.colorScheme.onSurface,
-                    shape = dynamicCinema.shapes.content,
+                    shape = dynamicCinema.shapes.hero,
                 ) {
                     Column(
                         modifier = Modifier
                             .padding(16.dp)
                             .fillMaxHeight(),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        OutlinedTextField(
+                        // 填充式胶囊输入框：左侧搜索图标；聚焦时反色
+                        TextField(
                             value = keyWord,
                             onValueChange = { keyWord = it },
-                            label = { Text(stringResource(R.string.ui_search_keyword_hint)) },
+                            placeholder = { Text(stringResource(R.string.ui_search_keyword_hint)) },
+                            leadingIcon = { Icon(Filled.Search, contentDescription = null) },
                             modifier = Modifier.width(4.gridColumns() - 32.dp)
                                 .focusProperties {
                                     previous = prevFieldFocus
@@ -224,6 +225,17 @@ fun SearchScreen(
                                 },
                             singleLine = true,
                             maxLines = 1,
+                            shape = dynamicCinema.shapes.pill,
+                            colors = TextFieldDefaults.colors(
+                                focusedContainerColor = dynamicCinema.focus.container,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                focusedTextColor = dynamicCinema.focus.content,
+                                focusedLeadingIconColor = dynamicCinema.focus.content,
+                                focusedPlaceholderColor = dynamicCinema.focus.content.copy(alpha = 0.74f),
+                                cursorColor = dynamicCinema.focus.accent,
+                                focusedIndicatorColor = Color.Transparent,
+                                unfocusedIndicatorColor = Color.Transparent,
+                            ),
                             keyboardOptions = KeyboardOptions(
                                 imeAction = ImeAction.Search,
                                 showKeyboardOnFocus = true

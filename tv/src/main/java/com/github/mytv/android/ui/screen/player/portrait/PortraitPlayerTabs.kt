@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
-
 package com.github.mytv.android.ui.screen.player.portrait
 
 import androidx.compose.foundation.background
@@ -17,9 +15,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -48,6 +44,7 @@ import com.github.mytv.core.data.entities.epg.EpgList
 import com.github.mytv.core.data.entities.epg.EpgList.Companion.match
 import com.github.mytv.core.designsystem.Icon.Filled
 import com.github.mytv.android.R
+import com.github.mytv.android.ui.material.ProgressIndicator
 import com.github.mytv.android.ui.screen.components.PasswordDialog
 import com.github.mytv.android.ui.screen.components.portrait.Corners
 import com.github.mytv.android.ui.screen.components.portrait.PortraitChannelBrowser
@@ -64,6 +61,7 @@ import com.github.mytv.android.ui.screensold.main.components.MainContentState
 import com.github.mytv.android.ui.screensold.quickop.components.ForceDecodeLabel
 import com.github.mytv.android.ui.screensold.quickop.components.FrameInterpolationLabel
 import com.github.mytv.android.ui.screensold.quickop.components.SuperResolutionLabel
+import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.utils.Configs
 
 // ════════════════════════════ 频道 Tab ════════════════════════════
@@ -156,7 +154,7 @@ fun PortraitChannelTab(
     if (groups.isEmpty()) {
         Box(modifier = modifier, contentAlignment = Alignment.Center) {
             if (isLoadingProvider()) {
-                LoadingIndicator()
+                ProgressIndicator()
             } else {
                 Text(
                     text = stringResource(R.string.ui_portrait_no_channel),
@@ -284,7 +282,7 @@ private data class PortraitTile(
     val icon: ImageVector,
     val title: String,
     val subtitle: String? = null,
-    /** 开关类磁贴的开启态：primary 色 + 全圆 */
+    /** 开关类磁贴的开启态：已选色 + 尾部 ✓ */
     val active: Boolean = false,
     val onClick: () -> Unit,
 )
@@ -413,18 +411,18 @@ fun PortraitMoreTab(
     }
 }
 
-/** 快捷设置磁贴：64dp 高、20dp 圆角；开启态 primary + 全圆（32dp）。 */
+/** 快捷设置磁贴：64dp 高、12dp 圆角（任何状态都不变）；开启态 = 已选色（secondaryContainer）+ 尾部 ✓。 */
 @Composable
 private fun QuickTile(tile: PortraitTile) {
     val colors = MaterialTheme.colorScheme
+    val state = LocalDynamicCinemaTokens.current.state
     PortraitPressable(
         modifier = Modifier
             .fillMaxWidth()
             .height(64.dp),
-        corners = Corners.all(if (tile.active) 32.dp else 20.dp),
-        pressedCorners = Corners.all(if (tile.active) 24.dp else 12.dp),
-        color = if (tile.active) colors.primary else portraitContainerColor(),
-        contentColor = if (tile.active) colors.onPrimary else colors.onSurface,
+        corners = Corners.all(12.dp),
+        color = if (tile.active) state.selected else portraitContainerColor(),
+        contentColor = if (tile.active) state.onSelected else colors.onSurface,
         onClick = tile.onClick,
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -438,7 +436,7 @@ private fun QuickTile(tile: PortraitTile) {
                     .size(40.dp)
                     .clip(CircleShape)
                     .background(
-                        if (tile.active) colors.onPrimary.copy(alpha = 0.12f) else portraitInsetColor()
+                        if (tile.active) state.onSelected.copy(alpha = 0.12f) else portraitInsetColor()
                     ),
                 contentAlignment = Alignment.Center,
             ) {
@@ -460,6 +458,9 @@ private fun QuickTile(tile: PortraitTile) {
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+            }
+            if (tile.active) {
+                Icon(Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(20.dp))
             }
         }
     }

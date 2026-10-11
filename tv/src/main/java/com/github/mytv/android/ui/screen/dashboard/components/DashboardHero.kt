@@ -48,7 +48,6 @@ fun DashboardHero(
         color = dynamicCinema.surfaces.hero,
         contentColor = dynamicCinema.surfaces.heroContent,
         shape = dynamicCinema.shapes.hero,
-        focusedShape = dynamicCinema.shapes.heroFocused,
         focusedScale = dynamicCinema.focus.scale,
     ) {
         Box(

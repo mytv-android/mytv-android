@@ -4,13 +4,11 @@ package com.github.mytv.android.ui.screen.components.portrait
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FiniteAnimationSpec
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.size
@@ -35,13 +33,13 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.utils.DevicePerformance
 import com.github.mytv.android.ui.utils.handleKeyEvents
 
 /**
- * 四个角的圆角半径。用数值而不是 Shape，才能逐角做弹性动画（M3 Expressive 的 shape morph）。
- * 「全圆」请传组件高度的一半（例如 40dp 高传 20dp），不要传一个很大的数：
- * Compose 会把超出的圆角等比压缩，动画前半段就看不出变化。
+ * 四个角的圆角半径。圆角固定，任何状态（按下、选中）都不改形状。
+ * 「全圆」请传组件高度的一半（例如 40dp 高传 20dp）。
  */
 @Immutable
 data class Corners(
@@ -57,9 +55,8 @@ data class Corners(
     }
 }
 
-/** 分段列表规格（照 ListItemDefaults.segmentedShapes / ListTokens）：项间 2dp，组首尾外角 16dp，其余 4dp，按下与选中 16dp。 */
+/** 分段列表规格（照 ListItemDefaults.segmentedShapes / ListTokens）：项间 2dp，组首尾外角 16dp，其余 4dp；按下与选中不改圆角。 */
 val SegmentedGap = 2.dp
-val SegmentedSelectedCorners = Corners.all(16.dp)
 
 fun segmentedCorners(index: Int, count: Int): Corners {
     val outer = 16.dp
@@ -75,13 +72,11 @@ fun segmentedCorners(index: Int, count: Int): Corners {
 /**
  * 竖屏容器色（列表项、磁贴、卡片）。竖屏页面底是主题背景：背景图，或 surfaceDim + 40% surfaceContainer 遮罩，
  * 与横屏 AppThemeWrapper 同一套画法。容器要比它亮一级才分得出层次：浅色取 surfaceContainerLowest，深色取 surfaceContainerHigh。
+ * 与电视同源：读共享令牌 state.card（电视页面上再叠 72% 透明度）。
  */
 @Composable
 @ReadOnlyComposable
-fun portraitContainerColor(): Color {
-    val colors = MaterialTheme.colorScheme
-    return if (colors.surface.luminance() > 0.5f) colors.surfaceContainerLowest else colors.surfaceContainerHigh
-}
+fun portraitContainerColor(): Color = LocalDynamicCinemaTokens.current.state.card
 
 /** 容器里再嵌一层的小块（台标底、磁贴图标圆），与 [portraitContainerColor] 再拉开一级 */
 @Composable
@@ -92,22 +87,21 @@ fun portraitInsetColor(): Color {
 }
 
 /**
- * 强调字重。主题的 Typography 只定义了基线样式，MaterialTheme.typography.xxxEmphasized 会回落到系统默认字体，
- * 与周围的 HarmonyOS Sans 不是一个字族；竖屏一律在同一样式上加粗。
+ * 强调字重：在同一样式上加粗（HarmonyOS Sans Bold）。主题 Typography 已补齐 15 个 xxxEmphasized（同样是 Bold），
+ * 新代码可直接用 MaterialTheme.typography.xxxEmphasized，效果相同。
  */
 fun TextStyle.emphasized(): TextStyle = copy(fontWeight = FontWeight.Bold)
 
 /**
  * 竖屏所有可点组件的底座。
- * - 点击/长按/按键统一走项目的 handleKeyEvents（CLAUDE.md 第 8 条），并打开涟漪（clickableNoIndication = false）。
- * - 同一个 interactionSource 驱动按下时的圆角形变；圆角用主题的 fastSpatialSpec（expressive 方案自带回弹），
- *   颜色用 defaultEffectsSpec（不回弹）；低性能设备直接跳变。
+ * - 点击/长按/按键统一走项目的 handleKeyEvents（CLAUDE.md 第 8 条），并打开涟漪（clickableNoIndication = false）：
+ *   按下只有涟漪与状态叠层，圆角固定不形变。
+ * - 颜色变化用 defaultEffectsSpec（不回弹）；低性能设备直接跳变。
  */
 @Composable
 fun PortraitPressable(
     modifier: Modifier = Modifier,
     corners: Corners,
-    pressedCorners: Corners = corners,
     color: Color,
     contentColor: Color,
     border: BorderStroke? = null,
@@ -116,22 +110,16 @@ fun PortraitPressable(
     contentAlignment: Alignment = Alignment.TopStart,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    // interactionSource 交给 handleKeyEvents：驱动涟漪与按下 / 聚焦时的触感反馈
     val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val target = if (isPressed) pressedCorners else corners
-    val lowPerformance = DevicePerformance.isLowPerformance
-    val spatialSpec: FiniteAnimationSpec<Dp> =
-        if (lowPerformance) snap() else MaterialTheme.motionScheme.fastSpatialSpec()
     val effectsSpec: FiniteAnimationSpec<Color> =
-        if (lowPerformance) snap() else MaterialTheme.motionScheme.defaultEffectsSpec()
+        if (DevicePerformance.isLowPerformance) snap() else MaterialTheme.motionScheme.defaultEffectsSpec()
 
-    val topStart by animateDpAsState(targetValue = target.topStart, animationSpec = spatialSpec, label = "topStart")
-    val topEnd by animateDpAsState(targetValue = target.topEnd, animationSpec = spatialSpec, label = "topEnd")
-    val bottomEnd by animateDpAsState(targetValue = target.bottomEnd, animationSpec = spatialSpec, label = "bottomEnd")
-    val bottomStart by animateDpAsState(targetValue = target.bottomStart, animationSpec = spatialSpec, label = "bottomStart")
     val animatedColor by animateColorAsState(targetValue = color, animationSpec = effectsSpec, label = "container")
     val animatedContentColor by animateColorAsState(targetValue = contentColor, animationSpec = effectsSpec, label = "content")
-    val shape = RoundedCornerShape(topStart, topEnd, bottomEnd, bottomStart)
+    val shape = remember(corners) {
+        RoundedCornerShape(corners.topStart, corners.topEnd, corners.bottomEnd, corners.bottomStart)
+    }
 
     CompositionLocalProvider(LocalContentColor provides animatedContentColor) {
         Box(
@@ -151,7 +139,7 @@ fun PortraitPressable(
     }
 }
 
-/** 圆形图标按钮；按下时收成方圆（M3E 图标按钮的按压形变）。默认 48dp，满足触控目标。 */
+/** 圆形图标按钮，默认 48dp，满足触控目标。圆角固定，按下只有涟漪。 */
 @Composable
 fun PortraitIconButton(
     imageVector: ImageVector,
@@ -164,12 +152,10 @@ fun PortraitIconButton(
     contentColor: Color = LocalContentColor.current,
     border: BorderStroke? = null,
     corners: Corners = Corners.all(size / 2),
-    pressedCorners: Corners = Corners.all(size / 4),
 ) {
     PortraitPressable(
         modifier = modifier.size(size),
         corners = corners,
-        pressedCorners = pressedCorners,
         color = color,
         contentColor = contentColor,
         border = border,

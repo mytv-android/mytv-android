@@ -1,6 +1,7 @@
 package com.github.mytv.android.ui.material
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -11,6 +12,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MultiChoiceSegmentedButtonRow
 import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonColors
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
@@ -39,22 +41,19 @@ fun <T> SingleChoiceSegmentedButton(
     onSelectedChange: (T) -> Unit,
     label: @Composable (T) -> Unit,
 ) {
-    val dynamicCinema = LocalDynamicCinemaTokens.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     SingleChoiceSegmentedButtonRow(modifier = modifier) {
         items.forEachIndexed { index, item ->
             val interactionSource = remember { MutableInteractionSource() }
+            val isFocused by interactionSource.collectIsFocusedAsState()
             SegmentedButton(
                 modifier = Modifier.focusable(interactionSource = interactionSource),
                 shape = SegmentedButtonDefaults.itemShape(
                     index = index,
                     count = items.size
                 ),
-                colors = SegmentedButtonDefaults.colors(
-                    activeContainerColor = dynamicCinema.focus.container,
-                    activeContentColor = dynamicCinema.focus.content,
-                ),
+                colors = segmentedButtonColors(isFocused),
                 onClick = { 
                     scope.launch {
                         view.performHapticFeedback(HapticFeedbackConstantsCompat.KEYBOARD_TAP)
@@ -78,22 +77,19 @@ fun  <T> MultiChoiceSegmentedButton(
     onSelectedChange: (List<T>) -> Unit,
     label: @Composable (T) -> Unit,
 ) {
-    val dynamicCinema = LocalDynamicCinemaTokens.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     MultiChoiceSegmentedButtonRow {
         items.forEachIndexed { index, item ->
             val interactionSource = remember { MutableInteractionSource() }
+            val isFocused by interactionSource.collectIsFocusedAsState()
             SegmentedButton(
                 modifier = Modifier.focusable(interactionSource = interactionSource),
                 shape = SegmentedButtonDefaults.itemShape(
                     index = index,
                     count = items.size
                 ),
-                colors = SegmentedButtonDefaults.colors(
-                    activeContainerColor = dynamicCinema.focus.container,
-                    activeContentColor = dynamicCinema.focus.content,
-                ),
+                colors = segmentedButtonColors(isFocused),
                 checked = selectedItems.contains(item),
                 onCheckedChange = {
                     scope.launch {
@@ -111,5 +107,24 @@ fun  <T> MultiChoiceSegmentedButton(
                 interactionSource = interactionSource,
             )
         }
+    }
+}
+
+/** 已选段 = secondaryContainer（不借焦点色）；聚焦段 = 焦点色，聚焦盖过已选 */
+@Composable
+private fun segmentedButtonColors(isFocused: Boolean): SegmentedButtonColors {
+    val dynamicCinema = LocalDynamicCinemaTokens.current
+    return if (isFocused) {
+        SegmentedButtonDefaults.colors(
+            activeContainerColor = dynamicCinema.focus.container,
+            activeContentColor = dynamicCinema.focus.content,
+            inactiveContainerColor = dynamicCinema.focus.container,
+            inactiveContentColor = dynamicCinema.focus.content,
+        )
+    } else {
+        SegmentedButtonDefaults.colors(
+            activeContainerColor = dynamicCinema.state.selected,
+            activeContentColor = dynamicCinema.state.onSelected,
+        )
     }
 }

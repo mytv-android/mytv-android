@@ -17,7 +17,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -50,13 +49,12 @@ import com.github.mytv.core.designsystem.Icon.Filled
 import com.github.mytv.android.R
 import com.github.mytv.android.ui.screen.components.AppScreen
 import com.github.mytv.android.ui.screen.components.portrait.Corners
-import com.github.mytv.android.ui.screen.components.portrait.PortraitChannelLogo
+import com.github.mytv.android.ui.screen.components.ChannelLogo
 import com.github.mytv.android.ui.screen.components.portrait.PortraitChannelListItem
 import com.github.mytv.android.ui.screen.components.portrait.PortraitIconButton
 import com.github.mytv.android.ui.screen.components.portrait.PortraitPressable
-import com.github.mytv.android.ui.screen.components.portrait.PortraitProgressBar
+import com.github.mytv.android.ui.material.ProgressBar
 import com.github.mytv.android.ui.screen.components.portrait.SegmentedGap
-import com.github.mytv.android.ui.screen.components.portrait.emphasized
 import com.github.mytv.android.ui.screen.components.portrait.portraitContainerColor
 import com.github.mytv.android.ui.screen.components.portrait.rememberLiveProgramme
 import com.github.mytv.android.ui.screen.components.portrait.segmentedCorners
@@ -64,6 +62,7 @@ import com.github.mytv.android.ui.screen.dashboard.components.DashboardModuleSpe
 import com.github.mytv.android.ui.screen.dashboard.components.dashboardModules
 import com.github.mytv.android.ui.screen.settings.SettingsViewModel
 import com.github.mytv.android.ui.screen.settings.settingsVM
+import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.utils.Configs
 
 /**
@@ -123,7 +122,6 @@ fun DashboardPortraitScreen(
                 Box(modifier = Modifier.weight(1f)) {
                     PortraitPressable(
                         corners = Corners.all(12.dp),
-                        pressedCorners = Corners.all(8.dp),
                         color = Color.Transparent,
                         contentColor = colors.onSurface,
                         onClick = toSettingsIptvSourceScreen,
@@ -215,8 +213,8 @@ fun DashboardPortraitScreen(
 }
 
 /**
- * 英雄区：与播放页「正在播放」卡同一套语言——中性容器 + 80dp 宽的 16:9 台标位（真实台标优先），
- * 主题色只做点缀（进度条、「继续播放」主按钮）。
+ * 英雄区：与播放页「正在播放」卡同一套语言——中性容器、20dp 圆角（shapes.hero）+ 80dp 宽的 16:9 台标位（真实台标优先），
+ * 主题色只做点缀（进度条、「继续播放」主按钮，全页唯一的实心主按钮）。
  * - 首行：台标 + 小字（「继续观看」，有节目时接台名）+ 单行标题（节目名，没有节目信息时是台名）。
  * - 进度行：起止时间夹着平直进度条，有节目时出现。
  * - 底行：左边「继续播放」主按钮（关键操作保留文字标签），右边剩余时间，与上方的结束时间对齐。
@@ -244,7 +242,7 @@ private fun ContinueWatchingCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = 16.dp)
-            .clip(RoundedCornerShape(24.dp))
+            .clip(LocalDynamicCinemaTokens.current.shapes.hero)
             .background(portraitContainerColor())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -254,7 +252,7 @@ private fun ContinueWatchingCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                PortraitChannelLogo(
+                ChannelLogo(
                     channelProvider = { channel },
                     modifier = Modifier.width(80.dp),
                     cornerRadius = 12.dp,
@@ -283,7 +281,7 @@ private fun ContinueWatchingCard(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(timeFormat.format(now.startAt), style = timeStyle, color = colors.onSurfaceVariant)
-                    PortraitProgressBar(
+                    ProgressBar(
                         progress = now.progress(nowMs),
                         modifier = Modifier
                             .weight(1f)
@@ -300,7 +298,6 @@ private fun ContinueWatchingCard(
                 PortraitPressable(
                     modifier = Modifier.height(40.dp),
                     corners = Corners.all(20.dp),
-                    pressedCorners = Corners.all(12.dp),
                     color = colors.primary,
                     contentColor = colors.onPrimary,
                     onClick = onPlay,
@@ -314,7 +311,7 @@ private fun ContinueWatchingCard(
                         Icon(Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                         Text(
                             text = stringResource(R.string.ui_portrait_continue_play),
-                            style = MaterialTheme.typography.labelLarge.emphasized(),
+                            style = MaterialTheme.typography.labelLargeEmphasized,
                         )
                     }
                 }
@@ -332,8 +329,8 @@ private fun ContinueWatchingCard(
 }
 
 /**
- * 4 列功能入口（搜索、设置在顶栏，不在这里）。除「直播」外一律同色：容器色比主题背景亮一级。
- * 「直播」是唯一的强调：实心 primary + 全圆，其余是圆角方块。
+ * 4 列功能入口（搜索、设置在顶栏，不在这里）。一律同形同色：56dp、12dp 圆角方块，容器色比主题背景亮一级。
+ * 「直播」唯一的强调是图标染 primary。按下只有涟漪，不改圆角。
  */
 @Composable
 private fun ModuleGrid(modules: List<DashboardModuleSpec>) {
@@ -357,10 +354,9 @@ private fun ModuleGrid(modules: List<DashboardModuleSpec>) {
                             contentDescription = null,
                             onClick = module.onSelected,
                             size = 56.dp,
-                            color = if (isLive) colors.primary else portraitContainerColor(),
-                            contentColor = if (isLive) colors.onPrimary else colors.onSurface,
-                            corners = Corners.all(if (isLive) 28.dp else 20.dp),
-                            pressedCorners = Corners.all(if (isLive) 20.dp else 12.dp),
+                            color = portraitContainerColor(),
+                            contentColor = if (isLive) colors.primary else colors.onSurface,
+                            corners = Corners.all(12.dp),
                         )
                         Text(
                             text = stringResource(module.title),
@@ -382,8 +378,7 @@ private fun RecentChannelCard(channel: Channel, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     PortraitPressable(
         modifier = Modifier.width(96.dp),
-        corners = Corners.all(16.dp),
-        pressedCorners = Corners.all(24.dp),
+        corners = Corners.all(12.dp),
         color = portraitContainerColor(),
         contentColor = colors.onSurface,
         onClick = onClick,
@@ -395,7 +390,7 @@ private fun RecentChannelCard(channel: Channel, onClick: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            PortraitChannelLogo(channelProvider = { channel }, modifier = Modifier.fillMaxWidth())
+            ChannelLogo(channelProvider = { channel }, modifier = Modifier.fillMaxWidth())
             Text(channel.name, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -414,7 +409,6 @@ private fun SectionTitle(title: String, actionLabel: String? = null, onAction: (
         if (actionLabel != null) {
             PortraitPressable(
                 corners = Corners.all(16.dp),
-                pressedCorners = Corners.all(8.dp),
                 color = colors.surface.copy(alpha = 0f),
                 contentColor = colors.primary,
                 onClick = onAction,

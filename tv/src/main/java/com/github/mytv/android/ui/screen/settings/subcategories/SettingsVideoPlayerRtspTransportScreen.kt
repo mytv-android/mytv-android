@@ -1,5 +1,6 @@
 package com.github.mytv.android.ui.screen.settings.subcategories
 
+import com.github.mytv.android.ui.screen.components.BreadcrumbTitle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -33,7 +34,7 @@ fun SettingsVideoPlayerRtspTransportScreen(
 
     AppScreen(
         modifier = modifier.padding(top = 10.dp),
-        header = { Text("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_player)} / ${stringResource(R.string.ui_player_view_rtsp_transport)}") },
+        header = { BreadcrumbTitle("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_player)} / ${stringResource(R.string.ui_player_view_rtsp_transport)}") },
         canBack = true,
         onBackPressed = onBackPressed,
     ) {
@@ -54,7 +55,7 @@ fun SettingsVideoPlayerRtspTransportScreen(
                             Icon(Filled.CheckCircle, contentDescription = null)
                         }
                     },
-                    selected = false,
+                    selected = transportProvider() == item,
                 )
             }
         }

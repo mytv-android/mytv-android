@@ -11,9 +11,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.github.mytv.android.ui.material.ListItem
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Text
+import com.github.mytv.android.ui.screensold.components.OverlayListItem
 import kotlinx.coroutines.flow.distinctUntilChanged
 import com.github.mytv.android.ui.screensold.videoplayer.player.VideoPlayer
 import com.github.mytv.android.ui.theme.MyTvTheme
@@ -44,22 +42,20 @@ fun AudioTrackItemList(
         modifier = modifier,
         state = listState,
         contentPadding = PaddingValues(vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         item {
             val noTrackSelected = trackList.none { it.isSelected == true }
-            ListItem(
-                modifier = modifier
+            // “关闭”行与其他行同规格：不复用列表的 modifier
+            OverlayListItem(
+                modifier = Modifier
                     .ifElse(
                         noTrackSelected,
                         Modifier.focusOnLaunchedSaveable()
                     )
                     .handleKeyEvents(onSelect = { onSelected(null) }),
                 selected = noTrackSelected,
-                headlineContent = { Text("关闭") },
-                trailingContent = {
-                    RadioButton(selected = noTrackSelected, onClick = {})
-                },
+                headline = "关闭",
             )
         }
 

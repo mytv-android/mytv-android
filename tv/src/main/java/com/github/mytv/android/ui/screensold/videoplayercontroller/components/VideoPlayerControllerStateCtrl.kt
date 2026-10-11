@@ -1,17 +1,15 @@
 package com.github.mytv.android.ui.screensold.videoplayercontroller.components
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.toShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -19,13 +17,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.layoutId
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
+import com.github.mytv.android.R
 import com.github.mytv.android.ui.material.ProgressIndicator
 import com.github.mytv.android.ui.screen.components.portrait.Corners
 import com.github.mytv.android.ui.screen.components.portrait.PortraitIconButton
@@ -40,7 +38,11 @@ import androidx.compose.ui.platform.LocalFocusManager
 import com.github.mytv.android.ui.utils.handleKeyEvents
 import com.github.mytv.android.ui.utils.isPortraitLayout
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+/**
+ * 横屏播放控制：左边快进快退写字（−60 秒 / −10 秒 / 播放暂停 / +10 秒 / +60 秒），右边倍速单独成组、当前倍速常显。
+ * 按钮没有底色，聚焦是浮层浅色底；播放暂停是固定的圆（低性能 4dp），不随状态形变，缓冲时换成加载指示器。
+ * 按键步长、防抖都在调用方，这里不变。
+ */
 @Composable
 fun VideoPlayerControllerStateCtrl(
     playPauseFocusRequester: FocusRequester,
@@ -56,7 +58,7 @@ fun VideoPlayerControllerStateCtrl(
 ) {
     val isPlaying = isPlayingProvider()
     val isBuffering = isBufferingProvider()
-    val speedText = "${String.format("%.2f", videoPlayerSpeedProvider())}x"
+    val speedText = "${String.format("%.2f", videoPlayerSpeedProvider())}×"
     val dynamicCinema = LocalDynamicCinemaTokens.current
     val focusManager = LocalFocusManager.current
 
@@ -76,120 +78,104 @@ fun VideoPlayerControllerStateCtrl(
         return
     }
 
-    VideoPlayerControllerStateCtrlLayout(
+    val speedPadding = PaddingValues(horizontal = 10.dp)
+
+    Row(
         modifier = modifier
             .fillMaxWidth()
             .handleKeyEvents(
                 onUp = { focusManager.moveFocus(FocusDirection.Up) },
                 onDown = { focusManager.moveFocus(FocusDirection.Down) },
-            ),
-        content = {
-            Row(
-                modifier = Modifier.focusGroup(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                VideoPlayerControllerBtn(
-                    modifier = Modifier.size(40.dp),
-                    shape = dynamicCinema.shapes.utility,
-                    focusedShape = dynamicCinema.shapes.utilityFocused,
-                    imageVector = Filled.KeyboardDoubleArrowDown,
-                    onSelect = { onSetSpeed(-1f) },
-                )
-
-                VideoPlayerControllerBtn(
-                    modifier = Modifier.size(40.dp),
-                    shape = dynamicCinema.shapes.utility,
-                    focusedShape = dynamicCinema.shapes.utilityFocused,
-                    imageVector = Filled.KeyboardDoubleArrowLeft,
-                    onSelect = { seekForward(1000L * 60) },
-                )
-
-                VideoPlayerControllerBtn(
-                    modifier = Modifier.size(35.dp),
-                    shape = dynamicCinema.shapes.utility,
-                    focusedShape = dynamicCinema.shapes.utilityFocused,
-                    imageVector = Filled.KeyboardArrowDown,
-                    onSelect = { onSetSpeed(-0.1f) },
-                )
-
-                VideoPlayerControllerBtn(
-                    modifier = Modifier.size(35.dp),
-                    shape = dynamicCinema.shapes.utility,
-                    focusedShape = dynamicCinema.shapes.utilityFocused,
-                    imageVector = Filled.ChevronLeft,
-                    onSelect = { seekForward(1000L * 10) },
-                )
-                VideoPlayerControllerBtn(
-                    modifier = Modifier
-                        .size(45.dp)
-                        .focusRequester(playPauseFocusRequester),
-                    shape = MaterialShapes.Circle.toShape(),
-                    focusedShape = dynamicCinema.shapes.utilityFocused,
-                    onSelect = {
-                        if (!isBuffering) {
-                            if (isPlaying) onPause()
-                            else onPlay()
-                        }
-                    },
-                ) {
-                    if (isBuffering) {
-                        ProgressIndicator(
-                            modifier = Modifier.size(30.dp),
-                            color = LocalContentColor.current,
-                        )
-                    } else {
-                        Icon(
-                            imageVector = if (isPlaying) Filled.Pause else Filled.PlayArrow,
-                            contentDescription = null,
-                        )
-                    }
+            )
+            .focusGroup(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        VideoPlayerControllerBtn(
+            text = stringResource(R.string.ui_player_controller_seek_backward_seconds, 60),
+            onSelect = { seekForward(1000L * 60) },
+        )
+        VideoPlayerControllerBtn(
+            text = stringResource(R.string.ui_player_controller_seek_backward_seconds, 10),
+            onSelect = { seekForward(1000L * 10) },
+        )
+        VideoPlayerControllerBtn(
+            modifier = Modifier
+                .size(52.dp)
+                .focusRequester(playPauseFocusRequester),
+            shape = dynamicCinema.shapes.pill,
+            contentPadding = PaddingValues(0.dp),
+            onSelect = {
+                if (!isBuffering) {
+                    if (isPlaying) onPause()
+                    else onPlay()
                 }
-                VideoPlayerControllerBtn(
-                    modifier = Modifier.size(35.dp),
-                    shape = dynamicCinema.shapes.utility,
-                    focusedShape = dynamicCinema.shapes.utilityFocused,
-                    imageVector = Filled.ChevronRight,
-                    onSelect = { seekNext(1000L * 10) },
+            },
+        ) {
+            if (isBuffering) {
+                ProgressIndicator(
+                    modifier = Modifier.size(30.dp),
+                    color = LocalContentColor.current,
                 )
-
-                VideoPlayerControllerBtn(
-                    modifier = Modifier.size(35.dp),
-                    shape = dynamicCinema.shapes.utility,
-                    focusedShape = dynamicCinema.shapes.utilityFocused,
-                    imageVector = Filled.KeyboardArrowUp,
-                    onSelect = { onSetSpeed(0.1f) },
-                )
-
-                VideoPlayerControllerBtn(
-                    modifier = Modifier.size(40.dp),
-                    shape = dynamicCinema.shapes.utility,
-                    focusedShape = dynamicCinema.shapes.utilityFocused,
-                    imageVector = Filled.KeyboardDoubleArrowRight,
-                    onSelect = { seekNext(1000L * 60) },
-                )
-
-                VideoPlayerControllerBtn(
-                    modifier = Modifier.size(40.dp),
-                    shape = dynamicCinema.shapes.utility,
-                    focusedShape = dynamicCinema.shapes.utilityFocused,
-                    imageVector = Filled.KeyboardDoubleArrowUp,
-                    onSelect = { onSetSpeed(1f) },
+            } else {
+                Icon(
+                    imageVector = if (isPlaying) Filled.Pause else Filled.PlayArrow,
+                    contentDescription = null,
+                    modifier = Modifier.size(30.dp),
                 )
             }
-        },
-        sideContent = {
-            Text(
-                text = speedText,
-            )
         }
-    )
+        VideoPlayerControllerBtn(
+            text = stringResource(R.string.ui_player_controller_seek_forward_seconds, 10),
+            onSelect = { seekNext(1000L * 10) },
+        )
+        VideoPlayerControllerBtn(
+            text = stringResource(R.string.ui_player_controller_seek_forward_seconds, 60),
+            onSelect = { seekNext(1000L * 60) },
+        )
+
+        Spacer(modifier = Modifier.weight(1f))
+
+        Text(
+            text = stringResource(R.string.ui_player_controller_speed),
+            modifier = Modifier.padding(end = 4.dp),
+            style = MaterialTheme.typography.labelMedium,
+            color = dynamicCinema.videoOverlay.contentVariant,
+        )
+        VideoPlayerControllerBtn(
+            text = "−1×",
+            contentPadding = speedPadding,
+            onSelect = { onSetSpeed(-1f) },
+        )
+        VideoPlayerControllerBtn(
+            text = "−0.1×",
+            contentPadding = speedPadding,
+            onSelect = { onSetSpeed(-0.1f) },
+        )
+        Text(
+            text = speedText,
+            modifier = Modifier.widthIn(min = 56.dp),
+            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+            color = dynamicCinema.videoOverlay.content,
+            textAlign = TextAlign.Center,
+        )
+        VideoPlayerControllerBtn(
+            text = "+0.1×",
+            contentPadding = speedPadding,
+            onSelect = { onSetSpeed(0.1f) },
+        )
+        VideoPlayerControllerBtn(
+            text = "+1×",
+            contentPadding = speedPadding,
+            onSelect = { onSetSpeed(1f) },
+        )
+    }
 }
 
 /**
  * 竖屏播放控制：横屏是一行 8 个小按钮 + 右侧倍速，竖屏宽度不够会被挤压、倍速被截断。
  * 改成两行：上面是快退 1 分 / 10 秒、大号播放暂停、快进 10 秒 / 1 分；下面是倍速 −1 / −0.1、当前倍速、+0.1 / +1。
- * 按钮语义与图标和横屏一一对应。播放暂停按钮：播放中是方圆，暂停时是圆（M3E 切换按钮的形变）。
+ * 按钮语义与图标和横屏一一对应。播放暂停按钮固定是圆，不随播放状态形变。
  */
 @Composable
 private fun PortraitStateCtrl(
@@ -234,8 +220,8 @@ private fun PortraitStateCtrl(
                 modifier = Modifier
                     .size(72.dp)
                     .focusRequester(playPauseFocusRequester),
-                corners = Corners.all(if (isPlaying) 24.dp else 36.dp),
-                pressedCorners = Corners.all(16.dp),
+                // 固定正圆，不随播放状态或按下形变
+                corners = Corners.all(36.dp),
                 color = colors.primary,
                 contentColor = colors.onPrimary,
                 onClick = {
@@ -314,47 +300,6 @@ private fun PortraitStateCtrl(
                 iconSize = 20.dp,
                 color = buttonColor,
             )
-        }
-    }
-}
-
-@Composable
-private fun VideoPlayerControllerStateCtrlLayout(
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
-    sideContent: @Composable () -> Unit,
-) {
-    Layout(
-        content = {
-            Box(Modifier.layoutId("content")) { content() }
-            Box(Modifier.layoutId("side")) { sideContent() }
-        },
-        modifier = modifier,
-    ) { measurables, constraints ->
-        val sideMeasurable = measurables.find { it.layoutId == "side" }!!
-        val contentMeasurable = measurables.find { it.layoutId == "content" }!!
-
-        val sidePlaceable = sideMeasurable.measure(constraints.copy(minWidth = 0))
-        val contentPlaceable = contentMeasurable.measure(constraints.copy(minWidth = 0))
-
-        val width = constraints.maxWidth
-        val height = maxOf(sidePlaceable.height, contentPlaceable.height)
-
-        layout(width, height) {
-            val sideX = width - sidePlaceable.width
-            val sideY = (height - sidePlaceable.height) / 2
-            sidePlaceable.placeRelative(sideX, sideY)
-
-            var contentX = (width - contentPlaceable.width) / 2
-            val contentY = (height - contentPlaceable.height) / 2
-
-            if (contentX + contentPlaceable.width > sideX) {
-                contentX = sideX - contentPlaceable.width
-            }
-
-            if (contentX < 0) contentX = 0
-
-            contentPlaceable.placeRelative(contentX, contentY)
         }
     }
 }

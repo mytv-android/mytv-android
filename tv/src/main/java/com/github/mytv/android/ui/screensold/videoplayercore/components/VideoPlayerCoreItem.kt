@@ -9,10 +9,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.github.mytv.android.ui.material.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Text
+import com.github.mytv.android.ui.screensold.components.OverlayListItem
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.utils.focusOnLaunchedSaveable
@@ -42,26 +40,15 @@ fun VideoPlayerCoreItem(
     }
     val notReady = componentState != null && componentState !is ComponentState.Ready
 
-    ListItem(
+    OverlayListItem(
         modifier = modifier
             .ifElse(isSelected, Modifier.focusOnLaunchedSaveable())
             .handleKeyEvents(onSelect = onSelected),
         selected = isSelected,
-        headlineContent = {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(core.label)
-                if (notReady) {
-                    Text(
-                        text = "未下载",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-            }
-        },
-        trailingContent = {
-            RadioButton(selected = isSelected, onClick = {})
-        },
+        headline = core.label,
+        // 说明 14sp（原 11sp）
+        supporting = if (notReady) "未下载" else null,
+        supportingColor = MaterialTheme.colorScheme.error,
     )
 }
 

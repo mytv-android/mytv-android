@@ -1,5 +1,6 @@
 package com.github.mytv.android.ui.screen.settings.subcategories
 
+import com.github.mytv.android.ui.screen.components.BreadcrumbTitle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -36,7 +37,7 @@ fun SettingsUiTimeShowModeScreen(
 
     AppScreen(
         modifier = modifier.padding(top = 1.dp),
-        header = { Text("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_interface)} / ${stringResource(R.string.ui_time_show_mode)}") },
+        header = { BreadcrumbTitle("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_interface)} / ${stringResource(R.string.ui_time_show_mode)}") },
         canBack = true,
         onBackPressed = onBackPressed,
     ) {
@@ -85,7 +86,7 @@ fun SettingsUiTimeShowModeScreen(
                             )
                         }
                     },
-                    selected = false,
+                    selected = currentTimeShowMode == mode,
                 )
             }
         }

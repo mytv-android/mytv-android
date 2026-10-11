@@ -18,16 +18,13 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.utils.DevicePerformance
 import androidx.compose.runtime.Composable
-
-private const val ANIM_DURATION_FALLBACK = 150
+import androidx.compose.material3.MaterialTheme
 
 @Composable
 fun Visibility(
@@ -39,42 +36,42 @@ fun Visibility(
     transitionState: MutableTransitionState<Boolean>? = null,
     content: @Composable () -> Unit,
 ) {
-    val dynamicCinema = LocalDynamicCinemaTokens.current
-    val animDuration = dynamicCinema.motion.panelDurationMillis.let { if (it > 0) it else ANIM_DURATION_FALLBACK }
+    // 进场 default 规格，退场 fast 规格（主题 motionScheme，standard 不回弹）
+    val motionScheme = MaterialTheme.motionScheme
     val applyedAnimateLevel = if(android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q || DevicePerformance.isLowPerformance) 0 else animateLevel
 
     if (applyedAnimateLevel > 0) {
-        var enter =  fadeIn(animationSpec = tween(animDuration))
-        var exit  = fadeOut(animationSpec = tween(animDuration))
+        var enter =  fadeIn(animationSpec = motionScheme.defaultEffectsSpec())
+        var exit  = fadeOut(animationSpec = motionScheme.fastEffectsSpec())
 
         if (applyedAnimateLevel.contains(3)){
-            enter =  enter + slideIn(animationSpec = tween(animDuration), initialOffset = { fullSize -> initialOffset(fullSize) })
-            exit = exit + slideOut(animationSpec = tween(animDuration), targetOffset = { fullSize -> targetOffset(fullSize) })
+            enter =  enter + slideIn(animationSpec = motionScheme.defaultSpatialSpec(), initialOffset = { fullSize -> initialOffset(fullSize) })
+            exit = exit + slideOut(animationSpec = motionScheme.fastSpatialSpec(), targetOffset = { fullSize -> targetOffset(fullSize) })
         }
 
         if (applyedAnimateLevel.contains(5)){
-            enter = enter + slideInHorizontally(animationSpec = tween(animDuration))
-            exit = exit + slideOutHorizontally(animationSpec = tween(animDuration))
+            enter = enter + slideInHorizontally(animationSpec = motionScheme.defaultSpatialSpec())
+            exit = exit + slideOutHorizontally(animationSpec = motionScheme.fastSpatialSpec())
         }
 
         if (applyedAnimateLevel.contains(7)){
-            enter = enter + slideInVertically(animationSpec = tween(animDuration))
-            exit = exit + slideOutVertically(animationSpec = tween(animDuration))
+            enter = enter + slideInVertically(animationSpec = motionScheme.defaultSpatialSpec())
+            exit = exit + slideOutVertically(animationSpec = motionScheme.fastSpatialSpec())
         }
 
         if (applyedAnimateLevel.contains(9)){
-            enter = enter +expandIn(animationSpec = tween(animDuration))
-            exit = exit +shrinkOut(animationSpec = tween(animDuration))
+            enter = enter +expandIn(animationSpec = motionScheme.defaultSpatialSpec())
+            exit = exit +shrinkOut(animationSpec = motionScheme.fastSpatialSpec())
         }
 
         if (applyedAnimateLevel.contains(11)){
-            enter = enter +expandHorizontally(animationSpec = tween(animDuration))
-            exit = exit +shrinkHorizontally(animationSpec = tween(animDuration))
+            enter = enter +expandHorizontally(animationSpec = motionScheme.defaultSpatialSpec())
+            exit = exit +shrinkHorizontally(animationSpec = motionScheme.fastSpatialSpec())
         }
 
         if (applyedAnimateLevel.contains(13)){
-            enter = enter +expandVertically(animationSpec = tween(animDuration))
-            exit = exit +shrinkVertically(animationSpec = tween(animDuration))
+            enter = enter +expandVertically(animationSpec = motionScheme.defaultSpatialSpec())
+            exit = exit +shrinkVertically(animationSpec = motionScheme.fastSpatialSpec())
         }
 
         if (transitionState != null) {

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.progressSemantics
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -33,11 +34,12 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.max
 
+/** M3E LoadingIndicator（形状变换）；默认 primary。低性能为静态弧。 */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ProgressIndicator(
     modifier: Modifier = Modifier,
-    color: Color = LocalDynamicCinemaTokens.current.focus.container,
+    color: Color = MaterialTheme.colorScheme.primary,
 ) {
     if (DevicePerformance.isLowPerformance) {
         // Static 270-degree arc for low-performance — no infinite animation
@@ -62,7 +64,7 @@ fun ProgressIndicator(
 @Composable
 fun CircularProgressIndicator(
     modifier: Modifier = Modifier,
-    color: Color = LocalDynamicCinemaTokens.current.focus.container,
+    color: Color = MaterialTheme.colorScheme.primary,
     strokeWidth: Dp = 4.dp,
     trackColor: Color = LocalDynamicCinemaTokens.current.surfaces.content,
     strokeCap: StrokeCap = StrokeCap.Round,

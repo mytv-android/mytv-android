@@ -1,5 +1,6 @@
 package com.github.mytv.android.ui.screen.settings.categories
 
+import com.github.mytv.android.ui.screen.components.BreadcrumbTitle
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
@@ -26,7 +27,7 @@ fun SettingsEpgScreen(
     val epgLoadedOnStartupOptions = stringResource(R.string.epg_loaded_on_Startup)
     SettingsCategoryScreen(
         modifier = modifier,
-        header = { Text("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_epg)}") },
+        header = { BreadcrumbTitle("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_epg)}") },
         onBackPressed = onBackPressed,
     ) { firstItemFocusRequester ->
         item {

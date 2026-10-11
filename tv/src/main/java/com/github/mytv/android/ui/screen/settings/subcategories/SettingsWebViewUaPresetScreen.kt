@@ -1,5 +1,6 @@
 package com.github.mytv.android.ui.screen.settings.subcategories
 
+import com.github.mytv.android.ui.screen.components.BreadcrumbTitle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -34,7 +35,7 @@ fun SettingsWebViewUaPresetScreen(
     AppScreen(
         modifier = modifier.padding(top = 10.dp),
         header = {
-            Text(
+            BreadcrumbTitle(
                 "${stringResource(R.string.ui_dashboard_module_settings)} / " +
                     "${stringResource(R.string.ui_channel_view_webview_player)} / " +
                     stringResource(R.string.ui_webview_ua_preset)
@@ -69,7 +70,7 @@ fun SettingsWebViewUaPresetScreen(
                             Icon(Filled.CheckCircle, contentDescription = null)
                         }
                     },
-                    selected = false,
+                    selected = uaPresetProvider() == uaPreset,
                 )
             }
         }

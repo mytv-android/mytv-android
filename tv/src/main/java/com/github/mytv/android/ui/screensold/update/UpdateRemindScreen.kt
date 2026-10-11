@@ -35,7 +35,7 @@ import com.github.mytv.core.data.utils.Globals
 import com.github.mytv.core.util.utils.ApkInstaller
 import com.github.mytv.android.BuildConfig
 import com.github.mytv.android.R
-import com.github.mytv.android.ui.material.ListItem
+import com.github.mytv.android.ui.material.Button
 import com.github.mytv.android.ui.screen.update.updateVM
 import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.theme.SAFE_AREA_HORIZONTAL_PADDING
@@ -194,11 +194,13 @@ fun BoxScope.UpdateRemindScreen(
                     UpdateRemindAction(
                         modifier = Modifier.focusOnLaunched(),
                         title = stringResource(R.string.ui_update_updating),
+                        isPrimary = true,
                     )
                 } else {
                     UpdateRemindAction(
                         modifier = Modifier.focusOnLaunched(),
                         title = stringResource(R.string.ui_update_now),
+                        isPrimary = true,
                         onSelected = {
                             coroutineScope.launch(Dispatchers.IO) {
                                 updateViewModel.downloadAndUpdate(latestFile)
@@ -215,17 +217,29 @@ fun BoxScope.UpdateRemindScreen(
     }
 }
 
+/** 操作按钮：主操作 filled（primary），其余 tonal（secondaryContainer）；聚焦统一走焦点令牌 */
 @Composable
 private fun UpdateRemindAction(
     modifier: Modifier = Modifier,
     title: String,
+    isPrimary: Boolean = false,
     onSelected: () -> Unit = {},
 ) {
-    ListItem(
+    val colorScheme = MaterialTheme.colorScheme
+    Button(
         modifier = modifier
             .adaptiveWidth(4.gridColumns())
-            .handleKeyEvents(onSelect = onSelected),
-        selected = false,
-        headlineContent = { Text(title) },
-    )
+            .handleKeyEvents(
+                onKeyTap = mapOf(
+                    NativeKeyEvent.KEYCODE_DPAD_CENTER to onSelected,
+                    NativeKeyEvent.KEYCODE_ENTER to onSelected,
+                    NativeKeyEvent.KEYCODE_NUMPAD_ENTER to onSelected,
+                ),
+            ),
+        onClick = onSelected,
+        containerColor = if (isPrimary) colorScheme.primary else colorScheme.secondaryContainer,
+        contentColor = if (isPrimary) colorScheme.onPrimary else colorScheme.onSecondaryContainer,
+    ) {
+        Text(title)
+    }
 }

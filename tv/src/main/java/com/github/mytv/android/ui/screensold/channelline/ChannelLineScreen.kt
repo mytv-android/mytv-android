@@ -1,14 +1,18 @@
 package com.github.mytv.android.ui.screensold.channelline
 
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Text
 import com.github.mytv.core.data.entities.channel.Channel
 import com.github.mytv.core.data.entities.channel.ChannelLine
 import com.github.mytv.android.ui.material.Drawer
+import com.github.mytv.android.ui.material.DrawerDefaults
 import com.github.mytv.android.ui.material.DrawerPosition
 import com.github.mytv.android.ui.screensold.channelline.components.ChannelLineItemList
 import com.github.mytv.android.ui.screensold.components.rememberScreenAutoCloseState
@@ -17,6 +21,7 @@ import com.github.mytv.android.ui.tooling.PreviewWithLayoutGrids
 import com.github.mytv.android.ui.utils.backHandler
 import com.github.mytv.android.R
 import androidx.compose.ui.res.stringResource
+import dev.chrisbanes.haze.HazeState
 
 @Composable
 fun ChannelLineScreen(
@@ -24,6 +29,7 @@ fun ChannelLineScreen(
     channelProvider: () -> Channel = { Channel() },
     currentLineProvider: () -> ChannelLine = { ChannelLine() },
     onLineSelected: (ChannelLine) -> Unit = {},
+    hazeState: HazeState? = null,
     onClose: () -> Unit = {},
 ) {
     val screenAutoCloseState = rememberScreenAutoCloseState(onTimeout = onClose)
@@ -32,10 +38,24 @@ fun ChannelLineScreen(
         modifier = modifier.backHandler { onClose() },
         onDismissRequest = onClose,
         position = DrawerPosition.End,
-        header = { Text(stringResource(R.string.ui_channel_view_route)) },
+        contentWidth = DrawerDefaults.WideContentWidth,
+        hazeState = hazeState,
+        header = {
+            Column {
+                Text(stringResource(R.string.ui_channel_view_route))
+                // 副标题给出上下文：当前频道
+                Text(
+                    text = channelProvider().name,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = LocalContentColor.current.copy(alpha = 0.74f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        },
     ) {
         ChannelLineItemList(
-            modifier = Modifier.width(268.dp),
+            modifier = Modifier.fillMaxWidth(),
             lineListProvider = { channelProvider().lineList },
             currentLineProvider = currentLineProvider,
             onSelected = onLineSelected,

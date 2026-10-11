@@ -1,25 +1,17 @@
 package com.github.mytv.android.ui.screen.dashboard
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -99,81 +91,71 @@ fun DashboardScreen(
         modifier = modifier,
         onBackPressed = onBackPressed,
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0f to MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.12f),
-                        0.5f to MaterialTheme.colorScheme.surface.copy(alpha = 0.05f),
-                        1f to MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.08f),
-                    )
-                )
+        // 页面不铺整页底色，直接透出主题背景；容器自己带 72% card
+        LazyColumn(
+            contentPadding = PaddingValues(bottom = childPadding.bottom),
+            verticalArrangement = Arrangement.spacedBy(22.dp),
         ) {
-            LazyColumn(
-                contentPadding = PaddingValues(bottom = childPadding.bottom),
-                verticalArrangement = Arrangement.spacedBy(22.dp),
-            ) {
-                item(key = "header") {
-                    DashboardHeader(
-                        modifier = Modifier.padding(
+            item(key = "header") {
+                DashboardHeader(
+                    modifier = Modifier.padding(
+                        start = childPadding.start,
+                        top = 20.dp,
+                        end = childPadding.end,
+                    ),
+                    currentIptvSourceProvider = currentIptvSourceProvider,
+                    toSettingsIptvSourceScreen = toSettingsIptvSourceScreen,
+                )
+            }
+
+            item(key = "feature") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
                             start = childPadding.start,
-                            top = 20.dp,
                             end = childPadding.end,
                         ),
-                        currentIptvSourceProvider = currentIptvSourceProvider,
-                        toSettingsIptvSourceScreen = toSettingsIptvSourceScreen,
+                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    DashboardFavoriteList(
+                        modifier = Modifier.weight(1.35f),
+                        channelFavoriteListProvider = channelFavoriteListProvider,
+                        onChannelSelected = onChannelSelected,
+                        onChannelUnFavorite = onChannelFavoriteToggle,
+                        epgListProvider = epgListProvider,
+                        toLiveScreen = toLiveScreen,
+                    )
+                    DashboardModuleList(
+                        modifier = Modifier
+                            .weight(1f)
+                            .focusOnLaunched(),
+                        toLiveScreen = toLiveScreen,
+                        toChannelsScreen = toChannelsScreen,
+                        toFavoritesScreen = toFavoritesScreen,
+                        toSearchScreen = toSearchScreen,
+                        toEPGScreen = toEPGScreen,
+                        toMultiViewScreen = toMultiViewScreen,
+                        toPushScreen = toPushScreen,
+                        toSettingsScreen = toSettingsScreen,
+                        toAboutScreen = toAboutScreen,
                     )
                 }
+            }
 
-                item(key = "feature") {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(
-                                start = childPadding.start,
-                                end = childPadding.end,
-                            ),
-                        horizontalArrangement = Arrangement.spacedBy(20.dp),
-                        verticalAlignment = Alignment.Top,
-                    ) {
-                        DashboardFavoriteList(
-                            modifier = Modifier.weight(1.35f),
-                            channelFavoriteListProvider = channelFavoriteListProvider,
-                            onChannelSelected = onChannelSelected,
-                            onChannelUnFavorite = onChannelFavoriteToggle,
-                            epgListProvider = epgListProvider,
-                        )
-                        DashboardModuleList(
-                            modifier = Modifier
-                                .weight(1f)
-                                .focusOnLaunched(),
-                            toLiveScreen = toLiveScreen,
-                            toChannelsScreen = toChannelsScreen,
-                            toFavoritesScreen = toFavoritesScreen,
-                            toSearchScreen = toSearchScreen,
-                            toEPGScreen = toEPGScreen,
-                            toMultiViewScreen = toMultiViewScreen,
-                            toPushScreen = toPushScreen,
-                            toSettingsScreen = toSettingsScreen,
-                            toAboutScreen = toAboutScreen,
-                        )
-                    }
+            if (historyEnable) {
+                item(key = "history") {
+                    DashboardHistoryList(
+                        channelHistoryListProvider = channelHistoryListProvider,
+                        onChannelSelected = onChannelSelected,
+                        epgListProvider = epgListProvider,
+                    )
                 }
+            }
 
-                if (historyEnable) {
-                    item(key = "history") {
-                        DashboardHistoryList(
-                            channelHistoryListProvider = channelHistoryListProvider,
-                            onChannelSelected = onChannelSelected,
-                            epgListProvider = epgListProvider,
-                        )
-                    }
-                }
-
-                item(key = "bottom-spacer") {
-                    Spacer(modifier = Modifier.height(8.dp))
-                }
+            item(key = "bottom-spacer") {
+                Spacer(modifier = Modifier.height(8.dp))
             }
         }
     }
@@ -190,38 +172,34 @@ fun DashboardScreeIptvSource(
     val currentIptvSource = currentIptvSourceProvider()
     val dynamicCinema = LocalDynamicCinemaTokens.current
 
-    var isFocused by remember { mutableStateOf(false) }
-
+    // 订阅源胶囊：静止 card 72%，聚焦反色（按钮不缩放）
     Surface(
         modifier = modifier
-            .onFocusChanged { isFocused = it.isFocused || it.hasFocus }
+            .height(44.dp)
             .handleKeyEvents(
                 onSelect = toSettingsIptvSourceScreen,
                 onLongSelect = clearCurrentIptvSourceCache,
                 clickableNoIndication = false,
             ),
-        color = dynamicCinema.surfaces.content,
+        color = dynamicCinema.pageCard,
         contentColor = MaterialTheme.colorScheme.onSurface,
         focusedColor = dynamicCinema.focus.container,
         focusedContentColor = dynamicCinema.focus.content,
-        focusedShadowElevation = 8.dp,
         isFocusable = true,
-        shape = dynamicCinema.shapes.utility,
+        shape = dynamicCinema.shapes.pill,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            modifier = Modifier
+                .align(Alignment.Center)
+                .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            Icon(Filled.SyncAlt, contentDescription = null, modifier = Modifier.size(20.dp))
             Text(
                 text = currentIptvSource.name,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                style = androidx.compose.material3.MaterialTheme.typography.bodyMedium.copy(
-                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Normal,
-                )
+                style = MaterialTheme.typography.labelLarge,
             )
-            if (isFocused) Icon(Filled.SyncAlt, contentDescription = null)
         }
     }
 }

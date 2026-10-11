@@ -1,16 +1,12 @@
 package com.github.mytv.android.ui.screen.epgguide.components
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -20,8 +16,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -34,7 +28,7 @@ import com.github.mytv.core.data.entities.epg.EpgProgramme.Companion.isLive
 import com.github.mytv.android.ui.material.Tag
 import com.github.mytv.android.ui.material.TagDefaults
 import com.github.mytv.android.ui.material.TagSize
-import com.github.mytv.android.ui.screen.epgguide.EpgGuideFocus
+import com.github.mytv.android.ui.screen.components.ChannelLogo
 import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.core.designsystem.Icon.Filled
@@ -72,14 +66,11 @@ fun EpgGuideProgramDetail(
             // 手机上固定 720dp 会顶满甚至溢出屏幕；改为屏宽 1/3 居中，窄屏也有余量。
             .fillMaxWidth(if (isPortraitLayout()) 0.92f else 1f / 3f)
             .padding(horizontal = 24.dp, vertical = 16.dp),
-        shape = RoundedCornerShape(28.dp),
-        color = dynamicCinema.surfaces.overlay.copy(alpha = 0.78f),
+        shape = dynamicCinema.shapes.panel,
+        color = dynamicCinema.state.card.copy(alpha = dynamicCinema.alpha.panel),
+        contentColor = MaterialTheme.colorScheme.onSurface,
         tonalElevation = 0.dp,
         shadowElevation = 18.dp,
-        border = BorderStroke(
-            width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-        ),
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 28.dp, vertical = 24.dp),
@@ -91,7 +82,12 @@ fun EpgGuideProgramDetail(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    ChannelAvatar(channelName = channel?.name.orEmpty())
+                    if (channel != null) {
+                        ChannelLogo(
+                            channelProvider = { channel },
+                            modifier = Modifier.width(64.dp),
+                        )
+                    }
 
                     Column(
                         modifier = Modifier.weight(1f),
@@ -106,8 +102,8 @@ fun EpgGuideProgramDetail(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            text = "${timeFormat.format(program.startAt)} – ${timeFormat.format(program.endAt)}",
-                            style = MaterialTheme.typography.labelMedium,
+                            text = "${timeFormat.format(program.startAt)}–${timeFormat.format(program.endAt)}",
+                            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -133,12 +129,8 @@ fun EpgGuideProgramDetail(
                 // ── Description panel ──
                 if (!program.description.isNullOrBlank()) {
                     MaterialSurface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = dynamicCinema.surfaces.content.copy(alpha = 0.6f),
-                        border = BorderStroke(
-                            width = 1.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
-                        ),
+                        shape = dynamicCinema.shapes.item,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
                     ) {
                         Text(
                             text = program.description!!,
@@ -168,8 +160,6 @@ fun EpgGuideProgramDetail(
                                         onWatchLive(channel)
                                         onDismissRequest()
                                     },
-                                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                                 )
                             }
                         }
@@ -187,16 +177,6 @@ fun EpgGuideProgramDetail(
                                         onReserve(channel, program)
                                         onDismissRequest()
                                     },
-                                    containerColor = if (isReserved) {
-                                        MaterialTheme.colorScheme.errorContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.secondaryContainer
-                                    },
-                                    contentColor = if (isReserved) {
-                                        MaterialTheme.colorScheme.onErrorContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onSecondaryContainer
-                                    },
                                 )
                             }
                         }
@@ -210,8 +190,6 @@ fun EpgGuideProgramDetail(
                                         onPlayback(channel, program)
                                         onDismissRequest()
                                     },
-                                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                                 )
                             }
                         }
@@ -235,44 +213,15 @@ fun EpgGuideProgramDetail(
             } else {
                 Text(
                     text = stringResource(R.string.ui_epg_guide_select_program),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+                    style = MaterialTheme.typography.headlineSmallEmphasized,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
     }
 }
 
-/** Channel avatar — colored disc with the first character of the channel name. */
-@Composable
-private fun ChannelAvatar(channelName: String) {
-    val initial = channelName.firstOrNull()?.uppercaseChar()?.toString() ?: "·"
-    // Pick a stable color from the name hash so different channels get different hues.
-    val palette = listOf(
-        MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer,
-        MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer,
-        MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer,
-    )
-    val (bg, fg) = palette[(channelName.hashCode().and(Int.MAX_VALUE)) % palette.size]
-
-    Box(
-        modifier = Modifier
-            .size(44.dp)
-            .clip(CircleShape)
-            .background(bg),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = initial,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = fg,
-        )
-    }
-}
-
-/** Right-aligned status badge for the programme state. */
+/** 节目状态标签：直播 primary；可预约 已选色；可回看 中性底 */
 @Composable
 private fun StatusBadge(
     isLive: Boolean,
@@ -281,43 +230,36 @@ private fun StatusBadge(
     dynamicCinema: com.github.mytv.android.ui.theme.DynamicCinemaTokens,
 ) {
     when {
-        // 徽标不可聚焦，因此不占用 focus 配色（见 EpgGuideFocus 契约）：
-        // 弹窗里唯一该长得像焦点的是当前聚焦的按钮。
+        // 徽标不可聚焦，因此不占用 focus 配色：弹窗里唯一该长得像焦点的是当前聚焦的按钮。
         isLive -> Tag(
             text = stringResource(R.string.ui_epg_guide_live),
             size = TagSize.Large,
             colors = TagDefaults.colors(
-                containerColor = dynamicCinema.surfaces.contentHigh,
-                contentColor = MaterialTheme.colorScheme.onSurface,
+                containerColor = dynamicCinema.state.live,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
             ),
         )
         isFuture -> Tag(
             text = stringResource(R.string.ui_epg_guide_reserve),
             size = TagSize.Large,
             colors = TagDefaults.colors(
-                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                containerColor = dynamicCinema.state.selected,
+                contentColor = dynamicCinema.state.onSelected,
             ),
         )
         canPlayback -> Tag(
             text = stringResource(R.string.ui_epg_guide_playback),
             size = TagSize.Large,
-            colors = TagDefaults.colors(
-                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-            ),
         )
     }
 }
 
-/** Full-width primary action with stronger color and larger tap target. */
+/** 主操作：filled primary，聚焦反色；全圆，不缩放、不描边 */
 @Composable
 private fun PrimaryActionButton(
     text: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     onClick: () -> Unit,
-    containerColor: Color,
-    contentColor: Color,
     modifier: Modifier = Modifier,
 ) {
     val dynamicCinema = LocalDynamicCinemaTokens.current
@@ -325,17 +267,12 @@ private fun PrimaryActionButton(
         modifier = modifier,
         onSelect = onClick,
         isFocusable = true,
-        color = containerColor,
-        contentColor = contentColor,
+        color = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
         focusedColor = dynamicCinema.focus.container,
         focusedContentColor = dynamicCinema.focus.content,
-        border = EpgGuideFocus.selectedBorder,
         focusedBorder = dynamicCinema.focus.borderStroke,
-        shape = EpgGuideFocus.restShape,
-        focusedShape = EpgGuideFocus.focusedShape,
-        focusedScale = dynamicCinema.focus.scale,
-        shadowElevation = EpgGuideFocus.restShadow,
-        focusedShadowElevation = EpgGuideFocus.focusedShadow,
+        shape = dynamicCinema.shapes.pill,
     ) {
         Row(
             modifier = Modifier
@@ -352,14 +289,13 @@ private fun PrimaryActionButton(
             Text(
                 text = text,
                 modifier = Modifier.padding(start = 8.dp),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.labelLargeEmphasized,
             )
         }
     }
 }
 
-/** Tonal secondary button (Close). */
+/** 次操作（关闭）：tonal secondaryContainer，聚焦反色 */
 @Composable
 private fun SecondaryActionButton(
     text: String,
@@ -372,17 +308,12 @@ private fun SecondaryActionButton(
         modifier = modifier,
         onSelect = onClick,
         isFocusable = true,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        contentColor = MaterialTheme.colorScheme.onSurface,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         focusedColor = dynamicCinema.focus.container,
         focusedContentColor = dynamicCinema.focus.content,
-        border = EpgGuideFocus.restBorder,
         focusedBorder = dynamicCinema.focus.borderStroke,
-        shape = EpgGuideFocus.restShape,
-        focusedShape = EpgGuideFocus.focusedShape,
-        focusedScale = dynamicCinema.focus.scale,
-        shadowElevation = EpgGuideFocus.restShadow,
-        focusedShadowElevation = EpgGuideFocus.focusedShadow,
+        shape = dynamicCinema.shapes.pill,
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 18.dp, vertical = 13.dp),
@@ -397,13 +328,12 @@ private fun SecondaryActionButton(
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
             )
         }
     }
 }
 
-/** Grey hint pill shown when playback is unsupported — replaces the disabled action button. */
+/** 不支持回看时的说明胶囊，代替不可用的按钮 */
 @Composable
 private fun DisabledHint(
     text: String,
@@ -411,12 +341,8 @@ private fun DisabledHint(
 ) {
     MaterialSurface(
         modifier = modifier,
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(
-            width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
-        ),
+        shape = LocalDynamicCinemaTokens.current.shapes.pill,
+        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
     ) {
         Row(
             modifier = Modifier

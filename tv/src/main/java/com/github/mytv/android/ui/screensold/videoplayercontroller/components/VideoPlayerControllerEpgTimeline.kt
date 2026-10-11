@@ -39,6 +39,7 @@ import kotlinx.coroutines.delay
 import com.github.mytv.core.data.entities.epg.EpgProgramme
 import com.github.mytv.android.R
 import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
+import com.github.mytv.android.ui.utils.isPortraitLayout
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -242,22 +243,29 @@ internal fun VideoPlayerControllerEpgTimeline(
         )
     }
 
-    val pastContent = dynamicCinema.surfaces.overlayContent.copy(alpha = 0.55f)
-    val liveContent = dynamicCinema.surfaces.overlayContent
-    val futureContent = dynamicCinema.surfaces.overlayContent.copy(alpha = 0.38f)
-    val accentColor = MaterialTheme.colorScheme.primary
-    val accentHalo = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
-    val progressColor = dynamicCinema.surfaces.overlayContent.copy(alpha = 0.55f)
-    val nowLineColor = MaterialTheme.colorScheme.error.copy(alpha = 0.75f)
-    val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.40f)
-    val dottedColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-    val focusUnderlineColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
-    val playheadHaloColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f)
-    val playheadColor = MaterialTheme.colorScheme.onSurface
-    val knobRingColor = MaterialTheme.colorScheme.surface
-    val labelColor = dynamicCinema.surfaces.overlayContent.copy(alpha = 0.55f)
-    val dateColor = dynamicCinema.surfaces.overlayContent.copy(alpha = 0.78f)
-    val playheadChipContentColor = MaterialTheme.colorScheme.onPrimary
+    // 横屏在视频浮层上（固定深色）：文字、强调色取 videoOverlay，不随浅色主题变黑；
+    // 竖屏在底部弹层里，跟随弹层配色。“现在”线保持 error。
+    val inOverlay = !isPortraitLayout()
+    val overlay = dynamicCinema.videoOverlay
+    val colorScheme = MaterialTheme.colorScheme
+    val baseContent = if (inOverlay) overlay.content else colorScheme.onSurface
+    val accentColor = if (inOverlay) overlay.accent else colorScheme.primary
+    val trackColor = if (inOverlay) overlay.track else colorScheme.outlineVariant
+    val pastContent = baseContent.copy(alpha = 0.55f)
+    val liveContent = accentColor
+    val futureContent = baseContent.copy(alpha = 0.74f)
+    val accentHalo = accentColor.copy(alpha = 0.22f)
+    val progressColor = baseContent.copy(alpha = 0.55f)
+    val nowLineColor = colorScheme.error.copy(alpha = 0.75f)
+    val dividerColor = trackColor
+    val dottedColor = trackColor
+    val focusUnderlineColor = if (inOverlay) overlay.focus.container else dynamicCinema.focus.container
+    val playheadHaloColor = baseContent.copy(alpha = 0.18f)
+    val playheadColor = baseContent
+    val knobRingColor = if (inOverlay) overlay.scrim else colorScheme.surface
+    val labelColor = baseContent.copy(alpha = 0.74f)
+    val dateColor = baseContent.copy(alpha = 0.74f)
+    val playheadChipContentColor = if (inOverlay) overlay.scrim else colorScheme.onPrimary
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val density = LocalDensity.current
@@ -298,7 +306,7 @@ internal fun VideoPlayerControllerEpgTimeline(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(1.dp)
-                        .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                        .background(trackColor),
                 )
 
                 blocks.forEachIndexed { index, block ->
@@ -445,7 +453,7 @@ internal fun VideoPlayerControllerEpgTimeline(
                     ) {
                         Text(
                             text = hourFormatter.format(Date(displayPosition)),
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelMedium,
                             color = playheadChipContentColor,
                             maxLines = 1,
                         )

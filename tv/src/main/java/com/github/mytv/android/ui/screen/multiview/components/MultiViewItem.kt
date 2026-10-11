@@ -2,7 +2,9 @@ package com.github.mytv.android.ui.screen.multiview.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -17,6 +19,10 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import com.github.mytv.android.R
 import com.github.mytv.android.ui.material.Surface
 import com.github.mytv.core.data.entities.channel.Channel
 import com.github.mytv.core.data.entities.channel.ChannelLine
@@ -34,7 +40,6 @@ import com.github.mytv.core.util.utils.urlHost
 import com.github.mytv.android.ui.material.SimplePopup
 import com.github.mytv.android.ui.material.Visibility
 import com.github.mytv.android.ui.material.rememberDebounceState
-import com.github.mytv.android.ui.rememberChildPadding
 import com.github.mytv.android.ui.screen.channels.ChannelsScreen
 import com.github.mytv.android.ui.screen.search.SearchScreen
 import com.github.mytv.android.ui.screen.settings.settingsVM
@@ -75,7 +80,6 @@ fun MultiViewItem(
     val epgSourceFollowIptv = Configs.epgSourceFollowIptv
     val settings = settingsVM
 
-    val childPadding = rememberChildPadding()
 
     var channelInfoVisible by remember { mutableStateOf(false) }
     var isFocused by remember { mutableStateOf(false) }
@@ -164,12 +168,12 @@ fun MultiViewItem(
                 onLongSelect = { moveVisible = true },
             ),
         isFocusable = true,
-        color = dynamicCinema.surfaces.content,
+        // 格子按卡片规格：12dp、聚焦 1.04 缩放；画面盖住了底色，聚焦另画 2dp 反色描边（方案 B 用它自己的描边）
+        color = dynamicCinema.pageCard,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        focusedBorder = dynamicCinema.focus.borderStroke,
-        shape = dynamicCinema.shapes.utility,
-        focusedShadowElevation = 8.dp,
+        focusedBorder = dynamicCinema.focus.borderStroke ?: BorderStroke(2.dp, dynamicCinema.focus.container),
+        shape = dynamicCinema.shapes.item,
+        focusedScale = dynamicCinema.focus.scale,
     ) {
         VideoPlayerScreen(
             state = player,
@@ -180,17 +184,28 @@ fun MultiViewItem(
             onLongSelect = { moveVisible = true },
         )
 
-        Row(
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(childPadding.top),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            if (player.volume == 0f) {
+        // 静音角标：半透明黑底小标签，图标 + 文字「静音」
+        if (player.volume == 0f) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(12.dp)
+                    .height(28.dp)
+                    .background(Color.Black.copy(alpha = 0.55f), dynamicCinema.shapes.tag)
+                    .padding(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Icon(
                     Filled.VolumeOff,
                     contentDescription = null,
-                    modifier = Modifier.size(50.dp),
+                    modifier = Modifier.size(18.dp),
+                    tint = Color.White,
+                )
+                Text(
+                    text = stringResource(R.string.ui_multiview_action_mute),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Color.White,
                 )
             }
         }

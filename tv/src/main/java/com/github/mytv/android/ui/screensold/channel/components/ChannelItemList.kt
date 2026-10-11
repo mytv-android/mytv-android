@@ -96,6 +96,7 @@ fun ChannelItemList(
                 showEpgProgrammeProgressProvider = showEpgProgrammeProgressProvider,
                 initialFocusedProvider = { index == currentChannelIndex && !hasItemFocused },
                 onInitialFocused = { hasItemFocused = true },
+                isCurrentPlayingProvider = { index == currentChannelIndex },
             )
         }
     }

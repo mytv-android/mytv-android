@@ -2,6 +2,7 @@ package com.github.mytv.android.ui.screensold.epg
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,11 +29,11 @@ import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.tooling.PreviewWithLayoutGrids
 import com.github.mytv.android.ui.utils.backHandler
 import com.github.mytv.android.ui.utils.focusOnLaunched
-import com.github.mytv.android.ui.utils.gridColumns
 import java.text.SimpleDateFormat
 import java.util.Locale
 import com.github.mytv.android.R
 import androidx.compose.ui.res.stringResource
+import dev.chrisbanes.haze.HazeState
 
 @Composable
 fun EpgScreen(
@@ -44,6 +45,7 @@ fun EpgScreen(
     onEpgProgrammePlayback: (EpgProgramme) -> Unit = {},
     onEpgProgrammeReserve: (EpgProgramme) -> Unit = {},
     onEpgProgrammeLive: () -> Unit = {},
+    hazeState: HazeState? = null,
     onClose: () -> Unit = {},
 ) {
     val screenAutoCloseState = rememberScreenAutoCloseState(onTimeout = onClose)
@@ -68,14 +70,18 @@ fun EpgScreen(
             .focusOnLaunched(),
         onDismissRequest = onClose,
         position = DrawerPosition.Start,
+        // 左边缘渐变：内容列 476 = 日期 72 + 间距 8 + 节目
+        contentWidth = 476.dp,
+        hazeState = hazeState,
         header = { Text(stringResource(R.string.ui_channel_view_epg)) },
     ) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (programDayGroup.size > 1) {
                 EpgDayItemList(
-                    modifier = Modifier.width(80.dp),
+                    modifier = Modifier.width(72.dp),
                     dayListProvider = { programDayGroup.keys.toPersistentList() },
                     currentDayProvider = { currentDay },
                     onDaySelected = { currentDay = it },
@@ -84,7 +90,7 @@ fun EpgScreen(
             }
 
             EpgProgrammeItemList(
-                modifier = Modifier.width(5.gridColumns()),
+                modifier = Modifier.weight(1f),
                 epgProgrammeListProvider = {
                     EpgProgrammeList(programDayGroup.getOrElse(currentDay) { listOf(EpgProgramme.EMPTY) })
                 },

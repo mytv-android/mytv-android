@@ -1,14 +1,24 @@
 package com.github.mytv.android.ui.screensold.videoplayercontroller.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider as M3Slider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -28,11 +38,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.material3.Text
-import androidx.compose.ui.draw.scale
 import com.github.mytv.core.data.entities.epg.EpgProgramme
 import com.github.mytv.android.R
 import com.github.mytv.android.ui.material.Slider
 import com.github.mytv.android.ui.material.Snackbar
+import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.utils.focusOnLaunchedSaveable
 import com.github.mytv.android.ui.utils.handleKeyEvents
 import com.github.mytv.android.ui.utils.isPortraitLayout
@@ -199,16 +209,26 @@ private fun VideoPlayerControllerPositionProgress(
                 isFocused = isTimelineFocused,
                 isSeeking = isInteracting,
             )
-        } else {
+        } else if (isPortrait) {
+            // 竖屏是手指拖动，保持 M3 滑块原高度
             Slider(
                 first = 0f,
                 current = max(1f, (displayPos - startMs).toFloat()),
                 last = max(1f, (sliderBounds.sliderEnd - startMs).toFloat()),
-                // 横屏把电视滑块压扁一半；竖屏是手指拖动，保持原高度
                 modifier = Modifier
                     .focusOnLaunchedSaveable()
-                    .then(sizeModifier)
-                    .then(if (isPortrait) Modifier else Modifier.scale(1f, 0.5f)),
+                    .then(sizeModifier),
+                onProcessUpdate = { pendingSeek = startMs + it.toLong() },
+            )
+        } else {
+            // 横屏：4dp 细轨 + 圆形手柄
+            VideoPlayerControllerSeekBar(
+                first = 0f,
+                current = max(1f, (displayPos - startMs).toFloat()),
+                last = max(1f, (sliderBounds.sliderEnd - startMs).toFloat()),
+                modifier = Modifier
+                    .focusOnLaunchedSaveable()
+                    .then(sizeModifier),
                 onProcessUpdate = { pendingSeek = startMs + it.toLong() },
             )
         }
@@ -237,18 +257,84 @@ private fun VideoPlayerControllerPositionProgress(
             }
         }
     } else {
+        // 横屏：两端时间等宽数字，左边当前位置、右边结束时间（次要色）
+        val dynamicCinema = LocalDynamicCinemaTokens.current
+        val timeStyle = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum")
         Row(
-            modifier = controlModifier,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = controlModifier.padding(end = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Text(
+                text = timeFormat.format(displayPos),
+                style = timeStyle,
+                color = dynamicCinema.videoOverlay.content,
+            )
+
             Track(Modifier.weight(1f))
 
             Text(
-                text = "${timeFormat.format(displayPos)} / ${timeFormat.format(sliderBounds.latestEnd)}",
+                text = timeFormat.format(sliderBounds.latestEnd),
+                style = timeStyle,
+                color = dynamicCinema.videoOverlay.contentVariant,
             )
         }
     }
+}
+
+/**
+ * 横屏播放控制的进度条：4dp 细轨（已播主题色、未播浮层轨道色）+ 圆形手柄，聚焦时手柄放大。
+ * 取值方式同 [Slider]：对外 first..last 的绝对值，对内固定 0f..1f，避免值域变化重建状态打断拖动。
+ * 左右键由父组件在 onPreviewKeyEvent 里拦截步进，这里只负责画和触屏拖动。
+ */
+@Composable
+private fun VideoPlayerControllerSeekBar(
+    first: Float,
+    current: Float,
+    last: Float,
+    modifier: Modifier = Modifier,
+    onProcessUpdate: (Float) -> Unit = {},
+) {
+    val dynamicCinema = LocalDynamicCinemaTokens.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    val span = last - first
+
+    M3Slider(
+        value = if (span > 0f) ((current - first) / span).coerceIn(0f, 1f) else 0f,
+        onValueChange = { onProcessUpdate(first + it * span) },
+        modifier = modifier,
+        valueRange = 0f..1f,
+        interactionSource = interactionSource,
+        thumb = {
+            Box(
+                modifier = Modifier
+                    .size(if (isFocused) 20.dp else 14.dp)
+                    .background(dynamicCinema.videoOverlay.content, CircleShape),
+            )
+        },
+        track = { sliderState ->
+            val range = sliderState.valueRange.endInclusive - sliderState.valueRange.start
+            val fraction = if (range > 0f) {
+                ((sliderState.value - sliderState.valueRange.start) / range).coerceIn(0f, 1f)
+            } else {
+                0f
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .background(dynamicCinema.videoOverlay.track, RoundedCornerShape(2.dp)),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(fraction)
+                        .fillMaxHeight()
+                        .background(dynamicCinema.videoOverlay.accent, RoundedCornerShape(2.dp)),
+                )
+            }
+        },
+    )
 }
 
 internal data class ControllerSliderBounds(
