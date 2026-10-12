@@ -171,8 +171,9 @@ private fun QuickOpScreenBottom(
                 modifier = Modifier.matchParentSize(),
             )
 
+            // 操作按钮贴近屏幕底边，只留 12dp（与改版前一致），不再垫整段安全区边距
             Column(
-                modifier = Modifier.padding(top = VideoOverlayScrimDefaults.VerticalExtent, bottom = childPadding.bottom),
+                modifier = Modifier.padding(top = VideoOverlayScrimDefaults.VerticalExtent, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
                 CompositionLocalProvider(LocalContentColor provides dynamicCinema.videoOverlay.content) {
