@@ -67,7 +67,7 @@ import androidx.compose.ui.res.stringResource
 /**
  * 频道信息：放在视频浮层渐变上（换台信息条、快捷操作、经典选台右下角、频道列表页共用），不画底板。
  * 台标 | 频道组（频道号 · 台名 · 标签 · 网速）+ 20dp + 节目组（时间单独成列；当前节目 + 波浪进度 + 剩余分钟、
- * 当前节目简介 1 行、下一档）。文字取 videoOverlay 令牌（跟随主题）。
+ * 当前节目简介最多 2 行、下一档）。文字取 videoOverlay 令牌（跟随主题）。
  *
  * @param dense 窄容器（经典选台右下角）：台名不限 5 栏，波浪进度缩短
  * @param showProgrammeDetail 是否显示当前节目简介与下一档；快捷操作不显示，台标随内容缩到 120×68
@@ -429,7 +429,7 @@ private fun LiveChannelsChannelInfoTitle(
 
 /**
  * 节目组：时间单独成一列（按最宽的 "00:00 — 00:00" 定列宽），节目名左缘对齐。
- * 当前节目：主题色时间 + 节目名 + 波浪进度 + 剩余分钟；简介只给当前节目、最多 1 行；
+ * 当前节目：主题色时间 + 节目名 + 波浪进度 + 剩余分钟；简介只给当前节目、最多 2 行；
  * 下一档与当前节目间隔 14dp，只留时间和节目名。回放时只显示回放节目，不画进度。
  */
 @Composable
@@ -519,7 +519,7 @@ private fun LiveChannelsChannelInfoProgrammes(
                     style = MaterialTheme.typography.bodyMedium,
                     color = videoOverlay.contentVariant,
                     modifier = Modifier.padding(start = timeColumnWidth + columnGap, top = 4.dp),
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

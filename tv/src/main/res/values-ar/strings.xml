@@ -41,7 +41,7 @@
     <string name="ui_dashboard_featured_up_next">التالي</string>
     <string name="ui_dashboard_featured_no_program">لا توجد معلومات برنامج</string>
     <string name="ui_dashboard_empty_title">ابدأ بالبث المباشر</string>
-    <string name="ui_dashboard_empty_desc">ستظهر هنا القنوات التي تشاهدها أو تضيفها إلى المفضلة.</string>
+    <string name="ui_dashboard_empty_desc">ستظهر هنا القنوات التي تضيفها إلى المفضلة.</string>
     <string name="ui_dashboard_empty_action">الانتقال إلى البث المباشر</string>
     <string name="ui_dashboard_module_recently_watched">شوهدت مؤخرًا</string>
     <string name="ui_favorites_clear">مسح</string>

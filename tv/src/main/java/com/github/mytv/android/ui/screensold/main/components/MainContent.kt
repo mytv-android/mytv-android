@@ -33,7 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -122,7 +121,6 @@ import com.github.mytv.android.ui.utils.handleAppRemoteKeys
 import com.github.mytv.android.ui.utils.handleDragGestures
 import com.github.mytv.android.ui.utils.handleKeyEvents
 import com.github.mytv.android.ui.utils.Configs
-import com.github.mytv.android.ui.utils.OrientationPolicy
 import com.github.mytv.android.ui.utils.PlayerMediaKeyBridge
 import com.github.mytv.android.ui.utils.VoiceChannelMatcher
 import com.github.mytv.android.ui.utils.focusOnLaunched
@@ -368,10 +366,6 @@ fun MainContent(
             }
         }
     }
-    // 手机（非电视）上返回键按下事件由根节点吃掉，见下面根 Box 的说明
-    val context = LocalContext.current
-    val consumeBackKeyDown = remember { !OrientationPolicy.isTvDevice(context) }
-
     // 从 QuickOpScreen 的两个回调里原样搬出来，竖屏「更多」Tab 也要用
     val onClearCacheCb: () -> Unit = {
         settingsViewModel.iptvChannelLinePlayableHostList = emptySet()
@@ -433,11 +427,8 @@ fun MainContent(
                 // Compose 把返回键「按下」当成 FocusDirection.Exit：焦点从下面 popupable 的焦点节点退到外层 focusable，
                 // 按键「抬起」时就到不了更下面的 backHandler，于是第一次返回只挪了焦点，要按两次才生效
                 // （竖屏退出播放页、全屏退回竖屏都是这样）。返回逻辑本来就在抬起时处理，按下在这里吃掉即可。
-                // 只在手机上这样做：电视的按键与焦点行为保持原样。
-                .ifElse(
-                    consumeBackKeyDown,
-                    Modifier.onPreviewKeyEvent { it.key == Key.Back && it.type == KeyEventType.KeyDown },
-                )
+                // 电视同样如此：开机直进直播时第一次返回没反应，第二次才被 Activity 层兜底直接退出。
+                .onPreviewKeyEvent { it.key == Key.Back && it.type == KeyEventType.KeyDown }
                 .focusable()
                 .focusOnLaunched()
                 .popupable()

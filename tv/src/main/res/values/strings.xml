@@ -41,7 +41,7 @@
     <string name="ui_dashboard_featured_up_next">接下来</string>
     <string name="ui_dashboard_featured_no_program">暂无节目信息</string>
     <string name="ui_dashboard_empty_title">从直播开始</string>
-    <string name="ui_dashboard_empty_desc">看过和收藏的频道会出现在这里。</string>
+    <string name="ui_dashboard_empty_desc">收藏的频道会出现在这里。</string>
     <string name="ui_dashboard_empty_action">进入直播</string>
     <string name="ui_dashboard_module_recently_watched">最近观看</string>
     <string name="ui_favorites_clear">清空</string>

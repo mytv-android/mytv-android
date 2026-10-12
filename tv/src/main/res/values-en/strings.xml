@@ -41,7 +41,7 @@
     <string name="ui_dashboard_featured_up_next">Up next</string>
     <string name="ui_dashboard_featured_no_program">No program info</string>
     <string name="ui_dashboard_empty_title">Start with live TV</string>
-    <string name="ui_dashboard_empty_desc">Channels you watch or favorite will show up here.</string>
+    <string name="ui_dashboard_empty_desc">Channels you favorite will show up here.</string>
     <string name="ui_dashboard_empty_action">Go to live TV</string>
     <string name="ui_dashboard_module_recently_watched">Recent Channel</string>
     <string name="ui_favorites_clear">Clear</string>

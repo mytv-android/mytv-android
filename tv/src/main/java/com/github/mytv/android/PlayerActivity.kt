@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Rational
 import android.view.KeyEvent
 import android.view.WindowManager
@@ -21,6 +22,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.github.mytv.android.ui.material.Snackbar
 import com.github.mytv.android.ui.material.SnackbarUI
 import com.github.mytv.android.ui.material.Visibility
 import com.github.mytv.android.ui.screen.components.AppThemeWrapper
@@ -57,6 +59,7 @@ class PlayerActivity : AppCompatActivity() {
     private var needsForegroundRefresh = true
     private val mainHandler = Handler(Looper.getMainLooper())
     private lateinit var orientationController: PlayerOrientationController
+    private var lastExitBackPressedAt = 0L
     private val startBackgroundPlayTask = Runnable {
         if (
             shouldStartBackgroundPlay(
@@ -95,7 +98,7 @@ class PlayerActivity : AppCompatActivity() {
                 this,
                 object : OnBackPressedCallback(true) {
                     override fun handleOnBackPressed() {
-                        finishAffinity()
+                        exitAppWithConfirm()
                     }
                 },
             )
@@ -183,7 +186,7 @@ class PlayerActivity : AppCompatActivity() {
     private fun handleExit(target: PlayerExitTarget, exitOnBack: Boolean) {
         when (target) {
             PlayerExitTarget.Back -> {
-                if (exitOnBack) finishAffinity() else finish()
+                if (exitOnBack) exitAppWithConfirm() else finish()
             }
 
             PlayerExitTarget.Dashboard -> launchMain(MainActivity.NAV_DASHBOARD, null)
@@ -204,6 +207,17 @@ class PlayerActivity : AppCompatActivity() {
                 // 不再绕道 MainActivity 的 NavHost → 不会闪现 Dashboard，也不会回到 Dashboard。
                 startActivity(SettingsActivity.intent(this, target.sub))
             }
+        }
+    }
+
+    /** 直进直播时返回即退出应用：与主界面一致，先提示「再按一次退出」，两秒内再按才退出。 */
+    private fun exitAppWithConfirm() {
+        val now = SystemClock.uptimeMillis()
+        if (now - lastExitBackPressedAt <= EXIT_CONFIRM_WINDOW_MS) {
+            finishAffinity()
+        } else {
+            lastExitBackPressedAt = now
+            Snackbar.show(getString(R.string.ui_app_exit))
         }
     }
 
@@ -276,8 +290,11 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     companion object {
-        /** 播放器 Back 时直接 `finishAffinity()` 退出应用（用于 `appStartupScreen == Live` 直进直播）。 */
+        /** 播放器 Back 时二次确认后 `finishAffinity()` 退出应用（用于 `appStartupScreen == Live` 直进直播）。 */
         const val EXTRA_EXIT_ON_BACK = "exit_on_back"
+
+        /** 「再按一次退出」的确认窗口，与主界面 [com.github.mytv.android.ui.rememberDoubleBackPressedExitState] 的 2 秒一致。 */
+        private const val EXIT_CONFIRM_WINDOW_MS = 2_000L
 
         /** 待回看节目（JSON 序列化的 [EpgProgramme]），随启动 Intent 传入。 */
         const val EXTRA_PENDING_PLAYBACK_PROGRAMME = "pending_playback_programme"
