@@ -12,19 +12,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -110,65 +105,19 @@ fun SettingsChannelHiddenListScreen(
     }
 
     if (showAddDialog) {
-        var inputRegex by remember { mutableStateOf("") }
-        val focusRequester = remember { FocusRequester() }
-
-        AlertDialog(
-            onDismissRequest = { showAddDialog = false },
-            title = {
-                Text(
-                    text = stringResource(R.string.ui_channel_hidden_list_add),
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center
-                )
-            },
-            text = {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                    modifier = Modifier.padding(vertical = 10.dp)
-                ) {
-                    OutlinedTextField(
-                        value = inputRegex,
-                        onValueChange = { inputRegex = it },
-                        singleLine = true,
-                        placeholder = { Text(".*测试.*") },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .focusRequester(focusRequester),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                        )
-                    )
+        SettingsTextEditDialog(
+            title = stringResource(R.string.ui_channel_hidden_list_add),
+            initialValue = "",
+            label = stringResource(R.string.ui_channel_hidden_list),
+            placeholder = ".*测试.*",
+            onConfirm = { regex ->
+                if (regex.isNotBlank() && !channelHiddenList.contains(regex)) {
+                    onChannelHiddenListChange(channelHiddenList + regex)
                 }
+                showAddDialog = false
             },
-            confirmButton = {
-                ListItem(
-                    modifier = Modifier.handleKeyEvents(onSelect = {
-                        if (inputRegex.isNotBlank() && !channelHiddenList.contains(inputRegex)) {
-                            onChannelHiddenListChange(channelHiddenList + inputRegex)
-                        }
-                        showAddDialog = false
-                    }),
-                    headlineContent = { Text(stringResource(R.string.ui_password_dialog_confirm), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) },
-                    selected = false,
-                )
-            },
-            dismissButton = {
-                ListItem(
-                    modifier = Modifier.handleKeyEvents(onSelect = {
-                        showAddDialog = false
-                    }),
-                    headlineContent = { Text(stringResource(R.string.ui_password_dialog_clear), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) },
-                    selected = false,
-                )
-            }
+            onDismissRequest = { showAddDialog = false },
         )
-
-        LaunchedEffect(Unit) {
-            focusRequester.requestFocus()
-        }
     }
 
     editingRegex?.let { original ->
