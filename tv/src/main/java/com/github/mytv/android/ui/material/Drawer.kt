@@ -295,11 +295,11 @@ fun Drawer(
 }
 
 object DrawerDefaults {
-    /** 横屏选择面板内容列：窄档（画面比例、内核、视频 / 音频 / 字幕轨道） */
-    val NarrowContentWidth = 304.dp
+    /** 横屏选择面板内容列：窄档（画面比例、内核、视频 / 音频 / 字幕轨道，都是短标签） */
+    val NarrowContentWidth = 240.dp
 
-    /** 横屏选择面板内容列：宽档（线路、订阅源、超分 / 补帧） */
-    val WideContentWidth = 376.dp
+    /** 横屏选择面板内容列：宽档（线路、订阅源、超分 / 补帧、多屏操作，带链接或说明） */
+    val WideContentWidth = 320.dp
 }
 
 private val DrawerSlideDistance = 16.dp

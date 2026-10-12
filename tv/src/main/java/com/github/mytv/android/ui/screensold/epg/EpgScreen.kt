@@ -70,8 +70,8 @@ fun EpgScreen(
             .focusOnLaunched(),
         onDismissRequest = onClose,
         position = DrawerPosition.Start,
-        // 左边缘渐变：内容列 476 = 日期 72 + 间距 8 + 节目
-        contentWidth = 476.dp,
+        // 左边缘渐变：节目列 340；多于一天时左边再加日期 72 + 间距 8
+        contentWidth = if (programDayGroup.size > 1) 420.dp else 340.dp,
         hazeState = hazeState,
         header = { Text(stringResource(R.string.ui_channel_view_epg)) },
     ) {
