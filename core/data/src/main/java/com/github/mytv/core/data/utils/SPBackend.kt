@@ -185,9 +185,20 @@ internal class RemoteSPBackend(context: Context) : SPBackend {
     }
 
     private fun callPut(key: String, extras: Bundle, optimistic: Any?) {
+        // 缓存里已经是这个值就不再写：每次写都是同步跨进程调用，写完各进程缓存还会整份失效重拉。
+        // 典型是进直播时按上次播放恢复频道，会把没变的上次播放、历史、线路原样写回一遍。
+        synchronized(cacheLock) {
+            val current = cache
+            if (current != null && current.containsKey(key) && sameValue(current[key], optimistic)) return
+        }
         runCatching { resolver.call(baseUri, SPContentProvider.METHOD_PUT, key, extras) }
         synchronized(cacheLock) { cache?.set(key, optimistic) }
     }
+
+    /** 快照里的字符串集合是 ArrayList，乐观写入的是 Set，按集合比较。 */
+    private fun sameValue(cached: Any?, value: Any?): Boolean =
+        if (cached is Collection<*> && value is Collection<*>) cached.toSet() == value.toSet()
+        else cached == value
 
     override fun getString(key: String, def: String?): String? =
         ensureCache()[key] as? String ?: def

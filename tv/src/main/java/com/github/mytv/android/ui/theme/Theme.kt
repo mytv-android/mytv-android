@@ -5,6 +5,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
@@ -22,7 +23,11 @@ import androidx.compose.material3.dynamicLightColorScheme
 import com.github.mytv.android.ui.screen.settings.settingsVM
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.utils.DevicePerformance
-import com.materialkolor.DynamicMaterialExpressiveTheme
+import com.materialkolor.PaletteStyle
+import com.materialkolor.dynamiccolor.ColorSpec
+import com.materialkolor.ktx.DefaultColorSpring
+import com.materialkolor.ktx.animateColorScheme
+import com.materialkolor.rememberDynamicColorScheme
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MyTvTheme(
@@ -73,13 +78,27 @@ fun MyTvTheme(
     }
 
     if(themeColorProvider == 1){
-        DynamicMaterialExpressiveTheme(
+        // 与 DynamicMaterialExpressiveTheme(seedColor, animate = true) 等价，只是配色先查缓存：
+        // 冷启动的 :player 进程每次进直播都重算一遍配色，要几百毫秒（见 SeedColorSchemeCache）
+        val cachedScheme = remember(themeColor, isInDarkTheme) {
+            SeedColorSchemeCache.read(themeColor, isInDarkTheme)
+        }
+        val targetScheme = cachedScheme ?: rememberDynamicColorScheme(
             seedColor = themeColor,
-            shapes = shapes,
-            motionScheme = MotionScheme.expressive(),
-            typography = Typography,
             isDark = isInDarkTheme,
-            animate = true,
+            style = PaletteStyle.Expressive,
+            specVersion = ColorSpec.SpecVersion.SPEC_2025,
+        )
+        if (cachedScheme == null) {
+            LaunchedEffect(themeColor, isInDarkTheme, targetScheme) {
+                SeedColorSchemeCache.write(themeColor, isInDarkTheme, targetScheme)
+            }
+        }
+        MaterialExpressiveTheme(
+            colorScheme = animateColorScheme(targetScheme, animationSpec = { DefaultColorSpring }),
+            motionScheme = MotionScheme.expressive(),
+            shapes = shapes,
+            typography = Typography,
         ) {
             val dynamicCinemaTokens = dynamicCinemaTokens(MaterialTheme.colorScheme, performanceMode)
             CompositionLocalProvider(
