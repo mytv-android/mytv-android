@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -49,10 +50,12 @@ import com.github.mytv.android.ui.screen.components.PlayerQualityTagView
 import com.github.mytv.android.ui.screen.components.playerQualityTags
 import com.github.mytv.android.ui.screen.components.portrait.Corners
 import com.github.mytv.android.ui.screen.components.ChannelLogo
+import com.github.mytv.android.ui.screen.components.portrait.PortraitConnectedButtonGroup
 import com.github.mytv.android.ui.screen.components.portrait.PortraitIconButton
 import com.github.mytv.android.ui.screen.components.portrait.PortraitPressable
 import com.github.mytv.android.ui.material.ProgressBar
-import com.github.mytv.android.ui.screen.components.portrait.PortraitTabRow
+import com.github.mytv.android.ui.screen.components.portrait.PortraitSegment
+import com.github.mytv.android.ui.screen.components.portrait.animatedCorners
 import com.github.mytv.android.ui.screen.components.portrait.portraitContainerColor
 import com.github.mytv.android.ui.screen.components.portrait.rememberLiveProgramme
 import com.github.mytv.android.ui.screen.settings.SettingsSubCategories
@@ -65,7 +68,7 @@ import com.github.mytv.android.ui.utils.Configs
 enum class PortraitPlayerTab { CHANNELS, EPG, MORE }
 
 /**
- * 竖屏播放页视频下方的面板：「正在播放」英雄卡 + M3 主 Tab + 当前 Tab 内容。
+ * 竖屏播放页视频下方的面板：「正在播放」英雄卡 + 连接式按钮组 Tab + 当前 Tab 内容。
  * 当前 Tab 由调用方持有：全屏（横屏）时本面板不在界面上，状态放在这里会在退回竖屏后丢失。
  */
 @Composable
@@ -88,10 +91,10 @@ fun PortraitPlayerPanel(
     onForceSoftDecodeModified: () -> Unit,
     settingsViewModel: SettingsViewModel = settingsVM,
 ) {
-    val tabLabels = listOf(
-        stringResource(R.string.ui_portrait_tab_channels),
-        stringResource(R.string.ui_channel_view_epg),
-        stringResource(R.string.ui_portrait_tab_more),
+    val segments = listOf(
+        PortraitSegment(stringResource(R.string.ui_portrait_tab_channels), Filled.FormatListBulleted),
+        PortraitSegment(stringResource(R.string.ui_channel_view_epg), Filled.TvGuide),
+        PortraitSegment(stringResource(R.string.ui_portrait_tab_more), Filled.GridView),
     )
 
     // 不画整页底色：下面是 ProvideAdaptiveLayout 铺满整窗的主题背景
@@ -105,11 +108,19 @@ fun PortraitPlayerPanel(
                 }
             },
             onToggleFavorite = { onChannelFavoriteToggle(mainContentState.currentChannel) },
+            onNextLine = {
+                val channel = mainContentState.currentChannel
+                val size = channel.lineList.size
+                if (size > 1) {
+                    mainContentState.changeCurrentChannel(channel, (mainContentState.currentChannelLineIdx + 1) % size)
+                }
+            },
             onShowLines = { mainContentState.isChannelLineScreenVisible = true },
         )
 
-        PortraitTabRow(
-            labels = tabLabels,
+        PortraitConnectedButtonGroup(
+            modifier = Modifier.padding(horizontal = 16.dp),
+            segments = segments,
             selectedIndex = tab.ordinal,
             onSelect = { onTabChange(PortraitPlayerTab.entries[it]) },
         )
@@ -152,12 +163,12 @@ fun PortraitPlayerPanel(
 
 /**
  * 「正在播放」卡：与列表同系的中性容器、20dp 圆角（shapes.hero），主题色只做点缀（进度、收藏用 primary，
- * 线路按钮 secondaryContainer）。整块铺 primaryContainer 在「跟随背景取色」等方案下是一大片高饱和亮色，
+ * 线路分体按钮 secondaryContainer）。整块铺 primaryContainer 在「跟随背景取色」等方案下是一大片高饱和亮色，
  * 压过视频，也和主题背景不协调。台标用 80dp 宽的 16:9 台标位，真实台标优先（见 ChannelLogo）。
  * - 首行：台标 + 小字（直播 error 红点 + 台名；回看为 tertiary 点 +「回放 · 台名」；无节目信息时写明）+ 单行标题 + 收藏切换。
  * - Tag 行：画质与音轨 Tag（分辨率/HDR/声道等，判定见 playerQualityTags），中性底 6dp；横屏频道信息面板有同一批标记；无元数据时不占位。
  * - 进度行：起止时间夹着平直进度条（不用波浪，见 ProgressBar），只在直播且有节目时出现。
- * - 底行：左边线路按钮（多线路时），右边剩余时间，与上方的结束时间对齐；两者都没有就不出现，卡片只剩首行。
+ * - 底行：左边线路分体按钮（多线路时），右边剩余时间，与上方的结束时间对齐；两者都没有就不出现，卡片只剩首行。
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -166,6 +177,7 @@ private fun NowPlayingCard(
     epgListProvider: () -> EpgList,
     isFavoriteProvider: () -> Boolean,
     onToggleFavorite: () -> Unit,
+    onNextLine: () -> Unit,
     onShowLines: () -> Unit,
 ) {
     val channel = mainContentState.currentChannel
@@ -241,15 +253,17 @@ private fun NowPlayingCard(
 
                 if (Configs.iptvChannelFavoriteEnable) {
                     val isFavorite = isFavoriteProvider()
-                    // 收藏开关：圆形描边按钮，形状不随状态变；开 = 实心心形 + primary，关 = 描边心形
+                    // M3E 切换按钮：未选圆形描边，选中收成方圆并填 primary（圆角过渡见 animatedCorners）
                     PortraitIconButton(
                         imageVector = if (isFavorite) Filled.Favorite else Outlined.Favorite,
                         contentDescription = null,
                         onClick = onToggleFavorite,
                         size = 40.dp,
                         iconSize = 20.dp,
-                        contentColor = if (isFavorite) colors.primary else colors.onSurfaceVariant,
-                        border = BorderStroke(1.dp, colors.outlineVariant),
+                        color = if (isFavorite) colors.primary else Color.Transparent,
+                        contentColor = if (isFavorite) colors.onPrimary else colors.onSurfaceVariant,
+                        border = if (isFavorite) null else BorderStroke(1.dp, colors.outlineVariant),
+                        corners = animatedCorners(Corners.all(if (isFavorite) 12.dp else 20.dp)),
                     )
                 }
             }
@@ -297,13 +311,14 @@ private fun NowPlayingCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (hasLines) {
-                        LineButton(
+                        LineSplitButton(
                             label = stringResource(
                                 R.string.ui_portrait_line_format,
                                 mainContentState.currentChannelLineIdx + 1,
                                 channel.lineList.size,
                             ),
-                            onClick = onShowLines,
+                            onNextLine = onNextLine,
+                            onShowLines = onShowLines,
                         )
                     }
                     Spacer(modifier = Modifier.weight(1f))
@@ -320,25 +335,36 @@ private fun NowPlayingCard(
     }
 }
 
-/** 线路按钮（小号 tonal，40dp 全圆，secondaryContainer）：图标 +「线路 n/m」+ 下拉箭头，点哪里都打开线路弹层。 */
+/** 分体按钮（小号 32dp）：左半切到下一条线路，右半打开线路弹层。外角全圆 16dp、内角 4dp，secondaryContainer 色调。 */
 @Composable
-private fun LineButton(label: String, onClick: () -> Unit) {
+private fun LineSplitButton(label: String, onNextLine: () -> Unit, onShowLines: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    PortraitPressable(
-        modifier = Modifier.height(40.dp),
-        corners = Corners.all(20.dp),
-        color = colors.secondaryContainer,
-        contentColor = colors.onSecondaryContainer,
-        onClick = onClick,
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(
-            modifier = Modifier.padding(start = 16.dp, end = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        PortraitPressable(
+            modifier = Modifier.height(32.dp),
+            corners = Corners.horizontal(start = 16.dp, end = 4.dp),
+            color = colors.secondaryContainer,
+            contentColor = colors.onSecondaryContainer,
+            onClick = onNextLine,
+            contentAlignment = Alignment.Center,
         ) {
-            Icon(Filled.FormatListBulleted, contentDescription = null, modifier = Modifier.size(18.dp))
-            Text(label, style = MaterialTheme.typography.labelLarge)
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(Filled.FormatListBulleted, contentDescription = null, modifier = Modifier.size(16.dp))
+                Text(label, style = MaterialTheme.typography.labelLarge)
+            }
+        }
+        PortraitPressable(
+            modifier = Modifier.size(width = 36.dp, height = 32.dp),
+            corners = Corners.horizontal(start = 4.dp, end = 16.dp),
+            color = colors.secondaryContainer,
+            contentColor = colors.onSecondaryContainer,
+            onClick = onShowLines,
+            contentAlignment = Alignment.Center,
+        ) {
             Icon(Filled.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(18.dp))
         }
     }

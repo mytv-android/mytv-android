@@ -52,6 +52,7 @@ import com.github.mytv.android.ui.screen.components.portrait.PortraitChipRow
 import com.github.mytv.android.ui.screen.components.portrait.PortraitPressable
 import com.github.mytv.android.ui.screen.components.portrait.PortraitProgrammeList
 import com.github.mytv.android.ui.screen.components.portrait.ProgrammeState
+import com.github.mytv.android.ui.screen.components.portrait.animatedCorners
 import com.github.mytv.android.ui.screen.components.portrait.portraitContainerColor
 import com.github.mytv.android.ui.screen.components.portrait.portraitInsetColor
 import com.github.mytv.android.ui.screen.settings.SettingsSubCategories
@@ -282,7 +283,7 @@ private data class PortraitTile(
     val icon: ImageVector,
     val title: String,
     val subtitle: String? = null,
-    /** 开关类磁贴的开启态：已选色 + 尾部 ✓ */
+    /** 开关类磁贴的开启态：已选色 + 全圆 + 尾部 ✓ */
     val active: Boolean = false,
     val onClick: () -> Unit,
 )
@@ -411,7 +412,7 @@ fun PortraitMoreTab(
     }
 }
 
-/** 快捷设置磁贴：64dp 高、12dp 圆角（任何状态都不变）；开启态 = 已选色（secondaryContainer）+ 尾部 ✓。 */
+/** 快捷设置磁贴：64dp 高、20dp 圆角；开启态 = 已选色（secondaryContainer）+ 全圆（32dp，圆角过渡见 animatedCorners）+ 尾部 ✓。 */
 @Composable
 private fun QuickTile(tile: PortraitTile) {
     val colors = MaterialTheme.colorScheme
@@ -420,7 +421,7 @@ private fun QuickTile(tile: PortraitTile) {
         modifier = Modifier
             .fillMaxWidth()
             .height(64.dp),
-        corners = Corners.all(12.dp),
+        corners = animatedCorners(Corners.all(if (tile.active) 32.dp else 20.dp)),
         color = if (tile.active) state.selected else portraitContainerColor(),
         contentColor = if (tile.active) state.onSelected else colors.onSurface,
         onClick = tile.onClick,
