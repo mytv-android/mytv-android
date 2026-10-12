@@ -76,7 +76,7 @@ fun MyTvTheme(
         DynamicMaterialExpressiveTheme(
             seedColor = themeColor,
             shapes = shapes,
-            motionScheme = MotionScheme.standard(),
+            motionScheme = MotionScheme.expressive(),
             typography = Typography,
             isDark = isInDarkTheme,
             animate = true,
@@ -95,7 +95,7 @@ fun MyTvTheme(
         }
         MaterialExpressiveTheme(
             colorScheme = colorScheme,
-            motionScheme = MotionScheme.standard(),
+            motionScheme = MotionScheme.expressive(),
             shapes = shapes,
             typography = Typography,
         ) {
