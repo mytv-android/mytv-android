@@ -33,7 +33,6 @@ import androidx.compose.material3.ShapeDefaults
 import androidx.core.view.HapticFeedbackConstantsCompat
 import android.view.SoundEffectConstants
 import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
-import com.github.mytv.android.ui.utils.DevicePerformance
 import com.github.mytv.android.ui.utils.ifElse
 import com.github.mytv.android.ui.utils.handleKeyEvents
 import kotlinx.coroutines.launch
@@ -162,7 +161,6 @@ fun GroupedButton(
     pressedContainerColor: Color = containerColor,
     pressedContentColor: Color = contentColorFor(pressedContainerColor),
     border: BorderStroke? = null,
-    focusedBorder: BorderStroke? = border ?: LocalDynamicCinemaTokens.current.focus.borderStroke,
     focusedScale: Float = 1f,
     pressedScale: Float = 1f,
     contentPadding: PaddingValues = ButtonDefaults.contentPaddingFor(ButtonDefaults.MinHeight),
@@ -170,20 +168,11 @@ fun GroupedButton(
     content: @Composable RowScope.() -> Unit
 ){
     val interactionSource = interactionSource ?: remember { MutableInteractionSource() }
-    // 连接按钮组：首 / 中 / 尾按位置取形状，聚焦取选中形状（全圆），按下收内角；低性能统一小圆角、不随状态变
-    val lowPerf = DevicePerformance.isLowPerformance
-    val buttonShape = when {
-        lowPerf -> LocalDynamicCinemaTokens.current.shapes.item
-        index == 0 -> ButtonGroupDefaults.connectedLeadingButtonShape
-        index == 1 -> ShapeDefaults.Small
+    // 形状固定：聚焦、按下都不做圆角形变
+    val buttonShape = when(index) {
+        0 -> ButtonGroupDefaults.connectedLeadingButtonShape
+        1 -> ShapeDefaults.Small
         else -> ButtonGroupDefaults.connectedTrailingButtonShape
-    }
-    val focusedShape = if (lowPerf) buttonShape else ButtonGroupDefaults.connectedButtonCheckedShape
-    val pressedShape = when {
-        lowPerf -> buttonShape
-        index == 0 -> ButtonGroupDefaults.connectedLeadingButtonPressShape
-        index == 1 -> ButtonGroupDefaults.connectedMiddleButtonPressShape
-        else -> ButtonGroupDefaults.connectedTrailingButtonPressShape
     }
 
     CompositionLocalProvider(
@@ -195,8 +184,6 @@ fun GroupedButton(
             onSelect = onSelect,
             onLongSelect = onLongSelect,
             shape = buttonShape,
-            focusedShape = focusedShape,
-            pressedShape = pressedShape,
             color = containerColor,
             focusedColor = focusedContainerColor,
             pressedColor = pressedContainerColor,
@@ -207,7 +194,7 @@ fun GroupedButton(
             focusedShadowElevation = ElevationTokens.Level0,
             pressedShadowElevation = ElevationTokens.Level0,
             border = border,
-            focusedBorder = focusedBorder,
+            focusedBorder = border ?: LocalDynamicCinemaTokens.current.focus.borderStroke,
             focusedScale = focusedScale,
             pressedScale = pressedScale,
             interactionSource = interactionSource,

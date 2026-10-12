@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
-
 package com.github.mytv.android.ui.screen.player.portrait
 
 import androidx.compose.animation.AnimatedVisibility
@@ -9,15 +7,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FloatingToolbarDefaults
-import androidx.compose.material3.HorizontalFloatingToolbar
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,17 +26,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import com.github.mytv.core.designsystem.Icon.Filled
 import com.github.mytv.android.R
-import com.github.mytv.android.ui.screen.components.portrait.Corners
 import com.github.mytv.android.ui.screen.components.portrait.PortraitIconButton
-import com.github.mytv.android.ui.screen.components.portrait.PortraitPressable
-import com.github.mytv.android.ui.screen.components.portrait.emphasized
+import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.utils.clickableNoIndication
 import com.github.mytv.android.ui.utils.handleDragGestures
 
@@ -52,7 +44,8 @@ private const val CONTROLS_AUTO_HIDE_MS = 4_000L
 /**
  * 竖屏视频区的手势层与控制层，叠在 VideoPlayerScreen 之上。
  * 单击显隐、双击播放/暂停、四向滑动交给 [onSwipe]。
- * 控制层 = 顶部渐隐条（返回 + 台名 + 直播/回放标签）+ 底部 M3E 浮动工具栏。
+ * 控制层 = 顶部渐隐条（返回 + 台名 + 直播/回放标签）+ 底部渐隐条（渐变上直接放图标，不画工具栏容器；
+ * 播放 / 暂停只换图标，不做形变）。渐变与文字、图标取 videoOverlay，跟随主题，与横屏浮层同色。
  */
 @Composable
 fun PortraitVideoOverlay(
@@ -68,6 +61,7 @@ fun PortraitVideoOverlay(
     onShowController: () -> Unit,
     onFullscreen: () -> Unit,
 ) {
+    val videoOverlay = LocalDynamicCinemaTokens.current.videoOverlay
     var controlsVisible by remember { mutableStateOf(true) }
     var lastInteractionAt by remember { mutableLongStateOf(0L) }
     LaunchedEffect(controlsVisible, lastInteractionAt) {
@@ -109,7 +103,7 @@ fun PortraitVideoOverlay(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent)))
+                    .background(Brush.verticalGradient(listOf(videoOverlay.scrim.copy(alpha = 0.72f), videoOverlay.scrim.copy(alpha = 0f))))
                     .padding(horizontal = 4.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -118,12 +112,12 @@ fun PortraitVideoOverlay(
                     imageVector = Filled.ArrowBack,
                     contentDescription = stringResource(R.string.ui_return),
                     onClick = onBack,
-                    contentColor = Color.White,
+                    contentColor = videoOverlay.content,
                 )
                 Text(
                     text = titleProvider(),
                     modifier = Modifier.weight(1f),
-                    color = Color.White,
+                    color = videoOverlay.content,
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -134,15 +128,18 @@ fun PortraitVideoOverlay(
 
         AnimatedVisibility(
             visible = controlsVisible,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 12.dp),
+            modifier = Modifier.align(Alignment.BottomStart),
             enter = fadeIn(),
             exit = fadeOut(),
         ) {
-            HorizontalFloatingToolbar(
-                expanded = true,
-                colors = FloatingToolbarDefaults.standardFloatingToolbarColors(),
+            // 左：上一台 / 播放暂停 / 下一台；右：播放控制、全屏。渐变上沿多留 32dp，图标不压在渐变的淡端
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(videoOverlay.scrim.copy(alpha = 0f), videoOverlay.scrim.copy(alpha = 0.78f))))
+                    .padding(start = 4.dp, end = 4.dp, top = 32.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 PortraitIconButton(
                     imageVector = Filled.ChevronLeft,
@@ -151,13 +148,18 @@ fun PortraitVideoOverlay(
                         onPrevChannel()
                         keepVisible()
                     },
+                    iconSize = 28.dp,
+                    contentColor = videoOverlay.content,
                 )
-                PlayPauseButton(
-                    isPlaying = isPlayingProvider(),
+                PortraitIconButton(
+                    imageVector = if (isPlayingProvider()) Filled.Pause else Filled.PlayArrow,
+                    contentDescription = stringResource(R.string.ui_portrait_play_pause),
                     onClick = {
                         onTogglePlay()
                         keepVisible()
                     },
+                    iconSize = 32.dp,
+                    contentColor = videoOverlay.content,
                 )
                 PortraitIconButton(
                     imageVector = Filled.ChevronRight,
@@ -166,7 +168,10 @@ fun PortraitVideoOverlay(
                         onNextChannel()
                         keepVisible()
                     },
+                    iconSize = 28.dp,
+                    contentColor = videoOverlay.content,
                 )
+                Spacer(modifier = Modifier.weight(1f))
                 PortraitIconButton(
                     imageVector = Filled.ControlCamera,
                     contentDescription = stringResource(R.string.ui_channel_view_playback_control),
@@ -174,47 +179,27 @@ fun PortraitVideoOverlay(
                         onShowController()
                         keepVisible()
                     },
+                    contentColor = videoOverlay.content,
                 )
                 PortraitIconButton(
                     imageVector = Filled.Fullscreen,
                     contentDescription = stringResource(R.string.ui_portrait_fullscreen),
                     onClick = onFullscreen,
+                    contentColor = videoOverlay.content,
                 )
             }
         }
     }
 }
 
-/** 浮动工具栏里唯一的实心按钮：播放中是方圆（选中态），暂停时是圆形，切换时圆角弹性过渡。 */
-@Composable
-private fun PlayPauseButton(isPlaying: Boolean, onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    PortraitPressable(
-        modifier = Modifier
-            .padding(horizontal = 4.dp)
-            .size(width = 56.dp, height = 48.dp),
-        corners = Corners.all(if (isPlaying) 14.dp else 24.dp),
-        pressedCorners = Corners.all(10.dp),
-        color = colors.primary,
-        contentColor = colors.onPrimary,
-        onClick = onClick,
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = if (isPlaying) Filled.Pause else Filled.PlayArrow,
-            contentDescription = stringResource(R.string.ui_portrait_play_pause),
-            modifier = Modifier.size(24.dp),
-        )
-    }
-}
-
 @Composable
 private fun LiveBadge(isPlayback: Boolean) {
+    val videoOverlay = LocalDynamicCinemaTokens.current.videoOverlay
     Row(
         modifier = Modifier
             .padding(end = 8.dp)
             .clip(CircleShape)
-            .background(Color.Black.copy(alpha = 0.45f))
+            .background(videoOverlay.scrim.copy(alpha = 0.6f))
             .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -223,15 +208,13 @@ private fun LiveBadge(isPlayback: Boolean) {
             modifier = Modifier
                 .size(6.dp)
                 .clip(CircleShape)
-                // 直播红点是广播行业惯例的固定色，不占用 error 语义；回放用 tertiary
-                .background(if (isPlayback) MaterialTheme.colorScheme.tertiary else LiveRed),
+                // 直播红点用 error；回放用 tertiary
+                .background(if (isPlayback) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error),
         )
         Text(
             text = stringResource(if (isPlayback) R.string.ui_channel_info_replay else R.string.ui_portrait_live_badge),
-            color = Color.White,
-            style = MaterialTheme.typography.labelMedium.emphasized(),
+            color = videoOverlay.content,
+            style = MaterialTheme.typography.labelMediumEmphasized,
         )
     }
 }
-
-private val LiveRed = Color(0xFFFF5449)
