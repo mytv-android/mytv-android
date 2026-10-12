@@ -1,11 +1,7 @@
 package com.github.mytv.android.ui.screensold.quickop.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -23,7 +19,6 @@ import com.github.mytv.android.ui.rememberChildPadding
 import com.github.mytv.android.ui.screen.settings.settingsVM
 import com.github.mytv.android.ui.screensold.videoplayer.VideoPlayerDisplayMode
 import com.github.mytv.android.ui.screensold.videoplayer.player.VideoPlayer
-import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.utils.focusOnLaunchedSaveable
@@ -86,17 +81,13 @@ fun QuickOpBtnList(
             }
     }
 
-    // 独立按钮按用途分组，组间一条淡分隔线；按钮顺序与出现条件不变。
-    // 起点左移按钮内边距，第一个图标与上方台标左缘对齐
+    // M3 Expressive 连接按钮组：首项外侧全圆（pos = 0）、末项外侧全圆（pos = 2），中间小圆角（pos = 1），项间 ConnectedSpaceBetween
     LazyRow(
         modifier = modifier,
         state = listState,
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
         verticalAlignment = Alignment.CenterVertically,
-        contentPadding = PaddingValues(
-            start = childPadding.start - QuickOpBtnHorizontalPadding,
-            end = childPadding.end - QuickOpBtnHorizontalPadding,
-        ),
+        contentPadding = PaddingValues(start = childPadding.start, end = childPadding.end),
     ) {runtime ->
         item(key = 1) {
             QuickOpBtn(
@@ -104,6 +95,7 @@ fun QuickOpBtnList(
                     .focusOnLaunchedSaveable()
                     .focusRequester(runtime.firstItemFocusRequester)
                     .handleKeyEvents(onLeft = { runtime.scrollToLast() }),
+                pos = 0,
                 title = stringResource(R.string.ui_channel_view_source),
                 imageVector = Filled.Subscriptions,
                 onSelect = onShowIptvSource,
@@ -112,6 +104,7 @@ fun QuickOpBtnList(
 
         item(key = 2) {
             QuickOpBtn(
+                pos = 1,
                 title = stringResource(R.string.ui_channel_view_epg),
                 imageVector = Filled.TvGuide,
                 onSelect = onShowEpg,
@@ -127,16 +120,16 @@ fun QuickOpBtnList(
             }
 
             QuickOpBtn(
+                pos = 1,
                 title = lineName,
                 imageVector = Filled.FormatListBulleted,
                 onSelect = onShowChannelLine,
             )
         }
 
-        item(key = "divider-channel") { QuickOpBtnDivider() }
-
         item(key = 4) {
             QuickOpBtn(
+                pos = 1,
                 title = stringResource(R.string.ui_channel_view_playback_control),
                 imageVector = Filled.ControlCamera,
                 onSelect = onShowVideoPlayerController,
@@ -145,6 +138,7 @@ fun QuickOpBtnList(
 
         item(key = 5) {
             QuickOpBtn(
+                pos = 1,
                 title = Configs.videoPlayerDisplayMode.label,
                 imageVector = Filled.AspectRatio,
                 onSelect = onShowVideoPlayerDisplayMode,
@@ -154,6 +148,7 @@ fun QuickOpBtnList(
         if(videoPlayerIndicatorProvider()){
             item(key = 6) {
                 QuickOpBtn(
+                    pos = 1,
                     title = "${stringResource(R.string.ui_channel_view_player1)}${Configs.videoPlayerCore.label}",
                     imageVector = Filled.PlayCircle,
                     onSelect = onShowVideoPlayerCore,
@@ -162,6 +157,7 @@ fun QuickOpBtnList(
 
             item(key = 7) {
                 QuickOpBtn(
+                    pos = 1,
                     title = ForceDecodeLabel(Configs.videoPlayerForceSoftDecode),
                     imageVector = Filled.SettingsInputSvideo,
                     onSelect = {
@@ -174,10 +170,9 @@ fun QuickOpBtnList(
                 )
             }
 
-            item(key = "divider-enhancement") { QuickOpBtnDivider() }
-
             item(key = 8) {
                 QuickOpBtn(
+                    pos = 1,
                     title = SuperResolutionLabel(Configs.videoPlayerSuperResolutionMode),
                     imageVector = Filled.FullHd,
                     onSelect = onShowVideoPlayerSuperResolution,
@@ -186,6 +181,7 @@ fun QuickOpBtnList(
 
             item(key = 9) {
                 QuickOpBtn(
+                    pos = 1,
                     title = FrameInterpolationLabel(
                         Configs.videoPlayerFrameInterpolationMode,
                         Configs.videoPlayerInterpolationTargetFps,
@@ -195,16 +191,10 @@ fun QuickOpBtnList(
                 )
             }
 
-            if (playerMetadata.videoTracks.isNotEmpty() ||
-                playerMetadata.audioTracks.isNotEmpty() ||
-                playerMetadata.subtitleTracks.isNotEmpty()
-            ) {
-                item(key = "divider-tracks") { QuickOpBtnDivider() }
-            }
-
             if (playerMetadata.videoTracks.isNotEmpty()) {
                 item(key = 10) {
                     QuickOpBtn(
+                        pos = 1,
                         title = playerMetadataProvider().video?.shortLabel ?: stringResource(R.string.ui_channel_view_video_track),
                         imageVector = Filled.VideoLibrary,
                         onSelect = onShowVideoTracks,
@@ -215,6 +205,7 @@ fun QuickOpBtnList(
             if (playerMetadata.audioTracks.isNotEmpty()) {
                 item(key = 11) {
                     QuickOpBtn(
+                        pos = 1,
                         title = playerMetadataProvider().audio?.shortLabel ?: stringResource(R.string.ui_channel_view_audio_track),
                         imageVector = Filled.MusicNote,
                         onSelect = onShowAudioTracks,
@@ -225,6 +216,7 @@ fun QuickOpBtnList(
             if (playerMetadata.subtitleTracks.isNotEmpty()) {
                 item(key = 12) {
                     QuickOpBtn(
+                        pos = 1,
                         title = playerMetadataProvider().subtitle?.shortLabel ?: stringResource(R.string.ui_channel_view_subtitle),
                         imageVector = Filled.Subtitles,
                         onSelect = onShowSubtitleTracks,
@@ -233,10 +225,9 @@ fun QuickOpBtnList(
             }
         }
 
-        item(key = "divider-misc") { QuickOpBtnDivider() }
-
         item(key = 13) {
             QuickOpBtn(
+                pos = 1,
                 title = stringResource(R.string.ui_channel_view_clear_cache),
                 imageVector = Filled.ClearAll,
                 onSelect = onClearCache,
@@ -246,6 +237,7 @@ fun QuickOpBtnList(
         // 与设置 → 调试里的同名开关同源（也接遥控器的 INFO 键），放在快捷面板里省得进设置
         item(key = 16) {
             QuickOpBtn(
+                pos = 1,
                 title = stringResource(R.string.ui_debug_show_player_metadata),
                 imageVector = Filled.Info,
                 onSelect = {
@@ -256,6 +248,7 @@ fun QuickOpBtnList(
 
         item(key = 14) {
             QuickOpBtn(
+                pos = 1,
                 title = stringResource(R.string.ui_channel_view_home),
                 imageVector = Filled.Home,
                 onSelect = onShowDashboardScreen,
@@ -267,23 +260,13 @@ fun QuickOpBtnList(
                 modifier = Modifier
                     .focusRequester(runtime.lastItemFocusRequester)
                     .handleKeyEvents(onRight = { runtime.scrollToFirst() }),
+                pos = 2,
                 title = stringResource(R.string.ui_dashboard_module_settings),
                 imageVector = Filled.Settings,
                 onSelect = onShowMoreSettings,
             )
         }
     }
-}
-
-/** 组间分隔线：1×22dp，浮层轨道色 */
-@Composable
-private fun QuickOpBtnDivider() {
-    Box(
-        modifier = Modifier
-            .padding(horizontal = 8.dp)
-            .size(width = 1.dp, height = 22.dp)
-            .background(LocalDynamicCinemaTokens.current.videoOverlay.track),
-    )
 }
 
 @Composable

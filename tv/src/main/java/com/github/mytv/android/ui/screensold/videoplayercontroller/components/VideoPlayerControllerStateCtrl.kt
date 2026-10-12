@@ -9,8 +9,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -35,14 +38,16 @@ import com.github.mytv.core.designsystem.Icon.Filled
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalFocusManager
+import com.github.mytv.android.ui.utils.DevicePerformance
 import com.github.mytv.android.ui.utils.handleKeyEvents
 import com.github.mytv.android.ui.utils.isPortraitLayout
 
 /**
  * 横屏播放控制：左边快进快退写字（−60 秒 / −10 秒 / 播放暂停 / +10 秒 / +60 秒），右边倍速单独成组、当前倍速常显。
- * 按钮没有底色，聚焦是浮层浅色底；播放暂停是固定的圆（低性能 4dp），不随状态形变，缓冲时换成加载指示器。
- * 按键步长、防抖都在调用方，这里不变。
+ * 按钮没有底色，聚焦是焦点胶囊；文字按钮是 M3E TextButton，播放暂停是 M3E 圆形 IconButton（MaterialShapes.Circle，
+ * 低性能 4dp），缓冲时换成加载指示器。按键步长、防抖都在调用方，这里不变。
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun VideoPlayerControllerStateCtrl(
     playPauseFocusRequester: FocusRequester,
@@ -103,8 +108,8 @@ fun VideoPlayerControllerStateCtrl(
             modifier = Modifier
                 .size(52.dp)
                 .focusRequester(playPauseFocusRequester),
-            shape = dynamicCinema.shapes.pill,
-            contentPadding = PaddingValues(0.dp),
+            shape = if (DevicePerformance.isLowPerformance) dynamicCinema.shapes.pill else MaterialShapes.Circle.toShape(),
+            focusedShape = dynamicCinema.shapes.pill,
             onSelect = {
                 if (!isBuffering) {
                     if (isPlaying) onPause()
@@ -175,7 +180,7 @@ fun VideoPlayerControllerStateCtrl(
 /**
  * 竖屏播放控制：横屏是一行 8 个小按钮 + 右侧倍速，竖屏宽度不够会被挤压、倍速被截断。
  * 改成两行：上面是快退 1 分 / 10 秒、大号播放暂停、快进 10 秒 / 1 分；下面是倍速 −1 / −0.1、当前倍速、+0.1 / +1。
- * 按钮语义与图标和横屏一一对应。播放暂停按钮固定是圆，不随播放状态形变。
+ * 按钮语义与图标和横屏一一对应。播放暂停按钮：播放中是方圆，暂停时是圆（M3E 切换按钮的形变）；低性能固定是圆。
  */
 @Composable
 private fun PortraitStateCtrl(
@@ -220,8 +225,7 @@ private fun PortraitStateCtrl(
                 modifier = Modifier
                     .size(72.dp)
                     .focusRequester(playPauseFocusRequester),
-                // 固定正圆，不随播放状态或按下形变
-                corners = Corners.all(36.dp),
+                corners = Corners.all(if (isPlaying && !DevicePerformance.isLowPerformance) 24.dp else 36.dp),
                 color = colors.primary,
                 contentColor = colors.onPrimary,
                 onClick = {

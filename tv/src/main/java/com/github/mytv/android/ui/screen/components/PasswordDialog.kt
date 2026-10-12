@@ -16,16 +16,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.github.mytv.android.ui.material.Surface
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -158,7 +159,8 @@ private fun PasswordKeyboard(
         }
     }
 }
-/** 密码键盘按键：与搜索键盘同一规格，10dp 圆角方块（低性能 4dp），形状不随状态变；聚焦只反色 */
+/** 密码键盘按键：与搜索键盘同一规格，静止是圆、聚焦 / 按下变成方圆（MaterialShapes Circle → Square），聚焦同时反色；低性能固定 4dp */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun PasswordKeyButton(
     modifier: Modifier = Modifier,
@@ -167,6 +169,9 @@ private fun PasswordKeyButton(
     interactionSource: MutableInteractionSource,
 ) {
     val dynamicCinema = LocalDynamicCinemaTokens.current
+    val lowPerf = DevicePerformance.isLowPerformance
+    val restShape = if (lowPerf) dynamicCinema.shapes.item else MaterialShapes.Circle.toShape()
+    val activeShape = if (lowPerf) restShape else MaterialShapes.Square.toShape()
 
     Surface(
         modifier = modifier
@@ -176,7 +181,9 @@ private fun PasswordKeyButton(
                 interactionSource = interactionSource,
                 clickableNoIndication = false
             ),
-        shape = if (DevicePerformance.isLowPerformance) dynamicCinema.shapes.item else RoundedCornerShape(10.dp),
+        shape = restShape,
+        focusedShape = activeShape,
+        pressedShape = activeShape,
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
         contentColor = MaterialTheme.colorScheme.onSurface,
         focusedColor = dynamicCinema.focus.container,
