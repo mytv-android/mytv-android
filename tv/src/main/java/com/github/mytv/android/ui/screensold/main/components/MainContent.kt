@@ -1171,9 +1171,6 @@ fun MainContent(
                 hazeStateProvider = { hazeState },
                 currentChannelProvider = { mainContentState.currentChannel },
                 currentChannelLineIdxProvider = { mainContentState.currentChannelLineIdx },
-                currentChannelNumberProvider = {
-                    (filteredChannelGroupListProvider().channelList.indexOf(mainContentState.currentChannel) + 1).toString()
-                },
                 epgListProvider = epgListProvider,
                 currentPlaybackEpgProgrammeProvider = { mainContentState.currentPlaybackEpgProgramme },
                 videoPlayerMetadataProvider = { videoPlayerState.metadata },

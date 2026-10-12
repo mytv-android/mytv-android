@@ -43,7 +43,6 @@ fun QuickOpScreen(
     hazeStateProvider: () -> HazeState = { HazeState() },
     currentChannelProvider: () -> Channel = { Channel() },
     currentChannelLineIdxProvider: () -> Int = { 0 },
-    currentChannelNumberProvider: () -> String = { "" },
     epgListProvider: () -> EpgList = { EpgList() },
     isInTimeShiftProvider: () -> Boolean = { false },
     currentPlaybackEpgProgrammeProvider: () -> EpgProgramme? = { null },
@@ -74,12 +73,10 @@ fun QuickOpScreen(
             .pointerInput(Unit) { detectTapGestures { onClose() } }
             .fillMaxSize(),
     ) {
+        // 底部信息已有频道号，右上角只显示日期时间
         QuickOpScreenTop(
             modifier = Modifier.align(Alignment.TopEnd),
             hazeStateProvider = hazeStateProvider,
-            channelNumberProvider = {
-                currentChannelNumberProvider().padStart(2, '0')
-            },
         )
 
         QuickOpScreenBottom(
@@ -115,11 +112,9 @@ fun QuickOpScreen(
 private fun QuickOpScreenTop(
     modifier: Modifier = Modifier,
     hazeStateProvider: () -> HazeState = { HazeState() },
-    channelNumberProvider: () -> String = { "" },
 ) {
     ChannelScreenTopRight(
         modifier = modifier,
-        channelNumberProvider = channelNumberProvider,
         hazeState = hazeStateProvider(),
     )
 }
@@ -225,7 +220,6 @@ private fun QuickOpScreenPreview() {
         PreviewWithLayoutGrids {
             QuickOpScreen(
                 currentChannelProvider = { Channel.EXAMPLE },
-                currentChannelNumberProvider = { "1" },
                 epgListProvider = {
                     EpgList.example(ChannelList(listOf(Channel.EXAMPLE)))
                 },

@@ -263,6 +263,20 @@ fun ClassicChannelScreen(
             ?: Channel()
     }
 
+    val showChannelInfoFeature = Configs.uiClassicShowChannelInfo
+
+    // 右上角时间先画，选台面板（含展开的节目单）叠在它上面，不被时间和角落渐变遮住；
+    // 右下角显示当前频道信息时已有频道号，时间这里不再重复
+    Visibility(
+        { !epgAlways },
+        animateLevel = 5,
+    ) {
+        ChannelScreenTopRight(
+            channelNumberProvider = { if (showChannelInfoFeature) "" else currentChannelProvider().no },
+            hazeState = hazeState,
+        )
+    }
+
     ClassicChannelScreenWrapper(
         modifier = modifier.offset { IntOffset(x = offsetXPx, y = 0) },
         hazeState = hazeState,
@@ -538,14 +552,6 @@ fun ClassicChannelScreen(
             }
         }
     }
-    Visibility(
-        { !epgAlways},
-        animateLevel = 5,
-    ) {
-        ChannelScreenTopRight(channelNumberProvider = { currentChannelProvider().no }, hazeState = hazeState)
-    }
-
-    val showChannelInfoFeature = Configs.uiClassicShowChannelInfo
     val epgSourceFollowIptv = Configs.epgSourceFollowIptv
     
     Visibility(

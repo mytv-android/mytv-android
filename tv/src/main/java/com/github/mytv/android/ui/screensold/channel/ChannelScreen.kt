@@ -23,7 +23,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import com.github.mytv.core.data.entities.channel.Channel
 import com.github.mytv.core.data.entities.channel.ChannelGroupList
-import com.github.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelIdx
 import com.github.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelList
 import com.github.mytv.core.data.entities.channel.ChannelList
 import com.github.mytv.core.data.entities.epg.EpgList
@@ -105,14 +104,8 @@ fun ChannelScreen(
             .pointerInput(Unit) { detectTapGestures { onClose() } }
     ) {
         CompositionLocalProvider(LocalContentColor provides dynamicCinema.videoOverlay.content) {
-            ChannelScreenTopRight(
-                channelNumberProvider = {
-                    (channelGroupListProvider().channelIdx(currentChannelProvider()) + 1)
-                        .toString()
-                        .padStart(2, '0')
-                },
-                showScrim = false,
-            )
+            // 底部频道信息已有频道号，右上角只显示日期时间
+            ChannelScreenTopRight(showScrim = false)
 
             ChannelScreenBottom(
                 channelGroupListProvider = channelGroupListProvider,
