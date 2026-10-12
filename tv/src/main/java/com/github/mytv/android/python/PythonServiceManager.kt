@@ -20,6 +20,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -436,7 +437,9 @@ object PythonServiceManager {
                 "${parts[0].jsonPrimitive.content}:${parts[1].jsonPrimitive.content}"
             }.getOrNull()
         }
-        val error = stateJson?.get("error")?.jsonPrimitive?.content
+        // error 为 JSON null 时 jsonPrimitive.content 会得到字符串 "null"，误判成异常；
+        // contentOrNull 对 JsonNull 返回 null
+        val error = stateJson?.get("error")?.jsonPrimitive?.contentOrNull
         return when {
             alive && ready -> ServiceState.Running(true, address)
             alive -> ServiceState.Running(false, null)

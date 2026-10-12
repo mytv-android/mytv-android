@@ -16,6 +16,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import com.github.mytv.core.data.entities.epgsource.EpgSource
@@ -1342,7 +1343,9 @@ object HttpServer : Loggable("HttpServer") {
         try {
             val jsonStr = runBlocking { JSEngine().executeJSString(jsCode, jsData) }.trim()
             val json = Globals.json.parseToJsonElement(jsonStr).jsonObject
-            val m3u8Content = json["m3u8"]?.jsonPrimitive?.content
+            // m3u8 为 JSON null 时 content 会得到字符串 "null"，被当成有效播放列表；
+            // contentOrNull 对 JsonNull 返回 null
+            val m3u8Content = json["m3u8"]?.jsonPrimitive?.contentOrNull
             
             if (m3u8Content.isNullOrBlank()) {
                 log.e("JS返回结果缺少m3u8字段")

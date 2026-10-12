@@ -593,7 +593,7 @@ abstract class VideoPlayer(
                         if (!(responseBody.isNullOrBlank())) {
                             val json = Globals.json.parseToJsonElement(responseBody!!).jsonObject
                             val js = json["js"]?.jsonObject
-                            var returnedCmd = js?.get("cmd")?.jsonPrimitive?.content 
+                            var returnedCmd = js?.get("cmd")?.jsonPrimitive?.contentOrNull
                             returnedCmd?.let {
                                 var returnedCmd = it
                                 val ffmpegRegex = Regex("""(?i)^ffmpeg\s*(.*)""")
@@ -709,13 +709,15 @@ abstract class VideoPlayer(
                     val playData = withContext(Dispatchers.IO) {
                         val jsonStr = JSEngine().executeJSString(jsCode, sdata).trim()
                         val json = Globals.json.parseToJsonElement(jsonStr).jsonObject
-                        val error = json.get("error")?.jsonPrimitive?.content
+                        // error/m3u8 为 JSON null 时 content 会得到字符串 "null"，
+                        // 一个被当成异常消息抛出、一个被当成有效播放列表；contentOrNull 对 JsonNull 返回 null
+                        val error = json.get("error")?.jsonPrimitive?.contentOrNull
                         if (error != null) {
                             throw Exception("$error")
                         }
                         
                         // 判断返回的是URL还是m3u8文本
-                        val m3u8Content = json["m3u8"]?.jsonPrimitive?.content
+                        val m3u8Content = json["m3u8"]?.jsonPrimitive?.contentOrNull
                         if (!m3u8Content.isNullOrBlank()) {
                             // 返回的是m3u8文本，存储JS代码和数据到HttpServer（请求时实时生成）
                             logger.i("JS返回m3u8文本内容，长度: ${m3u8Content.length}")
@@ -738,7 +740,9 @@ abstract class VideoPlayer(
                             )
                         } else {
                             // 返回的是URL
-                            val url = json["url"]?.jsonPrimitive?.content
+                            // url 为 JSON null 时 content 会得到字符串 "null"，被当成有效地址；
+                            // contentOrNull 对 JsonNull 返回 null
+                            val url = json["url"]?.jsonPrimitive?.contentOrNull
                             if (url.isNullOrBlank()) {
                                 throw Exception("JS返回结果缺少url或m3u8字段")
                             }
