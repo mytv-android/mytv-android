@@ -55,7 +55,6 @@ import com.github.mytv.android.ui.screen.components.portrait.PortraitIconButton
 import com.github.mytv.android.ui.screen.components.portrait.PortraitPressable
 import com.github.mytv.android.ui.material.ProgressBar
 import com.github.mytv.android.ui.screen.components.portrait.PortraitSegment
-import com.github.mytv.android.ui.screen.components.portrait.animatedCorners
 import com.github.mytv.android.ui.screen.components.portrait.portraitContainerColor
 import com.github.mytv.android.ui.screen.components.portrait.rememberLiveProgramme
 import com.github.mytv.android.ui.screen.settings.SettingsSubCategories
@@ -253,7 +252,7 @@ private fun NowPlayingCard(
 
                 if (Configs.iptvChannelFavoriteEnable) {
                     val isFavorite = isFavoriteProvider()
-                    // M3E 切换按钮：未选圆形描边，选中收成方圆并填 primary（圆角过渡见 animatedCorners）
+                    // M3E 切换按钮：未选圆形描边，选中收成方圆并填 primary；按下收到 8dp（圆角过渡由 PortraitPressable 处理）
                     PortraitIconButton(
                         imageVector = if (isFavorite) Filled.Favorite else Outlined.Favorite,
                         contentDescription = null,
@@ -263,7 +262,8 @@ private fun NowPlayingCard(
                         color = if (isFavorite) colors.primary else Color.Transparent,
                         contentColor = if (isFavorite) colors.onPrimary else colors.onSurfaceVariant,
                         border = if (isFavorite) null else BorderStroke(1.dp, colors.outlineVariant),
-                        corners = animatedCorners(Corners.all(if (isFavorite) 12.dp else 20.dp)),
+                        corners = Corners.all(if (isFavorite) 12.dp else 20.dp),
+                        pressedCorners = Corners.all(8.dp),
                     )
                 }
             }
@@ -343,6 +343,7 @@ private fun LineSplitButton(label: String, onNextLine: () -> Unit, onShowLines: 
         PortraitPressable(
             modifier = Modifier.height(32.dp),
             corners = Corners.horizontal(start = 16.dp, end = 4.dp),
+            pressedCorners = Corners.horizontal(start = 10.dp, end = 4.dp),
             color = colors.secondaryContainer,
             contentColor = colors.onSecondaryContainer,
             onClick = onNextLine,
@@ -360,6 +361,7 @@ private fun LineSplitButton(label: String, onNextLine: () -> Unit, onShowLines: 
         PortraitPressable(
             modifier = Modifier.size(width = 36.dp, height = 32.dp),
             corners = Corners.horizontal(start = 4.dp, end = 16.dp),
+            pressedCorners = Corners.all(16.dp),
             color = colors.secondaryContainer,
             contentColor = colors.onSecondaryContainer,
             onClick = onShowLines,

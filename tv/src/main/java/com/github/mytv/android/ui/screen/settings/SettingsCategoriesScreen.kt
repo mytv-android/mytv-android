@@ -41,6 +41,7 @@ import com.github.mytv.android.ui.rememberChildPadding
 import com.github.mytv.android.ui.screen.components.AppScreen
 import com.github.mytv.android.ui.screen.components.portrait.PortraitPressable
 import com.github.mytv.android.ui.screen.components.portrait.SegmentedGap
+import com.github.mytv.android.ui.screen.components.portrait.SegmentedSelectedCorners
 import com.github.mytv.android.ui.screen.components.portrait.portraitContainerColor
 import com.github.mytv.android.ui.screen.components.portrait.segmentedCorners
 import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
@@ -144,6 +145,7 @@ private fun PortraitSettingsCategoryList(onSelect: (SettingsCategories) -> Unit)
                         .fillMaxWidth()
                         .heightIn(min = 64.dp),
                     corners = segmentedCorners(index, categories.size),
+                    pressedCorners = SegmentedSelectedCorners,
                     color = portraitContainerColor(),
                     contentColor = colors.onSurface,
                     onClick = { onSelect(category) },

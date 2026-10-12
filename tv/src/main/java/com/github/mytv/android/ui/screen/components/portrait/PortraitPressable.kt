@@ -9,6 +9,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.size
@@ -38,8 +39,9 @@ import com.github.mytv.android.ui.utils.DevicePerformance
 import com.github.mytv.android.ui.utils.handleKeyEvents
 
 /**
- * 四个角的圆角半径。圆角固定，任何状态（按下、选中）都不改形状。
- * 「全圆」请传组件高度的一半（例如 40dp 高传 20dp）。
+ * 四个角的圆角半径。用数值而不是 Shape，才能逐角做过渡动画（M3 Expressive 的 shape morph）。
+ * 「全圆」请传组件高度的一半（例如 40dp 高传 20dp），不要传一个很大的数：
+ * Compose 会把超出的圆角等比压缩，动画前半段就看不出变化。
  */
 @Immutable
 data class Corners(
@@ -55,8 +57,9 @@ data class Corners(
     }
 }
 
-/** 分段列表规格（照 ListItemDefaults.segmentedShapes / ListTokens）：项间 2dp，组首尾外角 16dp，其余 4dp；按下与选中不改圆角。 */
+/** 分段列表规格（照 ListItemDefaults.segmentedShapes / ListTokens）：项间 2dp，组首尾外角 16dp，其余 4dp，按下与选中 16dp。 */
 val SegmentedGap = 2.dp
+val SegmentedSelectedCorners = Corners.all(16.dp)
 
 fun segmentedCorners(index: Int, count: Int): Corners {
     val outer = 16.dp
@@ -94,14 +97,16 @@ fun TextStyle.emphasized(): TextStyle = copy(fontWeight = FontWeight.Bold)
 
 /**
  * 竖屏所有可点组件的底座。
- * - 点击/长按/按键统一走项目的 handleKeyEvents（CLAUDE.md 第 8 条），并打开涟漪（clickableNoIndication = false）：
- *   按下只有涟漪与状态叠层，圆角固定不形变。
- * - 颜色变化用 defaultEffectsSpec（不回弹）；低性能设备直接跳变。
+ * - 点击/长按/按键统一走项目的 handleKeyEvents（CLAUDE.md 第 8 条），并打开涟漪（clickableNoIndication = false）。
+ * - 同一个 interactionSource 驱动涟漪与按下时向 [pressedCorners] 的圆角形变；[corners] 随状态（选中、播放 / 暂停、开关）
+ *   变化时也一并过渡，调用方传静态目标值即可。圆角走 [animatedCorners]（主题 fastSpatialSpec），颜色用 defaultEffectsSpec（不回弹）。
+ * - 低性能设备不做按压形变（保持静止圆角），状态圆角与颜色直接跳变。
  */
 @Composable
 fun PortraitPressable(
     modifier: Modifier = Modifier,
     corners: Corners,
+    pressedCorners: Corners = corners,
     color: Color,
     contentColor: Color,
     border: BorderStroke? = null,
@@ -110,15 +115,18 @@ fun PortraitPressable(
     contentAlignment: Alignment = Alignment.TopStart,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    // interactionSource 交给 handleKeyEvents：驱动涟漪与按下 / 聚焦时的触感反馈
+    // interactionSource 交给 handleKeyEvents：驱动涟漪与按下 / 聚焦时的触感反馈，这里再读按下态做圆角形变
     val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val lowPerformance = DevicePerformance.isLowPerformance
+    val shapeCorners = animatedCorners(if (!lowPerformance && isPressed) pressedCorners else corners)
     val effectsSpec: FiniteAnimationSpec<Color> =
-        if (DevicePerformance.isLowPerformance) snap() else MaterialTheme.motionScheme.defaultEffectsSpec()
+        if (lowPerformance) snap() else MaterialTheme.motionScheme.defaultEffectsSpec()
 
     val animatedColor by animateColorAsState(targetValue = color, animationSpec = effectsSpec, label = "container")
     val animatedContentColor by animateColorAsState(targetValue = contentColor, animationSpec = effectsSpec, label = "content")
-    val shape = remember(corners) {
-        RoundedCornerShape(corners.topStart, corners.topEnd, corners.bottomEnd, corners.bottomStart)
+    val shape = remember(shapeCorners) {
+        RoundedCornerShape(shapeCorners.topStart, shapeCorners.topEnd, shapeCorners.bottomEnd, shapeCorners.bottomStart)
     }
 
     CompositionLocalProvider(LocalContentColor provides animatedContentColor) {
@@ -139,7 +147,7 @@ fun PortraitPressable(
     }
 }
 
-/** 圆形图标按钮，默认 48dp，满足触控目标。圆角固定，按下只有涟漪。 */
+/** 圆形图标按钮；按下时收成方圆（M3E 图标按钮的按压形变）。默认 48dp，满足触控目标。 */
 @Composable
 fun PortraitIconButton(
     imageVector: ImageVector,
@@ -152,10 +160,12 @@ fun PortraitIconButton(
     contentColor: Color = LocalContentColor.current,
     border: BorderStroke? = null,
     corners: Corners = Corners.all(size / 2),
+    pressedCorners: Corners = Corners.all(size / 4),
 ) {
     PortraitPressable(
         modifier = modifier.size(size),
         corners = corners,
+        pressedCorners = pressedCorners,
         color = color,
         contentColor = contentColor,
         border = border,

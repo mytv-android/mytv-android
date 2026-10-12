@@ -25,7 +25,7 @@ data class PortraitSegment(val label: String, val icon: ImageVector)
 
 /**
  * 单选的连接式按钮组（M3E connected button group），尺寸照 ConnectedButtonGroupSmallTokens：
- * 高 40dp、按钮间 2dp、外角全圆（20dp）、内角 8dp、选中全圆，选中切换时圆角过渡（见 [animatedCorners]）。
+ * 高 40dp、按钮间 2dp、外角全圆（20dp）、内角 8dp、按下内角 4dp、选中全圆；选中切换与按下时圆角过渡（[PortraitPressable] 内部用 [animatedCorners]）。
  * 选中 primary / onPrimary，未选 portraitContainerColor / onSurfaceVariant（页面底是主题背景，未选态要比它亮一级）。
  */
 @Composable
@@ -38,6 +38,7 @@ fun PortraitConnectedButtonGroup(
     val colors = MaterialTheme.colorScheme
     val full = 20.dp
     val inner = 8.dp
+    val pressedInner = 4.dp
 
     Row(
         modifier = modifier
@@ -47,21 +48,22 @@ fun PortraitConnectedButtonGroup(
     ) {
         segments.forEachIndexed { index, segment ->
             val selected = index == selectedIndex
-            val corners = animatedCorners(
-                if (selected) {
-                    Corners.all(full)
-                } else {
-                    Corners.horizontal(
-                        start = if (index == 0) full else inner,
-                        end = if (index == segments.lastIndex) full else inner,
-                    )
-                }
-            )
+            val isFirst = index == 0
+            val isLast = index == segments.lastIndex
             PortraitPressable(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight(),
-                corners = corners,
+                corners = if (selected) {
+                    Corners.all(full)
+                } else {
+                    Corners.horizontal(start = if (isFirst) full else inner, end = if (isLast) full else inner)
+                },
+                pressedCorners = if (selected) {
+                    Corners.all(full)
+                } else {
+                    Corners.horizontal(start = if (isFirst) full else pressedInner, end = if (isLast) full else pressedInner)
+                },
                 color = if (selected) colors.primary else portraitContainerColor(),
                 contentColor = if (selected) colors.onPrimary else colors.onSurfaceVariant,
                 onClick = { onSelect(index) },
@@ -85,8 +87,8 @@ fun PortraitConnectedButtonGroup(
 }
 
 /**
- * 状态驱动的圆角过渡（M3E 的 shape morph）：选中、播放 / 暂停、开关切换时圆角用主题的 fastSpatialSpec 过渡；
- * 低性能设备直接跳到目标圆角，不做动画。按下不形变（[PortraitPressable] 圆角固定，按下只有涟漪）。
+ * 圆角过渡（M3E 的 shape morph）：按下形变，以及选中、播放 / 暂停、开关切换时圆角用主题的 fastSpatialSpec 过渡；
+ * 低性能设备直接跳到目标圆角，不做动画。[PortraitPressable] 内部已经用它，调用方传静态圆角即可，不要再包一层。
  */
 @Composable
 fun animatedCorners(target: Corners): Corners {

@@ -200,6 +200,7 @@ private fun ChannelRailItem(channel: Channel, selected: Boolean, onClick: () -> 
     PortraitPressable(
         modifier = Modifier.fillMaxWidth(),
         corners = Corners.all(16.dp),
+        pressedCorners = Corners.all(8.dp),
         color = Color.Transparent,
         contentColor = if (selected) colors.onSurface else colors.onSurfaceVariant,
         onClick = onClick,

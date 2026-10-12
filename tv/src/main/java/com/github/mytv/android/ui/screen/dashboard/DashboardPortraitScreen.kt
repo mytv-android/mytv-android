@@ -122,6 +122,7 @@ fun DashboardPortraitScreen(
                 Box(modifier = Modifier.weight(1f)) {
                     PortraitPressable(
                         corners = Corners.all(12.dp),
+                        pressedCorners = Corners.all(8.dp),
                         color = Color.Transparent,
                         contentColor = colors.onSurface,
                         onClick = toSettingsIptvSourceScreen,
@@ -298,6 +299,7 @@ private fun ContinueWatchingCard(
                 PortraitPressable(
                     modifier = Modifier.height(40.dp),
                     corners = Corners.all(20.dp),
+                    pressedCorners = Corners.all(12.dp),
                     color = colors.primary,
                     contentColor = colors.onPrimary,
                     onClick = onPlay,
@@ -330,7 +332,7 @@ private fun ContinueWatchingCard(
 
 /**
  * 4 列功能入口（搜索、设置在顶栏，不在这里）。一律同形同色：56dp、12dp 圆角方块，容器色比主题背景亮一级。
- * 「直播」唯一的强调是图标染 primary。按下只有涟漪，不改圆角。
+ * 「直播」唯一的强调是图标染 primary。按下收成 8dp 圆角。
  */
 @Composable
 private fun ModuleGrid(modules: List<DashboardModuleSpec>) {
@@ -357,6 +359,7 @@ private fun ModuleGrid(modules: List<DashboardModuleSpec>) {
                             color = portraitContainerColor(),
                             contentColor = if (isLive) colors.primary else colors.onSurface,
                             corners = Corners.all(12.dp),
+                            pressedCorners = Corners.all(8.dp),
                         )
                         Text(
                             text = stringResource(module.title),
@@ -379,6 +382,7 @@ private fun RecentChannelCard(channel: Channel, onClick: () -> Unit) {
     PortraitPressable(
         modifier = Modifier.width(96.dp),
         corners = Corners.all(12.dp),
+        pressedCorners = Corners.all(24.dp),
         color = portraitContainerColor(),
         contentColor = colors.onSurface,
         onClick = onClick,
@@ -409,6 +413,7 @@ private fun SectionTitle(title: String, actionLabel: String? = null, onAction: (
         if (actionLabel != null) {
             PortraitPressable(
                 corners = Corners.all(16.dp),
+                pressedCorners = Corners.all(8.dp),
                 color = colors.surface.copy(alpha = 0f),
                 contentColor = colors.primary,
                 onClick = onAction,

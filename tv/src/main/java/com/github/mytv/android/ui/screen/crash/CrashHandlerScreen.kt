@@ -443,6 +443,7 @@ private fun CrashPortraitButton(
     PortraitPressable(
         modifier = modifier.height(48.dp),
         corners = Corners.all(24.dp),
+        pressedCorners = Corners.all(12.dp),
         color = color,
         contentColor = contentColor,
         onClick = onClick,

@@ -226,6 +226,7 @@ private fun PortraitStateCtrl(
                     .size(72.dp)
                     .focusRequester(playPauseFocusRequester),
                 corners = Corners.all(if (isPlaying && !DevicePerformance.isLowPerformance) 24.dp else 36.dp),
+                pressedCorners = Corners.all(16.dp),
                 color = colors.primary,
                 contentColor = colors.onPrimary,
                 onClick = {

@@ -30,7 +30,7 @@ import com.github.mytv.android.ui.utils.Configs
 
 /**
  * 分段列表里的一行频道：台标 + 台名 + 当前节目 + 细进度条。
- * 选中（正在播放）时变 secondaryContainer、强调字体，尾部显示「播放中」三竖条；圆角不随选中 / 按下变化。
+ * 选中（正在播放）时变 secondaryContainer、16dp 圆角、强调字体，尾部显示「播放中」三竖条；按下时圆角同样过渡到 16dp。
  * [corners] 由调用方按位置用 segmentedCorners(index, count) 传入。
  */
 @Composable
@@ -53,7 +53,8 @@ fun PortraitChannelListItem(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp),
-        corners = corners,
+        corners = if (isSelected) SegmentedSelectedCorners else corners,
+        pressedCorners = SegmentedSelectedCorners,
         color = if (isSelected) colors.secondaryContainer else portraitContainerColor(),
         contentColor = if (isSelected) colors.onSecondaryContainer else colors.onSurface,
         onClick = onClick,

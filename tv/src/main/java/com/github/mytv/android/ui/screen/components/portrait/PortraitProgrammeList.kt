@@ -46,7 +46,7 @@ fun programmeState(
 
 /**
  * 节目分段列表。播放页节目单 Tab 与节目指南共用。
- * 选中态（secondaryContainer，圆角不变）给「正在看的那个节目」：回看中是回看节目，否则是直播节目。
+ * 选中态（secondaryContainer + 16dp 圆角，按下同样过渡到 16dp）给「正在看的那个节目」：回看中是回看节目，否则是直播节目。
  * 尾部是只读的状态文字（不画胶囊），点击整行交给 [onClick]，由调用方按 [ProgrammeState] 决定动作。
  */
 @Composable
@@ -80,7 +80,8 @@ fun PortraitProgrammeList(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 56.dp),
-                corners = segmentedCorners(index, programmes.size),
+                corners = if (selected) SegmentedSelectedCorners else segmentedCorners(index, programmes.size),
+                pressedCorners = SegmentedSelectedCorners,
                 color = if (selected) colors.secondaryContainer else portraitContainerColor(),
                 contentColor = if (selected) colors.onSecondaryContainer else colors.onSurface,
                 onClick = { onClick(programme, state) },

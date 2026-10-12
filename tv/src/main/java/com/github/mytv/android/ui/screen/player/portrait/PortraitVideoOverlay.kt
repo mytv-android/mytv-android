@@ -37,7 +37,6 @@ import com.github.mytv.android.R
 import com.github.mytv.android.ui.screen.components.portrait.Corners
 import com.github.mytv.android.ui.screen.components.portrait.PortraitIconButton
 import com.github.mytv.android.ui.screen.components.portrait.PortraitPressable
-import com.github.mytv.android.ui.screen.components.portrait.animatedCorners
 import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.utils.clickableNoIndication
 import com.github.mytv.android.ui.utils.handleDragGestures
@@ -185,7 +184,7 @@ fun PortraitVideoOverlay(
     }
 }
 
-/** 浮动工具栏里唯一的实心按钮：播放中是方圆（选中态），暂停时是圆形，切换时圆角过渡（低性能直接跳变）。 */
+/** 浮动工具栏里唯一的实心按钮：播放中是方圆（选中态），暂停时是圆形，按下收到 10dp；切换与按下时圆角过渡（低性能直接跳变、不做按压形变）。 */
 @Composable
 private fun PlayPauseButton(isPlaying: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
@@ -193,7 +192,8 @@ private fun PlayPauseButton(isPlaying: Boolean, onClick: () -> Unit) {
         modifier = Modifier
             .padding(horizontal = 4.dp)
             .size(width = 56.dp, height = 48.dp),
-        corners = animatedCorners(Corners.all(if (isPlaying) 14.dp else 24.dp)),
+        corners = Corners.all(if (isPlaying) 14.dp else 24.dp),
+        pressedCorners = Corners.all(10.dp),
         color = colors.primary,
         contentColor = colors.onPrimary,
         onClick = onClick,

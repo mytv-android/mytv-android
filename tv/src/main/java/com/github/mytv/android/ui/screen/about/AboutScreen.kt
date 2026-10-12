@@ -42,6 +42,7 @@ import com.github.mytv.android.ui.screen.components.QrcodePopup
 import com.github.mytv.android.ui.screen.components.portrait.Corners
 import com.github.mytv.android.ui.screen.components.portrait.PortraitPressable
 import com.github.mytv.android.ui.screen.components.portrait.SegmentedGap
+import com.github.mytv.android.ui.screen.components.portrait.SegmentedSelectedCorners
 import com.github.mytv.android.ui.screen.components.portrait.emphasized
 import com.github.mytv.android.ui.screen.components.portrait.portraitContainerColor
 import com.github.mytv.android.ui.screen.components.portrait.segmentedCorners
@@ -382,6 +383,7 @@ private fun AboutPortraitContent(
                         .fillMaxWidth()
                         .height(48.dp),
                     corners = Corners.all(24.dp),
+                    pressedCorners = Corners.all(12.dp),
                     color = colors.primary,
                     contentColor = colors.onPrimary,
                     onClick = toUpdateScreen,
@@ -455,6 +457,7 @@ private fun AboutPortraitRow(row: AboutRow, corners: Corners, onShowQrcode: (Abo
         PortraitPressable(
             modifier = Modifier.fillMaxWidth(),
             corners = corners,
+            pressedCorners = SegmentedSelectedCorners,
             color = portraitContainerColor(),
             contentColor = colors.onSurface,
             onClick = { onShowQrcode(qrcode) },
