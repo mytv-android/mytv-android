@@ -55,7 +55,8 @@ internal class DirectSPBackend(
         dispatchChange(null)
     }
 
-    private fun dispatchChange(key: String?) {
+    /** 也供 [SP.dispatchProviderWrite] 调用：其他进程经 [SPContentProvider] 的写入同样要通知本进程。 */
+    fun dispatchChange(key: String?) {
         val listener = onChange ?: return
         if (Looper.myLooper() == Looper.getMainLooper()) {
             listener(key)

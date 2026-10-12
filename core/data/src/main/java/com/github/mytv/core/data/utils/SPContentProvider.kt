@@ -86,12 +86,15 @@ class SPContentProvider : ContentProvider() {
     }
 
     private fun notifyKey(key: String) {
+        // 本 provider 运行在主进程：其他进程靠下面的 notifyChange，主进程自己要直接转发
+        SP.dispatchProviderWrite(key)
         val ctx = context ?: return
         val uri = Uri.parse("content://${ctx.applicationContext.packageName}$AUTHORITY_SUFFIX/$key")
         ctx.contentResolver.notifyChange(uri, null)
     }
 
     private fun notifyAllKeys() {
+        SP.dispatchProviderWrite(null)
         val ctx = context ?: return
         val uri = Uri.parse("content://${ctx.applicationContext.packageName}$AUTHORITY_SUFFIX")
         ctx.contentResolver.notifyChange(uri, null)

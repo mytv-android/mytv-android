@@ -2,7 +2,6 @@ package com.github.mytv.android.ui.screensold.main.components
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,6 +10,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
@@ -31,6 +33,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.input.key.Key
@@ -123,7 +126,6 @@ import com.github.mytv.android.ui.utils.handleKeyEvents
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.utils.PlayerMediaKeyBridge
 import com.github.mytv.android.ui.utils.VoiceChannelMatcher
-import com.github.mytv.android.ui.utils.focusOnLaunched
 import com.github.mytv.android.ui.utils.ifElse
 import com.github.mytv.android.ui.utils.isPortraitLayout
 import com.github.mytv.android.X5CorePreLoadService
@@ -419,18 +421,33 @@ fun MainContent(
         seekByKey(mainContentState, stepMs)
     }
 
+    // 播放页的按键处理都挂在根节点 popupable 焦点之后，进入时必须让它拿到焦点。
+    // 冷启动首帧很重，组合里那次请求可能还没生效：等一帧再补，仍没拿到再补一帧；
+    // 已有焦点（包括刚弹出的提示框）时不抢。
+    val rootFocusRequester = remember { FocusRequester() }
+    var rootHasFocus by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        repeat(2) {
+            withFrameNanos { }
+            if (rootHasFocus) return@LaunchedEffect
+            runCatching { rootFocusRequester.requestFocus() }
+        }
+    }
+
     CompositionLocalProvider(
         LocalContentColor provides MaterialTheme.colorScheme.onSurface,
     ) {
         Box(
             modifier = modifier
-                // Compose 把返回键「按下」当成 FocusDirection.Exit：焦点从下面 popupable 的焦点节点退到外层 focusable，
+                // Compose 把返回键「按下」当成 FocusDirection.Exit：焦点会从下面 popupable 的焦点节点退出去，
                 // 按键「抬起」时就到不了更下面的 backHandler，于是第一次返回只挪了焦点，要按两次才生效
                 // （竖屏退出播放页、全屏退回竖屏都是这样）。返回逻辑本来就在抬起时处理，按下在这里吃掉即可。
                 // 电视同样如此：开机直进直播时第一次返回没反应，第二次才被 Activity 层兜底直接退出。
                 .onPreviewKeyEvent { it.key == Key.Back && it.type == KeyEventType.KeyDown }
-                .focusable()
-                .focusOnLaunched()
+                // popupable 外面不要再套 focusable：外层焦点节点后面没有任何按键处理，焦点一旦落到它上面
+                // （焦点退出、从 View 系统重新进入 Compose 时会优先选最外层可聚焦节点），遥控器所有按键都失效。
+                .onFocusChanged { rootHasFocus = it.hasFocus }
+                .focusRequester(rootFocusRequester)
                 .popupable()
                 .backHandler(
                     condition = { channelNumberSelectState.channelNumber.isNotEmpty() },

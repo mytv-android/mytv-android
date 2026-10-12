@@ -80,7 +80,7 @@ object SP {
 
     /**
      * 设置 SP 变更回调。
-     * 主进程接收本进程写入（网页面板 / HttpServer / 深链等），
+     * 主进程接收本进程写入（网页面板 / HttpServer / 深链等）以及其他进程经 [SPContentProvider] 的写入，
      * 非主进程接收跨进程写入。
      */
     fun setOnRemoteChangeListener(listener: ((changedKey: String?) -> Unit)?) {
@@ -88,6 +88,14 @@ object SP {
             is RemoteSPBackend -> b.onRemoteChange = listener
             is DirectSPBackend -> b.onChange = listener
         }
+    }
+
+    /**
+     * [SPContentProvider] 代其他进程（如 `:player`）写入后调用。主进程没有注册 ContentObserver，
+     * 不转发的话主进程的缓存状态（如首页收藏）要等进程重启才更新。
+     */
+    internal fun dispatchProviderWrite(changedKey: String?) {
+        if (::backend.isInitialized) (backend as? DirectSPBackend)?.dispatchChange(changedKey)
     }
 
     /** 强制 RemoteSPBackend 清空缓存，下次读取时从 ContentProvider 重新拉取。仅非主进程有效。 */
