@@ -222,6 +222,8 @@ fun ClassicChannelScreen(
         sourceListTransitionState.targetState = sourceListVisible
     }
     var groupWidth by remember { mutableIntStateOf(0) }
+    // 左边缘渐变的实际宽度：右下角频道信息的底部渐变据此避开交叠，交界处不叠加变浓
+    var startScrimWidthPx by remember { mutableIntStateOf(0) }
     var channelListWidth by remember { mutableIntStateOf(0) }
     var epgListIsFocused by remember { mutableStateOf(false) }
     val showSourceListFeature = Configs.uiClassicShowSourceList
@@ -281,6 +283,7 @@ fun ClassicChannelScreen(
         modifier = modifier.offset { IntOffset(x = offsetXPx, y = 0) },
         hazeState = hazeState,
         offsetXProvider = { offsetXPx },
+        onScrimWidthChanged = { startScrimWidthPx = it },
         onClose = onClose,
     ) {
         Row {
@@ -572,6 +575,7 @@ fun ClassicChannelScreen(
             ) {
                 VideoOverlayScrim(
                     edge = VideoOverlayEdge.BottomEnd,
+                    startScrimWidthPx = startScrimWidthPx,
                     modifier = Modifier.matchParentSize(),
                 )
 
@@ -631,6 +635,7 @@ private fun ClassicChannelScreenWrapper(
     hazeState: HazeState? = null,
     offsetXProvider: () -> Int = { 0 },
     onClose: () -> Unit = {},
+    onScrimWidthChanged: (Int) -> Unit = {},
     content: @Composable () -> Unit = {},
 ) {
     Layout(
@@ -638,7 +643,11 @@ private fun ClassicChannelScreenWrapper(
             .fillMaxSize()
             .pointerInput(Unit) { detectTapGestures(onTap = { onClose() }) },
         content = {
-            VideoOverlayScrim(edge = VideoOverlayEdge.Start, hazeState = hazeState)
+            VideoOverlayScrim(
+                edge = VideoOverlayEdge.Start,
+                hazeState = hazeState,
+                modifier = Modifier.onSizeChanged { onScrimWidthChanged(it.width) },
+            )
 
             Box(
                 modifier = modifier

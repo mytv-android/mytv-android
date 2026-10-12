@@ -70,16 +70,19 @@ object VideoOverlayScrimDefaults {
  * 叠一层渐进 haze（浓端模糊、淡端无模糊）。只画背景、不放内容，也不画卡片 / 面板 / 边框。
  *
  * - 尺寸由调用方给，渐变只托住内容：底部 = 内容高 + VerticalExtent，侧边 = 内容列宽 + SideExtent。
- * - 透明度：屏幕边缘 94% 缓降到内容外缘 84%，再从内容外缘往里一点起、到盒子边缘按 smoothstep 淡到 0。
+ * - 透明度：屏幕边缘 86% 缓降到内容外缘 74%，再从内容外缘往里一点起、到盒子边缘按 smoothstep 淡到 0。
  *   淡出两端斜率都是 0，看不出“到这里截止”的分界；淡出区按 dp 固定，不随盒子宽度伸缩。
  * - [hazeState] 传播放页的 hazeState（MainContent 里 hazeSource 那一个）；不传或低性能时只画渐变。
  *   默认 SurfaceView 渲染下 haze 采不到视频，只剩渐变本身，所以渐变浓度按“不模糊也可读”定。
+ * - [startScrimWidthPx] 只给 BottomEnd 用：同屏起点一侧还有一片 Start 渐变（从屏幕起点量起的宽度）时传入，
+ *   交叠处只补到两者较浓的那个，不叠加变浓（否则两片交界处颜色更深，显出一道边）。
  */
 @Composable
 fun VideoOverlayScrim(
     edge: VideoOverlayEdge,
     modifier: Modifier = Modifier,
     hazeState: HazeState? = null,
+    startScrimWidthPx: Int = 0,
 ) {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val density = LocalDensity.current
@@ -104,7 +107,7 @@ fun VideoOverlayScrim(
         VideoOverlayEdge.TopEnd, VideoOverlayEdge.BottomEnd, VideoOverlayEdge.Center -> {
             // 两个方向都要淡出：离屏层里先画一个方向的渐变，再用另一个方向的遮罩（DstIn）相乘；
             // 不用 ComposeShader（API 28 以下硬件加速不支持同类着色器组合）
-            val (paint, mask) = remember(edge, rtl, scrimColor, sideFade, verticalFade) {
+            val (paint, mask) = remember(edge, rtl, scrimColor, sideFade, verticalFade, startScrimWidthPx) {
                 when (edge) {
                     VideoOverlayEdge.TopEnd ->
                         EdgeRampBrush(VideoOverlayEdge.End, rtl, scrimColor, sideFade, EdgeAlpha, HoldAlpha) to
@@ -112,7 +115,7 @@ fun VideoOverlayScrim(
 
                     VideoOverlayEdge.BottomEnd ->
                         EdgeRampBrush(VideoOverlayEdge.Bottom, rtl, scrimColor, verticalFade, EdgeAlpha, HoldAlpha) to
-                            BottomEndMaskBrush(rtl)
+                            BottomEndMaskBrush(rtl, startScrimWidthPx.toFloat(), sideFade)
 
                     else ->
                         CenterRampBrush(horizontal = true, scrimColor, sideFade, EdgeAlpha, HoldAlpha) to
@@ -144,10 +147,10 @@ fun VideoOverlayScrim(
 }
 
 /** 屏幕边缘处的浓度 */
-private const val EdgeAlpha = 0.94f
+private const val EdgeAlpha = 0.86f
 
 /** 内容外缘（淡出起点）的浓度 */
-private const val HoldAlpha = 0.84f
+private const val HoldAlpha = 0.74f
 
 /** 淡出从内容外缘往里多少开始：侧边 / 上下 */
 private val SideFadeInset = 32.dp
@@ -225,15 +228,55 @@ private class CenterRampBrush(
     }
 }
 
-/** BottomEnd 的横向遮罩（只用 alpha）：终点一侧半屏满，往起点一侧在 18% 屏宽内平滑淡到 0（RTL 镜像） */
-private class BottomEndMaskBrush(private val rtl: Boolean) : ShaderBrush() {
+/**
+ * BottomEnd 的横向遮罩（只用 alpha）：终点一侧半屏满，往起点一侧在 18% 屏宽内平滑淡到 0（RTL 镜像）。
+ * 同屏起点一侧还有宽 [startScrimWidthPx] 的 Start 渐变时，按它在每个位置的浓度 a 反算本层要补多少：
+ * 叠上去（src-over）后正好是 max(a, 本层浓度)，交叠处不会比任一片更浓，两片之间没有分界。
+ */
+private class BottomEndMaskBrush(
+    private val rtl: Boolean,
+    private val startScrimWidthPx: Float,
+    private val startFadePx: Float,
+) : ShaderBrush() {
     override fun createShader(size: Size): Shader {
-        val stops = rampStops(length = 1f, fade = 0.18f / 0.68f, edgeAlpha = 1f, holdAlpha = 1f)
-            .map { (position, alpha) -> position * 0.68f to alpha } + (1f to 0f)
-        val solid = Offset(if (rtl) 0f else size.width, 0f)
-        val faded = Offset(if (rtl) size.width else 0f, 0f)
-        return LinearGradientShader(solid, faded, Color.Black.ramp(stops), stops.map { it.first })
+        val width = size.width.coerceAtLeast(1f)
+        val startRamp = if (startScrimWidthPx > 0f) {
+            rampStops(startScrimWidthPx, startFadePx, EdgeAlpha, HoldAlpha)
+        } else {
+            null
+        }
+        val stops = List(MaskSamples + 1) { i ->
+            // p：离起点一侧的比例
+            val p = i / MaskSamples.toFloat()
+            val own = smoothstep((p - 0.32f) / 0.18f)
+            val a = if (startRamp != null) alphaAt(startRamp, p * width / startScrimWidthPx) else 0f
+            // 目标 max(a, HoldAlpha × own)；src-over 叠在 a 上需要的浓度 = (目标 − a) / (1 − a)，再折成本层遮罩
+            val m = ((HoldAlpha * own - a) / (HoldAlpha * (1f - a).coerceAtLeast(0.001f))).coerceIn(0f, 1f)
+            p to m
+        }
+        val start = Offset(if (rtl) width else 0f, 0f)
+        val end = Offset(if (rtl) 0f else width, 0f)
+        return LinearGradientShader(start, end, Color.Black.ramp(stops), stops.map { it.first })
     }
+}
+
+/** BottomEnd 遮罩的取样数 */
+private const val MaskSamples = 48
+
+private fun smoothstep(u: Float): Float {
+    val t = u.coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
+}
+
+/** 在 [rampStops] 给出的折线上按位置（0..1，超出 1 视为 0）插值 */
+private fun alphaAt(stops: List<Pair<Float, Float>>, position: Float): Float {
+    if (position >= 1f) return 0f
+    if (position <= 0f) return stops.first().second
+    val i = stops.indexOfFirst { it.first >= position }
+    if (i <= 0) return stops.first().second
+    val (p0, a0) = stops[i - 1]
+    val (p1, a1) = stops[i]
+    return if (p1 <= p0) a1 else a0 + (a1 - a0) * (position - p0) / (p1 - p0)
 }
 
 /** TopEnd 的 haze 强度：以右上角（RTL 左上角）为圆心、贴合盒子宽高的椭圆，落在渐变范围以内 */
