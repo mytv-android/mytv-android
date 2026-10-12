@@ -110,10 +110,12 @@ fun ClassicIptvSourceItemList(
         }
     }
 
+    val listWidth = rememberClassicListWidth(remember(iptvSourceList) { iptvSourceList.map { it.name } })
+
     ProvideScrollFadingEdgesBringIntoViewSpec {
         LazyColumn(
             modifier = modifier
-                .width(140.dp)
+                .width(listWidth)
                 .fillMaxHeight()
                 .ifElse(
                     Configs.uiFocusOptimize,
@@ -123,7 +125,7 @@ fun ClassicIptvSourceItemList(
                 )
                 .scrollFadingEdges(listState),
             state = listState,
-            contentPadding = PaddingValues(12.dp),
+            contentPadding = PaddingValues(horizontal = ClassicListHorizontalPadding, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             itemsIndexed(iptvSourceList, key = { index, source -> source.hashCode() * 31 + index }) { index, iptvSource ->

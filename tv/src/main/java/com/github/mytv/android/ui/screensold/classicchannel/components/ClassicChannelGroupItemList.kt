@@ -30,9 +30,13 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import com.github.mytv.android.ui.material.DenseListItem
 import androidx.compose.material3.MaterialTheme
@@ -140,9 +144,16 @@ fun ClassicChannelGroupItemList(
         }
     }
 
+    val emptyGroupName = stringResource(R.string.ui_channel_empty)
+    // 加载中的占位分组画的是加载指示器，不按文字算宽
+    val groupNames = remember(channelGroupList, emptyGroupName) {
+        channelGroupList.map { if (it.name == emptyGroupName) "" else it.displayName() }
+    }
+    val listWidth = rememberClassicListWidth(groupNames)
+
     LazyColumn(
         modifier = modifier
-            .width(140.dp)
+            .width(listWidth)
             .fillMaxHeight()
             .ifElse(
                 Configs.uiFocusOptimize,
@@ -154,7 +165,7 @@ fun ClassicChannelGroupItemList(
             .scrollFadingEdges(listState),
         state = listState,
         flingBehavior = flingBehavior,
-        contentPadding = PaddingValues(12.dp),
+        contentPadding = PaddingValues(horizontal = ClassicListHorizontalPadding, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) { _ ->
         itemsIndexed(channelGroupList, key = { index, channelGroup -> channelGroup.hashCode() * 31 + index }) { index, channelGroup ->
@@ -237,11 +248,7 @@ private fun ClassicChannelGroupItem(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = if (Configs.iptvChannelGroupEncrypted && channelGroup.name.matches(ENCRYPTED_GROUP_REGEX)) {
-                            channelGroup.name.substringBeforeLast("_")
-                        } else {
-                            channelGroup.name
-                        },
+                        text = channelGroup.displayName(),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = if (isSelected) FontWeight.Bold else null,
                         maxLines = 1,
@@ -263,6 +270,47 @@ private fun ClassicChannelGroupItem(
         interactionSource = interactionSource,
         isFocused = isFocused,
     )
+}
+
+/** 分组显示名：加密分组去掉末尾的“_密码” */
+private fun ChannelGroup.displayName(): String =
+    if (Configs.iptvChannelGroupEncrypted && name.matches(ENCRYPTED_GROUP_REGEX)) {
+        name.substringBeforeLast("_")
+    } else {
+        name
+    }
+
+/** 订阅源 / 分组 / 频道列表的左右留白：行不画框、焦点胶囊不放大，只留一点免得相邻两栏的胶囊贴在一起 */
+internal val ClassicListHorizontalPadding = 4.dp
+
+/** 行内除名称外的固定宽度：行左右边距 12dp × 2 + 名称与 ✓ 的间距 4dp + ✓ 16dp */
+private val ClassicListItemExtraWidth = 44.dp
+private val ClassicListMinWidth = 96.dp
+private val ClassicListMaxWidth = 140.dp
+
+/**
+ * 订阅源 / 分组栏宽度贴合内容：最宽名称 + 列表左右留白 + 行内固定宽度，夹在 96dp~140dp 之间；
+ * 名称更长时照旧截断、聚焦时跑马灯。名称一律按选中时的加粗来量，免得选中后变宽被截。
+ * LazyColumn 不支持固有尺寸测量，所以直接按数据量文字，列表变了才重算。
+ */
+@Composable
+internal fun rememberClassicListWidth(names: List<String>): Dp {
+    val textMeasurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+    val density = LocalDensity.current
+    return remember(names, style, textMeasurer, density) {
+        // 一次排版量完：不折行时多行文字的宽度就是最长那一行
+        val textWidth = with(density) {
+            textMeasurer.measure(
+                names.joinToString("\n"),
+                style = style,
+                softWrap = false,
+                skipCache = true,
+            ).size.width.toDp()
+        }
+        (textWidth + ClassicListHorizontalPadding * 2 + ClassicListItemExtraWidth)
+            .coerceIn(ClassicListMinWidth, ClassicListMaxWidth)
+    }
 }
 
 @Preview

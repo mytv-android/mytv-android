@@ -284,76 +284,80 @@ fun ClassicChannelScreen(
         onClose = onClose,
     ) {
         Row {
-            Visibility(
-                { sourceListVisible && showSourceListFeature },
-                animateLevel = 5,
-                transitionState = sourceListTransitionState,
-            ) {
-                ClassicIptvSourceItemList(
-                    modifier = Modifier
-                        .focusProperties {
-                            onExit = { 
-                                val direction = requestedFocusDirection
-                                if (direction != FocusDirection.Right || previewChannelGroupList == emptyChannelGroupList) {
-                                    cancelFocusChange()
+            // 订阅源列表与“←”提示互斥，共用一个槽位（Box 取两者较宽者）。并排放时，打开订阅源后提示在退场动画
+            // 期间仍占着布局，两栏之间多出提示那 28dp 的空隙，动画结束后分组栏和频道栏再整体左跳。
+            Box {
+                Visibility(
+                    { sourceListVisible && showSourceListFeature },
+                    animateLevel = 5,
+                    transitionState = sourceListTransitionState,
+                ) {
+                    ClassicIptvSourceItemList(
+                        modifier = Modifier
+                            .focusProperties {
+                                onExit = { 
+                                    val direction = requestedFocusDirection
+                                    if (direction != FocusDirection.Right || previewChannelGroupList == emptyChannelGroupList) {
+                                        cancelFocusChange()
+                                    }
+                                }
+                            },
+                        iptvSourceListProvider = iptvSourceListProvider,
+                        currentIptvSourceProvider = currentIptvSourceProvider,
+                        onIptvSourceFocused = { source ->
+                            coroutineScope.launch {
+                                try {
+                                    if (previewIptvSource != source) {
+                                        previewIptvSource = source
+                                        previewChannelGroupList = emptyChannelGroupList
+                                        val loaded = IptvSourceLoader.loadChannelGroupList(source, Configs.iptvSourceCacheTime)
+                                        if (previewIptvSource == source) {
+                                            previewChannelGroupList = loaded
+                                            sourceSelectionTargetGroupIndex(loaded) { it.name != channel_empty_string }
+                                                ?.let { focusedChannelGroup = loaded[it] }
+                                        }
+                                    }
+                                } catch (e: Exception) {
+                                    previewChannelGroupList = emptyChannelGroupList
                                 }
                             }
                         },
-                    iptvSourceListProvider = iptvSourceListProvider,
-                    currentIptvSourceProvider = currentIptvSourceProvider,
-                    onIptvSourceFocused = { source ->
-                        coroutineScope.launch {
-                            try {
-                                if (previewIptvSource != source) {
-                                    previewIptvSource = source
-                                    previewChannelGroupList = emptyChannelGroupList
-                                    val loaded = IptvSourceLoader.loadChannelGroupList(source, Configs.iptvSourceCacheTime)
-                                    if (previewIptvSource == source) {
-                                        previewChannelGroupList = loaded
-                                        sourceSelectionTargetGroupIndex(loaded) { it.name != channel_empty_string }
-                                            ?.let { focusedChannelGroup = loaded[it] }
-                                    }
+                        onIptvSourceSelected = {
+                            // 该源尚未加载完成时，分组列表只有占位项，此时收起源面板会让焦点无处可去。
+                            // 直接忽略确认键，等加载完成后再按。
+                            if (previewChannelGroupList == emptyChannelGroupList) return@ClassicIptvSourceItemList
+                            sourceListVisible = false
+                            coroutineScope.launch {
+                                if (panelAnimated) {
+                                    // 等源面板退出动画结束、布局稳定后再请求分组焦点，避免与收起动画竞争丢焦点。
+                                    snapshotFlow {
+                                        // 动画结束判定：当前状态已收敛到目标态且没有正在运行的动画。
+                                        sourceListTransition.currentState == false &&
+                                            sourceListTransition.currentState == sourceListTransition.targetState &&
+                                            !sourceListTransition.isRunning
+                                    }.filter { it }.first()
+                                } else {
+                                    // 无动画路径：等一帧让源面板退出组合后再请求焦点。
+                                    withFrameNanos { }
                                 }
-                            } catch (e: Exception) {
-                                previewChannelGroupList = emptyChannelGroupList
+                                channelGroupListInitialFocusPending = true
                             }
-                        }
-                    },
-                    onIptvSourceSelected = {
-                        // 该源尚未加载完成时，分组列表只有占位项，此时收起源面板会让焦点无处可去。
-                        // 直接忽略确认键，等加载完成后再按。
-                        if (previewChannelGroupList == emptyChannelGroupList) return@ClassicIptvSourceItemList
-                        sourceListVisible = false
-                        coroutineScope.launch {
-                            if (panelAnimated) {
-                                // 等源面板退出动画结束、布局稳定后再请求分组焦点，避免与收起动画竞争丢焦点。
-                                snapshotFlow {
-                                    // 动画结束判定：当前状态已收敛到目标态且没有正在运行的动画。
-                                    sourceListTransition.currentState == false &&
-                                        sourceListTransition.currentState == sourceListTransition.targetState &&
-                                        !sourceListTransition.isRunning
-                                }.filter { it }.first()
-                            } else {
-                                // 无动画路径：等一帧让源面板退出组合后再请求焦点。
-                                withFrameNanos { }
-                            }
-                            channelGroupListInitialFocusPending = true
-                        }
-                    },
-                    onUserAction = { screenAutoCloseState.active() },
-                )
-            }
+                        },
+                        onUserAction = { screenAutoCloseState.active() },
+                    )
+                }
 
-            Visibility(
-                { !sourceListVisible && showSourceListFeature },
-                animateLevel = 5,
-            ) {
-                ClassicPanelScreenShowSourceTip(
-                    modifier = Modifier
-                        .padding(horizontal = 4.dp)
-                        .focusable(),
-                    onTap = { sourceListVisible = true },
-                )
+                Visibility(
+                    { !sourceListVisible && showSourceListFeature },
+                    animateLevel = 5,
+                ) {
+                    ClassicPanelScreenShowSourceTip(
+                        modifier = Modifier
+                            .padding(horizontal = 4.dp)
+                            .focusable(),
+                        onTap = { sourceListVisible = true },
+                    )
+                }
             }
 
             ClassicChannelGroupItemList(

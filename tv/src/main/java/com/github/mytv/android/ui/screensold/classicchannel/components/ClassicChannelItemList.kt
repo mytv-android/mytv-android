@@ -171,7 +171,7 @@ fun ClassicChannelItemList(
             )
             .scrollFadingEdges(listState),
         state = listState,
-        contentPadding = PaddingValues(12.dp),
+        contentPadding = PaddingValues(horizontal = ClassicListHorizontalPadding, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) { _ ->
         itemsIndexed(
