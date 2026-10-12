@@ -124,7 +124,7 @@ fun VideoPlayerControllerScreen(
         modifier = modifier.backHandler { onClose() },
         onDismissRequest = onClose,
         position = DrawerPosition.Bottom,
-        // 横屏：底部渐变托底（高度 = 内容 + 60dp）+ 渐进 haze，代替原来的半透明底条
+        // 横屏：底部渐变托底（高度 = 内容 + VerticalExtent）+ 渐进 haze，代替原来的半透明底条
         contentPadding = 16.dp,
         hazeState = hazeState,
         // 竖屏是底部弹层，按弹层规格给个标题；横屏保持无标题的贴底条

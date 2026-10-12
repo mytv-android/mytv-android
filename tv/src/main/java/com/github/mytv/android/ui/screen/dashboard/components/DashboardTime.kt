@@ -26,7 +26,7 @@ fun DashboardTime(modifier: Modifier = Modifier) {
     val dateFormat = remember(locale) {
         SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "MMMdEEE"), locale)
     }
-    val timeFormat = remember(locale) { SimpleDateFormat("HH:mm", locale) }
+    val timeFormat = remember(locale) { SimpleDateFormat("HH:mm:ss", locale) }
     fun format(now: Long) = dateFormat.format(now) to timeFormat.format(now)
 
     // 每秒取一次时间，文字不变时不触发重组

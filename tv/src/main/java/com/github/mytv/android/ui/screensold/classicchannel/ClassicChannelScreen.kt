@@ -67,6 +67,7 @@ import com.github.mytv.core.data.entities.iptvsource.IptvSource
 import com.github.mytv.core.data.entities.iptvsource.IptvSourceList
 import com.github.mytv.android.ui.material.VideoOverlayEdge
 import com.github.mytv.android.ui.material.VideoOverlayScrim
+import com.github.mytv.android.ui.material.VideoOverlayScrimDefaults
 import com.github.mytv.android.ui.material.Visibility
 import com.github.mytv.android.ui.screen.live.channels.components.LiveChannelsChannelInfo
 import com.github.mytv.android.ui.screensold.channel.ChannelScreenTopRight
@@ -552,7 +553,7 @@ fun ClassicChannelScreen(
         animateLevel = 5,
     ) {
         Box(Modifier.fillMaxSize()) {
-            // 底部渐变托住右下角的当前频道信息（高度 = 内容 + 60dp），不画底板；
+            // 底部渐变托住右下角的当前频道信息（高度 = 内容 + VerticalExtent），不画底板；
             // 只铺右半屏（BottomEnd，不叠 haze），不压到左侧选台列表、不和左侧渐变叠成一片
             Box(
                 modifier = Modifier
@@ -569,7 +570,7 @@ fun ClassicChannelScreen(
                         .align(Alignment.BottomEnd)
                         .fillMaxWidth(0.5f)
                         .padding(
-                            top = 60.dp,
+                            top = VideoOverlayScrimDefaults.VerticalExtent,
                             start = SAFE_AREA_VERTICAL_PADDING.dp,
                             end = SAFE_AREA_VERTICAL_PADDING.dp,
                             bottom = SAFE_AREA_VERTICAL_PADDING.dp,
@@ -611,7 +612,7 @@ fun ClassicChannelScreen(
 }
 
 /**
- * 各栏不画底色与外框，整块放在一片左边缘渐变上：渐变宽度 = 当前露出的内容右缘 + 80dp
+ * 各栏不画底色与外框，整块放在一片左边缘渐变上：渐变宽度 = 当前露出的内容右缘 + SideExtent
  * （展开节目单时内容整体左移，渐变跟着收放）。渐变在布局阶段量完内容后再定宽，偏移动画只触发重新布局。
  */
 @Composable
@@ -642,7 +643,7 @@ private fun ClassicChannelScreenWrapper(
         val height = constraints.maxHeight
         val panel = measurables[1].measure(constraints.copy(minWidth = 0, minHeight = 0))
         val contentRight = panel.width - ClassicPanelOuterPadding.roundToPx() + offsetXProvider()
-        val scrimWidth = (contentRight + ClassicPanelScrimExtent.roundToPx()).coerceIn(0, width)
+        val scrimWidth = (contentRight + VideoOverlayScrimDefaults.SideExtent.roundToPx()).coerceIn(0, width)
         val scrim = measurables[0].measure(Constraints.fixed(scrimWidth, height))
 
         layout(width, height) {
@@ -653,7 +654,6 @@ private fun ClassicChannelScreenWrapper(
 }
 
 private val ClassicPanelOuterPadding = 24.dp
-private val ClassicPanelScrimExtent = 80.dp
 
 @Composable
 private fun ClassicPanelScreenShowEpgTip(

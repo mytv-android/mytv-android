@@ -15,7 +15,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.consumeAsFlow
@@ -24,6 +23,7 @@ import com.github.mytv.core.data.entities.channel.ChannelGroupList
 import com.github.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelList
 import com.github.mytv.android.ui.material.VideoOverlayEdge
 import com.github.mytv.android.ui.material.VideoOverlayScrim
+import com.github.mytv.android.ui.material.VideoOverlayScrimDefaults
 import com.github.mytv.android.ui.rememberChildPadding
 import com.github.mytv.android.ui.screensold.channel.components.ChannelNumber
 import com.github.mytv.android.ui.screensold.main.components.MainContentState
@@ -42,7 +42,7 @@ fun ChannelNumberSelectScreen(
 
     val childPadding = rememberChildPadding()
 
-    // 号码直接用大号等宽数字放在右上角渐变上，不再是彩色色块；渐变比内容多出 80dp（横）/ 60dp（竖）
+    // 号码直接用大号等宽数字放在右上角渐变上，不再是彩色色块；渐变比内容多出 SideExtent（横）/ VerticalExtent（竖）
     Box(modifier = modifier.fillMaxSize()) {
         Box(modifier = Modifier.align(Alignment.TopEnd)) {
             VideoOverlayScrim(
@@ -53,10 +53,10 @@ fun ChannelNumberSelectScreen(
 
             ChannelNumber(
                 modifier = Modifier.padding(
-                    start = 80.dp,
+                    start = VideoOverlayScrimDefaults.SideExtent,
                     top = childPadding.top,
                     end = childPadding.end,
-                    bottom = 60.dp,
+                    bottom = VideoOverlayScrimDefaults.VerticalExtent,
                 ),
                 channelNumberProvider = channelNumberProvider,
                 style = MaterialTheme.typography.displayMedium,

@@ -20,6 +20,7 @@ import com.github.mytv.core.data.entities.epg.EpgList.Companion.recentProgramme
 import com.github.mytv.core.data.entities.epg.EpgProgramme
 import com.github.mytv.android.ui.material.VideoOverlayEdge
 import com.github.mytv.android.ui.material.VideoOverlayScrim
+import com.github.mytv.android.ui.material.VideoOverlayScrimDefaults
 import com.github.mytv.android.ui.screen.live.channels.components.LiveChannelsChannelInfo
 import com.github.mytv.android.ui.screen.settings.SettingsSubCategories
 import com.github.mytv.android.ui.screensold.channel.ChannelScreenTopRight
@@ -124,7 +125,7 @@ private fun QuickOpScreenTop(
 }
 
 /**
- * 底部渐变托住信息与按钮两行（高度 = 内容 + 60dp）：信息与换台信息条同一套排版（标签保留），
+ * 底部渐变托住信息与按钮两行（高度 = 内容 + VerticalExtent）：信息与换台信息条同一套排版（标签保留），
  * 只少了简介与下一档；按钮在下，只有图标与文字。
  */
 @Composable
@@ -171,7 +172,7 @@ private fun QuickOpScreenBottom(
             )
 
             Column(
-                modifier = Modifier.padding(top = 60.dp, bottom = childPadding.bottom),
+                modifier = Modifier.padding(top = VideoOverlayScrimDefaults.VerticalExtent, bottom = childPadding.bottom),
                 verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
                 CompositionLocalProvider(LocalContentColor provides dynamicCinema.videoOverlay.content) {

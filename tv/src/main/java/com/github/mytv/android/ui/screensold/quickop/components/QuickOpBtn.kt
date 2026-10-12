@@ -24,7 +24,7 @@ import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 internal val QuickOpBtnHorizontalPadding = 16.dp
 
 /**
- * 快捷操作按钮：视频浮层上的独立按钮，只有图标与文字、没有底色；聚焦是浅色胶囊（浮层里唯一的框），不缩放。
+ * 快捷操作按钮：视频浮层上的独立按钮，只有图标与文字、没有底色；聚焦是焦点胶囊（浮层里唯一的框），不缩放。
  */
 @Composable
 fun QuickOpBtn(

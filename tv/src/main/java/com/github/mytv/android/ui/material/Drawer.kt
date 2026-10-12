@@ -51,8 +51,8 @@ import dev.chrisbanes.haze.blur.materials.HazeMaterials
 import kotlinx.coroutines.launch
 
 /**
- * 横屏：Start / End / Top / Bottom 是视频浮层——从该边缘升起的深色渐变 + 渐进 haze（[VideoOverlayScrim]），
- * 不画面板底色与圆角边框，内容直接放在渐变上（文字用 videoOverlay.content）；渐变只比内容多 80dp（侧边）/ 60dp（上下）。
+ * 横屏：Start / End / Top / Bottom 是视频浮层——从该边缘升起、颜色跟随主题的渐变 + 渐进 haze（[VideoOverlayScrim]），
+ * 不画面板底色与圆角边框，内容直接放在渐变上（文字用 videoOverlay.content）；渐变只比内容多 VideoOverlayScrimDefaults 的外延（侧边 / 上下）。
  * Center 是对话框：card 实底、20dp 圆角。
  * 竖屏：除 Top 外一律画成底部弹层（顶角 24）；传了 [hazeState] 时弹层用 haze，否则实底。
  * 进场：向内位移 16dp + 淡入（主题 motionScheme）；低性能 / API < 29 不做动画。
@@ -264,17 +264,17 @@ fun Drawer(
             DrawerPosition.Center -> (height - panel.height) / 2
             else -> outer
         }
-        // 渐变只托住内容，从屏幕边缘算起：侧边 = 内容列 + 80dp，上下 = 内容 + 60dp
+        // 渐变只托住内容，从屏幕边缘算起：侧边 = 内容列 + SideExtent，上下 = 内容 + VerticalExtent
         val scrim = if (edge != null) {
             val scrimConstraints = when (position) {
                 DrawerPosition.Start, DrawerPosition.End -> Constraints.fixed(
-                    width = (outer + panel.width + DrawerScrimSideExtent.roundToPx()).coerceAtMost(width),
+                    width = (outer + panel.width + VideoOverlayScrimDefaults.SideExtent.roundToPx()).coerceAtMost(width),
                     height = height,
                 )
 
                 else -> Constraints.fixed(
                     width = width,
-                    height = (outer + panel.height + DrawerScrimVerticalExtent.roundToPx()).coerceAtMost(height),
+                    height = (outer + panel.height + VideoOverlayScrimDefaults.VerticalExtent.roundToPx()).coerceAtMost(height),
                 )
             }
             measurables.first().measure(scrimConstraints)
@@ -303,8 +303,6 @@ object DrawerDefaults {
 }
 
 private val DrawerSlideDistance = 16.dp
-private val DrawerScrimSideExtent = 80.dp
-private val DrawerScrimVerticalExtent = 60.dp
 
 /**
  * 竖屏弹层的内容区：子元素依次纵向排列，宽度约束钉成弹层宽度。

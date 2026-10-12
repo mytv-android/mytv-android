@@ -322,7 +322,7 @@ private fun ClassicChannelItem(
         }
 
         Box(modifier = modifier) {
-            // 行不画框：焦点是浅色胶囊；正在播放 = 主题色加粗 + 三竖条，不填色块
+            // 行不画框：焦点是焦点胶囊；正在播放 = 主题色加粗 + 三竖条，不填色块
             DenseListItem(
                 modifier = Modifier
                     .focusRequester(focusRequester)

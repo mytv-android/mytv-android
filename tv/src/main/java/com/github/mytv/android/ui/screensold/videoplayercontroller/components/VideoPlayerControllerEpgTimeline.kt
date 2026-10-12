@@ -243,7 +243,7 @@ internal fun VideoPlayerControllerEpgTimeline(
         )
     }
 
-    // 横屏在视频浮层上（固定深色）：文字、强调色取 videoOverlay，不随浅色主题变黑；
+    // 横屏在视频浮层上：文字、强调色取 videoOverlay（与浮层渐变同一套主题色）；
     // 竖屏在底部弹层里，跟随弹层配色。“现在”线保持 error。
     val inOverlay = !isPortraitLayout()
     val overlay = dynamicCinema.videoOverlay

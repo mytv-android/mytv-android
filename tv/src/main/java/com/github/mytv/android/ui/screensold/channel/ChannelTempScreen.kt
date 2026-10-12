@@ -10,12 +10,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import com.github.mytv.core.data.entities.channel.Channel
 import com.github.mytv.core.data.entities.epg.EpgProgramme
 import com.github.mytv.core.data.entities.epg.EpgProgrammeRecent
 import com.github.mytv.android.ui.material.VideoOverlayEdge
 import com.github.mytv.android.ui.material.VideoOverlayScrim
+import com.github.mytv.android.ui.material.VideoOverlayScrimDefaults
 import com.github.mytv.android.ui.rememberChildPadding
 import com.github.mytv.android.ui.screen.live.channels.components.LiveChannelsChannelInfo
 import com.github.mytv.android.ui.screensold.videoplayer.player.VideoPlayer
@@ -25,7 +25,7 @@ import dev.chrisbanes.haze.HazeState
 import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 
 /**
- * 换台信息条：底部渐变（高度 = 内容 + 60dp）+ 渐进 haze，信息直接放在渐变上。
+ * 换台信息条：底部渐变（高度 = 内容 + VerticalExtent）+ 渐进 haze，信息直接放在渐变上。
  * 右上角不再重复显示频道号（那个位置只留给数字选台）。
  */
 @Composable
@@ -48,7 +48,7 @@ fun ChannelTempScreen(
                 .align(Alignment.BottomStart)
                 .fillMaxWidth(),
         ) {
-            // 渐变只托住内容：内容上方再留 60dp 淡出
+            // 渐变只托住内容：内容上方再留 VerticalExtent 淡出
             VideoOverlayScrim(
                 edge = VideoOverlayEdge.Bottom,
                 hazeState = hazeStateProvider(),
@@ -59,7 +59,7 @@ fun ChannelTempScreen(
                 LiveChannelsChannelInfo(
                     modifier = Modifier.padding(
                         start = childPadding.start,
-                        top = 60.dp,
+                        top = VideoOverlayScrimDefaults.VerticalExtent,
                         end = childPadding.end,
                         bottom = childPadding.bottom,
                     ),

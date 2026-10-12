@@ -9,20 +9,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -39,11 +33,13 @@ import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.material.Snackbar
 import com.github.mytv.android.ui.material.VideoOverlayEdge
 import com.github.mytv.android.ui.material.VideoOverlayScrim
+import com.github.mytv.android.ui.material.VideoOverlayScrimDefaults
 import com.github.mytv.android.ui.rememberChildPadding
 import com.github.mytv.android.ui.screen.live.channels.components.LiveChannelsChannelInfo
 import com.github.mytv.android.ui.screensold.channel.components.ChannelItemGrid
 import com.github.mytv.android.ui.screensold.channel.components.ChannelItemGroupList
 import com.github.mytv.android.ui.screensold.components.rememberScreenAutoCloseState
+import com.github.mytv.android.ui.screensold.datetime.components.DateTimeDetail
 import com.github.mytv.android.ui.screensold.videoplayer.player.VideoPlayer
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.tooling.PreviewWithLayoutGrids
@@ -55,12 +51,9 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.hazeBlur
 import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
-import kotlinx.coroutines.delay
-import java.text.SimpleDateFormat
-import java.util.Locale
 
 /**
- * 新版频道面板（经典面板关闭时）：全屏 haze + 固定深色着色（视频浮层不随浅色主题变白），
+ * 新版频道面板（经典面板关闭时）：全屏 haze + 跟随主题的 videoOverlay.scrim 着色，
  * 内容直接放在上面，文字用 videoOverlay 配色；低性能不做模糊，只画更浓的实底。
  */
 @Composable
@@ -146,10 +139,9 @@ fun ChannelScreen(
 }
 
 /**
- * 右上角状态：角落小渐变上的文字——次要色频道号 + 时间（等宽数字），不画色块。
- * 经典选台、快捷操作也复用这里；[hazeState] 不传时只画渐变。
+ * 右上角状态：角落渐变上的文字——次要色频道号 + 日期星期 / 时分秒（等宽数字），不画色块。
+ * 经典选台、快捷操作也复用这里；[hazeState] 不传时只画渐变。渐变比内容多出 SideExtent（横）/ VerticalExtent（竖）。
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ChannelScreenTopRight(
     modifier: Modifier = Modifier,
@@ -158,45 +150,36 @@ fun ChannelScreenTopRight(
 ) {
     val childPadding = rememberChildPadding()
     val dynamicCinema = LocalDynamicCinemaTokens.current
-    val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(1000)
-            now = System.currentTimeMillis()
-        }
-    }
 
     Box(modifier = modifier.fillMaxSize()) {
-        VideoOverlayScrim(
-            edge = VideoOverlayEdge.TopEnd,
-            hazeState = hazeState,
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .size(width = 280.dp, height = 150.dp),
-        )
-
-        Row(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = childPadding.top, end = childPadding.end),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val channelNumber = channelNumberProvider()
-            if (channelNumber.isNotEmpty()) {
-                Text(
-                    text = channelNumber,
-                    style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
-                    fontWeight = FontWeight.Medium,
-                    color = dynamicCinema.videoOverlay.contentVariant,
-                )
-            }
-            Text(
-                text = timeFormat.format(now),
-                style = MaterialTheme.typography.titleLargeEmphasized.copy(fontFeatureSettings = "tnum"),
-                color = dynamicCinema.videoOverlay.content,
+        Box(modifier = Modifier.align(Alignment.TopEnd)) {
+            VideoOverlayScrim(
+                edge = VideoOverlayEdge.TopEnd,
+                hazeState = hazeState,
+                modifier = Modifier.matchParentSize(),
             )
+
+            Row(
+                modifier = Modifier.padding(
+                    start = VideoOverlayScrimDefaults.SideExtent,
+                    top = childPadding.top,
+                    end = childPadding.end,
+                    bottom = VideoOverlayScrimDefaults.VerticalExtent,
+                ),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val channelNumber = channelNumberProvider()
+                if (channelNumber.isNotEmpty()) {
+                    Text(
+                        text = channelNumber,
+                        style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
+                        fontWeight = FontWeight.Medium,
+                        color = dynamicCinema.videoOverlay.contentVariant,
+                    )
+                }
+                DateTimeDetail()
+            }
         }
     }
 }

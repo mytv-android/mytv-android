@@ -30,7 +30,7 @@ import java.util.Locale
 import com.github.mytv.android.R
 import androidx.compose.ui.res.stringResource
 
-/** 日期：两行文字（星期 / 日期），当前日期主题色加粗，不填色块；焦点是浮层浅色胶囊 */
+/** 日期：两行文字（星期 / 日期），当前日期主题色加粗，不填色块；焦点是浮层焦点胶囊 */
 @Composable
 fun EpgDayItem(
     modifier: Modifier = Modifier,

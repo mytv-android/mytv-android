@@ -5,18 +5,21 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.LinearGradientShader
 import androidx.compose.ui.graphics.RadialGradientShader
 import androidx.compose.ui.graphics.Shader
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
@@ -26,28 +29,27 @@ import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.hazeBlur
-import kotlin.math.max
 
 /** 视频浮层托底从哪条边（或哪个位置）升起 */
 enum class VideoOverlayEdge {
-    /** 底部：换台信息条、快捷操作、播放控制。高度 = 内容 + 60dp */
+    /** 底部：换台信息条、快捷操作、播放控制。高度 = 内容 + [VideoOverlayScrimDefaults.VerticalExtent] */
     Bottom,
 
     /** 顶部 */
     Top,
 
-    /** 左侧：经典选台、节目单。宽度 = 内容列 + 80dp */
+    /** 左侧：经典选台、节目单。宽度 = 内容列 + [VideoOverlayScrimDefaults.SideExtent] */
     Start,
 
-    /** 右侧：线路、订阅源、轨道等选择面板。宽度 = 内容列 + 80dp */
+    /** 右侧：线路、订阅源、轨道等选择面板。宽度 = 内容列 + [VideoOverlayScrimDefaults.SideExtent] */
     End,
 
-    /** 右上角：时钟、数字选台 */
+    /** 右上角：时钟、数字选台。内容左边留 SideExtent、下边留 VerticalExtent，两个方向都淡出 */
     TopEnd,
 
     /**
-     * 右下角：经典选台右下角的当前频道信息。整宽量取、只在终点一侧画底部渐变
-     * （起点一侧 44% 透明、到 52% 淡满），不压到左侧选台列表上；不叠 haze（backdrop 模糊会把列表也糊掉）。
+     * 右下角：经典选台右下角的当前频道信息。整宽量取，底部渐变只铺终点一侧半屏，
+     * 往起点一侧在 18% 屏宽内淡掉，不压到左侧选台列表上；不叠 haze（backdrop 模糊会把列表也糊掉）。
      */
     BottomEnd,
 
@@ -55,11 +57,21 @@ enum class VideoOverlayEdge {
     Center,
 }
 
+object VideoOverlayScrimDefaults {
+    /** 侧边渐变比内容列多出的宽度（淡出区） */
+    val SideExtent: Dp = 120.dp
+
+    /** 上下渐变比内容多出的高度（淡出区） */
+    val VerticalExtent: Dp = 80.dp
+}
+
 /**
- * 视频浮层托底：从屏幕边缘升起的深色渐变（固定深色，不随浅色主题变白，浓端约 90%），
+ * 视频浮层托底：从屏幕边缘升起的渐变，颜色跟随主题（videoOverlay.scrim），
  * 叠一层渐进 haze（浓端模糊、淡端无模糊）。只画背景、不放内容，也不画卡片 / 面板 / 边框。
  *
- * - 尺寸由调用方给，渐变只托住内容：底部 = 内容高 + 60dp，侧边 = 内容列宽 + 80dp。
+ * - 尺寸由调用方给，渐变只托住内容：底部 = 内容高 + VerticalExtent，侧边 = 内容列宽 + SideExtent。
+ * - 透明度：屏幕边缘 94% 缓降到内容外缘 84%，再从内容外缘往里一点起、到盒子边缘按 smoothstep 淡到 0。
+ *   淡出两端斜率都是 0，看不出“到这里截止”的分界；淡出区按 dp 固定，不随盒子宽度伸缩。
  * - [hazeState] 传播放页的 hazeState（MainContent 里 hazeSource 那一个）；不传或低性能时只画渐变。
  *   默认 SurfaceView 渲染下 haze 采不到视频，只剩渐变本身，所以渐变浓度按“不模糊也可读”定。
  */
@@ -70,95 +82,161 @@ fun VideoOverlayScrim(
     hazeState: HazeState? = null,
 ) {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val density = LocalDensity.current
     val scrimColor = LocalDynamicCinemaTokens.current.videoOverlay.scrim
-    val gradient = remember(edge, rtl, scrimColor) { scrimBrush(edge, rtl, scrimColor) }
-    val blurStyle = remember(edge, rtl) {
-        HazeBlurStyle {
-            blurRadius(24.dp)
-            noiseFactor(0f)
-            progressive(HazeProgressive.Brush(blurMaskBrush(edge, rtl)))
-        }
-    }
-    if (edge == VideoOverlayEdge.BottomEnd) {
-        // 离屏层里先画底部渐变，再用横向遮罩（DstIn）擦掉起点一侧；不用 ComposeShader（API 28 以下硬件加速不支持同类着色器组合）
-        Box(
-            modifier = modifier
-                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                .drawWithCache {
-                    val mask = bottomEndMask(rtl)
-                    onDrawBehind {
-                        drawRect(gradient)
-                        drawRect(mask, blendMode = BlendMode.DstIn)
-                    }
-                },
-        )
-        return
-    }
+    val sideFade = with(density) { (VideoOverlayScrimDefaults.SideExtent + SideFadeInset).toPx() }
+    val verticalFade = with(density) { (VideoOverlayScrimDefaults.VerticalExtent + VerticalFadeInset).toPx() }
 
-    val blurModifier = if (hazeState != null && !DevicePerformance.isLowPerformance) {
+    val blurModifier = if (hazeState != null && edge != VideoOverlayEdge.BottomEnd && !DevicePerformance.isLowPerformance) {
+        val blurStyle = remember(edge, rtl, sideFade, verticalFade) {
+            HazeBlurStyle {
+                blurRadius(24.dp)
+                noiseFactor(0f)
+                progressive(HazeProgressive.Brush(blurMaskBrush(edge, rtl, sideFade, verticalFade)))
+            }
+        }
         Modifier.hazeBlur(input = HazeInput.Backdrop(hazeState), style = blurStyle)
     } else {
         Modifier
     }
 
-    Box(
-        modifier = modifier
-            .then(blurModifier)
-            .background(gradient),
-    )
-}
+    when (edge) {
+        VideoOverlayEdge.TopEnd, VideoOverlayEdge.BottomEnd -> {
+            // 两个方向都要淡出：离屏层里先画一个方向的渐变，再用另一个方向的遮罩（DstIn）相乘；
+            // 不用 ComposeShader（API 28 以下硬件加速不支持同类着色器组合）
+            val (paint, mask) = remember(edge, rtl, scrimColor, sideFade, verticalFade) {
+                if (edge == VideoOverlayEdge.TopEnd) {
+                    EdgeRampBrush(VideoOverlayEdge.End, rtl, scrimColor, sideFade, EdgeAlpha, HoldAlpha) to
+                        EdgeRampBrush(VideoOverlayEdge.Top, rtl, Color.Black, verticalFade, 1f, 1f)
+                } else {
+                    EdgeRampBrush(VideoOverlayEdge.Bottom, rtl, scrimColor, verticalFade, EdgeAlpha, HoldAlpha) to
+                        BottomEndMaskBrush(rtl)
+                }
+            }
+            Box(
+                modifier = modifier
+                    .then(blurModifier)
+                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                    .drawBehind {
+                        drawRect(paint)
+                        drawRect(mask, blendMode = BlendMode.DstIn)
+                    },
+            )
+        }
 
-/** 深色渐变本体：取值来自方案原型（浓端约 90%，内容外 60–90dp 内淡完） */
-private fun scrimBrush(edge: VideoOverlayEdge, rtl: Boolean, color: Color): Brush {
-    fun c(alpha: Float) = color.copy(alpha = alpha)
-    val fromStart = arrayOf(0f to c(0.90f), 0.72f to c(0.74f), 0.90f to c(0.20f), 1f to c(0f))
-    val fromEnd = arrayOf(0f to c(0f), 0.10f to c(0.20f), 0.28f to c(0.74f), 1f to c(0.90f))
-    return when (edge) {
-        VideoOverlayEdge.Bottom, VideoOverlayEdge.BottomEnd -> Brush.verticalGradient(
-            0f to c(0f), 0.15f to c(0.20f), 0.45f to c(0.70f), 1f to c(0.90f),
-        )
-
-        VideoOverlayEdge.Top -> Brush.verticalGradient(0f to c(0.70f), 1f to c(0f))
-        VideoOverlayEdge.Start -> Brush.horizontalGradient(*(if (rtl) fromEnd else fromStart))
-        VideoOverlayEdge.End -> Brush.horizontalGradient(*(if (rtl) fromStart else fromEnd))
-        VideoOverlayEdge.TopEnd -> cornerBrush(rtl, 0f to c(0.80f), 0.55f to c(0.55f), 1f to c(0f))
-        VideoOverlayEdge.Center -> Brush.radialGradient(0f to c(0.82f), 0.60f to c(0.60f), 1f to c(0f))
+        else -> {
+            val paint = remember(edge, rtl, scrimColor, sideFade, verticalFade) {
+                if (edge == VideoOverlayEdge.Center) {
+                    Brush.radialGradient(*radialStops(EdgeAlpha, HoldAlpha) { scrimColor.copy(alpha = it) })
+                } else {
+                    EdgeRampBrush(edge, rtl, scrimColor, fadeFor(edge, sideFade, verticalFade), EdgeAlpha, HoldAlpha)
+                }
+            }
+            Box(
+                modifier = modifier
+                    .then(blurModifier)
+                    .background(paint),
+            )
+        }
     }
 }
 
-/** haze 渐进强度（只用 alpha）：浓端满强度，往内容外淡到 0 */
-private fun blurMaskBrush(edge: VideoOverlayEdge, rtl: Boolean): Brush {
-    val on = Color.Black
-    val off = Color.Transparent
-    val fromStart = arrayOf(0f to on, 0.60f to on, 1f to off)
-    val fromEnd = arrayOf(0f to off, 0.40f to on, 1f to on)
-    return when (edge) {
-        VideoOverlayEdge.Bottom, VideoOverlayEdge.BottomEnd -> Brush.verticalGradient(0f to off, 0.55f to on, 1f to on)
-        VideoOverlayEdge.Top -> Brush.verticalGradient(0f to on, 0.30f to on, 0.90f to off)
-        VideoOverlayEdge.Start -> Brush.horizontalGradient(*(if (rtl) fromEnd else fromStart))
-        VideoOverlayEdge.End -> Brush.horizontalGradient(*(if (rtl) fromStart else fromEnd))
-        VideoOverlayEdge.TopEnd -> cornerBrush(rtl, 0f to on, 0.45f to on, 1f to off)
-        VideoOverlayEdge.Center -> Brush.radialGradient(0f to on, 0.50f to on, 1f to off)
+/** 屏幕边缘处的浓度 */
+private const val EdgeAlpha = 0.94f
+
+/** 内容外缘（淡出起点）的浓度 */
+private const val HoldAlpha = 0.84f
+
+/** 淡出从内容外缘往里多少开始：侧边 / 上下 */
+private val SideFadeInset = 32.dp
+private val VerticalFadeInset = 24.dp
+
+/** 淡出段的取样数（smoothstep 按折线近似） */
+private const val FadeSteps = 8
+
+private fun fadeFor(edge: VideoOverlayEdge, sideFade: Float, verticalFade: Float): Float = when (edge) {
+    VideoOverlayEdge.Start, VideoOverlayEdge.End -> sideFade
+    else -> verticalFade
+}
+
+/**
+ * 沿一条轴从实端到淡端的透明度（位置 0..1 → 透明度）：实端 [edgeAlpha] 线性缓降到 [holdAlpha]，
+ * 最后 [fade]（与 [length] 同单位）内按 smoothstep 淡到 0。
+ */
+private fun rampStops(length: Float, fade: Float, edgeAlpha: Float, holdAlpha: Float): List<Pair<Float, Float>> {
+    if (length <= 0f) return listOf(0f to 0f, 1f to 0f)
+    val knee = (1f - fade / length).coerceIn(0f, 1f)
+    val stops = ArrayList<Pair<Float, Float>>(FadeSteps + 2)
+    stops += 0f to if (knee > 0f) edgeAlpha else holdAlpha
+    for (i in 0..FadeSteps) {
+        val u = i / FadeSteps.toFloat()
+        val eased = u * u * (3f - 2f * u)
+        stops += (knee + (1f - knee) * u) to holdAlpha * (1f - eased)
+    }
+    return stops
+}
+
+/** 径向版：中心 45% 半径内保持浓度，往外平滑淡到 0 */
+private fun radialStops(edgeAlpha: Float, holdAlpha: Float, color: (Float) -> Color): Array<Pair<Float, Color>> =
+    rampStops(length = 1f, fade = 0.55f, edgeAlpha = edgeAlpha, holdAlpha = holdAlpha)
+        .map { (position, alpha) -> position to color(alpha) }
+        .toTypedArray()
+
+private fun Color.ramp(stops: List<Pair<Float, Float>>): List<Color> = stops.map { copy(alpha = it.second) }
+
+/** 从 [edge] 那条边（Start / End / Top / Bottom）升起的单向渐变；淡出区是固定像素，到绘制拿到尺寸时才换算成比例 */
+private class EdgeRampBrush(
+    private val edge: VideoOverlayEdge,
+    private val rtl: Boolean,
+    private val color: Color,
+    private val fadePx: Float,
+    private val edgeAlpha: Float,
+    private val holdAlpha: Float,
+) : ShaderBrush() {
+    override fun createShader(size: Size): Shader {
+        val (solid, faded) = when (edge) {
+            VideoOverlayEdge.Start, VideoOverlayEdge.End -> {
+                val solidLeft = (edge == VideoOverlayEdge.Start) != rtl
+                val left = Offset.Zero
+                val right = Offset(size.width, 0f)
+                if (solidLeft) left to right else right to left
+            }
+
+            VideoOverlayEdge.Top -> Offset.Zero to Offset(0f, size.height)
+            else -> Offset(0f, size.height) to Offset.Zero
+        }
+        val stops = rampStops((faded - solid).getDistance(), fadePx, edgeAlpha, holdAlpha)
+        return LinearGradientShader(solid, faded, color.ramp(stops), stops.map { it.first })
     }
 }
 
-/** 以右上角（RTL 为左上角）为圆心、半径取长边的径向渐变 */
-private fun cornerBrush(rtl: Boolean, vararg stops: Pair<Float, Color>): Brush = object : ShaderBrush() {
-    override fun createShader(size: Size): Shader = RadialGradientShader(
-        center = Offset(if (rtl) 0f else size.width, 0f),
-        radius = max(size.width, size.height),
-        colors = stops.map { it.second },
-        colorStops = stops.map { it.first },
-    )
-}
-
-/** BottomEnd 的横向遮罩（只用 alpha）：起点一侧 44% 透明、到 52% 满（RTL 镜像） */
-private fun bottomEndMask(rtl: Boolean): Brush {
-    val on = Color.Black
-    val off = Color.Transparent
-    return if (rtl) {
-        Brush.horizontalGradient(0f to on, 0.48f to on, 0.56f to off, 1f to off)
-    } else {
-        Brush.horizontalGradient(0f to off, 0.44f to off, 0.52f to on, 1f to on)
+/** BottomEnd 的横向遮罩（只用 alpha）：终点一侧半屏满，往起点一侧在 18% 屏宽内平滑淡到 0（RTL 镜像） */
+private class BottomEndMaskBrush(private val rtl: Boolean) : ShaderBrush() {
+    override fun createShader(size: Size): Shader {
+        val stops = rampStops(length = 1f, fade = 0.18f / 0.68f, edgeAlpha = 1f, holdAlpha = 1f)
+            .map { (position, alpha) -> position * 0.68f to alpha } + (1f to 0f)
+        val solid = Offset(if (rtl) 0f else size.width, 0f)
+        val faded = Offset(if (rtl) size.width else 0f, 0f)
+        return LinearGradientShader(solid, faded, Color.Black.ramp(stops), stops.map { it.first })
     }
 }
+
+/** TopEnd 的 haze 强度：以右上角（RTL 左上角）为圆心、贴合盒子宽高的椭圆，落在渐变范围以内 */
+private class CornerMaskBrush(private val rtl: Boolean) : ShaderBrush() {
+    override fun createShader(size: Size): Shader {
+        val cx = if (rtl) 0f else size.width
+        val radius = size.height.coerceAtLeast(1f)
+        val stops = rampStops(length = 1f, fade = 0.5f, edgeAlpha = 1f, holdAlpha = 1f)
+        return RadialGradientShader(Offset(cx, 0f), radius, Color.Black.ramp(stops), stops.map { it.first }).apply {
+            setLocalMatrix(android.graphics.Matrix().apply { setScale(size.width / radius, 1f, cx, 0f) })
+        }
+    }
+}
+
+/** haze 渐进强度（只用 alpha），形状与渐变一致、不超出渐变：浓端满强度，往内容外淡到 0 */
+private fun blurMaskBrush(edge: VideoOverlayEdge, rtl: Boolean, sideFade: Float, verticalFade: Float): Brush =
+    when (edge) {
+        VideoOverlayEdge.TopEnd -> CornerMaskBrush(rtl)
+        VideoOverlayEdge.Center -> Brush.radialGradient(*radialStops(1f, 1f) { Color.Black.copy(alpha = it) })
+        else -> EdgeRampBrush(edge, rtl, Color.Black, fadeFor(edge, sideFade, verticalFade), 1f, 1f)
+    }

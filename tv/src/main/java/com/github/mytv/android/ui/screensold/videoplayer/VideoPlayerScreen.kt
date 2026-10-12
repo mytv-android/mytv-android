@@ -40,6 +40,7 @@ import androidx.media3.ui.SubtitleView
 import com.github.mytv.android.ui.material.ProgressIndicator
 import com.github.mytv.android.ui.material.VideoOverlayEdge
 import com.github.mytv.android.ui.material.VideoOverlayScrim
+import com.github.mytv.android.ui.material.VideoOverlayScrimDefaults
 import com.github.mytv.android.ui.material.Visibility
 import com.github.mytv.android.ui.rememberChildPadding
 import com.github.mytv.android.ui.screen.components.AppThemeWrapper
@@ -347,14 +348,14 @@ fun VideoPlayerScreenCover(
 
     Box(modifier = modifier.fillMaxSize()) {
         Visibility(showMetadataProvider) {
-            // 播放器信息不画卡片：左边缘渐变托底，宽度 = 内容列 + 80dp
+            // 播放器信息不画卡片：左边缘渐变托底，宽度 = 内容列 + SideExtent
             Box(modifier = Modifier.fillMaxHeight()) {
                 VideoOverlayScrim(
                     edge = VideoOverlayEdge.Start,
                     modifier = Modifier.matchParentSize(),
                 )
                 VideoPlayerMetadata(
-                    modifier = Modifier.padding(start = childPadding.start, top = childPadding.top, end = 80.dp),
+                    modifier = Modifier.padding(start = childPadding.start, top = childPadding.top, end = VideoOverlayScrimDefaults.SideExtent),
                     metadataProvider = metadataProvider,
                 )
             }

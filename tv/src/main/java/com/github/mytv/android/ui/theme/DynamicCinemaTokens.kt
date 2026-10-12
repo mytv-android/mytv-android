@@ -8,7 +8,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.isSpecified
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -76,21 +75,21 @@ data class DynamicCinemaState(
 
 /**
  * 视频上的浮层（电视播放页所有面板、信息条、工具栏、时钟、提示条）。
- * 浮层固定深色，不随浅色主题变白：文字、强调色、焦点胶囊都按深色底取值。
+ * 浮层跟随主题：渐变取 surfaceContainerHighest（与改版前的面板、底部渐变同色），文字、强调色、焦点都用页面同一套。
  */
 @Immutable
 data class DynamicCinemaVideoOverlay(
-    /** 边缘渐变的深色（不透明值，渐变自己带透明度）：深色主题 surfaceContainerLowest，浅色主题由 inverseSurface 压暗 */
+    /** 边缘渐变的颜色（不透明值，渐变自己带透明度）：surfaceContainerHighest */
     val scrim: Color = Color.Unspecified,
-    /** 主文字 */
+    /** 主文字：onSurface */
     val content: Color = Color.Unspecified,
-    /** 次要文字（content 74%） */
+    /** 次要文字：onSurfaceVariant */
     val contentVariant: Color = Color.Unspecified,
-    /** 已选 / 正在播放 / 进度 / 直播：深色主题 primary，浅色主题 inversePrimary */
+    /** 已选 / 正在播放 / 进度 / 直播：primary */
     val accent: Color = Color.Unspecified,
-    /** 进度轨道、分隔线（content 22%） */
+    /** 进度轨道、分隔线（onSurface 22%） */
     val track: Color = Color.Unspecified,
-    /** 浮层里的焦点胶囊（浅色底深色字）；方案 B 时为 primaryContainer + 描边 */
+    /** 浮层里的焦点胶囊：与页面焦点相同；方案 B 时强调色改 onPrimaryContainer */
     val focus: DynamicCinemaFocus = DynamicCinemaFocus(),
 )
 
@@ -216,31 +215,12 @@ fun dynamicCinemaTokens(
         )
     }
 
-    // 视频浮层固定深色：深色主题里反色本来就是浅色胶囊；浅色主题的反色是深色，压在深色渐变上看不见，改用浅色容器
+    // 视频浮层跟随主题，焦点与页面一致；方案 B 的强调色压在 primaryContainer 上，改用 onPrimaryContainer
     val overlayFocus = when (TV_FOCUS_SCHEME) {
-        FocusScheme.Inverse -> if (isLight) {
-            DynamicCinemaFocus(
-                container = colorScheme.surfaceContainerHigh,
-                content = colorScheme.onSurface,
-                accent = colorScheme.primary,
-                border = Color.Transparent,
-                scale = scale,
-                pressedScale = pressedScale,
-            )
-        } else {
-            focus
-        }
+        FocusScheme.Inverse -> focus
 
-        FocusScheme.PrimaryContainer -> DynamicCinemaFocus(
-            container = colorScheme.primaryContainer,
-            content = colorScheme.onPrimaryContainer,
-            accent = colorScheme.onPrimaryContainer,
-            border = colorScheme.primary,
-            scale = scale,
-            pressedScale = pressedScale,
-        )
+        FocusScheme.PrimaryContainer -> focus.copy(accent = colorScheme.onPrimaryContainer)
     }
-    val overlayContent = if (isLight) colorScheme.inverseOnSurface else colorScheme.onSurface
 
     return DynamicCinemaTokens(
         surfaces = DynamicCinemaSurfaces(
@@ -260,12 +240,11 @@ fun dynamicCinemaTokens(
             live = colorScheme.primary,
         ),
         videoOverlay = DynamicCinemaVideoOverlay(
-            scrim = if (isLight) lerp(colorScheme.inverseSurface, Color.Black, 0.6f)
-            else colorScheme.surfaceContainerLowest,
-            content = overlayContent,
-            contentVariant = overlayContent.copy(alpha = 0.74f),
-            accent = if (isLight) colorScheme.inversePrimary else colorScheme.primary,
-            track = overlayContent.copy(alpha = 0.22f),
+            scrim = colorScheme.surfaceContainerHighest,
+            content = colorScheme.onSurface,
+            contentVariant = colorScheme.onSurfaceVariant,
+            accent = colorScheme.primary,
+            track = colorScheme.onSurface.copy(alpha = 0.22f),
             focus = overlayFocus,
         ),
         shapes = shapes,

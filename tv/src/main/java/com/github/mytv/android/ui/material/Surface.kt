@@ -164,13 +164,7 @@ fun Surface(
     val scaleSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
 
     val effectiveFocusedColor = if (focusedColor == color) dynamicCinema.focus.container else focusedColor
-    // 默认内容色换成焦点内容色；视频浮层焦点胶囊（浅色主题下是浅色容器）要配它自己的深色字，不能换成页面反色的浅字
-    val overlayFocus = dynamicCinema.videoOverlay.focus
-    val effectiveFocusedContentColor = when {
-        focusedContentColor != contentColorFor(focusedColor) -> focusedContentColor
-        effectiveFocusedColor == overlayFocus.container -> overlayFocus.content
-        else -> dynamicCinema.focus.content
-    }
+    val effectiveFocusedContentColor = if (focusedContentColor == contentColorFor(focusedColor)) dynamicCinema.focus.content else focusedContentColor
     // 方案 A 的 borderStroke 为 null：聚焦只换颜色，不画描边
     val effectiveFocusedBorder = focusedBorder ?: dynamicCinema.focus.borderStroke
     val effectivePressedScale = if (pressedScale == 1f) dynamicCinema.focus.pressedScale else pressedScale

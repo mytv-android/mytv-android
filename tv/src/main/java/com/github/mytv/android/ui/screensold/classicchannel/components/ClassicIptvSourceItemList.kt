@@ -167,7 +167,7 @@ private fun ClassicIptvSourceItem(
 
     var isFocused by remember { mutableStateOf(false) }
 
-    // 视频浮层上的行：不画框，焦点是浅色胶囊；已选 = 主题色加粗 + ✓，不填色块
+    // 视频浮层上的行：不画框，焦点是焦点胶囊；已选 = 主题色加粗 + ✓，不填色块
     DenseListItem(
         modifier = modifier
             .onFocusChanged {

@@ -47,7 +47,7 @@ import com.github.mytv.core.designsystem.Icon.Filled
 
 /**
  * 视频浮层（右侧选择面板、节目单、播放控制）里一个可聚焦元素的配色。
- * 横屏：浮层固定深色——静止透明 + videoOverlay 文字，聚焦 = 浮层浅色胶囊，已选 / 直播 = videoOverlay.accent。
+ * 横屏：浮层渐变跟随主题——静止透明 + videoOverlay 文字，聚焦 = 浮层焦点胶囊，已选 / 直播 = videoOverlay.accent。
  * 竖屏：同一面板画成底部弹层，改用页面配色——聚焦 focus.*，已选 primary，静止文字跟随弹层内容色。
  */
 @Immutable
@@ -95,7 +95,7 @@ fun Modifier.overlayItemBackground(colors: OverlayItemColors, shape: Shape): Mod
 }
 
 /**
- * 视频浮层面板里的单选 / 列表行：行不画框，焦点 = 浅色胶囊；已选 = 主题色加粗标题 + 尾部 check_circle，不填色块。
+ * 视频浮层面板里的单选 / 列表行：行不画框，焦点 = 焦点胶囊；已选 = 主题色加粗标题 + 尾部 check_circle，不填色块。
  * 类型写成标题后的次要色小字（[headlineMeta]），不用小标签。左右 16dp 内边距，与 Drawer 标题同一左缘。
  * 按键沿用调用方 modifier 里的 handleKeyEvents。
  */
@@ -210,7 +210,7 @@ fun OverlayListItem(
 }
 
 /**
- * 视频浮层里的按钮：没有底色，只有文字 / 图标，聚焦 = 浅色胶囊（[shape] 由调用方给，形状不随状态变）。
+ * 视频浮层里的按钮：没有底色，只有文字 / 图标，聚焦 = 焦点胶囊（[shape] 由调用方给，形状不随状态变）。
  * [accentContent] 为 true 时静止文字用主题色（面板标题行、列表下方的文字按钮）。
  * 按键走 handleKeyEvents（OK / Enter），触屏走 clickable。
  */

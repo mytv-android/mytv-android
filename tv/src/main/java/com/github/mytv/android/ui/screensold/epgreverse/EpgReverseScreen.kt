@@ -108,7 +108,7 @@ private fun EpgReverseScreenContent(
             Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                // 浮层里的按钮：没有底色，聚焦是浅色胶囊
+                // 浮层里的按钮：没有底色，聚焦是焦点胶囊
                 OverlayButton(
                     modifier = Modifier.focusOnLaunched(),
                     onSelect = onConfirmReserve,
