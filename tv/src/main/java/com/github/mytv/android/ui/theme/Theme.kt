@@ -25,7 +25,6 @@ import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.utils.DevicePerformance
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamiccolor.ColorSpec
-import com.materialkolor.ktx.DefaultColorSpring
 import com.materialkolor.ktx.animateColorScheme
 import com.materialkolor.rememberDynamicColorScheme
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -95,7 +94,8 @@ fun MyTvTheme(
             }
         }
         MaterialExpressiveTheme(
-            colorScheme = animateColorScheme(targetScheme, animationSpec = { DefaultColorSpring }),
+            // 默认动画规格就是库内部的 defaultColorSpring（internal，不能直接引用），与 animate = true 一致
+            colorScheme = animateColorScheme(targetScheme),
             motionScheme = MotionScheme.expressive(),
             shapes = shapes,
             typography = Typography,
