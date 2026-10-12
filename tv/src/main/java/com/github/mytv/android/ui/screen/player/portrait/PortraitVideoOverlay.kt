@@ -26,7 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -34,6 +33,7 @@ import kotlinx.coroutines.delay
 import com.github.mytv.core.designsystem.Icon.Filled
 import com.github.mytv.android.R
 import com.github.mytv.android.ui.screen.components.portrait.PortraitIconButton
+import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.utils.clickableNoIndication
 import com.github.mytv.android.ui.utils.handleDragGestures
 
@@ -44,8 +44,8 @@ private const val CONTROLS_AUTO_HIDE_MS = 4_000L
 /**
  * 竖屏视频区的手势层与控制层，叠在 VideoPlayerScreen 之上。
  * 单击显隐、双击播放/暂停、四向滑动交给 [onSwipe]。
- * 控制层 = 顶部渐隐条（返回 + 台名 + 直播/回放标签）+ 底部渐隐条（视频播放器惯例：渐变上直接放白色图标，
- * 不画工具栏容器；播放 / 暂停只换图标，不做形变）。
+ * 控制层 = 顶部渐隐条（返回 + 台名 + 直播/回放标签）+ 底部渐隐条（渐变上直接放图标，不画工具栏容器；
+ * 播放 / 暂停只换图标，不做形变）。渐变与文字、图标取 videoOverlay，跟随主题，与横屏浮层同色。
  */
 @Composable
 fun PortraitVideoOverlay(
@@ -61,6 +61,7 @@ fun PortraitVideoOverlay(
     onShowController: () -> Unit,
     onFullscreen: () -> Unit,
 ) {
+    val videoOverlay = LocalDynamicCinemaTokens.current.videoOverlay
     var controlsVisible by remember { mutableStateOf(true) }
     var lastInteractionAt by remember { mutableLongStateOf(0L) }
     LaunchedEffect(controlsVisible, lastInteractionAt) {
@@ -102,7 +103,7 @@ fun PortraitVideoOverlay(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent)))
+                    .background(Brush.verticalGradient(listOf(videoOverlay.scrim.copy(alpha = 0.72f), videoOverlay.scrim.copy(alpha = 0f))))
                     .padding(horizontal = 4.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -111,12 +112,12 @@ fun PortraitVideoOverlay(
                     imageVector = Filled.ArrowBack,
                     contentDescription = stringResource(R.string.ui_return),
                     onClick = onBack,
-                    contentColor = Color.White,
+                    contentColor = videoOverlay.content,
                 )
                 Text(
                     text = titleProvider(),
                     modifier = Modifier.weight(1f),
-                    color = Color.White,
+                    color = videoOverlay.content,
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -135,7 +136,7 @@ fun PortraitVideoOverlay(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.62f))))
+                    .background(Brush.verticalGradient(listOf(videoOverlay.scrim.copy(alpha = 0f), videoOverlay.scrim.copy(alpha = 0.78f))))
                     .padding(start = 4.dp, end = 4.dp, top = 32.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -148,7 +149,7 @@ fun PortraitVideoOverlay(
                         keepVisible()
                     },
                     iconSize = 28.dp,
-                    contentColor = Color.White,
+                    contentColor = videoOverlay.content,
                 )
                 PortraitIconButton(
                     imageVector = if (isPlayingProvider()) Filled.Pause else Filled.PlayArrow,
@@ -158,7 +159,7 @@ fun PortraitVideoOverlay(
                         keepVisible()
                     },
                     iconSize = 32.dp,
-                    contentColor = Color.White,
+                    contentColor = videoOverlay.content,
                 )
                 PortraitIconButton(
                     imageVector = Filled.ChevronRight,
@@ -168,7 +169,7 @@ fun PortraitVideoOverlay(
                         keepVisible()
                     },
                     iconSize = 28.dp,
-                    contentColor = Color.White,
+                    contentColor = videoOverlay.content,
                 )
                 Spacer(modifier = Modifier.weight(1f))
                 PortraitIconButton(
@@ -178,13 +179,13 @@ fun PortraitVideoOverlay(
                         onShowController()
                         keepVisible()
                     },
-                    contentColor = Color.White,
+                    contentColor = videoOverlay.content,
                 )
                 PortraitIconButton(
                     imageVector = Filled.Fullscreen,
                     contentDescription = stringResource(R.string.ui_portrait_fullscreen),
                     onClick = onFullscreen,
-                    contentColor = Color.White,
+                    contentColor = videoOverlay.content,
                 )
             }
         }
@@ -193,11 +194,12 @@ fun PortraitVideoOverlay(
 
 @Composable
 private fun LiveBadge(isPlayback: Boolean) {
+    val videoOverlay = LocalDynamicCinemaTokens.current.videoOverlay
     Row(
         modifier = Modifier
             .padding(end = 8.dp)
             .clip(CircleShape)
-            .background(Color.Black.copy(alpha = 0.45f))
+            .background(videoOverlay.scrim.copy(alpha = 0.6f))
             .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -211,7 +213,7 @@ private fun LiveBadge(isPlayback: Boolean) {
         )
         Text(
             text = stringResource(if (isPlayback) R.string.ui_channel_info_replay else R.string.ui_portrait_live_badge),
-            color = Color.White,
+            color = videoOverlay.content,
             style = MaterialTheme.typography.labelMediumEmphasized,
         )
     }

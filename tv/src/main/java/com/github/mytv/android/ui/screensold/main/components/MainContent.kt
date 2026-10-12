@@ -747,6 +747,15 @@ fun MainContent(
                     && !mainContentState.isQuickOpScreenVisible
                     && !mainContentState.isEpgScreenVisible
                     && !mainContentState.isChannelLineScreenVisible
+                    // 右侧选择面板与播放控制打开时也让开：时钟的角落渐变会叠在面板渐变上、文字压到面板标题
+                    && !mainContentState.isVideoPlayerDisplayModeScreenVisible
+                    && !mainContentState.isVideoPlayerCoreScreenVisible
+                    && !mainContentState.isVideoPlayerSuperResolutionScreenVisible
+                    && !mainContentState.isVideoPlayerFrameInterpolationScreenVisible
+                    && !mainContentState.isVideoTracksScreenVisible
+                    && !mainContentState.isAudioTracksScreenVisible
+                    && !mainContentState.isSubtitleTracksScreenVisible
+                    && !mainContentState.isVideoPlayerControllerScreenVisible
                     && channelNumberSelectState.channelNumber.isEmpty()
         }) {
             DatetimeScreen(hazeStateProvider = { hazeState }, showModeProvider = { Configs.uiTimeShowMode })
