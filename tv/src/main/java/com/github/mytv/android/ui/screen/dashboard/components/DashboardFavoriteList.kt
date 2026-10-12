@@ -183,7 +183,7 @@ fun DashboardFavoriteList(
 
 /**
  * 英雄卡：中性容器压住画面（开启频道预览时铺预览帧），圆角 20；
- * 主题色只落在时间、进度和主按钮上，台标放右上角的深色底板。
+ * 主题色只落在时间、进度和主按钮上，台标放右上角的深色底板（有预览帧时不垫底板）。
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -206,6 +206,7 @@ private fun FeaturedHeroCard(
         }
     )
     val secondaryColor = MaterialTheme.colorScheme.onSurfaceVariant
+    var hasPreview by remember(channel) { mutableStateOf(false) }
 
     Surface(
         modifier = Modifier
@@ -224,6 +225,7 @@ private fun FeaturedHeroCard(
             modifier = Modifier.fillMaxSize(),
             channelProvider = { channel },
             isShowPreviewProvider = { Configs.uiShowChannelLogo },
+            onPreviewChanged = { hasPreview = it },
         )
 
         // 中性容器渐变压住画面左侧；透明端用同色 alpha=0，避免和 Color.Transparent 插值出灰边
@@ -240,12 +242,14 @@ private fun FeaturedHeroCard(
                 ),
         )
 
+        // 有预览帧时台标直接压在画面上，不垫深色底板
         ChannelLogo(
             channelProvider = { channel },
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(20.dp)
                 .width(120.dp),
+            plate = !hasPreview,
         )
 
         Column(

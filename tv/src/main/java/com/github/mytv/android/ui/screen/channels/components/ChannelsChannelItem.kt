@@ -306,6 +306,7 @@ fun ChannelsChannelItemPreview(
     modifier: Modifier = Modifier,
     channelProvider: () -> Channel = { Channel() },
     isShowPreviewProvider: () -> Boolean = { true },
+    onPreviewChanged: (Boolean) -> Unit = {},
 ) {
     val channel = channelProvider()
 
@@ -328,6 +329,10 @@ fun ChannelsChannelItemPreview(
             preview = M3u8AnalysisUtil.getFirstFrame(line)
         }
     }
+
+    val hasPreview = preview != null
+    val currentOnPreviewChanged by rememberUpdatedState(onPreviewChanged)
+    LaunchedEffect(hasPreview) { currentOnPreviewChanged(hasPreview) }
 
     Visibility(
         { preview != null },
