@@ -50,6 +50,7 @@ import com.github.mytv.android.ui.screen.components.portrait.portraitContainerCo
 import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.utils.focusOnLaunched
+import com.github.mytv.android.ui.utils.handleKeyEvents
 import com.github.mytv.android.ui.utils.isPortraitLayout
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -159,10 +160,13 @@ fun CrashHandlerScreen(
 
                 // 操作按钮
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    // 按钮统一：重启 = 主操作 filled primary，其余 tonal；聚焦反色
+                    // 按钮统一：重启 = 主操作 filled primary，其余 tonal；聚焦反色。
+                    // Button 外层包了 focusable，遥控器确认键到不了内层 onClick（第一次只挪焦点），确认键在外层处理
                     Button(
                         onClick = onRestart,
-                        modifier = Modifier.focusOnLaunched(),
+                        modifier = Modifier
+                            .focusOnLaunched()
+                            .handleKeyEvents(onSelect = onRestart, enableTouch = false),
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
                         focusedContainerColor = dynamicCinema.focus.container,
@@ -175,6 +179,7 @@ fun CrashHandlerScreen(
 
                     Button(
                         onClick = copyLog,
+                        modifier = Modifier.handleKeyEvents(onSelect = copyLog, enableTouch = false),
                         containerColor = MaterialTheme.colorScheme.secondaryContainer,
                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                         focusedContainerColor = dynamicCinema.focus.container,
@@ -187,6 +192,7 @@ fun CrashHandlerScreen(
 
                     Button(
                         onClick = onToSettings,
+                        modifier = Modifier.handleKeyEvents(onSelect = onToSettings, enableTouch = false),
                         containerColor = MaterialTheme.colorScheme.secondaryContainer,
                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                         focusedContainerColor = dynamicCinema.focus.container,
