@@ -265,10 +265,10 @@ fun ClassicChannelScreen(
 
     val showChannelInfoFeature = Configs.uiClassicShowChannelInfo
 
-    // 右上角时间先画，选台面板（含展开的节目单）叠在它上面，不被时间和角落渐变遮住；
+    // 右上角时间先画，选台面板叠在它上面；节目单展开时面板伸到时间底下，时间直接收起，免得被面板渐变盖掉一半。
     // 右下角显示当前频道信息时已有频道号，时间这里不再重复
     Visibility(
-        { !epgAlways },
+        { !epgAlways && !epgListVisible },
         animateLevel = 5,
     ) {
         ChannelScreenTopRight(

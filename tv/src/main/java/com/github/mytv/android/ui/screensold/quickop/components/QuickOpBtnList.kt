@@ -89,7 +89,8 @@ fun QuickOpBtnList(
         state = listState,
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
         verticalAlignment = Alignment.CenterVertically,
-        contentPadding = PaddingValues(start = childPadding.start, end = childPadding.end),
+        // 上下各留 4dp：聚焦放大 1.04 与描边不被渐隐遮罩的离屏层裁掉（QuickOpScreen 相应少留 4dp，视觉位置不变）
+        contentPadding = PaddingValues(start = childPadding.start, end = childPadding.end, top = 4.dp, bottom = 4.dp),
     ) {runtime ->
         item(key = 1) {
             QuickOpBtn(
