@@ -16,7 +16,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -28,10 +27,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import com.github.mytv.android.ui.material.VideoOverlayEdge
 import com.github.mytv.android.ui.material.VideoOverlayScrim
+import com.github.mytv.android.ui.material.VideoOverlayScrimDefaults
 import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.core.designsystem.Icon.Filled
-import kotlin.math.min
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -116,8 +115,8 @@ fun VideoPlayerError(
 }
 
 /**
- * 屏幕中央状态提示（播放失败、组件未就绪、加载中）的托底：中心径向渐变，不画卡片。
- * VideoOverlayScrim(Center) 是以短边为直径的圆，这里按内容区宽高拉成椭圆，四周留出淡出区。
+ * 屏幕中央状态提示（播放失败、组件未就绪、加载中）的托底：贴着内容的柔边矩形渐变，不画卡片。
+ * 四周留 SideExtent（左右）/ VerticalExtent（上下）作淡出区，长行两端也落在浓的部分。
  */
 @Composable
 internal fun VideoPlayerCenterOverlay(
@@ -128,18 +127,15 @@ internal fun VideoPlayerCenterOverlay(
         Box(modifier = modifier, contentAlignment = Alignment.Center) {
             VideoOverlayScrim(
                 edge = VideoOverlayEdge.Center,
-                modifier = Modifier
-                    .matchParentSize()
-                    .graphicsLayer {
-                        val diameter = min(size.width, size.height)
-                        if (diameter > 0f) {
-                            scaleX = size.width / diameter
-                            scaleY = size.height / diameter
-                        }
-                    },
+                modifier = Modifier.matchParentSize(),
             )
 
-            Box(modifier = Modifier.padding(horizontal = 64.dp, vertical = 40.dp)) {
+            Box(
+                modifier = Modifier.padding(
+                    horizontal = VideoOverlayScrimDefaults.SideExtent,
+                    vertical = VideoOverlayScrimDefaults.VerticalExtent,
+                ),
+            ) {
                 content()
             }
         }

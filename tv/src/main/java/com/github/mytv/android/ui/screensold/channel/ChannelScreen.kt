@@ -111,6 +111,7 @@ fun ChannelScreen(
                         .toString()
                         .padStart(2, '0')
                 },
+                showScrim = false,
             )
 
             ChannelScreenBottom(
@@ -141,23 +142,27 @@ fun ChannelScreen(
 /**
  * 右上角状态：角落渐变上的文字——次要色频道号 + 日期星期 / 时分秒（等宽数字），不画色块。
  * 经典选台、快捷操作也复用这里；[hazeState] 不传时只画渐变。渐变比内容多出 SideExtent（横）/ VerticalExtent（竖）。
+ * [showScrim] 为 false 时不画角落渐变（新版频道面板整屏已着色，再叠一层角落会显出一块更浓的补丁）。
  */
 @Composable
 fun ChannelScreenTopRight(
     modifier: Modifier = Modifier,
     channelNumberProvider: () -> String = { "" },
     hazeState: HazeState? = null,
+    showScrim: Boolean = true,
 ) {
     val childPadding = rememberChildPadding()
     val dynamicCinema = LocalDynamicCinemaTokens.current
 
     Box(modifier = modifier.fillMaxSize()) {
         Box(modifier = Modifier.align(Alignment.TopEnd)) {
-            VideoOverlayScrim(
-                edge = VideoOverlayEdge.TopEnd,
-                hazeState = hazeState,
-                modifier = Modifier.matchParentSize(),
-            )
+            if (showScrim) {
+                VideoOverlayScrim(
+                    edge = VideoOverlayEdge.TopEnd,
+                    hazeState = hazeState,
+                    modifier = Modifier.matchParentSize(),
+                )
+            }
 
             Row(
                 modifier = Modifier.padding(

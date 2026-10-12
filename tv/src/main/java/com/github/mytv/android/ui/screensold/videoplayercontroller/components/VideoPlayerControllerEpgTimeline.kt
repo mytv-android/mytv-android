@@ -265,7 +265,7 @@ internal fun VideoPlayerControllerEpgTimeline(
     val knobRingColor = if (inOverlay) overlay.scrim else colorScheme.surface
     val labelColor = baseContent.copy(alpha = 0.74f)
     val dateColor = baseContent.copy(alpha = 0.74f)
-    val playheadChipContentColor = if (inOverlay) overlay.scrim else colorScheme.onPrimary
+    val playheadChipContentColor = colorScheme.onPrimary
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val density = LocalDensity.current
