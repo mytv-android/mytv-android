@@ -312,35 +312,41 @@ fun Modifier.clickableNoIndication(
     val currentOnDoubleClick by rememberUpdatedState(onDoubleClick)
     val view = LocalView.current
     val scope = rememberCoroutineScope()
-    pointerInput(Unit) {
+    // 手势协程在首个指针事件时启动，之后回调换新也不会重启。回调必须在点按时再读 currentOnXxx，
+    // 不能启动时取值闭包住：否则一行被摸过之后，每次点按执行的都是第一次触摸时的旧回调，
+    // 捕获了当时状态的开关只能切一次。回调有无决定 detectTapGestures 是否识别双击 / 长按，作为 key，变了才重启。
+    val hasClick = onClick != null
+    val hasLongClick = onLongClick != null
+    val hasDoubleClick = onDoubleClick != null
+    pointerInput(hasClick, hasLongClick, hasDoubleClick) {
         detectTapGestures(
-            onDoubleTap = currentOnDoubleClick?.let {
-                { _ -> 
-                    it()
+            onDoubleTap = if (hasDoubleClick) {
+                { _: Offset ->
+                    currentOnDoubleClick?.invoke()
                     scope.launch {
                         view.performHapticFeedback(HapticFeedbackConstantsCompat.LONG_PRESS)
                         view.playSoundEffect(SoundEffectConstants.CLICK)
                     }
                 }
-            },
-            onLongPress = currentOnLongClick?.let {
-                { _ -> 
-                    it()
+            } else null,
+            onLongPress = if (hasLongClick) {
+                { _: Offset ->
+                    currentOnLongClick?.invoke()
                     scope.launch {
                         view.performHapticFeedback(HapticFeedbackConstantsCompat.LONG_PRESS)
                         view.playSoundEffect(SoundEffectConstants.CLICK)
                     }
                 }
-            },
-            onTap = currentOnClick?.let {
-                { _ -> 
-                    it()
+            } else null,
+            onTap = if (hasClick) {
+                { _: Offset ->
+                    currentOnClick?.invoke()
                     scope.launch {
                         view.performHapticFeedback(HapticFeedbackConstantsCompat.KEYBOARD_TAP) 
                         view.playSoundEffect(SoundEffectConstants.CLICK)
                     }
                 }
-            },
+            } else null,
         )
     }
 }

@@ -32,6 +32,7 @@ import androidx.core.view.HapticFeedbackConstantsCompat
 import android.view.SoundEffectConstants
 import kotlinx.coroutines.launch
 import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
+import com.github.mytv.android.ui.utils.handleKeyEvents
 
 @Composable
 fun <T> SingleChoiceSegmentedButton(
@@ -48,7 +49,12 @@ fun <T> SingleChoiceSegmentedButton(
             val interactionSource = remember { MutableInteractionSource() }
             val isFocused by interactionSource.collectIsFocusedAsState()
             SegmentedButton(
-                modifier = Modifier.focusable(interactionSource = interactionSource),
+                // 遥控器焦点落在外层这个 focusable 上，SegmentedButton 自己的 selectable 在它里面收不到确认键；
+                // 没人消费的确认键按下会被 Compose 当成 FocusDirection.Enter，把焦点挪进内层，
+                // 于是第一次确认只挪了焦点、第二次才选中。确认键在外层直接处理（触摸仍走下面的 onClick）
+                modifier = Modifier
+                    .handleKeyEvents(onSelect = { onSelectedChange(item) }, enableTouch = false)
+                    .focusable(interactionSource = interactionSource),
                 shape = SegmentedButtonDefaults.itemShape(
                     index = index,
                     count = items.size
@@ -83,8 +89,18 @@ fun  <T> MultiChoiceSegmentedButton(
         items.forEachIndexed { index, item ->
             val interactionSource = remember { MutableInteractionSource() }
             val isFocused by interactionSource.collectIsFocusedAsState()
+            val toggle = {
+                if (selectedItems.contains(item)) {
+                    onSelectedChange(selectedItems - item)
+                } else {
+                    onSelectedChange(selectedItems + item)
+                }
+            }
             SegmentedButton(
-                modifier = Modifier.focusable(interactionSource = interactionSource),
+                // 同 SingleChoiceSegmentedButton：确认键在外层 focusable 处理，避免第一次确认只把焦点挪进内层
+                modifier = Modifier
+                    .handleKeyEvents(onSelect = toggle, enableTouch = false)
+                    .focusable(interactionSource = interactionSource),
                 shape = SegmentedButtonDefaults.itemShape(
                     index = index,
                     count = items.size
@@ -96,11 +112,7 @@ fun  <T> MultiChoiceSegmentedButton(
                         view.performHapticFeedback(HapticFeedbackConstantsCompat.KEYBOARD_TAP)
                         view.playSoundEffect(SoundEffectConstants.CLICK)
                     }
-                    if (selectedItems.contains(item)) {
-                        onSelectedChange(selectedItems - item)
-                    } else {
-                        onSelectedChange(selectedItems + item)
-                    }
+                    toggle()
                 },
                 icon = { SegmentedButtonDefaults.Icon(selectedItems.contains(item)) },
                 label = { label(item) },
