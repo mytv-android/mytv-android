@@ -28,6 +28,8 @@ import com.github.mytv.core.data.entities.epg.EpgProgramme.Companion.isLive
 import com.github.mytv.core.data.entities.epg.EpgProgrammeList
 import com.github.mytv.core.data.entities.epg.EpgProgrammeReserveList
 import com.github.mytv.android.ui.theme.MyTvTheme
+import com.github.mytv.android.ui.material.ProvideScrollFadingEdgesBringIntoViewSpec
+import com.github.mytv.android.ui.material.scrollFadingEdges
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.utils.ifElse
 import com.github.mytv.android.ui.utils.saveFocusRestorer
@@ -105,42 +107,45 @@ fun EpgProgrammeItemList(
         }
     }
 
-    LazyColumn(
-        modifier = modifier
-            .onFocusChanged { hasFocus = it.hasFocus }
-            .ifElse(
-                Configs.uiFocusOptimize,
-                Modifier.saveFocusRestorer {
-                    itemFocusRequesterList.getOrElse(initialFocusIndex) { FocusRequester.Default }
-                },
-            ),
-        state = listState,
-        contentPadding = PaddingValues(vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        itemsIndexed(
-            epgProgrammeList,
-            key = { index, programme -> programme.hashCode() * 31 + index},
-        ) { index, programme ->
-            EpgProgrammeItem(
-                modifier = Modifier.focusRequester(
-                    itemFocusRequesterList.getOrElse(index) { FocusRequester.Default }
-                ),
-                epgProgrammeProvider = { programme },
-                supportPlaybackProvider = supportPlaybackProvider,
-                isPlaybackProvider = { currentPlayback == programme },
-                hasReservedProvider = { epgProgrammeReserveListProvider().firstOrNull { it.programme == programme.title } != null },
-                onPlayback = { onPlayback(programme) },
-                onReserve = { onReserve(programme) },
-                onLive = onLive,
-                onMoveUp = if (epgProgrammeList.size > 1 && index == 0) {
-                    { requestProgrammeFocus(epgProgrammeList.lastIndex) }
-                } else null,
-                onMoveDown = if (epgProgrammeList.size > 1 && index == epgProgrammeList.lastIndex) {
-                    { requestProgrammeFocus(0) }
-                } else null,
-                isSelected = index == initialFocusIndex,
-            )
+    ProvideScrollFadingEdgesBringIntoViewSpec {
+        LazyColumn(
+            modifier = modifier
+                .onFocusChanged { hasFocus = it.hasFocus }
+                .ifElse(
+                    Configs.uiFocusOptimize,
+                    Modifier.saveFocusRestorer {
+                        itemFocusRequesterList.getOrElse(initialFocusIndex) { FocusRequester.Default }
+                    },
+                )
+                .scrollFadingEdges(listState),
+            state = listState,
+            contentPadding = PaddingValues(vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            itemsIndexed(
+                epgProgrammeList,
+                key = { index, programme -> programme.hashCode() * 31 + index},
+            ) { index, programme ->
+                EpgProgrammeItem(
+                    modifier = Modifier.focusRequester(
+                        itemFocusRequesterList.getOrElse(index) { FocusRequester.Default }
+                    ),
+                    epgProgrammeProvider = { programme },
+                    supportPlaybackProvider = supportPlaybackProvider,
+                    isPlaybackProvider = { currentPlayback == programme },
+                    hasReservedProvider = { epgProgrammeReserveListProvider().firstOrNull { it.programme == programme.title } != null },
+                    onPlayback = { onPlayback(programme) },
+                    onReserve = { onReserve(programme) },
+                    onLive = onLive,
+                    onMoveUp = if (epgProgrammeList.size > 1 && index == 0) {
+                        { requestProgrammeFocus(epgProgrammeList.lastIndex) }
+                    } else null,
+                    onMoveDown = if (epgProgrammeList.size > 1 && index == epgProgrammeList.lastIndex) {
+                        { requestProgrammeFocus(0) }
+                    } else null,
+                    isSelected = index == initialFocusIndex,
+                )
+            }
         }
     }
 }

@@ -59,6 +59,7 @@ import com.github.mytv.core.data.entities.epg.EpgProgrammeRecent
 import com.github.mytv.android.ui.material.ProgressBar
 import com.github.mytv.android.ui.material.ProgressBarColors
 import com.github.mytv.android.ui.material.rememberDebounceState
+import com.github.mytv.android.ui.material.scrollFadingEdges
 import com.github.mytv.android.ui.screen.channels.components.ChannelsChannelItemLogo
 import com.github.mytv.android.ui.screen.channels.components.rememberEpgProgrammeRecent
 import com.github.mytv.android.ui.screen.components.PlayingIndicator
@@ -167,7 +168,8 @@ fun ClassicChannelItemList(
                         .takeIf { it >= 0 } ?: 0
                     itemFocusRequesterList.getOrElse(index) { FocusRequester.Default }
                 },
-            ),
+            )
+            .scrollFadingEdges(listState),
         state = listState,
         contentPadding = PaddingValues(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),

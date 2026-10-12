@@ -26,6 +26,8 @@ import com.github.mytv.android.R
 import com.github.mytv.android.ui.material.Drawer
 import com.github.mytv.android.ui.material.DrawerDefaults
 import com.github.mytv.android.ui.material.DrawerPosition
+import com.github.mytv.android.ui.material.ProvideScrollFadingEdgesBringIntoViewSpec
+import com.github.mytv.android.ui.material.scrollFadingEdges
 import com.github.mytv.android.ui.screensold.components.OverlayListItem
 import com.github.mytv.android.ui.screensold.components.rememberScreenAutoCloseState
 import com.github.mytv.android.ui.theme.MyTvTheme
@@ -182,25 +184,29 @@ private fun VideoEnhancementModeDrawer(
         hazeState = hazeState,
         header = { Text(stringResource(titleResId)) },
     ) {
-        LazyColumn(
-            modifier = Modifier.fillMaxWidth(),
-            state = listState,
-            contentPadding = PaddingValues(vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            items(options, key = { it.value }) { option ->
-                val isSelected = option.value == currentValue
-                OverlayListItem(
-                    modifier = Modifier
-                        .ifElse(isSelected, Modifier.focusOnLaunchedSaveable())
-                        .handleKeyEvents(onSelect = { onModeChanged(option.value) }),
-                    selected = isSelected,
-                    leadingIcon = option.icon,
-                    headline = stringResource(option.labelResId),
-                    supporting = stringResource(option.descriptionResId),
-                )
+        ProvideScrollFadingEdgesBringIntoViewSpec {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .scrollFadingEdges(listState),
+                state = listState,
+                contentPadding = PaddingValues(vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                items(options, key = { it.value }) { option ->
+                    val isSelected = option.value == currentValue
+                    OverlayListItem(
+                        modifier = Modifier
+                            .ifElse(isSelected, Modifier.focusOnLaunchedSaveable())
+                            .handleKeyEvents(onSelect = { onModeChanged(option.value) }),
+                        selected = isSelected,
+                        leadingIcon = option.icon,
+                        headline = stringResource(option.labelResId),
+                        supporting = stringResource(option.descriptionResId),
+                    )
+                }
+                footerContent()
             }
-            footerContent()
         }
     }
 }

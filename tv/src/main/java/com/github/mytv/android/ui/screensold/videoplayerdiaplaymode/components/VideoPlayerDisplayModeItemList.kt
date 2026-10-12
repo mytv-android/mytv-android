@@ -20,6 +20,8 @@ import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.flow.distinctUntilChanged
 import com.github.mytv.android.ui.screensold.videoplayer.VideoPlayerDisplayMode
 import com.github.mytv.android.ui.theme.MyTvTheme
+import com.github.mytv.android.ui.material.ProvideScrollFadingEdgesBringIntoViewSpec
+import com.github.mytv.android.ui.material.scrollFadingEdges
 import kotlin.math.max
 
 @Composable
@@ -42,29 +44,31 @@ fun VideoPlayerDisplayModeItemList(
             .collect { _ -> onUserAction() }
     }
 
-    LazyColumn(
-        modifier = modifier,
-        state = listState,
-        contentPadding = PaddingValues(vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        items(displayModeList) { displayMode ->
-            VideoPlayerDisplayModeItem(
-                displayModeProvider = { displayMode },
-                isSelectedProvider = { displayMode == currentDisplayModeProvider() },
-                onSelected = { onSelected(displayMode) },
-            )
-        }
+    ProvideScrollFadingEdgesBringIntoViewSpec {
+        LazyColumn(
+            modifier = modifier.scrollFadingEdges(listState),
+            state = listState,
+            contentPadding = PaddingValues(vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            items(displayModeList) { displayMode ->
+                VideoPlayerDisplayModeItem(
+                    displayModeProvider = { displayMode },
+                    isSelectedProvider = { displayMode == currentDisplayModeProvider() },
+                    onSelected = { onSelected(displayMode) },
+                )
+            }
 
-        if (onApplyToGlobal != null) {
-            item {
-                // 列表下方的文字按钮，与列表行文字同一左缘
-                OverlayButton(
-                    modifier = Modifier.padding(top = 4.dp),
-                    accentContent = true,
-                    onSelect = onApplyToGlobal,
-                ) {
-                    Text("应用到全局")
+            if (onApplyToGlobal != null) {
+                item {
+                    // 列表下方的文字按钮，与列表行文字同一左缘
+                    OverlayButton(
+                        modifier = Modifier.padding(top = 4.dp),
+                        accentContent = true,
+                        onSelect = onApplyToGlobal,
+                    ) {
+                        Text("应用到全局")
+                    }
                 }
             }
         }

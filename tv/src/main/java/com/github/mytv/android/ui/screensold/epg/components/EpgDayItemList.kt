@@ -21,6 +21,8 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.distinctUntilChanged
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.theme.MyTvTheme
+import com.github.mytv.android.ui.material.ProvideScrollFadingEdgesBringIntoViewSpec
+import com.github.mytv.android.ui.material.scrollFadingEdges
 import com.github.mytv.android.ui.utils.ifElse
 import com.github.mytv.android.ui.utils.saveFocusRestorer
 import com.github.mytv.android.ui.utils.tryRequestFocus
@@ -64,23 +66,25 @@ fun EpgDayItemList(
         }
     }
 
-    LazyColumn(
-        modifier = modifier.ifElse(
-            Configs.uiFocusOptimize,
-            Modifier.saveFocusRestorer { itemFocusRequesterList.getOrElse(dayList.indexOf(currentDay)) { FocusRequester.Default } },
-        ),
-        state = listState,
-        contentPadding = PaddingValues(vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        itemsIndexed(dayList, key = { _, day -> day }) { index, day ->
-            EpgDayItem(
-                modifier = Modifier.focusRequester(itemFocusRequesterList[index]),
-                dayProvider = { day },
-                isSelectedProvider = { day == currentDay },
-                onDaySelected = { onDaySelected(day) },
-                onDayConfirmed = { onDayConfirmed(day) },
-            )
+    ProvideScrollFadingEdgesBringIntoViewSpec {
+        LazyColumn(
+            modifier = modifier.ifElse(
+                Configs.uiFocusOptimize,
+                Modifier.saveFocusRestorer { itemFocusRequesterList.getOrElse(dayList.indexOf(currentDay)) { FocusRequester.Default } },
+            ).scrollFadingEdges(listState),
+            state = listState,
+            contentPadding = PaddingValues(vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            itemsIndexed(dayList, key = { _, day -> day }) { index, day ->
+                EpgDayItem(
+                    modifier = Modifier.focusRequester(itemFocusRequesterList[index]),
+                    dayProvider = { day },
+                    isSelectedProvider = { day == currentDay },
+                    onDaySelected = { onDaySelected(day) },
+                    onDayConfirmed = { onDayConfirmed(day) },
+                )
+            }
         }
     }
 }

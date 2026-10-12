@@ -35,6 +35,8 @@ import com.github.mytv.android.R
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.rememberChildPadding
 import com.github.mytv.android.ui.theme.MyTvTheme
+import com.github.mytv.android.ui.material.ProvideScrollFadingEdgesBringIntoViewSpec
+import com.github.mytv.android.ui.material.scrollFadingEdges
 import com.github.mytv.android.ui.utils.handleKeyEvents
 import com.github.mytv.android.ui.utils.ifElse
 import kotlin.math.max
@@ -88,46 +90,49 @@ fun ChannelItemGrid(
             )
         }
 
-        LazyVerticalGrid(
-            state = listState,
-            columns = GridCells.Fixed(gridSize),
-            horizontalArrangement = Arrangement.spacedBy(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-            contentPadding = PaddingValues(
-                top = 6.dp,
-                start = childPadding.start,
-                end = childPadding.end,
-                bottom = childPadding.bottom,
-            ),
-        ) {
-            itemsIndexed(
-                items = channelList,
-                key = { _, channel -> channel.hash },
-                contentType = { _, _ -> "channel" },
-            ) { index, channel ->
-                val recentEpgProgrammeProvider by rememberUpdatedState(
-                    newValue = { epgListProvider().recentProgramme(channel, epgSourceFollowIptv) }
-                )
-                ChannelItem(
-                    modifier = Modifier.ifElse(
-                        index < gridSize,
-                        Modifier.handleKeyEvents(onUp = onClose),
-                    ),
-                    channelProvider = { channel },
-                    onChannelSelected = { onChannelSelected(channel) },
-                    onChannelFavoriteToggle = {
-                        key++
-                        onChannelFavoriteToggle(channel)
-                    },
-                    recentEpgProgrammeProvider = recentEpgProgrammeProvider,
-                    showEpgProgrammeProgressProvider = showEpgProgrammeProgressProvider,
-                    initialFocusedProvider = {
-                        if (currentChannelIndex >= 0) index == currentChannelIndex && !hasItemFocused
-                        else index == 0
-                    },
-                    onInitialFocused = { hasItemFocused = true },
-                    isCurrentPlayingProvider = { index == currentChannelIndex },
-                )
+        ProvideScrollFadingEdgesBringIntoViewSpec {
+            LazyVerticalGrid(
+                modifier = Modifier.scrollFadingEdges(listState),
+                state = listState,
+                columns = GridCells.Fixed(gridSize),
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                contentPadding = PaddingValues(
+                    top = 6.dp,
+                    start = childPadding.start,
+                    end = childPadding.end,
+                    bottom = childPadding.bottom,
+                ),
+            ) {
+                itemsIndexed(
+                    items = channelList,
+                    key = { _, channel -> channel.hash },
+                    contentType = { _, _ -> "channel" },
+                ) { index, channel ->
+                    val recentEpgProgrammeProvider by rememberUpdatedState(
+                        newValue = { epgListProvider().recentProgramme(channel, epgSourceFollowIptv) }
+                    )
+                    ChannelItem(
+                        modifier = Modifier.ifElse(
+                            index < gridSize,
+                            Modifier.handleKeyEvents(onUp = onClose),
+                        ),
+                        channelProvider = { channel },
+                        onChannelSelected = { onChannelSelected(channel) },
+                        onChannelFavoriteToggle = {
+                            key++
+                            onChannelFavoriteToggle(channel)
+                        },
+                        recentEpgProgrammeProvider = recentEpgProgrammeProvider,
+                        showEpgProgrammeProgressProvider = showEpgProgrammeProgressProvider,
+                        initialFocusedProvider = {
+                            if (currentChannelIndex >= 0) index == currentChannelIndex && !hasItemFocused
+                            else index == 0
+                        },
+                        onInitialFocused = { hasItemFocused = true },
+                        isCurrentPlayingProvider = { index == currentChannelIndex },
+                    )
+                }
             }
         }
     }

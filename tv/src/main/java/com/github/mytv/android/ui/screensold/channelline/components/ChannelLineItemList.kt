@@ -20,6 +20,7 @@ import com.github.mytv.core.data.entities.channel.Channel
 import com.github.mytv.core.data.entities.channel.ChannelLine
 import com.github.mytv.core.data.entities.channel.ChannelLineList
 import com.github.mytv.android.ui.material.LazyColumn
+import com.github.mytv.android.ui.material.scrollFadingEdges
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.utils.handleKeyEvents
 import com.github.mytv.android.ui.utils.ifElse
@@ -62,7 +63,7 @@ fun ChannelLineItemList(
     }
 
     LazyColumn(
-        modifier = modifier,
+        modifier = modifier.scrollFadingEdges(listState),
         state = listState,
         contentPadding = PaddingValues(vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),

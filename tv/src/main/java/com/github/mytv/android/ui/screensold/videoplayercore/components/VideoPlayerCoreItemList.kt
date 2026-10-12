@@ -17,6 +17,8 @@ import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.flow.distinctUntilChanged
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.theme.MyTvTheme
+import com.github.mytv.android.ui.material.ProvideScrollFadingEdgesBringIntoViewSpec
+import com.github.mytv.android.ui.material.scrollFadingEdges
 import kotlin.math.max
 
 @Composable
@@ -38,18 +40,20 @@ fun VideoPlayerCoreItemList(
             .collect { _ -> onUserAction() }
     }
 
-    LazyColumn(
-        modifier = modifier,
-        state = listState,
-        contentPadding = PaddingValues(vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        items(coreList) { core ->
-            VideoPlayerCoreItem(
-                coreProvider = { core },
-                isSelectedProvider = { core == currentCoreProvider() },
-                onSelected = { onSelected(core) },
-            )
+    ProvideScrollFadingEdgesBringIntoViewSpec {
+        LazyColumn(
+            modifier = modifier.scrollFadingEdges(listState),
+            state = listState,
+            contentPadding = PaddingValues(vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            items(coreList) { core ->
+                VideoPlayerCoreItem(
+                    coreProvider = { core },
+                    isSelectedProvider = { core == currentCoreProvider() },
+                    onSelected = { onSelected(core) },
+                )
+            }
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.github.mytv.android.ui.screensold.quickop.components
 
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -33,6 +34,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.ui.unit.dp
 import com.github.mytv.android.ui.material.LazyRow
+import com.github.mytv.android.ui.material.scrollFadingEdges
 import com.github.mytv.android.ui.material.Visibility
 import com.github.mytv.android.ui.utils.handleKeyEvents
 import androidx.compose.ui.focus.focusRequester
@@ -83,7 +85,7 @@ fun QuickOpBtnList(
 
     // M3 Expressive 连接按钮组：首项外侧全圆（pos = 0）、末项外侧全圆（pos = 2），中间小圆角（pos = 1），项间 ConnectedSpaceBetween
     LazyRow(
-        modifier = modifier,
+        modifier = modifier.scrollFadingEdges(listState, Orientation.Horizontal),
         state = listState,
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
         verticalAlignment = Alignment.CenterVertically,

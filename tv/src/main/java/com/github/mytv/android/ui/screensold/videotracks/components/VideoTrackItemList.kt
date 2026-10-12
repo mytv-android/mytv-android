@@ -15,6 +15,8 @@ import com.github.mytv.android.ui.screensold.components.OverlayListItem
 import kotlinx.coroutines.flow.distinctUntilChanged
 import com.github.mytv.android.ui.screensold.videoplayer.player.VideoPlayer
 import com.github.mytv.android.ui.theme.MyTvTheme
+import com.github.mytv.android.ui.material.ProvideScrollFadingEdgesBringIntoViewSpec
+import com.github.mytv.android.ui.material.scrollFadingEdges
 import com.github.mytv.android.ui.utils.focusOnLaunchedSaveable
 import com.github.mytv.android.ui.utils.handleKeyEvents
 import com.github.mytv.android.ui.utils.ifElse
@@ -40,32 +42,34 @@ fun VideoTrackItemList(
             .collect { _ -> onUserAction() }
     }
 
-    LazyColumn(
-        modifier = modifier,
-        state = listState,
-        contentPadding = PaddingValues(vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        item {
-            val noTrackSelected = trackList.none { it.isSelected == true }
-            // “关闭”行与其他行同规格：不复用列表的 modifier
-            OverlayListItem(
-                modifier = Modifier
-                    .ifElse(
-                        noTrackSelected,
-                        Modifier.focusOnLaunchedSaveable()
-                    )
-                    .handleKeyEvents(onSelect = { onSelected(null) }),
-                selected = noTrackSelected,
-                headline = stringResource(R.string.ui_close),
-            )
-        }
+    ProvideScrollFadingEdgesBringIntoViewSpec {
+        LazyColumn(
+            modifier = modifier.scrollFadingEdges(listState),
+            state = listState,
+            contentPadding = PaddingValues(vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            item {
+                val noTrackSelected = trackList.none { it.isSelected == true }
+                // “关闭”行与其他行同规格：不复用列表的 modifier
+                OverlayListItem(
+                    modifier = Modifier
+                        .ifElse(
+                            noTrackSelected,
+                            Modifier.focusOnLaunchedSaveable()
+                        )
+                        .handleKeyEvents(onSelect = { onSelected(null) }),
+                    selected = noTrackSelected,
+                    headline = stringResource(R.string.ui_close),
+                )
+            }
 
-        items(trackList) { track ->
-            VideoTrackItem(
-                trackProvider = { track },
-                onSelected = { onSelected(track) },
-            )
+            items(trackList) { track ->
+                VideoTrackItem(
+                    trackProvider = { track },
+                    onSelected = { onSelected(track) },
+                )
+            }
         }
     }
 }

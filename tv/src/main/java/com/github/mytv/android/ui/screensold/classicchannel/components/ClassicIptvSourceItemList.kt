@@ -44,6 +44,8 @@ import kotlinx.coroutines.launch
 import com.github.mytv.core.data.entities.iptvsource.IptvSource
 import com.github.mytv.core.data.entities.iptvsource.IptvSourceList
 import com.github.mytv.android.ui.material.rememberDebounceState
+import com.github.mytv.android.ui.material.ProvideScrollFadingEdgesBringIntoViewSpec
+import com.github.mytv.android.ui.material.scrollFadingEdges
 import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.core.designsystem.Icon.Filled
@@ -108,45 +110,48 @@ fun ClassicIptvSourceItemList(
         }
     }
 
-    LazyColumn(
-        modifier = modifier
-            .width(140.dp)
-            .fillMaxHeight()
-            .ifElse(
-                Configs.uiFocusOptimize,
-                Modifier.saveFocusRestorer {
-                    itemFocusRequesterList.getOrElse(iptvSourceList.indexOf(focusedIptvSource)) { FocusRequester.Default }
-                },
-            ),
-        state = listState,
-        contentPadding = PaddingValues(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        itemsIndexed(iptvSourceList, key = { index, source -> source.hashCode() * 31 + index }) { index, iptvSource ->
-            val isSelected by remember { derivedStateOf { iptvSource == focusedIptvSource } }
+    ProvideScrollFadingEdgesBringIntoViewSpec {
+        LazyColumn(
+            modifier = modifier
+                .width(140.dp)
+                .fillMaxHeight()
+                .ifElse(
+                    Configs.uiFocusOptimize,
+                    Modifier.saveFocusRestorer {
+                        itemFocusRequesterList.getOrElse(iptvSourceList.indexOf(focusedIptvSource)) { FocusRequester.Default }
+                    },
+                )
+                .scrollFadingEdges(listState),
+            state = listState,
+            contentPadding = PaddingValues(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            itemsIndexed(iptvSourceList, key = { index, source -> source.hashCode() * 31 + index }) { index, iptvSource ->
+                val isSelected by remember { derivedStateOf { iptvSource == focusedIptvSource } }
 
-            ClassicIptvSourceItem(
-                modifier = Modifier
-                    .ifElse(iptvSource == currentIptvSource, Modifier.focusOnLaunchedSaveable())
-                    .focusRequester(itemFocusRequesterList[index])
-                    .ifElse(
-                        index == 0,
-                        Modifier
-                            .handleKeyEvents(onUp = { scrollToLast() })
-                    )
-                    .ifElse(
-                        index == iptvSourceList.lastIndex,
-                        Modifier
-                            .handleKeyEvents(onDown = { scrollToFirst() })
-                    ),
-                iptvSourceProvider = { iptvSource },
-                isSelectedProvider = { isSelected },
-                onFocused = {
-                    focusedIptvSource = iptvSource
-                    onIptvSourceFocused(iptvSource)
-                },
-                onSelected = { onIptvSourceSelected(iptvSource) },
-            )
+                ClassicIptvSourceItem(
+                    modifier = Modifier
+                        .ifElse(iptvSource == currentIptvSource, Modifier.focusOnLaunchedSaveable())
+                        .focusRequester(itemFocusRequesterList[index])
+                        .ifElse(
+                            index == 0,
+                            Modifier
+                                .handleKeyEvents(onUp = { scrollToLast() })
+                        )
+                        .ifElse(
+                            index == iptvSourceList.lastIndex,
+                            Modifier
+                                .handleKeyEvents(onDown = { scrollToFirst() })
+                        ),
+                    iptvSourceProvider = { iptvSource },
+                    isSelectedProvider = { isSelected },
+                    onFocused = {
+                        focusedIptvSource = iptvSource
+                        onIptvSourceFocused(iptvSource)
+                    },
+                    onSelected = { onIptvSourceSelected(iptvSource) },
+                )
+            }
         }
     }
 }

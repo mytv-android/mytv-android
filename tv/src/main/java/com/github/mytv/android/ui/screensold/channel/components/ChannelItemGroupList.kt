@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import com.github.mytv.android.ui.material.LazyColumn
+import com.github.mytv.android.ui.material.scrollFadingEdges
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -94,7 +95,7 @@ fun ChannelItemGroupList(
         }
     }
     LazyColumn(
-        modifier = modifier,
+        modifier = modifier.scrollFadingEdges(groupListState),
         state = groupListState,
         flingBehavior = flingBehavior,
         verticalArrangement = Arrangement.spacedBy(20.dp),

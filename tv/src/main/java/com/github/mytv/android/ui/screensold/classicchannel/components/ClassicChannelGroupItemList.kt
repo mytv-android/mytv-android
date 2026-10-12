@@ -52,6 +52,7 @@ import com.github.mytv.core.data.entities.channel.ChannelGroupList
 import com.github.mytv.core.data.entities.iptvsource.IptvSource
 import com.github.mytv.android.ui.material.ProgressIndicator
 import com.github.mytv.android.ui.material.rememberDebounceState
+import com.github.mytv.android.ui.material.scrollFadingEdges
 import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.core.designsystem.Icon.Filled
@@ -149,7 +150,8 @@ fun ClassicChannelGroupItemList(
                     val index = channelGroupList.indexOf(focusedChannelGroup).takeIf { it >= 0 } ?: 0
                     itemFocusRequesterList.getOrElse(index) { FocusRequester.Default }
                 }
-            ),
+            )
+            .scrollFadingEdges(listState),
         state = listState,
         flingBehavior = flingBehavior,
         contentPadding = PaddingValues(12.dp),

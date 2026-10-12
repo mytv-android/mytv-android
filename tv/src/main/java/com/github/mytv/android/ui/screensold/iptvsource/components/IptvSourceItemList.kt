@@ -1,6 +1,8 @@
 package com.github.mytv.android.ui.screensold.iptvsource.components
 
 import com.github.mytv.android.ui.theme.MyTvTheme
+import com.github.mytv.android.ui.material.ProvideScrollFadingEdgesBringIntoViewSpec
+import com.github.mytv.android.ui.material.scrollFadingEdges
 import kotlin.math.max
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -37,22 +39,24 @@ fun IptvSourceItemList(
             .collect { _ -> onUserAction() }
     }
 
-    LazyColumn(
-        modifier = modifier,
-        state = listState,
-        contentPadding = PaddingValues(vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        itemsIndexed(iptvSourceList) { index, iptvSource ->
-            IptvSourceItem(
-                lineProvider = { iptvSource },
-                lineIdxProvider = { index },
-                isSelectedProvider = { iptvSource == currentIptvSourceProvider() },
-                iptvSourceDetailProvider = {
-                    iptvSourceDetailsProvider()[iptvSource.hashCode()] ?: IptvSourceDetail.None
-                },
-                onSelected = { onSelected(iptvSource) },
-            )
+    ProvideScrollFadingEdgesBringIntoViewSpec {
+        LazyColumn(
+            modifier = modifier.scrollFadingEdges(listState),
+            state = listState,
+            contentPadding = PaddingValues(vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            itemsIndexed(iptvSourceList) { index, iptvSource ->
+                IptvSourceItem(
+                    lineProvider = { iptvSource },
+                    lineIdxProvider = { index },
+                    isSelectedProvider = { iptvSource == currentIptvSourceProvider() },
+                    iptvSourceDetailProvider = {
+                        iptvSourceDetailsProvider()[iptvSource.hashCode()] ?: IptvSourceDetail.None
+                    },
+                    onSelected = { onSelected(iptvSource) },
+                )
+            }
         }
     }
 }
