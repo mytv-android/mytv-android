@@ -793,6 +793,8 @@
     <string name="ui_settings_edit_scan">扫码编辑</string>
     <string name="ui_settings_edit_back">返回编辑</string>
     <string name="ui_settings_edit_scan_desc">用手机扫码打开网页面板编辑，保存后应用内即时生效</string>
+    <string name="ui_settings_edit_input">直接输入</string>
+    <string name="ui_settings_edit_input_desc">用遥控器在电视上填写</string>
     <string name="ui_settings_edit_invalid_json">JSON 格式不正确</string>
     <string name="ui_channel_alias_edit_hint">JSON 格式：{\"标准名\": [\"别名1\", \"别名2\"]}，留空使用内置别名</string>
     <string name="ui_channel_logo_provider_edit_hint">{name} 频道名称，{name|lowercase} 小写，{name|uppercase} 大写</string>

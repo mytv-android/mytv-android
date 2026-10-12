@@ -664,6 +664,8 @@
     <string name="ui_settings_edit_scan">تحرير عبر المسح</string>
     <string name="ui_settings_edit_back">العودة إلى التحرير</string>
     <string name="ui_settings_edit_scan_desc">امسح الرمز بهاتفك للتحرير في لوحة الويب؛ تُطبَّق التغييرات على التطبيق فورًا</string>
+    <string name="ui_settings_edit_input">إدخال مباشر</string>
+    <string name="ui_settings_edit_input_desc">املأ الحقول على التلفاز باستخدام جهاز التحكم عن بُعد</string>
     <string name="ui_settings_edit_invalid_json">تنسيق JSON غير صالح</string>
     <string name="ui_channel_alias_edit_hint">تنسيق JSON: {\"الاسم القياسي\": [\"اسم 1\", \"اسم 2\"]}؛ اتركه فارغًا لاستخدام الأسماء المدمجة</string>
     <string name="ui_channel_logo_provider_edit_hint">{name} اسم القناة، {name|lowercase} أحرف صغيرة، {name|uppercase} أحرف كبيرة</string>

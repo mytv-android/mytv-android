@@ -21,6 +21,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,6 +29,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -47,12 +50,19 @@ import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.utils.clickableNoIndication
 import com.github.mytv.android.ui.utils.focusOnLaunched
 import com.github.mytv.android.ui.utils.handleKeyEvents
+import com.github.mytv.android.ui.utils.isPortraitLayout
+import com.github.mytv.android.ui.utils.tryRequestFocus
 import com.github.mytv.android.utlis.HttpServer
+
+/** 编辑框当前显示的内容：选择改法（仅电视）、网页面板二维码、应用内表单 */
+private enum class SettingsEditStep { METHOD, QRCODE, INPUT }
 
 /**
  * 应用内编辑设置的对话框外壳：标题 + 表单 + 「取消 / 确定」。
- * 左下角「扫码编辑」把表单换成网页面板二维码，两种改法并存：在面板里保存后，应用内即时生效。
- * 传了 [onDelete] 时左下角多一个「删除」，用于编辑列表中的已有条目。
+ * 电视上先选改法：「扫码编辑」显示网页面板二维码，「直接输入」才展开表单，
+ * 免得遥控器要穿过整张表单才找到扫码入口；扫码页左下角「返回」回到这一步。手机竖屏直接显示表单。
+ * 表单左下角「扫码编辑」仍可切到二维码，两种改法并存：在面板里保存后，应用内即时生效。
+ * 传了 [onDelete] 时左下角多一个「删除」（选择改法时也有），用于编辑列表中的已有条目。
  */
 @Composable
 fun SettingsEditDialog(
@@ -65,7 +75,12 @@ fun SettingsEditDialog(
     onDelete: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    var qrcodeVisible by remember { mutableStateOf(false) }
+    val isPortrait = isPortraitLayout()
+    // 表单在选「直接输入」之后才组合，调用方首个输入框的 focusOnLaunched 那时才生效
+    var step by remember {
+        mutableStateOf(if (isPortrait) SettingsEditStep.INPUT else SettingsEditStep.METHOD)
+    }
+    val sideButtonFocusRequester = remember { FocusRequester() }
 
     AlertDialog(
         modifier = modifier,
@@ -81,10 +96,13 @@ fun SettingsEditDialog(
             )
         },
         text = {
-            if (qrcodeVisible) {
-                SettingsPanelQrcode()
-            } else {
-                Column(
+            when (step) {
+                SettingsEditStep.METHOD -> SettingsEditMethods(
+                    onScan = { step = SettingsEditStep.QRCODE },
+                    onInput = { step = SettingsEditStep.INPUT },
+                )
+                SettingsEditStep.QRCODE -> SettingsPanelQrcode()
+                SettingsEditStep.INPUT -> Column(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     content = content,
@@ -92,15 +110,34 @@ fun SettingsEditDialog(
             }
         },
         dismissButton = {
+            // 电视上从选择改法进入扫码时，聚焦的选项随之消失，焦点交给「返回」
+            LaunchedEffect(step) {
+                if (step == SettingsEditStep.QRCODE && !isPortrait) {
+                    sideButtonFocusRequester.tryRequestFocus()
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SettingsDialogButton(
-                    text = stringResource(
-                        if (qrcodeVisible) R.string.ui_settings_edit_back
-                        else R.string.ui_settings_edit_scan
-                    ),
-                    onSelect = { qrcodeVisible = !qrcodeVisible },
-                )
-                if (onDelete != null && !qrcodeVisible) {
+                // 「扫码编辑」与「返回」是同一个按钮，表单与二维码互切时焦点留在原处
+                if (step != SettingsEditStep.METHOD) {
+                    SettingsDialogButton(
+                        modifier = Modifier.focusRequester(sideButtonFocusRequester),
+                        text = stringResource(
+                            when {
+                                step == SettingsEditStep.INPUT -> R.string.ui_settings_edit_scan
+                                isPortrait -> R.string.ui_settings_edit_back
+                                else -> R.string.ui_return
+                            }
+                        ),
+                        onSelect = {
+                            step = when {
+                                step == SettingsEditStep.INPUT -> SettingsEditStep.QRCODE
+                                isPortrait -> SettingsEditStep.INPUT
+                                else -> SettingsEditStep.METHOD
+                            }
+                        },
+                    )
+                }
+                if (onDelete != null && step != SettingsEditStep.QRCODE) {
                     SettingsDialogButton(
                         text = stringResource(R.string.ui_channel_view_delete),
                         onSelect = onDelete,
@@ -114,7 +151,7 @@ fun SettingsEditDialog(
                     text = stringResource(R.string.ui_password_dialog_cancel),
                     onSelect = onDismissRequest,
                 )
-                if (!qrcodeVisible) {
+                if (step == SettingsEditStep.INPUT) {
                     SettingsDialogButton(
                         text = confirmText,
                         onSelect = onConfirm,
@@ -125,6 +162,37 @@ fun SettingsEditDialog(
             }
         },
     )
+}
+
+/** 电视端的第一步：扫码到手机上改，或用遥控器直接填写；默认聚焦扫码。行样式同设置页分组列表（组首 / 组尾，行距 2dp） */
+@Composable
+private fun SettingsEditMethods(
+    onScan: () -> Unit,
+    onInput: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        ListItem(
+            modifier = Modifier
+                .focusOnLaunched()
+                .handleKeyEvents(onSelect = onScan),
+            selected = false,
+            headlineContent = { Text(stringResource(R.string.ui_settings_edit_scan)) },
+            supportingContent = { Text(stringResource(R.string.ui_settings_edit_scan_desc)) },
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            index = 1,
+        )
+        ListItem(
+            modifier = Modifier.handleKeyEvents(onSelect = onInput),
+            selected = false,
+            headlineContent = { Text(stringResource(R.string.ui_settings_edit_input)) },
+            supportingContent = { Text(stringResource(R.string.ui_settings_edit_input_desc)) },
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            index = -1,
+        )
+    }
 }
 
 /** 网页面板二维码：手机扫码打开面板；触屏设备点一下直接用浏览器打开 */

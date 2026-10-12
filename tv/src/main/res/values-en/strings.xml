@@ -765,6 +765,8 @@
     <string name="ui_settings_edit_scan">Scan to edit</string>
     <string name="ui_settings_edit_back">Back to edit</string>
     <string name="ui_settings_edit_scan_desc">Scan with your phone to edit in the web panel; changes apply to the app right away</string>
+    <string name="ui_settings_edit_input">Type it in</string>
+    <string name="ui_settings_edit_input_desc">Fill it in on the TV with the remote</string>
     <string name="ui_settings_edit_invalid_json">Invalid JSON</string>
     <string name="ui_channel_alias_edit_hint">JSON: {\"Standard name\": [\"Alias 1\", \"Alias 2\"]}; leave empty to use the built-in aliases</string>
     <string name="ui_channel_logo_provider_edit_hint">{name} channel name, {name|lowercase} lower case, {name|uppercase} upper case</string>
