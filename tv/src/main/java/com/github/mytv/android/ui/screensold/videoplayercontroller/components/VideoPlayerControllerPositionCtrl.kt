@@ -122,9 +122,11 @@ private fun VideoPlayerControllerPositionProgress(
     val focusManager = LocalFocusManager.current
 
     var pendingSeek by remember { mutableStateOf<Long?>(null) }
+    // 触屏拖动 EPG 时间轴时的预览位置：松手才交给 pendingSeek，走与按键相同的 seek 流程
+    var scrubPosition by remember { mutableStateOf<Long?>(null) }
     var isTimelineFocused by remember { mutableStateOf(false) }
-    val displayPos = pendingSeek ?: seekToPosition ?: currentPosition
-    val isInteracting = pendingSeek != null || seekToPosition != null
+    val displayPos = scrubPosition ?: pendingSeek ?: seekToPosition ?: currentPosition
+    val isInteracting = scrubPosition != null || pendingSeek != null || seekToPosition != null
 
     var frozenDuration by remember { mutableStateOf<Pair<Long, Long>?>(null) }
     if (isInteracting && frozenDuration == null) frozenDuration = duration
@@ -156,6 +158,15 @@ private fun VideoPlayerControllerPositionProgress(
         pendingSeek = null
     }
 
+    fun runSelectAction(action: EpgTimelineSelectAction) {
+        when (action) {
+            is EpgTimelineSelectAction.PlayProgramme -> onPlayProgramme?.invoke(action.programme)
+            EpgTimelineSelectAction.BackToLive -> onBackToLive?.invoke()
+            EpgTimelineSelectAction.NotAired -> Snackbar.show(notAiredText)
+            EpgTimelineSelectAction.None -> Unit
+        }
+    }
+
     val isPortrait = isPortraitLayout()
     val controlModifier = modifier
         // 在 Slider 之前拦截左右方向键并自行步进 pendingSeek，
@@ -179,19 +190,13 @@ private fun VideoPlayerControllerPositionProgress(
             onSelect = if (epgProgrammes != null) {
                 {
                     // OK 键：历史节目从节目开头回看，直播节目回到直播
-                    when (
-                        val action = resolveEpgTimelineSelectAction(
+                    runSelectAction(
+                        resolveEpgTimelineSelectAction(
                             programmes = epgProgrammes,
                             positionMs = displayPos,
                             nowMs = System.currentTimeMillis(),
                         )
-                    ) {
-                        is EpgTimelineSelectAction.PlayProgramme ->
-                            onPlayProgramme?.invoke(action.programme)
-                        EpgTimelineSelectAction.BackToLive -> onBackToLive?.invoke()
-                        EpgTimelineSelectAction.NotAired -> Snackbar.show(notAiredText)
-                        EpgTimelineSelectAction.None -> Unit
-                    }
+                    )
                 }
             } else null,
         )
@@ -208,6 +213,23 @@ private fun VideoPlayerControllerPositionProgress(
                 displayPositionProvider = { displayPos },
                 isFocused = isTimelineFocused,
                 isSeeking = isInteracting,
+                // 拖动范围与左右键相同：不早于起点、不晚于最新时刻
+                onScrub = { scrubPosition = it.coerceIn(startMs, max(startMs, sliderBounds.latestEnd)) },
+                onScrubEnd = { commit ->
+                    if (commit) scrubPosition?.let { pendingSeek = it }
+                    scrubPosition = null
+                },
+                // 点节目块：按点中的节目处理（已播完的回看、正在播的回直播、未播出的提示）
+                onTap = { timeMs ->
+                    runSelectAction(
+                        resolveEpgTimelineSelectAction(
+                            programmes = epgProgrammes,
+                            positionMs = displayPos,
+                            nowMs = System.currentTimeMillis(),
+                            targetMs = timeMs,
+                        )
+                    )
+                },
             )
         } else if (isPortrait) {
             // 竖屏是手指拖动，保持 M3 滑块原高度

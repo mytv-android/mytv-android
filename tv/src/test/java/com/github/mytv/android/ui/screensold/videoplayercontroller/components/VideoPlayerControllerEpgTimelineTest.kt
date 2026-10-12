@@ -174,4 +174,54 @@ class VideoPlayerControllerEpgTimelineTest {
             resolveEpgTimelineSelectAction(programmes, 500, now),
         )
     }
+
+    @Test
+    fun tapOnEndedProgrammePlaysItWhilePlayheadIsLive() {
+        val now = 2_000_000L
+        val ended = programme(0, 500, "已播完")
+        val programmes = listOf(ended, programme(500, 3_000_000, "正在播出"))
+
+        assertEquals(
+            EpgTimelineSelectAction.PlayProgramme(ended),
+            resolveEpgTimelineSelectAction(programmes, positionMs = now, nowMs = now, targetMs = 200),
+        )
+    }
+
+    @Test
+    fun tapOnLiveProgrammeReturnsToLiveOnlyWhenTimeshifted() {
+        val now = 2_000_000L
+        val programmes = listOf(programme(0, 3_000_000, "正在播出"))
+
+        // 点在直播节目还没播到的那段，是否回直播仍按播放位置判断
+        assertEquals(
+            EpgTimelineSelectAction.BackToLive,
+            resolveEpgTimelineSelectAction(programmes, positionMs = now - 5 * 60_000L, nowMs = now, targetMs = 2_500_000),
+        )
+        assertEquals(
+            EpgTimelineSelectAction.None,
+            resolveEpgTimelineSelectAction(programmes, positionMs = now, nowMs = now, targetMs = 2_500_000),
+        )
+    }
+
+    @Test
+    fun tapOnFutureProgrammeReportsNotAired() {
+        val now = 2_000_000L
+        val programmes = listOf(programme(0, 3_000_000, "正在播出"), programme(3_000_000, 4_000_000, "未播出"))
+
+        assertEquals(
+            EpgTimelineSelectAction.NotAired,
+            resolveEpgTimelineSelectAction(programmes, positionMs = now, nowMs = now, targetMs = 3_500_000),
+        )
+    }
+
+    @Test
+    fun timeAtMapsFractionAcrossWindowAndClampsOutside() {
+        val windowStart = 1_000_000L
+
+        assertEquals(windowStart, epgTimelineTimeAt(windowStart, 0f))
+        assertEquals(windowStart + EPG_TIMELINE_WINDOW_HALF_SPAN_MS, epgTimelineTimeAt(windowStart, 0.5f))
+        assertEquals(windowStart + EPG_TIMELINE_WINDOW_SPAN_MS, epgTimelineTimeAt(windowStart, 1f))
+        assertEquals(windowStart, epgTimelineTimeAt(windowStart, -0.2f))
+        assertEquals(windowStart + EPG_TIMELINE_WINDOW_SPAN_MS, epgTimelineTimeAt(windowStart, 1.3f))
+    }
 }

@@ -1,6 +1,8 @@
 package com.github.mytv.android.ui.screensold.videoplayercontroller.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -19,7 +21,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,6 +32,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -154,6 +159,10 @@ internal fun epgTimelineGridMarks(windowStartMs: Long, windowSpanMs: Long): List
 internal fun findEpgProgrammeAt(programmes: List<EpgProgramme>, timeMs: Long): EpgProgramme? =
     programmes.lastOrNull { it.startAt <= timeMs && it.endAt > timeMs }
 
+/** 触屏位置换算成时刻：[fraction] 是横向位置占时间轴宽度的比例 */
+internal fun epgTimelineTimeAt(windowStartMs: Long, fraction: Float): Long =
+    windowStartMs + (fraction.coerceIn(0f, 1f).toDouble() * EPG_TIMELINE_WINDOW_SPAN_MS).toLong()
+
 internal sealed interface EpgTimelineSelectAction {
     /** 已播完的节目：从该节目开头开始回看 */
     data class PlayProgramme(val programme: EpgProgramme) : EpgTimelineSelectAction
@@ -168,13 +177,17 @@ internal sealed interface EpgTimelineSelectAction {
     data object None : EpgTimelineSelectAction
 }
 
-/** OK 键动作决策：历史节目从节目开头回看，直播节目且已时移则回直播，其余不动 */
+/**
+ * OK 键 / 触屏点选的动作决策：历史节目从节目开头回看，直播节目且已时移则回直播，其余不动。
+ * [targetMs] 定位要操作的节目：OK 键就是播放位置，点选是点中的位置；是否已时移始终按播放位置 [positionMs] 判断。
+ */
 internal fun resolveEpgTimelineSelectAction(
     programmes: List<EpgProgramme>,
     positionMs: Long,
     nowMs: Long,
+    targetMs: Long = positionMs,
 ): EpgTimelineSelectAction {
-    val programme = findEpgProgrammeAt(programmes, positionMs) ?: return EpgTimelineSelectAction.None
+    val programme = findEpgProgrammeAt(programmes, targetMs) ?: return EpgTimelineSelectAction.None
     return when (epgTimelineProgrammeState(programme, nowMs)) {
         EpgTimelineProgrammeState.FUTURE -> EpgTimelineSelectAction.NotAired
         EpgTimelineProgrammeState.LIVE ->
@@ -191,6 +204,8 @@ internal fun resolveEpgTimelineSelectAction(
  * 正在播出的节目用顶部强调条 + 底部已播进度线表示，播放位置是贯穿整带的竖线与圆点。
  * 左右键仍是 5 秒/长按 60 秒微调 seek（由父组件处理），OK 键的按节目跳转同样在父组件里
  * 通过 [resolveEpgTimelineSelectAction] 决策。
+ * 触屏 / 空鼠：横向拖动按手指位置预览（[onScrub]），松手由父组件决定是否 seek（[onScrubEnd]）；
+ * 点一下把点中的时刻交给 [onTap]，由父组件按点中的节目处理。拖动期间窗口不跟随，手指下的时刻才稳定。
  */
 @Composable
 internal fun VideoPlayerControllerEpgTimeline(
@@ -200,10 +215,17 @@ internal fun VideoPlayerControllerEpgTimeline(
     isFocused: Boolean = false,
     /** 正在左右微调 seek（有未生效的 seek 目标）时，播放位置上显示时间牌 */
     isSeeking: Boolean = false,
+    onScrub: (Long) -> Unit = {},
+    /** 拖动结束：正常松手为 true，被取消为 false */
+    onScrubEnd: (Boolean) -> Unit = {},
+    onTap: (Long) -> Unit = {},
 ) {
     val dynamicCinema = LocalDynamicCinemaTokens.current
     val programmes = programmesProvider()
     val displayPosition = displayPositionProvider()
+    val currentOnScrub by rememberUpdatedState(onScrub)
+    val currentOnScrubEnd by rememberUpdatedState(onScrubEnd)
+    val currentOnTap by rememberUpdatedState(onTap)
 
     // 暂停/时移停住时播放位置不再变化，当前时刻线仍需每秒推进
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -214,7 +236,10 @@ internal fun VideoPlayerControllerEpgTimeline(
         }
     }
 
-    val windowStartMs = epgTimelineWindowStart(displayPosition)
+    // 拖动期间窗口钉在开始拖动时的位置，否则窗口跟着预览位置平移，手指下的时刻一直在变
+    var dragWindowStartMs by remember { mutableStateOf<Long?>(null) }
+    val windowStartMs = dragWindowStartMs ?: epgTimelineWindowStart(displayPosition)
+    val currentWindowStartMs by rememberUpdatedState(windowStartMs)
     val windowSpanMs = EPG_TIMELINE_WINDOW_SPAN_MS
     val playheadFraction = ((displayPosition - windowStartMs).toFloat() / windowSpanMs).coerceIn(0f, 1f)
     val showNowLine = nowMs - displayPosition > EPG_TIMELINE_LIVE_GAP_MS
@@ -267,7 +292,31 @@ internal fun VideoPlayerControllerEpgTimeline(
     val dateColor = baseContent.copy(alpha = 0.74f)
     val playheadChipContentColor = colorScheme.onPrimary
 
-    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxWidth()
+            .pointerInput(Unit) {
+                detectTapGestures { offset ->
+                    currentOnTap(epgTimelineTimeAt(currentWindowStartMs, offset.x / size.width))
+                }
+            }
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragStart = { dragWindowStartMs = currentWindowStartMs },
+                    onDragEnd = {
+                        dragWindowStartMs = null
+                        currentOnScrubEnd(true)
+                    },
+                    onDragCancel = {
+                        dragWindowStartMs = null
+                        currentOnScrubEnd(false)
+                    },
+                ) { change, _ ->
+                    change.consume()
+                    currentOnScrub(epgTimelineTimeAt(currentWindowStartMs, change.position.x / size.width))
+                }
+            },
+    ) {
         val density = LocalDensity.current
         val widthPx = with(density) { maxWidth.toPx() }
         val dateLabelReservePx = with(density) { EPG_TIMELINE_DATE_LABEL_RESERVE.toPx() }
