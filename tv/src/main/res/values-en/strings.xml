@@ -176,6 +176,7 @@
     <string name="ui_debug_show_fps">Show Performance Info</string>
     <string name="ui_debug_show_fps_desc">Display FPS, frame time, jank count, PSS memory at the corner</string>
     <string name="ui_debug_show_player_metadata">Show Player Info</string>
+    <string name="ui_debug_hide_player_metadata">Hide Player Info</string>
     <string name="ui_debug_show_player_metadata_desc">Show detailed player info (codec, decoder, sample rate, etc.)</string>
     <string name="ui_debug_show_layout_grids">Show Layout Grids</string>
     <string name="ui_debug_decoder_info">Decoder Info</string>

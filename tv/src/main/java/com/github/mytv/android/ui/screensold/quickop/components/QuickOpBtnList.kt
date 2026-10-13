@@ -248,7 +248,7 @@ fun QuickOpBtnList(
         // 与设置 → 调试里的同名开关同源（也接遥控器的 INFO 键），放在快捷面板里省得进设置
         item(key = 16) {
             QuickOpBtn(
-                title = stringResource(R.string.ui_debug_show_player_metadata),
+                title = ShowPlayerMetadataLabel(Configs.debugShowVideoPlayerMetadata),
                 imageVector = Filled.Info,
                 onSelect = {
                     Configs.debugShowVideoPlayerMetadata = !Configs.debugShowVideoPlayerMetadata
@@ -294,6 +294,15 @@ fun ForceDecodeLabel(forceDecode: Boolean): String {
         stringResource(R.string.ui_channel_view_force_soft_decode)
     } else {
         stringResource(R.string.ui_channel_view_auto_decode)
+    }
+}
+
+@Composable
+fun ShowPlayerMetadataLabel(showPlayerMetadata: Boolean): String {
+    return if (showPlayerMetadata) {
+        stringResource(R.string.ui_debug_hide_player_metadata)
+    } else {
+        stringResource(R.string.ui_debug_show_player_metadata)
     }
 }
 @Preview
