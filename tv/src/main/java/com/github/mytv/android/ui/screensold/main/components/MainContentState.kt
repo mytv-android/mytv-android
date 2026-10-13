@@ -319,6 +319,9 @@ class MainContentState(
         videoPlayerState.onReady {
             settingsViewModel.iptvChannelLinePlayableUrlList += currentChannelLine.url
             settingsViewModel.iptvChannelLinePlayableHostList += currentChannelLine.url.urlHost()
+            // IJK 关掉了 packet-buffering、不上报缓冲起止（RTSP 直播/回看走 IJK），
+            // 只靠 onIsBuffering(false) 收不起换台信息条，就绪后也安排收起
+            scheduleTempChannelScreenHide()
         }
 
         videoPlayerState.onError {
@@ -367,15 +370,19 @@ class MainContentState(
             if (isBuffering) {
                 _isTempChannelScreenVisible = true
             } else {
-                _tempChannelScreenHideJob?.cancel()
-                _tempChannelScreenHideJob = coroutineScope.launch {
-                    val name = _currentChannel.name
-                    val lineIdx = _currentChannelLineIdx
-                    delay(Constants.UI_TEMP_CHANNEL_SCREEN_SHOW_DURATION)
-                    if (name == _currentChannel.name && lineIdx == _currentChannelLineIdx) {
-                        _isTempChannelScreenVisible = false
-                    }
-                }
+                scheduleTempChannelScreenHide()
+            }
+        }
+    }
+
+    private fun scheduleTempChannelScreenHide() {
+        _tempChannelScreenHideJob?.cancel()
+        _tempChannelScreenHideJob = coroutineScope.launch {
+            val name = _currentChannel.name
+            val lineIdx = _currentChannelLineIdx
+            delay(Constants.UI_TEMP_CHANNEL_SCREEN_SHOW_DURATION)
+            if (name == _currentChannel.name && lineIdx == _currentChannelLineIdx) {
+                _isTempChannelScreenVisible = false
             }
         }
     }
