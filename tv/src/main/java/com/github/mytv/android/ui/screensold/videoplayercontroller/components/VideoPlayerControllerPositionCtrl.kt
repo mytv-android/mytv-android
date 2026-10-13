@@ -179,8 +179,8 @@ private fun VideoPlayerControllerPositionProgress(
             if (!isLeft && !isRight) return@onPreviewKeyEvent false
             val hi = max(startMs, sliderBounds.latestEnd)
             val base = pendingSeek ?: displayPos
-            // 长按/连按时按 1 分钟步进，单次按 5s 步进
-            val step = if (it.nativeKeyEvent.repeatCount >= 1) 60_000L else 5000L
+            // 长按/连按时按 1 分钟步进，单次按 10s 步进（与下方 ±10 秒按钮一致）
+            val step = if (it.nativeKeyEvent.repeatCount >= 1) 60_000L else 10_000L
             pendingSeek = (if (isLeft) base - step else base + step).coerceIn(startMs, hi)
             true
         }
