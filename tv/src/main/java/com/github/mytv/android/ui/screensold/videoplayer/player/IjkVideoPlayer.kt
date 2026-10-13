@@ -511,7 +511,13 @@ class IjkVideoPlayer(
             setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "min-frames",
                     max(25L, (Configs.videoPlayerBufferTime.toLong() * 0.03).toLong())
             )
-            setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "start-on-prepared", 1)
+            // 关闭「更好的视频探测」时不自动起播，改由 App 在 onPrepared 里 start；
+            // 起播前 read 线程仍会把包压进队列（prepare-packet-queue-put 默认 1）
+            setOption(
+                IjkMediaPlayer.OPT_CATEGORY_PLAYER,
+                "start-on-prepared",
+                if (Configs.videoPlayerApplyBetterDetection) 1L else 0L,
+            )
             setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "user_agent", userAgent)
             //  关闭播放器缓冲，这个必须关闭，否则会出现播放一段时间后，一直卡住，控制台打印 FFP_MSG_BUFFERING_START
             setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "packet-buffering", 0)
@@ -1407,6 +1413,11 @@ class IjkVideoPlayer(
         cacheSurfaceView?.let { player.setDisplay(it.holder) }
         rawVideoSurface?.let { player.setSurface(it) }
             ?: cacheSurfaceTexture?.let { player.setSurface(it) }
+        // 对应 setOption 里的 start-on-prepared=0：native 停在 prepared 等 App 起播
+        if (!Configs.videoPlayerApplyBetterDetection) {
+            player.start()
+            playbackIsPlaying = true
+        }
 
         metadata = metadata.copy(
                 videoTracks = emptyList(),
