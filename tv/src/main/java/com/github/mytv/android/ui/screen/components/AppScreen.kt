@@ -35,12 +35,15 @@ import kotlinx.coroutines.withContext
 import com.github.mytv.core.data.utils.Globals
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.ConcurrentHashMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -57,6 +60,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
+import coil3.BitmapImage
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.CachePolicy
@@ -365,14 +369,23 @@ fun AppThemeWrapper(
     content: @Composable () -> Unit,
 ) {
     if (!(pageBackground && isPortraitLayout())) {
-        AppThemeBackdrop(appThemeDef)
+        AppThemeBackdrop(appThemeDef, cacheImage = pageBackground)
     }
     content()
 }
 
-/** 主题背景层：背景图 + 纹理（无主题时是 surfaceDim）+ 40% 遮罩。直接画进调用方的布局，不额外包容器。 */
+/**
+ * 主题背景层：背景图 + 纹理（无主题时是 surfaceDim）+ 40% 遮罩。直接画进调用方的布局，不额外包容器。
+ *
+ * [cacheImage] 为 true（仅整页用法）时缓存已解码的背景图：切换界面时新组合先用它铺底，
+ * 等 AsyncImage 加载完再交叉淡入，避免中间黑一两帧。主题预览这类小尺寸用法保持 false，
+ * 否则小图先进缓存、又被整页用法拿去铺底会糊。
+ */
 @Composable
-fun AppThemeBackdrop(appThemeDef: AppThemeDef? = settingsVM.themeAppCurrent) {
+fun AppThemeBackdrop(
+    appThemeDef: AppThemeDef? = settingsVM.themeAppCurrent,
+    cacheImage: Boolean = false,
+) {
     val tokens = LocalDynamicCinemaTokens.current
     if (appThemeDef == null) {
         Box(
@@ -385,6 +398,7 @@ fun AppThemeBackdrop(appThemeDef: AppThemeDef? = settingsVM.themeAppCurrent) {
             model = appThemeDef.background,
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop,
+            cacheImage = cacheImage,
         )
 
         appThemeDef.texture?.let { nnTexture ->
@@ -394,6 +408,7 @@ fun AppThemeBackdrop(appThemeDef: AppThemeDef? = settingsVM.themeAppCurrent) {
                     .fillMaxSize()
                     .alpha(appThemeDef.textureAlpha ?: 1f),
                 contentScale = ContentScale.Crop,
+                cacheImage = cacheImage,
             )
         }
     }
@@ -405,29 +420,74 @@ fun AppThemeBackdrop(appThemeDef: AppThemeDef? = settingsVM.themeAppCurrent) {
     ) {}
 }
 
+/**
+ * 主题背景的进程级缓存，各界面/Activity 共享：
+ * - [resolvedModels]：`bing:` 模型解析出的图片直链，按自然日失效，保证「Bing 每日」每天仍换图；
+ * - [decodedImages]：已解码的整页背景（LRU），切屏时先铺底，省掉网络请求与异步加载的空窗。
+ */
+private object ThemeBackdropCache {
+    private const val MAX_DECODED_IMAGES = 4
+
+    private class ResolvedModel(val url: String, val day: Long)
+
+    private val resolvedModels = ConcurrentHashMap<String, ResolvedModel>()
+    private val decodedImages = object : LinkedHashMap<String, ImageBitmap>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ImageBitmap>): Boolean =
+            size > MAX_DECODED_IMAGES
+    }
+
+    /** 当天已解析出的图片直链；跨天返回 null，触发重新解析 */
+    fun freshUrl(model: String): String? =
+        resolvedModels[model]?.takeIf { it.day == currentDay() }?.url
+
+    /** 最近一次解析出的图片直链（可能已跨天），用于跨天刷新期间先铺底 */
+    fun lastUrl(model: String): String? = resolvedModels[model]?.url
+
+    fun putResolvedModel(model: String, url: String) {
+        resolvedModels[model] = ResolvedModel(url, currentDay())
+    }
+
+    @Synchronized
+    fun decodedImage(key: String): ImageBitmap? = decodedImages[key]
+
+    @Synchronized
+    fun putDecodedImage(key: String, image: ImageBitmap) {
+        decodedImages[key] = image
+    }
+
+    private fun currentDay(): Long = System.currentTimeMillis() / 86_400_000L
+}
+
 @Composable
 private fun rememberResolvedThemeModel(model: String): String {
-    var resolved by remember(model) { mutableStateOf(model) }
+    // 解析结果当天有效：命中的话新组合第一帧就直接拿到图片直链，切屏不用再等网络。
+    // 过期（跨天）时仍先用旧直链铺底，后台重新解析后换新图。
+    var resolved by remember(model) {
+        mutableStateOf(ThemeBackdropCache.lastUrl(model) ?: model)
+    }
     LaunchedEffect(model) {
-        if (model.startsWith("bing:", ignoreCase = true)) {
-            resolved = withContext(Dispatchers.IO) {
-                val apiUrl = model.removePrefix("bing:").removePrefix("Bing:")
-                runCatching {
-                    val conn = (URL(apiUrl).openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 8000
-                        readTimeout = 15000
-                        setRequestProperty("User-Agent", "Mozilla/5.0")
-                    }
-                    val json = conn.inputStream.use { it.bufferedReader().readText() }
-                    conn.disconnect()
-                    val url = Globals.json.decodeFromString<BingImageResponse>(json).images.firstOrNull()?.url
-                    if (url != null) "https://cn.bing.com$url" else model
-                }.getOrDefault(model)
-            }
-        }
+        if (ThemeBackdropCache.freshUrl(model) != null) return@LaunchedEffect
+        if (!model.startsWith("bing:", ignoreCase = true)) return@LaunchedEffect
+        val url = withContext(Dispatchers.IO) { fetchBingImageUrl(model) } ?: return@LaunchedEffect
+        ThemeBackdropCache.putResolvedModel(model, url)
+        resolved = url
     }
     return resolved
 }
+
+/** 解析 `bing:<json-api-url>`：访问 Bing 官方 HPImageArchive 接口取当日图片直链，失败返回 null（下次进入界面重试）。 */
+private fun fetchBingImageUrl(model: String): String? = runCatching {
+    val apiUrl = model.removePrefix("bing:").removePrefix("Bing:")
+    val conn = (URL(apiUrl).openConnection() as HttpURLConnection).apply {
+        connectTimeout = 8000
+        readTimeout = 15000
+        setRequestProperty("User-Agent", "Mozilla/5.0")
+    }
+    val json = conn.inputStream.use { it.bufferedReader().readText() }
+    conn.disconnect()
+    Globals.json.decodeFromString<BingImageResponse>(json).images.firstOrNull()?.url
+        ?.let { "https://cn.bing.com$it" }
+}.getOrNull()
 
 @Serializable
 private data class BingImageResponse(
@@ -444,9 +504,15 @@ private fun AppThemeWrapperImage(
     model: String,
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Fit,
+    cacheImage: Boolean = false,
 ) {
     val resolvedModel = rememberResolvedThemeModel(model)
     if (resolvedModel.startsWith("http") || resolvedModel.startsWith("file")) {
+        // AsyncImage 即使命中 Coil 内存缓存也要异步走一轮，这一两帧没图可画、窗口黑底就会透出来，
+        // 所以整页背景先用上一次解码好的同一张图做占位，加载完再交叉淡入（内容相同，看不出切换）。
+        val decodedImage = remember(resolvedModel, cacheImage) {
+            if (cacheImage) ThemeBackdropCache.decodedImage(resolvedModel) else null
+        }
         AsyncImage(
             model = ImageRequest.Builder(LocalContext.current)
                 .data(resolvedModel)
@@ -454,6 +520,14 @@ private fun AppThemeWrapperImage(
                 .diskCachePolicy(CachePolicy.ENABLED)
                 .memoryCachePolicy(CachePolicy.ENABLED)
                 .build(),
+            placeholder = decodedImage?.let { BitmapPainter(it) },
+            onSuccess = { state ->
+                if (cacheImage) {
+                    (state.result.image as? BitmapImage)?.bitmap?.let {
+                        ThemeBackdropCache.putDecodedImage(resolvedModel, it.asImageBitmap())
+                    }
+                }
+            },
             modifier = modifier,
             contentScale = contentScale,
             contentDescription = null,

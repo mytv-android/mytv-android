@@ -81,7 +81,7 @@ fun ProvideAdaptiveLayout(
         // 普通 Box 会把最小约束放宽到 0。两层都传递下去后，横屏下每个子节点拿到的约束与改动前逐一相同。
         Box(modifier = Modifier.fillMaxSize(), propagateMinConstraints = true) {
             // 条件块是独立的组，切换时不影响下面内容 Box 的身份
-            if (isPortrait) AppThemeBackdrop()
+            if (isPortrait) AppThemeBackdrop(cacheImage = true)
             // 两种形态必须是同一个 Box 调用点，只换 modifier；否则旋转会销毁整棵子树，播放器重新起播。
             Box(
                 modifier = if (isPortrait) Modifier.windowInsetsPadding(WindowInsets.safeDrawing) else Modifier,
