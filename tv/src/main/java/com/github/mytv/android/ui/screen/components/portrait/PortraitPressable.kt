@@ -90,7 +90,7 @@ fun portraitInsetColor(): Color {
 }
 
 /**
- * 强调字重：在同一样式上加粗（HarmonyOS Sans Bold）。主题 Typography 已补齐 15 个 xxxEmphasized（同样是 Bold），
+ * 强调字重：在同一样式上加粗（Google Sans Flex Bold）。主题 Typography 已补齐 15 个 xxxEmphasized（同样是 Bold），
  * 新代码可直接用 MaterialTheme.typography.xxxEmphasized，效果相同。
  */
 fun TextStyle.emphasized(): TextStyle = copy(fontWeight = FontWeight.Bold)

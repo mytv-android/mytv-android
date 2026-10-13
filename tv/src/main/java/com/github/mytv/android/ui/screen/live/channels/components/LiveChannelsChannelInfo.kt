@@ -391,8 +391,8 @@ private fun LiveChannelsChannelInfoTitle(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        // 频道号与台名按基线对齐：台名里的中文走系统 CJK 回退字体，Android 9+ 单行文字的行高
-        // 被回退字体撑高（比纯数字的频道号高约 8sp），居中对齐时两者基线错开约 2.6sp
+        // 频道号与台名按基线对齐：台名里的中文走系统 CJK 回退字体，Android 9+ 单行文字的行框
+        // 按回退字体撑高，比纯数字的频道号高，居中对齐时两者基线会错开
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             // 频道号：次要色等宽数字，排在台名前
             Text(

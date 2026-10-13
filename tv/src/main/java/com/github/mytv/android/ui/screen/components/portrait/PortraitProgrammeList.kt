@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -92,9 +92,10 @@ fun PortraitProgrammeList(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    // 等宽数字下每行的 HH:mm 一样宽，用最小宽度：系统字体调大时整列一起变宽，不折行
                     Text(
                         text = timeFormat.format(programme.startAt),
-                        modifier = Modifier.width(44.dp),
+                        modifier = Modifier.widthIn(min = 44.dp),
                         style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                     )
                     Text(
