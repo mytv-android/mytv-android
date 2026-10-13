@@ -50,7 +50,12 @@ internal class RealtimeBitrateMeter(
 
     override fun onTransferStart(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) = Unit
 
-    override fun onBytesTransferred(source: DataSource, dataSpec: DataSpec, bytesTransferred: Int) {
+    override fun onBytesTransferred(
+        source: DataSource,
+        dataSpec: DataSpec,
+        isNetwork: Boolean,
+        bytesTransferred: Int,
+    ) {
         totalBytes.addAndGet(bytesTransferred.toLong())
     }
 
