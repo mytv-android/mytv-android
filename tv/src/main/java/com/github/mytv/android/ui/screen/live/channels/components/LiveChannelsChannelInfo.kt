@@ -391,10 +391,9 @@ private fun LiveChannelsChannelInfoTitle(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        // 频道号与台名按基线对齐：台名里的中文走系统 CJK 回退字体，Android 9+ 单行文字的行高
+        // 被回退字体撑高（比纯数字的频道号高约 8sp），居中对齐时两者基线错开约 2.6sp
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             // 频道号：次要色等宽数字，排在台名前
             Text(
                 channel.no,
@@ -403,6 +402,7 @@ private fun LiveChannelsChannelInfoTitle(
                     fontFeatureSettings = "tnum",
                 ),
                 color = videoOverlay.contentVariant,
+                modifier = Modifier.alignByBaseline(),
                 maxLines = 1,
             )
 
@@ -411,7 +411,9 @@ private fun LiveChannelsChannelInfoTitle(
                 channel.name,
                 style = MaterialTheme.typography.headlineMediumEmphasized,
                 color = videoOverlay.content,
-                modifier = if (dense) Modifier else Modifier.widthIn(max = 5.gridColumns()),
+                modifier = Modifier
+                    .alignByBaseline()
+                    .then(if (dense) Modifier else Modifier.widthIn(max = 5.gridColumns())),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
