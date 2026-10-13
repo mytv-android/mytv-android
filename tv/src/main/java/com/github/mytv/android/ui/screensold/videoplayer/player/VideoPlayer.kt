@@ -959,6 +959,7 @@ abstract class VideoPlayer(
     private val onDurationChanged = mutableListOf<(duration: Long) -> Unit>()
     private val onCurrentPositionChanged = mutableListOf<(position: Long) -> Unit>()
     private val onMetadataListeners = mutableListOf<(metadata: Metadata) -> Unit>()
+    private val onRealtimeBitrateListeners = mutableListOf<(bps: Int) -> Unit>()
     private val onInterruptListeners = mutableListOf<() -> Unit>()
     private val onPlaybackEndedListeners = mutableListOf<() -> Unit>()
     private val onFallbackToWebViewListeners = mutableListOf<(String) -> Unit>()
@@ -973,6 +974,7 @@ abstract class VideoPlayer(
         onDurationChanged.clear()
         onCurrentPositionChanged.clear()
         onMetadataListeners.clear()
+        onRealtimeBitrateListeners.clear()
         onInterruptListeners.clear()
         onPlaybackEndedListeners.clear()
         onFallbackToWebViewListeners.clear()
@@ -1232,6 +1234,12 @@ abstract class VideoPlayer(
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && targetRefreshRate != null && targetRefreshRate >= 0) {
                 displayModeRequester?.requestRefreshRate(targetRefreshRate)
             }
+        }
+    }
+
+    protected fun triggerRealtimeBitrate(bps: Int) {
+        coroutineScope.launch {
+            onRealtimeBitrateListeners.forEach { it(bps) }
         }
     }
 
@@ -1513,6 +1521,10 @@ abstract class VideoPlayer(
 
     fun onMetadata(listener: (metadata: Metadata) -> Unit) {
         onMetadataListeners.add(listener)
+    }
+
+    fun onRealtimeBitrate(listener: (bps: Int) -> Unit) {
+        onRealtimeBitrateListeners.add(listener)
     }
 
     fun onInterrupt(listener: () -> Unit) {

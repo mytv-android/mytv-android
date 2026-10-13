@@ -320,6 +320,7 @@ fun VideoPlayerScreen(
         VideoPlayerScreenCover(
             showMetadataProvider = showMetadataProvider,
             metadataProvider = state::metadata,
+            realtimeBitrateProvider = state::realtimeBitrate,
             errorProvider = state::error,
             errorDetailProvider = state::errorDetail,
             componentNotReadyProvider = { state.componentNotReady },
@@ -339,6 +340,7 @@ fun VideoPlayerScreenCover(
     modifier: Modifier = Modifier,
     showMetadataProvider: () -> Boolean = { false },
     metadataProvider: () -> VideoPlayer.Metadata = { VideoPlayer.Metadata() },
+    realtimeBitrateProvider: () -> Int? = { null },
     errorProvider: () -> String? = { null },
     errorDetailProvider: () -> String? = { null },
     componentNotReadyProvider: () -> NativeComponent? = { null },
@@ -357,6 +359,7 @@ fun VideoPlayerScreenCover(
                 VideoPlayerMetadata(
                     modifier = Modifier.padding(start = childPadding.start, top = childPadding.top, end = VideoOverlayScrimDefaults.SideExtent),
                     metadataProvider = metadataProvider,
+                    realtimeBitrateProvider = realtimeBitrateProvider,
                 )
             }
         }

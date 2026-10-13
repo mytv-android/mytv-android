@@ -33,8 +33,10 @@ import androidx.compose.ui.res.stringResource
 fun VideoPlayerMetadata(
     modifier: Modifier = Modifier,
     metadataProvider: () -> VideoPlayer.Metadata = { VideoPlayer.Metadata() },
+    realtimeBitrateProvider: () -> Int? = { null },
 ) {
     val metadata = metadataProvider()
+    val realtimeBitrate = realtimeBitrateProvider()
     val dynamicCinema = LocalDynamicCinemaTokens.current
     val realtimeModelState by RealtimeSuperResolutionModelManager.state.collectAsState()
     val aiBackend by RealtimeAiSuperResolution.activeBackend.collectAsState()
@@ -159,7 +161,9 @@ fun VideoPlayerMetadata(
                         nnVideo.fieldsPerSecond?.takeIf { it > 0 }?.let { nnFieldsPerSecond -> Text("场率: $nnFieldsPerSecond") }
                         Text("扫描方式: ${nnVideo.scanType.label}")
                         nnVideo.targetRefreshRate?.let { nnTargetRefreshRate -> Text("目标刷新率: $nnTargetRefreshRate") }
-                        nnVideo.bitrate?.let { nnBitrate -> Text("码率: ${nnBitrate.humanizeBitrate()}") }
+                        (nnVideo.bitrate?.takeIf { it > 0 } ?: realtimeBitrate)?.let { nnBitrate ->
+                            Text("码率: ${nnBitrate.humanizeBitrate()}")
+                        }
                         nnVideo.mimeType?.let { nnMimeType -> Text("编码: $nnMimeType") }
                         nnVideo.decoder?.let { nnDecoder -> Text("解码器: $nnDecoder") }
                     }

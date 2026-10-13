@@ -136,6 +136,7 @@ class Media3VideoPlayer(
     private var selectedAudioObservation: HlsAudioTrackObservation? = null
     private var latestAheadGeneration = SourceGeneration(0L)
     private val fallbackFrameGeneration = AtomicLong(Long.MIN_VALUE)
+    private var bitrateMeter: RealtimeBitrateMeter? = null
 
     private val aheadCoordinator = HlsAheadCoordinator(
         scope = coroutineScope,
@@ -583,6 +584,11 @@ class Media3VideoPlayer(
 
     private fun createDataSourceFactory(stack: PlayerHttpStack): DefaultDataSource.Factory {
         val okHttpDataSourceFactory = OkHttpDataSource.Factory(stack.client)
+
+        // 每个媒体源一个计量器：换台/换线时旧计量器停掉，码率从新源重新统计
+        bitrateMeter?.stop()
+        bitrateMeter = RealtimeBitrateMeter(coroutineScope) { bps -> triggerRealtimeBitrate(bps) }
+            .also { okHttpDataSourceFactory.setTransferListener(it) }
 
         return DefaultDataSource.Factory(
             context,
@@ -1252,6 +1258,8 @@ class Media3VideoPlayer(
         videoPlayer.removeListener(playerListener)
         videoPlayer.removeAnalyticsListener(metadataListener)
         videoPlayer.removeAnalyticsListener(eventLogger)
+        bitrateMeter?.stop()
+        bitrateMeter = null
         videoPlayer.stop()
         videoPlayer.setVideoSurface(null)
         rawVideoSurface = null

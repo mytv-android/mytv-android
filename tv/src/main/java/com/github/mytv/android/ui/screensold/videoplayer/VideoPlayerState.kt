@@ -94,6 +94,9 @@ class VideoPlayerState(
     /** 元数据 */
     var metadata by mutableStateOf(VideoPlayer.Metadata())
 
+    /** 实测实时码率（bps）；无网络数据流（本地文件/未起播）时为 null */
+    var realtimeBitrate by mutableStateOf<Int?>(null)
+
     /** 当前线路的轨道记忆 key（线路 URL）；null 表示不记忆 */
     private var trackMemoryKey: String? = null
 
@@ -111,6 +114,7 @@ class VideoPlayerState(
         clearError()
         componentNotReady = null
         metadata = VideoPlayer.Metadata()
+        realtimeBitrate = null
         trackMemoryKey = line.url.takeIf { it.isNotBlank() }
         pendingTrackRecall = trackMemoryKey?.let { TrackSelectionMemoryStore.get(it) }
         recallVideoDone = false
@@ -405,6 +409,7 @@ class VideoPlayerState(
             metadata = it
             applyTrackRecall(it)
         }
+        instance.onRealtimeBitrate { realtimeBitrate = it }
         instance.onInterrupt { onInterruptListeners.forEach { it.invoke() } }
         instance.onPlaybackEnded { onPlaybackEndedListeners.forEach { it.invoke() } }
         instance.onFallbackToWebView { url -> onFallbackToWebViewListeners.forEach { it.invoke(url) } }
