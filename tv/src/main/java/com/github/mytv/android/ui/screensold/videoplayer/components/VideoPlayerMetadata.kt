@@ -34,9 +34,11 @@ fun VideoPlayerMetadata(
     modifier: Modifier = Modifier,
     metadataProvider: () -> VideoPlayer.Metadata = { VideoPlayer.Metadata() },
     realtimeBitrateProvider: () -> Int? = { null },
+    realtimeFrameRateProvider: () -> Float? = { null },
 ) {
     val metadata = metadataProvider()
     val realtimeBitrate = realtimeBitrateProvider()
+    val realtimeFrameRate = realtimeFrameRateProvider()
     val dynamicCinema = LocalDynamicCinemaTokens.current
     val realtimeModelState by RealtimeSuperResolutionModelManager.state.collectAsState()
     val aiBackend by RealtimeAiSuperResolution.activeBackend.collectAsState()
@@ -157,7 +159,9 @@ fun VideoPlayerMetadata(
                         nnVideo.width?.let { nnWidth -> Text("分辨率: ${nnWidth}x${nnVideo.height}") }
                         nnVideo.language?.let { nnLanguage -> Text("语言: $nnLanguage") }
                         nnVideo.color?.let { nnColor -> Text("颜色空间: $nnColor") }
-                        nnVideo.frameRate?.let { nnFrameRate -> Text("帧率: $nnFrameRate") }
+                        (nnVideo.frameRate?.takeIf { it > 0 } ?: realtimeFrameRate)?.let { nnFrameRate ->
+                            Text("帧率: $nnFrameRate")
+                        }
                         nnVideo.fieldsPerSecond?.takeIf { it > 0 }?.let { nnFieldsPerSecond -> Text("场率: $nnFieldsPerSecond") }
                         Text("扫描方式: ${nnVideo.scanType.label}")
                         nnVideo.targetRefreshRate?.let { nnTargetRefreshRate -> Text("目标刷新率: $nnTargetRefreshRate") }

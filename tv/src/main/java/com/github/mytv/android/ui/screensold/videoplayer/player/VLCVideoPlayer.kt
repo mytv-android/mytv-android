@@ -279,6 +279,9 @@ class VLCVideoPlayer(
     private var prepareJob: Job? = null
     private var updatePositionJob: Job? = null
 
+    /** 实测码率/帧率计量器；声明值缺失时回退用，按源重建 */
+    private var streamStatsMeter: RealtimeStreamStatsMeter? = null
+
     private val aheadCoordinator = HlsAheadCoordinator(
         scope = coroutineScope,
         pipelineFactory = AheadPipelineFactory { createAheadPipelineSession() },
@@ -939,6 +942,14 @@ class VLCVideoPlayer(
         lastPlaybackPositionMs = 0L
         val prepareToken = sourceOwnershipToken.incrementAndGet()
         stopUpdatePositionJob()
+        // 每个源一个计量器：换台/换线时旧计量器停掉，实测值从新源重新统计
+        streamStatsMeter?.stop()
+        streamStatsMeter = RealtimeStreamStatsMeter(
+            scope = coroutineScope,
+            countersProvider = { readVlcStreamCounters() },
+            onBitrate = { bps -> triggerRealtimeBitrate(bps) },
+            onFrameRate = { fps -> triggerRealtimeFrameRate(fps) },
+        )
         prepareJob?.cancel()
         isMediaParsed = false
         VlcErrorDialogRegistry.clear()
@@ -1081,6 +1092,32 @@ class VLCVideoPlayer(
             }
         }
     }
+
+    /**
+     * 读取 LibVLC 累计流统计（输入读取字节数、解码帧数）：声明码率/帧率缺失时回退实测用。
+     * MediaPlayer.getMedia() 会 retain，必须配对 release；未起播/已释放时返回 null。
+     */
+    private fun readVlcStreamCounters(): RealtimeStreamStatsMeter.StreamCounters? {
+        val player = mediaPlayer ?: return null
+        if (player.isReleased) return null
+        val media = try {
+            player.media
+        } catch (e: Exception) {
+            null
+        } ?: return null
+        return try {
+            val stats = media.stats ?: return null
+            RealtimeStreamStatsMeter.StreamCounters(
+                bytes = stats.readBytes.toLong(),
+                frames = stats.decodedVideo.toLong(),
+            )
+        } catch (e: Exception) {
+            null
+        } finally {
+            media.release()
+        }
+    }
+
     private fun setPlay(){
         mediaPlayer?.let {
             if (!it.isReleased && !it.isPlaying() && it.getVLCVout().areViewsAttached()){
@@ -1157,6 +1194,8 @@ class VLCVideoPlayer(
     override fun stop() {
         aheadCoordinator.stop()
         stopAheadPipeline()
+        streamStatsMeter?.stop()
+        streamStatsMeter = null
         sourceAheadEligible = false
         aheadRunning = false
         resumeAheadOnPlay = false
@@ -1620,6 +1659,8 @@ class VLCVideoPlayer(
     override fun release() {
         aheadCoordinator.close()
         stopUpdatePositionJob()
+        streamStatsMeter?.stop()
+        streamStatsMeter = null
         sourceOwnershipToken.incrementAndGet()
         activeNativeSourceToken.set(Long.MIN_VALUE)
         prepareJob?.cancel()

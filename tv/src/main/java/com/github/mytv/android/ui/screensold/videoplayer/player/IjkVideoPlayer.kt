@@ -279,6 +279,9 @@ class IjkVideoPlayer(
     private var updateJob: Job? = null
     private var prepareJob: Job? = null
 
+    /** 实测码率/帧率计量器；声明值缺失时回退用，按源重建 */
+    private var streamStatsMeter: RealtimeStreamStatsMeter? = null
+
     private var asrPipeline: AsrPipeline? = null
     private var ijkAudioTap: IjkNativePcmTap? = null
     private var asrTapCollectJob: Job? = null
@@ -927,6 +930,23 @@ class IjkVideoPlayer(
         failedPlaybackStreamingFallbackModelId = null
         val prepareToken = sourceOwnershipToken.incrementAndGet()
         awaitingPreparedSourceToken.set(Long.MIN_VALUE)
+        // 每个源一个计量器：换台/换线时旧计量器停掉，实测值从新源重新统计
+        streamStatsMeter?.stop()
+        streamStatsMeter = RealtimeStreamStatsMeter(
+            scope = coroutineScope,
+            countersProvider = {
+                _player?.let { player ->
+                    // 帧数走 IJK 自己算好的解码 fps（见 frameRateProvider），不做累计差分
+                    RealtimeStreamStatsMeter.StreamCounters(
+                        bytes = player.getTrafficStatisticByteCount(),
+                        frames = null,
+                    )
+                }
+            },
+            onBitrate = { bps -> triggerRealtimeBitrate(bps) },
+            onFrameRate = { fps -> triggerRealtimeFrameRate(fps) },
+            frameRateProvider = { _player?.getVideoDecodeFramesPerSecond() },
+        )
         super.prepare(line)
         ptsStore.clear()
         translationStore.clear()
@@ -1117,6 +1137,8 @@ class IjkVideoPlayer(
         stopNativeFallback()
         updateJob?.cancel()
         updateJob = null
+        streamStatsMeter?.stop()
+        streamStatsMeter = null
         replayPlayback = false
         playbackEndedReported.set(true)
         if (!initialized) {
@@ -1374,6 +1396,8 @@ class IjkVideoPlayer(
         stopNativeFallback()
         updateJob?.cancel()
         updateJob = null
+        streamStatsMeter?.stop()
+        streamStatsMeter = null
         componentReadyRetryJob?.cancel()
         componentReadyRetryJob = null
         initJob?.cancel()

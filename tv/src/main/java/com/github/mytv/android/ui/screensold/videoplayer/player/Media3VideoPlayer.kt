@@ -138,6 +138,9 @@ class Media3VideoPlayer(
     private val fallbackFrameGeneration = AtomicLong(Long.MIN_VALUE)
     private var bitrateMeter: RealtimeBitrateMeter? = null
 
+    /** 实测帧率计量器（播放线程逐帧回调）；声明帧率缺失时回退用，按源重建 */
+    @Volatile private var frameRateMeter: RealtimeFrameRateMeter? = null
+
     private val aheadCoordinator = HlsAheadCoordinator(
         scope = coroutineScope,
         pipelineFactory = AheadPipelineFactory { createAheadPipelineSession() },
@@ -567,6 +570,9 @@ class Media3VideoPlayer(
         videoPlayer.addListener(playerListener)
         videoPlayer.addAnalyticsListener(metadataListener)
         videoPlayer.addAnalyticsListener(eventLogger)
+        videoPlayer.setVideoFrameMetadataListener { presentationTimeUs, _, _, _ ->
+            frameRateMeter?.onVideoFrame(presentationTimeUs)
+        }
 
         surfaceView?.let { setVideoSurfaceView(it) }
         textureView?.let { setVideoTextureView(it) }
@@ -1245,6 +1251,9 @@ class Media3VideoPlayer(
         videoPlayer.addListener(playerListener)
         videoPlayer.addAnalyticsListener(metadataListener)
         videoPlayer.addAnalyticsListener(eventLogger)
+        videoPlayer.setVideoFrameMetadataListener { presentationTimeUs, _, _, _ ->
+            frameRateMeter?.onVideoFrame(presentationTimeUs)
+        }
     }
 
     override fun release() {
@@ -1260,6 +1269,8 @@ class Media3VideoPlayer(
         videoPlayer.removeAnalyticsListener(eventLogger)
         bitrateMeter?.stop()
         bitrateMeter = null
+        frameRateMeter?.stop()
+        frameRateMeter = null
         videoPlayer.stop()
         videoPlayer.setVideoSurface(null)
         rawVideoSurface = null
@@ -1285,6 +1296,9 @@ class Media3VideoPlayer(
         resetASRSentenceState()
         lastASRText = null
         triggerCues(lastCues)
+        // 每个源一个计量器：换台/换线时旧计量器停掉，帧率从新源重新统计
+        frameRateMeter?.stop()
+        frameRateMeter = RealtimeFrameRateMeter(coroutineScope) { fps -> triggerRealtimeFrameRate(fps) }
         // 重置门控；若 SourceTap / ahead decoder 在本次 getMediaSource 中重新启用会再置为 true
         asrUseGatedDisplay = false
         // Re-attach renderer tap for a normal media source; coordinator state overrides it for HLS.
