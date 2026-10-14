@@ -153,8 +153,9 @@ fun ChannelsChannelItem(
         Column {
             ChannelsChannelItemPlate(
                 channelProvider = channelProvider,
-                // 预览帧沿用原来的条件：开着台标显示，且聚焦或正在播放
-                isShowPreviewProvider = { Configs.uiShowChannelLogo && (isFocused || isCurrentPlaying) },
+                // 网格里的频道卡都抓预览首帧：抓帧等列表停止滚动后才开始，并按「频道预览并行数」限速，
+                // 逐卡预览与旧版行为一致；只保留「台标显示」这个总开关
+                isShowPreviewProvider = { Configs.uiShowChannelLogo },
             )
             ChannelsChannelItemContent(
                 modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 10.dp),
