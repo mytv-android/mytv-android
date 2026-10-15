@@ -1,14 +1,18 @@
 package com.github.mytv.android.ui.screensold.videoplayer.player
 
+import androidx.media3.common.C
+import androidx.media3.common.Timeline
 import androidx.media3.exoplayer.LoadControl
 import androidx.media3.exoplayer.analytics.PlayerId
 import androidx.media3.exoplayer.rtsp.RtspMediaSource.RtspBufferLimitException
+import androidx.media3.exoplayer.source.MediaSource.MediaPeriodId
 import androidx.media3.exoplayer.upstream.Allocation
 import androidx.media3.exoplayer.upstream.Allocator
 import androidx.media3.exoplayer.upstream.DefaultAllocator
 import androidx.media3.exoplayer.upstream.PlayerIdAwareAllocator
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
+import java.util.function.LongSupplier
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
@@ -20,16 +24,41 @@ class HeapAwareLoadControlTest {
     private val pool = DefaultAllocator(true, 64)
     private var freeBytes = 1024L
 
-    private fun control(limit: Int = 128, delegateAllocator: Allocator = pool): HeapAwareLoadControl =
+    private fun control(
+        limit: Int = 128,
+        delegateAllocator: Allocator = pool,
+        shouldLoad: Boolean = true,
+    ): HeapAwareLoadControl =
         HeapAwareLoadControl(
             delegate = object : LoadControl {
                 override fun getAllocator(playerId: PlayerId): Allocator = delegateAllocator
+                override fun shouldContinueLoading(parameters: LoadControl.Parameters): Boolean = shouldLoad
+                override fun shouldStartPlayback(parameters: LoadControl.Parameters): Boolean = false
+                override fun shouldContinuePreloading(
+                    playerId: PlayerId,
+                    timeline: Timeline,
+                    mediaPeriodId: MediaPeriodId,
+                    bufferedDurationUs: Long,
+                ): Boolean = true
             },
             allocator = pool,
             maxBufferBytes = limit,
             reserveBytes = 128L,
-            freeHeapBytes = { freeBytes },
+            freeHeapBytes = LongSupplier { freeBytes },
         )
+
+    private fun parameters(bufferedDurationUs: Long = 1_000_000L) = LoadControl.Parameters(
+        PlayerId.UNSET,
+        Timeline.EMPTY,
+        MediaPeriodId(Any()),
+        0L,
+        bufferedDurationUs,
+        1f,
+        true,
+        false,
+        C.TIME_UNSET,
+        C.TIME_UNSET,
+    )
 
     @Test
     fun inFlightLoadCannotAllocatePastHardLimitWithoutAnotherLoadControlDecision() {
@@ -52,13 +81,98 @@ class HeapAwareLoadControlTest {
     }
 
     @Test
-    fun releasedBlocksRemainReusableUnderHeapPressure() {
+    fun releasedBlocksRemainReusableWithEnoughHeapHeadroom() {
         val allocator = control().getAllocator(PlayerId.UNSET)
         val block = allocator.allocate()
         allocator.release(block)
-        freeBytes = 0L
         assertSame(block, allocator.allocate())
+    }
+
+    @Test
+    fun cachedBlocksCannotSubstituteForRealHeapHeadroom() {
+        val allocator = control(limit = 256).getAllocator(PlayerId.UNSET)
+        val blocks = List(3) { allocator.allocate() }
+        blocks.forEach { allocator.release(it) }
+        assertEquals(192, pool.unusedBytesAllocated)
+        freeBytes = 0L
+
         assertThrows(PlaybackBufferLimitException::class.java) { allocator.allocate() }
+        assertEquals(0, pool.unusedBytesAllocated)
+        assertEquals(0, pool.totalBytesAllocated)
+        // Dropping pool references alone does not grant heap headroom before GC.
+        assertThrows(PlaybackBufferLimitException::class.java) { allocator.allocate() }
+        freeBytes = 192L
+        allocator.allocate()
+        assertEquals(64, pool.totalBytesAllocated)
+    }
+
+    @Test
+    fun loadingDecisionTrimsCacheEvenWhenDelegateHasStoppedLoading() {
+        for (shouldLoad in listOf(true, false)) {
+            freeBytes = 1024L
+            pool.setTargetBufferSize(256)
+            val control = control(shouldLoad = shouldLoad)
+            val allocator = control.getAllocator(PlayerId.UNSET)
+            allocator.release(allocator.allocate())
+            assertEquals(64, pool.unusedBytesAllocated)
+            freeBytes = 128L
+
+            assertFalse(control.shouldContinueLoading(parameters()))
+            assertEquals(0, pool.unusedBytesAllocated)
+            freeBytes = 192L
+            assertEquals(shouldLoad, control.shouldContinueLoading(parameters()))
+        }
+    }
+
+    @Test
+    fun pressureAllowsBufferedPlaybackButBlocksPreloading() {
+        val control = control()
+        val allocator = control.getAllocator(PlayerId.UNSET)
+        val blocks = List(2) { allocator.allocate() }
+        blocks.forEach { allocator.release(it) }
+        freeBytes = 128L
+
+        assertTrue(control.shouldStartPlayback(parameters()))
+        assertFalse(control.shouldStartPlayback(parameters(bufferedDurationUs = 0L)))
+        assertFalse(control.shouldContinuePreloading(PlayerId.UNSET, Timeline.EMPTY, MediaPeriodId(Any()), 0L))
+        assertEquals(0, pool.unusedBytesAllocated)
+    }
+
+    @Test
+    fun releasingBlocksUnderPressureDoesNotRefillTheCache() {
+        pool.setTargetBufferSize(256)
+        val allocator = control().getAllocator(PlayerId.UNSET)
+        val first = allocator.allocate()
+        val second = allocator.allocate()
+        freeBytes = 0L
+
+        allocator.release(first)
+        assertEquals(0, pool.unusedBytesAllocated)
+        assertEquals(64, pool.totalBytesAllocated)
+        // The pool target is already zero; the next release must still trim.
+        allocator.release(second)
+        assertEquals(0, pool.unusedBytesAllocated)
+        assertEquals(0, pool.totalBytesAllocated)
+    }
+
+    @Test
+    fun releasingAllocationChainUnderPressureDoesNotRefillTheCache() {
+        val allocator = control().getAllocator(PlayerId.UNSET)
+        val first = allocator.allocate()
+        val second = allocator.allocate()
+        val tail = object : Allocator.AllocationNode {
+            override fun getAllocation(): Allocation = second
+            override fun next(): Allocator.AllocationNode? = null
+        }
+        val head = object : Allocator.AllocationNode {
+            override fun getAllocation(): Allocation = first
+            override fun next(): Allocator.AllocationNode = tail
+        }
+        freeBytes = 0L
+
+        allocator.release(head)
+        assertEquals(0, pool.unusedBytesAllocated)
+        assertEquals(0, pool.totalBytesAllocated)
     }
 
     @Test

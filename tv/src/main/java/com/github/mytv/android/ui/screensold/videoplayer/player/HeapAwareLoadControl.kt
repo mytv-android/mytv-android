@@ -15,6 +15,7 @@ import androidx.media3.exoplayer.upstream.Allocator
 import androidx.media3.exoplayer.upstream.Allocation
 import androidx.media3.exoplayer.upstream.DefaultAllocator
 import androidx.media3.exoplayer.upstream.PlayerIdAwareAllocator
+import java.util.function.LongSupplier
 
 /**
  * 按实时堆余量决定能否继续加载的 LoadControl。
@@ -25,8 +26,8 @@ import androidx.media3.exoplayer.upstream.PlayerIdAwareAllocator
  * 就停止加载；同时允许用已有缓冲起播，避免"不加载也不起播"。
  * RTSP 和正在加载的 HLS 分片不一定及时响应加载决策，因此分配每个采样块前还要检查硬上限。
  *
- * @param allocator 必须是 [delegate] 正在使用的分配器：它回收的空闲块留在池里、已占着堆，
- *     但可以直接复用，余量要把它算进去，否则会误判堆已满。
+ * @param allocator 必须是 [delegate] 正在使用的分配器。池内空闲块仍占着堆，不能算作堆余量；
+ *     堆紧张时丢弃这些缓存的引用，让 GC 可以回收。
  */
 @UnstableApi
 internal class HeapAwareLoadControl(
@@ -34,7 +35,8 @@ internal class HeapAwareLoadControl(
     private val allocator: DefaultAllocator,
     private val maxBufferBytes: Int = maximumBufferBytes(Runtime.getRuntime().maxMemory()),
     private val reserveBytes: Long = (Runtime.getRuntime().maxMemory() / 8).coerceAtLeast(8L * MIB),
-    private val freeHeapBytes: () -> Long = {
+    // release(AllocationNode) 禁止分配对象；使用 primitive long，避免每次检查时装箱。
+    private val freeHeapBytes: LongSupplier = LongSupplier {
         val runtime = Runtime.getRuntime()
         runtime.maxMemory() - runtime.totalMemory() + runtime.freeMemory()
     },
@@ -44,15 +46,27 @@ internal class HeapAwareLoadControl(
     // 不持有 DefaultAllocator 的锁调用 playerAllocator，避免与 release 的锁顺序相反。
     private val allocationLock = Any()
 
-    private fun hasHeapHeadroom(): Boolean =
-        freeHeapBytes() + allocator.unusedBytesAllocated >= reserveBytes + allocator.individualAllocationLength
+    private fun hasHeapHeadroom(): Boolean {
+        if (freeHeapBytes.asLong >= reserveBytes + allocator.individualAllocationLength) return true
+        // 这里只调整空闲池的保留量，不改变 delegate 的加载目标或丢弃正在使用的采样块。
+        allocator.setTargetBufferSize(0)
+        // 目标已是 0 时，setTargetBufferSize 不会再 trim；期间归还的块也必须清理。
+        allocator.trim()
+        // 丢弃引用不等于 GC 已完成，不能把刚清理的容量直接加回堆余量。
+        return false
+    }
 
-    override fun shouldContinueLoading(parameters: LoadControl.Parameters): Boolean =
-        delegate.shouldContinueLoading(parameters) && hasHeapHeadroom()
+    override fun shouldContinueLoading(parameters: LoadControl.Parameters): Boolean {
+        val shouldContinue = delegate.shouldContinueLoading(parameters)
+        // 缓冲已满时也要检查并清理空闲池，不能被 delegate 的 false 短路。
+        return hasHeapHeadroom() && shouldContinue
+    }
 
-    override fun shouldStartPlayback(parameters: LoadControl.Parameters): Boolean =
-        delegate.shouldStartPlayback(parameters) ||
-            (parameters.bufferedDurationUs > 0 && !hasHeapHeadroom())
+    override fun shouldStartPlayback(parameters: LoadControl.Parameters): Boolean {
+        val hasHeadroom = hasHeapHeadroom()
+        return delegate.shouldStartPlayback(parameters) ||
+            (parameters.bufferedDurationUs > 0 && !hasHeadroom)
+    }
 
     override fun onPrepared(playerId: PlayerId) = delegate.onPrepared(playerId)
 
@@ -79,17 +93,25 @@ internal class HeapAwareLoadControl(
 
             override fun allocate(): Allocation = synchronized(allocationLock) {
                 val blockBytes = allocator.individualAllocationLength
+                // 复用 byte[] 仍会创建采样队列节点和记账条目，不能跳过真实堆余量检查。
+                if (!hasHeapHeadroom()) {
+                    throw PlaybackBufferLimitException("Media3 heap reserve reached: $reserveBytes bytes")
+                }
                 if (allocator.totalBytesAllocated.toLong() + blockBytes > maxBufferBytes) {
                     throw PlaybackBufferLimitException("Media3 sample buffer limit: $maxBufferBytes bytes")
                 }
-                // 池内已有块可以复用；只有创建新 byte[] 才需要额外堆余量。
-                if (allocator.unusedBytesAllocated < blockBytes &&
-                    freeHeapBytes() < reserveBytes + blockBytes
-                ) {
-                    throw PlaybackBufferLimitException("Media3 heap reserve reached: $reserveBytes bytes")
-                }
                 // 保留 DefaultLoadControl 的按 PlayerId 记账，不能直接调用底层 allocator。
                 playerAllocator.allocate()
+            }
+
+            override fun release(allocation: Allocation) {
+                playerAllocator.release(allocation)
+                hasHeapHeadroom()
+            }
+
+            override fun release(allocationNode: Allocator.AllocationNode) {
+                playerAllocator.release(allocationNode)
+                hasHeapHeadroom()
             }
         }
     }
