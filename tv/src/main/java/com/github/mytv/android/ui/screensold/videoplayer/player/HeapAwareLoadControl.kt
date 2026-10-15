@@ -32,7 +32,7 @@ import androidx.media3.exoplayer.upstream.PlayerIdAwareAllocator
 internal class HeapAwareLoadControl(
     private val delegate: LoadControl,
     private val allocator: DefaultAllocator,
-    private val maxBufferBytes: Int = targetBufferBytes(Runtime.getRuntime().maxMemory()) * 2,
+    private val maxBufferBytes: Int = maximumBufferBytes(Runtime.getRuntime().maxMemory()),
     private val reserveBytes: Long = (Runtime.getRuntime().maxMemory() / 8).coerceAtLeast(8L * MIB),
     private val freeHeapBytes: () -> Long = {
         val runtime = Runtime.getRuntime()
@@ -106,19 +106,27 @@ internal class HeapAwareLoadControl(
         mediaPeriodId: MediaPeriodId,
         bufferedDurationUs: Long,
     ): Boolean = hasHeapHeadroom() &&
-        allocator.totalBytesAllocated < maxBufferBytes / 2 &&
+        allocator.totalBytesAllocated < targetBufferBytes(Runtime.getRuntime().maxMemory()) &&
         delegate.shouldContinuePreloading(playerId, timeline, mediaPeriodId, bufferedDurationUs)
 
     companion object {
         private const val MIB = 1024 * 1024
 
+        // 高码率直播需要足够的网络抖动余量；预算随堆上限增长，仍由实时余量保护提前限流。
         internal fun targetBufferBytes(maxHeapBytes: Long): Int =
-            (maxHeapBytes / 8).coerceIn(4L * MIB, 32L * MIB).toInt()
+            (maxHeapBytes / 4).coerceIn(4L * MIB, 128L * MIB).toInt()
+
+        internal fun maximumBufferBytes(maxHeapBytes: Long): Int {
+            val targetBytes = targetBufferBytes(maxHeapBytes)
+            // 已开始的分片可超出加载目标，但额外预算最多 32 MiB，不再直接翻倍。
+            return targetBytes + (targetBytes / 2).coerceAtMost(32 * MIB)
+        }
 
         fun create(requestedStartBufferMs: Long): HeapAwareLoadControl {
             val startBufferMs = requestedStartBufferMs.coerceIn(0L, 30_000L).toInt()
             val allocator = DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE)
-            val targetBytes = targetBufferBytes(Runtime.getRuntime().maxMemory())
+            val maxHeapBytes = Runtime.getRuntime().maxMemory()
+            val targetBytes = targetBufferBytes(maxHeapBytes)
             val delegate = DefaultLoadControl.Builder()
                 .setAllocator(allocator)
                 .setBufferDurationsMs(
@@ -132,8 +140,7 @@ internal class HeapAwareLoadControl(
                 .setPrioritizeTimeOverSizeThresholds(false)
                 .setBackBuffer(0, false)
                 .build()
-            // 为已经开始加载的分片留出一倍余量，硬上限仍不超过 64 MiB。
-            return HeapAwareLoadControl(delegate, allocator, maxBufferBytes = targetBytes * 2)
+            return HeapAwareLoadControl(delegate, allocator, maxBufferBytes = maximumBufferBytes(maxHeapBytes))
         }
 
         fun isBufferLimitError(error: Throwable): Boolean {

@@ -113,12 +113,23 @@ class HeapAwareLoadControlTest {
     }
 
     @Test
-    fun budgetsScaleWithHeapAndStayBelowMedia3Defaults() {
+    fun budgetsScaleWithHeapAndLeaveBoundedRoomForInFlightChunks() {
         val mib = 1024 * 1024
-        assertEquals(4 * mib, HeapAwareLoadControl.targetBufferBytes(32L * mib))
-        assertEquals(16 * mib, HeapAwareLoadControl.targetBufferBytes(128L * mib))
-        assertEquals(32 * mib, HeapAwareLoadControl.targetBufferBytes(256L * mib))
-        assertEquals(32 * mib, HeapAwareLoadControl.targetBufferBytes(1024L * mib))
+        val cases = listOf(
+            Triple(16, 4, 6),
+            Triple(32, 8, 12),
+            Triple(64, 16, 24),
+            Triple(128, 32, 48),
+            Triple(256, 64, 96),
+            Triple(512, 128, 160),
+            Triple(1024, 128, 160),
+        )
+        for ((heapMiB, targetMiB, maximumMiB) in cases) {
+            assertEquals(targetMiB * mib, HeapAwareLoadControl.targetBufferBytes(heapMiB.toLong() * mib))
+            assertEquals(maximumMiB * mib, HeapAwareLoadControl.maximumBufferBytes(heapMiB.toLong() * mib))
+        }
+        assertEquals(128 * mib, HeapAwareLoadControl.targetBufferBytes(Long.MAX_VALUE))
+        assertEquals(160 * mib, HeapAwareLoadControl.maximumBufferBytes(Long.MAX_VALUE))
     }
 
     @Test
