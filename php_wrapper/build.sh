@@ -343,6 +343,37 @@ done
     -Wl,--defsym,iconv=libiconv \
     -llog -landroid -ldl -lm
 
+# ---------- 链接校验 ----------
+# libmytv_php.so 的未解析符号只能是设备系统库提供的（API 24 桩集 ∪ allowed-undefined.txt 例外）。
+# 出现 php_/zend_/curl_/SSL_/lxb_ 之类自带库的符号，就说明 libphp.a 或依赖静态库漏了对象——
+# 这种包在设备上是 dlopen 直接失败（cannot locate symbol ...），必须在构建时就拦下。
+step "链接校验（未解析符号）"
+ALLOWED_FILE="$SCRIPT_DIR/allowed-undefined.txt"
+[[ -f "$ALLOWED_FILE" ]] || { echo "missing $ALLOWED_FILE" >&2; exit 1; }
+STUB_TRIPLE="$TRIPLE"
+if [[ "$ABI" == "armeabi-v7a" ]]; then
+    STUB_TRIPLE="arm-linux-androideabi"
+fi
+CHECK="$WORK/link-check"
+mkdir -p "$CHECK"
+: > "$CHECK/stubs.txt"
+for lib in libc.so libm.so libdl.so liblog.so libandroid.so; do
+    "$TOOLCHAIN/bin/llvm-nm" -P --defined-only \
+        "$TOOLCHAIN/sysroot/usr/lib/$STUB_TRIPLE/$ANDROID_API/$lib" | awk '{print $1}' >> "$CHECK/stubs.txt"
+done
+sort -u "$CHECK/stubs.txt" -o "$CHECK/stubs.txt"
+"$TOOLCHAIN/bin/llvm-nm" -D --undefined-only "$WORK/libmytv_php.so" \
+    | awk '{print $NF}' | sed 's/@.*//' | sort -u > "$CHECK/undef.txt"
+grep -v "^#" "$ALLOWED_FILE" | tr -d '\r' | sed '/^[[:space:]]*$/d' | sort -u > "$CHECK/allowed.txt"
+bad="$(comm -23 "$CHECK/undef.txt" "$CHECK/stubs.txt" | comm -23 - "$CHECK/allowed.txt")"
+if [[ -n "$bad" ]]; then
+    echo "  未解析且不在系统库/例外清单中的符号：" >&2
+    printf '    %s\n' $bad >&2
+    echo "  → 检查 libphp.a 归档完整性与 STATIC_LIBS" >&2
+    exit 1
+fi
+echo "  ok: $(wc -l < "$CHECK/undef.txt") 个未解析符号全部来自系统库"
+
 # ---------- 输出 ----------
 mkdir -p "$OUT_DIR/$ABI"
 cp "$WORK/libmytv_php.so" "$OUT_DIR/$ABI/libmytv_php.so"

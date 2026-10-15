@@ -1,0 +1,6 @@
+# --no-undefined 的例外清单：这些符号在 Android API 24 的 libc 桩里没有，
+# 但设备运行时的 bionic 提供（mblen ≥ API 26 / getentropy ≥ API 28 / memfd_create ≥ API 30），
+# PHP、OpenSSL 会引用它们。除此之外 libmytv_php.so 不允许有任何未解析符号。
+getentropy
+mblen
+memfd_create

@@ -49,7 +49,7 @@ object PhpRuntimeManager {
         "arm64-v8a" to "7f0c57c721d7af55fbf1ec21c724a6320687922ef4d3b9d343faa6d877badef0",
         "armeabi-v7a" to "40671fd879d1f1e4767e677cc964a39f1d852454f99849e7a829348d9e7055f3",
         "x86" to "3598b0371fc591ed7ca085bf97f847cd01ad42db77f145d265db3c1afc70668f",
-        "x86_64" to "80ebfa6b6326d16ae1e0c893055fe4e51a09152f88e96ad04422483a08a23f66",
+        "x86_64" to "f86e7ddb55d845bfe9698a23bd58924e018fb58f45e97de42ac0c07d2145e555",
     )
 
     private val REQUIRED_FILES = listOf(
