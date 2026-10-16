@@ -18,7 +18,9 @@ internal object CloudAsrEngineFactory {
      */
     suspend fun create(model: ASRModel): ASRStreamingEngine? {
         val targetLang = Configs.videoPlayerASRTranslationTargetLang
-        val engine = when (model.modelType) {
+        // 显式声明成接口类型：initialize() 只在各厂商的具体类上（接口不带），
+        // 初始化时按具体类型分派，返回给播放链路的一律是接口。
+        val engine: ASRStreamingEngine = when (model.modelType) {
             ASRModels.TYPE_GEMINI_LIVE -> GeminiLiveASREngine(
                 apiKey = Configs.videoPlayerASRGeminiApiKey,
                 endpoint = Configs.videoPlayerASRGeminiEndpoint.ifBlank { GeminiLiveASREngine.DEFAULT_ENDPOINT },
@@ -38,11 +40,17 @@ internal object CloudAsrEngineFactory {
             else -> return null
         }
         return try {
-            if (!engine.initialize()) {
+            val initialized = when (engine) {
+                is GeminiLiveASREngine -> engine.initialize()
+                is AliyunLiveTranslateASREngine -> engine.initialize()
+                is SonioxLiveTranslateASREngine -> engine.initialize()
+                else -> true
+            }
+            if (initialized) {
+                engine
+            } else {
                 engine.release()
                 null
-            } else {
-                engine
             }
         } catch (e: CancellationException) {
             engine.release()

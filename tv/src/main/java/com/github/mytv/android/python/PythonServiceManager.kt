@@ -26,8 +26,10 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import com.github.mytv.core.data.network.DownloadProxy
 import com.github.mytv.core.data.utils.Globals
+import java.io.BufferedInputStream
 import java.io.File
 import java.io.FileDescriptor
+import java.io.FileOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.Inet4Address

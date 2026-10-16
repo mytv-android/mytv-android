@@ -1380,8 +1380,8 @@ object HttpServer : Loggable("HttpServer") {
         activeNetworkIpv4()?.let { return it }
 
         val candidates = interfaceIpv4Addresses()
-        return candidates.firstOrNull { !it.isLinkLocalAddress }
-            ?: candidates.firstOrNull()
+        return candidates.firstOrNull { !it.isLinkLocalAddress }?.hostAddress
+            ?: candidates.firstOrNull()?.hostAddress
             ?: "127.0.0.1"
     }
 
