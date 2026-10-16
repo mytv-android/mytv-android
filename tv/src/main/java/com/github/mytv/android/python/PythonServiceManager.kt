@@ -35,6 +35,7 @@ import java.net.NetworkInterface
 import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.zip.ZipInputStream
 import kotlin.concurrent.thread
 
 /**
@@ -66,6 +67,12 @@ object PythonServiceManager {
     private const val TAG = "PythonServiceManager"
     private const val BOOTSTRAP_ASSET = "python/mytv_service.py"
     private const val MAX_FETCH_BYTES = 4 * 1024 * 1024
+
+    /** 随 APK 下发的第三方包（wheel，放 assets 内） */
+    private const val BUNDLED_WHEELS_ASSET_DIR = "python/wheels"
+
+    /** site-packages 内的解包标记：内容为已安装 wheel 文件名清单，清单变化时才重新解包 */
+    private const val BUNDLED_WHEELS_MARKER = ".bundled-wheels"
 
     /** 运行哨兵残留窗口：窗口期内首次异常死亡放行一次，连续第二次才按崩溃循环跳过自动启动 */
     private const val CRASH_SENTINEL_WINDOW_MS = 5 * 60 * 1000L
@@ -198,6 +205,7 @@ object PythonServiceManager {
         PythonRuntimeManager.ensureRuntimeDirs()
         val abiDir = PythonRuntimeManager.abiDir()
         installBootstrapAsset()
+        installBundledPackages()
 
         // PYTHONHOME 决定标准库搜索路径（初始化时读取一次）；HOME/TMPDIR 由 Python 代码在
         // 运行时读取（os.path.expanduser / tempfile）；CA 证书以引导模块的
@@ -345,6 +353,58 @@ object PythonServiceManager {
             target.writeBytes(content)
             Log.i(TAG, "已更新引导模块: ${target.absolutePath}")
         }
+    }
+
+    /**
+     * 把 assets/python/wheels 下的 wheel 解包进 site-packages。
+     *
+     * 运行时只带标准库，社区脚本普遍 import requests，缺失时服务启动即失败；随 APK 下发
+     * 可在不重下运行时的前提下补齐。wheel 文件名含版本号，文件名清单即内容指纹，与标记
+     * 一致时跳过（避免每次启动都重复解包）。
+     */
+    private fun installBundledPackages() {
+        val assets = Globals.context.assets
+        val wheels = assets.list(BUNDLED_WHEELS_ASSET_DIR)
+            ?.filter { it.endsWith(".whl") }
+            ?.sorted()
+            .orEmpty()
+        if (wheels.isEmpty()) return
+
+        val destDir = PythonRuntimeManager.sitePackagesDir()
+        val marker = File(destDir, BUNDLED_WHEELS_MARKER)
+        val signature = wheels.joinToString("\n")
+        if (marker.exists() && marker.readText() == signature) return
+
+        val canonicalDest = destDir.canonicalFile
+        destDir.mkdirs()
+        for (wheel in wheels) {
+            assets.open("$BUNDLED_WHEELS_ASSET_DIR/$wheel").use { input ->
+                ZipInputStream(BufferedInputStream(input)).use { zis ->
+                    var entry = zis.nextEntry
+                    while (entry != null) {
+                        val name = entry.name
+                        // .data/ 是 wheel 的安装期脚本/头文件区，不解到 site-packages
+                        if (!entry.isDirectory && !name.contains(".data/")) {
+                            val outputFile = File(destDir, name).canonicalFile
+                            require(outputFile.path.startsWith(canonicalDest.path + File.separator)) {
+                                "Wheel entry escapes site-packages: $name"
+                            }
+                            outputFile.parentFile?.mkdirs()
+                            FileOutputStream(outputFile).use { fos ->
+                                val buf = ByteArray(8192)
+                                var n: Int
+                                while (zis.read(buf).also { n = it } != -1) {
+                                    fos.write(buf, 0, n)
+                                }
+                            }
+                        }
+                        entry = zis.nextEntry
+                    }
+                }
+            }
+            Log.i(TAG, "已解包内置依赖: $wheel")
+        }
+        marker.writeText(signature)
     }
 
     /** 在持有 GIL 的前提下执行一段 Python 代码；返回 PyRun_SimpleString 的返回值 */
