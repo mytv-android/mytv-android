@@ -1,21 +1,46 @@
 # Baseline Profile for com.github.mytv.android
+#
+# 维护说明：这里是手写规则（CI 不产出 R8 mapping，设备上跑出来的 profile 无法反混淆成源码名，
+# 所以没法用「跑一遍再 dump」的方式自动生成）。规则一律用源码名 + 源码签名，R8 构建时会重映射；
+# 写错/过期的规则只会被忽略（R8 打警告），不会让构建失败。
+# 改动热路径时：优先补「通配规则」（HSPL<类>;->* 或 HSPL<包>/**;），它不依赖参数签名，不会随重构失效。
 
-# Main Activity
+# 进程启动
 HSPLcom/github/mytv/android/MainActivity;-><init>()V
 HSPLcom/github/mytv/android/MainActivity;->onCreate(Landroid/os/Bundle;)V
+HSPLcom/github/mytv/android/PlayerActivity;-><init>()V
+HSPLcom/github/mytv/android/PlayerActivity;->onCreate(Landroid/os/Bundle;)V
+HSPLcom/github/mytv/android/MyTVApplication;-><init>()V
+HSPLcom/github/mytv/android/MyTVApplication;->onCreate()V
 
-# Compose UI
+# Compose 宿主
 HSPLandroidx/compose/ui/platform/ComposeView;-><init>(Landroid/content/Context;Landroid/util/AttributeSet;I)V
 HSPLandroidx/compose/ui/platform/AbstractComposeView;-><init>(Landroid/content/Context;Landroid/util/AttributeSet;I)V
 
-# Common Composables
-HSPLcom/github/mytv/android/ui/screens/main/MainScreenKt;->MainScreen(Landroidx/compose/runtime/Composer;I)V
-HSPLcom/github/mytv/android/ui/screens/main/components/MainContentKt;->MainContent(Landroidx/compose/runtime/Composer;I)V
-HSPLcom/github/mytv/android/ui/screens/settings/SettingsScreenKt;->SettingsScreen(Landroidx/compose/runtime/Composer;I)V
+# 首页 / 播放页
+HSPLcom/github/mytv/android/ui/screen/main/MainScreenKt;->*
+HSPLcom/github/mytv/android/ui/screen/player/PlayerScreenKt;->*
+HSPLcom/github/mytv/android/ui/screensold/main/components/MainContentKt;->*
+HSPLcom/github/mytv/android/ui/screensold/main/components/MainContentState;->*
+HSPLcom/github/mytv/android/ui/screen/main/MainViewModel;->*
+HSPLcom/github/mytv/android/ui/screen/player/PlayerViewModel;->*
+HSPLcom/github/mytv/android/ui/screen/settings/SettingsScreenKt;->*
 
-# Data Loading
-HSPLcom/github/mytv/core/data/repositories/iptv/IptvRepository;->getChannelGroupList()Lkotlinx/coroutines/flow/Flow;
-HSPLcom/github/mytv/core/data/repositories/epg/EpgRepository;->getEpgList(Ljava/lang/String;)Lkotlinx/coroutines/flow/Flow;
+# 经典选台面板 + 视频浮层（按确认键打开面板的首帧路径）
+HSPLcom/github/mytv/android/ui/screensold/classicchannel/ClassicChannelScreenKt;->*
+HSPLcom/github/mytv/android/ui/screensold/classicchannel/components/ClassicChannelItemListKt;->*
+HSPLcom/github/mytv/android/ui/screensold/classicchannel/components/ClassicChannelGroupItemListKt;->*
+HSPLcom/github/mytv/android/ui/screensold/classicchannel/components/ClassicEpgItemListKt;->*
+HSPLcom/github/mytv/android/ui/screensold/classicchannel/components/ClassicIptvSourceItemListKt;->*
+HSPLcom/github/mytv/android/ui/material/VideoOverlayScrimKt;->*
+HSPLcom/github/mytv/android/ui/material/VisibilityKt;->*
+HSPLcom/github/mytv/android/ui/material/LazyColumnKt;->*
+HSPLcom/github/mytv/android/ui/material/ListItemKt;->*
+HSPLcom/github/mytv/android/ui/screen/live/channels/components/LiveChannelsChannelInfoKt;->*
+HSPLcom/github/mytv/android/ui/screensold/channel/ChannelScreenKt;->*
 
-# Video Player
-HSPLcom/github/mytv/android/ui/video/VideoPlayerKt;->VideoPlayer(Landroidx/compose/runtime/Composer;I)V
+# 数据层
+HSPLcom/github/mytv/core/data/repositories/iptv/IptvRepository;->*
+HSPLcom/github/mytv/core/data/repositories/epg/EpgRepository;->*
+HSPLcom/github/mytv/core/data/repositories/iptv/parser/IptvParser;->*
+HSPLcom/github/mytv/core/data/local/AppDatabase;->*
