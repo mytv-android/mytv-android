@@ -208,7 +208,8 @@ private fun ClassicIptvSourceItem(
                     maxLines = 1,
                     modifier = Modifier
                         .weight(1f)
-                        .ifElse(isFocused, Modifier.basicMarquee()),
+                        // 触屏点选不聚焦，已选订阅源同样要跑马灯，名字才看得全
+                        .ifElse(isFocused || isSelected, Modifier.basicMarquee()),
                 )
 
                 if (isSelected) {

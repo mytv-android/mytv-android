@@ -254,7 +254,8 @@ private fun ClassicChannelGroupItem(
                         maxLines = 1,
                         modifier = Modifier
                             .weight(1f)
-                            .ifElse(isFocused, Modifier.basicMarquee()),
+                            // 触屏点选不聚焦，已选分组同样要跑马灯，名字才看得全
+                            .ifElse(isFocused || isSelected, Modifier.basicMarquee()),
                     )
 
                     if (isSelected) {
