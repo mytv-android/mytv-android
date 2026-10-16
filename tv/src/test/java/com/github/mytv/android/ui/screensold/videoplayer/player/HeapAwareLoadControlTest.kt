@@ -4,7 +4,6 @@ import androidx.media3.common.C
 import androidx.media3.common.Timeline
 import androidx.media3.exoplayer.LoadControl
 import androidx.media3.exoplayer.analytics.PlayerId
-import androidx.media3.exoplayer.rtsp.RtspMediaSource.RtspBufferLimitException
 import androidx.media3.exoplayer.source.MediaSource.MediaPeriodId
 import androidx.media3.exoplayer.upstream.Allocation
 import androidx.media3.exoplayer.upstream.Allocator
@@ -252,9 +251,6 @@ class HeapAwareLoadControlTest {
             java.io.IOException(IllegalStateException(PlaybackBufferLimitException("limit"))),
         ))
         assertFalse(HeapAwareLoadControl.isBufferLimitError(java.io.IOException("network")))
-        assertTrue(HeapAwareLoadControl.isBufferLimitError(
-            java.io.IOException(RtspBufferLimitException("limit")),
-        ))
     }
 
     @Test

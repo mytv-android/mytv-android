@@ -7,7 +7,6 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.LoadControl
 import androidx.media3.exoplayer.analytics.PlayerId
-import androidx.media3.exoplayer.rtsp.RtspMediaSource.RtspBufferLimitException
 import androidx.media3.exoplayer.source.MediaSource.MediaPeriodId
 import androidx.media3.exoplayer.source.TrackGroupArray
 import androidx.media3.exoplayer.trackselection.ExoTrackSelection
@@ -168,7 +167,7 @@ internal class HeapAwareLoadControl(
         fun isBufferLimitError(error: Throwable): Boolean {
             var cause: Throwable? = error
             while (cause != null) {
-                if (cause is PlaybackBufferLimitException || cause is RtspBufferLimitException) return true
+                if (cause is PlaybackBufferLimitException) return true
                 cause = cause.cause
             }
             return false
