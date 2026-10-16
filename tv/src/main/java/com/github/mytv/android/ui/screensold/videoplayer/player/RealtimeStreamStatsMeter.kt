@@ -3,6 +3,7 @@ package com.github.mytv.android.ui.screensold.videoplayer.player
 import android.os.SystemClock
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -15,6 +16,9 @@ import kotlinx.coroutines.launch
  *
  * 帧率也可以照抄内核直接给出的速率（如 IJK 解码 fps）；此时 [StreamCounters.frames] 返回
  * null。暂停/停顿时帧采样为 0，只保持上一次已发布的值，不像码率那样衰减到 0。
+ *
+ * 采样固定跑在 [Dispatchers.IO]：计数来自内核原生接口，内核线程卡住时这类调用会长时间
+ * 不返回，占住主线程就是整个 app 卡死（换台/换线时最容易撞上正在停机的内核）。
  */
 internal class RealtimeStreamStatsMeter(
     scope: CoroutineScope,
@@ -35,7 +39,7 @@ internal class RealtimeStreamStatsMeter(
     private var hasBytes = false
     private var lastPublishedFrameRate = 0f
 
-    private val tickJob: Job = scope.launch {
+    private val tickJob: Job = scope.launch(Dispatchers.IO) {
         while (isActive) {
             delay(SAMPLE_INTERVAL_MS)
             val nowMs = SystemClock.elapsedRealtime()

@@ -59,6 +59,10 @@ public interface IMediaPlayer {
     int MEDIA_INFO_VIDEO_SEEK_RENDERING_START = 10008;
     int MEDIA_INFO_AUDIO_SEEK_RENDERING_START = 10009;
     int MEDIA_INFO_MEDIA_ACCURATE_SEEK_COMPLETE = 10100;
+    /** 播放位置变化，extra = 位置毫秒（内核按 ~5Hz 上报） */
+    int MEDIA_INFO_POSITION_CHANGED = 10101;
+    /** 时长变化，extra = 时长毫秒 */
+    int MEDIA_INFO_DURATION_CHANGED = 10102;
 
     int MEDIA_ERROR_UNKNOWN = 1;
     int MEDIA_ERROR_SERVER_DIED = 100;

@@ -225,6 +225,9 @@ internal class IjkFallbackLivenessArbiter {
 private const val FALLBACK_LIVENESS_TIMEOUT_MS = 5_000L
 private const val FALLBACK_LIVENESS_TICK_MS = 100L
 
+/** 旧组件（无位置事件）的兜底位置轮询间隔；工作线程执行，事件一到即停止 */
+private const val FALLBACK_POSITION_POLL_INTERVAL_MS = 1_000L
+
 @OptIn(UnstableApi::class)
 class IjkVideoPlayer(
     private val context: Context,
@@ -263,6 +266,8 @@ class IjkVideoPlayer(
 
     private var _player: IjkMediaPlayer? = null
     private var cachedVolume = 1f
+    /** 已下发的播放速率，读回不再同步访问内核 */
+    private var appliedSpeed = 1f
     private val player: IjkMediaPlayer
         get() = _player ?: run {
             val loader = ijkLibLoader
@@ -276,8 +281,11 @@ class IjkVideoPlayer(
     private var cacheSurfaceHolderCallback: SurfaceHolder.Callback? = null
     private var cacheSurfaceTexture: Surface? = null
     private var rawVideoSurface: Surface? = null
-    private var updateJob: Job? = null
     private var prepareJob: Job? = null
+    private var fallbackPositionJob: Job? = null
+
+    /** 内核是否已上报位置事件（0.9.1+ 组件）；上报后旧组件用的兜底轮询退出 */
+    @Volatile private var kernelPositionEventsSeen = false
 
     /** 实测码率/帧率计量器；声明值缺失时回退用，按源重建 */
     private var streamStatsMeter: RealtimeStreamStatsMeter? = null
@@ -295,6 +303,8 @@ class IjkVideoPlayer(
     private var pendingFallbackGeneration: SourceGeneration? = null
     private var activeAheadSource: HlsAheadSource? = null
     @Volatile private var lastPlaybackPositionMs = 0L
+    /** 内核上报的时长（MEDIA_INFO_DURATION_CHANGED），回看结束判定用 */
+    @Volatile private var lastKnownDurationMs = 0L
     @Volatile private var playbackIsPlaying = false
     @Volatile private var replayPlayback = false
     @Volatile private var replayWindowMs = 0L
@@ -395,6 +405,22 @@ class IjkVideoPlayer(
             _player?.setDisplay(null)
         } catch (e: Exception) {
             logger.e("解绑IJK SurfaceHolder失败: ${e.message}", e)
+        }
+    }
+
+    /**
+     * 内核调用一律不占主线程：IJK 原生层的起播/停止/属性读取都可能等内核线程（读线程、
+     * 解码线程）让出内部的锁，内核一卡住这些调用就长时间不返回；放在主线程就是整个 app
+     * 卡死。换台/换线时最容易撞上正在停机的内核，故起播、播放控制、停止、释放全走这里。
+     */
+    private fun withKernelThread(block: (IjkMediaPlayer) -> Unit) {
+        val target = _player ?: return
+        coroutineScope.launch(Dispatchers.IO) {
+            try {
+                block(target)
+            } catch (e: Exception) {
+                logger.e("IJK 内核调用失败: ${e.message}", e)
+            }
         }
     }
 
@@ -893,8 +919,9 @@ class IjkVideoPlayer(
 
     override fun prepare(line: ChannelLine) {
         preparingPlayback = true
-        updateJob?.cancel()
-        updateJob = null
+        lastKnownDurationMs = 0L
+        kernelPositionEventsSeen = false
+        stopFallbackPositionPoll()
         aheadCoordinator.stop()
         stopNativeFallback()
         hlsAheadEnabled = false
@@ -1015,35 +1042,47 @@ class IjkVideoPlayer(
             logger.i("播放地址: ${AheadLogSanitizer.describe(SourceGeneration(0L), uri)}")
             logger.i("请求头数量: ${headers.size}")
             logger.i("User-Agent已配置: ${userAgent.isNotBlank()}")
-            playerInstance.reset()
+            // 起播前的内核调用（reset/setDataSource/setOption/prepareAsync）全部下工作线程：
+            // 内核线程卡住时它们会长时间不返回，占住主线程就是整个 app 卡死。
+            withContext(Dispatchers.IO) {
+                playerInstance.reset()
+            }
             // Clear source labels synchronously before the next native snapshot arrives.
             acceptedNativeInstanceId = null
             acceptedSnapshotVersion = null
             metadata = Metadata()
             triggerMetadata(metadata)
-            playerInstance.setDataSource(
-                uri,
-                headers
-            )
+            withContext(Dispatchers.IO) {
+                playerInstance.setDataSource(
+                    uri,
+                    headers
+                )
+            }
 
             val effectiveProxy = resolveEffectiveProxy(uri)
 
             val av3aModelFile = copyModelBinToCache()
             if (sourceOwnershipToken.get() != prepareToken || _player !== playerInstance) return@launch
-            setOption(userAgent, effectiveProxy, av3aModelFile, line.ijkAnalyzeDurationUs)
-            // reset() 会把音量还原为默认，prepare 前重新应用缓存音量（多屏静音依赖此值）
-            playerInstance.setVolume(cachedVolume, cachedVolume)
-            awaitingPreparedSourceToken.set(prepareToken)
-            playerInstance.prepareAsync()
+            withContext(Dispatchers.IO) {
+                setOption(userAgent, effectiveProxy, av3aModelFile, line.ijkAnalyzeDurationUs)
+                // reset() 会把音量还原为默认，prepare 前重新应用缓存音量（多屏静音依赖此值）
+                playerInstance.setVolume(cachedVolume, cachedVolume)
+                awaitingPreparedSourceToken.set(prepareToken)
+                playerInstance.prepareAsync()
+            }
             triggerPrepared()
         }
     }
 
     override fun play() {
         if (!initialized) return
-        cacheSurfaceView?.holder?.let { attachSurfaceHolder(it) }
-        player.start()
+        val holder = cacheSurfaceView?.holder
+        withKernelThread { target ->
+            holder?.let { attachSurfaceHolder(it) }
+            target.start()
+        }
         playbackIsPlaying = true
+        triggerIsPlayingChanged(true)
         if (resumeAsrOnPlay) {
             sourceReadyForFallback = true
             resumeAsrOnPlay = false
@@ -1053,8 +1092,9 @@ class IjkVideoPlayer(
 
     override fun pause() {
         if (!initialized) return
-        player.pause()
+        withKernelThread { it.pause() }
         playbackIsPlaying = false
+        triggerIsPlayingChanged(false)
         if (sourceReadyForFallback && asrEnabledForCurrentSource) {
             resumeAsrOnPlay = true
             sourceReadyForFallback = false
@@ -1075,7 +1115,7 @@ class IjkVideoPlayer(
             aheadCoordinator.stop()
             resumeAsrOnPlay = true
         }
-        player.seekTo(position)
+        withKernelThread { it.seekTo(position) }
     }
 
     override fun setVolume(volume: Float) {
@@ -1091,12 +1131,14 @@ class IjkVideoPlayer(
 
     override fun setSpeed(speed: Float) {
         if (!initialized) return
-        player.setSpeed(speed)
+        appliedSpeed = speed
+        withKernelThread { it.setSpeed(speed) }
     }
 
+    /** 读回本地记录：原实现同步读内核属性，换台时这一读同样可能卡在主线程上 */
     override fun getSpeed(): Float {
         if (!initialized) return 1f
-        return player.getSpeed()
+        return appliedSpeed
     }
 
     override fun stop() {
@@ -1116,8 +1158,7 @@ class IjkVideoPlayer(
         sourceOwnershipToken.incrementAndGet()
         awaitingPreparedSourceToken.set(Long.MIN_VALUE)
         stopNativeFallback()
-        updateJob?.cancel()
-        updateJob = null
+        stopFallbackPositionPoll()
         streamStatsMeter?.stop()
         streamStatsMeter = null
         replayPlayback = false
@@ -1126,8 +1167,9 @@ class IjkVideoPlayer(
             super.stop()
             return
         }
-        player.stop()
+        withKernelThread { it.stop() }
         playbackIsPlaying = false
+        triggerIsPlayingChanged(false)
         lastPlaybackPositionMs = 0L
         super.stop()
     }
@@ -1375,8 +1417,7 @@ class IjkVideoPlayer(
         selectedAudioIdentity = null
         failedPlaybackStreamingFallbackModelId = null
         stopNativeFallback()
-        updateJob?.cancel()
-        updateJob = null
+        stopFallbackPositionPoll()
         streamStatsMeter?.stop()
         streamStatsMeter = null
         componentReadyRetryJob?.cancel()
@@ -1386,17 +1427,26 @@ class IjkVideoPlayer(
         initialized = false
         prepareJob?.cancel()
         prepareJob = null
-        _player?.setOnNativeAudioFrameListener(null)
-        _player?.setOnPreparedListener(null)
-        _player?.setOnVideoSizeChangedListener(null)
-        _player?.setOnErrorListener(null)
-        _player?.setOnInfoListener(null)
-        _player?.setOnCompletionListener(null)
-        _player?.stop()
-        _player?.setDisplay(null)
-        _player?.setSurface(null)
-        _player?.release()
+        val releasedPlayer = _player
         _player = null
+        releasedPlayer?.setOnNativeAudioFrameListener(null)
+        releasedPlayer?.setOnPreparedListener(null)
+        releasedPlayer?.setOnVideoSizeChangedListener(null)
+        releasedPlayer?.setOnErrorListener(null)
+        releasedPlayer?.setOnInfoListener(null)
+        releasedPlayer?.setOnCompletionListener(null)
+        // 内核 stop/release 会等读线程、解码线程退出，内核卡住时一直不返回，不能占主线程；
+        // 用一个独立 scope，父 scope 已取消（页面已退出）也要释放干净（与 VLC 内核一致）。
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                releasedPlayer?.stop()
+                releasedPlayer?.setDisplay(null)
+                releasedPlayer?.setSurface(null)
+                releasedPlayer?.release()
+            } catch (e: Exception) {
+                logger.e("IJK 内核释放失败: ${e.message}", e)
+            }
+        }
         rawVideoSurface = null
         cacheSurfaceView?.holder?.let { holder ->
             cacheSurfaceHolderCallback?.let { holder.removeCallback(it) }
@@ -1443,39 +1493,69 @@ class IjkVideoPlayer(
         triggerReady()
         triggerBuffering(false)
         triggerDuration(player.duration)
+        // 旧组件（0.9.1 前）不上报位置事件，用低频兜底轮询；内核一开始上报事件它就自行退出，
+        // 且轮询只跑工作线程：内核线程卡住时，主线程上的原生轮询会把整个 UI 一起拖死。
+        startFallbackPositionPoll(player)
+    }
 
-        updateJob?.cancel()
-        updateJob = coroutineScope.launch {
-            while (true) {
-                playbackIsPlaying = player.isPlaying
-                val positionMs = player.currentPosition
-                val durationMs = player.duration
-                val windowExhausted = shouldReportIjkReplayWindowExhausted(
-                    isReplay = replayPlayback,
-                    positionMs = positionMs,
-                    windowMs = replayWindowMs,
-                    alreadyReported = playbackEndedReported.get(),
-                )
-                if ((windowExhausted ||
-                        shouldReportIjkReplayEnded(
-                            isReplay = replayPlayback,
-                            positionMs = positionMs,
-                            durationMs = durationMs,
-                            alreadyReported = playbackEndedReported.get(),
-                        )) && markIjkReplayEnded(playbackEndedReported)
-                ) {
-                    playbackIsPlaying = false
-                    player.pause()
-                    triggerIsPlayingChanged(false)
-                    triggerCurrentPosition(if (windowExhausted) replayWindowMs else durationMs)
-                    triggerPlaybackEnded()
-                    break
+    /**
+     * 低频兜底位置轮询：仅在旧组件（不发位置事件）下工作，事件一到即退出。
+     * 间隔远比原来的 50ms 大，且不占主线程。
+     */
+    private fun startFallbackPositionPoll(target: IMediaPlayer) {
+        fallbackPositionJob?.cancel()
+        fallbackPositionJob = coroutineScope.launch(Dispatchers.IO) {
+            while (!kernelPositionEventsSeen && initialized && _player === target) {
+                delay(FALLBACK_POSITION_POLL_INTERVAL_MS)
+                if (kernelPositionEventsSeen || !initialized || _player !== target) break
+                val positionMs = runCatching { target.currentPosition }.getOrNull() ?: break
+                val durationMs = runCatching { target.duration }.getOrNull() ?: 0L
+                if (durationMs > 0L && durationMs != lastKnownDurationMs) {
+                    lastKnownDurationMs = durationMs
+                    triggerDuration(durationMs)
                 }
-                lastPlaybackPositionMs = positionMs
-                triggerIsPlayingChanged(playbackIsPlaying)
-                triggerCurrentPosition(lastPlaybackPositionMs)
-                delay(PLAYBACK_POSITION_POLL_INTERVAL_MS)
+                onKernelPositionChanged(positionMs)
             }
+        }
+    }
+
+    private fun stopFallbackPositionPoll() {
+        fallbackPositionJob?.cancel()
+        fallbackPositionJob = null
+    }
+
+    /**
+     * 位置更新（内核事件或旧组件兜底轮询）：刷新进度与停滞看门狗，并做回看结束判定。
+     */
+    private fun onKernelPositionChanged(positionMs: Long) {
+        lastPlaybackPositionMs = positionMs
+        // 位置在推进即内核在播（prepare 后内核自动起播，App 未必走过 play()）
+        if (!playbackIsPlaying) {
+            playbackIsPlaying = true
+            triggerIsPlayingChanged(true)
+        }
+        triggerCurrentPosition(positionMs)
+        if (!replayPlayback) return
+
+        val windowExhausted = shouldReportIjkReplayWindowExhausted(
+            isReplay = true,
+            positionMs = positionMs,
+            windowMs = replayWindowMs,
+            alreadyReported = playbackEndedReported.get(),
+        )
+        if ((windowExhausted ||
+                shouldReportIjkReplayEnded(
+                    isReplay = true,
+                    positionMs = positionMs,
+                    durationMs = lastKnownDurationMs,
+                    alreadyReported = playbackEndedReported.get(),
+                )) && markIjkReplayEnded(playbackEndedReported)
+        ) {
+            playbackIsPlaying = false
+            withKernelThread { it.pause() }
+            triggerIsPlayingChanged(false)
+            triggerCurrentPosition(if (windowExhausted) replayWindowMs else lastKnownDurationMs)
+            triggerPlaybackEnded()
         }
     }
 
@@ -1727,6 +1807,18 @@ class IjkVideoPlayer(
                 refreshMediaSnapshot(player)
                 true
             }
+            IMediaPlayer.MEDIA_INFO_POSITION_CHANGED -> {
+                // 内核自己上报位置了，旧组件的兜底轮询不需要再跑
+                kernelPositionEventsSeen = true
+                stopFallbackPositionPoll()
+                onKernelPositionChanged(extra.coerceAtLeast(0).toLong())
+                true
+            }
+            IMediaPlayer.MEDIA_INFO_DURATION_CHANGED -> {
+                lastKnownDurationMs = extra.coerceAtLeast(0).toLong()
+                triggerDuration(lastKnownDurationMs)
+                true
+            }
             else -> false
         }
     }
@@ -1766,7 +1858,6 @@ class IjkVideoPlayer(
             !markIjkReplayEnded(playbackEndedReported)
         ) return
         readAcceptedMediaInfo(player)?.let(::applyMediaSnapshot)
-        updateJob?.cancel()
         playbackIsPlaying = false
         triggerIsPlayingChanged(false)
         triggerPlaybackEnded()

@@ -19,7 +19,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -277,7 +276,6 @@ class VLCVideoPlayer(
     private val activeNativeSourceToken = AtomicLong(Long.MIN_VALUE)
     private val mainHandler = Handler(Looper.getMainLooper())
     private var prepareJob: Job? = null
-    private var updatePositionJob: Job? = null
 
     /** 实测码率/帧率计量器；声明值缺失时回退用，按源重建 */
     private var streamStatsMeter: RealtimeStreamStatsMeter? = null
@@ -305,6 +303,8 @@ class VLCVideoPlayer(
     private var initJob: Job? = null
     private var initialized = false
     private var cachedVolume = 1f
+    /** 已下发的播放速率，读回不再同步访问内核 */
+    private var appliedSpeed = 1f
 
     override val supportsColdStartLoadTimeoutRetry = true
 
@@ -487,21 +487,8 @@ class VLCVideoPlayer(
         if (!model.isCloud && !SherpaNativeLoader.ensureLoaded()) return@withContext null
         currentCoroutineContext().ensureActive()
         if (model.isCloud) {
-            val engine = GeminiLiveASREngine(
-                apiKey = Configs.videoPlayerASRGeminiApiKey,
-                endpoint = Configs.videoPlayerASRGeminiEndpoint.ifBlank { GeminiLiveASREngine.DEFAULT_ENDPOINT },
-                targetLanguageCode = GeminiLiveASREngine.toBcp47(Configs.videoPlayerASRTranslationTargetLang),
-            )
-            try {
-                if (!engine.initialize()) {
-                    engine.release()
-                    return@withContext null
-                }
-                currentCoroutineContext().ensureActive()
-            } catch (e: CancellationException) {
-                engine.release()
-                throw e
-            }
+            val engine = CloudAsrEngineFactory.create(model) ?: return@withContext null
+            currentCoroutineContext().ensureActive()
             return@withContext AheadPipelineSession(
                 pipeline = AsrPipeline(engine, coroutineScope),
                 isStreaming = true,
@@ -941,7 +928,6 @@ class VLCVideoPlayer(
         selectedAudioIdentity = null
         lastPlaybackPositionMs = 0L
         val prepareToken = sourceOwnershipToken.incrementAndGet()
-        stopUpdatePositionJob()
         // 每个源一个计量器：换台/换线时旧计量器停掉，实测值从新源重新统计
         streamStatsMeter?.stop()
         streamStatsMeter = RealtimeStreamStatsMeter(
@@ -1131,30 +1117,6 @@ class VLCVideoPlayer(
         }
     }
 
-    private fun startUpdatePositionJob(sourceToken: Long) {
-        if (updatePositionJob?.isActive == true) return
-        updatePositionJob?.cancel()
-        val player = mediaPlayer ?: return
-        updatePositionJob = coroutineScope.launch {
-            while (
-                sourceToken == sourceOwnershipToken.get() &&
-                sourceToken == activeNativeSourceToken.get() &&
-                !player.isReleased
-            ) {
-                if (player.isPlaying()) {
-                    lastPlaybackPositionMs = player.time.coerceAtLeast(0L)
-                    triggerCurrentPosition(lastPlaybackPositionMs)
-                }
-                delay(PLAYBACK_POSITION_POLL_INTERVAL_MS)
-            }
-        }
-    }
-
-    private fun stopUpdatePositionJob() {
-        updatePositionJob?.cancel()
-        updatePositionJob = null
-    }
-
     override fun play() {
         if (!initialized) return
         // Resume ahead only if the same valid eligible source remains (resume intent
@@ -1203,7 +1165,6 @@ class VLCVideoPlayer(
         activeAheadSource = null
         selectedAudioIdentity = null
         lastPlaybackPositionMs = 0L
-        stopUpdatePositionJob()
         sourceOwnershipToken.incrementAndGet()
         activeNativeSourceToken.set(Long.MIN_VALUE)
         prepareJob?.cancel()
@@ -1249,19 +1210,20 @@ class VLCVideoPlayer(
 
     override fun setSpeed(speed: Float) {
         if (!initialized) return
-        mediaPlayer?.let {
-            if (!it.isReleased)
-                it.setRate(speed)
+        appliedSpeed = speed
+        // 内核调用不占主线程：换台时会根据设置下发 1x，内核卡住时同步调用会把 UI 拖死
+        val player = mediaPlayer
+        coroutineScope.launch(Dispatchers.IO) {
+            player?.let {
+                if (!it.isReleased) it.setRate(speed)
+            }
         }
     }
 
+    /** 读回本地记录：原实现同步读内核 rate，换台时这一读同样可能卡在主线程上 */
     override fun getSpeed(): Float {
         if (!initialized) return 1f
-        mediaPlayer?.let {
-            return if (!it.isReleased)
-                it.rate else 1f
-        }
-        return 1f
+        return appliedSpeed
     }
     
     override fun selectVideoTrack(track: Metadata.Video?) {
@@ -1658,7 +1620,6 @@ class VLCVideoPlayer(
     
     override fun release() {
         aheadCoordinator.close()
-        stopUpdatePositionJob()
         streamStatsMeter?.stop()
         streamStatsMeter = null
         sourceOwnershipToken.incrementAndGet()
@@ -1743,7 +1704,6 @@ class VLCVideoPlayer(
             sourceToken != activeNativeSourceToken.get()
         ) return
 
-        stopUpdatePositionJob()
         val policy = vlcTerminalPlaybackPolicy(terminalEvent)
         if (policy.stopAhead) stopAheadForTerminalPlayback()
         triggerBuffering(false)
@@ -1787,15 +1747,12 @@ class VLCVideoPlayer(
                 triggerReady()
                 triggerIsPlayingChanged(true)
                 triggerBuffering(false)
-                startUpdatePositionJob(activeToken)
             }
             MediaPlayer.Event.Paused -> {
-                stopUpdatePositionJob()
                 triggerBuffering(false)
                 triggerIsPlayingChanged(false)
             }
             MediaPlayer.Event.Stopped -> {
-                stopUpdatePositionJob()
                 triggerBuffering(false)
                 triggerIsPlayingChanged(false)
             }
