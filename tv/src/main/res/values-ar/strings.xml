@@ -215,6 +215,8 @@
     <string name="ui_network_retry_interval_desc">يؤثر على الحصول على بيانات مصدر الاشتراك ودليل البرامج</string>
     <string name="ui_permission_install_other_apps">تثبيت تطبيقات غير معروفة</string>
     <string name="ui_permission_read_external_storage">قراءة التخزين الخارجي/إدارة جميع الملفات</string>
+    <string name="ui_permission_notification">الإشعارات</string>
+    <string name="ui_permission_read_phone_state">قراءة حالة الهاتف</string>
     <string name="ui_theme_reset_to_default">استعادة الإعدادات الافتراضية</string>
     <string name="ui_show_epg_programme_progress">تقدم البرنامج</string>
     <string name="ui_show_epg_programme_progress_desc">عرض شريط تقدم البرنامج الحالي في أسفل القناة</string>

@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.github.mytv.android.ui.material.Snackbar
 import com.github.mytv.android.ui.material.SnackbarType
@@ -75,6 +76,23 @@ fun rememberReadExternalStoragePermission(): Pair<Boolean, () -> Unit> {
 
     var hasPermission by remember { mutableStateOf(false) }
 
+    val storagePermissions = remember {
+        arrayOf(
+            Manifest.permission.READ_EXTERNAL_STORAGE,
+            Manifest.permission.WRITE_EXTERNAL_STORAGE,
+        )
+    }
+
+    fun currentState(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Environment.isExternalStorageManager()
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            storagePermissions.all {
+                ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
+            }
+        } else true
+    }
+
     val launcherAfterR =
         rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -87,15 +105,12 @@ fun rememberReadExternalStoragePermission(): Pair<Boolean, () -> Unit> {
         }
 
     val launcherAfterM = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
+        contract = ActivityResultContracts.RequestMultiplePermissions()
     ) { _ ->
-        hasPermission = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.READ_EXTERNAL_STORAGE
-        ) == PackageManager.PERMISSION_GRANTED
+        hasPermission = currentState()
 
         if (!hasPermission) {
-            Snackbar.show("未授予 读取外部存储 权限", type = SnackbarType.ERROR)
+            Snackbar.show("未授予 读取/写入外部存储 权限", type = SnackbarType.ERROR)
         }
     }
 
@@ -110,27 +125,117 @@ fun rememberReadExternalStoragePermission(): Pair<Boolean, () -> Unit> {
                     }
                 launcherAfterR.launch(intent)
             }.onFailure {
-                Snackbar.show(
-                    "无法找到对应的设置项，请手动授予 管理全部文件 权限",
-                    type = SnackbarType.ERROR,
-                )
+                // 部分 ROM 不提供按包名的入口，退回通用的「所有文件访问」设置页
+                runCatching {
+                    launcherAfterR.launch(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                }.onFailure {
+                    Snackbar.show(
+                        "无法找到对应的设置项，请手动授予 管理全部文件 权限",
+                        type = SnackbarType.ERROR,
+                    )
+                }
             }
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            launcherAfterM.launch(Manifest.permission.READ_EXTERNAL_STORAGE)
+            launcherAfterM.launch(storagePermissions)
         } else {
             hasPermission = true
         }
     }
 
     LaunchedEffect(Unit) {
-        hasPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            Environment.isExternalStorageManager()
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.READ_EXTERNAL_STORAGE
-            ) == PackageManager.PERMISSION_GRANTED
-        } else true
+        hasPermission = currentState()
+    }
+
+    return Pair(hasPermission, ::requestPermission)
+}
+
+@Composable
+fun rememberNotificationPermission(): Pair<Boolean, () -> Unit> {
+
+    val context = LocalContext.current
+
+    var hasPermission by remember { mutableStateOf(false) }
+
+    val checkGranted = { NotificationManagerCompat.from(context).areNotificationsEnabled() }
+
+    val launcherAfterT = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { _ ->
+        hasPermission = checkGranted()
+
+        if (!hasPermission) {
+            Snackbar.show("未授予 通知 权限", type = SnackbarType.ERROR)
+        }
+    }
+
+    val launcherSettings = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { _ ->
+        hasPermission = checkGranted()
+    }
+
+    fun requestPermission() {
+        if (hasPermission) return
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            launcherAfterT.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            runCatching {
+                val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                launcherSettings.launch(intent)
+            }.onFailure {
+                Snackbar.show(
+                    "无法找到对应的设置项，请手动授予 通知 权限",
+                    type = SnackbarType.ERROR,
+                )
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        hasPermission = checkGranted()
+    }
+
+    return Pair(hasPermission, ::requestPermission)
+}
+
+@Composable
+fun rememberReadPhoneStatePermission(): Pair<Boolean, () -> Unit> {
+
+    val context = LocalContext.current
+
+    var hasPermission by remember { mutableStateOf(false) }
+
+    val checkGranted = {
+        ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.READ_PHONE_STATE
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    val launcherAfterM = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { _ ->
+        hasPermission = checkGranted()
+
+        if (!hasPermission) {
+            Snackbar.show("未授予 读取电话状态 权限", type = SnackbarType.ERROR)
+        }
+    }
+
+    fun requestPermission() {
+        if (hasPermission) return
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            launcherAfterM.launch(Manifest.permission.READ_PHONE_STATE)
+        } else {
+            hasPermission = true
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        hasPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) checkGranted() else true
     }
 
     return Pair(hasPermission, ::requestPermission)

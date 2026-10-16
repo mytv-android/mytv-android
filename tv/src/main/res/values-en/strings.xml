@@ -214,6 +214,8 @@
     <string name="ui_network_retry_interval_desc">Affects fetching subscription and EPG data</string>
     <string name="ui_permission_install_other_apps">Install Unknown Apps</string>
     <string name="ui_permission_read_external_storage">Read External Storage / Manage All Files</string>
+    <string name="ui_permission_notification">Notifications</string>
+    <string name="ui_permission_read_phone_state">Read Phone State</string>
     <string name="ui_theme_reset_to_default">Reset to Default</string>
     <string name="ui_show_epg_programme_progress">EPG Progress</string>
     <string name="ui_show_epg_programme_progress_desc">Show current program progress bar at the bottom of the channel</string>

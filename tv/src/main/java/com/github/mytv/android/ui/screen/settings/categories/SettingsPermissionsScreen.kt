@@ -11,7 +11,9 @@ import com.github.mytv.android.ui.screen.settings.components.SettingsCategoryScr
 import com.github.mytv.android.ui.screen.settings.components.SettingsListItem
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.utils.rememberCanRequestPackageInstallsPermission
+import com.github.mytv.android.ui.utils.rememberNotificationPermission
 import com.github.mytv.android.ui.utils.rememberReadExternalStoragePermission
+import com.github.mytv.android.ui.utils.rememberReadPhoneStatePermission
 import com.github.mytv.android.R
 import com.github.mytv.core.designsystem.Icon.Outlined
 import androidx.compose.ui.res.stringResource
@@ -32,20 +34,7 @@ fun SettingsPermissionsScreen(
             SettingsListItem(
                 modifier = Modifier.focusRequester(firstItemFocusRequester),
                 headlineContent = stringResource(R.string.ui_permission_install_other_apps),
-                trailingContent = {
-                    if (hasPermission) {
-                        Icon(
-                            imageVector = Outlined.CheckCircle,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Outlined.Cancel, contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
-                        )
-                    }
-                },
+                trailingContent = { PermissionStatusIcon(hasPermission) },
                 index = 1,
                 onSelect = {
                     requestPermission()
@@ -57,28 +46,56 @@ fun SettingsPermissionsScreen(
             val (hasPermission, requestPermission) = rememberReadExternalStoragePermission()
 
             SettingsListItem(
-                modifier = Modifier.focusRequester(firstItemFocusRequester),
                 headlineContent = stringResource(R.string.ui_permission_read_external_storage),
-                trailingContent = {
-                    if (hasPermission) {
-                        Icon(
-                            imageVector = Outlined.CheckCircle,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Outlined.Cancel, contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
-                        )
-                    }
-                },
+                trailingContent = { PermissionStatusIcon(hasPermission) },
                 index = -1,
                 onSelect = {
                     requestPermission()
                 },
             )
         }
+
+        item {
+            val (hasPermission, requestPermission) = rememberNotificationPermission()
+
+            SettingsListItem(
+                headlineContent = stringResource(R.string.ui_permission_notification),
+                trailingContent = { PermissionStatusIcon(hasPermission) },
+                index = -1,
+                onSelect = {
+                    requestPermission()
+                },
+            )
+        }
+
+        item {
+            val (hasPermission, requestPermission) = rememberReadPhoneStatePermission()
+
+            SettingsListItem(
+                headlineContent = stringResource(R.string.ui_permission_read_phone_state),
+                trailingContent = { PermissionStatusIcon(hasPermission) },
+                index = -1,
+                onSelect = {
+                    requestPermission()
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun PermissionStatusIcon(granted: Boolean) {
+    if (granted) {
+        Icon(
+            imageVector = Outlined.CheckCircle,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+        )
+    } else {
+        Icon(
+            imageVector = Outlined.Cancel, contentDescription = null,
+            tint = MaterialTheme.colorScheme.error,
+        )
     }
 }
 
