@@ -62,6 +62,12 @@ fun SettingsVideoPlayerASRScreen(
     onGeminiApiKeyChanged: (String) -> Unit = {},
     geminiEndpointProvider: () -> String = { "" },
     onGeminiEndpointChanged: (String) -> Unit = {},
+    aliyunApiKeyProvider: () -> String = { "" },
+    onAliyunApiKeyChanged: (String) -> Unit = {},
+    aliyunEndpointProvider: () -> String = { "" },
+    onAliyunEndpointChanged: (String) -> Unit = {},
+    sonioxApiKeyProvider: () -> String = { "" },
+    onSonioxApiKeyChanged: (String) -> Unit = {},
     onBackPressed: () -> Unit = {},
 ) {
     val asrEnabled = asrEnabledProvider()
@@ -323,31 +329,73 @@ fun SettingsVideoPlayerASRScreen(
             }
         }
 
-        // Gemini Live Translate 云端引擎凭据（仅选中云端模型时显示；应用内或网页面板均可配置）
-        if (selectedModelId == "gemini-live-translate") {
-            item {
-                SettingsTextListItem(
-                    modifier = Modifier.fillMaxWidth(),
-                    headlineContent = stringResource(R.string.ui_player_view_asr_gemini_api_key),
-                    supportingContent = stringResource(R.string.ui_player_view_asr_gemini_api_key_desc),
-                    trailingText = if (geminiApiKeyProvider().isNotBlank())
-                        stringResource(R.string.ui_player_view_asr_translation_configured)
-                    else stringResource(R.string.ui_player_view_asr_translation_not_configured),
-                    value = geminiApiKeyProvider(),
-                    onValueChange = onGeminiApiKeyChanged,
-                )
+        // 云端引擎凭据（仅选中云端模型时显示；应用内或网页面板均可配置）
+        when (ASRModels.findById(selectedModelId)?.modelType) {
+            ASRModels.TYPE_GEMINI_LIVE -> {
+                item {
+                    SettingsTextListItem(
+                        modifier = Modifier.fillMaxWidth(),
+                        headlineContent = stringResource(R.string.ui_player_view_asr_gemini_api_key),
+                        supportingContent = stringResource(R.string.ui_player_view_asr_gemini_api_key_desc),
+                        trailingText = if (geminiApiKeyProvider().isNotBlank())
+                            stringResource(R.string.ui_player_view_asr_translation_configured)
+                        else stringResource(R.string.ui_player_view_asr_translation_not_configured),
+                        value = geminiApiKeyProvider(),
+                        onValueChange = onGeminiApiKeyChanged,
+                    )
+                }
+                item {
+                    SettingsTextListItem(
+                        modifier = Modifier.fillMaxWidth(),
+                        headlineContent = stringResource(R.string.ui_player_view_asr_gemini_endpoint),
+                        supportingContent = stringResource(R.string.ui_player_view_asr_gemini_endpoint_desc),
+                        trailingText = if (geminiEndpointProvider().isNotBlank())
+                            stringResource(R.string.ui_player_view_asr_translation_configured)
+                        else stringResource(R.string.ui_player_view_asr_translation_not_configured),
+                        value = geminiEndpointProvider(),
+                        onValueChange = onGeminiEndpointChanged,
+                    )
+                }
             }
-            item {
-                SettingsTextListItem(
-                    modifier = Modifier.fillMaxWidth(),
-                    headlineContent = stringResource(R.string.ui_player_view_asr_gemini_endpoint),
-                    supportingContent = stringResource(R.string.ui_player_view_asr_gemini_endpoint_desc),
-                    trailingText = if (geminiEndpointProvider().isNotBlank())
-                        stringResource(R.string.ui_player_view_asr_translation_configured)
-                    else stringResource(R.string.ui_player_view_asr_translation_not_configured),
-                    value = geminiEndpointProvider(),
-                    onValueChange = onGeminiEndpointChanged,
-                )
+            ASRModels.TYPE_ALIYUN_LIVETRANSLATE -> {
+                item {
+                    SettingsTextListItem(
+                        modifier = Modifier.fillMaxWidth(),
+                        headlineContent = stringResource(R.string.ui_player_view_asr_aliyun_api_key),
+                        supportingContent = stringResource(R.string.ui_player_view_asr_aliyun_api_key_desc),
+                        trailingText = if (aliyunApiKeyProvider().isNotBlank())
+                            stringResource(R.string.ui_player_view_asr_translation_configured)
+                        else stringResource(R.string.ui_player_view_asr_translation_not_configured),
+                        value = aliyunApiKeyProvider(),
+                        onValueChange = onAliyunApiKeyChanged,
+                    )
+                }
+                item {
+                    SettingsTextListItem(
+                        modifier = Modifier.fillMaxWidth(),
+                        headlineContent = stringResource(R.string.ui_player_view_asr_aliyun_endpoint),
+                        supportingContent = stringResource(R.string.ui_player_view_asr_aliyun_endpoint_desc),
+                        trailingText = if (aliyunEndpointProvider().isNotBlank())
+                            stringResource(R.string.ui_player_view_asr_translation_configured)
+                        else stringResource(R.string.ui_player_view_asr_translation_not_configured),
+                        value = aliyunEndpointProvider(),
+                        onValueChange = onAliyunEndpointChanged,
+                    )
+                }
+            }
+            ASRModels.TYPE_SONIOX_LIVE -> {
+                item {
+                    SettingsTextListItem(
+                        modifier = Modifier.fillMaxWidth(),
+                        headlineContent = stringResource(R.string.ui_player_view_asr_soniox_api_key),
+                        supportingContent = stringResource(R.string.ui_player_view_asr_soniox_api_key_desc),
+                        trailingText = if (sonioxApiKeyProvider().isNotBlank())
+                            stringResource(R.string.ui_player_view_asr_translation_configured)
+                        else stringResource(R.string.ui_player_view_asr_translation_not_configured),
+                        value = sonioxApiKeyProvider(),
+                        onValueChange = onSonioxApiKeyChanged,
+                    )
+                }
             }
         }
 

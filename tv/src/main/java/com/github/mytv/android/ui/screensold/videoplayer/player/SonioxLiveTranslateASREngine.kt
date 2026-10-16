@@ -1,0 +1,120 @@
+package com.github.mytv.android.ui.screensold.videoplayer.player
+
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.GeminiTranscriptPairer
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.SonioxLiveTranslateClient
+import java.io.ByteArrayOutputStream
+
+/**
+ * 基于 Soniox 实时翻译（stt-rt-v5）的云端流式识别引擎。
+ *
+ * 与 [GeminiLiveASREngine] 同构：一条 WebSocket 上行 PCM16LE 音频，下行单条 token 流
+ * （由客户端按 translation_status 分流为原文/译文两路），由 [GeminiTranscriptPairer]
+ * （纯文本配对逻辑，与厂商无关）按句配对，成句后作为 endpoint 结果抛出；
+ * 译文经 [StreamingAsrResult.translation] 随结果下发，下游不再调用外部翻译引擎。
+ *
+ * 注意：云端识别有网络往返延迟，PTS 按文本到达时的音频帧锚定，
+ * 因此比本地流式引擎晚约一个往返时延。
+ */
+class SonioxLiveTranslateASREngine(
+    private val apiKey: String,
+    private val endpoint: String,
+    private val targetLanguageCode: String,
+) : ASRStreamingEngine {
+
+    private val pairer = GeminiTranscriptPairer()
+
+    private var client: SonioxLiveTranslateClient? = null
+
+    /** 待发送 PCM 缓冲：攒够 200ms 一包再发，降低 WS 消息频率 */
+    private val sendBuffer = ByteArrayOutputStream(SEND_CHUNK_BYTES * 2)
+    private val sendLock = Any()
+
+    /** 上一次 pollResult 返回的 partial 原文，仅在变化时才再次回报，减少下游 churn */
+    private var lastPartial: String = ""
+
+    @Volatile
+    private var connected = false
+
+    suspend fun initialize(): Boolean {
+        if (apiKey.isBlank() || endpoint.isBlank()) return false
+        val c = SonioxLiveTranslateClient(
+            endpoint = endpoint,
+            apiKey = apiKey,
+            modelId = MODEL_ID,
+            // 引擎内统一归一化语言码，调用方直接传设置页的短码即可
+            targetLanguageCode = toIso639(targetLanguageCode),
+            onSourceText = { pairer.appendSource(it) },
+            onTargetText = { pairer.appendTarget(it) },
+        )
+        client = c
+        connected = c.connect()
+        if (!connected) {
+            c.close()
+            client = null
+        }
+        return connected
+    }
+
+    override fun acceptWaveform(samples: FloatArray, sampleRate: Int) {
+        if (!connected) return
+        val c = client ?: return
+        // 管线已转换为 16k mono float [-1,1]，这里转 PCM16LE 小端字节
+        val out = ByteArray(samples.size * 2)
+        for (i in samples.indices) {
+            val v = (samples[i].coerceIn(-1f, 1f) * 32767f).toInt()
+            out[i * 2] = (v and 0xFF).toByte()
+            out[i * 2 + 1] = (v shr 8 and 0xFF).toByte()
+        }
+        synchronized(sendLock) {
+            sendBuffer.write(out)
+            if (sendBuffer.size() >= SEND_CHUNK_BYTES) {
+                val chunk = sendBuffer.toByteArray()
+                sendBuffer.reset()
+                c.sendPcm16le(chunk, sampleRate)
+            }
+        }
+    }
+
+    override fun pollResult(): StreamingAsrResult? {
+        // 已成对的整句优先抛出（带译文）
+        pairer.pollPaired()?.let { (src, tgt) ->
+            lastPartial = ""
+            return StreamingAsrResult(src, isEndpoint = true, translation = tgt)
+        }
+        // 否则回报未成句的 partial（原文变化时才报）
+        val partial = pairer.partialSource()
+        if (partial.isBlank() || partial == lastPartial) return null
+        lastPartial = partial
+        return StreamingAsrResult(
+            partial,
+            isEndpoint = false,
+            translation = pairer.partialTarget().ifBlank { null },
+        )
+    }
+
+    @Synchronized
+    override fun release() {
+        connected = false
+        client?.close()
+        client = null
+        pairer.reset()
+        synchronized(sendLock) { sendBuffer.reset() }
+        lastPartial = ""
+    }
+
+    companion object {
+        const val DEFAULT_ENDPOINT = "wss://stt-rt.soniox.com/transcribe-websocket"
+        const val MODEL_ID = "stt-rt-v5"
+
+        /** 每次发送的 PCM 字节数：200ms @16kHz mono PCM16 */
+        private const val SEND_CHUNK_BYTES = 6400
+
+        /** 把设置页存储的短语言码映射为 Soniox 语言码。app 的 16 个码有 15 个与 Soniox 同名；
+         *  仅 yue（粤语）不在 Soniox 语言表里，回退 zh（粤语语音用普通话模型识别最接近）；空值兜底 en。 */
+        fun toIso639(code: String): String = when (val c = code.trim()) {
+            "yue" -> "zh"
+            "" -> "en"
+            else -> c
+        }
+    }
+}

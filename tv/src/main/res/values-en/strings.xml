@@ -506,6 +506,12 @@
     <string name="ui_player_view_asr_gemini_api_key_desc">Obtain from Google AI Studio; stored locally only, never cloud-synced</string>
     <string name="ui_player_view_asr_gemini_endpoint">Gemini Endpoint</string>
     <string name="ui_player_view_asr_gemini_endpoint_desc">Leave blank to use the official default endpoint</string>
+    <string name="ui_player_view_asr_aliyun_api_key">Bailian API Key</string>
+    <string name="ui_player_view_asr_aliyun_api_key_desc">Obtain from the Alibaba Cloud Bailian console; stored locally only, never cloud-synced</string>
+    <string name="ui_player_view_asr_aliyun_endpoint">Bailian Endpoint</string>
+    <string name="ui_player_view_asr_aliyun_endpoint_desc">Enter the WebSocket URL from the console, including your own workspace subdomain. Required.</string>
+    <string name="ui_player_view_asr_soniox_api_key">Soniox API Key</string>
+    <string name="ui_player_view_asr_soniox_api_key_desc">Obtain from the Soniox console; stored locally only, never cloud-synced</string>
     <string name="ui_player_view_asr_leading_subtitles">Experimental leading subtitles (HLS)</string>
     <string name="ui_player_view_asr_leading_subtitles_desc">Media3 HLS actively decodes future segments for early recognition. Subtitles still display at their media time; unsupported streams fall back automatically.</string>
     <string name="ui_player_view_asr_lead_time">Leading subtitle lead time</string>

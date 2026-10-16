@@ -528,6 +528,15 @@ object Configs {
         /** 播放器 ASR Gemini Live Translate 端点 */
         VIDEO_PLAYER_ASR_GEMINI_ENDPOINT,
 
+        /** 播放器 ASR 阿里云百炼 Qwen-Livetranslate API Key */
+        VIDEO_PLAYER_ASR_ALIYUN_API_KEY,
+
+        /** 播放器 ASR 阿里云百炼 Qwen-Livetranslate 端点（含 workspace） */
+        VIDEO_PLAYER_ASR_ALIYUN_ENDPOINT,
+
+        /** 播放器 ASR Soniox API Key */
+        VIDEO_PLAYER_ASR_SONIOX_API_KEY,
+
         /** ==================== 主题 ==================== */
         /** 当前应用主题 */
         THEME_APP_CURRENT,
@@ -1521,6 +1530,15 @@ object Configs {
     /** 播放器 ASR Gemini Live Translate 端点 */
     var videoPlayerASRGeminiEndpoint by SpState.string(KEY.VIDEO_PLAYER_ASR_GEMINI_ENDPOINT.name, "")
 
+    /** 播放器 ASR 阿里云百炼 Qwen-Livetranslate API Key */
+    var videoPlayerASRAliyunApiKey by SpState.string(KEY.VIDEO_PLAYER_ASR_ALIYUN_API_KEY.name, "")
+
+    /** 播放器 ASR 阿里云百炼 Qwen-Livetranslate 端点（必须含用户自己的 workspace 子域） */
+    var videoPlayerASRAliyunEndpoint by SpState.string(KEY.VIDEO_PLAYER_ASR_ALIYUN_ENDPOINT.name, "")
+
+    /** 播放器 ASR Soniox API Key */
+    var videoPlayerASRSonioxApiKey by SpState.string(KEY.VIDEO_PLAYER_ASR_SONIOX_API_KEY.name, "")
+
     /** ==================== 主题 ==================== */
     /** 当前应用主题 */
     var themeAppCurrent: AppThemeDef?
@@ -2124,6 +2142,9 @@ object Configs {
             videoPlayerASRVadType = videoPlayerASRVadType,
             videoPlayerASRGeminiApiKey = videoPlayerASRGeminiApiKey,
             videoPlayerASRGeminiEndpoint = videoPlayerASRGeminiEndpoint,
+            videoPlayerASRAliyunApiKey = videoPlayerASRAliyunApiKey,
+            videoPlayerASRAliyunEndpoint = videoPlayerASRAliyunEndpoint,
+            videoPlayerASRSonioxApiKey = videoPlayerASRSonioxApiKey,
             videoPlayerDisplayMode = videoPlayerDisplayMode,
             globalVideoPlayerForceSoftDecode = globalVideoPlayerForceSoftDecode,
             globalVideoPlayerMedia3SoftDecodeAudioOnly = globalVideoPlayerMedia3SoftDecodeAudioOnly,
@@ -2299,6 +2320,9 @@ object Configs {
         configs.videoPlayerASRVadType?.let { videoPlayerASRVadType = it }
         configs.videoPlayerASRGeminiApiKey?.let { videoPlayerASRGeminiApiKey = it }
         configs.videoPlayerASRGeminiEndpoint?.let { videoPlayerASRGeminiEndpoint = it }
+        configs.videoPlayerASRAliyunApiKey?.let { videoPlayerASRAliyunApiKey = it }
+        configs.videoPlayerASRAliyunEndpoint?.let { videoPlayerASRAliyunEndpoint = it }
+        configs.videoPlayerASRSonioxApiKey?.let { videoPlayerASRSonioxApiKey = it }
         configs.videoPlayerDisplayMode?.let { videoPlayerDisplayMode = it }
         configs.globalVideoPlayerForceSoftDecode?.let { globalVideoPlayerForceSoftDecode = it }
         configs.globalVideoPlayerMedia3SoftDecodeAudioOnly?.let { globalVideoPlayerMedia3SoftDecodeAudioOnly = it }
@@ -2482,6 +2506,9 @@ object Configs {
         val videoPlayerASRVadType: String? = null,
         val videoPlayerASRGeminiApiKey: String? = null,
         val videoPlayerASRGeminiEndpoint: String? = null,
+        val videoPlayerASRAliyunApiKey: String? = null,
+        val videoPlayerASRAliyunEndpoint: String? = null,
+        val videoPlayerASRSonioxApiKey: String? = null,
         val videoPlayerDisplayMode: VideoPlayerDisplayMode? = null,
         val videoPlayerForceSoftDecode: Boolean? = null,
         val videoPlayerStopPreviousMediaItem: Boolean? = null,
@@ -2580,6 +2607,9 @@ object Configs {
             videoPlayerASRVadType = null,
             videoPlayerASRGeminiApiKey = null,
             videoPlayerASRGeminiEndpoint = null,
+            videoPlayerASRAliyunApiKey = null,
+            videoPlayerASRAliyunEndpoint = null,
+            videoPlayerASRSonioxApiKey = null,
         )
     }
 

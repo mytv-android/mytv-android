@@ -1,0 +1,256 @@
+package com.github.mytv.android.ui.screensold.videoplayer.player.asr
+
+import android.util.Base64
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import okio.ByteString
+import org.json.JSONArray
+import org.json.JSONObject
+import com.github.mytv.core.data.utils.Logger
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
+
+/**
+ * 阿里云百炼 Qwen-Livetranslate-Realtime（OpenAI Realtime 风格事件协议）WebSocket 客户端。
+ *
+ * 单条 WebSocket 连接同时完成识别与翻译：
+ * 上行 input_audio_buffer.append 发送 16kHz mono PCM16LE 音频，
+ * 下行 conversation.item.input_audio_transcription.delta（原文增量）与
+ * response.text.delta（译文增量）两条文本流。
+ *
+ * 鉴权走 Authorization: Bearer 请求头（与 Gemini 的 query key 不同）；
+ * 握手顺序 session.created → session.update → session.updated。
+ * 文本回调在 OkHttp reader 线程触发，由调用方（[GeminiTranscriptPairer]）保证线程安全。
+ */
+internal class AliyunLiveTranslateClient(
+    private val endpoint: String,
+    private val apiKey: String,
+    private val modelId: String,
+    private val targetLanguageCode: String,
+    private val onSourceText: (String) -> Unit,
+    private val onTargetText: (String) -> Unit,
+) {
+    private val log = Logger.create("AliyunLiveTranslate")
+
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(0, TimeUnit.MILLISECONDS)
+        .writeTimeout(20, TimeUnit.SECONDS)
+        .pingInterval(15, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(true)
+        .build()
+
+    @Volatile
+    private var webSocket: WebSocket? = null
+
+    /** 主动关闭后置 true，onFailure/onClosed 不再按错误记日志 */
+    @Volatile
+    private var intentionalClose = false
+
+    /** 收到 session.updated 后置 true：会话就绪，close() 才需要走 session.finish 握手 */
+    @Volatile
+    private var sessionReady = false
+
+    @Volatile
+    private var closed = false
+
+    private var setupDeferred = CompletableDeferred<Boolean>()
+
+    /** session.finished 到达信号，close() 的结束握手等它（带超时兜底） */
+    private val finishedDeferred = CompletableDeferred<Unit>()
+
+    /** 建立连接并等会话配置生效；超时或失败返回 false */
+    suspend fun connect(timeoutMs: Long = 15_000): Boolean {
+        intentionalClose = false
+        val deferred = CompletableDeferred<Boolean>()
+        setupDeferred = deferred
+        val url = buildUrl()
+        log.i("Connecting: ${redact(url)}")
+        val request = try {
+            Request.Builder().url(url)
+                .header("Authorization", "Bearer ${apiKey.trim()}")
+                .build()
+        } catch (e: Exception) {
+            // 端点/密钥来自用户设置，非法（含换行等）时判连接失败而不是抛出
+            log.e("Invalid endpoint or header: ${redact(url)}", e)
+            return false
+        }
+        client.newWebSocket(request, listener)
+        return withTimeoutOrNull(timeoutMs) { deferred.await() } ?: false
+    }
+
+    /** 发送一帧 PCM16LE 音频 */
+    fun sendPcm16le(chunk: ByteArray, sampleRate: Int) {
+        val ws = webSocket ?: return
+        if (chunk.isEmpty()) return
+        // 3.8 输入固定 16kHz PCM，采样率不是协议字段（管线已保证 16k 单声道）
+        val payload = JSONObject().apply {
+            put("type", "input_audio_buffer.append")
+            put("audio", Base64.encodeToString(chunk, Base64.NO_WRAP))
+        }.toString()
+        ws.send(payload)
+    }
+
+    /**
+     * 主动关闭。幂等。
+     *
+     * 会话已建立时先发 session.finish，等服务端 session.finished 到了再断开——
+     * 直接关连接会让服务端丢掉最后一句的识别/翻译结果。等待放到后台线程：
+     * close() 可能由播放器 release（主线程）触发，不能阻塞调用方；超时则放弃等待。
+     */
+    @Synchronized
+    fun close() {
+        if (closed) return
+        closed = true
+        intentionalClose = true
+        setupDeferred.complete(false)
+        val ws = webSocket
+        webSocket = null
+        if (ws == null) {
+            releaseTransport()
+            return
+        }
+        if (sessionReady) {
+            ws.send(FINISH_MESSAGE)
+            thread(name = "aliyun-livetranslate-close", isDaemon = true) { finishThenClose(ws) }
+        } else {
+            ws.close(1000, "client closing")
+            releaseTransport()
+        }
+    }
+
+    private fun finishThenClose(ws: WebSocket) {
+        runBlocking { withTimeoutOrNull(FINISH_TIMEOUT_MS) { finishedDeferred.await() } }
+        ws.close(1000, "client closing")
+        releaseTransport()
+    }
+
+    private fun releaseTransport() {
+        client.dispatcher.executorService.shutdown()
+        client.connectionPool.evictAll()
+    }
+
+    private val listener = object : WebSocketListener() {
+        override fun onOpen(webSocket: WebSocket, response: Response) {
+            this@AliyunLiveTranslateClient.webSocket = webSocket
+            // session.update 要等 session.created 到了再发（与官方示例的握手顺序一致）
+            log.i("WebSocket opened, waiting session.created")
+        }
+
+        override fun onMessage(webSocket: WebSocket, text: String) {
+            handleMessage(text)
+        }
+
+        override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
+            handleMessage(bytes.utf8())
+        }
+
+        override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+            webSocket.close(code, reason)
+        }
+
+        override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+            if (!intentionalClose) log.w("WebSocket closed: [$code] $reason")
+            setupDeferred.complete(false)
+        }
+
+        override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+            // 带头带走 HTTP 状态码：密钥/端点错误（401/403）最常见，便于排查
+            if (!intentionalClose) log.e("WebSocket failure [${response?.code}]: ${t.message}", t)
+            setupDeferred.complete(false)
+        }
+    }
+
+    private fun handleMessage(text: String) {
+        val json = try {
+            JSONObject(text)
+        } catch (e: Exception) {
+            log.w("Unparsable message: ${e.message}")
+            return
+        }
+        val type = json.optString("type")
+
+        // 官方示例按 type == "error" 或事件带 code 字段判定错误
+        if (type == "error" || (type.isEmpty() && json.has("code"))) {
+            log.e("Server error: [${json.optString("code")}] ${json.optString("message")}")
+            setupDeferred.complete(false)
+            return
+        }
+
+        when (type) {
+            "session.created" -> {
+                log.i("Session created, sending session.update")
+                webSocket?.send(buildSessionUpdate())
+            }
+            "session.updated" -> {
+                log.i("Session updated")
+                sessionReady = true
+                setupDeferred.complete(true)
+            }
+            "session.finished" -> {
+                log.i("Session finished")
+                finishedDeferred.complete(Unit)
+            }
+            // 原文识别（3.8 型号始终开启）。.completed 是本节音频的完整文本，
+            // 也投给配对器——其缓冲靠前缀/后缀匹配自动去重"整段重写"形态
+            "conversation.item.input_audio_transcription.delta" ->
+                json.optString("delta").takeIf { it.isNotBlank() }?.let(onSourceText)
+            "conversation.item.input_audio_transcription.completed" ->
+                json.optString("transcript").takeIf { it.isNotBlank() }?.let(onSourceText)
+            // 3.5 型号的原文增量事件名不同，仅做容错
+            "conversation.item.input_audio_transcription.text" ->
+                json.optString("text").takeIf { it.isNotBlank() }?.let(onSourceText)
+            // 译文增量：3.8 仅文本输出走 response.text.delta，带音频输出走
+            // response.audio_transcript.delta，承载字段都叫 delta
+            "response.text.delta", "response.audio_transcript.delta" ->
+                json.optString("delta").takeIf { it.isNotBlank() }?.let(onTargetText)
+            // 3.5 型号用 .text 承载增量、.done 收尾（勿与 3.8 混用），仅做容错
+            "response.text.text", "response.audio_transcript.text" ->
+                json.optString("text").takeIf { it.isNotBlank() }?.let(onTargetText)
+        }
+    }
+
+    private fun buildSessionUpdate(): String {
+        return JSONObject().apply {
+            put("type", "session.update")
+            put("session", JSONObject().apply {
+                // 只订阅字幕文本、不要服务端 TTS 音频：省带宽费用，
+                // 译文增量也固定走 response.text.delta
+                put("output_modalities", JSONArray().apply { put("text") })
+                put("translation", JSONObject().apply {
+                    put("language", targetLanguageCode)
+                })
+            })
+        }.toString()
+    }
+
+    /** 端点 URL：模型通过 model 查询参数指定；已带 model= 时替换其值 */
+    private fun buildUrl(): String {
+        val trimmed = endpoint.trim().trim('"', '\'')
+        return if (MODEL_PARAM_REGEX.containsMatchIn(trimmed)) {
+            MODEL_PARAM_REGEX.replace(trimmed) { m -> m.groupValues[1] + modelId }
+        } else {
+            trimmed + (if ('?' in trimmed) "&" else "?") + "model=$modelId"
+        }
+    }
+
+    /** 日志脱敏：密钥走请求头本不入 URL，这里兜底屏蔽端点里被塞入的 key 类参数 */
+    private fun redact(url: String): String =
+        KEY_PARAM_REGEX.replace(url) { m -> m.groupValues[1] + "***" }
+
+    private companion object {
+        /** 等 session.finished 的上限：超时兜底，避免后台线程无限等待 */
+        const val FINISH_TIMEOUT_MS = 3_000L
+
+        const val FINISH_MESSAGE = """{"type":"session.finish"}"""
+
+        val MODEL_PARAM_REGEX = Regex("""([?&]model=)[^&]*""")
+        val KEY_PARAM_REGEX = Regex("""([?&](?:key|api_key|apikey)=)[^&]*""", RegexOption.IGNORE_CASE)
+    }
+}

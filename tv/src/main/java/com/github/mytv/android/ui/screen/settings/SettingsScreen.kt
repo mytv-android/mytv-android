@@ -989,6 +989,12 @@ fun SettingsScreen(
                         onGeminiApiKeyChanged = { Configs.videoPlayerASRGeminiApiKey = it },
                         geminiEndpointProvider = { Configs.videoPlayerASRGeminiEndpoint },
                         onGeminiEndpointChanged = { Configs.videoPlayerASRGeminiEndpoint = it },
+                        aliyunApiKeyProvider = { Configs.videoPlayerASRAliyunApiKey },
+                        onAliyunApiKeyChanged = { Configs.videoPlayerASRAliyunApiKey = it },
+                        aliyunEndpointProvider = { Configs.videoPlayerASRAliyunEndpoint },
+                        onAliyunEndpointChanged = { Configs.videoPlayerASRAliyunEndpoint = it },
+                        sonioxApiKeyProvider = { Configs.videoPlayerASRSonioxApiKey },
+                        onSonioxApiKeyChanged = { Configs.videoPlayerASRSonioxApiKey = it },
                         onBackPressed = { navController.navigateUp() },
                     )
                 }

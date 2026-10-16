@@ -50,6 +50,11 @@ data class ASRModel(
  */
 object ASRModels {
 
+    /** 云端引擎类型标识（[ASRModel.modelType] 取值），供播放链路按厂商分派引擎与凭据 */
+    const val TYPE_GEMINI_LIVE = "gemini-live"
+    const val TYPE_ALIYUN_LIVETRANSLATE = "aliyun-livetranslate"
+    const val TYPE_SONIOX_LIVE = "soniox-live"
+
     val available = listOf(
         // ========== 云端 ==========
         ASRModel(
@@ -58,9 +63,35 @@ object ASRModels {
             language = "多语言",
             size = "无需下载",
             downloadUrl = "",
-            modelType = "gemini-live",
+            modelType = TYPE_GEMINI_LIVE,
             modelDir = "",
             description = "识别与翻译一体，需配置 Google AI Studio API Key",
+            isStreaming = true,
+            category = ASRModelCategory.CLOUD,
+            isCloud = true,
+        ),
+        ASRModel(
+            id = "aliyun-qwen-livetranslate",
+            name = "通义千问实时同传 (阿里云百炼)",
+            language = "多语言",
+            size = "无需下载",
+            downloadUrl = "",
+            modelType = TYPE_ALIYUN_LIVETRANSLATE,
+            modelDir = "",
+            description = "识别与翻译一体，国内直连；需配置百炼 API Key 与工作空间端点",
+            isStreaming = true,
+            category = ASRModelCategory.CLOUD,
+            isCloud = true,
+        ),
+        ASRModel(
+            id = "soniox-live-translate",
+            name = "Soniox 实时翻译 (云端)",
+            language = "多语言",
+            size = "无需下载",
+            downloadUrl = "",
+            modelType = TYPE_SONIOX_LIVE,
+            modelDir = "",
+            description = "识别与翻译一体，需配置 Soniox API Key；粤语按普通话识别",
             isStreaming = true,
             category = ASRModelCategory.CLOUD,
             isCloud = true,

@@ -1,0 +1,121 @@
+package com.github.mytv.android.ui.screensold.videoplayer.player
+
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AliyunLiveTranslateClient
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.GeminiTranscriptPairer
+import java.io.ByteArrayOutputStream
+
+/**
+ * 基于阿里云百炼 Qwen-Livetranslate-Realtime 的云端流式识别引擎。
+ *
+ * 与 [GeminiLiveASREngine] 同构：一条 WebSocket 上行 PCM16LE 音频，下行原文/译文
+ * 两条增量文本流，由 [GeminiTranscriptPairer]（纯文本配对逻辑，与厂商无关）按句配对，
+ * 成句后作为 endpoint 结果抛出；译文经 [StreamingAsrResult.translation] 随结果下发，
+ * 下游不再调用外部翻译引擎。
+ *
+ * 端点必须指向用户自己的 workspace（无公开默认值）；默认 3.8 型号，会话按仅文本
+ * 输出配置（不要 TTS 音频）。结束握手（session.finish → session.finished）由
+ * [AliyunLiveTranslateClient.close] 负责。
+ *
+ * 注意：云端识别有网络往返延迟，PTS 按文本到达时的音频帧锚定，
+ * 因此比本地流式引擎晚约一个往返时延。
+ */
+class AliyunLiveTranslateASREngine(
+    private val apiKey: String,
+    private val endpoint: String,
+    private val modelId: String,
+    private val targetLanguageCode: String,
+) : ASRStreamingEngine {
+
+    private val pairer = GeminiTranscriptPairer()
+
+    private var client: AliyunLiveTranslateClient? = null
+
+    /** 待发送 PCM 缓冲：攒够 200ms 一包再发，降低 WS 消息频率 */
+    private val sendBuffer = ByteArrayOutputStream(SEND_CHUNK_BYTES * 2)
+    private val sendLock = Any()
+
+    /** 上一次 pollResult 返回的 partial 原文，仅在变化时才再次回报，减少下游 churn */
+    private var lastPartial: String = ""
+
+    @Volatile
+    private var connected = false
+
+    suspend fun initialize(): Boolean {
+        if (apiKey.isBlank() || endpoint.isBlank()) return false
+        val c = AliyunLiveTranslateClient(
+            endpoint = endpoint,
+            apiKey = apiKey,
+            modelId = modelId,
+            targetLanguageCode = toAliyunLanguage(targetLanguageCode),
+            onSourceText = { pairer.appendSource(it) },
+            onTargetText = { pairer.appendTarget(it) },
+        )
+        client = c
+        connected = c.connect()
+        if (!connected) {
+            c.close()
+            client = null
+        }
+        return connected
+    }
+
+    override fun acceptWaveform(samples: FloatArray, sampleRate: Int) {
+        if (!connected) return
+        val c = client ?: return
+        // 管线已转换为 16k mono float [-1,1]，这里转 PCM16LE 小端字节
+        val out = ByteArray(samples.size * 2)
+        for (i in samples.indices) {
+            val v = (samples[i].coerceIn(-1f, 1f) * 32767f).toInt()
+            out[i * 2] = (v and 0xFF).toByte()
+            out[i * 2 + 1] = (v shr 8 and 0xFF).toByte()
+        }
+        synchronized(sendLock) {
+            sendBuffer.write(out)
+            if (sendBuffer.size() >= SEND_CHUNK_BYTES) {
+                val chunk = sendBuffer.toByteArray()
+                sendBuffer.reset()
+                c.sendPcm16le(chunk, sampleRate)
+            }
+        }
+    }
+
+    override fun pollResult(): StreamingAsrResult? {
+        // 已成对的整句优先抛出（带译文）
+        pairer.pollPaired()?.let { (src, tgt) ->
+            lastPartial = ""
+            return StreamingAsrResult(src, isEndpoint = true, translation = tgt)
+        }
+        // 否则回报未成句的 partial（原文变化时才报）
+        val partial = pairer.partialSource()
+        if (partial.isBlank() || partial == lastPartial) return null
+        lastPartial = partial
+        return StreamingAsrResult(
+            partial,
+            isEndpoint = false,
+            translation = pairer.partialTarget().ifBlank { null },
+        )
+    }
+
+    @Synchronized
+    override fun release() {
+        connected = false
+        client?.close()
+        client = null
+        pairer.reset()
+        synchronized(sendLock) { sendBuffer.reset() }
+        lastPartial = ""
+    }
+
+    companion object {
+        const val DEFAULT_MODEL_ID = "qwen3.8-livetranslate-flash-realtime"
+
+        /** 阿里云端点必须绑定用户自己的 workspace，无法提供默认值 */
+        const val DEFAULT_ENDPOINT = ""
+
+        /** 每次发送的 PCM 字节数：200ms @16kHz mono PCM16 */
+        private const val SEND_CHUNK_BYTES = 6400
+
+        /** App 的 16 个语言码与阿里云同名可直接使用，只兜底空值 */
+        fun toAliyunLanguage(code: String): String = code.trim().ifBlank { "en" }
+    }
+}
