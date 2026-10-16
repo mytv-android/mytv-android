@@ -1709,7 +1709,7 @@ abstract class VideoPlayer(
                 get() = listOfNotNull(
                     "${width.toString()}x${height.toString()}",
                     codecLabel,
-                    frameRate?.takeIf { it > 0 }?.let { "${it.roundToInt()}fps" },
+                    frameRate?.takeIf { it > 0 }?.let { "${it.roundToInt()}FPS" },
                     fieldsPerSecond?.takeIf { it > 0 && it != frameRate }?.let { "${it.roundToInt()}fields/s" },
                     scanType.takeIf { it != ScanType.UNKNOWN }?.label,
                     bitrate?.takeIf { nnBitrate -> nnBitrate > 0 }?.humanizeBitrate(),
