@@ -2,6 +2,7 @@ package com.github.mytv.android.utlis
 
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
 import com.koushikdutta.async.AsyncServer
 import com.koushikdutta.async.http.body.JSONObjectBody
 import com.koushikdutta.async.http.body.MultipartFormDataBody
@@ -1369,22 +1370,41 @@ object HttpServer : Loggable("HttpServer") {
         }
     }
 
+    /**
+     * 面板给手机用的地址：优先取当前活动网络（默认网络）的 IPv4。
+     * 多网口设备上接口枚举顺序不可靠，一旦展示的是非默认网卡的地址，SYN 虽能到达设备，
+     * 但回包走不到那张卡（Android 只让未绑定 Network 的 socket 走默认网络），手机侧只会一直超时。
+     * 兜底顺序：活动网络 → 接口枚举（优先非链路本地，避免没拿到 DHCP 的 169.254 地址）→ 127.0.0.1
+     */
     private fun getLocalIpAddress(): String {
-        val defaultIp = "127.0.0.1"
-        try {
-            val interfaces = NetworkInterface.getNetworkInterfaces() ?: return defaultIp
-            for (intf in interfaces) {
-                if (!intf.isUp || intf.isLoopback) continue
-                for (addr in intf.inetAddresses) {
-                    if (addr is Inet4Address && !addr.isLoopbackAddress) {
-                        return addr.hostAddress ?: continue
-                    }
-                }
-            }
-        } catch (e: Exception) {
-        }
-        return defaultIp
+        activeNetworkIpv4()?.let { return it }
+
+        val candidates = interfaceIpv4Addresses()
+        return candidates.firstOrNull { !it.isLinkLocalAddress }
+            ?: candidates.firstOrNull()
+            ?: "127.0.0.1"
     }
+
+    private fun activeNetworkIpv4(): String? = runCatching {
+        val cm = Globals.context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return@runCatching null
+        val network = cm.activeNetwork ?: return@runCatching null
+        cm.getLinkProperties(network)?.linkAddresses
+            ?.firstOrNull {
+                val addr = it.address
+                addr is Inet4Address && !addr.isLoopbackAddress && !addr.isLinkLocalAddress
+            }
+            ?.address
+            ?.hostAddress
+    }.getOrNull()
+
+    private fun interfaceIpv4Addresses(): List<Inet4Address> = runCatching {
+        NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+            .filter { it.isUp && !it.isLoopback }
+            .flatMap { it.inetAddresses.toList() }
+            .filterIsInstance<Inet4Address>()
+            .filter { !it.isLoopbackAddress }
+    }.getOrElse { emptyList() }
 
     fun startService(context: Context) {
         runCatching {
