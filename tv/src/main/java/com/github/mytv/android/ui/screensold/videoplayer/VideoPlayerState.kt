@@ -180,12 +180,18 @@ class VideoPlayerState(
     }
 
     fun setVideoView(surfaceView: SurfaceView) {
+        // AndroidView 的 update 在每次重组时都会调用本方法。同一个 view 重复设置会让 ExoPlayer
+        // 重建视频输出：SurfaceHolder.getSurface() 每次返回一个新的 Surface（按契约由调用方
+        // release，而 media3 在 SurfaceView 路径上不负责释放），解码器的 output surface 也会被
+        // 反复切换，旧的一整套图形缓冲留在进程里不回收——换台/重进播放页即线性泄漏。
+        if (cachedSurfaceView === surfaceView && cachedEnhancementView == null) return
         clearVideoEnhancementView()
         // 清理旧callback
         surfaceHolderCallback?.let { cb ->
             cachedSurfaceView?.holder?.removeCallback(cb)
         }
         cachedSurfaceView = surfaceView
+        cachedTextureView = null
         instance.setVideoSurfaceView(surfaceView)
 
         // 注册SurfaceHolder.Callback，Surface重建时自动重新绑定播放器
@@ -201,11 +207,14 @@ class VideoPlayerState(
     }
 
     fun setVideoView(textureView: TextureView) {
+        // 同 setVideoView(SurfaceView)：重组时重复设置会让 ExoPlayer 重建输出 Surface 并泄漏图形缓冲
+        if (cachedTextureView === textureView) return
         clearVideoEnhancementView()
         surfaceHolderCallback?.let { cb ->
             cachedSurfaceView?.holder?.removeCallback(cb)
         }
         cachedSurfaceView = null
+        cachedTextureView = textureView
         surfaceHolderCallback = null
         instance.setVideoTextureView(textureView)
     }
@@ -277,6 +286,7 @@ class VideoPlayerState(
         private set
 
     private var cachedSurfaceView: SurfaceView? = null
+    private var cachedTextureView: TextureView? = null
     private var surfaceHolderCallback: SurfaceHolder.Callback? = null
     private var cachedEnhancementView: VideoEnhancementSurfaceView? = null
     private var cachedSubtitleSurfaceView: SurfaceView? = null
@@ -463,6 +473,7 @@ class VideoPlayerState(
         surfaceHolderCallback?.let { cachedSurfaceView?.holder?.removeCallback(it) }
         subtitleHolderCallback?.let { cachedSubtitleSurfaceView?.holder?.removeCallback(it) }
         cachedSurfaceView = null
+        cachedTextureView = null
         surfaceHolderCallback = null
         videoWidth = 0
         videoHeight = 0
