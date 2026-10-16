@@ -152,7 +152,7 @@ internal class HeapAwareLoadControl(
                 .setAllocator(allocator)
                 .setBufferDurationsMs(
                     startBufferMs,
-                    (startBufferMs * 5).coerceAtMost(30_000),
+                    ((startBufferMs + 1_000) * 5).coerceAtMost(30_000),
                     startBufferMs,
                     startBufferMs,
                 )
