@@ -1061,7 +1061,11 @@ class VLCVideoPlayer(
             media.setHWDecoderEnabled(!Configs.videoPlayerForceSoftDecode, !Configs.videoPlayerForceSoftDecode)
             media.addOption(":sub-language=${Locale.getDefault().language}")
             try {
-                withContext(Dispatchers.Main.immediate) {
+                // setMedia 进 libvlc_media_player_set_media 会先拿播放器锁停掉上一个 media 的
+                // input 线程，直播源连不通时这一步要等 open 结束才返回。libvlc 对它没有主线程要求
+                // （JNI 桩是直接调用，无 Looper 检查），放主线程会把整条 UI 消息挂成 APP_SCOUT_HANG。
+                // 事件监听和 token 先挂上再 setMedia，保证换源后的事件不丢。
+                withContext(Dispatchers.IO) {
                     if (sourceOwnershipToken.get() == prepareToken && mediaPlayer?.isReleased == false) {
                         val listener = MediaPlayer.EventListener { event -> onEvent(prepareToken, event) }
                         mediaPlayer?.setEventListener(listener)
