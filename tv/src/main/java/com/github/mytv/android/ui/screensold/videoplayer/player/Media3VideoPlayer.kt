@@ -600,9 +600,12 @@ class Media3VideoPlayer(
             }
 
             override fun onResponse(call: Call, response: Response) {
+                // 只能调 cancel()：close() 会对未读完的响应体做阻塞 socket 读来回收连接，
+                // 而 onCancellation 在取消方的线程上同步执行，主线程取消即抛
+                // NetworkOnMainThreadException 导致崩溃。
                 continuation.resume(
                     OkHttpAheadResponse(call, response),
-                    onCancellation = { _, value, _ -> value.close() },
+                    onCancellation = { _, value, _ -> value.cancel() },
                 )
             }
         })
