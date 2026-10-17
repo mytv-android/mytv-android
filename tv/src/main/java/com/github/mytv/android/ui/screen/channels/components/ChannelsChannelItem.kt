@@ -79,6 +79,7 @@ import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.utils.LocalListScrolling
+import com.github.mytv.android.ui.utils.awaitImageLoadGate
 import com.github.mytv.android.ui.utils.gridColumns
 import com.github.mytv.android.ui.utils.handleKeyEvents
 import com.github.mytv.android.ui.utils.ifElse
@@ -322,6 +323,7 @@ fun ChannelsChannelItemPreview(
 
         if (showChannelPreview) {
             snapshotFlow { isScrollingProvider() }.first { !it }
+            awaitImageLoadGate()
             val line = channel.lineList.firstOrNull { line ->
                 Configs.iptvChannelLinePlayableUrlList.contains(line.url) && line.hybridType == ChannelLine.HybridType.None
             } ?: channel.lineList.firstOrNull { line ->
@@ -371,6 +373,8 @@ fun ChannelsChannelItemLogo(
         // 仅影响这里的 LaunchedEffect，不会让本 Composable 因滚动状态变化而重组。
         // 没有 LocalListScrolling 包裹的调用方拿到默认 { false }，行为等同立即加载。
         snapshotFlow { isScrollingProvider() }.first { !it }
+        // 再等首帧 + 短延时：界面先出来，台标随后补上，避免进界面时成批加载被感知成卡顿。
+        awaitImageLoadGate()
         shouldLoadImage = true
     }
 
