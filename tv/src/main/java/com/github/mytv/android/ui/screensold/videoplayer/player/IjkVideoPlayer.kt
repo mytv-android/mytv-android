@@ -450,6 +450,13 @@ class IjkVideoPlayer(
         av3aModelFile?.let { file ->
             player.setOption(IjkMediaPlayer.OPT_CATEGORY_CODEC, "av3a_model_path", file.absolutePath)
         }
+        // AV3A 输出声道按 sink 实际上报能力钳制（native 仅对 av3a 生效；0 = 不限制）
+        val sinkMaxChannels = MultichannelOutputProbe.sinkReportedMaxChannels(context) ?: 0
+        player.setOption(
+            IjkMediaPlayer.OPT_CATEGORY_PLAYER,
+            "max-audio-output-channels",
+            sinkMaxChannels.toLong(),
+        )
         // 分组级参数 IJKAD：仅对当前频道生效，未声明时按原有策略
         val analyzeduration = analyzedurationUs
             ?: if (Configs.videoPlayerApplyBetterDetection) 2500000L else 1L

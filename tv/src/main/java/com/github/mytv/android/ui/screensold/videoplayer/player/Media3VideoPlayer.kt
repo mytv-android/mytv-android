@@ -1,10 +1,7 @@
 package com.github.mytv.android.ui.screensold.videoplayer.player
 
 import android.content.Context
-import android.media.AudioFormat
-import android.media.AudioTrack
 import android.net.Uri
-import android.os.Build
 import android.util.Base64
 import android.util.Log
 import android.view.Surface
@@ -907,34 +904,17 @@ class Media3VideoPlayer(
     }
 
     /**
-     * 探测设备能接受的最大多声道布局，交给 FFmpeg 解码层；超出能力的 AV3A 多声道会下混到不超过该值的布局。
-     * 每次 prepare 重新探测，以跟上 HDMI 等输出路由变化。
+     * 探测设备实际支持的最大多声道布局，交给 FFmpeg 解码层；超出能力的 AV3A 多声道会下混到不超过该值的布局。
+     * 每次 prepare 重新探测，以跟上 HDMI 热插拔等输出路由变化。
      */
     private fun updateAv3aOutputChannelLimit() {
-        val maxChannels = probeMaxMultichannelOutput()
+        val bufferMax = MultichannelOutputProbe.maxBufferSizeChannels()
+        val sinkMax = MultichannelOutputProbe.sinkReportedMaxChannels(context)
+        val maxChannels = sinkMax?.coerceAtMost(bufferMax) ?: bufferMax
         if (maxChannels == av3aMaxOutputChannels) return
         av3aMaxOutputChannels = maxChannels
         FfmpegLibrary.setAv3aMaxOutputChannelCount(maxChannels)
-        logger.i("AV3A 最大输出声道: $maxChannels")
-    }
-
-    private fun probeMaxMultichannelOutput(): Int {
-        val candidates = buildList {
-            if (Build.VERSION.SDK_INT >= 32) {
-                add(12 to AudioFormat.CHANNEL_OUT_7POINT1POINT4)
-                add(10 to AudioFormat.CHANNEL_OUT_5POINT1POINT4)
-            }
-            add(8 to AudioFormat.CHANNEL_OUT_7POINT1_SURROUND)
-            add(6 to AudioFormat.CHANNEL_OUT_5POINT1)
-            add(2 to AudioFormat.CHANNEL_OUT_STEREO)
-            add(1 to AudioFormat.CHANNEL_OUT_MONO)
-        }
-        for ((channels, mask) in candidates) {
-            val minBufferSize =
-                AudioTrack.getMinBufferSize(48000, mask, AudioFormat.ENCODING_PCM_16BIT)
-            if (minBufferSize > 0) return channels
-        }
-        return 2
+        logger.i("AV3A 最大输出声道: $maxChannels (sink上报=$sinkMax, buffer探测=$bufferMax)")
     }
 
     /** 复用 IJK 播放器同一份 av3a 模型（assets/model.bin），拷到缓存后交给 FFmpeg 解码器。 */
