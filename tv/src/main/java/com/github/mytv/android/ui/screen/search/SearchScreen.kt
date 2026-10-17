@@ -81,6 +81,9 @@ import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.utils.isPortraitLayout
 import com.github.mytv.android.ui.utils.tryRequestFocus
 
+/** 遥控器语音键码：Android TV 遥控的语音/搜索键，以及语音助手键 */
+private val VOICE_KEY_CODES = setOf(KeyEvent.KEYCODE_SEARCH, KeyEvent.KEYCODE_VOICE_ASSIST)
+
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class, FlowPreview::class)
 @Composable
 fun SearchScreen(
@@ -106,7 +109,7 @@ fun SearchScreen(
             result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { keyWord = it }
         }
     }
-    val launchVoice = {
+    val launchVoice: () -> Unit = {
         runCatching {
             voiceLauncher.launch(
                 Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
@@ -114,10 +117,11 @@ fun SearchScreen(
             )
         }
     }
-    // 遥控器语音键（标准 Android TV 语音键码）：按下即调起系统语音识别，结果回填搜索框
+    // 遥控器语音键：按下即调起系统语音识别，结果回填搜索框
     val voiceKeyModifier = Modifier.onPreviewKeyEvent {
         if (it.nativeKeyEvent.action == KeyEvent.ACTION_DOWN &&
-            it.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_VOICE_COMMAND &&
+            it.nativeKeyEvent.repeatCount == 0 &&
+            it.nativeKeyEvent.keyCode in VOICE_KEY_CODES &&
             voiceAvailable
         ) {
             launchVoice()
