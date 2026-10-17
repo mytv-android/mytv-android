@@ -1,7 +1,10 @@
 package com.github.mytv.android.ui.screensold.videoplayer.player
 
 import android.content.Context
+import android.media.AudioFormat
+import android.media.AudioTrack
 import android.net.Uri
+import android.os.Build
 import android.util.Base64
 import android.util.Log
 import android.view.Surface
@@ -123,6 +126,7 @@ class Media3VideoPlayer(
     private val logger = Logger.create("Media3VideoPlayer")
     private var loudnessBalanceAudioProcessor: LoudnessBalanceAudioProcessor? = null
     private var realTimeASRProcessor: RealTimeASRProcessor? = null
+    private var av3aMaxOutputChannels = -1
     private var fallbackPipeline: AsrPipeline? = null
     private var fallbackPipelineInitJob: Job? = null
     private var fallbackPipelineSubtitleJob: Job? = null
@@ -884,6 +888,7 @@ class Media3VideoPlayer(
 
     private fun prepare(contentType: Int? = null) {
         coroutineScope.launch {
+            updateAv3aOutputChannelLimit()
             copyAv3aModelToCache()?.let { FfmpegLibrary.setAv3aModelPath(it.absolutePath) }
             val playData = getPlayableData()
             if (playData == null)
@@ -899,6 +904,37 @@ class Media3VideoPlayer(
             updatePositionJob?.cancel()
             updatePositionJob = null
         }
+    }
+
+    /**
+     * 探测设备能接受的最大多声道布局，交给 FFmpeg 解码层；超出能力的 AV3A 多声道会下混到不超过该值的布局。
+     * 每次 prepare 重新探测，以跟上 HDMI 等输出路由变化。
+     */
+    private fun updateAv3aOutputChannelLimit() {
+        val maxChannels = probeMaxMultichannelOutput()
+        if (maxChannels == av3aMaxOutputChannels) return
+        av3aMaxOutputChannels = maxChannels
+        FfmpegLibrary.setAv3aMaxOutputChannelCount(maxChannels)
+        logger.i("AV3A 最大输出声道: $maxChannels")
+    }
+
+    private fun probeMaxMultichannelOutput(): Int {
+        val candidates = buildList {
+            if (Build.VERSION.SDK_INT >= 32) {
+                add(12 to AudioFormat.CHANNEL_OUT_7POINT1POINT4)
+                add(10 to AudioFormat.CHANNEL_OUT_5POINT1POINT4)
+            }
+            add(8 to AudioFormat.CHANNEL_OUT_7POINT1_SURROUND)
+            add(6 to AudioFormat.CHANNEL_OUT_5POINT1)
+            add(2 to AudioFormat.CHANNEL_OUT_STEREO)
+            add(1 to AudioFormat.CHANNEL_OUT_MONO)
+        }
+        for ((channels, mask) in candidates) {
+            val minBufferSize =
+                AudioTrack.getMinBufferSize(48000, mask, AudioFormat.ENCODING_PCM_16BIT)
+            if (minBufferSize > 0) return channels
+        }
+        return 2
     }
 
     /** 复用 IJK 播放器同一份 av3a 模型（assets/model.bin），拷到缓存后交给 FFmpeg 解码器。 */
