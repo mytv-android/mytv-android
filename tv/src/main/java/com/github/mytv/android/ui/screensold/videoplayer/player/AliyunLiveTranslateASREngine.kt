@@ -41,9 +41,10 @@ class AliyunLiveTranslateASREngine(
     private var connected = false
 
     suspend fun initialize(): Boolean {
-        if (apiKey.isBlank() || endpoint.isBlank()) return false
+        val normalizedEndpoint = normalizeEndpoint(endpoint)
+        if (apiKey.isBlank() || normalizedEndpoint.isBlank()) return false
         val c = AliyunLiveTranslateClient(
-            endpoint = endpoint,
+            endpoint = normalizedEndpoint,
             apiKey = apiKey,
             modelId = modelId,
             targetLanguageCode = toAliyunLanguage(targetLanguageCode),
@@ -117,5 +118,23 @@ class AliyunLiveTranslateASREngine(
 
         /** App 的 16 个语言码与阿里云同名可直接使用，只兜底空值 */
         fun toAliyunLanguage(code: String): String = code.trim().ifBlank { "en" }
+
+        /**
+         * 用户只需填业务空间 ID，完整地址由这里拼出。兼容四种输入：
+         * 裸业务空间 ID、控制台域名（可带路径）、完整 ws(s) 地址、误带 http(s) 前缀的地址。
+         */
+        fun normalizeEndpoint(raw: String): String {
+            val input = raw.trim().trim('"', '\'')
+            if (input.isBlank()) return ""
+            val noHttpScheme = input.replace(Regex("^https?://", RegexOption.IGNORE_CASE), "")
+            return when {
+                input.startsWith("ws://", true) || input.startsWith("wss://", true) -> input
+                noHttpScheme.contains("maas.aliyuncs.com", true) ->
+                    if ('/' in noHttpScheme) "wss://$noHttpScheme"
+                    else "wss://$noHttpScheme/api-ws/v1/realtime"
+                '.' in noHttpScheme -> "wss://$noHttpScheme/api-ws/v1/realtime"
+                else -> "wss://$noHttpScheme.cn-beijing.maas.aliyuncs.com/api-ws/v1/realtime"
+            }
+        }
     }
 }

@@ -1,5 +1,6 @@
 package com.github.mytv.android.ui.screensold.videoplayer.player
 
+import com.github.mytv.android.ui.material.Snackbar
 import com.github.mytv.android.ui.utils.Configs
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -50,11 +51,19 @@ internal object CloudAsrEngineFactory {
                 engine
             } else {
                 engine.release()
+                Snackbar.show("云端字幕连接失败（${vendorLabel(model.modelType)}），请检查 API Key 与端点")
                 null
             }
         } catch (e: CancellationException) {
             engine.release()
             throw e
         }
+    }
+
+    private fun vendorLabel(modelType: String): String = when (modelType) {
+        ASRModels.TYPE_GEMINI_LIVE -> "Gemini"
+        ASRModels.TYPE_ALIYUN_LIVETRANSLATE -> "阿里云百炼"
+        ASRModels.TYPE_SONIOX_LIVE -> "Soniox"
+        else -> modelType
     }
 }
