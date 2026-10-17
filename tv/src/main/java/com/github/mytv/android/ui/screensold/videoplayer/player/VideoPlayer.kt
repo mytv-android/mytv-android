@@ -245,8 +245,14 @@ abstract class VideoPlayer(
         val entryPtsUs = entry.first
         if (entryPtsUs > playbackPtsUs) return null
         val entryEndPtsUs = entry.second.endPtsUs.takeIf { it >= entryPtsUs }
-        val displayEndPtsUs = entryEndPtsUs?.plus(GATED_DISPLAY_TAIL_US)
-            ?: (entryPtsUs + GATED_FALLBACK_DURATION_US)
+        // 云端流式 ASR（百炼/Gemini/Soniox）的整句文本是一次性成批到达的：endPts 只是
+        // “文本轮询时刻”，不是语音结束。只按它收起会让每条字幕停留约半秒就消失。
+        // 整句字幕至少保留到下一句到来；上限兜底长时间静音，避免旧字幕一直挂着。
+        val displayEndPtsUs = maxOf(
+            entryEndPtsUs?.plus(GATED_DISPLAY_TAIL_US)
+                ?: (entryPtsUs + GATED_FALLBACK_DURATION_US),
+            entryPtsUs + GATED_HOLD_UNTIL_NEXT_US,
+        )
         if (playbackPtsUs > displayEndPtsUs) return null
         return entry
     }
@@ -1629,6 +1635,10 @@ abstract class VideoPlayer(
 
         /** 缺少结束 PTS（如流式 partial）时的保守显示时长，避免字幕一直挂住。 */
         private const val GATED_FALLBACK_DURATION_US = 2_500_000L
+
+        /** 云端 ASR 整句字幕的最长保留时长（到下一句替换为止）；覆盖 burst 型引擎
+         *  把一整句文本一次性下发、endPts 不等于语音结束的情况。 */
+        private const val GATED_HOLD_UNTIL_NEXT_US = 6_000_000L
 
         /** 词级卡拉OK高亮刷新间隔。10Hz：单句字幕重建 Spannable+Cue 开销可忽略，
          *  且人眼对字幕高亮跟随语音的延迟感知下限约 100ms。 */
