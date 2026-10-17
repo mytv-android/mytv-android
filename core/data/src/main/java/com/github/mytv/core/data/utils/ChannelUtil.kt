@@ -336,7 +336,10 @@ object ChannelUtil {
     }
 
     fun urlSupportPlayback(url: String): Boolean {
-        return url.startsWith("rtsp://") && listOf("pltv", "tvod").any { url.contains(it, ignoreCase = true) }
+        val schemeSupported = url.startsWith("rtsp://", ignoreCase = true) ||
+            url.startsWith("http://", ignoreCase = true) ||
+            url.startsWith("https://", ignoreCase = true)
+        return schemeSupported && listOf("pltv", "tvod").any { url.contains(it, ignoreCase = true) }
     }
 
     fun urlToCanPlayback(url: String): String {
