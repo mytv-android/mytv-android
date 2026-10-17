@@ -43,6 +43,7 @@ class MainActivity : AppCompatActivity() {
     private val toReloadState = mutableStateOf(false)
     private var navController: NavHostController? = null
     private var startupPlayerLaunched = false
+    private var startupLaunchEvaluated = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -118,27 +119,19 @@ class MainActivity : AppCompatActivity() {
 
         startTVProcessJob(applicationContext)
 
+        // 深链直接播放（收藏节目 / Watch Next）与启动页面设置无关，立即拉起播放器
+        if (favoriteChannel != null || watchNextChannel) {
+            startActivity(PlayerActivity.intent(this, exitOnBack = false))
+        }
+
         // 直进直播：把启动决策放在 setContent 之后，让 MainActivity 先开始渲染（Dashboard 作为返回栈），
         // 然后再叠加 PlayerActivity。startupLive 模式下 PlayerActivity 接 exitOnBack=true，按 Back 退出整个应用。
-        // 直接从 SP 读取启动界面设置，绕过 SpState 缓存，确保读到最新持久化值。
-        val navTarget = intent?.getStringExtra(EXTRA_NAV_TARGET)
-        val startupScreen = SP.getString(
-            Configs.KEY.APP_STARTUP_SCREEN.name,
-            Screens.Dashboard.name,
-        )
-        // 同步 SpState 缓存，避免 Compose UI 与 SP 不一致
-        if (Configs.appStartupScreen != startupScreen) {
-            Configs.appStartupScreen = startupScreen
-        }
-        val startupLive = shouldStartLivePlayer(
-            startupScreen = startupScreen,
-            hasDeepLink = intent?.data != null,
-            startupPlayerAlreadyLaunched = startupPlayerLaunched,
-            navTarget = navTarget,
-        )
-        if (favoriteChannel != null || watchNextChannel || startupLive) {
-            if (startupLive) startupPlayerLaunched = true
-            startActivity(PlayerActivity.intent(this, exitOnBack = startupLive))
+        // 被系统回收后重建时（典型：播放器里点「主页」，而主进程已在后台被杀），onCreate 拿到的是原始启动
+        // Intent，导航参数要等 onNewIntent 才送达（框架在首次 onResume 之前投递 pending new intents）。
+        // 若此时按「没有导航目标」直接拉起播放器，会把刚打开的首页顶掉；因此推迟到首次 onResume 再判断。
+        if (savedInstanceState == null) {
+            startupLaunchEvaluated = true
+            startStartupPlayerIfNeeded()
         }
     }
 
@@ -243,6 +236,31 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * 直进直播：按启动页面设置决定是否在 MainActivity 之上再叠加播放器。
+     * 必须晚于 onNewIntent 调用，恢复场景才能看到新 Intent 里的导航目标。
+     */
+    private fun startStartupPlayerIfNeeded() {
+        // 直接从 SP 读取启动界面设置，绕过 SpState 缓存，确保读到最新持久化值。
+        val startupScreen = SP.getString(
+            Configs.KEY.APP_STARTUP_SCREEN.name,
+            Screens.Dashboard.name,
+        )
+        // 同步 SpState 缓存，避免 Compose UI 与 SP 不一致
+        if (Configs.appStartupScreen != startupScreen) {
+            Configs.appStartupScreen = startupScreen
+        }
+        if (!shouldStartLivePlayer(
+                startupScreen = startupScreen,
+                hasDeepLink = intent?.data != null,
+                startupPlayerAlreadyLaunched = startupPlayerLaunched,
+                navTarget = intent?.getStringExtra(EXTRA_NAV_TARGET),
+            )
+        ) return
+        startupPlayerLaunched = true
+        startActivity(PlayerActivity.intent(this, exitOnBack = true))
+    }
+
     override fun onResume() {
         super.onResume()
         OrientationPolicy.apply(this)
@@ -251,6 +269,11 @@ class MainActivity : AppCompatActivity() {
             startService(it)
         }
         MainViewModel.instance?.checkEpgRollover()
+        // 被系统回收后重建时，onCreate 里推迟的启动判断在这里做：框架已在此之前投递完 pending new intents
+        if (!startupLaunchEvaluated) {
+            startupLaunchEvaluated = true
+            startStartupPlayerIfNeeded()
+        }
     }
 
     private fun startTVProcessJob(context: Context) {
