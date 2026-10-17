@@ -57,7 +57,7 @@ fun EpgGuideProgramDetail(
     val isFuture = remember(program) { program != null && program.startAt > now }
 
     val canPlayback = remember(channel, isPast) {
-        isPast && channel?.lineList?.any { it.playbackType != null } == true
+        isPast && channel?.lineList?.any { it.supportPlayback } == true
     }
     val dynamicCinema = LocalDynamicCinemaTokens.current
 

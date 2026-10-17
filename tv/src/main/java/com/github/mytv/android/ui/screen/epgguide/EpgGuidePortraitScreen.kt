@@ -88,7 +88,7 @@ fun EpgGuidePortraitScreen(
     }
     val effectiveDay = if (currentDay in dayGroup) currentDay else days.firstOrNull()
     val dayProgrammes = effectiveDay?.let { dayGroup[it] }.orEmpty()
-    val supportPlayback = channel?.lineList?.any { it.playbackType != null } == true
+    val supportPlayback = channel?.lineList?.any { it.supportPlayback } == true
 
     var detail by remember { mutableStateOf<Pair<Channel, EpgProgramme>?>(null) }
 

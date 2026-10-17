@@ -177,7 +177,7 @@ private fun LiveChannelsChannelInfoTags(
             Tag(stringResource(R.string.ui_channel_info_time_shift), size = TagSize.Large, colors = tagColors)
         }
 
-        if (line.playbackType != null || currentPlaybackEpgProgramme != null) {
+        if (line.supportPlayback || currentPlaybackEpgProgramme != null) {
             Tag(stringResource(R.string.ui_channel_info_replay), size = TagSize.Large, colors = tagColors)
         }
 

@@ -109,9 +109,7 @@ fun MultiViewItem(
         line.hybridType == ChannelLine.HybridType.WebView
     }
 
-    val supportPlayback = remember(line) {
-        line.playbackType != null || ChannelUtil.urlSupportPlayback(line.url)
-    }
+    val supportPlayback = remember(line) { line.supportPlayback }
 
     var actionsVisible by remember { mutableStateOf(false) }
     var moveVisible by remember { mutableStateOf(false) }

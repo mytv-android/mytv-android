@@ -50,8 +50,7 @@ fun ChannelLineItem(
 
     // 类型写成标题后的次要色文字，不用小标签
     val typeList = buildList {
-        if (line.playbackType != null || ChannelUtil.urlSupportPlayback(line.url))
-            add(stringResource(R.string.ui_channel_info_replay))
+        if (line.supportPlayback) add(stringResource(R.string.ui_channel_info_replay))
         if (line.hybridType == ChannelLine.HybridType.JavaScript) add("JavaScript")
         if (line.hybridType == ChannelLine.HybridType.StalkerPortal) add("Stalker Portal")
         if (line.hybridType == ChannelLine.HybridType.WebView) {

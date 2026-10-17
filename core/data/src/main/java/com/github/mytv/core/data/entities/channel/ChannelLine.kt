@@ -1,5 +1,6 @@
 package com.github.mytv.core.data.entities.channel
 
+import com.github.mytv.core.data.utils.ChannelUtil
 import kotlinx.serialization.Serializable
 
 /**
@@ -40,6 +41,11 @@ data class ChannelLine(
 ) {
     val playableUrl:String
         get() = (proceedUrl ?: url).getPlayableUrl()
+
+    /** 线路是否支持回看：显式 playbackType，或 URL 本身可被识别为回放源 */
+    val supportPlayback: Boolean
+        get() = playbackType != null || ChannelUtil.urlSupportPlayback(url)
+
     override fun equals(other: Any?): Boolean {
         if (other !is ChannelLine) return false
         return url == other.url && httpUserAgent == other.httpUserAgent

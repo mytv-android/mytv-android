@@ -815,8 +815,7 @@ class MainContentState(
         lineIdx: Int? = _currentChannelLineIdx,
     ): Boolean {
         val currentLineIdx = getLineIdx(channel.lineList, lineIdx)
-        return channel.lineList[currentLineIdx].playbackType != null || 
-        ChannelUtil.urlSupportPlayback(channel.lineList[currentLineIdx].url)
+        return channel.lineList[currentLineIdx].supportPlayback
     }
 
     /**
