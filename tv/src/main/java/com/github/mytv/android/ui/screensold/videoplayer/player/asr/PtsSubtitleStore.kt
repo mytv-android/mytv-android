@@ -27,7 +27,10 @@ class PtsSubtitleStore {
     fun queryEntry(ptsUs: Long): Pair<Long, Entry>? {
         synchronized(map) {
             val entry = map.floorEntry(ptsUs) ?: return null
-            if (ptsUs - entry.key > EXPIRY_US) {
+            // 云端流式 ASR 的 partial 会反复刷新同一个锚点的 endPts；按锚点计时会把
+            // 仍在持续更新的长句误删（30s 后字幕永久消失）。以最近一次已知结束位置计时。
+            val freshUntilUs = maxOf(entry.key, entry.value.endPtsUs)
+            if (ptsUs - freshUntilUs > EXPIRY_US) {
                 map.remove(entry.key)
                 return null
             }
