@@ -58,6 +58,7 @@ object Filled {
     @DrawableRes val LibraryBooksRes = R.drawable.library_books_filled
     @DrawableRes val LiveTvRes = R.drawable.live_tv_filled
     @DrawableRes val LockRes = R.drawable.lock_filled
+    @DrawableRes val MicRes = R.drawable.mic_filled
     @DrawableRes val MusicNoteRes = R.drawable.music_note_filled
     @DrawableRes val OpenInNewRes = R.drawable.open_in_new_filled
     @DrawableRes val PaletteRes = R.drawable.palette_filled
@@ -142,6 +143,7 @@ object Filled {
     val LibraryBooks: ImageVector @Composable get() = ImageVector.vectorResource(LibraryBooksRes)
     val LiveTv: ImageVector @Composable get() = ImageVector.vectorResource(LiveTvRes)
     val Lock: ImageVector @Composable get() = ImageVector.vectorResource(LockRes)
+    val Mic: ImageVector @Composable get() = ImageVector.vectorResource(MicRes)
     val MusicNote: ImageVector @Composable get() = ImageVector.vectorResource(MusicNoteRes)
     val OpenInNew: ImageVector @Composable get() = ImageVector.vectorResource(OpenInNewRes)
     val Palette: ImageVector @Composable get() = ImageVector.vectorResource(PaletteRes)

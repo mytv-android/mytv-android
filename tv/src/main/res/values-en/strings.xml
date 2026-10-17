@@ -93,6 +93,7 @@
     <string name="ui_history_empty">No recently watched channels</string>
     <string name="ui_search_no_result">No matching channels found</string>
     <string name="ui_search_no_result_hint">Try a different keyword or pinyin initials</string>
+    <string name="ui_search_voice">Voice</string>
     <string name="ui_channel_empty">Channel list not loaded yet</string>
     <string name="ui_channel_view_schedule">View EPG to the right</string>
     <string name="ui_channel_view_subscription_left">View sources to the left</string>

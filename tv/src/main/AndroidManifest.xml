@@ -11,6 +11,10 @@
 
     <queries>
         <package android:name="com.google.android.webview" />
+        <!-- 语音搜索：resolveActivity(RECOGNIZE_SPEECH) 在 API 30+ 需要 queries 声明才能解析识别器 -->
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
     </queries>
     <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA"/>
     <uses-permission android:name="android.permission.INTERNET" />

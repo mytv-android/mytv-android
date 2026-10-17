@@ -93,6 +93,7 @@
     <string name="ui_history_empty">没有最近观看的频道</string>
     <string name="ui_search_no_result">没有找到匹配的频道</string>
     <string name="ui_search_no_result_hint">尝试其他关键词或拼音首字母</string>
+    <string name="ui_search_voice">语音</string>
     <string name="ui_channel_empty">尚未加载列表</string>
     <string name="ui_channel_view_schedule">向右查看节目单</string>
     <string name="ui_channel_view_subscription_left">向左查看订阅源</string>

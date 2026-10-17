@@ -41,6 +41,7 @@ import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.utils.handleKeyEvents
 import com.github.mytv.android.ui.utils.ifElse
 import com.github.mytv.android.ui.utils.saveFocusRestorer
+import com.github.mytv.core.designsystem.Icon.Filled
 import com.github.mytv.core.designsystem.Icon.Outlined
 
 private const val KEYS_PER_ROW = 6
@@ -56,6 +57,7 @@ fun SearchKeyboard(
     onInput: (String) -> Unit = {},
     onDelete: () -> Unit = {},
     onClear: () -> Unit = {},
+    onVoice: (() -> Unit)? = null,
 ) {
     val childPadding = rememberChildPadding()
     val firstItemFocusRequester = focusRequesterProvider()
@@ -81,6 +83,7 @@ fun SearchKeyboard(
         item {
             val deleteInteractionSource = remember { MutableInteractionSource() }
             val clearInteractionSource = remember { MutableInteractionSource() }
+            val voiceInteractionSource = remember { MutableInteractionSource() }
             val focusRestorerModifier = Modifier.ifElse(
                 Configs.uiFocusOptimize,
                 Modifier.saveFocusRestorer { firstItemFocusRequester },
@@ -124,6 +127,21 @@ fun SearchKeyboard(
                     },
                     menuContent = {},
                 )
+                onVoice?.let { voice ->
+                    customItem(
+                        buttonGroupContent = {
+                            SearchKeyboardAction(
+                                modifier = Modifier.weight(1f)
+                                    .animateWidth(interactionSource = voiceInteractionSource),
+                                imageVector = Filled.Mic,
+                                text = stringResource(R.string.ui_search_voice),
+                                interactionSource = voiceInteractionSource,
+                                onSelected = voice,
+                            )
+                        },
+                        menuContent = {},
+                    )
+                }
             }
         }
 

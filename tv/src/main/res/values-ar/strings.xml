@@ -94,6 +94,7 @@
     <string name="ui_history_empty">لا توجد قنوات شوهدت مؤخرًا</string>
     <string name="ui_search_no_result">لم يتم العثور على قنوات مطابقة</string>
     <string name="ui_search_no_result_hint">جرّب كلمة مختلفة أو الأحرف الأولى للبينيين</string>
+    <string name="ui_search_voice">صوت</string>
     <string name="ui_channel_empty">لم يتم تحميل القائمة بعد</string>
     <string name="ui_channel_view_schedule">اسحب لليمين لعرض دليل البرامج</string>
     <string name="ui_channel_view_subscription_left">اسحب لليسار لعرض مصدر الاشتراك</string>

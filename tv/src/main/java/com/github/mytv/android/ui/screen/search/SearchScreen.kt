@@ -1,5 +1,11 @@
 package com.github.mytv.android.ui.screen.search
 
+import android.app.Activity
+import android.content.Intent
+import android.speech.RecognizerIntent
+import android.view.KeyEvent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
@@ -16,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
@@ -28,6 +35,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -88,6 +97,36 @@ fun SearchScreen(
     val focusManager = LocalFocusManager.current
     var keyWord by rememberSaveable { mutableStateOf("") }
 
+    val context = LocalContext.current
+    val voiceAvailable = remember(context) {
+        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).resolveActivity(context.packageManager) != null
+    }
+    val voiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { keyWord = it }
+        }
+    }
+    val launchVoice = {
+        runCatching {
+            voiceLauncher.launch(
+                Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            )
+        }
+    }
+    // 遥控器语音键（标准 Android TV 语音键码）：按下即调起系统语音识别，结果回填搜索框
+    val voiceKeyModifier = Modifier.onPreviewKeyEvent {
+        if (it.nativeKeyEvent.action == KeyEvent.ACTION_DOWN &&
+            it.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_VOICE_COMMAND &&
+            voiceAvailable
+        ) {
+            launchVoice()
+            true
+        } else {
+            false
+        }
+    }
+
     val (nextFieldFocus, prevFieldFocus) = remember { FocusRequester.createRefs() }
 
     val channelGroupList = channelGroupListProvider()
@@ -146,13 +185,23 @@ fun SearchScreen(
             LaunchedEffect(Unit) { inputFocusRequester.tryRequestFocus() }
             val colors = MaterialTheme.colorScheme
 
-            Column(modifier = Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.fillMaxSize().then(voiceKeyModifier)) {
                 // Search bar 外观：56dp 高、全圆角、容器色比主题背景亮一级、无下划线
                 TextField(
                     value = keyWord,
                     onValueChange = { keyWord = it },
                     placeholder = { Text(stringResource(R.string.ui_search_keyword_hint)) },
                     leadingIcon = { Icon(Filled.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (voiceAvailable) {
+                            IconButton(onClick = launchVoice) {
+                                Icon(
+                                    Filled.Mic,
+                                    contentDescription = stringResource(R.string.ui_search_voice),
+                                )
+                            }
+                        }
+                    },
                     singleLine = true,
                     shape = CircleShape,
                     colors = TextFieldDefaults.colors(
@@ -195,7 +244,10 @@ fun SearchScreen(
                 }
             }
         } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            Row(
+                modifier = voiceKeyModifier,
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
                 // 输入框与键盘放在一块 card 72% 的容器里，和结果区分开
                 Surface(
                     modifier = Modifier
@@ -259,6 +311,7 @@ fun SearchScreen(
                             onInput = { keyWord += it },
                             onDelete = { if (keyWord.isNotEmpty()) keyWord = keyWord.dropLast(1) },
                             onClear = { keyWord = "" },
+                            onVoice = if (voiceAvailable) launchVoice else null,
                         )
                     }
                 }
