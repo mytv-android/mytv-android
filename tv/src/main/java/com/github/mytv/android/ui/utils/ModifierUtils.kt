@@ -6,9 +6,9 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.FocusInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
@@ -17,7 +17,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -39,8 +38,12 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.OnPreviewKeyEventModifierNode
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
@@ -53,7 +56,7 @@ import android.view.SoundEffectConstants
 import com.github.mytv.android.ui.theme.LAYOUT_GRID_SPACING
 import com.github.mytv.android.ui.theme.LAYOUT_GRID_WIDTH
 import kotlin.math.absoluteValue
-import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 fun Modifier.ifElse(
@@ -110,104 +113,323 @@ private val toDirection = mapOf(
     }
 }
 
-fun Modifier.handleKeyEvents(
-    onKeyDown: Map<Int, (() -> Unit)?> = emptyMap(),
-    onKeyTap: Map<Int, (() -> Unit)?> = emptyMap(),
-    onKeyLongTap: Map<Int, (() -> Unit)?> = emptyMap(),
-    onKeyLongPressStart: Map<Int, (() -> Unit)?> = emptyMap(),
-    onKeyContinuousLongTap: Map<Int, (() -> Unit)?> = emptyMap(),
-): Modifier = composed {
-    val keyDownMap = remember { mutableMapOf<Int, Boolean>() }
-    val keyDownLongMap = remember { mutableMapOf<Int, Boolean>() }
-    val view = LocalView.current
-    val scope = rememberCoroutineScope()
-    onPreviewKeyEvent {
-        val direction = toDirection[it.nativeKeyEvent.keyCode]
-        
-        when (it.nativeKeyEvent.action) {
+/**
+ * 按键事件的 Modifier.Node 实现：替代原先两层 composed（每处挂载点两次子组合），
+ * 行/卡片组合时零子组合开销。按键语义与原实现逐行一致。
+ */
+private class KeyEventsParams(
+    // map 重载直传的按键表；便捷重载走下方原始回调，由 Node 内部建表
+    val directOnKeyDown: Map<Int, (() -> Unit)?>? = null,
+    val directOnKeyTap: Map<Int, (() -> Unit)?>? = null,
+    val directOnKeyLongTap: Map<Int, (() -> Unit)?>? = null,
+    val directOnKeyLongPressStart: Map<Int, (() -> Unit)?>? = null,
+    val directOnKeyContinuousLongTap: Map<Int, (() -> Unit)?>? = null,
+    val onLeft: (() -> Unit)? = null,
+    val onLongLeft: (() -> Unit)? = null,
+    val onContinuousLongLeft: (() -> Unit)? = null,
+    val onRight: (() -> Unit)? = null,
+    val onLongRight: (() -> Unit)? = null,
+    val onContinuousLongRight: (() -> Unit)? = null,
+    val onUp: (() -> Unit)? = null,
+    val onLongUp: (() -> Unit)? = null,
+    val onContinuousLongUp: (() -> Unit)? = null,
+    val onDown: (() -> Unit)? = null,
+    val onLongDown: (() -> Unit)? = null,
+    val onContinuousLongDown: (() -> Unit)? = null,
+    val onSelect: (() -> Unit)? = null,
+    val onLongSelect: (() -> Unit)? = null,
+    val onContinuousLongSelect: (() -> Unit)? = null,
+    val onSettings: (() -> Unit)? = null,
+    val onNumber: ((Int) -> Unit)? = null,
+    val onLongPressStartLeft: (() -> Unit)? = null,
+    val onLongPressStartRight: (() -> Unit)? = null,
+    val onLongPressStartUp: (() -> Unit)? = null,
+    val onLongPressStartDown: (() -> Unit)? = null,
+    val onLongPressEndLeft: (() -> Unit)? = null,
+    val onLongPressEndRight: (() -> Unit)? = null,
+    val onLongPressEndUp: (() -> Unit)? = null,
+    val onLongPressEndDown: (() -> Unit)? = null,
+    val interactionSource: MutableInteractionSource? = null,
+    val clickableNoIndication: Boolean = false,
+    val enableTouch: Boolean = false,
+) {
+    /** 引用级比较：全等时 Node 无需换参/重建按键表（lambda 经 Strong Skipping 多已稳定）。 */
+    fun sameAs(other: KeyEventsParams): Boolean =
+        directOnKeyDown === other.directOnKeyDown &&
+            directOnKeyTap === other.directOnKeyTap &&
+            directOnKeyLongTap === other.directOnKeyLongTap &&
+            directOnKeyLongPressStart === other.directOnKeyLongPressStart &&
+            directOnKeyContinuousLongTap === other.directOnKeyContinuousLongTap &&
+            onLeft === other.onLeft &&
+            onLongLeft === other.onLongLeft &&
+            onContinuousLongLeft === other.onContinuousLongLeft &&
+            onRight === other.onRight &&
+            onLongRight === other.onLongRight &&
+            onContinuousLongRight === other.onContinuousLongRight &&
+            onUp === other.onUp &&
+            onLongUp === other.onLongUp &&
+            onContinuousLongUp === other.onContinuousLongUp &&
+            onDown === other.onDown &&
+            onLongDown === other.onLongDown &&
+            onContinuousLongDown === other.onContinuousLongDown &&
+            onSelect === other.onSelect &&
+            onLongSelect === other.onLongSelect &&
+            onContinuousLongSelect === other.onContinuousLongSelect &&
+            onSettings === other.onSettings &&
+            onNumber === other.onNumber &&
+            onLongPressStartLeft === other.onLongPressStartLeft &&
+            onLongPressStartRight === other.onLongPressStartRight &&
+            onLongPressStartUp === other.onLongPressStartUp &&
+            onLongPressStartDown === other.onLongPressStartDown &&
+            onLongPressEndLeft === other.onLongPressEndLeft &&
+            onLongPressEndRight === other.onLongPressEndRight &&
+            onLongPressEndUp === other.onLongPressEndUp &&
+            onLongPressEndDown === other.onLongPressEndDown &&
+            interactionSource === other.interactionSource &&
+            clickableNoIndication == other.clickableNoIndication &&
+            enableTouch == other.enableTouch
+}
+
+private class KeyEventsNode(
+    var params: KeyEventsParams = KeyEventsParams(),
+) : Modifier.Node(), OnPreviewKeyEventModifierNode, CompositionLocalConsumerModifierNode {
+    private val keyDownMap = mutableMapOf<Int, Boolean>()
+    private val keyDownLongMap = mutableMapOf<Int, Boolean>()
+    private var tapMap: Map<Int, (() -> Unit)?> = emptyMap()
+    private var longTapMap: Map<Int, (() -> Unit)?> = emptyMap()
+    private var longPressStartMap: Map<Int, (() -> Unit)?> = emptyMap()
+    private var continuousLongTapMap: Map<Int, (() -> Unit)?> = emptyMap()
+    private var view: View? = null
+    private var hapticsJob: kotlinx.coroutines.Job? = null
+    private var hapticsSource: MutableInteractionSource? = null
+
+    override fun onAttach() {
+        view = currentValueOf(LocalView)
+        rebuildMapsIfNeeded()
+        startInteractionHapticsIfNeeded()
+    }
+
+    fun onParamsUpdated() {
+        rebuildMapsIfNeeded()
+        startInteractionHapticsIfNeeded()
+    }
+
+    private fun rebuildMapsIfNeeded() {
+        val p = params
+        if (p.directOnKeyTap != null) {
+            tapMap = p.directOnKeyTap
+            longTapMap = p.directOnKeyLongTap ?: emptyMap()
+            longPressStartMap = p.directOnKeyLongPressStart ?: emptyMap()
+            continuousLongTapMap = p.directOnKeyContinuousLongTap ?: emptyMap()
+            return
+        }
+        tapMap = buildDirectionalKeyTapMap(
+            onLeft = p.onLeft,
+            onRight = p.onRight,
+            onUp = p.onUp,
+            onDown = p.onDown,
+            onSelect = p.onSelect,
+            onLongLeft = p.onLongLeft,
+            onLongRight = p.onLongRight,
+            onLongUp = p.onLongUp,
+            onLongDown = p.onLongDown,
+            onLongSelect = p.onLongSelect,
+            onSettings = p.onSettings,
+            onNumber = p.onNumber,
+        )
+        longTapMap = buildDirectionalKeyLongTapMap(
+            onLongLeft = p.onLongPressEndLeft ?: p.onLongLeft,
+            onLongRight = p.onLongPressEndRight ?: p.onLongRight,
+            onLongUp = p.onLongPressEndUp ?: p.onLongUp,
+            onLongDown = p.onLongPressEndDown ?: p.onLongDown,
+            onLongSelect = p.onLongSelect,
+        )
+        longPressStartMap = buildDirectionalKeyLongTapMap(
+            onLongLeft = p.onLongPressStartLeft,
+            onLongRight = p.onLongPressStartRight,
+            onLongUp = p.onLongPressStartUp,
+            onLongDown = p.onLongPressStartDown,
+            onLongSelect = null,
+        )
+        continuousLongTapMap = buildDirectionalKeyContinuousLongTapMap(
+            p.onContinuousLongLeft,
+            p.onContinuousLongRight,
+            p.onContinuousLongUp,
+            p.onContinuousLongDown,
+            p.onContinuousLongSelect,
+        )
+    }
+
+    /** 等价于原 composed 里的 collectIsPressed/collectIsFocused + snapshotFlow 首跳触觉反馈。 */
+    private fun startInteractionHapticsIfNeeded() {
+        val source = params.interactionSource
+        if (source == null || params.clickableNoIndication) return
+        if (hapticsSource === source && hapticsJob?.isActive == true) return
+        hapticsSource = source
+        hapticsJob?.cancel()
+        hapticsJob = coroutineScope.launch {
+            var pressed = false
+            var focused = false
+            source.interactions.collect { interaction ->
+                when (interaction) {
+                    is PressInteraction.Press -> if (!pressed) {
+                        pressed = true
+                        fireTapFeedback()
+                    }
+                    is PressInteraction.Release, is PressInteraction.Cancel -> pressed = false
+                    is FocusInteraction.Focus -> if (!focused) {
+                        focused = true
+                        fireTapFeedback()
+                    }
+                    is FocusInteraction.Unfocus -> focused = false
+                }
+            }
+        }
+    }
+
+    private fun fireTapFeedback() {
+        val v = view ?: return
+        coroutineScope.launch {
+            v.performHapticFeedback(HapticFeedbackConstantsCompat.KEYBOARD_TAP)
+            v.playSoundEffect(SoundEffectConstants.CLICK)
+        }
+    }
+
+    override fun onPreviewKeyEvent(event: androidx.compose.ui.input.key.KeyEvent): Boolean {
+        val p = params
+        val native = event.nativeKeyEvent
+        val direction = toDirection[native.keyCode]
+        val v = view
+
+        when (native.action) {
             KeyEvent.ACTION_DOWN -> {
-                if (onKeyDown[it.nativeKeyEvent.keyCode] != null) {
-                    if (it.nativeKeyEvent.repeatCount == 0) {
-                        onKeyDown[it.nativeKeyEvent.keyCode]?.invoke()
+                if (p.directOnKeyDown?.get(native.keyCode) != null) {
+                    if (native.repeatCount == 0) {
+                        p.directOnKeyDown?.get(native.keyCode)?.invoke()
                     }
                     true
-                } else if (it.nativeKeyEvent.repeatCount == 0) {
-                    if(onKeyTap[it.nativeKeyEvent.keyCode] != null) {
+                } else if (native.repeatCount == 0) {
+                    if (tapMap[native.keyCode] != null) {
                         // 仅在有对应事件时才记录按下状态
-                        keyDownMap[it.nativeKeyEvent.keyCode] = true
+                        keyDownMap[native.keyCode] = true
                         true
-                    }else{
+                    } else {
                         false
                     }
-                } else if (it.nativeKeyEvent.repeatCount == 1) {
+                } else if (native.repeatCount == 1) {
                     // repeatCount == 1 是系统确认长按的第一个重复事件：先执行
                     // 长按开始回调，后续 repeatCount >= 2 再持续执行连续回调。
-                    if (onKeyLongTap[it.nativeKeyEvent.keyCode] != null ||
-                        onKeyLongPressStart[it.nativeKeyEvent.keyCode] != null
-                    ) {
-                        keyDownMap.remove(it.nativeKeyEvent.keyCode)
-                        keyDownLongMap[it.nativeKeyEvent.keyCode] = true
-                        scope.launch {
-                            view.performHapticFeedback(HapticFeedbackConstantsCompat.LONG_PRESS)
-                            if(direction != null)
-                                view.playSoundEffect(getConstantForFocusDirection(direction, true))
-                            else
-                                view.playSoundEffect(SoundEffectConstants.CLICK)
+                    if (longTapMap[native.keyCode] != null || longPressStartMap[native.keyCode] != null) {
+                        keyDownMap.remove(native.keyCode)
+                        keyDownLongMap[native.keyCode] = true
+                        coroutineScope.launch {
+                            v?.performHapticFeedback(HapticFeedbackConstantsCompat.LONG_PRESS)
+                            if (direction != null) {
+                                v?.playSoundEffect(getConstantForFocusDirection(direction, true))
+                            } else {
+                                v?.playSoundEffect(SoundEffectConstants.CLICK)
+                            }
                         }
-                        onKeyLongPressStart[it.nativeKeyEvent.keyCode]?.invoke()
+                        longPressStartMap[native.keyCode]?.invoke()
                         true
                     } else {
                         // 没有长按回调时保留点按状态，让只注册点按的键在抬起时仍能触发。
-                        onKeyTap[it.nativeKeyEvent.keyCode] != null
+                        tapMap[native.keyCode] != null
                     }
-                }else if(it.nativeKeyEvent.repeatCount >= 2 &&
-                    keyDownLongMap[it.nativeKeyEvent.keyCode] == true) {
-                    onKeyContinuousLongTap[it.nativeKeyEvent.keyCode]?.invoke()
+                } else if (native.repeatCount >= 2 && keyDownLongMap[native.keyCode] == true) {
+                    continuousLongTapMap[native.keyCode]?.invoke()
                     true
-                }else{
+                } else {
                     false
                 }
             }
 
             KeyEvent.ACTION_UP -> {
-                if (onKeyDown[it.nativeKeyEvent.keyCode] != null) {
+                if (p.directOnKeyDown?.get(native.keyCode) != null) {
                     true // 媒体专用键已在按下时处理，避免抬起事件再次交给播放器。
-                } else if (keyDownMap[it.nativeKeyEvent.keyCode] == true) {
-                    keyDownMap.remove(it.nativeKeyEvent.keyCode)
-                    onKeyTap[it.nativeKeyEvent.keyCode]?.invoke()
+                } else if (keyDownMap[native.keyCode] == true) {
+                    keyDownMap.remove(native.keyCode)
+                    tapMap[native.keyCode]?.invoke()
 
-                    if (it.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_MENU) {
-                        scope.launch {
-                            view.performHapticFeedback(HapticFeedbackConstantsCompat.KEYBOARD_TAP)
-                            if(direction != null)
-                                view.playSoundEffect(getConstantForFocusDirection(direction, false))
-                            else
-                                view.playSoundEffect(SoundEffectConstants.CLICK)
+                    if (native.keyCode == KeyEvent.KEYCODE_MENU) {
+                        coroutineScope.launch {
+                            v?.performHapticFeedback(HapticFeedbackConstantsCompat.KEYBOARD_TAP)
+                            if (direction != null) {
+                                v?.playSoundEffect(getConstantForFocusDirection(direction, false))
+                            } else {
+                                v?.playSoundEffect(SoundEffectConstants.CLICK)
+                            }
                         }
-                        return@onPreviewKeyEvent true // Consume the event to prevent losing focus
+                        return true // Consume the event to prevent losing focus
                     }
-                    if (onKeyTap[it.nativeKeyEvent.keyCode] != null) {
-                        scope.launch {
-                            view.performHapticFeedback(HapticFeedbackConstantsCompat.KEYBOARD_TAP)
-                            if(direction != null)
-                                view.playSoundEffect(getConstantForFocusDirection(direction, false))
-                            else
-                                view.playSoundEffect(SoundEffectConstants.CLICK)
+                    if (tapMap[native.keyCode] != null) {
+                        coroutineScope.launch {
+                            v?.performHapticFeedback(HapticFeedbackConstantsCompat.KEYBOARD_TAP)
+                            if (direction != null) {
+                                v?.playSoundEffect(getConstantForFocusDirection(direction, false))
+                            } else {
+                                v?.playSoundEffect(SoundEffectConstants.CLICK)
+                            }
                         }
                     }
-                }else if (keyDownLongMap[it.nativeKeyEvent.keyCode] == true) {
-                    keyDownLongMap.remove(it.nativeKeyEvent.keyCode)
-                    onKeyLongTap[it.nativeKeyEvent.keyCode]?.invoke()
-                    return@onPreviewKeyEvent true // 此抬起关联到长按事件，应该消费该事件
+                    false
+                } else if (keyDownLongMap[native.keyCode] == true) {
+                    keyDownLongMap.remove(native.keyCode)
+                    longTapMap[native.keyCode]?.invoke()
+                    true // 此抬起关联到长按事件，应该消费该事件
+                } else {
+                    false
                 }
-
-                false
             }
 
             else -> false
         }
     }
 }
+
+private class KeyEventsNodeElement(
+    val params: KeyEventsParams,
+) : ModifierNodeElement<KeyEventsNode>() {
+    override fun create(): KeyEventsNode = KeyEventsNode(params)
+
+    override fun update(node: KeyEventsNode) {
+        val changed = !params.sameAs(node.params)
+        node.params = params
+        if (changed) node.onParamsUpdated()
+    }
+
+    override fun equals(other: Any?): Boolean =
+        other is KeyEventsNodeElement && params.sameAs(other.params)
+
+    override fun hashCode(): Int = params.identityHash()
+}
+
+private fun KeyEventsParams.identityHash(): Int {
+    var hash = directOnKeyDown?.let { System.identityHashCode(it) } ?: 0
+    hash = hash * 31 + (directOnKeyTap?.let { System.identityHashCode(it) } ?: 0)
+    hash = hash * 31 + (onSelect?.let { System.identityHashCode(it) } ?: 0)
+    hash = hash * 31 + (enableTouch.hashCode())
+    return hash
+}
+
+fun Modifier.handleKeyEvents(
+    onKeyDown: Map<Int, (() -> Unit)?> = emptyMap(),
+    onKeyTap: Map<Int, (() -> Unit)?> = emptyMap(),
+    onKeyLongTap: Map<Int, (() -> Unit)?> = emptyMap(),
+    onKeyLongPressStart: Map<Int, (() -> Unit)?> = emptyMap(),
+    onKeyContinuousLongTap: Map<Int, (() -> Unit)?> = emptyMap(),
+): Modifier = this.then(
+    KeyEventsNodeElement(
+        KeyEventsParams(
+            directOnKeyDown = onKeyDown,
+            directOnKeyTap = onKeyTap,
+            directOnKeyLongTap = onKeyLongTap,
+            directOnKeyLongPressStart = onKeyLongPressStart,
+            directOnKeyContinuousLongTap = onKeyContinuousLongTap,
+            enableTouch = false,
+        )
+    )
+)
 
 fun Modifier.handleDragGestures(
     onSwipeUp: () -> Unit = {},
@@ -506,126 +728,58 @@ fun Modifier.handleKeyEvents(
     interactionSource: MutableInteractionSource? = null,
     // false 时只处理按键、不挂点击手势；竖屏播放页根节点用它，避免抢走下方面板的触摸
     enableTouch: Boolean = true,
-) = composed {
-    val scope = rememberCoroutineScope()
-    if(interactionSource != null && !clickableNoIndication){
-        val isPressed by interactionSource.collectIsPressedAsState()
-        val isFocused by interactionSource.collectIsFocusedAsState()
-        val view = LocalView.current
-        LaunchedEffect(interactionSource) {
-            launch {
-                snapshotFlow { isPressed }
-                    .drop(1)
-                    .collect {
-                        if (it) {
-                            view.performHapticFeedback(HapticFeedbackConstantsCompat.KEYBOARD_TAP)
-                            view.playSoundEffect(SoundEffectConstants.CLICK)
-                        }
-                    }
-            }
-            launch {
-                snapshotFlow { isFocused }
-                    .drop(1)
-                    .collect {
-                        if (it) {
-                            view.performHapticFeedback(HapticFeedbackConstantsCompat.KEYBOARD_TAP)
-                            view.playSoundEffect(SoundEffectConstants.CLICK)
-                        }
-                    }
-            }
-        }
-    }
-    val onKeyTap = remember(
-        onLeft, onRight, onUp, onDown, onSelect, onLongLeft, onLongRight,
-        onLongUp, onLongDown, onLongSelect, onSettings, onNumber,
-    ) {
-        buildDirectionalKeyTapMap(
-            onLeft = onLeft,
-            onRight = onRight,
-            onUp = onUp,
-            onDown = onDown,
-            onSelect = onSelect,
-            onLongLeft = onLongLeft,
-            onLongRight = onLongRight,
-            onLongUp = onLongUp,
-            onLongDown = onLongDown,
-            onLongSelect = onLongSelect,
-            onSettings = onSettings,
-            onNumber = onNumber,
-        )
-    }
-    val onKeyLongTap = remember(
-        onLongLeft,
-        onLongRight,
-        onLongUp,
-        onLongDown,
-        onLongSelect,
-        onLongPressEndLeft,
-        onLongPressEndRight,
-        onLongPressEndUp,
-        onLongPressEndDown,
-    ) {
-        buildDirectionalKeyLongTapMap(
-            onLongLeft = onLongPressEndLeft ?: onLongLeft,
-            onLongRight = onLongPressEndRight ?: onLongRight,
-            onLongUp = onLongPressEndUp ?: onLongUp,
-            onLongDown = onLongPressEndDown ?: onLongDown,
-            onLongSelect = onLongSelect,
-        )
-    }
-    val onKeyLongPressStart = remember(
-        onLongPressStartLeft,
-        onLongPressStartRight,
-        onLongPressStartUp,
-        onLongPressStartDown,
-    ) {
-        buildDirectionalKeyLongTapMap(
-            onLongLeft = onLongPressStartLeft,
-            onLongRight = onLongPressStartRight,
-            onLongUp = onLongPressStartUp,
-            onLongDown = onLongPressStartDown,
-            onLongSelect = null,
-        )
-    }
-    val onKeyContinuousLongTap = remember(
-        onContinuousLongLeft,
-        onContinuousLongRight,
-        onContinuousLongUp,
-        onContinuousLongDown,
-        onContinuousLongSelect,
-    ) {
-        buildDirectionalKeyContinuousLongTapMap(
-            onContinuousLongLeft,
-            onContinuousLongRight,
-            onContinuousLongUp,
-            onContinuousLongDown,
-            onContinuousLongSelect,
-        )
-    }
-    val keyModifier = Modifier.handleKeyEvents(
-        onKeyTap = onKeyTap,
-        onKeyLongTap = onKeyLongTap,
-        onKeyLongPressStart = onKeyLongPressStart,
-        onKeyContinuousLongTap = onKeyContinuousLongTap,
+): Modifier {
+    // Modifier.Node 实现：不再经过 composed 子组合。按键表由 Node 在参数变化时重建，
+    // 触觉反馈由 Node 监听 interactionSource（与原 collect*AsState + snapshotFlow 等价）。
+    val params = KeyEventsParams(
+        onLeft = onLeft,
+        onLongLeft = onLongLeft,
+        onContinuousLongLeft = onContinuousLongLeft,
+        onRight = onRight,
+        onLongRight = onLongRight,
+        onContinuousLongRight = onContinuousLongRight,
+        onUp = onUp,
+        onLongUp = onLongUp,
+        onContinuousLongUp = onContinuousLongUp,
+        onDown = onDown,
+        onLongDown = onLongDown,
+        onContinuousLongDown = onContinuousLongDown,
+        onSelect = onSelect,
+        onLongSelect = onLongSelect,
+        onContinuousLongSelect = onContinuousLongSelect,
+        onSettings = onSettings,
+        onNumber = onNumber,
+        onLongPressStartLeft = onLongPressStartLeft,
+        onLongPressStartRight = onLongPressStartRight,
+        onLongPressStartUp = onLongPressStartUp,
+        onLongPressStartDown = onLongPressStartDown,
+        onLongPressEndLeft = onLongPressEndLeft,
+        onLongPressEndRight = onLongPressEndRight,
+        onLongPressEndUp = onLongPressEndUp,
+        onLongPressEndDown = onLongPressEndDown,
+        interactionSource = interactionSource,
+        clickableNoIndication = clickableNoIndication,
+        enableTouch = enableTouch,
     )
+    val keyModifier = this.then(KeyEventsNodeElement(params))
     if (!enableTouch) {
-        keyModifier
-    } else {
-        keyModifier.ifElse(clickableNoIndication,
-            Modifier.clickableNoIndication(
-                onClick = onSelect,
-                onLongClick = onLongSelect,
-                onDoubleClick = null,//onSettings,
-            ),
-            Modifier.combinedClickable(
-                interactionSource = interactionSource,
-                onClick = onSelect ?: {},
-                role = null,
-                onLongClick = onLongSelect,
-                onDoubleClick = null,//onSettings,
-            )
-        )
+        return keyModifier
     }
+    return keyModifier.ifElse(
+        clickableNoIndication,
+        Modifier.clickableNoIndication(
+            onClick = onSelect,
+            onLongClick = onLongSelect,
+            onDoubleClick = null,//onSettings,
+        ),
+        Modifier.combinedClickable(
+            interactionSource = interactionSource,
+            onClick = onSelect ?: {},
+            role = null,
+            onLongClick = onLongSelect,
+            onDoubleClick = null,//onSettings,
+        )
+    )
 }
 
 fun Modifier.handleKeyEvents(
