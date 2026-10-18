@@ -53,6 +53,9 @@ object StalkerEpgFetcher {
             proxyUri = DownloadProxy.resolve(portalUrl, source.stalkerProxy).proxyUri,
         )
 
+        val programmes = parseBulkEpg(client.getEpgInfo(PERIOD_HOURS))
+        if (programmes.isEmpty()) return@withContext EpgList()
+
         val channelMeta = try {
             parseChannelMeta(client.getAllChannels())
         } catch (ex: CancellationException) {
@@ -60,8 +63,6 @@ object StalkerEpgFetcher {
         } catch (ex: Exception) {
             emptyMap()
         }
-        val programmes = parseBulkEpg(client.getEpgInfo(PERIOD_HOURS))
-        if (programmes.isEmpty()) return@withContext EpgList()
 
         EpgList(
             programmes.map { (channelId, list) ->
