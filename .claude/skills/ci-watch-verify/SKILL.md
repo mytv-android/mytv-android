@@ -1,27 +1,27 @@
 ---
 name: ci-watch-verify
-description: push 之后观察 Kotlin CI（mytv-android/mytv-Internal 的 beta 分支）：跑完则下载预发布 APK 在 TV 模拟器上验证 Python 服务全流程，失败则定位修复并重推，验证完成即取消定时任务。当用户说「盯着 CI」「push 后验证」「watch ci」「验证 APK」「跑完验证」时使用；每次 push 之后也应主动启动本流程。
+description: push 之后观察 Kotlin CI（默认 mytv-android/mytv-Internal 的 beta 分支，也可指定 fork）：跑完则下载预发布 APK 在 TV 模拟器上验证（Python 服务全流程或指定场景），失败则定位修复并重推，验证完成即删除本轮 cron。监控一律用 CronCreate，禁用 scheduled-tasks。当用户说「盯着 CI」「push 后验证」「watch ci」「验证 APK」「跑完验证」时使用；每次 push 之后也应主动启动本流程。
 model: claude-sonnet-5-5
 ---
 
 # CI 观察 → APK 模拟器验证
 
-节奏：**push 之后新建一个 5 分钟一次的应用定时任务（routines）**——用
-`mcp__scheduled-tasks__create_scheduled_task`（cronExpression `*/5 * * * *`），taskId **每轮新起**、
-带本轮 sha 前缀（重名可加 `-vN`），侧栏「Scheduled」可见、可手动 Run now。
-**禁用 SDK `CronCreate`**：2026-10-10 二次实测，会话级 cron 在本应用**一次都不触发**，死路，不要再用。
-**每轮必须新起任务，绝不复用/更新旧任务。**创建后立即用 Edit 给新任务的 SKILL.md frontmatter
-补 `model: claude-sonnet-5-5`（create/update 都会洗掉该字段）。
+节奏：**push 之后用 `CronCreate` 建一个 5 分钟一次的会话级 cron**（cron 表达式 `*/5 * * * *`，
+`recurring: true`；除非用户要求跨重启，否则 `durable: false`）。
+**禁止使用 `mcp__scheduled-tasks__*`**：用户 2026-10-18 明确要求「后续改用 cron 监控，不许再用 scheduled」。
+cron 的 `prompt` 必须自包含：写明仓库/分支/sha、标记文件路径、sub-agent 派发要求和收尾删除方式。
 **执行一律派 sub-agent；`model` 必须显式指定 `claude-sonnet-5-5`**（Agent 工具的枚举值写作 `"sonnet"`，
-不得省略、不得用其他模型）：轮次 session 自身模型可能仍是 fable（frontmatter 未必生效，历史多次发生），
-重活由 sub-agent 承担才能保证跑在 sonnet-5-5 上；主会话只做状态判断、去重与汇报。
-派发前先写 inprogress 标记防重入（见 §1）。
-每轮只做一次检查，**不要在对话里 sleep/轮询**；验证成功或不再需要时停用/删除本任务（见 §4）。
+不得省略、不得用其他模型）：轮次 session 自身模型可能不是 sonnet，重活由 sub-agent 承担；
+主会话只做状态判断、去重与汇报。派发前先写 inprogress 标记防重入（见 §1）。
+每轮只做一次检查，**不要在对话里 sleep/轮询**；验证成功或不再需要时用 `CronDelete` 删除本轮 job（见 §4）。
+注意：会话级 cron 只在 REPL 空闲时触发，应用重启/关闭后会丢失；需要跨重启才用 `durable: true`
+（写入 `.claude/scheduled_tasks.json`，recurring job 7 天后自动过期）。cron 不触发时直接报告用户，
+**不得擅自切回 scheduled-tasks**。
 
 ## 1. 查最新 run
 
 开工先看标记文件 `$TEMP/ci-watch-verify-<sha8>-passed.json`：若其中的 `sha` 与最新 run 的 headSha
-一致，说明本轮验证已通过——直接汇报「已通过（版本 V…）」并停用本任务（§4），
+一致，说明本轮验证已通过——直接汇报「已通过（版本 V…）」并删除本轮 cron job（§4），
 不要重复下载 / 安装 / 验证。另：`$TEMP/ci-watch-<sha8>-inprogress.json` 存在且时间在 30 分钟内表示
 上一轮 sub-agent 仍在验证（多轮触发会重叠），本轮直接结束。
 
@@ -91,15 +91,15 @@ grep -E "e: file|error:" "$TEMP/ci.log"
 ```
 
 修复 → 自检（见 `static-check` 技能）→ 提交 + `git push`（android 的分支上游是 `remote`）。
-推完等下次定时任务观察新 run。
+推完等下次 cron 触发观察新 run。
 
 ## 4. 收尾
 
 用户要求「跑完就取消」：验证成功或确认不用再跟时，先写标记文件
 `$TEMP/ci-watch-verify-<sha8>-passed.json`（`{"sha": "<headSha前8位>", "version": "V…", "time": "…"}`），
-再尝试 `mcp__scheduled-tasks__update_scheduled_task(taskId="<本轮taskId>", enabled=false)` 停用；
-被拒（调度器不允许任务停用启动它的那次会话自身，实测）就在汇报中注明
-「请在普通会话里删除 <本轮taskId> 任务」。只操作本轮自己的任务；不得借此更新/复用它轮的旧任务。
+再调用 `CronList` 找到 prompt 中含本轮 `ci-watch-<sha8>` 的 job，用 `CronDelete` 删除。
+只删除本轮自己的 job；不得借此操作/复用它轮的旧 job。若 `CronDelete` 失败，在汇报中注明 job id
+供用户手动删除。
 
 ## 已知坑
 
@@ -112,3 +112,5 @@ grep -E "e: file|error:" "$TEMP/ci.log"
   与运行环境无关，真机不受影响，勿据此改脚本或运行时。
 - `adb push <dir> <已存在目录>` 会嵌套一层；多个文件要逐个 push。
 - 前台服务在 Android 15+ 受 `dataSync` 限额影响，本流程在 Android 12 上不受影响。
+- cron 是会话级的：只在 REPL 空闲时触发，应用关闭/重启即丢失。长 CI 等待要保持应用开着；
+  若必须跨重启，创建时加 `durable: true`（7 天后自动过期）。
