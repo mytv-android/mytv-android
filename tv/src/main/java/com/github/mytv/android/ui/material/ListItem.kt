@@ -201,7 +201,9 @@ fun DenseListItem(
             )
         )
         .fillMaxWidth()
-        .background(containerColor, shapes)
+        // 透明底（面板未聚焦/未选中行的常态）直接跳过背景绘制：
+        // background(transparent) 仍会记录一条圆角绘制，列表里每行白付一次。
+        .ifElse(containerColor != Color.Transparent, Modifier.background(containerColor, shapes))
         .defaultMinSize(minHeight = 48.dp)
         .padding(horizontal = 12.dp, vertical = 4.dp)
 

@@ -1,5 +1,7 @@
 package com.github.mytv.android.ui.screensold.classicchannel.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.gestures.ScrollableDefaults
@@ -39,6 +41,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.tooling.preview.Preview
@@ -46,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import com.github.mytv.android.ui.material.DenseListItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Text
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -57,7 +62,6 @@ import com.github.mytv.core.data.entities.epg.EpgList.Companion.recentProgramme
 import com.github.mytv.core.data.entities.epg.EpgProgramme.Companion.progress
 import com.github.mytv.core.data.entities.epg.EpgProgrammeRecent
 import com.github.mytv.android.ui.material.ProgressBar
-import com.github.mytv.android.ui.material.ProgressBarColors
 import com.github.mytv.android.ui.material.rememberDebounceState
 import com.github.mytv.android.ui.material.scrollFadingEdges
 import com.github.mytv.android.ui.screen.channels.components.ChannelsChannelItemLogo
@@ -362,18 +366,15 @@ private fun ClassicChannelItem(
                             color = supportingColor,
                             modifier = Modifier.ifElse(isFocused, Modifier.basicMarquee()),
                         )
-                        // 节目进度：2dp 细线，只画已播部分
+                        // 节目进度：2dp 细线，只画已播部分（单节点 drawBehind，替代 M3 指示器的轨道/语义/指示器开销）
                         if (showEpgProgrammeProgress && nowProgramme != null) {
-                            ProgressBar(
+                            EpgProgressLine(
                                 progress = nowProgramme.progress(),
+                                color = accentColor,
                                 modifier = Modifier
                                     .padding(top = 4.dp)
                                     .width(120.dp)
                                     .height(2.dp),
-                                colors = ProgressBarColors(
-                                    barColor = Color.Transparent,
-                                    progressColor = accentColor,
-                                ),
                             )
                         }
                     }
@@ -397,6 +398,31 @@ private fun ClassicChannelItem(
             // }
         }
     }
+}
+
+/**
+ * 面板行内的节目进度细线：视觉与 [ProgressBar]（透明轨道、无端点）逐像素一致，
+ * 但只有一个渲染节点、一条已播矩形绘制——面板里每行都挂一条，M3 指示器的
+ * 轨道绘制/语义节点/指示器开销按行数放大，不值得。
+ */
+@Composable
+private fun EpgProgressLine(
+    progress: Float,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    val animated by animateFloatAsState(
+        targetValue = progress.coerceIn(0f, 1f),
+        animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
+        label = "epgProgressLine",
+    )
+    Box(
+        modifier = modifier.drawBehind {
+            if (animated > 0f) {
+                drawRect(color = color, size = Size(size.width * animated, size.height))
+            }
+        },
+    )
 }
 
 @Preview(device = "id:automotive_1408p_landscape_with_play")
