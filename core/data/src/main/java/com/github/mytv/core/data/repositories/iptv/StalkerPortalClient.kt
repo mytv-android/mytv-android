@@ -120,11 +120,11 @@ class StalkerPortalClient(
             )
         }
         var current = active
-        var body = rawRequest(current.endpoint, current.token.ifBlank { null }, params())
+        var body = rawRequest(current.endpoint, current.token.takeIf { it.isNotBlank() }, params())
         if (isAuthFailureBody(body)) {
             current = authenticate(current.endpoint)
             session = current
-            body = rawRequest(current.endpoint, current.token.ifBlank { null }, params())
+            body = rawRequest(current.endpoint, current.token.takeIf { it.isNotBlank() }, params())
         }
         if (isAuthFailureBody(body)) throw HttpException("Stalker Portal 认证失败", null)
 
@@ -267,11 +267,11 @@ class StalkerPortalClient(
 
     private suspend fun requestWithAuth(params: () -> Map<String, String>): String {
         val current = connect()
-        var body = rawRequest(current.endpoint, current.token.ifBlank { null }, params())
+        var body = rawRequest(current.endpoint, current.token.takeIf { it.isNotBlank() }, params())
         if (isAuthFailureBody(body)) {
             val refreshed = authenticate(current.endpoint)
             session = refreshed
-            body = rawRequest(refreshed.endpoint, refreshed.token.ifBlank { null }, params())
+            body = rawRequest(refreshed.endpoint, refreshed.token.takeIf { it.isNotBlank() }, params())
         }
         if (isAuthFailureBody(body)) throw HttpException("Stalker Portal 认证失败", null)
         return body
