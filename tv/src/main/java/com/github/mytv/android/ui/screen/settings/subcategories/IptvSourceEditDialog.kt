@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import com.github.mytv.core.data.entities.iptvsource.IptvSource
+import com.github.mytv.core.data.repositories.iptv.StalkerPortalClient
 import com.github.mytv.android.R
 import com.github.mytv.android.ui.screen.settings.components.SettingsEditDialog
 import com.github.mytv.android.ui.screen.settings.components.SettingsOptionRow
@@ -86,7 +87,7 @@ fun IptvSourceEditDialog(
                         userName = userName.trim().ifBlank { null },
                         password = password.ifBlank { null },
                         format = format,
-                        mac = mac.trim().ifBlank { null },
+                        mac = StalkerPortalClient.normalizeMac(mac) ?: mac.trim().ifBlank { null },
                         httpUserAgent = httpUserAgent.trim().ifBlank { null },
                         httpProxy = httpProxy.trim().ifBlank { null },
                         epg = epg.trim().ifBlank { null },
@@ -126,7 +127,11 @@ fun IptvSourceEditDialog(
             label = stringResource(
                 if (sourceType == 1) R.string.ui_iptv_source_file_path else R.string.ui_iptv_source_url
             ),
-            placeholder = if (sourceType == 1) "/storage/emulated/0/Download/tv.m3u" else "https://example.com/tv.m3u",
+            placeholder = when (sourceType) {
+                1 -> "/storage/emulated/0/Download/tv.m3u"
+                3 -> "http://example.com:8080/c/"
+                else -> "https://example.com/tv.m3u"
+            },
             supportingText = urlError.takeIf { url.isNotEmpty() } ?: if (showNetworkProtocolFields) {
                 stringResource(R.string.ui_iptv_source_network_url_hint)
             } else {
@@ -164,12 +169,13 @@ fun IptvSourceEditDialog(
             )
         }
 
-        if (showNetworkProtocolFields || sourceType == 2) {
+        if (showNetworkProtocolFields || sourceType == 2 || sourceType == 3) {
             SettingsTextField(
                 value = userName,
                 onValueChange = { userName = it },
                 label = stringResource(
-                    if (sourceType == 2) R.string.ui_iptv_source_username else R.string.ui_iptv_source_account
+                    if (sourceType == 2 || sourceType == 3) R.string.ui_iptv_source_username
+                    else R.string.ui_iptv_source_account
                 ),
             )
             SettingsTextField(

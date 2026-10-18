@@ -29,6 +29,12 @@ data class ChannelLine(
     val hosts: Map<String, String> = emptyMap(),
 
     /**
+     * Stalker Portal：是否需要 create_link 换取临时播放地址。
+     * null 表示门户未给出 use_http_tmp_link/use_load_balancing，按需要处理。
+     */
+    val stalkerNeedsCreateLink: Boolean? = null,
+
+    /**
      * 分组级参数 IJKAD：IJK analyzeduration（微秒），仅对当前频道生效，不写入全局设置
      */
     val ijkAnalyzeDurationUs: Long? = null,
@@ -55,7 +61,7 @@ data class ChannelLine(
             && name == other.name && manifestType == other.manifestType
             && licenseType == other.licenseType && licenseKey == other.licenseKey
             && playbackType == other.playbackType && playbackFormat == other.playbackFormat
-            && hosts == other.hosts
+            && hosts == other.hosts && stalkerNeedsCreateLink == other.stalkerNeedsCreateLink
     }
 
     override fun hashCode(): Int {
@@ -73,6 +79,7 @@ data class ChannelLine(
         result = 31 * result + (playbackType ?: 0)
         result = 31 * result + (playbackFormat?.hashCode() ?: 0)
         result = 31 * result + hosts.hashCode()
+        result = 31 * result + (stalkerNeedsCreateLink?.hashCode() ?: 0)
         return result
     }
 

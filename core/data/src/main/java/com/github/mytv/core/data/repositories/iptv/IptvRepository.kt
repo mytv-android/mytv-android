@@ -37,8 +37,6 @@ import com.github.mytv.core.data.utils.JSEngine
 import java.net.URLDecoder
 import java.net.URLEncoder
 
-private var stalkerPortalToken: String? = null // used to exchange data, for convenience
-
 /**
  * 订阅源数据获取
  */
@@ -73,7 +71,19 @@ class IptvRepository(private val source: IptvSource) :
                     newItem = newItem.copy(httpUserAgent = source.httpUserAgent)
                 }
                 if (source.sourceType == 3) {
-                    newItem = newItem.copy(httpReferrer = source.url, httpCookie = source.mac, httpOrigin = stalkerPortalToken)
+                    val session = rawRepository.stalkerSession
+                    val endpoint = session?.endpoint
+                        ?: StalkerPortalClient.buildEndpointCandidates(source.url).firstOrNull()
+                        ?: source.url
+                    val mac = session?.mac
+                        ?: StalkerPortalClient.normalizeMac(source.mac)
+                        ?: source.mac.orEmpty()
+                    newItem = newItem.copy(
+                        httpReferrer = endpoint,
+                        httpCookie = mac,
+                        httpOrigin = session?.token.orEmpty(),
+                        logo = StalkerPortalClient.resolveLogo(endpoint, newItem.logo),
+                    )
                 }
                 newItem
             }
@@ -159,10 +169,11 @@ class IptvRepository(private val source: IptvSource) :
     }
 
     suspend fun getEpgUrls(): List<String> {
+        // Stalker 门户不提供 XMLTV 地址；避免为了空的节目单再完整抓取一次门户
+        if (source.sourceType == 3) return emptyList()
         return runCatching {
             val sourceData = rawRepository.getRaw(Long.MAX_VALUE)
-            val parser = if(source.sourceType == 3) IptvParser.instances.first { it is StalkerPortalJsonParser }
-                else IptvParser.instances.first { it.isSupport(source.url, sourceData) }
+            val parser = IptvParser.instances.first { it.isSupport(source.url, sourceData) }
             parser.getEpgUrls(sourceData)
         }.getOrDefault(emptyList())
     }
@@ -186,6 +197,11 @@ private class IptvRawRepository(private val source: IptvSource) : FileCacheRepos
 
     private val log = Logger.create("IptvRawRepository")
 
+    /** 最近一次抓取建立的 Stalker 会话（端点/MAC/token），供频道线路持久化 */
+    @Volatile
+    var stalkerSession: StalkerSession? = null
+        private set
+
     suspend fun getRaw(cacheTime: Long = 0): String {
         return getOrRefresh(if (source.sourceType == 1) Long.MAX_VALUE else cacheTime) {
 
@@ -194,57 +210,55 @@ private class IptvRawRepository(private val source: IptvSource) : FileCacheRepos
                 0 -> source.url
                 1 -> source.url // 本地文件直接使用url
                 2 -> xtreamEndpoint?.baseUrl ?: source.url
-                3 -> getStalkerPortalUrl(source)
+                3 -> "" // Stalker 端点由 StalkerPortalClient 探测
                 else -> throw IllegalArgumentException("不支持的订阅源类型: ${source.sourceType}")
             }
 
             // 与播放器一致的代理解析：规则列表 > 订阅源代理 > 全局代理
-            val proxyUri = DownloadProxy.resolve(url, source.httpProxy).proxyUri
+            val proxyUri = DownloadProxy.resolve(url.ifBlank { source.url }, source.httpProxy).proxyUri
             val networkEndpoint = source.resolveNetworkEndpoint()
 
-            stalkerPortalToken = if(source.sourceType == 3) getStalkerPortalToken(source, proxyUri) else ""
             log.d("获取订阅源: $source")
 
             try {
                 val body = when {
+                    source.sourceType == 3 -> {
+                        val client = StalkerPortalClient(source, proxyUri)
+                        val session = client.connect()
+                        stalkerSession = session
+                        val genres = try {
+                            client.getGenres()
+                        } catch (ex: kotlinx.coroutines.CancellationException) {
+                            throw ex
+                        } catch (ex: Exception) {
+                            log.w("获取 Stalker Portal 分组失败: ${ex.message}", ex)
+                            "{\"js\":[]}"
+                        }
+                        val channels = client.getChannels()
+                        stalkerSession = client.currentSession ?: session
+                        "{\"groupName\":$genres,\"channel\":$channels}"
+                    }
                     // FTP/SMB/WebDAV 等网络协议源（代理仅 WebDAV 生效）
                     networkEndpoint != null -> networkEndpoint.fetchRawText(source, proxyUri)
                     source.sourceType == 2 -> fetchXtreamRaw(xtreamEndpoint!!, source, proxyUri)
-                    source.sourceType == 3 -> {
-                        var stalkerBody = url.request(Globals.context, { builder ->
-                            val cookie = "mac=${source.mac};stb_lang=en;timezone=${java.util.TimeZone.getDefault().id}"
-                            builder.addHeader("Cookie", cookie)
-                            builder.addHeader("Authorization", "Bearer ${stalkerPortalToken}")
-                            builder.addHeader("User-Agent", "Mozilla/5.0 (QtEmbedded; U; Linux; C) AppleWebKit/533.3 (KHTML, like Gecko) MAG200 stbapp ver: 2 rev: 250 Safari/533.3")
-                            builder.addHeader("Referer", "${source.url}/stalker_portal/c/index.html")
-                            builder.addHeader("X-User-Agent", "Model: MAG250; Link: WiFi")
-                            builder.addHeader("Host", java.net.URL(source.url).host)
-                            builder
-                        }, proxyUri) { responseBody -> readBodyText(responseBody, url) } ?: ""
-                        val groupNameUrl = "${source.url}/portal.php?type=itv&action=get_genres"
-                        val groupBody = groupNameUrl.request(Globals.context, { builder ->
-                            val cookie = "mac=${source.mac};stb_lang=en;timezone=${java.util.TimeZone.getDefault().id}"
-                            builder.addHeader("Cookie", cookie)
-                            builder.addHeader("Authorization", "Bearer ${stalkerPortalToken}")
-                            builder.addHeader("Host", java.net.URL(source.url).host)
-                            builder
-                        }, proxyUri) { responseBody -> readBodyText(responseBody, groupNameUrl) } ?: ""
-                        stalkerBody = "{\"groupName\":${groupBody},\"channel\":${stalkerBody}}"
-                        stalkerBody
-                    }
                     else -> url.request(Globals.context, { builder ->
                         source.httpUserAgent?.let { builder.addHeader("User-Agent", it) }
                         builder
                     }, proxyUri) { responseBody -> readBodyText(responseBody, url) } ?: ""
                 }
                 body
+            } catch (ex: kotlinx.coroutines.CancellationException) {
+                throw ex
             } catch (ex: Exception) {
                 log.e("获取订阅源（${source.name}）失败", ex)
                 val detail = ex.message?.takeIf { it.isNotBlank() }
                 throw HttpException(
-                    // Xtream 与网络协议源的具体失败原因反馈给用户，其余只提示检查网络
-                    if ((source.sourceType == 2 || networkEndpoint != null) && detail != null) "获取订阅源失败：$detail"
-                    else "获取订阅源失败，请检查网络连接",
+                    // Xtream / 网络协议 / Stalker 的具体失败原因反馈给用户，其余只提示检查网络
+                    if ((source.sourceType == 2 || source.sourceType == 3 || networkEndpoint != null) && detail != null) {
+                        "获取订阅源失败：$detail"
+                    } else {
+                        "获取订阅源失败，请检查网络连接"
+                    },
                     ex,
                 )
             }
@@ -437,32 +451,7 @@ private fun xtreamQuery(value: String) = URLEncoder.encode(value, "UTF-8")
 
 private fun xtreamPath(value: String) = URLEncoder.encode(value, "UTF-8").replace("+", "%20")
 
-private suspend fun getStalkerPortalToken(source: IptvSource, proxyUri: String? = null): String {
-    try {
-        val shakeUrl = "${source.url}/portal.php?type=stb&action=handshake"
-        val cookie = "mac=${source.mac};stb_lang=en;timezone=${java.util.TimeZone.getDefault().id}"
-        val tokenJson = shakeUrl.request(Globals.context, { builder ->
-            builder.addHeader("User-Agent", "Mozilla/5.0 (QtEmbedded; U; Linux; C) AppleWebKit/533.3 (KHTML, like Gecko) MAG200 stbapp ver: 2 rev: 250 Safari/533.3")
-            builder.addHeader("Referer", "${source.url}/stalker_portal/c/index.html")
-            builder.addHeader("X-User-Agent", "Model: MAG250; Link: WiFi")
-            builder.addHeader("Host", java.net.URL(source.url).host)
-            source.mac?.let { builder.addHeader("Cookie", cookie) }
-            builder
-        }, proxyUri) { body -> body.string() }
-        val jsonElement = Globals.json.parseToJsonElement(tokenJson!!)
-        val token = jsonElement.jsonObject["js"]?.jsonObject?.get("token")?.jsonPrimitive?.content
-        return token!!
-    } catch (ex: Exception) {
-        throw HttpException("获取STALKER PORTAL订阅源失败，请检查网络连接", ex)
-        return ""
-    }
-}
-
-private fun getStalkerPortalUrl(source: IptvSource): String {
-    return "${source.url}/portal.php?type=itv&action=get_all_channels"
-}
-
-private fun readBodyText(body: ResponseBody, url: String): String {
+internal fun readBodyText(body: ResponseBody, url: String): String {
     val urlPath = url.split("?").first()
     val contentType = body.contentType()?.toString()
     val isGz = urlPath.endsWith(".gz", ignoreCase = true) ||

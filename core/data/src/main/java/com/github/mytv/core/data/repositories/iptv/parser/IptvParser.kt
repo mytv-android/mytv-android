@@ -93,6 +93,12 @@ interface IptvParser {
         val playbackType: Int? = null,
         val playbackFormat: String? = null,
         val hosts: Map<String, String> = emptyMap(),
+
+        /**
+         * Stalker Portal：是否需要 create_link 换取临时播放地址。
+         * null 表示门户未给出 use_http_tmp_link/use_load_balancing，按需要处理。
+         */
+        val stalkerNeedsCreateLink: Boolean? = null,
     ) {
         companion object {
             private fun List<ChannelItem>.toChannelList(groupNum: Int = 0): ChannelList {
@@ -127,6 +133,7 @@ interface IptvParser {
                                             licenseKey = it.licenseKey,
                                             playbackType = it.playbackType,
                                             playbackFormat = it.playbackFormat,
+                                            stalkerNeedsCreateLink = it.stalkerNeedsCreateLink,
                                             proceedUrl = null,
                                         )
                                     }
