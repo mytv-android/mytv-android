@@ -204,6 +204,14 @@ fun ClassicChannelScreen(
     var channelGroupListInitialFocusPending by remember { mutableStateOf(false) }
     var channelListInitialFocusPending by remember { mutableStateOf(true) }
     var epgListVisible by remember { mutableStateOf(false) }
+    // 打开面板时先出外壳（遮罩/分组栏/占位），频道列表延后一帧再组合：
+    // 行内的逐频道 EPG 匹配、台标与焦点申请是大头，拆出首帧后 OK→面板可见明显提前。
+    // 频道列表宽度固定 280dp，用等宽占位保证首帧布局不跳。
+    var channelListReady by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        channelListReady = true
+    }
     // 节目单面板过渡状态：右键展开后需等展开动画真正结束（布局稳定）再请求节目焦点，
     // 否则焦点会在动画中被裁剪的布局里交接失败，导致整个面板丢焦点。
     val epgListTransitionState = remember { MutableTransitionState(epgListVisible) }
@@ -438,6 +446,7 @@ fun ClassicChannelScreen(
                 onUserAction = { screenAutoCloseState.active() },
             )
 
+            if (channelListReady) {
             ClassicChannelItemList(
                 modifier = Modifier
                     .onSizeChanged { channelListWidth = it.width }
@@ -514,6 +523,10 @@ fun ClassicChannelScreen(
                 shouldRequestInitialChannelFocusProvider = { channelListInitialFocusPending },
                 onInitialChannelFocusRequestConsumed = { channelListInitialFocusPending = false },
             )
+            } else {
+                // 首帧占位：与频道列表同宽，保证外壳布局不跳动
+                Box(Modifier.width(280.dp).fillMaxHeight())
+            }
 
             Visibility(
                 { !sourceListVisible },
