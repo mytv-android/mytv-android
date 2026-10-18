@@ -9,7 +9,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import com.github.mytv.core.data.utils.Globals
 
 /**
@@ -150,5 +149,5 @@ class StalkerPortalJsonParser : IptvParser {
     }
 
     private fun JsonObject.str(key: String): String? =
-        this[key]?.jsonPrimitive?.contentOrNull
+        (this[key] as? JsonPrimitive)?.contentOrNull
 }

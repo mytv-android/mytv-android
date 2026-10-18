@@ -13,7 +13,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import com.github.mytv.core.data.entities.iptvsource.IptvSource
 import com.github.mytv.core.data.network.HttpException
 import com.github.mytv.core.data.network.request
@@ -130,10 +129,10 @@ class StalkerPortalClient(
         if (isAuthFailureBody(body)) throw HttpException("Stalker Portal 认证失败", null)
 
         val js = parseJsonObject(body)?.get("js") as? JsonObject
-        js?.get("error")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let {
+        (js?.get("error") as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }?.let {
             throw HttpException("Stalker Portal：$it", null)
         }
-        val responseCmd = js?.get("cmd")?.jsonPrimitive?.contentOrNull.orEmpty()
+        val responseCmd = (js?.get("cmd") as? JsonPrimitive)?.contentOrNull.orEmpty()
         val url = resolvePlaybackUrl(current.endpoint, cmd, responseCmd, current.mac, streamId)
         if (url.isBlank()) throw HttpException("Stalker Portal 未返回播放地址", null)
         return StalkerPlaybackResult(url, current.token)
@@ -189,9 +188,9 @@ class StalkerPortalClient(
         if (isAuthFailureBody(handshake)) throw HttpException("Stalker Portal 握手被拒绝", null)
 
         val handshakeJs = parseJsonObject(handshake)?.get("js") as? JsonObject
-        val token = handshakeJs?.get("token")?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+        val token = (handshakeJs?.get("token") as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
         if (token.isEmpty()) throw HttpException("Stalker Portal 握手失败", null)
-        val random = handshakeJs?.get("random")?.jsonPrimitive?.contentOrNull
+        val random = (handshakeJs?.get("random") as? JsonPrimitive)?.contentOrNull
             ?.takeIf { it.isNotBlank() } ?: randomHex()
 
         var profile = getProfile(endpoint, token, random, authSecondStep = false)
@@ -258,10 +257,10 @@ class StalkerPortalClient(
         if (isAuthFailureBody(body)) throw HttpException("Stalker Portal 认证失败", null)
 
         val js = parseJsonObject(body)?.get("js") as? JsonObject
-        val status = js?.get("status")?.jsonPrimitive?.contentOrNull?.trim()?.toIntOrNull()
+        val status = (js?.get("status") as? JsonPrimitive)?.contentOrNull?.trim()?.toIntOrNull()
         val message = combineMessages(
-            js?.get("msg")?.jsonPrimitive?.contentOrNull,
-            js?.get("block_msg")?.jsonPrimitive?.contentOrNull,
+            (js?.get("msg") as? JsonPrimitive)?.contentOrNull,
+            (js?.get("block_msg") as? JsonPrimitive)?.contentOrNull,
         )
         return StalkerProfile(status, message)
     }
@@ -363,8 +362,8 @@ class StalkerPortalClient(
         for (item in items) {
             val obj = item as? JsonObject ?: continue
             val id = firstNonBlank(
-                obj["id"]?.jsonPrimitive?.contentOrNull,
-                obj["stream_id"]?.jsonPrimitive?.contentOrNull,
+                (obj["id"] as? JsonPrimitive)?.contentOrNull,
+                (obj["stream_id"] as? JsonPrimitive)?.contentOrNull,
             )
             val key = id ?: item.toString()
             if (seen.add(key)) {
@@ -377,7 +376,7 @@ class StalkerPortalClient(
 
     private fun jsonInt(body: String, key: String): Int? {
         val js = parseJsonObject(body)?.get("js") as? JsonObject ?: return null
-        return js[key]?.jsonPrimitive?.contentOrNull?.trim()?.toIntOrNull()
+        return (js[key] as? JsonPrimitive)?.contentOrNull?.trim()?.toIntOrNull()
     }
 
     // ---------------------------------------------------------------- HTTP
