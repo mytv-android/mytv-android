@@ -158,23 +158,6 @@ fun Surface(
     interactionSource: MutableInteractionSource? = null,
     content: @Composable BoxScope.() -> Unit
 ){
-    // 不可聚焦的 Surface 没有任何状态变化：直接走静态路径，省掉 Transition 与四个动画对象
-    // （列表/网格里这类底板、占位层数量最多）。
-    if (!isFocusable) {
-        M3Surface(
-            modifier = modifier,
-            tonalElevation = tonalElevation,
-            shape = shape,
-            color = color,
-            contentColor = contentColor,
-            shadowElevation = shadowElevation,
-            border = border,
-        ) {
-            Box(content = content)
-        }
-        return
-    }
-
     val dynamicCinema = LocalDynamicCinemaTokens.current
     val colorSpec = MaterialTheme.motionScheme.fastEffectsSpec<Color>()
     val dpSpec = MaterialTheme.motionScheme.fastEffectsSpec<Dp>()
