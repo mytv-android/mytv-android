@@ -577,7 +577,8 @@ abstract class VideoPlayer(
                 val portalEndpoint = line.httpReferrer ?: ""
                 val mac = line.httpCookie ?: ""
                 var token = line.httpOrigin ?: ""
-                val streamId = line.licenseKey?.toString() ?: ""
+                // 旧缓存把命令 id 存在 licenseKey 里，兼容回退
+                val streamId = line.stalkerStreamId ?: line.licenseKey?.toString() ?: ""
 
                 // 门户明确标记无需临时链接时直接播放静态 cmd
                 val staticUrl = if (line.stalkerNeedsCreateLink == false) {

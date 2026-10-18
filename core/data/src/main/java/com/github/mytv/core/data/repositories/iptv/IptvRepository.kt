@@ -202,8 +202,14 @@ private class IptvRawRepository(private val source: IptvSource) : FileCacheRepos
     var stalkerSession: StalkerSession? = null
         private set
 
+    @Volatile
+    private var stalkerRefreshAttempted = false
+
+    @Volatile
+    private var lastStalkerError: Exception? = null
+
     suspend fun getRaw(cacheTime: Long = 0): String {
-        return getOrRefresh(if (source.sourceType == 1) Long.MAX_VALUE else cacheTime) {
+        val data = getOrRefresh(if (source.sourceType == 1) Long.MAX_VALUE else cacheTime) {
 
             val xtreamEndpoint = if (source.sourceType == 2) resolveXtreamEndpoint(source) else null
             val url = when (source.sourceType) {
@@ -223,6 +229,9 @@ private class IptvRawRepository(private val source: IptvSource) : FileCacheRepos
             try {
                 val body = when {
                     source.sourceType == 3 -> {
+                        stalkerRefreshAttempted = true
+                        lastStalkerError = null
+                        stalkerSession = null
                         val client = StalkerPortalClient(source, proxyUri)
                         val session = client.connect()
                         stalkerSession = session
@@ -250,6 +259,7 @@ private class IptvRawRepository(private val source: IptvSource) : FileCacheRepos
             } catch (ex: kotlinx.coroutines.CancellationException) {
                 throw ex
             } catch (ex: Exception) {
+                lastStalkerError = ex
                 log.e("获取订阅源（${source.name}）失败", ex)
                 val detail = ex.message?.takeIf { it.isNotBlank() }
                 throw HttpException(
@@ -263,6 +273,13 @@ private class IptvRawRepository(private val source: IptvSource) : FileCacheRepos
                 )
             }
         }
+
+        // Stalker 抓取失败时 getOrRefresh 会静默回退旧 raw；此时不能用猜测的端点
+        // 和空 token 覆盖已解析缓存（那会丢掉已发现的端点和会话），让上层改用解析缓存。
+        if (source.sourceType == 3 && stalkerRefreshAttempted && stalkerSession == null) {
+            throw lastStalkerError ?: HttpException("获取订阅源失败，请检查网络连接", null)
+        }
+        return data
     }
 
 

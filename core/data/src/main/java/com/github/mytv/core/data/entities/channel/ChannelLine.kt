@@ -35,6 +35,12 @@ data class ChannelLine(
     val stalkerNeedsCreateLink: Boolean? = null,
 
     /**
+     * Stalker Portal：频道/命令 id，create_link 生成 play_token 直链时使用。
+     * 与 DRM 的 [licenseKey] 分开，避免门户频道被误判为受 DRM 保护。
+     */
+    val stalkerStreamId: String? = null,
+
+    /**
      * 分组级参数 IJKAD：IJK analyzeduration（微秒），仅对当前频道生效，不写入全局设置
      */
     val ijkAnalyzeDurationUs: Long? = null,
@@ -62,6 +68,7 @@ data class ChannelLine(
             && licenseType == other.licenseType && licenseKey == other.licenseKey
             && playbackType == other.playbackType && playbackFormat == other.playbackFormat
             && hosts == other.hosts && stalkerNeedsCreateLink == other.stalkerNeedsCreateLink
+            && stalkerStreamId == other.stalkerStreamId
     }
 
     override fun hashCode(): Int {
@@ -80,6 +87,7 @@ data class ChannelLine(
         result = 31 * result + (playbackFormat?.hashCode() ?: 0)
         result = 31 * result + hosts.hashCode()
         result = 31 * result + (stalkerNeedsCreateLink?.hashCode() ?: 0)
+        result = 31 * result + (stalkerStreamId?.hashCode() ?: 0)
         return result
     }
 

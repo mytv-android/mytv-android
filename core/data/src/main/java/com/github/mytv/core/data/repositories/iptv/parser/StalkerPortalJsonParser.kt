@@ -70,9 +70,9 @@ class StalkerPortalJsonParser : IptvParser {
                                 httpCookie = null,
                                 playbackType = null,
                                 playbackFormat = null,
-                                licenseKey = cmdId,
                                 hybridType = IptvParser.ChannelItem.HybridType.StalkerPortal,
                                 stalkerNeedsCreateLink = needsCreateLink,
+                                stalkerStreamId = cmdId,
                             )
                         )
                     }

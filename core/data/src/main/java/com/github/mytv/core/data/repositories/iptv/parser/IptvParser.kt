@@ -99,6 +99,12 @@ interface IptvParser {
          * null 表示门户未给出 use_http_tmp_link/use_load_balancing，按需要处理。
          */
         val stalkerNeedsCreateLink: Boolean? = null,
+
+        /**
+         * Stalker Portal：频道/命令 id，create_link 生成 play_token 直链时使用。
+         * 与 DRM 的 [licenseKey] 分开，避免门户频道被误判为受 DRM 保护。
+         */
+        val stalkerStreamId: String? = null,
     ) {
         companion object {
             private fun List<ChannelItem>.toChannelList(groupNum: Int = 0): ChannelList {
@@ -134,6 +140,7 @@ interface IptvParser {
                                             playbackType = it.playbackType,
                                             playbackFormat = it.playbackFormat,
                                             stalkerNeedsCreateLink = it.stalkerNeedsCreateLink,
+                                            stalkerStreamId = it.stalkerStreamId,
                                             proceedUrl = null,
                                         )
                                     }
