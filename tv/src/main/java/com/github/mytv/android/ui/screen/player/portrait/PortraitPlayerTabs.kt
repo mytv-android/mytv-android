@@ -390,7 +390,7 @@ fun PortraitMoreTab(
         }
         add(PortraitTile(Filled.TvGuide, guideTitle) {
             // 与横屏 LAST_CHANNEL 键（onGlobalEpgToggle）一致：回看中定位到回看节目
-            val playback = mainContentState.currentPlaybackEpgProgramme
+            val playback = mainContentState.currentPlaybackEpgProgrammeForGuide
             if (playback?.isVirtual == false) toEpgGuideScreen(channel.hash, playback.startAt)
             else toEpgGuideScreen(null, null)
         })

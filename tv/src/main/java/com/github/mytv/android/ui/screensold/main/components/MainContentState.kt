@@ -138,6 +138,23 @@ class MainContentState(
     private var _currentPlaybackEpgProgramme by mutableStateOf<EpgProgramme?>(null)
     val currentPlaybackEpgProgramme get() = _currentPlaybackEpgProgramme
 
+    /**
+     * 节目单使用的回放节目。直播时移的会话节目是虚拟 48 小时窗口，且关闭控制器后会被清理；
+     * 此时按最近一次 RELOAD_URL 的起点在真实节目单中定位，避免回退到系统时间的直播档。
+     */
+    val currentPlaybackEpgProgrammeForGuide: EpgProgramme?
+        get() {
+            val playback = _currentPlaybackEpgProgramme
+            val reloadStartAt = _videoPlayerStartPosOnReloadMode
+            if ((playback != null && !playback.isVirtual) || reloadStartAt < 0L) return playback
+
+            val programmes = epgListProvider()
+                .match(_currentChannel, Configs.epgSourceFollowIptv)
+                ?.programmeList
+                .orEmpty()
+            return resolveGuidePlaybackProgramme(playback, reloadStartAt, programmes)
+        }
+
     private var lastProcessedLine: ChannelLine? = null
 
     /** 停滞自动重载计数与时间戳（见 [INTERRUPT_RELOAD_WINDOW_MS] / [MAX_INTERRUPT_RELOADS]） */
@@ -989,6 +1006,19 @@ class MainContentState(
         Configs.videoPlayerInterpolationTargetFps = Configs.globalVideoPlayerInterpolationTargetFps
         Configs.videoPlayerAiExecutionBackend = Configs.globalVideoPlayerAiExecutionBackend
     }
+}
+
+internal fun resolveGuidePlaybackProgramme(
+    playback: EpgProgramme?,
+    reloadStartAt: Long,
+    programmes: List<EpgProgramme>,
+): EpgProgramme? {
+    if (playback != null && !playback.isVirtual) return playback
+    if (reloadStartAt < 0L) return playback
+
+    return programmes.lastOrNull {
+        it.startAt <= reloadStartAt && it.endAt > reloadStartAt
+    } ?: playback
 }
 
 @Composable

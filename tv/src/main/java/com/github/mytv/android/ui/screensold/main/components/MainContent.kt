@@ -590,7 +590,7 @@ fun MainContent(
                             !mainContentState.isEpgScreenVisible
                     },
                     onGlobalEpgToggle = {
-                        val playback = mainContentState.currentPlaybackEpgProgramme
+                        val playback = mainContentState.currentPlaybackEpgProgrammeForGuide
                         if (playback?.isVirtual == false) {
                             toEpgGuideScreen(mainContentState.currentChannel.hash, playback.startAt)
                         } else {
@@ -811,7 +811,7 @@ fun MainContent(
                     })
                 },
                 supportPlaybackProvider = { mainContentState.supportPlayback },
-                currentPlaybackEpgProgrammeProvider = { mainContentState.currentPlaybackEpgProgramme },
+                currentPlaybackEpgProgrammeProvider = { mainContentState.currentPlaybackEpgProgrammeForGuide },
                 onEpgProgrammePlayback = {
                     mainContentState.isEpgScreenVisible = false
                     mainContentState.changeCurrentChannel(
@@ -1297,7 +1297,7 @@ fun MainContent(
                 },
                 showEpgProgrammeProgressProvider = { Configs.uiShowEpgProgrammeProgress },
                 supportPlaybackProvider = { mainContentState.isSupportPlayback(it, null) },
-                currentPlaybackEpgProgrammeProvider = { mainContentState.currentPlaybackEpgProgramme },
+                currentPlaybackEpgProgrammeProvider = { mainContentState.currentPlaybackEpgProgrammeForGuide },
                 onEpgProgrammePlayback = { channel, programme ->
                     mainContentState.isChannelScreenVisible = false
                     mainContentState.changeCurrentChannel(channel, null, programme)
