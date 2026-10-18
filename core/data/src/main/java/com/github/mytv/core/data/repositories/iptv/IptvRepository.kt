@@ -169,8 +169,8 @@ class IptvRepository(private val source: IptvSource) :
     }
 
     suspend fun getEpgUrls(): List<String> {
-        // Stalker 门户不提供 XMLTV 地址；避免为了空的节目单再完整抓取一次门户
-        if (source.sourceType == 3) return emptyList()
+        // Stalker 门户没有 XMLTV 地址，使用内置 EPG 批量接口
+        if (source.sourceType == 3) return listOf("stalker://epg")
         return runCatching {
             val sourceData = rawRepository.getRaw(Long.MAX_VALUE)
             val parser = IptvParser.instances.first { it.isSupport(source.url, sourceData) }

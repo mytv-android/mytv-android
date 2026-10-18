@@ -3,7 +3,9 @@ package com.github.mytv.core.data.entities.epgsource
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.github.mytv.core.data.entities.iptvsource.IptvSource
 
 class EpgSourceTest {
     @Test
@@ -51,6 +53,33 @@ class EpgSourceTest {
         assertEquals(-1, source.cacheHour)
         assertEquals(0, source.timeZoneOffset)
         assertEquals(false, source.externalStorage)
+    }
+
+    @Test
+    fun type_detectsStalkerPortal() {
+        assertEquals(EpgSourceType.STALKER, EpgSource(url = "stalker://epg").type)
+        assertEquals(
+            EpgSourceType.STALKER,
+            EpgSource(url = "stalker://epg/abc", format = "STALKER").type,
+        )
+    }
+
+    @Test
+    fun fromIptvSource_carriesStalkerIdentity() {
+        val iptv = IptvSource(
+            name = "portal",
+            url = "http://host/c/",
+            sourceType = 3,
+            mac = "00:1A:79:00:00:00",
+        )
+
+        val epg = EpgSource.fromIptvSource(iptv, "stalker://epg")
+
+        assertEquals("portal", epg.name)
+        assertEquals(EpgSourceType.STALKER, epg.type)
+        assertEquals("http://host/c/", epg.stalkerPortalUrl)
+        assertEquals("00:1A:79:00:00:00", epg.stalkerMac)
+        assertTrue(epg.url.startsWith("stalker://epg/"))
     }
 
     @Test

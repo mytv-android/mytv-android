@@ -42,6 +42,7 @@ class StalkerPortalJsonParser : IptvParser {
                     if (rawName.isBlank()) return@itemLoop
 
                     val xmltvId = item.str("xmltv_id") ?: ""
+                    val channelId = item.str("id") ?: item.str("stream_id") ?: ""
                     val genreId = item.str("tv_genre_id") ?: ""
                     val groupName = genreId.split(',')
                         .map { it.trim() }
@@ -59,7 +60,8 @@ class StalkerPortalJsonParser : IptvParser {
                             IptvParser.ChannelItem(
                                 name = rawName,
                                 epgName = xmltvId.ifBlank { rawName },
-                                epgID = xmltvId,
+                                // 无 xmltv_id 时用门户频道 id 匹配门户内置 EPG
+                                epgID = xmltvId.ifBlank { channelId },
                                 groupName = groupName,
                                 url = url,
                                 logo = item.str("logo"),

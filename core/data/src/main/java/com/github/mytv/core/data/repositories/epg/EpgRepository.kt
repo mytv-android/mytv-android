@@ -14,6 +14,7 @@ import com.github.mytv.core.data.network.request
 import com.github.mytv.core.data.repositories.FileCacheRepository
 import com.github.mytv.core.data.repositories.epg.fetcher.EpgFetcher
 import com.github.mytv.core.data.repositories.epg.fetcher.JsonTemplateEpgFetcher
+import com.github.mytv.core.data.repositories.epg.fetcher.StalkerEpgFetcher
 import com.github.mytv.core.data.utils.Globals
 import com.github.mytv.core.data.utils.Logger
 import java.io.File
@@ -110,6 +111,28 @@ class EpgRepository(private val source: EpgSource) :
     }
 
     /**
+     * Stalker 门户内置 EPG：批量 get_epg_info 后直接生成 EpgList。
+     */
+    @OptIn(ExperimentalSerializationApi::class)
+    private suspend fun refreshAsStreamFromStalker(): InputStream {
+        val epgList = StalkerEpgFetcher.fetch(source).shiftTimeZone()
+        if (epgList.isEmpty()) throw Exception("获取节目单为空")
+        val tempFile = File.createTempFile("epg_", ".json", Globals.cacheDir)
+        try {
+            tempFile.outputStream().use { fos -> Globals.json.encodeToStream(epgList, fos) }
+        } catch (ex: Exception) {
+            tempFile.delete()
+            throw ex
+        }
+        val fis = tempFile.inputStream()
+        return object : FilterInputStream(fis) {
+            override fun close() {
+                try { super.close() } finally { tempFile.delete() }
+            }
+        }
+    }
+
+    /**
      * 获取节目单列表
      *
      * @param channelKeys 频道名集合，仅对 DIYP/Lovetv/SPTV 类型源生效（每频道抓取）；XML 源忽略此参数。
@@ -120,10 +143,11 @@ class EpgRepository(private val source: EpgSource) :
                 val stream = getOrRefreshInputStream(
                     { lastModified, _ -> isExpired(lastModified, noCache) },
                 ) {
-                    if (source.type in CHANNEL_BASED_TYPES) {
-                        refreshAsStreamByChannelKeys(channelKeys ?: emptySet())
-                    } else {
-                        refreshAsStream()
+                    when {
+                        source.type == EpgSourceType.STALKER -> refreshAsStreamFromStalker()
+                        source.type in CHANNEL_BASED_TYPES ->
+                            refreshAsStreamByChannelKeys(channelKeys ?: emptySet())
+                        else -> refreshAsStream()
                     }
                 }
                 // 不走 decodeFromStream：CharsetReader（p41）把 16K 词法器缓冲的尾片切片（arrayOffset≠0）

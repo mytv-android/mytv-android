@@ -20,6 +20,7 @@ import com.github.mytv.core.data.entities.channel.ChannelGroupList.Companion.cha
 import com.github.mytv.core.data.entities.epg.EpgList
 import com.github.mytv.core.data.entities.epg.EpgList.Companion.filterByChannelKeys
 import com.github.mytv.core.data.entities.epgsource.EpgSource
+import com.github.mytv.core.data.entities.epgsource.EpgSourceType
 import com.github.mytv.core.data.entities.iptvsource.IptvSource
 import com.github.mytv.core.data.network.HttpException
 import com.github.mytv.core.data.repositories.epg.EpgRepository
@@ -257,12 +258,8 @@ class PlayerViewModel : ViewModel() {
 
             val epgSources = Configs.epgSourceFollowIptv
                 .takeIf { it }
-                ?.let {
-                    val epgUrls = IptvSourceLoader.loadEpgUrls(Configs.iptvSourceCurrent)
-                    epgUrls.map { epgUrl ->
-                        EpgSource(name = Configs.iptvSourceCurrent.name, url = epgUrl)
-                    }
-                } ?: Configs.epgSourceList
+                ?.let { IptvSourceLoader.loadEpgSources(Configs.iptvSourceCurrent) }
+                ?: Configs.epgSourceList
 
             val epgLoadResult = if (Configs.epgSourceLoadAll) {
                 val sourceEpgLists = mutableListOf<Pair<EpgSource, EpgList>>()
@@ -315,8 +312,14 @@ class PlayerViewModel : ViewModel() {
             } else {
                 repository.getEpgList(Configs.epgRefreshTimeThreshold < 0, filteredChannels)
             }
+            // 门户内置 EPG 按门户频道 id 归档，缺少频道元数据时也能由 EpgList.match 兜底
+            val matchedEpgList = if (epgSource.type == EpgSourceType.STALKER) {
+                sourceEpgList
+            } else {
+                sourceEpgList.filterByChannelKeys(filteredChannels)
+            }
             EpgLoadResult(
-                epgList = sourceEpgList.filterByChannelKeys(filteredChannels),
+                epgList = matchedEpgList,
                 completed = true,
             )
         } catch (e: kotlinx.coroutines.CancellationException) {

@@ -94,8 +94,12 @@ class StalkerPortalClient(
     suspend fun getGenres(): String =
         requestWithAuth { mapOf("type" to "itv", "action" to "get_genres") }
 
+    /** 仅取 get_all_channels；EPG 元数据等场景不需要分页回退 */
+    suspend fun getAllChannels(): String =
+        requestWithAuth { mapOf("type" to "itv", "action" to "get_all_channels") }
+
     suspend fun getChannels(): String {
-        val body = requestWithAuth { mapOf("type" to "itv", "action" to "get_all_channels") }
+        val body = getAllChannels()
         if (channelItems(body).isNotEmpty()) return body
         log.d("get_all_channels 无数据，回退 get_ordered_list 分页抓取")
         crawlOrderedChannels()?.let { return it }
@@ -104,6 +108,16 @@ class StalkerPortalClient(
         }
         return body
     }
+
+    /** 门户内置 EPG：一次取 period 小时内的所有频道节目 */
+    suspend fun getEpgInfo(periodHours: Int = 168): String =
+        requestWithAuth {
+            mapOf(
+                "type" to "itv",
+                "action" to "get_epg_info",
+                "period" to periodHours.toString(),
+            )
+        }
 
     /**
      * 解析播放地址。失败时抛 [HttpException]，由播放端决定回退策略。

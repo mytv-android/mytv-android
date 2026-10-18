@@ -7,6 +7,7 @@ import kotlinx.coroutines.withContext
 import com.github.mytv.core.data.entities.channel.ChannelGroupList
 import com.github.mytv.core.data.entities.channel.ChannelLineList
 import com.github.mytv.core.data.entities.channel.ChannelList
+import com.github.mytv.core.data.entities.epgsource.EpgSource
 import com.github.mytv.core.data.entities.iptvsource.IptvSource
 import com.github.mytv.core.data.repositories.iptv.AggregatedChannelMerger
 import com.github.mytv.core.data.repositories.iptv.IptvRepository
@@ -72,15 +73,22 @@ object IptvSourceLoader {
             cached.takeIf { it.isNotEmpty() }?.let { AggregatedChannelMerger.merge(it) }
         }
 
-    /** 加载订阅源节目单地址；聚合配置汇总各子源的节目单地址（去重） */
-    suspend fun loadEpgUrls(source: IptvSource): List<String> {
-        if (!source.isAggregate) return IptvRepository(source).getEpgUrls()
+    /**
+     * 加载订阅源节目单源；聚合配置按子源分别构造，Stalker 子源携带自己的
+     * 门户连接信息（内置 EPG），避免聚合配置下丢失子源凭据。
+     */
+    suspend fun loadEpgSources(source: IptvSource): List<EpgSource> {
+        if (!source.isAggregate) {
+            return IptvRepository(source).getEpgUrls()
+                .map { EpgSource.fromIptvSource(source, it) }
+        }
 
         return resolveAggregateSubSources(source)
             .flatMap { subSource ->
                 runCatching { IptvRepository(subSource).getEpgUrls() }.getOrDefault(emptyList())
+                    .map { EpgSource.fromIptvSource(subSource, it) }
             }
-            .distinct()
+            .distinctBy { it.name to it.url }
     }
 
     /** 清理订阅源缓存；聚合配置清理各子源缓存 */

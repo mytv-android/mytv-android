@@ -2,6 +2,8 @@ package com.github.mytv.core.data.entities.epgsource
 
 import androidx.compose.runtime.Immutable
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
+import com.github.mytv.core.data.entities.iptvsource.IptvSource
 import com.github.mytv.core.data.utils.Globals
 import java.io.File
 
@@ -22,7 +24,7 @@ data class EpgSource(
     val url: String = "",
 
     /**
-     * 解析格式：XML / DIYP / SPTV / LOVETV。
+     * 解析格式：XML / DIYP / SPTV / LOVETV / STALKER。
      * 为空（null）时按链接自动探测，见 [EpgSourceType.fromUrl]；显式指定时优先于链接探测。
      */
     val format: String? = null,
@@ -42,6 +44,21 @@ data class EpgSource(
      * 缓存写入外部存储：开启且外部目录可用时，该源缓存放在外部存储目录下
      */
     val externalStorage: Boolean = false,
+
+    /**
+     * Stalker Portal 内置节目单连接信息：仅在「节目单跟随订阅源」时由 App
+     * 从当前订阅源填充，属于运行期数据，不参与序列化/持久化。
+     */
+    @Transient
+    val stalkerPortalUrl: String? = null,
+    @Transient
+    val stalkerMac: String? = null,
+    @Transient
+    val stalkerUserName: String? = null,
+    @Transient
+    val stalkerPassword: String? = null,
+    @Transient
+    val stalkerProxy: String? = null,
 ) {
 
     /**
@@ -94,6 +111,27 @@ data class EpgSource(
             url = "http://1.2.3.4/all.xml",
         )
 
+        /** 「节目单跟随订阅源」时构造节目单源；Stalker 门户附带内置 EPG 连接信息 */
+        fun fromIptvSource(source: IptvSource, url: String): EpgSource {
+            val stalker = url.startsWith("stalker://")
+            // 缓存键是 name+url；把门户身份写进 url，编辑地址/MAC 后不会复用旧节目单缓存
+            val effectiveUrl = if (stalker) {
+                val identity = "${source.url}|${source.mac.orEmpty()}|${source.userName.orEmpty()}"
+                "stalker://epg/${identity.hashCode().toUInt().toString(16)}"
+            } else {
+                url
+            }
+            return EpgSource(
+                name = source.name,
+                url = effectiveUrl,
+                format = if (stalker) "STALKER" else null,
+                stalkerPortalUrl = source.url.takeIf { stalker },
+                stalkerMac = source.mac.takeIf { stalker },
+                stalkerUserName = source.userName.takeIf { stalker },
+                stalkerPassword = source.password.takeIf { stalker },
+                stalkerProxy = source.httpProxy.takeIf { stalker },
+            )
+        }
     }
 
     override fun hashCode(): Int {
@@ -106,6 +144,7 @@ data class EpgSource(
  * - XML/XML_GZ：源级一次请求的标准 XMLTV（含 gzip）。
  * - DIYP/LOVETV/SPTV：每频道若干次请求的 JSON 源（diyp://、lovetv://、sptv://，即"超级直播"格式）。
  * - CHUNKED_XML：分块流式 XMLTV。
+ * - STALKER：Stalker / Ministra 门户内置 EPG（批量 get_epg_info）。
  */
 enum class EpgSourceType {
     XML,
@@ -113,12 +152,16 @@ enum class EpgSourceType {
     DIYP,
     SPTV,
     LOVETV,
-    CHUNKED_XML;
+    CHUNKED_XML,
+
+    /** Stalker / Ministra 门户内置 EPG（批量 get_epg_info） */
+    STALKER;
 
     companion object {
         fun fromUrl(url: String): EpgSourceType {
             val u = url.lowercase()
             return when {
+                u.startsWith("stalker://") -> STALKER
                 u.startsWith("lovetv://") || url.contains("channel={name}") -> LOVETV
                 u.startsWith("diyp://") || url.contains("ch={name}") -> DIYP
                 u.startsWith("sptv://") -> SPTV
@@ -140,6 +183,7 @@ enum class EpgSourceType {
                 "SPTV" -> SPTV
                 "LOVETV" -> LOVETV
                 "CHUNKED_XML", "CHUNKEDXML" -> CHUNKED_XML
+                "STALKER", "STALKER_PORTAL", "MINISTRA" -> STALKER
                 else -> null
             }
         }

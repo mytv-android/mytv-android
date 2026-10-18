@@ -25,6 +25,7 @@ import com.github.mytv.core.data.entities.channel.ChannelGroupList.Companion.cha
 import com.github.mytv.core.data.entities.epg.EpgList
 import com.github.mytv.core.data.entities.epg.EpgList.Companion.filterByChannelKeys
 import com.github.mytv.core.data.entities.epgsource.EpgSource
+import com.github.mytv.core.data.entities.epgsource.EpgSourceType
 import com.github.mytv.core.data.entities.iptvsource.IptvSource
 import com.github.mytv.core.data.network.HttpException
 import com.github.mytv.core.data.repositories.epg.EpgRepository
@@ -295,9 +296,16 @@ class MainViewModel : ViewModel() {
             } else {
                 repository.getEpgList(Configs.epgRefreshTimeThreshold < 0, filteredChannels)
             }
+            // 门户内置 EPG 按门户频道 id 归档，缺少频道元数据时也能由 EpgList.match 兜底，
+            // 因此不按当前频道键过滤
+            val matchedEpgList = if (epgSource.type == EpgSourceType.STALKER) {
+                sourceEpgList
+            } else {
+                sourceEpgList.filterByChannelKeys(filteredChannels)
+            }
             emit(
                 EpgLoadResult(
-                    epgList = sourceEpgList.filterByChannelKeys(filteredChannels),
+                    epgList = matchedEpgList,
                     completed = true,
                 ),
             )
@@ -350,16 +358,10 @@ class MainViewModel : ViewModel() {
             .takeIf { it }
             ?.let {
                 val currentSource = Configs.iptvSourceCurrent
-                // 源级自定义节目单优先；未配置时回落到源内容内嵌的 x-tvg-url
-                val urls = currentSource.epg?.takeIf { url -> url.isNotBlank() }
-                    ?.let(::listOf)
-                    ?: IptvSourceLoader.loadEpgUrls(currentSource)
-                urls.map { epgUrl ->
-                    EpgSource(
-                        name = currentSource.name,
-                        url = epgUrl,
-                    )
-                }
+                // 源级自定义节目单优先；未配置时回落到源内容内嵌的 x-tvg-url / Stalker 门户内置 EPG
+                currentSource.epg?.takeIf { url -> url.isNotBlank() }
+                    ?.let { url -> listOf(EpgSource(name = currentSource.name, url = url)) }
+                    ?: IptvSourceLoader.loadEpgSources(currentSource)
             } ?: Configs.epgSourceList
 
         var completed = false
