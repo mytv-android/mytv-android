@@ -93,17 +93,19 @@ fun MyTvTheme(
                 SeedColorSchemeCache.write(themeColor, isInDarkTheme, targetScheme)
             }
         }
+        // 默认动画规格就是库内部的 defaultColorSpring（internal，不能直接引用），与 animate = true 一致
+        val animatedScheme = animateColorScheme(targetScheme)
         MaterialExpressiveTheme(
-            // 默认动画规格就是库内部的 defaultColorSpring（internal，不能直接引用），与 animate = true 一致
-            colorScheme = animateColorScheme(targetScheme),
+            colorScheme = animatedScheme,
             motionScheme = MotionScheme.expressive(),
             shapes = shapes,
             typography = Typography,
         ) {
-            // 配色动画期间 MaterialTheme.colorScheme 每帧都是新对象；不 remember 会让
+            // 配色动画期间 colorScheme 每帧都是新对象；不 remember 会让
             // staticCompositionLocalOf 的消费方（几乎整个应用）每帧全量重组。
-            val dynamicCinemaTokens = remember(MaterialTheme.colorScheme, performanceMode) {
-                dynamicCinemaTokens(MaterialTheme.colorScheme, performanceMode)
+            // 注意不能在 remember 的计算块里读 MaterialTheme.colorScheme（@Composable getter）。
+            val dynamicCinemaTokens = remember(animatedScheme, performanceMode) {
+                dynamicCinemaTokens(animatedScheme, performanceMode)
             }
             CompositionLocalProvider(
                 LocalContentColor provides MaterialTheme.colorScheme.onSurface,

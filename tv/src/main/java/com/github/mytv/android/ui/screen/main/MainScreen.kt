@@ -107,7 +107,7 @@ fun MainScreen(
         // 源列表对象没变时复用上次结果。
         var cachedSource: ChannelFavoriteList? = null
         var cachedList = ChannelList()
-        {
+        val provider: () -> ChannelList = {
             val source = settingsViewModel.iptvChannelFavoriteList
             if (source !== cachedSource) {
                 cachedSource = source
@@ -115,6 +115,7 @@ fun MainScreen(
             }
             cachedList
         }
+        provider
     }
     val context = LocalContext.current
     val navController = rememberNavController()
