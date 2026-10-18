@@ -1,36 +1,36 @@
 ---
 name: ci-watch-verify
-description: push 之后观察 Kotlin CI（默认 mytv-android/mytv-Internal 的 beta 分支，也可指定 fork）：跑完则下载预发布 APK 在 TV 模拟器上验证（Python 服务全流程或指定场景），失败则定位修复并重推，验证完成即删除本轮 cron。监控一律用 CronCreate，禁用 scheduled-tasks。当用户说「盯着 CI」「push 后验证」「watch ci」「验证 APK」「跑完验证」时使用；每次 push 之后也应主动启动本流程。
+description: push 之后用阻塞式 `gh run watch ... --exit-status --interval 30` 等待 Kotlin CI（默认 mytv-android/mytv-Internal 的 beta 分支，也可指定 fork）：跑完则下载预发布 APK 在 TV 模拟器上验证（Python 服务全流程或指定场景），失败则定位修复并重推。监控一律直接执行 gh run watch，禁用 CronCreate 与 scheduled-tasks。当用户说「盯着 CI」「push 后验证」「watch ci」「验证 APK」「跑完验证」时使用；每次 push 之后也应主动启动本流程。
 model: claude-sonnet-5-5
 ---
 
 # CI 观察 → APK 模拟器验证
 
-节奏：**push 之后用 `CronCreate` 建一个 5 分钟一次的会话级 cron**（cron 表达式 `*/5 * * * *`，
-`recurring: true`；除非用户要求跨重启，否则 `durable: false`）。
-**禁止使用 `mcp__scheduled-tasks__*`**：用户 2026-10-18 明确要求「后续改用 cron 监控，不许再用 scheduled」。
-cron 的 `prompt` 必须自包含：写明仓库/分支/sha、标记文件路径、sub-agent 派发要求和收尾删除方式。
-**执行一律派 sub-agent；`model` 必须显式指定 `claude-sonnet-5-5`**（Agent 工具的枚举值写作 `"sonnet"`，
-不得省略、不得用其他模型）：轮次 session 自身模型可能不是 sonnet，重活由 sub-agent 承担；
-主会话只做状态判断、去重与汇报。派发前先写 inprogress 标记防重入（见 §1）。
-每轮只做一次检查，**不要在对话里 sleep/轮询**；验证成功或不再需要时用 `CronDelete` 删除本轮 job（见 §4）。
-注意：会话级 cron 只在 REPL 空闲时触发，应用重启/关闭后会丢失；需要跨重启才用 `durable: true`
-（写入 `.claude/scheduled_tasks.json`，recurring job 7 天后自动过期）。cron 不触发时直接报告用户，
-**不得擅自切回 scheduled-tasks**。
-
-## 1. 查最新 run
-
-开工先看标记文件 `$TEMP/ci-watch-verify-<sha8>-passed.json`：若其中的 `sha` 与最新 run 的 headSha
-一致，说明本轮验证已通过——直接汇报「已通过（版本 V…）」并删除本轮 cron job（§4），
-不要重复下载 / 安装 / 验证。另：`$TEMP/ci-watch-<sha8>-inprogress.json` 存在且时间在 30 分钟内表示
-上一轮 sub-agent 仍在验证（多轮触发会重叠），本轮直接结束。
+节奏：**push 之后直接执行阻塞式 `gh run watch`，由命令本身等待 CI 结束**（放后台 Bash，
+`run_in_background: true`）：
 
 ```bash
-gh run list --repo mytv-android/mytv-Internal --branch beta --limit 1 \
+export HTTPS_PROXY=socks5h://127.0.0.1:10808   # gh API 需本地 socks 代理
+gh run watch <runId> --repo <owner/repo> --exit-status --interval 30
+```
+
+`--exit-status` 让命令以 0（成功）/非 0（失败）退出；harness 会在命令结束时通知，
+**不要写 sleep/轮询循环，也不要手动反复查状态**。
+**禁止 `CronCreate` 与 `mcp__scheduled-tasks__*`**：用户 2026-10-18 明确要求改为直接执行
+`gh run watch`（cron 在本应用实测不触发）。
+
+## 1. 定位 run 并等待
+
+push 后先拿最新 run id，再 watch 它：
+
+```bash
+gh run list --repo <owner/repo> --branch beta --limit 1 \
   --json databaseId,status,conclusion,headSha,displayTitle
 ```
 
-- `status != "completed"` → 本轮结束，等下次触发。
+- `status != "completed"` → 对 `databaseId` 执行上面的 `gh run watch`，等完成通知。
+- 已完成 → 直接看 `conclusion`。
+- 若等待期间又 push 了新提交，以最新 run 为准，旧 watch 结果忽略（必要时停掉旧后台命令）。
 - `conclusion == "failure"` → §3。
 - `conclusion == "success"` → §2。
 
@@ -90,16 +90,13 @@ gh run view <databaseId> --repo mytv-android/mytv-Internal --log-failed > "$TEMP
 grep -E "e: file|error:" "$TEMP/ci.log"
 ```
 
-修复 → 自检（见 `static-check` 技能）→ 提交 + `git push`（android 的分支上游是 `remote`）。
-推完等下次 cron 触发观察新 run。
+修复 → 自检（见 `static-check` 技能）→ 提交 + `git push`（android 的分支上游是 `remote`，
+用户指定 fork 时推 fork）。推完立即对新的 run 执行 `gh run watch`。
 
 ## 4. 收尾
 
-用户要求「跑完就取消」：验证成功或确认不用再跟时，先写标记文件
-`$TEMP/ci-watch-verify-<sha8>-passed.json`（`{"sha": "<headSha前8位>", "version": "V…", "time": "…"}`），
-再调用 `CronList` 找到 prompt 中含本轮 `ci-watch-<sha8>` 的 job，用 `CronDelete` 删除。
-只删除本轮自己的 job；不得借此操作/复用它轮的旧 job。若 `CronDelete` 失败，在汇报中注明 job id
-供用户手动删除。
+验证成功或确认不用再跟时，直接汇报 APK 版本与验证结果即可；没有定时任务需要取消。
+如需留痕，可写 `$TEMP/ci-watch-verify-<sha8>-passed.json`（`sha`/`version`/`time`），供下次人工查询。
 
 ## 已知坑
 
@@ -112,5 +109,7 @@ grep -E "e: file|error:" "$TEMP/ci.log"
   与运行环境无关，真机不受影响，勿据此改脚本或运行时。
 - `adb push <dir> <已存在目录>` 会嵌套一层；多个文件要逐个 push。
 - 前台服务在 Android 15+ 受 `dataSync` 限额影响，本流程在 Android 12 上不受影响。
-- cron 是会话级的：只在 REPL 空闲时触发，应用关闭/重启即丢失。长 CI 等待要保持应用开着；
-  若必须跨重启，创建时加 `durable: true`（7 天后自动过期）。
+- `gh run watch` 会一直阻塞到 run 结束；放后台执行（`run_in_background: true`）让会话保持可响应，
+  完成时 harness 会通知。`--exit-status` 决定退出码，`--interval 30` 控制轮询频率。
+- `gh`/`curl` 直连 api.github.com 会 EOF，必须先设 `HTTPS_PROXY=socks5h://127.0.0.1:10808`。
+- 不要在会话里写 `sleep`/`while` 轮询 CI；`gh run watch` 本身就是唯一的等待机制。
