@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.os.Build
 import android.util.Log
+import android.util.LruCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Semaphore
@@ -214,13 +215,23 @@ object M3u8AnalysisUtil {
         }
     }
 
-    suspend fun getFirstFrame(line: ChannelLine, maxWidth: Int = 0): Bitmap? = semaphore.withPermit {
-        awaitRateSlot()
-        try {
-            getUrlBitmap(line, maxWidth = maxWidth)
-        } catch (e: Exception) {
-            Log.e("M3u8AnalysisUtil", "getFirstFrame: Failed to retrieve frame", e)
-            null
+    // 预览首帧缓存：同一 URL 取 t=0 帧是确定性的，网格滚动回看/英雄卡轮换时直接复用，
+    // 避免重复网络抓帧与 MediaMetadataRetriever 开销。按字节计费，上限 24MB。
+    private val frameCache = object : LruCache<String, Bitmap>(24 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
+    }
+
+    suspend fun getFirstFrame(line: ChannelLine, maxWidth: Int = 0): Bitmap? {
+        val cacheKey = "${line.url}|$maxWidth"
+        frameCache.get(cacheKey)?.let { return it }
+        return semaphore.withPermit {
+            awaitRateSlot()
+            try {
+                getUrlBitmap(line, maxWidth = maxWidth)?.also { frameCache.put(cacheKey, it) }
+            } catch (e: Exception) {
+                Log.e("M3u8AnalysisUtil", "getFirstFrame: Failed to retrieve frame", e)
+                null
+            }
         }
     }
 

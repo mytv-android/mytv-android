@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -29,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
@@ -222,7 +224,9 @@ internal fun VideoPlayerControllerEpgTimeline(
 ) {
     val dynamicCinema = LocalDynamicCinemaTokens.current
     val programmes = programmesProvider()
-    val displayPosition = displayPositionProvider()
+    // 播放位置每 50ms 更新一次；组合期不直接读原始值（会让整条时间轴逐帧重组），
+    // 只读派生量（窗口起点、是否时移、seek 时间牌文本），连续量在布局/绘制阶段读取。
+    val currentPositionProvider by rememberUpdatedState(displayPositionProvider)
     val currentOnScrub by rememberUpdatedState(onScrub)
     val currentOnScrubEnd by rememberUpdatedState(onScrubEnd)
     val currentOnTap by rememberUpdatedState(onTap)
@@ -238,17 +242,26 @@ internal fun VideoPlayerControllerEpgTimeline(
 
     // 拖动期间窗口钉在开始拖动时的位置，否则窗口跟着预览位置平移，手指下的时刻一直在变
     var dragWindowStartMs by remember { mutableStateOf<Long?>(null) }
-    val windowStartMs = dragWindowStartMs ?: epgTimelineWindowStart(displayPosition)
+    // 窗口起点按 15 分钟网格吸附，派生后只在跨格时重组
+    val snappedWindowStartMs by remember {
+        derivedStateOf { epgTimelineWindowStart(currentPositionProvider()) }
+    }
+    val windowStartMs = dragWindowStartMs ?: snappedWindowStartMs
     val currentWindowStartMs by rememberUpdatedState(windowStartMs)
     val windowSpanMs = EPG_TIMELINE_WINDOW_SPAN_MS
-    val playheadFraction = ((displayPosition - windowStartMs).toFloat() / windowSpanMs).coerceIn(0f, 1f)
-    val showNowLine = nowMs - displayPosition > EPG_TIMELINE_LIVE_GAP_MS
+    val showNowLine by remember {
+        derivedStateOf { nowMs - currentPositionProvider() > EPG_TIMELINE_LIVE_GAP_MS }
+    }
     val nowFraction = (nowMs - windowStartMs).toFloat() / windowSpanMs
 
     val todayLabel = stringResource(R.string.ui_epg_item_today)
     val tomorrowLabel = stringResource(R.string.ui_epg_item_tomorrow)
     val dayFormatter = remember { SimpleDateFormat("M/d", Locale.getDefault()) }
     val hourFormatter = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+    // seek 时间牌文本按分钟粒度变化
+    val chipText by remember {
+        derivedStateOf { hourFormatter.format(Date(currentPositionProvider())) }
+    }
     // 播放位置每 50ms 更新一次，节目块/刻度/标签只在窗口变化或整秒推进时重算
     val blocks = remember(programmes, windowStartMs, nowMs / 1_000L) {
         buildEpgTimelineBlocks(programmes, windowStartMs, windowSpanMs, nowMs)
@@ -287,6 +300,12 @@ internal fun VideoPlayerControllerEpgTimeline(
     val focusUnderlineColor = if (inOverlay) overlay.focus.container else dynamicCinema.focus.container
     val playheadHaloColor = baseContent.copy(alpha = 0.18f)
     val playheadColor = baseContent
+    // 柔光渐变只依赖颜色，提前构建；原实现每次绘制都新建 Brush + Shader
+    val playheadHaloBrush = remember(playheadHaloColor) {
+        Brush.verticalGradient(
+            colors = listOf(Color.Transparent, playheadHaloColor, Color.Transparent),
+        )
+    }
     val knobRingColor = if (inOverlay) overlay.scrim else colorScheme.surface
     val labelColor = baseContent.copy(alpha = 0.74f)
     val dateColor = baseContent.copy(alpha = 0.74f)
@@ -361,12 +380,6 @@ internal fun VideoPlayerControllerEpgTimeline(
                 blocks.forEachIndexed { index, block ->
                     val xPx = widthPx * block.leftFraction
                     val widthPxOfBlock = widthPx * block.widthFraction
-                    val progress = if (block.state == EpgTimelineProgrammeState.LIVE) {
-                        ((displayPosition - block.programme.startAt).toFloat() /
-                            (block.programme.endAt - block.programme.startAt).toFloat()).coerceIn(0f, 1f)
-                    } else {
-                        0f
-                    }
                     Box(
                         modifier = Modifier
                             .offset { IntOffset(xPx.roundToInt(), 0) }
@@ -397,13 +410,28 @@ internal fun VideoPlayerControllerEpgTimeline(
                                         .height(EPG_TIMELINE_LIVE_BAR_HEIGHT)
                                         .background(accentColor),
                                 )
+                                // 已播进度线：宽度随播放位置连续变化，在绘制阶段读取原始位置，
+                                // 避免每 50ms 触发一次布局
                                 Box(
                                     modifier = Modifier
                                         .align(Alignment.BottomStart)
                                         .padding(bottom = 3.dp)
-                                        .fillMaxWidth(progress)
+                                        .fillMaxWidth()
                                         .height(EPG_TIMELINE_PROGRESS_HEIGHT)
-                                        .background(progressColor),
+                                        .drawBehind {
+                                            val span = (block.programme.endAt - block.programme.startAt)
+                                                .toFloat()
+                                            val progress = if (span > 0f) {
+                                                ((currentPositionProvider() - block.programme.startAt)
+                                                    .toFloat() / span).coerceIn(0f, 1f)
+                                            } else {
+                                                0f
+                                            }
+                                            drawRect(
+                                                color = progressColor,
+                                                size = Size(size.width * progress, size.height),
+                                            )
+                                        },
                                 )
                             }
                             EpgTimelineProgrammeState.FUTURE -> {
@@ -460,38 +488,39 @@ internal fun VideoPlayerControllerEpgTimeline(
                 }
 
                 // 播放位置：柔光 + 主竖线贯穿整带，顶端圆点；微调 seek 时圆点换成时间牌
-                val playheadX = widthPx * playheadFraction
+                // 位置连续变化，x 坐标在摆放阶段读取原始值，不触发重组
+                fun playheadFraction(): Float =
+                    ((currentPositionProvider() - windowStartMs).toFloat() / windowSpanMs)
+                        .coerceIn(0f, 1f)
+
                 Box(
                     modifier = Modifier
-                        .offset { IntOffset((playheadX - 3.dp.toPx()).roundToInt(), 0) }
+                        .offset {
+                            IntOffset(((widthPx * playheadFraction()) - 3.dp.toPx()).roundToInt(), 0)
+                        }
                         .width(6.dp)
                         .fillMaxHeight()
-                        .drawBehind {
-                            drawRect(
-                                brush = Brush.verticalGradient(
-                                    colors = listOf(
-                                        Color.Transparent,
-                                        playheadHaloColor,
-                                        Color.Transparent,
-                                    ),
-                                ),
-                            )
-                        },
+                        .drawBehind { drawRect(brush = playheadHaloBrush) },
                 )
                 Box(
                     modifier = Modifier
-                        .offset { IntOffset((playheadX - 1.25.dp.toPx()).roundToInt(), 0) }
+                        .offset {
+                            IntOffset(((widthPx * playheadFraction()) - 1.25.dp.toPx()).roundToInt(), 0)
+                        }
                         .width(2.5.dp)
                         .fillMaxHeight()
                         .background(playheadColor, RoundedCornerShape(2.dp)),
                 )
                 if (isSeeking) {
                     val chipWidthPx = with(density) { EPG_TIMELINE_PLAYHEAD_CHIP_WIDTH.toPx() }
-                    val chipLeftPx = (playheadX - chipWidthPx / 2)
-                        .coerceIn(0f, (widthPx - chipWidthPx).coerceAtLeast(0f))
                     Box(
                         modifier = Modifier
-                            .offset { IntOffset(chipLeftPx.roundToInt(), 3.dp.toPx().roundToInt()) }
+                            .offset {
+                                val playheadX = widthPx * playheadFraction()
+                                val chipLeftPx = (playheadX - chipWidthPx / 2)
+                                    .coerceIn(0f, (widthPx - chipWidthPx).coerceAtLeast(0f))
+                                IntOffset(chipLeftPx.roundToInt(), 3.dp.toPx().roundToInt())
+                            }
                             .width(EPG_TIMELINE_PLAYHEAD_CHIP_WIDTH)
                             .height(EPG_TIMELINE_PLAYHEAD_CHIP_HEIGHT)
                             .background(
@@ -501,7 +530,7 @@ internal fun VideoPlayerControllerEpgTimeline(
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = hourFormatter.format(Date(displayPosition)),
+                            text = chipText,
                             style = MaterialTheme.typography.labelMedium,
                             color = playheadChipContentColor,
                             maxLines = 1,
@@ -512,6 +541,7 @@ internal fun VideoPlayerControllerEpgTimeline(
                     Box(
                         modifier = Modifier
                             .offset {
+                                val playheadX = widthPx * playheadFraction()
                                 IntOffset(
                                     (playheadX - knobBox.toPx() / 2).roundToInt(),
                                     (-knobBox.toPx() / 2).roundToInt(),

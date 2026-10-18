@@ -21,8 +21,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider as M3Slider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -113,9 +115,10 @@ private fun VideoPlayerControllerPositionProgress(
     onProcessUpdate: (Long) -> Unit = {},
     onDown: (() -> Unit)? = null,
 ) {
-    val currentPosition = currentPositionProvider()
-    val seekToPosition = seekToPositionProvider()
+    val currentPositionProviderState by rememberUpdatedState(currentPositionProvider)
+    val currentSeekToProvider by rememberUpdatedState(seekToPositionProvider)
     val duration = durationProvider()
+    val seekToPosition = seekToPositionProvider()
     val epgProgrammes = epgTimelineProgrammesProvider()
     val notAiredText = stringResource(R.string.ui_player_epg_timeline_not_aired)
     val focusManager = LocalFocusManager.current
@@ -124,7 +127,13 @@ private fun VideoPlayerControllerPositionProgress(
     // 触屏拖动 EPG 时间轴时的预览位置：松手才交给 pendingSeek，走与按键相同的 seek 流程
     var scrubPosition by remember { mutableStateOf<Long?>(null) }
     var isTimelineFocused by remember { mutableStateOf(false) }
-    val displayPos = scrubPosition ?: pendingSeek ?: seekToPosition ?: currentPosition
+    // 播放位置每 50ms 更新一次；这里收敛为单个派生状态，组合期不再直接读原始位置，
+    // 文本/滑杆只在数值真正变化的部分重组，时间轴在布局/绘制阶段读取。
+    val displayState = remember {
+        derivedStateOf {
+            scrubPosition ?: pendingSeek ?: currentSeekToProvider() ?: currentPositionProviderState()
+        }
+    }
     val isInteracting = scrubPosition != null || pendingSeek != null || seekToPosition != null
 
     var frozenDuration by remember { mutableStateOf<Pair<Long, Long>?>(null) }
@@ -135,8 +144,9 @@ private fun VideoPlayerControllerPositionProgress(
     // 交互期间固定时长内容冻结原边界；直播内容的文本仍显示最新时间，
     // Slider 则使用播放中更新、暂停时冻结的独立边界。
     val latestEndMs = if (isDynamicDuration) duration.second else frozenEndMs
-    val sliderBounds = resolveControllerSliderBounds(
-        displayPosition = displayPos,
+
+    fun sliderBounds(): ControllerSliderBounds = resolveControllerSliderBounds(
+        displayPosition = displayState.value,
         latestEnd = latestEndMs,
         sliderEnd = sliderEndProvider(),
         isDynamicDuration = isDynamicDuration,
@@ -146,15 +156,18 @@ private fun VideoPlayerControllerPositionProgress(
         val pos = pendingSeek ?: return@LaunchedEffect
         delay(500)
         onProcessUpdate(pos)
-        delay(5000)
+        // 播放位置到达目标附近就提前结束 pendingSeek（原为逐帧重组时检查），否则 5s 后超时清除
+        var waited = 0L
+        while (waited < 5_000L) {
+            delay(200)
+            waited += 200
+            if (currentSeekToProvider() == null &&
+                kotlin.math.abs(currentPositionProviderState() - pos) < 3000L
+            ) {
+                break
+            }
+        }
         if (pendingSeek == pos) pendingSeek = null
-    }
-
-    val target = pendingSeek
-    if (target != null && seekToPosition == null &&
-        kotlin.math.abs(currentPosition - target) < 3000L
-    ) {
-        pendingSeek = null
     }
 
     fun runSelectAction(action: EpgTimelineSelectAction) {
@@ -167,6 +180,14 @@ private fun VideoPlayerControllerPositionProgress(
     }
 
     val isPortrait = isPortraitLayout()
+    // 时间文本按秒粒度变化：用派生状态去重，播放位置 50ms 一次的更新不再触发文本重组
+    val positionText by remember {
+        derivedStateOf { PLAYER_POSITION_TIME_FMT.format(displayState.value) }
+    }
+    // 结束时间 = max(播放位置, 最新时刻)，与 resolveControllerSliderBounds 的 latestEnd 一致
+    val endText by remember(latestEndMs) {
+        derivedStateOf { PLAYER_POSITION_TIME_FMT.format(max(displayState.value, latestEndMs)) }
+    }
     val controlModifier = modifier
         // 在 Slider 之前拦截左右方向键并自行步进 pendingSeek，
         // 屏蔽 Material3 Slider 自带的遥控步进（它会与 pendingSeek/seekToPosition
@@ -176,8 +197,8 @@ private fun VideoPlayerControllerPositionProgress(
             val isLeft = it.key == Key.DirectionLeft
             val isRight = it.key == Key.DirectionRight
             if (!isLeft && !isRight) return@onPreviewKeyEvent false
-            val hi = max(startMs, sliderBounds.latestEnd)
-            val base = pendingSeek ?: displayPos
+            val hi = max(startMs, sliderBounds().latestEnd)
+            val base = pendingSeek ?: displayState.value
             // 长按/连按时按 1 分钟步进，单次按 10s 步进（与下方 ±10 秒按钮一致）
             val step = if (it.nativeKeyEvent.repeatCount >= 1) 60_000L else 10_000L
             pendingSeek = (if (isLeft) base - step else base + step).coerceIn(startMs, hi)
@@ -192,7 +213,7 @@ private fun VideoPlayerControllerPositionProgress(
                     runSelectAction(
                         resolveEpgTimelineSelectAction(
                             programmes = epgProgrammes,
-                            positionMs = displayPos,
+                            positionMs = displayState.value,
                             nowMs = System.currentTimeMillis(),
                         )
                     )
@@ -209,11 +230,11 @@ private fun VideoPlayerControllerPositionProgress(
                     .onFocusChanged { isTimelineFocused = it.hasFocus }
                     .focusable(),
                 programmesProvider = { epgProgrammes },
-                displayPositionProvider = { displayPos },
+                displayPositionProvider = { displayState.value },
                 isFocused = isTimelineFocused,
                 isSeeking = isInteracting,
                 // 拖动范围与左右键相同：不早于起点、不晚于最新时刻
-                onScrub = { scrubPosition = it.coerceIn(startMs, max(startMs, sliderBounds.latestEnd)) },
+                onScrub = { scrubPosition = it.coerceIn(startMs, max(startMs, sliderBounds().latestEnd)) },
                 onScrubEnd = { commit ->
                     if (commit) scrubPosition?.let { pendingSeek = it }
                     scrubPosition = null
@@ -223,7 +244,7 @@ private fun VideoPlayerControllerPositionProgress(
                     runSelectAction(
                         resolveEpgTimelineSelectAction(
                             programmes = epgProgrammes,
-                            positionMs = displayPos,
+                            positionMs = displayState.value,
                             nowMs = System.currentTimeMillis(),
                             targetMs = timeMs,
                         )
@@ -231,22 +252,24 @@ private fun VideoPlayerControllerPositionProgress(
                 },
             )
         } else if (isPortrait) {
-            // 竖屏是手指拖动，保持 M3 滑块原高度
+            // 竖屏是手指拖动，保持 M3 滑块原高度（M3Slider 需要即时值，重组开销仅在拖动路径）
+            val displayPos = displayState.value
             Slider(
                 first = 0f,
                 current = max(1f, (displayPos - startMs).toFloat()),
-                last = max(1f, (sliderBounds.sliderEnd - startMs).toFloat()),
+                last = max(1f, (sliderBounds().sliderEnd - startMs).toFloat()),
                 modifier = Modifier
                     .focusOnLaunchedSaveable()
                     .then(sizeModifier),
                 onProcessUpdate = { pendingSeek = startMs + it.toLong() },
             )
         } else {
-            // 横屏：4dp 细轨 + 圆形手柄
+            // 横屏：4dp 细轨 + 圆形手柄（无 EPG 频道）
+            val displayPos = displayState.value
             VideoPlayerControllerSeekBar(
                 first = 0f,
                 current = max(1f, (displayPos - startMs).toFloat()),
-                last = max(1f, (sliderBounds.sliderEnd - startMs).toFloat()),
+                last = max(1f, (sliderBounds().sliderEnd - startMs).toFloat()),
                 modifier = Modifier
                     .focusOnLaunchedSaveable()
                     .then(sizeModifier),
@@ -265,13 +288,13 @@ private fun VideoPlayerControllerPositionProgress(
             Row(modifier = Modifier.fillMaxWidth()) {
                 val timeStyle = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
                 Text(
-                    text = PLAYER_POSITION_TIME_FMT.format(displayPos),
+                    text = positionText,
                     style = timeStyle,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(modifier = Modifier.weight(1f))
                 Text(
-                    text = PLAYER_POSITION_TIME_FMT.format(sliderBounds.latestEnd),
+                    text = endText,
                     style = timeStyle,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -287,7 +310,7 @@ private fun VideoPlayerControllerPositionProgress(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = PLAYER_POSITION_TIME_FMT.format(displayPos),
+                text = positionText,
                 style = timeStyle,
                 color = dynamicCinema.videoOverlay.content,
             )
@@ -295,7 +318,7 @@ private fun VideoPlayerControllerPositionProgress(
             Track(Modifier.weight(1f))
 
             Text(
-                text = PLAYER_POSITION_TIME_FMT.format(sliderBounds.latestEnd),
+                text = endText,
                 style = timeStyle,
                 color = dynamicCinema.videoOverlay.contentVariant,
             )
