@@ -35,6 +35,10 @@ internal class AliyunLiveTranslateClient(
     private val targetLanguageCode: String,
     private val onSourceText: (String) -> Unit,
     private val onTargetText: (String) -> Unit,
+    /** 服务端确认一句话的原文完成（.completed 的 transcript），作为句子边界 */
+    private val onSourceComplete: (String) -> Unit = {},
+    /** 服务端确认一句话的译文完成（.done 的 text/transcript），作为句子边界 */
+    private val onTargetComplete: (String) -> Unit = {},
 ) {
     private val log = Logger.create("AliyunLiveTranslate")
 
@@ -197,12 +201,13 @@ internal class AliyunLiveTranslateClient(
                 log.i("Session finished")
                 finishedDeferred.complete(Unit)
             }
-            // 原文识别（3.8 型号始终开启）。.completed 是本节音频的完整文本，
-            // 也投给配对器——其缓冲靠前缀/后缀匹配自动去重"整段重写"形态
+            // 原文识别（3.8 型号始终开启）。delta 是纯增量，按接收顺序累加；
+            // .completed 的 transcript 是整句最终稿，单独作为句子边界，
+            // 不能再追加进增量缓冲——追加会把整句再拼一遍
             "conversation.item.input_audio_transcription.delta" ->
                 json.optString("delta").takeIf { it.isNotBlank() }?.let(onSourceText)
             "conversation.item.input_audio_transcription.completed" ->
-                json.optString("transcript").takeIf { it.isNotBlank() }?.let(onSourceText)
+                json.optString("transcript").takeIf { it.isNotBlank() }?.let(onSourceComplete)
             // 3.5 型号的原文增量事件名不同，仅做容错
             "conversation.item.input_audio_transcription.text" ->
                 json.optString("text").takeIf { it.isNotBlank() }?.let(onSourceText)
@@ -213,6 +218,12 @@ internal class AliyunLiveTranslateClient(
             // 3.5 型号用 .text 承载增量、.done 收尾（勿与 3.8 混用），仅做容错
             "response.text.text", "response.audio_transcript.text" ->
                 json.optString("text").takeIf { it.isNotBlank() }?.let(onTargetText)
+            // 整句译文最终稿：3.8 仅文本输出走 response.text.done（text 字段），
+            // 带音频输出走 response.audio_transcript.done（transcript 字段）
+            "response.text.done" ->
+                json.optString("text").takeIf { it.isNotBlank() }?.let(onTargetComplete)
+            "response.audio_transcript.done" ->
+                json.optString("transcript").takeIf { it.isNotBlank() }?.let(onTargetComplete)
         }
     }
 

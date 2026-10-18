@@ -1,16 +1,17 @@
 package com.github.mytv.android.ui.screensold.videoplayer.player
 
 import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AliyunLiveTranslateClient
-import com.github.mytv.android.ui.screensold.videoplayer.player.asr.GeminiTranscriptPairer
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AliyunTurnPairer
 import java.io.ByteArrayOutputStream
 
 /**
  * 基于阿里云百炼 Qwen-Livetranslate-Realtime 的云端流式识别引擎。
  *
  * 与 [GeminiLiveASREngine] 同构：一条 WebSocket 上行 PCM16LE 音频，下行原文/译文
- * 两条增量文本流，由 [GeminiTranscriptPairer]（纯文本配对逻辑，与厂商无关）按句配对，
- * 成句后作为 endpoint 结果抛出；译文经 [StreamingAsrResult.translation] 随结果下发，
- * 下游不再调用外部翻译引擎。
+ * 两条增量文本流，由 [AliyunTurnPairer] 按服务端的完成事件配对，成句后作为
+ * endpoint 结果抛出；译文经 [StreamingAsrResult.translation] 随结果下发，
+ * 下游不再调用外部翻译引擎。不复用 [GeminiTranscriptPairer]：3.8 的增量是纯追加，
+ * Gemini 的增量会重发整段文本，切句方式不同。
  *
  * 端点必须指向用户自己的 workspace（无公开默认值）；默认 3.8 型号，会话按仅文本
  * 输出配置（不要 TTS 音频）。结束握手（session.finish → session.finished）由
@@ -26,7 +27,7 @@ class AliyunLiveTranslateASREngine(
     private val targetLanguageCode: String,
 ) : ASRStreamingEngine {
 
-    private val pairer = GeminiTranscriptPairer()
+    private val pairer = AliyunTurnPairer()
 
     private var client: AliyunLiveTranslateClient? = null
 
@@ -50,6 +51,8 @@ class AliyunLiveTranslateASREngine(
             targetLanguageCode = toAliyunLanguage(targetLanguageCode),
             onSourceText = { pairer.appendSource(it) },
             onTargetText = { pairer.appendTarget(it) },
+            onSourceComplete = { pairer.completeSource(it) },
+            onTargetComplete = { pairer.completeTarget(it) },
         )
         client = c
         connected = c.connect()

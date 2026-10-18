@@ -1,6 +1,6 @@
 package com.github.mytv.android.ui.screensold.videoplayer.player
 
-import com.github.mytv.android.ui.screensold.videoplayer.player.asr.GeminiTranscriptPairer
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AliyunTurnPairer
 import com.github.mytv.android.ui.screensold.videoplayer.player.asr.SonioxLiveTranslateClient
 import java.io.ByteArrayOutputStream
 
@@ -8,9 +8,10 @@ import java.io.ByteArrayOutputStream
  * 基于 Soniox 实时翻译（stt-rt-v5）的云端流式识别引擎。
  *
  * 与 [GeminiLiveASREngine] 同构：一条 WebSocket 上行 PCM16LE 音频，下行单条 token 流
- * （由客户端按 translation_status 分流为原文/译文两路），由 [GeminiTranscriptPairer]
- * （纯文本配对逻辑，与厂商无关）按句配对，成句后作为 endpoint 结果抛出；
- * 译文经 [StreamingAsrResult.translation] 随结果下发，下游不再调用外部翻译引擎。
+ * （由客户端按 translation_status 分流为原文/译文两路），由 [AliyunTurnPairer]
+ * 按 <end> 端点配对，成句后作为 endpoint 结果抛出；译文经 [StreamingAsrResult.translation]
+ * 随结果下发，下游不再调用外部翻译引擎。不复用 [GeminiTranscriptPairer]：Soniox 的
+ * 定稿 token 是纯追加，Gemini 的增量会重发整段文本，切句方式不同。
  *
  * 注意：云端识别有网络往返延迟，PTS 按文本到达时的音频帧锚定，
  * 因此比本地流式引擎晚约一个往返时延。
@@ -21,7 +22,7 @@ class SonioxLiveTranslateASREngine(
     private val targetLanguageCode: String,
 ) : ASRStreamingEngine {
 
-    private val pairer = GeminiTranscriptPairer()
+    private val pairer = AliyunTurnPairer()
 
     private var client: SonioxLiveTranslateClient? = null
 
@@ -45,6 +46,8 @@ class SonioxLiveTranslateASREngine(
             targetLanguageCode = toIso639(targetLanguageCode),
             onSourceText = { pairer.appendSource(it) },
             onTargetText = { pairer.appendTarget(it) },
+            // <end> 哨兵不带文本，两侧都以本轮已追加的定稿 token 收句
+            onEndpoint = { pairer.completeTurn() },
         )
         client = c
         connected = c.connect()

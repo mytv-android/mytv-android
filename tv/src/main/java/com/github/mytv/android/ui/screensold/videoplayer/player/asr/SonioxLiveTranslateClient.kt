@@ -35,6 +35,8 @@ internal class SonioxLiveTranslateClient(
     private val targetLanguageCode: String,
     private val onSourceText: (String) -> Unit,
     private val onTargetText: (String) -> Unit,
+    /** 端点检测的 <end> 哨兵：本段说话结束，两侧都以已定稿的 token 收句 */
+    private val onEndpoint: () -> Unit = {},
 ) {
     private val log = Logger.create("SonioxLiveTranslate")
 
@@ -176,8 +178,12 @@ internal class SonioxLiveTranslateClient(
                 if (!token.optBoolean("is_final", false)) continue
                 val t = token.optString("text")
                 if (t.isBlank()) continue
-                // <end> 是端点检测的段尾哨兵 token，不是转写内容
-                if (t == END_TOKEN) continue
+                // <end> 是端点检测的段尾哨兵，标记本段已定稿，作为句子边界而不是转写内容。
+                // 文档没有说明它带不带 translation_status，所以不分路，整段收句
+                if (t == END_TOKEN) {
+                    onEndpoint()
+                    continue
+                }
                 // 译文 token 的 translation_status 为 "translation"，其余（缺省/none/original）是原文
                 if (token.optString("translation_status") == "translation") {
                     onTargetText(t)
