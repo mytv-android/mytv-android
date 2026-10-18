@@ -611,6 +611,8 @@ class StalkerPortalClient(
                     }
                 }
                 url.startsWith("/") -> "$origin$basePath$url"
+                // 非 HTTP 伪协议（ffrt4:// 等）原样交给播放端
+                url.contains("://") -> url
                 else -> "$origin$basePath/$url"
             }
         }
