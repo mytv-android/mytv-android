@@ -644,11 +644,29 @@ object Configs {
             iptvSourceCurrentIdx = iptvSourceList.indexOf(value)
         }
 
+    // 订阅源列表以 JSON 字符串存在 SP 里。频道卡每次重组都会读「当前源」判断是否关闭预览，
+    // 若每次都反序列化整份列表，滚动/焦点动画期间会产生大量无谓的 JSON 解析。
+    @Volatile
+    private var iptvSourceListCachedRaw: String? = null
+
+    @Volatile
+    private var iptvSourceListCached: IptvSourceList? = null
+
+    private val iptvSourceListDefaultJson: String by lazy {
+        Globals.json.encodeToString(Constants.IPTV_SOURCE_LIST)
+    }
+
     /** 订阅源列表 */
     var iptvSourceList: IptvSourceList
-        get() = Globals.json.decodeFromString(
-            SP.getString(KEY.IPTV_SOURCE_LIST.name, Globals.json.encodeToString(Constants.IPTV_SOURCE_LIST))
-        )
+        get() {
+            val raw = SP.getString(KEY.IPTV_SOURCE_LIST.name, iptvSourceListDefaultJson)
+            val cached = iptvSourceListCached
+            if (cached != null && raw == iptvSourceListCachedRaw) return cached
+            val parsed = Globals.json.decodeFromString<IptvSourceList>(raw)
+            iptvSourceListCached = parsed
+            iptvSourceListCachedRaw = raw
+            return parsed
+        }
         set(value) {
             // 按身份(name+url)在新列表中找回当前源；找不到保留原索引(收敛到合法范围)，绝不写入 -1
             iptvSourceCurrentIdx = value.resolveCurrentSourceIdx(iptvSourceCurrent, iptvSourceCurrentIdx)

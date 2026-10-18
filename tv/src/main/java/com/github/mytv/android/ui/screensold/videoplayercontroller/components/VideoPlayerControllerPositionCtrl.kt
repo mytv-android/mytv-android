@@ -118,7 +118,6 @@ private fun VideoPlayerControllerPositionProgress(
     val duration = durationProvider()
     val epgProgrammes = epgTimelineProgrammesProvider()
     val notAiredText = stringResource(R.string.ui_player_epg_timeline_not_aired)
-    val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
     val focusManager = LocalFocusManager.current
 
     var pendingSeek by remember { mutableStateOf<Long?>(null) }
@@ -266,13 +265,13 @@ private fun VideoPlayerControllerPositionProgress(
             Row(modifier = Modifier.fillMaxWidth()) {
                 val timeStyle = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
                 Text(
-                    text = timeFormat.format(displayPos),
+                    text = PLAYER_POSITION_TIME_FMT.format(displayPos),
                     style = timeStyle,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(modifier = Modifier.weight(1f))
                 Text(
-                    text = timeFormat.format(sliderBounds.latestEnd),
+                    text = PLAYER_POSITION_TIME_FMT.format(sliderBounds.latestEnd),
                     style = timeStyle,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -288,7 +287,7 @@ private fun VideoPlayerControllerPositionProgress(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = timeFormat.format(displayPos),
+                text = PLAYER_POSITION_TIME_FMT.format(displayPos),
                 style = timeStyle,
                 color = dynamicCinema.videoOverlay.content,
             )
@@ -296,7 +295,7 @@ private fun VideoPlayerControllerPositionProgress(
             Track(Modifier.weight(1f))
 
             Text(
-                text = timeFormat.format(sliderBounds.latestEnd),
+                text = PLAYER_POSITION_TIME_FMT.format(sliderBounds.latestEnd),
                 style = timeStyle,
                 color = dynamicCinema.videoOverlay.contentVariant,
             )
@@ -377,3 +376,6 @@ internal fun resolveControllerSliderBounds(
         sliderEnd = max(displayPosition, resolvedSliderEnd),
     )
 }
+
+// 播放控制条刷新频繁；格式化器提到文件级，避免每次重组重新解析 Pattern。
+private val PLAYER_POSITION_TIME_FMT = SimpleDateFormat("HH:mm:ss", Locale.getDefault())

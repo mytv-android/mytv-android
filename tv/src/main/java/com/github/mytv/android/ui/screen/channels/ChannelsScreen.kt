@@ -65,7 +65,7 @@ fun ChannelsScreen(
             PortraitChannelBrowser(
                 modifier = Modifier.fillMaxSize(),
                 groupLabels = groupList.map { group ->
-                    if (Configs.iptvChannelGroupEncrypted && group.name.matches(Regex(".*_\\d+$"))) {
+                    if (Configs.iptvChannelGroupEncrypted && group.name.matches(ENCRYPTED_GROUP_SUFFIX_PATTERN)) {
                         group.name.substringBeforeLast("_")
                     } else {
                         group.name
@@ -75,7 +75,7 @@ fun ChannelsScreen(
                 onGroupSelected = { index ->
                     val group = groupList[index]
                     // 与横屏 onChannelGroupSelected 相同的加密判断
-                    if (Configs.iptvChannelGroupEncrypted && group.name.matches(Regex(".*_\\d+$"))) {
+                    if (Configs.iptvChannelGroupEncrypted && group.name.matches(ENCRYPTED_GROUP_SUFFIX_PATTERN)) {
                         pendingGroup = group
                         showPasswordDialog = true
                     } else {
@@ -99,7 +99,7 @@ fun ChannelsScreen(
                     channelGroupListProvider = channelGroupListProvider,
                     currentChannelGroupProvider = { currentChannelGroup },
                     onChannelGroupSelected = { group ->
-                        if (Configs.iptvChannelGroupEncrypted && group.name.matches(Regex(".*_\\d+$"))) {
+                        if (Configs.iptvChannelGroupEncrypted && group.name.matches(ENCRYPTED_GROUP_SUFFIX_PATTERN)) {
                             pendingGroup = group
                             showPasswordDialog = true
                         } else {
@@ -158,3 +158,6 @@ private fun ChannelsScreenEmptyPreview() {
         ChannelsScreen()
     }
 }
+
+// 竖屏分组标签逐个匹配；正则提到文件级，避免每次重组为每个分组重新编译。
+private val ENCRYPTED_GROUP_SUFFIX_PATTERN = Regex(".*_\\d+$")

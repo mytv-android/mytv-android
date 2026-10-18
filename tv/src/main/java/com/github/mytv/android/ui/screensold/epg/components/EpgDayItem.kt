@@ -48,12 +48,11 @@ fun EpgDayItem(
             onDaySelected()
         }
     }
-    val dateFormat = SimpleDateFormat("E MM-dd", Locale.getDefault())
-    val today = dateFormat.format(System.currentTimeMillis())
+    val today = EPG_DAY_ITEM_FMT.format(System.currentTimeMillis())
     val tomorrow =
-        dateFormat.format(System.currentTimeMillis() + 24 * 3600 * 1000)
+        EPG_DAY_ITEM_FMT.format(System.currentTimeMillis() + 24 * 3600 * 1000)
     val dayAfterTomorrow =
-        dateFormat.format(System.currentTimeMillis() + 48 * 3600 * 1000)
+        EPG_DAY_ITEM_FMT.format(System.currentTimeMillis() + 48 * 3600 * 1000)
 
     val colors = overlayItemColors(isFocused)
     val shape = LocalDynamicCinemaTokens.current.shapes.pill
@@ -114,3 +113,6 @@ private fun EpgDayItemPreview() {
         }
     }
 }
+
+// 日期条每个 chip 每帧都要格式化三次；文件级单例避免重复解析 Pattern。
+private val EPG_DAY_ITEM_FMT = SimpleDateFormat("E MM-dd", Locale.getDefault())

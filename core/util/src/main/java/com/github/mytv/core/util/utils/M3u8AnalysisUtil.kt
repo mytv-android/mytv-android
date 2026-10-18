@@ -3,6 +3,7 @@ package com.github.mytv.core.util.utils
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
+import android.os.Build
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -27,7 +28,11 @@ object M3u8AnalysisUtil {
         )
     }
 
-    private suspend fun getUrlBitmap(line: ChannelLine, lookupdepth: Int = 0): Bitmap? = withContext(Dispatchers.IO) {
+    private suspend fun getUrlBitmap(
+        line: ChannelLine,
+        lookupdepth: Int = 0,
+        maxWidth: Int = 0,
+    ): Bitmap? = withContext(Dispatchers.IO) {
         var conn: HttpURLConnection? = null
         if (lookupdepth > 4) return@withContext null
         if (line.hybridType == ChannelLine.HybridType.WebView){
@@ -51,7 +56,7 @@ object M3u8AnalysisUtil {
                 val location = conn.getHeaderField("Location")
                 val redirectedUrl = location?.let { URL(URL(line.url), it).toString() }
                 if (!redirectedUrl.isNullOrEmpty()) {
-                    return@withContext getUrlBitmap(line.copyUrl(redirectedUrl), lookupdepth + 1)
+                    return@withContext getUrlBitmap(line.copyUrl(redirectedUrl), lookupdepth + 1, maxWidth)
                 }
             }
 
@@ -62,7 +67,9 @@ object M3u8AnalysisUtil {
             val contentType = (conn.contentType ?: "").lowercase()
             when {
                 contentType.startsWith("image/") -> {
-                    conn.inputStream.use { BitmapFactory.decodeStream(it) }
+                    // 预览帧最终只画进几百像素宽的卡片，按目标宽度采样解码，
+                    // 避免把 1080p/4K 原图整张解码后常驻内存并上传大纹理。
+                    decodeSampledBitmap(conn.inputStream.use { it.readBytes() }, maxWidth)
                 }
 
                 contentType.startsWith("text/")
@@ -79,7 +86,7 @@ object M3u8AnalysisUtil {
                         .map { if (it.startsWith("http")) it else URL(baseUrl, it).toString() }
 
                     for (m3u8Url in candidates) {
-                        val bmp = getUrlBitmap(line.copyUrl(m3u8Url), lookupdepth + 1)
+                        val bmp = getUrlBitmap(line.copyUrl(m3u8Url), lookupdepth + 1, maxWidth)
                         if (bmp != null) {
                             return@withContext bmp
                         }
@@ -99,10 +106,32 @@ object M3u8AnalysisUtil {
                                 line.httpCookie.nullIfBlank()?.let { put("Cookie", it) }
                             }.filterBlankValues()
                             retriever.setDataSource(line.url, headers)
-                            retriever.getFrameAtTime(
-                                0,
-                                MediaMetadataRetriever.OPTION_CLOSEST
-                            )
+                            val sourceWidth = if (maxWidth > 0) {
+                                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
+                                    ?.toIntOrNull()
+                            } else null
+                            val sourceHeight = if (maxWidth > 0) {
+                                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
+                                    ?.toIntOrNull()
+                            } else null
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1 &&
+                                sourceWidth != null && sourceHeight != null && sourceWidth > maxWidth
+                            ) {
+                                val targetHeight = (sourceHeight.toLong() * maxWidth / sourceWidth)
+                                    .toInt()
+                                    .coerceAtLeast(1)
+                                retriever.getScaledFrameAtTime(
+                                    0,
+                                    MediaMetadataRetriever.OPTION_CLOSEST,
+                                    maxWidth,
+                                    targetHeight,
+                                )
+                            } else {
+                                retriever.getFrameAtTime(
+                                    0,
+                                    MediaMetadataRetriever.OPTION_CLOSEST
+                                )?.let { scaleDown(it, maxWidth) }
+                            }
                         } finally {
                             retriever.release()
                         }
@@ -118,6 +147,26 @@ object M3u8AnalysisUtil {
             } catch (_: Exception) {
             }
         }
+    }
+
+    private fun decodeSampledBitmap(bytes: ByteArray, maxWidth: Int): Bitmap? {
+        if (maxWidth <= 0) return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outWidth <= 0) return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        var sampleSize = 1
+        while (bounds.outWidth / (sampleSize * 2) >= maxWidth) sampleSize *= 2
+        val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+        val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return null
+        return scaleDown(decoded, maxWidth)
+    }
+
+    private fun scaleDown(bitmap: Bitmap, maxWidth: Int): Bitmap {
+        if (maxWidth <= 0 || bitmap.width <= maxWidth) return bitmap
+        val targetHeight = (bitmap.height.toLong() * maxWidth / bitmap.width).toInt().coerceAtLeast(1)
+        val scaled = Bitmap.createScaledBitmap(bitmap, maxWidth, targetHeight, true)
+        if (scaled !== bitmap) bitmap.recycle()
+        return scaled
     }
 
     @Volatile
@@ -165,10 +214,10 @@ object M3u8AnalysisUtil {
         }
     }
 
-    suspend fun getFirstFrame(line: ChannelLine): Bitmap? = semaphore.withPermit {
+    suspend fun getFirstFrame(line: ChannelLine, maxWidth: Int = 0): Bitmap? = semaphore.withPermit {
         awaitRateSlot()
         try {
-            getUrlBitmap(line)
+            getUrlBitmap(line, maxWidth = maxWidth)
         } catch (e: Exception) {
             Log.e("M3u8AnalysisUtil", "getFirstFrame: Failed to retrieve frame", e)
             null

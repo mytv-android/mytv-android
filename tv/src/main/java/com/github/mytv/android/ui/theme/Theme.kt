@@ -100,7 +100,11 @@ fun MyTvTheme(
             shapes = shapes,
             typography = Typography,
         ) {
-            val dynamicCinemaTokens = dynamicCinemaTokens(MaterialTheme.colorScheme, performanceMode)
+            // 配色动画期间 MaterialTheme.colorScheme 每帧都是新对象；不 remember 会让
+            // staticCompositionLocalOf 的消费方（几乎整个应用）每帧全量重组。
+            val dynamicCinemaTokens = remember(MaterialTheme.colorScheme, performanceMode) {
+                dynamicCinemaTokens(MaterialTheme.colorScheme, performanceMode)
+            }
             CompositionLocalProvider(
                 LocalContentColor provides MaterialTheme.colorScheme.onSurface,
                 LocalDynamicCinemaTokens provides dynamicCinemaTokens,

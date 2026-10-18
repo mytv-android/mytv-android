@@ -29,11 +29,13 @@ fun Long.humanizeBytes(): String {
     }
 }
 
+// 每个频道卡重组都会调用；Pattern 编译提到顶层，避免列表里反复编译正则。
+private val IPV6_URL_PATTERN = Pattern.compile(
+    "^((http|https)://)?(\\[[0-9a-fA-F:]+])(:[0-9]+)?(/.*)?$"
+)
+
 fun String.isIPv6(): Boolean {
-    val urlPattern = Pattern.compile(
-        "^((http|https)://)?(\\[[0-9a-fA-F:]+])(:[0-9]+)?(/.*)?$"
-    )
-    return urlPattern.matcher(this).matches()
+    return IPV6_URL_PATTERN.matcher(this).matches()
 }
 
 fun String.compareVersion(version2: String): Int {

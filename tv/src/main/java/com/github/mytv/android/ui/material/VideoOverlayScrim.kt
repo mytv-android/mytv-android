@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
+import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.utils.DevicePerformance
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeProgressive
@@ -90,7 +91,11 @@ fun VideoOverlayScrim(
     val sideFade = with(density) { (VideoOverlayScrimDefaults.SideExtent + SideFadeInset).toPx() }
     val verticalFade = with(density) { (VideoOverlayScrimDefaults.VerticalExtent + VerticalFadeInset).toPx() }
 
-    val blurModifier = if (hazeState != null && edge != VideoOverlayEdge.BottomEnd && !DevicePerformance.isLowPerformance) {
+    // SurfaceView 下 haze 采不到视频（文件头注释已说明），挂 blur 只多一遍全屏采样、零视觉收益。
+    val blurModifier = if (hazeState != null && edge != VideoOverlayEdge.BottomEnd &&
+        !DevicePerformance.isLowPerformance &&
+        Configs.videoPlayerRenderMode == Configs.VideoPlayerRenderMode.TEXTURE_VIEW
+    ) {
         val blurStyle = remember(edge, rtl, sideFade, verticalFade) {
             HazeBlurStyle {
                 blurRadius(24.dp)

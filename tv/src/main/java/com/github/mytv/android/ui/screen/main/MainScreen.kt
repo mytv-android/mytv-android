@@ -103,7 +103,18 @@ fun MainScreen(
         { (uiState as? MainUiState.Ready)?.epgList ?: EpgList() }
     }
     val favoriteChannelListProvider = remember<() -> ChannelList> {
-        { ChannelList(settingsViewModel.iptvChannelFavoriteList.map { it.channel.copy(index = -1) }) }
+        // 每次读取都 map 一遍整个收藏列表会让所有读者在重组时重复分配；
+        // 源列表对象没变时复用上次结果。
+        var cachedSource: ChannelFavoriteList? = null
+        var cachedList = ChannelList()
+        {
+            val source = settingsViewModel.iptvChannelFavoriteList
+            if (source !== cachedSource) {
+                cachedSource = source
+                cachedList = ChannelList(source.map { it.channel.copy(index = -1) })
+            }
+            cachedList
+        }
     }
     val context = LocalContext.current
     val navController = rememberNavController()

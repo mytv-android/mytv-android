@@ -24,9 +24,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalView
@@ -158,6 +158,23 @@ fun Surface(
     interactionSource: MutableInteractionSource? = null,
     content: @Composable BoxScope.() -> Unit
 ){
+    // 不可聚焦的 Surface 没有任何状态变化：直接走静态路径，省掉 Transition 与四个动画对象
+    // （列表/网格里这类底板、占位层数量最多）。
+    if (!isFocusable) {
+        M3Surface(
+            modifier = modifier,
+            tonalElevation = tonalElevation,
+            shape = shape,
+            color = color,
+            contentColor = contentColor,
+            shadowElevation = shadowElevation,
+            border = border,
+        ) {
+            Box(content = content)
+        }
+        return
+    }
+
     val dynamicCinema = LocalDynamicCinemaTokens.current
     val colorSpec = MaterialTheme.motionScheme.fastEffectsSpec<Color>()
     val dpSpec = MaterialTheme.motionScheme.fastEffectsSpec<Dp>()
@@ -216,7 +233,11 @@ fun Surface(
         when(it) { 2 -> effectivePressedScale; 1 -> focusedScale; else -> 1f }
     }
     M3Surface(
-        modifier = modifier.scale(animatedScale).ifElse(isFocusable, Modifier.focusable(interactionSource = applyedInteractionSource)),
+        // 缩放值在绘制阶段读取：动画期间只重绘图层，不再逐帧重组整张卡片。
+        modifier = modifier.graphicsLayer {
+            scaleX = animatedScale
+            scaleY = animatedScale
+        }.ifElse(isFocusable, Modifier.focusable(interactionSource = applyedInteractionSource)),
         shape = targetShape,
         color = animatedColor,
         contentColor = animatedContentColor,

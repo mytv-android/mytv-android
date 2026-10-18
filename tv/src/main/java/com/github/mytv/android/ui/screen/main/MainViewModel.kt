@@ -466,6 +466,7 @@ class MainViewModel : ViewModel() {
     }
 }
 
+@androidx.compose.runtime.Immutable
 sealed interface MainUiState {
     data class Loading(val message: String? = null) : MainUiState
     data class Error(val message: String? = null) : MainUiState

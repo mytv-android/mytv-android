@@ -67,7 +67,10 @@ fun EpgProgrammeItemList(
         List(epgProgrammeList.size) { FocusRequester() }
     }
 
-    val listState = LazyListState(max(0, initialFocusIndex - 2))
+    // LazyListState 必须在重组之间保留；否则每次重组（含 hasFocus 变化）都会重置滚动位置。
+    val listState = remember(epgProgrammeList) {
+        LazyListState(max(0, initialFocusIndex - 2))
+    }
     val scope = rememberCoroutineScope()
 
     fun requestProgrammeFocus(targetIndex: Int) {

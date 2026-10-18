@@ -612,6 +612,9 @@ private fun CombinedChannelRow(
                                         }
                                     },
                                 program = block.program,
+                                // Surface 的 modifier 里 padding(end = 2.dp) 在块内部生效，
+                                // 内容宽度 = 块宽 - 2dp。
+                                contentWidth = widthDp.dp - 2.dp,
                                 // 裁剪区外的块不可聚焦，否则焦点会走进看不见的位置。
                                 isFocusable = isWithinViewport,
                                 onSelect = { onProgramSelected(channel, block.program) },
@@ -825,14 +828,16 @@ private fun ChannelNameBlock(
 private fun ProgramBlock(
     modifier: Modifier = Modifier,
     program: EpgProgramme?,
+    contentWidth: Dp,
     isFocusable: Boolean = true,
     onSelect: () -> Unit = {},
 ) {
     val dynamicCinema = LocalDynamicCinemaTokens.current
     val isLive = remember(program) { program?.isLive() == true }
     val isPast = remember(program) { program != null && program.endAt < System.currentTimeMillis() }
-    val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
     val card = dynamicCinema.state.card
+    // 直接由已知块宽判断，替代每个节目块一个 BoxWithConstraints 子组合。
+    val showMeta = contentWidth >= 180.dp
 
     Surface(
         // Surface(onSelect=…) 内部走 combinedClickable，它无条件 delegate 一个
@@ -857,9 +862,7 @@ private fun ProgramBlock(
         focusedBorder = dynamicCinema.focus.borderStroke,
         shape = dynamicCinema.shapes.chip,
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val showMeta = maxWidth >= 180.dp
-
+        Box(modifier = Modifier.fillMaxSize()) {
             Column(
                 modifier = Modifier.padding(
                     horizontal = if (showMeta) 12.dp else 8.dp,
@@ -869,7 +872,7 @@ private fun ProgramBlock(
             ) {
                 if (showMeta && program != null) {
                     Text(
-                        text = "${timeFormat.format(program.startAt)}–${timeFormat.format(program.endAt)}",
+                        text = "${EPG_TIME_FMT.format(program.startAt)}–${EPG_TIME_FMT.format(program.endAt)}",
                         style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                         // 跟随 Surface 当前内容色（静息/聚焦自动切换）
                         color = LocalContentColor.current.copy(alpha = 0.74f),

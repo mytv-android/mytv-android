@@ -59,7 +59,6 @@ fun EpgProgrammeItem(
     isSelected: Boolean = false,
 ) {
     val programme = epgProgrammeProvider()
-    val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
 
     var isFocused by remember { mutableStateOf(false) }
     val colors = overlayItemColors(isFocused)
@@ -117,7 +116,7 @@ fun EpgProgrammeItem(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            text = timeFormat.format(programme.startAt),
+            text = EPG_PROGRAMME_TIME_FMT.format(programme.startAt),
             modifier = Modifier.widthIn(min = 44.dp),
             style = typography.labelLarge.copy(fontFeatureSettings = "tnum"),
             color = if (isLive) colors.accent else colors.variant,
@@ -211,3 +210,6 @@ private fun EpgProgrammeItemPreview() {
         }
     }
 }
+
+// 每个节目行都会用到；提到文件级单例，避免逐行 new（含 Locale 查询与 Pattern 解析）。
+private val EPG_PROGRAMME_TIME_FMT = SimpleDateFormat("HH:mm", Locale.getDefault())

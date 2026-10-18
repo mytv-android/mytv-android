@@ -329,7 +329,8 @@ fun ChannelsChannelItemPreview(
             } ?: channel.lineList.firstOrNull { line ->
                 Configs.iptvChannelLinePlayableHostList.contains(line.url.urlHost())  && line.hybridType == ChannelLine.HybridType.None
             } ?: channel.lineList.first()
-            preview = M3u8AnalysisUtil.getFirstFrame(line)
+            // 卡片实际显示宽度只有几百像素；按 1280 宽解码，避免整张 1080p/4K 帧常驻。
+            preview = M3u8AnalysisUtil.getFirstFrame(line, maxWidth = 1280)
         }
     }
 
@@ -569,9 +570,15 @@ fun rememberEpgProgrammeRecent(
     val currentProvider by rememberUpdatedState(provider)
     LaunchedEffect(enabled) {
         if (!enabled) return@LaunchedEffect
+        // 没有节目单的频道会一直查不到；逐卡 300ms 轮询在几百张卡的网格里会持续抢
+        // Dispatchers.Default。退避到 1s 上限，命中后立即停止，数据出现仍有 1s 内响应。
+        var retryDelayMs = 300L
         while (isActive && recentEpgProgramme == null) {
             recentEpgProgramme = EpgList.action(currentProvider)
-            if (recentEpgProgramme == null) delay(300)
+            if (recentEpgProgramme == null) {
+                delay(retryDelayMs)
+                retryDelayMs = (retryDelayMs * 2).coerceAtMost(1000L)
+            }
         }
     }
 
