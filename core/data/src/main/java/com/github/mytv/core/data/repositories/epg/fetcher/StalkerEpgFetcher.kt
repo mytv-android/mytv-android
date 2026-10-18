@@ -81,7 +81,42 @@ object StalkerEpgFetcher {
 
     private data class ChannelMeta(val name: String?, val xmltvId: String?)
 
-    private fun parseChannelMeta(body: String): Map<String, ChannelMeta> {
+    @Serializable
+    private data class ChannelDto(
+        val id: JsonElement? = null,
+        @SerialName("stream_id") val streamId: JsonElement? = null,
+        val name: String? = null,
+        val title: String? = null,
+        @SerialName("xmltv_id") val xmltvId: JsonElement? = null,
+    )
+
+    @Serializable
+    private data class ChannelEnvelope(val js: ChannelJs? = null)
+
+    @Serializable
+    private data class ChannelJs(val data: List<ChannelDto>? = null)
+
+    private fun parseChannelMeta(body: String): Map<String, ChannelMeta> =
+        decodeChannelMeta(body) ?: parseChannelMetaTree(body)
+
+    /** 主路径：只保留 id/name/xmltv_id，避免为完整频道列表构建 JSON 树 */
+    private fun decodeChannelMeta(body: String): Map<String, ChannelMeta>? =
+        runCatching {
+            val data = epgJson.decodeFromString<ChannelEnvelope>(body).js?.data
+                ?: return@runCatching null
+            val result = mutableMapOf<String, ChannelMeta>()
+            data.forEach { dto ->
+                val id = dto.id.textOrNull() ?: dto.streamId.textOrNull() ?: return@forEach
+                result[id] = ChannelMeta(
+                    name = dto.name?.takeIf { it.isNotBlank() }
+                        ?: dto.title?.takeIf { it.isNotBlank() },
+                    xmltvId = dto.xmltvId.textOrNull(),
+                )
+            }
+            result
+        }.getOrNull()
+
+    private fun parseChannelMetaTree(body: String): Map<String, ChannelMeta> {
         val js = parseJs(body) ?: return emptyMap()
         val data = when (js) {
             is JsonArray -> js

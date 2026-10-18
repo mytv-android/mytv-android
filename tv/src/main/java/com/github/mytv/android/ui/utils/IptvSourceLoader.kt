@@ -8,6 +8,7 @@ import com.github.mytv.core.data.entities.channel.ChannelGroupList
 import com.github.mytv.core.data.entities.channel.ChannelLineList
 import com.github.mytv.core.data.entities.channel.ChannelList
 import com.github.mytv.core.data.entities.epgsource.EpgSource
+import com.github.mytv.core.data.entities.epgsource.EpgSourceType
 import com.github.mytv.core.data.entities.iptvsource.IptvSource
 import com.github.mytv.core.data.repositories.iptv.AggregatedChannelMerger
 import com.github.mytv.core.data.repositories.iptv.IptvRepository
@@ -88,7 +89,10 @@ object IptvSourceLoader {
                 runCatching { IptvRepository(subSource).getEpgUrls() }.getOrDefault(emptyList())
                     .map { EpgSource.fromIptvSource(subSource, it) }
             }
-            .distinctBy { it.name to it.url }
+            // Stalker 门户 URL 相同但连接信息不同，按源身份去重；其余沿用按 URL 去重
+            .distinctBy {
+                if (it.type == EpgSourceType.STALKER) "${it.name}|${it.url}" else it.url
+            }
     }
 
     /** 清理订阅源缓存；聚合配置清理各子源缓存 */
