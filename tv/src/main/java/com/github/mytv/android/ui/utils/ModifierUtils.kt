@@ -38,7 +38,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.OnPreviewKeyEventModifierNode
+import androidx.compose.ui.input.key.KeyInputModifierNode
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
@@ -192,7 +192,7 @@ private class KeyEventsParams(
 
 private class KeyEventsNode(
     var params: KeyEventsParams = KeyEventsParams(),
-) : Modifier.Node(), OnPreviewKeyEventModifierNode, CompositionLocalConsumerModifierNode {
+) : Modifier.Node(), KeyInputModifierNode, CompositionLocalConsumerModifierNode {
     private val keyDownMap = mutableMapOf<Int, Boolean>()
     private val keyDownLongMap = mutableMapOf<Int, Boolean>()
     private var tapMap: Map<Int, (() -> Unit)?> = emptyMap()
@@ -295,13 +295,15 @@ private class KeyEventsNode(
         }
     }
 
-    override fun onPreviewKeyEvent(event: androidx.compose.ui.input.key.KeyEvent): Boolean {
+    override fun onKeyEvent(event: androidx.compose.ui.input.key.KeyEvent): Boolean = false
+
+    override fun onPreKeyEvent(event: androidx.compose.ui.input.key.KeyEvent): Boolean {
         val p = params
         val native = event.nativeKeyEvent
         val direction = toDirection[native.keyCode]
         val v = view
 
-        when (native.action) {
+        return when (native.action) {
             KeyEvent.ACTION_DOWN -> {
                 if (p.directOnKeyDown?.get(native.keyCode) != null) {
                     if (native.repeatCount == 0) {
