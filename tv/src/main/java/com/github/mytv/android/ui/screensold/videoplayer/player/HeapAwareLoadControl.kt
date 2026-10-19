@@ -133,6 +133,9 @@ internal class HeapAwareLoadControl(
     companion object {
         private const val MIB = 1024 * 1024
 
+        // 预载上限与起播门槛解耦并封顶 30 秒：设为 0 时上限不能退化成 0，也不做更多预载。
+        internal const val MAX_PREFETCH_MS = 30_000
+
         // 高码率直播需要足够的网络抖动余量；预算随堆上限增长，仍由实时余量保护提前限流。
         internal fun targetBufferBytes(maxHeapBytes: Long): Int =
             (maxHeapBytes / 4).coerceIn(4L * MIB, 128L * MIB).toInt()
@@ -152,7 +155,7 @@ internal class HeapAwareLoadControl(
                 .setAllocator(allocator)
                 .setBufferDurationsMs(
                     startBufferMs,
-                    ((startBufferMs + 1_000) * 5).coerceAtMost(30_000),
+                    MAX_PREFETCH_MS,
                     startBufferMs,
                     startBufferMs,
                 )

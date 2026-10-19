@@ -254,6 +254,11 @@ class HeapAwareLoadControlTest {
     }
 
     @Test
+    fun prefetchCeilingIsFixedAndIndependentOfStartBuffer() {
+        assertEquals(30_000, HeapAwareLoadControl.MAX_PREFETCH_MS)
+    }
+
+    @Test
     fun extremeBufferSettingsDoNotOverflowOrMakeMaxLessThanMin() {
         HeapAwareLoadControl.create(Long.MAX_VALUE)
         HeapAwareLoadControl.create(-1L)
