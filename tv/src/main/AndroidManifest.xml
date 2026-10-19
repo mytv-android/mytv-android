@@ -34,6 +34,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- DLNA 投屏接收：MulticastLock 接收 SSDP 组播 -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="com.peasun.aispeech.aiopen.control"/>
 
     <application
@@ -174,6 +176,16 @@
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Remote control web panel and user-configured local Python services for this IPTV app" />
+        </service>
+
+        <!-- DLNA 投屏接收端服务：SSDP 组播发现 + 本地 UPnP SOAP/GENA HTTP 服务，同为 specialUse -->
+        <service
+            android:name=".cast.CastReceiverService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="DLNA cast receiver (SSDP discovery and local UPnP AVTransport service) for this IPTV app" />
         </service>
 
         <!-- 后台播放前台服务：必须与 PlayerActivity 同在 :player 进程，

@@ -28,6 +28,8 @@ import com.github.mytv.android.ui.screen.settings.settingsVM
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.utils.AppCacheCleaner
 import com.github.mytv.android.R
+import com.github.mytv.android.cast.CastReceiver
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 @Composable
 fun SettingsAppScreen(
@@ -40,6 +42,7 @@ fun SettingsAppScreen(
     onBackPressed: () -> Unit = {},
 ) {
     val coroutineScope = rememberCoroutineScope()
+    val context = LocalContext.current
     val string_cacheCleared = stringResource(R.string.ui_cache_cleared)
     val string_inited = stringResource(R.string.ui_channel_view_restore_initialization_support)
     SettingsCategoryScreen(
@@ -117,6 +120,24 @@ fun SettingsAppScreen(
                 onSelect = {
                     Configs.appBackgroundPlayEnable = !Configs.appBackgroundPlayEnable
                     if (Configs.appBackgroundPlayEnable) Configs.appPipEnable = false
+                },
+            )
+        }
+
+        item {
+            SettingsListItem(
+                headlineContent = stringResource(R.string.settings_app_cast_receiver),
+                supportingContent = stringResource(R.string.settings_app_cast_receiver_desc),
+                trailingContent = {
+                    Switch(Configs.castReceiverEnabled, null)
+                },
+                onSelect = {
+                    Configs.castReceiverEnabled = !Configs.castReceiverEnabled
+                    if (Configs.castReceiverEnabled) {
+                        CastReceiver.start(context)
+                    } else {
+                        CastReceiver.stop(context)
+                    }
                 },
             )
         }

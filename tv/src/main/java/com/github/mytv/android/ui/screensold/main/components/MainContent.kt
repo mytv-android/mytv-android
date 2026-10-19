@@ -88,6 +88,7 @@ import com.github.mytv.android.ui.screen.player.portrait.PortraitVideoOverlay
 import com.github.mytv.android.ui.screen.settings.SettingsViewModel
 import com.github.mytv.android.ui.screen.settings.settingsVM
 import com.github.mytv.android.ui.screensold.audiotracks.AudioTracksScreen
+import com.github.mytv.android.ui.screensold.cast.CastScreen
 import com.github.mytv.android.ui.screensold.videoplayer.background.BackgroundPlayBridge
 import com.github.mytv.android.ui.screensold.channel.ChannelNumberSelectScreen
 import com.github.mytv.android.ui.screensold.channel.ChannelScreen
@@ -1172,6 +1173,18 @@ fun MainContent(
         }
 
         PopupContent(
+            visibleProvider = { !isPortrait && mainContentState.isCastScreenVisible },
+            onDismissRequest = { mainContentState.isCastScreenVisible = false },
+        ) {
+            CastScreen(
+                currentChannelProvider = { mainContentState.currentChannel },
+                currentChannelLineIdxProvider = { mainContentState.currentChannelLineIdx },
+                hazeState = hazeState,
+                onClose = { mainContentState.isCastScreenVisible = false },
+            )
+        }
+
+        PopupContent(
             visibleProvider = { !isPortrait && mainContentState.isQuickOpScreenVisible },
             onDismissRequest = { mainContentState.isQuickOpScreenVisible = false },
         ) {
@@ -1227,6 +1240,10 @@ fun MainContent(
                 onShowSubtitleTracks = {
                     mainContentState.isQuickOpScreenVisible = false
                     mainContentState.isSubtitleTracksScreenVisible = true
+                },
+                onShowCast = {
+                    mainContentState.isQuickOpScreenVisible = false
+                    mainContentState.isCastScreenVisible = true
                 },
                 toSettingsScreen = {
                     mainContentState.isQuickOpScreenVisible = false

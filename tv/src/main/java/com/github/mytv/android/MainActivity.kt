@@ -21,6 +21,7 @@ import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.utils.OrientationPolicy
 import com.github.mytv.android.ui.utils.navigateSingleTop
+import com.github.mytv.android.cast.CastReceiver
 import com.github.mytv.android.services.ServiceRegistry
 import com.github.mytv.android.utlis.DeepLinkHandler
 import com.github.mytv.android.utlis.HttpServer
@@ -265,6 +266,12 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         OrientationPolicy.apply(this)
         HttpServer.startService(applicationContext)
+        // 投屏接收端跟随面板服务的启动位置，按设置启停（回前台时也能吃到设置变更）
+        if (Configs.castReceiverEnabled) {
+            CastReceiver.start(applicationContext)
+        } else {
+            CastReceiver.stop(applicationContext)
+        }
         sharJeckOpenService?.let{
             startService(it)
         }
@@ -283,6 +290,7 @@ class MainActivity : AppCompatActivity() {
     }
     override fun onDestroy() {
         HttpServer.stopService(applicationContext)
+        CastReceiver.stop(applicationContext)
         sharJeckOpenReceiver?.let{
             this.unregisterReceiver(it)
         }

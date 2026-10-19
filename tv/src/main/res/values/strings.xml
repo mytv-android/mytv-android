@@ -108,6 +108,13 @@
     <string name="ui_channel_view_display_mode">显示模式</string>
     <string name="ui_channel_view_clear_cache">清除缓存</string>
     <string name="ui_channel_view_home">主页</string>
+    <string name="ui_channel_view_cast">投屏</string>
+    <string name="cast_searching">正在搜索附近设备…</string>
+    <string name="cast_no_device">未发现设备</string>
+    <string name="cast_connecting">正在连接 %1$s</string>
+    <string name="cast_casting">正在投屏：%1$s</string>
+    <string name="cast_failed">连接失败</string>
+    <string name="cast_disconnect">断开投屏</string>
     <string name="ui_channel_view_force_soft_decode">强制软解</string>
     <string name="ui_channel_view_auto_decode">自动解码</string>
     <string name="ui_channel_view_super_resolution_on">超分：开</string>
@@ -136,6 +143,8 @@
     <string name="ui_app_background_play_next_channel">下一个频道</string>
     <string name="ui_app_background_play_play">播放</string>
     <string name="ui_app_background_play_pause">暂停</string>
+    <string name="settings_app_cast_receiver">投屏接收</string>
+    <string name="settings_app_cast_receiver_desc">DLNA：接收手机等设备推送的视频并在本机播放</string>
     <string name="ui_app_backup_enable">系统备份</string>
     <string name="ui_app_backup_enable_desc">允许系统备份应用数据（设置、收藏等），换机时可恢复</string>
     <string name="ui_channel_view_clear_cache_support">约</string>

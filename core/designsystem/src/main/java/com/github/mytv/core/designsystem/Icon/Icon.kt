@@ -21,6 +21,7 @@ object Filled {
     @DrawableRes val BugReportRes = R.drawable.bug_report_filled
     @DrawableRes val CancelRes = R.drawable.cancel_filled
     @DrawableRes val CardsRes = R.drawable.cards_filled
+    @DrawableRes val CastRes = R.drawable.cast_filled
     @DrawableRes val CheckCircleRes = R.drawable.check_circle_filled
     @DrawableRes val CheckRes = R.drawable.check_filled
     @DrawableRes val ChevronLeftRes = R.drawable.chevron_left_filled
@@ -106,6 +107,7 @@ object Filled {
     val BugReport: ImageVector @Composable get() = ImageVector.vectorResource(BugReportRes)
     val Cancel: ImageVector @Composable get() = ImageVector.vectorResource(CancelRes)
     val Cards: ImageVector @Composable get() = ImageVector.vectorResource(CardsRes)
+    val Cast: ImageVector @Composable get() = ImageVector.vectorResource(CastRes)
     val CheckCircle: ImageVector @Composable get() = ImageVector.vectorResource(CheckCircleRes)
     val Check: ImageVector @Composable get() = ImageVector.vectorResource(CheckRes)
     val ChevronLeft: ImageVector @Composable get() = ImageVector.vectorResource(ChevronLeftRes)

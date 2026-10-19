@@ -327,6 +327,13 @@ class MainContentState(
             _isSubtitleTracksScreenVisible = value
         }
 
+    private var _isCastScreenVisible by mutableStateOf(false)
+    var isCastScreenVisible
+        get() = _isCastScreenVisible
+        set(value) {
+            _isCastScreenVisible = value
+        }
+
     private fun registerPlayerListeners() {
         videoPlayerState.onInited{ state->
             lastProcessedLine?.let {

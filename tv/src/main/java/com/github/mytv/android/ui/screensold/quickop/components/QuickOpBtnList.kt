@@ -67,6 +67,7 @@ fun QuickOpBtnList(
     onShowVideoTracks: () -> Unit = {},
     onShowAudioTracks: () -> Unit = {},
     onShowSubtitleTracks: () -> Unit = {},
+    onShowCast: () -> Unit = {},
     onShowMoreSettings: () -> Unit = {},
     onShowDashboardScreen: () -> Unit = {},
     onClearCache: () -> Unit = {},
@@ -236,6 +237,14 @@ fun QuickOpBtnList(
         }
 
         item(key = "divider-misc") { QuickOpBtnDivider() }
+
+        item(key = "cast") {
+            QuickOpBtn(
+                title = stringResource(R.string.ui_channel_view_cast),
+                imageVector = Filled.Cast,
+                onSelect = onShowCast,
+            )
+        }
 
         item(key = 13) {
             QuickOpBtn(
