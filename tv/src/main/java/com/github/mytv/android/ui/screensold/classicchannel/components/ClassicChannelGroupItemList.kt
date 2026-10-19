@@ -216,7 +216,7 @@ private fun ClassicChannelGroupItem(
 
     // 视频浮层上的行：不画框，焦点是焦点胶囊；已选分组 = 主题色加粗 + ✓，不填色块
     DenseListItem(
-        modifier = Modifier
+        modifier = modifier
             .focusRequester(focusRequester)
             .onFocusChanged {
                 isFocused = it.isFocused
