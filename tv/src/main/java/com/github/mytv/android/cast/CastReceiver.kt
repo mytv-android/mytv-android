@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.github.mytv.android.PlayerActivity
 import com.github.mytv.android.R
@@ -51,10 +52,55 @@ object CastReceiver {
 /**
  * DLNA 投屏接收端前台服务：承载 [DlnaRenderer]（HTTP + SSDP，MulticastLock 在 SSDP 层内管理）。
  * 写法对照 HttpServerService（独立通知渠道、specialUse、onTimeout 兜底、START_STICKY）。
+ *
+ * 原生 AirPlay 核心可用时（libcastairplay.so 加载成功且 SDK>=24，libcrypto 为 API24 档）：
+ * 额外启动 [AirPlayNative]（init+start），用其 TXT 记录起 _airplay._tcp / _raop._tcp 两个
+ * [Mdns.MdnsResponder]（libplay 单一 httpd 端口，两服务同端口，见 uxplay.cpp register_dnssd），
+ * 并以 airplayEnabled=false 关闭 [DlnaRenderer] 的经典 AirPlay 路由（DLNA 部分原样）；
+ * 镜像渲染回调转 [AirPlayMirrorBus]/[AirPlayMirrorActivity]，视频推送走 handlePlayRequest。
  */
 class CastReceiverService : Service() {
 
     private val mainHandler = Handler(Looper.getMainLooper())
+
+    private var nativeStarted = false
+    private var airplayResponder: Mdns.MdnsResponder? = null
+    private var raopResponder: Mdns.MdnsResponder? = null
+
+    /** AirPlay 原生回调（libplay 网络线程）：全部非阻塞转发，UI 操作一律切主线程 */
+    private val airPlayListener = object : AirPlayNative.Listener {
+        override fun onVideoStart(width: Int, height: Int, sps: ByteArray, pps: ByteArray) {
+            AirPlayMirrorBus.onVideoStart(width, height, sps, pps)
+            mainHandler.post { AirPlayMirrorActivity.launchIfNeeded(this@CastReceiverService) }
+        }
+
+        override fun onVideoData(data: ByteArray) = AirPlayMirrorBus.onVideoData(data)
+
+        override fun onVideoFlush() = AirPlayMirrorBus.onVideoFlush()
+
+        override fun onVideoStop() = AirPlayMirrorBus.onVideoStop()
+
+        override fun onAudioStart(fmtp: String) {
+            AirPlayMirrorBus.onAudioStart(fmtp)
+            // 纯音频推送（Apple Music 等）也要有输出页面；镜像会话随后补视频配置
+            mainHandler.post { AirPlayMirrorActivity.launchIfNeeded(this@CastReceiverService) }
+        }
+
+        override fun onAudioData(data: ByteArray, seq: Int) = AirPlayMirrorBus.onAudioData(data, seq)
+
+        override fun onAudioFlush() = AirPlayMirrorBus.onAudioFlush()
+
+        override fun onAudioSetVolume(volumeDb: Float) = AirPlayMirrorBus.onAudioSetVolume(volumeDb)
+
+        override fun onAudioStop() = AirPlayMirrorBus.onAudioStop()
+
+        override fun onPlay(url: String, title: String) {
+            // 原生线程回调；handlePlayRequest 内部只 post 主线程，线程安全
+            handlePlayRequest(url, title)
+        }
+
+        override fun onLog(level: Int, message: String) = Unit // 已在 C 侧打到 logcat（AirPlayNative tag）
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (!startForce()) return START_NOT_STICKY
@@ -62,8 +108,49 @@ class CastReceiverService : Service() {
         DlnaRenderer.onPlayRequest = { url, title ->
             handlePlayRequest(url, title)
         }
-        DlnaRenderer.start(applicationContext)
+        if (!nativeStarted) {
+            nativeStarted = startNativeAirPlay()
+        }
+        // 原生核心接管 AirPlay 时关闭 DlnaRenderer 的经典 AirPlay 路由与 mDNS
+        DlnaRenderer.start(applicationContext, airplayEnabled = !nativeStarted)
         return START_STICKY
+    }
+
+    /** 原生 AirPlay 核心启动 + 双 mDNS 通告；任一环节失败返回 false（调用方回退经典接收） */
+    private fun startNativeAirPlay(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return false
+        if (!AirPlayNative.ensureLoaded()) return false
+        val deviceId = DlnaRenderer.ensureAirPlayDeviceId()
+        if (AirPlayNative.init(deviceId, airPlayListener) != 0) return false
+        runCatching { AirPlayNative.start() }
+            .onFailure { Log.e(TAG, "AirPlayNative.start failed: ${it.message}", it); return false }
+        val airplayPort = AirPlayNative.getAirPlayPort()
+        val raopPort = AirPlayNative.getRaopPort()
+        if (airplayPort <= 0 || raopPort <= 0) {
+            Log.e(TAG, "AirPlayNative ports not ready: airplay=$airplayPort raop=$raopPort")
+            return false
+        }
+        val airplayTxt = AirPlayNative.getAirPlayTxt()
+        val raopTxt = AirPlayNative.getRaopTxt()
+        val instance = Mdns.deviceInstanceName()
+        // _raop._tcp 实例名对照 uxplay lib/dnssd.c："<HEXMAC>@<name>"（utils_hwaddr_raop 无分隔符）
+        val raopInstance = "${deviceId.replace(":", "")}@$instance"
+        airplayResponder = Mdns.MdnsResponder(
+            instance = instance,
+            serviceType = Mdns.AIRPLAY_SERVICE,
+            port = airplayPort,
+            txt = airplayTxt,
+            ipProvider = { DlnaRenderer.localIpAddress() },
+        ).also { it.start(this) }
+        raopResponder = Mdns.MdnsResponder(
+            instance = raopInstance,
+            serviceType = Mdns.RAOP_SERVICE,
+            port = raopPort,
+            txt = raopTxt,
+            ipProvider = { DlnaRenderer.localIpAddress() },
+        ).also { it.start(this) }
+        Log.i(TAG, "原生 AirPlay 接收端启动: $instance airplay=:$airplayPort raop=:$raopPort")
+        return true
     }
 
     /**
@@ -144,7 +231,20 @@ class CastReceiverService : Service() {
     override fun onDestroy() {
         DlnaRenderer.onPlayRequest = null
         DlnaRenderer.stop()
+        airplayResponder?.stop()
+        airplayResponder = null
+        raopResponder?.stop()
+        raopResponder = null
+        if (nativeStarted) {
+            nativeStarted = false
+            runCatching { AirPlayNative.stop() }
+                .onFailure { Log.e(TAG, "AirPlayNative.stop failed: ${it.message}", it) }
+        }
         CastReceiver.markRunning(false)
         super.onDestroy()
+    }
+
+    private companion object {
+        const val TAG = "CastReceiverService"
     }
 }

@@ -90,13 +90,13 @@ object DlnaRenderer {
 
     private val subscriptions = ConcurrentHashMap<String, CopyOnWriteArrayList<Subscription>>()
 
-    fun start(context: Context) {
+    fun start(context: Context, airplayEnabled: Boolean = true) {
         if (running) return
         running = true
         udn = ensureUdn()
         try {
             val s = AsyncHttpServer()
-            setupRoutes(s)
+            setupRoutes(s, airplayEnabled)
             port = try {
                 s.listen(AsyncServer.getDefault(), DEFAULT_PORT).localPort
             } catch (e: Exception) {
@@ -114,23 +114,27 @@ object DlnaRenderer {
                     sweepExpired()
                 }
             }
-            // AirPlay 接收端：同一 HTTP 服务加路由，mDNS 通告实例名与端口
-            airplayDeviceId = ensureAirPlayDeviceId()
-            val airplayInstance = Mdns.deviceInstanceName()
-            airplayResponder = Mdns.MdnsResponder(
-                instance = airplayInstance,
-                port = port,
-                txt = mapOf(
-                    "deviceid" to airplayDeviceId,
-                    "features" to "0x1",
-                    "model" to "AppleTV3,2",
-                    "srcvers" to "220.68",
-                    "flags" to "0x4",
-                    "pi" to UUID.randomUUID().toString(),
-                ),
-                ipProvider = { localIpAddress() },
-            ).also { it.start(context) }
-            log.i("AirPlay 接收端启动: $airplayInstance :$port")
+            // AirPlay 接收端：同一 HTTP 服务加路由，mDNS 通告实例名与端口。
+            // 原生核心（AirPlayNative）可用时由调用方传 airplayEnabled=false，
+            // AirPlay 改走 libplay（_raop._tcp/_airplay._tcp 双服务、镜像/音频/视频推送）。
+            if (airplayEnabled) {
+                airplayDeviceId = ensureAirPlayDeviceId()
+                val airplayInstance = Mdns.deviceInstanceName()
+                airplayResponder = Mdns.MdnsResponder(
+                    instance = airplayInstance,
+                    port = port,
+                    txt = mapOf(
+                        "deviceid" to airplayDeviceId,
+                        "features" to "0x1",
+                        "model" to "AppleTV3,2",
+                        "srcvers" to "220.68",
+                        "flags" to "0x4",
+                        "pi" to UUID.randomUUID().toString(),
+                    ),
+                    ipProvider = { localIpAddress() },
+                ).also { it.start(context) }
+                log.i("AirPlay 接收端启动: $airplayInstance :$port")
+            }
         } catch (e: Exception) {
             log.e("DLNA 接收端启动失败", e)
             stop()
@@ -157,7 +161,7 @@ object DlnaRenderer {
     // HTTP 路由
     // ------------------------------------------------------------------
 
-    private fun setupRoutes(server: AsyncHttpServer) {
+    private fun setupRoutes(server: AsyncHttpServer, airplayEnabled: Boolean) {
         server.get("/desc.xml") { _, response ->
             sendXml(response, descriptionXml(udn))
         }
@@ -200,23 +204,26 @@ object DlnaRenderer {
         // 正文为 text/parameters，不在 AndroidAsync 内建解析范围，显式给 StringBody provider。
         // 路由按去 query 的纯路径匹配（AndroidAsync 先 split('?') 再 URLDecoder.decode），
         // POST /rate?value=1 能命中 "/rate"，query 参数走 request.query。
-        server.addAction("POST", "/play", { request, response ->
-            handleAirPlayPlay(request, response)
-        }) { StringBody() }
-        server.addAction("POST", "/stop", { _, response ->
-            setTransportState(TRANSPORT_STOPPED)
-            response.send("")
-        }) { StringBody() }
-        server.addAction("POST", "/rate", { request, response ->
-            handleAirPlayRate(request, response)
-        }) { StringBody() }
-        server.addAction("POST", "/scrub", { _, response ->
-            // 位置控制忽略
-            response.send("")
-        }) { StringBody() }
-        server.get("/server-info") { _, response ->
-            response.setContentType("text/x-apple-plist+xml")
-            response.send(serverInfoPlist())
+        // 原生核心接管时（airplayEnabled=false）不注册，避免与 libplay 的 /play 语义重叠。
+        if (airplayEnabled) {
+            server.addAction("POST", "/play", { request, response ->
+                handleAirPlayPlay(request, response)
+            }) { StringBody() }
+            server.addAction("POST", "/stop", { _, response ->
+                setTransportState(TRANSPORT_STOPPED)
+                response.send("")
+            }) { StringBody() }
+            server.addAction("POST", "/rate", { request, response ->
+                handleAirPlayRate(request, response)
+            }) { StringBody() }
+            server.addAction("POST", "/scrub", { _, response ->
+                // 位置控制忽略
+                response.send("")
+            }) { StringBody() }
+            server.get("/server-info") { _, response ->
+                response.setContentType("text/x-apple-plist+xml")
+                response.send(serverInfoPlist())
+            }
         }
     }
 
@@ -281,7 +288,8 @@ object DlnaRenderer {
     """.trimIndent()
 
     /** 生成或读取 AirPlay deviceid（随机 6 字节 MAC 大写冒号格式，存 SP 跨重启稳定） */
-    private fun ensureAirPlayDeviceId(): String {
+    /** 生成或读取 AirPlay deviceid（原生核心 init 与经典 /play 路由共用同一值） */
+    fun ensureAirPlayDeviceId(): String {
         val saved = SP.getString(AIRPLAY_DEVICEID_SP_KEY, "")
         if (saved.isNotBlank()) return saved
         val bytes = Random.nextBytes(ByteArray(6))
@@ -831,7 +839,8 @@ object DlnaRenderer {
     // 活动网络 → 接口枚举（优先非链路本地）→ 127.0.0.1）
     // ------------------------------------------------------------------
 
-    private fun localIpAddress(): String {
+    /** 本机局域网 IPv4（原生 AirPlay 的 mDNS 通告复用） */
+    fun localIpAddress(): String {
         activeNetworkIpv4()?.let { return it }
         val candidates = runCatching {
             NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()

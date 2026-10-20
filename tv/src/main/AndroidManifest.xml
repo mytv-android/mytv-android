@@ -178,6 +178,18 @@
                 android:value="Remote control web panel and user-configured local Python services for this IPTV app" />
         </service>
 
+        <!-- AirPlay 镜像渲染页：CastReceiverService 收到原生镜像回调后拉起，
+             SurfaceView + MediaCodec 渲染，configChanges 与 PlayerActivity 对齐 -->
+        <activity
+            android:name=".cast.AirPlayMirrorActivity"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|screenLayout|keyboardHidden|uiMode"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:resizeableActivity="true"
+            android:canDisplayOnRemoteDevices="true"
+            android:screenOrientation="behind"
+            tools:ignore="DiscouragedApi" />
+
         <!-- DLNA 投屏接收端服务：SSDP 组播发现 + 本地 UPnP SOAP/GENA HTTP 服务，同为 specialUse -->
         <service
             android:name=".cast.CastReceiverService"

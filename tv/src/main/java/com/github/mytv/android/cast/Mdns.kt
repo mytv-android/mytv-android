@@ -39,6 +39,9 @@ object Mdns {
     /** AirPlay 服务类型域名 */
     const val AIRPLAY_SERVICE = "_airplay._tcp.local."
 
+    /** RAOP（AirPlay 音频/镜像）服务类型域名 */
+    const val RAOP_SERVICE = "_raop._tcp.local."
+
     /** Google Cast 服务类型域名 */
     const val GOOGLE_CAST_SERVICE = "_googlecast._tcp.local."
 

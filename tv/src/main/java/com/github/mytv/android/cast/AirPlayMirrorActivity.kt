@@ -1,0 +1,620 @@
+package com.github.mytv.android.cast
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
+import android.media.MediaCodec
+import android.media.MediaFormat
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import android.view.Surface
+import android.view.SurfaceHolder
+import android.view.SurfaceView
+import android.view.WindowManager
+import java.nio.ByteBuffer
+import java.util.ArrayDeque
+import java.util.concurrent.LinkedBlockingDeque
+import java.util.concurrent.TimeUnit
+
+/**
+ * AirPlay 镜像渲染页：SurfaceView + MediaCodec("video/avc") 解码镜像流，
+ * 音频 ALAC/AAC-ELD 经 MediaCodec 解码进 AudioTrack（找不到解码器则对应流静音，不失败）。
+ *
+ * 数据来源 [AirPlayMirrorBus]（CastReceiverService 持有的 [AirPlayNative.Listener] 转发，
+ * native 线程回调）：Activity 未就绪期间 Bus 缓存帧（含首个 IDR 所在帧），就绪后补放，
+ * 避免错过起始 IDR 导致黑屏直到下一个关键帧。
+ *
+ * 编解码全部走每流一条 actor 线程（命令队列串行化：配置/喂数据/flush/release 不并发，
+ * MediaCodec 非线程安全）。
+ */
+class AirPlayMirrorActivity : Activity(), SurfaceHolder.Callback {
+
+    /** 渲染管线回调接口（[AirPlayMirrorBus] 锁内调用，实现必须非阻塞：全部入命令队列） */
+    interface Sink {
+        fun onVideoStart(width: Int, height: Int, sps: ByteArray, pps: ByteArray)
+        fun onVideoData(data: ByteArray)
+        fun onVideoFlush()
+        fun onVideoStop()
+        fun onAudioStart(fmtp: String)
+        fun onAudioData(data: ByteArray, seq: Int)
+        fun onAudioFlush()
+        fun onAudioSetVolume(volumeDb: Float)
+        fun onAudioStop()
+    }
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var pipeline: Pipeline? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        val surfaceView = SurfaceView(this)
+        surfaceView.holder.addCallback(this)
+        setContentView(surfaceView)
+        alive = true
+        val p = Pipeline()
+        pipeline = p
+        AirPlayMirrorBus.attach(p)
+    }
+
+    override fun onDestroy() {
+        alive = false
+        AirPlayMirrorBus.detach(pipeline)
+        pipeline?.release()
+        pipeline = null
+        super.onDestroy()
+    }
+
+    override fun surfaceCreated(holder: SurfaceHolder) {
+        pipeline?.setSurface(holder.surface)
+    }
+
+    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
+
+    override fun surfaceDestroyed(holder: SurfaceHolder) {
+        pipeline?.setSurface(null)
+    }
+
+    // ------------------------------------------------------------------
+    // 渲染管线
+    // ------------------------------------------------------------------
+
+    private sealed class Cmd {
+        class VideoConfig(val width: Int, val height: Int, val sps: ByteArray, val pps: ByteArray) : Cmd()
+        class VideoData(val data: ByteArray) : Cmd()
+        class VideoSurface(val surface: Surface?) : Cmd()
+        object VideoFlush : Cmd()
+        object VideoStop : Cmd()
+        class AudioConfig(val fmtp: String) : Cmd()
+        class AudioData(val data: ByteArray, val seq: Int) : Cmd()
+        class AudioVolume(val volumeDb: Float) : Cmd()
+        object AudioFlush : Cmd()
+        object AudioStop : Cmd()
+        object Shutdown : Cmd()
+    }
+
+    /**
+     * 视频：AVC 解码器（csd-0/csd-1 = SPS/PPS，含起始码）输出到 Surface。
+     * 音频：按 ct 解码（ALAC cookie / AAC ASC 为 AirPlay 固定参数，见 uxplay
+     * audio_renderer.c 的 caps 常量），PCM 写 AudioTrack；ct=1 PCM 直写。
+     */
+    private inner class Pipeline : Sink {
+
+        // ---- 视频 ----
+        private var surface: Surface? = null
+        private var videoConfig: Cmd.VideoConfig? = null
+        private var videoCodec: MediaCodec? = null
+        private var videoDisabled = false
+        private val videoQueue = LinkedBlockingDeque<Cmd>(VIDEO_QUEUE_CAP)
+
+        // ---- 音频 ----
+        private var audioCodec: MediaCodec? = null
+        private var audioTrack: AudioTrack? = null
+        private var audioPassthrough = false
+        private var audioDisabled = false
+        private val audioQueue = LinkedBlockingDeque<Cmd>(AUDIO_QUEUE_CAP)
+
+        // 各流独占的 BufferInfo（线程不共享；且须在下面的线程启动前初始化完毕）
+        private val videoBufferInfo = MediaCodec.BufferInfo()
+        private val audioBufferInfo = MediaCodec.BufferInfo()
+
+        // 状态字段就绪后再启动消费线程
+        private val videoThread = Thread(this::videoLoop, "airplay-video").apply { start() }
+        private val audioThread = Thread(this::audioLoop, "airplay-audio").apply { start() }
+
+        /** 队列有界：满时丢最旧命令重试（正常情况几乎全是数据帧，即丢旧帧保新帧） */
+        private fun enqueue(queue: LinkedBlockingDeque<Cmd>, cmd: Cmd) {
+            while (!queue.offerLast(cmd)) {
+                queue.pollFirst()
+            }
+        }
+
+        // ---- Sink 实现（Bus 锁内被调，全部转投命令队列，非阻塞） ----
+
+        override fun onVideoStart(width: Int, height: Int, sps: ByteArray, pps: ByteArray) {
+            enqueue(videoQueue, Cmd.VideoConfig(width, height, sps, pps))
+        }
+
+        override fun onVideoData(data: ByteArray) {
+            if (!videoDisabled) enqueue(videoQueue, Cmd.VideoData(data))
+        }
+
+        override fun onVideoFlush() {
+            enqueue(videoQueue, Cmd.VideoFlush)
+        }
+
+        override fun onVideoStop() {
+            enqueue(videoQueue, Cmd.VideoStop)
+        }
+
+        override fun onAudioStart(fmtp: String) {
+            enqueue(audioQueue, Cmd.AudioConfig(fmtp))
+        }
+
+        override fun onAudioData(data: ByteArray, seq: Int) {
+            if (!audioDisabled) enqueue(audioQueue, Cmd.AudioData(data, seq))
+        }
+
+        override fun onAudioFlush() {
+            enqueue(audioQueue, Cmd.AudioFlush)
+        }
+
+        override fun onAudioSetVolume(volumeDb: Float) {
+            enqueue(audioQueue, Cmd.AudioVolume(volumeDb))
+        }
+
+        override fun onAudioStop() {
+            enqueue(audioQueue, Cmd.AudioStop)
+        }
+
+        fun setSurface(surface: Surface?) {
+            enqueue(videoQueue, Cmd.VideoSurface(surface))
+        }
+
+        fun release() {
+            // 先清掉积压数据帧（否则音频线程可能要排空数秒的 AudioTrack 写入才轮到 Shutdown）
+            clearData(videoQueue)
+            clearData(audioQueue)
+            enqueue(videoQueue, Cmd.Shutdown)
+            enqueue(audioQueue, Cmd.Shutdown)
+            videoThread.join(1000)
+            audioThread.join(1000)
+        }
+
+        // ---- 视频线程 ----
+
+        private fun videoLoop() {
+            var running = true
+            while (running) {
+                val cmd = videoQueue.pollFirst(200, TimeUnit.MILLISECONDS) ?: continue
+                when (cmd) {
+                    is Cmd.VideoConfig -> {
+                        videoConfig = cmd
+                        videoDisabled = false // 新会话重试（上一会话解码器创建失败未必代表本次也失败）
+                        configureVideoIfNeeded()
+                    }
+                    is Cmd.VideoData -> {
+                        feedVideo(cmd.data)
+                        drainVideoOutput()
+                    }
+                    is Cmd.VideoSurface -> {
+                        surface = cmd.surface
+                        if (cmd.surface == null) {
+                            releaseVideoCodec()
+                        } else {
+                            configureVideoIfNeeded()
+                        }
+                    }
+                    Cmd.VideoFlush -> runCatching { videoCodec?.flush() }
+                        .onFailure { Log.w(TAG, "video flush failed: ${it.message}") }
+                    Cmd.VideoStop -> {
+                        clearData(videoQueue)
+                        releaseVideoCodec()
+                        videoConfig = null
+                        mainHandler.post { finish() }
+                    }
+                    Cmd.Shutdown -> {
+                        releaseVideoCodec()
+                        running = false
+                    }
+                    else -> Unit
+                }
+            }
+        }
+
+        private fun configureVideoIfNeeded() {
+            if (videoCodec != null || videoDisabled) return
+            val config = videoConfig ?: return
+            val surface = this.surface ?: return
+            videoCodec = try {
+                val codec = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+                val format = MediaFormat.createVideoFormat(
+                    MediaFormat.MIMETYPE_VIDEO_AVC,
+                    config.width.coerceAtLeast(1),
+                    config.height.coerceAtLeast(1),
+                )
+                // libplay 交付 Annex-B；MediaCodec 的 csd 约定同样带起始码
+                format.setByteBuffer("csd-0", ByteBuffer.wrap(config.sps))
+                format.setByteBuffer("csd-1", ByteBuffer.wrap(config.pps))
+                codec.configure(format, surface, null, 0)
+                codec.start()
+                Log.i(TAG, "AVC decoder configured ${config.width}x${config.height}")
+                codec
+            } catch (e: Exception) {
+                Log.e(TAG, "AVC decoder unavailable, mirror video off: ${e.message}", e)
+                videoDisabled = true
+                null
+            }
+        }
+
+        private fun feedVideo(data: ByteArray) {
+            val codec = videoCodec ?: run {
+                configureVideoIfNeeded()
+                videoCodec ?: return
+            }
+            try {
+                val index = codec.dequeueInputBuffer(10_000)
+                if (index < 0) return
+                val buffer = codec.getInputBuffer(index) ?: return
+                buffer.clear()
+                if (buffer.remaining() < data.size) {
+                    Log.w(TAG, "video frame ${data.size}B exceeds input buffer ${buffer.remaining()}B, dropped")
+                    codec.queueInputBuffer(index, 0, 0, 0, 0)
+                    return
+                }
+                buffer.put(data)
+                codec.queueInputBuffer(index, 0, data.size, System.nanoTime() / 1000, 0)
+            } catch (e: Exception) {
+                Log.w(TAG, "feedVideo failed: ${e.message}")
+                releaseVideoCodec() // 解码器坏死后重建，等下一个 IDR 恢复
+            }
+        }
+
+        private fun drainVideoOutput() {
+            val codec = videoCodec ?: return
+            try {
+                while (true) {
+                    val index = codec.dequeueOutputBuffer(videoBufferInfo, 0)
+                    when {
+                        index >= 0 -> codec.releaseOutputBuffer(index, true)
+                        index == MediaCodec.INFO_TRY_AGAIN_LATER -> return
+                        else -> Unit // INFO_OUTPUT_FORMAT_CHANGED 等，继续排
+                    }
+                }
+            } catch (_: Exception) {
+            }
+        }
+
+        private fun releaseVideoCodec() {
+            runCatching { videoCodec?.stop() }
+            runCatching { videoCodec?.release() }
+            videoCodec = null
+        }
+
+        // ---- 音频线程 ----
+
+        private fun audioLoop() {
+            var running = true
+            while (running) {
+                val cmd = audioQueue.pollFirst(200, TimeUnit.MILLISECONDS) ?: continue
+                when (cmd) {
+                    is Cmd.AudioConfig -> configureAudio(cmd.fmtp)
+                    is Cmd.AudioData -> feedAudio(cmd.data)
+                    is Cmd.AudioVolume -> audioTrack?.volume = linearVolume(cmd.volumeDb)
+                    Cmd.AudioFlush -> {
+                        runCatching { audioCodec?.flush() }
+                        val track = audioTrack
+                        if (track != null) {
+                            runCatching {
+                                track.pause()
+                                track.flush()
+                                track.play()
+                            }
+                        }
+                    }
+                    Cmd.AudioStop -> {
+                        clearData(audioQueue)
+                        releaseAudio()
+                    }
+                    Cmd.Shutdown -> {
+                        releaseAudio()
+                        running = false
+                    }
+                    else -> Unit
+                }
+            }
+        }
+
+        private fun configureAudio(fmtp: String) {
+            releaseAudio()
+            audioDisabled = false // 新会话重试（不同 ct 对应不同解码器）
+            val ct = fmtp.substringAfter("ct=", "").substringBefore(';').toIntOrNull() ?: -1
+            val format = when (ct) {
+                2 -> MediaFormat.createAudioFormat(MIME_ALAC, SAMPLE_RATE, CHANNELS).apply {
+                    // ALAC magic cookie（uxplay audio_renderer.c alac_caps，44100/16/2 spf=352）
+                    setByteBuffer("csd-0", ByteBuffer.wrap(ALAC_COOKIE))
+                }
+                8 -> MediaFormat.createAudioFormat(MIME_AAC, SAMPLE_RATE, CHANNELS).apply {
+                    // AAC-ELD AudioSpecificConfig（uxplay aac_eld_caps：f8e85000，44100/2 spf=480）
+                    setByteBuffer("csd-0", ByteBuffer.wrap(AAC_ELD_ASC))
+                }
+                4 -> MediaFormat.createAudioFormat(MIME_AAC, SAMPLE_RATE, CHANNELS).apply {
+                    // AAC-LC AudioSpecificConfig（uxplay aac_lc_caps：1210）
+                    setByteBuffer("csd-0", ByteBuffer.wrap(AAC_LC_ASC))
+                }
+                1 -> null.also { audioPassthrough = true } // PCM 44100/16/2 直写
+                else -> {
+                    Log.w(TAG, "unsupported audio ct=$ct, audio off")
+                    audioDisabled = true
+                    null
+                }
+            }
+            if (audioDisabled) return
+
+            val track = buildAudioTrack()
+            audioTrack = track
+            track.play()
+
+            if (format != null) {
+                audioCodec = try {
+                    val codec = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!)
+                    codec.configure(format, null, null, 0)
+                    codec.start()
+                    Log.i(TAG, "audio decoder configured for ct=$ct")
+                    codec
+                } catch (e: Exception) {
+                    Log.w(TAG, "audio decoder for ct=$ct unavailable, audio off: ${e.message}")
+                    audioDisabled = true
+                    null
+                }
+            }
+        }
+
+        private fun buildAudioTrack(): AudioTrack {
+            val minBuf = AudioTrack.getMinBufferSize(
+                SAMPLE_RATE, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT,
+            )
+            return AudioTrack.Builder()
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
+                        .build(),
+                )
+                .setAudioFormat(
+                    AudioFormat.Builder()
+                        .setSampleRate(SAMPLE_RATE)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .build(),
+                )
+                .setTransferMode(AudioTrack.MODE_STREAM)
+                .setBufferSizeInBytes((minBuf * 4).coerceAtLeast(64 * 1024))
+                .build()
+        }
+
+        private fun feedAudio(data: ByteArray) {
+            val track = audioTrack ?: return
+            try {
+                if (audioPassthrough) {
+                    track.write(data, 0, data.size)
+                    return
+                }
+                val codec = audioCodec ?: return
+                val index = codec.dequeueInputBuffer(10_000)
+                if (index < 0) return
+                val buffer = codec.getInputBuffer(index) ?: return
+                buffer.clear()
+                if (buffer.remaining() < data.size) return
+                buffer.put(data)
+                codec.queueInputBuffer(index, 0, data.size, 0, 0)
+                drainAudioOutput(codec, track)
+            } catch (e: Exception) {
+                Log.w(TAG, "feedAudio failed: ${e.message}")
+                releaseAudio()
+            }
+        }
+
+        private fun drainAudioOutput(codec: MediaCodec, track: AudioTrack) {
+            while (true) {
+                val index = codec.dequeueOutputBuffer(audioBufferInfo, 0)
+                if (index < 0) return
+                val buffer = codec.getOutputBuffer(index)
+                if (buffer != null && audioBufferInfo.size > 0) {
+                    buffer.position(audioBufferInfo.offset)
+                    buffer.limit(audioBufferInfo.offset + audioBufferInfo.size)
+                    val bytes = ByteArray(buffer.remaining())
+                    buffer.get(bytes)
+                    track.write(bytes, 0, bytes.size)
+                }
+                codec.releaseOutputBuffer(index, false)
+            }
+        }
+
+        private fun releaseAudio() {
+            runCatching { audioCodec?.stop() }
+            runCatching { audioCodec?.release() }
+            audioCodec = null
+            runCatching { audioTrack?.pause() }
+            runCatching { audioTrack?.release() }
+            audioTrack = null
+            audioPassthrough = false
+        }
+
+        private fun clearData(queue: LinkedBlockingDeque<Cmd>) {
+            val it = queue.iterator()
+            while (it.hasNext()) {
+                val c = it.next()
+                if (c is Cmd.VideoData || c is Cmd.AudioData) it.remove()
+            }
+        }
+    }
+
+    companion object {
+        private const val TAG = "AirPlayMirror"
+        private const val MIME_ALAC = "audio/alac"
+        private const val MIME_AAC = "audio/mp4a-latm"
+
+        /** 视频/音频命令队列容量（≈3s 帧 / ~7s 音频帧，超限丢旧） */
+        private const val VIDEO_QUEUE_CAP = 90
+        private const val AUDIO_QUEUE_CAP = 600
+
+        /** AirPlay 音频固定 44100/16/2（raop_handlers.h：所有已支持格式均 44.1kHz） */
+        private const val SAMPLE_RATE = 44100
+        private const val CHANNELS = 2
+
+        /** uxplay audio_renderer.c 的固定 codec_data 常量（AirPlay 音频参数恒定） */
+        private val ALAC_COOKIE = hexToBytes(
+            "00000024" + "616c6163" + "00000000" + "00000160" +
+                "0010280a" + "0e0200ff" + "00000000" + "00000000" + "0000ac44",
+        )
+        private val AAC_ELD_ASC = hexToBytes("f8e85000")
+        private val AAC_LC_ASC = hexToBytes("1210")
+
+        /** Activity 存活标记（launchIfNeeded 判重） */
+        @Volatile private var alive = false
+
+        /** 服务上下文启动镜像页（NEW_TASK；已在前台则不重复拉起） */
+        fun launchIfNeeded(context: Context) {
+            if (alive) return
+            runCatching {
+                context.startActivity(
+                    Intent(context, AirPlayMirrorActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }.onFailure { Log.e(TAG, "launch AirPlayMirrorActivity failed: ${it.message}") }
+        }
+
+        /** AirPlay dB 音量（[-144,0]，-144=静音）线性映射到 AudioTrack.setVolume */
+        fun linearVolume(volumeDb: Float): Float = when {
+            volumeDb <= -30f -> 0f
+            volumeDb >= 0f -> 1f
+            else -> (volumeDb + 30f) / 30f
+        }
+
+        private fun hexToBytes(hex: String): ByteArray =
+            ByteArray(hex.length / 2) { i ->
+                ((Character.digit(hex[i * 2], 16) shl 4) + Character.digit(hex[i * 2 + 1], 16)).toByte()
+            }
+    }
+}
+
+/**
+ * 原生回调 → 渲染管线的总线：Activity 未 attach 前缓存会话参数与帧（含起始 IDR），
+ * attach 后补放；stop 类事件清缓存（下个会话重新积累）。
+ * 所有方法在 libplay native 线程被调（Bus 锁内不阻塞，缓存超限丢旧）。
+ */
+internal object AirPlayMirrorBus {
+
+    private const val TAG = "AirPlayMirrorBus"
+    private const val MAX_BUFFERED_VIDEO_FRAMES = 90
+    private const val MAX_BUFFERED_AUDIO_FRAMES = 600
+
+    private val lock = Any()
+
+    @Volatile private var sink: AirPlayMirrorActivity.Sink? = null
+
+    private data class VideoCfg(val width: Int, val height: Int, val sps: ByteArray, val pps: ByteArray)
+
+    private var videoCfg: VideoCfg? = null
+    private var audioFmtp: String? = null
+    private val videoFrames = ArrayDeque<ByteArray>()
+    private val audioFrames = ArrayDeque<Pair<ByteArray, Int>>()
+
+    fun attach(newSink: AirPlayMirrorActivity.Sink) {
+        synchronized(lock) {
+            sink = newSink
+            val cfg = videoCfg
+            val fmtp = audioFmtp
+            val vf = ArrayList(videoFrames)
+            val af = ArrayList(audioFrames)
+            videoFrames.clear()
+            audioFrames.clear()
+            Log.i(TAG, "sink attached: replay cfg=${cfg != null} video=${vf.size} audio=${af.size}")
+            // Sink 实现非阻塞（入命令队列），锁内补放保证与后续直投的顺序
+            if (cfg != null) newSink.onVideoStart(cfg.width, cfg.height, cfg.sps, cfg.pps)
+            if (fmtp != null) newSink.onAudioStart(fmtp)
+            vf.forEach { newSink.onVideoData(it) }
+            af.forEach { newSink.onAudioData(it.first, it.second) }
+        }
+    }
+
+    fun detach(oldSink: AirPlayMirrorActivity.Sink?) {
+        synchronized(lock) {
+            if (sink === oldSink) sink = null
+        }
+    }
+
+    fun onVideoStart(width: Int, height: Int, sps: ByteArray, pps: ByteArray) {
+        synchronized(lock) {
+            videoCfg = VideoCfg(width, height, sps, pps)
+            videoFrames.clear()
+            sink?.onVideoStart(width, height, sps, pps)
+        }
+    }
+
+    fun onVideoData(data: ByteArray) {
+        synchronized(lock) {
+            val s = sink
+            if (s == null) {
+                videoFrames.addLast(data)
+                while (videoFrames.size > MAX_BUFFERED_VIDEO_FRAMES) videoFrames.removeFirst()
+            } else {
+                s.onVideoData(data)
+            }
+        }
+    }
+
+    fun onVideoFlush() {
+        synchronized(lock) { sink?.onVideoFlush() }
+    }
+
+    fun onVideoStop() {
+        synchronized(lock) {
+            videoCfg = null
+            videoFrames.clear()
+            sink?.onVideoStop()
+        }
+    }
+
+    fun onAudioStart(fmtp: String) {
+        synchronized(lock) {
+            audioFmtp = fmtp
+            audioFrames.clear()
+            sink?.onAudioStart(fmtp)
+        }
+    }
+
+    fun onAudioData(data: ByteArray, seq: Int) {
+        synchronized(lock) {
+            val s = sink
+            if (s == null) {
+                audioFrames.addLast(data to seq)
+                while (audioFrames.size > MAX_BUFFERED_AUDIO_FRAMES) audioFrames.removeFirst()
+            } else {
+                s.onAudioData(data, seq)
+            }
+        }
+    }
+
+    fun onAudioFlush() {
+        synchronized(lock) { sink?.onAudioFlush() }
+    }
+
+    fun onAudioSetVolume(volumeDb: Float) {
+        synchronized(lock) { sink?.onAudioSetVolume(volumeDb) }
+    }
+
+    fun onAudioStop() {
+        synchronized(lock) {
+            audioFmtp = null
+            audioFrames.clear()
+            sink?.onAudioStop()
+        }
+    }
+}
