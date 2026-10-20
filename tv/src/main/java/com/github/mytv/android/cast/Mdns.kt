@@ -20,8 +20,9 @@ import java.net.SocketTimeoutException
 
 /**
  * 极简 mDNS（DNS-SD）工具：原生 UDP 组播 224.0.0.251:5353，不用 NsdManager/dnsjava。
- * - 发送端 [MdnsQuerier]：周期 PTR 查询 _airplay._tcp.local.，收到 PTR 后对实例补 SRV/TXT
- *   查询、对 SRV 目标主机补 A/AAAA 查询（A/AAAA 答案常随应答在 additional 里，就地取用）
+ * - 发送端 [MdnsQuerier]：周期 PTR 查询 serviceType（默认 _airplay._tcp.local.，可传
+ *   [GOOGLE_CAST_SERVICE] 等），收到 PTR 后对实例补 SRV/TXT 查询、对 SRV 目标主机补
+ *   A/AAAA 查询（A/AAAA 答案常随应答在 additional 里，就地取用）
  * - 接收端 [MdnsResponder]：收到匹配的 PTR/ANY 查询单播回源完整服务记录；启动时先向组播
  *   地址发一次完整响应（announce），之后每 300 秒重复
  *
@@ -37,6 +38,9 @@ object Mdns {
 
     /** AirPlay 服务类型域名 */
     const val AIRPLAY_SERVICE = "_airplay._tcp.local."
+
+    /** Google Cast 服务类型域名 */
+    const val GOOGLE_CAST_SERVICE = "_googlecast._tcp.local."
 
     /** 资源记录类型 */
     private const val TYPE_A = 1
@@ -69,7 +73,7 @@ object Mdns {
 
     /** mDNS 解析出的完整服务（PTR + SRV + TXT + A/AAAA 组装齐） */
     data class MdnsService(
-        /** 实例名（不含 ._airplay._tcp.local. 后缀） */
+        /** 实例名（不含服务类型后缀） */
         val instance: String,
         /** 主机 IP（A/AAAA 解析结果） */
         val host: String,
@@ -370,11 +374,12 @@ object Mdns {
      */
     private fun buildServiceResponse(
         instance: String,
+        serviceType: String = AIRPLAY_SERVICE,
         port: Int,
         txt: Map<String, String>,
         ip: String,
     ): ByteArray {
-        val service = "$instance.$AIRPLAY_SERVICE"
+        val service = "$instance.$serviceType"
         val host = "$instance.local."
         val ipBytes = ipv4Bytes(ip)
         val writer = Writer()
@@ -384,9 +389,9 @@ object Mdns {
         writer.u16(1)
         writer.u16(0)
         writer.u16(if (ipBytes == null) 2 else 3)
-        // PTR：_airplay._tcp.local. → <instance>._airplay._tcp.local.
+        // PTR：<serviceType> → <instance>.<serviceType>
         val ptr = Writer().apply { name(service) }.out.toByteArray()
-        writer.name(AIRPLAY_SERVICE)
+        writer.name(serviceType)
         writer.u16(TYPE_PTR)
         writer.u16(CLASS_IN)
         writer.u32(TTL_PTR)
@@ -440,10 +445,10 @@ object Mdns {
         return bytes
     }
 
-    /** 从 "<instance>._airplay._tcp.local." 取实例名（大小写不敏感，非该服务类型返回 null） */
-    private fun instanceOf(serviceName: String): String? {
-        if (!serviceName.endsWith("._airplay._tcp.local.", ignoreCase = true)) return null
-        val instance = serviceName.dropLast("._airplay._tcp.local.".length)
+    /** 从 "<instance>.<serviceType>" 取实例名（大小写不敏感，非该服务类型返回 null） */
+    private fun instanceOf(serviceName: String, serviceType: String = AIRPLAY_SERVICE): String? {
+        if (!serviceName.endsWith(".$serviceType", ignoreCase = true)) return null
+        val instance = serviceName.dropLast(serviceType.length + 1)
         return instance.takeIf { it.isNotEmpty() }
     }
 
@@ -453,12 +458,14 @@ object Mdns {
 
     /**
      * 发送端 mDNS 查询器。信息齐（实例 + IP + 端口）后回调 [onService]（IO 线程）；
+     * [serviceType] 指定要发现的服务类型（默认 AirPlay）；
      * [excludeInstance] 与实例名相同的服务忽略（用于排除本机接收端）；
      * 按 instance 去重，15 秒无刷新过期。
      */
     class MdnsQuerier(
         private val scope: CoroutineScope,
         private val onService: (MdnsService) -> Unit,
+        private val serviceType: String = AIRPLAY_SERVICE,
         private val excludeInstance: String? = null,
     ) {
         private val log = Logger.create("MdnsQuerier")
@@ -499,7 +506,7 @@ object Mdns {
                             lastQuery = now
                             pruneExpired(now)
                             runCatching {
-                                send(socket, buildQuery(listOf(DnsQuestion(AIRPLAY_SERVICE, TYPE_PTR))))
+                                send(socket, buildQuery(listOf(DnsQuestion(serviceType, TYPE_PTR))))
                             }.onFailure { log.w("PTR 查询发送失败: ${it.message}") }
                         }
                         try {
@@ -542,7 +549,7 @@ object Mdns {
                 when (record.type) {
                     TYPE_PTR -> {
                         val target = record.ptr ?: continue
-                        val instance = instanceOf(target) ?: continue
+                        val instance = instanceOf(target, serviceType) ?: continue
                         if (instance == excludeInstance) continue
                         val entry = entries.getOrPut(instance) { Entry() }
                         entry.lastSeen = now
@@ -556,7 +563,7 @@ object Mdns {
                         }
                     }
                     TYPE_SRV -> {
-                        val instance = instanceOf(record.name) ?: continue
+                        val instance = instanceOf(record.name, serviceType) ?: continue
                         if (instance == excludeInstance) continue
                         val srv = record.srv ?: continue
                         val entry = entries.getOrPut(instance) { Entry() }
@@ -572,7 +579,7 @@ object Mdns {
                         }
                     }
                     TYPE_TXT -> {
-                        val instance = instanceOf(record.name) ?: continue
+                        val instance = instanceOf(record.name, serviceType) ?: continue
                         if (instance == excludeInstance) continue
                         val entry = entries.getOrPut(instance) { Entry() }
                         entry.txt = record.txt.orEmpty()
@@ -621,12 +628,13 @@ object Mdns {
     // ------------------------------------------------------------------
 
     /**
-     * 接收端 mDNS 应答器：收到问题名匹配 "_airplay._tcp.local." 或
-     * "<instance>._airplay._tcp.local." 的 PTR/ANY 查询时单播回源完整服务记录；
+     * 接收端 mDNS 应答器：收到问题名匹配 [serviceType]（默认 _airplay._tcp.local.）或
+     * "<instance>.<serviceType>" 的 PTR/ANY 查询时单播回源完整服务记录；
      * 启动时先向组播地址发一次完整响应（announce），之后每 300 秒重复。
      */
     class MdnsResponder(
         private val instance: String,
+        private val serviceType: String = AIRPLAY_SERVICE,
         private val port: Int,
         private val txt: Map<String, String>,
         private val ipProvider: () -> String,
@@ -697,20 +705,20 @@ object Mdns {
         private fun handlePacket(socket: MulticastSocket, buf: ByteArray, packet: DatagramPacket) {
             val message = parse(buf, packet.length) ?: return
             if (message.isResponse) return
-            val service = "$instance.$AIRPLAY_SERVICE"
+            val service = "$instance.$serviceType"
             val match = message.questions.any { question ->
                 (question.type == TYPE_PTR || question.type == TYPE_ANY) &&
-                    (question.name.equals(AIRPLAY_SERVICE, ignoreCase = true) ||
+                    (question.name.equals(serviceType, ignoreCase = true) ||
                         question.name.equals(service, ignoreCase = true))
             }
             if (!match) return
-            val response = buildServiceResponse(instance, port, txt, ipProvider())
+            val response = buildServiceResponse(instance, serviceType, port, txt, ipProvider())
             socket.send(DatagramPacket(response, response.size, packet.address, packet.port))
         }
 
         /** 主动通告：把完整响应发到组播地址 */
         private fun announce(socket: MulticastSocket) {
-            send(socket, buildServiceResponse(instance, port, txt, ipProvider()))
+            send(socket, buildServiceResponse(instance, serviceType, port, txt, ipProvider()))
         }
     }
 }

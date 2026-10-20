@@ -7,19 +7,22 @@ enum class CastProtocol {
 
     /** AirPlay（mDNS 发现 + HTTP /play 推送） */
     AIRPLAY,
+
+    /** Google Cast（mDNS 发现 + CASTV2 TLS 会话推送） */
+    GOOGLE_CAST,
 }
 
 /**
- * 投屏目标设备（DLNA MediaRenderer 来自 SSDP 发现 + 设备描述 XML；AirPlay 来自 mDNS 发现）
+ * 投屏目标设备（DLNA MediaRenderer 来自 SSDP 发现 + 设备描述 XML；AirPlay / Google Cast 来自 mDNS 发现）
  */
 data class CastDevice(
-    /** 设备唯一标识（DLNA 为 UDN uuid:xxx；AirPlay 为 mDNS 实例名） */
+    /** 设备唯一标识（DLNA 为 UDN uuid:xxx；AirPlay / Google Cast 为 mDNS 实例名） */
     val id: String,
-    /** 设备名称（DLNA friendlyName；AirPlay TXT Name 或实例名） */
+    /** 设备名称（DLNA friendlyName；AirPlay TXT Name、Google Cast TXT fn 或实例名） */
     val name: String,
     /** 设备 IP */
     val host: String,
-    /** 控制地址（DLNA 为 AVTransport 绝对 URL；AirPlay 为 http://host:port） */
+    /** 控制地址（DLNA 为 AVTransport 绝对 URL；AirPlay / Google Cast 为 http://host:port） */
     val controlUrl: String,
     /** AVTransport 事件订阅地址（绝对 URL，可能为空） */
     val eventUrl: String? = null,

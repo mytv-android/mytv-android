@@ -165,8 +165,11 @@ fun CastScreen(
                             selected = castState == CastState.CASTING && device == activeDevice,
                             headline = device.name,
                             headlineMeta = stringResource(
-                                if (device.protocol == CastProtocol.DLNA) R.string.cast_protocol_dlna
-                                else R.string.cast_protocol_airplay
+                                when (device.protocol) {
+                                    CastProtocol.DLNA -> R.string.cast_protocol_dlna
+                                    CastProtocol.AIRPLAY -> R.string.cast_protocol_airplay
+                                    CastProtocol.GOOGLE_CAST -> R.string.cast_protocol_google_cast
+                                }
                             ),
                         )
                     }
