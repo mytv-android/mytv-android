@@ -20,6 +20,7 @@ import com.github.mytv.core.data.entities.channel.Channel
 import com.github.mytv.core.data.entities.channel.ChannelLine
 import com.github.mytv.core.data.entities.channel.ChannelLineList
 import com.github.mytv.android.ui.utils.Configs
+import java.util.UUID
 
 /**
  * 投屏接收端门面：按需拉起/停止 [CastReceiverService] 前台服务。
@@ -61,7 +62,11 @@ object CastReceiver {
  *
  * Miracast(WFD) 接收（[MiracastSink]）：设备支持才启用——运行期探测（Api 28+、
  * FEATURE_WIFI_DIRECT、权限、反射/直连 setWfdInfo 成功、P2P 自主组建组成功），
- * 任一失败即跳过并打日志，不影响 DLNA/AirPlay；同一开关统一三种协议。
+ * 任一失败即跳过并打日志，不影响 DLNA/AirPlay。
+ *
+ * Google Cast（CASTV2）接收（[CastV2Server]）：纯软件无需探测，监听 8009 起空闲端口，
+ * mDNS 由 [Mdns.MdnsResponder] 通告 _googlecast._tcp；收到 LOAD 走 handlePlayRequest。
+ * 同一开关统一各协议。
  */
 class CastReceiverService : Service() {
 
@@ -71,6 +76,8 @@ class CastReceiverService : Service() {
     private var miracastSink: MiracastSink? = null
     private var airplayResponder: Mdns.MdnsResponder? = null
     private var raopResponder: Mdns.MdnsResponder? = null
+    private var castV2Server: CastV2Server? = null
+    private var castV2Responder: Mdns.MdnsResponder? = null
 
     /** AirPlay 原生回调（libplay 网络线程）：全部非阻塞转发，UI 操作一律切主线程 */
     private val airPlayListener = object : AirPlayNative.Listener {
@@ -126,6 +133,31 @@ class CastReceiverService : Service() {
                 Log.i(TAG, "Miracast(WFD) 接收端已启动")
             } else {
                 Log.i(TAG, "Miracast(WFD) 不可用，已跳过（DLNA/AirPlay 不受影响）")
+            }
+        }
+        // CastV2 接收端：纯软件必成无需探测，开关开启即启动 + mDNS 通告（_googlecast._tcp）
+        if (castV2Server == null) {
+            val server = CastV2Server()
+            server.onPlayRequest = { url, title ->
+                handlePlayRequest(url, title)
+            }
+            server.start()
+            if (server.actualPort() > 0) {
+                castV2Responder = Mdns.MdnsResponder(
+                    instance = Mdns.deviceInstanceName(),
+                    serviceType = Mdns.GOOGLE_CAST_SERVICE,
+                    port = server.actualPort(),
+                    // CastSender 只读 fn（friendlyName），id 为设备标识（PoC 每次启动随机）
+                    txt = mapOf(
+                        "fn" to Build.MODEL,
+                        "id" to UUID.randomUUID().toString(),
+                    ),
+                    ipProvider = { DlnaRenderer.localIpAddress() },
+                ).also { it.start(this) }
+                castV2Server = server
+                Log.i(TAG, "CastV2 接收端已启动: :${server.actualPort()}")
+            } else {
+                Log.w(TAG, "CastV2 接收端启动失败，已跳过（DLNA/AirPlay/Miracast 不受影响）")
             }
         }
         // 原生核心接管 AirPlay 时关闭 DlnaRenderer 的经典 AirPlay 路由与 mDNS
@@ -254,6 +286,10 @@ class CastReceiverService : Service() {
         airplayResponder = null
         raopResponder?.stop()
         raopResponder = null
+        castV2Responder?.stop()
+        castV2Responder = null
+        castV2Server?.stop()
+        castV2Server = null
         if (nativeStarted) {
             nativeStarted = false
             runCatching { AirPlayNative.stop() }
