@@ -1173,7 +1173,7 @@ fun MainContent(
         }
 
         PopupContent(
-            visibleProvider = { !isPortrait && mainContentState.isCastScreenVisible },
+            visibleProvider = { mainContentState.isCastScreenVisible },
             onDismissRequest = { mainContentState.isCastScreenVisible = false },
         ) {
             CastScreen(

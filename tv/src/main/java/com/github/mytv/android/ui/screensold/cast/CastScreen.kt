@@ -24,9 +24,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.github.mytv.android.R
+import com.github.mytv.android.cast.CastCenter
 import com.github.mytv.android.cast.CastDevice
+import com.github.mytv.android.cast.CastProtocol
 import com.github.mytv.android.cast.CastState
-import com.github.mytv.android.cast.DlnaCastSender
 import com.github.mytv.core.data.entities.channel.Channel
 import com.github.mytv.android.ui.material.Drawer
 import com.github.mytv.android.ui.material.DrawerDefaults
@@ -59,16 +60,16 @@ fun CastScreen(
 ) {
     val screenAutoCloseState = rememberScreenAutoCloseState(onTimeout = onClose)
     val coroutineScope = rememberCoroutineScope()
-    val devices by DlnaCastSender.devices.collectAsState()
-    val activeDevice by DlnaCastSender.activeDevice.collectAsState()
-    val castState by DlnaCastSender.state.collectAsState()
+    val devices by CastCenter.devices.collectAsState()
+    val activeDevice by CastCenter.activeDevice.collectAsState()
+    val castState by CastCenter.state.collectAsState()
 
     LaunchedEffect(Unit) {
-        DlnaCastSender.startScan()
+        CastCenter.startScan()
     }
     DisposableEffect(Unit) {
         onDispose {
-            DlnaCastSender.stopScan()
+            CastCenter.stopScan()
         }
     }
 
@@ -87,7 +88,7 @@ fun CastScreen(
         val url = channel.lineList.getOrNull(currentChannelLineIdxProvider())?.url
         if (url.isNullOrBlank()) return
         coroutineScope.launch {
-            DlnaCastSender.cast(device, url, channel.name)
+            CastCenter.cast(device, url, channel.name)
         }
     }
 
@@ -114,7 +115,7 @@ fun CastScreen(
                         onSelect = {
                             screenAutoCloseState.active()
                             coroutineScope.launch {
-                                DlnaCastSender.disconnect()
+                                CastCenter.disconnect()
                             }
                         },
                     ) {
@@ -163,6 +164,10 @@ fun CastScreen(
                                 ),
                             selected = castState == CastState.CASTING && device == activeDevice,
                             headline = device.name,
+                            headlineMeta = stringResource(
+                                if (device.protocol == CastProtocol.DLNA) R.string.cast_protocol_dlna
+                                else R.string.cast_protocol_airplay
+                            ),
                         )
                     }
                 }

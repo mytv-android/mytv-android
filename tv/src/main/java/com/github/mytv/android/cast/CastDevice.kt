@@ -1,19 +1,30 @@
 package com.github.mytv.android.cast
 
+/** 投屏协议 */
+enum class CastProtocol {
+    /** DLNA（SSDP 发现 + SOAP 控制） */
+    DLNA,
+
+    /** AirPlay（mDNS 发现 + HTTP /play 推送） */
+    AIRPLAY,
+}
+
 /**
- * 投屏目标设备（DLNA MediaRenderer，来自 SSDP 发现 + 设备描述 XML）
+ * 投屏目标设备（DLNA MediaRenderer 来自 SSDP 发现 + 设备描述 XML；AirPlay 来自 mDNS 发现）
  */
 data class CastDevice(
-    /** 设备唯一标识（UDN，uuid:xxx） */
+    /** 设备唯一标识（DLNA 为 UDN uuid:xxx；AirPlay 为 mDNS 实例名） */
     val id: String,
-    /** 设备名称（描述 XML 的 friendlyName） */
+    /** 设备名称（DLNA friendlyName；AirPlay TXT Name 或实例名） */
     val name: String,
     /** 设备 IP */
     val host: String,
-    /** AVTransport 控制地址（绝对 URL） */
+    /** 控制地址（DLNA 为 AVTransport 绝对 URL；AirPlay 为 http://host:port） */
     val controlUrl: String,
     /** AVTransport 事件订阅地址（绝对 URL，可能为空） */
     val eventUrl: String? = null,
+    /** 投屏协议（默认 DLNA，不影响既有构造调用点） */
+    val protocol: CastProtocol = CastProtocol.DLNA,
 )
 
 /** 投屏发送端状态 */

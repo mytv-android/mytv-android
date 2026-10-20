@@ -27,11 +27,14 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.random.Random
 
 /**
  * DLNA 投屏接收端（DMR，Digital Media Renderer）：
  * 本地 HTTP 服务承载设备描述 / SCPD / SOAP 控制 / GENA 事件，
  * SSDP 由 [Ssdp.SsdpResponder] 通告出去。收到 SetAVTransportURI 后回调 [onPlayRequest]。
+ * 同一 HTTP 服务同时说 AirPlay：/play /stop /rate /scrub /server-info 路由 +
+ * mDNS 由 [Mdns.MdnsResponder] 通告出去（收到 AirPlay /play 同样回调 [onPlayRequest]）。
  */
 object DlnaRenderer {
 
@@ -39,6 +42,9 @@ object DlnaRenderer {
 
     /** UDN 持久化 key（随机 UUID 存 SP，跨重启稳定） */
     private const val UUID_SP_KEY = "CAST_RECEIVER_UUID"
+
+    /** AirPlay 接收端 deviceid 持久化 key（随机 MAC 格式，跨重启稳定） */
+    private const val AIRPLAY_DEVICEID_SP_KEY = "CAST_AIRPLAY_DEVICEID"
 
     /** UPnP 推荐的本机服务起始端口 */
     private const val DEFAULT_PORT = 49152
@@ -56,11 +62,14 @@ object DlnaRenderer {
 
     private var server: AsyncHttpServer? = null
     private var responder: Ssdp.SsdpResponder? = null
+    private var airplayResponder: Mdns.MdnsResponder? = null
     private var sweepJob: Job? = null
 
     @Volatile private var running = false
     @Volatile private var udn: String = ""
     @Volatile private var port = 0
+    /** AirPlay deviceid（TXT 通告与 /server-info 用，start 时初始化） */
+    @Volatile private var airplayDeviceId = ""
 
     /** 传输状态机（AVTransport TransportState） */
     @Volatile private var transportState = TRANSPORT_STOPPED
@@ -105,6 +114,23 @@ object DlnaRenderer {
                     sweepExpired()
                 }
             }
+            // AirPlay 接收端：同一 HTTP 服务加路由，mDNS 通告实例名与端口
+            airplayDeviceId = ensureAirPlayDeviceId()
+            val airplayInstance = Mdns.deviceInstanceName()
+            airplayResponder = Mdns.MdnsResponder(
+                instance = airplayInstance,
+                port = port,
+                txt = mapOf(
+                    "deviceid" to airplayDeviceId,
+                    "features" to "0x1",
+                    "model" to "AppleTV3,2",
+                    "srcvers" to "220.68",
+                    "flags" to "0x4",
+                    "pi" to UUID.randomUUID().toString(),
+                ),
+                ipProvider = { localIpAddress() },
+            ).also { it.start(context) }
+            log.i("AirPlay 接收端启动: $airplayInstance :$port")
         } catch (e: Exception) {
             log.e("DLNA 接收端启动失败", e)
             stop()
@@ -116,6 +142,8 @@ object DlnaRenderer {
         sweepJob = null
         responder?.stop()
         responder = null
+        airplayResponder?.stop()
+        airplayResponder = null
         runCatching { server?.stop() }
         server = null
         subscriptions.clear()
@@ -167,11 +195,99 @@ object DlnaRenderer {
                 handleUnsubscribe(request, response, service)
             }) { StringBody() }
         }
+
+        // AirPlay 接收（与 DLNA 共用同一 HTTP 服务，不另起端口）。
+        // 正文为 text/parameters，不在 AndroidAsync 内建解析范围，显式给 StringBody provider。
+        // 路由按去 query 的纯路径匹配（AndroidAsync 先 split('?') 再 URLDecoder.decode），
+        // POST /rate?value=1 能命中 "/rate"，query 参数走 request.query。
+        server.addAction("POST", "/play", { request, response ->
+            handleAirPlayPlay(request, response)
+        }) { StringBody() }
+        server.addAction("POST", "/stop", { _, response ->
+            setTransportState(TRANSPORT_STOPPED)
+            response.send("")
+        }) { StringBody() }
+        server.addAction("POST", "/rate", { request, response ->
+            handleAirPlayRate(request, response)
+        }) { StringBody() }
+        server.addAction("POST", "/scrub", { _, response ->
+            // 位置控制忽略
+            response.send("")
+        }) { StringBody() }
+        server.get("/server-info") { _, response ->
+            response.setContentType("text/x-apple-plist+xml")
+            response.send(serverInfoPlist())
+        }
     }
 
     private fun sendXml(response: AsyncHttpServerResponse, xml: String) {
         response.setContentType("text/xml; charset=utf-8")
         response.send(xml)
+    }
+
+    // ------------------------------------------------------------------
+    // AirPlay 接收（与 DLNA 共用同一 HTTP 服务）
+    // ------------------------------------------------------------------
+
+    /** AirPlay /play：正文按行解析取 "Content-Location: <url>"（text/parameters 格式） */
+    private fun handleAirPlayPlay(request: AsyncHttpServerRequest, response: AsyncHttpServerResponse) {
+        val body = request.getBody<StringBody>().get().orEmpty()
+        val url = body.lineSequence()
+            .map { it.trim() }
+            .firstOrNull { it.startsWith("Content-Location:", ignoreCase = true) }
+            ?.substringAfter(':')
+            ?.trim()
+            .orEmpty()
+        if (url.isNotEmpty()) {
+            val title = hostOf(url) ?: url
+            currentUri = url
+            setTransportState(TRANSPORT_PLAYING)
+            log.i("收到 AirPlay 播放请求: $title -> $url")
+            runCatching { onPlayRequest?.invoke(url, title) }
+                .onFailure { log.w("onPlayRequest 回调失败: ${it.message}") }
+        } else {
+            log.w("AirPlay /play 缺少 Content-Location")
+        }
+        response.send("")
+    }
+
+    /** AirPlay /rate：query 参数 value≈1 继续/开始播放，≈0 暂停 */
+    private fun handleAirPlayRate(request: AsyncHttpServerRequest, response: AsyncHttpServerResponse) {
+        val rate = request.query.getString("value")?.toDoubleOrNull()
+        if (rate != null) {
+            if (rate < 0.5) setTransportState(PAUSED_PLAYBACK) else setTransportState(TRANSPORT_PLAYING)
+        }
+        response.send("")
+    }
+
+    /** AirPlay /server-info 应答 plist（经典 AirPlay v1 最小集，Features=0x1 仅视频） */
+    private fun serverInfoPlist(): String = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+        <plist version="1.0">
+        <dict>
+        <key>DeviceID</key>
+        <string>$airplayDeviceId</string>
+        <key>Features</key>
+        <integer>1</integer>
+        <key>Model</key>
+        <string>AppleTV3,2</string>
+        <key>ModelName</key>
+        <string>Apple TV</string>
+        <key>Protocols</key>
+        <string>v1</string>
+        </dict>
+        </plist>
+    """.trimIndent()
+
+    /** 生成或读取 AirPlay deviceid（随机 6 字节 MAC 大写冒号格式，存 SP 跨重启稳定） */
+    private fun ensureAirPlayDeviceId(): String {
+        val saved = SP.getString(AIRPLAY_DEVICEID_SP_KEY, "")
+        if (saved.isNotBlank()) return saved
+        val bytes = Random.nextBytes(ByteArray(6))
+        val id = bytes.joinToString(":") { (it.toInt() and 0xFF).toString(16).padStart(2, '0').uppercase() }
+        SP.putString(AIRPLAY_DEVICEID_SP_KEY, id)
+        return id
     }
 
     // ------------------------------------------------------------------

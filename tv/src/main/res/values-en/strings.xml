@@ -115,6 +115,8 @@
     <string name="cast_casting">Casting: %1$s</string>
     <string name="cast_failed">Connection failed</string>
     <string name="cast_disconnect">Disconnect</string>
+    <string name="cast_protocol_dlna">DLNA</string>
+    <string name="cast_protocol_airplay">AirPlay</string>
     <string name="ui_channel_view_force_soft_decode">Software Decode</string>
     <string name="ui_channel_view_auto_decode">Auto</string>
     <string name="ui_channel_view_super_resolution_on">Super Resolution: On</string>
@@ -144,7 +146,7 @@
     <string name="ui_app_background_play_play">Play</string>
     <string name="ui_app_background_play_pause">Pause</string>
     <string name="settings_app_cast_receiver">Cast Receiver</string>
-    <string name="settings_app_cast_receiver_desc">DLNA: receive videos pushed from phones and other devices and play them on this device</string>
+    <string name="settings_app_cast_receiver_desc">DLNA / AirPlay (video): receive videos pushed from phones and other devices and play them on this device</string>
     <string name="ui_app_backup_enable">System Backup</string>
     <string name="ui_app_backup_enable_desc">Allow system to backup app data (settings, favorites, etc.), restorable when switching devices</string>
     <string name="ui_channel_view_clear_cache_support">About</string>

@@ -116,6 +116,8 @@
     <string name="cast_casting">جارٍ البث: %1$s</string>
     <string name="cast_failed">فشل الاتصال</string>
     <string name="cast_disconnect">قطع البث</string>
+    <string name="cast_protocol_dlna">DLNA</string>
+    <string name="cast_protocol_airplay">AirPlay</string>
     <string name="ui_channel_view_force_soft_decode">فرض فك تشفير برمجي</string>
     <string name="ui_channel_view_auto_decode">فك تشفير تلقائي</string>
     <string name="ui_channel_view_super_resolution_on">دقة فائقة: تشغيل</string>
@@ -145,7 +147,7 @@
     <string name="ui_app_background_play_play">تشغيل</string>
     <string name="ui_app_background_play_pause">إيقاف مؤقت</string>
     <string name="settings_app_cast_receiver">استقبال البث</string>
-    <string name="settings_app_cast_receiver_desc">DLNA: استقبال الفيديو المرسل من الهاتف والأجهزة الأخرى وتشغيله على هذا الجهاز</string>
+    <string name="settings_app_cast_receiver_desc">DLNA / AirPlay (فيديو): استقبال الفيديو المرسل من الهاتف والأجهزة الأخرى وتشغيله على هذا الجهاز</string>
     <string name="ui_app_backup_enable">النسخ الاحتياطي للنظام</string>
     <string name="ui_app_backup_enable_desc">السماح للنظام بعمل نسخة احتياطية من بيانات التطبيق (الإعدادات، المفضلة، إلخ)، قابلة للاستعادة عند تغيير الجهاز</string>
     <string name="ui_channel_view_clear_cache_support">حوالي</string>
