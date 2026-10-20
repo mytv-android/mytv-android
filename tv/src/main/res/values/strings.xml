@@ -147,7 +147,7 @@
     <string name="ui_app_background_play_play">播放</string>
     <string name="ui_app_background_play_pause">暂停</string>
     <string name="settings_app_cast_receiver">投屏接收</string>
-    <string name="settings_app_cast_receiver_desc">DLNA / AirPlay：接收手机推送的视频；AirPlay 屏幕镜像与音频需安装投屏组件（Android 7.0+）；Miracast 在设备支持时可用</string>
+    <string name="settings_app_cast_receiver_desc">DLNA / AirPlay：接收手机推送的视频；AirPlay 屏幕镜像与音频需安装投屏组件（Android 7.0+）；Miracast 在设备支持时可用；Google Cast 接收（实验性）</string>
     <string name="ui_app_backup_enable">系统备份</string>
     <string name="ui_app_backup_enable_desc">允许系统备份应用数据（设置、收藏等），换机时可恢复</string>
     <string name="ui_channel_view_clear_cache_support">约</string>
