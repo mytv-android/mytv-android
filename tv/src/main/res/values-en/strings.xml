@@ -147,7 +147,7 @@
     <string name="ui_app_background_play_play">Play</string>
     <string name="ui_app_background_play_pause">Pause</string>
     <string name="settings_app_cast_receiver">Cast Receiver</string>
-    <string name="settings_app_cast_receiver_desc">DLNA / AirPlay (video): receive videos pushed from phones and other devices and play them on this device</string>
+    <string name="settings_app_cast_receiver_desc">DLNA / AirPlay: receive videos pushed from phones; AirPlay screen mirroring and audio require the cast component (Android 7.0+)</string>
     <string name="ui_app_backup_enable">System Backup</string>
     <string name="ui_app_backup_enable_desc">Allow system to backup app data (settings, favorites, etc.), restorable when switching devices</string>
     <string name="ui_channel_view_clear_cache_support">About</string>
@@ -737,6 +737,8 @@
     <string name="ui_php_service_runtime">PHP Runtime</string>
     <string name="ui_php_service_runtime_desc">PHP 8.4 with common extensions (curl/openssl/json), downloaded per ABI</string>
     <string name="ui_php_service_need_runtime">Download the PHP runtime first</string>
+    <string name="ui_cast_airplay_runtime">AirPlay Cast Component</string>
+    <string name="ui_cast_airplay_runtime_desc">AirPlay screen mirroring and audio receiving, downloaded per ABI (~3–5 MB); takes effect after toggling the cast receiver off and on or restarting the app</string>
     <!-- 组件下载 -->
     <string name="ui_settings_components">Components</string>
     <string name="ui_components_sherpa">Speech runtime (sherpa-onnx)</string>

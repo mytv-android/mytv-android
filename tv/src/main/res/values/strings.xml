@@ -147,7 +147,7 @@
     <string name="ui_app_background_play_play">播放</string>
     <string name="ui_app_background_play_pause">暂停</string>
     <string name="settings_app_cast_receiver">投屏接收</string>
-    <string name="settings_app_cast_receiver_desc">DLNA / AirPlay（视频）：接收手机等设备推送的视频并在本机播放</string>
+    <string name="settings_app_cast_receiver_desc">DLNA / AirPlay：接收手机推送的视频；AirPlay 屏幕镜像与音频需安装投屏组件（Android 7.0+）</string>
     <string name="ui_app_backup_enable">系统备份</string>
     <string name="ui_app_backup_enable_desc">允许系统备份应用数据（设置、收藏等），换机时可恢复</string>
     <string name="ui_channel_view_clear_cache_support">约</string>
@@ -765,6 +765,8 @@
     <string name="ui_php_service_runtime">PHP 运行环境</string>
     <string name="ui_php_service_runtime_desc">PHP 8.4 + 常用扩展（curl/openssl/json 等），按 ABI 下载</string>
     <string name="ui_php_service_need_runtime">请先下载 PHP 运行环境</string>
+    <string name="ui_cast_airplay_runtime">AirPlay 投屏组件</string>
+    <string name="ui_cast_airplay_runtime_desc">AirPlay 屏幕镜像与音频接收，按 ABI 下载（约 3–5MB）；安装后重开投屏接收开关或重启应用生效</string>
     <!-- 组件下载 -->
     <string name="ui_settings_components">组件下载</string>
     <string name="ui_components_sherpa">语音识别运行库（sherpa-onnx）</string>

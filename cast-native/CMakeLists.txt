@@ -130,3 +130,7 @@ target_link_libraries(castairplay PRIVATE
 target_include_directories(castairplay PRIVATE ${LIBCRYPTO_PREFIX}/include)
 # Android 15+ 16KB 内存页对齐（同 php_wrapper build.sh）
 target_link_options(castairplay PRIVATE -Wl,-z,max-page-size=16384)
+# 静态库（libcrypto/libplist/llhttp/playfair）符号全部本地化，不进 .dynsym：
+# 否则整个 OpenSSL API（7000+ 符号）全局导出，会与同进程的 VLC/IJK/PHP 组件符号串味
+# （同 php_wrapper 的 -Wl,--exclude-libs,ALL）。JNI/dnssd/libplay 自身源文件的导出不受影响。
+target_link_options(castairplay PRIVATE -Wl,--exclude-libs,ALL)

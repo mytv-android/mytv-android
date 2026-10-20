@@ -22,6 +22,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import com.github.mytv.android.cast.CastAirPlayRuntimeManager
 import com.github.mytv.android.R
 import com.github.mytv.android.php.PhpRuntimeManager
 import com.github.mytv.android.python.PythonRuntimeManager
@@ -72,6 +73,7 @@ fun SettingsComponentsScreen(
     val sherpaState by SherpaNativeLoader.state.collectAsState()
     val pythonRuntimeState by PythonRuntimeManager.state.collectAsState()
     val phpRuntimeState by PhpRuntimeManager.state.collectAsState()
+    val castAirPlayState by CastAirPlayRuntimeManager.state.collectAsState()
     val asrDownloadState by ASRModelManager.downloadState.collectAsState()
 
     var asrModelRevision by remember { mutableStateOf(0L) }
@@ -87,6 +89,7 @@ fun SettingsComponentsScreen(
         RealtimeVulkanEnhancementRuntimeManager.checkStatus(RealtimeVulkanRuntimeKind.REAL_ESRGAN)
         PythonRuntimeManager.checkStatus()
         PhpRuntimeManager.checkStatus()
+        CastAirPlayRuntimeManager.checkStatus()
     }
     LaunchedEffect(asrDownloadState) {
         if (asrDownloadState is ASRModelManager.DownloadState.Done ||
@@ -254,6 +257,37 @@ fun SettingsComponentsScreen(
                 onDelete = {
                     pendingDeleteComponent = ComponentDeleteTarget(runtimeTitle) {
                         PhpRuntimeManager.delete()
+                    }
+                },
+            )
+        }
+
+        item {
+            val state = castAirPlayState
+            val runtimeTitle = stringResource(R.string.ui_cast_airplay_runtime)
+            ComponentDownloadRow(
+                modifier = Modifier.fillMaxWidth(),
+                title = runtimeTitle,
+                description = stringResource(R.string.ui_cast_airplay_runtime_desc),
+                stateText = when (state) {
+                    is CastAirPlayRuntimeManager.State.Ready ->
+                        "已安装 ${CastAirPlayRuntimeManager.VERSION}"
+
+                    is CastAirPlayRuntimeManager.State.NotDownloaded -> "未下载"
+                    is CastAirPlayRuntimeManager.State.Downloading -> "下载中 ${(state.progress * 100).toInt()}%"
+                    is CastAirPlayRuntimeManager.State.Verifying -> "校验中…"
+                    is CastAirPlayRuntimeManager.State.Error -> "下载失败"
+                    is CastAirPlayRuntimeManager.State.Unsupported ->
+                        stringResource(R.string.ui_python_service_runtime_unsupported)
+                },
+                error = (state as? CastAirPlayRuntimeManager.State.Error)?.message,
+                canDownload = state is CastAirPlayRuntimeManager.State.NotDownloaded ||
+                    state is CastAirPlayRuntimeManager.State.Error,
+                isReady = state is CastAirPlayRuntimeManager.State.Ready,
+                onDownload = { CastAirPlayRuntimeManager.ensureInstalled() },
+                onDelete = {
+                    pendingDeleteComponent = ComponentDeleteTarget(runtimeTitle) {
+                        CastAirPlayRuntimeManager.uninstall()
                     }
                 },
             )

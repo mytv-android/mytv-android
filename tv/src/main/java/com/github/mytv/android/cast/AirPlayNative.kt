@@ -11,7 +11,8 @@ import java.io.File
  * 装载顺序：先 System.loadLibrary("castairplay")（APK 内打包场景），
  * 失败再按组件目录约定 <filesDir>/cast-airplay/<abi>/libcastairplay.so 绝对路径加载
  * （运行时下载组件，目录写法对照 NativeLibraryManager：baseDir = Globals.fileDir/<dirName>/<abi>）。
- * 当前产物仅 arm64-v8a（build.sh 阶段 A/B 只编 arm64，libcrypto 为 API24 档静态链入）。
+ * 产物覆盖 armeabi-v7a/arm64-v8a/x86/x86_64 四 ABI（cast-native/build.sh，libcrypto 为 API24
+ * 档静态链入），在线下载安装见 [CastAirPlayRuntimeManager]。
  *
  * adb 手工验证时 push 目标（以 arm64 为例）：
  *   adb push cast-native/dist/arm64-v8a/libcastairplay.so \
