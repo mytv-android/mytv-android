@@ -11,6 +11,7 @@ import com.github.mytv.android.R
 import com.github.mytv.android.ui.screen.settings.components.SettingsCategoryScreen
 import com.github.mytv.android.ui.screen.settings.components.SettingsListItem
 import com.github.mytv.android.ui.screen.settings.components.SettingsTextListItem
+import com.github.mytv.android.ui.material.Switch
 import com.github.mytv.android.ui.theme.MyTvTheme
 import java.text.DecimalFormat
 
@@ -22,7 +23,10 @@ fun SettingsVideoPlayerTranslationScreen(
     targetLangProvider: () -> String = { "en" },
     toTranslationTargetLangScreen: () -> Unit = {},
     fontScaleProvider: () -> Float = { 1f },
-    toTranslationFontScaleScreen: () -> Unit = {},
+    colorProvider: () -> Int = { 0 },
+    toTranslationStyleScreen: () -> Unit = {},
+    hideOriginalProvider: () -> Boolean = { false },
+    onHideOriginalChanged: (Boolean) -> Unit = {},
     tencentSecretIdProvider: () -> String = { "" },
     onTencentSecretIdChanged: (String) -> Unit = {},
     tencentSecretKeyProvider: () -> String = { "" },
@@ -46,6 +50,15 @@ fun SettingsVideoPlayerTranslationScreen(
     onBackPressed: () -> Unit = {},
 ) {
     val engine = engineProvider()
+
+    // 摘要：字号 ×N，颜色 0（透明）表示跟随字幕前景色
+    val colorArgb = colorProvider()
+    val colorText = if (colorArgb == 0) {
+        stringResource(R.string.ui_player_view_asr_translation_color_follow)
+    } else {
+        String.format("#%06X", colorArgb and 0xFFFFFF)
+    }
+    val styleSummary = "×${DecimalFormat("#.#").format(fontScaleProvider())}  $colorText"
 
     val langOptions = listOf(
         "en" to "English",
@@ -113,11 +126,23 @@ fun SettingsVideoPlayerTranslationScreen(
         item {
             SettingsListItem(
                 modifier = Modifier.fillMaxWidth(),
-                headlineContent = stringResource(R.string.ui_player_view_asr_translation_font_scale),
-                supportingContent = stringResource(R.string.ui_player_view_asr_translation_font_scale_desc),
-                trailingContent = "×${DecimalFormat("#.#").format(fontScaleProvider())}",
-                onSelect = toTranslationFontScaleScreen,
+                headlineContent = stringResource(R.string.ui_player_view_asr_translation_style),
+                supportingContent = stringResource(R.string.ui_player_view_asr_translation_style_desc),
+                trailingContent = styleSummary,
+                onSelect = toTranslationStyleScreen,
                 link = true,
+            )
+        }
+
+        item {
+            SettingsListItem(
+                modifier = Modifier.fillMaxWidth(),
+                headlineContent = stringResource(R.string.ui_player_view_asr_translation_hide_original),
+                supportingContent = stringResource(R.string.ui_player_view_asr_translation_hide_original_desc),
+                trailingContent = {
+                    Switch(hideOriginalProvider(), null)
+                },
+                onSelect = { onHideOriginalChanged(!hideOriginalProvider()) },
             )
         }
 

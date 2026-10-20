@@ -130,7 +130,13 @@ abstract class VideoPlayer(
             lastASRText
         }
         val combinedBuilder = ImmutableList.builder<Cue>()
-        cues.forEach { combinedBuilder.add(it.avoidingCollisionUpward()) }
+        // 关闭原文：有译文时只留译文，丢掉原文文本 cue；位图 cue 没有译文可替代，仍然保留
+        val hideOriginalText = translatedSubtitleText != null &&
+            Configs.videoPlayerASRTranslationHideOriginal
+        cues.forEach {
+            if (hideOriginalText && it.bitmap == null) return@forEach
+            combinedBuilder.add(it.avoidingCollisionUpward())
+        }
         translatedSubtitleText?.let {
             combinedBuilder.add(
                 Cue.Builder()
@@ -161,18 +167,33 @@ abstract class VideoPlayer(
             this
         }
 
-    /** 译文相对原文的缩放；RelativeSizeSpan 跟随系统/固定字幕字号一起生效。 */
+    /**
+     * 译文样式：RelativeSizeSpan 相对原文缩放，跟随系统/固定字幕字号一起生效；
+     * 译文颜色为 0（透明）时不设 span，跟随字幕前景色。
+     */
     private fun translationCueText(text: String): CharSequence {
         val scale = Configs.videoPlayerASRTranslationFontScale
-        if (scale <= 0f || scale == 1f) return text
+        val color = Configs.videoPlayerASRTranslationColor
+        if (color == 0 && (scale <= 0f || scale == 1f)) return text
         return SpannableStringBuilder(text).apply {
-            setSpan(RelativeSizeSpan(scale), 0, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            if (scale > 0f && scale != 1f) {
+                setSpan(RelativeSizeSpan(scale), 0, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            if (color != 0) {
+                setSpan(ForegroundColorSpan(color), 0, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
         }
     }
 
-    /** ASR 原文与译文合成一条 cue 文本（原文在上、译文在下），译文段按「译文大小」缩放。 */
-    private fun withTranslation(original: CharSequence, translation: String): CharSequence =
-        SpannableStringBuilder().append(original).append("\n").append(translationCueText(translation))
+    /**
+     * ASR 原文与译文合成一条 cue 文本（原文在上、译文在下），译文段按「译文大小/颜色」渲染。
+     * 开启「关闭原文」时只留译文；调用方仅在译文非空时进入，无译文自然回退显示原文。
+     */
+    private fun withTranslation(original: CharSequence, translation: String): CharSequence {
+        val translated = translationCueText(translation)
+        if (Configs.videoPlayerASRTranslationHideOriginal) return translated
+        return SpannableStringBuilder().append(original).append("\n").append(translated)
+    }
 
     /**
      * Native subtitle tracks from Media3/IJK arrive here as text [Cue]s. Reuse the

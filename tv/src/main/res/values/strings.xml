@@ -238,6 +238,7 @@
     <string name="ui_permission_read_external_storage">读取外部存储/管理全部文件</string>
     <string name="ui_permission_notification">通知</string>
     <string name="ui_permission_read_phone_state">读取电话状态</string>
+    <string name="ui_permission_nearby_devices">附近设备/Wi-Fi 直连（Miracast 投屏接收）</string>
     <string name="ui_theme_reset_to_default">恢复默认</string>
     <string name="ui_show_epg_programme_progress">节目进度</string>
     <string name="ui_show_epg_programme_progress_desc">在频道底部显示当前节目进度条</string>
@@ -526,8 +527,15 @@
     <string name="ui_player_view_asr_translation_microsoft_key">微软翻译 密钥</string>
     <string name="ui_player_view_asr_translation_microsoft_region">微软翻译 区域</string>
     <string name="ui_player_view_asr_translation_microsoft_region_desc">Azure 资源区域，如 eastasia；全球资源可留空</string>
+    <string name="ui_player_view_asr_translation_style">译文样式</string>
+    <string name="ui_player_view_asr_translation_style_desc">译文单独的字号与颜色</string>
     <string name="ui_player_view_asr_translation_font_scale">译文大小</string>
     <string name="ui_player_view_asr_translation_font_scale_desc">翻译字幕相对原文字幕的字号比例</string>
+    <string name="ui_player_view_asr_translation_hide_original">关闭原文</string>
+    <string name="ui_player_view_asr_translation_hide_original_desc">只显示译文；译文还没到达时仍显示原文</string>
+    <string name="ui_player_view_asr_translation_color">译文颜色</string>
+    <string name="ui_player_view_asr_translation_color_desc">译文单独的字体颜色</string>
+    <string name="ui_player_view_asr_translation_color_follow">跟随字幕颜色</string>
     <string name="ui_player_view_asr_translation_not_configured">未配置</string>
     <string name="ui_player_view_asr_translation_configured">已配置</string>
     <string name="ui_player_view_asr_gemini_api_key">Gemini API Key</string>

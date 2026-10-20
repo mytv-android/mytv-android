@@ -88,7 +88,7 @@ import com.github.mytv.android.ui.screen.settings.subcategories.SettingsVideoPla
 import com.github.mytv.android.ui.screen.settings.subcategories.SettingsVideoPlayerTranslationScreen
 import com.github.mytv.android.ui.screen.settings.subcategories.SettingsVideoPlayerTranslationEngineScreen
 import com.github.mytv.android.ui.screen.settings.subcategories.SettingsVideoPlayerTranslationTargetLangScreen
-import com.github.mytv.android.ui.screen.settings.subcategories.SettingsVideoPlayerTranslationFontScaleScreen
+import com.github.mytv.android.ui.screen.settings.subcategories.SettingsVideoPlayerTranslationStyleScreen
 import com.github.mytv.android.ui.screen.settings.subcategories.SettingsVideoPlayerRenderModeScreen
 import com.github.mytv.android.ui.screen.settings.subcategories.SettingsVideoPlayerRtspTransportScreen
 import com.github.mytv.android.ui.screen.settings.subcategories.SettingsWebViewPlayerLoadTimeoutScreen
@@ -1010,9 +1010,12 @@ fun SettingsScreen(
                             navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_TRANSLATION_TARGET_LANG.name)
                         },
                         fontScaleProvider = { Configs.videoPlayerASRTranslationFontScale },
-                        toTranslationFontScaleScreen = {
-                            navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_TRANSLATION_FONT_SCALE.name)
+                        colorProvider = { Configs.videoPlayerASRTranslationColor },
+                        toTranslationStyleScreen = {
+                            navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_TRANSLATION_STYLE.name)
                         },
+                        hideOriginalProvider = { Configs.videoPlayerASRTranslationHideOriginal },
+                        onHideOriginalChanged = { Configs.videoPlayerASRTranslationHideOriginal = it },
                         tencentSecretIdProvider = { Configs.videoPlayerASRTranslationTencentSecretId },
                         onTencentSecretIdChanged = { Configs.videoPlayerASRTranslationTencentSecretId = it },
                         tencentSecretKeyProvider = { Configs.videoPlayerASRTranslationTencentSecretKey },
@@ -1059,10 +1062,12 @@ fun SettingsScreen(
                     )
                 }
 
-                composable(SettingsSubCategories.VIDEO_PLAYER_TRANSLATION_FONT_SCALE.name) {
-                    SettingsVideoPlayerTranslationFontScaleScreen(
+                composable(SettingsSubCategories.VIDEO_PLAYER_TRANSLATION_STYLE.name) {
+                    SettingsVideoPlayerTranslationStyleScreen(
                         scaleRatioProvider = { Configs.videoPlayerASRTranslationFontScale },
                         onScaleRatioChanged = { Configs.videoPlayerASRTranslationFontScale = it },
+                        colorProvider = { Configs.videoPlayerASRTranslationColor },
+                        onColorChanged = { Configs.videoPlayerASRTranslationColor = it },
                         onBackPressed = { navController.navigateUp() },
                     )
                 }
