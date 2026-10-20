@@ -148,7 +148,7 @@
     <string name="ui_app_background_play_play">تشغيل</string>
     <string name="ui_app_background_play_pause">إيقاف مؤقت</string>
     <string name="settings_app_cast_receiver">استقبال البث</string>
-    <string name="settings_app_cast_receiver_desc">DLNA / AirPlay: استقبال الفيديو المرسل من الهاتف؛ يحتاج انعكاس شاشة AirPlay والصوت إلى تثبيت مكوّن البث (Android 7.0+)</string>
+    <string name="settings_app_cast_receiver_desc">DLNA / AirPlay: استقبال الفيديو المرسل من الهاتف؛ يحتاج انعكاس شاشة AirPlay والصوت إلى تثبيت مكوّن البث (Android 7.0+)؛ Miracast عند دعم الجهاز</string>
     <string name="ui_app_backup_enable">النسخ الاحتياطي للنظام</string>
     <string name="ui_app_backup_enable_desc">السماح للنظام بعمل نسخة احتياطية من بيانات التطبيق (الإعدادات، المفضلة، إلخ)، قابلة للاستعادة عند تغيير الجهاز</string>
     <string name="ui_channel_view_clear_cache_support">حوالي</string>
