@@ -8,6 +8,9 @@
     <uses-feature
         android:name="android.software.leanback"
         android:required="false" />
+    <uses-feature
+        android:name="android.hardware.wifi.direct"
+        android:required="false" />
 
     <queries>
         <package android:name="com.google.android.webview" />
@@ -36,6 +39,14 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- DLNA 投屏接收：MulticastLock 接收 SSDP 组播 -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <!-- Miracast(WFD) 接收：P2P 组操作 + WFD IE（探测失败则该功能整体不出现） -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <uses-permission
+        android:name="android.permission.ACCESS_FINE_LOCATION"
+        android:maxSdkVersion="32" />
+    <uses-permission
+        android:name="android.permission.NEARBY_WIFI_DEVICES"
+        android:usesPermissionFlags="neverForLocation" />
     <uses-permission android:name="com.peasun.aispeech.aiopen.control"/>
 
     <application
@@ -178,10 +189,10 @@
                 android:value="Remote control web panel and user-configured local Python services for this IPTV app" />
         </service>
 
-        <!-- AirPlay 镜像渲染页：CastReceiverService 收到原生镜像回调后拉起，
+        <!-- 投屏镜像渲染页（AirPlay / Miracast 共用）：CastReceiverService 收到镜像回调后拉起，
              SurfaceView + MediaCodec 渲染，configChanges 与 PlayerActivity 对齐 -->
         <activity
-            android:name=".cast.AirPlayMirrorActivity"
+            android:name=".cast.CastMirrorActivity"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|screenLayout|keyboardHidden|uiMode"
             android:exported="false"
             android:launchMode="singleTask"

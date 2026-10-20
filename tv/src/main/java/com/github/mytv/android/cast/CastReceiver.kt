@@ -57,42 +57,47 @@ object CastReceiver {
  * 额外启动 [AirPlayNative]（init+start），用其 TXT 记录起 _airplay._tcp / _raop._tcp 两个
  * [Mdns.MdnsResponder]（libplay 单一 httpd 端口，两服务同端口，见 uxplay.cpp register_dnssd），
  * 并以 airplayEnabled=false 关闭 [DlnaRenderer] 的经典 AirPlay 路由（DLNA 部分原样）；
- * 镜像渲染回调转 [AirPlayMirrorBus]/[AirPlayMirrorActivity]，视频推送走 handlePlayRequest。
+ * 镜像渲染回调转 [CastMirrorBus]/[CastMirrorActivity]，视频推送走 handlePlayRequest。
+ *
+ * Miracast(WFD) 接收（[MiracastSink]）：设备支持才启用——运行期探测（Api 28+、
+ * FEATURE_WIFI_DIRECT、权限、反射/直连 setWfdInfo 成功、P2P 自主组建组成功），
+ * 任一失败即跳过并打日志，不影响 DLNA/AirPlay；同一开关统一三种协议。
  */
 class CastReceiverService : Service() {
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private var nativeStarted = false
+    private var miracastSink: MiracastSink? = null
     private var airplayResponder: Mdns.MdnsResponder? = null
     private var raopResponder: Mdns.MdnsResponder? = null
 
     /** AirPlay 原生回调（libplay 网络线程）：全部非阻塞转发，UI 操作一律切主线程 */
     private val airPlayListener = object : AirPlayNative.Listener {
         override fun onVideoStart(width: Int, height: Int, sps: ByteArray, pps: ByteArray) {
-            AirPlayMirrorBus.onVideoStart(width, height, sps, pps)
-            mainHandler.post { AirPlayMirrorActivity.launchIfNeeded(this@CastReceiverService) }
+            CastMirrorBus.onVideoStart(width, height, sps, pps)
+            mainHandler.post { CastMirrorActivity.launchIfNeeded(this@CastReceiverService) }
         }
 
-        override fun onVideoData(data: ByteArray) = AirPlayMirrorBus.onVideoData(data)
+        override fun onVideoData(data: ByteArray) = CastMirrorBus.onVideoData(data)
 
-        override fun onVideoFlush() = AirPlayMirrorBus.onVideoFlush()
+        override fun onVideoFlush() = CastMirrorBus.onVideoFlush()
 
-        override fun onVideoStop() = AirPlayMirrorBus.onVideoStop()
+        override fun onVideoStop() = CastMirrorBus.onVideoStop()
 
         override fun onAudioStart(fmtp: String) {
-            AirPlayMirrorBus.onAudioStart(fmtp)
+            CastMirrorBus.onAudioStart(fmtp)
             // 纯音频推送（Apple Music 等）也要有输出页面；镜像会话随后补视频配置
-            mainHandler.post { AirPlayMirrorActivity.launchIfNeeded(this@CastReceiverService) }
+            mainHandler.post { CastMirrorActivity.launchIfNeeded(this@CastReceiverService) }
         }
 
-        override fun onAudioData(data: ByteArray, seq: Int) = AirPlayMirrorBus.onAudioData(data, seq)
+        override fun onAudioData(data: ByteArray, seq: Int) = CastMirrorBus.onAudioData(data, seq)
 
-        override fun onAudioFlush() = AirPlayMirrorBus.onAudioFlush()
+        override fun onAudioFlush() = CastMirrorBus.onAudioFlush()
 
-        override fun onAudioSetVolume(volumeDb: Float) = AirPlayMirrorBus.onAudioSetVolume(volumeDb)
+        override fun onAudioSetVolume(volumeDb: Float) = CastMirrorBus.onAudioSetVolume(volumeDb)
 
-        override fun onAudioStop() = AirPlayMirrorBus.onAudioStop()
+        override fun onAudioStop() = CastMirrorBus.onAudioStop()
 
         override fun onPlay(url: String, title: String) {
             // 原生线程回调；handlePlayRequest 内部只 post 主线程，线程安全
@@ -110,6 +115,18 @@ class CastReceiverService : Service() {
         }
         if (!nativeStarted) {
             nativeStarted = startNativeAirPlay()
+        }
+        if (miracastSink == null) {
+            val sink = MiracastSink(applicationContext) {
+                // 首个视频参数集就绪时拉起镜像页（探测/会话线程回调）
+                mainHandler.post { CastMirrorActivity.launchIfNeeded(this@CastReceiverService) }
+            }
+            if (sink.start()) {
+                miracastSink = sink
+                Log.i(TAG, "Miracast(WFD) 接收端已启动")
+            } else {
+                Log.i(TAG, "Miracast(WFD) 不可用，已跳过（DLNA/AirPlay 不受影响）")
+            }
         }
         // 原生核心接管 AirPlay 时关闭 DlnaRenderer 的经典 AirPlay 路由与 mDNS
         DlnaRenderer.start(applicationContext, airplayEnabled = !nativeStarted)
@@ -231,6 +248,8 @@ class CastReceiverService : Service() {
     override fun onDestroy() {
         DlnaRenderer.onPlayRequest = null
         DlnaRenderer.stop()
+        miracastSink?.stop()
+        miracastSink = null
         airplayResponder?.stop()
         airplayResponder = null
         raopResponder?.stop()

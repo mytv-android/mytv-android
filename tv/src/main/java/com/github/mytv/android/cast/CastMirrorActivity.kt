@@ -22,25 +22,31 @@ import java.util.concurrent.LinkedBlockingDeque
 import java.util.concurrent.TimeUnit
 
 /**
- * AirPlay 镜像渲染页：SurfaceView + MediaCodec("video/avc") 解码镜像流，
- * 音频 ALAC/AAC-ELD 经 MediaCodec 解码进 AudioTrack（找不到解码器则对应流静音，不失败）。
+ * 投屏镜像渲染页（AirPlay / Miracast 共用）：SurfaceView + MediaCodec("video/avc")
+ * 解码镜像流，音频按会话类型解码进 AudioTrack——AirPlay 为 ALAC/AAC-ELD/AAC-LC/PCM，
+ * Miracast 为 ADTS AAC；找不到解码器则对应流静音，不失败。
  *
- * 数据来源 [AirPlayMirrorBus]（CastReceiverService 持有的 [AirPlayNative.Listener] 转发，
- * native 线程回调）：Activity 未就绪期间 Bus 缓存帧（含首个 IDR 所在帧），就绪后补放，
+ * 数据来源 [CastMirrorBus]（AirPlay 由 CastReceiverService 持有的 [AirPlayNative.Listener]
+ * 转发 native 线程回调；Miracast 由 [MiracastSink] 的 TS 解包线程直投），
+ * Activity 未就绪期间 Bus 缓存帧（含首个 IDR 所在帧），就绪后补放，
  * 避免错过起始 IDR 导致黑屏直到下一个关键帧。
  *
  * 编解码全部走每流一条 actor 线程（命令队列串行化：配置/喂数据/flush/release 不并发，
  * MediaCodec 非线程安全）。
  */
-class AirPlayMirrorActivity : Activity(), SurfaceHolder.Callback {
+class CastMirrorActivity : Activity(), SurfaceHolder.Callback {
 
-    /** 渲染管线回调接口（[AirPlayMirrorBus] 锁内调用，实现必须非阻塞：全部入命令队列） */
+    /** 渲染管线回调接口（[CastMirrorBus] 锁内调用，实现必须非阻塞：全部入命令队列） */
     interface Sink {
         fun onVideoStart(width: Int, height: Int, sps: ByteArray, pps: ByteArray)
         fun onVideoData(data: ByteArray)
         fun onVideoFlush()
         fun onVideoStop()
         fun onAudioStart(fmtp: String)
+
+        /** 通用 AAC 会话（Miracast：asc 由 ADTS 头推导，采样率/声道来自码流） */
+        fun onAudioAacStart(sampleRate: Int, channels: Int, asc: ByteArray)
+
         fun onAudioData(data: ByteArray, seq: Int)
         fun onAudioFlush()
         fun onAudioSetVolume(volumeDb: Float)
@@ -59,12 +65,12 @@ class AirPlayMirrorActivity : Activity(), SurfaceHolder.Callback {
         alive = true
         val p = Pipeline()
         pipeline = p
-        AirPlayMirrorBus.attach(p)
+        CastMirrorBus.attach(p)
     }
 
     override fun onDestroy() {
         alive = false
-        AirPlayMirrorBus.detach(pipeline)
+        CastMirrorBus.detach(pipeline)
         pipeline?.release()
         pipeline = null
         super.onDestroy()
@@ -91,6 +97,7 @@ class AirPlayMirrorActivity : Activity(), SurfaceHolder.Callback {
         object VideoFlush : Cmd()
         object VideoStop : Cmd()
         class AudioConfig(val fmtp: String) : Cmd()
+        class AudioAacConfig(val sampleRate: Int, val channels: Int, val asc: ByteArray) : Cmd()
         class AudioData(val data: ByteArray, val seq: Int) : Cmd()
         class AudioVolume(val volumeDb: Float) : Cmd()
         object AudioFlush : Cmd()
@@ -124,8 +131,8 @@ class AirPlayMirrorActivity : Activity(), SurfaceHolder.Callback {
         private val audioBufferInfo = MediaCodec.BufferInfo()
 
         // 状态字段就绪后再启动消费线程
-        private val videoThread = Thread(this::videoLoop, "airplay-video").apply { start() }
-        private val audioThread = Thread(this::audioLoop, "airplay-audio").apply { start() }
+        private val videoThread = Thread(this::videoLoop, "castmirror-video").apply { start() }
+        private val audioThread = Thread(this::audioLoop, "castmirror-audio").apply { start() }
 
         /** 队列有界：满时丢最旧命令重试（正常情况几乎全是数据帧，即丢旧帧保新帧） */
         private fun enqueue(queue: LinkedBlockingDeque<Cmd>, cmd: Cmd) {
@@ -154,6 +161,10 @@ class AirPlayMirrorActivity : Activity(), SurfaceHolder.Callback {
 
         override fun onAudioStart(fmtp: String) {
             enqueue(audioQueue, Cmd.AudioConfig(fmtp))
+        }
+
+        override fun onAudioAacStart(sampleRate: Int, channels: Int, asc: ByteArray) {
+            enqueue(audioQueue, Cmd.AudioAacConfig(sampleRate, channels, asc))
         }
 
         override fun onAudioData(data: ByteArray, seq: Int) {
@@ -304,8 +315,9 @@ class AirPlayMirrorActivity : Activity(), SurfaceHolder.Callback {
                 val cmd = audioQueue.pollFirst(200, TimeUnit.MILLISECONDS) ?: continue
                 when (cmd) {
                     is Cmd.AudioConfig -> configureAudio(cmd.fmtp)
+                    is Cmd.AudioAacConfig -> configureAudioAac(cmd)
                     is Cmd.AudioData -> feedAudio(cmd.data)
-                    is Cmd.AudioVolume -> audioTrack?.volume = linearVolume(cmd.volumeDb)
+                    is Cmd.AudioVolume -> audioTrack?.setVolume(linearVolume(cmd.volumeDb))
                     Cmd.AudioFlush -> {
                         runCatching { audioCodec?.flush() }
                         val track = audioTrack
@@ -356,7 +368,7 @@ class AirPlayMirrorActivity : Activity(), SurfaceHolder.Callback {
             }
             if (audioDisabled) return
 
-            val track = buildAudioTrack()
+            val track = buildAudioTrack(SAMPLE_RATE, CHANNELS)
             audioTrack = track
             track.play()
 
@@ -375,9 +387,11 @@ class AirPlayMirrorActivity : Activity(), SurfaceHolder.Callback {
             }
         }
 
-        private fun buildAudioTrack(): AudioTrack {
+        private fun buildAudioTrack(sampleRate: Int, channels: Int): AudioTrack {
+            // 调用方保证 channels∈{1,2}：>2 声道在 configureAudioAac 已拒绝（无降混路径）
+            val mask = if (channels == 1) AudioFormat.CHANNEL_OUT_MONO else AudioFormat.CHANNEL_OUT_STEREO
             val minBuf = AudioTrack.getMinBufferSize(
-                SAMPLE_RATE, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT,
+                sampleRate, mask, AudioFormat.ENCODING_PCM_16BIT,
             )
             return AudioTrack.Builder()
                 .setAudioAttributes(
@@ -388,14 +402,44 @@ class AirPlayMirrorActivity : Activity(), SurfaceHolder.Callback {
                 )
                 .setAudioFormat(
                     AudioFormat.Builder()
-                        .setSampleRate(SAMPLE_RATE)
-                        .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
+                        .setSampleRate(sampleRate)
+                        .setChannelMask(mask)
                         .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                         .build(),
                 )
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 .setBufferSizeInBytes((minBuf * 4).coerceAtLeast(64 * 1024))
                 .build()
+        }
+
+        /** Miracast AAC：csd-0 为按 ADTS 头推导的 AudioSpecificConfig，解码后 PCM 写 AudioTrack */
+        private fun configureAudioAac(cmd: Cmd.AudioAacConfig) {
+            releaseAudio()
+            // M6 能力通告仅 AAC 立体声（见 MiracastSink AUDIO_CODECS）；>2 声道无降混路径，
+            // 硬塞立体声轨会播出乱码，宁可静音（视频不受影响）
+            if (cmd.channels !in 1..2) {
+                audioDisabled = true
+                Log.w(TAG, "AAC ${cmd.channels}ch unsupported (stereo advertised), audio off")
+                return
+            }
+            audioDisabled = false
+            val track = buildAudioTrack(cmd.sampleRate, cmd.channels)
+            audioTrack = track
+            track.play()
+            audioCodec = try {
+                val format = MediaFormat.createAudioFormat(MIME_AAC, cmd.sampleRate, cmd.channels).apply {
+                    setByteBuffer("csd-0", ByteBuffer.wrap(cmd.asc))
+                }
+                val codec = MediaCodec.createDecoderByType(MIME_AAC)
+                codec.configure(format, null, null, 0)
+                codec.start()
+                Log.i(TAG, "audio decoder configured for AAC rate=" + cmd.sampleRate + " ch=" + cmd.channels)
+                codec
+            } catch (e: Exception) {
+                Log.w(TAG, "AAC decoder unavailable, audio off: " + e.message)
+                audioDisabled = true
+                null
+            }
         }
 
         private fun feedAudio(data: ByteArray) {
@@ -456,7 +500,7 @@ class AirPlayMirrorActivity : Activity(), SurfaceHolder.Callback {
     }
 
     companion object {
-        private const val TAG = "AirPlayMirror"
+        private const val TAG = "CastMirror"
         private const val MIME_ALAC = "audio/alac"
         private const val MIME_AAC = "audio/mp4a-latm"
 
@@ -484,10 +528,10 @@ class AirPlayMirrorActivity : Activity(), SurfaceHolder.Callback {
             if (alive) return
             runCatching {
                 context.startActivity(
-                    Intent(context, AirPlayMirrorActivity::class.java)
+                    Intent(context, CastMirrorActivity::class.java)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 )
-            }.onFailure { Log.e(TAG, "launch AirPlayMirrorActivity failed: ${it.message}") }
+            }.onFailure { Log.e(TAG, "launch CastMirrorActivity failed: ${it.message}") }
         }
 
         /** AirPlay dB 音量（[-144,0]，-144=静音）线性映射到 AudioTrack.setVolume */
@@ -505,32 +549,39 @@ class AirPlayMirrorActivity : Activity(), SurfaceHolder.Callback {
 }
 
 /**
- * 原生回调 → 渲染管线的总线：Activity 未 attach 前缓存会话参数与帧（含起始 IDR），
+ * 事件源 → 渲染管线的总线：Activity 未 attach 前缓存会话参数与帧（含起始 IDR），
  * attach 后补放；stop 类事件清缓存（下个会话重新积累）。
- * 所有方法在 libplay native 线程被调（Bus 锁内不阻塞，缓存超限丢旧）。
+ * 事件源两个：AirPlay（libplay native 线程回调）与 Miracast（[MiracastSink] 会话线程），
+ * Bus 锁内不阻塞，缓存超限丢旧。
  */
-internal object AirPlayMirrorBus {
+internal object CastMirrorBus {
 
-    private const val TAG = "AirPlayMirrorBus"
+    private const val TAG = "CastMirrorBus"
     private const val MAX_BUFFERED_VIDEO_FRAMES = 90
     private const val MAX_BUFFERED_AUDIO_FRAMES = 600
 
     private val lock = Any()
 
-    @Volatile private var sink: AirPlayMirrorActivity.Sink? = null
+    @Volatile private var sink: CastMirrorActivity.Sink? = null
 
     private data class VideoCfg(val width: Int, val height: Int, val sps: ByteArray, val pps: ByteArray)
 
+    /** 音频会话配置：AirPlay 走 fmtp(ct=..)，Miracast 走 ADTS 推导的 AAC 参数 */
+    private sealed class AudioCfg {
+        data class Fmtp(val fmtp: String) : AudioCfg()
+        data class Aac(val sampleRate: Int, val channels: Int, val asc: ByteArray) : AudioCfg()
+    }
+
     private var videoCfg: VideoCfg? = null
-    private var audioFmtp: String? = null
+    private var audioCfg: AudioCfg? = null
     private val videoFrames = ArrayDeque<ByteArray>()
     private val audioFrames = ArrayDeque<Pair<ByteArray, Int>>()
 
-    fun attach(newSink: AirPlayMirrorActivity.Sink) {
+    fun attach(newSink: CastMirrorActivity.Sink) {
         synchronized(lock) {
             sink = newSink
             val cfg = videoCfg
-            val fmtp = audioFmtp
+            val ac = audioCfg
             val vf = ArrayList(videoFrames)
             val af = ArrayList(audioFrames)
             videoFrames.clear()
@@ -538,13 +589,17 @@ internal object AirPlayMirrorBus {
             Log.i(TAG, "sink attached: replay cfg=${cfg != null} video=${vf.size} audio=${af.size}")
             // Sink 实现非阻塞（入命令队列），锁内补放保证与后续直投的顺序
             if (cfg != null) newSink.onVideoStart(cfg.width, cfg.height, cfg.sps, cfg.pps)
-            if (fmtp != null) newSink.onAudioStart(fmtp)
+            when (ac) {
+                is AudioCfg.Fmtp -> newSink.onAudioStart(ac.fmtp)
+                is AudioCfg.Aac -> newSink.onAudioAacStart(ac.sampleRate, ac.channels, ac.asc)
+                null -> Unit
+            }
             vf.forEach { newSink.onVideoData(it) }
             af.forEach { newSink.onAudioData(it.first, it.second) }
         }
     }
 
-    fun detach(oldSink: AirPlayMirrorActivity.Sink?) {
+    fun detach(oldSink: CastMirrorActivity.Sink?) {
         synchronized(lock) {
             if (sink === oldSink) sink = null
         }
@@ -584,9 +639,17 @@ internal object AirPlayMirrorBus {
 
     fun onAudioStart(fmtp: String) {
         synchronized(lock) {
-            audioFmtp = fmtp
+            audioCfg = AudioCfg.Fmtp(fmtp)
             audioFrames.clear()
             sink?.onAudioStart(fmtp)
+        }
+    }
+
+    fun onAudioAacStart(sampleRate: Int, channels: Int, asc: ByteArray) {
+        synchronized(lock) {
+            audioCfg = AudioCfg.Aac(sampleRate, channels, asc)
+            audioFrames.clear()
+            sink?.onAudioAacStart(sampleRate, channels, asc)
         }
     }
 
@@ -612,7 +675,7 @@ internal object AirPlayMirrorBus {
 
     fun onAudioStop() {
         synchronized(lock) {
-            audioFmtp = null
+            audioCfg = null
             audioFrames.clear()
             sink?.onAudioStop()
         }

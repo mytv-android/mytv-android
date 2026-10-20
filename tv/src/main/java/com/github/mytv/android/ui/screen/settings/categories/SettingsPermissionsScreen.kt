@@ -14,6 +14,7 @@ import com.github.mytv.android.ui.utils.rememberCanRequestPackageInstallsPermiss
 import com.github.mytv.android.ui.utils.rememberNotificationPermission
 import com.github.mytv.android.ui.utils.rememberReadExternalStoragePermission
 import com.github.mytv.android.ui.utils.rememberReadPhoneStatePermission
+import com.github.mytv.android.ui.utils.rememberNearbyWifiDevicesPermission
 import com.github.mytv.android.R
 import com.github.mytv.core.designsystem.Icon.Outlined
 import androidx.compose.ui.res.stringResource
@@ -73,6 +74,20 @@ fun SettingsPermissionsScreen(
 
             SettingsListItem(
                 headlineContent = stringResource(R.string.ui_permission_read_phone_state),
+                trailingContent = { PermissionStatusIcon(hasPermission) },
+                index = -1,
+                onSelect = {
+                    requestPermission()
+                },
+            )
+        }
+
+        item {
+            // Miracast 接收（Wi-Fi Direct）：API 33+ 附近设备权限，以下为定位权限
+            val (hasPermission, requestPermission) = rememberNearbyWifiDevicesPermission()
+
+            SettingsListItem(
+                headlineContent = stringResource(R.string.ui_permission_nearby_devices),
                 trailingContent = { PermissionStatusIcon(hasPermission) },
                 index = -1,
                 onSelect = {

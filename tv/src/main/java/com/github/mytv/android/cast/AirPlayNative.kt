@@ -55,7 +55,7 @@ object AirPlayNative {
 
         fun onAudioFlush()
 
-        /** AirPlay dB 音量（[-144,0]，-144 为静音；线性映射见 AirPlayMirrorActivity） */
+        /** AirPlay dB 音量（[-144,0]，-144 为静音；线性映射见 CastMirrorActivity） */
         fun onAudioSetVolume(volumeDb: Float)
 
         fun onAudioStop()

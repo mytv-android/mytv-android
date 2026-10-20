@@ -240,3 +240,56 @@ fun rememberReadPhoneStatePermission(): Pair<Boolean, () -> Unit> {
 
     return Pair(hasPermission, ::requestPermission)
 }
+
+@Composable
+fun rememberNearbyWifiDevicesPermission(): Pair<Boolean, () -> Unit> {
+
+    val context = LocalContext.current
+
+    var hasPermission by remember { mutableStateOf(false) }
+
+    // API 33+ 用 NEARBY_WIFI_DEVICES；API 23-32 的 Wi-Fi Direct（P2P）操作按系统要求走定位权限
+    fun requiredPermissions(): Array<String> =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            arrayOf(Manifest.permission.NEARBY_WIFI_DEVICES)
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+        } else {
+            emptyArray()
+        }
+
+    fun currentState(): Boolean {
+        val permissions = requiredPermissions()
+        if (permissions.isEmpty()) return true
+        return permissions.all {
+            ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
+        }
+    }
+
+    val launcher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { _ ->
+        hasPermission = currentState()
+
+        if (!hasPermission) {
+            Snackbar.show("未授予 附近设备/Wi-Fi 直连 权限", type = SnackbarType.ERROR)
+        }
+    }
+
+    fun requestPermission() {
+        if (hasPermission) return
+
+        val permissions = requiredPermissions()
+        if (permissions.isEmpty()) {
+            hasPermission = true
+        } else {
+            launcher.launch(permissions)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        hasPermission = currentState()
+    }
+
+    return Pair(hasPermission, ::requestPermission)
+}

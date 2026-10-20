@@ -230,6 +230,7 @@
     <string name="ui_permission_read_external_storage">قراءة التخزين الخارجي/إدارة جميع الملفات</string>
     <string name="ui_permission_notification">الإشعارات</string>
     <string name="ui_permission_read_phone_state">قراءة حالة الهاتف</string>
+    <string name="ui_permission_nearby_devices">الأجهزة القريبة / Wi-Fi Direct (Miracast)</string>
     <string name="ui_theme_reset_to_default">استعادة الإعدادات الافتراضية</string>
     <string name="ui_show_epg_programme_progress">تقدم البرنامج</string>
     <string name="ui_show_epg_programme_progress_desc">عرض شريط تقدم البرنامج الحالي في أسفل القناة</string>
