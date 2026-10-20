@@ -127,9 +127,9 @@ object Ssdp {
             log.w("MulticastLock 获取失败: ${it.message}")
         }.getOrNull()
 
-    /** 绑定 1900 并加入组播组的 socket（reuseAddress，避免端口被占） */
+    /** 绑定 1900 并加入组播组的 socket（无参构造会先绑随机端口，再 bind 必抛 already bound——必须用未绑定构造） */
     private fun buildSocket(): MulticastSocket {
-        val socket = MulticastSocket()
+        val socket = MulticastSocket(null as java.net.SocketAddress?)
         socket.reuseAddress = true
         socket.bind(InetSocketAddress(PORT))
         socket.joinGroup(InetAddress.getByName(MULTICAST_ADDRESS))
