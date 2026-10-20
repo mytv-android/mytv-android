@@ -165,8 +165,18 @@ class CastReceiverService : Service() {
         return START_STICKY
     }
 
-    /** 原生 AirPlay 核心启动 + 双 mDNS 通告；任一环节失败返回 false（调用方回退经典接收） */
+    /** 原生 AirPlay 核心启动 + 双 mDNS 通告；任一环节失败返回 false（调用方回退经典接收）。
+     *  整体兜底：JNI 符号不匹配等 Error 级异常（UnsatisfiedLinkError）也降级为回退，绝不带崩服务。 */
     private fun startNativeAirPlay(): Boolean {
+        return try {
+            startNativeAirPlayInner()
+        } catch (e: Throwable) {
+            Log.e(TAG, "AirPlayNative 启动失败，回退经典 AirPlay: ${e.message}", e)
+            false
+        }
+    }
+
+    private fun startNativeAirPlayInner(): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return false
         if (!AirPlayNative.ensureLoaded()) return false
         val deviceId = DlnaRenderer.ensureAirPlayDeviceId()

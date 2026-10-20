@@ -396,3 +396,10 @@
 -keep interface com.sun.jna.** { *; }
 -keep class * implements com.sun.jna.Library { *; }
 -keepclassmembers class * implements com.sun.jna.Library { <methods>; }
+
+# AirPlay 原生接收组件（cast-native/libcastairplay.so 运行时下载）：
+# JNI 按原始类名与方法名查找（AirPlayNative 的 external 方法 + Listener 回调接口，
+# C 侧 GetMethodID("onVideoStart") 等硬编码原名），R8 不得重命名。
+-keep class com.github.mytv.android.cast.AirPlayNative { *; }
+-keep class com.github.mytv.android.cast.AirPlayNative$Listener { *; }
+-keep class * implements com.github.mytv.android.cast.AirPlayNative$Listener { *; }
