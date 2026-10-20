@@ -878,9 +878,11 @@ Java_com_github_mytv_android_cast_AirPlayNative_start(JNIEnv *env, jobject thiz)
 
     raop_set_plist(g_raop, "hls", 1);
 
-    /* ---- 端口绑定（uxplay 顺序：get_port -> start_httpd -> set_port） ---- */
+    /* ---- 端口绑定（uxplay 顺序：get_port -> start_httpd -> set_port） ----
+     * raop->port 默认 0 → httpd 绑定系统临时端口并经 getsockname 回写实际值；
+     * httpd_start 成功返回 1（0=已在运行，负值=错误），故判失败须用 < 0。 */
     unsigned short port = raop_get_port(g_raop);
-    if (raop_start_httpd(g_raop, &port) != 0) {
+    if (raop_start_httpd(g_raop, &port) < 0) {
         __android_log_print(ANDROID_LOG_ERROR, TAG, "raop_start_httpd failed");
         dnssd_destroy(g_dnssd);
         g_dnssd = NULL;
