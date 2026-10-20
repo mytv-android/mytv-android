@@ -6,7 +6,7 @@ Gitee release tag:
 cast-airplay-v0.1.0
 ```
 
-Upload these four assets to that release (`dist/<abi>/libcastairplay-<abi>.so`，上传时无需改名).
+Upload these four assets to that release (已汇总在 `dist/cast-airplay-v0.1.0/` 目录，整目录直接上传即可).
 The application has no runtime manifest; the URLs and SHA-256 values are compiled into
 `CastAirPlayRuntimeManager.kt`, which downloads `libcastairplay-<abi>.so` directly (bare `.so`, no
 archive) into `filesDir/cast-airplay/<abi>/`.
