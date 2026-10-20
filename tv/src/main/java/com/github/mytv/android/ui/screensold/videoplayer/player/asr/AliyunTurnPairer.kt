@@ -4,7 +4,7 @@ package com.github.mytv.android.ui.screensold.videoplayer.player.asr
  * 纯追加增量的原文/译文配对器，阿里云百炼 3.8 与 Soniox 共用。
  *
  * 两家的增量都是纯追加、且服务端另行给出句子边界：
- * 阿里云 3.8 的 delta 按接收顺序累加、不重发整段，整句最终稿由 .completed / .done 给出；
+ * 阿里云 3.8 的 delta 按接收顺序累加、不重发整段，整句最终稿由 .completed / response.done 给出；
  * Soniox 只转发 is_final 的 token（官方保证只发一次、不再变化），句子边界是 <end> token。
  * 句子边界以这些事件为准，而不是标点——英文句号（"Mr. Smith"）会把一句话切成两句，
  * 与按轮次成句的译文错位，表现为翻两句后只剩英文、同一句反复出现。

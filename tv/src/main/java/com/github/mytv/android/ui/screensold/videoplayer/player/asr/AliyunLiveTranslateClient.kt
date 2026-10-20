@@ -37,7 +37,7 @@ internal class AliyunLiveTranslateClient(
     private val onTargetText: (String) -> Unit,
     /** 服务端确认一句话的原文完成（.completed 的 transcript），作为句子边界 */
     private val onSourceComplete: (String) -> Unit = {},
-    /** 服务端确认一句话的译文完成（.done 的 text/transcript），作为句子边界 */
+    /** 服务端确认一句话的译文完成（response.done 或 .done 的整段文本），作为句子边界 */
     private val onTargetComplete: (String) -> Unit = {},
 ) {
     private val log = Logger.create("AliyunLiveTranslate")
@@ -68,6 +68,10 @@ internal class AliyunLiveTranslateClient(
 
     /** session.finished 到达信号，close() 的结束握手等它（带超时兜底） */
     private val finishedDeferred = CompletableDeferred<Unit>()
+
+    /** 同一轮译文可能同时走 .done 与 response.done，记下已配对的那轮，避免重复配对 */
+    private var lastCompletedTargetId: String = ""
+    private var lastCompletedTargetText: String = ""
 
     /** 建立连接并等会话配置生效；超时或失败返回 false */
     suspend fun connect(timeoutMs: Long = 15_000): Boolean {
@@ -221,10 +225,53 @@ internal class AliyunLiveTranslateClient(
             // 整句译文最终稿：3.8 仅文本输出走 response.text.done（text 字段），
             // 带音频输出走 response.audio_transcript.done（transcript 字段）
             "response.text.done" ->
-                json.optString("text").takeIf { it.isNotBlank() }?.let(onTargetComplete)
+                json.optString("text").takeIf { it.isNotBlank() }
+                    ?.let { emitTargetComplete(it, json.optString("response_id")) }
             "response.audio_transcript.done" ->
-                json.optString("transcript").takeIf { it.isNotBlank() }?.let(onTargetComplete)
+                json.optString("transcript").takeIf { it.isNotBlank() }
+                    ?.let { emitTargetComplete(it, json.optString("response_id")) }
+            // 3.8 的官方事件流以 response.done 表示本轮响应结束，整段译文放在
+            // response.output[].content[].text 里；官方示例代码也不处理 .text.done。
+            // 漏掉它，译文永远凑不齐一对，partial 只增不减，字幕会滚成一长串。
+            "response.done" -> handleResponseDone(json)
         }
+    }
+
+    private fun handleResponseDone(json: JSONObject) {
+        val response = json.optJSONObject("response") ?: return
+        val text = extractResponseText(response) ?: return
+        log.i("Response done: ${text.length} chars")
+        emitTargetComplete(text, response.optString("id"))
+    }
+
+    /** response.output[].content[] 里取本轮整段译文（纯文本在 text，音频伴生文本在 transcript） */
+    private fun extractResponseText(response: JSONObject): String? {
+        val output = response.optJSONArray("output") ?: return null
+        val sb = StringBuilder()
+        for (i in 0 until output.length()) {
+            val content = output.optJSONObject(i)?.optJSONArray("content") ?: continue
+            for (j in 0 until content.length()) {
+                val part = content.optJSONObject(j) ?: continue
+                val text = part.optString("text").ifBlank { part.optString("transcript") }
+                if (text.isNotBlank()) sb.append(text)
+            }
+        }
+        return sb.toString().trim().ifEmpty { null }
+    }
+
+    /** 同一轮译文只配对一次：有 response id 时按 id 去重，没有时退回文本比较 */
+    private fun emitTargetComplete(text: String, responseId: String) {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return
+        val duplicate = if (responseId.isNotEmpty()) {
+            responseId == lastCompletedTargetId
+        } else {
+            trimmed == lastCompletedTargetText
+        }
+        if (duplicate) return
+        lastCompletedTargetId = responseId
+        lastCompletedTargetText = trimmed
+        onTargetComplete(trimmed)
     }
 
     private fun buildSessionUpdate(): String {
