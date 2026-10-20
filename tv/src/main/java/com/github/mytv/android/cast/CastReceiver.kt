@@ -115,6 +115,12 @@ class CastReceiverService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // START_STICKY 被系统拉起（intent 为 null）时按当前设置决定去留：
+        // 否则"关了开关仍常驻"（sticky 重启与 MainActivity.onResume 的 stop 存在竞态）
+        if (intent == null && !Configs.castReceiverEnabled) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         if (!startForce()) return START_NOT_STICKY
         CastReceiver.markRunning(true)
         DlnaRenderer.onPlayRequest = { url, title ->
