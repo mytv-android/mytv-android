@@ -30,5 +30,8 @@ output
 # 本地交叉编译 PHP 运行环境（php_wrapper/build.sh）的中间目录与产物
 /cache
 /dist
+# 本地交叉编译 AirPlay 接收核心（cast-native/build.sh）的中间目录与产物
+/cast-native/build
+/cast-native/dist
 # Python 工具脚本产生的字节码
 __pycache__/
