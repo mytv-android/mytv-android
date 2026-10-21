@@ -206,6 +206,12 @@ class CastReceiverService : Service() {
 
     private fun startNativeAirPlayInner(): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return false
+        // 组件版本必须与 App 期望一致（Listener 方法签名随版本演进，旧 so + 新 App = JNI
+        // NoSuchMethodError 崩溃循环）：未下载/版本不匹配一律走经典回退，等用户重下当前版
+        if (CastAirPlayRuntimeManager.checkStatus() != CastAirPlayRuntimeManager.State.Ready) {
+            Log.i(TAG, "投屏组件缺失或版本不匹配，原生 AirPlay 跳过（组件页可更新）")
+            return false
+        }
         if (!AirPlayNative.ensureLoaded()) return false
         val deviceId = DlnaRenderer.ensureAirPlayDeviceId()
         if (AirPlayNative.init(deviceId, airPlayListener) != 0) return false
