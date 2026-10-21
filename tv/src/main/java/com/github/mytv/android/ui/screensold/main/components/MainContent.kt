@@ -125,6 +125,8 @@ import com.github.mytv.android.ui.utils.handleAppRemoteKeys
 import com.github.mytv.android.ui.utils.handleDragGestures
 import com.github.mytv.android.ui.utils.handleKeyEvents
 import com.github.mytv.android.ui.utils.Configs
+import com.github.mytv.android.ui.utils.PlayerCommand
+import com.github.mytv.android.ui.utils.PlayerCommandBridge
 import com.github.mytv.android.ui.utils.PlayerMediaKeyBridge
 import com.github.mytv.android.ui.utils.VoiceChannelMatcher
 import com.github.mytv.android.ui.utils.ifElse
@@ -271,6 +273,30 @@ fun MainContent(
         }
         PlayerMediaKeyBridge.attach(mainContentState, mediaKeyHandler)
         onDispose { PlayerMediaKeyBridge.detach(mainContentState) }
+    }
+
+    // AirPlay 视频推送控制（scrub/rate）等跨进程命令入口：PlayerActivity.onNewIntent
+    // 收到后派发到这里，直接操作页面内的 VideoPlayerState（不经按键映射）。
+    DisposableEffect(mainContentState) {
+        PlayerCommandBridge.attach(mainContentState) { command ->
+            when (command) {
+                PlayerCommand.Pause -> {
+                    videoPlayerState.pause()
+                    true
+                }
+
+                PlayerCommand.Play -> {
+                    videoPlayerState.play()
+                    true
+                }
+
+                is PlayerCommand.SeekTo -> {
+                    videoPlayerState.seekTo(command.positionMs)
+                    true
+                }
+            }
+        }
+        onDispose { PlayerCommandBridge.detach(mainContentState) }
     }
 
     LaunchedEffect(mainContentState, videoPlayerState) {

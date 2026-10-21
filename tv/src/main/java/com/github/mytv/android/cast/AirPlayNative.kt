@@ -31,12 +31,17 @@ object AirPlayNative {
     interface Listener {
         /**
          * 镜像视频就绪。sps/pps 为含 4 字节起始码（00 00 00 01）的 NAL，
-         * 可直接作为 MediaCodec csd-0/csd-1；w/h 来自镜像协商包（video_report_size）。
+         * 可直接作为 MediaCodec csd；w/h 来自镜像协商包（video_report_size）。
+         * h264：sps=SPS(csd-0)、pps=PPS(csd-1)；h265：sps=VPS+SPS+PPS 整块(csd-0)、pps 恒空。
          */
-        fun onVideoStart(width: Int, height: Int, sps: ByteArray, pps: ByteArray)
+        fun onVideoStart(width: Int, height: Int, sps: ByteArray, pps: ByteArray, isH265: Boolean)
 
-        /** 一帧 Annex-B 字节流（可能含多个 NAL，起始码 00 00 00 01，可直接喂 MediaCodec） */
-        fun onVideoData(data: ByteArray)
+        /**
+         * 一帧 Annex-B 字节流（可能含多个 NAL，起始码 00 00 00 01，可直接喂 MediaCodec）。
+         * ptsUs 为该帧采集时刻换算到本机 CLOCK_REALTIME 的微秒值（libplay video_decode_struct
+         * 的 ntp_time_local，与音频 NTP 同一时基）；0 表示不可用（NTP 未同步），渲染侧应退化。
+         */
+        fun onVideoData(data: ByteArray, ptsUs: Long)
 
         fun onVideoFlush()
 
@@ -60,8 +65,17 @@ object AirPlayNative {
 
         fun onAudioStop()
 
-        /** AirPlay 视频推送（HLS 地址；标题 libplay 不提供，恒为空串） */
-        fun onPlay(url: String, title: String)
+        /**
+         * AirPlay 视频推送（HLS 地址；标题 libplay 不提供，恒为空串）。
+         * startPositionSec 为请求的起始位置（秒，POST /play 的 start-position 字段）。
+         */
+        fun onPlay(url: String, title: String, startPositionSec: Float)
+
+        /** iPhone 拖进度（POST /scrub?position=<秒>）；无活跃推送会话时实现方可忽略 */
+        fun onVideoScrub(positionSec: Float)
+
+        /** iPhone 暂停/恢复（POST /rate?value=，0 暂停 / 1 播放，uxplay 同款语义） */
+        fun onVideoRate(rate: Float)
 
         /** libplay 日志（level 为 LOGGER_* 0-8；同时已打到 logcat） */
         fun onLog(level: Int, message: String)
@@ -125,6 +139,13 @@ object AirPlayNative {
 
     /** 停止并销毁（与 init 对称；listener 全局引用一并释放） */
     external fun stop()
+
+    /**
+     * 结束 AirPlay 视频推送（HLS）会话：播放器侧退出（用户退出播放页/切台回主界面）时调用，
+     * 触发 libplay 的 raop_handle_eos 让 iPhone 端正确收尾（对应 uxplay 媒体播放器 EOS 通知）。
+     * 无活跃推送会话时为空操作，可安全重复调用。
+     */
+    external fun notifyEos()
 
     /** _airplay._tcp 的 TXT 记录（dnssd_stub 生成；未 start 返回空 Map） */
     external fun getAirPlayTxt(): MutableMap<String, String>

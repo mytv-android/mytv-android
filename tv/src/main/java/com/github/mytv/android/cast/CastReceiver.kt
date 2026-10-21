@@ -31,6 +31,9 @@ object CastReceiver {
     @Volatile private var running = false
 
     fun start(context: Context) {
+        // 用户回到主界面（退出播放页）时结束 AirPlay 视频推送会话，iPhone 端正确收尾；
+        // 无会话时空操作。放在 start 的既有调用点（MainActivity.onResume）即离开播放页的信号。
+        CastAirPlayVideoSession.endIfActive()
         runCatching {
             context.startService(Intent(context, CastReceiverService::class.java))
         }.onFailure { it.printStackTrace() }
@@ -58,7 +61,9 @@ object CastReceiver {
  * 额外启动 [AirPlayNative]（init+start），用其 TXT 记录起 _airplay._tcp / _raop._tcp 两个
  * [Mdns.MdnsResponder]（libplay 单一 httpd 端口，两服务同端口，见 uxplay.cpp register_dnssd），
  * 并以 airplayEnabled=false 关闭 [DlnaRenderer] 的经典 AirPlay 路由（DLNA 部分原样）；
- * 镜像渲染回调转 [CastMirrorBus]/[CastMirrorActivity]，视频推送走 handlePlayRequest。
+ * 镜像渲染回调转 [CastMirrorBus]/[CastMirrorActivity]，视频推送走 handlePlayRequest，
+ * iPhone 侧 scrub/rate 经同一条 Activity Intent 通道转发进 PlayerActivity（sendAirPlayCommand），
+ * 用户退出播放页时以 notifyEos 结束推送会话（endAirPlayVideoSessionIfActive）。
  *
  * Miracast(WFD) 接收（[MiracastSink]）：设备支持才启用——运行期探测（Api 28+、
  * FEATURE_WIFI_DIRECT、权限、反射/直连 setWfdInfo 成功、P2P 自主组建组成功），
@@ -81,12 +86,12 @@ class CastReceiverService : Service() {
 
     /** AirPlay 原生回调（libplay 网络线程）：全部非阻塞转发，UI 操作一律切主线程 */
     private val airPlayListener = object : AirPlayNative.Listener {
-        override fun onVideoStart(width: Int, height: Int, sps: ByteArray, pps: ByteArray) {
-            CastMirrorBus.onVideoStart(width, height, sps, pps)
+        override fun onVideoStart(width: Int, height: Int, sps: ByteArray, pps: ByteArray, isH265: Boolean) {
+            CastMirrorBus.onVideoStart(width, height, sps, pps, isH265)
             mainHandler.post { CastMirrorActivity.launchIfNeeded(this@CastReceiverService) }
         }
 
-        override fun onVideoData(data: ByteArray) = CastMirrorBus.onVideoData(data)
+        override fun onVideoData(data: ByteArray, ptsUs: Long) = CastMirrorBus.onVideoData(data, ptsUs)
 
         override fun onVideoFlush() = CastMirrorBus.onVideoFlush()
 
@@ -106,9 +111,26 @@ class CastReceiverService : Service() {
 
         override fun onAudioStop() = CastMirrorBus.onAudioStop()
 
-        override fun onPlay(url: String, title: String) {
+        override fun onPlay(url: String, title: String, startPositionSec: Float) {
             // 原生线程回调；handlePlayRequest 内部只 post 主线程，线程安全
-            handlePlayRequest(url, title)
+            handlePlayRequest(url, title, fromAirPlay = true, startPositionSec = startPositionSec)
+        }
+
+        override fun onVideoScrub(positionSec: Float) {
+            mainHandler.post { sendAirPlayCommand("scrub:$positionSec") }
+        }
+
+        override fun onVideoRate(rate: Float) {
+            // uxplay 同款语义：1（或更高）恢复/播放，0 暂停，其余忽略
+            val command = when {
+                rate == 0.0f -> "rate:0"
+                rate == 1.0f -> "rate:1"
+                else -> {
+                    Log.i(TAG, "AirPlay onVideoRate 忽略非常规速率: $rate")
+                    return
+                }
+            }
+            mainHandler.post { sendAirPlayCommand(command) }
         }
 
         override fun onLog(level: Int, message: String) = Unit // 已在 C 侧打到 logcat（AirPlayNative tag）
@@ -220,9 +242,15 @@ class CastReceiverService : Service() {
 
     /**
      * 投屏播放请求：构造临时频道写入 lastPlay，主线程拉起播放器
-     * （与 MainActivity.handleDeepLink 的 Play 分支一致）
+     * （与 MainActivity.handleDeepLink 的 Play 分支一致）。
+     * AirPlay 视频推送（fromAirPlay）额外登记会话，scrub/rate 命令据此找到目标播放会话。
      */
-    private fun handlePlayRequest(url: String, title: String) {
+    private fun handlePlayRequest(
+        url: String,
+        title: String,
+        fromAirPlay: Boolean = false,
+        startPositionSec: Float = 0f,
+    ) {
         mainHandler.post {
             val name = title.takeIf { it.isNotBlank() }
                 ?: runCatching { Uri.parse(url).host?.takeIf { it.isNotBlank() } }.getOrNull()
@@ -234,12 +262,45 @@ class CastReceiverService : Service() {
                 index = -1,
             )
             Configs.iptvChannelLastPlayLineIdx = 0
+            if (fromAirPlay) {
+                CastAirPlayVideoSession.url = url
+                if (startPositionSec > 0f) {
+                    Log.i(TAG, "AirPlay 推送起始位置: $startPositionSec 秒（会话登记）")
+                }
+            } else {
+                // 非 AirPlay 推送（DLNA/CastV2）接管播放器：作废 AirPlay 会话，
+                // scrub/rate 不再误指当前不是 AirPlay 推送的内容
+                CastAirPlayVideoSession.url = null
+            }
             // 服务上下文启动 Activity 必须带 NEW_TASK
             startActivity(
                 PlayerActivity.intent(this)
                     .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK)
             )
         }
+    }
+
+    /**
+     * AirPlay 播放控制（scrub/rate）转发：复用播放请求同一条跨进程通道
+     * （Activity Intent，SINGLE_TOP 使已在前台的 PlayerActivity 走 onNewIntent 而不重建），
+     * PlayerActivity 内经 PlayerCommandBridge 落到 VideoPlayerState 的 pause/play/seekTo。
+     * 无活跃推送会话（iPhone 控制非本机推送的视频）记日志忽略。
+     */
+    private fun sendAirPlayCommand(command: String) {
+        if (CastAirPlayVideoSession.url == null) {
+            Log.i(TAG, "AirPlay 播放控制忽略（无活跃推送会话）: $command")
+            return
+        }
+        Log.i(TAG, "AirPlay 播放控制: $command")
+        startActivity(
+            PlayerActivity.intent(this)
+                .addFlags(
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                )
+                .putExtra(PlayerActivity.EXTRA_AIRPLAY_COMMAND, command),
+        )
     }
 
     /** 进入前台，失败时返回 false（此时已 stopSelf），写法对照 HttpServerService.startForce */
@@ -311,11 +372,38 @@ class CastReceiverService : Service() {
             runCatching { AirPlayNative.stop() }
                 .onFailure { Log.e(TAG, "AirPlayNative.stop failed: ${it.message}", it) }
         }
+        CastAirPlayVideoSession.url = null
         CastReceiver.markRunning(false)
         super.onDestroy()
     }
 
     private companion object {
         const val TAG = "CastReceiverService"
+    }
+}
+
+/**
+ * AirPlay 视频推送会话登记（主进程内存态）：scrub/rate 命令寻的与 EOS 判定。
+ * handlePlayRequest 登记、退出播放器（CastReceiver.start）与服务销毁清空。
+ */
+internal object CastAirPlayVideoSession {
+    private const val TAG = "CastReceiverService"
+
+    /** 活跃的 AirPlay 视频推送会话（推送 URL；null = 无） */
+    @Volatile
+    var url: String? = null
+
+    /**
+     * 用户回到主界面（退出播放页/切台）时结束 AirPlay 视频推送会话：
+     * 通知 libplay 走 EOS 流程（raop_handle_eos），iPhone 端随之正确收尾。
+     * CastReceiver.start 的既有调用点（MainActivity.onResume）即「离开了播放页」信号。
+     */
+    fun endIfActive() {
+        if (url == null) return
+        url = null
+        if (AirPlayNative.isLoaded()) {
+            runCatching { AirPlayNative.notifyEos() }
+                .onFailure { Log.e(TAG, "AirPlayNative.notifyEos failed: ${it.message}", it) }
+        }
     }
 }

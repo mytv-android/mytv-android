@@ -37,7 +37,7 @@ import java.security.MessageDigest
 object CastAirPlayRuntimeManager {
     private const val TAG = "CastAirPlayRuntime"
 
-    const val VERSION = "0.1.1"
+    const val VERSION = "0.1.2"
 
     /** libcrypto 按 NDK API 24 构建，要求 Android 7.0+ */
     private const val MIN_API = Build.VERSION_CODES.N
@@ -49,12 +49,12 @@ object CastAirPlayRuntimeManager {
     private const val DIR_NAME = "cast-airplay"
     private const val SO_FILE_NAME = "libcastairplay.so"
 
-    /** 由 cast-native/build.sh 输出；与 gitee mytv_lib 的 cast-airplay-v0.1.1 资产逐字节一致 */
+    /** 由 cast-native/build.sh 输出；与 gitee mytv_lib 的 cast-airplay-v0.1.2 资产逐字节一致 */
     private val SHA256_BY_ABI = mapOf(
-        "arm64-v8a" to "deea8c70d4fb818083b1aab99dc96033c4e5b54a7fb58882fbcd541bcbea2dfe",
-        "armeabi-v7a" to "77729e529516e02e89e57aa4c722ca9cf3aa02b0c24c5f6298449b9fda648b6e",
-        "x86" to "c1ef68b6f02e8d7235e5d34897b12326cf2ca170e047a8a4ca0d95957ec51885",
-        "x86_64" to "f4d344592af729969418fe6cf043291849b112a65b6dfd91210a805f99b4a364",
+        "arm64-v8a" to "9e5f408af56a9be9403f4d03db075fba2ab110022c7b5a73533dcdcf368d3c2e",
+        "armeabi-v7a" to "3e53fde73383e79df89acc23b365e17c0ddae9fe150792532b7e96743012968e",
+        "x86" to "8d7f3325178755de2151db800d3c152ec2d4deb4e187ac00de23309e2b9bd0e1",
+        "x86_64" to "22092fbaf387847fdf2b0fee9b0719ef900b3d7cbb66e29f48a39137206cbcfd",
     )
 
     sealed class State {

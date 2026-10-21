@@ -645,12 +645,12 @@ internal class MiracastSink(
 
     override fun onVideoConfig(width: Int, height: Int, sps: ByteArray, pps: ByteArray) {
         log.i("视频参数集就绪 ${width}x${height}，起播")
-        CastMirrorBus.onVideoStart(width, height, sps, pps)
+        CastMirrorBus.onVideoStart(width, height, sps, pps, /* isH265 = */ false)
         runCatching { onMirrorStart() }.onFailure { log.w("onMirrorStart 回调失败: ${it.message}") }
     }
 
     override fun onVideoEs(data: ByteArray) {
-        CastMirrorBus.onVideoData(data)
+        CastMirrorBus.onVideoData(data, /* ptsUs = */ 0L)
     }
 
     override fun onAudioAacConfig(sampleRate: Int, channels: Int, asc: ByteArray) {

@@ -40,6 +40,8 @@ import com.github.mytv.android.ui.tooling.PreviewWithLayoutGrids
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.utils.OrientationPolicy
 import com.github.mytv.android.ui.utils.PlayerMediaKeyBridge
+import com.github.mytv.android.ui.utils.PlayerCommandBridge
+import com.github.mytv.android.ui.utils.PlayerCommand
 import com.github.mytv.android.ui.utils.PlayerOrientationController
 import com.github.mytv.android.ui.utils.ProvideAdaptiveLayout
 import com.github.mytv.android.ui.utils.SpStateRegistry
@@ -156,6 +158,15 @@ class PlayerActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         applyVoiceKeyword(intent)
+        // AirPlay 视频推送控制命令（scrub/rate）：主进程 CastReceiverService 经同一条
+        // Activity Intent 信道下发（与回看节目 EXTRA_PENDING_PLAYBACK_PROGRAMME 同信道），
+        // 转给播放页注册的处理器执行（PlayerCommandBridge）
+        intent.getStringExtra(EXTRA_AIRPLAY_COMMAND)
+            ?.takeIf { it.isNotBlank() }
+            ?.let { raw ->
+                intent.removeExtra(EXTRA_AIRPLAY_COMMAND)
+                PlayerCommand.fromWire(raw)?.let { PlayerCommandBridge.dispatch(it) }
+            }
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -301,6 +312,12 @@ class PlayerActivity : AppCompatActivity() {
 
         /** 夏杰语音换台关键词，随启动 Intent 传入，避免跨进程 SP + onResume 中转。 */
         const val EXTRA_VOICE_KEYWORD = "voice_keyword"
+
+        /**
+         * AirPlay 视频推送控制命令（"rate:0"/"rate:1"/"scrub:<秒>"），随 Intent 传入，
+         * onNewIntent 消费后移除；线格式与解析见 [PlayerCommand.fromWire]。
+         */
+        const val EXTRA_AIRPLAY_COMMAND = "airplay_command"
 
         fun intent(context: Context, exitOnBack: Boolean = false): Intent =
             Intent(context, PlayerActivity::class.java).apply {

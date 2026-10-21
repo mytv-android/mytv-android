@@ -22,9 +22,10 @@ import java.util.concurrent.LinkedBlockingDeque
 import java.util.concurrent.TimeUnit
 
 /**
- * 投屏镜像渲染页（AirPlay / Miracast 共用）：SurfaceView + MediaCodec("video/avc")
- * 解码镜像流，音频按会话类型解码进 AudioTrack——AirPlay 为 ALAC/AAC-ELD/AAC-LC/PCM，
- * Miracast 为 ADTS AAC；找不到解码器则对应流静音，不失败。
+ * 投屏镜像渲染页（AirPlay / Miracast 共用）：SurfaceView + MediaCodec 解码镜像流
+ * （AirPlay 按协商编码选 "video/avc" / "video/hevc"，Miracast 只做 AVC），
+ * 音频按会话类型解码进 AudioTrack——AirPlay 为 ALAC/AAC-ELD/AAC-LC/PCM，
+ * Miracast 为 ADTS AAC；找不到解码器则对应流静音/黑屏，不失败。
  *
  * 数据来源 [CastMirrorBus]（AirPlay 由 CastReceiverService 持有的 [AirPlayNative.Listener]
  * 转发 native 线程回调；Miracast 由 [MiracastSink] 的 TS 解包线程直投），
@@ -33,13 +34,17 @@ import java.util.concurrent.TimeUnit
  *
  * 编解码全部走每流一条 actor 线程（命令队列串行化：配置/喂数据/flush/release 不并发，
  * MediaCodec 非线程安全）。
+ *
+ * A/V 对齐：音频以 AudioTrack.write 堵写为自然节奏（隐式主时钟），视频帧携带 libplay
+ * 的 NTP 本地时间戳作 PTS（叠加 AudioTrack 缓冲时延补偿），经解码器透传后在
+ * releaseOutputBuffer(index, ptsNs) 按 vsync 定时呈现，不再随到达时刻自由跑。
  */
 class CastMirrorActivity : Activity(), SurfaceHolder.Callback {
 
     /** 渲染管线回调接口（[CastMirrorBus] 锁内调用，实现必须非阻塞：全部入命令队列） */
     interface Sink {
-        fun onVideoStart(width: Int, height: Int, sps: ByteArray, pps: ByteArray)
-        fun onVideoData(data: ByteArray)
+        fun onVideoStart(width: Int, height: Int, sps: ByteArray, pps: ByteArray, isH265: Boolean)
+        fun onVideoData(data: ByteArray, ptsUs: Long)
         fun onVideoFlush()
         fun onVideoStop()
         fun onAudioStart(fmtp: String)
@@ -91,8 +96,14 @@ class CastMirrorActivity : Activity(), SurfaceHolder.Callback {
     // ------------------------------------------------------------------
 
     private sealed class Cmd {
-        class VideoConfig(val width: Int, val height: Int, val sps: ByteArray, val pps: ByteArray) : Cmd()
-        class VideoData(val data: ByteArray) : Cmd()
+        class VideoConfig(
+            val width: Int,
+            val height: Int,
+            val sps: ByteArray,
+            val pps: ByteArray,
+            val isH265: Boolean,
+        ) : Cmd()
+        class VideoData(val data: ByteArray, val ptsUs: Long) : Cmd()
         class VideoSurface(val surface: Surface?) : Cmd()
         object VideoFlush : Cmd()
         object VideoStop : Cmd()
@@ -106,7 +117,8 @@ class CastMirrorActivity : Activity(), SurfaceHolder.Callback {
     }
 
     /**
-     * 视频：AVC 解码器（csd-0/csd-1 = SPS/PPS，含起始码）输出到 Surface。
+     * 视频：AVC/HEVC 解码器（h264 csd-0/csd-1 = SPS/PPS，h265 csd-0 = VPS/SPS/PPS，
+     * 均含起始码）输出到 Surface，按 PTS 定时呈现。
      * 音频：按 ct 解码（ALAC cookie / AAC ASC 为 AirPlay 固定参数，见 uxplay
      * audio_renderer.c 的 caps 常量），PCM 写 AudioTrack；ct=1 PCM 直写。
      */
@@ -118,6 +130,18 @@ class CastMirrorActivity : Activity(), SurfaceHolder.Callback {
         private var videoCodec: MediaCodec? = null
         private var videoDisabled = false
         private val videoQueue = LinkedBlockingDeque<Cmd>(VIDEO_QUEUE_CAP)
+
+        // ---- 音视频对齐（NTP 时基） ----
+        // 音频走 AudioTrack.write 自然节奏（隐式主时钟，恒定滞后 AudioTrack 缓冲时长），
+        // 视频 PTS = libplay NTP 本地时钟（CLOCK_REALTIME µs）换算单调时钟后叠加此时延，
+        // 两条流共享同一时基，视频渲染不再随到达时刻自由跑。
+        // realtimeToMonoNs：CLOCK_REALTIME → System.nanoTime()（单调，releaseOutputBuffer
+        // 定时渲染的时基）的换算偏移，会话开始与 flush 时刷新（两时钟长期漂移可忽略）。
+        private var realtimeToMonoNs = 0L
+
+        /** AudioTrack 缓冲时延（音频写入节奏相对采集时刻的恒定滞后），视频 PTS 据此补偿 */
+        @Volatile
+        private var audioLatencyNs = 0L
 
         // ---- 音频 ----
         private var audioCodec: MediaCodec? = null
@@ -143,12 +167,12 @@ class CastMirrorActivity : Activity(), SurfaceHolder.Callback {
 
         // ---- Sink 实现（Bus 锁内被调，全部转投命令队列，非阻塞） ----
 
-        override fun onVideoStart(width: Int, height: Int, sps: ByteArray, pps: ByteArray) {
-            enqueue(videoQueue, Cmd.VideoConfig(width, height, sps, pps))
+        override fun onVideoStart(width: Int, height: Int, sps: ByteArray, pps: ByteArray, isH265: Boolean) {
+            enqueue(videoQueue, Cmd.VideoConfig(width, height, sps, pps, isH265))
         }
 
-        override fun onVideoData(data: ByteArray) {
-            if (!videoDisabled) enqueue(videoQueue, Cmd.VideoData(data))
+        override fun onVideoData(data: ByteArray, ptsUs: Long) {
+            if (!videoDisabled) enqueue(videoQueue, Cmd.VideoData(data, ptsUs))
         }
 
         override fun onVideoFlush() {
@@ -207,10 +231,11 @@ class CastMirrorActivity : Activity(), SurfaceHolder.Callback {
                     is Cmd.VideoConfig -> {
                         videoConfig = cmd
                         videoDisabled = false // 新会话重试（上一会话解码器创建失败未必代表本次也失败）
+                        refreshTimeAnchor()
                         configureVideoIfNeeded()
                     }
                     is Cmd.VideoData -> {
-                        feedVideo(cmd.data)
+                        feedVideo(cmd.data, cmd.ptsUs)
                         drainVideoOutput()
                     }
                     is Cmd.VideoSurface -> {
@@ -221,8 +246,11 @@ class CastMirrorActivity : Activity(), SurfaceHolder.Callback {
                             configureVideoIfNeeded()
                         }
                     }
-                    Cmd.VideoFlush -> runCatching { videoCodec?.flush() }
-                        .onFailure { Log.w(TAG, "video flush failed: ${it.message}") }
+                    Cmd.VideoFlush -> {
+                        refreshTimeAnchor()
+                        runCatching { videoCodec?.flush() }
+                            .onFailure { Log.w(TAG, "video flush failed: ${it.message}") }
+                    }
                     Cmd.VideoStop -> {
                         clearData(videoQueue)
                         releaseVideoCodec()
@@ -242,28 +270,37 @@ class CastMirrorActivity : Activity(), SurfaceHolder.Callback {
             if (videoCodec != null || videoDisabled) return
             val config = videoConfig ?: return
             val surface = this.surface ?: return
+            val mime = if (config.isH265) MediaFormat.MIMETYPE_VIDEO_HEVC else MediaFormat.MIMETYPE_VIDEO_AVC
             videoCodec = try {
-                val codec = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+                val codec = MediaCodec.createDecoderByType(mime)
                 val format = MediaFormat.createVideoFormat(
-                    MediaFormat.MIMETYPE_VIDEO_AVC,
+                    mime,
                     config.width.coerceAtLeast(1),
                     config.height.coerceAtLeast(1),
                 )
-                // libplay 交付 Annex-B；MediaCodec 的 csd 约定同样带起始码
+                // libplay 交付 Annex-B；MediaCodec 的 csd 约定同样带起始码。
+                // h264：csd-0 = SPS、csd-1 = PPS；h265：csd-0 = VPS+SPS+PPS 整块（pps 恒空）
                 format.setByteBuffer("csd-0", ByteBuffer.wrap(config.sps))
-                format.setByteBuffer("csd-1", ByteBuffer.wrap(config.pps))
+                if (!config.isH265) {
+                    format.setByteBuffer("csd-1", ByteBuffer.wrap(config.pps))
+                }
                 codec.configure(format, surface, null, 0)
                 codec.start()
-                Log.i(TAG, "AVC decoder configured ${config.width}x${config.height}")
+                Log.i(TAG, "${if (config.isH265) "HEVC" else "AVC"} decoder configured ${config.width}x${config.height}")
                 codec
             } catch (e: Exception) {
-                Log.e(TAG, "AVC decoder unavailable, mirror video off: ${e.message}", e)
+                Log.e(TAG, "$mime decoder unavailable, mirror video off: ${e.message}", e)
                 videoDisabled = true
                 null
             }
         }
 
-        private fun feedVideo(data: ByteArray) {
+        /** CLOCK_REALTIME → 单调时钟（System.nanoTime 基准）换算偏移；会话开始/flush 时刷新 */
+        private fun refreshTimeAnchor() {
+            realtimeToMonoNs = System.nanoTime() - System.currentTimeMillis() * 1_000_000L
+        }
+
+        private fun feedVideo(data: ByteArray, ptsUs: Long) {
             val codec = videoCodec ?: run {
                 configureVideoIfNeeded()
                 videoCodec ?: return
@@ -279,7 +316,14 @@ class CastMirrorActivity : Activity(), SurfaceHolder.Callback {
                     return
                 }
                 buffer.put(data)
-                codec.queueInputBuffer(index, 0, data.size, System.nanoTime() / 1000, 0)
+                // NTP 本地时钟（CLOCK_REALTIME µs）→ 单调时钟 µs，再叠加 AudioTrack 缓冲时延；
+                // ptsUs<=0（NTP 未同步）退化为到达时刻（旧行为）
+                val ptsUsMono = if (ptsUs > 0) {
+                    ptsUs + (realtimeToMonoNs + audioLatencyNs) / 1000
+                } else {
+                    System.nanoTime() / 1000
+                }
+                codec.queueInputBuffer(index, 0, data.size, ptsUsMono, 0)
             } catch (e: Exception) {
                 Log.w(TAG, "feedVideo failed: ${e.message}")
                 releaseVideoCodec() // 解码器坏死后重建，等下一个 IDR 恢复
@@ -292,7 +336,10 @@ class CastMirrorActivity : Activity(), SurfaceHolder.Callback {
                 while (true) {
                     val index = codec.dequeueOutputBuffer(videoBufferInfo, 0)
                     when {
-                        index >= 0 -> codec.releaseOutputBuffer(index, true)
+                        // 定时渲染：PTS 传给 surface 按 vsync 对齐呈现（输入 PTS 经解码器透传）。
+                        // 过去的时间戳立即渲染（视频落后时的自然降级），未来的进入 surface 排队，
+                        // 排满后 dequeueOutput 返回 TRY_AGAIN 形成自然背压。
+                        index >= 0 -> codec.releaseOutputBuffer(index, videoBufferInfo.presentationTimeUs * 1000)
                         index == MediaCodec.INFO_TRY_AGAIN_LATER -> return
                         else -> Unit // INFO_OUTPUT_FORMAT_CHANGED 等，继续排
                     }
@@ -370,6 +417,7 @@ class CastMirrorActivity : Activity(), SurfaceHolder.Callback {
 
             val track = buildAudioTrack(SAMPLE_RATE, CHANNELS)
             audioTrack = track
+            audioLatencyNs = audioBufferLatencyNs(track, SAMPLE_RATE)
             track.play()
 
             if (format != null) {
@@ -425,6 +473,7 @@ class CastMirrorActivity : Activity(), SurfaceHolder.Callback {
             audioDisabled = false
             val track = buildAudioTrack(cmd.sampleRate, cmd.channels)
             audioTrack = track
+            audioLatencyNs = audioBufferLatencyNs(track, cmd.sampleRate)
             track.play()
             audioCodec = try {
                 val format = MediaFormat.createAudioFormat(MIME_AAC, cmd.sampleRate, cmd.channels).apply {
@@ -488,6 +537,14 @@ class CastMirrorActivity : Activity(), SurfaceHolder.Callback {
             runCatching { audioTrack?.release() }
             audioTrack = null
             audioPassthrough = false
+            audioLatencyNs = 0L
+        }
+
+        /** AudioTrack 缓冲时延（ns）：write 堵写稳态下缓冲恒满，播放滞后写入该时长 */
+        private fun audioBufferLatencyNs(track: AudioTrack, sampleRate: Int): Long {
+            val frames = track.bufferSizeInFrames
+            if (frames <= 0 || sampleRate <= 0) return 0L
+            return frames.toLong() * 1_000_000_000L / sampleRate
         }
 
         private fun clearData(queue: LinkedBlockingDeque<Cmd>) {
@@ -564,7 +621,16 @@ internal object CastMirrorBus {
 
     @Volatile private var sink: CastMirrorActivity.Sink? = null
 
-    private data class VideoCfg(val width: Int, val height: Int, val sps: ByteArray, val pps: ByteArray)
+    private data class VideoCfg(
+        val width: Int,
+        val height: Int,
+        val sps: ByteArray,
+        val pps: ByteArray,
+        val isH265: Boolean,
+    )
+
+    /** 缓冲帧连同其 PTS（Miracast 无 NTP 时间戳，ptsUs 恒 0 → 渲染侧退化处理） */
+    private data class VideoFrame(val data: ByteArray, val ptsUs: Long)
 
     /** 音频会话配置：AirPlay 走 fmtp(ct=..)，Miracast 走 ADTS 推导的 AAC 参数 */
     private sealed class AudioCfg {
@@ -574,7 +640,7 @@ internal object CastMirrorBus {
 
     private var videoCfg: VideoCfg? = null
     private var audioCfg: AudioCfg? = null
-    private val videoFrames = ArrayDeque<ByteArray>()
+    private val videoFrames = ArrayDeque<VideoFrame>()
     private val audioFrames = ArrayDeque<Pair<ByteArray, Int>>()
 
     fun attach(newSink: CastMirrorActivity.Sink) {
@@ -588,13 +654,13 @@ internal object CastMirrorBus {
             audioFrames.clear()
             Log.i(TAG, "sink attached: replay cfg=${cfg != null} video=${vf.size} audio=${af.size}")
             // Sink 实现非阻塞（入命令队列），锁内补放保证与后续直投的顺序
-            if (cfg != null) newSink.onVideoStart(cfg.width, cfg.height, cfg.sps, cfg.pps)
+            if (cfg != null) newSink.onVideoStart(cfg.width, cfg.height, cfg.sps, cfg.pps, cfg.isH265)
             when (ac) {
                 is AudioCfg.Fmtp -> newSink.onAudioStart(ac.fmtp)
                 is AudioCfg.Aac -> newSink.onAudioAacStart(ac.sampleRate, ac.channels, ac.asc)
                 null -> Unit
             }
-            vf.forEach { newSink.onVideoData(it) }
+            vf.forEach { newSink.onVideoData(it.data, it.ptsUs) }
             af.forEach { newSink.onAudioData(it.first, it.second) }
         }
     }
@@ -605,22 +671,22 @@ internal object CastMirrorBus {
         }
     }
 
-    fun onVideoStart(width: Int, height: Int, sps: ByteArray, pps: ByteArray) {
+    fun onVideoStart(width: Int, height: Int, sps: ByteArray, pps: ByteArray, isH265: Boolean) {
         synchronized(lock) {
-            videoCfg = VideoCfg(width, height, sps, pps)
+            videoCfg = VideoCfg(width, height, sps, pps, isH265)
             videoFrames.clear()
-            sink?.onVideoStart(width, height, sps, pps)
+            sink?.onVideoStart(width, height, sps, pps, isH265)
         }
     }
 
-    fun onVideoData(data: ByteArray) {
+    fun onVideoData(data: ByteArray, ptsUs: Long) {
         synchronized(lock) {
             val s = sink
             if (s == null) {
-                videoFrames.addLast(data)
+                videoFrames.addLast(VideoFrame(data, ptsUs))
                 while (videoFrames.size > MAX_BUFFERED_VIDEO_FRAMES) videoFrames.removeFirst()
             } else {
-                s.onVideoData(data)
+                s.onVideoData(data, ptsUs)
             }
         }
     }
