@@ -42,7 +42,8 @@ object CastAirPlayRuntimeManager {
     /** libcrypto 按 NDK API 24 构建，要求 Android 7.0+ */
     private const val MIN_API = Build.VERSION_CODES.N
 
-    private const val RELEASE_TAG = "cast-airplay-v$VERSION"
+    /** 资产所在 release tag：0.1.1 二进制是原地上传替换 v0.1.0 的附件（gitee 附件不能换 tag），故固定指向 v0.1.0 */
+    private const val RELEASE_TAG = "cast-airplay-v0.1.0"
     private const val ASSET_PREFIX = "libcastairplay"
 
     /** 与 AirPlayNative 的组件目录约定一致：filesDir/cast-airplay/<abi>/libcastairplay.so */
