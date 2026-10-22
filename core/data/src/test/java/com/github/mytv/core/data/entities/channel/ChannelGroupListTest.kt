@@ -1,6 +1,7 @@
 package com.github.mytv.core.data.entities.channel
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import com.github.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelListUnique
 
@@ -32,5 +33,63 @@ class ChannelGroupListTest {
         )
 
         assertEquals(1, groupList.channelListUnique.size)
+    }
+
+    @Test
+    fun withMetadata_preservesOrderAndLastEqualChannelIndex() {
+        val shared = Channel(name = "Shared", hash = 42, channelNumber = 77)
+        val first = Channel(name = "First", hash = 1)
+        val last = Channel(name = "Last", hash = 2)
+        val groups = ChannelGroupList(listOf(
+            ChannelGroup(name = "A", channelList = ChannelList(listOf(first, shared))),
+            ChannelGroup(name = "Empty"),
+            ChannelGroup(name = "B", channelList = ChannelList(listOf(shared.copy(index = 9), last))),
+        ))
+
+        val actual = groups.withMetadata()
+
+        assertEquals(listOf("A", "Empty", "B"), actual.map { it.name })
+        assertEquals(listOf(listOf(0, 2), emptyList<Int>(), listOf(2, 3)),
+            actual.map { group -> group.channelList.map { it.index } })
+        assertEquals("77", actual[0].channelList[1].no)
+        assertEquals(shared.hash, actual[0].channelList[1].hash)
+        assertEquals(groups.map { it.hash }, actual.map { it.hash })
+    }
+
+    @Test
+    fun withMetadata_handlesEmptyInput() {
+        assertTrue(ChannelGroupList().withMetadata().isEmpty())
+    }
+
+    @Test
+    fun withMetadata_visitsEachChannelTwiceRegardlessOfGroupCount() {
+        for (groupCount in listOf(1, 15, 50)) {
+            val channelsPerGroup = 20
+            val total = groupCount * channelsPerGroup
+            val lists = List(groupCount) { groupIndex ->
+                CountingList(List(channelsPerGroup) { channelIndex ->
+                    Channel(name = "Channel-$groupIndex-$channelIndex", hash = groupIndex * channelsPerGroup + channelIndex)
+                })
+            }
+            val groups = ChannelGroupList(lists.mapIndexed { index, channels ->
+                ChannelGroup(name = "Group-$index", channelList = ChannelList(channels))
+            })
+            lists.forEach { it.reads = 0 }
+
+            val result = groups.withMetadata()
+
+            // One pass builds the shared index; the other copies channels with their indices.
+            assertEquals(total * 2, lists.sumOf { it.reads })
+            assertEquals((0 until total).toList(), result.flatMap { group -> group.channelList.map { it.index } })
+        }
+    }
+
+    private class CountingList<T>(private val items: List<T>) : AbstractList<T>() {
+        var reads = 0
+        override val size: Int get() = items.size
+        override fun get(index: Int): T {
+            reads++
+            return items[index]
+        }
     }
 }

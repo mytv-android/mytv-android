@@ -50,6 +50,7 @@ android {
         applicationId = "com.github.mytv.android"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = "${System.getenv("VERSION_CODE") ?: 1}".toInt()
         versionName = "3.0.0.${System.getenv("VERSION_CODE")}"//.${System.getenv("COMMIT_HASH")}"
         vectorDrawables {
@@ -236,6 +237,7 @@ dependencies {
     add("disguisedImplementation", fileTree(mapOf("dir" to "libs/tbs_online", "include" to listOf("*.jar"))))
     add("x5offlineImplementation", fileTree(mapOf("dir" to "libs/tbs_offline", "include" to listOf("*.jar"))))
     androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.ui.test.junit4)
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)

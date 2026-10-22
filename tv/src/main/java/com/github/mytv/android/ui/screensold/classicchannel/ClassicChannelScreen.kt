@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -86,6 +87,9 @@ import kotlin.math.max
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.utils.DevicePerformance
 import com.github.mytv.android.ui.utils.IptvSourceLoader
+import com.github.mytv.android.ui.utils.IptvSourcePreview
+import com.github.mytv.android.ui.utils.IptvSourcePreviewRequest
+import com.github.mytv.android.ui.utils.IptvSourcePreviewRequests
 import com.github.mytv.android.R
 import androidx.compose.ui.res.stringResource
 import dev.chrisbanes.haze.HazeState
@@ -124,7 +128,7 @@ fun ClassicChannelScreen(
     onChannelHistoryListVisibleChange: (Boolean) -> Unit = {},
     iptvSourceListProvider: () -> IptvSourceList = { IptvSourceList() },
     currentIptvSourceProvider: () -> IptvSource = { IptvSource() },
-    onIptvSourceChanged: (IptvSource) -> Unit = {},
+    onIptvSourceChanged: (IptvSource, IptvSourcePreview?) -> Unit = { _, _ -> },
     onClose: () -> Unit = {},
 ) {
     val hazeState = hazeStateProvider()
@@ -147,6 +151,14 @@ fun ClassicChannelScreen(
     val channel_history_string = stringResource(R.string.ui_dashboard_module_recently_watched)
     var previewIptvSource by remember { mutableStateOf(currentIptvSourceProvider()) }
     var previewChannelGroupList by remember { mutableStateOf(channelGroupList) }
+    // 初始目录已做展示处理，不能把它当成可复用的 RAW 快照。
+    var loadedPreview by remember { mutableStateOf<IptvSourcePreview?>(null) }
+    val previewRequests = remember(coroutineScope) {
+        IptvSourcePreviewRequests(coroutineScope) { IptvSourceLoader.loadPreview(it) }
+    }
+    DisposableEffect(previewRequests) {
+        onDispose { previewRequests.cancel() }
+    }
     val emptyChannelGroup = remember {
         ChannelGroup(name = channel_empty_string)
     }
@@ -316,21 +328,25 @@ fun ClassicChannelScreen(
                         iptvSourceListProvider = iptvSourceListProvider,
                         currentIptvSourceProvider = currentIptvSourceProvider,
                         onIptvSourceFocused = { source ->
-                            coroutineScope.launch {
-                                try {
-                                    if (previewIptvSource != source) {
-                                        previewIptvSource = source
+                            if (previewIptvSource != source) {
+                                previewIptvSource = source
+                                val request = IptvSourcePreviewRequest(source, Configs.iptvSourceCacheTime)
+                                previewRequests.select(
+                                    request,
+                                    onLoading = {
+                                        loadedPreview = null
                                         previewChannelGroupList = emptyChannelGroupList
-                                        val loaded = IptvSourceLoader.loadChannelGroupList(source, Configs.iptvSourceCacheTime)
-                                        if (previewIptvSource == source) {
-                                            previewChannelGroupList = loaded
-                                            sourceSelectionTargetGroupIndex(loaded) { it.name != channel_empty_string }
-                                                ?.let { focusedChannelGroup = loaded[it] }
+                                    },
+                                    onLoaded = { result ->
+                                        if (iptvSourceListProvider().any { it == source }) {
+                                            loadedPreview = result
+                                            previewChannelGroupList = result.channels
+                                            sourceSelectionTargetGroupIndex(result.channels) { it.name != channel_empty_string }
+                                                ?.let { focusedChannelGroup = result.channels[it] }
                                         }
-                                    }
-                                } catch (e: Exception) {
-                                    previewChannelGroupList = emptyChannelGroupList
-                                }
+                                    },
+                                    onFailure = { previewChannelGroupList = emptyChannelGroupList },
+                                )
                             }
                         },
                         onIptvSourceSelected = {
@@ -488,6 +504,7 @@ fun ClassicChannelScreen(
                         }
                     },
                 channelGroupProvider = { focusedChannelGroup },
+                channelSourceProvider = { previewIptvSource },
                 channelListProvider = {
                     if (previewIptvSource == currentIptvSourceProvider()) {
                         if (focusedChannelGroup == ClassicPanelScreenFavoriteChannelGroup)
@@ -505,7 +522,13 @@ fun ClassicChannelScreen(
                 currentChannelProvider = currentChannelProvider,
                 onChannelSelected = { channel ->
                     if (previewIptvSource != currentIptvSourceProvider()) {
-                        onIptvSourceChanged(previewIptvSource)
+                        val preview = loadedPreview
+                        // 切源加载期间频道列仍保留旧内容，不能把旧频道提交给新源。
+                        if (preview == null || preview.request.source != previewIptvSource ||
+                            iptvSourceListProvider().none { it == previewIptvSource }
+                        ) return@ClassicChannelItemList
+                        loadedPreview = null
+                        onIptvSourceChanged(previewIptvSource, preview)
                     }
                     saveLastSelectedGroupName(focusedChannelGroup.name)
                     onChannelSelected(channel)

@@ -125,6 +125,7 @@ import com.github.mytv.android.ui.utils.handleAppRemoteKeys
 import com.github.mytv.android.ui.utils.handleDragGestures
 import com.github.mytv.android.ui.utils.handleKeyEvents
 import com.github.mytv.android.ui.utils.Configs
+import com.github.mytv.android.ui.utils.IptvSourcePreview
 import com.github.mytv.android.ui.utils.PlayerCommand
 import com.github.mytv.android.ui.utils.PlayerCommandBridge
 import com.github.mytv.android.ui.utils.PlayerMediaKeyBridge
@@ -157,7 +158,7 @@ fun MainContent(
     voiceKeyword: String? = null,
     onVoiceKeywordConsumed: () -> Unit = {},
     channelCatalogReady: Boolean = true,
-    onIptvSourceChangedInPlace: (IptvSource) -> Unit = {},
+    onIptvSourceChangedInPlace: (IptvSource, IptvSourcePreview?) -> Unit = { _, _ -> },
     onRequestFullscreen: () -> Unit = {},
 ) {
     val isLoading = isLoadingProvider()
@@ -878,7 +879,7 @@ fun MainContent(
                     Configs.iptvChannelGroupHiddenList = emptySet()
                     settingsViewModel.iptvChannelLastPlay = Channel.EMPTY
                     settingsViewModel.iptvChannelLastPlayLineIdx = 0
-                    onIptvSourceChangedInPlace(it)
+                    onIptvSourceChangedInPlace(it, null)
                 },
                 refresh = {
                     settingsViewModel.iptvSourceList = Configs.iptvSourceList
@@ -1365,14 +1366,14 @@ fun MainContent(
                 },
                 iptvSourceListProvider = { settingsViewModel.iptvSourceList },
                 currentIptvSourceProvider = { settingsViewModel.iptvSourceCurrent },
-                onIptvSourceChanged = { source ->
+                onIptvSourceChanged = { source, preview ->
                     mainContentState.isChannelScreenVisible = false
                     settingsViewModel.iptvSourceCurrent = source
                     Configs.iptvChannelGroupHiddenList = emptySet()
                     Configs.iptvChannelHiddenList = emptySet()
                     settingsViewModel.iptvChannelLastPlay = Channel.EMPTY
                     settingsViewModel.iptvChannelLastPlayLineIdx = 0
-                    onIptvSourceChangedInPlace(source)
+                    onIptvSourceChangedInPlace(source, preview)
                 },
                 onClose = { mainContentState.isChannelScreenVisible = false },
             )

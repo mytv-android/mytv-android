@@ -6,12 +6,16 @@ import kotlinx.coroutines.withContext
 import com.github.mytv.core.data.entities.epgsource.EpgSource
 import com.github.mytv.core.data.entities.iptvsource.IptvSource
 import com.github.mytv.core.data.repositories.epg.EpgRepository
+import com.github.mytv.core.data.repositories.iptv.IptvRepository
 import com.github.mytv.core.data.utils.Globals
 
 object AppCacheCleaner {
 
     suspend fun clearAllCaches() = withContext(Dispatchers.IO) {
-        Globals.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
+        // 订阅目录保留锁文件，逐项失效版本；不能 unlink 另一进程仍持有的锁。
+        IptvRepository.clearAllCache()
+        Globals.cacheDir.listFiles()?.filter { it.name != IptvSource.cacheDir.name }
+            ?.forEach { it.deleteRecursively() }
         SingletonImageLoader.get(Globals.context).memoryCache?.clear()
     }
 

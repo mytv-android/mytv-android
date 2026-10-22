@@ -1,6 +1,10 @@
 package com.github.mytv.core.data.repositories.iptv
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.encodeToString
@@ -40,15 +44,20 @@ import java.net.URLEncoder
 /**
  * 订阅源数据获取
  */
-class IptvRepository(private val source: IptvSource) :
-    FileCacheRepository(source.cacheFileName("json")) {
+class IptvRepository(
+    private val source: IptvSource,
+    ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val refreshChannelData: (suspend () -> InputStream)? = null,
+    private val nowMillis: () -> Long = System::currentTimeMillis,
+) : FileCacheRepository(source.cacheFileName("json"), ioDispatcher = ioDispatcher, versioned = true) {
 
     private val log = Logger.create("IptvRepository")
-    private val rawRepository = IptvRawRepository(source)
+    private val rawRepository = IptvRawRepository(source, ioDispatcher)
+    private val rawRevisionFile get() = File("${getCacheFile().absolutePath}.raw-revision")
 
     private fun isExpired(lastModified: Long, cacheTime: Long): Boolean {
         val timeout =
-            System.currentTimeMillis() - lastModified >= (if (source.sourceType == 1) Long.MAX_VALUE else cacheTime)
+            nowMillis() - lastModified >= (if (source.sourceType == 1) Long.MAX_VALUE else cacheTime)
         val rawChanged = lastModified < rawRepository.lastModified()
 
         return timeout || rawChanged
@@ -88,9 +97,15 @@ class IptvRepository(private val source: IptvSource) :
                 newItem
             }
             withContext(Dispatchers.Default) {
-                runCatching { transform(processedList) }
-                    .getOrDefault(processedList)
-                    .toChannelGroupList()
+                val transformed = try {
+                    transform(processedList)
+                } catch (ex: CancellationException) {
+                    throw ex
+                } catch (_: Exception) {
+                    processedList
+                }
+                currentCoroutineContext().ensureActive()
+                transformed.toChannelGroupList()
             }
         }
         log.i("解析订阅源（${source.name}）完成", null, epgList.duration)
@@ -120,80 +135,178 @@ class IptvRepository(private val source: IptvSource) :
                 })();
                 """.trimIndent()
 
-        val result = runCatching {
-            JSEngine().executeJSString(scriptString) as String
-        }
         return try {
-            Globals.json.decodeFromString(result.getOrNull()!!)
+            val result = JSEngine().executeJSString(scriptString)
+            currentCoroutineContext().ensureActive()
+            Globals.json.decodeFromString(result)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             log.e("解析转换结果异常: ${e.message}", e)
             channelList
         }
-        }
+    }
 
-    /**
-     * 获取订阅源分组列表
-     */
-    suspend fun getChannelGroupList(cacheTime: Long): ChannelGroupList {
+    suspend fun getChannelGroupList(cacheTime: Long): ChannelGroupList =
+        loadChannelGroupList(cacheTime, captureSnapshot = false).channels
+
+    /** 在读取目录的锁内记录实际文件版本；失败回退只显示，不签发可复用快照。 */
+    suspend fun loadChannelGroupList(
+        cacheTime: Long,
+        captureSnapshot: Boolean = true,
+        decode: (String) -> ChannelGroupList = { Globals.json.decodeFromString<ChannelGroupList>(it) },
+    ): IptvChannelLoad = withContext(ioDispatcher) {
         try {
-            val stream = try {
-                getOrRefreshInputStream(
-                    { lastModified, _ -> isExpired(lastModified, cacheTime) }
-                ) {
-                    refreshAsStream { transform(it) }
+            var refreshed = false
+            var readStarted = false
+            val result = try {
+                readOrRefreshCache(
+                    isExpired = { lastModified, _ -> isExpired(lastModified, cacheTime) },
+                    refreshOp = {
+                        refreshed = true
+                        runCatching { rawRevisionFile.delete() }
+                        refreshChannelData?.invoke() ?: refreshAsStream { transform(it) }
+                    },
+                    forceRefresh = cacheTime <= 0L,
+                ) { stream, version ->
+                    readStarted = true
+                    stream.use {
+                        // 保留 String 解码：Android 6.0.1 的切片 CharsetDecoder 不兼容 decodeFromStream。
+                        currentCoroutineContext().ensureActive()
+                        val bytes = it.readBytes()
+                        currentCoroutineContext().ensureActive()
+                        val channels = decode(String(bytes, Charsets.UTF_8))
+                        currentCoroutineContext().ensureActive()
+                        if (refreshed) {
+                            runCatching {
+                                val parsedRawVersion = rawRepository.lastLoadedVersion()
+                                if (parsedRawVersion == null || version == null) rawRevisionFile.delete()
+                                else rawRevisionFile.writeText(Globals.json.encodeToString(IptvCacheProvenance(version, parsedRawVersion, source)))
+                            }.onFailure { runCatching { rawRevisionFile.delete() } }
+                        }
+                        // 本次新解析可能读取可变全局配置，仅对已有有效目录签发；未知来源/旧版缓存回退原路径。
+                        val snapshot = if (captureSnapshot && !refreshed && IptvSourceSnapshot.supports(source) && cacheTime > 0L && version != null) {
+                            try {
+                                rawRepository.withVersion { rawVersion ->
+                                    if (rawVersion != null && rawRevisionFile.isFile &&
+                                        Globals.json.decodeFromString<IptvCacheProvenance>(rawRevisionFile.readText()) == IptvCacheProvenance(version, rawVersion, source) &&
+                                        !isExpired(version.modifiedAt, cacheTime)
+                                    ) IptvSourceSnapshot(source, cacheTime, version, rawVersion, channels)
+                                    else null
+                                }
+                            } catch (ex: CancellationException) {
+                                throw ex
+                            } catch (_: Exception) {
+                                null
+                            }
+                        } else null
+                        IptvChannelLoad(channels, snapshot)
+                    }
                 }
+            } catch (ex: CancellationException) {
+                throw ex
             } catch (refreshEx: Exception) {
-                // Fallback to existing cache if refresh fails (preserves old getOrRefresh behavior)
-                val cached = getCacheInputStream()
-                if (cached != null && getCacheFile().length() > 0L) {
+                if (readStarted) throw refreshEx
+                withCacheLock {
+                    val file = getCacheFile()
+                    if (!file.isFile || file.length() == 0L) throw refreshEx
                     log.w("刷新订阅源（${source.name}）失败，使用缓存", refreshEx)
-                    cached
-                } else {
-                    throw refreshEx
+                    currentCoroutineContext().ensureActive()
+                    val channels = decode(file.readText())
+                    currentCoroutineContext().ensureActive()
+                    IptvChannelLoad(channels)
                 }
             }
-
-            // 解码可能较大（频道与线路 JSON），固定放到 IO 线程，避免占用调用方主线程。
-            // 不走 decodeFromStream：CharsetReader（p41）把 16K 词法器缓冲的尾片切片（arrayOffset≠0）
-            // 喂给 ICU 解码器；Android 6.0.1 的 CharsetDecoderICU.setPosition 对切片多减一次
-            // arrayOffset，抛 IllegalArgumentException: Bad position（-16138）。整读后一次性解码。
-            return withContext(Dispatchers.IO) {
-                stream.use { Globals.json.decodeFromString<ChannelGroupList>(String(it.readBytes(), Charsets.UTF_8)) }
-            }.also { groupList ->
-                log.i("加载订阅源（${source.name}）：${groupList.size}个分组，${groupList.channelListUnique.size}个频道")
-            }
+            currentCoroutineContext().ensureActive()
+            log.i("加载订阅源（${source.name}）：${result.channels.size}个分组，${result.channels.channelListUnique.size}个频道")
+            result
+        } catch (ex: CancellationException) {
+            throw ex
         } catch (ex: Exception) {
             log.e("加载订阅源（${source.name}）失败", ex)
             throw ex
         }
     }
 
+    /** 确认选源的生产入口；无效快照回退普通加载，不跳过调用方的展示处理。 */
+    suspend fun loadForCommit(
+        cacheTime: Long,
+        snapshot: IptvSourceSnapshot?,
+        decode: (String) -> ChannelGroupList = { Globals.json.decodeFromString<ChannelGroupList>(it) },
+    ): ChannelGroupList = withContext(ioDispatcher) {
+        val reused = if (snapshot == null) null else try {
+            consumeSnapshot(snapshot, cacheTime)
+        } catch (ex: CancellationException) {
+            throw ex
+        } catch (_: Exception) {
+            null
+        }
+        reused ?: loadChannelGroupList(cacheTime, captureSnapshot = false, decode = decode).channels
+    }
+
+    /** 只消费一次；版本校验与可变线路隔离都在后台、同一把目录锁内完成。 */
+    suspend fun consumeSnapshot(snapshot: IptvSourceSnapshot, cacheTime: Long): ChannelGroupList? = try {
+        withCacheLock {
+            if (!IptvSourceSnapshot.supports(source)) return@withCacheLock null
+            rawRepository.withVersion { rawVersion ->
+                currentCoroutineContext().ensureActive()
+                snapshot.takeIfValid(source, cacheTime, cacheVersion(), rawVersion, nowMillis())
+                    .also { currentCoroutineContext().ensureActive() }
+            }
+        }
+    } finally {
+        snapshot.discard()
+    }
+
     suspend fun getEpgUrls(): List<String> {
         // Stalker 门户没有 XMLTV 地址，使用内置 EPG 批量接口
         if (source.sourceType == 3) return listOf("stalker://epg")
-        return runCatching {
+        return try {
             val sourceData = rawRepository.getRaw(Long.MAX_VALUE)
             val parser = IptvParser.instances.first { it.isSupport(source.url, sourceData) }
             parser.getEpgUrls(sourceData)
-        }.getOrDefault(emptyList())
+        } catch (ex: CancellationException) {
+            throw ex
+        } catch (_: Exception) {
+            emptyList()
+        }
     }
 
     override suspend fun clearCache() {
-        rawRepository.clearCache()
+        // 不同时持有 raw→json 两把锁，顺序与加载的 json→raw 不冲突。
         super.clearCache()
+        rawRepository.clearCache()
     }
 
     companion object {
         suspend fun clearAllCache() = withContext(Dispatchers.IO) {
-            IptvSource.cacheDir.deleteRecursively()
+            // 保留锁文件本身：unlink 正被其他进程持有的锁会让新旧锁失去互斥。
+            val cacheDir = IptvSource.cacheDir
+            cacheDir.listFiles().orEmpty().asSequence()
+                .map { it.name.removeSuffix(".lock").removeSuffix(".raw-revision").removeSuffix(".revision") }
+                .filter { it.endsWith(".json") || it.endsWith(".txt") }
+                .distinct()
+                .forEach { name ->
+                    object : FileCacheRepository("${cacheDir.name}/$name", versioned = true) {}.clearCache()
+                }
         }
     }
 }
 
-private class IptvRawRepository(private val source: IptvSource) : FileCacheRepository(
+private class IptvRawRepository(
+    private val source: IptvSource,
+    ioDispatcher: CoroutineDispatcher,
+) : FileCacheRepository(
     if (source.sourceType == 1) source.url else source.cacheFileName("txt"),
     source.sourceType == 1,
+    ioDispatcher,
+    versioned = true,
 ) {
+    fun lastLoadedVersion(): CacheVersion? = lastReadVersion
+
+    suspend fun <T> withVersion(block: suspend (CacheVersion?) -> T): T =
+        withCacheLock { block(cacheVersion()) }
+
 
     private val log = Logger.create("IptvRawRepository")
 
@@ -329,6 +442,8 @@ private suspend fun fetchXtreamRaw(endpoint: XtreamEndpoint, source: IptvSource,
     val log = Logger.create("IptvRepository")
     try {
         return fetchXtreamFromPlayerApi(endpoint, source, proxyUri)
+    } catch (ex: CancellationException) {
+        throw ex
     } catch (ex: Exception) {
         log.w("Xtream player_api获取失败，回退get.php（${endpoint.baseUrl}）: ${ex.message}", ex)
         return fetchXtreamFromGetPhp(endpoint, source, proxyUri)
@@ -362,13 +477,13 @@ private suspend fun fetchXtreamFromPlayerApi(
                     ?: emptyList()
             }
             true
-        }.getOrDefault(false)
+        }.onFailure { if (it is CancellationException) throw it }.getOrDefault(false)
     }
     if (!accountValid) throw IllegalStateException("player_api账号验证失败")
 
     val categoryNames = runCatching {
         parseXtreamCategories(xtreamHttpGet("$apiBase&action=get_live_categories", proxyUri, userAgent))
-    }.getOrDefault(emptyMap())
+    }.onFailure { if (it is CancellationException) throw it }.getOrDefault(emptyMap())
 
     val streamsBody = xtreamHttpGet("$apiBase&action=get_live_streams", proxyUri, userAgent)
     val m3u = buildXtreamLiveM3u(

@@ -163,36 +163,23 @@ fun DenseListItem(
     isFocused: Boolean = false,
 ){
     val applyInteractionSource = interactionSource ?: remember { MutableInteractionSource() }
-    val containerColor by remember(selected, isFocused, enabled) {
-        derivedStateOf{
-            when {
-                !enabled ->  Color.Transparent
-                isFocused -> focusedContainerColor
-                selected -> selectedContainerColor
-                else -> color
-            }
-        }
+    val containerColor = when {
+        !enabled -> Color.Transparent
+        isFocused -> focusedContainerColor
+        selected -> selectedContainerColor
+        else -> color
     }
-    val shapes by remember(selected, isFocused, enabled) {
-        derivedStateOf{
-            when {
-                !enabled ->  shape
-                isFocused -> focusedShape
-                selected -> selectedShape
-                else -> shape
-            }
-        }
+    val shapes = when {
+        !enabled -> shape
+        isFocused -> focusedShape
+        selected -> selectedShape
+        else -> shape
     }
-    val disabledContentColor = contentColor.copy(alpha = 0.8f)
-    val contentColors by remember(selected, isFocused, enabled) {
-        derivedStateOf{
-            when {
-                !enabled ->  disabledContentColor
-                isFocused -> focusedContentColor
-                selected -> selectedContentColor
-                else -> contentColor
-            }
-        }
+    val contentColors = when {
+        !enabled -> contentColor.copy(alpha = 0.8f)
+        isFocused -> focusedContentColor
+        selected -> selectedContentColor
+        else -> contentColor
     }
     val baseModifier = modifier.ifElse(
             enabled,

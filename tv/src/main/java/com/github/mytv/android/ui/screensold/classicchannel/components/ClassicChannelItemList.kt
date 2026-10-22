@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -61,6 +62,7 @@ import com.github.mytv.core.data.entities.epg.EpgList
 import com.github.mytv.core.data.entities.epg.EpgList.Companion.recentProgramme
 import com.github.mytv.core.data.entities.epg.EpgProgramme.Companion.progress
 import com.github.mytv.core.data.entities.epg.EpgProgrammeRecent
+import com.github.mytv.core.data.entities.iptvsource.IptvSource
 import com.github.mytv.android.ui.material.ProgressBar
 import com.github.mytv.android.ui.material.rememberDebounceState
 import com.github.mytv.android.ui.material.scrollFadingEdges
@@ -81,6 +83,7 @@ fun ClassicChannelItemList(
     modifier: Modifier = Modifier,
     shape: Shape = LocalDynamicCinemaTokens.current.shapes.pill,
     channelGroupProvider: () -> ChannelGroup = { ChannelGroup() },
+    channelSourceProvider: () -> IptvSource? = { null },
     channelListProvider: () -> ChannelList = { ChannelList() },
     initialChannelProvider: () -> Channel = { Channel() },
     currentChannelProvider: () -> Channel = { Channel() },
@@ -96,37 +99,44 @@ fun ClassicChannelItemList(
 ) {
     val focusManager = LocalFocusManager.current
     val channelGroup = channelGroupProvider()
+    val channelSource = channelSourceProvider()
     val channelList = channelListProvider()
     val initialChannel = initialChannelProvider()
-    val resolvedInitialChannel = remember(channelList, initialChannel) {
-        channelList.firstOrNull { it.name == initialChannel.name }
-            ?: channelList.firstOrNull()
-            ?: Channel()
+    val firstIndexByName = remember(channelList) {
+        buildMap {
+            channelList.forEachIndexed { index, channel ->
+                if (channel.name !in this) put(channel.name, index)
+            }
+        }
     }
-    val resolvedInitialChannelIndex = channelList.indexOfFirst { it.name == resolvedInitialChannel.name }
+    val resolvedInitialChannelIndex = firstIndexByName[initialChannel.name] ?: 0
     val epgSourceFollowIptv = Configs.epgSourceFollowIptv
     val itemFocusRequesterList =
         remember(channelList) { List(channelList.size) { FocusRequester() } }
-    
-    var focusedChannel by remember(channelList) {
-        mutableStateOf(
-            resolvedInitialChannel
-        )
-    }
-    val onChannelFocusedDebounce = rememberDebounceState(wait = 100L) {
-        onChannelFocused(focusedChannel)
-    }
 
-    val listState = remember(channelGroup, resolvedInitialChannel) {
-        LazyListState(
-            max(0, resolvedInitialChannelIndex - 2)
-        )
+    val listState = rememberClassicChannelListState(
+        channelSource, channelGroup, channelList, resolvedInitialChannelIndex,
+    )
+    // 焦点是实时选择，不是滚动状态的生命周期 key；目录切换才重新初始化。
+    var focusedChannelIndex by remember(listState) { mutableIntStateOf(resolvedInitialChannelIndex) }
+    val onChannelFocusedDebounce = rememberDebounceState(wait = 100L) {
+        channelList.getOrNull(focusedChannelIndex)?.let(onChannelFocused)
     }
-    LaunchedEffect(listState) {
+    val currentOnUserAction by rememberUpdatedState(onUserAction)
+    val shouldRequestInitialFocus = shouldRequestInitialChannelFocusProvider()
+    if (shouldRequestInitialFocus && resolvedInitialChannelIndex in channelList.indices) {
+        LaunchedEffect(listState, resolvedInitialChannelIndex) {
+            if (listState.layoutInfo.visibleItemsInfo.none { it.index == resolvedInitialChannelIndex }) {
+                // 只处理显式初焦点请求；挂载目标行后仍由原有行级 effect 交接焦点。
+                listState.scrollToItem(max(0, resolvedInitialChannelIndex - 2))
+            }
+        }
+    }
+    LaunchedEffect(listState, onChannelFocusedDebounce) {
         snapshotFlow { listState.isScrollInProgress }
             .distinctUntilChanged()
             .collect { _ ->
-                onUserAction()
+                currentOnUserAction()
                 onChannelFocusedDebounce.send()
             }
     }
@@ -168,8 +178,8 @@ fun ClassicChannelItemList(
             .ifElse(
                 Configs.uiFocusOptimize,
                 Modifier.saveFocusRestorer {
-                    val index = channelList.indexOfFirst { it.name == focusedChannel.name }
-                        .takeIf { it >= 0 } ?: 0
+                    val index = channelList.getOrNull(focusedChannelIndex)
+                        ?.let { firstIndexByName[it.name] } ?: 0
                     itemFocusRequesterList.getOrElse(index) { FocusRequester.Default }
                 },
             )
@@ -218,7 +228,7 @@ fun ClassicChannelItemList(
                     onChannelFavoriteToggle(channel)
                 },
                 onChannelFocused = {
-                    focusedChannel = channel
+                    focusedChannelIndex = index
                     onChannelFocusedDebounce.send()
                 },
                 recentEpgProgrammeProvider = recentEpgProgrammeProvider,
@@ -233,6 +243,17 @@ fun ClassicChannelItemList(
             )
         }
     }
+}
+
+@Composable
+internal fun rememberClassicChannelListState(
+    source: IptvSource?,
+    group: ChannelGroup,
+    channels: ChannelList,
+    initialChannelIndex: Int,
+): LazyListState = remember(source, group, channels) {
+    // initial index 只在目录首次进入时使用；不对频道集合计算 composition key 的全量 hash。
+    LazyListState(firstVisibleItemIndex = max(0, initialChannelIndex - 2))
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

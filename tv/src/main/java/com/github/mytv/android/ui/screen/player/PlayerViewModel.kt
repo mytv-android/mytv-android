@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,6 +35,7 @@ import com.github.mytv.android.ui.screen.shouldRefreshEpgForRollover
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.utils.IptvChannelProcessor
 import com.github.mytv.android.ui.utils.IptvSourceLoader
+import com.github.mytv.android.ui.utils.IptvSourcePreview
 import java.util.Calendar
 import java.util.Objects
 
@@ -149,24 +152,24 @@ class PlayerViewModel : ViewModel() {
         }
     }
 
-    fun refreshChannel(source: IptvSource) {
+    fun refreshChannel(source: IptvSource, preview: IptvSourcePreview? = null) {
         _refreshJob?.cancel()
         _epgJob?.cancel()
         _epgRolloverJob?.cancel()
         _refreshJob = viewModelScope.launch(Dispatchers.IO) {
             _uiState.value = MainUiState.Loading()
             _channelCatalogReady.value = false
-            loadSourceInternal(source)
+            loadSourceInternal(source, preview)
         }
         startEpgRolloverJob()
     }
 
     /** 拉取订阅源频道列表：成功发布完整目录(catalogReady=true)，失败回退缓存并提示。 */
-    private suspend fun loadSourceInternal(source: IptvSource) {
+    private suspend fun loadSourceInternal(source: IptvSource, preview: IptvSourcePreview? = null) {
         try {
             ChannelAlias.refresh()
             val groupList = flow {
-                emit(IptvSourceLoader.loadChannelGroupList(source, Configs.iptvSourceCacheTime))
+                emit(IptvSourceLoader.loadForCommit(source, Configs.iptvSourceCacheTime, preview))
             }
                 .retryWhen { e, attempt ->
                     if (attempt >= Configs.networkRetryCount) return@retryWhen false
@@ -178,6 +181,7 @@ class PlayerViewModel : ViewModel() {
                 .map { IptvChannelProcessor.processForDisplay(it) }
                 .first()
 
+            currentCoroutineContext().ensureActive()
             publishChannelGroupList(groupList, catalogReady = true)
             log.i("切换源成功，加载了${groupList.channelList.size}个频道")
             refreshEpg()
@@ -207,10 +211,13 @@ class PlayerViewModel : ViewModel() {
 
             val filteredGroupList = IptvChannelProcessor.processForDisplay(groupList)
 
+            currentCoroutineContext().ensureActive()
             publishChannelGroupList(filteredGroupList, catalogReady = true)
             log.i("从缓存加载了${filteredGroupList.channelList.size}个频道")
             refreshEpg()
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             log.w("读取缓存频道列表失败，保留SP频道列表", e)
             false

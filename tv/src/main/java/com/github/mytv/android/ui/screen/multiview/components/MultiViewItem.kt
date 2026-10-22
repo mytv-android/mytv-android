@@ -142,6 +142,7 @@ fun MultiViewItem(
     LaunchedEffect(channel, currentLineIdx) {
         currentPlaybackEpgProgramme = null
         channelInfoVisible = true
+        channelInfoHide.send()
         line.proceedUrl = null
         player.prepare(line)
         applyVolume()

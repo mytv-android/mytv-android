@@ -27,6 +27,7 @@ import com.github.mytv.android.ui.screen.settings.SettingsViewModel
 import com.github.mytv.android.ui.screen.settings.settingsVM
 import com.github.mytv.android.ui.screensold.main.components.MainContent
 import com.github.mytv.android.ui.utils.Configs
+import com.github.mytv.android.ui.utils.IptvSourcePreview
 import com.github.mytv.android.ui.utils.isPortraitLayout
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.platform.LocalContext
@@ -102,10 +103,10 @@ fun PlayerScreen(
 
     var isSourceSwitching by remember { mutableStateOf(false) }
 
-    val onIptvSourceChangedInPlaceCb: (IptvSource) -> Unit = remember(viewModel) {
-        { source: IptvSource ->
+    val onIptvSourceChangedInPlaceCb: (IptvSource, IptvSourcePreview?) -> Unit = remember(viewModel) {
+        { source, preview ->
             isSourceSwitching = true
-            viewModel.refreshChannel(source)
+            viewModel.refreshChannel(source, preview)
         }
     }
 

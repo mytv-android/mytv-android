@@ -74,11 +74,19 @@ data class ChannelGroupList(
             )
     }
 
-    fun withMetadata() = ChannelGroupList(map { group ->
-        val channelIndexMap = channelList.withIndex().associate { it.value to it.index }
-
-        group.copy(channelList = ChannelList(group.channelList.map { channel ->
-            channel.copy(index = channelIndexMap[channel] ?: -1)
-        }))
-    })
+    fun withMetadata(): ChannelGroupList {
+        val channelIndexMap = HashMap<Channel, Int>()
+        var index = 0
+        for (group in this) {
+            for (channel in group.channelList) {
+                // 与原 associate 一致：等值频道使用最后一次出现的位置。
+                channelIndexMap[channel] = index++
+            }
+        }
+        return ChannelGroupList(map { group ->
+            group.copy(channelList = ChannelList(group.channelList.map { channel ->
+                channel.copy(index = channelIndexMap[channel] ?: -1)
+            }))
+        })
+    }
 }
