@@ -3,7 +3,6 @@ package com.github.mytv.android.ui.screen.player.portrait
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -164,7 +162,7 @@ fun PortraitPlayerPanel(
  * 「正在播放」卡：与列表同系的中性容器、20dp 圆角（shapes.hero），主题色只做点缀（进度、收藏用 primary，
  * 线路分体按钮 secondaryContainer）。整块铺 primaryContainer 在「跟随背景取色」等方案下是一大片高饱和亮色，
  * 压过视频，也和主题背景不协调。台标用 80dp 宽的 16:9 台标位，真实台标优先（见 ChannelLogo）。
- * - 首行：台标 + 小字（直播 error 红点 + 台名；回看为 tertiary 点 +「回放 · 台名」；无节目信息时写明）+ 单行标题 + 收藏切换。
+ * - 首行：台标 + 小字（台名；回看为「回放 · 台名」；无节目信息时写明）+ 单行标题 + 收藏切换。
  * - Tag 行：画质与音轨 Tag（分辨率/HDR/声道等，判定见 playerQualityTags），中性底 6dp；横屏频道信息面板有同一批标记；无元数据时不占位。
  * - 进度行：起止时间夹着平直进度条（不用波浪，见 ProgressBar），只在直播且有节目时出现。
  * - 底行：左边线路分体按钮（多线路时），右边剩余时间，与上方的结束时间对齐；两者都没有就不出现，卡片只剩首行。
@@ -219,29 +217,17 @@ private fun NowPlayingCard(
                 )
 
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                // 直播红点用 error（同视频角标）；回看用 tertiary
-                                .background(if (playback != null) colors.tertiary else colors.error),
-                        )
-                        Text(
-                            text = when {
-                                programme == null -> stringResource(R.string.ui_portrait_no_programme)
-                                playback != null -> "${stringResource(R.string.ui_channel_info_replay)} · ${channel.name}"
-                                else -> channel.name
-                            },
-                            style = MaterialTheme.typography.labelLarge,
-                            color = colors.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                    Text(
+                        text = when {
+                            programme == null -> stringResource(R.string.ui_portrait_no_programme)
+                            playback != null -> "${stringResource(R.string.ui_channel_info_replay)} · ${channel.name}"
+                            else -> channel.name
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                     Text(
                         text = programme?.title ?: channel.name,
                         style = MaterialTheme.typography.titleLarge,
