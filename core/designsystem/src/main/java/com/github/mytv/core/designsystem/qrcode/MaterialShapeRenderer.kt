@@ -18,7 +18,7 @@ class MaterialShapeRenderer {
     var isMotionPaused: Boolean = false
     var paint: Paint
     var skipStartProgress: Float = 0f
-    var srcImgSvg: Drawable
+    private val drawable: Drawable
     var startDelay: Long = 0
 
     private val tempRect = Rect()
@@ -39,7 +39,11 @@ class MaterialShapeRenderer {
     }
 
     constructor(srcImgSvg: Drawable, destRect: RectF, paint: Paint) {
-        this.srcImgSvg = srcImgSvg
+        // 老系统需要独立 Drawable，避免模块间的 bounds / colorFilter 相互污染；每个 renderer 只复制一次。
+        this.drawable = if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
+            runCatching { srcImgSvg.constantState!!.newDrawable().mutate() }
+                .getOrDefault(srcImgSvg)
+        } else srcImgSvg
         this.destRect = destRect
         this.paint = paint
         this.animationStyle = EntryAnimationStyle.None
@@ -64,14 +68,10 @@ class MaterialShapeRenderer {
 
     private fun draw(canvas: Canvas, rectF: RectF, paint: Paint) {
         canvas.withRotation(initialRotation * 90.0f, rectF.centerX(), rectF.centerY()) {
-            val vectorDrawable = if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
-                runCatching { srcImgSvg.constantState!!.newDrawable().mutate() }
-                    .getOrDefault(srcImgSvg)
-            } else srcImgSvg
             rectF.round(tempRect)
-            vectorDrawable.bounds = tempRect
-            vectorDrawable.colorFilter = paint.colorFilter
-            vectorDrawable.draw(this)
+            drawable.bounds = tempRect
+            drawable.colorFilter = paint.colorFilter
+            drawable.draw(this)
         }
     }
 

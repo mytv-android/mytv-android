@@ -17,7 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -92,7 +92,10 @@ fun MaterialShapeQr(
         contentAlignment = Alignment.Center
     ) {
         LottieAnimation(
-            modifier = Modifier.scale(state.lottieScale),
+            modifier = Modifier.graphicsLayer {
+                scaleX = state.lottieScale
+                scaleY = state.lottieScale
+            },
             composition = composition,
             progress = { progress },
             dynamicProperties = lottieDynamicProperties

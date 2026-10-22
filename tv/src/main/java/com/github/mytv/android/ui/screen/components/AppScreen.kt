@@ -513,14 +513,19 @@ private fun AppThemeWrapperImage(
         val decodedImage = remember(resolvedModel, cacheImage) {
             if (cacheImage) ThemeBackdropCache.decodedImage(resolvedModel) else null
         }
-        AsyncImage(
-            model = ImageRequest.Builder(LocalContext.current)
+        val context = LocalContext.current
+        val imageRequest = remember(context, resolvedModel) {
+            ImageRequest.Builder(context)
                 .data(resolvedModel)
                 .crossfade(true)
                 .diskCachePolicy(CachePolicy.ENABLED)
                 .memoryCachePolicy(CachePolicy.ENABLED)
-                .build(),
-            placeholder = decodedImage?.let { BitmapPainter(it) },
+                .build()
+        }
+        val placeholderPainter = remember(decodedImage) { decodedImage?.let { BitmapPainter(it) } }
+        AsyncImage(
+            model = imageRequest,
+            placeholder = placeholderPainter,
             onSuccess = { state ->
                 if (cacheImage) {
                     (state.result.image as? BitmapImage)?.bitmap?.let {

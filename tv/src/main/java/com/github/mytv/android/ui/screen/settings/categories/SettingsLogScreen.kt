@@ -23,19 +23,23 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 import com.github.mytv.android.R
 import androidx.compose.ui.res.stringResource
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 @Composable
 fun SettingsLogScreen(
     modifier: Modifier = Modifier,
     historyItemList: List<Logger.HistoryItem> = emptyList(),
     onBackPressed: () -> Unit = {},
+    ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     var logItems by remember { mutableStateOf(Logger.history) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(ioDispatcher) {
         while (true) {
-            logItems = Logger.history
+            logItems = withContext(ioDispatcher) { Logger.history }
             delay(1000)
         }
     }

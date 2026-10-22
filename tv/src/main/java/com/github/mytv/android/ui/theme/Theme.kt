@@ -101,8 +101,7 @@ fun MyTvTheme(
             shapes = shapes,
             typography = Typography,
         ) {
-            // 配色动画期间 colorScheme 每帧都是新对象；不 remember 会让
-            // staticCompositionLocalOf 的消费方（几乎整个应用）每帧全量重组。
+            // 配色不变时复用令牌；配色动画期间由 LocalDynamicCinemaTokens 只通知实际读取者。
             // 注意不能在 remember 的计算块里读 MaterialTheme.colorScheme（@Composable getter）。
             val dynamicCinemaTokens = remember(animatedScheme, performanceMode) {
                 dynamicCinemaTokens(animatedScheme, performanceMode)

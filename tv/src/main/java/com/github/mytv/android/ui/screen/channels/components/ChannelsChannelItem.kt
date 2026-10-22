@@ -342,10 +342,13 @@ fun ChannelsChannelItemPreview(
         { preview != null },
         modifier = modifier,
     ) {
-        val emptyBitmap = ImageBitmap(1, 1)
+        val previewBitmap = preview
+        val painter = remember(previewBitmap) {
+            BitmapPainter(previewBitmap?.asImageBitmap() ?: ImageBitmap(1, 1))
+        }
 
         Image(
-            painter = BitmapPainter(preview?.asImageBitmap() ?: emptyBitmap),
+            painter = painter,
             contentDescription = null,
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop,

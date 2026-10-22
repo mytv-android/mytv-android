@@ -4,7 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.isSpecified
@@ -145,7 +145,7 @@ data class DynamicCinemaMotion(
     val enableScale: Boolean = true,
 )
 
-val LocalDynamicCinemaTokens = staticCompositionLocalOf { DynamicCinemaTokens() }
+val LocalDynamicCinemaTokens = compositionLocalOf { DynamicCinemaTokens() }
 
 private enum class FocusScheme {
     /** 方案 A：反色聚光 */
