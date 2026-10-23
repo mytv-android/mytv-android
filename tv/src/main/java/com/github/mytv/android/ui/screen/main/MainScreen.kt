@@ -329,7 +329,10 @@ fun MainScreen(
                             navController.navigateUp()
                             // 启动起点：appStartupScreen=Live 已由 MainActivity 直接 startActivity(PlayerActivity)，
                             // MainScreen 这里只负责非播放器的着陆页。
-                            val startup = Configs.appStartupScreen
+                            // 启动页面来自持久化配置，云同步/网页面板推送可能写入设置页之外的值；
+                            // 不收敛的话 navigateSingleTop 会先 popUpTo 一个返回栈上不存在的路由，
+                            // 导航被忽略，用户停在主页。
+                            val startup = Screens.resolveStartupScreen(Configs.appStartupScreen).name
                             if (toSettings) {
                                 // 直接导航到设置，Dashboard 静默入栈保证 Back 键可退回
                                 navController.navigate(Screens.Dashboard.name)

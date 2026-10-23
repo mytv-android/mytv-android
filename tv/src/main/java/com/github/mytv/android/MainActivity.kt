@@ -144,10 +144,12 @@ class MainActivity : AppCompatActivity() {
         if (navTarget != null) startupPlayerLaunched = false
         applyNavIntent(intent)
         if (shouldStartLivePlayer(
-                startupScreen = SP.getString(
-                    Configs.KEY.APP_STARTUP_SCREEN.name,
-                    Screens.Dashboard.name,
-                ),
+                startupScreen = Screens.resolveStartupScreen(
+                    SP.getString(
+                        Configs.KEY.APP_STARTUP_SCREEN.name,
+                        Screens.Dashboard.name,
+                    )
+                ).name,
                 hasDeepLink = intent.data != null,
                 startupPlayerAlreadyLaunched = startupPlayerLaunched,
                 navTarget = navTarget,
@@ -243,10 +245,12 @@ class MainActivity : AppCompatActivity() {
      */
     private fun startStartupPlayerIfNeeded() {
         // 直接从 SP 读取启动界面设置，绕过 SpState 缓存，确保读到最新持久化值。
-        val startupScreen = SP.getString(
-            Configs.KEY.APP_STARTUP_SCREEN.name,
-            Screens.Dashboard.name,
-        )
+        val startupScreen = Screens.resolveStartupScreen(
+            SP.getString(
+                Configs.KEY.APP_STARTUP_SCREEN.name,
+                Screens.Dashboard.name,
+            )
+        ).name
         // 同步 SpState 缓存，避免 Compose UI 与 SP 不一致
         if (Configs.appStartupScreen != startupScreen) {
             Configs.appStartupScreen = startupScreen

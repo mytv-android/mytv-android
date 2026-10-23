@@ -2241,7 +2241,7 @@ object Configs {
         configs.appLastLatestVersion?.let { appLastLatestVersion = it }
         configs.cachePathExternal?.let { cachePathExternal = it }
         configs.appAgreementAgreed?.let { appAgreementAgreed = it }
-        configs.appStartupScreen?.let { appStartupScreen = it }
+        configs.appStartupScreen?.let { appStartupScreen = Screens.resolveStartupScreen(it).name }
         configs.debugDeveloperMode?.let { debugDeveloperMode = it }
         configs.debugShowFps?.let { debugShowFps = it }
         configs.debugShowVideoPlayerMetadata?.let { debugShowVideoPlayerMetadata = it }
