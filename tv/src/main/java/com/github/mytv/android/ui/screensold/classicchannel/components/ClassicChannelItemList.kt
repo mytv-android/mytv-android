@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +47,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.github.mytv.android.ui.material.DenseListItem
@@ -116,6 +119,7 @@ fun ClassicChannelItemList(
 
     val listState = rememberClassicChannelListState(
         channelSource, channelGroup, channelList, resolvedInitialChannelIndex,
+        restoreFocusPosition = LocalInputModeManager.current.inputMode == InputMode.Keyboard,
     )
     // 焦点是实时选择，不是滚动状态的生命周期 key；目录切换才重新初始化。
     var focusedChannelIndex by remember(listState) { mutableIntStateOf(resolvedInitialChannelIndex) }
@@ -251,9 +255,27 @@ internal fun rememberClassicChannelListState(
     group: ChannelGroup,
     channels: ChannelList,
     initialChannelIndex: Int,
-): LazyListState = remember(source, group, channels) {
-    // initial index 只在目录首次进入时使用；不对频道集合计算 composition key 的全量 hash。
-    LazyListState(firstVisibleItemIndex = max(0, initialChannelIndex - 2))
+    restoreFocusPosition: Boolean = true,
+): LazyListState {
+    val state = remember(source, group, channels) {
+        // 不把实时焦点作为生命周期 key，也不对频道集合计算全量 hash。
+        LazyListState(firstVisibleItemIndex = max(0, initialChannelIndex - 2))
+    }
+    val lastPositionedIndex = remember(state) { mutableIntStateOf(initialChannelIndex) }
+    SideEffect {
+        // initialChannelIndex 是父级收到防抖回传后的索引，不是每次滚动中的即时焦点。
+        if (lastPositionedIndex.intValue != initialChannelIndex) {
+            lastPositionedIndex.intValue = initialChannelIndex
+            // 触屏移焦不拉回列表，切回遥控模式也不重放已消费的定位。
+            if (restoreFocusPosition && initialChannelIndex in channels.indices) {
+                val target = max(0, initialChannelIndex - 2)
+                if (state.firstVisibleItemIndex != target || state.firstVisibleItemScrollOffset != 0) {
+                    state.requestScrollToItem(target)
+                }
+            }
+        }
+    }
+    return state
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

@@ -60,6 +60,16 @@ def observable(groups):
     return [[(c.identity_hash, c.index, c.channel_number) for c in group] for group in groups]
 
 
+def focus_scroll_target(previous, committed, count, keyboard, first, offset=0):
+    """Model the one-shot positioning decision, not Compose layout or timing."""
+    if previous == committed:
+        return previous, None
+    if not keyboard or not 0 <= committed < count:
+        return committed, None
+    target = max(0, committed - 2)
+    return committed, target if (first, offset) != (target, 0) else None
+
+
 class SwitchingWorkloadChecks(unittest.TestCase):
     def test_actual_metadata_source_builds_one_index_before_group_copy(self):
         source = (DATA / 'ChannelGroupList.kt').read_text(encoding='utf-8')
@@ -109,6 +119,50 @@ class SwitchingWorkloadChecks(unittest.TestCase):
         self.assertNotIn('remember(channelGroup, resolvedInitialChannel)', source)
         self.assertIn('val firstIndexByName = remember(channelList)', source)
         self.assertNotIn('channelList.indexOfFirst', source)
+
+    def test_committed_focus_repositions_existing_state_once(self):
+        source = (UI / 'screensold/classicchannel/components/ClassicChannelItemList.kt').read_text(encoding='utf-8')
+        helper = source.split('internal fun rememberClassicChannelListState(', 1)[1].split('@OptIn', 1)[0]
+        self.assertEqual(helper.count('LazyListState('), 1)
+        self.assertIn('remember(state) { mutableIntStateOf(initialChannelIndex) }', helper)
+        self.assertIn('SideEffect {', helper)
+        self.assertIn('if (lastPositionedIndex.intValue != initialChannelIndex)', helper)
+        self.assertLess(helper.index('lastPositionedIndex.intValue = initialChannelIndex'),
+                        helper.index('if (restoreFocusPosition'))
+        self.assertIn('restoreFocusPosition && initialChannelIndex in channels.indices', helper)
+        self.assertIn('val target = max(0, initialChannelIndex - 2)', helper)
+        self.assertIn('state.firstVisibleItemIndex != target || state.firstVisibleItemScrollOffset != 0', helper)
+        self.assertEqual(helper.count('state.requestScrollToItem(target)'), 1)
+        self.assertNotIn('LaunchedEffect', helper)
+        self.assertNotIn('snapshotFlow', helper)
+        self.assertNotIn('channels.forEach', helper)
+        self.assertIn('restoreFocusPosition = LocalInputModeManager.current.inputMode == InputMode.Keyboard', source)
+
+    def test_focus_position_model_preserves_anchor_and_has_no_feedback(self):
+        previous, first = 0, 0
+        for committed in list(range(30)) + list(range(29, -1, -1)) + [29, 0]:
+            previous, target = focus_scroll_target(previous, committed, 30, True, first)
+            if target is not None:
+                first = target
+            self.assertEqual(first, max(0, committed - 2))
+            for _ in range(3):
+                previous, repeated = focus_scroll_target(previous, committed, 30, True, first)
+                self.assertIsNone(repeated)
+        self.assertEqual(focus_scroll_target(7, 8, 30, True, 3), (8, 6))
+        self.assertEqual(focus_scroll_target(13, 14, 30, True, 9), (14, 12))
+        self.assertEqual(focus_scroll_target(13, 14, 30, True, 12, 9), (14, 12))
+        self.assertEqual(focus_scroll_target(13, 14, 30, True, 12), (14, None))
+
+    def test_focus_position_model_leaves_touch_and_invalid_indices_alone(self):
+        # Consume touch focus changes so switching back to keyboard cannot replay them.
+        previous, target = focus_scroll_target(8, 12, 30, False, 16, 7)
+        self.assertEqual((previous, target), (12, None))
+        self.assertEqual(focus_scroll_target(previous, 12, 30, True, 16, 7), (12, None))
+        self.assertEqual(focus_scroll_target(previous, 13, 30, True, 16, 7), (13, 11))
+        # Manual scrolling and unrelated recomposition do not change the committed index.
+        self.assertEqual(focus_scroll_target(8, 8, 30, True, 16, 7), (8, None))
+        for count, index in [(0, 0), (4, -1), (4, 4)]:
+            self.assertEqual(focus_scroll_target(3, index, count, True, 1), (index, None))
 
     def test_debounce_instance_and_observer_survive_recomposition(self):
         source = (UI / 'material/DebounceState.kt').read_text(encoding='utf-8')
