@@ -1,15 +1,42 @@
 package com.github.mytv.android.ui.screensold.classicchannel.components
 
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.mytv.android.ui.material.DebounceState
 import com.github.mytv.android.ui.material.rememberDebounceState
+import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.core.data.entities.channel.Channel
 import com.github.mytv.core.data.entities.channel.ChannelGroup
 import com.github.mytv.core.data.entities.channel.ChannelList
@@ -17,6 +44,7 @@ import com.github.mytv.core.data.entities.iptvsource.IptvSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -121,6 +149,93 @@ class ClassicSwitchingStateTest {
             assertSame(original, observed)
             assertEquals(11, observed.firstVisibleItemIndex)
             assertEquals(0, observed.firstVisibleItemScrollOffset)
+        }
+    }
+
+    @Test
+    fun channelComponentRetainsC15AcrossGroupFocusAndParentUpdates() {
+        val channels = ChannelList(List(30) { Channel(name = "Channel-$it", hash = it) })
+        val group = ChannelGroup(name = "Group", channelList = channels)
+        val source = IptvSource(name = "Source", url = "https://example.com/source.m3u")
+        var parentChannel by mutableStateOf(channels[14])
+        var initialFocusPending by mutableStateOf(true)
+        val groupFocus = FocusRequester()
+        lateinit var focusManager: FocusManager
+        val keyboardInput = object : InputModeManager {
+            override val inputMode: InputMode get() = InputMode.Keyboard
+            override fun requestInputMode(inputMode: InputMode) = inputMode == InputMode.Keyboard
+        }
+        val previousFocusOptimize = Configs.uiFocusOptimize
+        val previousShowLogo = Configs.uiShowChannelLogo
+        try {
+            compose.runOnIdle {
+                Configs.uiFocusOptimize = true
+                Configs.uiShowChannelLogo = false
+            }
+            compose.setContent {
+                val currentFocusManager = LocalFocusManager.current
+                SideEffect { focusManager = currentFocusManager }
+                CompositionLocalProvider(LocalInputModeManager provides keyboardInput) {
+                    MaterialTheme {
+                        Row(Modifier.size(440.dp, 360.dp)) {
+                            Box(
+                                Modifier.size(120.dp, 360.dp)
+                                    .testTag("group")
+                                    .focusRequester(groupFocus)
+                                    .onFocusChanged {
+                                        // Same parent update as focusFirstAvailableChannel for the playing group.
+                                        if (it.isFocused) parentChannel = channels[0]
+                                    }
+                                    .focusable(),
+                            )
+                            ClassicChannelItemList(
+                                modifier = Modifier.focusProperties { left = groupFocus },
+                                channelGroupProvider = { group },
+                                channelSourceProvider = { source },
+                                channelListProvider = { channels },
+                                initialChannelProvider = { parentChannel },
+                                currentChannelProvider = { channels[0] },
+                                onChannelFocused = { parentChannel = it },
+                                shouldRequestInitialChannelFocusProvider = { initialFocusPending },
+                                onInitialChannelFocusRequestConsumed = { initialFocusPending = false },
+                            )
+                        }
+                    }
+                }
+            }
+            compose.waitUntil { !initialFocusPending }
+            val c15Focused = isFocused() and
+                (hasText("Channel-14") or hasAnyDescendant(hasText("Channel-14")))
+            compose.onNode(c15Focused).assertIsFocused()
+            val anchorTop = compose.onNodeWithText("Channel-12", useUnmergedTree = true)
+                .assertIsDisplayed().fetchSemanticsNode().boundsInRoot.top
+
+            compose.runOnIdle { assertTrue(focusManager.moveFocus(FocusDirection.Left)) }
+            compose.onNodeWithTag("group").assertIsFocused()
+            compose.runOnIdle { assertEquals(channels[0], parentChannel) }
+            assertEquals(anchorTop, compose.onNodeWithText("Channel-12", useUnmergedTree = true)
+                .assertIsDisplayed().fetchSemanticsNode().boundsInRoot.top, 0.5f)
+            // A second programmatic parent update while another column owns focus is consumed too.
+            compose.runOnIdle { parentChannel = channels[4] }
+            compose.onNodeWithTag("group").assertIsFocused()
+            assertEquals(anchorTop, compose.onNodeWithText("Channel-12", useUnmergedTree = true)
+                .assertIsDisplayed().fetchSemanticsNode().boundsInRoot.top, 0.5f)
+
+            compose.runOnIdle { assertTrue(focusManager.moveFocus(FocusDirection.Right)) }
+            compose.onNode(c15Focused).assertIsFocused()
+            compose.waitUntil { parentChannel == channels[14] }
+            assertEquals(anchorTop, compose.onNodeWithText("Channel-12", useUnmergedTree = true)
+                .assertIsDisplayed().fetchSemanticsNode().boundsInRoot.top, 0.5f)
+            compose.runOnIdle { assertTrue(focusManager.moveFocus(FocusDirection.Down)) }
+            compose.waitUntil { parentChannel == channels[15] }
+            compose.waitForIdle()
+            assertEquals(anchorTop, compose.onNodeWithText("Channel-13", useUnmergedTree = true)
+                .assertIsDisplayed().fetchSemanticsNode().boundsInRoot.top, 0.5f)
+        } finally {
+            compose.runOnIdle {
+                Configs.uiFocusOptimize = previousFocusOptimize
+                Configs.uiShowChannelLogo = previousShowLogo
+            }
         }
     }
 

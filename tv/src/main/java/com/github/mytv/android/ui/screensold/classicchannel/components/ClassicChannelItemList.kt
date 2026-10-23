@@ -117,9 +117,11 @@ fun ClassicChannelItemList(
     val itemFocusRequesterList =
         remember(channelList) { List(channelList.size) { FocusRequester() } }
 
+    var channelListHasFocus by remember { mutableStateOf(false) }
     val listState = rememberClassicChannelListState(
         channelSource, channelGroup, channelList, resolvedInitialChannelIndex,
-        restoreFocusPosition = LocalInputModeManager.current.inputMode == InputMode.Keyboard,
+        restoreFocusPosition = channelListHasFocus &&
+            LocalInputModeManager.current.inputMode == InputMode.Keyboard,
     )
     // 焦点是实时选择，不是滚动状态的生命周期 key；目录切换才重新初始化。
     var focusedChannelIndex by remember(listState) { mutableIntStateOf(resolvedInitialChannelIndex) }
@@ -177,6 +179,7 @@ fun ClassicChannelItemList(
 
     LazyColumn(
         modifier = modifier
+            .onFocusChanged { channelListHasFocus = it.hasFocus }
             .fillMaxHeight()
             .width(280.dp)
             .ifElse(
@@ -266,7 +269,7 @@ internal fun rememberClassicChannelListState(
         // initialChannelIndex 是父级收到防抖回传后的索引，不是每次滚动中的即时焦点。
         if (lastPositionedIndex.intValue != initialChannelIndex) {
             lastPositionedIndex.intValue = initialChannelIndex
-            // 触屏移焦不拉回列表，切回遥控模式也不重放已消费的定位。
+            // 分组/源列的程序化更新与触屏移焦只消费索引，回到频道列不重放定位。
             if (restoreFocusPosition && initialChannelIndex in channels.indices) {
                 val target = max(0, initialChannelIndex - 2)
                 if (state.firstVisibleItemIndex != target || state.firstVisibleItemScrollOffset != 0) {

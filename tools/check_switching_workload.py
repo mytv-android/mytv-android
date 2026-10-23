@@ -136,7 +136,10 @@ class SwitchingWorkloadChecks(unittest.TestCase):
         self.assertNotIn('LaunchedEffect', helper)
         self.assertNotIn('snapshotFlow', helper)
         self.assertNotIn('channels.forEach', helper)
-        self.assertIn('restoreFocusPosition = LocalInputModeManager.current.inputMode == InputMode.Keyboard', source)
+        self.assertRegex(source, r'restoreFocusPosition = channelListHasFocus &&\s+LocalInputModeManager.current.inputMode == InputMode.Keyboard')
+        column = source.split('    LazyColumn(', 1)[1].split('state = listState', 1)[0]
+        self.assertIn('.onFocusChanged { channelListHasFocus = it.hasFocus }', column)
+        self.assertIn('var channelListHasFocus by remember { mutableStateOf(false) }', source)
 
     def test_focus_position_model_preserves_anchor_and_has_no_feedback(self):
         previous, first = 0, 0
@@ -163,6 +166,31 @@ class SwitchingWorkloadChecks(unittest.TestCase):
         self.assertEqual(focus_scroll_target(8, 8, 30, True, 16, 7), (8, None))
         for count, index in [(0, 0), (4, -1), (4, 4)]:
             self.assertEqual(focus_scroll_target(3, index, count, True, 1), (index, None))
+
+    def test_other_column_parent_updates_are_consumed_without_scroll_or_replay(self):
+        # C15 -> group (parent selects playing C01) -> another programmatic parent index.
+        previous, target = focus_scroll_target(14, 0, 30, False, 12)
+        self.assertEqual((previous, target), (0, None))
+        previous, target = focus_scroll_target(previous, 4, 30, False, 12)
+        self.assertEqual((previous, target), (4, None))
+        # Regaining channel focus alone must not replay the parent-selected C05.
+        self.assertEqual(focus_scroll_target(previous, 4, 30, True, 12), (4, None))
+        previous, target = focus_scroll_target(previous, 14, 30, True, 12)
+        self.assertEqual((previous, target), (14, None))
+        self.assertEqual(focus_scroll_target(previous, 15, 30, True, 12), (15, 13))
+
+    def test_real_channel_focus_handoff_has_component_regression_coverage(self):
+        test = (ROOT / 'tv/src/androidTest/java/com/github/mytv/android/ui/screensold/classicchannel/components/ClassicSwitchingStateTest.kt').read_text(encoding='utf-8')
+        body = test.split('fun channelComponentRetainsC15AcrossGroupFocusAndParentUpdates()', 1)[1].split('    @Test', 1)[0]
+        self.assertIn('ClassicChannelItemList(', body)
+        self.assertIn('if (it.isFocused) parentChannel = channels[0]', body)
+        self.assertIn('onChannelFocused = { parentChannel = it }', body)
+        self.assertIn('initialChannelProvider = { parentChannel }', body)
+        self.assertIn('focusManager.moveFocus(FocusDirection.Left)', body)
+        self.assertIn('focusManager.moveFocus(FocusDirection.Right)', body)
+        self.assertIn('parentChannel = channels[4]', body)
+        self.assertIn('compose.onNode(c15Focused).assertIsFocused()', body)
+        self.assertIn('boundsInRoot.top', body)
 
     def test_debounce_instance_and_observer_survive_recomposition(self):
         source = (UI / 'material/DebounceState.kt').read_text(encoding='utf-8')
