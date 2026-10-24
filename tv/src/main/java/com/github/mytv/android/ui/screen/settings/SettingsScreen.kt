@@ -95,6 +95,7 @@ import com.github.mytv.android.ui.screen.settings.subcategories.SettingsWebViewP
 import com.github.mytv.android.ui.screen.settings.subcategories.SettingsVideoPlayerProxyRuleScreen
 import com.github.mytv.android.ui.screen.settings.subcategories.SettingsVideoPlayerDecoderRegexScreen
 import com.github.mytv.android.ui.screen.settings.subcategories.SettingsBackupScreen
+import com.github.mytv.android.ui.screen.settings.subcategories.SettingsCastPanelScreen
 import com.github.mytv.android.ui.screensold.videoplayer.player.RealtimeVulkanEnhancementRuntimeManager
 import com.github.mytv.android.ui.screensold.videoplayer.player.RealtimeVulkanRuntimeKind
 import com.github.mytv.android.ui.utils.Configs
@@ -150,6 +151,7 @@ fun SettingsScreen(
                     SettingsAppScreen(
                         toLanguageScreen  = { navController.navigateSingleTop(SettingsSubCategories.APP_LANGUAGE.name) },
                         toStartupScreen = { navController.navigateSingleTop(SettingsSubCategories.APP_STARTUP_PAGE.name) },
+                        toCastPanelScreen = { navController.navigateSingleTop(SettingsSubCategories.CAST_PANEL.name) },
                         toBackupScreen = { navController.navigateSingleTop(SettingsSubCategories.APP_BACKUP.name) },
                         onReload = onReload,
                         onBackPressed = { navController.navigateUp() },
@@ -1113,6 +1115,12 @@ fun SettingsScreen(
 
                 composable(SettingsSubCategories.APP_BACKUP.name) {
                     SettingsBackupScreen(
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
+
+                composable(SettingsSubCategories.CAST_PANEL.name) {
+                    SettingsCastPanelScreen(
                         onBackPressed = { navController.navigateUp() },
                     )
                 }

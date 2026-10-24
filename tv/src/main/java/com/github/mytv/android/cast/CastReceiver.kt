@@ -84,6 +84,9 @@ class CastReceiverService : Service() {
     private var castV2Server: CastV2Server? = null
     private var castV2Responder: Mdns.MdnsResponder? = null
 
+    /** 本次通告所用的设备名（onStartCommand 对比发现改名即重建各组件） */
+    private var advertisedName: String? = null
+
     /** AirPlay 原生回调（libplay 网络线程）：全部非阻塞转发，UI 操作一律切主线程 */
     private val airPlayListener = object : AirPlayNative.Listener {
         override fun onVideoStart(width: Int, height: Int, sps: ByteArray, pps: ByteArray, isH265: Boolean) {
@@ -145,11 +148,22 @@ class CastReceiverService : Service() {
         }
         if (!startForce()) return START_NOT_STICKY
         CastReceiver.markRunning(true)
+        CastStatus.serviceAlive = true
+        // 设备改名后重建各接收组件：mDNS 实例名 / DLNA friendlyName 在启动时定格，
+        // 拆重建才会以新名重新通告（面板改名后 start 触发，服务在跑时走这条路径）
+        val wantName = Mdns.deviceDisplayName()
+        if (advertisedName != null && advertisedName != wantName) {
+            Log.i(TAG, "投屏设备名变更（\"$advertisedName\" -> \"$wantName\"），重建接收组件")
+            teardownComponents()
+        }
+        advertisedName = wantName
         DlnaRenderer.onPlayRequest = { url, title ->
             handlePlayRequest(url, title)
         }
         if (!nativeStarted) {
             nativeStarted = startNativeAirPlay()
+            CastStatus.airplayMode =
+                if (nativeStarted) CastStatus.AirPlayMode.NATIVE else CastStatus.AirPlayMode.CLASSIC
         }
         if (miracastSink == null) {
             val sink = MiracastSink(applicationContext) {
@@ -160,7 +174,8 @@ class CastReceiverService : Service() {
                 miracastSink = sink
                 Log.i(TAG, "Miracast(WFD) 接收端已启动")
             } else {
-                Log.i(TAG, "Miracast(WFD) 不可用，已跳过（DLNA/AirPlay 不受影响）")
+                // 跳过原因已由 MiracastSink 登记 CastStatus 并按原因去重打日志，这里不再刷
+                Log.d(TAG, "Miracast(WFD) 不可用，已跳过（DLNA/AirPlay 不受影响）")
             }
         }
         // CastV2 接收端：纯软件必成无需探测，开关开启即启动 + mDNS 通告（_googlecast._tcp）
@@ -175,9 +190,9 @@ class CastReceiverService : Service() {
                     instance = Mdns.deviceInstanceName(),
                     serviceType = Mdns.GOOGLE_CAST_SERVICE,
                     port = server.actualPort(),
-                    // CastSender 只读 fn（friendlyName），id 为设备标识（PoC 每次启动随机）
+                    // 发送端列表展示名（fn）跟随设置的设备名；id 为设备标识（PoC 每次启动随机）
                     txt = mapOf(
-                        "fn" to Build.MODEL,
+                        "fn" to Mdns.deviceDisplayName(),
                         "id" to UUID.randomUUID().toString(),
                     ),
                     ipProvider = { DlnaRenderer.localIpAddress() },
@@ -210,6 +225,7 @@ class CastReceiverService : Service() {
         // NoSuchMethodError 崩溃循环）：未下载/版本不匹配一律走经典回退，等用户重下当前版
         if (CastAirPlayRuntimeManager.checkStatus() != CastAirPlayRuntimeManager.State.Ready) {
             Log.i(TAG, "投屏组件缺失或版本不匹配，原生 AirPlay 跳过（组件页可更新）")
+            CastStatus.airplayNativeMissing = true
             return false
         }
         if (!AirPlayNative.ensureLoaded()) return false
@@ -243,6 +259,7 @@ class CastReceiverService : Service() {
             ipProvider = { DlnaRenderer.localIpAddress() },
         ).also { it.start(this) }
         Log.i(TAG, "原生 AirPlay 接收端启动: $instance airplay=:$airplayPort raop=:$raopPort")
+        CastStatus.airplayNativeMissing = false
         return true
     }
 
@@ -360,9 +377,8 @@ class CastReceiverService : Service() {
         return null
     }
 
-    override fun onDestroy() {
-        DlnaRenderer.onPlayRequest = null
-        DlnaRenderer.stop()
+    /** 拆除全部接收组件（改名重建与服务销毁共用；不动前台通知与运行标记） */
+    private fun teardownComponents() {
         miracastSink?.stop()
         miracastSink = null
         airplayResponder?.stop()
@@ -373,13 +389,20 @@ class CastReceiverService : Service() {
         castV2Responder = null
         castV2Server?.stop()
         castV2Server = null
+        DlnaRenderer.stop()
         if (nativeStarted) {
             nativeStarted = false
             runCatching { AirPlayNative.stop() }
                 .onFailure { Log.e(TAG, "AirPlayNative.stop failed: ${it.message}", it) }
         }
+    }
+
+    override fun onDestroy() {
+        DlnaRenderer.onPlayRequest = null
+        teardownComponents()
         CastAirPlayVideoSession.url = null
         CastReceiver.markRunning(false)
+        CastStatus.reset()
         super.onDestroy()
     }
 

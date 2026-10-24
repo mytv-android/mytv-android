@@ -3,6 +3,7 @@ package com.github.mytv.android.cast
 import android.content.Context
 import android.net.wifi.WifiManager
 import android.os.Build
+import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.core.data.utils.Logger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -85,8 +86,18 @@ object Mdns {
         val txt: Map<String, String>,
     )
 
-    /** 本机默认实例名：Build.MODEL 中空格和点替换为 '-'（发送端排除自己、接收端通告共用） */
-    fun deviceInstanceName(): String = Build.MODEL.replace(' ', '-').replace('.', '-')
+    /**
+     * 投屏设备显示名：设置面板可自定义（[Configs.castDeviceName]，空则用机型名），
+     * DLNA friendlyName / CastV2 fn / 各 mDNS 实例名共用同一来源，
+     * 发送端扫描排除自己（[AirPlaySender]）也据此匹配，改名后保持一致。
+     */
+    fun deviceDisplayName(): String {
+        val custom = Configs.castDeviceName.trim()
+        return if (custom.isNotEmpty()) custom else Build.MODEL
+    }
+
+    /** 本机默认实例名：显示名中空格和点替换为 '-'（发送端排除自己、接收端通告共用） */
+    fun deviceInstanceName(): String = deviceDisplayName().replace(' ', '-').replace('.', '-')
 
     /** 绑定 5353 并加入组播组的 socket（无参构造会先绑随机端口，再 bind 必抛 already bound——必须用未绑定构造） */
     private fun buildSocket(): MulticastSocket {

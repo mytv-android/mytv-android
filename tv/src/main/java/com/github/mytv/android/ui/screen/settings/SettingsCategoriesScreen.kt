@@ -301,6 +301,7 @@ enum class SettingsSubCategories {
     NETWORK_RETRY_INTERVAL,
     VIDEO_PLAYER_DECODER_REGEX,
     VIDEO_PLAYER_PROXY_RULES,
+    CAST_PANEL,
     APP_BACKUP,
 }
 

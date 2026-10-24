@@ -60,6 +60,9 @@ object Configs {
         /** 投屏接收端启用 */
         CAST_RECEIVER_ENABLED,
 
+        /** 投屏设备通告名（空 = 用机型名） */
+        CAST_DEVICE_NAME,
+
         /** 上一次最新版本 */
         APP_LAST_LATEST_VERSION,
 
@@ -606,6 +609,9 @@ object Configs {
 
     /** 投屏接收端启用（DLNA DMR，可被手机等投屏发送端发现并推送播放） */
     var castReceiverEnabled by SpState.boolean(KEY.CAST_RECEIVER_ENABLED.name, false)
+
+    /** 投屏设备通告名（各接收协议共用；空 = 用机型名 Build.MODEL） */
+    var castDeviceName by SpState.string(KEY.CAST_DEVICE_NAME.name, "")
 
     /** 上一次最新版本 */
     var appLastLatestVersion by SpState.string(KEY.APP_LAST_LATEST_VERSION.name, "")
@@ -2063,6 +2069,7 @@ object Configs {
             appPipEnable = appPipEnable,
             appBackgroundPlayEnable = appBackgroundPlayEnable,
             castReceiverEnabled = castReceiverEnabled,
+            castDeviceName = castDeviceName,
             appLastLatestVersion = appLastLatestVersion,
             cachePathExternal = cachePathExternal,
             appAgreementAgreed = appAgreementAgreed,
@@ -2238,6 +2245,7 @@ object Configs {
         configs.appPipEnable?.let { appPipEnable = it }
         configs.appBackgroundPlayEnable?.let { appBackgroundPlayEnable = it }
         configs.castReceiverEnabled?.let { castReceiverEnabled = it }
+        configs.castDeviceName?.let { castDeviceName = it }
         configs.appLastLatestVersion?.let { appLastLatestVersion = it }
         configs.cachePathExternal?.let { cachePathExternal = it }
         configs.appAgreementAgreed?.let { appAgreementAgreed = it }
@@ -2425,6 +2433,7 @@ object Configs {
         val appPipEnable: Boolean? = null,
         val appBackgroundPlayEnable: Boolean? = null,
         val castReceiverEnabled: Boolean? = null,
+        val castDeviceName: String? = null,
         val appLastLatestVersion: String? = null,
         val cachePathExternal: Boolean? = null,
         val appAgreementAgreed: Boolean? = null,

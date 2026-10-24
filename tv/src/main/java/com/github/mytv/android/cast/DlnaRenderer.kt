@@ -2,7 +2,6 @@ package com.github.mytv.android.cast
 
 import android.content.Context
 import android.net.ConnectivityManager
-import android.os.Build
 import com.github.mytv.core.data.utils.Globals
 import com.github.mytv.core.data.utils.Logger
 import com.github.mytv.core.data.utils.SP
@@ -107,6 +106,8 @@ object DlnaRenderer {
             server = s
             val location = "http://${localIpAddress()}:$port/desc.xml"
             log.i("DLNA 接收端启动: $location ($udn)")
+            CastStatus.dlnaRunning = true
+            CastStatus.dlnaPort = port
             responder = Ssdp.SsdpResponder(udn) { location }.also { it.start(context) }
             sweepJob = scope.launch {
                 while (isActive) {
@@ -137,6 +138,8 @@ object DlnaRenderer {
             }
         } catch (e: Exception) {
             log.e("DLNA 接收端启动失败", e)
+            CastStatus.dlnaRunning = false
+            CastStatus.dlnaPort = 0
             stop()
         }
     }
@@ -153,6 +156,8 @@ object DlnaRenderer {
         subscriptions.clear()
         transportState = TRANSPORT_STOPPED
         running = false
+        CastStatus.dlnaRunning = false
+        CastStatus.dlnaPort = 0
     }
 
     fun isRunning(): Boolean = running
@@ -618,9 +623,9 @@ object DlnaRenderer {
         return udn
     }
 
-    /** 设备描述 XML：MediaRenderer 1.0 + 三服务 */
+    /** 设备描述 XML：MediaRenderer 1.0 + 三服务（friendlyName 跟随设置的设备名） */
     private fun descriptionXml(udn: String): String {
-        val friendlyName = CastXml.escape(Build.MODEL)
+        val friendlyName = CastXml.escape(Mdns.deviceDisplayName())
         fun serviceXml(type: String, id: String) = """
             <service>
             <serviceType>$type</serviceType>

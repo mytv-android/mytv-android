@@ -64,13 +64,16 @@ internal object CastV2Codec {
         return frame
     }
 
-    /** 读满 length 字节（流式 read 可能短读），对端先关即抛 IOException */
+    /** 对端正常关闭连接（read 返回 EOF）：发送端例行扫描的常态，调用方据此降日志级别 */
+    internal class CastV2PeerClosedException : IOException("CASTV2 连接被对端关闭")
+
+    /** 读满 length 字节（流式 read 可能短读），对端先关即抛 [CastV2PeerClosedException] */
     fun readFully(input: InputStream, length: Int): ByteArray {
         val buffer = ByteArray(length)
         var offset = 0
         while (offset < length) {
             val read = input.read(buffer, offset, length - offset)
-            if (read < 0) throw IOException("CASTV2 连接被对端关闭")
+            if (read < 0) throw CastV2PeerClosedException()
             offset += read
         }
         return buffer

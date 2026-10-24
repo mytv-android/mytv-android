@@ -105,24 +105,37 @@ internal class MiracastSink(
     // 启停
     // ------------------------------------------------------------------
 
+    /**
+     * 记一次不可用：登记 [CastStatus]（投屏面板展示）并打日志。
+     * 同一原因消息整个进程只记一次（服务随主界面启停反复调 start，全量记会刷屏），
+     * 原因变化或成功起播后重新放开。
+     */
+    private fun unavailable(reason: CastStatus.MiracastReason, message: String) {
+        CastStatus.miracastRunning = false
+        CastStatus.miracastReason = reason
+        if (lastSkipLog == message) return
+        lastSkipLog = message
+        log.i(message)
+    }
+
     /** 同步快查（不阻塞）；通过后异步完成 WFD IE/建组/RTSP，慢查失败会自行 stop() */
     fun start(): Boolean {
         if (active) return true
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
-            log.i("Miracast 需要 Android 9(API 28)+，当前 API ${Build.VERSION.SDK_INT}")
+            unavailable(CastStatus.MiracastReason.NEED_API_28, "Miracast 需要 Android 9(API 28)+，当前 API ${Build.VERSION.SDK_INT}")
             return false
         }
         val m = context.applicationContext.getSystemService(Context.WIFI_P2P_SERVICE) as? WifiP2pManager
         if (m == null || !context.packageManager.hasSystemFeature(PackageManager.FEATURE_WIFI_DIRECT)) {
-            log.i("无 Wi-Fi Direct 能力（WIFI_P2P_SERVICE/FEATURE_WIFI_DIRECT 缺失）")
+            unavailable(CastStatus.MiracastReason.NO_WIFI_DIRECT, "无 Wi-Fi Direct 能力（WIFI_P2P_SERVICE/FEATURE_WIFI_DIRECT 缺失）")
             return false
         }
         if (!nearbyPermissionGranted()) {
-            log.i("附近设备(定位)权限未授予，Miracast 跳过（设置→权限 可申请）")
+            unavailable(CastStatus.MiracastReason.NO_PERMISSION, "附近设备(定位)权限未授予，Miracast 跳过（设置→权限 可申请）")
             return false
         }
         if (!wifiRadioEnabled()) {
-            log.i("Wi-Fi 未开启，Miracast 跳过")
+            unavailable(CastStatus.MiracastReason.WIFI_OFF, "Wi-Fi 未开启，Miracast 跳过")
             return false
         }
         active = true
@@ -161,6 +174,8 @@ internal class MiracastSink(
         scope.cancel()
         manager = null
         channel = null
+        CastStatus.miracastRunning = false
+        CastStatus.miracastReason = CastStatus.MiracastReason.NONE
         log.i("Miracast sink 已停止")
     }
 
@@ -173,31 +188,38 @@ internal class MiracastSink(
                 if (active) stop()
             }
         }.getOrElse {
-            log.w("WifiP2pManager.initialize 失败: ${it.message}")
-            stop(); return
+            stop()
+            unavailable(CastStatus.MiracastReason.INIT_FAILED, "WifiP2pManager.initialize 失败: ${it.message}")
+            return
         }
         channel = c
 
         val info = buildSinkWfdInfo()
         if (!applyWfdInfoBlocking(m, c, info)) {
-            log.w("WFD IE 设置失败（hidden API 不可用或 HAL 拒绝），Miracast 不可用")
-            stop(); return
+            stop()
+            unavailable(CastStatus.MiracastReason.WFD_IE_FAILED, "WFD IE 设置失败（hidden API 不可用或 HAL 拒绝），Miracast 不可用")
+            return
         }
         log.i("WFD IE 已生效: deviceInfo=0x${Integer.toHexString(info.deviceInfo)} port=${info.controlPort}")
 
         if (!awaitAction("createGroup", 15_000) { l -> m.createGroup(c, l) }) {
-            log.w("P2P 自主建组失败（可能被系统/其他 P2P 会话占用），Miracast 不可用")
-            stop(); return
+            stop()
+            unavailable(CastStatus.MiracastReason.GROUP_FAILED, "P2P 自主建组失败（可能被系统/其他 P2P 会话占用），Miracast 不可用")
+            return
         }
         groupCreated = true
         runCatching { m.requestGroupInfo(c) { g -> logGroupInfo(g) } }
 
         val server = runCatching { ServerSocket().apply { reuseAddress = true; bind(InetSocketAddress(RTSP_PORT)) } }
             .getOrElse {
-                log.w("RTSP 端口 ${RTSP_PORT} 绑定失败: ${it.message}")
-                stop(); return
+                stop()
+                unavailable(CastStatus.MiracastReason.RTSP_PORT_BUSY, "RTSP 端口 ${RTSP_PORT} 绑定失败: ${it.message}")
+                return
             }
         rtspServer = server
+        CastStatus.miracastRunning = true
+        CastStatus.miracastReason = CastStatus.MiracastReason.NONE
+        lastSkipLog = null
         log.i("Miracast sink 就绪: RTSP=:${RTSP_PORT} RTP=:${RTP_PORT}-${RTCP_PORT}（等待源发现并连接）")
         scope.launch {
             while (isActive && active) {
@@ -1017,6 +1039,9 @@ internal class MiracastSink(
 
     private companion object {
         const val TAG = "MiracastSink"
+
+        /** 最近一次已记日志的跳过原因（进程级去重，成功起播后复位） */
+        @Volatile private var lastSkipLog: String? = null
 
         /** WFD 默认 RTSP 控制端口（WfdInfo controlPort 同值） */
         const val RTSP_PORT = 7236

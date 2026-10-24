@@ -37,6 +37,7 @@ fun SettingsAppScreen(
     settingsViewModel: SettingsViewModel = settingsVM,
     toLanguageScreen: () -> Unit = {},
     toStartupScreen: () -> Unit = {},
+    toCastPanelScreen: () -> Unit = {},
     toBackupScreen: () -> Unit = {},
     onReload: () -> Unit = {},
     onBackPressed: () -> Unit = {},
@@ -139,6 +140,15 @@ fun SettingsAppScreen(
                         CastReceiver.stop(context)
                     }
                 },
+            )
+        }
+
+        item {
+            SettingsListItem(
+                headlineContent = stringResource(R.string.settings_cast_panel),
+                supportingContent = stringResource(R.string.settings_cast_panel_link_desc),
+                onSelect = toCastPanelScreen,
+                link = true,
             )
         }
 

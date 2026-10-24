@@ -89,9 +89,12 @@ class CastV2Server(private val preferredPort: Int = DEFAULT_PORT) {
         }
         serverSocket = server
         boundPort = server.localPort
+        CastStatus.castv2Running = true
+        CastStatus.castv2Port = boundPort
         acceptJob = scope.launch {
             while (isActive) {
                 val socket = runCatching { server.accept() as SSLSocket }.getOrElse { break } // stop 关闭即退出
+                CastStatus.castv2Connections.incrementAndGet()
                 launch { handleConnection(socket) }
             }
         }
@@ -105,6 +108,8 @@ class CastV2Server(private val preferredPort: Int = DEFAULT_PORT) {
         runCatching { serverSocket?.close() }
         serverSocket = null
         boundPort = 0
+        CastStatus.castv2Running = false
+        CastStatus.castv2Port = 0
         for (connection in connections) {
             runCatching { connection.socket.close() }
         }
@@ -154,8 +159,12 @@ class CastV2Server(private val preferredPort: Int = DEFAULT_PORT) {
                 runCatching { handlePayload(connection, frame, payload) }
                     .onFailure { log.w("消息处理失败: ${it.message}") }
             }
+        } catch (_: CastV2Codec.CastV2PeerClosedException) {
+            // 对端正常挂断：发送端例行扫描（发现→查询→关闭）的常态，降 debug 免刷屏，
+            // 累计连接数在 CastStatus 供面板展示
+            log.d("连接结束（对端关闭，累计 ${CastStatus.castv2Connections.get()}）")
         } catch (e: Exception) {
-            if (!connection.closed) log.i("连接断开: ${e.message}")
+            if (!connection.closed) log.i("连接断开: ${e.javaClass.simpleName}: ${e.message}")
         } finally {
             connection.closed = true
             connections.remove(connection)
