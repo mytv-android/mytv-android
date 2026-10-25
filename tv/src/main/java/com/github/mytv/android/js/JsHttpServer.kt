@@ -353,12 +353,13 @@ class JsHttpServer(
                 output.flush()
             }
         } catch (e: JsMediaProxy.UpstreamStatusException) {
-            // variant 清单等地址过期：refresh 后重定向播放器到新清单
+            // 分片被上游拒绝：refresh 后清单地址未变则改发清单；地址变了让播放器重载清单
+            //（validateFirstSegment 会重新选候选），避免把清单当分片喂给播放器
             if ((e.code == 401 || e.code == 403 || e.code == 410) && host.mediaProxy.refreshSession(session)) {
                 if (upstreamURL == session.manifestURL) {
                     serveManifest(session, output)
                 } else {
-                    writeRedirect(output, host.mediaProxy.mediaURL(session, session.manifestURL))
+                    writeTextResponse(output, 502, "text/plain; charset=utf-8", "媒体地址已更新，请重试")
                 }
             } else {
                 writeTextResponse(output, 502, "text/plain; charset=utf-8", e.message ?: "媒体请求失败")
@@ -366,12 +367,6 @@ class JsHttpServer(
         } catch (e: IOException) {
             writeTextResponse(output, 502, "text/plain; charset=utf-8", "媒体请求失败: ${e.message}")
         }
-    }
-
-    private fun writeRedirect(output: BufferedOutputStream, location: String) {
-        val head = "HTTP/1.1 302 Found\r\nLocation: $location\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
-        output.write(head.toByteArray(Charsets.UTF_8))
-        output.flush()
     }
 
     private fun serveManifest(session: MediaSession, output: BufferedOutputStream) {
