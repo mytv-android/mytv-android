@@ -1345,6 +1345,23 @@ class Media3VideoPlayer(
         videoPlayer.play()
     }
 
+    override fun resumeLive() {
+        val timeline = videoPlayer.currentTimeline
+        val index = videoPlayer.currentMediaItemIndex
+        val isLiveWindow = !timeline.isEmpty && index in 0 until timeline.windowCount &&
+            timeline.getWindow(index, Timeline.Window()).isLive
+        if (isLiveWindow) {
+            // 自适应直播（HLS/DASH）：直接 seek 回直播边缘，免去重连
+            logger.i("生命周期暂停过久，seek 追回直播边缘")
+            videoPlayer.seekToDefaultPosition()
+        } else {
+            // progressive TS 等无直播窗口的源没有可 seek 的边缘，重连追实时
+            super.resumeLive()
+        }
+        // 生命周期暂停后 playWhenReady 为 false，恢复播放
+        videoPlayer.play()
+    }
+
     override fun pause() {
         videoPlayer.pause()
     }

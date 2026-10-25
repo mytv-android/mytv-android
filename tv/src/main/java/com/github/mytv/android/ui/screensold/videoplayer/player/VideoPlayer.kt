@@ -907,6 +907,20 @@ abstract class VideoPlayer(
 
     abstract fun pause()
 
+    /**
+     * 追回直播边缘：网络直播被生命周期暂停过久（见 VideoPlayerState.resumeAfterLifecycle）
+     * 后恢复时调用，把播放位置拉回源的当前实时点，而不是从暂停时的旧缓冲继续追赶。
+     * 默认实现重新 prepare 当前线路（IJK/VLC 起播即实时）；自带直播边缘概念的内核
+     * （Media3 自适应直播窗口）override 为 seek 直播边缘以免重连。
+     * 实现须保证调用后播放处于进行状态。
+     */
+    open fun resumeLive() {
+        line?.let {
+            logger.i("生命周期暂停过久，重连追回直播边缘: ${it.name}")
+            prepare(it)
+        }
+    }
+
     abstract fun seekTo(position: Long)
 
     abstract fun setVolume(volume: Float)

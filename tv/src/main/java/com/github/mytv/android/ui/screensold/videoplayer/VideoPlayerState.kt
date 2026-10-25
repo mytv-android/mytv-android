@@ -7,6 +7,7 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
+import android.os.SystemClock
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.TextureView
@@ -75,6 +76,15 @@ class VideoPlayerState(
     var userPaused by mutableStateOf(false)
         private set
 
+    /** 生命周期暂停（ON_STOP/息屏）发生时刻；恢复时据此判断落后是否过久需追回直播 */
+    private var lifecyclePausedAtRealtimeMs: Long? = null
+
+    /** 当前播放是否为回看（prepare 时传入）；回看恢复不追直播边缘 */
+    private var replayPlayback = false
+
+    /** 当前播放线路是否为网络流；本地文件恢复不追直播边缘 */
+    private var networkStreamPlayback = false
+
     /** 总时长 */
     var duration by mutableLongStateOf(0L)
 
@@ -113,6 +123,9 @@ class VideoPlayerState(
 
     fun prepare(line: ChannelLine, isReplay: Boolean = false, replayWindowMs: Long = 0L) {
         userPaused = false
+        replayPlayback = isReplay
+        networkStreamPlayback = line.url.isNetworkStreamUrl()
+        lifecyclePausedAtRealtimeMs = null
         (instance as? IjkVideoPlayer)?.setReplayPlayback(isReplay, replayWindowMs)
         clearError()
         componentNotReady = null
@@ -140,7 +153,24 @@ class VideoPlayerState(
     }
 
     internal fun pauseForLifecycle() {
+        lifecyclePausedAtRealtimeMs = SystemClock.elapsedRealtime()
         instance.pause()
+    }
+
+    /**
+     * 生命周期暂停后的自动续播：网络直播源被生命周期暂停（ON_STOP/息屏）超过
+     * [LIVE_RESUME_BEHIND_THRESHOLD_MS] 后，恢复时追回直播边缘（见 [VideoPlayer.resumeLive]），
+     * 而不是从暂停时的旧缓冲位置慢慢追赶；回看与本地文件不受影响，短暂息屏仍无缝续播。
+     */
+    internal fun resumeAfterLifecycle() {
+        val pausedAt = lifecyclePausedAtRealtimeMs
+        lifecyclePausedAtRealtimeMs = null
+        val pausedMs = pausedAt?.let { SystemClock.elapsedRealtime() - it } ?: 0L
+        if (pausedMs >= LIVE_RESUME_BEHIND_THRESHOLD_MS && !replayPlayback && networkStreamPlayback) {
+            instance.resumeLive()
+        } else {
+            instance.play()
+        }
     }
 
     fun seekTo(position: Long) {
@@ -148,6 +178,7 @@ class VideoPlayerState(
     }
 
     fun stop() {
+        lifecyclePausedAtRealtimeMs = null
         instance.stop()
     }
 
@@ -586,7 +617,7 @@ fun rememberVideoPlayerState(
                 // 直接走 instance，避免把轨道变更写进 TrackSelectionMemoryStore
                 state.instance.selectVideoTrack(track)
             }
-            if (shouldResumeAfterLifecycle(state.userPaused)) state.instance.play()
+            if (shouldResumeAfterLifecycle(state.userPaused)) state.resumeAfterLifecycle()
         }
 
         val observer = LifecycleEventObserver { _, event ->
@@ -642,6 +673,14 @@ fun rememberVideoPlayerState(
 }
 
 internal fun shouldResumeAfterLifecycle(userPaused: Boolean): Boolean = !userPaused
+
+/** 生命周期暂停超过该时长后恢复直播时追回直播边缘，短于此仍无缝续播 */
+private const val LIVE_RESUME_BEHIND_THRESHOLD_MS = 30_000L
+
+/** 直播恢复追边仅适用于网络流；本地文件（file 路径/无 scheme）恢复仍从暂停处继续 */
+private fun String.isNetworkStreamUrl(): Boolean =
+    substringBefore(':').lowercase() in
+        setOf("http", "https", "rtp", "udp", "rtsp", "rtsps", "rtmp", "mms")
 
 enum class VideoPlayerDisplayMode(val value: Int, val label: String) {
     /** 原始 */
