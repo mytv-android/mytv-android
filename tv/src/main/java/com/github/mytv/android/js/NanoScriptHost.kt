@@ -462,11 +462,11 @@ class NanoScriptHost(
                         val headersJSON = it.headers.names().joinToString(",") { name ->
                             "${JsonPrimitive(name)}:${JsonPrimitive(it.headers[name] ?: "")}"
                         }
-                        reply(
+                        val responseJSON =
                             "{\"ok\":true,\"status\":${it.code}," +
-                                "\"headers\":$headersJSON," +
-                                "\"body\":${JsonPrimitive(bodyText).toString()}}",
-                        )
+                                "\"headers\":{$headersJSON}," +
+                                "\"body\":${JsonPrimitive(bodyText).toString()}}"
+                        reply(responseJSON)
                     }
                 }
 
