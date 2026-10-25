@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -122,16 +124,30 @@ fun MultiViewItem(
     val player = rememberVideoPlayerState(
         hybridTypeProvider = { if (isWebViewLine) ChannelLine.HybridType.WebView else ChannelLine.HybridType.None },
     )
-    player.onReady { channelInfoHide.send() }
-    player.onIsBuffering { isBuffering ->
+    val onReady by rememberUpdatedState<() -> Unit> { channelInfoHide.send() }
+    val onIsBuffering by rememberUpdatedState<(Boolean) -> Unit> { isBuffering ->
         if (isBuffering) channelInfoVisible = true
         channelInfoHide.send()
     }
-    player.onError {
+    // 回调随频道/线路更新，但同一个播放器只订阅一次。
+    val onError by rememberUpdatedState<() -> Unit> {
         if (currentPlaybackEpgProgramme == null && channel.lineList.size > 1) {
             Configs.iptvChannelLinePlayableUrlList -= line.url
             Configs.iptvChannelLinePlayableHostList -= line.url.urlHost()
             currentLineIdx = (currentLineIdx + 1) % channel.lineList.size
+        }
+    }
+    DisposableEffect(player) {
+        val readyListener: () -> Unit = { onReady() }
+        val bufferingListener: (Boolean) -> Unit = { onIsBuffering(it) }
+        val errorListener: () -> Unit = { onError() }
+        player.onReady(readyListener)
+        player.onIsBuffering(bufferingListener)
+        player.onError(errorListener)
+        onDispose {
+            player.removeOnReadyListener(readyListener)
+            player.removeOnIsBufferingListener(bufferingListener)
+            player.removeOnErrorListener(errorListener)
         }
     }
 

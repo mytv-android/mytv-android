@@ -12,7 +12,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import com.github.mytv.android.ui.utils.ProvideListScrolling
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -59,8 +59,7 @@ fun ChannelItemGrid(
 
     val childPadding = rememberChildPadding()
 
-    var key by remember { mutableIntStateOf(0) }
-    val channelList = remember(key) { channelListProvider() }
+    val channelList = channelListProvider()
     val currentChannelIndex = channelList.indexOfFirst { it.name == currentChannel.name }
     val listState = rememberLazyGridState(max(0, currentChannelIndex))
     val epgSourceFollowIptv = Configs.epgSourceFollowIptv
@@ -90,6 +89,7 @@ fun ChannelItemGrid(
             )
         }
 
+        ProvideListScrolling({ listState.isScrollInProgress }) {
         ProvideScrollFadingEdgesBringIntoViewSpec {
             LazyVerticalGrid(
                 modifier = Modifier.scrollFadingEdges(listState),
@@ -119,10 +119,7 @@ fun ChannelItemGrid(
                         ),
                         channelProvider = { channel },
                         onChannelSelected = { onChannelSelected(channel) },
-                        onChannelFavoriteToggle = {
-                            key++
-                            onChannelFavoriteToggle(channel)
-                        },
+                        onChannelFavoriteToggle = { onChannelFavoriteToggle(channel) },
                         recentEpgProgrammeProvider = recentEpgProgrammeProvider,
                         showEpgProgrammeProgressProvider = showEpgProgrammeProgressProvider,
                         initialFocusedProvider = {
@@ -134,6 +131,7 @@ fun ChannelItemGrid(
                     )
                 }
             }
+        }
         }
     }
 }

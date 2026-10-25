@@ -15,6 +15,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import com.github.mytv.android.ui.screen.settings.components.rememberInstalledAsrModels
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -47,7 +50,7 @@ fun SettingsVideoPlayerASRScreen(
     selectedModelProvider: () -> String = { "" },
     onSelectedModelChanged: (String) -> Unit = {},
     onDownloadModel: (String) -> Unit = {},
-    onDeleteModel: (String) -> Unit = {},
+    onDeleteModel: suspend (String) -> Unit = {},
     asrModeProvider: () -> Configs.ASRMode = { Configs.ASRMode.RENDERER_ONLY },
     onASRModeChanged: (Configs.ASRMode) -> Unit = {},
     leadTimeMsProvider: () -> Int = { 500 },
@@ -83,6 +86,8 @@ fun SettingsVideoPlayerASRScreen(
     var engineState by remember { mutableStateOf<SherpaNativeLoader.State>(SherpaNativeLoader.State.Idle) }
     // Incremented each time a download finishes or a model is deleted, so the model list recomputes isDownloaded.
     var modelListRevision by remember { mutableStateOf(0) }
+    val installedModels by rememberInstalledAsrModels(modelListRevision)
+    val coroutineScope = rememberCoroutineScope()
     var pendingDeleteModelId by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
@@ -122,9 +127,11 @@ fun SettingsVideoPlayerASRScreen(
             confirmButton = {
                 Surface(
                     onSelect = {
-                        onDeleteModel(modelId)
                         pendingDeleteModelId = null
-                        modelListRevision++
+                        coroutineScope.launch {
+                            onDeleteModel(modelId)
+                            modelListRevision++
+                        }
                     },
                 ) {
                     Text("删除", textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(12.dp))
@@ -460,8 +467,8 @@ fun SettingsVideoPlayerASRScreen(
             }
             for (model in models) {
                 val isSelected = model.id == selectedModelId
-                item(key = "${model.id}-$modelListRevision") {
-                    val isDownloaded = ASRModelManager.isModelDownloaded(model)
+                item(key = model.id, contentType = "asr-model") {
+                    val isDownloaded = model.isCloud || installedModels?.contains(model.id) == true
                     val isDownloading = downloadState.let {
                         (it is ASRModelManager.DownloadState.Downloading && it.modelId == model.id) ||
                             (it is ASRModelManager.DownloadState.Extracting && it.modelId == model.id)
@@ -494,7 +501,7 @@ fun SettingsVideoPlayerASRScreen(
                                 // 再按一次取消选中：空模型时播放链路会跳过 ASR 会话
                                 isSelected -> onSelectedModelChanged("")
                                 isDownloaded -> onSelectedModelChanged(model.id)
-                                !isDownloading -> onDownloadModel(model.id)
+                                installedModels != null && !isDownloading -> onDownloadModel(model.id)
                             }
                         },
                         onLongSelect = {

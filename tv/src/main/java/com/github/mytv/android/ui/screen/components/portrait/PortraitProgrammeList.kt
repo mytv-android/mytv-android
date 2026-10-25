@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import com.github.mytv.android.ui.utils.rememberProgrammeClock
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -60,6 +61,7 @@ fun PortraitProgrammeList(
 ) {
     val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
     val listState = rememberLazyListState()
+    val clock = rememberProgrammeClock()
     LaunchedEffect(programmes) {
         val index = programmes.indexOfFirst(isWatching)
         listState.scrollToItem((index - 1).coerceAtLeast(0))
@@ -72,7 +74,7 @@ fun PortraitProgrammeList(
         verticalArrangement = Arrangement.spacedBy(SegmentedGap),
     ) {
         itemsIndexed(programmes) { index, programme ->
-            val now = System.currentTimeMillis()
+            val now = clock.value
             val state = programmeState(programme, now, supportPlayback, isReserved(programme))
             val selected = isWatching(programme)
             val colors = MaterialTheme.colorScheme
@@ -84,7 +86,7 @@ fun PortraitProgrammeList(
                 pressedCorners = SegmentedSelectedCorners,
                 color = if (selected) colors.secondaryContainer else portraitContainerColor(),
                 contentColor = if (selected) colors.onSecondaryContainer else colors.onSurface,
-                onClick = { onClick(programme, state) },
+                onClick = { onClick(programme, programmeState(programme, System.currentTimeMillis(), supportPlayback, isReserved(programme))) },
                 contentAlignment = Alignment.CenterStart,
             ) {
                 Row(

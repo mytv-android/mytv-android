@@ -90,11 +90,18 @@ fun CrashHandlerScreen(
     val errorMessagePrefix = stringResource(R.string.ui_crash_handler_error_message_prefix)
     val stackTracePrefix = stringResource(R.string.ui_crash_handler_stack_trace_prefix)
 
-    // 完整崩溃日志文本
-    val fullCrashLog = buildString {
-        append("$crashTimePrefix${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(System.currentTimeMillis())}\n\n")
-        append("$errorMessagePrefix\n$errorMessage\n\n")
-        append("$stackTracePrefix\n$errorStacktrace")
+    val locale = Locale.getDefault()
+    val crashTimestamp = remember(errorMessage, errorStacktrace) { System.currentTimeMillis() }
+    val crashTime = remember(crashTimestamp, locale) {
+        SimpleDateFormat("yyyy-MM-dd HH:mm:ss", locale).format(crashTimestamp)
+    }
+    // 同一份崩溃报告在移焦和旋转时保持时间一致，也不重复构造整个堆栈文本。
+    val fullCrashLog = remember(crashTime, crashTimePrefix, errorMessagePrefix, stackTracePrefix, errorMessage, errorStacktrace) {
+        buildString {
+            append("$crashTimePrefix$crashTime\n\n")
+            append("$errorMessagePrefix\n$errorMessage\n\n")
+            append("$stackTracePrefix\n$errorStacktrace")
+        }
     }
 
     val copyLog: () -> Unit = {
@@ -114,6 +121,7 @@ fun CrashHandlerScreen(
             modifier = modifier,
             errorMessage = errorMessage,
             errorStacktrace = errorStacktrace,
+            crashTime = crashTime,
             onRestart = onRestart,
             onCopyLog = copyLog,
             onToSettings = onToSettings,
@@ -227,9 +235,8 @@ fun CrashHandlerScreen(
 
                     Spacer(modifier = Modifier.height(24.dp))
 
-                    val timeFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
                     Text(
-                        text = stringResource(R.string.ui_crash_handler_time_fmt, timeFormat.format(System.currentTimeMillis())),
+                        text = stringResource(R.string.ui_crash_handler_time_fmt, crashTime),
                         style = MaterialTheme.typography.labelMedium,
                         fontFamily = FontFamily.Monospace,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -316,15 +323,13 @@ private fun CrashHandlerPortraitContent(
     modifier: Modifier,
     errorMessage: String,
     errorStacktrace: String,
+    crashTime: String,
     onRestart: () -> Unit,
     onCopyLog: () -> Unit,
     onToSettings: () -> Unit,
     onBackPressed: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val crashTime = remember {
-        SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(System.currentTimeMillis())
-    }
 
     AppScreen(modifier = modifier, onBackPressed = onBackPressed) {
         Column(

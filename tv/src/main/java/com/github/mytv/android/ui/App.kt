@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -79,12 +80,9 @@ fun App(
             }
         }
     }
-    val currentThemeName = settingsViewModel.themeAppCurrent?.name
-    LaunchedEffect(currentThemeName) {
-        val theme = settingsViewModel.themeAppCurrent
-        if (theme != null) {
-            applyThemeAppColor(context, settingsViewModel, theme)
-        }
+    val currentTheme = settingsViewModel.themeAppCurrent
+    SideEffect(context, settingsViewModel, currentTheme?.background) {
+        applyThemeAppColor(context, settingsViewModel, currentTheme)
     }
 
     ProvideAdaptiveLayout {

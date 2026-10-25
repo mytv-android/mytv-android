@@ -51,6 +51,8 @@ fun SettingsBackupScreen(
     onBackPressed: () -> Unit = {},
 ) {
     val coroutineScope = rememberCoroutineScope()
+    val locale = Locale.getDefault()
+    val timeFormat = remember(locale) { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", locale) }
     var backups by remember { mutableStateOf(emptyList<BackupItem>()) }
     var refreshKey by remember { mutableLongStateOf(0L) }
     var isCreateVisible by remember { mutableStateOf(false) }
@@ -103,9 +105,7 @@ fun SettingsBackupScreen(
 
         backups.forEachIndexed { i, backup ->
             item {
-                val time = remember(backup.time) {
-                    SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(backup.time))
-                }
+                val time = remember(backup.time, timeFormat) { timeFormat.format(Date(backup.time)) }
                 SettingsListItem(
                     headlineContent = backup.name,
                     supportingContent = "$time · ${backup.size.humanizeBytes()}",

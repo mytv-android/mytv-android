@@ -167,24 +167,34 @@ fun ClassicChannelScreen(
     }
     val epgAlways = Configs.alwaysShowEPGInClassicChannelScreen
 
-    val ClassicPanelScreenFavoriteChannelGroup = ChannelGroup(name = channel_favorite_string)
-    val ClassicPanelScreenHistoryChannelGroup = ChannelGroup(name = channel_history_string)
+    val ClassicPanelScreenFavoriteChannelGroup = remember(channel_favorite_string) { ChannelGroup(name = channel_favorite_string) }
+    val ClassicPanelScreenHistoryChannelGroup = remember(channel_history_string) { ChannelGroup(name = channel_history_string) }
 
-    var allChannelsGroup by remember(Configs.uiClassicShowAllChannels, previewIptvSource) {
-        mutableStateOf(
-            if (Configs.uiClassicShowAllChannels) {
-                ChannelGroup(
-                    name = all_channels_string,
-                    channelList = ChannelList(
-                        ChannelGroupList(channelGroupList.filter {
-                            !Configs.iptvChannelGroupEncrypted || !it.name.matches(ENCRYPTED_GROUP_REGEX)
-                        }).channelListUnique
-                    )
-                )
-            } else {
-                emptyChannelGroup
-            }
-        )
+    val showAllChannels = Configs.uiClassicShowAllChannels
+    val encryptedGroups = Configs.iptvChannelGroupEncrypted
+    val allChannelsGroup = remember(channelGroupList, showAllChannels, encryptedGroups, all_channels_string, emptyChannelGroup) {
+        if (showAllChannels) {
+            ChannelGroup(
+                name = all_channels_string,
+                channelList = ChannelGroupList(channelGroupList.filter {
+                    !encryptedGroups || !it.name.matches(ENCRYPTED_GROUP_REGEX)
+                }).channelListUnique,
+            )
+        } else {
+            emptyChannelGroup
+        }
+    }
+    val favoriteEnabled = channelFavoriteEnabledProvider()
+    val historyEnabled = channelHistoryEnabledProvider()
+    val currentSourceGroups = remember(channelGroupList, allChannelsGroup, showAllChannels, favoriteEnabled, historyEnabled, ClassicPanelScreenFavoriteChannelGroup, ClassicPanelScreenHistoryChannelGroup) {
+        ChannelGroupList(buildList {
+            if (showAllChannels) add(allChannelsGroup)
+            if (favoriteEnabled) add(ClassicPanelScreenFavoriteChannelGroup)
+            if (historyEnabled) add(ClassicPanelScreenHistoryChannelGroup)
+            addAll(if (favoriteEnabled && historyEnabled) {
+                channelGroupList.filter { it != ClassicPanelScreenFavoriteChannelGroup }
+            } else channelGroupList)
+        })
     }
     val initCurrentGroupIdx by remember {
         mutableStateOf(
@@ -414,25 +424,7 @@ fun ClassicChannelScreen(
                 channelSourceProvider = { previewIptvSource },
                 channelGroupListProvider = {
                     if (previewIptvSource == currentIptvSourceProvider()) {
-                        var baseList: List<ChannelGroup> = channelGroupList
-                        if (channelFavoriteEnabledProvider()) {
-                            baseList = listOf(ClassicPanelScreenFavoriteChannelGroup) + baseList
-                        }
-                        if (channelHistoryEnabledProvider()) {
-                            val historyGroup = listOf(ClassicPanelScreenHistoryChannelGroup)
-                            baseList = if (channelFavoriteEnabledProvider()) {
-                                listOf(ClassicPanelScreenFavoriteChannelGroup) +
-                                    historyGroup +
-                                    baseList.filter { it != ClassicPanelScreenFavoriteChannelGroup }
-                            } else {
-                                historyGroup + baseList
-                            }
-                        }
-                        if (Configs.uiClassicShowAllChannels) {
-                            ChannelGroupList(listOf(allChannelsGroup) + baseList)
-                        } else {
-                            ChannelGroupList(baseList)
-                        }
+                        currentSourceGroups
                     } else {
                         previewChannelGroupList
                     }
@@ -560,17 +552,17 @@ fun ClassicChannelScreen(
                     animateLevel = 5,
                     transitionState = if (epgAlways) null else epgListTransitionState,
                 ) {
+                    val reservations = epgProgrammeReserveListProvider()
+                    val channelReservations = remember(reservations, focusedChannel.name) {
+                        EpgProgrammeReserveList(reservations.filter { it.channel == focusedChannel.name })
+                    }
                     ClassicEpgItemList(
                         modifier = Modifier
                             .onFocusChanged { epgListIsFocused = it.hasFocus },
                         programmeListModifier = Modifier
                             .width(if (epgListIsFocused) 5.gridColumns() else 4.gridColumns()),
                         epgProvider = { epgListProvider().match(focusedChannel, Configs.epgSourceFollowIptv) },
-                        epgProgrammeReserveListProvider = {
-                            EpgProgrammeReserveList(
-                                epgProgrammeReserveListProvider().filter { it.channel == focusedChannel.name }
-                            )
-                        },
+                        epgProgrammeReserveListProvider = { channelReservations },
                         supportPlaybackProvider = { supportPlaybackProvider(focusedChannel) },
                         currentPlaybackEpgProgrammeProvider = currentPlaybackEpgProgrammeProvider,
                         onEpgProgrammePlayback = { onEpgProgrammePlayback(focusedChannel, it) },
@@ -611,7 +603,7 @@ fun ClassicChannelScreen(
             ) {
                 VideoOverlayScrim(
                     edge = VideoOverlayEdge.BottomEnd,
-                    startScrimWidthPx = startScrimWidthPx,
+                    startScrimWidthPxProvider = { startScrimWidthPx },
                     modifier = Modifier.matchParentSize(),
                 )
 

@@ -14,6 +14,8 @@ import androidx.compose.material3.Surface as MaterialSurface
 import androidx.compose.material3.Icon as MaterialIcon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import com.github.mytv.android.ui.utils.rememberProgrammeClock
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -51,10 +53,10 @@ fun EpgGuideProgramDetail(
     onDismissRequest: () -> Unit = {}
 ) {
     val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
-    val isLive = remember(program) { program?.isLive() == true }
-    val now = System.currentTimeMillis()
-    val isPast = remember(program) { program != null && program.endAt < now }
-    val isFuture = remember(program) { program != null && program.startAt > now }
+    val now by rememberProgrammeClock(program?.startAt, program?.endAt)
+    val isLive = program != null && now >= program.startAt && now < program.endAt
+    val isPast = program != null && program.endAt <= now
+    val isFuture = program != null && program.startAt > now
 
     val canPlayback = remember(channel, isPast) {
         isPast && channel?.lineList?.any { it.supportPlayback } == true
@@ -157,7 +159,7 @@ fun EpgGuideProgramDetail(
                                     text = stringResource(R.string.ui_epg_guide_play_now),
                                     icon = Filled.PlayArrow,
                                     onClick = {
-                                        onWatchLive(channel)
+                                        if (program.isLive()) onWatchLive(channel)
                                         onDismissRequest()
                                     },
                                 )
@@ -174,7 +176,7 @@ fun EpgGuideProgramDetail(
                                     },
                                     icon = if (isReserved) Filled.Close else Filled.Add,
                                     onClick = {
-                                        onReserve(channel, program)
+                                        if (program.startAt > System.currentTimeMillis()) onReserve(channel, program)
                                         onDismissRequest()
                                     },
                                 )
@@ -187,7 +189,7 @@ fun EpgGuideProgramDetail(
                                     text = stringResource(R.string.ui_epg_guide_playback),
                                     icon = Filled.RestartAlt,
                                     onClick = {
-                                        onPlayback(channel, program)
+                                        if (program.endAt <= System.currentTimeMillis()) onPlayback(channel, program)
                                         onDismissRequest()
                                     },
                                 )

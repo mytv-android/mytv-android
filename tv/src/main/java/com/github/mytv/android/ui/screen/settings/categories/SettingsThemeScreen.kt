@@ -2,15 +2,11 @@ package com.github.mytv.android.ui.screen.settings.categories
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
-import android.net.Uri
-import android.util.Base64
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -40,13 +36,22 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
-import androidx.lifecycle.viewModelScope
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.material.Surface
 import androidx.compose.material3.Text
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import coil3.SingletonImageLoader
+import coil3.request.SuccessResult
+import coil3.request.allowHardware
+import coil3.request.maxBitmapSize
+import coil3.size.Scale
+import coil3.size.Size
+import coil3.toBitmap
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import com.github.mytv.core.data.utils.Globals
@@ -58,6 +63,8 @@ import com.github.mytv.android.ui.screen.components.AppScreen
 import com.github.mytv.android.ui.screen.components.AppThemeDef
 import com.github.mytv.android.ui.screen.components.AppThemeWrapper
 import com.github.mytv.android.ui.screen.components.BreadcrumbTitle
+import com.github.mytv.android.ui.screen.components.resolveThemeImageModel
+import com.github.mytv.android.ui.screen.components.themeImageRequest
 import com.github.mytv.android.ui.screen.settings.SettingsViewModel
 import com.github.mytv.android.ui.screen.settings.components.SettingsEditDialog
 import com.github.mytv.android.ui.screen.settings.components.SettingsListItem
@@ -72,8 +79,6 @@ import com.github.mytv.android.ui.rememberChildPadding
 import com.github.mytv.core.designsystem.Icon.Filled
 import androidx.compose.ui.res.stringResource
 import com.materialkolor.ktx.themeColors
-import java.net.URL
-import java.net.HttpURLConnection
 
 @Composable
 fun SettingsThemeScreen(
@@ -158,19 +163,9 @@ fun SettingsThemeScreen(
                     description = group.description,
                     appThemeDefList = group.list,
                     currentAppThemeDef = settingsViewModel.themeAppCurrent,
-                    onSelected = { 
+                    onSelected = {
                         settingsViewModel.themeAppCurrent = it
-                        val theme = it.copy(
-                            background = it.background.replace(
-                                "{timestamp}",
-                                System.currentTimeMillis().toString(),
-                            ),
-                            texture = it.texture?.replace(
-                                "{timestamp}",
-                                System.currentTimeMillis().toString(),
-                            ),
-                        )
-                        applyThemeAppColor(context, settingsViewModel, theme)
+                        applyThemeAppColor(context, settingsViewModel)
                     },
                 )
             }
@@ -251,94 +246,51 @@ fun applyThemeAppColor(
     context: Context,
     settingsViewModel: SettingsViewModel,
     appThemeDef: AppThemeDef? = settingsViewModel.themeAppCurrent,
+    paletteDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
-    if (appThemeDef == null) return
-    settingsViewModel.viewModelScope.launch(Dispatchers.Default) {
-        val model = appThemeDef.background ?: return@launch
-        val bitmap = loadBitmapFromModel(model, context) ?: return@launch
-        try {
-            // 按需异步生成调色板
-            val suitableColors = bitmap.asImageBitmap().themeColors(fallback = Color.Blue)
-            settingsViewModel.onThemeColorGenerated(suitableColors.first())
-        } finally {
-            // 释放位图
-            if (!bitmap.isRecycled) bitmap.recycle()
+    val appContext = context.applicationContext
+    settingsViewModel.requestThemeColor(appThemeDef?.background) {
+        withContext(paletteDispatcher) {
+            val model = appThemeDef?.background ?: return@withContext null
+            val bitmap = loadBitmapFromModel(model, appContext) ?: return@withContext null
+            currentCoroutineContext().ensureActive()
+            // Coil owns cached bitmaps. Never recycle or mutate an image shared with the display.
+            bitmap.asImageBitmap().themeColors(fallback = Color.Blue).firstOrNull()
         }
     }
 }
 
-/**
- * 解析主题背景模型字符串为最终可加载的图片地址。
- * 支持 "bing:<json-api-url>" 前缀：访问 Bing 官方 HPImageArchive 接口，
- * 从返回 JSON 中取出当日图片相对路径并拼接为可直接下载的图片 URL。
- * 其余前缀（http/file/data:image/#/base64）原样返回。
- */
-private suspend fun resolveThemeModel(model: String): String =
-    withContext(Dispatchers.IO) {
-        if (!model.startsWith("bing:", ignoreCase = true)) return@withContext model
-        val apiUrl = model.removePrefix("bing:").removePrefix("Bing:")
-        runCatching {
-            val conn = (URL(apiUrl).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 8000
-                readTimeout = 15000
-                setRequestProperty("User-Agent", "Mozilla/5.0")
+/** Palette input is bounded independently of fullscreen display requests. */
+internal suspend fun loadBitmapFromModel(
+    model: String,
+    context: Context,
+    dispatcher: CoroutineDispatcher = Dispatchers.IO,
+): Bitmap? = withContext(dispatcher) {
+    try {
+        val resolved = resolveThemeImageModel(model, dispatcher)
+        if (resolved.startsWith("#")) {
+            val color = android.graphics.Color.parseColor(resolved)
+            return@withContext Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply {
+                Canvas(this).drawColor(color)
             }
-            val json = conn.inputStream.use { it.bufferedReader().readText() }
-            conn.disconnect()
-            // 形如 {"images":[{"url":"/th?id=OHR.xxx_1920x1080.jpg&..."}], ...}
-            val url = Globals.json.decodeFromString<BingImageResponse>(json).images.firstOrNull()?.url
-            if (url != null) "https://cn.bing.com$url" else model
-        }.getOrDefault(model)
-    }
-
-@kotlinx.serialization.Serializable
-private data class BingImageResponse(
-    val images: List<BingImage> = emptyList(),
-)
-
-@kotlinx.serialization.Serializable
-private data class BingImage(
-    val url: String = "",
-)
-
-private suspend fun loadBitmapFromModel(model: String, context: Context): Bitmap? =
-    withContext(Dispatchers.IO) {
-        try {
-            val resolved = resolveThemeModel(model)
-            when {
-                resolved.startsWith("http", ignoreCase = true) -> {
-                    val conn = (URL(resolved).openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 8000
-                        readTimeout = 15000
-                    }
-                    conn.inputStream.use { BitmapFactory.decodeStream(it) }
-                }
-                resolved.startsWith("file:", ignoreCase = true) -> {
-                    val path = Uri.parse(resolved).path
-                    if (path != null) BitmapFactory.decodeFile(path) else null
-                }
-                resolved.startsWith("data:image", ignoreCase = true) -> {
-                    // 形如 data:image/png;base64,xxxxx
-                    val base64 = resolved.substringAfter(",")
-                    val bytes = Base64.decode(base64, Base64.DEFAULT)
-                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                }
-                resolved.startsWith("#") -> {
-                    // 纯色 -> 生成小尺寸位图
-                    val colorInt = android.graphics.Color.parseColor(resolved)
-                    Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply {
-                        Canvas(this).drawColor(colorInt)
-                    }
-                }
-                else -> {
-                    val imageBytes = Base64.decode(resolved, Base64.DEFAULT)
-                    BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size)
-                }
-            }
-        } catch (_: Exception) {
-            null
         }
+        val request = themeImageRequest(context, resolved, dispatcher)
+            .size(128, 128)
+            .scale(Scale.FIT)
+            .maxBitmapSize(Size(128, 128))
+            .allowHardware(false)
+            // A palette must not reuse a full-resolution display bitmap from the memory cache.
+            .memoryCacheKey("theme-palette:$resolved")
+            .build()
+        val result = SingletonImageLoader.get(context).execute(request) as? SuccessResult
+        currentCoroutineContext().ensureActive()
+        result?.image?.toBitmap()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
     }
+}
 
 @Composable
 private fun AppThemeSettingsGroup(
@@ -455,7 +407,7 @@ private fun AppThemeMode(
         title = stringResource(R.string.app_theme_mode),
         description = stringResource(R.string.app_theme_mode_desc),
     ) {
-        BoxWithConstraints(
+        Box(
             modifier = Modifier.padding(childPadding.copy(top = 10.dp).paddingValues),
         ) {
             SingleChoiceSegmentedButton(
@@ -504,7 +456,7 @@ private fun AppThemeColorProvider(
         title = stringResource(R.string.app_theme_color),
         description = stringResource(R.string.app_theme_color_desc),
     ) {
-        BoxWithConstraints(
+        Box(
             modifier = Modifier.padding(childPadding.copy(top = 10.dp).paddingValues),
         ) {
             

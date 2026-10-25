@@ -8,6 +8,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,11 +45,16 @@ fun DatetimeScreen(
     var visible by remember { mutableStateOf(false) }
     val view = LocalView.current
     val dynamicCinema = LocalDynamicCinemaTokens.current
-    LaunchedEffect(Unit) {
+    val currentShowMode by rememberUpdatedState(showModeProvider)
+    val locale = Locale.getDefault()
+    val minuteFormat = remember(locale) { SimpleDateFormat("HH:mm", locale) }
+    val secondFormat = remember(locale) { SimpleDateFormat("HH:mm:ss", locale) }
+    LaunchedEffect(locale, view) {
         while (true) {
             val timestamp = System.currentTimeMillis()
 
-            visible = when (showModeProvider()) {
+            val showMode = currentShowMode()
+            visible = when (showMode) {
                 Configs.UiTimeShowMode.HIDDEN -> false
                 Configs.UiTimeShowMode.ALWAYS -> true
 
@@ -62,11 +68,11 @@ fun DatetimeScreen(
             }
 
             if (visible) {
-                timeText = when (showModeProvider()) {
-                    Configs.UiTimeShowMode.ALWAYS -> SimpleDateFormat("HH:mm", Locale.getDefault())
-                    else -> SimpleDateFormat("HH:mm:ss", Locale.getDefault())
+                timeText = when (showMode) {
+                    Configs.UiTimeShowMode.ALWAYS -> minuteFormat
+                    else -> secondFormat
                 }.format(timestamp)
-                if(showModeProvider() != Configs.UiTimeShowMode.ALWAYS) {
+                if(showMode != Configs.UiTimeShowMode.ALWAYS) {
                     view.performHapticFeedback(HapticFeedbackConstantsCompat.CLOCK_TICK)
                 }
             }

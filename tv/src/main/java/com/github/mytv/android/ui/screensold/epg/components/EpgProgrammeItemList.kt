@@ -55,6 +55,8 @@ fun EpgProgrammeItemList(
 ) {
     val epgProgrammeList = epgProgrammeListProvider()
     val currentPlayback = currentPlaybackProvider()
+    val reservations = epgProgrammeReserveListProvider()
+    val reservedTitles = remember(reservations) { reservations.mapTo(mutableSetOf()) { it.programme } }
     val shouldRequestInitialFocus = shouldRequestInitialFocusProvider()
     val shouldRefocusOnListFocus = shouldRefocusOnListFocusProvider()
 
@@ -136,7 +138,7 @@ fun EpgProgrammeItemList(
                     epgProgrammeProvider = { programme },
                     supportPlaybackProvider = supportPlaybackProvider,
                     isPlaybackProvider = { currentPlayback == programme },
-                    hasReservedProvider = { epgProgrammeReserveListProvider().firstOrNull { it.programme == programme.title } != null },
+                    hasReservedProvider = { programme.title in reservedTitles },
                     onPlayback = { onPlayback(programme) },
                     onReserve = { onReserve(programme) },
                     onLive = onLive,

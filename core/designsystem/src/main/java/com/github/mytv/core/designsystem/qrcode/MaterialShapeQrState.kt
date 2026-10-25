@@ -1,29 +1,10 @@
 package com.github.mytv.core.designsystem.qrcode
 
 import android.content.Context
-import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.PorterDuff
-import android.graphics.PorterDuffColorFilter
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import androidx.appcompat.content.res.AppCompatResources
-import androidx.compose.material3.ColorScheme
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.SnapshotStateList
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalContext
-import androidx.core.graphics.ColorUtils
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import com.google.zxing.qrcode.encoder.Encoder
 import com.google.zxing.qrcode.encoder.QRCode
@@ -33,9 +14,7 @@ import kotlin.math.min
 import kotlin.math.sqrt
 import kotlin.random.Random
 
-
-internal data class MaterialShapeQrState(
-    private val context: Context,
+internal class MaterialShapeQrBuilder(
     private val arrayOf1x1Shapes: List<Drawable>,
     private val arrayOf1x1SemiCircleShapes: List<Drawable>,
     private val arrayOf2x2Shapes: List<Drawable>,
@@ -45,75 +24,25 @@ internal data class MaterialShapeQrState(
     private val arrayOfHorizontalHalfCapsuleBarShapes: List<Drawable>,
     private val arrayOfVerticalBarShapes: List<Drawable>,
     private val arrayOfFinderPatternCenterShapes: List<Drawable>,
-    private val foregroundColorPrimary: Int,
-    private val foregroundColorSecondary: Int,
-    private val foregroundColorAccent: Int,
-    private val backgroundShapeColor: Int,
-    private val backgroundDotColor1: Int,
-    private val backgroundDotColor2: Int,
-    private val backgroundDotColor3: Int,
-    private val mainForegroundColorArray: List<Int>,
-    private val mainBackgroundColorArray: List<Int>,
-    val colorMap: MutableMap<String, Int>
-
+    private val screenMin: Int,
+    private val checkActive: () -> Unit,
 ) {
-    val finderPatternShapeList = mutableStateListOf<MaterialShapeRenderer>()
-    val dataModuleShapeList = mutableStateListOf<MaterialShapeRenderer>()
-    val backgroundModuleShapeList = mutableStateListOf<MaterialShapeRenderer>()
-    val hasCreated: SnapshotStateList<SnapshotStateList<Boolean>> = mutableStateListOf()
+    val finderPatternShapeList = mutableListOf<MaterialShapeRenderer>()
+    val dataModuleShapeList = mutableListOf<MaterialShapeRenderer>()
+    val backgroundModuleShapeList = mutableListOf<MaterialShapeRenderer>()
+    private var hasCreated = emptyArray<BooleanArray>()
+    private var finderPatternCenterShapeIndex = 0
+    lateinit var qrcode: QRCode
+        private set
+    private var qrcodeSize = 0
+    private var qrcodeLineCount = 0
+    private var moduleSize = 29
 
-    var finderPatternCenterShapeIndex by mutableIntStateOf(0)
-
-    var hasFinalDataImage by mutableStateOf(false)
-    var qrStartTime by mutableLongStateOf(0L)
-    var qrcode by mutableStateOf<QRCode?>(null)
-    var qrcodeSize by mutableIntStateOf(0)
-    var qrcodeLineCount by mutableIntStateOf(0)
-    var moduleSize by mutableIntStateOf(29)
-
-
-    var frameElapsed by mutableLongStateOf(0L)
-    var lottieScale by mutableFloatStateOf(0f)
-
-
-    fun getColorForFinderPattern(): Int {
-        return foregroundColorPrimary
-    }
-
-    fun calculateAnimationBackgroundAlpha(elapsedMs: Long): Float {
-        return when {
-            elapsedMs < 250 -> 0.0f
-            elapsedMs < 583 -> (elapsedMs - 250).toFloat() / 333
-            else -> 1.0f
-        }
-    }
-
-    fun calculateAnimationBackgroundScale(elapsedMs: Long): Float {
-        // 根据时间 elapsedMs 计算背景动画的缩放比例
-        if (elapsedMs < 250L) return 0.0f
-        if (elapsedMs >= 1083L) return 1.0f
-        val t = (elapsedMs - 250L).toFloat() / 833f
-        return (EmphasizedInterpolator.getInterpolation(t) * 0.19999999f) + 0.8f
-    }
-
-    fun drawAnimationBackground(elapsedMs: Long) {
-        // 当动画时间小于 1100ms 时，根据时间计算并设置背景动画的缩放
-        if (elapsedMs < 1100L) {
-            lottieScale = calculateAnimationBackgroundScale(elapsedMs)
-        }
-
-        // 在前 600ms 内根据计算的 alpha 值更新 Lottie 动画的背景颜色滤镜
-        if (elapsedMs <= 600L) {
-            val alphaFraction = calculateAnimationBackgroundAlpha(elapsedMs)
-            // 将浮点 alpha 转为 0..255 的整型并应用到 backgroundShapeColor
-            val alphaColor = ColorUtils.setAlphaComponent(
-                backgroundShapeColor,
-                (alphaFraction * 255).toInt()
-            )
-
-            colorMap[".bg"] = alphaColor
-        }
-    }
+    // Color roles, not ARGB values: geometry never captures a particular theme.
+    private val foregroundColorPrimary = 0
+    private val foregroundColorAccent = 2
+    private val mainForegroundColorArray = intArrayOf(0, 1)
+    private val mainBackgroundColorArray = intArrayOf(3, 4, 5)
 
     fun randomSquare(shapeSize: Int): Drawable {
         return when (shapeSize) {
@@ -146,10 +75,6 @@ internal data class MaterialShapeQrState(
         val index = finderPatternCenterShapeIndex
         finderPatternCenterShapeIndex = index + 1
         return vectorDrawableArr[index % vectorDrawableArr.size]
-    }
-
-    fun drawShapeListOnCanvas(list: List<MaterialShapeRenderer>, canvas: Canvas, elapsedMs: Long) {
-        list.forEach { it.draw(canvas, elapsedMs) }
     }
 
     fun randomRotationForSquareShape(): Int {
@@ -193,25 +118,19 @@ internal data class MaterialShapeQrState(
     }
 
     fun isForeground(x: Int, y: Int): Boolean {
-        return (qrcode?.matrix?.get(x, y)?.toInt()?.and(15)) == 1
+        return (qrcode.matrix.get(x, y).toInt() and 15) == 1
     }
 
     fun updateContent(
         content: String,
-        errorCorrectionLevel: ErrorCorrectionLevel = ErrorCorrectionLevel.L
-    ) {
-        val encode = Encoder.encode(content, errorCorrectionLevel, null)
-        qrcode = encode
-        qrStartTime = System.currentTimeMillis()
-        hasFinalDataImage = false
-
-        // 获取矩阵宽度
-        qrcodeLineCount = qrcode?.matrix?.width ?: 0
+        errorCorrectionLevel: ErrorCorrectionLevel = ErrorCorrectionLevel.L,
+    ): MaterialShapeQrGraph {
+        checkActive()
+        qrcode = Encoder.encode(content, errorCorrectionLevel, null)
+        checkActive()
+        qrcodeLineCount = qrcode.matrix.width
 
         // 计算 moduleSize（模块尺寸），上限 29
-        val displayMetrics = context.resources.displayMetrics
-        val screenMin = min(displayMetrics.widthPixels, displayMetrics.heightPixels)
-            .coerceAtMost(1200)
         val candidate =
             ceil(screenMin.toDouble() / qrcodeLineCount.toDouble()).toInt()
         moduleSize = min(candidate, 29)
@@ -219,21 +138,14 @@ internal data class MaterialShapeQrState(
         // 计算最终位图尺寸
         qrcodeSize = moduleSize * qrcodeLineCount
 
-        hasCreated.clear()
-        for (i in 0 until qrcodeLineCount) {
-            val row = mutableStateListOf<Boolean>()
-            for (j in 0 until qrcodeLineCount) {
-                row.add(false)
-            }
-            hasCreated.add(row)
-        }
+        hasCreated = Array(qrcodeLineCount) { BooleanArray(qrcodeLineCount) }
 
         // 清空渲染器列表
         finderPatternShapeList.clear()
         dataModuleShapeList.clear()
         backgroundModuleShapeList.clear()
 
-        val colorForFinderPattern = getColorForFinderPattern()
+        val colorForFinderPattern = foregroundColorPrimary
 
         // 创建 3 个 finder patterns（左上、右上、左下）
         createRendererForShape(
@@ -297,6 +209,11 @@ internal data class MaterialShapeQrState(
         searchAndCreateBars(2, dataModuleShapeList)
         searchAndCreateSmallForegroundSquareShapes(dataModuleShapeList)
         searchAndCreateSmallBackgroundSquareShapes(backgroundModuleShapeList)
+        return MaterialShapeQrGraph(
+            qrcodeLineCount, qrcodeSize, moduleSize,
+            finderPatternShapeList.toList(), dataModuleShapeList.toList(),
+            backgroundModuleShapeList.toList(),
+        )
     }
 
 
@@ -317,8 +234,8 @@ internal data class MaterialShapeQrState(
             ((y + height) * moduleSize).toFloat()
         )
         val paint = Paint()
-        paint.colorFilter = PorterDuffColorFilter(foregroundColor, PorterDuff.Mode.SRC_IN)
         val materialShapeRenderer = MaterialShapeRenderer(vectorDrawable, rectF, paint)
+        materialShapeRenderer.colorIndex = foregroundColor
         materialShapeRenderer.startDelay = calculateStartDelay(x, y, width, height)
         rendererConfigs(materialShapeRenderer)
         list.add(materialShapeRenderer)
@@ -455,6 +372,7 @@ internal data class MaterialShapeQrState(
 
     fun searchAndCreateSmallBackgroundSquareShapes(list: MutableList<MaterialShapeRenderer>) {
         for (y in 0 until qrcodeLineCount) {
+            checkActive()
             for (x in 0 until qrcodeLineCount) {
                 // 如果已经创建或是前景则跳过；否则为背景模块创建 1x1 方形渲染器
                 if (!hasCreated[x][y] && !isForeground(x, y)) {
@@ -466,11 +384,7 @@ internal data class MaterialShapeQrState(
                         renderer.startDelay =
                             83 + (1250 * calculateRatioToCenter(x, y, 1, 1)).toLong()
                         renderer.skipStartProgress = 0.3f
-                        val randomBackgroundColor = randomBackgroundColor()
-                        val paint = Paint()
-                        paint.colorFilter =
-                            PorterDuffColorFilter(randomBackgroundColor, PorterDuff.Mode.SRC_IN)
-                        renderer.paint = paint
+                        renderer.colorIndex = randomBackgroundColor()
                     }
                 }
             }
@@ -479,6 +393,7 @@ internal data class MaterialShapeQrState(
 
     fun searchAndCreateSmallForegroundSquareShapes(list: MutableList<MaterialShapeRenderer>) {
         for (y in 0 until qrcodeLineCount) {
+            checkActive()
             for (x in 0 until qrcodeLineCount) {
                 if (!hasCreated[x][y] && isForeground(x, y)) {
                     createRendererForShape(
@@ -499,6 +414,7 @@ internal data class MaterialShapeQrState(
     ) {
         val max = (qrcodeLineCount - len) + 1
         for (y in 0 until max) {
+            checkActive()
             for (x in 0 until max) {
                 if (!hasCreated[x][y] && isForeground(x, y)) {
                     var ok = true
@@ -536,6 +452,7 @@ internal data class MaterialShapeQrState(
         val reversed = funcs.reversed()
         val n = qrcodeLineCount
         for (y in 0 until n) {
+            checkActive()
             for (x in 0 until n) {
                 if (!hasCreated[x][y] && isForeground(x, y)) {
                     val order = if (Random.Default.nextFloat() < 0.5f) funcs else reversed
@@ -548,6 +465,7 @@ internal data class MaterialShapeQrState(
     fun searchAndCreateHorizontalBars(len: Int, list: MutableList<MaterialShapeRenderer>) {
         if (len > 4) throw IllegalArgumentException("barLen must be <= 4")
         for (y in 0 until qrcodeLineCount) {
+            checkActive()
             val maxX = (qrcodeLineCount - len) + 1
             for (x in 0 until maxX) {
                 if (!hasCreated[x][y] && isForeground(x, y)) {
@@ -568,124 +486,79 @@ internal data class MaterialShapeQrState(
     }
 }
 
-@Composable
-internal fun rememberMaterialShapeQrState(
-    context: Context = LocalContext.current,
-    colorScheme: ColorScheme
-): MaterialShapeQrState {
-    val foregroundColorPrimary = colorScheme.primary.toArgb()
-    val foregroundColorSecondary = colorScheme.secondary.toArgb()
-    val foregroundColorAccent = colorScheme.tertiary.toArgb()
-
-    val backgroundShapeColor = colorScheme.surfaceContainerHighest.toArgb()
-    val backgroundDotColor1 = colorScheme.primary.copy(38 / 255f).toArgb()
-    val backgroundDotColor2 = colorScheme.onSurface.copy(25 / 255f).toArgb()
-    val backgroundDotColor3 = colorScheme.tertiaryContainer.copy(76 / 255f).toArgb()
-
-    val mainForegroundColorArray by remember {
-        derivedStateOf {
-            listOf(foregroundColorPrimary, foregroundColorSecondary)
-        }
-    }
-    val mainBackgroundColorArray by remember {
-        derivedStateOf {
-            listOf(backgroundDotColor1, backgroundDotColor2, backgroundDotColor3)
-        }
-    }
-
-    // 同步加载 Drawable，避免 LaunchedEffect 异步加载导致的竞态条件
-    // （重新打开时 updateContent 可能在 Drawable 加载前执行，访问空列表导致崩溃）
-    val arrayOf1x1Shapes = remember {
+internal fun createMaterialShapeQrBuilder(
+    context: Context,
+    checkActive: () -> Unit = {},
+): MaterialShapeQrBuilder {
+    // Never reuse drawables from a published graph on the worker thread.
+    val arrayOf1x1Shapes = run {
         listOf(
-            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s1_circle)!!,
-            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s1_drop)!!,
-            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s1_square)!!
+            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s1_circle)!!.mutate(),
+            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s1_drop)!!.mutate(),
+            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s1_square)!!.mutate()
         )
     }
-    val arrayOf1x1SemiCircleShapes = remember {
-        listOf(AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s1_semi_circle)!!)
+    val arrayOf1x1SemiCircleShapes = run {
+        listOf(AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s1_semi_circle)!!.mutate())
     }
-    val arrayOf2x2Shapes = remember {
+    val arrayOf2x2Shapes = run {
         listOf(
-            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s2_circle)!!,
-            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s2_clover)!!,
-            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s2_hexagonal)!!,
-            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s2_meteroid)!!,
-            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s2_wiggle_star)!!
+            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s2_circle)!!.mutate(),
+            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s2_clover)!!.mutate(),
+            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s2_hexagonal)!!.mutate(),
+            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s2_meteroid)!!.mutate(),
+            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s2_wiggle_star)!!.mutate()
         )
     }
-    val arrayOf3x3Shapes = remember {
+    val arrayOf3x3Shapes = run {
         listOf(
-            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s3_circle)!!,
-            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s3_clover)!!,
-            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s3_hexagonal)!!,
-            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s3_meteroid)!!,
-            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s3_wiggle_star)!!
+            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s3_circle)!!.mutate(),
+            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s3_clover)!!.mutate(),
+            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s3_hexagonal)!!.mutate(),
+            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s3_meteroid)!!.mutate(),
+            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s3_wiggle_star)!!.mutate()
         )
     }
-    val arrayOf7x7Shapes = remember {
-        listOf(AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s7_ring)!!)
+    val arrayOf7x7Shapes = run {
+        listOf(AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s7_ring)!!.mutate())
     }
-    val arrayOfHorizontalBarShapes = remember {
+    val arrayOfHorizontalBarShapes = run {
         listOf(
-            AppCompatResources.getDrawable(context, R.drawable.qrcode_hor_bar_s2_capsule)!!,
-            AppCompatResources.getDrawable(context, R.drawable.qrcode_hor_bar_s3_capsule)!!
+            AppCompatResources.getDrawable(context, R.drawable.qrcode_hor_bar_s2_capsule)!!.mutate(),
+            AppCompatResources.getDrawable(context, R.drawable.qrcode_hor_bar_s3_capsule)!!.mutate()
         )
     }
-    val arrayOfHorizontalHalfCapsuleBarShapes = remember {
+    val arrayOfHorizontalHalfCapsuleBarShapes = run {
         listOf(
-            AppCompatResources.getDrawable(context, R.drawable.qrcode_hor_bar_s2_half_capsule)!!,
-            AppCompatResources.getDrawable(context, R.drawable.qrcode_hor_bar_s3_half_capsule)!!
+            AppCompatResources.getDrawable(context, R.drawable.qrcode_hor_bar_s2_half_capsule)!!.mutate(),
+            AppCompatResources.getDrawable(context, R.drawable.qrcode_hor_bar_s3_half_capsule)!!.mutate()
         )
     }
-    val arrayOfVerticalBarShapes = remember {
+    val arrayOfVerticalBarShapes = run {
         listOf(
-            AppCompatResources.getDrawable(context, R.drawable.qrcode_ver_bar_s2_capsule)!!,
-            AppCompatResources.getDrawable(context, R.drawable.qrcode_ver_bar_s3_capsule)!!
+            AppCompatResources.getDrawable(context, R.drawable.qrcode_ver_bar_s2_capsule)!!.mutate(),
+            AppCompatResources.getDrawable(context, R.drawable.qrcode_ver_bar_s3_capsule)!!.mutate()
         )
     }
-    val arrayOfFinderPatternCenterShapes = remember {
+    val arrayOfFinderPatternCenterShapes = run {
         listOf(
-            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s3_hexagonal)!!,
-            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s3_meteroid)!!,
-            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s3_wiggle_star)!!
+            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s3_hexagonal)!!.mutate(),
+            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s3_meteroid)!!.mutate(),
+            AppCompatResources.getDrawable(context, R.drawable.qrcode_square_s3_wiggle_star)!!.mutate()
         ).shuffled()
     }
-    // 直接初始化 colorMap，避免初始为空时导致 Compose 动态调用数量变化
-    val colorMap = remember {
-        mutableStateMapOf(
-            ".bg" to backgroundShapeColor,
-            ".dot1" to backgroundDotColor1,
-            ".dot2" to backgroundDotColor2,
-            ".dot3" to backgroundDotColor3
-        )
-    }
-
-    return remember(
-        context,
-        colorScheme,
-    ) {
-        MaterialShapeQrState(
-            context = context,
-            foregroundColorPrimary = foregroundColorPrimary,
-            foregroundColorSecondary = foregroundColorSecondary,
-            foregroundColorAccent = foregroundColorAccent,
-            backgroundShapeColor = backgroundShapeColor,
-            backgroundDotColor1 = backgroundDotColor1,
-            backgroundDotColor2 = backgroundDotColor2,
-            backgroundDotColor3 = backgroundDotColor3,
-            mainForegroundColorArray = mainForegroundColorArray,
-            mainBackgroundColorArray = mainBackgroundColorArray,
-            arrayOf1x1Shapes = arrayOf1x1Shapes,
-            arrayOf1x1SemiCircleShapes = arrayOf1x1SemiCircleShapes,
-            arrayOf2x2Shapes = arrayOf2x2Shapes,
-            arrayOf3x3Shapes = arrayOf3x3Shapes,
-            arrayOf7x7Shapes = arrayOf7x7Shapes,
-            arrayOfHorizontalBarShapes = arrayOfHorizontalBarShapes,
-            arrayOfHorizontalHalfCapsuleBarShapes = arrayOfHorizontalHalfCapsuleBarShapes,
-            arrayOfVerticalBarShapes = arrayOfVerticalBarShapes,
-            arrayOfFinderPatternCenterShapes = arrayOfFinderPatternCenterShapes,
-            colorMap = colorMap
-        )
-    }
+    val metrics = context.resources.displayMetrics
+    return MaterialShapeQrBuilder(
+        arrayOf1x1Shapes = arrayOf1x1Shapes,
+        arrayOf1x1SemiCircleShapes = arrayOf1x1SemiCircleShapes,
+        arrayOf2x2Shapes = arrayOf2x2Shapes,
+        arrayOf3x3Shapes = arrayOf3x3Shapes,
+        arrayOf7x7Shapes = arrayOf7x7Shapes,
+        arrayOfHorizontalBarShapes = arrayOfHorizontalBarShapes,
+        arrayOfHorizontalHalfCapsuleBarShapes = arrayOfHorizontalHalfCapsuleBarShapes,
+        arrayOfVerticalBarShapes = arrayOfVerticalBarShapes,
+        arrayOfFinderPatternCenterShapes = arrayOfFinderPatternCenterShapes,
+        screenMin = min(metrics.widthPixels, metrics.heightPixels).coerceIn(1, 1200),
+        checkActive = checkActive,
+    )
 }

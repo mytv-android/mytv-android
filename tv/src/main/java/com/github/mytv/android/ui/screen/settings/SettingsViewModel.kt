@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.mytv.core.data.entities.channel.Channel
 import com.github.mytv.core.data.entities.channel.ChannelList
@@ -212,25 +213,35 @@ class SettingsViewModel : ViewModel() {
             Configs.videoPlayerProxyRuleList = value
         }
 
-    private var _themeAppCurrent by mutableStateOf<AppThemeDef?>(null)
+    private var _themeAppCurrent: AppThemeDef? = null
+    private var resolvedThemeAppCurrent by mutableStateOf<AppThemeDef?>(null)
+    private val themePaletteController = ThemePaletteController(
+        scope = viewModelScope,
+        currentBackground = { resolvedThemeAppCurrent?.background },
+        applyColor = { themeColor = it },
+    )
+
     var themeAppCurrent: AppThemeDef?
-        get() {
-            val current = _themeAppCurrent
-            return current?.copy(
-                background = current.background.replace(
-                    "{timestamp}",
-                    System.currentTimeMillis().toString(),
-                ),
-                texture = current.texture?.replace(
-                    "{timestamp}",
-                    System.currentTimeMillis().toString(),
-                ),
-            )
-        }
+        get() = resolvedThemeAppCurrent
         set(value) {
-            _themeAppCurrent = value
+            themePaletteController.cancel(clearCompleted = true)
+            updateThemeAppCurrent(value, refresh = true)
             Configs.themeAppCurrent = value
         }
+
+    private fun updateThemeAppCurrent(value: AppThemeDef?, refresh: Boolean = false) {
+        if (!refresh && _themeAppCurrent == value) return
+        _themeAppCurrent = value
+        val resolved = value?.resolveTimestamp(System.currentTimeMillis())
+        if (resolvedThemeAppCurrent?.background != resolved?.background) {
+            themePaletteController.cancel(clearCompleted = true)
+        }
+        resolvedThemeAppCurrent = resolved
+    }
+
+    internal fun requestThemeColor(background: String?, generate: suspend () -> Color?) {
+        themePaletteController.request(background, generate)
+    }
 
     private var _themeColor by mutableStateOf(Color.Blue)
     var themeColor: Color
@@ -261,10 +272,6 @@ class SettingsViewModel : ViewModel() {
         }
     }
 
-    fun onThemeColorGenerated(color: Color) {
-        themeColor = color
-    }
-
     private inline fun <T> updateIfChanged(current: T, next: T, update: (T) -> Unit) {
         if (current != next) update(next)
     }
@@ -287,7 +294,8 @@ class SettingsViewModel : ViewModel() {
         updateIfChanged(_videoPlayerDecoderConfigRegexList, Configs.videoPlayerDecoderConfigRegexList) { _videoPlayerDecoderConfigRegexList = it }
         updateIfChanged(_videoPlayerDecoderConfigDeviceList, Configs.videoPlayerDecoderConfigDeviceList) { _videoPlayerDecoderConfigDeviceList = it }
         updateIfChanged(_videoPlayerProxyRuleList, Configs.videoPlayerProxyRuleList) { _videoPlayerProxyRuleList = it }
-        updateIfChanged(_themeAppCurrent, Configs.themeAppCurrent) { _themeAppCurrent = it }
+        // A real refresh resolves URL placeholders once; ordinary getter reads stay stable.
+        updateThemeAppCurrent(Configs.themeAppCurrent, refresh = true)
         updateIfChanged(_themeColor, Configs.themeColor) { _themeColor = it }
         updateIfChanged(_iptvChannelHistoryEnable, Configs.iptvChannelHistoryEnable) { _iptvChannelHistoryEnable = it }
     }
@@ -329,7 +337,7 @@ class SettingsViewModel : ViewModel() {
             Configs.KEY.VIDEO_PLAYER_PROXY_RULE_LIST.name ->
                 updateIfChanged(_videoPlayerProxyRuleList, Configs.videoPlayerProxyRuleList) { _videoPlayerProxyRuleList = it }
             Configs.KEY.THEME_APP_CURRENT.name ->
-                updateIfChanged(_themeAppCurrent, Configs.themeAppCurrent) { _themeAppCurrent = it }
+                updateThemeAppCurrent(Configs.themeAppCurrent)
             Configs.KEY.THEME_COLOR.name ->
                 updateIfChanged(_themeColor, Configs.themeColor) { _themeColor = it }
             Configs.KEY.IPTV_CHANNEL_HISTORY_ENABLE.name ->
@@ -365,6 +373,7 @@ class SettingsViewModel : ViewModel() {
     }
 
     override fun onCleared() {
+        themePaletteController.cancel()
         SP.setOnRemoteChangeListener(null)
         if (instance === this) instance = null
         super.onCleared()
@@ -379,3 +388,13 @@ val settingsVM: SettingsViewModel
     @Composable get() = SettingsViewModel.instance ?: viewModel<SettingsViewModel>().also {
         SettingsViewModel.instance = it
     }
+
+/** Resolve once per selection/config identity, not once per Compose getter read. */
+internal fun AppThemeDef.resolveTimestamp(timestamp: Long): AppThemeDef {
+    if (!background.contains("{timestamp}") && texture?.contains("{timestamp}") != true) return this
+    val replacement = timestamp.toString()
+    return copy(
+        background = background.replace("{timestamp}", replacement),
+        texture = texture?.replace("{timestamp}", replacement),
+    )
+}

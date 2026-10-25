@@ -32,11 +32,10 @@ data class Epg(
     companion object {
         private val log = Logger.create("Epg")
 
-        fun Epg.recentProgramme(): EpgProgrammeRecent {
+        fun Epg.recentProgramme(currentTime: Long = System.currentTimeMillis()): EpgProgrammeRecent {
             if (this == Epg()) return EpgProgrammeRecent()
 
             val t = measureTimedValue {
-                val currentTime = System.currentTimeMillis()
                 val liveProgramIndex = programmeList.binarySearch {
                     when {
                         currentTime < it.startAt -> 1
@@ -49,7 +48,7 @@ data class Epg(
                     now = programmeList[liveProgramIndex],
                     next = programmeList.getOrNull(liveProgramIndex + 1)
                 )
-                else EpgProgrammeRecent()
+                else EpgProgrammeRecent(next = programmeList.getOrNull(-liveProgramIndex - 1))
             }
             log.v("recentProgramme: ${channelList.firstOrNull()}, length: ${programmeList.size}", null, t.duration)
 

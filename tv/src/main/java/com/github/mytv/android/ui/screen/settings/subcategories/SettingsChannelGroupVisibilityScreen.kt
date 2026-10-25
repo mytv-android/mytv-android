@@ -37,15 +37,17 @@ import com.github.mytv.android.ui.utils.adaptiveColumns
 fun SettingsChannelGroupVisibilityScreen(
     modifier: Modifier = Modifier,
     channelGroupListProvider: () -> ChannelGroupList = { ChannelGroupList() },
-    channelGroupNameHiddenListProvider: () -> List<String> = { listOf() },
-    onChannelGroupNameHiddenListChange: (List<String>) -> Unit = {},
+    channelGroupNameHiddenListProvider: () -> Set<String> = { emptySet() },
+    onChannelGroupNameHiddenListChange: (Set<String>) -> Unit = {},
     onBackPressed: () -> Unit = {},
 ) {
     val childPadding = rememberChildPadding()
     var showAddDialog by remember { mutableStateOf(false) }
-    val groupNames = channelGroupListProvider().map { it.name }.toSet()
+    val groups = channelGroupListProvider()
+    val groupNames = remember(groups) { groups.mapTo(mutableSetOf()) { it.name } }
+    val hiddenNames = channelGroupNameHiddenListProvider()
     // 其他订阅源里隐藏的分组（或网页面板按名称加的）在当前源里看不到，单独列出来便于取消隐藏
-    val otherHiddenNames = channelGroupNameHiddenListProvider().filter { it !in groupNames }
+    val otherHiddenNames = remember(hiddenNames, groupNames) { hiddenNames.filter { it !in groupNames } }
 
     AppScreen(
         modifier = modifier.padding(top = 10.dp),
@@ -78,7 +80,7 @@ fun SettingsChannelGroupVisibilityScreen(
                 )
             }
 
-            items(channelGroupListProvider()) { group ->
+            items(groups, contentType = { "channel-group" }) { group ->
                 ChannelGroupVisibilityItem(
                     channelGroupProvider = { group },
                     visibilityProvider = {
@@ -188,7 +190,7 @@ private fun SettingsChannelGroupVisibilityScreenPreview() {
     MyTvTheme {
         SettingsChannelGroupVisibilityScreen(
             channelGroupListProvider = { ChannelGroupList.EXAMPLE },
-            channelGroupNameHiddenListProvider = { listOf(ChannelGroupList.EXAMPLE.first().name) },
+            channelGroupNameHiddenListProvider = { setOf(ChannelGroupList.EXAMPLE.first().name) },
         )
     }
 }

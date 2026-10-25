@@ -47,7 +47,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import com.github.promeg.pinyinhelper.Pinyin
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
@@ -56,7 +56,6 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.withContext
 import com.github.mytv.core.data.entities.channel.Channel
 import com.github.mytv.core.data.entities.channel.ChannelGroupList
-import com.github.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelList
 import com.github.mytv.core.data.entities.channel.ChannelList
 import com.github.mytv.core.data.entities.epg.EpgList
 import com.github.mytv.core.data.entities.epg.EpgList.Companion.recentProgramme
@@ -93,6 +92,7 @@ fun SearchScreen(
     onChannelFavoriteToggle: (Channel) -> Unit = {},
     epgListProvider: () -> EpgList = { EpgList() },
     onBackPressed: () -> Unit = {},
+    workerDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     TrackScreen("search")
     val dynamicCinema = LocalDynamicCinemaTokens.current
@@ -135,41 +135,22 @@ fun SearchScreen(
 
     val channelGroupList = channelGroupListProvider()
 
-    // 之前的 derivedStateOf 嵌套 filter+map+pinyin 链每次按键都在主线程同步执行，输入卡顿。
-    // 改为 snapshotFlow + debounce(200ms) + mapLatest + Dispatchers.Default 异步计算，
-    // 用户连续输入时只在停顿后做一次过滤，CPU 重活也不阻塞 UI。
+    val encryptedGroups = Configs.iptvChannelGroupEncrypted
+    val hiddenPatterns = Configs.iptvChannelHiddenList
     var searchResult by remember { mutableStateOf(ChannelList()) }
-    LaunchedEffect(channelGroupList) {
+    LaunchedEffect(channelGroupList, encryptedGroups, hiddenPatterns, workerDispatcher) {
+        searchResult = ChannelList()
+        // Lazy initialization avoids indexing when the search field stays empty.
+        var index: ChannelSearchIndex? = null
         snapshotFlow { keyWord }
             .distinctUntilChanged()
             .debounce(200)
-            .mapLatest { kw ->
-                if (kw.isEmpty()) ChannelList()
-                else withContext(Dispatchers.Default) {
-                    val filtered = ChannelGroupList(channelGroupList.filter {
-                        !Configs.iptvChannelGroupEncrypted || !it.name.matches(Regex(".*_\\d+$"))
-                    }.map { group ->
-                        group.copy(
-                            channelList = ChannelList(group.channelList.filter { channel ->
-                                Configs.iptvChannelHiddenList.none { regex ->
-                                    regex.toRegex().matches(channel.name)
-                                }
-                            })
-                        )
-                    }.filter { it.channelList.isNotEmpty() }).channelList
-
-                    val searchKey = kw.lowercase()
-                    val hasNonAscii = searchKey.any { it.code > 127 }
-                    ChannelList(filtered.filter { channel ->
-                        if (hasNonAscii) {
-                            channel.name.lowercase().contains(searchKey)
-                        } else {
-                            Pinyin.toPinyin(channel.name, ",")
-                                .split(",")
-                                .joinToString("") { it.firstOrNull()?.lowercase() ?: "" }
-                                .contains(searchKey)
-                        }
-                    })
+            .mapLatest { keyword ->
+                if (keyword.isEmpty()) ChannelList()
+                else withContext(workerDispatcher) {
+                    val prepared = index ?: ChannelSearchIndex(channelGroupList, encryptedGroups, hiddenPatterns)
+                        .also { index = it }
+                    prepared.search(keyword)
                 }
             }
             .collect { searchResult = it }

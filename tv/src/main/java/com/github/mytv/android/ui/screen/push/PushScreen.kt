@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -19,12 +18,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import kotlinx.coroutines.delay
 import com.github.mytv.core.util.utils.actionView
 import com.github.mytv.android.ui.screen.components.AppScreen
 import com.github.mytv.android.ui.screen.components.Qrcode
-import com.github.mytv.android.ui.screen.settings.SettingsViewModel
-import com.github.mytv.android.ui.screen.settings.settingsVM
 import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.utils.clickableNoIndication
@@ -34,15 +30,10 @@ import androidx.compose.ui.res.stringResource
 @Composable
 fun PushScreen(
     modifier: Modifier = Modifier,
-    settingsViewModel: SettingsViewModel = settingsVM,
     onBackPressed: () -> Unit = {},
 ) {
-    LaunchedEffect(Unit) {
-        while (true) {
-            settingsViewModel.refresh()
-            delay(1000)
-        }
-    }
+    // SettingsViewModel already observes local and cross-process preference changes.
+    // Keeping the QR page open must not reparse every persisted collection on a timer.
 
     AppScreen(
         modifier = modifier,

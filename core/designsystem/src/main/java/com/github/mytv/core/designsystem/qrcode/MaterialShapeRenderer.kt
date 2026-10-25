@@ -2,6 +2,7 @@ package com.github.mytv.core.designsystem.qrcode
 
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.PorterDuffColorFilter
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
@@ -20,6 +21,7 @@ class MaterialShapeRenderer {
     var skipStartProgress: Float = 0f
     private val drawable: Drawable
     var startDelay: Long = 0
+    internal var colorIndex: Int = 0
 
     private val tempRect = Rect()
     private val tempRectF = RectF()
@@ -49,7 +51,13 @@ class MaterialShapeRenderer {
         this.animationStyle = EntryAnimationStyle.None
     }
 
-    fun draw(canvas: Canvas, elapsedMs: Long) {
+    fun draw(
+        canvas: Canvas,
+        elapsedMs: Long,
+        colorFilters: List<PorterDuffColorFilter> = emptyList(),
+    ) {
+        // Only the main-thread draw path mutates published paints/drawables.
+        colorFilters.getOrNull(colorIndex)?.let { paint.colorFilter = it }
         val delay = startDelay
         if (elapsedMs < delay) return
         val adjustedMs = elapsedMs - delay

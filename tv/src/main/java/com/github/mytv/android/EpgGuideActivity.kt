@@ -7,7 +7,7 @@ import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -83,12 +83,9 @@ class EpgGuideActivity : AppCompatActivity() {
                 val context = LocalContext.current
                 val uiState by mainViewModel.uiState.collectAsState()
 
-                val currentThemeName = settingsViewModel.themeAppCurrent?.name
-                LaunchedEffect(currentThemeName) {
-                    val theme = settingsViewModel.themeAppCurrent
-                    if (theme != null) {
-                        applyThemeAppColor(context, settingsViewModel, theme)
-                    }
+                val currentTheme = settingsViewModel.themeAppCurrent
+                SideEffect(context, settingsViewModel, currentTheme?.background) {
+                    applyThemeAppColor(context, settingsViewModel, currentTheme)
                 }
 
                 // provider lambdas 用 remember 稳定下来：之前每次重组都生成新 lambda 实例，

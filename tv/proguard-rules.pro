@@ -43,7 +43,7 @@
 
 #-optimizationpasses 7
 #-optimizations !code/simplification/arithmetic,!field/*,!class/merging/*
--dontoptimize
+# X5/JNI symbols are protected by the scoped keep rules below; leave R8 optimization enabled.
 -dontusemixedcaseclassnames
 -verbose
 -dontskipnonpubliclibraryclasses

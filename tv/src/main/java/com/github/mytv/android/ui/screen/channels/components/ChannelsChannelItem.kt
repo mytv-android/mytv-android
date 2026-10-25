@@ -38,8 +38,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -61,12 +61,12 @@ import androidx.compose.material3.Text
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.isActive
 import com.github.mytv.core.data.entities.channel.Channel
 import com.github.mytv.core.data.entities.channel.ChannelLine
-import com.github.mytv.core.data.entities.epg.EpgList
 import com.github.mytv.core.data.entities.epg.EpgProgramme.Companion.progress
 import com.github.mytv.core.data.entities.epg.EpgProgrammeRecent
 import com.github.mytv.core.util.utils.M3u8AnalysisUtil
@@ -111,7 +111,7 @@ fun ChannelsChannelItem(
 
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
     val scope = rememberCoroutineScope()
-    val coords = remember { ValueRef<LayoutCoordinates>() }
+    val measuredSize = remember { ValueRef<IntSize>() }
 
     Surface(
         modifier = modifier
@@ -121,14 +121,14 @@ fun ChannelsChannelItem(
                 onLongSelect = onChannelFavoriteToggle,
             )
             .bringIntoViewRequester(bringIntoViewRequester)
-            .onGloballyPositioned { coords.value = it }
+            .onSizeChanged { measuredSize.value = it }
             .onFocusEvent { focusState ->
                 if (focusState.isFocused) {
                     scope.launch {
-                        val c = coords.value
-                        if (c != null) {
-                            val w = c.size.width.toFloat()
-                            val h = c.size.height.toFloat()
+                        val size = measuredSize.value
+                        if (size != null) {
+                            val w = size.width.toFloat()
+                            val h = size.height.toFloat()
                             val extraX = w * 0.1f
                             val extraY = h * 0.1f
                             val rect = Rect(-extraX, -extraY, w + extraX, h + extraY)
@@ -322,8 +322,7 @@ fun ChannelsChannelItemPreview(
         preview = null
 
         if (showChannelPreview) {
-            snapshotFlow { isScrollingProvider() }.first { !it }
-            awaitImageLoadGate()
+            awaitImageLoadGate(isScrollingProvider)
             val line = channel.lineList.firstOrNull { line ->
                 Configs.iptvChannelLinePlayableUrlList.contains(line.url) && line.hybridType == ChannelLine.HybridType.None
             } ?: channel.lineList.firstOrNull { line ->
@@ -376,9 +375,7 @@ fun ChannelsChannelItemLogo(
         // 等到外层列表停止滚动再触发加载。snapshotFlow 读取 provider 闭包持有的滚动状态，
         // 仅影响这里的 LaunchedEffect，不会让本 Composable 因滚动状态变化而重组。
         // 没有 LocalListScrolling 包裹的调用方拿到默认 { false }，行为等同立即加载。
-        snapshotFlow { isScrollingProvider() }.first { !it }
-        // 再等首帧 + 短延时：界面先出来，台标随后补上，避免进界面时成批加载被感知成卡顿。
-        awaitImageLoadGate()
+        awaitImageLoadGate(isScrollingProvider)
         shouldLoadImage = true
     }
 
@@ -566,25 +563,28 @@ fun BoxScope.ChannelsChannelItemProgress(
 fun rememberEpgProgrammeRecent(
     provider: () -> EpgProgrammeRecent? = { null },
     enabled: Boolean = true,
+    workerDispatcher: kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.Default,
 ): EpgProgrammeRecent? {
     var recentEpgProgramme by remember { mutableStateOf<EpgProgrammeRecent?>(null) }
-    // provider 是调用方每次重组都新建的 lambda；用 rememberUpdatedState 持有最新引用，
-    // 避免把它当 LaunchedEffect 的 key 导致每次重组重启轮询协程。
     val currentProvider by rememberUpdatedState(provider)
-    LaunchedEffect(enabled) {
-        if (!enabled) return@LaunchedEffect
-        // 没有节目单的频道会一直查不到；逐卡 300ms 轮询在几百张卡的网格里会持续抢
-        // Dispatchers.Default。退避到 1s 上限，命中后立即停止，数据出现仍有 1s 内响应。
-        var retryDelayMs = 300L
-        while (isActive && recentEpgProgramme == null) {
-            recentEpgProgramme = EpgList.action(currentProvider)
-            if (recentEpgProgramme == null) {
-                delay(retryDelayMs)
-                retryDelayMs = (retryDelayMs * 2).coerceAtMost(1000L)
+    val epgEnabled = enabled && Configs.epgEnable
+    LaunchedEffect(epgEnabled, workerDispatcher) {
+        recentEpgProgramme = null
+        if (!epgEnabled) return@LaunchedEffect
+        // Observe the actual snapshot inputs read by the provider. Empty data waits for a
+        // data change instead of polling every card; expensive matching stays off main.
+        snapshotFlow { currentProvider() }
+            .flowOn(workerDispatcher)
+            .collectLatest { initial ->
+                var recent = initial
+                while (isActive) {
+                    recentEpgProgramme = recent
+                    val boundary = nextEpgProgrammeBoundary(recent, System.currentTimeMillis()) ?: break
+                    delay((boundary - System.currentTimeMillis()).coerceAtLeast(1L))
+                    recent = kotlinx.coroutines.withContext(workerDispatcher) { currentProvider() }
+                }
             }
-        }
     }
-
     return recentEpgProgramme
 }
 

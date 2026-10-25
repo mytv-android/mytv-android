@@ -20,9 +20,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -60,7 +61,6 @@ import com.github.mytv.core.data.utils.CodecMedia
 import com.github.mytv.core.data.utils.CodecMode
 import com.github.mytv.core.data.utils.CodecType
 import com.github.mytv.core.data.utils.CodecUtil
-import com.github.mytv.core.data.utils.swapList
 import com.github.mytv.core.designsystem.Icon.Filled
 import com.github.mytv.android.R
 import java.util.Locale
@@ -69,6 +69,7 @@ import java.util.Locale
 fun SettingsDecoderInfoScreen(
     modifier: Modifier = Modifier,
     onBackPressed: () -> Unit = {},
+    workerDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     AppScreen(
         modifier = modifier
@@ -80,19 +81,12 @@ fun SettingsDecoderInfoScreen(
         onBackPressed = onBackPressed,
     ) {
         var focusInNav by remember { mutableStateOf(false) }
-        val decoderList = remember { mutableStateListOf<CodecInfoData>() }
-        var currentCodecInfoIndex by remember { mutableStateOf(
-            if (decoderList.isNotEmpty()) 0 else -1
-        ) }
-        val currentCodecInfoData by remember(currentCodecInfoIndex) {
-            derivedStateOf {
-                if (currentCodecInfoIndex < 0) null else decoderList[currentCodecInfoIndex]
-            }
-        }
+        var decoderList by remember { mutableStateOf(emptyList<CodecInfoData>()) }
+        var currentCodecInfoIndex by remember { mutableStateOf(-1) }
+        val currentCodecInfoData = decoderList.getOrNull(currentCodecInfoIndex)
         val childPadding = rememberChildPadding()
-        LaunchedEffect(Unit) {
-            val list = CodecUtil.parseCodecs().filter { it.type == CodecType.Decoder }
-            decoderList.swapList(list)
+        LaunchedEffect(workerDispatcher) {
+            decoderList = withContext(workerDispatcher) { CodecUtil.parseCodecs(CodecType.Decoder) }
             if (decoderList.isNotEmpty()) {
                 currentCodecInfoIndex = 0
             } else {

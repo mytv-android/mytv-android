@@ -511,9 +511,9 @@ fun SettingsScreen(
                     var hasChanged by remember { mutableStateOf(false) }
                     SettingsChannelGroupVisibilityScreen(
                         channelGroupListProvider = channelGroupListProvider,
-                        channelGroupNameHiddenListProvider = { Configs.iptvChannelGroupHiddenList.toList() },
+                        channelGroupNameHiddenListProvider = { Configs.iptvChannelGroupHiddenList },
                         onChannelGroupNameHiddenListChange = {
-                            Configs.iptvChannelGroupHiddenList = it.toSet()
+                            Configs.iptvChannelGroupHiddenList = it
                             hasChanged = true
                         },
                         onBackPressed = {

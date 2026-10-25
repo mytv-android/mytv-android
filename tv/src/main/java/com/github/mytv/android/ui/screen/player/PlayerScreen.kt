@@ -73,10 +73,30 @@ fun PlayerScreen(
         { viewModel.filteredChannelGroupList.value }
     }
     val favoriteChannelListProvider = remember(settingsViewModel) {
-        { ChannelList(settingsViewModel.iptvChannelFavoriteList.map { it.channel.copy(index = -1) }) }
+        var cachedSource: ChannelFavoriteList? = null
+        var cachedList = ChannelList()
+        val provider: () -> ChannelList = {
+            val source = settingsViewModel.iptvChannelFavoriteList
+            if (source !== cachedSource) {
+                cachedSource = source
+                cachedList = ChannelList(source.map { it.channel.copy(index = -1) })
+            }
+            cachedList
+        }
+        provider
     }
     val historyChannelListProvider = remember(settingsViewModel) {
-        { ChannelList(settingsViewModel.iptvChannelHistoryList.map { it.copy(index = -1) }) }
+        var cachedSource: ChannelList? = null
+        var cachedList = ChannelList()
+        val provider: () -> ChannelList = {
+            val source = settingsViewModel.iptvChannelHistoryList
+            if (source !== cachedSource) {
+                cachedSource = source
+                cachedList = ChannelList(source.map { it.copy(index = -1) })
+            }
+            cachedList
+        }
+        provider
     }
     val epgListProvider = remember<() -> EpgList> {
         { (uiState as? MainUiState.Ready)?.epgList ?: EpgList() }

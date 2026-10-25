@@ -1,5 +1,9 @@
 package com.github.mytv.android.ui.utils
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 
 /**
@@ -9,3 +13,12 @@ import androidx.compose.runtime.staticCompositionLocalOf
  * 默认实现返回 false，没包裹 Provider 的调用方维持原行为（立即加载）。
  */
 val LocalListScrolling = staticCompositionLocalOf<() -> Boolean> { { false } }
+
+/** A nested row must also wait for its outer list to stop scrolling. */
+@Composable
+fun ProvideListScrolling(isScrolling: () -> Boolean, content: @Composable () -> Unit) {
+    val parent = LocalListScrolling.current
+    val current = rememberUpdatedState(isScrolling)
+    val combined = remember(parent) { { parent() || current.value() } }
+    CompositionLocalProvider(LocalListScrolling provides combined, content = content)
+}

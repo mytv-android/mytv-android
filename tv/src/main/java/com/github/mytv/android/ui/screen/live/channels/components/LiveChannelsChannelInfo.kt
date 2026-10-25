@@ -570,9 +570,11 @@ fun LiveChannelsChannelInfoNetSpeed(
     modifier: Modifier = Modifier,
     netSpeed: Long = rememberNetSpeed(),
 ) {
+    val locale = Locale.getDefault()
+    val formatter = remember(locale) { DecimalFormat("#.#", java.text.DecimalFormatSymbols.getInstance(locale)) }
     Text(
         text = if (netSpeed < 1024 * 999) "${netSpeed / 1024}KB/s"
-        else "${DecimalFormat("#.#").format(netSpeed / 1024 / 1024f)}MB/s",
+        else "${formatter.format(netSpeed / 1024 / 1024f)}MB/s",
         modifier = modifier.sizeIn(minWidth = 60.dp),
         style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
         color = LocalDynamicCinemaTokens.current.videoOverlay.contentVariant,

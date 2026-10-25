@@ -16,7 +16,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.view.WindowCompat
@@ -121,12 +121,9 @@ class PlayerActivity : AppCompatActivity() {
             MyTvTheme {
                 val settingsViewModel = settingsVM
                 val ctx = LocalContext.current
-                val currentThemeName = settingsViewModel.themeAppCurrent?.name
-                LaunchedEffect(currentThemeName) {
-                    val theme = settingsViewModel.themeAppCurrent
-                    if (theme != null) {
-                        applyThemeAppColor(ctx, settingsViewModel, theme)
-                    }
+                val currentTheme = settingsViewModel.themeAppCurrent
+                SideEffect(ctx, settingsViewModel, currentTheme?.background) {
+                    applyThemeAppColor(ctx, settingsViewModel, currentTheme)
                 }
                 ProvideAdaptiveLayout {
                     AppThemeWrapper(pageBackground = true) {

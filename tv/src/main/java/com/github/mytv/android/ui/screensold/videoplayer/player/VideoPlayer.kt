@@ -13,6 +13,9 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.media3.common.text.Cue
 import com.google.common.collect.ImmutableList
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -566,7 +569,11 @@ abstract class VideoPlayer(
         displayModeRequester = requester
     }
     
+    internal var playbackAllowed: () -> Boolean = { true }
+
     suspend fun getPlayableData(): ExtractedPlayData? {
+        currentCoroutineContext().ensureActive()
+        if (!playbackAllowed()) throw CancellationException("Playback is not visible")
         line?.let { line ->
             var uri = line.playableUrl
             var headers = buildMap {
@@ -581,7 +588,13 @@ abstract class VideoPlayer(
             // ku9-json:// 地址：取 JSON 中的可播放地址与请求头，不执行任何脚本
             if (Ku9Json.isKu9Json(uri)) {
                 val ku9JsonData = withContext(Dispatchers.IO) {
-                    runCatching { Ku9Json.resolve(uri) }.getOrNull()
+                    try {
+                        Ku9Json.resolve(uri)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        null
+                    }
                 }
                 if (ku9JsonData != null && ku9JsonData.url.isNotBlank()) {
                     logger.i("ku9-json 解析成功: ${ku9JsonData.url}")
@@ -622,7 +635,10 @@ abstract class VideoPlayer(
                         )
                         uri = result.url
                         token = result.token
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
+                        currentCoroutineContext().ensureActive()
                         triggerError(PlaybackException("Stalker Portal create_link failed: ${e.message}", 10096))
                         logger.e("Stalker Portal create_link failed: ${e.message}", e)
                         return null
@@ -673,7 +689,10 @@ abstract class VideoPlayer(
                     } else {
                         logger.i("WebViewVideo: 网页内容为空，尝试WebView加载提取")
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
+                    currentCoroutineContext().ensureActive()
                     logger.i("WebViewVideo: 直接获取网页内容失败: ${e.message}，尝试WebView加载提取")
                 }
 
@@ -688,7 +707,10 @@ abstract class VideoPlayer(
                         triggerFallbackToWebView(uri)
                         return null
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
+                    currentCoroutineContext().ensureActive()
                     logger.i("WebViewVideo: WebView加载提取失败: ${e.message}，回退到WebView模式")
                     triggerFallbackToWebView(uri)
                     return null
@@ -714,7 +736,10 @@ abstract class VideoPlayer(
                             body.string()
                         }
                     } ?: ""
-                }catch (e: Exception) {
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    currentCoroutineContext().ensureActive()
                     triggerError(PlaybackException("Failed to fetch JavaScript code: ${e.message}", 10086))
                     logger.e("Failed to fetch JavaScript code: ${e.message}", e)
                     return null
@@ -727,6 +752,7 @@ abstract class VideoPlayer(
                 try {
                     val playData = withContext(Dispatchers.IO) {
                         val jsonStr = JSEngine().executeJSString(jsCode, sdata).trim()
+                        currentCoroutineContext().ensureActive()
                         val json = Globals.json.parseToJsonElement(jsonStr).jsonObject
                         // error/m3u8 为 JSON null 时 content 会得到字符串 "null"，
                         // 一个被当成异常消息抛出、一个被当成有效播放列表；contentOrNull 对 JsonNull 返回 null
@@ -774,7 +800,10 @@ abstract class VideoPlayer(
                         }
                     }
                     return playData
-                } catch (e: Exception) { 
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    currentCoroutineContext().ensureActive()
                     triggerError(PlaybackException("JavaScript execution failed: ${e.message}", 10088))
                     logger.e("JavaScript execution failed: ${e.message}", e)
                     return null
@@ -822,7 +851,10 @@ abstract class VideoPlayer(
                         triggerError(PlaybackException("YouTube: 未找到可播放的流", 10097))
                         return null
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
+                    currentCoroutineContext().ensureActive()
                     triggerError(PlaybackException("YouTube 提取失败: ${e.message}", 10098))
                     logger.e("YouTube 提取失败: ${e.message}", e)
                     return null
@@ -1025,6 +1057,7 @@ abstract class VideoPlayer(
 
     protected fun triggerError(error: PlaybackException?) {
         coroutineScope.launch {
+            if (!playbackAllowed()) return@launch
             if (error != null) {
                 // 已经进入同线路重试或停滞重载流程时，忽略旧播放器随后补发的错误，
                 // 避免同一故障并发启动多条重试链。
@@ -1111,6 +1144,10 @@ abstract class VideoPlayer(
         retrySameLineAttempt++
         logger.i("同线路重试 ${retrySameLineAttempt}/${Configs.networkRetryCount}: ${error.errorCodeName} (${currentLine.name})")
         delay(Configs.networkRetryInterval)
+        if (!playbackAllowed()) {
+            retryInProgress = false
+            return
+        }
         // 置空避免 prepare 内的取消逻辑作用于当前协程；prepare 不再重置重试计数，预算跨本轮保留
         retrySameLineJob = null
         prepare(currentLine)
@@ -1518,6 +1555,8 @@ abstract class VideoPlayer(
 
             continuation.invokeOnCancellation {
                 mainHandler.post {
+                    isContinuationResumed = true
+                    mainHandler.removeCallbacksAndMessages(null)
                     webView?.let { wv ->
                         wv.stopLoading()
                         wv.destroy()

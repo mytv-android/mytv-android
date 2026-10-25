@@ -15,10 +15,12 @@ fun <T> SnapshotStateList<T>.swapList(newList: List<T>) {
 }
 
 object CodecUtil {
-    fun parseCodecs(): List<CodecInfoData> {
+    fun parseCodecs(type: CodecType? = null): List<CodecInfoData> {
         return MediaCodecList(MediaCodecList.ALL_CODECS)
-            .codecInfos.toList()
+            .codecInfos.asSequence()
+            .filter { type == null || CodecType.fromMediaCodecInfo(it) == type }
             .map { CodecInfoData.fromCodecInfo(it) }
+            .toList()
     }
 }
 

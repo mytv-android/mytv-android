@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
 import android.os.SystemClock
+import android.os.PowerManager
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.TextureView
@@ -85,6 +86,26 @@ class VideoPlayerState(
     /** 当前播放线路是否为网络流；本地文件恢复不追直播边缘 */
     private var networkStreamPlayback = false
 
+    @Volatile private var foregroundPlaybackAllowed = true
+    private data class PlaybackRequest(val line: ChannelLine, val isReplay: Boolean, val replayWindowMs: Long)
+    private var latestPlaybackRequest: PlaybackRequest? = null
+    private var prepareOnResume = false
+
+    init {
+        instance.playbackAllowed = { foregroundPlaybackAllowed }
+    }
+
+    /** 预览隐藏时停止加载并保留最新目标；重新可见后才重新准备。 */
+    internal fun setForegroundPlaybackAllowed(allowed: Boolean) {
+        if (foregroundPlaybackAllowed == allowed) return
+        foregroundPlaybackAllowed = allowed
+        if (!allowed) {
+            pauseForLifecycle()
+            prepareOnResume = latestPlaybackRequest != null
+            instance.stop()
+        }
+    }
+
     /** 总时长 */
     var duration by mutableLongStateOf(0L)
 
@@ -122,7 +143,13 @@ class VideoPlayerState(
     private var recallSubtitleDone = false
 
     fun prepare(line: ChannelLine, isReplay: Boolean = false, replayWindowMs: Long = 0L) {
+        latestPlaybackRequest = PlaybackRequest(line, isReplay, replayWindowMs)
         userPaused = false
+        if (!foregroundPlaybackAllowed) {
+            prepareOnResume = true
+            return
+        }
+        prepareOnResume = false
         replayPlayback = isReplay
         networkStreamPlayback = line.url.isNetworkStreamUrl()
         lifecyclePausedAtRealtimeMs = null
@@ -144,7 +171,12 @@ class VideoPlayerState(
 
     fun play() {
         userPaused = false
-        instance.play()
+        if (!foregroundPlaybackAllowed) return
+        if (prepareOnResume) {
+            resumeAfterLifecycle()
+        } else {
+            instance.play()
+        }
     }
 
     fun pause() {
@@ -163,6 +195,11 @@ class VideoPlayerState(
      * 而不是从暂停时的旧缓冲位置慢慢追赶；回看与本地文件不受影响，短暂息屏仍无缝续播。
      */
     internal fun resumeAfterLifecycle() {
+        if (!foregroundPlaybackAllowed || userPaused) return
+        if (prepareOnResume) {
+            latestPlaybackRequest?.let { prepare(it.line, it.isReplay, it.replayWindowMs) }
+            return
+        }
         val pausedAt = lifecyclePausedAtRealtimeMs
         lifecyclePausedAtRealtimeMs = null
         val pausedMs = pausedAt?.let { SystemClock.elapsedRealtime() - it } ?: 0L
@@ -178,6 +215,8 @@ class VideoPlayerState(
     }
 
     fun stop() {
+        latestPlaybackRequest = null
+        prepareOnResume = false
         lifecyclePausedAtRealtimeMs = null
         instance.stop()
     }
@@ -364,6 +403,18 @@ class VideoPlayerState(
         onIsBufferingListeners.add(listener)
     }
 
+    fun removeOnReadyListener(listener: () -> Unit) {
+        onReadyListeners.remove(listener)
+    }
+
+    fun removeOnErrorListener(listener: () -> Unit) {
+        onErrorListeners.remove(listener)
+    }
+
+    fun removeOnIsBufferingListener(listener: (Boolean) -> Unit) {
+        onIsBufferingListeners.remove(listener)
+    }
+
     /** 缓冲指示去抖：短于 [Constants.UI_BUFFERING_INDICATOR_DELAY] 的缓冲不上屏，避免抖动期指示灯长亮 */
     private fun publishBuffering(buffering: Boolean) {
         if (!buffering) {
@@ -437,6 +488,10 @@ class VideoPlayerState(
             }
         }
         instance.onReady {
+            if (!foregroundPlaybackAllowed) {
+                instance.pause()
+                return@onReady
+            }
             onReadyListeners.forEach { it.invoke() }
             clearError()
             componentNotReady = null
@@ -446,8 +501,17 @@ class VideoPlayerState(
             if (it) clearError()
             publishBuffering(it)
         }
-        instance.onPrepared { }
-        instance.onIsPlayingChanged { isPlaying = it }
+        instance.onPrepared {
+            if (!foregroundPlaybackAllowed) instance.pause()
+        }
+        instance.onIsPlayingChanged {
+            if (it && !foregroundPlaybackAllowed) {
+                instance.pause()
+                isPlaying = false
+            } else {
+                isPlaying = it
+            }
+        }
         instance.onDurationChanged { duration = it }
         instance.onCurrentPositionChanged { currentPosition = it }
         instance.onMetadata {
@@ -498,6 +562,9 @@ class VideoPlayerState(
     }
 
     fun release() {
+        foregroundPlaybackAllowed = false
+        latestPlaybackRequest = null
+        prepareOnResume = false
         bufferingIndicatorJob?.cancel()
         bufferingIndicatorJob = null
         clearVideoEnhancementView()
@@ -534,6 +601,7 @@ class VideoPlayerState(
 @Composable
 fun rememberVideoPlayerState(
     hybridTypeProvider: () -> ChannelLine.HybridType = { ChannelLine.HybridType.None },
+    allowBackgroundPlayback: Boolean = true,
 ): VideoPlayerState {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -586,15 +654,16 @@ fun rememberVideoPlayerState(
         onDispose { state.release() }
     }
 
-    DisposableEffect(
-        lifecycleOwner,
-        videoPlayerCore,
-        globalVideoPlayerCore,
-        forceSoftDecode,
-        superResolutionMode,
-        frameInterpolationMode,
-        hybridType,
-    ) {
+    DisposableEffect(lifecycleOwner, state, allowBackgroundPlayback) {
+        val powerManager = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        var screenOn = powerManager?.isInteractive != false
+        fun syncForegroundPolicy() {
+            state.setForegroundPlaybackAllowed(
+                allowBackgroundPlayback || (screenOn &&
+                    lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)),
+            )
+        }
+        syncForegroundPolicy()
         // 后台播放期间被关掉的视频轨，回前台时原样恢复；null 表示未关轨
         var suspendedVideoTrack: VideoPlayer.Metadata.Video? = null
 
@@ -611,6 +680,9 @@ fun rememberVideoPlayerState(
         }
 
         fun resumeFromBackground() {
+            screenOn = powerManager?.isInteractive != false
+            syncForegroundPolicy()
+            if (!allowBackgroundPlayback && !screenOn) return
             state.reattachSurface()
             suspendedVideoTrack?.let { track ->
                 suspendedVideoTrack = null
@@ -625,7 +697,9 @@ fun rememberVideoPlayerState(
                 resumeFromBackground()
             }
             else if (event == Lifecycle.Event.ON_STOP) {
-                if (Configs.appBackgroundPlayEnable && state.isPlaying) {
+                if (!allowBackgroundPlayback) {
+                    state.setForegroundPlaybackAllowed(false)
+                } else if (Configs.appBackgroundPlayEnable && state.isPlaying) {
                     dropVideoTrackForBackgroundPlay()
                 } else if (!Configs.appPipEnable) {
                     state.pauseForLifecycle()
@@ -644,7 +718,10 @@ fun rememberVideoPlayerState(
                 if (!lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
                 when (intent.action) {
                     Intent.ACTION_SCREEN_OFF -> {
-                        if (Configs.appBackgroundPlayEnable && state.isPlaying) {
+                        screenOn = false
+                        if (!allowBackgroundPlayback) {
+                            state.setForegroundPlaybackAllowed(false)
+                        } else if (Configs.appBackgroundPlayEnable && state.isPlaying) {
                             dropVideoTrackForBackgroundPlay()
                         } else {
                             state.pauseForLifecycle()

@@ -180,6 +180,11 @@ class Media3VideoPlayer(
 
     private val contentTypeAttempts = mutableMapOf<Int, Boolean>()
     private var updatePositionJob: Job? = null
+    private val preparation = PlaybackPreparation(coroutineScope)
+    private var released = false
+    private var playRequested = true
+
+    private fun cancelPreparation() = preparation.cancel()
 
     private fun getPlayer(): ExoPlayer {
         if (!ffmpegAvailabilityLogged) {
@@ -516,6 +521,8 @@ class Media3VideoPlayer(
     }
 
     private fun reInitPlayer() {
+        if (released || !playbackAllowed()) return
+        cancelPreparation()
         aheadCoordinator.stop()
         hlsAheadEnabled = false
         failedPlaybackStreamingFallbackModelId = null
@@ -528,6 +535,7 @@ class Media3VideoPlayer(
     }
 
     private fun rebuildPlayer() {
+        cancelPreparation()
         videoPlayer.removeListener(playerListener)
         videoPlayer.removeAnalyticsListener(metadataListener)
         videoPlayer.removeAnalyticsListener(eventLogger)
@@ -676,7 +684,7 @@ class Media3VideoPlayer(
 
             val effectiveFactory = dataSourceFactory
 
-            if (!uri.toString().startsWith("rtmp://") && currentChannelLine.licenseKey == null) {
+            if (contentType == null && !uri.toString().startsWith("rtmp://") && currentChannelLine.licenseKey == null) {
                 var mimeType = if (uri.toString().startsWith("rtp://") || uri.toString().startsWith("rtsp://")) {
                     MimeTypes.APPLICATION_RTSP
                 } else if (currentChannelLine.manifestType == "mpd" || currentChannelLine.manifestType == "dash") {
@@ -887,18 +895,32 @@ class Media3VideoPlayer(
     }
 
     private fun prepare(contentType: Int? = null) {
-        coroutineScope.launch {
+        cancelPreparation()
+        if (released || !playbackAllowed()) return
+        val targetLine = line ?: return
+        val targetPlayer = videoPlayer
+        preparation.launch { ownsPreparation ->
+            fun isCurrent() = !released && ownsPreparation() &&
+                line === targetLine && videoPlayer === targetPlayer && playbackAllowed()
+
+            currentCoroutineContext().ensureActive()
+            if (!isCurrent()) return@launch
             updateAv3aOutputChannelLimit()
-            copyAv3aModelToCache()?.let { FfmpegLibrary.setAv3aModelPath(it.absolutePath) }
+            val model = copyAv3aModelToCache()
+            currentCoroutineContext().ensureActive()
+            if (!isCurrent()) return@launch
+            model?.let { FfmpegLibrary.setAv3aModelPath(it.absolutePath) }
             val playData = getPlayableData()
-            if (playData == null)
-                return@launch
+            currentCoroutineContext().ensureActive()
+            if (!isCurrent() || playData == null) return@launch
             val mediaSource = getMediaSource(playData, contentType)
+            currentCoroutineContext().ensureActive()
+            if (!isCurrent()) return@launch
             if (mediaSource != null) {
                 contentTypeAttempts[contentType ?: Util.inferContentType(Uri.parse(playData.url))] = true
-                videoPlayer.setMediaSource(mediaSource)
-                videoPlayer.prepare()
-                videoPlayer.play()
+                targetPlayer.setMediaSource(mediaSource)
+                targetPlayer.playWhenReady = playRequested
+                targetPlayer.prepare()
                 triggerPrepared()
             }
             updatePositionJob?.cancel()
@@ -940,6 +962,7 @@ class Media3VideoPlayer(
         }
 
         override fun onPlayerError(ex: androidx.media3.common.PlaybackException) {
+            if (released || !playbackAllowed()) return
             if (HeapAwareLoadControl.isBufferLimitError(ex)) {
                 logger.w("Media3 播放缓冲触发内存保护，停止加载并交给有次数限制的线路重试")
                 videoPlayer.stop()
@@ -1250,6 +1273,10 @@ class Media3VideoPlayer(
     }
 
     override fun release() {
+        released = true
+        cancelPreparation()
+        updatePositionJob?.cancel()
+        updatePositionJob = null
         aheadCoordinator.close()
         hlsAheadEnabled = false
         failedPlaybackStreamingFallbackModelId = null
@@ -1272,6 +1299,9 @@ class Media3VideoPlayer(
     }
 
     override fun prepare(line: ChannelLine) {
+        cancelPreparation()
+        if (released || !playbackAllowed()) return
+        playRequested = true
         aheadCoordinator.stop()
         hlsAheadEnabled = false
         selectedAudioIdentity = null
@@ -1342,10 +1372,14 @@ class Media3VideoPlayer(
     }
 
     override fun play() {
+        if (released || !playbackAllowed()) return
+        playRequested = true
         videoPlayer.play()
     }
 
     override fun resumeLive() {
+        if (released || !playbackAllowed()) return
+        playRequested = true
         val timeline = videoPlayer.currentTimeline
         val index = videoPlayer.currentMediaItemIndex
         val isLiveWindow = !timeline.isEmpty && index in 0 until timeline.windowCount &&
@@ -1363,6 +1397,8 @@ class Media3VideoPlayer(
     }
 
     override fun pause() {
+        if (released) return
+        playRequested = false
         videoPlayer.pause()
     }
 
@@ -1397,6 +1433,9 @@ class Media3VideoPlayer(
     }
 
     override fun stop() {
+        cancelPreparation()
+        playRequested = false
+        if (released) return
         aheadCoordinator.stop()
         hlsAheadEnabled = false
         selectedAudioIdentity = null

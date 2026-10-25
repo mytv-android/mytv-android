@@ -31,7 +31,6 @@ import com.airbnb.lottie.compose.rememberLottieComposition
 import com.airbnb.lottie.compose.rememberLottieDynamicProperties
 import com.airbnb.lottie.compose.rememberLottieDynamicProperty
 import com.github.mytv.core.designsystem.R
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlin.math.min
 
@@ -45,10 +44,12 @@ fun MaterialShapeQr(
     val context = LocalContext.current
     val view = LocalView.current
     val state = rememberMaterialShapeQrState(
-        colorScheme = colorScheme ?: if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            androidx.compose.material3.dynamicLightColorScheme(context)
-        } else {
-            androidx.compose.material3.lightColorScheme()
+        colorScheme = colorScheme ?: remember(context) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                androidx.compose.material3.dynamicLightColorScheme(context)
+            } else {
+                androidx.compose.material3.lightColorScheme()
+            }
         }
     )
     val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.lottie_qrcode_background))
@@ -59,17 +60,9 @@ fun MaterialShapeQr(
 
     val lottieDynamicProperties = rememberMaterialShapeQrLottieDynamicProperties(state.colorMap)
 
-    LaunchedEffect(content, ecLevel) {
+    LaunchedEffect(state, content, ecLevel) {
         state.updateContent(content, ecLevel.level)
-    }
-
-    // 每 16ms 更新一次（近似 60fps），当还未生成 QR 时降低频率为 50ms
-    LaunchedEffect(Unit) {
         while (isActive) {
-            if (state.qrcodeLineCount == 0) {
-                delay(50)
-                continue
-            }
             withFrameMillis {
                 state.frameElapsed = System.currentTimeMillis() - state.qrStartTime
             }
@@ -112,24 +105,27 @@ fun MaterialShapeQr(
                 .fillMaxSize(0.8f)
         ) {
 
-            val nonFinderFrameElapsed by remember {
+            val nonFinderFrameElapsed by remember(state) {
                 derivedStateOf {
                     if (state.hasFinalDataImage) 3000L else state.frameElapsed
                 }
             }
 
+            val graph = state.graph
             NonFinderPatternsCanvas(
-                qrcodeLineCount = state.qrcodeLineCount,
-                qrcodeSize = state.qrcodeSize,
+                qrcodeLineCount = graph?.lineCount ?: 0,
+                qrcodeSize = graph?.size ?: 0,
                 frameElapsedProvider = { nonFinderFrameElapsed },
-                dataModuleShapeList = state.dataModuleShapeList,
-                backgroundModuleShapeList = state.backgroundModuleShapeList,
+                dataModuleShapeList = graph?.dataModules.orEmpty(),
+                backgroundModuleShapeList = graph?.backgroundModules.orEmpty(),
+                colorFiltersProvider = { state.colors.filters },
             )
             FinderPatternsCanvas(
-                qrcodeLineCount = state.qrcodeLineCount,
-                qrcodeSize = state.qrcodeSize,
+                qrcodeLineCount = graph?.lineCount ?: 0,
+                qrcodeSize = graph?.size ?: 0,
                 frameElapsedProvider = { state.frameElapsed },
-                finderPatternShapeList = state.finderPatternShapeList
+                finderPatternShapeList = graph?.finderPatterns.orEmpty(),
+                colorFiltersProvider = { state.colors.filters },
             )
         }
     }
@@ -143,6 +139,7 @@ fun NonFinderPatternsCanvas(
     frameElapsedProvider: () -> Long,
     dataModuleShapeList: List<MaterialShapeRenderer>,
     backgroundModuleShapeList: List<MaterialShapeRenderer>,
+    colorFiltersProvider: () -> List<PorterDuffColorFilter> = { emptyList() },
 ) {
     Canvas(
         modifier = modifier.fillMaxSize()
@@ -162,11 +159,12 @@ fun NonFinderPatternsCanvas(
         val ty = (canvasHeight - scaledHeight) / 2f
 
         val elapsed = frameElapsedProvider()
+        val colorFilters = colorFiltersProvider()
 
         native.withTranslation(tx, ty) {
             scale(scale, scale)
-            drawShapeListOnCanvas(dataModuleShapeList, this, elapsed)
-            drawShapeListOnCanvas(backgroundModuleShapeList, this, elapsed)
+            drawShapeListOnCanvas(dataModuleShapeList, this, elapsed, colorFilters)
+            drawShapeListOnCanvas(backgroundModuleShapeList, this, elapsed, colorFilters)
         }
     }
 }
@@ -177,7 +175,8 @@ fun FinderPatternsCanvas(
     qrcodeLineCount: Int,
     qrcodeSize: Int,
     frameElapsedProvider: () -> Long,
-    finderPatternShapeList: List<MaterialShapeRenderer>
+    finderPatternShapeList: List<MaterialShapeRenderer>,
+    colorFiltersProvider: () -> List<PorterDuffColorFilter> = { emptyList() },
 ) {
     Canvas(
         modifier = modifier.fillMaxSize()
@@ -197,10 +196,11 @@ fun FinderPatternsCanvas(
         val ty = (canvasHeight - scaledHeight) / 2f
 
         val elapsed = frameElapsedProvider()
+        val colorFilters = colorFiltersProvider()
 
         native.withTranslation(tx, ty) {
             scale(scale, scale)
-            drawShapeListOnCanvas(finderPatternShapeList, this, elapsed)
+            drawShapeListOnCanvas(finderPatternShapeList, this, elapsed, colorFilters)
         }
     }
 }
@@ -208,9 +208,10 @@ fun FinderPatternsCanvas(
 private fun drawShapeListOnCanvas(
     list: List<MaterialShapeRenderer>,
     canvas: Canvas,
-    elapsedMs: Long
+    elapsedMs: Long,
+    colorFilters: List<PorterDuffColorFilter>,
 ) {
-    list.forEach { it.draw(canvas, elapsedMs) }
+    list.forEach { it.draw(canvas, elapsedMs, colorFilters) }
 }
 
 @Composable

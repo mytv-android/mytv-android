@@ -20,6 +20,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import com.github.mytv.android.ui.utils.backHandler
+import com.github.mytv.android.ui.utils.ProvideListScrolling
 import com.github.mytv.android.ui.utils.dpadSpeedLimit
 import com.github.mytv.android.ui.utils.saveFocusRestorer
 import com.github.mytv.android.ui.utils.tryRequestFocus
@@ -58,6 +59,7 @@ fun LazyColumn(
         }
     }
 
+    ProvideListScrolling({ state.isScrollInProgress }) {
     ProvideTvBringIntoViewSpec {
         androidx.compose.foundation.lazy.LazyColumn(
             modifier = modifier
@@ -90,5 +92,6 @@ fun LazyColumn(
                 )
             },
         )
+    }
     }
 }

@@ -7,7 +7,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -15,22 +14,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CancellationException
 import com.github.mytv.core.data.entities.channel.ChannelLine
-import com.github.mytv.core.data.network.request
+import com.github.mytv.core.data.network.probeLatency
 import com.github.mytv.core.data.utils.ChannelUtil
-import com.github.mytv.core.util.utils.isIPv6
 import com.github.mytv.core.util.utils.nullIfBlank
 import com.github.mytv.android.ui.screensold.components.OverlayListItem
 import com.github.mytv.android.ui.theme.MyTvTheme
-import com.github.mytv.android.ui.utils.Configs
+import com.github.mytv.android.ui.screen.settings.settingsVM
 import com.github.mytv.android.ui.utils.focusOnLaunchedSaveable
 import com.github.mytv.android.ui.utils.handleKeyEvents
 import com.github.mytv.android.ui.utils.ifElse
 import com.github.mytv.android.ui.utils.getHybridWebViewUrlTagName
-import java.io.IOException
-import kotlin.system.measureTimeMillis
 import com.github.mytv.android.R
 import androidx.compose.ui.res.stringResource
 
@@ -85,34 +80,29 @@ fun ChannelLineItem(
 @Composable
 private fun rememberLineDelay(line: ChannelLine): Long {
     // 订阅源级开关：当前源勾选「关闭延迟检测」时不发起测延迟请求，直接不显示延迟标签
-    val enabled = remember { !Configs.iptvSourceCurrent.disableDelayDetection }
-    var elapsedTime by remember { mutableLongStateOf(0) }
-    var hasError by remember { mutableStateOf(false) }
+    val enabled = !settingsVM.iptvSourceCurrent.disableDelayDetection
+    var elapsedTime by remember(line, enabled) { mutableLongStateOf(0) }
 
-    LaunchedEffect(enabled) {
-        if (!enabled) return@LaunchedEffect
-        runCatching {
-            withContext(Dispatchers.IO) {
-                elapsedTime = measureTimeMillis {
-                    try {
-                        line.url.request({ builder ->
-                            builder
-                                .apply {
-                                    line.httpUserAgent.nullIfBlank()?.let { header("User-Agent", it) }
-                                    line.httpReferrer.nullIfBlank()?.let { header("Referer", it) } // 添加 Referer 请求头
-                                    line.httpOrigin.nullIfBlank()?.let { header("Origin", it) } // 添加 Origin 请求头
-                                    line.httpCookie.nullIfBlank()?.let { header("Cookie", it) } // 添加 Cookie 请求头
-                                }
-                        }) { body -> body.string() }
-                    } catch (_: IOException) {
-                        hasError = true
+    if (enabled) {
+        LaunchedEffect(line) {
+            elapsedTime = try {
+                line.url.probeLatency { builder ->
+                    builder.apply {
+                        line.httpUserAgent.nullIfBlank()?.let { header("User-Agent", it) }
+                        line.httpReferrer.nullIfBlank()?.let { header("Referer", it) }
+                        line.httpOrigin.nullIfBlank()?.let { header("Origin", it) }
+                        line.httpCookie.nullIfBlank()?.let { header("Cookie", it) }
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                -1L
             }
         }
     }
 
-    return if (hasError) -1 else elapsedTime
+    return elapsedTime
 }
 
 @Preview

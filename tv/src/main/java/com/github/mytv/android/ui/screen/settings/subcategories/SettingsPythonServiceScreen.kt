@@ -23,6 +23,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -59,6 +63,7 @@ fun SettingsPythonServiceScreen(
     settingsViewModel: SettingsViewModel = settingsVM,
     toComponentsScreen: () -> Unit = {},
     onBackPressed: () -> Unit = {},
+    ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     val runtimeState by PythonRuntimeManager.state.collectAsState()
     val phpRuntimeState by PhpRuntimeManager.state.collectAsState()
@@ -83,13 +88,18 @@ fun SettingsPythonServiceScreen(
         PythonRuntimeManager.checkStatus()
         PhpRuntimeManager.checkStatus()
     }
-    // 就绪状态由脚本写入的 state.json 决定，页面停留期间轮询刷新
-    LaunchedEffect(Unit) {
-        while (true) {
-            val all = settingsViewModel.pythonServiceList
-            PythonServiceManager.refreshStatuses(all.filter { it.language != PythonService.LANGUAGE_PHP })
-            PhpServiceManager.refreshStatuses(all.filter { it.language == PythonService.LANGUAGE_PHP })
-            delay(3000)
+    // state.json is external state: read it off main, only while this screen is visible.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, settingsViewModel, ioDispatcher) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                val all = settingsViewModel.pythonServiceList
+                withContext(ioDispatcher) {
+                    PythonServiceManager.refreshStatuses(all.filter { it.language != PythonService.LANGUAGE_PHP })
+                    PhpServiceManager.refreshStatuses(all.filter { it.language == PythonService.LANGUAGE_PHP })
+                }
+                delay(3000)
+            }
         }
     }
 

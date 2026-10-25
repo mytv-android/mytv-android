@@ -7,7 +7,7 @@ import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -84,12 +84,9 @@ class SettingsActivity : AppCompatActivity() {
                     { (uiState as? MainUiState.Ready)?.channelGroupList ?: ChannelGroupList() }
                 }
 
-                val currentThemeName = settingsViewModel.themeAppCurrent?.name
-                LaunchedEffect(currentThemeName) {
-                    val theme = settingsViewModel.themeAppCurrent
-                    if (theme != null) {
-                        applyThemeAppColor(context, settingsViewModel, theme)
-                    }
+                val currentTheme = settingsViewModel.themeAppCurrent
+                SideEffect(context, settingsViewModel, currentTheme?.background) {
+                    applyThemeAppColor(context, settingsViewModel, currentTheme)
                 }
 
                 ProvideAdaptiveLayout {

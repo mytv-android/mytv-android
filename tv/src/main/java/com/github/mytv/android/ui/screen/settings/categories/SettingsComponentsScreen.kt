@@ -30,6 +30,7 @@ import com.github.mytv.android.services.ServiceRegistry
 import com.github.mytv.android.ui.material.Surface
 import com.github.mytv.android.ui.screen.settings.components.SettingsCategoryScreen
 import com.github.mytv.android.ui.screen.settings.components.SettingsListItem
+import com.github.mytv.android.ui.screen.settings.components.rememberInstalledAsrModels
 import com.github.mytv.android.ui.screensold.videoplayer.player.ASRModel
 import com.github.mytv.android.ui.screensold.videoplayer.player.ASRModelManager
 import com.github.mytv.android.ui.screensold.videoplayer.player.ASRModels
@@ -77,6 +78,7 @@ fun SettingsComponentsScreen(
     val asrDownloadState by ASRModelManager.downloadState.collectAsState()
 
     var asrModelRevision by remember { mutableStateOf(0L) }
+    val installedAsrModels by rememberInstalledAsrModels(asrModelRevision)
     var pendingDeleteComponent by remember { mutableStateOf<ComponentDeleteTarget?>(null) }
     var pendingDeleteAsrModel by remember { mutableStateOf<ASRModel?>(null) }
 
@@ -163,9 +165,11 @@ fun SettingsComponentsScreen(
             confirmButton = {
                 Surface(
                     onSelect = {
-                        ASRModelManager.deleteModel(model)
-                        asrModelRevision = System.currentTimeMillis()
                         pendingDeleteAsrModel = null
+                        coroutineScope.launch {
+                            ASRModelManager.deleteModel(model)
+                            asrModelRevision++
+                        }
                     },
                 ) {
                     Text("删除", textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(12.dp))
@@ -447,8 +451,8 @@ fun SettingsComponentsScreen(
                 )
             }
             for (model in models) {
-                item(key = "${model.id}-$asrModelRevision") {
-                    val isDownloaded = ASRModelManager.isModelDownloaded(model)
+                item(key = model.id, contentType = "asr-model") {
+                    val isDownloaded = model.isCloud || installedAsrModels?.contains(model.id) == true
                     val isBusy = asrDownloadState.let {
                         ((it is ASRModelManager.DownloadState.Downloading && it.modelId == model.id) ||
                             (it is ASRModelManager.DownloadState.Extracting && it.modelId == model.id))
@@ -470,7 +474,7 @@ fun SettingsComponentsScreen(
                             else -> "未下载"
                         },
                         error = error,
-                        canDownload = !model.isCloud && !isDownloaded && !isBusy,
+                        canDownload = installedAsrModels != null && !model.isCloud && !isDownloaded && !isBusy,
                         isReady = isDownloaded,
                         onDownload = { coroutineScope.launch { ASRModelManager.downloadModel(model) } },
                         onDelete = if (isDownloaded && !model.isCloud) {

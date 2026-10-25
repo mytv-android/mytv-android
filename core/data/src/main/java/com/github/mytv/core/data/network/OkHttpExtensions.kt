@@ -23,7 +23,9 @@ import java.io.IOException
 import java.net.CookieManager
 import java.net.InetAddress
 import java.net.URLConnection
+import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import java.util.concurrent.TimeUnit
 
 private val sharedOkHttpClient: OkHttpClient by lazy {
     OkHttpClient.Builder()
@@ -156,27 +158,8 @@ suspend fun <T> String.request(
     proxyUri: String?,
     action: suspend CoroutineScope.(Response, Request) -> T,
 ): T {
-    var url = this
-    var effectiveBuilder = builder
-    val authority = url.substringAfter("://").substringBefore("/")
-    if (authority.contains("@")) {
-        val userInfo = authority.substringBefore("@")
-        if (userInfo.contains(":")) {
-            val (user, pass) = userInfo.split(":", limit = 2)
-            val auth = android.util.Base64.encodeToString(
-                "$user:$pass".toByteArray(),
-                android.util.Base64.NO_WRAP
-            )
-            effectiveBuilder = { it: Request.Builder -> builder(it).addHeader("Authorization", "Basic $auth") }
-            url = url.replace("$userInfo@", "")
-        }
-    }
     return withContext(Dispatchers.IO) {
-        val request = Request.Builder()
-            .url(url)
-            .let(effectiveBuilder)
-            .build()
-
+        val request = buildNetworkRequest(this@request, builder)
         val client = if (proxyUri.isNullOrBlank()) sharedOkHttpClient
         else proxyClientCache.getOrPut(proxyUri) {
             DownloadProxy.proxyClient(
@@ -200,6 +183,64 @@ suspend fun <T> String.request(
         if (!response.isSuccessful) throw Exception("${response.code}: ${response.message}")
 
         action(response, response.request)
+    }
+}
+
+private fun buildNetworkRequest(
+    address: String,
+    builder: (Request.Builder) -> Request.Builder,
+): Request {
+    var url = address
+    var effectiveBuilder = builder
+    val authority = url.substringAfter("://").substringBefore("/")
+    if (authority.contains("@")) {
+        val userInfo = authority.substringBefore("@")
+        if (userInfo.contains(":")) {
+            val (user, pass) = userInfo.split(":", limit = 2)
+            val auth = android.util.Base64.encodeToString(
+                "$user:$pass".toByteArray(),
+                android.util.Base64.NO_WRAP
+            )
+            effectiveBuilder = { it: Request.Builder -> builder(it).addHeader("Authorization", "Basic $auth") }
+            url = url.replace("$userInfo@", "")
+        }
+    }
+    return Request.Builder().url(url).let(effectiveBuilder).build()
+}
+
+/** 只测到响应头，不读取直播流；独立 call 时限不改变共享客户端的播放请求。 */
+suspend fun String.probeLatency(
+    timeoutMs: Long = 5_000L,
+    builder: (Request.Builder) -> Request.Builder = { it },
+): Long = sharedOkHttpClient.newCall(buildNetworkRequest(this, builder)).probeHeaderLatency(timeoutMs)
+
+internal suspend fun Call.probeHeaderLatency(timeoutMs: Long): Long {
+    require(timeoutMs > 0)
+    timeout().timeout(timeoutMs, TimeUnit.MILLISECONDS)
+    return suspendCancellableCoroutine { continuation ->
+        val startedAt = System.nanoTime()
+        // 保持 continuation 挂起直到响应关闭；取消覆盖响应头等待和关闭阶段。
+        continuation.invokeOnCancellation { cancel() }
+        enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                continuation.resumeWithException(e)
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                val result = runCatching {
+                    response.use {
+                        // close() 可能为复用连接而尝试排空响应；先取消，绝不读完整直播体。
+                        call.cancel()
+                        if (!it.isSuccessful) throw IOException("${it.code}: ${it.message}")
+                        TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt).coerceAtLeast(1L)
+                    }
+                }
+                result.fold(
+                    onSuccess = { continuation.resume(it) },
+                    onFailure = { continuation.resumeWithException(it) },
+                )
+            }
+        })
     }
 }
 

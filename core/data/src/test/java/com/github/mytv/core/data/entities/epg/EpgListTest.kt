@@ -86,6 +86,19 @@ class EpgListTest {
     }
 
     @Test
+    fun matchDoesNotReuseResultsAcrossEpgSnapshots() {
+        val channel = Channel(name = "CCTV1", standardName = "CCTV1")
+        val old = Epg(id = "old", channelList = listOf("CCTV1"))
+        val updated = Epg(id = "new", channelList = listOf("CCTV1"))
+        val oldList = EpgList(listOf(old))
+        val newList = EpgList(listOf(updated))
+        assertEquals(old, oldList.match(channel))
+        assertEquals(updated, newList.match(channel))
+        assertEquals(old, oldList.match(channel))
+        assertEquals(updated, newList.match(channel))
+    }
+
+    @Test
     fun match_picksCandidateByChannelNameWhenIdCollides() {
         val cctv16 = Epg(id = "16", channelList = listOf("CCTV16"))
         val cctv17 = Epg(id = "16", channelList = listOf("CCTV17"))

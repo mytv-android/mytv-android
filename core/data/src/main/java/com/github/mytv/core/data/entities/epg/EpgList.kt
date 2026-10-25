@@ -23,6 +23,9 @@ import kotlin.time.measureTimedValue
 data class EpgList(
     val value: List<Epg> = emptyList(),
 ) : List<Epg> by value {
+    // A background reader of an older snapshot must not repopulate the current snapshot's cache.
+    @kotlinx.serialization.Transient
+    private val cacheIdentity = Any()
 
     /**
      * epgID / 频道名 -> 候选节目单。
@@ -47,7 +50,8 @@ data class EpgList(
 
     companion object {
         private val log = Logger.create("EpgList")
-        private val matchCache = LruMutableCache<String, Epg>(64)
+        private data class MatchKey(val snapshot: Any, val standardName: String, val displayName: String, val epgId: String, val epgName: String)
+        private val matchCache = LruMutableCache<MatchKey, Epg>(64)
 
         fun EpgList.recentProgramme(channel: Channel, epgSourceFollowIptv: Boolean = false): EpgProgrammeRecent? {
             if (isEmpty()) return null
@@ -81,7 +85,7 @@ data class EpgList(
             if (epgID.isNotEmpty()) matchIndex[epgID.lowercase()]?.let { return it.pick(channel) }
             if (epgName.isNotEmpty()) matchIndex[epgName.lowercase()]?.let { return it.pick(channel) }
 
-            return matchCache.getOrPut(standardName) {
+            return matchCache.getOrPut(MatchKey(cacheIdentity, standardName, displayName, epgID, epgName)) {
                 val t = measureTimedValue {
                     matchIndex[standardName.lowercase()]?.pick(channel)
                         ?: matchIndex[displayName.lowercase()]?.pick(channel)

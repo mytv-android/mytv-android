@@ -90,8 +90,9 @@ fun WebViewScreen(
     if (url.contains("yangshipin.cn")){
         cookies = Configs.iptvHybridYangshipinCookie.split(";")
     }
-    val urlHost = getURLHost(url)
-    val blacklist = readBlacklist(getContext(), urlHost)
+    val urlHost = remember(url) { getURLHost(url) }
+    val context = LocalContext.current
+    val blacklist = remember(context, urlHost) { readBlacklist(context, urlHost) }
     val backgroundArgb = MaterialTheme.colorScheme.background.toArgb()
 
     val webViewPlayer = state.instance as WebViewVideoPlayer
@@ -458,20 +459,26 @@ fun readAssetFile(context: Context, fileName: String): String {
     return String(buffer, Charsets.UTF_8)
 }
 
-fun readBlacklist(context: Context, urlHost: String): List<String> {
-    val jsonString = readAssetFile(context, "webview_loading_blacklist.json")
-    val jsonObject = JSONObject(jsonString)
-    val items = mutableListOf<String>()
-    jsonObject.keys().forEach { key ->
-        if (key == urlHost) {
-            val list = jsonObject.getJSONArray(key)
-            for (i in 0 until list.length()) {
-                items.add(list.getString(i))
-            }
+private object WebViewBlacklistCache {
+    private var entries: Map<String, List<String>>? = null
+
+    @Synchronized
+    fun forHost(context: Context, host: String): List<String> {
+        val parsed = entries ?: run {
+            val json = JSONObject(readAssetFile(context, "webview_loading_blacklist.json"))
+            buildMap<String, List<String>> {
+                json.keys().forEach { key ->
+                    val values = json.getJSONArray(key)
+                    put(key, List(values.length()) { values.getString(it) })
+                }
+            }.also { entries = it }
         }
+        return parsed[host].orEmpty()
     }
-    return items
 }
+
+fun readBlacklist(context: Context, urlHost: String): List<String> =
+    WebViewBlacklistCache.forHost(context, urlHost)
 
 fun getURLHost(url: String): String {
     val uri = URI(url)

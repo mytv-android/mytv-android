@@ -100,8 +100,9 @@ fun WebViewScreen_X5(
     if (url.contains("yangshipin.cn")){
         cookies = Configs.iptvHybridYangshipinCookie.split(";")
     }
-    val urlHost = getURLHost(url)
-    val blacklist = readBlacklist(getContext(), urlHost)
+    val urlHost = remember(url) { getURLHost(url) }
+    val context = getContext()
+    val blacklist = remember(context, urlHost) { readBlacklist(context, urlHost) }
     val WEBVIEW_TAG = "myWebViewTag"
     val backgroundArgb = MaterialTheme.colorScheme.background.toArgb()
 

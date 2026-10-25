@@ -1,5 +1,6 @@
 package com.github.mytv.core.data.network
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
@@ -96,6 +97,8 @@ object Ku9Json {
     private suspend fun fetchText(url: String): String? = withContext(Dispatchers.IO) {
         try {
             url.request(Globals.context) { body -> body.string() }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             log.w("ku9-json 获取失败: $url (${e.message})")
             null

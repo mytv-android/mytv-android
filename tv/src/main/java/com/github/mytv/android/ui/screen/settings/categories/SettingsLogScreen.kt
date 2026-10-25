@@ -23,6 +23,9 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 import com.github.mytv.android.R
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -35,15 +38,19 @@ fun SettingsLogScreen(
     onBackPressed: () -> Unit = {},
     ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
-    var logItems by remember { mutableStateOf(Logger.history) }
+    var logItems by remember { mutableStateOf(historyItemList) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
 
-    LaunchedEffect(ioDispatcher) {
-        while (true) {
-            logItems = withContext(ioDispatcher) { Logger.history }
-            delay(1000)
+    LaunchedEffect(lifecycle, ioDispatcher) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                logItems = withContext(ioDispatcher) { Logger.history }
+                delay(1000)
+            }
         }
     }
-    val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
+    val locale = Locale.getDefault()
+    val timeFormat = remember(locale) { SimpleDateFormat("HH:mm:ss", locale) }
     
     SettingsCategoryScreen(
         modifier = modifier,

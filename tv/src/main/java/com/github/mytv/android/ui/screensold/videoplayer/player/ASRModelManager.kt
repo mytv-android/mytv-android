@@ -2,6 +2,7 @@ package com.github.mytv.android.ui.screensold.videoplayer.player
 
 import android.os.Build
 import android.util.Log
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -80,9 +81,11 @@ object ASRModelManager {
     }
 
     /** 删除已下载的模型 */
-    fun deleteModel(model: ASRModel): Boolean {
-        val dir = File(modelsDir, model.modelDir)
-        return dir.deleteRecursively()
+    suspend fun deleteModel(
+        model: ASRModel,
+        ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    ): Boolean = withContext(ioDispatcher) {
+        File(modelsDir, model.modelDir).deleteRecursively()
     }
 
     /**

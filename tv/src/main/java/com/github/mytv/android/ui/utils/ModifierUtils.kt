@@ -43,6 +43,8 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.DelegatingNode
+import androidx.compose.ui.input.pointer.SuspendingPointerInputModifierNode
 import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
@@ -530,48 +532,54 @@ fun Modifier.clickableNoIndication(
     onLongClick: (() -> Unit)? = null,
     onDoubleClick: (() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
-) = composed {
-    val currentOnClick by rememberUpdatedState(onClick)
-    val currentOnLongClick by rememberUpdatedState(onLongClick)
-    val currentOnDoubleClick by rememberUpdatedState(onDoubleClick)
-    val view = LocalView.current
-    val scope = rememberCoroutineScope()
-    // 手势协程在首个指针事件时启动，之后回调换新也不会重启。回调必须在点按时再读 currentOnXxx，
-    // 不能启动时取值闭包住：否则一行被摸过之后，每次点按执行的都是第一次触摸时的旧回调，
-    // 捕获了当时状态的开关只能切一次。回调有无决定 detectTapGestures 是否识别双击 / 长按，作为 key，变了才重启。
-    val hasClick = onClick != null
-    val hasLongClick = onLongClick != null
-    val hasDoubleClick = onDoubleClick != null
-    pointerInput(hasClick, hasLongClick, hasDoubleClick) {
+): Modifier = this.then(NoIndicationClickElement(onClick, onLongClick, onDoubleClick))
+
+private data class NoIndicationClickElement(
+    val onClick: (() -> Unit)?,
+    val onLongClick: (() -> Unit)?,
+    val onDoubleClick: (() -> Unit)?,
+) : ModifierNodeElement<NoIndicationClickNode>() {
+    override fun create() = NoIndicationClickNode(onClick, onLongClick, onDoubleClick)
+    override fun update(node: NoIndicationClickNode) = node.update(onClick, onLongClick, onDoubleClick)
+}
+
+private class NoIndicationClickNode(
+    var onClick: (() -> Unit)?,
+    var onLongClick: (() -> Unit)?,
+    var onDoubleClick: (() -> Unit)?,
+) : DelegatingNode(), CompositionLocalConsumerModifierNode {
+    private val pointerInput = delegate(SuspendingPointerInputModifierNode {
         detectTapGestures(
-            onDoubleTap = if (hasDoubleClick) {
-                { _: Offset ->
-                    currentOnDoubleClick?.invoke()
-                    scope.launch {
-                        view.performHapticFeedback(HapticFeedbackConstantsCompat.LONG_PRESS)
-                        view.playSoundEffect(SoundEffectConstants.CLICK)
-                    }
-                }
+            onDoubleTap = if (onDoubleClick != null) {
+                { _: Offset -> onDoubleClick?.invoke(); feedback(HapticFeedbackConstantsCompat.LONG_PRESS) }
             } else null,
-            onLongPress = if (hasLongClick) {
-                { _: Offset ->
-                    currentOnLongClick?.invoke()
-                    scope.launch {
-                        view.performHapticFeedback(HapticFeedbackConstantsCompat.LONG_PRESS)
-                        view.playSoundEffect(SoundEffectConstants.CLICK)
-                    }
-                }
+            onLongPress = if (onLongClick != null) {
+                { _: Offset -> onLongClick?.invoke(); feedback(HapticFeedbackConstantsCompat.LONG_PRESS) }
             } else null,
-            onTap = if (hasClick) {
-                { _: Offset ->
-                    currentOnClick?.invoke()
-                    scope.launch {
-                        view.performHapticFeedback(HapticFeedbackConstantsCompat.KEYBOARD_TAP) 
-                        view.playSoundEffect(SoundEffectConstants.CLICK)
-                    }
-                }
+            onTap = if (onClick != null) {
+                { _: Offset -> onClick?.invoke(); feedback(HapticFeedbackConstantsCompat.KEYBOARD_TAP) }
             } else null,
         )
+    })
+
+    fun update(click: (() -> Unit)?, longClick: (() -> Unit)?, doubleClick: (() -> Unit)?) {
+        val gesturesChanged = (onClick == null) != (click == null) ||
+            (onLongClick == null) != (longClick == null) ||
+            (onDoubleClick == null) != (doubleClick == null)
+        onClick = click
+        onLongClick = longClick
+        onDoubleClick = doubleClick
+        // Keep an in-flight gesture when only captures change; callbacks read node fields on use.
+        if (gesturesChanged) pointerInput.resetPointerInputHandler()
+    }
+
+    private fun feedback(type: Int) {
+        if (!isAttached) return
+        val view = currentValueOf(LocalView)
+        coroutineScope.launch {
+            view.performHapticFeedback(type)
+            view.playSoundEffect(SoundEffectConstants.CLICK)
+        }
     }
 }
 

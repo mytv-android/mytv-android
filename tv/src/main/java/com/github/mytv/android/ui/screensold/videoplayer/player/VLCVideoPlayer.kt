@@ -921,6 +921,7 @@ class VLCVideoPlayer(
     }
     
     override fun prepare(line: ChannelLine) {
+        if (!playbackAllowed()) return
         aheadCoordinator.stop()
         stopAheadPipeline()
         sourceAheadEligible = false
@@ -1112,11 +1113,15 @@ class VLCVideoPlayer(
     }
 
     private fun setPlay(){
+        if (!playbackAllowed()) return
+        val sourceToken = sourceOwnershipToken.get()
         mediaPlayer?.let {
             if (!it.isReleased && !it.isPlaying() && it.getVLCVout().areViewsAttached()){
                 triggerPrepared()
                 coroutineScope.launch(Dispatchers.IO) {
-                    if (!it.isReleased && !it.isPlaying()) {
+                    if (!it.isReleased && !it.isPlaying() && playbackAllowed() &&
+                        sourceOwnershipToken.get() == sourceToken
+                    ) {
                         it.play()
                     }
                 }

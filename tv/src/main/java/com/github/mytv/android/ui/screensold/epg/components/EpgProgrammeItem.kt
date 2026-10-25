@@ -72,12 +72,13 @@ fun EpgProgrammeItem(
     // 正在播放：回放中的节目，或没在回放时的直播节目
     val isCurrent = isSelected && (isLive || isPlayback)
 
+    val hasReserved = if (!isLive && !isPlayback && !isPast) hasReservedProvider() else false
     val status = when {
         isLive -> stringResource(R.string.ui_portrait_on_air)
         isPlayback -> stringResource(R.string.ui_channel_info_now_replay)
         isPast && supportPlaybackProvider() -> stringResource(R.string.ui_channel_info_replay)
         programme.startAt > nowMs -> {
-            if (hasReservedProvider()) stringResource(R.string.ui_channel_info_reserved)
+            if (hasReserved) stringResource(R.string.ui_channel_info_reserved)
             else stringResource(R.string.ui_channel_info_reserve)
         }
 
@@ -85,7 +86,7 @@ fun EpgProgrammeItem(
     }
     val statusColor = when {
         isLive || isPlayback || isPast -> colors.accent
-        hasReservedProvider() -> colors.accent
+        hasReserved -> colors.accent
         else -> colors.variant
     }
 

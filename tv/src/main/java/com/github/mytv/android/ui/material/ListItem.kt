@@ -22,11 +22,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
@@ -67,56 +63,46 @@ fun ListItem(
     val dynamicCinema = LocalDynamicCinemaTokens.current
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused = interactionSource.collectIsFocusedAsState().value
-    val containerColor by remember(selected, isFocused, enabled) {
-        derivedStateOf{
-            when {
-                !enabled ->  Color.Transparent
-                isFocused -> focusedContainerColor
-                selected -> selectedContainerColor
-                else -> color
-            }
+    val containerColor = when {
+        !enabled -> Color.Transparent
+        isFocused -> focusedContainerColor
+        selected -> selectedContainerColor
+        else -> color
+    }
+    val segmentShape = remember(index, dynamicCinema.shapes) {
+        when (index) {
+            null -> null
+            1 -> RoundedCornerShape(topStart = dynamicCinema.shapes.segOuter, topEnd = dynamicCinema.shapes.segOuter, bottomStart = dynamicCinema.shapes.segInner, bottomEnd = dynamicCinema.shapes.segInner)
+            0 -> RoundedCornerShape(dynamicCinema.shapes.segInner)
+            -1 -> RoundedCornerShape(topStart = dynamicCinema.shapes.segInner, topEnd = dynamicCinema.shapes.segInner, bottomStart = dynamicCinema.shapes.segOuter, bottomEnd = dynamicCinema.shapes.segOuter)
+            else -> RoundedCornerShape(dynamicCinema.shapes.segOuter)
         }
     }
-    val applyShape by remember(index, selected, isFocused, enabled) {
-        derivedStateOf{
-            when {
-                !enabled ->  disabledShape
-                // 分组列表：组首 / 组中 / 组尾 / 单项，外角 segOuter、内角 segInner
-                index == 1 -> RoundedCornerShape(topStart = dynamicCinema.shapes.segOuter, topEnd = dynamicCinema.shapes.segOuter, bottomStart = dynamicCinema.shapes.segInner, bottomEnd = dynamicCinema.shapes.segInner)
-                index == 0 -> RoundedCornerShape(dynamicCinema.shapes.segInner)
-                index == -1 -> RoundedCornerShape(topStart = dynamicCinema.shapes.segInner, topEnd = dynamicCinema.shapes.segInner, bottomStart = dynamicCinema.shapes.segOuter, bottomEnd = dynamicCinema.shapes.segOuter)
-                index != null -> RoundedCornerShape(dynamicCinema.shapes.segOuter)
-                isFocused -> focusedShape
-                selected -> selectedShape
-                else -> shape
-            }
-        }
+    val applyShape = when {
+        !enabled -> disabledShape
+        segmentShape != null -> segmentShape
+        isFocused -> focusedShape
+        selected -> selectedShape
+        else -> shape
     }
-    val disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val contentColors by remember(selected, isFocused, enabled) {
-        derivedStateOf{
-            when {
-                !enabled ->  disabledContentColor
-                isFocused -> focusedContentColor
-                selected -> selectedContentColor
-                else -> contentColor
-            }
-        }
+    val contentColors = when {
+        !enabled -> MaterialTheme.colorScheme.onSurfaceVariant
+        isFocused -> focusedContentColor
+        selected -> selectedContentColor
+        else -> contentColor
     }
-    val applyColors by remember(containerColor, contentColors) {
-        derivedStateOf {
-            M3ListItemColors(
-                containerColor = containerColor,
-                headlineColor = contentColors,
-                leadingIconColor = contentColors,
-                overlineColor = contentColors,
-                supportingTextColor = contentColors,
-                trailingIconColor = contentColors,
-                disabledHeadlineColor = contentColors,
-                disabledLeadingIconColor = contentColors,
-                disabledTrailingIconColor = contentColors
-            )
-        }
+    val applyColors = remember(containerColor, contentColors) {
+        M3ListItemColors(
+            containerColor = containerColor,
+            headlineColor = contentColors,
+            leadingIconColor = contentColors,
+            overlineColor = contentColors,
+            supportingTextColor = contentColors,
+            trailingIconColor = contentColors,
+            disabledHeadlineColor = contentColors,
+            disabledLeadingIconColor = contentColors,
+            disabledTrailingIconColor = contentColors,
+        )
     }
     CompositionLocalProvider(LocalContentColor provides contentColors) {
         M3ListItem(

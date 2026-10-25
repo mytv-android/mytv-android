@@ -64,9 +64,10 @@ fun IptvSourceItem(
     }
 
     // 分组与频道数、缓存、更新时间
+    val locale = java.util.Locale.getDefault()
+    val timeFormat = remember(locale) { java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", locale) }
     val info = if (iptvSourceDetail is IptvSourceDetail.Ready && iptvSourceDetail.lastUpdate > 0) {
-        val time = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault())
-            .format(java.util.Date(iptvSourceDetail.lastUpdate))
+        val time = timeFormat.format(java.util.Date(iptvSourceDetail.lastUpdate))
         val size = iptvSourceDetail.cacheSize.humanizeBytes()
         stringResource(R.string.ui_settings_iptv_source_item_info, iptvSourceDetail.channelGroupCount, iptvSourceDetail.channelCount, size, time)
     } else {

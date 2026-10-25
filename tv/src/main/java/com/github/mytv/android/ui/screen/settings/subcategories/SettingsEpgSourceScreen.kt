@@ -263,6 +263,8 @@ private fun EpgSourceItem(
     val epgSource = epgSourceProvider()
     val epgSourceDetail = epgSourceDetailProvider()
     val isSelected = isSelectedProvider()
+    val locale = java.util.Locale.getDefault()
+    val timeFormat = remember(locale) { java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", locale) }
 
     val popupManager = LocalPopupManager.current
     val focusRequester = remember { FocusRequester() }
@@ -292,7 +294,7 @@ private fun EpgSourceItem(
 
                 if (epgSourceDetail is EpgSourceDetail.Ready) {
                     if (epgSourceDetail.lastUpdate > 0) {
-                        val time = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(epgSourceDetail.lastUpdate))
+                        val time = timeFormat.format(java.util.Date(epgSourceDetail.lastUpdate))
                         val size = epgSourceDetail.cacheSize.humanizeBytes()
                         val info = stringResource(R.string.ui_settings_epg_source_item_info, epgSourceDetail.channelCount, epgSourceDetail.programCount, size, time)
                         Text(info)

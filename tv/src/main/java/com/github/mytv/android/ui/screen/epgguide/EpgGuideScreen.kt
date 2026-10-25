@@ -26,6 +26,11 @@ import androidx.compose.material3.Surface as MaterialSurface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import com.github.mytv.android.ui.utils.rememberProgrammeClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -57,7 +62,6 @@ import com.github.mytv.core.data.entities.channel.ChannelLine
 import com.github.mytv.core.data.entities.channel.ChannelList
 import com.github.mytv.core.data.entities.epg.EpgList
 import com.github.mytv.core.data.entities.epg.EpgProgramme
-import com.github.mytv.core.data.entities.epg.EpgProgramme.Companion.isLive
 import com.github.mytv.core.data.entities.epg.EpgProgramme.Companion.progress
 import com.github.mytv.android.ui.material.ProgressBar
 import com.github.mytv.android.ui.screen.components.AppScreen
@@ -133,6 +137,7 @@ fun EpgGuideScreen(
     onReserveSelected: (Channel, EpgProgramme) -> Unit = { _, _ -> },
     isReservedProvider: (Channel, EpgProgramme) -> Boolean = { _, _ -> false },
     onBackPressed: () -> Unit = {},
+    workerDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     if (isPortraitLayout()) {
         EpgGuidePortraitScreen(
@@ -177,26 +182,13 @@ fun EpgGuideScreen(
     // 所以未挂载时传 null，让该方向保持默认行为。
     val isPlayButtonAttached = focusedChannel != null
 
-    val availableDates = remember(epgList, initialPlaybackStartAt, initialSelectedDate) {
-        // 之前为每个 programme 都调用 Calendar.getInstance() + 5 次 set()，N=100k programme 时主要开销。
-        // 改为复用同一个 Calendar 实例：仅 1 次 getInstance()，循环内只 set 字段。
-        val dates = mutableSetOf<Long>()
-        val cal = Calendar.getInstance()
-        epgList.forEach { epg ->
-            epg.programmeList.forEach { program ->
-                cal.timeInMillis = program.startAt
-                cal.set(Calendar.HOUR_OF_DAY, 0)
-                cal.set(Calendar.MINUTE, 0)
-                cal.set(Calendar.SECOND, 0)
-                cal.set(Calendar.MILLISECOND, 0)
-                dates.add(cal.timeInMillis)
-            }
-        }
-        if (initialPlaybackStartAt != null) dates.add(initialSelectedDate)
-        if (dates.isEmpty()) {
-            listOf(startOfLocalDay(System.currentTimeMillis()))
-        } else {
-            dates.sorted()
+    val timeZone = TimeZone.getDefault()
+    val availableDates by produceState(
+        initialValue = listOf(initialSelectedDate),
+        epgList, initialPlaybackStartAt, initialSelectedDate, timeZone, workerDispatcher,
+    ) {
+        value = withContext(workerDispatcher) {
+            buildEpgGuideDates(epgList, initialPlaybackStartAt, initialSelectedDate, System.currentTimeMillis(), timeZone)
         }
     }
 
@@ -270,6 +262,7 @@ fun EpgGuideScreen(
 
     val player = rememberVideoPlayerState(
         hybridTypeProvider = { if (isWebViewLine) ChannelLine.HybridType.WebView else ChannelLine.HybridType.None },
+        allowBackgroundPlayback = false,
     )
 
     LaunchedEffect(focusedChannel) {
@@ -429,6 +422,7 @@ fun EpgGuideScreen(
                                 showProgramDetail = true
                             },
                             updateTopBarVisibility = { },
+                            workerDispatcher = workerDispatcher,
                         )
                     }
                 }
@@ -563,7 +557,8 @@ private fun EpgHeroInfo(
 ) {
     val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
     val secondaryColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val isLive = program != null && program.isLive()
+    val now by rememberProgrammeClock(program?.startAt, program?.endAt)
+    val isLive = program != null && now >= program.startAt && now < program.endAt
 
     Column(
         modifier = modifier,
@@ -611,7 +606,7 @@ private fun EpgHeroInfo(
                 // 正在播出：平直进度，primary 配 outlineVariant 轨道
                 if (isLive) {
                     ProgressBar(
-                        progress = program.progress(),
+                        progress = program.progress(now),
                         modifier = Modifier
                             .width(120.dp)
                             .height(3.dp),

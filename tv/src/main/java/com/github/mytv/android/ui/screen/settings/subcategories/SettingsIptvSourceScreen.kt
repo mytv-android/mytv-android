@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -154,8 +154,7 @@ private fun SettingsIptvSourceContent(
         contentPadding = childPadding.copy(top = 10.dp).paddingValues,
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        items(iptvSourceList) { iptvSource ->
-            val index = iptvSourceList.indexOf(iptvSource)
+        itemsIndexed(iptvSourceList, contentType = { _, _ -> "iptv-source" }) { index, iptvSource ->
             IptvSourceItem(
                 index = when (index) {
                     0 -> 1
@@ -272,6 +271,8 @@ private fun IptvSourceItem(
     val iptvSource = iptvSourceProvider()
     val iptvSourceDetail = iptvSourceDetailProvider()
     val isSelected = isSelectedProvider()
+    val locale = java.util.Locale.getDefault()
+    val timeFormat = remember(locale) { java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", locale) }
 
     val popupManager = LocalPopupManager.current
     val focusRequester = remember { FocusRequester() }
@@ -335,7 +336,7 @@ private fun IptvSourceItem(
                 if (iptvSourceDetail is IptvSourceDetail.Ready) {
                     val info = StringBuilder().apply {
                         if (iptvSourceDetail.lastUpdate > 0) {
-                            val time = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(iptvSourceDetail.lastUpdate))
+                            val time = timeFormat.format(java.util.Date(iptvSourceDetail.lastUpdate))
                             val size = iptvSourceDetail.cacheSize.humanizeBytes()
                             append("\n")
                             append(stringResource(R.string.ui_settings_iptv_source_item_info, iptvSourceDetail.channelGroupCount, iptvSourceDetail.channelCount, size, time))

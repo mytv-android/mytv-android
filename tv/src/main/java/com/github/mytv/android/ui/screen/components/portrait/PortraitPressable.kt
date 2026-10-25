@@ -6,14 +6,12 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -26,7 +24,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -119,22 +123,28 @@ fun PortraitPressable(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val lowPerformance = DevicePerformance.isLowPerformance
-    val shapeCorners = animatedCorners(if (!lowPerformance && isPressed) pressedCorners else corners)
+    val shapeProvider = animatedCorners(if (!lowPerformance && isPressed) pressedCorners else corners)
+    val borderShape = remember(shapeProvider) {
+        object : Shape {
+            override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
+                shapeProvider().createOutline(size, layoutDirection, density)
+        }
+    }
     val effectsSpec: FiniteAnimationSpec<Color> =
         if (lowPerformance) snap() else MaterialTheme.motionScheme.defaultEffectsSpec()
 
     val animatedColor by animateColorAsState(targetValue = color, animationSpec = effectsSpec, label = "container")
     val animatedContentColor by animateColorAsState(targetValue = contentColor, animationSpec = effectsSpec, label = "content")
-    val shape = remember(shapeCorners) {
-        RoundedCornerShape(shapeCorners.topStart, shapeCorners.topEnd, shapeCorners.bottomEnd, shapeCorners.bottomStart)
-    }
 
     CompositionLocalProvider(LocalContentColor provides animatedContentColor) {
         Box(
             modifier = modifier
-                .clip(shape)
-                .background(animatedColor)
-                .then(if (border != null) Modifier.border(border, shape) else Modifier)
+                .graphicsLayer {
+                    shape = shapeProvider()
+                    clip = true
+                }
+                .drawBehind { drawRect(animatedColor) }
+                .then(if (border != null) Modifier.border(border, borderShape) else Modifier)
                 .handleKeyEvents(
                     onSelect = onClick,
                     onLongSelect = onLongClick,

@@ -49,6 +49,8 @@ fun SettingsCloudSyncScreen(
     debugInitialSyncData: CloudSyncData? = null,
 ) {
     val coroutineScope = rememberCoroutineScope()
+    val locale = Locale.getDefault()
+    val timeFormat = remember(locale) { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", locale) }
     var syncData by remember { mutableStateOf(debugInitialSyncData) }
     val string_syncFailed = stringResource(R.string.cloud_sync_pull_failed)
     val string_pushSuccess = stringResource(R.string.cloud_sync_push_success)
@@ -124,8 +126,6 @@ fun SettingsCloudSyncScreen(
                             Column {
                                 Text("${stringResource(R.string.cloud_sync_version)}: ${nnSyncData.version}")
 
-                                val timeFormat =
-                                    SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
                                 Text("${stringResource(R.string.cloud_sync_push_time)}: ${timeFormat.format(nnSyncData.syncAt)}")
                                 Text("${stringResource(R.string.cloud_sync_push_device)}: ${nnSyncData.syncFrom}")
                                 nnSyncData.description?.let { Text("${stringResource(R.string.cloud_sync_description)}: $it") }

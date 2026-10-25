@@ -8,6 +8,9 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import java.text.DecimalFormatSymbols
+import java.util.Locale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -33,7 +36,9 @@ fun SettingsUiDensityScaleRatioScreen(
     onBackPressed: () -> Unit = {},
 ) {
     val currentScaleRatio = scaleRatioProvider()
-    val scaleRatioList = listOf(0f) + (5..20).map { it * 0.1f }
+    val locale = Locale.getDefault()
+    val formatter = remember(locale) { DecimalFormat("#.#", DecimalFormatSymbols.getInstance(locale)) }
+    val scaleRatioList = remember { listOf(0f) + (5..20).map { it * 0.1f } }
 
     val childPadding = rememberChildPadding()
 
@@ -58,7 +63,7 @@ fun SettingsUiDensityScaleRatioScreen(
                         Text(
                             text = when (scaleRatio) {
                                 0f -> stringResource(R.string.ui_Density_Ratio_adaptive)
-                                else -> "×${DecimalFormat("#.#").format(scaleRatio)}"
+                                else -> "×${formatter.format(scaleRatio)}"
                             },
                             modifier = Modifier.fillMaxWidth(),
                             textAlign = TextAlign.Center,

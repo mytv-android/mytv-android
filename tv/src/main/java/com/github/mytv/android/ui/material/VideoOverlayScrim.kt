@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
@@ -75,7 +76,7 @@ object VideoOverlayScrimDefaults {
  *   淡出两端斜率都是 0，看不出“到这里截止”的分界；淡出区按 dp 固定，不随盒子宽度伸缩。
  * - [hazeState] 传播放页的 hazeState（MainContent 里 hazeSource 那一个）；不传或低性能时只画渐变。
  *   默认 SurfaceView 渲染下 haze 采不到视频，只剩渐变本身，所以渐变浓度按“不模糊也可读”定。
- * - [startScrimWidthPx] 只给 BottomEnd 用：同屏起点一侧还有一片 Start 渐变（从屏幕起点量起的宽度）时传入，
+ * - [startScrimWidthPxProvider] 只给 BottomEnd 用：同屏起点一侧还有一片 Start 渐变（从屏幕起点量起的宽度）时传入，
  *   交叠处只补到两者较浓的那个，不叠加变浓（否则两片交界处颜色更深，显出一道边）。
  */
 @Composable
@@ -83,7 +84,7 @@ fun VideoOverlayScrim(
     edge: VideoOverlayEdge,
     modifier: Modifier = Modifier,
     hazeState: HazeState? = null,
-    startScrimWidthPx: Int = 0,
+    startScrimWidthPxProvider: () -> Int = { 0 },
 ) {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val density = LocalDensity.current
@@ -109,18 +110,31 @@ fun VideoOverlayScrim(
     }
 
     when (edge) {
-        VideoOverlayEdge.TopEnd, VideoOverlayEdge.BottomEnd, VideoOverlayEdge.Center -> {
+        VideoOverlayEdge.BottomEnd -> {
+            val paint = remember(rtl, scrimColor, verticalFade) {
+                EdgeRampBrush(VideoOverlayEdge.Bottom, rtl, scrimColor, verticalFade, EdgeAlpha, HoldAlpha)
+            }
+            Box(
+                modifier = modifier
+                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                    .drawWithCache {
+                        // Measurement writes this input before draw; no composition feedback loop.
+                        val mask = BottomEndMaskBrush(rtl, startScrimWidthPxProvider().toFloat(), sideFade)
+                        onDrawBehind {
+                            drawRect(paint)
+                            drawRect(mask, blendMode = BlendMode.DstIn)
+                        }
+                    },
+            )
+        }
+        VideoOverlayEdge.TopEnd, VideoOverlayEdge.Center -> {
             // 两个方向都要淡出：离屏层里先画一个方向的渐变，再用另一个方向的遮罩（DstIn）相乘；
             // 不用 ComposeShader（API 28 以下硬件加速不支持同类着色器组合）
-            val (paint, mask) = remember(edge, rtl, scrimColor, sideFade, verticalFade, startScrimWidthPx) {
+            val (paint, mask) = remember(edge, rtl, scrimColor, sideFade, verticalFade) {
                 when (edge) {
                     VideoOverlayEdge.TopEnd ->
                         EdgeRampBrush(VideoOverlayEdge.End, rtl, scrimColor, sideFade, EdgeAlpha, HoldAlpha) to
                             EdgeRampBrush(VideoOverlayEdge.Top, rtl, Color.Black, verticalFade, 1f, 1f)
-
-                    VideoOverlayEdge.BottomEnd ->
-                        EdgeRampBrush(VideoOverlayEdge.Bottom, rtl, scrimColor, verticalFade, EdgeAlpha, HoldAlpha) to
-                            BottomEndMaskBrush(rtl, startScrimWidthPx.toFloat(), sideFade)
 
                     else ->
                         CenterRampBrush(horizontal = true, scrimColor, sideFade, EdgeAlpha, HoldAlpha) to

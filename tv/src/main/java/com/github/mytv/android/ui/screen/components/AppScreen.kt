@@ -1,13 +1,10 @@
 package com.github.mytv.android.ui.screen.components
 
-import android.graphics.BitmapFactory
-import android.util.Base64
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,6 +29,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import com.github.mytv.core.data.utils.Globals
 import java.net.HttpURLConnection
 import java.net.URL
@@ -43,6 +43,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -62,9 +63,10 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import coil3.BitmapImage
 import coil3.compose.AsyncImage
-import coil3.request.ImageRequest
 import coil3.request.CachePolicy
 import coil3.request.crossfade
+import coil3.request.maxBitmapSize
+import coil3.size.Size
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import com.github.mytv.android.ui.material.ProgressIndicator
@@ -427,6 +429,7 @@ fun AppThemeBackdrop(
  */
 private object ThemeBackdropCache {
     private const val MAX_DECODED_IMAGES = 4
+    val resolutionMutex = Mutex()
 
     private class ResolvedModel(val url: String, val day: Long)
 
@@ -466,13 +469,26 @@ private fun rememberResolvedThemeModel(model: String): String {
         mutableStateOf(ThemeBackdropCache.lastUrl(model) ?: model)
     }
     LaunchedEffect(model) {
-        if (ThemeBackdropCache.freshUrl(model) != null) return@LaunchedEffect
-        if (!model.startsWith("bing:", ignoreCase = true)) return@LaunchedEffect
-        val url = withContext(Dispatchers.IO) { fetchBingImageUrl(model) } ?: return@LaunchedEffect
-        ThemeBackdropCache.putResolvedModel(model, url)
-        resolved = url
+        resolved = resolveThemeImageModel(model)
     }
     return resolved
+}
+
+internal suspend fun resolveThemeImageModel(
+    model: String,
+    dispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO,
+): String {
+    if (!model.startsWith("bing:", ignoreCase = true)) return model
+    ThemeBackdropCache.freshUrl(model)?.let { return it }
+    return withContext(dispatcher) {
+        ThemeBackdropCache.resolutionMutex.withLock {
+            ThemeBackdropCache.freshUrl(model)?.let { return@withLock it }
+            val url = fetchBingImageUrl(model) ?: return@withLock model
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            ThemeBackdropCache.putResolvedModel(model, url)
+            url
+        }
+    }
 }
 
 /** 解析 `bing:<json-api-url>`：访问 Bing 官方 HPImageArchive 接口取当日图片直链，失败返回 null（下次进入界面重试）。 */
@@ -483,8 +499,11 @@ private fun fetchBingImageUrl(model: String): String? = runCatching {
         readTimeout = 15000
         setRequestProperty("User-Agent", "Mozilla/5.0")
     }
-    val json = conn.inputStream.use { it.bufferedReader().readText() }
-    conn.disconnect()
+    val json = try {
+        conn.inputStream.use { it.bufferedReader().readText() }
+    } finally {
+        conn.disconnect()
+    }
     Globals.json.decodeFromString<BingImageResponse>(json).images.firstOrNull()?.url
         ?.let { "https://cn.bing.com$it" }
 }.getOrNull()
@@ -507,54 +526,37 @@ private fun AppThemeWrapperImage(
     cacheImage: Boolean = false,
 ) {
     val resolvedModel = rememberResolvedThemeModel(model)
-    if (resolvedModel.startsWith("http") || resolvedModel.startsWith("file")) {
-        // AsyncImage 即使命中 Coil 内存缓存也要异步走一轮，这一两帧没图可画、窗口黑底就会透出来，
-        // 所以整页背景先用上一次解码好的同一张图做占位，加载完再交叉淡入（内容相同，看不出切换）。
-        val decodedImage = remember(resolvedModel, cacheImage) {
-            if (cacheImage) ThemeBackdropCache.decodedImage(resolvedModel) else null
-        }
-        val context = LocalContext.current
-        val imageRequest = remember(context, resolvedModel) {
-            ImageRequest.Builder(context)
-                .data(resolvedModel)
-                .crossfade(true)
-                .diskCachePolicy(CachePolicy.ENABLED)
-                .memoryCachePolicy(CachePolicy.ENABLED)
-                .build()
-        }
-        val placeholderPainter = remember(decodedImage) { decodedImage?.let { BitmapPainter(it) } }
-        AsyncImage(
-            model = imageRequest,
-            placeholder = placeholderPainter,
-            onSuccess = { state ->
-                if (cacheImage) {
-                    (state.result.image as? BitmapImage)?.bitmap?.let {
-                        ThemeBackdropCache.putDecodedImage(resolvedModel, it.asImageBitmap())
-                    }
-                }
-            },
-            modifier = modifier,
-            contentScale = contentScale,
-            contentDescription = null,
-        )
-    } else {
-        val imageBitmap = remember(resolvedModel) {
-            runCatching {
-                val imageBytes = Base64.decode(resolvedModel, Base64.DEFAULT)
-                val bitmap = BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size)
-                bitmap.asImageBitmap()
-            }.getOrNull()
-        }
-
-        if (imageBitmap != null) {
-            Image(
-                bitmap = imageBitmap,
-                contentScale = contentScale,
-                modifier = modifier,
-                contentDescription = null,
-            )
-        }
+    // Keep the cross-screen placeholder separate from preview/palette sizes.
+    val decodedImage = remember(resolvedModel, cacheImage) {
+        if (cacheImage) ThemeBackdropCache.decodedImage(resolvedModel) else null
     }
+    val context = LocalContext.current
+    val windowSize = LocalWindowInfo.current.containerSize
+    val maxImageDimension = maxOf(4096, windowSize.width, windowSize.height)
+    val imageRequest = remember(context, resolvedModel, maxImageDimension) {
+        themeImageRequest(context, resolvedModel)
+            .crossfade(resolvedModel.startsWith("http") || resolvedModel.startsWith("file"))
+            // The palette's small limit must never leak into display requests (including 4K).
+            .maxBitmapSize(Size(maxImageDimension, maxImageDimension))
+            .diskCachePolicy(CachePolicy.ENABLED)
+            .memoryCachePolicy(CachePolicy.ENABLED)
+            .build()
+    }
+    val placeholderPainter = remember(decodedImage) { decodedImage?.let { BitmapPainter(it) } }
+    AsyncImage(
+        model = imageRequest,
+        placeholder = placeholderPainter,
+        onSuccess = { state ->
+            if (cacheImage) {
+                (state.result.image as? BitmapImage)?.bitmap?.let {
+                    ThemeBackdropCache.putDecodedImage(resolvedModel, it.asImageBitmap())
+                }
+            }
+        },
+        modifier = modifier,
+        contentScale = contentScale,
+        contentDescription = null,
+    )
 }
 
 @Preview(device = "id:automotive_1408p_landscape_with_play")

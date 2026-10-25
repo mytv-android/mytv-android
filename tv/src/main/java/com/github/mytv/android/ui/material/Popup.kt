@@ -7,7 +7,12 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.currentCompositionLocalContext
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
@@ -110,48 +115,72 @@ fun SimplePopup(
     val visible = visibleProvider()
     val key = remember { UUID.randomUUID().toString() }
     val popupState = LocalPopupState.current
+    // 弹窗在宿主末尾渲染，仍须继承声明位置的主题、设置与其它 CompositionLocal。
+    val localContext by rememberUpdatedState(currentCompositionLocalContext)
+    val popupContent: @Composable () -> Unit = {
+        CompositionLocalProvider(localContext) {
+            PopupContent(
+                modifier = modifier
+                    .focusProperties { onExit = { cancelFocusChange() } },
+                visibleProvider = visibleProvider,
+                onDismissRequest = onDismissRequest,
+                requestFocus = requestFocus,
+                withBackground = true,
+                backgroundAlpha = backgroundAlpha,
+                content = content,
+            )
+        }
+    }
+    val currentContent by rememberUpdatedState(popupContent)
 
     if (visible) {
-        popupState.add(
-            PopupState(
-                key = key,
-                composableReference = {
-                    PopupContent(
-                        modifier = modifier
-                            .focusProperties { onExit = { cancelFocusChange() } },
-                        visibleProvider = visibleProvider,
-                        onDismissRequest = onDismissRequest,
-                        requestFocus = requestFocus,
-                        withBackground = true,
-                        backgroundAlpha = backgroundAlpha,
-                        content = content,
-                    )
-                },
-            ),
-        )
-    } else {
-        popupState.remove(popupState.find { it.key == key })
+        DisposableEffect(popupState, key) {
+            val popup = PopupState(key = key, composableReference = { currentContent() })
+            popupState.register(popup)
+            onDispose { popupState.unregister(popup) }
+        }
     }
 }
 
-data class PopupState(
+class PopupState(
     val key: String = UUID.randomUUID().toString(),
     val composableReference: @Composable () -> Unit = {},
 )
 
-val LocalPopupState = compositionLocalOf { mutableStateListOf<PopupState>() }
+class PopupRegistry {
+    private val entries = mutableStateListOf<PopupState>()
+    val popups: List<PopupState> get() = entries.toList()
+
+    fun register(popup: PopupState) {
+        val index = entries.indexOfFirst { it.key == popup.key }
+        if (index < 0) entries.add(popup) else entries[index] = popup
+    }
+
+    fun unregister(popup: PopupState) {
+        val index = entries.indexOfFirst { it === popup }
+        if (index >= 0) entries.removeAt(index)
+    }
+}
+
+val LocalPopupState = compositionLocalOf { PopupRegistry() }
 
 @Composable
 fun PopupHandleableApplication(
     applicationContent: @Composable () -> Unit
 ) {
-    val popupState = LocalPopupState.current
+    val popupState = remember { PopupRegistry() }
+    val popupManager = remember { PopupManager() }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        applicationContent()
+    CompositionLocalProvider(
+        LocalPopupState provides popupState,
+        LocalPopupManager provides popupManager,
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            applicationContent()
 
-        popupState.map {
-            it.composableReference()
+            popupState.popups.forEach { popup ->
+                key(popup.key) { popup.composableReference() }
+            }
         }
     }
 }

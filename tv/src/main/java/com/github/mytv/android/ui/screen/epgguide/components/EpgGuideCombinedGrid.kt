@@ -25,8 +25,14 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import com.github.mytv.core.data.entities.epg.Epg
+import com.github.mytv.android.ui.utils.ProvideListScrolling
+import com.github.mytv.android.ui.utils.rememberProgrammeClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,12 +55,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.size
 import com.github.mytv.core.data.entities.channel.Channel
 import com.github.mytv.core.data.entities.channel.ChannelGroupList
-import com.github.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelGroup
 import com.github.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelList
 import com.github.mytv.core.data.entities.epg.EpgList
 import com.github.mytv.core.data.entities.epg.EpgList.Companion.match
 import com.github.mytv.core.data.entities.epg.EpgProgramme
-import com.github.mytv.core.data.entities.epg.EpgProgramme.Companion.isLive
 import com.github.mytv.core.data.entities.epg.EpgProgramme.Companion.progress
 import com.github.mytv.core.designsystem.Icon.Filled
 import com.github.mytv.android.R
@@ -66,7 +70,6 @@ import com.github.mytv.android.ui.screen.components.AppScreen
 import com.github.mytv.android.ui.screen.components.ChannelLogo
 import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.theme.MyTvTheme
-import com.github.mytv.android.ui.utils.LocalListScrolling
 import com.github.mytv.android.ui.utils.handleKeyEvents
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -100,13 +103,14 @@ fun EpgGuideCombinedGrid(
     onProgramFocused: (Channel, EpgProgramme?) -> Unit = { _, _ -> },
     onProgramSelected: (Channel, EpgProgramme) -> Unit = { _, _ -> },
     updateTopBarVisibility: (() -> Unit)? = null,
+    workerDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     val childPadding = rememberChildPadding()
     val listState = rememberLazyListState()
     val scrollState = rememberScrollState()
 
     val channelGroupList = channelGroupListProvider()
-    val channelList = channelGroupList.channelList
+    val channelList = remember(channelGroupList) { channelGroupList.channelList }
     val epgList = epgListProvider()
     val availableDates = availableDatesProvider()
     val selectedDate = selectedDateProvider()
@@ -122,11 +126,6 @@ fun EpgGuideCombinedGrid(
             listState.scrollToItem(initialChannelIndex + dateFilterOffset)
             if (!hasInitialPlaybackTarget) onInitialChannelPositioned()
         }
-    }
-
-    // Pre-compute EPG match map to avoid per-item matching during recomposition
-    val epgMatchMap = remember(epgList, channelList) {
-        channelList.associateWith { channel -> epgList.match(channel) }
     }
 
     val hourWidth = 280.dp
@@ -145,6 +144,17 @@ fun EpgGuideCombinedGrid(
         val start = calendar.timeInMillis
         val end = start + 24 * 60 * 60 * 1000L
         start to end
+    }
+
+    // Refreshes keep the published map until its replacement is ready. A different channel
+    // directory or day starts pending, so its rows cannot consume a previous identity's EPG.
+    var epgMatchMap by remember(channelList, dayStart, dayEnd) {
+        mutableStateOf<Map<Channel, Epg?>?>(null)
+    }
+    LaunchedEffect(epgList, channelList, dayStart, dayEnd, workerDispatcher) {
+        epgMatchMap = withContext(workerDispatcher) {
+            channelList.associateWith { channel -> epgList.match(channel) }
+        }
     }
 
     Column(
@@ -167,8 +177,8 @@ fun EpgGuideCombinedGrid(
             ) {
                 if (!hasInitialPlaybackTarget || initialChannelHash == null) null
                 else {
-                    epgMatchMap.entries
-                        .firstOrNull { (channel, _) -> channel.hash == initialChannelHash }
+                    epgMatchMap?.entries
+                        ?.firstOrNull { (channel, _) -> channel.hash == initialChannelHash }
                         ?.value
                         ?.programmeList
                         ?.let { programs ->
@@ -229,6 +239,7 @@ fun EpgGuideCombinedGrid(
                 }
             }
 
+            ProvideListScrolling({ listState.isScrollInProgress || scrollState.isScrollInProgress }) {
             Column {
                 // Time Header
                 TimeHeader(
@@ -265,10 +276,9 @@ fun EpgGuideCombinedGrid(
                         key = { _, channel -> channel.hash },
                         contentType = { _, _ -> "channel" },
                     ) { channelIndex, channel ->
-                        val channelEpg = epgMatchMap[channel]
-                        val groupName = remember(channelGroupList, channel) {
-                            channelGroupList.channelGroup(channel).name
-                        }
+                        val matchedEpgs = epgMatchMap
+                        // null means matching is pending; an empty list is a published no-match.
+                        val programs = matchedEpgs?.let { it[channel]?.programmeList ?: emptyList() }
                         val isFavorite = remember(favoriteChannelNames, channel) {
                             favoriteChannelNames.contains(channel.name)
                         }
@@ -281,8 +291,7 @@ fun EpgGuideCombinedGrid(
                                     }
                                 },
                             channel = channel,
-                            programs = channelEpg?.programmeList ?: emptyList(),
-                            groupName = groupName,
+                            programs = programs,
                             isFavorite = isFavorite,
                             dayStart = dayStart,
                             dayEnd = dayEnd,
@@ -295,63 +304,55 @@ fun EpgGuideCombinedGrid(
                             sidebarFocusRequester = sidebarFocusRequesterProvider(),
                             startPadding = startPadding,
                             screenWidth = screenWidth,
+                            workerDispatcher = workerDispatcher,
                         )
                     }
                 }
             }
 
-            // “现在”时间线：保持 error；顶端补一个等宽时间标签
-            val now = System.currentTimeMillis()
-            if (now in dayStart..dayEnd) {
-                val progress = (now - dayStart).toFloat() / (dayEnd - dayStart)
-
-                val indicatorColor = MaterialTheme.colorScheme.error
-                Canvas(modifier = Modifier.fillMaxHeight().fillMaxWidth()) {
-                    val totalWidth = 24 * hourWidth.toPx()
-                    val startOffset = (startPadding + 24.dp).toPx()
-                    val x = startOffset + (totalWidth * progress) - scrollState.value
-
-                    if (x >= startOffset && x <= size.width) {
-                        drawLine(
-                            color = indicatorColor.copy(alpha = 0.3f),
-                            start = Offset(x, 0f),
-                            end = Offset(x, size.height),
-                            strokeWidth = 3.dp.toPx()
-                        )
-                        drawLine(
-                            color = indicatorColor,
-                            start = Offset(x, 0f),
-                            end = Offset(x, size.height),
-                            strokeWidth = 1.dp.toPx()
-                        )
-                    }
-                }
-
-                val nowLabel = remember(now) { EPG_TIME_FMT.format(now) }
-                Text(
-                    text = nowLabel,
-                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                    color = MaterialTheme.colorScheme.onError,
-                    maxLines = 1,
-                    modifier = Modifier
-                        // 跟着时间线横向定位：滚动只触发重新摆放，不触发重组；线不在可视区时不摆放
-                        .layout { measurable, constraints ->
-                            val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
-                            layout(placeable.width, placeable.height) {
-                                val totalWidth = 24 * hourWidth.toPx()
-                                val startOffset = (startPadding + 24.dp).toPx()
-                                val x = startOffset + (totalWidth * progress) - scrollState.value
-                                if (x >= startOffset && x <= constraints.maxWidth) {
-                                    placeable.place((x - placeable.width / 2f).roundToInt(), 0)
-                                }
-                            }
-                        }
-                        .background(MaterialTheme.colorScheme.error, LocalDynamicCinemaTokens.current.shapes.tag)
-                        .padding(horizontal = 8.dp, vertical = 3.dp),
-                )
             }
+            EpgNowIndicator(dayStart, dayEnd, hourWidth, startPadding, scrollState)
         }
     }
+}
+
+@Composable
+private fun EpgNowIndicator(
+    dayStart: Long,
+    dayEnd: Long,
+    hourWidth: Dp,
+    startPadding: Dp,
+    scrollState: androidx.compose.foundation.ScrollState,
+) {
+    val now by rememberProgrammeClock(dayStart, dayEnd)
+    if (now !in dayStart..dayEnd) return
+    val progress = (now - dayStart).toFloat() / (dayEnd - dayStart)
+    val indicatorColor = MaterialTheme.colorScheme.error
+    Canvas(Modifier.fillMaxHeight().fillMaxWidth()) {
+        val startOffset = (startPadding + 24.dp).toPx()
+        val x = startOffset + 24 * hourWidth.toPx() * progress - scrollState.value
+        if (x >= startOffset && x <= size.width) {
+            drawLine(indicatorColor.copy(alpha = 0.3f), Offset(x, 0f), Offset(x, size.height), 3.dp.toPx())
+            drawLine(indicatorColor, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
+        }
+    }
+    Text(
+        text = EPG_TIME_FMT.format(now),
+        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+        color = MaterialTheme.colorScheme.onError,
+        maxLines = 1,
+        modifier = Modifier.layout { measurable, constraints ->
+            val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+            layout(placeable.width, placeable.height) {
+                val startOffset = (startPadding + 24.dp).toPx()
+                val x = startOffset + 24 * hourWidth.toPx() * progress - scrollState.value
+                if (x >= startOffset && x <= constraints.maxWidth) {
+                    placeable.place((x - placeable.width / 2f).roundToInt(), 0)
+                }
+            }
+        }.background(indicatorColor, LocalDynamicCinemaTokens.current.shapes.tag)
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+    )
 }
 
 @Composable
@@ -406,8 +407,7 @@ private fun TimeHeader(
 private fun CombinedChannelRow(
     modifier: Modifier = Modifier,
     channel: Channel,
-    programs: List<EpgProgramme>,
-    groupName: String = "",
+    programs: List<EpgProgramme>?,
     isFavorite: Boolean = false,
     dayStart: Long,
     dayEnd: Long,
@@ -420,6 +420,7 @@ private fun CombinedChannelRow(
     sidebarFocusRequester: FocusRequester? = null,
     startPadding: Dp,
     screenWidth: Dp,
+    workerDispatcher: CoroutineDispatcher,
 ) {
     // 焦点跟随滚动：行用 horizontalScroll(enabled=false)，焦点移动不会自动带动滚动。
     // 需要把聚焦块完整滚进视口——否则跨过右边界的下一个块不可聚焦，右移会卡死。
@@ -451,41 +452,37 @@ private fun CombinedChannelRow(
         }
     }
 
-    // Generate UI blocks
-    val uiBlocks = remember(programs, dayStart, dayEnd) {
-        val blocks = mutableListOf<EpgGridItem>()
-        var currentTime = dayStart
-        
-        val sortedPrograms = programs.filter { it.endAt > dayStart && it.startAt < dayEnd }
-            .sortedBy { it.startAt }
+    // Keep the same keyed ProgramBlock nodes while refreshed programs are prepared.
+    // Only an identity/geometry change invalidates the last published layout immediately.
+    var rowLayout by remember(channel, dayStart, dayEnd, hourWidth, rowDensity.density) {
+        mutableStateOf<EpgGridLayout?>(null)
+    }
+    LaunchedEffect(channel, programs, dayStart, dayEnd, hourWidth, rowDensity.density, workerDispatcher) {
+        if (programs == null) return@LaunchedEffect
+        rowLayout = withContext(workerDispatcher) {
+            EpgGridLayout(buildEpgGridItems(programs, dayStart, dayEnd), hourWidth.value, rowDensity.density)
+        }
+    }
 
-        sortedPrograms.forEach { program ->
-            // Gap before program
-            if (program.startAt > currentTime) {
-                blocks.add(EpgGridItem.Gap(currentTime, program.startAt))
-            }
-            
-            // Program
-            val start = max(program.startAt, dayStart)
-            val end = kotlin.math.min(program.endAt, dayEnd)
-            if (end > start) {
-                blocks.add(EpgGridItem.Program(program, start, end))
-            }
-            currentTime = end
+    val nameFocus = remember(channel) { ChannelNameFocusState() }
+    val publishNameProgram = {
+        nameFocus.programs = programs
+        val now = System.currentTimeMillis()
+        val currentProgram = programs?.firstOrNull { it.startAt <= now && it.endAt >= now }
+            ?: programs?.firstOrNull { it.startAt > now }
+        onProgramFocused(channel, currentProgram)
+    }
+    SideEffect {
+        if (nameFocus.programs !== programs) {
+            if (nameFocus.isFocused) publishNameProgram()
+            else nameFocus.programs = programs
         }
-        
-        // Gap after last program
-        if (currentTime < dayEnd) {
-            blocks.add(EpgGridItem.Gap(currentTime, dayEnd))
-        }
-        blocks
     }
 
     Row(
         modifier = modifier.height(rowHeight),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        val now = System.currentTimeMillis()
         ChannelNameBlock(
             modifier = Modifier
                 .width(startPadding)
@@ -496,28 +493,19 @@ private fun CombinedChannelRow(
                 .focusProperties { sidebarFocusRequester?.let { left = it } }
                 .onFocusChanged { focusState ->
                     if (focusState.isFocused) android.util.Log.e("EPG_FOCUS", "ChannelNameBlock: ${channel.name}")
-                    if (focusState.isFocused || focusState.hasFocus) {
-                        val currentProgram = programs.firstOrNull { it.startAt <= now && it.endAt >= now }
-                            ?: programs.firstOrNull { it.startAt > now }
-                        onProgramFocused(channel, currentProgram)
-                    }
+                    nameFocus.isFocused = focusState.isFocused || focusState.hasFocus
+                    if (nameFocus.isFocused) publishNameProgram()
                 }
-                .handleKeyEvents(
-                    onSelect = {
-                        val currentProgram = programs.firstOrNull { it.startAt <= now && it.endAt >= now }
-                            ?: programs.firstOrNull { it.startAt > now }
-                        onProgramFocused(channel, currentProgram)
-                    },
-                ),
+                .handleKeyEvents(onSelect = publishNameProgram),
             channel = channel,
-            groupName = groupName,
             isFavorite = isFavorite,
         )
 
-        val hasPrograms = programs.any { it.endAt > dayStart && it.startAt < dayEnd }
-        
-        if (!hasPrograms) {
-            // Show "No EPG" when no programs available
+        val preparedLayout = rowLayout
+        if (preparedLayout == null) {
+            Spacer(modifier = Modifier.weight(1f).height(rowHeight))
+        } else if (!preparedLayout.hasPrograms) {
+            // Show "No EPG" only after preparation confirms that the selected day is empty.
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -536,63 +524,28 @@ private fun CombinedChannelRow(
                 modifier = Modifier.horizontalScroll(scrollState, enabled = false)
             ) {
             val density = androidx.compose.ui.platform.LocalDensity.current
-            val densityValue = density.density
             val screenWidthPx = with(density) { screenWidth.toPx() }
             // 行内可视宽度（扣掉频道名列与左右 padding）。落在严格可视区之外的节目块
             // 虽然仍在 ±2500px 预热区里被组合，但已被 horizontalScroll 裁剪，必须标记
             // 为不可聚焦——否则焦点搜索会跳到这些看不见的块上，出现"焦点消失"。
             val rowViewportPx = with(density) { (screenWidth - startPadding - 24.dp).toPx() }
 
-            val virtualizedRowData by androidx.compose.runtime.remember(uiBlocks, screenWidthPx, rowViewportPx, hourWidth, densityValue) {
+            val visibleRange by remember(preparedLayout, scrollState, screenWidthPx, rowViewportPx) {
                 androidx.compose.runtime.derivedStateOf {
-                    val viewStart = scrollState.value - 2500f
-                    val viewEnd = scrollState.value + screenWidthPx + 2500f
-                    // 严格可视区间：决定节目块是否可获得焦点。
-                    val focusStart = scrollState.value.toFloat()
-                    val focusEnd = focusStart + rowViewportPx
-
-                    var currentXPx = 0f
-                    var skippedPrefixDuration = 0L
-                    var skippedSuffixDuration = 0L
-                    val visibleList = mutableListOf<Pair<EpgGridItem, Boolean>>()
-
-                    for (block in uiBlocks) {
-                        val durationMillis = block.end - block.start
-                        val widthDp = (durationMillis.toFloat() / 3600000f) * hourWidth.value
-                        val widthPx = widthDp * densityValue
-
-                        val itemStartPx = currentXPx
-                        val itemEndPx = currentXPx + widthPx
-
-                        if (itemEndPx < viewStart) {
-                            skippedPrefixDuration += durationMillis
-                        } else if (itemStartPx > viewEnd) {
-                            skippedSuffixDuration += durationMillis
-                        } else {
-                            visibleList.add(
-                                block to (itemEndPx > focusStart && itemStartPx < focusEnd)
-                            )
-                        }
-
-                        currentXPx += widthPx
-                    }
-
-                    val prefixDp = (skippedPrefixDuration.toFloat() / 3600000f) * hourWidth.value
-                    val suffixDp = (skippedSuffixDuration.toFloat() / 3600000f) * hourWidth.value
-
-                    Triple(prefixDp, visibleList, suffixDp)
+                    preparedLayout.range(scrollState.value.toFloat(), screenWidthPx, rowViewportPx)
                 }
             }
-
-            val (prefixDp, visibleBlocks, suffixDp) = virtualizedRowData
+            val prefixDp = preparedLayout.prefixDp(visibleRange.first)
+            val suffixDp = preparedLayout.suffixDp(visibleRange.endExclusive)
 
             if (prefixDp > 0f) {
                 Spacer(modifier = Modifier.width(prefixDp.dp).height(rowHeight))
             }
 
-            visibleBlocks.forEach { (block, isWithinViewport) ->
-                val durationMillis = block.end - block.start
-                val widthDp = (durationMillis.toFloat() / 3600000f) * hourWidth.value
+            for (blockIndex in visibleRange.first until visibleRange.endExclusive) {
+                val block = preparedLayout.blocks[blockIndex]
+                val isWithinViewport = blockIndex >= visibleRange.focusFirst && blockIndex < visibleRange.focusEndExclusive
+                val widthDp = preparedLayout.widthDp(blockIndex)
 
                 androidx.compose.runtime.key(block.start) {
                     when (block) {
@@ -635,9 +588,10 @@ private fun CombinedChannelRow(
     }
 }
 
-sealed class EpgGridItem(val start: Long, val end: Long) {
-    class Program(val program: EpgProgramme, start: Long, end: Long) : EpgGridItem(start, end)
-    class Gap(start: Long, end: Long) : EpgGridItem(start, end)
+// Focus events update this holder immediately; only published program changes need an effect.
+private class ChannelNameFocusState {
+    var isFocused = false
+    var programs: List<EpgProgramme>? = null
 }
 
 /**
@@ -762,7 +716,6 @@ private fun EpgDateChip(
 private fun ChannelNameBlock(
     modifier: Modifier = Modifier,
     channel: Channel,
-    groupName: String = "",
     isFavorite: Boolean = false,
 ) {
     val dynamicCinema = LocalDynamicCinemaTokens.current
@@ -793,7 +746,7 @@ private fun ChannelNameBlock(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            CompositionLocalProvider(LocalListScrolling provides logoPendingProvider) {
+            ProvideListScrolling(logoPendingProvider) {
                 ChannelLogo(
                     channelProvider = { channel },
                     modifier = Modifier.width(56.dp),
@@ -833,8 +786,9 @@ private fun ProgramBlock(
     onSelect: () -> Unit = {},
 ) {
     val dynamicCinema = LocalDynamicCinemaTokens.current
-    val isLive = remember(program) { program?.isLive() == true }
-    val isPast = remember(program) { program != null && program.endAt < System.currentTimeMillis() }
+    val now by rememberProgrammeClock(program?.startAt, program?.endAt)
+    val isLive = program != null && now >= program.startAt && now < program.endAt
+    val isPast = program != null && program.endAt <= now
     val card = dynamicCinema.state.card
     // 直接由已知块宽判断，替代每个节目块一个 BoxWithConstraints 子组合。
     val showMeta = contentWidth >= 180.dp
@@ -890,7 +844,7 @@ private fun ProgramBlock(
 
                 if (isLive && program != null) {
                     ProgressBar(
-                        progress = program.progress(),
+                        progress = program.progress(now),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(3.dp),

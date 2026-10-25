@@ -13,7 +13,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -91,12 +93,14 @@ fun PortraitConnectedButtonGroup(
  * 低性能设备直接跳到目标圆角，不做动画。[PortraitPressable] 内部已经用它，调用方传静态圆角即可，不要再包一层。
  */
 @Composable
-fun animatedCorners(target: Corners): Corners {
+fun animatedCorners(target: Corners): () -> Shape {
     val spec: FiniteAnimationSpec<Dp> =
         if (DevicePerformance.isLowPerformance) snap() else MaterialTheme.motionScheme.fastSpatialSpec()
-    val topStart by animateDpAsState(targetValue = target.topStart, animationSpec = spec, label = "topStart")
-    val topEnd by animateDpAsState(targetValue = target.topEnd, animationSpec = spec, label = "topEnd")
-    val bottomEnd by animateDpAsState(targetValue = target.bottomEnd, animationSpec = spec, label = "bottomEnd")
-    val bottomStart by animateDpAsState(targetValue = target.bottomStart, animationSpec = spec, label = "bottomStart")
-    return Corners(topStart, topEnd, bottomEnd, bottomStart)
+    val topStart = animateDpAsState(targetValue = target.topStart, animationSpec = spec, label = "topStart")
+    val topEnd = animateDpAsState(targetValue = target.topEnd, animationSpec = spec, label = "topEnd")
+    val bottomEnd = animateDpAsState(targetValue = target.bottomEnd, animationSpec = spec, label = "bottomEnd")
+    val bottomStart = animateDpAsState(targetValue = target.bottomStart, animationSpec = spec, label = "bottomStart")
+    return remember(topStart, topEnd, bottomEnd, bottomStart) {
+        { RoundedCornerShape(topStart.value, topEnd.value, bottomEnd.value, bottomStart.value) }
+    }
 }

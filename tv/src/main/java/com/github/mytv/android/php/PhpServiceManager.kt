@@ -8,6 +8,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -59,7 +60,7 @@ object PhpServiceManager {
     val states: StateFlow<Map<String, ServiceState>> = _states.asStateFlow()
 
     private fun setState(id: String, state: ServiceState) {
-        _states.value = _states.value + (id to state)
+        _states.update { it + (id to state) }
     }
 
     /** 本机回环地址（播放器在本机订阅时使用） */
@@ -124,11 +125,16 @@ object PhpServiceManager {
 
     /** 刷新状态表（读取监听线程存活 + state.json），供 UI/面板轮询 */
     fun refreshStatuses(services: List<PythonService>) {
-        var next = _states.value
-        for (svc in services) {
-            next = next + (svc.id to computeState(svc.id))
+        val before = _states.value
+        val refreshed = services.associate { it.id to computeState(it.id) }
+        _states.update { current ->
+            current.toMutableMap().apply {
+                // Preserve concurrent start/stop results while the status files are being read.
+                for ((id, state) in refreshed) {
+                    if (current[id] == before[id]) this[id] = state
+                }
+            }
         }
-        _states.value = next
     }
 
     private fun computeState(id: String): ServiceState {
@@ -188,7 +194,7 @@ object PhpServiceManager {
         managerScope.launch {
             stopServiceNow(id)
             deleteServiceFiles(id)
-            _states.value = _states.value - id
+            _states.update { it - id }
         }
     }
 

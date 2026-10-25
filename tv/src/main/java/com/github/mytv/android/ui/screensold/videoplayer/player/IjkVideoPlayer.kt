@@ -928,6 +928,7 @@ class IjkVideoPlayer(
     }
 
     override fun prepare(line: ChannelLine) {
+        if (!playbackAllowed()) return
         preparingPlayback = true
         lastKnownDurationMs = 0L
         kernelPositionEventsSeen = false
@@ -1152,6 +1153,8 @@ class IjkVideoPlayer(
     }
 
     override fun stop() {
+        prepareJob?.cancel()
+        prepareJob = null
         preparingPlayback = false
         aheadCoordinator.stop()
         hlsAheadEnabled = false
