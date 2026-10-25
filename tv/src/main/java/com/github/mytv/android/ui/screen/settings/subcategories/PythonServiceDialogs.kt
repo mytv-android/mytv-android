@@ -52,8 +52,11 @@ import com.github.mytv.android.ui.screen.settings.components.SettingsTextField
 import com.github.mytv.android.ui.utils.focusOnLaunched
 import com.github.mytv.android.ui.utils.handleKeyEvents
 
-private fun defaultPortOf(language: String) =
-    if (language == PythonService.LANGUAGE_PHP) PythonService.DEFAULT_PORT_PHP else PythonService.DEFAULT_PORT
+private fun defaultPortOf(language: String) = when (language) {
+    PythonService.LANGUAGE_PHP -> PythonService.DEFAULT_PORT_PHP
+    PythonService.LANGUAGE_JS -> PythonService.DEFAULT_PORT_JS
+    else -> PythonService.DEFAULT_PORT
+}
 
 /**
  * 服务添加/编辑，字段与网页面板的服务对话框一致；保存走 [ServiceEditor]，与面板同一套校验。
@@ -163,16 +166,24 @@ fun PythonServiceEditDialog(
         if (isEdit) {
             Text(
                 "${stringResource(R.string.ui_python_service_language)}：" +
-                    if (language == PythonService.LANGUAGE_PHP) "PHP" else "Python",
+                    when (language) {
+                        PythonService.LANGUAGE_PHP -> "PHP"
+                        PythonService.LANGUAGE_JS -> "JavaScript"
+                        else -> "Python"
+                    },
                 style = MaterialTheme.typography.bodyMedium,
             )
         } else {
             SettingsOptionRow(
                 label = stringResource(R.string.ui_python_service_language),
-                options = listOf(PythonService.LANGUAGE_PYTHON to "Python", PythonService.LANGUAGE_PHP to "PHP"),
+                options = listOf(
+                    PythonService.LANGUAGE_PYTHON to "Python",
+                    PythonService.LANGUAGE_PHP to "PHP",
+                    PythonService.LANGUAGE_JS to "JavaScript",
+                ),
                 selected = language,
                 onSelect = {
-                    // 端口仍是旧语言默认值时跟着换，避免 Python/PHP 服务默认端口撞车
+                    // 端口仍是旧语言默认值时跟着换，避免各语言服务默认端口撞车
                     if (port == defaultPortOf(language).toString()) port = defaultPortOf(it).toString()
                     language = it
                 },

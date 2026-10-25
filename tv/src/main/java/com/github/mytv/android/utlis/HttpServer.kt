@@ -42,6 +42,7 @@ import com.github.mytv.android.python.PythonSelfTest
 import com.github.mytv.android.python.PythonService
 import com.github.mytv.android.python.PythonServiceList
 import com.github.mytv.android.python.PythonServiceManager
+import com.github.mytv.android.js.JsServiceManager
 import com.github.mytv.android.php.PhpExecutor
 import com.github.mytv.android.php.PhpRuntimeManager
 import com.github.mytv.android.php.PhpSelfTest
@@ -1067,12 +1068,17 @@ object HttpServer : Loggable("HttpServer") {
 
     private fun handlePythonStatusGet(response: AsyncHttpServerResponse) {
         val services = Configs.pythonServiceList
-        val pythonServices = services.filter { it.language != PythonService.LANGUAGE_PHP }
+        val pythonServices = services.filter {
+            it.language != PythonService.LANGUAGE_PHP && it.language != PythonService.LANGUAGE_JS
+        }
         val phpServices = services.filter { it.language == PythonService.LANGUAGE_PHP }
+        val jsServices = services.filter { it.language == PythonService.LANGUAGE_JS }
         PythonServiceManager.refreshStatuses(pythonServices)
         PhpServiceManager.refreshStatuses(phpServices)
+        JsServiceManager.refreshStatuses(jsServices)
         val pythonStatus = PythonServiceManager.status(pythonServices)
         val phpStatus = PhpServiceManager.status(phpServices)
+        val jsStatus = JsServiceManager.status(jsServices)
         wrapResponse(response).apply {
             setContentType("application/json")
             send(
@@ -1081,7 +1087,8 @@ object HttpServer : Loggable("HttpServer") {
                         data = PythonStatusData(
                             runtime = pythonStatus.runtime,
                             phpRuntime = phpStatus.runtime,
-                            services = pythonStatus.services + phpStatus.services,
+                            jsRuntime = jsStatus.runtime,
+                            services = pythonStatus.services + phpStatus.services + jsStatus.services,
                         )
                     )
                 )
@@ -1478,8 +1485,10 @@ private data class AppAbout(
 @Serializable
 private data class PythonStatusData(
     val runtime: PythonServiceManager.RuntimeInfo,
-    /** PHP 运行环境状态；services 为两类服务混排，按条目 language 字段区分 */
+    /** PHP 运行环境状态；services 为各语言服务混排，按条目 language 字段区分 */
     val phpRuntime: PythonServiceManager.RuntimeInfo,
+    /** JS 运行环境状态（内置 QuickJS，恒为 ready）；旧面板不识别时忽略 */
+    val jsRuntime: PythonServiceManager.RuntimeInfo? = null,
     val services: List<PythonServiceManager.ServiceInfo>,
 )
 

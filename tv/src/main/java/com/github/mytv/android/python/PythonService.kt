@@ -3,8 +3,8 @@ package com.github.mytv.android.python
 import kotlinx.serialization.Serializable
 
 /**
- * 服务：由用户添加的脚本（Python 或 PHP，通常是一个本地 HTTP 服务，对外提供 m3u 订阅）。
- * 脚本内容存放在 filesDir/{python_services,php_services}/<id>/service.<ext>，本模型只保存元数据。
+ * 服务：由用户添加的脚本（Python / PHP / JS，通常是一个本地 HTTP 服务，对外提供 m3u 订阅）。
+ * 脚本内容存放在 filesDir/{python_services,php_services,js_services}/<id>/service.<ext>，本模型只保存元数据。
  */
 @Serializable
 data class PythonService(
@@ -12,7 +12,7 @@ data class PythonService(
     val name: String = "",
     /** 是否启用（启用后应用启动时自动运行） */
     val enabled: Boolean = false,
-    /** 脚本语言：LANGUAGE_PYTHON（默认）/ LANGUAGE_PHP */
+    /** 脚本语言：LANGUAGE_PYTHON（默认）/ LANGUAGE_PHP / LANGUAGE_JS */
     val language: String = LANGUAGE_PYTHON,
     /** 服务监听端口，脚本默认 8767 */
     val port: Int = DEFAULT_PORT,
@@ -53,8 +53,14 @@ data class PythonService(
         const val LANGUAGE_PYTHON = "python"
         const val LANGUAGE_PHP = "php"
 
+        /** JS（内置 QuickJS 宿主脚本，如 nanoService 协议的直播解析脚本） */
+        const val LANGUAGE_JS = "js"
+
         /** PHP 服务默认端口（与 Python 默认端口错开，便于两类服务并存） */
         const val DEFAULT_PORT_PHP = 8768
+
+        /** JS 服务默认端口（与 Python/PHP 错开） */
+        const val DEFAULT_PORT_JS = 8769
 
         /** 内置默认 UA（部分站点会拒绝空 UA 的请求） */
         const val DEFAULT_USER_AGENT = "Mozilla/5.0 (Linux; Android) mytv-android"

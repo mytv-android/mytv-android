@@ -43,22 +43,25 @@ object ServiceEditor {
         val existing = Configs.pythonServiceList.firstOrNull { it.id == rawId }
         val language = (request.language ?: existing?.language ?: PythonService.LANGUAGE_PYTHON)
             .trim().ifBlank { PythonService.LANGUAGE_PYTHON }
-        if (language !in listOf(PythonService.LANGUAGE_PYTHON, PythonService.LANGUAGE_PHP)) {
+        if (language !in listOf(PythonService.LANGUAGE_PYTHON, PythonService.LANGUAGE_PHP, PythonService.LANGUAGE_JS)) {
             throw SaveException("脚本语言不合法")
         }
         val id = rawId.ifBlank {
-            (if (language == PythonService.LANGUAGE_PHP) "php_" else "py_") +
-                java.util.UUID.randomUUID().toString().replace("-", "").take(12)
+            (when (language) {
+                PythonService.LANGUAGE_PHP -> "php_"
+                PythonService.LANGUAGE_JS -> "js_"
+                else -> "py_"
+            }) + java.util.UUID.randomUUID().toString().replace("-", "").take(12)
         }
         val name = request.name.trim()
         if (name.isBlank()) {
             throw SaveException("服务名称不能为空")
         }
 
-        val defaultPort = if (language == PythonService.LANGUAGE_PHP) {
-            PythonService.DEFAULT_PORT_PHP
-        } else {
-            PythonService.DEFAULT_PORT
+        val defaultPort = when (language) {
+            PythonService.LANGUAGE_PHP -> PythonService.DEFAULT_PORT_PHP
+            PythonService.LANGUAGE_JS -> PythonService.DEFAULT_PORT_JS
+            else -> PythonService.DEFAULT_PORT
         }
         val port = request.port ?: defaultPort
         if (port !in 1..65535) {

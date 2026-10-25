@@ -32,6 +32,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import com.github.mytv.android.R
+import com.github.mytv.android.js.JsServiceManager
 import com.github.mytv.android.php.PhpRuntimeManager
 import com.github.mytv.android.php.PhpServiceManager
 import com.github.mytv.android.python.PythonRuntimeManager
@@ -69,6 +70,7 @@ fun SettingsPythonServiceScreen(
     val phpRuntimeState by PhpRuntimeManager.state.collectAsState()
     val serviceStates by PythonServiceManager.states.collectAsState()
     val phpServiceStates by PhpServiceManager.states.collectAsState()
+    val jsServiceStates by JsServiceManager.states.collectAsState()
     val services = settingsViewModel.pythonServiceList
     var pendingDelete by remember { mutableStateOf<PythonService?>(null) }
     var isCreateVisible by remember { mutableStateOf(false) }
@@ -95,8 +97,13 @@ fun SettingsPythonServiceScreen(
             while (true) {
                 val all = settingsViewModel.pythonServiceList
                 withContext(ioDispatcher) {
-                    PythonServiceManager.refreshStatuses(all.filter { it.language != PythonService.LANGUAGE_PHP })
+                    PythonServiceManager.refreshStatuses(
+                        all.filter {
+                            it.language != PythonService.LANGUAGE_PHP && it.language != PythonService.LANGUAGE_JS
+                        }
+                    )
                     PhpServiceManager.refreshStatuses(all.filter { it.language == PythonService.LANGUAGE_PHP })
+                    JsServiceManager.refreshStatuses(all.filter { it.language == PythonService.LANGUAGE_JS })
                 }
                 delay(3000)
             }
@@ -156,7 +163,11 @@ fun SettingsPythonServiceScreen(
                 val saved = Configs.pythonServiceList.firstOrNull { it.id == id }
                 if (saved != null && saved.enabled) {
                     val isPhp = saved.language == PythonService.LANGUAGE_PHP
-                    val runtimeReady = if (isPhp) PhpRuntimeManager.isReady() else PythonRuntimeManager.isReady()
+                    val runtimeReady = when (saved.language) {
+                        PythonService.LANGUAGE_PHP -> PhpRuntimeManager.isReady()
+                        PythonService.LANGUAGE_JS -> true
+                        else -> PythonRuntimeManager.isReady()
+                    }
                     if (!runtimeReady) Snackbar.show(if (isPhp) stringNeedPhpRuntime else stringNeedRuntime)
                 }
             },
@@ -197,10 +208,10 @@ fun SettingsPythonServiceScreen(
             onAddSubscription = {
                 actionsService = null
                 // 与网页面板「一键添加订阅」一致：本机地址 + /all.m3u，已存在同地址时不重复添加
-                val localUrl = if (service.language == PythonService.LANGUAGE_PHP) {
-                    PhpServiceManager.localUrl(service)
-                } else {
-                    PythonServiceManager.localUrl(service)
+                val localUrl = when (service.language) {
+                    PythonService.LANGUAGE_PHP -> PhpServiceManager.localUrl(service)
+                    PythonService.LANGUAGE_JS -> JsServiceManager.localUrl(service)
+                    else -> PythonServiceManager.localUrl(service)
                 }
                 val url = "$localUrl/all.m3u"
                 if (settingsViewModel.iptvSourceList.any { it.url == url }) {
@@ -300,6 +311,7 @@ fun SettingsPythonServiceScreen(
         services.forEach { service ->
             item(key = service.id) {
                 val isPhp = service.language == PythonService.LANGUAGE_PHP
+                val isJs = service.language == PythonService.LANGUAGE_JS
                 val label: String
                 val error: String?
                 val address: String?
@@ -308,6 +320,11 @@ fun SettingsPythonServiceScreen(
                     error = (state as? PhpServiceManager.ServiceState.Error)?.message
                     address = (state as? PhpServiceManager.ServiceState.Running)?.address
                     label = phpServiceStateLabel(state)
+                } else if (isJs) {
+                    val state = jsServiceStates[service.id]
+                    error = (state as? JsServiceManager.ServiceState.Error)?.message
+                    address = (state as? JsServiceManager.ServiceState.Running)?.address
+                    label = jsServiceStateLabel(state)
                 } else {
                     val state = serviceStates[service.id]
                     error = (state as? PythonServiceManager.ServiceState.Error)?.message
@@ -317,14 +334,24 @@ fun SettingsPythonServiceScreen(
 
                 SettingsListItem(
                     modifier = Modifier.fillMaxWidth(),
-                    headlineContent = if (isPhp) "${service.name}（PHP）" else service.name,
+                    headlineContent = when {
+                        isPhp -> "${service.name}（PHP）"
+                        isJs -> "${service.name}（JS）"
+                        else -> service.name
+                    },
                     supportingContent = buildString {
-                        val url = if (isPhp) {
-                            if (service.lanShare) PhpServiceManager.lanUrl(service)
-                            else PhpServiceManager.localUrl(service)
-                        } else {
-                            if (service.lanShare) PythonServiceManager.lanUrl(service)
-                            else PythonServiceManager.localUrl(service)
+                        val url = when {
+                            isPhp ->
+                                if (service.lanShare) PhpServiceManager.lanUrl(service)
+                                else PhpServiceManager.localUrl(service)
+
+                            isJs ->
+                                if (service.lanShare) JsServiceManager.lanUrl(service)
+                                else JsServiceManager.localUrl(service)
+
+                            else ->
+                                if (service.lanShare) PythonServiceManager.lanUrl(service)
+                                else PythonServiceManager.localUrl(service)
                         }
                         append(if (service.lanShare) "局域网 $url" else "本机 $url")
                         when {
@@ -348,10 +375,19 @@ fun SettingsPythonServiceScreen(
                         )
                         if (updated.enabled) {
                             ServiceRegistry.start(updated)
-                            val runtimeReady =
-                                if (isPhp) PhpRuntimeManager.isReady() else PythonRuntimeManager.isReady()
+                            val runtimeReady = when (updated.language) {
+                                PythonService.LANGUAGE_PHP -> PhpRuntimeManager.isReady()
+                                PythonService.LANGUAGE_JS -> true
+                                else -> PythonRuntimeManager.isReady()
+                            }
                             if (!runtimeReady) {
-                                Snackbar.show(if (isPhp) stringNeedPhpRuntime else stringNeedRuntime)
+                                Snackbar.show(
+                                    if (updated.language == PythonService.LANGUAGE_PHP) {
+                                        stringNeedPhpRuntime
+                                    } else {
+                                        stringNeedRuntime
+                                    }
+                                )
                             }
                         } else {
                             ServiceRegistry.stop(updated.id)
@@ -396,6 +432,14 @@ private fun phpServiceStateLabel(state: PhpServiceManager.ServiceState?): String
     PhpServiceManager.ServiceState.Stopping -> "停止中…"
     is PhpServiceManager.ServiceState.Running -> if (state.ready) "运行中" else "启动中…"
     is PhpServiceManager.ServiceState.Error -> "异常"
+}
+
+private fun jsServiceStateLabel(state: JsServiceManager.ServiceState?): String = when (state) {
+    null, JsServiceManager.ServiceState.Stopped -> "已停止"
+    JsServiceManager.ServiceState.Starting -> "启动中…"
+    JsServiceManager.ServiceState.Stopping -> "停止中…"
+    is JsServiceManager.ServiceState.Running -> if (state.ready) "运行中" else "启动中…"
+    is JsServiceManager.ServiceState.Error -> "异常"
 }
 
 @Preview(device = "id:automotive_1408p_landscape_with_play")
