@@ -1,0 +1,771 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>myTV · 竖屏节目指南</title>
+  <style>
+    @font-face {
+      font-family: "Google Sans Flex";
+      src: url("../core/designsystem/src/main/res/font/google_sans_flex_regular.ttf") format("truetype");
+      font-weight: 400;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Google Sans Flex";
+      src: url("../core/designsystem/src/main/res/font/google_sans_flex_semibold.ttf") format("truetype");
+      font-weight: 600;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Google Sans Flex";
+      src: url("../core/designsystem/src/main/res/font/google_sans_flex_bold.ttf") format("truetype");
+      font-weight: 700;
+      font-display: swap;
+    }
+
+    /* 与 ui/theme/Color.kt + DynamicCinemaTokens.kt 的内置深色令牌一致。 */
+    :root {
+      color-scheme: dark;
+      --surface-dim: #111415;
+      --card: #282a2c;
+      --selected: #3a4b55;
+      --on-selected: #a8bbc7;
+      --primary: #9ccde8;
+      --on-primary: #003547;
+      --text: #e2e2e4;
+      --muted: #c0c7cd;
+      --outline: #41484c;
+      --error: #ffb4ab;
+      --on-error: #690005;
+      --focus: #e2e2e4;
+      --on-focus: #2e3132;
+      --grid-bg: color-mix(in srgb, var(--card) 72%, var(--surface-dim));
+      --channel-w: 136px;
+      --hour-w: 144px;
+      --timeline-w: 3456px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background: #090b0c;
+      font-family: "Google Sans Flex", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    button { font: inherit; -webkit-tap-highlight-color: transparent; }
+    button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+    .phone {
+      position: relative;
+      width: 412px;
+      height: min(892px, calc(100dvh - 40px));
+      min-height: 640px;
+      overflow: hidden;
+      border: 1px solid #343a3e;
+      border-radius: 28px;
+      background: var(--surface-dim);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, .42);
+      color: var(--text);
+    }
+    .app { height: 100%; display: flex; flex-direction: column; }
+    .statusbar {
+      height: 30px;
+      flex: 0 0 30px;
+      padding: 0 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    .status-icons { display: flex; align-items: center; gap: 6px; }
+    .appbar {
+      height: 52px;
+      flex: 0 0 52px;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .appbar h1 { margin: 0; font-size: 20px; line-height: 28px; letter-spacing: -.3px; }
+    .icon-button {
+      width: 40px;
+      height: 40px;
+      flex: 0 0 40px;
+      display: grid;
+      place-items: center;
+      border: 0;
+      border-radius: 50%;
+      background: transparent;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .icon-button:active { background: rgba(226, 226, 228, .1); }
+    .clock {
+      margin-left: auto;
+      padding-right: 6px;
+      font-size: 14px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 横屏 sidebar item 的横向排列：静止透明，已选 secondaryContainer + 勾。 */
+    .group-row, .date-row {
+      display: flex;
+      flex: 0 0 auto;
+      overflow-x: auto;
+      scrollbar-width: none;
+      overscroll-behavior-x: contain;
+    }
+    .group-row::-webkit-scrollbar, .date-row::-webkit-scrollbar,
+    .schedule-viewport::-webkit-scrollbar { display: none; }
+    .group-row { gap: 6px; padding: 2px 12px 10px; }
+    .group-item {
+      height: 40px;
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 0 13px;
+      border: 0;
+      border-radius: 12px;
+      background: transparent;
+      color: var(--text);
+      cursor: pointer;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+    .group-item.selected { background: var(--selected); color: var(--on-selected); }
+
+    /* 与 EpgDateChip 一致：星期在上、MM/DD 在下，已选带勾，8dp 圆角。 */
+    .date-row { gap: 8px; padding: 0 12px 12px; }
+    .date-chip {
+      width: 64px;
+      height: 54px;
+      flex: 0 0 64px;
+      padding: 6px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      border: 0;
+      border-radius: 8px;
+      background: rgba(40, 42, 44, .72);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .date-chip .weekday { color: var(--muted); font-size: 10px; line-height: 14px; }
+    .date-chip .day-number {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 18px;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    .date-chip .day-number svg { width: 12px; height: 12px; flex: 0 0 12px; }
+    .date-chip.selected { background: var(--selected); color: var(--on-selected); }
+    .date-chip.selected .weekday { color: var(--on-selected); opacity: .74; }
+
+    /* 外层对应横屏 MaterialSurface：hero 20dp、pageCard 72%。 */
+    .schedule {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      margin: 0 12px 12px;
+      overflow: hidden;
+      border-radius: 20px;
+      background: var(--grid-bg);
+    }
+    .schedule-viewport {
+      position: absolute;
+      inset: 0;
+      overflow: auto;
+      scrollbar-width: none;
+      overscroll-behavior: contain;
+      cursor: grab;
+    }
+    .schedule-viewport.dragging { cursor: grabbing; user-select: none; }
+    .schedule-canvas { position: relative; width: calc(var(--channel-w) + var(--timeline-w)); min-height: 100%; }
+    .time-header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      height: 42px;
+      background: var(--grid-bg);
+    }
+    .header-corner {
+      position: sticky;
+      left: 0;
+      z-index: 22;
+      width: var(--channel-w);
+      flex: 0 0 var(--channel-w);
+      background: var(--grid-bg);
+    }
+    .time-scale { position: relative; width: var(--timeline-w); flex: 0 0 var(--timeline-w); height: 42px; }
+    .time-tick {
+      position: absolute;
+      top: 0;
+      width: var(--hour-w);
+      height: 38px;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 16px;
+      font-variant-numeric: tabular-nums;
+    }
+    .time-tick span { position: absolute; top: 4px; left: 6px; }
+    .time-tick::after {
+      content: "";
+      position: absolute;
+      right: 0;
+      bottom: 5px;
+      left: 6px;
+      height: 1px;
+      border-radius: 1px;
+      background: color-mix(in srgb, var(--outline) 45%, transparent);
+    }
+    .now-badge {
+      position: absolute;
+      top: 23px;
+      z-index: 3;
+      transform: translateX(-50%);
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--error);
+      color: var(--on-error);
+      font-size: 10px;
+      line-height: 14px;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 行结构沿用 CombinedChannelRow：频道名块 + 4dp 间隔 + 节目轨道。 */
+    .channel-row { display: flex; height: 70px; margin-bottom: 8px; }
+    .channel-cell {
+      position: sticky;
+      left: 0;
+      z-index: 10;
+      width: 132px;
+      height: 70px;
+      flex: 0 0 132px;
+      margin-right: 4px;
+      padding: 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border: 0;
+      border-radius: 12px;
+      background: var(--grid-bg);
+      color: var(--text);
+      cursor: pointer;
+      text-align: left;
+    }
+    .channel-cell:active, .channel-cell:focus-visible { background: var(--focus); color: var(--on-focus); }
+    .channel-cell:focus-visible { z-index: 12; outline-offset: -2px; }
+    .channel-cell:active .channel-name, .channel-cell:focus-visible .channel-name { color: var(--on-focus); }
+    .logo {
+      width: 40px;
+      height: 24px;
+      flex: 0 0 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      overflow: hidden;
+      border-radius: 5px;
+      background: #15191b;
+      color: #fff;
+      font-size: 8px;
+      line-height: 1;
+      white-space: nowrap;
+    }
+    .logo b { font-size: 12px; font-weight: 700; }
+    .logo.station { padding: 0 3px; font-size: 8px; font-weight: 600; }
+    .channel-name {
+      min-width: 0;
+      overflow: hidden;
+      color: var(--text);
+      font-size: 11px;
+      line-height: 16px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .favorite-mark { width: 10px; flex: 0 0 10px; color: #dcbbeb; font-size: 10px; }
+    .program-track { position: relative; width: var(--timeline-w); height: 70px; flex: 0 0 var(--timeline-w); }
+
+    /* ProgramBlock：时间在上、标题在下；直播 = selected + 内容色平直进度。 */
+    .program {
+      position: absolute;
+      top: 0;
+      height: 70px;
+      min-width: 22px;
+      padding: 7px 9px 9px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 3px;
+      overflow: hidden;
+      border: 0;
+      border-radius: 8px;
+      background: color-mix(in srgb, var(--card) 80%, var(--grid-bg));
+      color: var(--text);
+      cursor: pointer;
+      text-align: left;
+    }
+    .program.past { background: color-mix(in srgb, var(--card) 40%, var(--grid-bg)); color: var(--muted); }
+    .program.live { background: var(--selected); color: var(--on-selected); }
+    .program:active, .program:focus-visible { background: var(--focus); color: var(--on-focus); }
+    .program:focus-visible { z-index: 9; outline-offset: -2px; }
+    .program-meta {
+      width: 100%;
+      overflow: hidden;
+      color: currentColor;
+      font-size: 10px;
+      line-height: 14px;
+      opacity: .74;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    .program-title {
+      display: -webkit-box;
+      width: 100%;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 17px;
+      overflow-wrap: anywhere;
+    }
+    .program.compact .program-meta { display: none; }
+    .program.compact .program-title { -webkit-line-clamp: 1; }
+    .program-progress {
+      position: absolute;
+      right: 9px;
+      bottom: 5px;
+      left: 9px;
+      height: 3px;
+      overflow: hidden;
+      border-radius: 2px;
+      background: color-mix(in srgb, currentColor 24%, transparent);
+    }
+    .program-progress::after { content: ""; display: block; width: var(--progress); height: 100%; background: currentColor; }
+    .now-line {
+      position: absolute;
+      top: 42px;
+      bottom: 0;
+      z-index: 8;
+      width: 3px;
+      pointer-events: none;
+      background: rgba(255, 180, 171, .3);
+    }
+    .now-line::after { content: ""; position: absolute; top: 0; bottom: 0; left: 1px; width: 1px; background: var(--error); }
+
+    /* 与 EpgGuideProgramDetail 一致：居中弹窗，不改成底部 sheet。 */
+    .detail-scrim {
+      position: absolute;
+      inset: 0;
+      z-index: 40;
+      border: 0;
+      background: rgba(0, 0, 0, .5);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .15s ease;
+    }
+    .program-detail {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      z-index: 41;
+      width: 92%;
+      max-height: 86%;
+      overflow-y: auto;
+      padding: 24px;
+      border-radius: 20px;
+      background: rgba(40, 42, 44, .96);
+      color: var(--text);
+      box-shadow: 0 18px 50px rgba(0, 0, 0, .38);
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, -48%) scale(.98);
+      transition: opacity .15s ease, transform .15s ease;
+    }
+    .phone.detail-open .detail-scrim { opacity: 1; pointer-events: auto; }
+    .phone.detail-open .program-detail { opacity: 1; pointer-events: auto; transform: translate(-50%, -50%) scale(1); }
+    .detail-channel { display: flex; align-items: center; gap: 12px; }
+    .detail-channel .logo { width: 64px; height: 36px; flex-basis: 64px; }
+    .detail-channel .logo b { font-size: 16px; }
+    .detail-channel .logo.station { font-size: 11px; }
+    .detail-channel-text { min-width: 0; flex: 1; }
+    .detail-channel-text strong { display: block; overflow: hidden; font-size: 15px; text-overflow: ellipsis; white-space: nowrap; }
+    .detail-channel-text span { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+    .status-badge { padding: 5px 8px; border-radius: 6px; background: var(--selected); color: var(--on-selected); font-size: 11px; white-space: nowrap; }
+    .status-badge.live { background: var(--primary); color: var(--on-primary); }
+    .program-detail h2 { margin: 20px 0 14px; font-size: 25px; line-height: 32px; letter-spacing: -.35px; }
+    .detail-description { margin: 0 0 18px; padding: 12px 15px; border-radius: 12px; background: rgba(226, 226, 228, .06); color: var(--muted); font-size: 13px; line-height: 21px; }
+    .detail-actions { display: grid; gap: 12px; }
+    .detail-action {
+      min-height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border: 0;
+      border-radius: 24px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .detail-action.primary { background: var(--primary); color: var(--on-primary); }
+    .detail-action.secondary { background: var(--selected); color: var(--on-selected); }
+
+    @media (max-width: 520px) {
+      body { display: block; padding: 0; }
+      .phone { width: 100vw; height: 100dvh; min-height: 0; border: 0; border-radius: 0; box-shadow: none; }
+    }
+    @media (max-width: 370px) {
+      :root { --channel-w: 122px; }
+      .channel-cell { width: 118px; flex-basis: 118px; padding: 6px; gap: 6px; }
+      .logo { width: 36px; flex-basis: 36px; }
+      .channel-name { font-size: 10px; }
+      .schedule { margin-right: 8px; margin-left: 8px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <section class="phone" id="phone" aria-label="myTV 竖屏节目指南设计稿">
+    <div class="app" id="app">
+      <div class="statusbar" aria-hidden="true">
+        <span>16:35</span>
+        <div class="status-icons">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M2 8.8a15.5 15.5 0 0 1 20 0l-2.1 2.2a11.7 11.7 0 0 0-15.8 0L2 8.8Zm4.3 4.5a9.2 9.2 0 0 1 11.4 0l-2.1 2.2a5.6 5.6 0 0 0-7.2 0l-2.1-2.2ZM12 21l-3.3-3.5a4.8 4.8 0 0 1 6.6 0L12 21Z"/></svg>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M3 17h3v4H3v-4Zm5-4h3v8H8v-8Zm5-4h3v12h-3V9Zm5-5h3v17h-3V4Z"/></svg>
+          <svg width="20" height="12" viewBox="0 0 28 14" fill="none" stroke="currentColor"><rect x="1" y="1" width="23" height="12" rx="3" stroke-width="1.5"/><path d="M26 5v4" stroke-width="2" stroke-linecap="round"/><rect x="3.5" y="3.5" width="16" height="7" rx="1.5" fill="currentColor" stroke="none"/></svg>
+        </div>
+      </div>
+      <header class="appbar">
+        <button class="icon-button" type="button" aria-label="返回">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+        <h1>节目指南</h1>
+        <span class="clock">16:35</span>
+      </header>
+      <nav class="group-row" id="group-chips" aria-label="频道分组"></nav>
+      <div class="date-row" id="date-chips" aria-label="节目日期"></div>
+      <section class="schedule" id="schedule" aria-label="频道节目时间轴">
+        <div class="schedule-viewport" id="schedule-viewport">
+          <div class="schedule-canvas" id="schedule-canvas"></div>
+        </div>
+      </section>
+    </div>
+
+    <button class="detail-scrim" id="detail-scrim" type="button" aria-label="关闭节目详情" tabindex="-1"></button>
+    <section class="program-detail" id="program-detail" role="dialog" aria-modal="true" aria-labelledby="detail-title" aria-hidden="true" inert>
+      <div class="detail-channel">
+        <span id="detail-logo"></span>
+        <div class="detail-channel-text"><strong id="detail-channel"></strong><span id="detail-time"></span></div>
+        <span class="status-badge" id="detail-status"></span>
+      </div>
+      <h2 id="detail-title"></h2>
+      <p class="detail-description" id="detail-description"></p>
+      <div class="detail-actions">
+        <button class="detail-action primary" id="detail-primary" type="button"></button>
+        <button class="detail-action secondary" id="detail-close" type="button">关闭</button>
+      </div>
+    </section>
+  </section>
+
+  <script>
+    // 演示时钟固定；布局与状态映射来自横屏 EpgGuideCombinedGrid。
+    const NOW = new Date(2026, 9, 25, 16, 35);
+    const PX_PER_MINUTE = 2.4;
+    const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>';
+    const PLAY = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7L8 5Z"/></svg>';
+    const REPLAY = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>';
+    const PLUS = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+
+    const channels = [
+      { id: "cctv1", name: "CCTV-1 综合", logo: "1", favorite: true, daily: ["午夜剧场", "早间新闻", "朝闻天下", "生活早参考", "今日说法", "共同关注", "新闻联播", "黄金档剧场", "晚间剧场"], featured: [[840,900,"剧场：人民的选择（18）"],[900,951,"剧场：人民的选择（19）"],[951,1000,"人民的选择 (20)"],[1000,1048,"人民的选择 (21)"],[1048,1080,"新闻特别报道"]] },
+      { id: "cctv2", name: "CCTV-2 财经", logo: "2", daily: ["对话·重播", "第一时间", "交易时间", "经济信息联播", "正点财经", "央视财经评论", "经济半小时", "财经人物", "精品财经纪录"], featured: [[840,960,"财经深度报道"],[960,1021,"正点财经"],[1021,1050,"精品财经纪录：味道"],[1050,1080,"生财有道"]] },
+      { id: "cctv3", name: "CCTV-3 综艺", logo: "3", daily: ["综艺喜乐汇", "文化十分", "越战越勇", "开门大吉", "星光大道", "综艺盛典", "黄金100秒", "回声嘹亮", "夜间文艺精选"], featured: [[840,924,"星光大道"],[924,1017,"越战越勇"],[1017,1056,"综艺喜乐汇"],[1056,1080,"文化十分"]] },
+      { id: "cctv4", name: "CCTV-4 中文国际", logo: "4", daily: ["中国新闻", "今日关注", "远方的家", "中国文艺", "海峡两岸", "中国新闻", "今日亚洲", "国家记忆", "走遍中国"], featured: [[840,955,"虎胆巍城（1）"],[955,1004,"虎胆巍城 (2)"],[1004,1020,"平凡匠心"],[1020,1080,"健康中国"]] },
+      { id: "cctv5", name: "CCTV-5 体育", logo: "5", favorite: true, daily: ["实况录像：欧洲冠军联赛", "体坛晨报", "健身动起来", "赛事集锦", "体坛快讯", "体育新闻", "焦点赛事直播", "冠军欧洲", "体育世界"], featured: [[840,930,"赛事集锦：世界田联钻石联赛"],[930,1015,"ATP1000 男子网球大师赛上海站"],[1015,1050,"2026 世界泳联游泳世界杯"],[1050,1080,"体育新闻"]] },
+      { id: "cctv5plus", name: "CCTV-5+ 体育赛事", logo: "5+", favorite: true, daily: ["实况录像：斯诺克", "赛事集锦", "实况录像：英超", "篮球公园", "网球特别节目", "赛事直播", "实况录像：德甲", "体育新闻", "赛事集锦"], featured: [[840,920,"实况录像：田径钻石联赛"],[920,981,"体操世界挑战赛"],[981,1062,"CBA 第4轮：广东东阳光—宁波"],[1062,1080,"体育世界"]] },
+      { id: "cctv6", name: "CCTV-6 电影", logo: "6", daily: ["午夜影院", "佳片有约·重播", "光影星播客", "国产经典电影", "动作电影展播", "中国电影报道", "黄金影院", "佳片有约", "晚间影院"], featured: [[840,940,"光影星播客"],[940,1065,"莫里康内·音魂掠影（下）"],[1065,1080,"中国电影报道"]] },
+      { id: "cctv7", name: "CCTV-7 国防军事", logo: "7", daily: ["国防军事早报", "军事纪实", "兵器面面观", "军事科技", "军营的味道", "国防故事", "军事报道", "防务新观察", "军事纪实·重播"], featured: [[840,930,"国防军事特别节目"],[930,990,"兵器面面观"],[990,1030,"军事纪实"],[1030,1080,"防务新观察"]] },
+      { id: "cctv8", name: "CCTV-8 电视剧", logo: "8", daily: ["深夜剧场", "早间剧场", "魅力剧场", "生活剧场", "午后剧场", "剧说很好看", "黄金强档剧场", "星推荐", "经典剧场"], featured: [[840,960,"剧场：山海情（26）"],[960,1005,"剧场：山海情（27）"],[1005,1050,"剧场：山海情（28）"],[1050,1080,"星推荐"]] },
+      { id: "cctv9", name: "CCTV-9 纪录", logo: "9", daily: ["寰宇视野", "自然的力量", "航拍中国", "舌尖上的中国", "特别呈现", "纪录影院", "中国微名片", "探索发现", "全景自然"], featured: [[840,930,"航拍中国"],[930,1000,"舌尖上的中国"],[1000,1040,"如果国宝会说话"],[1040,1080,"寰宇视野"]] },
+      { id: "cctv10", name: "CCTV-10 科教", logo: "10", daily: ["探索·发现", "地理·中国", "自然传奇", "创新进行时", "科学动物园", "健康之路", "百家讲坛", "走近科学", "人物·故事"], featured: [[840,930,"探索·发现"],[930,1005,"自然传奇"],[1005,1045,"创新进行时"],[1045,1080,"健康之路"]] },
+      { id: "cctv12", name: "CCTV-12 社会与法", logo: "12", daily: ["法律讲堂", "道德观察", "一线", "天网", "心理访谈", "社会与法特别节目", "法治深壹度", "热线12", "小区大事"], featured: [[840,940,"法律讲堂"],[940,1000,"一线"],[1000,1040,"天网"],[1040,1080,"心理访谈"]] },
+      { id: "hunan", name: "湖南卫视", station: "湖南卫视", favorite: true, daily: ["午夜剧场", "早间新闻", "偶像独播剧场", "午间新闻", "青春独播剧场", "新闻大求真", "湖南卫视新闻联播", "金鹰独播剧场", "天天向上"], featured: [[840,930,"青春独播剧场"],[930,990,"亲爱的客栈·精编"],[990,1040,"你好，星期六·精编"],[1040,1080,"新闻大求真"]] },
+      { id: "zhejiang", name: "浙江卫视", station: "浙江卫视", daily: ["深夜剧场", "新闻深一度", "经典剧场", "奔跑吧·精编", "王牌对王牌·精编", "中国蓝剧场", "浙江新闻联播", "中国蓝剧场", "综艺精选"], featured: [[840,930,"奔跑吧·精编"],[930,1000,"王牌对王牌·精编"],[1000,1050,"天赐的声音·精编"],[1050,1080,"浙江新闻联播"]] },
+      { id: "jiangsu", name: "江苏卫视", station: "江苏卫视", daily: ["深夜剧场", "早间新闻", "情感剧场", "非诚勿扰·重播", "最强大脑·精编", "幸福剧场", "江苏新时空", "蒙面唱将·精编", "晚间剧场"], featured: [[840,930,"非诚勿扰·精编"],[930,1000,"最强大脑·精编"],[1000,1050,"一站到底"],[1050,1080,"江苏新时空"]] },
+      { id: "beijing", name: "北京卫视", station: "北京卫视", daily: ["晚间剧场·重播", "北京您早", "养生堂", "特别关注", "品质剧场", "档案", "北京新闻", "品质剧场", "大戏看北京"], featured: [[840,930,"品质剧场"],[930,995,"养生堂"],[995,1040,"档案"],[1040,1080,"特别关注"]] },
+      { id: "dongfang", name: "东方卫视", station: "东方卫视", daily: ["晚间剧场·重播", "看东方", "东方新闻", "梦想改造家·重播", "东方剧场", "今晚", "东方新闻", "东方剧场", "我们的歌·精编"], featured: [[840,930,"东方剧场"],[930,1000,"我们的歌·精编"],[1000,1045,"极限挑战·精编"],[1045,1080,"东方新闻"]] }
+    ];
+
+    const groups = [
+      { id: "favorites", name: "收藏", channels: () => channels.filter(channel => channel.favorite) },
+      { id: "cctv", name: "央视", channels: () => channels.filter(channel => channel.id.startsWith("cctv")) },
+      { id: "satellite", name: "卫视", channels: () => channels.filter(channel => channel.station) },
+      { id: "all", name: "全部频道", channels: () => channels }
+    ];
+    const dates = Array.from({ length: 7 }, (_, index) => ({ offset: index - 3, value: new Date(2026, 9, 25 + index - 3) }));
+    const baseSegments = [[0,300,0],[300,480,1],[480,600,2],[600,720,3],[720,840,4],[1080,1140,5],[1140,1200,6],[1200,1320,7],[1320,1440,8]];
+    const scheduleCache = new Map();
+    let selectedGroup = "cctv";
+    let selectedDay = 0;
+    let programLookup = new Map();
+    let detailAction = null;
+    let lastFocused = null;
+
+    const $ = id => document.getElementById(id);
+    const pad = value => String(value).padStart(2, "0");
+    const timeText = minutes => `${pad(Math.floor(minutes / 60) % 24)}:${pad(minutes % 60)}`;
+    const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    function logoMarkup(channel) {
+      return channel.station
+        ? `<span class="logo station">${channel.station}</span>`
+        : `<span class="logo"><span>CCTV</span><b>${channel.logo}</b></span>`;
+    }
+
+    function getSchedule(channel) {
+      if (scheduleCache.has(channel.id)) return scheduleCache.get(channel.id);
+      const programs = baseSegments.map(([start, end, titleIndex]) => ({ start, end, title: channel.daily[titleIndex], channel }));
+      channel.featured.forEach(([start, end, title]) => programs.push({ start, end, title, channel }));
+      programs.sort((a, b) => a.start - b.start);
+      scheduleCache.set(channel.id, programs);
+      return programs;
+    }
+
+    function dayStart() { return new Date(2026, 9, 25 + selectedDay).getTime(); }
+    function programmeState(program) {
+      const start = dayStart() + program.start * 60000;
+      const end = dayStart() + program.end * 60000;
+      if (NOW.getTime() >= start && NOW.getTime() < end) return "live";
+      return end <= NOW.getTime() ? "past" : "future";
+    }
+
+    function renderGroups() {
+      $("group-chips").innerHTML = groups.map(group => `
+        <button type="button" class="group-item ${group.id === selectedGroup ? "selected" : ""}"
+          data-group="${group.id}" aria-label="${group.name}" aria-pressed="${group.id === selectedGroup}">
+          ${group.id === selectedGroup ? CHECK.replace("<svg", '<svg width="16" height="16"') : ""}<span>${group.name}</span>
+        </button>`).join("");
+    }
+
+    function renderDates() {
+      $("date-chips").innerHTML = dates.map(date => {
+        const isSelected = date.offset === selectedDay;
+        const weekday = date.offset === 0 ? "今天" : `周${"日一二三四五六"[date.value.getDay()]}`;
+        const dateLabel = `${pad(date.value.getMonth() + 1)}/${pad(date.value.getDate())}`;
+        return `<button type="button" class="date-chip ${isSelected ? "selected" : ""}"
+          data-day="${date.offset}" aria-pressed="${isSelected}" aria-label="${date.value.getMonth() + 1}月${date.value.getDate()}日 ${weekday}">
+          <span class="weekday">${weekday}</span><span class="day-number">${isSelected ? CHECK : ""}${dateLabel}</span>
+        </button>`;
+      }).join("");
+    }
+
+    function revealSelectedDate(smooth = false) {
+      const scroller = $("date-chips");
+      const selected = scroller.querySelector(".selected");
+      if (!selected) return;
+      const start = selected.offsetLeft;
+      const end = start + selected.offsetWidth;
+      let left;
+      if (start < scroller.scrollLeft) left = start;
+      else if (end > scroller.scrollLeft + scroller.clientWidth) left = end - scroller.clientWidth;
+      else return;
+      scroller.scrollTo({ left, behavior: smooth && !reducedMotion() ? "smooth" : "instant" });
+    }
+
+    function renderSchedule() {
+      const activeChannels = groups.find(group => group.id === selectedGroup).channels();
+      programLookup = new Map();
+      const ticks = Array.from({ length: 24 }, (_, hour) => `<div class="time-tick" style="left:${hour * 60 * PX_PER_MINUTE}px"><span>${timeText(hour * 60)}</span></div>`).join("");
+      const rows = activeChannels.map(channel => {
+        const programs = getSchedule(channel).map(program => {
+          const state = programmeState(program);
+          const key = `${channel.id}:${program.start}`;
+          const width = (program.end - program.start) * PX_PER_MINUTE;
+          const showMeta = width >= 104;
+          const progress = state === "live" ? Math.min(100, Math.max(0, ((995 - program.start) / (program.end - program.start)) * 100)) : 0;
+          const stateLabel = state === "live" ? "正在播出" : state === "past" ? "已播出" : "未播出";
+          programLookup.set(key, program);
+          return `<button type="button" class="program ${state} ${showMeta ? "" : "compact"}" data-program="${key}"
+            style="left:${program.start * PX_PER_MINUTE}px;width:${Math.max(22, width - 2)}px"
+            aria-label="${channel.name}，${program.title}，${timeText(program.start)}到${timeText(program.end)}，${stateLabel}">
+            <span class="program-meta">${timeText(program.start)}–${timeText(program.end)}</span>
+            <span class="program-title">${program.title}</span>
+            ${state === "live" ? `<span class="program-progress" style="--progress:${progress}%"></span>` : ""}
+          </button>`;
+        }).join("");
+        return `<div class="channel-row">
+          <button type="button" class="channel-cell" data-channel="${channel.id}" aria-label="播放 ${channel.name} 直播">
+            ${logoMarkup(channel)}<span class="channel-name">${channel.name}</span>${channel.favorite ? '<span class="favorite-mark">♥</span>' : ""}
+          </button><div class="program-track">${programs}</div>
+        </div>`;
+      }).join("");
+      const showNow = selectedDay === 0;
+      $("schedule-canvas").innerHTML = `
+        <div class="time-header"><div class="header-corner"></div><div class="time-scale">${ticks}${showNow ? '<span class="now-badge" style="left:2388px">16:35</span>' : ""}</div></div>
+        <div class="schedule-rows">${rows}</div>
+        ${showNow ? '<span class="now-line" style="left:calc(var(--channel-w) + 2388px)"></span>' : ""}`;
+    }
+
+    function scrollToNow(smooth = true) {
+      selectedDay = 0;
+      renderDates();
+      renderSchedule();
+      requestAnimationFrame(() => {
+        const viewport = $("schedule-viewport");
+        const channelWidth = parseFloat(getComputedStyle($("schedule")).getPropertyValue("--channel-w")) || 136;
+        const timelineViewport = viewport.clientWidth - channelWidth;
+        viewport.scrollTo({ left: Math.max(0, 2388 - timelineViewport / 2), top: 0, behavior: smooth && !reducedMotion() ? "smooth" : "instant" });
+        revealSelectedDate(smooth);
+      });
+    }
+
+    function programmeDescription(program) {
+      const title = program.title;
+      if (/人民的选择|虎胆巍城|山海情|剧场/.test(title)) return "跟随人物命运走进跌宕起伏的故事，在时代变迁中感受每一次选择与坚守。";
+      if (/ATP|CBA|体操|赛事|体育/.test(title)) return "聚焦当日重点赛事，带来完整的现场画面、关键回合与专业赛事解读。";
+      if (/财经|经济|生财/.test(title)) return "追踪市场动态与产业热点，用及时资讯和深度观察读懂经济生活。";
+      if (/纪录|航拍|舌尖|国宝|寰宇|探索|自然/.test(title)) return "以细腻影像记录真实世界，从人文历史到自然风物，发现值得珍藏的细节。";
+      return `${program.channel.name}节目详情。播出时间、节目简介与可执行操作保持与横屏详情一致。`;
+    }
+
+    function openDetail(program, forceLive = false) {
+      const state = forceLive ? "live" : programmeState(program);
+      lastFocused = document.activeElement;
+      $("detail-logo").innerHTML = logoMarkup(program.channel);
+      $("detail-channel").textContent = program.channel.name;
+      $("detail-time").textContent = `${timeText(program.start)}–${timeText(program.end)}`;
+      $("detail-title").textContent = program.title;
+      $("detail-description").textContent = programmeDescription(program);
+      $("detail-status").textContent = state === "live" ? "LIVE" : state === "past" ? "回看" : "预约";
+      $("detail-status").className = `status-badge ${state}`;
+      const action = state === "live" ? "立即观看" : state === "past" ? "回看" : "预约";
+      $("detail-primary").innerHTML = `${state === "live" ? PLAY : state === "past" ? REPLAY : PLUS}<span>${action}</span>`;
+      $("detail-primary").setAttribute("aria-label", `${action}：${program.title}`);
+      detailAction = closeDetail;
+      $("phone").classList.add("detail-open");
+      $("program-detail").inert = false;
+      $("program-detail").setAttribute("aria-hidden", "false");
+      $("app").inert = true;
+      requestAnimationFrame(() => $("detail-primary").focus({ preventScroll: true }));
+    }
+
+    function closeDetail() {
+      if (!$("phone").classList.contains("detail-open")) return;
+      $("phone").classList.remove("detail-open");
+      $("program-detail").inert = true;
+      $("program-detail").setAttribute("aria-hidden", "true");
+      $("app").inert = false;
+      if (lastFocused?.isConnected) lastFocused.focus({ preventScroll: true });
+    }
+
+    $("group-chips").addEventListener("click", event => {
+      const button = event.target.closest("[data-group]");
+      if (!button) return;
+      selectedGroup = button.dataset.group;
+      renderGroups();
+      renderSchedule();
+      $("schedule-viewport").scrollTop = 0;
+    });
+    $("date-chips").addEventListener("click", event => {
+      const button = event.target.closest("[data-day]");
+      if (!button) return;
+      const day = Number(button.dataset.day);
+      if (day === 0) {
+        scrollToNow();
+      } else {
+        selectedDay = day;
+        renderDates();
+        renderSchedule();
+        revealSelectedDate(true);
+      }
+    });
+    $("detail-primary").addEventListener("click", () => detailAction?.());
+    $("detail-close").addEventListener("click", closeDetail);
+    $("detail-scrim").addEventListener("click", closeDetail);
+    document.addEventListener("keydown", event => { if (event.key === "Escape") closeDetail(); });
+    $("schedule-viewport").addEventListener("click", event => {
+      const programButton = event.target.closest("[data-program]");
+      if (programButton) {
+        const program = programLookup.get(programButton.dataset.program);
+        if (program) openDetail(program);
+        return;
+      }
+      const channelButton = event.target.closest("[data-channel]");
+      if (channelButton) {
+        const channel = channels.find(item => item.id === channelButton.dataset.channel);
+        const liveProgram = getSchedule(channel).find(program => program.start <= 995 && program.end > 995);
+        if (liveProgram) openDetail(liveProgram, true);
+      }
+    });
+    $("schedule-viewport").addEventListener("wheel", event => {
+      if (!event.shiftKey) return;
+      event.preventDefault();
+      $("schedule-viewport").scrollLeft += event.deltaY;
+    }, { passive: false });
+
+    // 仅用于桌面原型预览；触屏使用原生双轴滚动。
+    let drag = null;
+    let suppressClick = false;
+    const viewport = $("schedule-viewport");
+    viewport.addEventListener("pointerdown", event => {
+      if (event.pointerType !== "mouse" || event.button !== 0) return;
+      drag = { x: event.clientX, y: event.clientY, left: viewport.scrollLeft, top: viewport.scrollTop, moved: false };
+    });
+    viewport.addEventListener("pointermove", event => {
+      if (!drag) return;
+      const dx = event.clientX - drag.x;
+      const dy = event.clientY - drag.y;
+      if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+      if (!drag.moved) {
+        drag.moved = true;
+        viewport.setPointerCapture(event.pointerId);
+        viewport.classList.add("dragging");
+      }
+      viewport.scrollLeft = drag.left - dx;
+      viewport.scrollTop = drag.top - dy;
+      event.preventDefault();
+    });
+    const endDrag = () => {
+      if (!drag) return;
+      suppressClick = drag.moved;
+      drag = null;
+      viewport.classList.remove("dragging");
+      if (suppressClick) setTimeout(() => { suppressClick = false; }, 60);
+    };
+    viewport.addEventListener("pointerup", endDrag);
+    viewport.addEventListener("pointercancel", endDrag);
+    viewport.addEventListener("click", event => {
+      if (!suppressClick) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }, true);
+
+    renderGroups();
+    renderDates();
+    renderSchedule();
+    requestAnimationFrame(() => scrollToNow(false));
+  </script>
+</body>
+</html>
