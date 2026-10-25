@@ -643,8 +643,9 @@ abstract class VideoPlayer(
             }
             else if (line.hybridType == ChannelLine.HybridType.WebViewVideo) {
                 // WebViewVideo: 从网页中提取视频链接
+                // 分隔符 (\?|&) 命中后由 .* 吃掉整个查询串；不能写成 (\?|&.*)，否则 ? 分支只匹配问号本身，查询参数会被截断
                 val videoRegex = Regex(
-                    """http((?!http).){20,}\.(m3u8|mp4|avi|wmv|rm|rmvb|mkv|f4v|fiv)((\?|&.*)|$)""",
+                    """http((?!http).){20,}\.(m3u8|mp4|avi|wmv|rm|rmvb|mkv|f4v|fiv)((\?|&).*|$)""",
                     RegexOption.IGNORE_CASE
                 )
 
