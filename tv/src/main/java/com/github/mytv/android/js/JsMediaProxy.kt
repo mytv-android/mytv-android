@@ -178,11 +178,14 @@ class JsMediaProxy(
                 when {
                     it.isSuccessful -> {
                         val body = it.body?.string() ?: throw IOException("清单响应为空")
+                        log("清单上游: ${session.manifestURL.take(220)}")
+                        log("清单原文[:240]: ${body.take(240).lineSequence().joinToString(" | ")}")
                         val contentType = it.header("Content-Type") ?: "application/vnd.apple.mpegurl"
                         return Pair(rewriteManifest(body, session.manifestURL, session), contentType)
                     }
 
                     it.code == 401 || it.code == 403 || it.code == 410 -> {
+                        log("清单上游 HTTP ${it.code}: ${session.manifestURL.take(220)}")
                         if (!refreshed) {
                             refreshed = true
                             if (tryRefresh(session)) return@use
@@ -205,6 +208,7 @@ class JsMediaProxy(
         if (!response.isSuccessful) {
             val code = response.code
             response.close()
+            log("媒体上游 HTTP $code: ${url.take(220)}")
             throw UpstreamStatusException(code)
         }
         val body = response.body ?: throw IOException("媒体响应为空")
