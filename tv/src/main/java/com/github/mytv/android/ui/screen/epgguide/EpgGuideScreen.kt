@@ -150,6 +150,7 @@ fun EpgGuideScreen(
             onReserveSelected = onReserveSelected,
             isReservedProvider = isReservedProvider,
             onBackPressed = onBackPressed,
+            workerDispatcher = workerDispatcher,
         )
         return
     }

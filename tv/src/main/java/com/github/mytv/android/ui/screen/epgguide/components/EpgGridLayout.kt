@@ -28,6 +28,10 @@ internal data class EpgGridRange(
     val focusEndExclusive: Int,
 )
 
+/** The optional internal date bar occupies one LazyColumn item before channel rows. */
+internal fun epgGridChannelItemIndex(channelIndex: Int, hasInternalDateBar: Boolean): Int =
+    channelIndex + if (hasInternalDateBar) 1 else 0
+
 /** Precompute the original row's accumulated widths once, then locate four bounds in O(log N). */
 internal class EpgGridLayout(val blocks: List<EpgGridItem>, private val hourWidthDp: Float, density: Float) {
     private val starts = FloatArray(blocks.size)

@@ -10,6 +10,7 @@ internal fun buildEpgGuideDates(
     initialSelectedDate: Long,
     now: Long,
     timeZone: TimeZone,
+    includeSelectedDate: Boolean = false,
 ): List<Long> {
     val dates = mutableSetOf<Long>()
     val calendar = Calendar.getInstance(timeZone)
@@ -23,6 +24,6 @@ internal fun buildEpgGuideDates(
             dates.add(calendar.timeInMillis)
         }
     }
-    if (initialPlaybackStartAt != null) dates.add(initialSelectedDate)
+    if (initialPlaybackStartAt != null || includeSelectedDate) dates.add(initialSelectedDate)
     return if (dates.isEmpty()) listOf(startOfLocalDay(now, timeZone)) else dates.sorted()
 }

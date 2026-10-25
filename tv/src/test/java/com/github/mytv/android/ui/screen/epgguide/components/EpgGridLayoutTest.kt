@@ -39,6 +39,11 @@ class EpgGridLayoutTest {
         }
     }
 
+    @Test fun externalDateBarLeavesInitialChannelIndexUnshifted() {
+        assertEquals(3, epgGridChannelItemIndex(3, hasInternalDateBar = false))
+        assertEquals(4, epgGridChannelItemIndex(3, hasInternalDateBar = true))
+    }
+
     @Test fun blockBuilderKeepsOriginalGapsClippingAndOrder() {
         val programs = listOf(
             EpgProgramme(startAt = 50, endAt = 120, title = "second"),
