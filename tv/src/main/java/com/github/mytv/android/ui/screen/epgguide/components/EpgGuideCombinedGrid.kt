@@ -869,19 +869,22 @@ private fun ProgramBlock(
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             Column(
-                modifier = Modifier.padding(
-                    horizontal = when {
-                        portraitLayout -> 9.dp
-                        showMeta -> 12.dp
-                        else -> 8.dp
-                    },
-                    top = if (portraitLayout) 7.dp else 8.dp,
-                    bottom = when {
-                        !portraitLayout -> 8.dp
-                        isLive -> 12.dp
-                        else -> 9.dp
-                    },
-                ),
+                modifier = Modifier
+                    .padding(
+                        horizontal = when {
+                            portraitLayout -> 9.dp
+                            showMeta -> 12.dp
+                            else -> 8.dp
+                        },
+                    )
+                    .padding(
+                        top = if (portraitLayout) 7.dp else 8.dp,
+                        bottom = when {
+                            !portraitLayout -> 8.dp
+                            isLive -> 12.dp
+                            else -> 9.dp
+                        },
+                    ),
                 verticalArrangement = Arrangement.spacedBy(if (portraitLayout) 3.dp else 4.dp),
             ) {
                 if (showMeta && program != null) {
