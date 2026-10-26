@@ -1,22 +1,45 @@
 package com.github.mytv.core.util.utils
 
 import android.annotation.SuppressLint
+import android.app.PendingIntent
+import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.content.IntentSender
+import android.content.pm.PackageInstaller
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.util.Log
+import android.widget.Toast
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import java.io.File
 
 object ApkInstaller {
 
+    private const val TAG = "ApkInstaller"
+    private const val MIME_APK = "application/vnd.android.package-archive"
+    private const val INSTALL_RESULT_ACTION = "com.github.mytv.core.util.action.INSTALL_RESULT"
+
+    /** PackageInstaller 结果回传用的动态接收器，同一时刻只保留一个。 */
+    private var installResultReceiver: BroadcastReceiver? = null
+
+    /**
+     * 唤起系统安装器。小米电视等部分 ROM 没有为 content:// 的 ACTION_VIEW 注册安装器，
+     * startActivity 会直接抛 ActivityNotFoundException，因此按
+     * ACTION_VIEW → ACTION_INSTALL_PACKAGE → PackageInstaller 会话依次尝试，
+     * 全部不可用时引导去系统设置页。
+     */
     @SuppressLint("SetWorldReadable")
     fun installApk(context: Context, originalApkPath: String) {
         val sourceFile = File(originalApkPath)
         if (!sourceFile.exists()) {
-            Log.e("ApkInstaller", "Source APK not found: $originalApkPath")
+            Log.e(TAG, "Source APK not found: $originalApkPath")
             return
         }
 
@@ -27,31 +50,162 @@ object ApkInstaller {
             setReadable(true, false) // 兼容 Android 6 安装失败问题
         }
 
-        Log.d("ApkInstaller", "Copied APK to: ${targetApk.absolutePath}")
-        Log.d("ApkInstaller", "Exists: ${targetApk.exists()}")
+        Log.d(TAG, "Copied APK to: ${targetApk.absolutePath}")
 
-        val apkUri: Uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            FileProvider.getUriForFile(
-                context,
-                "${context.packageName}.FileProvider",
-                targetApk
-            )
+        val apkUri: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            try {
+                FileProvider.getUriForFile(
+                    context,
+                    "${context.packageName}.FileProvider",
+                    targetApk
+                )
+            } catch (e: Exception) {
+                Log.w(TAG, "无法生成 APK 的 content URI", e)
+                null
+            }
         } else {
             Uri.fromFile(targetApk)
         }
 
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION
-            setDataAndType(apkUri, "application/vnd.android.package-archive")
+        if (apkUri != null) {
+            if (startInstallerActivity(context, Intent.ACTION_VIEW, apkUri)) return
+            if (startInstallerActivity(context, Intent.ACTION_INSTALL_PACKAGE, apkUri)) return
+            if (commitInstallSession(context, targetApk)) return
         }
 
-        try {
-            context.startActivity(intent)
-        } catch (e: Exception) {
-            Log.e("ApkInstaller", "Failed to launch install intent", e)
-            // 可选：引导用户去系统设置授权
+        Log.w(TAG, "系统没有可用的 APK 安装入口")
+        onMain(context) {
+            Toast.makeText(
+                context.applicationContext,
+                "系统没有可用的安装器，请在设置中允许安装未知应用后重试",
+                Toast.LENGTH_LONG,
+            ).show()
             requestInstallPermission(context)
         }
+    }
+
+    /** 用隐式 Action 唤起系统安装器；没有任何 Activity 能承接时返回 false。 */
+    private fun startInstallerActivity(context: Context, action: String, apkUri: Uri): Boolean = try {
+        val intent = Intent(action).apply {
+            addCategory(Intent.CATEGORY_DEFAULT)
+            setDataAndType(apkUri, MIME_APK)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(intent)
+        true
+    } catch (e: ActivityNotFoundException) {
+        Log.w(TAG, "$action 没有可响应的系统安装器", e)
+        false
+    } catch (e: Exception) {
+        Log.w(TAG, "$action 唤起安装器失败", e)
+        false
+    }
+
+    /**
+     * 走系统 PackageInstaller 会话安装，不依赖安装器 Activity 的 IntentFilter：
+     * 即使 ROM 没注册 ACTION_VIEW 安装入口，也能由系统安装服务接管。
+     */
+    private fun commitInstallSession(context: Context, apkFile: File): Boolean {
+        val installer = context.packageManager.packageInstaller
+        var sessionId = -1
+        return try {
+            val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+            sessionId = installer.createSession(params)
+            installer.openSession(sessionId).use { session ->
+                apkFile.inputStream().use { input ->
+                    session.openWrite("update.apk", 0, apkFile.length()).use { output ->
+                        input.copyTo(output)
+                        // Session.fsync 需要 API 24，低版本用 flush
+                        output.flush()
+                    }
+                }
+                registerInstallResultReceiver(context)
+                session.commit(installResultSender(context, sessionId))
+            }
+            true
+        } catch (e: Exception) {
+            Log.w(TAG, "PackageInstaller 会话安装失败", e)
+            if (sessionId >= 0) {
+                try {
+                    installer.abandonSession(sessionId)
+                } catch (ignored: Exception) {
+                }
+            }
+            false
+        }
+    }
+
+    private fun installResultSender(context: Context, sessionId: Int): IntentSender {
+        val intent = Intent(INSTALL_RESULT_ACTION).setPackage(context.packageName)
+        var flags = PendingIntent.FLAG_UPDATE_CURRENT
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            // 系统安装服务要把状态写回这个 Intent，必须可变
+            flags = flags or PendingIntent.FLAG_MUTABLE
+        }
+        return PendingIntent.getBroadcast(context, sessionId, intent, flags).intentSender
+    }
+
+    private fun registerInstallResultReceiver(context: Context) {
+        if (installResultReceiver != null) return
+        val appContext = context.applicationContext
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context, intent: Intent) {
+                val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+                if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                    // 部分 ROM 把安装确认界面交给调用方拉起，最终结果仍会回到这里，先不注销
+                    val confirm = confirmIntentOf(intent)
+                    if (confirm != null) {
+                        confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        try {
+                            ctx.startActivity(confirm)
+                        } catch (e: Exception) {
+                            Log.w(TAG, "拉起安装确认界面失败", e)
+                        }
+                    }
+                    return
+                }
+                unregisterInstallResultReceiver(ctx)
+                val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
+                val text = if (status == PackageInstaller.STATUS_SUCCESS) {
+                    "更新包已安装"
+                } else {
+                    "安装失败${if (message.isNullOrBlank()) "" else ": $message"}"
+                }
+                Toast.makeText(ctx, text, Toast.LENGTH_LONG).show()
+            }
+        }
+        installResultReceiver = receiver
+        ContextCompat.registerReceiver(
+            appContext,
+            receiver,
+            IntentFilter(INSTALL_RESULT_ACTION),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+    }
+
+    private fun unregisterInstallResultReceiver(context: Context) {
+        val receiver = installResultReceiver ?: return
+        installResultReceiver = null
+        try {
+            context.applicationContext.unregisterReceiver(receiver)
+        } catch (e: Exception) {
+            Log.w(TAG, "注销安装结果监听失败", e)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun confirmIntentOf(intent: Intent): Intent? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+        } else {
+            intent.getParcelableExtra(Intent.EXTRA_INTENT)
+        }
+
+    /** installApk 可能从 HTTP 上传线程进来，Toast/设置页跳转统一回到主线程。 */
+    private fun onMain(context: Context, block: () -> Unit) {
+        if (Looper.myLooper() == Looper.getMainLooper()) block()
+        else Handler(Looper.getMainLooper()).post(block)
     }
 
     fun requestInstallPermission(context: Context) {
