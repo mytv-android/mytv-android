@@ -53,6 +53,7 @@ fun PortraitVideoOverlay(
     titleProvider: () -> String,
     isPlayingProvider: () -> Boolean,
     isPlaybackProvider: () -> Boolean,
+    isTimeShiftProvider: () -> Boolean = { false },
     onTogglePlay: () -> Unit,
     onPrevChannel: () -> Unit,
     onNextChannel: () -> Unit,
@@ -122,7 +123,7 @@ fun PortraitVideoOverlay(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                LiveBadge(isPlayback = isPlaybackProvider())
+                LiveBadge(isPlayback = isPlaybackProvider(), isTimeShift = isTimeShiftProvider())
             }
         }
 
@@ -193,8 +194,10 @@ fun PortraitVideoOverlay(
 }
 
 @Composable
-private fun LiveBadge(isPlayback: Boolean) {
+private fun LiveBadge(isPlayback: Boolean, isTimeShift: Boolean) {
     val videoOverlay = LocalDynamicCinemaTokens.current.videoOverlay
+    // 直播红点用 error；回放、时移都不是直播，用 tertiary
+    val isLive = !isPlayback && !isTimeShift
     Row(
         modifier = Modifier
             .padding(end = 8.dp)
@@ -208,11 +211,16 @@ private fun LiveBadge(isPlayback: Boolean) {
             modifier = Modifier
                 .size(6.dp)
                 .clip(CircleShape)
-                // 直播红点用 error；回放用 tertiary
-                .background(if (isPlayback) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error),
+                .background(if (isLive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary),
         )
         Text(
-            text = stringResource(if (isPlayback) R.string.ui_channel_info_replay else R.string.ui_portrait_live_badge),
+            text = stringResource(
+                when {
+                    isTimeShift -> R.string.ui_channel_info_time_shift
+                    isPlayback -> R.string.ui_channel_info_replay
+                    else -> R.string.ui_portrait_live_badge
+                },
+            ),
             color = videoOverlay.content,
             style = MaterialTheme.typography.labelMediumEmphasized,
         )

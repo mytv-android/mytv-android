@@ -139,6 +139,13 @@ class MainContentState(
     val currentPlaybackEpgProgramme get() = _currentPlaybackEpgProgramme
 
     /**
+     * 直播时移中：虚拟时移会话已按回放 URL 重载过（RELOAD_URL 模式下的后退/暂停时移）。
+     * 与回放互斥——回放是真实节目窗，回到直播会清掉虚拟会话并把起点重置为 -1。
+     */
+    val isInTimeShift: Boolean
+        get() = _currentPlaybackEpgProgramme?.isVirtual == true && _videoPlayerStartPosOnReloadMode >= 0L
+
+    /**
      * 节目单使用的回放节目。直播时移的会话节目是虚拟 48 小时窗口，且关闭控制器后会被清理；
      * 此时按最近一次 RELOAD_URL 的起点在真实节目单中定位，避免回退到系统时间的直播档。
      */

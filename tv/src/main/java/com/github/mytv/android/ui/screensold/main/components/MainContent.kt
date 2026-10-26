@@ -663,7 +663,14 @@ fun MainContent(
                     onLongSelect = { mainContentState.isQuickOpScreenVisible = true },
                 )
 
-                if (Configs.uiShowReplayBadge && mainContentState.currentPlaybackEpgProgramme?.isVirtual == false) {
+                // 左下角状态标志：时移与回放共用同一套样式，按时移/回放/直播三态取文字
+                val playbackBadgeResId = when {
+                    mainContentState.isInTimeShift -> R.string.ui_channel_info_time_shift
+                    mainContentState.currentPlaybackEpgProgramme?.isVirtual == false -> R.string.ui_channel_info_replay
+                    else -> null
+                }
+                if (Configs.uiShowReplayBadge && playbackBadgeResId != null) {
+                    val playbackBadgeText = stringResource(playbackBadgeResId)
                     val outlineWidth = with(LocalDensity.current) { 1.dp.toPx() }
                     Row(
                         modifier = Modifier
@@ -675,7 +682,7 @@ fun MainContent(
                         Box(contentAlignment = Alignment.Center) {
                             val replayBadgeStyle = MaterialTheme.typography.labelMedium.copy(fontSize = 24.sp)
                             Text(
-                                text = stringResource(R.string.ui_channel_info_replay),
+                                text = playbackBadgeText,
                                 style = replayBadgeStyle.copy(
                                     drawStyle = Stroke(
                                         width = outlineWidth,
@@ -685,7 +692,7 @@ fun MainContent(
                                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
                             )
                             Text(
-                                text = stringResource(R.string.ui_channel_info_replay),
+                                text = playbackBadgeText,
                                 style = replayBadgeStyle,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
                             )
@@ -698,6 +705,7 @@ fun MainContent(
                         titleProvider = { mainContentState.currentChannel.name },
                         isPlayingProvider = { videoPlayerState.isPlaying },
                         isPlaybackProvider = { mainContentState.currentPlaybackEpgProgramme?.isVirtual == false },
+                        isTimeShiftProvider = { mainContentState.isInTimeShift },
                         onTogglePlay = {
                             if (videoPlayerState.isPlaying) videoPlayerState.pause() else videoPlayerState.play()
                         },
@@ -818,6 +826,7 @@ fun MainContent(
                 recentEpgProgrammeProvider = {
                     epgListProvider().recentProgramme(mainContentState.currentChannel, epgSourceFollowIptv)
                 },
+                isInTimeShiftProvider = { mainContentState.isInTimeShift },
                 currentPlaybackEpgProgrammeProvider = { mainContentState.currentPlaybackEpgProgramme },
                 playerMetadataProvider = { videoPlayerState.metadata },
             )
@@ -1220,6 +1229,7 @@ fun MainContent(
                 currentChannelProvider = { mainContentState.currentChannel },
                 currentChannelLineIdxProvider = { mainContentState.currentChannelLineIdx },
                 epgListProvider = epgListProvider,
+                isInTimeShiftProvider = { mainContentState.isInTimeShift },
                 currentPlaybackEpgProgrammeProvider = { mainContentState.currentPlaybackEpgProgramme },
                 videoPlayerMetadataProvider = { videoPlayerState.metadata },
                 videoPlayerIndicatorProvider = { mainContentState.currentChannelLine?.hybridType != ChannelLine.HybridType.WebView },
@@ -1303,6 +1313,7 @@ fun MainContent(
                 onChannelFavoriteToggle = onChannelFavoriteToggle,
                 epgListProvider = epgListProvider,
                 showEpgProgrammeProgressProvider = { Configs.uiShowEpgProgrammeProgress },
+                isInTimeShiftProvider = { mainContentState.isInTimeShift },
                 currentPlaybackEpgProgrammeProvider = { mainContentState.currentPlaybackEpgProgramme },
                 videoPlayerMetadataProvider = { videoPlayerState.metadata },
                 channelFavoriteEnabledProvider = { Configs.iptvChannelFavoriteEnable },
@@ -1340,6 +1351,7 @@ fun MainContent(
                     EpgProgrammeReserveList(settingsViewModel.epgChannelReserveList)
                 },
                 showEpgProgrammeProgressProvider = { Configs.uiShowEpgProgrammeProgress },
+                isInTimeShiftProvider = { mainContentState.isInTimeShift },
                 supportPlaybackProvider = { mainContentState.isSupportPlayback(it, null) },
                 currentPlaybackEpgProgrammeProvider = { mainContentState.currentPlaybackEpgProgrammeForGuide },
                 onEpgProgrammePlayback = { channel, programme ->
