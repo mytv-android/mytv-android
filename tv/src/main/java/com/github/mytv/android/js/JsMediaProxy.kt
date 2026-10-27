@@ -4,6 +4,7 @@ import android.util.Base64
 import com.github.mytv.core.data.utils.Globals
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonArray
@@ -34,6 +35,18 @@ class MediaSession(
 
     @Volatile
     var lastActivityEmitMs: Long = 0
+
+    /** 上游会话 Cookie（清单响应 Set-Cookie → 分片请求回传），形如 "k=v; k2=v2" */
+    @Volatile
+    var cookie: String = ""
+
+    /** 脚本要求先验证首个分片可用（BK 候选存在"清单可取但分片被拒"的情况） */
+    @Volatile
+    var validateFirstSegment: Boolean = false
+
+    /** 已通过首分片验证的候选（换候选后需重新验证） */
+    @Volatile
+    var validatedURL: String = ""
 }
 
 /**
@@ -99,6 +112,8 @@ class JsMediaProxy(
                     ?: (System.currentTimeMillis() / 1000 + 300),
                 refreshCallbackId = refreshCallbackId,
             )
+            session.validateFirstSegment =
+                (options["validateFirstSegment"] as? JsonPrimitive)?.booleanOrNull == true
             sessions[id] = session
             return "{\"sessionID\":${JsonPrimitive(id).toString()}}"
         } catch (e: Exception) {
@@ -164,7 +179,7 @@ class JsMediaProxy(
                 throw IOException("清单请求重试次数用尽")
             }
             val response = try {
-                fetch(session.manifestURL, session.headers)
+                fetch(session, session.manifestURL, session.headers)
             } catch (e: IOException) {
                 // 网络类失败：先 refresh 一次，再按候选切换
                 if (!refreshed) {
@@ -178,14 +193,24 @@ class JsMediaProxy(
                 when {
                     it.isSuccessful -> {
                         val body = it.body?.string() ?: throw IOException("清单响应为空")
-                        log("清单上游: ${session.manifestURL.take(220)}")
-                        log("清单原文[:240]: ${body.take(240).lineSequence().joinToString(" | ")}")
+                        log("清单上游: ${session.manifestURL}")
+                        storeCookies(session, it)
                         val contentType = it.header("Content-Type") ?: "application/vnd.apple.mpegurl"
+                        // validateFirstSegment（BK）：分片可能被拒而清单可用，先验证首个分片，失败换候选
+                        if (session.validateFirstSegment && session.validatedURL != session.manifestURL) {
+                            if (!validateFirstSegment(session, body)) {
+                                log("首分片校验失败(${session.channelID}): ${session.manifestURL.take(120)}")
+                                if (advanceCandidate(session)) return@use
+                                throw IOException("所有候选的首分片校验失败")
+                            }
+                            session.validatedURL = session.manifestURL
+                            log("首分片校验通过(${session.channelID})")
+                        }
                         return Pair(rewriteManifest(body, session.manifestURL, session), contentType)
                     }
 
                     it.code == 401 || it.code == 403 || it.code == 410 -> {
-                        log("清单上游 HTTP ${it.code}: ${session.manifestURL.take(220)}")
+                        log("清单上游 HTTP ${it.code}: ${session.manifestURL}")
                         if (!refreshed) {
                             refreshed = true
                             if (tryRefresh(session)) return@use
@@ -204,13 +229,14 @@ class JsMediaProxy(
     /** 透传分片/密钥等媒体请求，返回 (上游 Content-Type, 字节流) */
     fun fetchMedia(session: MediaSession, url: String): Triple<String, Long?, java.io.InputStream> {
         touch(session)
-        val response = fetch(url, session.headers)
+        val response = fetch(session, url, session.headers)
         if (!response.isSuccessful) {
             val code = response.code
             response.close()
-            log("媒体上游 HTTP $code: ${url.take(220)}")
+            log("媒体上游 HTTP $code: $url")
             throw UpstreamStatusException(code)
         }
+        storeCookies(session, response)
         val body = response.body ?: throw IOException("媒体响应为空")
         return Triple(
             response.header("Content-Type") ?: "application/octet-stream",
@@ -219,15 +245,47 @@ class JsMediaProxy(
         )
     }
 
+    /** 记录上游 Set-Cookie（按 name 合并覆盖），分片请求经 [fetch] 回传 */
+    private fun storeCookies(session: MediaSession, response: okhttp3.Response) {
+        val setCookies = response.headers("Set-Cookie")
+        if (setCookies.isEmpty()) return
+        val current = session.cookie.split("; ").filter { it.contains('=') }
+            .associate { it.substringBefore('=').trim() to it.substringAfter('=').trim() }
+            .toMutableMap()
+        setCookies.forEach { raw ->
+            val pair = raw.substringBefore(';').trim()
+            if (pair.contains('=')) {
+                current[pair.substringBefore('=').trim()] = pair.substringAfter('=').trim()
+            }
+        }
+        session.cookie = current.entries.joinToString("; ") { "${it.key}=${it.value}" }
+        log("会话 Cookie 更新(${session.id}): ${session.cookie.take(120)}")
+    }
+
     /** 上游返回的 HTTP 状态错误（调用方可按 401/403/410 决定是否 refresh） */
     class UpstreamStatusException(val code: Int) : IOException("媒体请求失败 HTTP $code")
 
     /** 供媒体路径手动触发脚本 refresh（清单地址过期兜底）；返回是否成功 */
     fun refreshSession(session: MediaSession): Boolean = tryRefresh(session)
 
-    /** 生成指向指定上游地址的本地代理 URL（重定向播放器用） */
-    fun mediaURL(session: MediaSession, url: String): String =
-        wrapMediaURL(proxyBase.ifBlank { "http://127.0.0.1" }, url, session)
+    /** 校验当前候选的首个分片可加载（BK 候选存在清单可用但分片 403 的情况） */
+    private fun validateFirstSegment(session: MediaSession, playlistBody: String): Boolean {
+        val firstURI = playlistBody.lineSequence()
+            .firstOrNull { it.isNotBlank() && !it.startsWith("#") }
+            ?: return true // 无分片的清单（纯音频/占位）视为通过
+        val url = resolveURL(session.manifestURL, firstURI.trim()) ?: return true
+        return try {
+            val response = fetch(session, url, session.headers)
+            response.use {
+                val ok = it.isSuccessful
+                if (!ok) log("分片校验 HTTP ${it.code}: ${url.take(160)}")
+                ok
+            }
+        } catch (e: IOException) {
+            log("分片校验网络失败: ${e.message}")
+            false
+        }
+    }
 
     /** 当前清单地址切换到下一个候选；没有更多候选时返回 false */
     private fun advanceCandidate(session: MediaSession): Boolean {
@@ -276,9 +334,12 @@ class JsMediaProxy(
         }
     }
 
-    private fun fetch(url: String, headers: Map<String, String>): okhttp3.Response {
+    private fun fetch(session: MediaSession?, url: String, headers: Map<String, String>): okhttp3.Response {
         val builder = Request.Builder().url(url)
         headers.forEach { (key, value) -> builder.header(key, value) }
+        if (session != null && session.cookie.isNotBlank()) {
+            builder.header("Cookie", session.cookie)
+        }
         if (headers.keys.none { it.equals("User-Agent", ignoreCase = true) }) {
             builder.header("User-Agent", "Mozilla/5.0 (Linux; Android) mytv-android")
         }
