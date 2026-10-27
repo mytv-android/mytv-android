@@ -12,22 +12,14 @@ import com.github.mytv.core.data.utils.Logger
  * 该次回调里 native surface 已经登记成功，只跳过了状态书签（首次就绪时已置位），
  * 因此只吞掉这一个已知异常，其余异常照常抛出。
  */
-class VlcTextureView(context: Context, private val label: String = "") : TextureView(context) {
-
-    private var updateCount = 0
+class VlcTextureView(context: Context) : TextureView(context) {
 
     override fun setSurfaceTextureListener(listener: TextureView.SurfaceTextureListener?) {
-        super.setSurfaceTextureListener(listener?.let { InvalidStateGuard(it, ::onSurfaceUpdated) })
-    }
-
-    private fun onSurfaceUpdated() {
-        updateCount++
-        if (updateCount % 100 == 1) logger.d("$label texture frames=$updateCount")
+        super.setSurfaceTextureListener(listener?.let(::InvalidStateGuard))
     }
 
     private class InvalidStateGuard(
         private val delegate: TextureView.SurfaceTextureListener,
-        private val onUpdated: () -> Unit,
     ) : TextureView.SurfaceTextureListener {
         override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
             try {
@@ -47,7 +39,6 @@ class VlcTextureView(context: Context, private val label: String = "") : Texture
 
         override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
             delegate.onSurfaceTextureUpdated(surface)
-            onUpdated()
         }
     }
 }

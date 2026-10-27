@@ -387,6 +387,7 @@ class VLCVideoPlayer(
             add("2")
             add("--avcodec-skip-idct")
             add("2")
+            add("--subsdec-encoding")
             add("--stats")
             add("--audio-resampler")
             add("soxr")
@@ -916,7 +917,6 @@ class VLCVideoPlayer(
             audioTracks = audioTracks,
             subtitleTracks = subtitleTracks
         )
-        logger.d("metadata subtitles=${subtitleTracks.map { "${it.index}:${it.isSelected}:${it.language}" }}")
         triggerMetadata(metadata)
     }
     
@@ -1338,9 +1338,7 @@ class VLCVideoPlayer(
                 //     it.selectTrack(trackIDStringList[track.index])
                 // }
             }else{
-                val spuTrackId = track?.index ?: subtitleTrackDisabledID ?: -1
-                it.setSpuTrack(spuTrackId)
-                logger.i("selectSubtitleTrack id=$spuTrackId -> spuTrack=${it.spuTrack}")
+                it.setSpuTrack(track?.index ?: subtitleTrackDisabledID ?: -1)
                 // if (track?.index != null)
                 //     subtitleTrack = track.index
                 // else
@@ -1414,7 +1412,6 @@ class VLCVideoPlayer(
 
     override fun onSurfacesCreated(vlcVout: IVLCVout) {
         // 设置视频输出表面创建完成
-        logger.d("onSurfacesCreated subTexture=${subtitleTextureView?.isAvailable} subSurface=${subtitleSurfaceView?.holder?.surface?.isValid}")
         val view: View? = currentSurfaceView ?: currentTextureView
         if (view == null) {
             mediaPlayer?.let { player ->
