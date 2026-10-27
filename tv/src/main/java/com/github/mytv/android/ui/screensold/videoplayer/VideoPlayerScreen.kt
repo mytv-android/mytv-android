@@ -223,7 +223,10 @@ fun VideoPlayerScreen(
                     modifier = Modifier
                         .align(Alignment.Center)
                         .then(displayModeModifier),
-                    factory = { TextureView(context) },
+                    factory = {
+                        if (state.instance is VLCVideoPlayer) VlcTextureView(context)
+                        else TextureView(context)
+                    },
                     update = { state.setVideoView(it) },
                 )
             }else{
@@ -266,7 +269,7 @@ fun VideoPlayerScreen(
                         modifier = Modifier
                             .align(Alignment.Center)
                             .then(displayModeModifier),
-                        factory = { TextureView(it).apply { isOpaque = false } },
+                        factory = { VlcTextureView(it).apply { isOpaque = false } },
                         update = { state.setSubtitleView(it) },
                     )
                 } else {
