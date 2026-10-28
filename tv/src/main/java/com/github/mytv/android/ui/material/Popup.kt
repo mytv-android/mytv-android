@@ -21,6 +21,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -113,8 +114,9 @@ fun PopupContent(
     val gestureId = remember { mutableIntStateOf(0) }
 
     PredictiveBackHandler { progress ->
+        var gesture = 0
         try {
-            val id = ++gestureId.intValue
+            gesture = ++gestureId.intValue
             progress.collect { event ->
                 backEdgeSign.floatValue = if (event.swipeEdge == BackEventCompat.EDGE_RIGHT) -1f else 1f
                 backGestureActive.value = true
@@ -126,7 +128,7 @@ fun PopupContent(
                 runCatching {
                     backProgress.animateTo(0f, spring(stiffness = Spring.StiffnessMediumLow))
                 }
-                if (gestureId.intValue == id) backGestureActive.value = false
+                if (gestureId.intValue == gesture) backGestureActive.value = false
             }
         }
     }
