@@ -1,5 +1,6 @@
 package com.github.mytv.android.ui.material
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
@@ -23,7 +24,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
-import com.github.mytv.android.ui.utils.backHandler
+import com.github.mytv.android.ui.utils.backKeyHandler
 import com.github.mytv.android.ui.utils.clickableNoIndication
 import com.github.mytv.android.ui.utils.ifElse
 import java.util.UUID
@@ -84,6 +85,9 @@ fun PopupContent(
 ) {
     if (!visibleProvider()) return
 
+    // 组合期注册，晚于根节点注册，Android 16 上返回优先关闭弹窗。
+    BackHandler { onDismissRequest?.invoke() }
+
     // 遮罩用 scrim（默认 60%）
     val scrimColor = MaterialTheme.colorScheme.scrim
 
@@ -92,7 +96,7 @@ fun PopupContent(
             .fillMaxSize()
             .popupable(requestFocus)
             .clickableNoIndication { onDismissRequest?.invoke() }
-            .backHandler { onDismissRequest?.invoke() }
+            .backKeyHandler { onDismissRequest?.invoke() }
             .ifElse(
                 withBackground,
                 Modifier.background(scrimColor.copy(alpha = backgroundAlpha)),

@@ -1,5 +1,6 @@
 package com.github.mytv.android.ui.screensold.main.components
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -120,7 +121,7 @@ import com.github.mytv.android.ui.screensold.update.UpdateRemindScreen
 import com.github.mytv.android.ui.screensold.webview.WebViewScreen
 import com.github.mytv.android.ui.screensold.webview.WebViewScreen_X5
 import com.github.mytv.android.ui.utils.AppCacheCleaner
-import com.github.mytv.android.ui.utils.backHandler
+import com.github.mytv.android.ui.utils.backKeyHandler
 import com.github.mytv.android.ui.utils.handleAppRemoteKeys
 import com.github.mytv.android.ui.utils.handleDragGestures
 import com.github.mytv.android.ui.utils.handleKeyEvents
@@ -371,6 +372,15 @@ fun MainContent(
         channelGroupListProvider = filteredChannelGroupListProvider,
         mainContentState = mainContentState,
     )
+    val handleBack: () -> Unit = {
+        if (channelNumberSelectState.channelNumber.isNotEmpty()) {
+            channelNumberSelectState.cancel()
+        } else {
+            onBackPressed()
+        }
+    }
+    // 组合期注册，晚于根节点、早于子面板；Android 16 上面板回调仍能优先关闭面板。
+    BackHandler(onBack = handleBack)
     val epgSourceFollowIptv = Configs.epgSourceFollowIptv
     val hazeState = rememberHazeState()
     val childPadding = rememberChildPadding()
@@ -477,13 +487,7 @@ fun MainContent(
                 .onFocusChanged { rootHasFocus = it.hasFocus }
                 .focusRequester(rootFocusRequester)
                 .popupable()
-                .backHandler {
-                    if (channelNumberSelectState.channelNumber.isNotEmpty()) {
-                        channelNumberSelectState.cancel()
-                    } else {
-                        onBackPressed()
-                    }
-                }
+                .backKeyHandler(onBackPressed = handleBack)
                 .hazeSource(state = hazeState)
                 .handleKeyEvents(
                     onUp = {

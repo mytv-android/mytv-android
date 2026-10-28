@@ -866,6 +866,29 @@ fun Modifier.handleAppRemoteKeys(
     },
 )
 
+// 仅处理按键阶段的返回。dispatcher 需要按组合顺序注册的场景（根节点、PopupContent）
+// 应另行直接调用 BackHandler，避免 composed 在布局阶段注册导致优先级不可控。
+fun Modifier.backKeyHandler(onBackPressed: () -> Unit) = onPreviewKeyEvent {
+    if (it.key == Key.Back && it.type == KeyEventType.KeyUp) {
+        onBackPressed()
+        true
+    } else {
+        false
+    }
+}
+
+fun Modifier.backKeyHandler(
+    condition: () -> Boolean,
+    onBackPressed: () -> Unit,
+) = onPreviewKeyEvent {
+    if (it.key == Key.Back && it.type == KeyEventType.KeyUp && condition()) {
+        onBackPressed()
+        true
+    } else {
+        false
+    }
+}
+
 // 两条路径并存：按键设备上 KEYCODE_BACK 可能在到达 Activity 前被视图消费，必须在 Compose
 // 按键阶段拦截；Android 16 起 target 36 不再分发 KEYCODE_BACK，则依赖 OnBackPressedDispatcher。
 fun Modifier.backHandler(onBackPressed: () -> Unit) = composed {
