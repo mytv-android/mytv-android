@@ -184,6 +184,10 @@ fun VideoPlayerScreen(
             (forceTextureView || Configs.videoPlayerRenderMode == Configs.VideoPlayerRenderMode.TEXTURE_VIEW)
         val useVideoEnhancement = Configs.videoPlayerSuperResolutionMode.isRuntimeSupported ||
             Configs.videoPlayerFrameInterpolationMode.isRuntimeSupported
+        // GL 直通：增强全关时也强制走 GL 输出。部分盒子的视频层把有限范围 YUV 合成得偏白，
+        // SurfaceTexture 采样这条路和 TextureView 同源，可以绕开。
+        val useGlSurfaceView = !useVideoEnhancement &&
+            Configs.videoPlayerRenderMode == Configs.VideoPlayerRenderMode.GL_SURFACE_VIEW
         Box(
             modifier = modifier
                 .fillMaxSize()
@@ -203,7 +207,7 @@ fun VideoPlayerScreen(
             if (audioScreensaver) {
                 // 视频轨已关闭，Surface 不再出画；铺当前主题背景替代黑屏。
                 AppThemeWrapper {}
-            } else if (useVideoEnhancement) {
+            } else if (useVideoEnhancement || useGlSurfaceView) {
                 AndroidView(
                     modifier = Modifier
                         .align(Alignment.Center)

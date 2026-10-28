@@ -1987,7 +1987,14 @@ object Configs {
         SURFACE_VIEW(0, "SurfaceView"),
 
         /** TextureView */
-        TEXTURE_VIEW(1, "TextureView");
+        TEXTURE_VIEW(1, "TextureView"),
+
+        /**
+         * 解码帧经 App 的 GL 管线（SurfaceTexture 采样）输出成 RGBA 层，仍挂在 SurfaceView 上。
+         * 有些电视盒子的视频层会把有限范围 YUV 合成得偏白，这条路径与 TextureView 同源，
+         * 可绕开该问题；代价是每帧多一次 GPU 拷贝。
+         */
+        GL_SURFACE_VIEW(2, "GLSurfaceView");
 
         companion object {
             fun fromValue(value: Int): VideoPlayerRenderMode {
