@@ -36,8 +36,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.KeyInputModifierNode
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.DelegatingNode
@@ -862,9 +866,18 @@ fun Modifier.handleAppRemoteKeys(
     },
 )
 
+// 两条路径并存：按键设备上 KEYCODE_BACK 可能在到达 Activity 前被视图消费，必须在 Compose
+// 按键阶段拦截；Android 16 起 target 36 不再分发 KEYCODE_BACK，则依赖 OnBackPressedDispatcher。
 fun Modifier.backHandler(onBackPressed: () -> Unit) = composed {
     BackHandler(onBack = onBackPressed)
-    this
+    onPreviewKeyEvent {
+        if (it.key == Key.Back && it.type == KeyEventType.KeyUp) {
+            onBackPressed()
+            true
+        } else {
+            false
+        }
+    }
 }
 
 fun Modifier.backHandler(
@@ -872,7 +885,14 @@ fun Modifier.backHandler(
     onBackPressed: () -> Unit,
 ) = composed {
     BackHandler(enabled = condition(), onBack = onBackPressed)
-    this
+    onPreviewKeyEvent {
+        if (it.key == Key.Back && it.type == KeyEventType.KeyUp && condition()) {
+            onBackPressed()
+            true
+        } else {
+            false
+        }
+    }
 }
 
 /**
