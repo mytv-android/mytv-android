@@ -139,6 +139,8 @@
     <string name="ui_channel_view_log">سجل</string>
     <string name="ui_channel_view_boot_start">بدء التشغيل التلقائي</string>
     <string name="ui_channel_view_boot_start_support">يرجى التأكد من أن الجهاز الحالي يدعم هذه الميزة</string>
+    <string name="ui_channel_view_boot_silent_service">بدء تشغيل صامت عند الإقلاع</string>
+    <string name="ui_channel_view_boot_silent_service_support">تشغيل خدمة HTTP (بما في ذلك خدمات Python المحلية) في الخلفية عند الإقلاع دون عرض واجهة التطبيق؛ يتم تحميل دليل البرامج والمصادر عند فتح التطبيق</string>
     <string name="ui_channel_view_picture_in_picture">صورة داخل صورة</string>
     <string name="ui_app_background_play">التشغيل في الخلفية</string>
     <string name="ui_app_background_play_desc">متابعة تشغيل الصوت بعد الانتقال إلى الخلفية (الاستماع إلى التلفزيون)، لا يمكن استخدامه مع صورة داخل صورة</string>

@@ -51,6 +51,9 @@ object Configs {
         /** 开机自启 */
         APP_BOOT_LAUNCH,
 
+        /** 开机静默启动后台服务（仅 HTTP 与本地服务，不显示界面） */
+        APP_BOOT_SILENT_SERVICE,
+
         /** 画中画启用 */
         APP_PIP_ENABLE,
 
@@ -600,6 +603,9 @@ object Configs {
     /** ==================== 应用 ==================== */
     /** 开机自启 */
     var appBootLaunch by SpState.boolean(KEY.APP_BOOT_LAUNCH.name, false)
+
+    /** 开机静默启动后台服务（仅 HTTP 与本地服务，不显示界面） */
+    var appBootSilentService by SpState.boolean(KEY.APP_BOOT_SILENT_SERVICE.name, false)
 
     /** 画中画启用 */
     var appPipEnable by SpState.boolean(KEY.APP_PIP_ENABLE.name, false)
@@ -2073,6 +2079,7 @@ object Configs {
     fun toPartial(): Partial {
         return Partial(
             appBootLaunch = appBootLaunch,
+            appBootSilentService = appBootSilentService,
             appPipEnable = appPipEnable,
             appBackgroundPlayEnable = appBackgroundPlayEnable,
             castReceiverEnabled = castReceiverEnabled,
@@ -2249,6 +2256,7 @@ object Configs {
 
     fun fromPartial(configs: Partial) {
         configs.appBootLaunch?.let { appBootLaunch = it }
+        configs.appBootSilentService?.let { appBootSilentService = it }
         configs.appPipEnable?.let { appPipEnable = it }
         configs.appBackgroundPlayEnable?.let { appBackgroundPlayEnable = it }
         configs.castReceiverEnabled?.let { castReceiverEnabled = it }
@@ -2437,6 +2445,7 @@ object Configs {
     @Serializable
     data class Partial(
         val appBootLaunch: Boolean? = null,
+        val appBootSilentService: Boolean? = null,
         val appPipEnable: Boolean? = null,
         val appBackgroundPlayEnable: Boolean? = null,
         val castReceiverEnabled: Boolean? = null,

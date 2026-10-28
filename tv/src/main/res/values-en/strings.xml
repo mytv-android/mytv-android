@@ -138,6 +138,8 @@
     <string name="ui_channel_view_log">Log</string>
     <string name="ui_channel_view_boot_start">Boot Start</string>
     <string name="ui_channel_view_boot_start_support">Please ensure your device supports this feature</string>
+    <string name="ui_channel_view_boot_silent_service">Silent Boot Start</string>
+    <string name="ui_channel_view_boot_silent_service_support">Starts the HTTP service (including local Python services) in the background on boot without showing the app UI; EPG and sources load when the app is opened</string>
     <string name="ui_channel_view_picture_in_picture">Picture-in-Picture</string>
     <string name="ui_app_background_play">Background Playback</string>
     <string name="ui_app_background_play_desc">Keep playing audio after switching to background (listen to TV); mutually exclusive with Picture-in-Picture</string>

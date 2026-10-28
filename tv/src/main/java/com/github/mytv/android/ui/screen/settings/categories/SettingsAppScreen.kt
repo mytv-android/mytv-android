@@ -71,6 +71,21 @@ fun SettingsAppScreen(
                 },
                 onSelect = {
                     Configs.appBootLaunch = !Configs.appBootLaunch
+                    if (Configs.appBootLaunch) Configs.appBootSilentService = false
+                },
+            )
+        }
+
+        item {
+            SettingsListItem(
+                headlineContent = stringResource(R.string.ui_channel_view_boot_silent_service),
+                supportingContent = stringResource(R.string.ui_channel_view_boot_silent_service_support),
+                trailingContent = {
+                    Switch(Configs.appBootSilentService, null)
+                },
+                onSelect = {
+                    Configs.appBootSilentService = !Configs.appBootSilentService
+                    if (Configs.appBootSilentService) Configs.appBootLaunch = false
                 },
             )
         }

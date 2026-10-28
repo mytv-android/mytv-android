@@ -138,6 +138,8 @@
     <string name="ui_channel_view_log">日志</string>
     <string name="ui_channel_view_boot_start">开机自启</string>
     <string name="ui_channel_view_boot_start_support">请确保当前设备支持该功能</string>
+    <string name="ui_channel_view_boot_silent_service">开机静默自启</string>
+    <string name="ui_channel_view_boot_silent_service_support">开机后仅在后台启动 HTTP 服务（含 Python 等服务），不显示应用界面；节目单与订阅源在打开应用后再加载</string>
     <string name="ui_channel_view_picture_in_picture">画中画</string>
     <string name="ui_app_background_play">后台播放</string>
     <string name="ui_app_background_play_desc">切换至后台后继续播放音频（听电视），与画中画互斥</string>

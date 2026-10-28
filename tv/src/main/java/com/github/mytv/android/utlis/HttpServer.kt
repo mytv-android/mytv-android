@@ -3,6 +3,7 @@ package com.github.mytv.android.utlis
 import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
+import androidx.core.content.ContextCompat
 import com.koushikdutta.async.AsyncServer
 import com.koushikdutta.async.http.body.JSONObjectBody
 import com.koushikdutta.async.http.body.MultipartFormDataBody
@@ -1415,7 +1416,9 @@ object HttpServer : Loggable("HttpServer") {
 
     fun startService(context: Context) {
         runCatching {
-            context.startService(Intent(context, HttpServerService::class.java))
+            // 前台服务在 Android 8+ 需用 startForegroundService 启动；
+            // 开机广播等后台场景直接 startService 会抛 IllegalStateException。
+            ContextCompat.startForegroundService(context, Intent(context, HttpServerService::class.java))
         }.onFailure { it.printStackTrace() }
     }
 
