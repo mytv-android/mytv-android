@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adaptive-icon foreground: the series screen frame and the 电视直播 symbol. Generated from my-series-brand/index.html by my-series-brand/tools/build_assets.py; do not edit by hand. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M39,34.5H69A9.5,9.5 0 0 1 78.5,44V64A9.5,9.5 0 0 1 69,73.5H39A9.5,9.5 0 0 1 29.5,64V44A9.5,9.5 0 0 1 39,34.5Z"
+        android:strokeColor="#FFCCDEFF"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M44.68,46.74Q44.68,43 47.95,44.82L61.21,52.18Q64.48,54 61.21,55.82L47.95,63.18Q44.68,65 44.68,61.26Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M65,44.5a3.5,3.5 0 1 0 7,0a3.5,3.5 0 1 0 -7,0Z" />
+</vector>
