@@ -2,6 +2,7 @@ package com.github.mytv.android.ui.utils
 
 import android.os.Build
 import android.view.KeyEvent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -35,12 +36,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.KeyInputModifierNode
 import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.DelegatingNode
@@ -865,25 +862,17 @@ fun Modifier.handleAppRemoteKeys(
     },
 )
 
-fun Modifier.backHandler(onBackPressed: () -> Unit) = this.onPreviewKeyEvent {
-    if (it.key == Key.Back && it.type == KeyEventType.KeyUp) {
-        onBackPressed()
-        true
-    } else {
-        false
-    }
+fun Modifier.backHandler(onBackPressed: () -> Unit) = composed {
+    BackHandler(onBack = onBackPressed)
+    this
 }
 
 fun Modifier.backHandler(
     condition: () -> Boolean,
     onBackPressed: () -> Unit,
-) = this.onPreviewKeyEvent {
-    if (it.key == Key.Back && it.type == KeyEventType.KeyUp && condition()) {
-        onBackPressed()
-        true
-    } else {
-        false
-    }
+) = composed {
+    BackHandler(enabled = condition(), onBack = onBackPressed)
+    this
 }
 
 /**

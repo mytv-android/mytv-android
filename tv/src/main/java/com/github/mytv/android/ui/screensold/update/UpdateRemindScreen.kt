@@ -1,5 +1,6 @@
 package com.github.mytv.android.ui.screensold.update
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -100,6 +101,9 @@ fun BoxScope.UpdateRemindScreen(
     fun dismiss() {
         visible = false
     }
+
+    // Android 16 起 target 36 的应用收不到 KEYCODE_BACK，返回需走 OnBackPressedDispatcher。
+    BackHandler { dismiss() }
 
     Box(
         modifier = modifier

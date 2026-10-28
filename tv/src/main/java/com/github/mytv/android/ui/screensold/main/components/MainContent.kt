@@ -477,10 +477,13 @@ fun MainContent(
                 .onFocusChanged { rootHasFocus = it.hasFocus }
                 .focusRequester(rootFocusRequester)
                 .popupable()
-                .backHandler(
-                    condition = { channelNumberSelectState.channelNumber.isNotEmpty() },
-                ) { channelNumberSelectState.cancel() }
-                .backHandler { onBackPressed() }
+                .backHandler {
+                    if (channelNumberSelectState.channelNumber.isNotEmpty()) {
+                        channelNumberSelectState.cancel()
+                    } else {
+                        onBackPressed()
+                    }
+                }
                 .hazeSource(state = hazeState)
                 .handleKeyEvents(
                     onUp = {

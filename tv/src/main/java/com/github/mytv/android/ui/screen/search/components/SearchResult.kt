@@ -114,10 +114,12 @@ fun SearchResult(
         val gridState = rememberLazyGridState()
         val firstItemFocusRequester = remember { FocusRequester() }
         var isFirstItemFocused by remember { mutableStateOf(false) }
+        var hasGridFocus by remember { mutableStateOf(false) }
 
         LazyVerticalGrid(
             modifier = modifier
-                .backHandler {
+                .onFocusChanged { hasGridFocus = it.hasFocus }
+                .backHandler(condition = { hasGridFocus }) {
                     if (!isFirstItemFocused) {
                         coroutineScope.launch {
                             gridState.scrollToItem(0)

@@ -64,6 +64,7 @@ fun ChannelsChannelGrid(
     val gridState = rememberLazyGridState()
     val firstItemFocusRequester = remember { FocusRequester() }
     var isFirstItemFocused by remember { mutableStateOf(false) }
+    var hasGridFocus by remember { mutableStateOf(false) }
 
     LaunchedEffect(channelList) {
         gridState.scrollToItem(0)
@@ -87,8 +88,9 @@ fun ChannelsChannelGrid(
     CompositionLocalProvider(LocalListScrolling provides isScrollingProvider) {
         LazyVerticalGrid(
         modifier = modifier
+            .onFocusChanged { hasGridFocus = it.hasFocus }
             .dpadSpeedLimit()
-            .backHandler {
+            .backHandler(condition = { hasGridFocus }) {
                 if (!isFirstItemFocused) {
                     coroutineScope.launch {
                         gridState.scrollToItem(0)

@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import com.github.mytv.android.ui.utils.backHandler
@@ -44,6 +45,7 @@ fun LazyRow(
     val firstItemFocusRequester = remember { FocusRequester() }
     val lastItemFocusRequester = remember { FocusRequester() }
     var isFirstItemFocused by remember { mutableStateOf(false) }
+    var hasListFocus by remember { mutableStateOf(false) }
 
     fun scrollToFirst() {
         coroutineScope.launch {
@@ -63,10 +65,11 @@ fun LazyRow(
     ProvideTvBringIntoViewSpec {
         androidx.compose.foundation.lazy.LazyRow(
             modifier = modifier
+                .onFocusChanged { hasListFocus = it.hasFocus }
                 .dpadSpeedLimit()
                 .focusGroup()
                 .saveFocusRestorer { initialFocusRequester ?: firstItemFocusRequester }
-                .backHandler({ backHandler && !isFirstItemFocused }) {
+                .backHandler({ backHandler && hasListFocus && !isFirstItemFocused }) {
                     coroutineScope.launch {
                         scrollToFirst()
                         firstItemFocusRequester.tryRequestFocus()
