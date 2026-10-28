@@ -27,7 +27,6 @@ import com.github.mytv.android.ui.screensold.epg.components.EpgDayItemList
 import com.github.mytv.android.ui.screensold.epg.components.EpgProgrammeItemList
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.tooling.PreviewWithLayoutGrids
-import com.github.mytv.android.ui.utils.backHandler
 import com.github.mytv.android.ui.utils.focusOnLaunched
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -66,7 +65,6 @@ fun EpgScreen(
 
     Drawer(
         modifier = modifier
-            .backHandler { onClose() }
             .focusOnLaunched(),
         onDismissRequest = onClose,
         position = DrawerPosition.Start,

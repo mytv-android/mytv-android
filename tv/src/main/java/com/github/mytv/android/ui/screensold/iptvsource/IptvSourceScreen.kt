@@ -16,7 +16,6 @@ import com.github.mytv.android.ui.material.DrawerDefaults
 import com.github.mytv.android.ui.material.DrawerPosition
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.tooling.PreviewWithLayoutGrids
-import com.github.mytv.android.ui.utils.backHandler
 
 import com.github.mytv.core.data.entities.iptvsource.IptvSource
 import com.github.mytv.core.data.entities.iptvsource.IptvSourceList
@@ -52,7 +51,7 @@ fun IptvSourceScreen(
     refreshViewModel.loadCachedDetails(iptvSourceList, settingsViewModel)
 
     Drawer(
-        modifier = modifier.backHandler { onClose() },
+        modifier = modifier,
         onDismissRequest = onClose,
         position = DrawerPosition.End,
         contentWidth = DrawerDefaults.WideContentWidth,

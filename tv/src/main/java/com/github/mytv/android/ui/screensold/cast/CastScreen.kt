@@ -39,7 +39,6 @@ import com.github.mytv.android.ui.screensold.components.OverlayListItem
 import com.github.mytv.android.ui.screensold.components.rememberScreenAutoCloseState
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.tooling.PreviewWithLayoutGrids
-import com.github.mytv.android.ui.utils.backHandler
 import com.github.mytv.android.ui.utils.focusOnLaunchedSaveable
 import com.github.mytv.android.ui.utils.handleKeyEvents
 import com.github.mytv.android.ui.utils.ifElse
@@ -93,7 +92,7 @@ fun CastScreen(
     }
 
     Drawer(
-        modifier = modifier.backHandler { onClose() },
+        modifier = modifier,
         onDismissRequest = onClose,
         position = DrawerPosition.End,
         contentWidth = DrawerDefaults.NarrowContentWidth,

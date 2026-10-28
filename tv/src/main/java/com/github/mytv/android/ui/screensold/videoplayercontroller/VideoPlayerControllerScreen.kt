@@ -24,7 +24,6 @@ import com.github.mytv.android.ui.screensold.videoplayercontroller.components.Vi
 import com.github.mytv.android.ui.screensold.videoplayercontroller.components.VideoPlayerControllerStateCtrl
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.tooling.PreviewWithLayoutGrids
-import com.github.mytv.android.ui.utils.backHandler
 import com.github.mytv.android.ui.utils.isPortraitLayout
 import com.github.mytv.android.R
 import kotlinx.coroutines.FlowPreview
@@ -121,7 +120,7 @@ fun VideoPlayerControllerScreen(
     }
 
     Drawer(
-        modifier = modifier.backHandler { onClose() },
+        modifier = modifier,
         onDismissRequest = onClose,
         position = DrawerPosition.Bottom,
         // 横屏：底部渐变托底（高度 = 内容 + VerticalExtent）+ 渐进 haze，代替原来的半透明底条

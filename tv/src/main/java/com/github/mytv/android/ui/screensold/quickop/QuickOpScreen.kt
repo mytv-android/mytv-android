@@ -29,7 +29,6 @@ import com.github.mytv.android.ui.screensold.quickop.components.QuickOpBtnList
 import com.github.mytv.android.ui.screensold.videoplayer.player.VideoPlayer
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.tooling.PreviewWithLayoutGrids
-import com.github.mytv.android.ui.utils.backHandler
 import com.github.mytv.android.ui.utils.Configs
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -70,7 +69,6 @@ fun QuickOpScreen(
 
     Box(
         modifier = modifier
-            .backHandler { onClose() }
             .pointerInput(Unit) { detectTapGestures { onClose() } }
             .fillMaxSize(),
     ) {

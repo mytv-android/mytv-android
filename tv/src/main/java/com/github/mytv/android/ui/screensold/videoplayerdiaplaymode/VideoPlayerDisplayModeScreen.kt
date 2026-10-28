@@ -14,7 +14,6 @@ import com.github.mytv.android.ui.screensold.videoplayer.VideoPlayerDisplayMode
 import com.github.mytv.android.ui.screensold.videoplayerdiaplaymode.components.VideoPlayerDisplayModeItemList
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.tooling.PreviewWithLayoutGrids
-import com.github.mytv.android.ui.utils.backHandler
 import com.github.mytv.android.R
 import androidx.compose.ui.res.stringResource
 import dev.chrisbanes.haze.HazeState
@@ -31,7 +30,7 @@ fun VideoPlayerDisplayModeScreen(
     val screenAutoCloseState = rememberScreenAutoCloseState(onTimeout = onClose)
 
     Drawer(
-        modifier = modifier.backHandler { onClose() },
+        modifier = modifier,
         onDismissRequest = onClose,
         position = DrawerPosition.End,
         contentWidth = DrawerDefaults.NarrowContentWidth,

@@ -13,7 +13,6 @@ import com.github.mytv.android.ui.screensold.videoplayer.player.VideoPlayer
 import com.github.mytv.android.ui.screensold.videotracks.components.VideoTrackItemList
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.tooling.PreviewWithLayoutGrids
-import com.github.mytv.android.ui.utils.backHandler
 import com.github.mytv.android.R
 import androidx.compose.ui.res.stringResource
 import dev.chrisbanes.haze.HazeState
@@ -29,7 +28,7 @@ fun VideoTracksScreen(
     val screenAutoCloseState = rememberScreenAutoCloseState(onTimeout = onClose)
 
     Drawer(
-        modifier = modifier.backHandler { onClose() },
+        modifier = modifier,
         onDismissRequest = onClose,
         position = DrawerPosition.End,
         contentWidth = DrawerDefaults.NarrowContentWidth,
