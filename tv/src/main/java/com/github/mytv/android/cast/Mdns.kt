@@ -28,7 +28,7 @@ import java.net.SocketTimeoutException
  *   地址发一次完整响应（announce），之后每 300 秒重复
  *
  * DNS 报文自编自解：header / question / RR（PTR/SRV/TXT/A/AAAA），域名解析支持压缩指针，
- * 标签内非标签字符（空格、点、中文等）按 \DDD 转义，收发两侧对称编解码。
+ * 标签按原始 UTF-8 字节收发（解析侧兼容对端 \DDD 文本转义）。
  */
 object Mdns {
     private val log = Logger.create("Mdns")
@@ -253,33 +253,17 @@ object Mdns {
         }
     }
 
-    /** 标签编码：非 [A-Za-z0-9_-] 字节按 \DDD 转义（实例名含空格/点/中文时不破坏标签结构） */
+    /**
+     * 标签编码：DNS 线上标签就是原始字节，中文按 UTF-8 直接写入。
+     * \DDD 只是文本表示法，写进报文会被接收端当字面字符显示（iOS 投屏列表乱码根因）。
+     * 超 63 字节上限时按 UTF-8 字符边界截断（实例名远短于此，仅防御）。
+     */
     private fun encodeLabel(label: String): ByteArray {
-        var src = label.toByteArray(Charsets.UTF_8)
-        var escaped = escapeBytes(src)
-        // 转义后超 63 字节则逐字节截短（实例名远短于此，仅防御）
-        while (escaped.size > 63 && src.isNotEmpty()) {
-            src = src.copyOf(src.size - 1)
-            escaped = escapeBytes(src)
-        }
-        return escaped
-    }
-
-    private fun escapeBytes(src: ByteArray): ByteArray {
-        val out = ByteArray(src.size * 4)
-        var n = 0
-        for (b in src) {
-            val c = b.toInt() and 0xFF
-            if (c in 0x41..0x5A || c in 0x61..0x7A || c in 0x30..0x39 || c == '-'.code || c == '_'.code) {
-                out[n++] = b
-            } else {
-                out[n++] = BACKSLASH
-                out[n++] = ('0' + c / 100).code.toByte()
-                out[n++] = ('0' + c / 10 % 10).code.toByte()
-                out[n++] = ('0' + c % 10).code.toByte()
-            }
-        }
-        return if (n == out.size) out else out.copyOf(n)
+        val bytes = label.toByteArray(Charsets.UTF_8)
+        if (bytes.size <= 63) return bytes
+        var end = 63
+        while (end > 0 && (bytes[end].toInt() and 0xC0) == 0x80) end--
+        return bytes.copyOf(end)
     }
 
     /** 解析一帧 DNS 报文，格式非法返回 null */
