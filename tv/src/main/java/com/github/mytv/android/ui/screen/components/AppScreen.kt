@@ -1,7 +1,6 @@
 package com.github.mytv.android.ui.screen.components
 
 import android.view.KeyEvent
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -75,8 +74,11 @@ import com.github.mytv.android.ui.screen.components.portrait.PortraitIconButton
 import com.github.mytv.android.ui.screen.settings.settingsVM
 import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.theme.MyTvTheme
+import com.github.mytv.android.ui.utils.HandlePredictiveBack
 import com.github.mytv.android.ui.utils.focusOnLaunched
 import com.github.mytv.android.ui.utils.handleKeyEvents
+import com.github.mytv.android.ui.utils.predictiveBackLayer
+import com.github.mytv.android.ui.utils.rememberPredictiveBackVisuals
 import com.github.mytv.android.ui.utils.isPortraitLayout
 import kotlin.math.roundToInt
 import com.github.mytv.android.R
@@ -122,44 +124,53 @@ fun AppScreen(
         label = "",
     )
 
-    BackHandler { onBackPressed() }
-    CompositionLocalProvider(
-            LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+    // 页面级预测性返回：手势跟手位移缩小，提交后执行页面自己的返回动作。
+    // 无手势来源（TV 遥控器/三键导航）时不产生进度事件，等同普通返回，零视觉开销。
+    val predictiveBack = rememberPredictiveBackVisuals()
+    HandlePredictiveBack(predictiveBack) { onBackPressed() }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .predictiveBackLayer(predictiveBack),
     ) {
-        AppThemeWrapper(pageBackground = true) {
-            if (enableTopBarHidden) {
-                Box(
-                    modifier = Modifier.offset { IntOffset(x = 0, y = topBarYOffsetPx) },
-                ) {
-                    AppScaffoldTopBar(
-                        modifier = Modifier
-                            .height(64.dp)
-                            .onSizeChanged { topBarHeightPx = it.height },
-                        focusRequesterProvider = stableFocusRequesterProvider,
-                        header = header,
-                        headerExtra = headerExtra,
-                        canBack = canBack,
-                        onBackPressed = onBackPressed,
-                    )
-                }
-                Box(
-                    modifier = modifier.offset { IntOffset(x = 0, y = contentPaddingPx) },
-                ) {
-                    content { isTopBarVisible = it }
-                }
-            } else {
-                Column {
-                    AppScaffoldTopBar(
-                        modifier = Modifier.height(64.dp),
-                        focusRequesterProvider = stableFocusRequesterProvider,
-                        header = header,
-                        headerExtra = headerExtra,
-                        canBack = canBack,
-                        onBackPressed = onBackPressed,
-                    )
+        CompositionLocalProvider(
+            LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+        ) {
+            AppThemeWrapper(pageBackground = true) {
+                if (enableTopBarHidden) {
+                    Box(
+                        modifier = Modifier.offset { IntOffset(x = 0, y = topBarYOffsetPx) },
+                    ) {
+                        AppScaffoldTopBar(
+                            modifier = Modifier
+                                .height(64.dp)
+                                .onSizeChanged { topBarHeightPx = it.height },
+                            focusRequesterProvider = stableFocusRequesterProvider,
+                            header = header,
+                            headerExtra = headerExtra,
+                            canBack = canBack,
+                            onBackPressed = onBackPressed,
+                        )
+                    }
+                    Box(
+                        modifier = modifier.offset { IntOffset(x = 0, y = contentPaddingPx) },
+                    ) {
+                        content { isTopBarVisible = it }
+                    }
+                } else {
+                    Column {
+                        AppScaffoldTopBar(
+                            modifier = Modifier.height(64.dp),
+                            focusRequesterProvider = stableFocusRequesterProvider,
+                            header = header,
+                            headerExtra = headerExtra,
+                            canBack = canBack,
+                            onBackPressed = onBackPressed,
+                        )
 
-                    Box(modifier = modifier) {
-                        content { }
+                        Box(modifier = modifier) {
+                            content { }
+                        }
                     }
                 }
             }
