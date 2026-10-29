@@ -65,6 +65,8 @@ object DlnaRenderer {
     private var sweepJob: Job? = null
 
     @Volatile private var running = false
+    /** 经典 AirPlay mDNS 通告是否在跑（原生核心接管后由服务据此重建 DLNA，撤掉旧通告） */
+    @Volatile private var classicAirplayAdvertised = false
     @Volatile private var udn: String = ""
     @Volatile private var port = 0
     /** AirPlay deviceid（TXT 通告与 /server-info 用，start 时初始化） */
@@ -134,6 +136,7 @@ object DlnaRenderer {
                     ),
                     ipProvider = { localIpAddress() },
                 ).also { it.start(context) }
+                classicAirplayAdvertised = true
                 log.i("AirPlay 接收端启动: $airplayInstance :$port")
             }
         } catch (e: Exception) {
@@ -151,6 +154,7 @@ object DlnaRenderer {
         responder = null
         airplayResponder?.stop()
         airplayResponder = null
+        classicAirplayAdvertised = false
         runCatching { server?.stop() }
         server = null
         subscriptions.clear()
@@ -161,6 +165,9 @@ object DlnaRenderer {
     }
 
     fun isRunning(): Boolean = running
+
+    /** 运行中的 DLNA 是否仍在通告经典 AirPlay（原生核心接管时应为 false） */
+    fun isClassicAirplayAdvertised(): Boolean = classicAirplayAdvertised
 
     // ------------------------------------------------------------------
     // HTTP 路由

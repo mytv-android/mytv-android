@@ -52,7 +52,6 @@ object Mdns {
     private const val TYPE_TXT = 16
     private const val TYPE_AAAA = 28
     private const val TYPE_SRV = 33
-    private const val TYPE_ANY = 255
 
     /** class IN；唯一记录（SRV/TXT/A）组播时应答 class 最高位为 cache-flush */
     private const val CLASS_IN = 1
@@ -642,8 +641,9 @@ object Mdns {
     // ------------------------------------------------------------------
 
     /**
-     * 接收端 mDNS 应答器：收到问题名匹配 [serviceType]（默认 _airplay._tcp.local.）或
-     * "<instance>.<serviceType>" 的 PTR/ANY 查询时单播回源完整服务记录；
+     * 接收端 mDNS 应答器：收到问题名匹配 [serviceType]（默认 _airplay._tcp.local.）、
+     * "<instance>.<serviceType>" 或主机名 "<instance>.local." 的查询时单播回源完整服务记录
+     * （PTR+SRV+TXT+A 一包给全，客户端会忽略多余记录）；
      * 启动时先向组播地址发一次完整响应（announce），之后每 300 秒重复。
      */
     class MdnsResponder(
@@ -715,15 +715,20 @@ object Mdns {
             lock = null
         }
 
-        /** 收到匹配的查询则单播回源完整响应 */
+        /**
+         * 收到匹配的查询则单播回源完整响应，名字对得上就答，不挑问题类型：
+         * 浏览（服务类型 PTR）、解析（实例名 SRV/TXT）、解析地址（<instance>.local. A/AAAA）。
+         * 只答 PTR 时，未缓存到通告附加段的客户端拿不到 SRV/TXT，表现为「设备看得见、连不上」。
+         */
         private fun handlePacket(socket: MulticastSocket, buf: ByteArray, packet: DatagramPacket) {
             val message = parse(buf, packet.length) ?: return
             if (message.isResponse) return
             val service = "$instance.$serviceType"
+            val host = "$instance.local."
             val match = message.questions.any { question ->
-                (question.type == TYPE_PTR || question.type == TYPE_ANY) &&
-                    (question.name.equals(serviceType, ignoreCase = true) ||
-                        question.name.equals(service, ignoreCase = true))
+                question.name.equals(serviceType, ignoreCase = true) ||
+                    question.name.equals(service, ignoreCase = true) ||
+                    question.name.equals(host, ignoreCase = true)
             }
             if (!match) return
             val response = buildServiceResponse(instance, serviceType, port, txt, ipProvider())

@@ -7,6 +7,8 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.media.MediaCodecList
+import android.media.MediaFormat
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -203,7 +205,14 @@ class CastReceiverService : Service() {
                 Log.w(TAG, "CastV2 接收端启动失败，已跳过（DLNA/AirPlay/Miracast 不受影响）")
             }
         }
-        // 原生核心接管 AirPlay 时关闭 DlnaRenderer 的经典 AirPlay 路由与 mDNS
+        // 原生核心接管 AirPlay 时关闭 DlnaRenderer 的经典 AirPlay 路由与 mDNS。
+        // DlnaRenderer.start 幂等（running 即返回），运行中从经典切到原生（组件刚装好）
+        // 必须先停旧实例：否则经典 _airplay._tcp（同实例名、features=0x1、端口无配对握手）
+        // 与原生通告周期互刷缓存，iPhone 时而看到设备却连不上。
+        if (nativeStarted && DlnaRenderer.isClassicAirplayAdvertised()) {
+            Log.i(TAG, "原生 AirPlay 接管：重建 DLNA，撤掉经典 _airplay._tcp 通告")
+            DlnaRenderer.stop()
+        }
         DlnaRenderer.start(applicationContext, airplayEnabled = !nativeStarted)
         return START_STICKY
     }
@@ -239,8 +248,8 @@ class CastReceiverService : Service() {
             Log.e(TAG, "AirPlayNative ports not ready: airplay=$airplayPort raop=$raopPort")
             return false
         }
-        val airplayTxt = AirPlayNative.getAirPlayTxt()
-        val raopTxt = AirPlayNative.getRaopTxt()
+        val airplayTxt = AirPlayNative.getAirPlayTxt().let(::withoutHevcFeatureIfUnsupported)
+        val raopTxt = AirPlayNative.getRaopTxt().let(::withoutHevcFeatureIfUnsupported)
         val instance = Mdns.deviceInstanceName()
         // _raop._tcp 实例名对照 uxplay lib/dnssd.c："<HEXMAC>@<name>"（utils_hwaddr_raop 无分隔符）
         val raopInstance = "${deviceId.replace(":", "")}@$instance"
@@ -261,6 +270,39 @@ class CastReceiverService : Service() {
         Log.i(TAG, "原生 AirPlay 接收端启动: $instance airplay=:$airplayPort raop=:$raopPort")
         CastStatus.airplayNativeMissing = false
         return true
+    }
+
+    /** 本机是否有 HEVC 解码器（决定 AirPlay TXT 是否通告 h265 镜像） */
+    private val hevcDecoderAvailable: Boolean by lazy {
+        runCatching {
+            MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { info ->
+                !info.isEncoder && info.supportedTypes.any {
+                    it.equals(MediaFormat.MIMETYPE_VIDEO_HEVC, ignoreCase = true)
+                }
+            }
+        }.getOrDefault(false)
+    }
+
+    /**
+     * 无 HEVC 解码器时撤掉 TXT 里的 h265 镜像位：原生核心默认置 features bit42
+     * （0x400 SupportsScreenMultiCodec，uxplay -h265 同款），iPhone 据此发 HEVC 镜像流，
+     * 本机解不了就是整场黑屏；清位后 iPhone 继续用 H.264。
+     * TXT 由 Kotlin 侧通告，改 Map 即可（_airplay 的 features 与 _raop 的 ft）。
+     */
+    private fun withoutHevcFeatureIfUnsupported(txt: MutableMap<String, String>): Map<String, String> {
+        if (hevcDecoderAvailable) return txt
+        var result: Map<String, String> = txt
+        for (key in arrayOf("features", "ft")) {
+            val features = result[key] ?: continue
+            val parts = features.split(',')
+            if (parts.size != 2) continue
+            val high = parts[1].removePrefix("0x").removePrefix("0X").toLongOrNull(16) ?: continue
+            if (high and HEVC_FEATURE_BIT == 0L) continue
+            Log.i(TAG, "无 HEVC 解码器：TXT $key 撤掉 h265 镜像位，AirPlay 继续用 H.264")
+            result = result +
+                (key to "${parts[0]},0x${(high and HEVC_FEATURE_BIT.inv()).toString(16).uppercase()}")
+        }
+        return result
     }
 
     /**
@@ -408,6 +450,9 @@ class CastReceiverService : Service() {
 
     private companion object {
         const val TAG = "CastReceiverService"
+
+        /** features 第二段的 bit42（SupportsScreenMultiCodec，h265 镜像） */
+        const val HEVC_FEATURE_BIT = 0x400L
     }
 }
 
