@@ -21,6 +21,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -264,7 +265,8 @@ class IjkVideoPlayer(
         }
     }
 
-    private var _player: IjkMediaPlayer? = null
+    /** 工作线程也要能立刻看到 release() 的置空，否则内核调用会落到已销毁的实例上 */
+    @Volatile private var _player: IjkMediaPlayer? = null
     private var cachedVolume = 1f
     /** 已下发的播放速率，读回不再同步访问内核 */
     private var appliedSpeed = 1f
@@ -416,6 +418,8 @@ class IjkVideoPlayer(
     private fun withKernelThread(block: (IjkMediaPlayer) -> Unit) {
         val target = _player ?: return
         coroutineScope.launch(Dispatchers.IO) {
+            // release() 已把 _player 置空并在另一线程拆内核，此时再进内核就是踩已释放对象
+            if (_player !== target) return@launch
             try {
                 block(target)
             } catch (e: Exception) {
@@ -1058,6 +1062,9 @@ class IjkVideoPlayer(
             withContext(Dispatchers.IO) {
                 playerInstance.reset()
             }
+            // reset() 会整棵重建原生播放器；这期间一旦 release() 拆掉内核，后面的
+            // setDataSource/prepareAsync 踩的就是已释放对象
+            if (sourceOwnershipToken.get() != prepareToken || _player !== playerInstance) return@launch
             // Clear source labels synchronously before the next native snapshot arrives.
             acceptedNativeInstanceId = null
             acceptedSnapshotVersion = null
@@ -1153,8 +1160,9 @@ class IjkVideoPlayer(
     }
 
     override fun stop() {
+        // 只取消不清引用：取消是异步的，协程可能还卡在内核 reset() 里，
+        // release() 要留着这个引用等它收尾，否则又与拆内核并发执行
         prepareJob?.cancel()
-        prepareJob = null
         preparingPlayback = false
         aheadCoordinator.stop()
         hlsAheadEnabled = false
@@ -1438,7 +1446,7 @@ class IjkVideoPlayer(
         initJob?.cancel()
         initJob = null
         initialized = false
-        prepareJob?.cancel()
+        val inFlightPrepare = prepareJob
         prepareJob = null
         val releasedPlayer = _player
         _player = null
@@ -1452,6 +1460,11 @@ class IjkVideoPlayer(
         // 用一个独立 scope，父 scope 已取消（页面已退出）也要释放干净（与 VLC 内核一致）。
         CoroutineScope(Dispatchers.IO).launch {
             try {
+                // 先在飞的 prepare 收尾再拆内核：prepare 里的 reset() 就是一次完整的
+                // 原生播放器销毁重建（JNI reset = release + native_setup），两者并发等于
+                // 两个线程同时对同一个 VideoState 跑 stream_close，解码线程跟着踩已释放
+                // 内存崩溃（换台时旧实例被回收的那一下）。
+                inFlightPrepare?.cancelAndJoin()
                 releasedPlayer?.stop()
                 releasedPlayer?.setDisplay(null)
                 releasedPlayer?.setSurface(null)
