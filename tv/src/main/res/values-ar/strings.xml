@@ -33,6 +33,11 @@
     <string name="ui_dashboard_module_all_channels">جميع القنوات</string>
     <string name="ui_dashboard_module_favorites">المفضلة</string>
     <string name="ui_dashboard_module_search">بحث</string>
+    <string name="ui_settings_search">بحث</string>
+    <string name="ui_settings_search_hint">بحث في الإعدادات</string>
+    <string name="ui_settings_search_tip">ابحث بالاسم أو الوصف أو الأحرف الأولى</string>
+    <string name="ui_settings_search_no_result">لا توجد إعدادات مطابقة</string>
+    <string name="ui_settings_search_no_result_hint">جرّب كلمة أخرى أو الأحرف الأولى</string>
     <string name="ui_dashboard_module_multi_view">بث متعدد</string>
     <string name="ui_dashboard_module_push">الربط</string>
     <string name="ui_dashboard_module_settings">الإعدادات</string>

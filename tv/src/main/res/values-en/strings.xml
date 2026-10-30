@@ -33,6 +33,11 @@
     <string name="ui_dashboard_module_all_channels">All Channels</string>
     <string name="ui_dashboard_module_favorites">Favorites</string>
     <string name="ui_dashboard_module_search">Search</string>
+    <string name="ui_settings_search">Search</string>
+    <string name="ui_settings_search_hint">Search settings</string>
+    <string name="ui_settings_search_tip">Search by name, description, or pinyin initials</string>
+    <string name="ui_settings_search_no_result">No matching settings</string>
+    <string name="ui_settings_search_no_result_hint">Try another keyword or pinyin initials</string>
     <string name="ui_dashboard_module_multi_view">Multi-view</string>
     <string name="ui_dashboard_module_push">Web Panel</string>
     <string name="ui_dashboard_module_settings">Settings</string>

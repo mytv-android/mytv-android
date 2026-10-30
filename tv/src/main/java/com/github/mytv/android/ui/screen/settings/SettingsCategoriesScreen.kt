@@ -19,9 +19,20 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -63,6 +74,8 @@ import androidx.compose.ui.res.stringResource
 fun SettingsCategoriesScreen(
     modifier: Modifier = Modifier,
     toSettingsCategoryScreen: (category: SettingsCategories) -> Unit = {},
+    toSettingsSubCategoryScreen: (subCategory: SettingsSubCategories) -> Unit = {},
+    onOpenSearch: () -> Unit = {},
     onBackPressed: () -> Unit = {},
 ) {
     val childPadding = rememberChildPadding()
@@ -76,7 +89,70 @@ fun SettingsCategoriesScreen(
         onBackPressed = onBackPressed,
     ) {
         if (isPortraitLayout()) {
-            PortraitSettingsCategoryList(onSelect = toSettingsCategoryScreen)
+            var keyword by rememberSaveable { mutableStateOf("") }
+            // 就地切换开关后触发重组，刷新结果里的取值
+            var revision by remember { mutableIntStateOf(0) }
+            val entries = rememberSettingsSearchEntries()
+            val categoryNames = SettingsCategories.entries.associateWith { stringResource(it.title) }
+            val entriesSignature = entries.joinToString("|") { "${it.title}\u0001${it.value}\u0001${it.switchOn}" }
+            val categorySignature = categoryNames.values.joinToString("|")
+            val index = remember(entriesSignature, categorySignature) { SettingsSearchIndex(entries, categoryNames) }
+            val results = remember(index, keyword, revision) { index.search(keyword) }
+            val onSelectResult: (SettingsSearchEntry) -> Unit = { entry ->
+                val subCategory = entry.subCategory
+                val toggle = entry.onToggle
+                when {
+                    subCategory != null -> toSettingsSubCategoryScreen(subCategory)
+                    entry.isSwitch && toggle != null -> {
+                        toggle.invoke()
+                        revision++
+                    }
+                    else -> toSettingsCategoryScreen(entry.category)
+                }
+            }
+
+            Column(modifier = Modifier.fillMaxSize()) {
+                TextField(
+                    value = keyword,
+                    onValueChange = { keyword = it },
+                    placeholder = { Text(stringResource(R.string.ui_settings_search_hint)) },
+                    leadingIcon = { Icon(Filled.Search, contentDescription = null) },
+                    singleLine = true,
+                    shape = CircleShape,
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = portraitContainerColor(),
+                        unfocusedContainerColor = portraitContainerColor(),
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                    ),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp),
+                )
+                when {
+                    keyword.isBlank() -> PortraitSettingsCategoryList(onSelect = toSettingsCategoryScreen)
+
+                    results.isEmpty() -> Text(
+                        text = stringResource(R.string.ui_settings_search_no_result) + "\n" +
+                            stringResource(R.string.ui_settings_search_no_result_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 32.dp, vertical = 8.dp),
+                    )
+
+                    else -> SettingsSearchResults(
+                        results = results,
+                        onSelect = onSelectResult,
+                        grouped = true,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentPadding = PaddingValues(bottom = 24.dp),
+                    )
+                }
+            }
         } else {
             val firstItemFocusRequester = remember { FocusRequester() }
 
@@ -90,12 +166,16 @@ fun SettingsCategoriesScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
+                item {
+                    SettingsCategoryItem(
+                        modifier = Modifier.focusRequester(firstItemFocusRequester),
+                        title = R.string.ui_settings_search,
+                        imageVector = Outlined.SearchRes,
+                        onSelected = onOpenSearch,
+                    )
+                }
                 items(SettingsCategories.entries) {
                     SettingsCategoryItem(
-                        modifier = Modifier.ifElse(
-                            it == SettingsCategories.entries.first(),
-                            Modifier.focusRequester(firstItemFocusRequester)
-                        ),
                         title = it.title,
                         imageVector = it.icon,
                         onSelected = { toSettingsCategoryScreen(it) },

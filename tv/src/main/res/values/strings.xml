@@ -33,6 +33,11 @@
     <string name="ui_dashboard_module_all_channels">全部频道</string>
     <string name="ui_dashboard_module_favorites">收藏</string>
     <string name="ui_dashboard_module_search">搜索</string>
+    <string name="ui_settings_search">搜索</string>
+    <string name="ui_settings_search_hint">搜索设置</string>
+    <string name="ui_settings_search_tip">输入名称、说明或拼音首字母</string>
+    <string name="ui_settings_search_no_result">没有找到匹配的设置</string>
+    <string name="ui_settings_search_no_result_hint">尝试其他关键词或拼音首字母</string>
     <string name="ui_dashboard_module_multi_view">多屏同播</string>
     <string name="ui_dashboard_module_push">推送</string>
     <string name="ui_dashboard_module_settings">设置</string>

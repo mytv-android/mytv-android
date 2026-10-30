@@ -156,7 +156,17 @@ fun SettingsScreen(
                 composable(route = "categories") {
                     SettingsCategoriesScreen(
                         toSettingsCategoryScreen = { navController.navigateSingleTop(it.name) },
+                        toSettingsSubCategoryScreen = { navController.navigateSingleTop(it.name) },
+                        onOpenSearch = { navController.navigateSingleTop("search") },
                         onBackPressed = onBackPressed,
+                    )
+                }
+
+                composable(route = "search") {
+                    SettingsSearchScreen(
+                        onOpenSubCategory = { navController.navigateSingleTop(it.name) },
+                        onOpenCategory = { navController.navigateSingleTop(it.name) },
+                        onBackPressed = { navController.navigateUp() },
                     )
                 }
 
