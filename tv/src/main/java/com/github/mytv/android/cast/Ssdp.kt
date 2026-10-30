@@ -2,6 +2,7 @@ package com.github.mytv.android.cast
 
 import android.content.Context
 import android.net.wifi.WifiManager
+import com.github.mytv.android.utlis.LanIp
 import com.github.mytv.core.data.utils.Logger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -10,9 +11,11 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.net.DatagramPacket
+import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.MulticastSocket
+import java.net.NetworkInterface
 import java.net.SocketException
 import java.net.SocketTimeoutException
 
@@ -132,10 +135,46 @@ object Ssdp {
         val socket = MulticastSocket(null as java.net.SocketAddress?)
         socket.reuseAddress = true
         socket.bind(InetSocketAddress(PORT))
-        socket.joinGroup(InetAddress.getByName(MULTICAST_ADDRESS))
+        val group = InetAddress.getByName(MULTICAST_ADDRESS)
+        // 逐网卡加入组播组：盒子常同时有以太网/Wi-Fi/p2p 多块网卡，只按默认路由加入时，
+        // 手机那边的 M-SEARCH 从另一块网卡进来就收不到（表现为「搜不到设备」）
+        val joined = mutableListOf<String>()
+        for (intf in multicastInterfaces()) {
+            val ok = runCatching {
+                socket.joinGroup(InetSocketAddress(group, PORT), intf)
+                true
+            }.getOrDefault(false)
+            if (ok) joined.add(intf.name)
+        }
+        if (joined.isEmpty()) {
+            runCatching { socket.joinGroup(group) }
+                .onFailure { log.w("SSDP 加入组播组失败: ${it.message}") }
+        } else {
+            multicastInterfaces().firstOrNull { it.inetAddresses.toList().any { a -> a.hostAddress == LanIp.get() } }
+                ?.let { intf -> runCatching { socket.networkInterface = intf } }
+            log.i("SSDP 组播组已加入: ${joined.joinToString()}")
+        }
         socket.soTimeout = 1000
         return socket
     }
+
+    /** 参与组播的物理网卡：启用、支持组播、有 IPv4 地址；排除 p2p/rmnet/tun 等虚拟网卡 */
+    private fun multicastInterfaces(): List<NetworkInterface> = runCatching {
+        NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+    }.getOrDefault(emptyList())
+        .filter { intf ->
+            runCatching {
+                intf.isUp && intf.supportsMulticast() && !intf.isLoopback &&
+                    intf.inetAddresses.toList().any { it is Inet4Address && !it.isLinkLocalAddress } &&
+                    !isVirtualInterface(intf.name)
+            }.getOrDefault(false)
+        }
+        .sortedBy { if (it.name.startsWith("wlan") || it.name.startsWith("eth")) 0 else 1 }
+
+    /** 虚拟/移动数据网卡：局域网投屏发现不应走这些接口 */
+    private fun isVirtualInterface(name: String): Boolean =
+        name.startsWith("p2p") || name.startsWith("rmnet") || name.startsWith("tun") ||
+            name.startsWith("dummy") || name.startsWith("ip6tnl")
 
     /** 组播发送一帧 SSDP 报文 */
     private fun sendMulticast(socket: MulticastSocket, message: String) {
@@ -275,7 +314,12 @@ object Ssdp {
                         } catch (_: SocketException) {
                             break
                         }
-                        runCatching { handlePacket(s, buf, packet) }
+                        try {
+                            handlePacket(s, buf, packet)
+                        } catch (e: Exception) {
+                            // 应答是单播回源：发送失败（网卡/路由异常）以前被静默吞掉，表现为「搜不到设备」
+                            log.w("SSDP 应答失败: ${e.message}")
+                        }
                     }
                 } finally {
                     runCatching { s.close() }
@@ -305,21 +349,31 @@ object Ssdp {
         private fun handlePacket(socket: MulticastSocket, buf: ByteArray, packet: DatagramPacket) {
             val text = String(buf, 0, packet.length, Charsets.UTF_8)
             val lines = text.split("\r\n", "\n")
-            if (!lines.firstOrNull()?.trim().orEmpty().startsWith("M-SEARCH")) return
+            if (!lines.firstOrNull()?.trim().orEmpty().startsWith("M-SEARCH", ignoreCase = true)) return
             val headers = HashMap<String, String>()
             for (line in lines.drop(1)) {
                 val idx = line.indexOf(':')
                 if (idx <= 0) continue
                 headers[line.substring(0, idx).trim().uppercase()] = line.substring(idx + 1).trim()
             }
-            if (!headers["MAN"].orEmpty().contains("ssdp:discover", ignoreCase = true)) return
-            val st = headers["ST"].orEmpty()
-            // ssdp:all 回应全部，否则精确匹配自己通告的 NT
-            val matchSts = when (st) {
-                "ssdp:all" -> nts
-                in nts -> listOf(st)
-                else -> return
+            val source = "${packet.address?.hostAddress}:${packet.port}"
+            // MAN 按规范必须是 "ssdp:discover"；个别发送端省略，按缺省值放行
+            val man = headers["MAN"].orEmpty()
+            if (man.isNotEmpty() && !man.contains("ssdp:discover", ignoreCase = true)) {
+                log.d("SSDP M-SEARCH 忽略（MAN=$man, 来自 $source）")
+                return
             }
+            val st = headers["ST"].orEmpty()
+            // ssdp:all 回应全部，否则大小写不敏感地匹配自己通告的 NT
+            val matchSts = when {
+                st.equals("ssdp:all", ignoreCase = true) -> nts
+                nts.any { it.equals(st, ignoreCase = true) } -> listOf(st)
+                else -> {
+                    log.i("SSDP M-SEARCH 未匹配 ST=$st（来自 $source）")
+                    return
+                }
+            }
+            log.i("SSDP 回应 M-SEARCH ST=$st（来自 $source，共 ${matchSts.size} 条）")
             val location = locationProvider()
             for (matchSt in matchSts) {
                 val response = message(

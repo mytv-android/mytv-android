@@ -131,6 +131,12 @@ class CastMirrorActivity : Activity(), SurfaceHolder.Callback {
         private var videoDisabled = false
         private val videoQueue = LinkedBlockingDeque<Cmd>(VIDEO_QUEUE_CAP)
 
+        /** 解码器就绪前到达的帧（镜像页冷启动期间，起始 IDR 就在其中）；就绪后按序补放 */
+        private val pendingVideo = ArrayDeque<Cmd.VideoData>()
+
+        /** 本次会话是否已渲染出首帧（诊断用，一次会话只打一条） */
+        private var firstFrameRendered = false
+
         // ---- 音视频对齐（NTP 时基） ----
         // 音频走 AudioTrack.write 自然节奏（隐式主时钟，恒定滞后 AudioTrack 缓冲时长），
         // 视频 PTS = libplay NTP 本地时钟（CLOCK_REALTIME µs）换算单调时钟后叠加此时延，
@@ -226,15 +232,40 @@ class CastMirrorActivity : Activity(), SurfaceHolder.Callback {
         private fun videoLoop() {
             var running = true
             while (running) {
-                val cmd = videoQueue.pollFirst(200, TimeUnit.MILLISECONDS) ?: continue
+                val cmd = videoQueue.pollFirst(200, TimeUnit.MILLISECONDS)
+                if (cmd == null) {
+                    // 客户端停在静帧时不再有输入：已解码待呈现的帧仍要交出去
+                    drainVideoOutput()
+                    continue
+                }
                 when (cmd) {
                     is Cmd.VideoConfig -> {
+                        val previous = videoConfig
                         videoConfig = cmd
                         videoDisabled = false // 新会话重试（上一会话解码器创建失败未必代表本次也失败）
                         refreshTimeAnchor()
+                        // 分辨率/编码变化（客户端旋转等）需重建解码器，否则沿用旧 csd 会解不出画面
+                        if (previous != null &&
+                            (previous.isH265 != cmd.isH265 || !previous.sps.contentEquals(cmd.sps))
+                        ) {
+                            releaseVideoCodec()
+                            pendingVideo.clear()
+                        }
+                        firstFrameRendered = false
                         configureVideoIfNeeded()
+                        flushPendingVideo()
                     }
                     is Cmd.VideoData -> {
+                        if (videoCodec == null) {
+                            configureVideoIfNeeded()
+                            if (videoCodec == null) {
+                                // surface/解码器未就绪（镜像页冷启动）：缓存等就绪后补放。
+                                // 直接丢弃会把会话起始的 IDR 一起丢掉，后续 P 帧永远解不出画面（黑屏）
+                                if (!videoDisabled) bufferPendingVideo(cmd)
+                                continue
+                            }
+                            flushPendingVideo()
+                        }
                         feedVideo(cmd.data, cmd.ptsUs)
                         drainVideoOutput()
                     }
@@ -242,27 +273,54 @@ class CastMirrorActivity : Activity(), SurfaceHolder.Callback {
                         surface = cmd.surface
                         if (cmd.surface == null) {
                             releaseVideoCodec()
+                            pendingVideo.clear()
                         } else {
                             configureVideoIfNeeded()
+                            flushPendingVideo()
                         }
                     }
                     Cmd.VideoFlush -> {
                         refreshTimeAnchor()
+                        pendingVideo.clear()
+                        firstFrameRendered = false
                         runCatching { videoCodec?.flush() }
                             .onFailure { Log.w(TAG, "video flush failed: ${it.message}") }
                     }
                     Cmd.VideoStop -> {
                         clearData(videoQueue)
+                        pendingVideo.clear()
                         releaseVideoCodec()
                         videoConfig = null
                         mainHandler.post { finish() }
                     }
                     Cmd.Shutdown -> {
+                        pendingVideo.clear()
                         releaseVideoCodec()
                         running = false
                     }
                     else -> Unit
                 }
+            }
+        }
+
+        /** 缓存未就绪期间的帧；始终以最近的 IDR 为锚（只留当前 GOP），容量再兜底 */
+        private fun bufferPendingVideo(cmd: Cmd.VideoData) {
+            val isH265 = videoConfig?.isH265 == true
+            if (containsIdr(cmd.data, isH265)) pendingVideo.clear()
+            pendingVideo.addLast(cmd)
+            while (pendingVideo.size > PENDING_VIDEO_FRAMES) {
+                pendingVideo.removeFirst()
+            }
+        }
+
+        /** 解码器就绪后按序补放缓存帧（含起始 IDR），让画面立刻出来 */
+        private fun flushPendingVideo() {
+            if (videoCodec == null || pendingVideo.isEmpty()) return
+            Log.i(TAG, "replaying ${pendingVideo.size} buffered video frames")
+            while (pendingVideo.isNotEmpty()) {
+                val frame = pendingVideo.removeFirst()
+                feedVideo(frame.data, frame.ptsUs)
+                drainVideoOutput()
             }
         }
 
@@ -318,11 +376,15 @@ class CastMirrorActivity : Activity(), SurfaceHolder.Callback {
                 buffer.put(data)
                 // NTP 本地时钟（CLOCK_REALTIME µs）→ 单调时钟 µs，再叠加 AudioTrack 缓冲时延；
                 // ptsUs<=0（NTP 未同步）退化为到达时刻（旧行为）
-                val ptsUsMono = if (ptsUs > 0) {
+                val nowUs = System.nanoTime() / 1000
+                val convertedUs = if (ptsUs > 0) {
                     ptsUs + (realtimeToMonoNs + audioLatencyNs) / 1000
                 } else {
-                    System.nanoTime() / 1000
+                    nowUs
                 }
+                // NTP 时基换算异常时 PTS 可能远在未来，定时呈现会永远不兑现（声画都正常但画面黑），
+                // 超出合理前瞻就退化为到达时刻立即呈现
+                val ptsUsMono = if (convertedUs in 1..(nowUs + MAX_PTS_LEAD_US)) convertedUs else nowUs
                 codec.queueInputBuffer(index, 0, data.size, ptsUsMono, 0)
             } catch (e: Exception) {
                 Log.w(TAG, "feedVideo failed: ${e.message}")
@@ -339,7 +401,13 @@ class CastMirrorActivity : Activity(), SurfaceHolder.Callback {
                         // 定时渲染：PTS 传给 surface 按 vsync 对齐呈现（输入 PTS 经解码器透传）。
                         // 过去的时间戳立即渲染（视频落后时的自然降级），未来的进入 surface 排队，
                         // 排满后 dequeueOutput 返回 TRY_AGAIN 形成自然背压。
-                        index >= 0 -> codec.releaseOutputBuffer(index, videoBufferInfo.presentationTimeUs * 1000)
+                        index >= 0 -> {
+                            if (!firstFrameRendered) {
+                                firstFrameRendered = true
+                                Log.i(TAG, "first frame rendered (${videoBufferInfo.size}B)")
+                            }
+                            codec.releaseOutputBuffer(index, videoBufferInfo.presentationTimeUs * 1000)
+                        }
                         index == MediaCodec.INFO_TRY_AGAIN_LATER -> return
                         else -> Unit // INFO_OUTPUT_FORMAT_CHANGED 等，继续排
                     }
@@ -565,6 +633,12 @@ class CastMirrorActivity : Activity(), SurfaceHolder.Callback {
         private const val VIDEO_QUEUE_CAP = 90
         private const val AUDIO_QUEUE_CAP = 600
 
+        /** 解码器就绪前最多缓存的帧数（≈4s@30fps / 2s@60fps），超出丢最旧 */
+        private const val PENDING_VIDEO_FRAMES = 150
+
+        /** PTS 领先当前时刻的合理上限（µs）；超出视为 NTP 时基换算异常，退化为到达时刻 */
+        private const val MAX_PTS_LEAD_US = 2_000_000L
+
         /** AirPlay 音频固定 44100/16/2（raop_handlers.h：所有已支持格式均 44.1kHz） */
         private const val SAMPLE_RATE = 44100
         private const val CHANNELS = 2
@@ -614,7 +688,7 @@ class CastMirrorActivity : Activity(), SurfaceHolder.Callback {
 internal object CastMirrorBus {
 
     private const val TAG = "CastMirrorBus"
-    private const val MAX_BUFFERED_VIDEO_FRAMES = 90
+    private const val MAX_BUFFERED_VIDEO_FRAMES = 300
     private const val MAX_BUFFERED_AUDIO_FRAMES = 600
 
     private val lock = Any()
@@ -683,6 +757,9 @@ internal object CastMirrorBus {
         synchronized(lock) {
             val s = sink
             if (s == null) {
+                // 只保留最近一个 GOP：镜像页冷启动期间帧数可能超过缓冲上限，
+                // 若无脑丢最旧，会话起始的 IDR 会被挤掉，补放时就没有关键帧可解（黑屏）
+                if (containsIdr(data, videoCfg?.isH265 == true)) videoFrames.clear()
                 videoFrames.addLast(VideoFrame(data, ptsUs))
                 while (videoFrames.size > MAX_BUFFERED_VIDEO_FRAMES) videoFrames.removeFirst()
             } else {
@@ -746,4 +823,32 @@ internal object CastMirrorBus {
             sink?.onAudioStop()
         }
     }
+}
+
+/**
+ * 帧内是否含 IDR 关键帧 NAL（AVC type 5 / HEVC 19、20）。
+ * 镜像流按 GOP 组织，缓冲时以最近一个 IDR 为锚点才不会在冷启动窗口里丢掉关键帧。
+ * 起始码兼容 3/4 字节（libplay 输出 4 字节，Miracast ES 两者皆有）。
+ */
+private fun containsIdr(data: ByteArray, isH265: Boolean): Boolean {
+    var i = 0
+    while (i + 3 < data.size) {
+        val startLen = when {
+            data[i] == 0.toByte() && data[i + 1] == 0.toByte() && data[i + 2] == 1.toByte() -> 3
+            data[i] == 0.toByte() && data[i + 1] == 0.toByte() &&
+                data[i + 2] == 0.toByte() && data[i + 3] == 1.toByte() -> 4
+            else -> 0
+        }
+        if (startLen == 0) {
+            i++
+            continue
+        }
+        val headerIndex = i + startLen
+        if (headerIndex >= data.size) return false
+        val header = data[headerIndex].toInt() and 0xFF
+        val type = if (isH265) (header shr 1) and 0x3F else header and 0x1F
+        if (if (isH265) type == 19 || type == 20 else type == 5) return true
+        i = headerIndex
+    }
+    return false
 }
