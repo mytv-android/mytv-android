@@ -117,6 +117,12 @@
                     android:scheme="https"
                 />
             </intent-filter>
+
+            <!-- TCL 灵控桌面「我的应用」全幅卡片：306×196 的整卡图，应用名已烧进图里。
+                 缓存键是 <包名>_<activity名>，换图后需 pm clear 才会刷新。 -->
+            <meta-data
+                android:name="beidouui_icon"
+                android:value="tcl_launcher_card.png" />
         </activity>
 
         <activity
