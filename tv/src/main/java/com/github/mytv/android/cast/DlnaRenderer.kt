@@ -1,8 +1,7 @@
 package com.github.mytv.android.cast
 
 import android.content.Context
-import android.net.ConnectivityManager
-import com.github.mytv.core.data.utils.Globals
+import com.github.mytv.android.utlis.LanIp
 import com.github.mytv.core.data.utils.Logger
 import com.github.mytv.core.data.utils.SP
 import com.koushikdutta.async.AsyncServer
@@ -19,8 +18,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import java.net.Inet4Address
-import java.net.NetworkInterface
 import java.net.URI
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -847,35 +844,9 @@ object DlnaRenderer {
     """.trimIndent()
 
     // ------------------------------------------------------------------
-    // 本机地址（与 HttpServer.getLocalIpAddress 相同策略：
-    // 活动网络 → 接口枚举（优先非链路本地）→ 127.0.0.1）
+    // 本机地址（Wi-Fi / 以太网优先，见 [LanIp]）
     // ------------------------------------------------------------------
 
     /** 本机局域网 IPv4（原生 AirPlay 的 mDNS 通告复用） */
-    fun localIpAddress(): String {
-        activeNetworkIpv4()?.let { return it }
-        val candidates = runCatching {
-            NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
-                .filter { it.isUp && !it.isLoopback }
-                .flatMap { it.inetAddresses.toList() }
-                .filterIsInstance<Inet4Address>()
-                .filter { !it.isLoopbackAddress }
-        }.getOrElse { emptyList() }
-        return candidates.firstOrNull { !it.isLinkLocalAddress }?.hostAddress
-            ?: candidates.firstOrNull()?.hostAddress
-            ?: "127.0.0.1"
-    }
-
-    private fun activeNetworkIpv4(): String? = runCatching {
-        val cm = Globals.context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-            ?: return@runCatching null
-        val network = cm.activeNetwork ?: return@runCatching null
-        cm.getLinkProperties(network)?.linkAddresses
-            ?.firstOrNull {
-                val addr = it.address
-                addr is Inet4Address && !addr.isLoopbackAddress && !addr.isLinkLocalAddress
-            }
-            ?.address
-            ?.hostAddress
-    }.getOrNull()
+    fun localIpAddress(): String = LanIp.get()
 }

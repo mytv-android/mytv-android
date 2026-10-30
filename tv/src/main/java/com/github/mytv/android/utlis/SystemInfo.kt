@@ -4,8 +4,6 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import com.github.mytv.core.data.utils.Globals
-import java.net.Inet4Address
-import java.net.NetworkInterface
 
 /**
  * 系统信息快照（关于页「系统信息」栏位）
@@ -43,7 +41,7 @@ object SystemInfo {
         var networkName = "未知"
         var networkType = "无网络"
         var networkStatus = "未连接"
-        var ipAddress = localIpAddress()
+        val ipAddress = LanIp.get()
 
         runCatching {
             val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
@@ -66,13 +64,6 @@ object SystemInfo {
                 "以太网" -> "以太网"
                 else -> networkType
             }
-
-            // 优先用当前活动网络的链路地址，拿不到时回退接口枚举
-            runCatching {
-                cm.getLinkProperties(network)?.linkAddresses
-                    ?.firstOrNull { it.address is Inet4Address && !it.address.isLoopbackAddress }
-                    ?.address?.hostAddress
-            }.getOrNull()?.let { ipAddress = it }
         }
 
         return SystemInfoSnapshot(
@@ -94,17 +85,6 @@ object SystemInfo {
         val ssid = wm.connectionInfo?.ssid?.trim('"') ?: return null
         if (ssid.isBlank() || ssid == "<unknown ssid>" || ssid == "0x") return null
         return ssid
-    }
-
-    private fun localIpAddress(): String {
-        return runCatching {
-            NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
-                .filter { it.isUp && !it.isLoopback }
-                .flatMap { it.inetAddresses.toList() }
-                .filterIsInstance<Inet4Address>()
-                .firstOrNull { !it.isLoopbackAddress }
-                ?.hostAddress
-        }.getOrNull() ?: "127.0.0.1"
     }
 
     /**

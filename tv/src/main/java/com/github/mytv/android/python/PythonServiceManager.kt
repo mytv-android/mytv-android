@@ -25,6 +25,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import com.github.mytv.android.utlis.LanIp
 import com.github.mytv.core.data.network.DownloadProxy
 import com.github.mytv.core.data.utils.Globals
 import java.io.BufferedInputStream
@@ -33,8 +34,6 @@ import java.io.FileDescriptor
 import java.io.FileOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
-import java.net.Inet4Address
-import java.net.NetworkInterface
 import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
@@ -425,7 +424,7 @@ object PythonServiceManager {
     fun localUrl(service: PythonService): String = "http://127.0.0.1:${service.port}"
 
     /** 局域网地址（其他设备订阅时使用） */
-    fun lanUrl(service: PythonService): String = "http://${localIpAddress()}:${service.port}"
+    fun lanUrl(service: PythonService): String = "http://${LanIp.get()}:${service.port}"
 
     /** 把运行时状态与各服务状态整理成面板/设置页需要的 JSON 结构 */
     fun status(services: List<PythonService>): Status {
@@ -1034,22 +1033,5 @@ object PythonServiceManager {
             require(resultFile.exists()) { "自检未返回结果" }
             Globals.json.decodeFromString<PythonSelfTest>(resultFile.readText())
         }
-    }
-
-    private fun localIpAddress(): String {
-        val defaultIp = "127.0.0.1"
-        try {
-            val interfaces = NetworkInterface.getNetworkInterfaces() ?: return defaultIp
-            for (intf in interfaces) {
-                if (!intf.isUp || intf.isLoopback) continue
-                for (addr in intf.inetAddresses) {
-                    if (addr is Inet4Address && !addr.isLoopbackAddress) {
-                        return addr.hostAddress ?: continue
-                    }
-                }
-            }
-        } catch (_: Exception) {
-        }
-        return defaultIp
     }
 }

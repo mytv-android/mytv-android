@@ -20,9 +20,8 @@ import kotlinx.serialization.json.jsonPrimitive
 import com.github.mytv.core.data.utils.Globals
 import com.github.mytv.android.python.PythonService
 import com.github.mytv.android.python.PythonServiceManager
+import com.github.mytv.android.utlis.LanIp
 import java.io.File
-import java.net.Inet4Address
-import java.net.NetworkInterface
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -63,7 +62,7 @@ object JsServiceManager {
     fun localUrl(service: PythonService): String = "http://127.0.0.1:${service.port}"
 
     /** 局域网地址（其他设备订阅时使用） */
-    fun lanUrl(service: PythonService): String = "http://${localIpAddress()}:${service.port}"
+    fun lanUrl(service: PythonService): String = "http://${LanIp.get()}:${service.port}"
 
     /** 把运行时状态与各服务状态整理成面板/设置页需要的 JSON 结构 */
     fun status(services: List<PythonService>): PythonServiceManager.Status {
@@ -354,22 +353,5 @@ object JsServiceManager {
                 delay(AUTO_REFRESH_TICK_MS)
             }
         }
-    }
-
-    private fun localIpAddress(): String {
-        val defaultIp = "127.0.0.1"
-        try {
-            val interfaces = NetworkInterface.getNetworkInterfaces() ?: return defaultIp
-            for (intf in interfaces) {
-                if (!intf.isUp || intf.isLoopback) continue
-                for (addr in intf.inetAddresses) {
-                    if (addr is Inet4Address && !addr.isLoopbackAddress) {
-                        return addr.hostAddress ?: continue
-                    }
-                }
-            }
-        } catch (_: Exception) {
-        }
-        return defaultIp
     }
 }
