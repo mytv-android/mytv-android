@@ -1,0 +1,1207 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>myTV · 设置搜索（三端）</title>
+  <style>
+    @font-face {
+      font-family: "Google Sans Flex";
+      src: url("../core/designsystem/src/main/res/font/google_sans_flex_regular.ttf") format("truetype");
+      font-weight: 400;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Google Sans Flex";
+      src: url("../core/designsystem/src/main/res/font/google_sans_flex_medium.ttf") format("truetype");
+      font-weight: 500;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Google Sans Flex";
+      src: url("../core/designsystem/src/main/res/font/google_sans_flex_semibold.ttf") format("truetype");
+      font-weight: 600;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Google Sans Flex";
+      src: url("../core/designsystem/src/main/res/font/google_sans_flex_bold.ttf") format("truetype");
+      font-weight: 700;
+      font-display: swap;
+    }
+
+    /* 与 ui/theme/Color.kt + DynamicCinemaTokens.kt 的内置深色令牌一致 */
+    :root {
+      color-scheme: dark;
+      --surface-dim: #111415;
+      --surface-high: #282a2c;
+      --surface-highest: #333638;
+      --card72: color-mix(in srgb, #282a2c 72%, #111415);
+      --selected: #3a4b55;
+      --on-selected: #a8bbc7;
+      --primary: #9ccde8;
+      --on-primary: #003547;
+      --text: #e2e2e4;
+      --muted: #c0c7cd;
+      --focus: #e2e2e4;
+      --on-focus: #2e3132;
+
+      /* 网页面板令牌：page = surface-container-low，卡片 = surface-container-high */
+      --p-bg: #191C1D;
+      --p-bar: #191C1D;
+      --p-nav: #191C1D;
+      --p-card: #282A2C;
+      --p-line: #41484C;
+      --p-muted: #C0C7CD;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body {
+      background: #080a0b;
+      color: var(--text);
+      font-family: "Google Sans Flex", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+    button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+    svg { display: block; }
+
+    .stage { max-width: 1330px; margin: 0 auto; padding: 44px 28px 96px; }
+    .stage h1 { font-size: 28px; font-weight: 600; letter-spacing: .2px; margin: 0 0 10px; }
+    .lede { color: var(--muted); font-size: 14px; line-height: 1.75; max-width: 860px; margin: 0; }
+    .lede b { color: var(--text); font-weight: 500; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0; }
+    .chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 10px; border-radius: 8px; font-size: 12px;
+      background: #1c2124; color: var(--muted); border: 1px solid #2b3337;
+    }
+
+    section.end { margin-top: 60px; }
+    .end-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+    .end-head h2 { font-size: 18px; font-weight: 600; margin: 0; }
+    .end-head .tag { font-size: 11px; letter-spacing: .4px; padding: 3px 8px; border-radius: 6px; background: #1b2f38; color: var(--primary); }
+    .end-note { margin: 14px 0 0; color: var(--muted); font-size: 13px; line-height: 1.8; max-width: 920px; }
+    .end-note b { color: var(--text); font-weight: 500; }
+    .end-body { overflow-x: auto; padding: 4px 2px 12px; }
+    .end-body.fit { overflow: hidden; }
+
+    /* ================= 电视 ================= */
+    .tv-frame {
+      position: relative;
+      width: 1200px; height: 675px;
+      border: 1px solid #2a3236; border-radius: 20px;
+      overflow: hidden;
+      color: var(--text); font-size: 14px;
+      background: radial-gradient(90% 120% at 16% -10%, #1b3a40 0%, #121b1d 42%, #0d1113 100%);
+      box-shadow: 0 30px 80px rgba(0, 0, 0, .5);
+      display: flex; flex-direction: column;
+      outline: none;
+    }
+    .tv-head { flex: 0 0 64px; display: flex; align-items: center; gap: 16px; padding: 0 58px; }
+    .tv-head h3 { margin: 0; font-size: 22px; line-height: 28px; font-weight: 700; letter-spacing: .2px; }
+    .tv-head .tv-crumb { color: var(--muted); font-weight: 400; }
+    .tv-back {
+      height: 40px; padding: 0 20px; border-radius: 999px;
+      display: inline-flex; align-items: center; gap: 8px;
+      background: var(--card72); color: var(--text);
+      font-size: 14px; line-height: 20px; font-weight: 500;
+      transition: background .15s;
+    }
+    .tv-back:hover { background: color-mix(in srgb, var(--surface-high) 88%, var(--surface-dim)); }
+    .tv-back[hidden] { display: none; }
+    .tv-body { flex: 1; min-height: 0; padding: 10px 58px 24px; overflow: auto; scrollbar-width: none; }
+    .tv-body::-webkit-scrollbar { display: none; }
+
+    /* 分类栅格：完全沿用现有磁贴，只多一个「搜索」 */
+    .tv-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; }
+    .tv-tile {
+      height: 104px; border-radius: 12px;
+      background: var(--card72);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+      color: var(--text);
+      transition: transform .18s cubic-bezier(.2,.8,.2,1), background .18s, color .18s;
+    }
+    .tv-tile:hover { background: color-mix(in srgb, var(--surface-high) 88%, var(--surface-dim)); }
+    .tv-tile.is-focus { background: var(--focus); color: var(--on-focus); transform: scale(1.05); box-shadow: 0 12px 30px rgba(0, 0, 0, .35); }
+    .tv-tile .t-label { font-size: 14px; line-height: 20px; font-weight: 500; }
+
+    /* 搜索页：左侧输入 + 现有 SearchKeyboard 样式；右侧设置行 */
+    .tv-search { display: flex; gap: 20px; height: 100%; min-height: 0; }
+    .tv-search-card {
+      flex: 0 0 384px; min-height: 0;
+      background: var(--card72); border-radius: 20px; padding: 16px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .tv-input {
+      height: 56px; border-radius: 28px; padding: 0 16px;
+      display: flex; align-items: center; gap: 12px;
+      background: var(--surface-highest); color: var(--text);
+      transition: background .18s, color .18s;
+    }
+    .tv-input.is-focus { background: var(--focus); color: var(--on-focus); }
+    .tv-input input {
+      flex: 1; min-width: 0; border: 0; outline: 0; background: transparent;
+      color: inherit; font: inherit; font-size: 16px; line-height: 24px;
+    }
+    .tv-input input::placeholder { color: #aab4b9; }
+    .tv-input.is-focus input::placeholder { color: #6a7175; }
+
+    .tv-keys { display: flex; flex-direction: column; gap: 8px; }
+    .tv-keys .row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+    .tv-keys .row.actions { grid-template-columns: repeat(3, 1fr); margin-bottom: 2px; }
+    .tv-key {
+      aspect-ratio: 1; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center; gap: 5px;
+      background: color-mix(in srgb, var(--surface-highest) 72%, var(--surface-dim));
+      color: var(--text); font-size: 14px; line-height: 20px; font-weight: 500;
+      transition: border-radius .16s, background .16s, color .16s, transform .12s;
+    }
+    .tv-key:hover { background: var(--surface-highest); }
+    .tv-key.flash { background: var(--focus); color: var(--on-focus); border-radius: 14px; transform: scale(.97); }
+    .tv-key.actions { height: 40px; aspect-ratio: auto; font-size: 14px; font-weight: 500; border-radius: 20px; }
+
+    .tv-results { flex: 1; min-width: 0; min-height: 0; overflow: auto; padding-right: 4px; scrollbar-width: none; }
+    .tv-results::-webkit-scrollbar { display: none; }
+    .tv-res-list { display: flex; flex-direction: column; gap: 2px; }
+
+    /* 设置行：与 SettingsListItem 一致（headline / supporting / 尾部取值胶囊） */
+    .set-row {
+      width: 100%; min-height: 56px; border-radius: 12px; padding: 8px 16px;
+      display: flex; align-items: center; gap: 16px; text-align: left;
+      background: var(--card72); color: var(--text);
+      transition: background .15s, color .15s;
+    }
+    .set-row.two-line { min-height: 72px; }
+    .set-row:hover { background: color-mix(in srgb, var(--surface-high) 88%, var(--surface-dim)); }
+    .set-row.is-focus { background: var(--focus); color: var(--on-focus); }
+    .set-main { flex: 1; min-width: 0; display: block; }
+    .set-name { display: block; font-size: 16px; line-height: 24px; font-weight: 400; }
+    .set-name em { font-style: normal; color: var(--primary); font-weight: 600; }
+    .set-row.is-focus .set-name em { color: #32647B; }
+    .set-sub { display: block; font-size: 14px; line-height: 20px; }
+    .set-chip {
+      flex: 0 0 auto; padding: 4px 12px; border-radius: 8px;
+      background: var(--selected); color: var(--on-selected);
+      font-size: 14px; line-height: 20px; font-weight: 500; white-space: nowrap;
+    }
+    .set-row.is-focus .set-chip { background: #00000014; color: #3f4548; }
+
+    /* M3 开关：52 × 32，滑块 24 */
+    .set-switch { flex: 0 0 auto; width: 52px; height: 32px; border-radius: 16px; background: #3a4247; position: relative; }
+    .set-switch::after { content: ""; position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: #d7dbdd; transition: left .18s, right .18s; }
+    .set-switch.on { background: var(--primary); }
+    .set-switch.on::after { left: auto; right: 4px; background: #0b2b35; }
+    .set-row.is-focus .set-switch { background: #00000026; }
+    .set-row.is-focus .set-switch.on { background: #32647B; }
+    .set-row.is-focus .set-switch::after { background: #f2f4f5; }
+
+    /* 空状态：与 SearchResult 的空状态卡片一致（hero 20、titleMedium / bodyMedium） */
+    .tv-empty-wrap { height: 100%; display: grid; place-items: center; }
+    .tv-empty-card {
+      background: var(--card72); border-radius: 20px;
+      padding: 32px 40px; text-align: center;
+    }
+    .tv-empty-card h4 { margin: 0 0 8px; font-size: 16px; line-height: 24px; font-weight: 500; }
+    .tv-empty-card p { margin: 0; font-size: 14px; line-height: 20px; color: var(--muted); }
+
+    /* ================= 手机 ================= */
+    .phone-frame {
+      position: relative;
+      width: 412px; height: 892px; max-height: calc(100dvh - 120px); min-height: 680px;
+      border: 1px solid #343a3e; border-radius: 30px; overflow: hidden;
+      background: var(--surface-dim); color: var(--text);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, .45);
+      display: flex; flex-direction: column;
+    }
+    .p-head { flex: 0 0 auto; }
+    .p-title { height: 64px; display: flex; align-items: center; gap: 4px; padding: 0 12px 0 4px; }
+    .p-title h3 { margin: 0; font-size: 22px; line-height: 28px; font-weight: 700; }
+    .p-title .crumb { color: var(--muted); font-weight: 400; }
+    .p-back { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; color: var(--text); }
+    .p-back:hover { background: #ffffff10; }
+    .p-back[hidden] { display: none; }
+
+    /* 搜索框：与现有竖屏搜索页同一规格（56dp 胶囊、容器色） */
+    .p-search {
+      height: 56px; border-radius: 28px; padding: 0 4px 0 16px; margin: 0 16px 8px;
+      display: flex; align-items: center; gap: 12px;
+      background: var(--surface-high);
+    }
+    .p-search svg { color: var(--muted); flex: 0 0 auto; }
+    .p-search input {
+      flex: 1; min-width: 0; border: 0; outline: 0; background: transparent;
+      color: var(--text); font: inherit; font-size: 16px;
+    }
+    .p-search input::placeholder { color: #8f9a9f; }
+    .p-clear { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); }
+    .p-clear:hover { background: #ffffff12; color: var(--text); }
+    .p-clear[hidden] { display: none; }
+
+    .p-body { flex: 1; min-height: 0; overflow: auto; padding: 8px 16px 28px; scrollbar-width: none; }
+    .p-body::-webkit-scrollbar { display: none; }
+    .p-group-label { padding: 24px 16px 8px; color: var(--muted); font-size: 12px; line-height: 16px; letter-spacing: .3px; }
+    .p-group-label:first-child { padding-top: 8px; }
+
+    /* 分段列表：现有竖屏分组外观（外 16、内 4、2dp 缝） */
+    .pgroup { display: flex; flex-direction: column; gap: 2px; }
+    .prow {
+      min-height: 64px; padding: 12px 16px; width: 100%;
+      display: flex; align-items: center; gap: 16px;
+      background: var(--surface-high); border-radius: 4px;
+      color: var(--text); text-align: left;
+    }
+    .prow.set { min-height: 56px; padding: 8px 16px; }
+    .prow.two-line { min-height: 72px; }
+    .prow:first-child { border-top-left-radius: 16px; border-top-right-radius: 16px; }
+    .prow:last-child { border-bottom-left-radius: 16px; border-bottom-right-radius: 16px; }
+    .prow:only-child { border-radius: 16px; }
+    .prow:active { background: #313437; }
+    .prow.is-target { background: var(--selected); }
+    .p-main { flex: 1; min-width: 0; display: block; }
+    .p-name { display: block; font-size: 16px; line-height: 24px; font-weight: 400; }
+    .prow .p-name { font-weight: 500; }
+    .prow.set .p-name { font-weight: 400; }
+    .p-name em { font-style: normal; color: var(--primary); font-weight: 600; }
+    .p-sub { display: block; font-size: 14px; line-height: 20px; }
+    .p-icon { width: 40px; height: 40px; border-radius: 50%; flex: 0 0 auto; display: grid; place-items: center; color: var(--muted); background: #ffffff14; }
+    .p-val { font-size: 14px; line-height: 20px; padding: 4px 12px; border-radius: 8px; background: var(--selected); color: var(--on-selected); white-space: nowrap; font-weight: 500; }
+    .prow.is-target .p-val { background: #00000020; }
+    .prow .chev { color: var(--muted); flex: 0 0 auto; }
+    .p-tip { margin: 16px 8px 0; color: var(--muted); font-size: 14px; line-height: 20px; }
+
+    /* ================= 网页面板 ================= */
+    .web-frame {
+      position: relative; width: 1280px; height: 800px;
+      border: 1px solid #2a3236; border-radius: 16px; overflow: hidden;
+      background: var(--p-bg); color: var(--text);
+      box-shadow: 0 30px 80px rgba(0, 0, 0, .5);
+      display: flex; flex-direction: column;
+    }
+    .w-bar { flex: 0 0 64px; display: flex; align-items: center; gap: 12px; padding: 0 12px 0 16px; background: var(--p-bar); }
+    .w-logo { width: 32px; height: 32px; border-radius: 8px; background: var(--primary); color: var(--on-primary); display: grid; place-items: center; font-size: 13px; font-weight: 700; }
+    .w-title { font-size: 22px; line-height: 28px; font-weight: 700; }
+    .w-search {
+      margin-left: 22px; width: 300px; height: 40px; border-radius: 999px;
+      display: flex; align-items: center; gap: 8px; padding: 0 14px;
+      background: var(--p-card); color: var(--p-muted); font-size: 14px; line-height: 20px;
+    }
+    .w-search:hover { background: #2E3133; color: var(--text); }
+    .w-kbd { margin-left: auto; font-size: 11px; padding: 2px 6px; border-radius: 6px; background: #ffffff12; color: #b4bfc5; }
+    .w-bar .spacer { flex: 1; }
+    .w-icon-btn { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--p-muted); }
+    .w-icon-btn:hover { background: #ffffff10; color: var(--text); }
+
+    .w-body { flex: 1; min-height: 0; display: flex; }
+    .w-nav { flex: 0 0 248px; background: var(--p-nav); padding: 4px 12px 24px; overflow: auto; scrollbar-width: none; }
+    .w-nav::-webkit-scrollbar { display: none; }
+    .w-nav-group { padding: 14px 16px 6px; font-size: 12px; line-height: 16px; font-weight: 500; color: #7d898f; }
+    .w-nav-item { width: 100%; height: 44px; border-radius: 999px; padding: 0 16px; display: flex; align-items: center; gap: 12px; color: #b6c0c5; font-size: 14px; line-height: 20px; font-weight: 500; }
+    .w-nav-item:hover { background-image: linear-gradient(#ffffff0d, #ffffff0d); color: var(--text); }
+    .w-nav-item.is-active { background: var(--selected); color: var(--on-selected); }
+    .w-content { flex: 1; min-width: 0; overflow: auto; padding: 16px 24px 48px; }
+    .w-container { width: 100%; max-width: 760px; margin: 0 auto; }
+    .w-page-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 18px; }
+    .w-page-head h3 { margin: 0; font-size: 22px; line-height: 28px; font-weight: 700; }
+    .w-page-head .w-crumb { color: var(--p-muted); font-size: 14px; }
+    .w-group { display: flex; flex-direction: column; gap: 2px; }
+    .w-row { min-height: 56px; display: flex; align-items: center; gap: 16px; padding: 10px 16px; background: var(--p-card); border-radius: 4px; }
+    .w-row:first-child { border-top-left-radius: 16px; border-top-right-radius: 16px; }
+    .w-row:last-child { border-bottom-left-radius: 16px; border-bottom-right-radius: 16px; }
+    .w-row:only-child { border-radius: 16px; }
+    .w-row.is-target { background: var(--selected); color: var(--on-selected); }
+    .w-main { flex: 1; min-width: 0; }
+    .w-label { font-size: 16px; line-height: 24px; font-weight: 500; }
+    .w-label em, .w-desc em { font-style: normal; color: var(--primary); }
+    .w-desc { font-size: 14px; line-height: 20px; color: var(--p-muted); }
+    .w-row.is-target .w-desc { color: var(--on-selected); }
+    .w-switch { width: 42px; height: 22px; border-radius: 11px; background: #3a4247; position: relative; flex: 0 0 auto; }
+    .w-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #cfd6da; }
+    .w-switch.on { background: var(--primary); }
+    .w-switch.on::after { left: auto; right: 3px; background: #0b2b35; }
+    .w-select { height: 32px; padding: 0 10px; border-radius: 8px; display: flex; align-items: center; gap: 8px; background: #ffffff0b; border: 1px solid #ffffff12; color: #cbd3d7; font-size: 12.5px; }
+
+    /* 搜索弹窗：沿用面板的卡片 / 描边输入框 / 设置行 */
+    .w-scrim { position: absolute; inset: 0; display: none; background: rgba(0, 0, 0, .6); z-index: 5; }
+    .w-scrim.open { display: block; }
+    .w-dialog {
+      position: absolute; left: 50%; top: 12%; transform: translateX(-50%);
+      width: 560px; max-height: 600px;
+      background: var(--p-card); border-radius: 20px;
+      box-shadow: 0 30px 80px rgba(0, 0, 0, .6);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .w-dlg-title { padding: 24px 24px 0; font-size: 22px; line-height: 28px; font-weight: 700; }
+    .w-dlg-field {
+      margin: 16px 24px 8px; height: 56px; border-radius: 4px;
+      border: 1px solid var(--p-line); display: flex; align-items: center; gap: 12px; padding: 0 16px;
+      color: var(--p-muted);
+    }
+    .w-dlg-field:focus-within { border-color: var(--primary); }
+    .w-dlg-field input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: 16px; line-height: 24px; }
+    .w-dlg-field input::placeholder { color: #7d898f; }
+    .w-dlg-list { overflow: auto; padding: 8px 16px 16px; }
+    .w-dlg-group { display: flex; flex-direction: column; gap: 2px; }
+    .w-dlg-row { width: 100%; min-height: 56px; display: flex; align-items: center; gap: 16px; padding: 10px 16px; border-radius: 4px; text-align: left; }
+    .w-dlg-row:hover { background: #ffffff08; }
+    .w-dlg-row.is-focus { background: var(--selected); color: var(--on-selected); }
+    .w-dlg-main { flex: 1; min-width: 0; display: block; }
+    .w-dlg-name { display: block; font-size: 16px; line-height: 24px; font-weight: 500; }
+    .w-dlg-name em { font-style: normal; color: var(--primary); font-weight: 600; }
+    .w-dlg-row.is-focus .w-dlg-name em { color: var(--on-selected); }
+    .w-dlg-path { display: block; font-size: 14px; line-height: 20px; color: var(--p-muted); }
+    .w-dlg-row.is-focus .w-dlg-path { color: var(--on-selected); }
+    .w-dlg-val { font-size: 14px; line-height: 20px; color: #a9b4b9; white-space: nowrap; }
+    .w-dlg-row.is-focus .w-dlg-val { color: var(--on-selected); }
+    .w-dlg-empty { padding: 32px 20px; color: var(--p-muted); font-size: 14px; line-height: 20px; }
+    .w-dlg-empty b { color: #c3ccd0; font-weight: 500; }
+  </style>
+</head>
+<body>
+<div class="stage">
+  <h1>设置搜索 · 三端 UI 稿</h1>
+  <p class="lede">
+    现有页面与组件一律不改，只新增搜索入口与搜索结果：电视分类栅格只多一个搜索磁贴，搜索页复用现有搜索页的
+    输入框 + 虚拟键盘 + 设置行；竖屏复用现有搜索胶囊与分段列表；面板新增一个 Material 卡片式搜索弹窗。
+    三端共用同一份设置索引（名称 / 说明 / 分类 / 拼音首字母），选中后进入所属分类并定位该行。
+  </p>
+  <div class="chips">
+    <span class="chip">电视 · 搜索磁贴 + 现有搜索页</span>
+    <span class="chip">手机 · 现有搜索胶囊 + 分段列表</span>
+    <span class="chip">面板 · 顶栏入口 + 卡片弹窗</span>
+  </div>
+
+  <section class="end">
+    <div class="end-head"><h2>电视 · 横屏</h2><span class="tag">1920 × 1080 · 遥控器</span></div>
+    <div class="end-body fit">
+      <div class="tv-frame" id="tvFrame" tabindex="-1"></div>
+    </div>
+    <p class="end-note">
+      分类栅格第一格新增 <b>搜索</b>；进入后左侧是现有搜索页同款的输入框与虚拟键盘，右侧结果直接使用
+      <b>设置行</b>（名称 / 说明 / 当前取值），不引入新样式。↑↓ 选择，OK 跳到分类并定位该行。
+    </p>
+  </section>
+
+  <section class="end">
+    <div class="end-head"><h2>手机 · 竖屏</h2><span class="tag">412 × 892 · 触屏</span></div>
+    <div class="end-body">
+      <div class="phone-frame" id="phoneFrame"></div>
+    </div>
+    <p class="end-note">
+      分类列表顶部新增现有搜索页同款的 <b>56dp 搜索胶囊</b>，输入即筛；结果按分类分段（现有竖屏分段列表），
+      行内即名称、说明与取值。清空后回到原来的分类列表。
+    </p>
+  </section>
+
+  <section class="end">
+    <div class="end-head"><h2>网页面板</h2><span class="tag">1440 × 900 · 鼠标 / 键盘</span></div>
+    <div class="end-body fit">
+      <div class="web-frame" id="webFrame"></div>
+    </div>
+    <p class="end-note">
+      顶栏新增搜索入口（Ctrl/⌘ + K）；弹窗沿用面板的卡片、描边输入框与设置行，结果同时承担页面导航：
+      回车跳到对应页面并定位该项。
+    </p>
+  </section>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ---------------- 图标（与现有图标集一致的线性风格） ---------------- */
+  const ICONS = {
+    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/>',
+    devices: '<rect x="2.6" y="4.6" width="12.4" height="9.6" rx="2"/><rect x="16.6" y="8.2" width="4.8" height="11.2" rx="1.4"/><path d="M6.4 17.4h6"/>',
+    list: '<path d="M4 6.5h16M4 12h16M4 17.5h10"/>',
+    tools: '<circle cx="12" cy="12" r="3.1"/><path d="M12 3v2.6M12 18.4V21M3 12h2.6M18.4 12H21M5.6 5.6l1.9 1.9M16.5 16.5l1.9 1.9M18.4 5.6l-1.9 1.9M7.5 16.5l-1.9 1.9"/>',
+    calendar: '<rect x="3.2" y="5" width="17.6" height="15.4" rx="2.2"/><path d="M3.2 9.6h17.6M8 3v4M16 3v4"/>',
+    display: '<rect x="3" y="4.2" width="18" height="12.6" rx="2"/><path d="M8.6 20.4h6.8M12 16.8v3.6"/>',
+    palette: '<path d="M12 3.2a8.8 8.8 0 1 0 0 17.6h1.1a2.1 2.1 0 0 0 .3-4.2 1.9 1.9 0 0 1 .2-3.8H17a3.8 3.8 0 0 0 3.8-3.8C20.8 5.6 16.9 3.2 12 3.2Z"/><circle cx="8" cy="8.4" r=".9"/><circle cx="12.4" cy="7.2" r=".9"/><circle cx="7.2" cy="12.6" r=".9"/>',
+    gamepad: '<rect x="2.6" y="7.2" width="18.8" height="9.6" rx="4.8"/><path d="M7.6 10.4v3.2M6 12h3.2"/><circle cx="15.4" cy="11.2" r=".9"/><circle cx="17.4" cy="13.2" r=".9"/>',
+    play: '<circle cx="12" cy="12" r="8.8"/><path d="m10.2 8.6 4.8 3.4-4.8 3.4z"/>',
+    download: '<path d="M12 4v10.4m0 0 3.8-3.8M12 14.4l-3.8-3.8"/><path d="M4.4 18.6h15.2"/>',
+    globe: '<circle cx="12" cy="12" r="8.8"/><path d="M3.2 12h17.6M12 3.2c2.9 3.6 2.9 14 0 17.6M12 3.2c-2.9 3.6-2.9 14 0 17.6"/>',
+    refresh: '<path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4.2v4h-4"/>',
+    wifi: '<path d="M4.2 9.2a11.6 11.6 0 0 1 15.6 0M7 12.6a7.6 7.6 0 0 1 10 0M9.8 16a3.7 3.7 0 0 1 4.4 0"/><circle cx="12" cy="19.2" r="1"/>',
+    cloud: '<path d="M7.2 18.2a4.2 4.2 0 0 1 .4-8.4 6 6 0 0 1 11.4 1.9 3.6 3.6 0 0 1-.8 6.5z"/>',
+    shield: '<path d="M12 3.2 5.2 6v5.6c0 4 2.9 7 6.8 8.2 3.9-1.2 6.8-4.2 6.8-8.2V6z"/><path d="m9.2 12 2 2 3.8-3.8"/>',
+    bug: '<rect x="8" y="7" width="8" height="10.4" rx="4"/><path d="M12 3.2V7M4.4 11h3.6M16 11h3.6M5.6 17.2 8.4 15.4M18.4 17.2 15.6 15.4M5.6 6l2.8 1.8M18.4 6l-2.8 1.8"/>',
+    logs: '<path d="M8.4 6.4h12M8.4 12h12M8.4 17.6h12"/><circle cx="3.8" cy="6.4" r=".9"/><circle cx="3.8" cy="12" r=".9"/><circle cx="3.8" cy="17.6" r=".9"/>',
+    chevron: '<path d="m9.4 5.4 6.6 6.6-6.6 6.6"/>',
+    back: '<path d="m14.6 5.4-6.6 6.6 6.6 6.6"/>',
+    backspace: '<path d="M8.6 5.4h11a2 2 0 0 1 2 2v9.2a2 2 0 0 1-2 2h-11L3 12z"/><path d="m11.4 9.6 4.8 4.8M16.2 9.6l-4.8 4.8"/>',
+    clear: '<path d="M4 7h16M9.4 7V4.4h5.2V7M6.2 7l1 13h9.6l1-13"/>',
+    mic: '<rect x="9.2" y="3.2" width="5.6" height="10.2" rx="2.8"/><path d="M5.8 11.2a6.2 6.2 0 0 0 12.4 0M12 17.4v3.4"/>',
+    close: '<path d="m6.4 6.4 11.2 11.2M17.6 6.4 6.4 17.6"/>'
+  };
+
+  function icon(name, size) {
+    return '<svg width="' + (size || 20) + '" height="' + (size || 20) + '" viewBox="0 0 24 24" fill="none" ' +
+      'stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + ICONS[name] + '</svg>';
+  }
+
+  /* ---------------- 设置索引（与现有分类 / 条目一致） ---------------- */
+  const CATS = [
+    { id: 'app', name: '通用', py: 'ty', icon: 'devices' },
+    { id: 'iptv', name: '订阅源', py: 'dyy', icon: 'list' },
+    { id: 'service', name: '服务', py: 'fw', icon: 'tools' },
+    { id: 'epg', name: 'EPG', py: 'epg', icon: 'calendar' },
+    { id: 'ui', name: '界面', py: 'jm', icon: 'display' },
+    { id: 'theme', name: '主题', py: 'zt', icon: 'palette' },
+    { id: 'control', name: '控制', py: 'kz', icon: 'gamepad' },
+    { id: 'player', name: '播放器', py: 'bfq', icon: 'play' },
+    { id: 'components', name: '组件', py: 'zj', icon: 'download' },
+    { id: 'webview', name: '网页播放器', py: 'wybfq', icon: 'globe' },
+    { id: 'update', name: '更新', py: 'gx', icon: 'refresh' },
+    { id: 'network', name: '网络', py: 'wl', icon: 'wifi' },
+    { id: 'cloudsync', name: '云同步', py: 'ytb', icon: 'cloud' },
+    { id: 'permissions', name: '权限', py: 'qx', icon: 'shield' },
+    { id: 'debug', name: '调试', py: 'ts', icon: 'bug' },
+    { id: 'log', name: '日志', py: 'rz', icon: 'logs' }
+  ];
+
+  const ITEMS = [
+    { id: 'app-boot', cat: 'app', name: '开机自启', desc: '设备开机后自动进入应用', type: 'switch', on: false, py: 'kqzz' },
+    { id: 'app-startup', cat: 'app', name: '启动页面', desc: '启动应用后进入的页面', type: 'value', value: '首页', py: 'qdym' },
+    { id: 'app-lang', cat: 'app', name: '语言', desc: '应用界面语言', type: 'value', value: '简体中文', py: 'yy' },
+    { id: 'app-bgplay', cat: 'app', name: '后台播放', desc: '退到后台时继续播放声音', type: 'switch', on: true, py: 'htbf' },
+    { id: 'app-pip', cat: 'app', name: '画中画', desc: '切换到其他应用时以小窗继续播放', type: 'switch', on: false, py: 'hzh' },
+    { id: 'app-cast', cat: 'app', name: '投屏接收', desc: '允许其他设备投屏到此设备', type: 'switch', on: true, py: 'tpjs' },
+    { id: 'app-backup', cat: 'app', name: '备份管理', desc: '备份与恢复应用数据', type: 'link', value: '7 项', py: 'bfgl' },
+    { id: 'app-cache', cat: 'app', name: '清除缓存', desc: '清理频道列表、图标与节目单缓存', type: 'action', value: '', py: 'qchc' },
+    { id: 'app-sysbackup', cat: 'app', name: '系统备份', desc: '允许系统备份应用数据', type: 'switch', on: false, py: 'xtbf' },
+
+    { id: 'iptv-sources', cat: 'iptv', name: '订阅源', desc: '管理订阅源、网页源与本地文件', type: 'link', value: '3 个', py: 'dyy' },
+    { id: 'iptv-hidden', cat: 'iptv', name: '隐藏频道规则', desc: '按名称或分组隐藏频道', type: 'link', value: '12 条', py: 'ycpdgz' },
+    { id: 'iptv-alias', cat: 'iptv', name: '频道别名', desc: '为频道指定别名与台标', type: 'link', value: '0 条', py: 'pdbm' },
+    { id: 'iptv-merge', cat: 'iptv', name: '相似频道合并', desc: '自动合并名称相近的频道', type: 'switch', on: true, py: 'xspdhb' },
+    { id: 'iptv-encrypted', cat: 'iptv', name: '支持加密频道组', desc: '识别并解密加密的频道分组', type: 'switch', on: false, py: 'zcjmpdz' },
+    { id: 'iptv-cache', cat: 'iptv', name: '订阅源缓存时间', desc: '多久重新拉取一次订阅源', type: 'value', value: '1 小时', py: 'dyyhcsj' },
+    { id: 'iptv-groupcfg', cat: 'iptv', name: '分组级参数', desc: '为单个分组设置独立的播放参数', type: 'link', value: '', py: 'fzjcs' },
+
+    { id: 'svc-python', cat: 'service', name: 'Python 服务', desc: '管理 Python 脚本服务', type: 'link', value: '2 个脚本', py: 'fw python' },
+    { id: 'svc-python-rt', cat: 'service', name: 'Python 运行环境', desc: '按需下载并安装运行环境', type: 'link', value: '已安装', py: 'yxhj python' },
+    { id: 'svc-php-rt', cat: 'service', name: 'PHP 运行环境', desc: '按需下载并安装运行环境', type: 'link', value: '未安装', py: 'yxhj php' },
+    { id: 'svc-panel', cat: 'service', name: '服务面板', desc: '在浏览器中管理脚本与运行环境', type: 'link', value: '', py: 'fwmb' },
+
+    { id: 'epg-enable', cat: 'epg', name: '节目单启用', desc: '加载并显示电视节目单', type: 'switch', on: true, py: 'jmdqy' },
+    { id: 'epg-source', cat: 'epg', name: 'EPG 源', desc: '节目单来源', type: 'value', value: '3 个源', py: 'epgy' },
+    { id: 'epg-follow', cat: 'epg', name: '跟随订阅源', desc: '使用订阅源自带的节目单地址', type: 'switch', on: true, py: 'gsdyy' },
+    { id: 'epg-threshold', cat: 'epg', name: '刷新时间阈值', desc: '启动后超过该时间才重新拉取', type: 'value', value: '4 小时', py: 'sxsjyz' },
+    { id: 'epg-classic', cat: 'epg', name: '经典选台界面节目单常显', desc: '经典选台面板中始终显示节目单', type: 'switch', on: false, py: 'jdxtjmjmdcx' },
+
+    { id: 'ui-progress', cat: 'ui', name: '节目进度', desc: '在选台信息条显示节目进度', type: 'switch', on: true, py: 'jmjd' },
+    { id: 'ui-logo', cat: 'ui', name: '台标显示', desc: '在信息条与节目指南中显示频道台标', type: 'switch', on: true, py: 'tbxs' },
+    { id: 'ui-time', cat: 'ui', name: '时间显示', desc: '播放页时钟的显示方式', type: 'value', value: '不显示', py: 'sjxs' },
+    { id: 'ui-listanim', cat: 'ui', name: '列表项动画', desc: '列表获得焦点时的缩放与过渡', type: 'switch', on: true, py: 'lbxdh' },
+    { id: 'ui-lazy', cat: 'ui', name: '列表懒渲染', desc: '分批渲染，降低低性能设备卡顿', type: 'switch', on: false, py: 'lblxr' },
+    { id: 'ui-focus', cat: 'ui', name: '焦点优化', desc: '返回页面时恢复离开前的焦点位置', type: 'switch', on: true, py: 'jdyh' },
+    { id: 'ui-preview', cat: 'ui', name: '频道预览', desc: '选台时显示频道画面预览', type: 'switch', on: true, py: 'pdyl' },
+    { id: 'ui-density', cat: 'ui', name: '界面整体缩放比例', desc: '调整界面元素整体大小', type: 'value', value: '自适应', py: 'jmztsfbl' },
+    { id: 'ui-font', cat: 'ui', name: '界面字体缩放比例', desc: '只调整文字大小', type: 'value', value: '×1.0', py: 'ztsfbl' },
+    { id: 'ui-orientation', cat: 'ui', name: '屏幕方向', desc: '手机上的界面方向', type: 'value', value: '自动', py: 'pmfx' },
+
+    { id: 'theme-mode', cat: 'theme', name: '颜色模式', desc: '深色、浅色或跟随系统', type: 'value', value: '跟随系统', py: 'ysms' },
+    { id: 'theme-color', cat: 'theme', name: '配色方案', desc: '跟随背景取色或固定配色', type: 'value', value: '跟随应用背景', py: 'psfa' },
+    { id: 'theme-bg', cat: 'theme', name: '自定义背景', desc: '使用图片或视频作为背景', type: 'link', value: '未设置', py: 'zdybj' },
+
+    { id: 'ctl-keys', cat: 'control', name: '按键（手势）行为', desc: '自定义遥控器按键与手势', type: 'link', value: '默认', py: 'ajxw' },
+    { id: 'ctl-loop', cat: 'control', name: '频道列表首尾循环', desc: '最后一个频道可继续切到第一个', type: 'switch', on: true, py: 'pdlbsmxh' },
+    { id: 'ctl-cross', cat: 'control', name: '频道切换跨分组', desc: '换台时越过当前分组的边界', type: 'switch', on: false, py: 'pdqhkfz' },
+
+    { id: 'pl-core', cat: 'player', name: '视频播放器内核', desc: '选择用于播放的内核', type: 'value', value: 'Media3', py: 'spbfqnh' },
+    { id: 'pl-render', cat: 'player', name: '渲染方式', desc: 'SurfaceView 或 TextureView', type: 'value', value: 'SurfaceView', py: 'xrfs' },
+    { id: 'pl-display', cat: 'player', name: '全局显示模式', desc: '画面裁剪或拉伸', type: 'value', value: '拉伸', py: 'qjxsms' },
+    { id: 'pl-buffer', cat: 'player', name: '播放缓冲', desc: '缓冲时长越长越稳，换台越慢', type: 'value', value: '3 秒', py: 'bfhc' },
+    { id: 'pl-timeout', cat: 'player', name: '加载超时', desc: '超时后自动重试', type: 'value', value: '15 秒', py: 'jzcs' },
+    { id: 'pl-volume', cat: 'player', name: '音量平衡', desc: '自动拉平频道间音量差', type: 'value', value: '中', py: 'ylph' },
+    { id: 'pl-enhance', cat: 'player', name: '视频增强与插帧', desc: '超分与运动补偿', type: 'switch', on: false, py: 'spzqycjz' },
+    { id: 'pl-asr', cat: 'player', name: '实时字幕 (ASR)', desc: '云端或本地识别并翻译字幕', type: 'switch', on: false, py: 'sszm' },
+    { id: 'pl-rtsp', cat: 'player', name: 'RTSP 传输方式', desc: 'TCP 或 UDP', type: 'value', value: 'UDP', py: 'rtsp' },
+    { id: 'pl-audio-ss', cat: 'player', name: '音频屏保', desc: '音频频道无画面时显示屏保', type: 'switch', on: false, py: 'yppb' },
+    { id: 'pl-ua', cat: 'player', name: '自定义 UA', desc: '部分源需要特定 User-Agent', type: 'link', value: '未设置', py: 'ua' },
+
+    { id: 'cmp-download', cat: 'components', name: '组件下载', desc: '管理可选的运行库与模型', type: 'link', value: '', py: 'zjxz' },
+    { id: 'cmp-python', cat: 'components', name: 'Python 运行环境', desc: '可选下载组件', type: 'link', value: '已安装', py: 'yxhj python' },
+    { id: 'cmp-php', cat: 'components', name: 'PHP 运行环境', desc: '可选下载组件', type: 'link', value: '未安装', py: 'yxhj php' },
+    { id: 'cmp-airplay', cat: 'components', name: 'AirPlay 投屏组件', desc: '接收 AirPlay 推送与镜像', type: 'link', value: '已安装', py: 'tpzj airplay' },
+    { id: 'cmp-sherpa', cat: 'components', name: '语音识别运行库（sherpa-onnx）', desc: '本地字幕识别所需的运行库', type: 'link', value: '未安装', py: 'yysbyxk' },
+    { id: 'cmp-asr-model', cat: 'components', name: '语音识别模型', desc: '按语言下载识别模型', type: 'link', value: '未安装', py: 'yysbmx' },
+
+    { id: 'wv-ua', cat: 'webview', name: '网页 UA', desc: '网页播放器使用的 User-Agent', type: 'value', value: '系统默认', py: 'wyua' },
+    { id: 'wv-zoom', cat: 'webview', name: '网页缩放', desc: '页面缩放到视口大小', type: 'value', value: '跟随页面', py: 'wysf' },
+    { id: 'wv-layer', cat: 'webview', name: '图层加速', desc: '硬件、软件或关闭', type: 'value', value: '硬件', py: 'tzjs' },
+    { id: 'wv-loading', cat: 'webview', name: '加载风格', desc: '加载中的提示样式', type: 'value', value: '默认', py: 'jzfg' },
+    { id: 'wv-timeout', cat: 'webview', name: 'WebView 加载超时', desc: '超时后重新加载页面', type: 'value', value: '20 秒', py: 'jzcs' },
+    { id: 'wv-replace', cat: 'webview', name: '替换系统 WebView', desc: '使用内置内核替代系统 WebView', type: 'switch', on: false, py: 'thxt' },
+
+    { id: 'up-channel', cat: 'update', name: '更新通道', desc: '稳定版、预览版或开发版', type: 'value', value: '稳定版', py: 'gxtd' },
+    { id: 'up-remind', cat: 'update', name: '更新强提醒', desc: '有新版本时每次启动都提示', type: 'switch', on: false, py: 'gxqtx' },
+    { id: 'up-preview', cat: 'update', name: '预览版本', desc: '接收测试版本更新', type: 'switch', on: false, py: 'ylbb' },
+
+    { id: 'net-retry', cat: 'network', name: 'HTTP 请求重试次数', desc: '请求失败后的重试次数', type: 'value', value: '3 次', py: 'cs' },
+    { id: 'net-interval', cat: 'network', name: 'HTTP 请求重试间隔时间', desc: '两次重试之间的等待时间', type: 'value', value: '1000 ms', py: 'jgsj' },
+
+    { id: 'cs-provider', cat: 'cloudsync', name: '云同步服务商', desc: 'WebDAV、GitHub Gist 或 Gitee Gist', type: 'value', value: 'WebDAV', py: 'ytbfws' },
+    { id: 'cs-auto', cat: 'cloudsync', name: '自动拉取', desc: '启动时自动拉取云端配置', type: 'switch', on: true, py: 'zdlq' },
+    { id: 'cs-webdav', cat: 'cloudsync', name: 'WebDAV 地址', desc: '同步服务器的地址', type: 'link', value: '已配置', py: 'webdav dz' },
+
+    { id: 'perm-notify', cat: 'permissions', name: '通知', desc: '更新与运行状态通知', type: 'value', value: '已允许', py: 'tz' },
+    { id: 'perm-storage', cat: 'permissions', name: '读取外部存储/管理全部文件', desc: '导入本地订阅源与备份', type: 'value', value: '已允许', py: 'dqwbcc' },
+    { id: 'perm-nearby', cat: 'permissions', name: '附近的设备', desc: '投屏与局域网发现', type: 'value', value: '未允许', py: 'fjsb' },
+    { id: 'perm-phone', cat: 'permissions', name: '读取手机状态', desc: '用于设备标识', type: 'value', value: '未允许', py: 'dqsjzt' },
+
+    { id: 'dbg-decoder', cat: 'debug', name: '解码器信息', desc: '查看当前解码器与能力', type: 'link', value: '', py: 'jmqxx' },
+    { id: 'dbg-fps', cat: 'debug', name: '显示性能信息', desc: '在播放页叠加帧率与耗时', type: 'switch', on: false, py: 'xsxnxx' },
+    { id: 'dbg-grid', cat: 'debug', name: '显示布局网格', desc: '叠加布局网格辅助对齐', type: 'switch', on: false, py: 'xsbjw' },
+    { id: 'dbg-meta', cat: 'debug', name: '显示播放器元数据', desc: '叠加流信息与解码参数', type: 'switch', on: false, py: 'xsbfqysj' },
+
+    { id: 'log-export', cat: 'log', name: '导出日志', desc: '导出到本地文件', type: 'action', value: '', py: 'dcrz' },
+    { id: 'log-clear', cat: 'log', name: '清空日志', desc: '删除已记录的日志', type: 'action', value: '', py: 'qkrz' }
+  ];
+
+  const ITEM_BY_ID = {};
+  ITEMS.forEach(function (it) { ITEM_BY_ID[it.id] = it; });
+  const CAT_BY_ID = {};
+  CATS.forEach(function (c) { CAT_BY_ID[c.id] = c; });
+
+  /* ---------------- 通用 ---------------- */
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+  }
+  function norm(s) { return String(s || '').toLowerCase().replace(/\s+/g, ''); }
+  function catOf(it) { return CAT_BY_ID[it.cat]; }
+
+  function valueText(it) {
+    if (it.type === 'switch') return it.on ? '开' : '关';
+    if (it.type === 'action') return '';
+    return it.value || '';
+  }
+
+  function score(it, q) {
+    const name = norm(it.name);
+    const desc = norm(it.desc);
+    const cat = catOf(it);
+    if (name.indexOf(q) === 0) return 100;
+    if (name.indexOf(q) > 0) return 90 - name.indexOf(q);
+    if ((' ' + (it.py || '') + ' ').indexOf(' ' + q) >= 0) return 84;
+    if ((it.py || '').indexOf(q) === 0) return 80;
+    if (desc.indexOf(q) >= 0) return 60;
+    if (norm(cat.name).indexOf(q) >= 0) return 40;
+    if ((cat.py || '').indexOf(q) === 0) return 30;
+    return -1;
+  }
+
+  function highlight(text, q) {
+    const raw = String(text);
+    const at = raw.toLowerCase().indexOf(q);
+    if (!q || at < 0) return esc(raw);
+    return esc(raw.slice(0, at)) + '<em>' + esc(raw.slice(at, at + q.length)) + '</em>' + esc(raw.slice(at + q.length));
+  }
+
+  function searchGroups(q) {
+    const nq = norm(q);
+    if (!nq) return [];
+    const groups = [];
+    CATS.forEach(function (cat) {
+      const list = [];
+      ITEMS.forEach(function (it) {
+        if (it.cat !== cat.id) return;
+        const s = score(it, nq);
+        if (s >= 0) list.push({ it: it, s: s });
+      });
+      if (list.length) {
+        list.sort(function (a, b) { return b.s - a.s; });
+        groups.push({ cat: cat, items: list.map(function (x) { return x.it; }) });
+      }
+    });
+    return groups;
+  }
+
+  function flatGroups(groups) {
+    const out = [];
+    groups.forEach(function (g) { g.items.forEach(function (it) { out.push(it); }); });
+    return out;
+  }
+
+  function trailingHtml(it) {
+    if (it.type === 'switch') return '<span class="set-switch' + (it.on ? ' on' : '') + '"></span>';
+    if (!valueText(it)) return '';
+    return '<span class="set-chip">' + esc(valueText(it)) + '</span>';
+  }
+
+  /* ================= 电视 ================= */
+  const tvFrame = document.getElementById('tvFrame');
+  const tv = { view: 'cats', q: '', cat: null, target: null, tile: 0, focus: 'input', sel: 0, groups: [], flat: [] };
+
+  function tvHead(title, crumb) {
+    return '<div class="tv-head">' +
+      '<button class="tv-back" data-act="tv-back"' + (tv.view === 'cats' ? ' hidden' : '') + '>' +
+        icon('back', 20) + '<span>返回</span>' +
+      '</button>' +
+      '<h3>' + esc(title) + (crumb ? ' <span class="tv-crumb">/ ' + esc(crumb) + '</span>' : '') + '</h3>' +
+      '</div>';
+  }
+
+  function renderTV() {
+    let head = '';
+    let body = '';
+
+    if (tv.view === 'cats') {
+      head = tvHead('设置');
+      const tiles = [{ id: '__search', name: '搜索', icon: 'search', search: true }].concat(CATS);
+      body = '<div class="tv-grid">' + tiles.map(function (t, i) {
+        return '<button class="tv-tile' + (i === tv.tile ? ' is-focus' : '') + '"' +
+          ' data-act="' + (t.search ? 'tv-open-search' : 'tv-open-cat') + '"' +
+          (t.search ? '' : ' data-cat="' + t.id + '"') + '>' +
+          icon(t.icon, 30) + '<span class="t-label">' + esc(t.name) + '</span></button>';
+      }).join('') + '</div>';
+    } else if (tv.view === 'search') {
+      head = tvHead('设置', '搜索');
+      const actions =
+        '<div class="row actions">' +
+        '<button class="tv-key actions" data-act="tv-bs">' + icon('backspace', 18) + '<span>退格</span></button>' +
+        '<button class="tv-key actions" data-act="tv-clear">' + icon('clear', 18) + '<span>清空</span></button>' +
+        '<button class="tv-key actions" data-act="tv-voice">' + icon('mic', 18) + '<span>语音</span></button>' +
+        '</div>';
+      const keys = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'.split('');
+      let keyRows = '';
+      for (let i = 0; i < keys.length; i += 6) {
+        keyRows += '<div class="row">' + keys.slice(i, i + 6).map(function (k) {
+          return '<button class="tv-key" data-act="tv-key" data-key="' + k + '">' + k + '</button>';
+        }).join('') + '</div>';
+      }
+      body =
+        '<div class="tv-search">' +
+          '<div class="tv-search-card">' +
+            '<div class="tv-input' + (tv.focus === 'input' ? ' is-focus' : '') + '">' +
+              icon('search', 20) +
+              '<input id="tvQuery" value="' + esc(tv.q) + '" placeholder="搜索设置" autocomplete="off" spellcheck="false">' +
+            '</div>' +
+            '<div class="tv-keys">' + actions + keyRows + '</div>' +
+          '</div>' +
+          '<div class="tv-results" id="tvResults">' + tvResultsHtml() + '</div>' +
+        '</div>';
+    } else {
+      const cat = CAT_BY_ID[tv.cat];
+      head = tvHead('设置', cat.name);
+      body = tvRowsHtml(cat.id);
+    }
+
+    tvFrame.innerHTML = head + '<div class="tv-body" id="tvBody">' + body + '</div>';
+
+    if (tv.view === 'search') {
+      const input = tvFrame.querySelector('#tvQuery');
+      if (tv.focus === 'input' && input) {
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
+      }
+    }
+    if (tv.view === 'category' && tv.target) {
+      const row = tvFrame.querySelector('[data-row-id="' + tv.target + '"]');
+      if (row) row.scrollIntoView({ block: 'center' });
+    }
+  }
+
+  function tvResultsHtml() {
+    tv.groups = searchGroups(tv.q);
+    tv.flat = flatGroups(tv.groups);
+    if (!tv.q.trim()) {
+      return emptyCard('搜索设置', '输入设置名称、说明或拼音首字母');
+    }
+    if (!tv.flat.length) {
+      return emptyCard('没有找到相关设置', '换个关键词再试试');
+    }
+    return '<div class="tv-res-list">' + tv.flat.map(function (it, i) {
+      const active = tv.focus === 'results' && i === tv.sel;
+      return '<button class="set-row two-line' + (active ? ' is-focus' : '') + '" data-act="tv-result" data-id="' + it.id + '">' +
+        '<span class="set-main">' +
+          '<span class="set-name">' + highlight(it.name, norm(tv.q)) + '</span>' +
+          '<span class="set-sub">' + esc(catOf(it).name) + ' · ' + esc(it.desc) + '</span>' +
+        '</span>' +
+        trailingHtml(it) +
+        '</button>';
+    }).join('') + '</div>';
+  }
+
+  function emptyCard(title, hint) {
+    return '<div class="tv-empty-wrap"><div class="tv-empty-card"><h4>' + esc(title) +
+      '</h4><p>' + esc(hint) + '</p></div></div>';
+  }
+
+  function tvRowsHtml(catId) {
+    const list = ITEMS.filter(function (it) { return it.cat === catId; });
+    return '<div class="tv-res-list">' + list.map(function (it) {
+      const target = it.id === tv.target;
+      return '<div class="set-row' + (it.desc ? ' two-line' : '') + (target ? ' is-focus' : '') + '" data-row-id="' + it.id + '">' +
+        '<span class="set-main">' +
+          '<span class="set-name">' + esc(it.name) + '</span>' +
+          (it.desc ? '<span class="set-sub">' + esc(it.desc) + '</span>' : '') +
+        '</span>' +
+        trailingHtml(it) +
+        '</div>';
+    }).join('') + '</div>';
+  }
+
+  function tvOpenResult(id) {
+    const it = ITEM_BY_ID[id];
+    if (!it) return;
+    tv.view = 'category';
+    tv.cat = it.cat;
+    tv.target = it.id;
+    renderTV();
+  }
+
+  function tvUpdateResults() {
+    const box = tvFrame.querySelector('#tvResults');
+    if (box) box.innerHTML = tvResultsHtml();
+  }
+
+  tvFrame.addEventListener('click', function (e) {
+    const btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    const act = btn.dataset.act;
+    if (act === 'tv-open-search') {
+      tv.view = 'search'; tv.q = ''; tv.focus = 'input'; tv.sel = 0; tv.target = null;
+      renderTV();
+    } else if (act === 'tv-open-cat') {
+      tv.view = 'category'; tv.cat = btn.dataset.cat; tv.target = null;
+      renderTV();
+    } else if (act === 'tv-back') {
+      tv.view = 'cats'; tv.target = null; tv.focus = 'input';
+      renderTV();
+    } else if (act === 'tv-key') {
+      tv.q += btn.dataset.key;
+      const input = tvFrame.querySelector('#tvQuery');
+      if (input) input.value = tv.q;
+      tv.sel = 0; tvUpdateResults();
+      btn.classList.add('flash');
+      setTimeout(function () { btn.classList.remove('flash'); }, 140);
+    } else if (act === 'tv-bs') {
+      tv.q = tv.q.slice(0, -1);
+      const input = tvFrame.querySelector('#tvQuery');
+      if (input) input.value = tv.q;
+      tv.sel = 0; tvUpdateResults();
+    } else if (act === 'tv-clear') {
+      tv.q = '';
+      const input = tvFrame.querySelector('#tvQuery');
+      if (input) { input.value = ''; input.focus(); }
+      tv.focus = 'input'; tv.sel = 0; tvUpdateResults();
+    } else if (act === 'tv-voice') {
+      tvFocusVoice();
+    } else if (act === 'tv-result') {
+      tvOpenResult(btn.dataset.id);
+    }
+  });
+
+  /* 遥控器语音键 / 键盘语音键：现有搜索页同样调起系统语音 */
+  function tvFocusVoice() {
+    const input = tvFrame.querySelector('#tvQuery');
+    if (input) input.placeholder = '正在听…';
+    setTimeout(function () {
+      if (input) input.placeholder = '搜索设置';
+    }, 1200);
+  }
+
+  tvFrame.addEventListener('input', function (e) {
+    if (e.target.id !== 'tvQuery') return;
+    tv.q = e.target.value;
+    tv.sel = 0;
+    tvUpdateResults();
+  });
+
+  tvFrame.addEventListener('keydown', function (e) {
+    if (tv.view === 'cats') {
+      if (e.key === 'ArrowRight') { tv.tile = Math.min(16, tv.tile + 1); renderTV(); e.preventDefault(); }
+      else if (e.key === 'ArrowLeft') { tv.tile = Math.max(0, tv.tile - 1); renderTV(); e.preventDefault(); }
+      else if (e.key === 'ArrowDown') { tv.tile = Math.min(16, tv.tile + 6); renderTV(); e.preventDefault(); }
+      else if (e.key === 'ArrowUp') { tv.tile = Math.max(0, tv.tile - 6); renderTV(); e.preventDefault(); }
+      else if (e.key === 'Enter') {
+        if (tv.tile === 0) { tv.view = 'search'; tv.q = ''; tv.focus = 'input'; tv.sel = 0; renderTV(); }
+        else { tv.view = 'category'; tv.cat = CATS[tv.tile - 1].id; tv.target = null; renderTV(); }
+        e.preventDefault();
+      }
+      return;
+    }
+
+    if (tv.view === 'search') {
+      if (e.key === 'ArrowDown') {
+        if (tv.focus === 'input') {
+          tv.focus = 'results'; tv.sel = 0;
+          const input = tvFrame.querySelector('#tvQuery');
+          if (input) input.blur();
+          renderTV(); tvFrame.focus();
+        } else if (tv.flat.length) {
+          tv.sel = Math.min(tv.flat.length - 1, tv.sel + 1);
+          tvUpdateResults();
+        }
+        e.preventDefault();
+      } else if (e.key === 'ArrowUp') {
+        if (tv.focus === 'results' && tv.sel > 0) { tv.sel--; tvUpdateResults(); }
+        else if (tv.focus === 'results') {
+          tv.focus = 'input'; renderTV();
+          const input = tvFrame.querySelector('#tvQuery');
+          if (input) input.focus();
+        }
+        e.preventDefault();
+      } else if (e.key === 'Enter' && tv.focus === 'results' && tv.flat[tv.sel]) {
+        tvOpenResult(tv.flat[tv.sel].id);
+        e.preventDefault();
+      } else if (e.key === 'Escape') {
+        tv.view = 'cats'; tv.target = null; renderTV(); e.preventDefault();
+      }
+      return;
+    }
+
+    if (tv.view === 'category' && (e.key === 'Escape' || e.key === 'Backspace')) {
+      tv.view = 'cats'; tv.target = null; renderTV(); e.preventDefault();
+    }
+  });
+
+  renderTV();
+  // 演示用：让电视稿一进来就能用方向键 / 回车
+  tvFrame.focus({ preventScroll: true });
+
+  /* ================= 手机 ================= */
+  const phoneFrame = document.getElementById('phoneFrame');
+  const phone = { q: '', cat: null, target: null, groups: [], flat: [] };
+  const PHONE_GROUPS = [
+    { label: '常用', ids: ['app', 'iptv', 'service', 'epg', 'ui', 'theme'] },
+    { label: '播放', ids: ['player', 'control', 'webview', 'components'] },
+    { label: '系统', ids: ['network', 'cloudsync', 'update', 'permissions', 'debug', 'log'] }
+  ];
+
+  function renderPhone() {
+    const searching = phone.q.trim().length > 0;
+    const inCat = !!phone.cat;
+    const cat = inCat ? CAT_BY_ID[phone.cat] : null;
+
+    const title = '<div class="p-title">' +
+      '<button class="p-back" data-act="p-back" aria-label="返回"' + (inCat ? '' : ' hidden') + '>' + icon('back', 24) + '</button>' +
+      '<h3>' + (inCat ? '设置 <span class="crumb">/ ' + esc(cat.name) + '</span>' : '设置') + '</h3>' +
+      '</div>';
+
+    const searchbar = inCat ? '' :
+      '<div class="p-search">' + icon('search', 24) +
+        '<input id="pQuery" value="' + esc(phone.q) + '" placeholder="搜索设置" autocomplete="off" spellcheck="false">' +
+        '<button class="p-clear"' + (searching ? '' : ' hidden') + ' data-act="p-clear" aria-label="清空">' + icon('close', 24) + '</button>' +
+      '</div>';
+
+    let body;
+    if (inCat) {
+      body = phoneRowsHtml(cat.id);
+    } else if (searching) {
+      body = phoneResultsHtml();
+    } else {
+      body = PHONE_GROUPS.map(function (g) {
+        return '<div class="p-group-label">' + g.label + '</div>' +
+          '<div class="pgroup">' + g.ids.map(function (id) {
+            const c = CAT_BY_ID[id];
+            return '<button class="prow" data-act="p-open-cat" data-cat="' + c.id + '">' +
+              '<span class="p-icon">' + icon(c.icon, 22) + '</span>' +
+              '<span class="p-main"><span class="p-name">' + esc(c.name) + '</span></span>' +
+              '<span class="chev">' + icon('chevron', 24) + '</span></button>';
+          }).join('') + '</div>';
+      }).join('');
+    }
+
+    phoneFrame.innerHTML = '<div class="p-head">' + title + searchbar + '</div>' +
+      '<div class="p-body" id="pBody">' + body + '</div>';
+
+    if (!inCat && searching) {
+      const input = phoneFrame.querySelector('#pQuery');
+      if (input) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
+    }
+    if (inCat && phone.target) {
+      const row = phoneFrame.querySelector('[data-row-id="' + phone.target + '"]');
+      if (row) row.scrollIntoView({ block: 'center' });
+    }
+  }
+
+  function phoneResultsHtml() {
+    phone.groups = searchGroups(phone.q);
+    phone.flat = flatGroups(phone.groups);
+    if (!phone.flat.length) {
+      return '<p class="p-tip">没有找到「' + esc(phone.q) + '」，换个关键词再试试。</p>';
+    }
+    let html = '';
+    phone.groups.forEach(function (g) {
+      html += '<div class="p-group-label">' + esc(g.cat.name) + '</div><div class="pgroup">';
+      g.items.forEach(function (it) {
+        html += '<button class="prow set two-line" data-act="p-result" data-id="' + it.id + '">' +
+          '<span class="p-main">' +
+            '<span class="p-name">' + highlight(it.name, norm(phone.q)) + '</span>' +
+            '<span class="p-sub">' + esc(g.cat.name) + ' · ' + esc(it.desc) + '</span>' +
+          '</span>' +
+          (it.type === 'switch'
+            ? '<span class="p-val">' + (it.on ? '开' : '关') + '</span>'
+            : (valueText(it) ? '<span class="p-val">' + esc(valueText(it)) + '</span>' : '')) +
+          '</button>';
+      });
+      html += '</div>';
+    });
+    return html;
+  }
+
+  function phoneRowsHtml(catId) {
+    const list = ITEMS.filter(function (it) { return it.cat === catId; });
+    return '<div class="pgroup">' + list.map(function (it) {
+      const target = it.id === phone.target;
+      return '<div class="prow set' + (it.desc ? ' two-line' : '') + (target ? ' is-target' : '') + '" data-row-id="' + it.id + '">' +
+        '<span class="p-main">' +
+          '<span class="p-name">' + esc(it.name) + '</span>' +
+          (it.desc ? '<span class="p-sub">' + esc(it.desc) + '</span>' : '') +
+        '</span>' +
+        (it.type === 'switch'
+          ? '<span class="p-val">' + (it.on ? '开' : '关') + '</span>'
+          : (valueText(it) ? '<span class="p-val">' + esc(valueText(it)) + '</span>' : '<span class="chev">' + icon('chevron', 24) + '</span>')) +
+        '</div>';
+    }).join('') + '</div>';
+  }
+
+  let phoneTargetTimer = 0;
+
+  phoneFrame.addEventListener('click', function (e) {
+    const btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    const act = btn.dataset.act;
+    if (act === 'p-clear') {
+      phone.q = '';
+      renderPhone();
+      const input = phoneFrame.querySelector('#pQuery');
+      if (input) input.focus();
+    } else if (act === 'p-back') {
+      phone.cat = null; phone.target = null;
+      renderPhone();
+    } else if (act === 'p-open-cat') {
+      phone.cat = btn.dataset.cat; phone.target = null;
+      renderPhone();
+    } else if (act === 'p-result') {
+      const it = ITEM_BY_ID[btn.dataset.id];
+      phone.cat = it.cat;
+      phone.target = it.id;
+      renderPhone();
+      clearTimeout(phoneTargetTimer);
+      phoneTargetTimer = setTimeout(function () {
+        const row = phoneFrame.querySelector('[data-row-id="' + it.id + '"]');
+        if (row) row.classList.remove('is-target');
+      }, 3400);
+    }
+  });
+
+  phoneFrame.addEventListener('input', function (e) {
+    if (e.target.id !== 'pQuery') return;
+    phone.q = e.target.value;
+    const clear = phoneFrame.querySelector('.p-clear');
+    if (clear) clear.hidden = !phone.q;
+    const body = phoneFrame.querySelector('#pBody');
+    if (body) body.innerHTML = phoneResultsHtml();
+  });
+
+  renderPhone();
+
+  /* ================= 网页面板 ================= */
+  const webFrame = document.getElementById('webFrame');
+  const web = { page: 'app', open: false, q: '', sel: 0, groups: [], flat: [], target: null };
+  /* 与面板现有菜单分组一致；只列出有设置项的页面 */
+  const WEB_NAV = [
+    { label: '常用', items: [['app', '通用'], ['iptv', '订阅源'], ['service', '服务'], ['epg', '节目单'], ['ui', '界面'], ['theme', '主题']] },
+    { label: '播放', items: [['player', '播放器'], ['control', '控制'], ['webview', 'WebView']] },
+    { label: '系统', items: [['network', '网络'], ['cloudsync', '云同步'], ['update', '更新'], ['debug', '调试'], ['log', '日志']] }
+  ];
+  const WEB_PAGES = {};
+  WEB_NAV.forEach(function (g) { g.items.forEach(function (p) { WEB_PAGES[p[0]] = p[1]; }); });
+
+  function renderWeb() {
+    const nav = WEB_NAV.map(function (g) {
+      return '<div class="w-nav-group">' + g.label + '</div>' + g.items.map(function (p) {
+        const c = CAT_BY_ID[p[0]];
+        return '<button class="w-nav-item' + (web.page === p[0] ? ' is-active' : '') + '" data-act="w-nav" data-cat="' + p[0] + '">' +
+          icon(c.icon, 20) + '<span>' + esc(p[1]) + '</span></button>';
+      }).join('');
+    }).join('');
+
+    const cat = CAT_BY_ID[web.page];
+    const pageName = WEB_PAGES[web.page] || cat.name;
+    const rows = ITEMS.filter(function (it) { return it.cat === web.page; });
+
+    const content =
+      '<div class="w-page-head"><h3>' + esc(pageName) + '</h3></div>' +
+      '<div class="w-group">' + rows.map(function (it) {
+        const target = it.id === web.target;
+        return '<div class="w-row' + (target ? ' is-target' : '') + '" data-row-id="' + it.id + '">' +
+          '<div class="w-main"><div class="w-label">' + esc(it.name) + '</div>' +
+            (it.desc ? '<div class="w-desc">' + esc(it.desc) + '</div>' : '') + '</div>' +
+          (it.type === 'switch' ? '<span class="w-switch' + (it.on ? ' on' : '') + '"></span>' :
+            it.type === 'action' ? '<span class="w-select">执行</span>' :
+            '<span class="w-select">' + esc(valueText(it) || '打开') + icon('chevron', 18) + '</span>') +
+          '</div>';
+      }).join('') + '</div>';
+
+    webFrame.innerHTML =
+      '<div class="w-bar">' +
+        '<div class="w-logo">my</div><span class="w-title">myTV</span>' +
+        '<button class="w-search" data-act="w-open-search">' + icon('search', 20) + '<span>搜索设置</span><span class="w-kbd">Ctrl K</span></button>' +
+        '<span class="spacer"></span>' +
+        '<button class="w-icon-btn" title="主题">' + icon('palette', 18) + '</button>' +
+        '<button class="w-icon-btn" title="语言">' + icon('globe', 18) + '</button>' +
+      '</div>' +
+      '<div class="w-body">' +
+        '<nav class="w-nav">' + nav + '</nav>' +
+        '<div class="w-content" id="wContent"><div class="w-container">' + content + '</div></div>' +
+      '</div>' +
+      '<div class="w-scrim' + (web.open ? ' open' : '') + '" data-act="w-close">' + (web.open ? dialogHtml() : '') + '</div>';
+
+    if (web.open) {
+      const input = webFrame.querySelector('#wQuery');
+      if (input) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
+    }
+    if (web.target) {
+      const row = webFrame.querySelector('[data-row-id="' + web.target + '"]');
+      if (row) row.scrollIntoView({ block: 'center' });
+    }
+  }
+
+  function dialogHtml() {
+    return '<div class="w-dialog" data-act="w-dialog">' +
+      '<div class="w-dlg-title">搜索设置</div>' +
+      '<div class="w-dlg-field">' + icon('search', 18) +
+        '<input id="wQuery" value="' + esc(web.q) + '" placeholder="输入名称、说明或拼音首字母" autocomplete="off" spellcheck="false">' +
+      '</div>' +
+      '<div class="w-dlg-list" id="wList">' + webResultsHtml() + '</div>' +
+      '</div>';
+  }
+
+  function webResultsHtml() {
+    const all = searchGroups(web.q).filter(function (g) { return WEB_PAGES[g.cat.id]; });
+    web.groups = all;
+    web.flat = flatGroups(web.groups);
+    if (!web.q.trim()) {
+      return '<div class="w-dlg-empty">输入设置名称、说明或拼音首字母。</div>';
+    }
+    if (!web.flat.length) {
+      return '<div class="w-dlg-empty">没有找到「' + esc(web.q) + '」，<b>换个关键词再试试</b>。</div>';
+    }
+    let n = 0;
+    let html = '';
+    web.groups.forEach(function (g) {
+      html += '<div class="w-nav-group">' + esc(g.cat.name) + '</div><div class="w-dlg-group">';
+      g.items.forEach(function (it) {
+        const active = n === web.sel;
+        html += '<button class="w-dlg-row' + (active ? ' is-focus' : '') + '" data-act="w-pick" data-id="' + it.id + '">' +
+          '<span class="w-dlg-main"><span class="w-dlg-name">' + highlight(it.name, norm(web.q)) + '</span>' +
+          '<span class="w-dlg-path">' + esc(g.cat.name) + ' · ' + esc(it.desc) + '</span></span>' +
+          '<span class="w-dlg-val">' + esc(valueText(it)) + '</span></button>';
+        n++;
+      });
+      html += '</div>';
+    });
+    return html;
+  }
+
+  function webGoTo(id) {
+    const it = ITEM_BY_ID[id];
+    if (!it) return;
+    web.page = it.cat;
+    web.target = it.id;
+    web.open = false;
+    web.q = '';
+    web.sel = 0;
+    renderWeb();
+    setTimeout(function () {
+      const row = webFrame.querySelector('[data-row-id="' + it.id + '"]');
+      if (row) row.classList.remove('is-target');
+    }, 3400);
+  }
+
+  webFrame.addEventListener('click', function (e) {
+    const btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    const act = btn.dataset.act;
+    if (act === 'w-open-search') {
+      web.open = true; web.q = ''; web.sel = 0; renderWeb();
+    } else if (act === 'w-close') {
+      if (e.target.closest('[data-act="w-dialog"]')) return;
+      web.open = false; renderWeb();
+    } else if (act === 'w-nav') {
+      web.page = btn.dataset.cat; web.target = null; renderWeb();
+    } else if (act === 'w-pick') {
+      webGoTo(btn.dataset.id);
+    }
+  });
+
+  webFrame.addEventListener('input', function (e) {
+    if (e.target.id !== 'wQuery') return;
+    web.q = e.target.value;
+    web.sel = 0;
+    const box = webFrame.querySelector('#wList');
+    if (box) box.innerHTML = webResultsHtml();
+  });
+
+  document.addEventListener('keydown', function (e) {
+    const meta = e.ctrlKey || e.metaKey;
+    if (meta && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      web.open = true; web.q = ''; web.sel = 0;
+      renderWeb();
+      return;
+    }
+    if (!web.open) return;
+    if (e.key === 'Escape') {
+      web.open = false; renderWeb(); e.preventDefault();
+    } else if (e.key === 'ArrowDown') {
+      if (web.flat.length) {
+        web.sel = Math.min(web.flat.length - 1, web.sel + 1);
+        const box = webFrame.querySelector('#wList');
+        if (box) box.innerHTML = webResultsHtml();
+        const rows = webFrame.querySelectorAll('.w-dlg-row');
+        if (rows[web.sel]) rows[web.sel].scrollIntoView({ block: 'nearest' });
+      }
+      e.preventDefault();
+    } else if (e.key === 'ArrowUp') {
+      if (web.flat.length) {
+        web.sel = Math.max(0, web.sel - 1);
+        const box = webFrame.querySelector('#wList');
+        if (box) box.innerHTML = webResultsHtml();
+        const rows = webFrame.querySelectorAll('.w-dlg-row');
+        if (rows[web.sel]) rows[web.sel].scrollIntoView({ block: 'nearest' });
+      }
+      e.preventDefault();
+    } else if (e.key === 'Enter') {
+      if (web.flat[web.sel]) webGoTo(web.flat[web.sel].id);
+      e.preventDefault();
+    }
+  });
+
+  renderWeb();
+
+  /* 点搜索框区域任意位置都能聚焦输入框（不新增样式） */
+  document.addEventListener('mousedown', function (e) {
+    const box = e.target.closest('.tv-input, .p-search, .w-dlg-field');
+    if (!box) return;
+    const input = box.querySelector('input');
+    if (input && e.target !== input) input.focus();
+  });
+
+  /* 固定像素稿按容器宽度等比缩放，窄窗口也能看全 */
+  function fitFrames() {
+    document.querySelectorAll('.end-body.fit').forEach(function (wrap) {
+      const frame = wrap.firstElementChild;
+      if (!frame) return;
+      const s = Math.min(1, wrap.clientWidth / frame.offsetWidth);
+      frame.style.transformOrigin = 'top left';
+      frame.style.transform = 'scale(' + s + ')';
+      wrap.style.height = (frame.offsetHeight * s + 12) + 'px';
+    });
+  }
+  window.addEventListener('resize', fitFrames);
+  fitFrames();
+})();
+</script>
+</body>
+</html>
