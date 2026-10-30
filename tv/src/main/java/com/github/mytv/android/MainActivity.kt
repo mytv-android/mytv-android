@@ -25,6 +25,7 @@ import com.github.mytv.android.cast.CastReceiver
 import com.github.mytv.android.services.ServiceRegistry
 import com.github.mytv.android.utlis.DeepLinkHandler
 import com.github.mytv.android.utlis.HttpServer
+import com.github.mytv.core.data.entities.channel.ChannelFavorite
 import com.github.mytv.core.data.entities.iptvsource.IptvSourceList
 import com.github.mytv.core.data.utils.Logger
 import com.github.mytv.core.data.utils.PROGRAM_QUERY
@@ -53,22 +54,14 @@ class MainActivity : AppCompatActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         intent?.data?.let { log.i("Launched with data: $it") }
 
-        // 深链 mytv://program?program=<hash>：找到收藏频道，写 SP，立刻启动 PlayerActivity。
-        val favoriteChannel = intent?.data
-            ?.getQueryParameter(PROGRAM_QUERY)
-            ?.takeIf { it.isNotBlank() }
-            ?.let { programId ->
-                Configs.iptvChannelFavoriteList.find { it.channel.hash.toString() == programId }
-            }
+        // 深链 mytv://android.recommendation?favorite_id=<hash>：找到收藏频道，写 SP，立刻启动 PlayerActivity。
+        val favoriteChannel = resolveFavoriteChannel(intent)
         if (favoriteChannel != null) {
             log.i("从外部启动，跳转至收藏频道: ${favoriteChannel.channel.name}")
             Configs.iptvChannelLastPlay = favoriteChannel.channel
             Configs.iptvChannelLastPlayLineIdx = 0
         }
-        val watchNextChannel = intent?.data
-            ?.getQueryParameter(WATCH_NEXT_QUERY)
-            ?.takeIf { it.isNotBlank() }
-            ?.let { true } ?: false
+        val watchNextChannel = hasWatchNextIntent(intent)
 
         handleDeepLink(intent, triggerReloadOnAdd = false)
 
@@ -140,6 +133,19 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleDeepLink(intent, triggerReloadOnAdd = true)
+        // 启动器点击收藏/继续观看时，若应用任务已存在，系统可能只把 Intent 投递给已有的
+        // MainActivity（SINGLE_TOP / 任务复用），onCreate 里的处理不会执行；不在这里补上，
+        // 点击收藏只会把应用带回首页。CLEAR_TOP 让正在播放的 PlayerActivity 换台而不是再叠一个。
+        val favoriteChannel = resolveFavoriteChannel(intent)
+        if (favoriteChannel != null) {
+            log.i("从外部启动，跳转至收藏频道: ${favoriteChannel.channel.name}")
+            Configs.iptvChannelLastPlay = favoriteChannel.channel
+            Configs.iptvChannelLastPlayLineIdx = 0
+        }
+        if (favoriteChannel != null || hasWatchNextIntent(intent)) {
+            startActivity(PlayerActivity.intent(this).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
+            return
+        }
         val navTarget = intent.getStringExtra(EXTRA_NAV_TARGET)
         if (navTarget != null) startupPlayerLaunched = false
         applyNavIntent(intent)
@@ -159,6 +165,21 @@ class MainActivity : AppCompatActivity() {
             startActivity(PlayerActivity.intent(this, exitOnBack = true))
         }
     }
+
+    /** 启动器收藏卡片：`mytv://android.recommendation?favorite_id=<channel.hash>` */
+    private fun resolveFavoriteChannel(intent: Intent?): ChannelFavorite? =
+        intent?.data
+            ?.getQueryParameter(PROGRAM_QUERY)
+            ?.takeIf { it.isNotBlank() }
+            ?.let { favoriteId ->
+                Configs.iptvChannelFavoriteList.find { it.channel.hash.toString() == favoriteId }
+            }
+
+    /** 启动器继续观看卡片：`mytv://android.watchnext?watchnext_id=<channel.hash>` */
+    private fun hasWatchNextIntent(intent: Intent?): Boolean =
+        intent?.data
+            ?.getQueryParameter(WATCH_NEXT_QUERY)
+            ?.takeIf { it.isNotBlank() } != null
 
     /**
      * 处理外部深链（nanotv://play、https://play.aptv.app/<url>、mytv://play、mytv://add）。
