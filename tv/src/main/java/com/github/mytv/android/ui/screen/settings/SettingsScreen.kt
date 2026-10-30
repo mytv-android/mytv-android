@@ -16,6 +16,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
@@ -102,10 +103,13 @@ import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.utils.DevicePerformance
 import com.github.mytv.android.ui.utils.IptvSourceLoader
 import com.github.mytv.android.ui.utils.OrientationPolicy
+import com.github.mytv.android.ui.utils.PredictiveBackShift
 import com.github.mytv.android.ui.utils.navigateSingleTop
+import com.github.mytv.android.ui.utils.predictiveBackExitTransition
 import com.github.mytv.android.R
 import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 
 object SettingsScreen {
     const val START_DESTINATION = "startDestination"
@@ -130,10 +134,19 @@ fun SettingsScreen(
     val navController = rememberNavController()
     val dynamicCinema = LocalDynamicCinemaTokens.current
     val panelDuration = dynamicCinema.motion.panelDurationMillis
+    val predictiveShiftPx = with(LocalDensity.current) { PredictiveBackShift.roundToPx() }
+    val currentBackStackEntry by navController.currentBackStackEntryAsState()
+    // 有可弹出的设置页时，预测性返回交给 NavHost：手势期间它会同时组合上一级页面。
+    val innerNavHostCanPop = currentBackStackEntry != null && navController.previousBackStackEntry != null
 
-    AppScreen(modifier = modifier, onBackPressed = onBackPressed) {
+    AppScreen(
+        modifier = modifier,
+        onBackPressed = onBackPressed,
+        navHostPredictiveBack = innerNavHostCanPop,
+    ) {
         NavHost(
             navController = navController,
+            predictivePopExitTransition = { edge -> predictiveBackExitTransition(edge, predictiveShiftPx) },
             enterTransition = { if (DevicePerformance.isLowPerformance) EnterTransition.None else fadeIn(animationSpec = tween(panelDuration)) },
             exitTransition = { if (DevicePerformance.isLowPerformance) ExitTransition.None else fadeOut(animationSpec = tween(panelDuration)) },
             popEnterTransition = { if (DevicePerformance.isLowPerformance) EnterTransition.None else fadeIn(animationSpec = tween(panelDuration)) },
