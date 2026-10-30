@@ -87,6 +87,9 @@ class MainContentState(
 
         /** 无节目命中（EPG 空档）时的重查间隔，避免高频读取反复做匹配查询 */
         private const val EPG_QUERY_MIN_INTERVAL_MS = 5_000L
+
+        /** 换台黑屏的最长保持时间：新画面迟迟不就绪时也要揭开，避免一直黑着 */
+        private const val CHANNEL_CHANGE_BLACK_SCREEN_TIMEOUT_MS = 10_000L
     }
 
     private var _currentChannel by mutableStateOf(Channel())
@@ -199,6 +202,12 @@ class MainContentState(
         set(value) {
             _isTempChannelScreenVisible = value
         }
+
+    private var _isChannelChangeBlackScreenVisible by mutableStateOf(false)
+    /** 换台黑屏正在遮挡视频（换台后到新画面就绪前） */
+    val isChannelChangeBlackScreenVisible get() = _isChannelChangeBlackScreenVisible
+
+    private var _channelChangeBlackScreenTimeoutJob: Job? = null
 
     private var _isChannelScreenVisible by mutableStateOf(false)
     var isChannelScreenVisible
@@ -404,6 +413,26 @@ class MainContentState(
                 scheduleTempChannelScreenHide()
             }
         }
+
+        videoPlayerState.onReady {
+            hideChannelChangeBlackScreen()
+        }
+    }
+
+    /** 换台黑屏：发起换台时立即盖上，新画面就绪（onReady）或超时后揭开 */
+    private fun showChannelChangeBlackScreen() {
+        _isChannelChangeBlackScreenVisible = true
+        _channelChangeBlackScreenTimeoutJob?.cancel()
+        _channelChangeBlackScreenTimeoutJob = coroutineScope.launch {
+            delay(CHANNEL_CHANGE_BLACK_SCREEN_TIMEOUT_MS)
+            _isChannelChangeBlackScreenVisible = false
+        }
+    }
+
+    private fun hideChannelChangeBlackScreen() {
+        _channelChangeBlackScreenTimeoutJob?.cancel()
+        _channelChangeBlackScreenTimeoutJob = null
+        _isChannelChangeBlackScreenVisible = false
     }
 
     private fun scheduleTempChannelScreenHide() {
@@ -636,6 +665,9 @@ class MainContentState(
         }
 
         _isTempChannelScreenVisible = true
+        if (Configs.iptvChannelChangeBlackScreen) {
+            showChannelChangeBlackScreen()
+        }
 
         _currentChannel = channel
         _currentChannelLineIdx = realLineIdx

@@ -245,6 +245,19 @@ fun SettingsUiScreen(
         }
 
         item {
+            SettingsListItem(
+            headlineContent = stringResource(R.string.ui_channel_change_black_screen),
+            supportingContent = stringResource(R.string.ui_channel_change_black_screen_desc),
+            trailingContent = {
+                Switch(Configs.iptvChannelChangeBlackScreen, null)
+            },
+            onSelect = {
+                Configs.iptvChannelChangeBlackScreen = !Configs.iptvChannelChangeBlackScreen
+            },
+            )
+        }
+
+        item {
             val timeShowMode = Configs.uiTimeShowMode
 
             SettingsListItem(

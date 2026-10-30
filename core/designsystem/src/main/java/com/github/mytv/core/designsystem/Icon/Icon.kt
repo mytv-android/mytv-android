@@ -18,6 +18,7 @@ object Filled {
     @DrawableRes val ArrowBackIosNewRes = R.drawable.arrow_back_ios_new_filled
     @DrawableRes val AspectRatioRes = R.drawable.aspect_ratio_filled
     @DrawableRes val BackspaceRes = R.drawable.backspace_filled
+    @DrawableRes val Brightness6Res = R.drawable.brightness_6_filled
     @DrawableRes val BugReportRes = R.drawable.bug_report_filled
     @DrawableRes val CancelRes = R.drawable.cancel_filled
     @DrawableRes val CardsRes = R.drawable.cards_filled
@@ -96,6 +97,7 @@ object Filled {
     @DrawableRes val ZoomInMapRes = R.drawable.zoom_in_map_filled
     @DrawableRes val ZoomOutMapRes = R.drawable.zoom_out_map_filled
 
+    val Brightness6: ImageVector @Composable get() = ImageVector.vectorResource(Brightness6Res)
     val TwoK: ImageVector @Composable get() = ImageVector.vectorResource(TwoKRes)
     val FourK: ImageVector @Composable get() = ImageVector.vectorResource(FourKRes)
     val EightK: ImageVector @Composable get() = ImageVector.vectorResource(EightKRes)

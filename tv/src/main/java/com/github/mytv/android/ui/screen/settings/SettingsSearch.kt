@@ -461,6 +461,14 @@ fun rememberSettingsSearchEntries(
     )
     list += SettingsSearchEntry(
         category = SettingsCategories.UI,
+        title = stringResource(R.string.ui_channel_change_black_screen),
+        description = stringResource(R.string.ui_channel_change_black_screen_desc),
+        isSwitch = true,
+        switchOn = Configs.iptvChannelChangeBlackScreen,
+        onToggle = { Configs.iptvChannelChangeBlackScreen = !Configs.iptvChannelChangeBlackScreen },
+    )
+    list += SettingsSearchEntry(
+        category = SettingsCategories.UI,
         title = stringResource(R.string.ui_time_show_mode),
         value = when (Configs.uiTimeShowMode) {
             Configs.UiTimeShowMode.HIDDEN -> stringResource(R.string.ui_time_shows_hidden)
@@ -585,6 +593,12 @@ fun rememberSettingsSearchEntries(
         isSwitch = true,
         switchOn = Configs.iptvChannelChangeCrossGroup,
         onToggle = { Configs.iptvChannelChangeCrossGroup = !Configs.iptvChannelChangeCrossGroup },
+    )
+    list += SettingsSearchEntry(
+        category = SettingsCategories.CONTROL,
+        title = stringResource(R.string.ui_gesture_zones),
+        description = stringResource(R.string.ui_gesture_zones_desc),
+        subCategory = SettingsSubCategories.UI_GESTURE_ZONES,
     )
     list += SettingsSearchEntry(
         category = SettingsCategories.CONTROL,

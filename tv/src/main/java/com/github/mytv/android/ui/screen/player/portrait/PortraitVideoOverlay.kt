@@ -35,15 +35,12 @@ import com.github.mytv.android.R
 import com.github.mytv.android.ui.screen.components.portrait.PortraitIconButton
 import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.utils.clickableNoIndication
-import com.github.mytv.android.ui.utils.handleDragGestures
-
-enum class PortraitSwipe { UP, DOWN, LEFT, RIGHT }
 
 private const val CONTROLS_AUTO_HIDE_MS = 4_000L
 
 /**
  * 竖屏视频区的手势层与控制层，叠在 VideoPlayerScreen 之上。
- * 单击显隐、双击播放/暂停、四向滑动交给 [onSwipe]。
+ * 单击显隐、双击播放/暂停；全屏三区滑动由调用方通过 [gestureModifier] 传入（与横屏同一套手势）。
  * 控制层 = 顶部渐隐条（返回 + 台名 + 直播/回放标签）+ 底部渐隐条（渐变上直接放图标，不画工具栏容器；
  * 播放 / 暂停只换图标，不做形变）。渐变与文字、图标取 videoOverlay，跟随主题，与横屏浮层同色。
  */
@@ -57,7 +54,7 @@ fun PortraitVideoOverlay(
     onTogglePlay: () -> Unit,
     onPrevChannel: () -> Unit,
     onNextChannel: () -> Unit,
-    onSwipe: (PortraitSwipe) -> Unit,
+    gestureModifier: Modifier = Modifier,
     onBack: () -> Unit,
     onShowController: () -> Unit,
     onFullscreen: () -> Unit,
@@ -79,12 +76,7 @@ fun PortraitVideoOverlay(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .handleDragGestures(
-                onSwipeUp = { onSwipe(PortraitSwipe.UP) },
-                onSwipeDown = { onSwipe(PortraitSwipe.DOWN) },
-                onSwipeLeft = { onSwipe(PortraitSwipe.LEFT) },
-                onSwipeRight = { onSwipe(PortraitSwipe.RIGHT) },
-            )
+            .then(gestureModifier)
             .clickableNoIndication(
                 onDoubleClick = {
                     onTogglePlay()

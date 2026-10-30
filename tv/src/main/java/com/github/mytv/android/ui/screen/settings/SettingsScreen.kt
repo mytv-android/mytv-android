@@ -58,6 +58,7 @@ import com.github.mytv.android.ui.screen.settings.subcategories.SettingsEpgRefre
 import com.github.mytv.android.ui.screen.settings.subcategories.SettingsEpgSourceScreen
 import com.github.mytv.android.ui.screen.settings.subcategories.SettingsIptvHybridModeScreen
 import com.github.mytv.android.ui.screen.settings.subcategories.SettingsUiControlSettingScreen
+import com.github.mytv.android.ui.screen.settings.subcategories.SettingsGestureZonesScreen
 import com.github.mytv.android.ui.screen.settings.subcategories.SettingsIptvSourceCacheTimeScreen
 import com.github.mytv.android.ui.screen.settings.subcategories.SettingsIptvSourceScreen
 import com.github.mytv.android.ui.screen.settings.subcategories.SettingsLanguageScreen
@@ -268,6 +269,9 @@ fun SettingsScreen(
                         settingsViewModel = settingsViewModel,
                         toUiControlActionSettingsScreen = {
                             navController.navigateSingleTop(SettingsSubCategories.UI_CONTROL_ACTION.name)
+                        },
+                        toGestureZonesScreen = {
+                            navController.navigateSingleTop(SettingsSubCategories.UI_GESTURE_ZONES.name)
                         },
                         onBackPressed = { navController.navigateUp() },
                     )
@@ -526,6 +530,20 @@ fun SettingsScreen(
                         onkeyDownEventLongRightChanged = {
                             Configs.keyDownEventLongRight = it
                         },
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
+
+                composable(SettingsSubCategories.UI_GESTURE_ZONES.name) {
+                    SettingsGestureZonesScreen(
+                        leftActionProvider = { Configs.gestureZoneLeftAction },
+                        onLeftActionChanged = { Configs.gestureZoneLeftAction = it },
+                        middleActionProvider = { Configs.gestureZoneMiddleAction },
+                        onMiddleActionChanged = { Configs.gestureZoneMiddleAction = it },
+                        rightActionProvider = { Configs.gestureZoneRightAction },
+                        onRightActionChanged = { Configs.gestureZoneRightAction = it },
+                        reverseChannelProvider = { Configs.gestureReverseChannelDirection },
+                        onReverseChannelChanged = { Configs.gestureReverseChannelDirection = it },
                         onBackPressed = { navController.navigateUp() },
                     )
                 }

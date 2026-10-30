@@ -7,6 +7,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.encodeToString
+import com.github.mytv.core.data.entities.actions.GestureZoneAction
 import com.github.mytv.core.data.entities.actions.KeyDownAction
 import com.github.mytv.core.data.entities.channel.Channel
 import com.github.mytv.core.data.entities.channel.ChannelList
@@ -179,6 +180,9 @@ object Configs {
         /** 换台时显示频道信息面板 **/
         IPTV_CHANNEL_CHANGE_SHOW_INFO_PANEL,
 
+        /** 换台时黑屏 **/
+        IPTV_CHANNEL_CHANGE_BLACK_SCREEN,
+
         /** ==================== Python 服务 ==================== */
         /** Python 服务列表 */
         PYTHON_SERVICE_LIST,
@@ -214,6 +218,19 @@ object Configs {
 
         /** 按键行为长按选择键 */
         KEYDOWN_EVENT_LONG_SELECT,
+
+        /** ==================== 全屏滑动手势 ==================== */
+        /** 全屏滑动 左区域操作 */
+        GESTURE_ZONE_LEFT,
+
+        /** 全屏滑动 中间区域操作 */
+        GESTURE_ZONE_MIDDLE,
+
+        /** 全屏滑动 右区域操作 */
+        GESTURE_ZONE_RIGHT,
+
+        /** 反转换台方向 */
+        GESTURE_REVERSE_CHANNEL_DIRECTION,
 
         /** ==================== 节目单 ==================== */
         /** 启用节目单 */
@@ -861,6 +878,9 @@ object Configs {
     /** 换台时显示频道信息面板 **/
     var iptvChannelChangeShowInfoPanel by SpState.boolean(KEY.IPTV_CHANNEL_CHANGE_SHOW_INFO_PANEL.name, true)
 
+    /** 换台时黑屏：换台后到新画面就绪前用黑屏盖住上一频道的残留画面 **/
+    var iptvChannelChangeBlackScreen by SpState.boolean(KEY.IPTV_CHANNEL_CHANGE_BLACK_SCREEN.name, false)
+
     /** ==================== 节目单 ==================== */
     /** 启用节目单 */
     var epgEnable by SpState.boolean(KEY.EPG_ENABLE.name, true)
@@ -1083,6 +1103,37 @@ object Configs {
         KeyDownAction.ToQuickOpScreen,
         { it.value },
         { KeyDownAction.fromValue(it) }
+    )
+
+    /** ==================== 全屏滑动手势 ==================== */
+    /** 全屏滑动 左区域：竖向滑动对应的操作 */
+    var gestureZoneLeftAction by SpState.enumInt(
+        KEY.GESTURE_ZONE_LEFT.name,
+        GestureZoneAction.Brightness,
+        { it.value },
+        { GestureZoneAction.fromValue(it) }
+    )
+
+    /** 全屏滑动 中间区域：竖向滑动对应的操作 */
+    var gestureZoneMiddleAction by SpState.enumInt(
+        KEY.GESTURE_ZONE_MIDDLE.name,
+        GestureZoneAction.ChangeChannel,
+        { it.value },
+        { GestureZoneAction.fromValue(it) }
+    )
+
+    /** 全屏滑动 右区域：竖向滑动对应的操作 */
+    var gestureZoneRightAction by SpState.enumInt(
+        KEY.GESTURE_ZONE_RIGHT.name,
+        GestureZoneAction.Volume,
+        { it.value },
+        { GestureZoneAction.fromValue(it) }
+    )
+
+    /** 反转换台方向：换台区域上滑/下滑对应的频道方向对调 */
+    var gestureReverseChannelDirection by SpState.boolean(
+        KEY.GESTURE_REVERSE_CHANNEL_DIRECTION.name,
+        false,
     )
 
     /** ==================== 更新 ==================== */
@@ -2120,6 +2171,7 @@ object Configs {
             iptvChannelChangeListLoop = iptvChannelChangeListLoop,
             iptvChannelChangeCrossGroup = iptvChannelChangeCrossGroup,
             iptvChannelChangeShowInfoPanel = iptvChannelChangeShowInfoPanel,
+            iptvChannelChangeBlackScreen = iptvChannelChangeBlackScreen,
             epgEnable = epgEnable,
             epgSourceCurrent = epgSourceCurrent,
             epgSourceList = epgSourceList,
@@ -2160,6 +2212,10 @@ object Configs {
             keyDownEventLongLeft = keyDownEventLongLeft,
             keyDownEventLongRight = keyDownEventLongRight,
             keyDownEventLongSelect = keyDownEventLongSelect,
+            gestureZoneLeftAction = gestureZoneLeftAction,
+            gestureZoneMiddleAction = gestureZoneMiddleAction,
+            gestureZoneRightAction = gestureZoneRightAction,
+            gestureReverseChannelDirection = gestureReverseChannelDirection,
             updateForceRemind = updateForceRemind,
             updateChannel = updateChannel,
             globalVideoPlayerCore = globalVideoPlayerCore,
@@ -2299,6 +2355,7 @@ object Configs {
         configs.iptvChannelChangeListLoop?.let { iptvChannelChangeListLoop = it }
         configs.iptvChannelChangeCrossGroup?.let { iptvChannelChangeCrossGroup = it }
         configs.iptvChannelChangeShowInfoPanel?.let { iptvChannelChangeShowInfoPanel = it }
+        configs.iptvChannelChangeBlackScreen?.let { iptvChannelChangeBlackScreen = it }
         configs.epgEnable?.let { epgEnable = it }
         configs.epgSourceCurrent?.let { epgSourceCurrent = it }
         configs.epgSourceList?.let { epgSourceList = it }
@@ -2341,6 +2398,10 @@ object Configs {
         configs.keyDownEventLongLeft?.let { keyDownEventLongLeft = it }
         configs.keyDownEventLongRight?.let { keyDownEventLongRight = it }
         configs.keyDownEventLongSelect?.let { keyDownEventLongSelect = it }
+        configs.gestureZoneLeftAction?.let { gestureZoneLeftAction = it }
+        configs.gestureZoneMiddleAction?.let { gestureZoneMiddleAction = it }
+        configs.gestureZoneRightAction?.let { gestureZoneRightAction = it }
+        configs.gestureReverseChannelDirection?.let { gestureReverseChannelDirection = it }
         configs.updateForceRemind?.let { updateForceRemind = it }
         configs.updateChannel?.let { updateChannel = it }
         configs.globalVideoPlayerCore?.let { globalVideoPlayerCore = it }
@@ -2486,6 +2547,7 @@ object Configs {
         val iptvChannelChangeListLoop: Boolean? = null,
         val iptvChannelChangeCrossGroup: Boolean? = null,
         val iptvChannelChangeShowInfoPanel: Boolean? = null,
+        val iptvChannelChangeBlackScreen: Boolean? = null,
         val epgEnable: Boolean? = null,
         val epgSourceCurrent: EpgSource? = null,
         val epgSourceList: EpgSourceList? = null,
@@ -2526,6 +2588,10 @@ object Configs {
         val keyDownEventLongLeft: KeyDownAction? = null,
         val keyDownEventLongRight: KeyDownAction? = null,
         val keyDownEventLongSelect: KeyDownAction? = null,
+        val gestureZoneLeftAction: GestureZoneAction? = null,
+        val gestureZoneMiddleAction: GestureZoneAction? = null,
+        val gestureZoneRightAction: GestureZoneAction? = null,
+        val gestureReverseChannelDirection: Boolean? = null,
         val updateForceRemind: Boolean? = null,
         val updateChannel: String? = null,
         val globalVideoPlayerCore: VideoPlayerCore? = null,

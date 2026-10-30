@@ -4,8 +4,6 @@ import android.os.Build
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.FocusInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -18,7 +16,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -47,8 +44,6 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.DelegatingNode
 import androidx.compose.ui.input.pointer.SuspendingPointerInputModifierNode
 import androidx.compose.ui.node.currentValueOf
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -435,99 +430,6 @@ fun Modifier.handleKeyEvents(
         )
     )
 )
-
-fun Modifier.handleDragGestures(
-    onSwipeUp: () -> Unit = {},
-    onSwipeDown: () -> Unit = {},
-    onSwipeLeft: () -> Unit = {},
-    onSwipeRight: () -> Unit = {},
-) = composed {
-    val currentOnSwipeUp by rememberUpdatedState(onSwipeUp)
-    val currentOnSwipeDown by rememberUpdatedState(onSwipeDown)
-    val currentOnSwipeLeft by rememberUpdatedState(onSwipeLeft)
-    val currentOnSwipeRight by rememberUpdatedState(onSwipeRight)
-
-    // A swipe can be slow on a touchpad/remote, so displacement rather than velocity
-    // determines whether the gesture is accepted.
-    val distanceThreshold = 10.dp
-    val view = LocalView.current
-    val scope = rememberCoroutineScope()
-
-    pointerInput(Unit) {
-        fun triggerSwipe(action: () -> Unit) {
-            scope.launch {
-                view.performHapticFeedback(HapticFeedbackConstantsCompat.KEYBOARD_TAP)
-            }
-            action()
-        }
-
-        val threshold = distanceThreshold.toPx()
-        awaitEachGesture {
-            val down = awaitFirstDown(
-                requireUnconsumed = false,
-                pass = PointerEventPass.Initial,
-            )
-
-            var activePointerId = down.id
-            var previousPosition = down.position
-            var dragOffset = Offset.Zero
-            var swipeStarted = false
-            var multiPointer = false
-
-            while (true) {
-                val event = awaitPointerEvent(PointerEventPass.Initial)
-                if (event.changes.size > 1) {
-                    multiPointer = true
-                }
-
-                val change = event.changes.firstOrNull { it.id == activePointerId } ?: break
-                dragOffset += change.position - previousPosition
-                previousPosition = change.position
-
-                if (!swipeStarted &&
-                    (dragOffset.x.absoluteValue > threshold || dragOffset.y.absoluteValue > threshold)
-                ) {
-                    swipeStarted = true
-                }
-                if (swipeStarted) {
-                    change.consume()
-                }
-
-                if (change.changedToUpIgnoreConsumed()) {
-                    val nextPointer = event.changes.firstOrNull { it.pressed }
-                    if (nextPointer == null) {
-                        if (swipeStarted && !multiPointer) {
-                            val horizontalDistance = dragOffset.x.absoluteValue
-                            val verticalDistance = dragOffset.y.absoluteValue
-
-                            when {
-                                horizontalDistance > verticalDistance -> {
-                                    if (dragOffset.x > 0f) {
-                                        triggerSwipe(currentOnSwipeRight)
-                                    } else {
-                                        triggerSwipe(currentOnSwipeLeft)
-                                    }
-                                }
-
-                                verticalDistance > 0f -> {
-                                    if (dragOffset.y > 0f) {
-                                        triggerSwipe(currentOnSwipeDown)
-                                    } else {
-                                        triggerSwipe(currentOnSwipeUp)
-                                    }
-                                }
-                            }
-                        }
-                        break
-                    }
-
-                    activePointerId = nextPointer.id
-                    previousPosition = nextPointer.position
-                }
-            }
-        }
-    }
-}
 
 fun Modifier.clickableNoIndication(
     onLongClick: (() -> Unit)? = null,

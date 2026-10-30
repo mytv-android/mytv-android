@@ -1,6 +1,7 @@
 package com.github.mytv.android.ui.screensold.main.components
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -14,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
@@ -84,7 +86,9 @@ import com.github.mytv.android.ui.screen.main.mainVM
 import com.github.mytv.android.ui.screen.main.MainUiState
 import com.github.mytv.android.ui.screen.player.portrait.PortraitPlayerPanel
 import com.github.mytv.android.ui.screen.player.portrait.PortraitPlayerTab
-import com.github.mytv.android.ui.screen.player.portrait.PortraitSwipe
+import com.github.mytv.android.ui.screen.player.gestures.PlayerSwipeIndicatorOverlay
+import com.github.mytv.android.ui.screen.player.gestures.playerSwipeGestures
+import com.github.mytv.android.ui.screen.player.gestures.rememberPlayerSwipeState
 import com.github.mytv.android.ui.screen.player.portrait.PortraitVideoOverlay
 import com.github.mytv.android.ui.screen.settings.SettingsViewModel
 import com.github.mytv.android.ui.screen.settings.settingsVM
@@ -123,7 +127,6 @@ import com.github.mytv.android.ui.screensold.webview.WebViewScreen_X5
 import com.github.mytv.android.ui.utils.AppCacheCleaner
 import com.github.mytv.android.ui.utils.backKeyHandler
 import com.github.mytv.android.ui.utils.handleAppRemoteKeys
-import com.github.mytv.android.ui.utils.handleDragGestures
 import com.github.mytv.android.ui.utils.handleKeyEvents
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.utils.IptvSourcePreview
@@ -382,6 +385,14 @@ fun MainContent(
     // 组合期注册，晚于根节点、早于子面板；Android 16 上面板回调仍能优先关闭面板。
     BackHandler(onBack = handleBack)
     val epgSourceFollowIptv = Configs.epgSourceFollowIptv
+    // 全屏三区滑动：落点所在区域决定操作，换台区域一次滑动换一个频道
+    val playerSwipeState = rememberPlayerSwipeState { next ->
+        if (next) {
+            mainContentState.changeCurrentChannelToNext()
+        } else {
+            mainContentState.changeCurrentChannelToPrev()
+        }
+    }
     val hazeState = rememberHazeState()
     val childPadding = rememberChildPadding()
     val isPortrait = isPortraitLayout()
@@ -571,20 +582,9 @@ fun MainContent(
                 )
                 .ifElse(
                     !isPortrait,
-                    Modifier.handleDragGestures(
-                        onSwipeDown = {
-                            getKeyDownEvent(Configs.keyDownEventDown, settingsViewModel, mainContentState, isLoading)
-                        },
-                        onSwipeUp = {
-                            getKeyDownEvent(Configs.keyDownEventUp, settingsViewModel, mainContentState, isLoading)
-                        },
-                        onSwipeRight = {
-                            getKeyDownEvent(Configs.keyDownEventRight, settingsViewModel, mainContentState, isLoading)
-                        },
-                        onSwipeLeft = {
-                            getKeyDownEvent(Configs.keyDownEventLeft, settingsViewModel, mainContentState, isLoading)
-                        },
-                    ),
+                    Modifier.playerSwipeGestures(playerSwipeState) {
+                        Configs.gestureReverseChannelDirection
+                    },
                 )
                 .handleAppRemoteKeys(
                     onFastForward = {
@@ -670,6 +670,15 @@ fun MainContent(
                     onLongSelect = { mainContentState.isQuickOpScreenVisible = true },
                 )
 
+                // 换台时黑屏：从发起换台到新画面就绪前盖住上一频道的残留画面
+                if (mainContentState.isChannelChangeBlackScreenVisible) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(Color.Black),
+                    )
+                }
+
                 // 左下角状态标志：时移与回放共用同一套样式，按时移/回放/直播三态取文字
                 val playbackBadgeResId = when {
                     mainContentState.isInTimeShift -> R.string.ui_channel_info_time_shift
@@ -718,21 +727,21 @@ fun MainContent(
                         },
                         onPrevChannel = { mainContentState.changeCurrentChannelToPrev() },
                         onNextChannel = { mainContentState.changeCurrentChannelToNext() },
-                        // 与横屏手势一致：按「控制」设置里上下左右键对应的动作执行，而不是写死换台/快进
-                        onSwipe = { swipe ->
-                            val action = when (swipe) {
-                                PortraitSwipe.UP -> Configs.keyDownEventUp
-                                PortraitSwipe.DOWN -> Configs.keyDownEventDown
-                                PortraitSwipe.LEFT -> Configs.keyDownEventLeft
-                                PortraitSwipe.RIGHT -> Configs.keyDownEventRight
-                            }
-                            getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading)
+                        // 与横屏同一套全屏三区滑动：落点分左/中/右，各自执行配置的操作
+                        gestureModifier = Modifier.playerSwipeGestures(playerSwipeState) {
+                            Configs.gestureReverseChannelDirection
                         },
                         onBack = onBackPressed,
                         onShowController = { mainContentState.isVideoPlayerControllerScreenVisible = true },
                         onFullscreen = onRequestFullscreen,
                     )
                 }
+
+                // 滑动调亮度/音量的屏上提示：横竖屏都画在视频区中央
+                PlayerSwipeIndicatorOverlay(
+                    state = playerSwipeState,
+                    modifier = Modifier.matchParentSize(),
+                )
             }
 
             if (isPortrait && portraitVideoHeightPx > 0) {

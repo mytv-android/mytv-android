@@ -20,6 +20,7 @@ fun SettingsControlScreen(
     modifier: Modifier = Modifier,
     settingsViewModel: SettingsViewModel = settingsVM,
     toUiControlActionSettingsScreen: () -> Unit = {},
+    toGestureZonesScreen: () -> Unit = {},
     onBackPressed: () -> Unit = {},
 ) {
     SettingsCategoryScreen(
@@ -59,6 +60,15 @@ fun SettingsControlScreen(
             )
         }
         
+        item {
+            SettingsListItem(
+                headlineContent = stringResource(R.string.ui_gesture_zones),
+                supportingContent = stringResource(R.string.ui_gesture_zones_desc),
+                onSelect = toGestureZonesScreen,
+                link = true,
+            )
+        }
+
         item {
             SettingsListItem(
                 headlineContent = stringResource(R.string.ui_control_action_settings),
