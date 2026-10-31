@@ -1,0 +1,952 @@
+<title>myTV 桌面小组件</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap">
+<style>
+  /* 布局：顶部说明 + 配色切换 → 两屏 1:1 dp 桌面样机 → 逐个组件的规格（壁纸台面 + 文字规格）→ 实现要点 */
+  :root {
+    /* 页面外壳：取自 Color.kt 内置配色的中性色 */
+    --bg: #F9F9FB;
+    --fg: #191C1D;
+    --muted: #41484C;
+    --line: #DDE3E9;
+    --chip: #EDEEF0;
+    --sel: #D2E5F1;
+    --on-sel: #0B1E28;
+    --accent: #32647B;
+    --shadow: 0 18px 48px rgba(17, 20, 21, .16);
+    --font: "Google Sans Flex", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+
+    /* 小组件配色：默认内置深色（darkScheme），由切换器覆盖 */
+    --w-card: #282A2C;
+    --w-inset: #333537;
+    --w-plate: #0C0F10;
+    --w-on-plate: #E2E2E4;
+    --w-fg: #E2E2E4;
+    --w-muted: #C0C7CD;
+    --w-primary: #9CCDE8;
+    --w-on-primary: #003547;
+    --w-track: #41484C;
+    --w-icon-bg: #3A4B55;
+    --w-icon-fg: #A8BBC7;
+    --wp-fg: #F1F3F4;
+    --wp:
+      radial-gradient(120% 70% at 0% 0%, #23505a 0%, transparent 62%),
+      radial-gradient(100% 60% at 100% 100%, #2b3352 0%, transparent 60%),
+      linear-gradient(180deg, #0f1719, #0b0f12);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #111415; --fg: #E2E2E4; --muted: #C0C7CD; --line: #2B3337; --chip: #1D2022;
+      --sel: #3A4B55; --on-sel: #D2E5F1; --accent: #9CCDE8; --shadow: 0 18px 48px rgba(0, 0, 0, .5);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #111415; --fg: #E2E2E4; --muted: #C0C7CD; --line: #2B3337; --chip: #1D2022;
+    --sel: #3A4B55; --on-sel: #D2E5F1; --accent: #9CCDE8; --shadow: 0 18px 48px rgba(0, 0, 0, .5);
+    color-scheme: dark;
+  }
+
+  /* 内置浅色 = expressiveLightColorScheme() */
+  .scheme[data-src="builtin"][data-mode="light"] {
+    --w-card: #FFFFFF; --w-inset: #F3EDF7; --w-plate: #322F35; --w-on-plate: #F5EFF7;
+    --w-fg: #1D1B20; --w-muted: #49454F; --w-primary: #6750A4; --w-on-primary: #FFFFFF;
+    --w-track: #CAC4D0; --w-icon-bg: #E8DEF8; --w-icon-fg: #4A4458; --wp-fg: #1D1B20;
+    --wp:
+      radial-gradient(120% 70% at 0% 0%, #d9cdf3 0%, transparent 62%),
+      radial-gradient(100% 60% at 100% 100%, #c9e0ee 0%, transparent 60%),
+      linear-gradient(180deg, #f1ecf8, #e9eef6);
+  }
+  /* 取色示例：暖色种子，代表系统取色 / 背景取色 */
+  .scheme[data-src="seed"][data-mode="dark"] {
+    --w-card: #302921; --w-inset: #3C332B; --w-plate: #130D07; --w-on-plate: #EFE0D6;
+    --w-fg: #EFE0D6; --w-muted: #D5C3B5; --w-primary: #FFB870; --w-on-primary: #4A2800;
+    --w-track: #51453A; --w-icon-bg: #5A4330; --w-icon-fg: #FFDCC1; --wp-fg: #F7EDE6;
+    --wp:
+      radial-gradient(120% 70% at 0% 0%, #7a4316 0%, transparent 62%),
+      radial-gradient(100% 60% at 100% 100%, #4a2a1c 0%, transparent 60%),
+      linear-gradient(180deg, #1d140d, #140e09);
+  }
+  .scheme[data-src="seed"][data-mode="light"] {
+    --w-card: #FFFFFF; --w-inset: #F6ECE4; --w-plate: #372F28; --w-on-plate: #FDEEE5;
+    --w-fg: #211A14; --w-muted: #51453A; --w-primary: #8B5000; --w-on-primary: #FFFFFF;
+    --w-track: #D5C3B5; --w-icon-bg: #FFDCC1; --w-icon-fg: #5A4330; --wp-fg: #211A14;
+    --wp:
+      radial-gradient(120% 70% at 0% 0%, #f6c08a 0%, transparent 62%),
+      radial-gradient(100% 60% at 100% 100%, #efcfb8 0%, transparent 60%),
+      linear-gradient(180deg, #f8ede3, #f3e6db);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font);
+    font-size: 14px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  figure { margin: 0; }
+  svg { display: block; }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .page {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 40px 72px;
+  }
+  @media (min-width: 720px) {
+    .page {
+      padding-left: max(32px, env(safe-area-inset-left, 0px));
+      padding-right: max(32px, env(safe-area-inset-right, 0px));
+    }
+  }
+
+  /* ---------- 页头 ---------- */
+  .intro {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+    align-items: start;
+  }
+  @media (min-width: 1080px) {
+    .intro { grid-template-columns: minmax(0, 1fr) minmax(0, 540px); gap: 56px; }
+  }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .brand img { width: 44px; height: 44px; border-radius: 12px; flex: none; }
+  .eyebrow {
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
+    letter-spacing: .06em;
+  }
+  h1 {
+    margin: 2px 0 0;
+    font-size: 32px;
+    line-height: 40px;
+    font-weight: 700;
+    letter-spacing: -.01em;
+    text-wrap: balance;
+  }
+  .lede { margin: 18px 0 0; max-width: 40em; color: var(--muted); font-size: 15px; line-height: 1.8; }
+  .lede b { color: var(--fg); font-weight: 500; }
+
+  .controls { display: flex; flex-wrap: wrap; gap: 16px 28px; margin-top: 24px; }
+  .control { display: flex; align-items: center; gap: 12px; }
+  .control > span { color: var(--muted); font-size: 13px; }
+  .btn-group { display: inline-flex; gap: 2px; }
+  .btn-group button {
+    height: 40px;
+    padding: 0 18px;
+    border: 0;
+    background: var(--chip);
+    color: var(--fg);
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    border-radius: 6px;
+    transition: border-radius .2s cubic-bezier(.2, .8, .2, 1), background-color .2s;
+  }
+  .btn-group button:first-child { border-radius: 20px 6px 6px 20px; }
+  .btn-group button:last-child { border-radius: 6px 20px 20px 6px; }
+  .btn-group button[aria-pressed="true"] { background: var(--sel); color: var(--on-sel); border-radius: 20px; }
+  .control-note { margin: 10px 0 0; color: var(--muted); font-size: 12px; }
+
+  .index { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .index caption { text-align: left; font-size: 12px; color: var(--muted); letter-spacing: .06em; padding-bottom: 8px; }
+  .index th, .index td { text-align: left; padding: 10px 12px 10px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .index th { font-weight: 500; color: var(--muted); font-size: 12px; }
+  .index td:first-child { white-space: nowrap; }
+  .index a { color: var(--fg); font-weight: 500; text-decoration: none; }
+  .index a:hover { color: var(--accent); }
+  .index .size { white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--muted); }
+
+  /* ---------- 区块标题 ---------- */
+  .section { margin-top: 64px; }
+  .section-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; margin-bottom: 24px; }
+  h2 { margin: 0; font-size: 22px; line-height: 28px; font-weight: 700; }
+  .section-head p { margin: 0; color: var(--muted); font-size: 13px; }
+
+  /* ---------- 桌面样机 ---------- */
+  .phones { display: flex; flex-wrap: wrap; gap: 40px; justify-content: center; }
+  .phone-fig { flex: none; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .phone-fig figcaption { color: var(--muted); font-size: 13px; }
+  .phone {
+    width: 412px;
+    border-radius: 32px;
+    overflow: hidden;
+    background: var(--wp);
+    color: var(--wp-fg);
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    font-family: var(--font);
+  }
+  .status {
+    height: 32px;
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+  .status-icons { display: flex; gap: 6px; align-items: center; }
+  .status-icons svg { width: 16px; height: 16px; fill: currentColor; }
+  .glance { height: 72px; padding: 14px 28px 0; font-size: 22px; line-height: 28px; font-weight: 500; }
+  .home-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 95px);
+    grid-auto-rows: 104px;
+    padding: 0 16px;
+  }
+  .home-grid > * { place-self: center; }
+  .app { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 80px; }
+  .app span { font-size: 12px; line-height: 16px; text-shadow: 0 1px 2px color-mix(in srgb, var(--w-card) 60%, transparent); }
+  .app-icon {
+    width: 56px; height: 56px; border-radius: 50%;
+    background: var(--w-icon-bg); color: var(--w-icon-fg);
+    display: grid; place-items: center;
+  }
+  .app-icon svg { width: 26px; height: 26px; fill: currentColor; }
+  .app-icon.real { background: none; border-radius: 0; }
+  .app-icon.real img { width: 56px; height: 56px; }
+  .dots { display: flex; justify-content: center; gap: 6px; padding: 14px 0 10px; }
+  .dots i { width: 6px; height: 6px; border-radius: 3px; background: var(--wp-fg); opacity: .4; }
+  .dots i.on { width: 18px; opacity: .9; }
+  .dock { display: flex; justify-content: space-around; padding: 6px 24px 14px; }
+  .searchbar {
+    margin: 0 20px;
+    height: 52px;
+    border-radius: 26px;
+    background: color-mix(in srgb, var(--w-card) 88%, transparent);
+    color: var(--w-muted);
+    display: flex; align-items: center; padding: 0 18px;
+  }
+  .searchbar svg { width: 22px; height: 22px; fill: currentColor; }
+  .navhandle { height: 28px; display: grid; place-items: center; }
+  .navhandle i { width: 108px; height: 4px; border-radius: 2px; background: var(--wp-fg); opacity: .7; }
+
+  /* ---------- 组件规格 ---------- */
+  .spec {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px 32px;
+    padding-block: 40px;
+    border-top: 1px solid var(--line);
+  }
+  @media (min-width: 1000px) {
+    .spec { grid-template-columns: minmax(0, 1fr) 320px; }
+  }
+  .spec-head { grid-column: 1 / -1; }
+  .spec-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  h3 { margin: 0; font-size: 20px; line-height: 28px; font-weight: 700; }
+  .size-chip {
+    font-size: 12px; line-height: 16px; padding: 4px 8px; border-radius: 6px;
+    background: var(--chip); color: var(--muted); font-variant-numeric: tabular-nums;
+  }
+  .spec-lede { margin: 6px 0 0; color: var(--muted); max-width: 46em; }
+  .stage {
+    background: var(--wp);
+    border-radius: 20px;
+    padding: 24px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 24px 20px;
+    align-items: flex-start;
+    min-width: 0;
+  }
+  @media (max-width: 520px) { .stage { padding: 16px; } }
+  .stage figure { flex: none; display: flex; flex-direction: column; gap: 10px; }
+  .stage figcaption { color: var(--wp-fg); font-size: 12px; line-height: 16px; opacity: .85; padding-left: 4px; }
+  .facts { margin: 0; display: grid; gap: 14px; align-content: start; }
+  .facts > div { display: grid; grid-template-columns: 4.5em minmax(0, 1fr); gap: 12px; }
+  .facts dt { color: var(--muted); font-weight: 500; }
+  .facts dd { margin: 0; }
+  .facts code, .notes code, .tokens code {
+    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-size: .88em;
+    background: var(--chip);
+    padding: 1px 5px;
+    border-radius: 4px;
+    overflow-wrap: anywhere;
+  }
+
+  /* ---------- 实现要点 ---------- */
+  .impl { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; }
+  @media (min-width: 1000px) { .impl { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; } }
+  h4 { margin: 0 0 12px; font-size: 16px; line-height: 24px; font-weight: 700; }
+  .table-wrap { overflow-x: auto; }
+  .tokens { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 460px; }
+  .tokens th, .tokens td { text-align: left; padding: 9px 12px 9px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .tokens th { color: var(--muted); font-weight: 500; font-size: 12px; }
+  .tokens td:first-child { white-space: nowrap; font-weight: 500; }
+  .notes { margin: 0; padding: 0; list-style: none; display: grid; gap: 14px; }
+  .notes li { padding-left: 14px; border-left: 2px solid var(--line); }
+  .notes b { font-weight: 500; }
+
+  /* ================= 小组件本体（1 CSS px = 1 dp） ================= */
+  .w {
+    background: var(--w-card);
+    color: var(--w-fg);
+    border-radius: 24px;
+    overflow: hidden;
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    font-family: var(--font);
+    font-size: 14px;
+    line-height: 20px;
+  }
+  .s42 { width: 368px; height: 196px; }
+  .s22 { width: 178px; height: 196px; }
+  .s43 { width: 368px; height: 300px; }
+  .s41 { width: 368px; height: 92px; }
+
+  /* Typography.kt */
+  .tl { font-size: 22px; line-height: 28px; font-weight: 700; }
+  .tm { font-size: 16px; line-height: 24px; font-weight: 500; }
+  .tme { font-size: 16px; line-height: 24px; font-weight: 700; }
+  .ll { font-size: 14px; line-height: 20px; font-weight: 500; }
+  .lle { font-size: 14px; line-height: 20px; font-weight: 700; }
+  .lm { font-size: 12px; line-height: 16px; font-weight: 400; }
+  .bl { font-size: 16px; line-height: 24px; font-weight: 400; }
+  .bm { font-size: 14px; line-height: 20px; font-weight: 400; }
+  .tnum { font-variant-numeric: tabular-nums; }
+  .mu { color: var(--w-muted); }
+  .pri { color: var(--w-primary); }
+  .ell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+  /* ChannelLogo：16:9 深色底板，台标位以文字占位 */
+  .logo {
+    width: var(--lw, 64px);
+    aspect-ratio: 16 / 9;
+    max-width: 100%;
+    border-radius: var(--lr, 8px);
+    background: var(--w-plate);
+    color: var(--w-on-plate);
+    display: grid;
+    place-items: center;
+    flex: none;
+    overflow: hidden;
+  }
+  .wm { font-weight: 700; font-size: calc(var(--lw, 64px) * .24); line-height: 1; letter-spacing: -.01em; white-space: nowrap; }
+  .wm small { font-size: .6em; font-weight: 600; margin-right: .08em; letter-spacing: .02em; }
+  .wm.cn { font-size: calc(var(--lw, 64px) * .16); letter-spacing: .04em; }
+
+  /* ProgressBar：平直，primary 配 outlineVariant 轨道 */
+  .bar { display: block; height: 4px; border-radius: 2px; background: var(--w-track); overflow: hidden; }
+  .bar > i { display: block; height: 100%; width: var(--p); background: var(--w-primary); border-radius: inherit; }
+  .bar.thin { height: 3px; margin-top: 4px; }
+
+  .pill {
+    height: 40px;
+    padding: 0 20px 0 16px;
+    border-radius: 20px;
+    background: var(--w-primary);
+    color: var(--w-on-primary);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+  }
+  .pill.text-only { padding: 0 20px; }
+  .pill svg { width: 18px; height: 18px; fill: currentColor; }
+  .fab {
+    width: 48px; height: 48px; border-radius: 24px;
+    background: var(--w-primary); color: var(--w-on-primary);
+    display: grid; place-items: center; flex: none;
+  }
+  .fab svg { width: 24px; height: 24px; fill: currentColor; }
+
+  /* 继续观看 4×2 */
+  .cw { padding: 16px; justify-content: space-between; }
+  .cw-top { display: flex; align-items: center; gap: 14px; }
+  .cw-titles { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .cw-prog { display: flex; align-items: center; gap: 10px; }
+  .cw-prog .bar { flex: 1; }
+  .cw-foot { display: flex; align-items: center; gap: 12px; }
+  .cw-foot .next { margin-left: auto; }
+
+  /* 继续观看 2×2 */
+  .cw2 { padding: 16px; }
+  .cw2-top { display: flex; align-items: flex-start; justify-content: space-between; }
+  .cw2-text { margin-top: auto; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .cw2 .bar { margin-top: 10px; }
+  .empty { padding: 16px; justify-content: space-between; }
+  .empty-text { display: flex; flex-direction: column; gap: 4px; }
+  .empty .pill { align-self: flex-start; }
+
+  /* 列表类：标题行 + 分段列表（外 16 内 4 缝 2） */
+  .lw { padding: 0 8px 8px; }
+  .lw-head { height: 48px; flex: none; display: flex; align-items: center; gap: 12px; padding: 0 4px 0 12px; }
+  .lw-head.with-logo { height: 56px; padding-left: 8px; }
+  .act { margin-left: auto; padding: 8px 12px; border-radius: 16px; color: var(--w-primary); }
+  .seg { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2px; overflow: hidden; border-radius: 16px; }
+  .seg > * { flex: none; background: var(--w-inset); border-radius: 4px; }
+  .seg > :first-child { border-top-left-radius: 16px; border-top-right-radius: 16px; }
+  .seg > :last-child { border-bottom-left-radius: 16px; border-bottom-right-radius: 16px; }
+  .ch { display: flex; align-items: center; gap: 16px; padding: 10px 16px; min-height: 64px; }
+  .ch-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .ch-now { color: color-mix(in srgb, var(--w-fg) 72%, transparent); }
+  .pg { display: flex; align-items: center; gap: 12px; padding: 12px 16px; min-height: 56px; }
+  .pg-time { min-width: 44px; }
+  .pg-title { flex: 1; }
+  .hint { margin: 0; padding: 4px 12px; }
+
+  /* 最近观看 4×1 */
+  .rw { padding: 8px; flex-direction: row; gap: 8px; }
+  .rt {
+    flex: 1; min-width: 0;
+    background: var(--w-inset);
+    border-radius: 16px;
+    padding: 8px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  }
+  .rt .logo { width: 100%; }
+  .rt .lm { max-width: 100%; }
+
+  /* 快捷入口 4×1：首页 ModuleGrid 方块 */
+  .qw { padding: 8px 12px; flex-direction: row; }
+  .q { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .sq {
+    width: 56px; height: 56px; border-radius: 12px;
+    background: var(--w-inset); color: var(--w-fg);
+    display: grid; place-items: center;
+  }
+  .sq svg { width: 24px; height: 24px; fill: currentColor; }
+  .sq.stroke svg { fill: none; stroke: currentColor; stroke-width: 2; }
+  .q.live .sq { color: var(--w-primary); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .btn-group button { transition: none; }
+  }
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></symbol>
+  <symbol id="i-live" viewBox="0 0 24 24"><path d="M21 6h-7.59l3.29-3.29L16 2l-4 4-4-4-.71.71L10.59 6H3c-1.1 0-2 .89-2 2v12c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8c0-1.11-.9-2-2-2zm0 14H3V8h18v12zM9 10v8l7-4z"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><path d="M3 3v8h8V3H3zm6 6H5V5h4v4zm-6 4v8h8v-8H3zm6 6H5v-4h4v4zm4-16v8h8V3h-8zm6 6h-4V5h4v4zm-6 4v8h8v-8h-8zm6 6h-4v-4h4v4z"/></symbol>
+  <symbol id="i-guide" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 10h16M9 10v9"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M20.01 15.38c-1.23 0-2.42-.2-3.53-.56a.977.977 0 0 0-1.01.24l-1.57 1.97c-2.83-1.35-5.48-3.9-6.89-6.83l1.95-1.66c.27-.28.35-.67.24-1.02-.37-1.11-.56-2.3-.56-3.53 0-.54-.45-.99-.99-.99H4.19C3.65 3 3 3.24 3 3.99 3 13.28 10.73 21 20.01 21c.71 0 .99-.63.99-1.18v-3.45c0-.54-.45-.99-.99-.99z"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM9 2 7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10z"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M1 9l2 2c4.97-4.97 13.03-4.97 18 0l2-2C16.93 2.93 7.08 2.93 1 9zm8 8l3 3 3-3a4.237 4.237 0 0 0-6 0zm-4-4 2 2a7.074 7.074 0 0 1 10 0l2-2C15.14 9.14 8.87 9.14 5 13z"/></symbol>
+  <symbol id="i-signal" viewBox="0 0 24 24"><path d="M2 22h20V2z"/></symbol>
+  <symbol id="i-battery" viewBox="0 0 24 24"><path d="M15.67 4H14V2h-4v2H8.33C7.6 4 7 4.6 7 5.33v15.33C7 21.4 7.6 22 8.33 22h7.33c.74 0 1.34-.6 1.34-1.33V5.33C17 4.6 16.4 4 15.67 4z"/></symbol>
+</svg>
+
+<main class="scheme" id="scheme" data-src="builtin" data-mode="dark">
+<div class="page">
+
+  <header class="intro">
+    <div>
+      <div class="brand">
+        <img src="data:image/png;base64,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" alt="">
+        <div>
+          <p class="eyebrow">UI 稿 · 手机 / 平板桌面 · 2026-10-31</p>
+          <h1>myTV 桌面小组件</h1>
+        </div>
+      </div>
+      <p class="lede">
+        给手机和平板桌面设计的五款小组件。外观全部取自竖屏首页现有组件：<b>继续观看</b>对应首页英雄卡，<b>收藏频道</b>和<b>节目单</b>用同一套分段列表，<b>快捷入口</b>用首页功能方块。组件按 dp 1:1 绘制，可以切换配色和深浅色对照。
+      </p>
+      <div class="controls">
+        <div class="control">
+          <span id="lbl-src">配色</span>
+          <div class="btn-group" role="group" aria-labelledby="lbl-src">
+            <button type="button" id="src-builtin" data-key="src" data-val="builtin" aria-pressed="true">内置</button>
+            <button type="button" id="src-seed" data-key="src" data-val="seed" aria-pressed="false">取色示例</button>
+          </div>
+        </div>
+        <div class="control">
+          <span id="lbl-mode">深浅</span>
+          <div class="btn-group" role="group" aria-labelledby="lbl-mode">
+            <button type="button" id="mode-dark" data-key="mode" data-val="dark" aria-pressed="true">深色</button>
+            <button type="button" id="mode-light" data-key="mode" data-val="light" aria-pressed="false">浅色</button>
+          </div>
+        </div>
+      </div>
+      <p class="control-note">取色示例以一张暖色背景图为种子，代表「系统取色」和「背景取色」两种来源。</p>
+    </div>
+
+    <table class="index">
+      <caption>五款组件</caption>
+      <thead><tr><th>小组件</th><th>尺寸</th><th>选择器里的说明</th></tr></thead>
+      <tbody>
+        <tr><td><a href="#w-continue">继续观看</a></td><td class="size">4×2，可缩到 2×2</td><td>一键回到上次看的频道</td></tr>
+        <tr><td><a href="#w-favorites">收藏频道</a></td><td class="size">4×3，4×2 至 4×5</td><td>收藏的频道和正在播的节目</td></tr>
+        <tr><td><a href="#w-guide">节目单</a></td><td class="size">4×2，可拉高到 4×3</td><td>一个频道的正在播和接下来</td></tr>
+        <tr><td><a href="#w-recent">最近观看</a></td><td class="size">4×1</td><td>最近看过的频道</td></tr>
+        <tr><td><a href="#w-shortcuts">快捷入口</a></td><td class="size">4×1</td><td>直播、全部频道、节目单、搜索</td></tr>
+      </tbody>
+    </table>
+  </header>
+
+  <!-- ===================== 桌面效果 ===================== -->
+  <section class="section" aria-labelledby="h-home">
+    <div class="section-head">
+      <h2 id="h-home">放到桌面上</h2>
+      <p>4 列桌面，格子 95 × 104 dp，组件四周各留 6 dp。时间按 19:18 画。</p>
+    </div>
+    <div class="phones">
+
+      <figure class="phone-fig fit">
+        <div class="phone">
+          <div class="status">
+            <span>19:18</span>
+            <span class="status-icons"><svg><use href="#i-wifi"/></svg><svg><use href="#i-signal"/></svg><svg><use href="#i-battery"/></svg></span>
+          </div>
+          <div class="glance">10月31日 周六</div>
+          <div class="home-grid">
+            <!-- 继续观看 2×2 -->
+            <div class="w s22 cw2" style="grid-column: 1 / span 2; grid-row: 1 / span 2;">
+              <div class="cw2-top">
+                <span class="logo" style="--lw:64px"><span class="wm"><small>CCTV</small>1</span></span>
+                <span class="fab"><svg><use href="#i-play"/></svg></span>
+              </div>
+              <div class="cw2-text">
+                <div class="tme clamp2">新闻联播</div>
+                <div class="lm mu ell tnum">19:00–19:30</div>
+              </div>
+              <span class="bar" style="--p:60%"><i></i></span>
+            </div>
+            <div class="app" style="grid-column: 3; grid-row: 1;"><span class="app-icon real"><img src="data:image/png;base64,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" alt=""></span><span>myTV</span></div>
+            <div class="app" style="grid-column: 4; grid-row: 1;"><span class="app-icon"><svg><use href="#i-image"/></svg></span><span>相册</span></div>
+            <div class="app" style="grid-column: 3; grid-row: 2;"><span class="app-icon"><svg><use href="#i-calendar"/></svg></span><span>日历</span></div>
+            <div class="app" style="grid-column: 4; grid-row: 2;"><span class="app-icon"><svg><use href="#i-clock"/></svg></span><span>时钟</span></div>
+
+            <!-- 节目单 4×2 -->
+            <div class="w s42 lw" style="grid-column: 1 / span 4; grid-row: 3 / span 2;">
+              <div class="lw-head with-logo">
+                <span class="logo" style="--lw:56px"><span class="wm"><small>CCTV</small>5</span></span>
+                <span class="tm ell">CCTV-5 体育</span>
+                <span class="act ll">节目单</span>
+              </div>
+              <div class="seg">
+                <div class="pg"><span class="pg-time ll tnum">19:00</span><span class="pg-title bl ell">CBA 常规赛：广东—辽宁</span><span class="lle pri">直播中</span></div>
+                <div class="pg"><span class="pg-time ll tnum">21:30</span><span class="pg-title bl ell">天下足球</span><span class="ll pri">已预约</span></div>
+                <div class="pg"><span class="pg-time ll tnum">23:00</span><span class="pg-title bl ell">体育新闻</span><span class="ll mu">预约</span></div>
+              </div>
+            </div>
+
+            <!-- 快捷入口 4×1 -->
+            <div class="w s41 qw" style="grid-column: 1 / span 4; grid-row: 5;">
+              <div class="q live"><span class="sq"><svg><use href="#i-live"/></svg></span><span class="lm mu">直播</span></div>
+              <div class="q"><span class="sq"><svg><use href="#i-grid"/></svg></span><span class="lm mu">全部频道</span></div>
+              <div class="q"><span class="sq stroke"><svg><use href="#i-guide"/></svg></span><span class="lm mu">节目单</span></div>
+              <div class="q"><span class="sq"><svg><use href="#i-search"/></svg></span><span class="lm mu">搜索</span></div>
+            </div>
+          </div>
+          <div class="dots"><i class="on"></i><i></i></div>
+          <div class="dock">
+            <span class="app-icon"><svg><use href="#i-phone"/></svg></span>
+            <span class="app-icon"><svg><use href="#i-chat"/></svg></span>
+            <span class="app-icon"><svg><use href="#i-globe"/></svg></span>
+            <span class="app-icon"><svg><use href="#i-camera"/></svg></span>
+          </div>
+          <div class="searchbar"><svg><use href="#i-search"/></svg></div>
+          <div class="navhandle"><i></i></div>
+        </div>
+        <figcaption>第 1 屏：继续观看 2×2、节目单 4×2、快捷入口 4×1</figcaption>
+      </figure>
+
+      <figure class="phone-fig fit">
+        <div class="phone">
+          <div class="status">
+            <span>19:18</span>
+            <span class="status-icons"><svg><use href="#i-wifi"/></svg><svg><use href="#i-signal"/></svg><svg><use href="#i-battery"/></svg></span>
+          </div>
+          <div class="glance" aria-hidden="true"></div>
+          <div class="home-grid">
+            <!-- 继续观看 4×2 -->
+            <div class="w s42 cw" style="grid-column: 1 / span 4; grid-row: 1 / span 2;">
+              <div class="cw-top">
+                <span class="logo" style="--lw:80px; --lr:12px"><span class="wm"><small>CCTV</small>1</span></span>
+                <div class="cw-titles">
+                  <div class="ll mu ell">继续观看 · CCTV-1 综合</div>
+                  <div class="tl ell">新闻联播</div>
+                </div>
+              </div>
+              <div class="cw-prog"><span class="lm mu tnum">19:00</span><span class="bar" style="--p:60%"><i></i></span><span class="lm mu tnum">19:30</span></div>
+              <div class="cw-foot">
+                <span class="pill"><svg><use href="#i-play"/></svg><span class="lle">继续播放</span></span>
+                <span class="next bm mu ell">接下来 · 天气预报</span>
+              </div>
+            </div>
+
+            <!-- 收藏 4×3 -->
+            <div class="w s43 lw" style="grid-column: 1 / span 4; grid-row: 3 / span 3;">
+              <div class="lw-head"><span class="tm">收藏</span><span class="act ll">全部</span></div>
+              <div class="seg">
+                <div class="ch">
+                  <span class="logo"><span class="wm"><small>CCTV</small>1</span></span>
+                  <div class="ch-info"><span class="tm ell">CCTV-1 综合</span><span class="bm ch-now ell">新闻联播</span><span class="bar thin" style="--p:60%"><i></i></span></div>
+                </div>
+                <div class="ch">
+                  <span class="logo"><span class="wm"><small>CCTV</small>5</span></span>
+                  <div class="ch-info"><span class="tm ell">CCTV-5 体育</span><span class="bm ch-now ell">CBA 常规赛：广东—辽宁</span><span class="bar thin" style="--p:12%"><i></i></span></div>
+                </div>
+                <div class="ch">
+                  <span class="logo"><span class="wm"><small>CCTV</small>6</span></span>
+                  <div class="ch-info"><span class="tm ell">CCTV-6 电影</span><span class="bm ch-now ell">流浪地球</span><span class="bar thin" style="--p:45%"><i></i></span></div>
+                </div>
+                <div class="ch">
+                  <span class="logo"><span class="wm cn">湖南卫视</span></span>
+                  <div class="ch-info"><span class="tm ell">湖南卫视</span><span class="bm ch-now ell">新闻联播</span><span class="bar thin" style="--p:60%"><i></i></span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="dots"><i></i><i class="on"></i></div>
+          <div class="dock">
+            <span class="app-icon"><svg><use href="#i-phone"/></svg></span>
+            <span class="app-icon"><svg><use href="#i-chat"/></svg></span>
+            <span class="app-icon"><svg><use href="#i-globe"/></svg></span>
+            <span class="app-icon"><svg><use href="#i-camera"/></svg></span>
+          </div>
+          <div class="searchbar"><svg><use href="#i-search"/></svg></div>
+          <div class="navhandle"><i></i></div>
+        </div>
+        <figcaption>第 2 屏：继续观看 4×2、收藏频道 4×3</figcaption>
+      </figure>
+
+    </div>
+  </section>
+
+  <!-- ===================== 组件规格 ===================== -->
+  <section class="section" aria-labelledby="h-specs">
+    <div class="section-head">
+      <h2 id="h-specs">逐个看</h2>
+      <p>台面就是壁纸。台标位用文字占位，实装显示真实台标。</p>
+    </div>
+
+    <!-- 继续观看 -->
+    <article class="spec" id="w-continue">
+      <div class="spec-head">
+        <div class="spec-title"><h3>继续观看</h3><span class="size-chip">4×2</span><span class="size-chip">2×2</span></div>
+        <p class="spec-lede">首页英雄卡的桌面版：中性容器、80 dp 台标位、平直进度条，全组件唯一的实心主按钮是「继续播放」。</p>
+      </div>
+      <div class="stage">
+        <figure class="fit">
+          <div class="w s42 cw">
+            <div class="cw-top">
+              <span class="logo" style="--lw:80px; --lr:12px"><span class="wm"><small>CCTV</small>1</span></span>
+              <div class="cw-titles">
+                <div class="ll mu ell">继续观看 · CCTV-1 综合</div>
+                <div class="tl ell">新闻联播</div>
+              </div>
+            </div>
+            <div class="cw-prog"><span class="lm mu tnum">19:00</span><span class="bar" style="--p:60%"><i></i></span><span class="lm mu tnum">19:30</span></div>
+            <div class="cw-foot">
+              <span class="pill"><svg><use href="#i-play"/></svg><span class="lle">继续播放</span></span>
+              <span class="next bm mu ell">接下来 · 天气预报</span>
+            </div>
+          </div>
+          <figcaption>4×2 · 有节目信息</figcaption>
+        </figure>
+        <figure class="fit">
+          <div class="w s42 cw">
+            <div class="cw-top">
+              <span class="logo" style="--lw:80px; --lr:12px"><span class="wm">CHC</span></span>
+              <div class="cw-titles">
+                <div class="ll mu ell">继续观看</div>
+                <div class="tl ell">CHC 家庭影院</div>
+              </div>
+            </div>
+            <div class="cw-foot">
+              <span class="pill"><svg><use href="#i-play"/></svg><span class="lle">继续播放</span></span>
+            </div>
+          </div>
+          <figcaption>4×2 · 没有节目信息</figcaption>
+        </figure>
+        <figure class="fit">
+          <div class="w s22 cw2">
+            <div class="cw2-top">
+              <span class="logo" style="--lw:64px"><span class="wm"><small>CCTV</small>1</span></span>
+              <span class="fab"><svg><use href="#i-play"/></svg></span>
+            </div>
+            <div class="cw2-text">
+              <div class="tme clamp2">新闻联播</div>
+              <div class="lm mu ell tnum">19:00–19:30</div>
+            </div>
+            <span class="bar" style="--p:60%"><i></i></span>
+          </div>
+          <figcaption>2×2</figcaption>
+        </figure>
+        <figure class="fit">
+          <div class="w s22 empty">
+            <div class="empty-text">
+              <div class="tm">还没有观看记录</div>
+              <div class="bm mu">看过的台会出现在这里</div>
+            </div>
+            <span class="pill text-only"><span class="lle">打开 myTV</span></span>
+          </div>
+          <figcaption>2×2 · 从没播放过</figcaption>
+        </figure>
+      </div>
+      <dl class="facts">
+        <div><dt>显示</dt><dd>上次播放的频道和它正在播的节目。没有节目信息时，标题换成台名，进度行和「接下来」都不显示。</dd></div>
+        <div><dt>点按</dt><dd>整张卡和「继续播放」都直接进播放页。</dd></div>
+        <div><dt>和首页不同</dt><dd>首页右下角的「还剩 N 分钟」换成下一档节目。小组件做不到每分钟刷新，剩余分钟会过时；起止时间已经标在进度条两端。</dd></div>
+        <div><dt>2×2</dt><dd>去掉「继续观看」小字，主按钮缩成圆形播放键放在右上角；副标题只留时段，台名看台标。</dd></div>
+      </dl>
+    </article>
+
+    <!-- 收藏频道 -->
+    <article class="spec" id="w-favorites">
+      <div class="spec-head">
+        <div class="spec-title"><h3>收藏频道</h3><span class="size-chip">4×3</span><span class="size-chip">4×2 至 4×5</span></div>
+        <p class="spec-lede">首页「收藏」分组的桌面版。行就是竖屏的频道行：64 dp 台标、台名、当前节目、3 dp 进度条。</p>
+      </div>
+      <div class="stage">
+        <figure class="fit">
+          <div class="w s43 lw">
+            <div class="lw-head"><span class="tm">收藏</span><span class="act ll">全部</span></div>
+            <div class="seg">
+              <div class="ch">
+                <span class="logo"><span class="wm"><small>CCTV</small>1</span></span>
+                <div class="ch-info"><span class="tm ell">CCTV-1 综合</span><span class="bm ch-now ell">新闻联播</span><span class="bar thin" style="--p:60%"><i></i></span></div>
+              </div>
+              <div class="ch">
+                <span class="logo"><span class="wm"><small>CCTV</small>5</span></span>
+                <div class="ch-info"><span class="tm ell">CCTV-5 体育</span><span class="bm ch-now ell">CBA 常规赛：广东—辽宁</span><span class="bar thin" style="--p:12%"><i></i></span></div>
+              </div>
+              <div class="ch">
+                <span class="logo"><span class="wm"><small>CCTV</small>6</span></span>
+                <div class="ch-info"><span class="tm ell">CCTV-6 电影</span><span class="bm ch-now ell">流浪地球</span><span class="bar thin" style="--p:45%"><i></i></span></div>
+              </div>
+              <div class="ch">
+                <span class="logo"><span class="wm cn">湖南卫视</span></span>
+                <div class="ch-info"><span class="tm ell">湖南卫视</span><span class="bm ch-now ell">新闻联播</span><span class="bar thin" style="--p:60%"><i></i></span></div>
+              </div>
+            </div>
+          </div>
+          <figcaption>4×3 · 第四行露出一截，提示能往下滑</figcaption>
+        </figure>
+        <figure class="fit">
+          <div class="w s42 lw">
+            <div class="lw-head"><span class="tm">收藏</span><span class="act ll">全部</span></div>
+            <p class="hint bm mu">还没有收藏的频道，长按任意频道即可收藏</p>
+          </div>
+          <figcaption>4×2 · 还没有收藏</figcaption>
+        </figure>
+      </div>
+      <dl class="facts">
+        <div><dt>显示</dt><dd>收藏顺序与应用一致，可以上下滑动。拉高到 4×5 能完整显示五行。</dd></div>
+        <div><dt>点按</dt><dd>点一行直接播放这个台；点「全部」打开收藏页。</dd></div>
+        <div><dt>空状态</dt><dd>沿用首页的提示文字，不另写文案。</dd></div>
+      </dl>
+    </article>
+
+    <!-- 节目单 -->
+    <article class="spec" id="w-guide">
+      <div class="spec-head">
+        <div class="spec-title"><h3>节目单</h3><span class="size-chip">4×2</span><span class="size-chip">4×3</span></div>
+        <p class="spec-lede">盯住一个频道。添加时选台，默认选上次播放的台。节目行与竖屏节目单相同：等宽时间、节目名、行尾状态文字。</p>
+      </div>
+      <div class="stage">
+        <figure class="fit">
+          <div class="w s42 lw">
+            <div class="lw-head with-logo">
+              <span class="logo" style="--lw:56px"><span class="wm"><small>CCTV</small>5</span></span>
+              <span class="tm ell">CCTV-5 体育</span>
+              <span class="act ll">节目单</span>
+            </div>
+            <div class="seg">
+              <div class="pg"><span class="pg-time ll tnum">19:00</span><span class="pg-title bl ell">CBA 常规赛：广东—辽宁</span><span class="lle pri">直播中</span></div>
+              <div class="pg"><span class="pg-time ll tnum">21:30</span><span class="pg-title bl ell">天下足球</span><span class="ll pri">已预约</span></div>
+              <div class="pg"><span class="pg-time ll tnum">23:00</span><span class="pg-title bl ell">体育新闻</span><span class="ll mu">预约</span></div>
+            </div>
+          </div>
+          <figcaption>4×2 · 正在播 + 下一档</figcaption>
+        </figure>
+        <figure class="fit">
+          <div class="w s43 lw">
+            <div class="lw-head with-logo">
+              <span class="logo" style="--lw:56px"><span class="wm"><small>CCTV</small>5</span></span>
+              <span class="tm ell">CCTV-5 体育</span>
+              <span class="act ll">节目单</span>
+            </div>
+            <div class="seg">
+              <div class="pg"><span class="pg-time ll tnum">19:00</span><span class="pg-title bl ell">CBA 常规赛：广东—辽宁</span><span class="lle pri">直播中</span></div>
+              <div class="pg"><span class="pg-time ll tnum">21:30</span><span class="pg-title bl ell">天下足球</span><span class="ll pri">已预约</span></div>
+              <div class="pg"><span class="pg-time ll tnum">23:00</span><span class="pg-title bl ell">体育新闻</span><span class="ll mu">预约</span></div>
+              <div class="pg"><span class="pg-time ll tnum">23:30</span><span class="pg-title bl ell">篮球公园</span><span class="ll mu">预约</span></div>
+            </div>
+          </div>
+          <figcaption>4×3 · 四档</figcaption>
+        </figure>
+      </div>
+      <dl class="facts">
+        <div><dt>显示</dt><dd>正在播和接下来几档。行尾状态与应用一致：直播中、已预约用主题色，预约用次要色。</dd></div>
+        <div><dt>点按</dt><dd>「直播中」那行进播放；未来节目那行切换预约，和应用里点节目一样；「节目单」打开这个台的完整节目单。</dd></div>
+        <div><dt>换台</dt><dd>长按组件选「重新配置」改台（Android 12 起桌面支持）。</dd></div>
+      </dl>
+    </article>
+
+    <!-- 最近观看 -->
+    <article class="spec" id="w-recent">
+      <div class="spec-head">
+        <div class="spec-title"><h3>最近观看</h3><span class="size-chip">4×1</span></div>
+        <p class="spec-lede">首页「最近观看」横排卡片的桌面版：台标在上、台名在下。</p>
+      </div>
+      <div class="stage">
+        <figure class="fit">
+          <div class="w s41 rw">
+            <div class="rt"><span class="logo" style="--lw:64px"><span class="wm"><small>CCTV</small>1</span></span><span class="lm ell">CCTV-1 综合</span></div>
+            <div class="rt"><span class="logo" style="--lw:64px"><span class="wm"><small>CCTV</small>5</span></span><span class="lm ell">CCTV-5 体育</span></div>
+            <div class="rt"><span class="logo" style="--lw:64px"><span class="wm cn">湖南卫视</span></span><span class="lm ell">湖南卫视</span></div>
+            <div class="rt"><span class="logo" style="--lw:64px"><span class="wm cn">浙江卫视</span></span><span class="lm ell">浙江卫视</span></div>
+          </div>
+          <figcaption>4×1</figcaption>
+        </figure>
+      </div>
+      <dl class="facts">
+        <div><dt>显示</dt><dd>最近看过的 4 个台；桌面是 5 列时显示 5 个。观看历史关闭时显示提示，引导去设置里打开。</dd></div>
+        <div><dt>点按</dt><dd>点哪个台就播哪个台。</dd></div>
+      </dl>
+    </article>
+
+    <!-- 快捷入口 -->
+    <article class="spec" id="w-shortcuts">
+      <div class="spec-head">
+        <div class="spec-title"><h3>快捷入口</h3><span class="size-chip">4×1</span></div>
+        <p class="spec-lede">首页功能方块的桌面版：56 dp 方块、12 dp 圆角，只有「直播」图标染主题色。</p>
+      </div>
+      <div class="stage">
+        <figure class="fit">
+          <div class="w s41 qw">
+            <div class="q live"><span class="sq"><svg><use href="#i-live"/></svg></span><span class="lm mu">直播</span></div>
+            <div class="q"><span class="sq"><svg><use href="#i-grid"/></svg></span><span class="lm mu">全部频道</span></div>
+            <div class="q"><span class="sq stroke"><svg><use href="#i-guide"/></svg></span><span class="lm mu">节目单</span></div>
+            <div class="q"><span class="sq"><svg><use href="#i-search"/></svg></span><span class="lm mu">搜索</span></div>
+          </div>
+          <figcaption>4×1</figcaption>
+        </figure>
+      </div>
+      <dl class="facts">
+        <div><dt>内容</dt><dd>直播、全部频道、节目单、搜索，与首页同一组图标。</dd></div>
+        <div><dt>点按</dt><dd>「直播」接着播上次的台，其余打开对应页面。</dd></div>
+      </dl>
+    </article>
+  </section>
+
+  <!-- ===================== 实现要点 ===================== -->
+  <section class="section" aria-labelledby="h-impl">
+    <div class="section-head"><h2 id="h-impl">实现要点</h2></div>
+    <div class="impl">
+      <div>
+        <h4>沿用的应用规格</h4>
+        <div class="table-wrap">
+          <table class="tokens">
+            <thead><tr><th>小组件里</th><th>应用里的出处</th><th>数值</th></tr></thead>
+            <tbody>
+              <tr><td>组件底色</td><td><code>portraitContainerColor()</code></td><td>深色 surfaceContainerHigh，浅色 surfaceContainerLowest</td></tr>
+              <tr><td>行、方块、磁贴</td><td><code>portraitInsetColor()</code></td><td>深色 surfaceContainerHighest，浅色 surfaceContainer</td></tr>
+              <tr><td>台标位</td><td><code>ChannelLogo</code></td><td>16:9 深色底板，圆角 8；继续观看 80 宽、圆角 12</td></tr>
+              <tr><td>分段列表</td><td><code>segmentedCorners</code></td><td>外角 16、内角 4、行间 2</td></tr>
+              <tr><td>进度条</td><td><code>ProgressBar</code></td><td>平直；卡片内 4，列表行 3</td></tr>
+              <tr><td>主按钮</td><td>英雄卡「继续播放」</td><td>40 高全圆胶囊，primary</td></tr>
+              <tr><td>功能方块</td><td>首页 <code>ModuleGrid</code></td><td>56 方块，圆角 12</td></tr>
+              <tr><td>节目状态</td><td><code>ProgrammeStateLabel</code></td><td>直播中、已预约 primary，预约次要色</td></tr>
+              <tr><td>字号</td><td><code>Typography</code></td><td>标题 22/700，行标题 16/500，标签 14/500，说明 12/400</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div>
+        <h4>注意</h4>
+        <ul class="notes">
+          <li><b>范围。</b>只做手机和平板桌面。电视端继续用已有的启动器收藏卡片和继续观看卡片。</li>
+          <li><b>配色。</b>跟随「设置 → 主题」的取色来源和深浅色，与应用内同一套配色。外圆角取系统的 <code>system_app_widget_background_radius</code>，组件内部沿用左表的圆角。</li>
+          <li><b>刷新。</b>换台、收藏增删、预约变化时由应用主动刷新；每到节目切换时刷新一次；进度条另外定期补刷。所以组件里不放「还剩 N 分钟」。</li>
+          <li><b>点按去向。</b>继续观看复用 <code>mytv://android.watchnext</code>，收藏行复用 <code>mytv://android.recommendation?favorite_id=…</code>。最近观看和节目单里的台不一定在收藏里，需要补一个按频道 hash 起播的入口。</li>
+          <li><b>待确认。</b>小组件由桌面进程绘制，能不能用应用内置的 Google Sans Flex 要实测；用不了就退回系统字体，字号和字重不变。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+</div>
+</main>
+
+<script>
+  (function () {
+    var scheme = document.getElementById('scheme');
+    var root = document.documentElement;
+    var stored = {};
+    try { stored = JSON.parse(localStorage.getItem('mytv-widgets-scheme') || '{}') || {}; } catch (e) { stored = {}; }
+
+    function pageIsDark() {
+      var t = root.getAttribute('data-theme');
+      if (t === 'dark' || t === 'light') return t === 'dark';
+      return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    }
+
+    var state = {
+      src: stored.src === 'seed' ? 'seed' : 'builtin',
+      mode: stored.mode === 'light' || stored.mode === 'dark' ? stored.mode : (pageIsDark() ? 'dark' : 'light')
+    };
+    var modeChosen = !!stored.mode;
+
+    function apply() {
+      scheme.setAttribute('data-src', state.src);
+      scheme.setAttribute('data-mode', state.mode);
+      document.querySelectorAll('.btn-group button').forEach(function (b) {
+        b.setAttribute('aria-pressed', String(state[b.dataset.key] === b.dataset.val));
+      });
+    }
+
+    document.querySelectorAll('.btn-group button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        state[b.dataset.key] = b.dataset.val;
+        if (b.dataset.key === 'mode') modeChosen = true;
+        apply();
+        try {
+          localStorage.setItem('mytv-widgets-scheme', JSON.stringify({ src: state.src, mode: modeChosen ? state.mode : undefined }));
+        } catch (e) { /* 存不了就不记 */ }
+      });
+    });
+
+    function followPage() {
+      if (modeChosen) return;
+      state.mode = pageIsDark() ? 'dark' : 'light';
+      apply();
+    }
+    if (window.matchMedia) {
+      var mq = window.matchMedia('(prefers-color-scheme: dark)');
+      if (mq.addEventListener) mq.addEventListener('change', followPage);
+    }
+    new MutationObserver(followPage).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+
+    // 按 dp 1:1 画的样机和组件，放不下时整体缩小
+    function fitAll() {
+      document.querySelectorAll('.fit').forEach(function (el) {
+        el.style.zoom = '';
+        var parent = el.parentElement;
+        var cs = getComputedStyle(parent);
+        var avail = parent.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+        var w = el.offsetWidth;
+        if (w > avail && avail > 0) el.style.zoom = (avail / w).toFixed(4);
+      });
+    }
+
+    apply();
+    fitAll();
+    window.addEventListener('resize', fitAll);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitAll);
+  })();
+</script>
