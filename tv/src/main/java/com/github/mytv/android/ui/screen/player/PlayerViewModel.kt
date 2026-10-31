@@ -101,6 +101,9 @@ class PlayerViewModel : ViewModel() {
     // 影响频道列表展示的设置签名；与 publishChannelGroupList 同步，用于在设置跨进程变更后判断是否需要重新处理缓存
     private var lastDisplaySettingsSig: Int? = null
 
+    // 播放器当前频道目录对应的订阅源；设置页（主进程）切换当前源后据此在返回播放器时识别并重载
+    private var lastLoadedSource: IptvSource? = null
+
     private fun displaySettingsSig(): Int = Objects.hash(
         Configs.iptvHybridMode,
         Configs.iptvSimilarChannelMerge,
@@ -109,15 +112,23 @@ class PlayerViewModel : ViewModel() {
     )
 
     /**
-     * 当展示相关设置（如自动添加网页源、相似频道合并、隐藏列表）跨进程变更后，
-     * 重新从缓存读取并按最新设置处理频道列表。无变化时为空操作。
+     * 从设置页回到播放器时对账跨进程变更：当前订阅源被切换时整目录重载（网络拉取、
+     * 失败回退缓存，与经典选台内置切源一致）；仅展示设置（如相似频道合并、隐藏列表）
+     * 变化时从缓存重读并按最新设置重新处理频道列表。均无变化时空操作。
      */
     fun applyDisplaySettingsIfChanged(source: IptvSource) {
+        val sourceChanged = source != lastLoadedSource
         val sig = displaySettingsSig()
-        if (sig == lastDisplaySettingsSig) return
+        val settingsChanged = sig != lastDisplaySettingsSig
+        if (!sourceChanged && !settingsChanged) return
+        lastLoadedSource = source
         lastDisplaySettingsSig = sig
-        viewModelScope.launch(Dispatchers.IO) {
-            loadFullCachedChannelGroupListInternal(source)
+        if (sourceChanged) {
+            refreshChannel(source)
+        } else {
+            viewModelScope.launch(Dispatchers.IO) {
+                loadFullCachedChannelGroupListInternal(source)
+            }
         }
     }
 
@@ -125,6 +136,7 @@ class PlayerViewModel : ViewModel() {
         initialChannelGroupList: ChannelGroupList,
         source: IptvSource,
     ) {
+        lastLoadedSource = source
         _refreshJob?.cancel()
         _epgJob?.cancel()
         _epgRolloverJob?.cancel()
@@ -153,6 +165,7 @@ class PlayerViewModel : ViewModel() {
     }
 
     fun refreshChannel(source: IptvSource, preview: IptvSourcePreview? = null) {
+        lastLoadedSource = source
         _refreshJob?.cancel()
         _epgJob?.cancel()
         _epgRolloverJob?.cancel()
