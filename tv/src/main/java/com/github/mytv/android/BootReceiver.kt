@@ -6,6 +6,7 @@ import android.content.Intent
 import com.github.mytv.core.data.utils.SP
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.utlis.HttpServer
+import com.github.mytv.android.widget.HomeWidgetUpdater
 
 /**
  * 开机自启动监听
@@ -13,6 +14,8 @@ import com.github.mytv.android.utlis.HttpServer
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (Intent.ACTION_BOOT_COMPLETED == intent.action) {
+            val pendingResult = goAsync()
+            HomeWidgetUpdater.refreshAsync(context) { pendingResult.finish() }
             val sp = SP.getInstance(context)
 
             // 静默模式只拉起 HTTP 服务（含网页面板与已启用的本地服务），不启动界面；

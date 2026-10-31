@@ -41,6 +41,7 @@ import com.github.mytv.android.ui.utils.AppRefreshCoordinator
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.utils.IptvChannelProcessor
 import com.github.mytv.android.ui.utils.IptvSourceLoader
+import com.github.mytv.android.widget.HomeWidgetUpdater
 import java.util.Calendar
 import com.github.mytv.android.R
 import androidx.compose.ui.platform.LocalContext
@@ -389,6 +390,7 @@ class MainViewModel : ViewModel() {
         val currentState = _uiState.value
         if (currentState is MainUiState.Ready) {
             _uiState.value = currentState.copy(epgList = epgList)
+            context?.let { HomeWidgetUpdater.onEpgRefreshed(it.applicationContext, epgList) }
 
             // Persist EPG indexes to Room asynchronously — do not block UI.
             if (AppStores.initialized) {

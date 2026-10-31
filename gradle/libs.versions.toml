@@ -44,6 +44,7 @@ datastore = "1.2.1"
 room = "2.8.5"
 onnxruntime = "1.20.0"
 jna = "5.19.1"
+glance = "1.2.0"
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
@@ -88,6 +89,7 @@ androidx-ui-graphics = { group = "androidx.compose.ui", name = "ui-graphics" }
 androidx-material3 = { group = "androidx.compose.material3", name = "material3", version.ref = "androidxMaterial" }
 androidx-ui = { group = "androidx.compose.ui", name = "ui" }
 androidx-tvprovider = { module = "androidx.tvprovider:tvprovider", version.ref = "androidx_tvprovider"}
+androidx-glance-appwidget = { module = "androidx.glance:glance-appwidget", version.ref = "glance" }
 androidx-navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "navigationCompose" }
 tinypinyin = { module = "io.github.biezhi:TinyPinyin", version.ref = "tinypinyin" }
 quickjs-kt = { group = "wang.harlon.quickjs", name = "wrapper-android", version.ref = "quickjs" }

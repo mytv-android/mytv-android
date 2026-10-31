@@ -83,6 +83,7 @@ fun MainScreen(
     toSettingsSub: String? = null,
     toDashboard: Boolean = false,
     toEpgGuide: Boolean = false,
+    toScreen: String? = null,
     toReload: Boolean = false,
     settingsViewModel: SettingsViewModel = settingsVM,
     updateViewModel: UpdateViewModel = updateVM,
@@ -268,8 +269,8 @@ fun MainScreen(
 
     // 处理 MainActivity onNewIntent 带来的导航请求（PlayerActivity 退出回 Settings/Dashboard/EpgGuide）。
     // 初始加载时由 Loading.toDashboardScreen 处理；这里只负责"已经过了 Loading 之后"再收到的 intent。
-    LaunchedEffect(toSettings, toSettingsSub, toDashboard, toEpgGuide, uiState) {
-        if (!toSettings && !toDashboard && !toEpgGuide) return@LaunchedEffect
+    LaunchedEffect(toSettings, toSettingsSub, toDashboard, toEpgGuide, toScreen, uiState) {
+        if (!toSettings && !toDashboard && !toEpgGuide && toScreen == null) return@LaunchedEffect
         if (uiState !is MainUiState.Ready) return@LaunchedEffect
         val route = navController.currentDestination?.route
         if (route == null || route.startsWith(Screens.Loading.name) || route.startsWith(Screens.Agreement.name)) {
@@ -290,6 +291,9 @@ fun MainScreen(
             }
             toEpgGuide -> {
                 navController.navigateSingleTop(Screens.EpgGuide())
+            }
+            toScreen != null -> {
+                navController.navigateSingleTop(toScreen)
             }
         }
         onNavRequestConsumed()
@@ -360,6 +364,10 @@ fun MainScreen(
                                     ) {
                                         launchSingleTop = true
                                     }
+                                    onNavRequestConsumed()
+                                } else if (toScreen != null) {
+                                    navController.navigateSingleTop(Screens.Dashboard.name)
+                                    navController.navigateSingleTop(toScreen)
                                     onNavRequestConsumed()
                                 } else if (startup != Screens.Dashboard.name && startup != Screens.Live.name) {
                                     navController.navigateSingleTop(Screens.Dashboard.name)

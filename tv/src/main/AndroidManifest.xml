@@ -154,6 +154,16 @@
             android:screenOrientation="behind"
             tools:ignore="DiscouragedApi" />
 
+        <activity
+            android:name=".widget.GuideWidgetConfigureActivity"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboardHidden|uiMode"
+            android:exported="true"
+            android:screenOrientation="behind">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <activity android:name=".CrashHandlerActivity" android:canDisplayOnRemoteDevices="true" />
         <receiver
             android:name=".BootReceiver"
@@ -185,6 +195,71 @@
                 <action android:name="android.media.tv.action.PREVIEW_PROGRAM_BROWSABLE_DISABLED"/>
             </intent-filter>
         </receiver>
+
+        <receiver
+            android:name=".widget.ContinueWidgetReceiver"
+            android:label="@string/ui_portrait_continue_watching"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_continue_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.FavoritesWidgetReceiver"
+            android:label="@string/widget_favorites_title"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_favorites_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.GuideWidgetReceiver"
+            android:label="@string/ui_dashboard_module_epg_guide"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_guide_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.RecentWidgetReceiver"
+            android:label="@string/ui_portrait_recent"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_recent_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.ShortcutsWidgetReceiver"
+            android:label="@string/widget_shortcuts_title"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_shortcuts_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.HomeWidgetRefreshReceiver"
+            android:enabled="true"
+            android:exported="false" />
 
         <service
             android:name=".DefaultChannelRecommendationJobService"

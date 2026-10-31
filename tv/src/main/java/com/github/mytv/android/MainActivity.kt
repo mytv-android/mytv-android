@@ -25,6 +25,8 @@ import com.github.mytv.android.cast.CastReceiver
 import com.github.mytv.android.services.ServiceRegistry
 import com.github.mytv.android.utlis.DeepLinkHandler
 import com.github.mytv.android.utlis.HttpServer
+import com.github.mytv.android.widget.HomeWidgetRepository
+import com.github.mytv.core.data.entities.channel.Channel
 import com.github.mytv.core.data.entities.channel.ChannelFavorite
 import com.github.mytv.core.data.entities.iptvsource.IptvSourceList
 import com.github.mytv.core.data.utils.Logger
@@ -42,6 +44,7 @@ class MainActivity : AppCompatActivity() {
     private val toSettingsSubState = mutableStateOf<String?>(null)
     private val toDashboardState = mutableStateOf(false)
     private val toEpgGuideState = mutableStateOf(false)
+    private val toScreenState = mutableStateOf<String?>(null)
     private val toReloadState = mutableStateOf(false)
     private var navController: NavHostController? = null
     private var startupPlayerLaunched = false
@@ -54,11 +57,11 @@ class MainActivity : AppCompatActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         intent?.data?.let { log.i("Launched with data: $it") }
 
-        // 深链 mytv://android.recommendation?favorite_id=<hash>：找到收藏频道，写 SP，立刻启动 PlayerActivity。
-        val favoriteChannel = resolveFavoriteChannel(intent)
-        if (favoriteChannel != null) {
-            log.i("从外部启动，跳转至收藏频道: ${favoriteChannel.channel.name}")
-            Configs.iptvChannelLastPlay = favoriteChannel.channel
+        // 启动器/桌面组件深链：找到频道，写 SP，立刻启动 PlayerActivity。
+        val externalChannel = resolveExternalChannel(intent)
+        if (externalChannel != null) {
+            log.i("从外部启动，跳转至频道: ${externalChannel.name}")
+            Configs.iptvChannelLastPlay = externalChannel
             Configs.iptvChannelLastPlayLineIdx = 0
         }
         val watchNextChannel = hasWatchNextIntent(intent)
@@ -91,12 +94,14 @@ class MainActivity : AppCompatActivity() {
                     toSettingsSub = toSettingsSubState.value,
                     toDashboard = toDashboardState.value,
                     toEpgGuide = toEpgGuideState.value,
+                    toScreen = toScreenState.value,
                     toReload = toReloadState.value,
                     onNavRequestConsumed = {
                         toSettingsState.value = false
                         toSettingsSubState.value = null
                         toDashboardState.value = false
                         toEpgGuideState.value = false
+                        toScreenState.value = null
                         toReloadState.value = false
                     },
                     onBackPressed = {
@@ -113,8 +118,8 @@ class MainActivity : AppCompatActivity() {
 
         startTVProcessJob(applicationContext)
 
-        // 深链直接播放（收藏节目 / Watch Next）与启动页面设置无关，立即拉起播放器
-        if (favoriteChannel != null || watchNextChannel) {
+        // 深链直接播放（收藏节目 / Watch Next / 桌面组件）与启动页面设置无关，立即拉起播放器
+        if (externalChannel != null || watchNextChannel) {
             startActivity(PlayerActivity.intent(this, exitOnBack = false))
         }
 
@@ -136,13 +141,13 @@ class MainActivity : AppCompatActivity() {
         // 启动器点击收藏/继续观看时，若应用任务已存在，系统可能只把 Intent 投递给已有的
         // MainActivity（SINGLE_TOP / 任务复用），onCreate 里的处理不会执行；不在这里补上，
         // 点击收藏只会把应用带回首页。CLEAR_TOP 让正在播放的 PlayerActivity 换台而不是再叠一个。
-        val favoriteChannel = resolveFavoriteChannel(intent)
-        if (favoriteChannel != null) {
-            log.i("从外部启动，跳转至收藏频道: ${favoriteChannel.channel.name}")
-            Configs.iptvChannelLastPlay = favoriteChannel.channel
+        val externalChannel = resolveExternalChannel(intent)
+        if (externalChannel != null) {
+            log.i("从外部启动，跳转至频道: ${externalChannel.name}")
+            Configs.iptvChannelLastPlay = externalChannel
             Configs.iptvChannelLastPlayLineIdx = 0
         }
-        if (favoriteChannel != null || hasWatchNextIntent(intent)) {
+        if (externalChannel != null || hasWatchNextIntent(intent)) {
             startActivity(PlayerActivity.intent(this).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
             return
         }
@@ -174,6 +179,14 @@ class MainActivity : AppCompatActivity() {
             ?.let { favoriteId ->
                 Configs.iptvChannelFavoriteList.find { it.channel.hash.toString() == favoriteId }
             }
+
+    /** 启动器收藏卡片或桌面组件的按 hash 起播入口。 */
+    private fun resolveExternalChannel(intent: Intent?): Channel? {
+        resolveFavoriteChannel(intent)?.let { return it.channel }
+        if (intent?.data?.host != "android.widget") return null
+        val hash = intent.data?.getQueryParameter("channel_hash")?.toIntOrNull() ?: return null
+        return HomeWidgetRepository.channelByHash(hash)
+    }
 
     /** 启动器继续观看卡片：`mytv://android.watchnext?watchnext_id=<channel.hash>` */
     private fun hasWatchNextIntent(intent: Intent?): Boolean =
@@ -225,6 +238,9 @@ class MainActivity : AppCompatActivity() {
             NAV_SETTINGS -> navigateToSettings(intent.getStringExtra(EXTRA_NAV_SUB))
             NAV_DASHBOARD -> navigateToDashboard()
             NAV_EPG_GUIDE -> navigateToEpgGuide()
+            Screens.Channels.name -> navigateToScreen(Screens.Channels)
+            Screens.Favorites.name -> navigateToScreen(Screens.Favorites)
+            Screens.Search.name -> navigateToScreen(Screens.Search)
             NAV_RELOAD -> toReloadState.value = true
         }
     }
@@ -248,6 +264,15 @@ class MainActivity : AppCompatActivity() {
             }
         } else {
             toDashboardState.value = true
+        }
+    }
+
+    private fun navigateToScreen(screen: Screens) {
+        val nc = navController
+        if (nc != null) {
+            nc.navigateSingleTop(screen.name)
+        } else {
+            toScreenState.value = screen.name
         }
     }
 

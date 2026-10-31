@@ -185,7 +185,9 @@ dependencies {
     implementation(libs.kotlinx.collections.immutable)
     // implementation(libs.androidx.material.icons.extended)
     implementation(libs.androidx.tvprovider)
-    
+    implementation(libs.androidx.glance.appwidget)
+    implementation(libs.androidx.datastore.preferences)
+
     // 播放器
     implementation(libs.androidx.media3.common)
     implementation(libs.androidx.media3.datasource.rtmp)

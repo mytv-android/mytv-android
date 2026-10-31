@@ -4,9 +4,11 @@ import android.app.Application
 import android.app.NotificationManager
 import android.content.Intent
 import android.content.Context
+import android.content.IntentFilter
 import android.os.Build
 import android.util.Log
 import android.webkit.WebView
+import androidx.core.content.ContextCompat
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.PlatformContext
@@ -20,6 +22,7 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import okio.Path.Companion.toOkioPath
 import okhttp3.OkHttpClient
 import com.github.mytv.core.data.AppData
+import com.github.mytv.android.widget.HomeWidgetRefreshReceiver
 import com.github.mytv.core.data.utils.ProcessUtil
 import kotlin.system.exitProcess
 import java.lang.reflect.InvocationHandler
@@ -57,6 +60,12 @@ class MyTVApplication : Application(), SingletonImageLoader.Factory, InvocationH
         AppData.init(applicationContext)
 
         if (isMain) {
+            ContextCompat.registerReceiver(
+                this,
+                HomeWidgetRefreshReceiver(),
+                IntentFilter(Intent.ACTION_CONFIGURATION_CHANGED),
+                ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
             // ChannelAlias 默认映射表可由网页面板/云同步覆盖，在此把当前配置注入到 core:data。
             // ChannelAlias.defaultAlias 延迟加载，首次使用前注入即可生效。
             com.github.mytv.core.data.utils.ChannelAlias.configuredDefaultAlias =

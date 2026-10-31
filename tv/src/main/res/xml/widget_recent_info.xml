@@ -1,0 +1,11 @@
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="368dp"
+    android:minHeight="92dp"
+    android:minResizeWidth="368dp"
+    android:minResizeHeight="92dp"
+    android:targetCellWidth="4"
+    android:targetCellHeight="1"
+    android:updatePeriodMillis="1800000"
+    android:initialLayout="@layout/glance_default_loading_layout"
+    android:resizeMode="horizontal"
+    android:description="@string/widget_recent_description" />

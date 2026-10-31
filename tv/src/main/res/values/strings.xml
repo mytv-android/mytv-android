@@ -988,4 +988,17 @@
     <string name="ui_theme_custom_texture">贴图</string>
     <string name="ui_theme_custom_texture_alpha">贴图透明度</string>
     <string name="ui_theme_custom_format_hint">支持 base64、网络链接（http://…）、本地文件（file:///…）</string>
+    <string name="widget_continue_description">一键回到上次看的频道</string>
+    <string name="widget_favorites_title">收藏频道</string>
+    <string name="widget_favorites_description">收藏的频道和正在播的节目</string>
+    <string name="widget_guide_description">一个频道的正在播和接下来</string>
+    <string name="widget_recent_description">最近看过的频道</string>
+    <string name="widget_shortcuts_title">快捷入口</string>
+    <string name="widget_shortcuts_description">直播、全部频道、节目单、搜索</string>
+    <string name="widget_open_app">打开 myTV</string>
+    <string name="widget_continue_empty_title">还没有观看记录</string>
+    <string name="widget_continue_empty_description">看过的台会出现在这里</string>
+    <string name="widget_recent_empty">还没有观看记录，开始观看频道后将自动记录</string>
+    <string name="widget_recent_history_disabled">观看历史已关闭，可在设置中开启</string>
+    <string name="widget_guide_configure_title">选择节目单频道</string>
 </resources>

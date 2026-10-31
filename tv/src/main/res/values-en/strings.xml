@@ -960,4 +960,17 @@
     <string name="ui_theme_custom_texture">Texture</string>
     <string name="ui_theme_custom_texture_alpha">Texture Opacity</string>
     <string name="ui_theme_custom_format_hint">Supports base64, network links (http://…) and local files (file:///…)</string>
+    <string name="widget_continue_description">Return to the last channel you watched</string>
+    <string name="widget_favorites_title">Favorite channels</string>
+    <string name="widget_favorites_description">Favorite channels and what’s on now</string>
+    <string name="widget_guide_description">Current and upcoming programmes for one channel</string>
+    <string name="widget_recent_description">Recently watched channels</string>
+    <string name="widget_shortcuts_title">Shortcuts</string>
+    <string name="widget_shortcuts_description">Live, all channels, guide and search</string>
+    <string name="widget_open_app">Open myTV</string>
+    <string name="widget_continue_empty_title">No watch history yet</string>
+    <string name="widget_continue_empty_description">Channels you watch will appear here</string>
+    <string name="widget_recent_empty">No watch history yet. Channels will appear after you watch them.</string>
+    <string name="widget_recent_history_disabled">Watch history is off. Turn it on in Settings.</string>
+    <string name="widget_guide_configure_title">Choose a guide channel</string>
 </resources>

@@ -61,6 +61,7 @@ fun App(
     toSettingsSub: String? = null,
     toDashboard: Boolean = false,
     toEpgGuide: Boolean = false,
+    toScreen: String? = null,
     toReload: Boolean = false,
     settingsViewModel: SettingsViewModel = settingsVM,
     onNavRequestConsumed: () -> Unit = {},
@@ -93,6 +94,7 @@ fun App(
                 toSettingsSub = toSettingsSub,
                 toDashboard = toDashboard,
                 toEpgGuide = toEpgGuide,
+                toScreen = toScreen,
                 toReload = toReload,
                 onNavRequestConsumed = onNavRequestConsumed,
                 onBackPressed = {

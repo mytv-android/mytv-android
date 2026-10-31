@@ -21,6 +21,7 @@ import com.github.mytv.core.data.entities.iptvsource.IptvSourceList
 import com.github.mytv.core.data.entities.subtitle.VideoPlayerSubtitleStyle
 import com.github.mytv.core.data.utils.Constants
 import com.github.mytv.core.data.utils.Globals
+import com.github.mytv.android.widget.HomeWidgetUpdater
 import com.github.mytv.core.data.utils.Logger
 import com.github.mytv.core.data.utils.SP
 import com.github.mytv.core.util.utils.humanizeBytes
@@ -264,6 +265,7 @@ class SettingsViewModel : ViewModel() {
         // 本进程 / 跨进程 SP 变更时刷新 Compose 状态。单 key 只刷新对应项，避免每次 notify
         // 都在主线程 decode 收藏/历史/源列表 JSON（夏杰语音换台卡死的另一来源）。
         SP.setOnRemoteChangeListener { changedKey ->
+            HomeWidgetUpdater.onConfigChanged(Globals.context, changedKey)
             if (changedKey != null) {
                 refreshKey(changedKey)
             } else {
