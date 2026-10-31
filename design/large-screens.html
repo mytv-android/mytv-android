@@ -1,0 +1,769 @@
+<title>myTV 大屏与折叠屏</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap">
+<style>
+  /* 布局：结论 + 配色切换 → 现状问题表 → 判定规则 → 播放页三种形态样机 → 首页 / 设置双栏样机 → 实现要点 → 分期与待定 */
+  :root {
+    /* 页面外壳：与 home-widgets.html 同一套（Color.kt 内置配色的中性色） */
+    --bg: #F9F9FB;
+    --fg: #191C1D;
+    --muted: #41484C;
+    --line: #DDE3E9;
+    --chip: #EDEEF0;
+    --sel: #D2E5F1;
+    --on-sel: #0B1E28;
+    --accent: #32647B;
+    --hi: #B3261E;
+    --mid: #8A5A00;
+    --lo: #41484C;
+    --frame: #1B1D1F;
+    --shadow: 0 18px 48px rgba(17, 20, 21, .16);
+    --font: "Google Sans Flex", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+    /* 视频画面本身（内容，不随主题） */
+    --v-a: #2a1d14;
+    --v-b: #7a5432;
+    --v-c: #c48a52;
+    --v-bug: rgba(255, 255, 255, .78);
+
+    /* 样机配色：默认内置深色，由切换器覆盖 */
+    --w-card: #282A2C;
+    --w-inset: #333537;
+    --w-plate: #0C0F10;
+    --w-on-plate: #E2E2E4;
+    --w-fg: #E2E2E4;
+    --w-muted: #C0C7CD;
+    --w-primary: #9CCDE8;
+    --w-on-primary: #003547;
+    --w-track: #41484C;
+    --w-sel: #3A4B55;
+    --w-on-sel: #D2E5F1;
+    --w-scrim: #333537;
+    --wp:
+      radial-gradient(120% 70% at 0% 0%, #23505a 0%, transparent 62%),
+      radial-gradient(100% 60% at 100% 100%, #2b3352 0%, transparent 60%),
+      linear-gradient(180deg, #0f1719, #0b0f12);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #111415; --fg: #E2E2E4; --muted: #C0C7CD; --line: #2B3337; --chip: #1D2022;
+      --sel: #3A4B55; --on-sel: #D2E5F1; --accent: #9CCDE8; --hi: #F2B8B5; --mid: #F0C27A; --lo: #C0C7CD;
+      --frame: #050607; --shadow: 0 18px 48px rgba(0, 0, 0, .5);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #111415; --fg: #E2E2E4; --muted: #C0C7CD; --line: #2B3337; --chip: #1D2022;
+    --sel: #3A4B55; --on-sel: #D2E5F1; --accent: #9CCDE8; --hi: #F2B8B5; --mid: #F0C27A; --lo: #C0C7CD;
+    --frame: #050607; --shadow: 0 18px 48px rgba(0, 0, 0, .5);
+    color-scheme: dark;
+  }
+
+  /* 内置浅色 = expressiveLightColorScheme() */
+  .scheme[data-src="builtin"][data-mode="light"] {
+    --w-card: #FFFFFF; --w-inset: #F3EDF7; --w-plate: #322F35; --w-on-plate: #F5EFF7;
+    --w-fg: #1D1B20; --w-muted: #49454F; --w-primary: #6750A4; --w-on-primary: #FFFFFF;
+    --w-track: #CAC4D0; --w-sel: #E8DEF8; --w-on-sel: #1D192B; --w-scrim: #ECE6F0;
+    --wp:
+      radial-gradient(120% 70% at 0% 0%, #d9cdf3 0%, transparent 62%),
+      radial-gradient(100% 60% at 100% 100%, #c9e0ee 0%, transparent 60%),
+      linear-gradient(180deg, #f1ecf8, #e9eef6);
+  }
+  /* 取色示例：暖色种子，代表系统取色 / 跟随背景取色 */
+  .scheme[data-src="seed"][data-mode="dark"] {
+    --w-card: #302921; --w-inset: #3C332B; --w-plate: #130D07; --w-on-plate: #EFE0D6;
+    --w-fg: #EFE0D6; --w-muted: #D5C3B5; --w-primary: #FFB870; --w-on-primary: #4A2800;
+    --w-track: #51453A; --w-sel: #5A4330; --w-on-sel: #FFDCC1; --w-scrim: #3C332B;
+    --wp:
+      radial-gradient(120% 70% at 0% 0%, #7a4316 0%, transparent 62%),
+      radial-gradient(100% 60% at 100% 100%, #4a2a1c 0%, transparent 60%),
+      linear-gradient(180deg, #1d140d, #140e09);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font);
+    font-size: 14px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  svg { display: block; }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  a { color: var(--accent); }
+  code { font-family: var(--mono); font-size: .92em; background: var(--chip); padding: 1px 5px; border-radius: 5px; overflow-wrap: anywhere; }
+
+  .page {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 40px 72px;
+  }
+  @media (min-width: 720px) {
+    .page {
+      padding-left: max(32px, env(safe-area-inset-left, 0px));
+      padding-right: max(32px, env(safe-area-inset-right, 0px));
+    }
+  }
+
+  /* ---------- 页头 ---------- */
+  .intro { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; align-items: start; }
+  @media (min-width: 1080px) { .intro { grid-template-columns: minmax(0, 1fr) minmax(0, 480px); gap: 56px; } }
+  .eyebrow { margin: 0; color: var(--muted); font-size: 12px; letter-spacing: .06em; }
+  h1 { margin: 2px 0 0; font-size: 32px; line-height: 40px; font-weight: 700; letter-spacing: -.01em; text-wrap: balance; }
+  .lede { margin: 16px 0 0; max-width: 40em; color: var(--muted); font-size: 15px; line-height: 1.8; }
+  .lede b { color: var(--fg); font-weight: 500; }
+  .verdict { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+  .verdict li { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 12px; padding: 12px 14px; background: var(--chip); border-radius: 12px; }
+  .verdict .k { font-weight: 600; font-size: 13px; color: var(--accent); }
+  .verdict p { margin: 0; font-size: 13.5px; line-height: 1.65; min-width: 0; }
+
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 22px; }
+  .controls .label { color: var(--muted); font-size: 13px; }
+  .seg { display: inline-flex; gap: 2px; }
+  .seg button {
+    border: 0; cursor: pointer; padding: 7px 14px; font-size: 13px; background: var(--chip); color: var(--fg);
+  }
+  .seg button:first-child { border-radius: 18px 4px 4px 18px; }
+  .seg button:last-child { border-radius: 4px 18px 18px 4px; }
+  .seg button:not(:first-child):not(:last-child) { border-radius: 4px; }
+  .seg button[aria-pressed="true"] { background: var(--sel); color: var(--on-sel); font-weight: 500; }
+
+  /* ---------- 分节 ---------- */
+  .section { margin-top: 64px; }
+  h2 { margin: 0; font-size: 22px; line-height: 30px; font-weight: 600; text-wrap: balance; }
+  .sub { margin: 6px 0 0; color: var(--muted); max-width: 46em; }
+  h3 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; }
+
+  .table-wrap { margin-top: 20px; overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
+  table { border-collapse: collapse; width: 100%; min-width: 760px; font-size: 13.5px; line-height: 1.6; }
+  th, td { text-align: left; vertical-align: top; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  tr:last-child td { border-bottom: 0; }
+  th { font-weight: 500; color: var(--muted); font-size: 12.5px; letter-spacing: .03em; background: var(--chip); }
+  td:first-child { font-weight: 500; white-space: nowrap; }
+  .sev { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 6px; border: 1px solid currentColor; white-space: nowrap; }
+  .sev.hi { color: var(--hi); } .sev.mid { color: var(--mid); } .sev.lo { color: var(--lo); }
+  .tbd { color: var(--mid); font-size: 12px; white-space: nowrap; }
+  .ok { margin-top: 14px; color: var(--muted); font-size: 13.5px; max-width: 60em; }
+
+  /* ---------- 样机 ---------- */
+  .shot { margin-top: 28px; display: grid; gap: 14px; }
+  .shot-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+  .tag { font-size: 12px; color: var(--muted); background: var(--chip); padding: 2px 9px; border-radius: 6px; font-variant-numeric: tabular-nums; }
+  .posture { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .posture svg { color: var(--accent); }
+  .fit { position: relative; overflow: hidden; width: 100%; }
+  .fit > .device { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  .notes { margin: 0; padding-left: 1.2em; color: var(--muted); font-size: 13.5px; display: grid; gap: 4px; max-width: 62em; }
+  .notes b { color: var(--fg); font-weight: 500; }
+  .pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  @media (min-width: 980px) { .pair { grid-template-columns: minmax(0, 412fr) minmax(0, 1128fr); align-items: start; } }
+
+  .device { background: var(--frame); border-radius: 30px; padding: 10px; box-shadow: var(--shadow); }
+  .device.phone { border-radius: 40px; padding: 10px; }
+  .screen {
+    position: relative; overflow: hidden; border-radius: 22px;
+    background: var(--wp); color: var(--w-fg);
+    font-family: var(--font); font-size: 14px; line-height: 1.4;
+    display: flex; flex-direction: column;
+  }
+  .phone .screen { border-radius: 32px; }
+  .sbar { flex: none; height: 28px; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .sbar .r { display: flex; gap: 6px; align-items: center; }
+  .nbar { flex: none; height: 20px; display: flex; align-items: center; justify-content: center; }
+  .nbar i { width: 108px; height: 4px; border-radius: 2px; background: var(--w-fg); opacity: .5; }
+  .row { display: flex; }
+  .col { display: flex; flex-direction: column; min-width: 0; }
+
+  /* 视频与竖屏视频浮层（主题色渐变托底，无框） */
+  .video { position: relative; flex: none; overflow: hidden; background:
+      radial-gradient(60% 50% at 50% 62%, var(--v-c) 0%, transparent 70%),
+      linear-gradient(165deg, var(--v-a) 0%, var(--v-b) 48%, var(--v-a) 100%); }
+  .video .bug { position: absolute; right: 4%; top: 7%; color: var(--v-bug); font-weight: 700; font-size: 13px; letter-spacing: .04em; }
+  .video .ov-top, .video .ov-bot { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: 4px; padding: 0 8px; color: var(--w-fg); }
+  .video .ov-top { top: 0; height: 56px; background: linear-gradient(180deg, color-mix(in srgb, var(--w-scrim) 86%, transparent), transparent); }
+  .video .ov-bot { bottom: 0; height: 64px; background: linear-gradient(0deg, color-mix(in srgb, var(--w-scrim) 86%, transparent), transparent); }
+  .video .ttl { font-size: 16px; font-weight: 500; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ib { width: 44px; height: 44px; display: grid; place-items: center; flex: none; }
+  .grow { flex: 1; }
+
+  /* 正在播放卡（中性容器 20dp，主题色只做点缀） */
+  .np { background: var(--w-card); border-radius: 20px; padding: 14px 16px; display: grid; gap: 10px; flex: none; }
+  .np .r1 { display: flex; gap: 12px; align-items: center; }
+  .plate { flex: none; background: var(--w-plate); color: var(--w-on-plate); border-radius: 6px; display: grid; place-items: center; font-weight: 700; letter-spacing: .02em; }
+  .np .small { font-size: 12px; color: var(--w-muted); }
+  .np .big { font-size: 16px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .np .tags { display: flex; gap: 6px; }
+  .np .tags span { height: 22px; padding: 0 8px; border-radius: 6px; background: var(--w-inset); color: var(--w-muted); font-size: 11.5px; display: grid; place-items: center; }
+  .prog { display: flex; gap: 10px; align-items: center; font-size: 12px; color: var(--w-muted); font-variant-numeric: tabular-nums; }
+  .bar { flex: 1; height: 4px; border-radius: 2px; background: var(--w-track); position: relative; overflow: hidden; }
+  .bar i { position: absolute; inset: 0 auto 0 0; background: var(--w-primary); border-radius: 2px; }
+  .np .r4 { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--w-muted); }
+  .split { display: flex; gap: 2px; }
+  .split span { height: 36px; display: flex; align-items: center; gap: 4px; padding: 0 12px; background: var(--w-sel); color: var(--w-on-sel); font-size: 13px; font-weight: 500; }
+  .split span:first-child { border-radius: 18px 4px 4px 18px; }
+  .split span:last-child { border-radius: 4px 18px 18px 4px; padding: 0 8px; }
+
+  /* 连接按钮组 Tab（选中=secondaryContainer，任何状态不形变） */
+  .tabs { display: flex; gap: 2px; margin: 0 16px; flex: none; }
+  .tabs span { flex: 1; height: 40px; display: flex; align-items: center; justify-content: center; gap: 6px; background: var(--w-inset); color: var(--w-fg); font-size: 13.5px; font-weight: 500; border-radius: 4px; }
+  .tabs span:first-child { border-radius: 20px 4px 4px 20px; }
+  .tabs span:last-child { border-radius: 4px 20px 20px 4px; }
+  .tabs span.on { background: var(--w-sel); color: var(--w-on-sel); }
+
+  .chips { display: flex; gap: 8px; padding: 12px 16px 10px; flex: none; overflow: hidden; }
+  .chips span { flex: none; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--w-track); display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--w-fg); }
+  .chips span.on { background: var(--w-sel); color: var(--w-on-sel); border-color: transparent; }
+
+  /* 分段列表：外 16 内 4，缝 2 */
+  .list { display: flex; flex-direction: column; gap: 2px; padding: 0 16px; min-height: 0; overflow: hidden; }
+  .item { background: var(--w-card); border-radius: 4px; display: flex; align-items: center; gap: 12px; padding: 0 16px; flex: none; }
+  .item.first { border-top-left-radius: 16px; border-top-right-radius: 16px; }
+  .item.last { border-bottom-left-radius: 16px; border-bottom-right-radius: 16px; }
+  .item.on { background: var(--w-sel); color: var(--w-on-sel); }
+  .ch { height: 68px; }
+  .ch .txt { flex: 1; min-width: 0; display: grid; gap: 3px; }
+  .ch .nm { font-size: 15px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ch .pg { font-size: 12.5px; color: var(--w-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ch .bar { height: 2px; }
+  .ch.playing .nm { color: var(--w-primary); }
+  .eq { display: flex; gap: 2px; align-items: flex-end; height: 14px; color: var(--w-primary); flex: none; }
+  .eq i { width: 3px; background: currentColor; border-radius: 1px; }
+
+  .set { min-height: 56px; padding: 10px 16px; }
+  .set .txt { flex: 1; min-width: 0; }
+  .set .t { font-size: 15px; }
+  .set .d { font-size: 12.5px; color: var(--w-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .set .v { font-size: 13px; color: var(--w-muted); display: flex; align-items: center; gap: 2px; flex: none; }
+  .sw { width: 52px; height: 32px; border-radius: 16px; border: 2px solid var(--w-track); background: var(--w-inset); position: relative; flex: none; }
+  .sw::after { content: ""; position: absolute; left: 6px; top: 6px; width: 16px; height: 16px; border-radius: 50%; background: var(--w-track); }
+  .sw.on { background: var(--w-primary); border-color: var(--w-primary); }
+  .sw.on::after { left: 24px; top: 2px; width: 24px; height: 24px; background: var(--w-on-primary); }
+  .gtitle { font-size: 13px; color: var(--w-primary); font-weight: 500; padding: 14px 32px 8px; flex: none; }
+  .topbar { flex: none; height: 64px; display: flex; align-items: center; padding: 0 4px; gap: 4px; }
+  .topbar .h { flex: 1; min-width: 0; font-size: 22px; padding-left: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 4px; }
+  .capsule { flex: none; height: 56px; border-radius: 28px; background: var(--w-inset); margin: 4px 16px 12px; display: flex; align-items: center; gap: 12px; padding: 0 18px; color: var(--w-muted); font-size: 15px; }
+
+  /* 首页 */
+  .hero { background: var(--w-card); border-radius: 20px; padding: 16px; display: grid; gap: 12px; }
+  .hero .r1 { display: flex; gap: 12px; align-items: center; }
+  .hero .small { font-size: 12px; color: var(--w-muted); }
+  .hero .big { font-size: 18px; font-weight: 500; }
+  .hero .r3 { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--w-muted); }
+  .btn-p { height: 40px; padding: 0 18px 0 14px; border-radius: 20px; background: var(--w-primary); color: var(--w-on-primary); font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 6px; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); row-gap: 12px; padding: 4px 0 8px; }
+  .mod { display: grid; justify-items: center; gap: 6px; font-size: 12px; color: var(--w-muted); }
+  .mod b { width: 56px; height: 56px; border-radius: 12px; background: var(--w-card); display: grid; place-items: center; color: var(--w-fg); }
+  .mod b.live { color: var(--w-primary); }
+  .stitle { display: flex; justify-content: space-between; align-items: center; padding: 16px 0 8px; font-size: 16px; font-weight: 500; }
+  .stitle a { color: var(--w-primary); font-size: 13.5px; text-decoration: none; }
+  .recent { display: flex; gap: 8px; overflow: hidden; }
+  .rc { flex: none; width: 96px; background: var(--w-card); border-radius: 12px; padding: 12px 8px; display: grid; gap: 6px; justify-items: center; font-size: 12px; }
+
+  /* 折痕与铰链 */
+  .crease { position: absolute; left: 0; right: 0; height: 0; border-top: 1.5px dashed var(--w-muted); opacity: .75; z-index: 3; }
+  .crease b { position: absolute; right: 10px; top: -11px; font-size: 11px; font-weight: 500; padding: 1px 8px; border-radius: 6px; background: var(--w-sel); color: var(--w-on-sel); opacity: 1; }
+  .hinge { position: absolute; top: 0; bottom: 0; background: var(--frame); z-index: 3; }
+
+  /* ---------- 实现要点 ---------- */
+  .impl { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 20px; }
+  @media (min-width: 900px) { .impl { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+  .card { border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; min-width: 0; }
+  .card h3 { margin-bottom: 8px; }
+  .card ul { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; font-size: 13.5px; }
+  .card p { margin: 0 0 8px; font-size: 13.5px; }
+  .phases { margin: 20px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+  .phases li { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 14px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; }
+  .phases .p { font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .phases b { font-weight: 600; }
+  .phases p { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; }
+  .ask { margin-top: 16px; display: grid; gap: 10px; }
+  .ask div { padding: 12px 16px; background: var(--chip); border-radius: 12px; font-size: 13.5px; }
+  .ask b { font-weight: 600; }
+  .src { margin-top: 40px; color: var(--muted); font-size: 12.5px; display: grid; gap: 4px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="page">
+  <header class="intro">
+    <div>
+      <p class="eyebrow">UI 稿 · 平板 / 折叠屏 / 双屏 · 2026-10-31</p>
+      <h1>大屏与折叠屏</h1>
+      <p class="lede">
+        现在的界面只有两档：<b>横屏 = 电视界面</b>（按 960dp 设计宽缩放），<b>竖屏 = 手机界面</b>（按 400dp 设计宽缩放）。
+        大屏和折叠屏不新造组件，只在页面层新增<b>分栏容器</b>：每一栏里仍是现有竖屏组件，按窗口宽度和折痕位置决定排成一栏、左右两栏还是上下两半。
+        电视设备完全不受影响。
+      </p>
+      <div class="controls">
+        <span class="label" id="schemeLabel">样机配色</span>
+        <div class="seg" role="group" aria-labelledby="schemeLabel">
+          <button type="button" id="sc-dark" data-src="builtin" data-mode="dark" aria-pressed="true">内置深色</button>
+          <button type="button" id="sc-light" data-src="builtin" data-mode="light" aria-pressed="false">内置浅色</button>
+          <button type="button" id="sc-seed" data-src="seed" data-mode="dark" aria-pressed="false">取色示例</button>
+        </div>
+      </div>
+    </div>
+    <ul class="verdict" aria-label="结论">
+      <li><span class="k">先修</span><p>折叠/展开时不重算方向策略、插拔键盘会重建播放器。两处都是小改动，和新布局无关，应先做。</p></li>
+      <li><span class="k">期限</span><p>targetSdk 升到 37 后，sw≥600dp 屏上的锁横屏、全屏转屏、多屏同播强制横屏全部失效。现在靠的临时豁免属性只对 36 有效。</p></li>
+      <li><span class="k">收益</span><p>播放页最值得做：半开放桌上时上半看视频、下半选台；书本姿态和双屏左右分；平板横持视频加侧栏。</p></li>
+      <li><span class="k">待定</span><p>平板横持的非播放页继续用电视界面，还是改成双栏触屏界面（推荐后者，见文末）。</p></li>
+    </ul>
+  </header>
+
+  <!-- ============ 现状 ============ -->
+  <section class="section" aria-labelledby="h-now">
+    <h2 id="h-now">现在会发生什么</h2>
+    <p class="sub">按代码推断，标「待核实」的两条需要折叠屏或 sw≥600 的模拟器确认。本地现有的平板 AVD 是 1280×800 px @240dpi，即 853×533dp，sw 只有 533，测不出大屏规则。</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>场景</th><th>现在的表现</th><th>问题</th><th>级别</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>折叠 ↔ 展开</td>
+            <td><code>OrientationPolicy.apply</code> 只在 onCreate / onResume 调用；Activity 自己处理 screenSize 等变化，折叠时不重建也不一定经过 onResume（系统开了「折叠后继续使用应用」时）。</td>
+            <td>展开后内屏仍按手机策略（还算能用）；从内屏折回外屏后仍锁横屏，手机竖拿看到的是横屏电视界面。</td>
+            <td><span class="sev hi">高</span></td>
+          </tr>
+          <tr>
+            <td>插拔键盘 / 鼠标</td>
+            <td><code>configChanges</code> 有 keyboardHidden，没有 keyboard、navigation。</td>
+            <td>平板接键盘套、电视盒子接蓝牙键盘时 Activity 重建；<code>:player</code> 里播放中断重起，且每销毁一个播放器实例约泄漏 12MB（已有实测）。</td>
+            <td><span class="sev hi">高</span></td>
+          </tr>
+          <tr>
+            <td>升 targetSdk 37</td>
+            <td>application 级 <code>PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY=true</code> 只在 targetSdk 36 有效。</td>
+            <td>37 起 sw≥600dp 屏忽略 screenOrientation 与 setRequestedOrientation：平板锁横屏、<code>PlayerOrientationController</code> 全屏转横屏、<code>ForceLandscapeEffect</code> 全部失效。</td>
+            <td><span class="sev hi">高</span></td>
+          </tr>
+          <tr>
+            <td>半开 / 书本姿态 / 双屏</td>
+            <td>没有读取折痕信息。</td>
+            <td>半开放桌上：竖屏播放页的面板紧贴 16:9 视频下沿，顶部正好压在折痕上。书本姿态与双屏跨屏：横屏走电视浮层，选台面板跨过铰链。</td>
+            <td><span class="sev mid">中</span></td>
+          </tr>
+          <tr>
+            <td>平板竖持</td>
+            <td>「自动」下 sw≥600 锁 SENSOR_LANDSCAPE；12L 起大屏不随应用转屏。</td>
+            <td>竖拿时应用缩在横向信箱里，四周大片黑边。</td>
+            <td><span class="sev mid">中</span> <span class="tbd">待核实</span></td>
+          </tr>
+          <tr>
+            <td>内外屏密度不同</td>
+            <td><code>configChanges</code> 不含 density。</td>
+            <td>若机型内外屏 densityDpi 不同，折叠/展开会重建 Activity，播放器重起。</td>
+            <td><span class="sev mid">中</span> <span class="tbd">待核实</span></td>
+          </tr>
+          <tr>
+            <td>大窗口与小窗</td>
+            <td>横屏一律电视界面按窗口宽 / 960dp 缩放；竖屏按宽 / 400dp 缩放并封顶 1.3。</td>
+            <td>平板横持是放大 1.33 倍的遥控界面；横向小窗宽 480dp 时缩到 0.5 倍；平板竖持单栏被拉到约 615dp 宽。</td>
+            <td><span class="sev lo">低</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="ok">已经做对的：横竖只看窗口宽高（分屏、自由窗口天然正确）；configChanges 已含 screenSize | smallestScreenSize | screenLayout | orientation；视频容器横竖是同一个调用点，旋转不重建播放器；PlayerActivity 支持画中画；四个 Activity 都是 resizeableActivity。</p>
+  </section>
+
+  <!-- ============ 规则 ============ -->
+  <section class="section" aria-labelledby="h-rule">
+    <h2 id="h-rule">怎么判定布局</h2>
+    <p class="sub">从上往下取第一条命中的。多窗口（分屏、自由窗口）时系统不报告折痕，自动落到下面几条。任一形态下点「全屏」都只留视频，用现有横屏全屏界面，大屏不靠转屏实现。</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>条件</th><th>布局</th><th>典型窗口</th><th>栏内缩放</th></tr></thead>
+        <tbody>
+          <tr><td>电视设备</td><td>电视界面，不变</td><td>盒子、电视</td><td>现状</td></tr>
+          <tr><td>有分隔的横向折痕</td><td>上下两半：上半视频 + 正在播放，下半 Tab 与列表</td><td>翻盖或横向折叠屏半开放桌上</td><td>按栏宽 / 400</td></tr>
+          <tr><td>有分隔的纵向折痕</td><td>左右两栏，分界取折痕 bounds，遮挡型铰链区域留空</td><td>书本姿态、双屏跨屏</td><td>按栏宽 / 400</td></tr>
+          <tr><td>宽 ≥ 840dp 且高 ≥ 480dp</td><td>双栏：侧栏固定 400dp，主栏占余下宽度</td><td>平板横持、折叠屏内屏横持、大窗口</td><td>1.0（大屏不放大）</td></tr>
+          <tr><td>高 &gt; 宽</td><td>竖屏单栏，现状</td><td>手机、平板竖持、内屏竖持、分屏</td><td>宽 &lt; 600 沿用 0.85–1.3；宽 ≥ 600 改 1.0</td></tr>
+          <tr><td>其余</td><td>横屏电视界面，现状</td><td>手机横持、横向小窗</td><td>现状</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="ok">「分隔」对应 <code>FoldingFeature.isSeparating</code>：半开时为真，双屏这类物理铰链在展平时也为真；普通折叠屏完全展平时为假，按宽度走双栏或单栏。高 ≥ 480dp 的条件把横持的大手机（如 915×412dp）留在现有横屏全屏界面。</p>
+  </section>
+
+  <!-- ============ 播放页 ============ -->
+  <section class="section" aria-labelledby="h-player">
+    <h2 id="h-player">播放页</h2>
+    <p class="sub">竖屏播放面板 <code>PortraitPlayerPanel</code> 本来就是「正在播放卡 + 连接按钮组 Tab + 列表」。大屏上把正在播放卡留在视频下方，Tab 与列表挪到侧栏或下半屏；三者外观不变。</p>
+
+    <div class="shot">
+      <div class="shot-head"><h3>平板横持 · 双栏</h3><span class="tag">1280 × 800 dp · 触屏</span></div>
+      <div class="fit" data-w="1300" data-h="820"><div class="device" id="dev-tablet-player"></div></div>
+      <ul class="notes">
+        <li><b>主栏 880dp</b>：16:9 视频占满栏宽（880 × 495），下面是正在播放卡。视频浮层用竖屏那套主题色渐变与图标。</li>
+        <li><b>侧栏 400dp</b>：频道 / 节目单 / 更多三个 Tab 与现有竖屏列表，缩放 1.0，和手机上同一尺寸。</li>
+        <li>点全屏：侧栏和正在播放卡隐去，系统栏隐藏，进入现有横屏全屏界面（电视浮层），窗口本来就是横的，不请求转屏。</li>
+      </ul>
+    </div>
+
+    <div class="pair">
+      <div class="shot">
+        <div class="shot-head">
+          <h3>桌面姿态</h3>
+          <span class="tag">412 × 915 dp · 折痕 y = 457</span>
+          <span class="posture"><svg width="22" height="16" viewBox="0 0 22 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 2v11h17"/></svg>半开 · 横向折痕</span>
+        </div>
+        <div class="fit" data-w="432" data-h="935"><div class="device phone" id="dev-tabletop"></div></div>
+        <ul class="notes">
+          <li><b>上半（立着）</b>：视频 + 正在播放卡，只看不操作。</li>
+          <li><b>下半（平放）</b>：Tab 与列表，手指够得着。面板从折痕下沿起排，不再紧贴视频。</li>
+          <li>上半放不下正在播放卡时（矮一些的机型），卡片挪到下半顶部。</li>
+        </ul>
+      </div>
+
+      <div class="shot">
+        <div class="shot-head">
+          <h3>双屏 / 书本姿态</h3>
+          <span class="tag">540 + 28 + 540 × 720 dp · 跨屏</span>
+          <span class="posture"><svg width="22" height="16" viewBox="0 0 22 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 3l9 10 9-10"/></svg>纵向折痕</span>
+        </div>
+        <div class="fit" data-w="1128" data-h="740"><div class="device" id="dev-dual"></div></div>
+        <ul class="notes">
+          <li>左屏视频 + 正在播放卡，右屏 Tab 与列表；分界取折痕 <code>bounds</code>，遮挡型铰链（<code>occlusionType = FULL</code>）那 28dp 什么都不放。</li>
+          <li>折叠屏书本姿态是同一布局，折痕宽度为 0，只是内容不跨折痕。</li>
+          <li>Surface Duo 已停产，双屏不单独出稿，按这条规则兼容即可。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 首页与设置 ============ -->
+  <section class="section" aria-labelledby="h-pages">
+    <h2 id="h-pages">首页与设置</h2>
+    <p class="sub">只在「宽 ≥ 840dp 且高 ≥ 480dp」时生效，竖持和手机保持现状。弹层（底部抽屉、对话框）按所在栏的宽度出现，桌面姿态下只出现在下半屏。</p>
+
+    <div class="shot">
+      <div class="shot-head"><h3>首页 · 两列重排</h3><span class="tag">1280 × 800 dp</span></div>
+      <div class="fit" data-w="1300" data-h="820"><div class="device" id="dev-home"></div></div>
+      <ul class="notes">
+        <li>内容与 <code>DashboardPortraitScreen</code> 完全相同，只是把同一串条目分到两列：左列继续观看卡、功能方块、最近观看；右列收藏。</li>
+        <li>顶栏（订阅源名称 + 搜索 + 设置）横跨两列，不新增导航栏。</li>
+      </ul>
+    </div>
+
+    <div class="shot">
+      <div class="shot-head"><h3>设置 · 列表与详情</h3><span class="tag">1280 × 800 dp</span><span class="tag">右侧为示例取值</span></div>
+      <div class="fit" data-w="1300" data-h="820"><div class="device" id="dev-settings"></div></div>
+      <ul class="notes">
+        <li>左栏 400dp：搜索胶囊 + 分类分段列表，当前分类用 secondaryContainer 填充表示已选。</li>
+        <li>右栏：该分类原有的竖屏设置页，点分类只换右栏内容，不入导航栈。两栏同时可见时按返回直接退出设置。</li>
+        <li>节目指南同理：时间轴占满主栏，节目详情从底部弹层改为右侧 400dp 栏。</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ============ 实现 ============ -->
+  <section class="section" aria-labelledby="h-impl">
+    <h2 id="h-impl">实现要点</h2>
+    <div class="impl">
+      <div class="card">
+        <h3>取窗口与折痕信息</h3>
+        <p>codelab 用的是 <code>WindowInfoTracker.windowLayoutInfo(activity)</code>，在 <code>repeatOnLifecycle(STARTED)</code> 里收集。Compose 里更省事的是 <code>androidx.compose.material3.adaptive:adaptive</code>（当前稳定版 1.3.0）的 <code>currentWindowAdaptiveInfo()</code>，它已封装了窗口尺寸类和折痕列表，底层就是 <code>androidx.window</code>（1.5.1）。</p>
+        <ul>
+          <li>只用信息层，不用 <code>ListDetailPaneScaffold</code>：它自带返回和切栏动画，会和现有预测性返回、焦点交接打架，样式也要改。</li>
+          <li>折痕 bounds 是窗口坐标的像素，换算到根布局坐标；宽 0 的折痕按 1px 处理（codelab 同样处理）。</li>
+          <li>不需要 <code>WindowMetricsCalculator</code>：现在用的 <code>LocalConfiguration</code> 窗口尺寸在分屏时已经是当前窗口。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>组件零改动的分栏</h3>
+        <ul>
+          <li><code>LayoutMode</code> 两档不动，现有约 37 处 <code>isPortraitLayout()</code> 分支不碰。</li>
+          <li><code>ProvideAdaptiveLayout</code> 新增 <code>LocalWindowLayout</code>（宽高 + 折痕方向、是否分隔、是否遮挡、bounds）。双栏和上下两半时整窗按竖屏处理：显示系统栏、铺主题背景、缩放 1.0。</li>
+          <li>新增分栏容器：每栏内提供 <code>LocalLayoutMode = PORTRAIT</code> 和按栏宽算的缩放。页面只在少数入口（播放页、首页、设置、节目指南）换容器。</li>
+          <li>播放页的视频 Box 必须保持同一个调用点（现有注释已强调），各形态只换位置和尺寸，用一个自定义 Layout 摆放视频与面板，折叠、展开、进出全屏都不重建播放器。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>方向与全屏</h3>
+        <ul>
+          <li>四个 Activity 的 <code>onConfigurationChanged</code> 里重算 <code>OrientationPolicy</code>（smallestScreenWidthDp 跨过 600 时）。</li>
+          <li>大屏全屏改为就地：隐藏面板和系统栏，切到横屏全屏界面，不再 <code>setRequestedOrientation</code>；手机仍走现在的转屏全屏。</li>
+          <li>多屏同播在大屏竖窗下要能排（<code>MultiViewLayout</code> 读的是 screenWidthDp，需检查竖向排布）。</li>
+          <li>平板「自动」改为跟随系统（配合双栏），之后才能去掉豁免属性、升 targetSdk 37。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>配置变化与验证</h3>
+        <ul>
+          <li>四个 Activity 的 <code>configChanges</code> 补 <code>keyboard|navigation|density</code>。Compose 会在 onConfigurationChanged 里更新密度，<code>ProvideAdaptiveLayout</code> 读的就是它。</li>
+          <li>仪器测试用 <code>androidx.window:window-testing</code> 的 <code>WindowLayoutInfoPublisherRule</code> 加 <code>FoldingFeature(activity, state, orientation, size)</code> 伪造折痕，普通模拟器即可跑。</li>
+          <li>模拟器：本机已有 android-34 google_apis 镜像，可建 7.6" Fold-in 设备，用扩展控制里的铰链角度切半开；大屏规则需要 API 36 手机镜像（本机未装）。验证前先给出 adb 步骤再跑。</li>
+        </ul>
+      </div>
+    </div>
+
+    <ol class="phases" aria-label="分期">
+      <li><span class="p">P0</span><div><b>修正，不动界面</b><p>折叠/展开重算方向策略；configChanges 补 keyboard、navigation、density。改动集中在四个 Activity 与 Manifest，电视端同样受益（蓝牙键盘）。</p></div></li>
+      <li><span class="p">P1</span><div><b>播放页三种形态</b><p>新增 LocalWindowLayout 与分栏容器；桌面姿态上下分、书本 / 双屏左右分、平板横持双栏；大屏就地全屏。</p></div></li>
+      <li><span class="p">P2</span><div><b>首页、设置、节目指南</b><p>首页两列重排，设置列表与详情，节目指南详情侧栏。宽 ≥ 600 的竖屏单栏缩放改 1.0。</p></div></li>
+      <li><span class="p">P3</span><div><b>升 targetSdk 37 之前</b><p>平板「自动」改跟随系统，多屏同播支持竖窗，删除 PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY。</p></div></li>
+    </ol>
+
+    <div class="ask">
+      <div><b>待定 1 · 平板横持的非播放页</b>：A 继续用电视界面（现状，零工作量，但旋转时在手机界面和电视界面之间来回切）；B 改双栏触屏界面（推荐，P2 的工作量，旋转只在一栏和两栏之间变化，组件语言一致）。</div>
+      <div><b>待定 2 · 平板「自动」方向</b>：继续锁横屏到 targetSdk 37 为止，还是随 P1 一起改为跟随系统。选 B 时建议一起改。</div>
+      <div><b>不做</b>：外屏 / 后屏展示（WindowAreaController 的后置屏模式）、双屏专用稿、拖放。对直播应用收益低。</div>
+    </div>
+
+    <div class="src">
+      <span>参考：<a href="https://developer.android.com/codelabs/android-window-manager-dual-screen-foldables?hl=zh-cn" target="_blank" rel="noopener">WindowManager 折叠屏与双屏 codelab</a> ·
+      <a href="https://developer.android.com/about/versions/16/behavior-changes-16#adaptive-layouts" target="_blank" rel="noopener">Android 16 大屏方向与可调整大小变更</a> ·
+      <a href="https://developer.android.com/develop/ui/compose/layouts/adaptive/use-window-size-classes" target="_blank" rel="noopener">窗口尺寸类</a></span>
+      <span>代码依据：ui/utils/AdaptiveLayout.kt、ui/utils/OrientationPolicy.kt、MainActivity.kt、PlayerActivity.kt、AndroidManifest.xml、screensold/main/components/MainContent.kt、player/portrait/PortraitPlayerPanel.kt、dashboard/DashboardPortraitScreen.kt。</span>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  const P = {
+    back: '<path d="m14.6 5.4-6.6 6.6 6.6 6.6"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/>',
+    settings: '<circle cx="12" cy="12" r="3.1"/><path d="M12 3v2.6M12 18.4V21M3 12h2.6M18.4 12H21M5.6 5.6l1.9 1.9M16.5 16.5l1.9 1.9M18.4 5.6l-1.9 1.9M7.5 16.5l-1.9 1.9"/>',
+    down: '<path d="m6.4 9.4 5.6 5.6 5.6-5.6"/>',
+    chev: '<path d="m9.4 5.4 6.6 6.6-6.6 6.6"/>',
+    play: '<path d="M8 5.6v12.8L18.4 12z" fill="currentColor"/>',
+    pause: '<path d="M8 5.4v13.2M16 5.4v13.2" stroke-width="3"/>',
+    prev: '<path d="M6 5.6v12.8"/><path d="M18.4 5.6v12.8L8.4 12z" fill="currentColor"/>',
+    next: '<path d="M18 5.6v12.8"/><path d="M5.6 5.6v12.8L15.6 12z" fill="currentColor"/>',
+    full: '<path d="M4.4 9V4.4H9M15 4.4h4.6V9M19.6 15v4.6H15M9 19.6H4.4V15"/>',
+    star: '<path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/>',
+    starF: '<path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z" fill="currentColor"/>',
+    list: '<path d="M8.4 6.4h12M8.4 12h12M8.4 17.6h12"/><circle cx="3.8" cy="6.4" r=".9"/><circle cx="3.8" cy="12" r=".9"/><circle cx="3.8" cy="17.6" r=".9"/>',
+    guide: '<rect x="3" y="4.2" width="18" height="12.6" rx="2"/><path d="M8.6 20.4h6.8M7 8.6h6M7 12.4h10"/>',
+    grid: '<rect x="3.6" y="3.6" width="7" height="7" rx="1.6"/><rect x="13.4" y="3.6" width="7" height="7" rx="1.6"/><rect x="3.6" y="13.4" width="7" height="7" rx="1.6"/><rect x="13.4" y="13.4" width="7" height="7" rx="1.6"/>',
+    live: '<rect x="3" y="5.6" width="18" height="12.4" rx="2"/><path d="m8.6 2.6 3.4 3 3.4-3"/><path d="m10.4 9.4 4 2.4-4 2.4z" fill="currentColor"/>',
+    push: '<rect x="2.6" y="4.6" width="12.4" height="9.6" rx="2"/><rect x="16.6" y="8.2" width="4.8" height="11.2" rx="1.4"/><path d="M6.4 17.4h6"/>',
+    info: '<circle cx="12" cy="12" r="8.8"/><path d="M12 11v5.4M12 7.6v.2"/>',
+    check: '<path d="m5.4 12.4 4.2 4.2 9-9"/>',
+    wifi: '<path d="M4.2 9.2a11.6 11.6 0 0 1 15.6 0M7 12.6a7.6 7.6 0 0 1 10 0M9.8 16a3.7 3.7 0 0 1 4.4 0"/><circle cx="12" cy="19.2" r="1"/>',
+    batt: '<rect x="3" y="7.4" width="16" height="9.2" rx="2"/><path d="M21 10.6v2.8"/><rect x="5" y="9.4" width="9.6" height="5.2" rx=".8" fill="currentColor" stroke="none"/>',
+    devices: '<rect x="2.6" y="4.6" width="12.4" height="9.6" rx="2"/><rect x="16.6" y="8.2" width="4.8" height="11.2" rx="1.4"/><path d="M6.4 17.4h6"/>',
+    tools: '<path d="M14.6 4.4a4.4 4.4 0 0 0-5.4 5.6L3.8 15.4a2 2 0 0 0 2.8 2.8L12 12.8a4.4 4.4 0 0 0 5.6-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',
+    calendar: '<rect x="3.2" y="5" width="17.6" height="15.4" rx="2.2"/><path d="M3.2 9.6h17.6M8 3v4M16 3v4"/>',
+    display: '<rect x="3" y="4.2" width="18" height="12.6" rx="2"/><path d="M8.6 20.4h6.8M12 16.8v3.6"/>',
+    palette: '<path d="M12 3.2a8.8 8.8 0 1 0 0 17.6h1.1a2.1 2.1 0 0 0 .3-4.2 1.9 1.9 0 0 1 .2-3.8H17a3.8 3.8 0 0 0 3.8-3.8C20.8 5.6 16.9 3.2 12 3.2Z"/><circle cx="8" cy="8.4" r=".9"/><circle cx="12.4" cy="7.2" r=".9"/><circle cx="7.2" cy="12.6" r=".9"/>',
+    gamepad: '<rect x="2.6" y="7.2" width="18.8" height="9.6" rx="4.8"/><path d="M7.6 10.4v3.2M6 12h3.2"/><circle cx="15.4" cy="11.2" r=".9"/><circle cx="17.4" cy="13.2" r=".9"/>',
+    playc: '<circle cx="12" cy="12" r="8.8"/><path d="m10.2 8.6 4.8 3.4-4.8 3.4z"/>',
+    download: '<path d="M12 4v10.4m0 0 3.8-3.8M12 14.4l-3.8-3.8"/><path d="M4.4 18.6h15.2"/>',
+    globe: '<circle cx="12" cy="12" r="8.8"/><path d="M3.2 12h17.6M12 3.2c2.9 3.6 2.9 14 0 17.6M12 3.2c-2.9 3.6-2.9 14 0 17.6"/>',
+    refresh: '<path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4.2v4h-4"/>'
+  };
+  function ic(name, size, sw) {
+    return '<svg width="' + (size || 24) + '" height="' + (size || 24) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (sw || 1.8) +
+      '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + P[name] + '</svg>';
+  }
+
+  /* ---------- 示例内容 ---------- */
+  const CH = [
+    { n: 'CCTV-1 综合', l: 'CCTV1', p: '新闻联播', pr: .92 },
+    { n: 'CCTV-5 体育', l: 'CCTV5', p: 'CBA 常规赛 广东—辽宁', pr: .54, playing: true },
+    { n: 'CCTV-13 新闻', l: 'CCTV13', p: '新闻直播间', pr: .4 },
+    { n: '湖南卫视', l: '湖南', p: '你好，星期六', pr: .22 },
+    { n: '浙江卫视', l: '浙江', p: '奔跑吧', pr: .7 },
+    { n: '东方卫视', l: '东方', p: '东方新闻', pr: .46 },
+    { n: '北京卫视', l: '北京', p: '养生堂', pr: .3 },
+    { n: '江苏卫视', l: '江苏', p: '非诚勿扰', pr: .58 },
+    { n: '深圳卫视', l: '深圳', p: '军情直播间', pr: .15 },
+    { n: '广东卫视', l: '广东', p: '今日关注', pr: .66 }
+  ];
+  const GROUPS = ['收藏', '央视', '卫视', '体育', '地方'];
+
+  /* ---------- 组件 ---------- */
+  function sbar() {
+    return '<div class="sbar"><span>20:45</span><span class="r">' + ic('wifi', 16) + ic('batt', 18, 1.6) + '</span></div>';
+  }
+  function nbar() { return '<div class="nbar"><i></i></div>'; }
+
+  function video(w, h) {
+    return '<div class="video" style="width:' + w + 'px;height:' + h + 'px">' +
+      '<span class="bug">CCTV5</span>' +
+      '<div class="ov-top"><span class="ib">' + ic('back') + '</span><span class="ttl">CCTV-5 体育</span></div>' +
+      '<div class="ov-bot"><span class="ib">' + ic('prev') + '</span><span class="ib">' + ic('pause') + '</span><span class="ib">' + ic('next') + '</span>' +
+      '<span class="grow"></span><span class="ib">' + ic('full') + '</span></div>' +
+      '</div>';
+  }
+
+  function nowPlaying(margin) {
+    return '<div class="np" style="margin:' + margin + '">' +
+      '<div class="r1"><span class="plate" style="width:80px;height:45px;font-size:13px">CCTV5</span>' +
+      '<div class="col" style="flex:1;gap:2px"><span class="small">CCTV-5 体育</span><span class="big">CBA 常规赛 广东—辽宁</span></div>' +
+      '<span class="ib" style="color:var(--w-primary)">' + ic('starF') + '</span></div>' +
+      '<div class="tags"><span>1080P</span><span>50fps</span><span>立体声</span></div>' +
+      '<div class="prog"><span>19:35</span><span class="bar"><i style="width:54%"></i></span><span>21:45</span></div>' +
+      '<div class="r4"><span class="split"><span>线路 1/3</span><span>' + ic('down', 18) + '</span></span><span>还剩 60 分钟</span></div>' +
+      '</div>';
+  }
+
+  function tabs() {
+    return '<div class="tabs"><span class="on">' + ic('check', 18) + '频道</span><span>' + ic('guide', 18) + '节目单</span><span>' + ic('grid', 18) + '更多</span></div>';
+  }
+  function chips(sel) {
+    return '<div class="chips">' + GROUPS.map(function (g, i) {
+      return '<span class="' + (i === sel ? 'on' : '') + '">' + (i === sel ? ic('check', 16) : '') + g + '</span>';
+    }).join('') + '</div>';
+  }
+  function seg(i, n) { return (i === 0 ? ' first' : '') + (i === n - 1 ? ' last' : ''); }
+  function eq() { return '<span class="eq" aria-label="正在播放"><i style="height:8px"></i><i style="height:14px"></i><i style="height:10px"></i></span>'; }
+  function chRow(c, i, n) {
+    return '<div class="item ch' + seg(i, n) + (c.playing ? ' playing' : '') + '">' +
+      '<span class="plate" style="width:64px;height:36px;font-size:11.5px">' + c.l + '</span>' +
+      '<div class="txt"><span class="nm">' + c.n + '</span><span class="pg">' + c.p + '</span>' +
+      '<span class="bar"><i style="width:' + Math.round(c.pr * 100) + '%"></i></span></div>' +
+      (c.playing ? eq() : '') + '</div>';
+  }
+  function chList(count, start) {
+    const rows = CH.slice(start || 0, (start || 0) + count);
+    return '<div class="list" style="flex:1">' + rows.map(function (c, i) { return chRow(c, i, rows.length); }).join('') + '</div>';
+  }
+  function panel(listCount) {
+    return '<div class="col" style="padding-top:12px;flex:1;min-height:0">' + tabs() + chips(1) + chList(listCount) + '</div>';
+  }
+
+  /* ---------- 样机 ---------- */
+  function screen(w, h, inner) {
+    return '<div class="screen scheme" data-src="builtin" data-mode="dark" style="width:' + w + 'px;height:' + h + 'px">' + inner + '</div>';
+  }
+
+  // 1. 平板横持 · 播放页双栏
+  document.getElementById('dev-tablet-player').innerHTML = screen(1280, 800,
+    sbar() +
+    '<div class="row" style="flex:1;min-height:0">' +
+      '<div class="col" style="width:880px">' + video(880, 495) + nowPlaying('12px 16px 0') + '</div>' +
+      '<div class="col" style="width:400px">' + panel(9) + '</div>' +
+    '</div>' + nbar());
+
+  // 2. 桌面姿态：412 × 915，折痕 y = 457
+  document.getElementById('dev-tabletop').innerHTML = screen(412, 915,
+    '<div class="col" style="height:457px;flex:none;overflow:hidden">' + sbar() + video(412, 232) + nowPlaying('10px 16px 0') + '</div>' +
+    '<div class="crease" style="top:457px"><b>折痕</b></div>' +
+    '<div class="col" style="flex:1;min-height:0">' + panel(5) + '</div>' + nbar());
+
+  // 3. 双屏跨屏：540 + 28 + 540
+  document.getElementById('dev-dual').innerHTML = screen(1108, 720,
+    '<div class="hinge" style="left:540px;width:28px"></div>' +
+    '<div class="row" style="flex:1;min-height:0">' +
+      '<div class="col" style="width:540px">' + sbar() + video(540, 304) + nowPlaying('12px 16px 0') + '</div>' +
+      '<div style="width:28px;flex:none"></div>' +
+      '<div class="col" style="width:540px">' + '<div class="sbar"><span></span><span class="r">' + ic('wifi', 16) + ic('batt', 18, 1.6) + '</span></div>' + panel(7) + nbar() + '</div>' +
+    '</div>');
+
+  // 4. 首页两列
+  const modules = [
+    ['live', '直播', true], ['list', '全部频道'], ['star', '收藏'], ['guide', '节目指南'],
+    ['grid', '多屏同播'], ['push', '推送'], ['info', '关于']
+  ];
+  const heroHtml =
+    '<div class="hero"><div class="r1"><span class="plate" style="width:80px;height:45px;font-size:13px">CCTV5</span>' +
+    '<div class="col" style="gap:2px"><span class="small">继续观看 · CCTV-5 体育</span><span class="big">CBA 常规赛 广东—辽宁</span></div></div>' +
+    '<div class="prog"><span>19:35</span><span class="bar"><i style="width:54%"></i></span><span>21:45</span></div>' +
+    '<div class="r3"><span class="btn-p">' + ic('play', 20) + '继续播放</span><span>还剩 60 分钟</span></div></div>';
+  const gridHtml = '<div class="grid4" style="margin-top:12px">' + modules.map(function (m) {
+    return '<span class="mod"><b class="' + (m[2] ? 'live' : '') + '">' + ic(m[0]) + '</b>' + m[1] + '</span>';
+  }).join('') + '</div>';
+  const recentHtml = '<div class="stitle"><span>最近观看</span></div><div class="recent">' +
+    [CH[1], CH[0], CH[3], CH[4], CH[2], CH[6]].map(function (c) {
+      return '<span class="rc"><span class="plate" style="width:80px;height:45px;font-size:12px">' + c.l + '</span>' + c.n.replace(' 综合', '').replace(' 体育', '').replace(' 新闻', '') + '</span>';
+    }).join('') + '</div>';
+  const favs = [CH[1], CH[0], CH[3], CH[4], CH[5], CH[7]];
+  const favHtml = '<div class="stitle"><span>收藏</span><a>查看全部</a></div>' +
+    '<div class="list" style="padding:0">' + favs.map(function (c, i) { return chRow(c, i, favs.length); }).join('') + '</div>';
+  document.getElementById('dev-home').innerHTML = screen(1280, 800,
+    sbar() +
+    '<div class="topbar"><span class="h">我的订阅' + ic('down') + '</span><span class="ib">' + ic('search') + '</span><span class="ib">' + ic('settings') + '</span></div>' +
+    '<div class="row" style="flex:1;min-height:0;gap:24px;padding:8px 16px 0">' +
+      '<div class="col" style="flex:1">' + heroHtml + gridHtml + recentHtml + '</div>' +
+      '<div class="col" style="flex:1;margin-top:-16px">' + favHtml + '</div>' +
+    '</div>' + nbar());
+
+  // 5. 设置 · 列表与详情
+  const cats = [
+    ['devices', '通用'], ['list', '订阅源'], ['tools', '服务'], ['calendar', 'EPG'], ['display', '界面'], ['palette', '主题'],
+    ['gamepad', '控制'], ['playc', '播放器', true], ['download', '组件'], ['globe', '网页播放器'], ['refresh', '更新']
+  ];
+  const catHtml = '<div class="list">' + cats.map(function (c, i) {
+    return '<div class="item set' + seg(i, cats.length) + (c[2] ? ' on' : '') + '" style="min-height:52px">' + ic(c[0]) +
+      '<span class="txt t">' + c[1] + '</span>' + ic('chev', 20) + '</div>';
+  }).join('') + '</div>';
+  function setGroup(title, rows) {
+    return '<div class="gtitle">' + title + '</div><div class="list">' + rows.map(function (r, i) {
+      const trail = r[2] === 'on' ? '<span class="sw on"></span>' : r[2] === 'off' ? '<span class="sw"></span>' :
+        '<span class="v">' + r[2] + ic('chev', 18) + '</span>';
+      return '<div class="item set' + seg(i, rows.length) + '"><div class="txt"><div class="t">' + r[0] + '</div><div class="d">' + r[1] + '</div></div>' + trail + '</div>';
+    }).join('') + '</div>';
+  }
+  const detailHtml =
+    setGroup('内核与渲染', [
+      ['视频播放器内核', '直播源默认使用的解码内核', 'Media3'],
+      ['渲染方式', 'SurfaceView 省电，TextureView 支持变换', 'SurfaceView'],
+      ['显示模式', '画面与屏幕比例不一致时的处理', '原始比例'],
+      ['强制软解', '硬解花屏或黑屏时再打开', 'off']
+    ]) +
+    setGroup('加载与重试', [
+      ['缓冲时间', '起播前预先缓冲的时长', '默认'],
+      ['加载超时', '超时后切换下一条线路', '15 秒'],
+      ['卡顿重试', '连续卡顿后自动重连的次数', '3 次'],
+      ['RTSP 传输方式', '组播转单播源建议 TCP', 'TCP']
+    ]) +
+    setGroup('声音', [
+      ['音量均衡', '换台时把响度拉到相近水平', 'on']
+    ]);
+  document.getElementById('dev-settings').innerHTML = screen(1280, 800,
+    sbar() +
+    '<div class="row" style="flex:1;min-height:0">' +
+      '<div class="col" style="width:400px;overflow:hidden">' +
+        '<div class="topbar"><span class="ib">' + ic('back') + '</span><span class="h" style="padding-left:4px">设置</span></div>' +
+        '<div class="capsule">' + ic('search') + '搜索设置</div>' + catHtml +
+      '</div>' +
+      '<div class="col" style="width:880px;padding:0 8px;overflow:hidden">' +
+        '<div class="topbar"><span class="h">播放器</span></div>' + detailHtml +
+      '</div>' +
+    '</div>' + nbar());
+
+  /* ---------- 等比缩放：样机按 dp 1:1 绘制，按容器宽度缩小 ---------- */
+  const fits = Array.prototype.slice.call(document.querySelectorAll('.fit'));
+  function fitAll() {
+    fits.forEach(function (f) {
+      const d = f.firstElementChild;
+      const w = +f.dataset.w, h = +f.dataset.h;
+      const k = Math.min(1, f.clientWidth / w);
+      d.style.transform = 'scale(' + k + ')';
+      f.style.height = Math.ceil(h * k) + 'px';
+    });
+  }
+  fitAll();
+  if ('ResizeObserver' in window) {
+    const ro = new ResizeObserver(fitAll);
+    fits.forEach(function (f) { ro.observe(f); });
+  } else {
+    window.addEventListener('resize', fitAll);
+  }
+
+  /* ---------- 配色切换 ---------- */
+  const btns = Array.prototype.slice.call(document.querySelectorAll('.seg button'));
+  btns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      btns.forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      document.querySelectorAll('.scheme').forEach(function (s) {
+        s.dataset.src = b.dataset.src;
+        s.dataset.mode = b.dataset.mode;
+      });
+    });
+  });
+})();
+</script>
