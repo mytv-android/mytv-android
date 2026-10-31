@@ -191,7 +191,8 @@ fun VideoPlayerScreen(
         Box(
             modifier = modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.surfaceDim),
+                // 画面外的留边（原始/4:3/16:9 等比例模式）与出画前背景必须是纯黑，不随主题走
+                .background(Color.Black),
         ) {
             val displayModeModifier = when (state.displayMode) {
                 VideoPlayerDisplayMode.ORIGINAL -> Modifier.aspectRatio(state.aspectRatio)
