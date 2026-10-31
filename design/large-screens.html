@@ -313,14 +313,14 @@
       <li><span class="k">先修</span><p>折叠/展开时不重算方向策略、插拔键盘会重建播放器。两处都是小改动，和新布局无关，应先做。</p></li>
       <li><span class="k">期限</span><p>targetSdk 升到 37 后，sw≥600dp 屏上的锁横屏、全屏转屏、多屏同播强制横屏全部失效。现在靠的临时豁免属性只对 36 有效。</p></li>
       <li><span class="k">收益</span><p>播放页最值得做：半开放桌上时上半看视频、下半选台；书本姿态和双屏左右分；平板横持视频加侧栏。</p></li>
-      <li><span class="k">待定</span><p>平板横持的非播放页继续用电视界面，还是改成双栏触屏界面（推荐后者，见文末）。</p></li>
+      <li><span class="k">已定</span><p>平板横持的非播放页改用双栏触屏界面；平板「自动」方向改为跟随系统。屏幕方向设为「横屏」时仍是电视界面。</p></li>
     </ul>
   </header>
 
   <!-- ============ 现状 ============ -->
   <section class="section" aria-labelledby="h-now">
-    <h2 id="h-now">现在会发生什么</h2>
-    <p class="sub">按代码推断，标「待核实」的两条需要折叠屏或 sw≥600 的模拟器确认。本地现有的平板 AVD 是 1280×800 px @240dpi，即 853×533dp，sw 只有 533，测不出大屏规则。</p>
+    <h2 id="h-now">改动前的状态</h2>
+    <p class="sub">调研时按代码推断，标「待核实」的两条需要折叠屏或 sw≥600 的模拟器确认。本地现有的平板 AVD 是 1280×800 px @240dpi，即 853×533dp，sw 只有 533，测不出大屏规则。</p>
     <div class="table-wrap">
       <table>
         <thead><tr><th>场景</th><th>现在的表现</th><th>问题</th><th>级别</th></tr></thead>
@@ -376,14 +376,15 @@
   <!-- ============ 规则 ============ -->
   <section class="section" aria-labelledby="h-rule">
     <h2 id="h-rule">怎么判定布局</h2>
-    <p class="sub">从上往下取第一条命中的。多窗口（分屏、自由窗口）时系统不报告折痕，自动落到下面几条。任一形态下点「全屏」都只留视频，用现有横屏全屏界面，大屏不靠转屏实现。</p>
+    <p class="sub">从上往下取第一条命中的。多窗口（分屏、自由窗口）时系统不报告折痕，自动落到下面几条。任一形态下点「全屏」都只留视频，用现有横屏全屏界面；大屏由横屏覆盖切换，窗口已是横向时不旋转。</p>
     <div class="table-wrap">
       <table>
         <thead><tr><th>条件</th><th>布局</th><th>典型窗口</th><th>栏内缩放</th></tr></thead>
         <tbody>
           <tr><td>电视设备</td><td>电视界面，不变</td><td>盒子、电视</td><td>现状</td></tr>
-          <tr><td>有分隔的横向折痕</td><td>上下两半：上半视频 + 正在播放，下半 Tab 与列表</td><td>翻盖或横向折叠屏半开放桌上</td><td>按栏宽 / 400</td></tr>
-          <tr><td>有分隔的纵向折痕</td><td>左右两栏，分界取折痕 bounds，遮挡型铰链区域留空</td><td>书本姿态、双屏跨屏</td><td>按栏宽 / 400</td></tr>
+          <tr><td>屏幕方向设为「横屏」</td><td>电视界面，不分栏</td><td>把平板当电视用</td><td>现状</td></tr>
+          <tr><td>有分隔的横向折痕</td><td>上下两半：上半视频 + 正在播放，下半 Tab 与列表</td><td>翻盖或横向折叠屏半开放桌上</td><td>1.0</td></tr>
+          <tr><td>有分隔的纵向折痕</td><td>左右两栏，分界取折痕 bounds，遮挡型铰链区域留空</td><td>书本姿态、双屏跨屏</td><td>1.0</td></tr>
           <tr><td>宽 ≥ 840dp 且高 ≥ 480dp</td><td>双栏：侧栏固定 400dp，主栏占余下宽度</td><td>平板横持、折叠屏内屏横持、大窗口</td><td>1.0（大屏不放大）</td></tr>
           <tr><td>高 &gt; 宽</td><td>竖屏单栏，现状</td><td>手机、平板竖持、内屏竖持、分屏</td><td>宽 &lt; 600 沿用 0.85–1.3；宽 ≥ 600 改 1.0</td></tr>
           <tr><td>其余</td><td>横屏电视界面，现状</td><td>手机横持、横向小窗</td><td>现状</td></tr>
@@ -404,7 +405,7 @@
       <ul class="notes">
         <li><b>主栏 880dp</b>：16:9 视频占满栏宽（880 × 495），下面是正在播放卡。视频浮层用竖屏那套主题色渐变与图标。</li>
         <li><b>侧栏 400dp</b>：频道 / 节目单 / 更多三个 Tab 与现有竖屏列表，缩放 1.0，和手机上同一尺寸。</li>
-        <li>点全屏：侧栏和正在播放卡隐去，系统栏隐藏，进入现有横屏全屏界面（电视浮层），窗口本来就是横的，不请求转屏。</li>
+        <li>点全屏：侧栏和正在播放卡隐去，系统栏隐藏，进入现有横屏全屏界面（电视浮层），窗口本来就是横的，不发生旋转；返回键退回双栏。</li>
       </ul>
     </div>
 
@@ -442,7 +443,7 @@
   <!-- ============ 首页与设置 ============ -->
   <section class="section" aria-labelledby="h-pages">
     <h2 id="h-pages">首页与设置</h2>
-    <p class="sub">只在「宽 ≥ 840dp 且高 ≥ 480dp」时生效，竖持和手机保持现状。弹层（底部抽屉、对话框）按所在栏的宽度出现，桌面姿态下只出现在下半屏。</p>
+    <p class="sub">在左右两栏的形态下生效（宽 ≥ 840dp 且高 ≥ 480dp，或书本姿态、双屏），竖持和手机保持现状。弹层（底部抽屉、对话框）沿用现状。</p>
 
     <div class="shot">
       <div class="shot-head"><h3>首页 · 两列重排</h3><span class="tag">1280 × 800 dp</span></div>
@@ -457,9 +458,9 @@
       <div class="shot-head"><h3>设置 · 列表与详情</h3><span class="tag">1280 × 800 dp</span><span class="tag">右侧为示例取值</span></div>
       <div class="fit" data-w="1300" data-h="820"><div class="device" id="dev-settings"></div></div>
       <ul class="notes">
-        <li>左栏 400dp：搜索胶囊 + 分类分段列表，当前分类用 secondaryContainer 填充表示已选。</li>
-        <li>右栏：该分类原有的竖屏设置页，点分类只换右栏内容，不入导航栈。两栏同时可见时按返回直接退出设置。</li>
-        <li>节目指南同理：时间轴占满主栏，节目详情从底部弹层改为右侧 400dp 栏。</li>
+        <li>左栏 400dp：搜索胶囊 + 分类分段列表，即现有竖屏设置首页。现有分类条目没有选中样式，左栏不高亮当前分类（不新增样式）。</li>
+        <li>右栏：该分类原有的竖屏设置页（打开时默认「通用」），点分类只换右栏内容，不叠加返回栈。子页照常逐级返回；回到分类页时再按返回（系统返回或页内返回箭头）直接退出设置。</li>
+        <li>节目指南同理：时间轴占满主栏，节目详情从居中弹窗改为右侧 400dp 栏，返回键先关详情。</li>
       </ul>
     </div>
   </section>
@@ -470,9 +471,9 @@
     <div class="impl">
       <div class="card">
         <h3>取窗口与折痕信息</h3>
-        <p>codelab 用的是 <code>WindowInfoTracker.windowLayoutInfo(activity)</code>，在 <code>repeatOnLifecycle(STARTED)</code> 里收集。Compose 里更省事的是 <code>androidx.compose.material3.adaptive:adaptive</code>（当前稳定版 1.3.0）的 <code>currentWindowAdaptiveInfo()</code>，它已封装了窗口尺寸类和折痕列表，底层就是 <code>androidx.window</code>（1.5.1）。</p>
+        <p>与 codelab 一致，直接用 <code>androidx.window</code>（1.5.1）的 <code>WindowInfoTracker.windowLayoutInfo(activity)</code>，按生命周期收集（<code>collectAsStateWithLifecycle</code>），取第一个 <code>isSeparating</code> 的 <code>FoldingFeature</code>。</p>
         <ul>
-          <li>只用信息层，不用 <code>ListDetailPaneScaffold</code>：它自带返回和切栏动画，会和现有预测性返回、焦点交接打架，样式也要改。</li>
+          <li>不引入 material3-adaptive：尺寸规则是自己的三条，<code>ListDetailPaneScaffold</code> 自带返回和切栏动画，会和现有预测性返回、焦点交接打架，样式也要改。</li>
           <li>折痕 bounds 是窗口坐标的像素，换算到根布局坐标；宽 0 的折痕按 1px 处理（codelab 同样处理）。</li>
           <li>不需要 <code>WindowMetricsCalculator</code>：现在用的 <code>LocalConfiguration</code> 窗口尺寸在分屏时已经是当前窗口。</li>
         </ul>
@@ -489,10 +490,10 @@
       <div class="card">
         <h3>方向与全屏</h3>
         <ul>
-          <li>四个 Activity 的 <code>onConfigurationChanged</code> 里重算 <code>OrientationPolicy</code>（smallestScreenWidthDp 跨过 600 时）。</li>
-          <li>大屏全屏改为就地：隐藏面板和系统栏，切到横屏全屏界面，不再 <code>setRequestedOrientation</code>；手机仍走现在的转屏全屏。</li>
-          <li>多屏同播在大屏竖窗下要能排（<code>MultiViewLayout</code> 读的是 screenWidthDp，需检查竖向排布）。</li>
-          <li>平板「自动」改为跟随系统（配合双栏），之后才能去掉豁免属性、升 targetSdk 37。</li>
+          <li>平板「自动」改为跟随系统，方向策略不再按屏幕大小区分，折叠 / 展开后无需重算。</li>
+          <li>大屏全屏：打开横屏覆盖，整窗切到现有横屏全屏界面；窗口本来就是横的时不发生旋转。手机仍走现在的转屏全屏。返回键只在全屏时先退出全屏。</li>
+          <li>多屏同播进入时同样打开横屏覆盖，平板横持下仍是电视界面。</li>
+          <li>升 targetSdk 37 前还要处理：大屏竖窗下的全屏与多屏同播（转屏请求届时被忽略）、删除豁免属性。</li>
         </ul>
       </div>
       <div class="card">
@@ -506,15 +507,15 @@
     </div>
 
     <ol class="phases" aria-label="分期">
-      <li><span class="p">P0</span><div><b>修正，不动界面</b><p>折叠/展开重算方向策略；configChanges 补 keyboard、navigation、density。改动集中在四个 Activity 与 Manifest，电视端同样受益（蓝牙键盘）。</p></div></li>
-      <li><span class="p">P1</span><div><b>播放页三种形态</b><p>新增 LocalWindowLayout 与分栏容器；桌面姿态上下分、书本 / 双屏左右分、平板横持双栏；大屏就地全屏。</p></div></li>
+      <li><span class="p">P0</span><div><b>修正，不动界面</b><p>configChanges 补 keyboard、navigation、density，电视端同样受益（蓝牙键盘）；平板「自动」改跟随系统，顺带消除折叠后外屏仍锁横屏的问题。</p></div></li>
+      <li><span class="p">P1</span><div><b>播放页三种形态</b><p>新增 LocalWindowLayout 与分栏容器；桌面姿态上下分、书本 / 双屏左右分、平板横持双栏；大屏全屏走横屏覆盖。</p></div></li>
       <li><span class="p">P2</span><div><b>首页、设置、节目指南</b><p>首页两列重排，设置列表与详情，节目指南详情侧栏。宽 ≥ 600 的竖屏单栏缩放改 1.0。</p></div></li>
-      <li><span class="p">P3</span><div><b>升 targetSdk 37 之前</b><p>平板「自动」改跟随系统，多屏同播支持竖窗，删除 PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY。</p></div></li>
+      <li><span class="p">P3</span><div><b>升 targetSdk 37 之前</b><p>大屏竖窗下的全屏与多屏同播不再依赖转屏，删除 PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY。</p></div></li>
     </ol>
 
     <div class="ask">
-      <div><b>待定 1 · 平板横持的非播放页</b>：A 继续用电视界面（现状，零工作量，但旋转时在手机界面和电视界面之间来回切）；B 改双栏触屏界面（推荐，P2 的工作量，旋转只在一栏和两栏之间变化，组件语言一致）。</div>
-      <div><b>待定 2 · 平板「自动」方向</b>：继续锁横屏到 targetSdk 37 为止，还是随 P1 一起改为跟随系统。选 B 时建议一起改。</div>
+      <div><b>已定 1 · 平板横持的非播放页</b>：改双栏触屏界面，旋转只在一栏和两栏之间变化，组件语言一致。屏幕方向设为「横屏」时保留电视界面。</div>
+      <div><b>已定 2 · 平板「自动」方向</b>：随 P1 一起改为跟随系统。</div>
       <div><b>不做</b>：外屏 / 后屏展示（WindowAreaController 的后置屏模式）、双屏专用稿、拖放。对直播应用收益低。</div>
     </div>
 
@@ -694,10 +695,10 @@
   // 5. 设置 · 列表与详情
   const cats = [
     ['devices', '通用'], ['list', '订阅源'], ['tools', '服务'], ['calendar', 'EPG'], ['display', '界面'], ['palette', '主题'],
-    ['gamepad', '控制'], ['playc', '播放器', true], ['download', '组件'], ['globe', '网页播放器'], ['refresh', '更新']
+    ['gamepad', '控制'], ['playc', '播放器'], ['download', '组件'], ['globe', '网页播放器'], ['refresh', '更新']
   ];
   const catHtml = '<div class="list">' + cats.map(function (c, i) {
-    return '<div class="item set' + seg(i, cats.length) + (c[2] ? ' on' : '') + '" style="min-height:52px">' + ic(c[0]) +
+    return '<div class="item set' + seg(i, cats.length) + '" style="min-height:52px">' + ic(c[0]) +
       '<span class="txt t">' + c[1] + '</span>' + ic('chev', 20) + '</div>';
   }).join('') + '</div>';
   function setGroup(title, rows) {

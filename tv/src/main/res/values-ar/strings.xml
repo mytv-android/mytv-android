@@ -686,7 +686,7 @@
     <string name="ui_screen_orientation">اتجاه الشاشة</string>
     <string name="ui_screen_orientation_desc">يمكن للهواتف استخدام الواجهة العمودية، وتبقى أجهزة التلفاز أفقية دائمًا</string>
     <string name="ui_screen_orientation_auto">تلقائي</string>
-    <string name="ui_screen_orientation_auto_desc">تبقى الأجهزة اللوحية أفقية، وتتبع الهواتف التدوير التلقائي للنظام</string>
+    <string name="ui_screen_orientation_auto_desc">يتبع التدوير التلقائي للنظام؛ تستخدم الأجهزة اللوحية لوحين في الوضع الأفقي</string>
     <string name="ui_screen_orientation_landscape">أفقي</string>
     <string name="ui_screen_orientation_landscape_desc">استخدام واجهة التلفاز الأفقية دائمًا</string>
     <string name="ui_screen_orientation_portrait">عمودي</string>

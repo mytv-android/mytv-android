@@ -58,6 +58,8 @@ import com.github.mytv.core.data.utils.SP
 class PlayerActivity : AppCompatActivity() {
 
     private val voiceKeywordState = mutableStateOf<String?>(null)
+    /** 大屏全屏：强制横屏界面（电视浮层），由 [PlayerOrientationController] 开关 */
+    private val landscapeOverrideState = mutableStateOf(false)
     private var needsForegroundRefresh = true
     private val mainHandler = Handler(Looper.getMainLooper())
     private lateinit var orientationController: PlayerOrientationController
@@ -79,7 +81,7 @@ class PlayerActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        orientationController = PlayerOrientationController(this)
+        orientationController = PlayerOrientationController(this) { landscapeOverrideState.value = it }
         OrientationPolicy.apply(this)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
@@ -125,7 +127,7 @@ class PlayerActivity : AppCompatActivity() {
                 SideEffect(ctx, settingsViewModel, currentTheme?.background) {
                     applyThemeAppColor(ctx, settingsViewModel, currentTheme)
                 }
-                ProvideAdaptiveLayout {
+                ProvideAdaptiveLayout(landscapeOverride = landscapeOverrideState.value) {
                     AppThemeWrapper(pageBackground = true) {
                         PlayerScreen(
                             voiceKeyword = voiceKeywordState.value,
@@ -135,7 +137,7 @@ class PlayerActivity : AppCompatActivity() {
                             },
                             onRequestFullscreen = { orientationController.enterFullscreen() },
                             onExitFullscreen = { orientationController.exitFullscreen() },
-                            isPortraitCapableProvider = { OrientationPolicy.isPortraitCapable(this@PlayerActivity) },
+                            isInFullscreenProvider = { orientationController.isInFullscreen() },
                         )
                     }
                     SnackbarUI()

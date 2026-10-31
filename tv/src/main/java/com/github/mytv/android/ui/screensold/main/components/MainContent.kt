@@ -85,7 +85,9 @@ import com.github.mytv.android.ui.screen.main.MainViewModel
 import com.github.mytv.android.ui.screen.main.mainVM
 import com.github.mytv.android.ui.screen.main.MainUiState
 import com.github.mytv.android.ui.screen.player.portrait.PortraitPlayerPanel
+import com.github.mytv.android.ui.screen.player.portrait.PortraitPlayerPanes
 import com.github.mytv.android.ui.screen.player.portrait.PortraitPlayerTab
+import com.github.mytv.android.ui.screen.player.portrait.portraitPaneVideo
 import com.github.mytv.android.ui.screen.player.gestures.PlayerSwipeIndicatorOverlay
 import com.github.mytv.android.ui.screen.player.gestures.playerSwipeGestures
 import com.github.mytv.android.ui.screen.player.gestures.rememberPlayerSwipeState
@@ -130,12 +132,15 @@ import com.github.mytv.android.ui.utils.handleAppRemoteKeys
 import com.github.mytv.android.ui.utils.handleKeyEvents
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.utils.IptvSourcePreview
+import com.github.mytv.android.ui.utils.PaneSplit
 import com.github.mytv.android.ui.utils.PlayerCommand
 import com.github.mytv.android.ui.utils.PlayerCommandBridge
 import com.github.mytv.android.ui.utils.PlayerMediaKeyBridge
 import com.github.mytv.android.ui.utils.VoiceChannelMatcher
 import com.github.mytv.android.ui.utils.ifElse
 import com.github.mytv.android.ui.utils.isPortraitLayout
+import com.github.mytv.android.ui.utils.paneContainer
+import com.github.mytv.android.ui.utils.rememberPaneLayoutState
 import com.github.mytv.android.X5CorePreLoadService
 import com.github.mytv.android.R
 import java.util.TimeZone
@@ -397,6 +402,9 @@ fun MainContent(
     val childPadding = rememberChildPadding()
     val isPortrait = isPortraitLayout()
     var portraitVideoHeightPx by remember { mutableIntStateOf(0) }
+    // 大屏分栏（平板横持、书本 / 双屏左右分，桌面姿态上下分）：视频与面板按栏摆放，见 PortraitPlayerPanes
+    val paneLayoutState = rememberPaneLayoutState()
+    val isPortraitPanes = isPortrait && paneLayoutState.split != PaneSplit.NONE
     // 竖屏面板的当前 Tab 放在这里：全屏（横屏）时面板不在界面上，退回竖屏后仍回到原来的 Tab
     var portraitTab by rememberSaveable { mutableStateOf(PortraitPlayerTab.CHANNELS) }
     // 竖屏没有这些横屏浮层（由下方面板代替）。只要竖屏期间它们被按键打开，立刻关掉，
@@ -632,7 +640,9 @@ fun MainContent(
                             toEpgGuideScreen(null, null)
                         }
                     },
-                ),
+                )
+                // 分栏几何以这个 Box 为坐标原点：视频 Box 与面板都从这里摆放
+                .ifElse(isPortrait, Modifier.paneContainer(paneLayoutState)),
         ) {
             // 更新强提醒：播放器进程（开机直进直播）没有 MainScreen 的启动检查，
             // 全屏提醒必须挂在这里，否则开关打开也只会漏掉提醒。
@@ -644,9 +654,11 @@ fun MainContent(
                 },
             )
 
-            // 视频容器：横竖屏是同一个调用点，只换 modifier —— 旋转时播放器不会被销毁重建
+            // 视频容器：横竖屏、分栏都是同一个调用点，只换 modifier —— 旋转、折叠 / 展开、进出全屏时播放器不会被销毁重建
             Box(
-                modifier = if (isPortrait) {
+                modifier = if (isPortraitPanes) {
+                    Modifier.portraitPaneVideo(paneLayoutState)
+                } else if (isPortrait) {
                     Modifier
                         .fillMaxWidth()
                         .aspectRatio(16f / 9f)
@@ -744,7 +756,27 @@ fun MainContent(
                 )
             }
 
-            if (isPortrait && portraitVideoHeightPx > 0) {
+            if (isPortraitPanes) {
+                PortraitPlayerPanes(
+                    paneLayoutState = paneLayoutState,
+                    modifier = Modifier.fillMaxSize(),
+                    tab = portraitTab,
+                    onTabChange = { portraitTab = it },
+                    mainContentState = mainContentState,
+                    isLoadingProvider = { uiState is MainUiState.Loading },
+                    filteredChannelGroupListProvider = filteredChannelGroupListProvider,
+                    favoriteChannelListProvider = favoriteChannelListProvider,
+                    historyChannelListProvider = historyChannelListProvider,
+                    epgListProvider = epgListProvider,
+                    onChannelFavoriteToggle = onChannelFavoriteToggle,
+                    onRequestFullscreen = onRequestFullscreen,
+                    toSettingsScreen = toSettingsScreen,
+                    toDashboardScreen = toDashboardScreen,
+                    toEpgGuideScreen = toEpgGuideScreen,
+                    onClearCache = onClearCacheCb,
+                    onForceSoftDecodeModified = onForceSoftDecodeModifiedCb,
+                )
+            } else if (isPortrait && portraitVideoHeightPx > 0) {
                 PortraitPlayerPanel(
                     modifier = Modifier
                         .fillMaxSize()

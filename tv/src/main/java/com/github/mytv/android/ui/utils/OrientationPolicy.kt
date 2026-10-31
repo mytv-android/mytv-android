@@ -19,13 +19,12 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 
 /**
  * 屏幕方向策略：把「屏幕方向」设置翻译成 Activity.requestedOrientation。
- * 电视设备永远横屏；平板在「自动」下横屏；手机在「自动」下跟随系统旋转。
+ * 电视设备永远横屏；手机、平板在「自动」下跟随系统旋转（平板横持时双栏，见 [resolvePaneSplit]）。
  */
 object OrientationPolicy {
     fun resolve(context: Context): Int = resolveRequestedOrientation(
         mode = Configs.uiScreenOrientation,
         isTvDevice = isTvDevice(context),
-        isLargeScreen = context.resources.configuration.smallestScreenWidthDp >= 600,
     )
 
     /** 当前设备在当前设置下是否可能出现竖屏界面 */
@@ -54,12 +53,10 @@ object OrientationPolicy {
 internal fun resolveRequestedOrientation(
     mode: Configs.UiScreenOrientation,
     isTvDevice: Boolean,
-    isLargeScreen: Boolean,
 ): Int = when {
     isTvDevice -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
     mode == Configs.UiScreenOrientation.LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
     mode == Configs.UiScreenOrientation.PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT
-    isLargeScreen -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
     else -> ActivityInfo.SCREEN_ORIENTATION_FULL_USER
 }
 
@@ -74,16 +71,22 @@ internal fun Context.findHostActivity(): Activity? {
 
 /**
  * 播放页专用：可竖屏设备上的「临时全屏横屏」。
- * 进入全屏强制横屏；退出全屏先锁竖屏，等手机真正竖起来后再交还给策略，
+ * 手机（最小宽 < 600dp，折叠屏外屏也算）：进入全屏强制横屏；退出全屏先锁竖屏，等手机真正竖起来后再交还给策略，
  * 避免横握手机时一退出全屏就被传感器转回横屏。
  * - 系统开着自动旋转时，全屏后手机横过来再竖回去即退出全屏（常见视频应用的做法）；关着自动旋转则尊重方向锁，只能按返回退出。
- * - [backCallback]：横屏（全屏态）时返回键先退出全屏。平时由 MainContent 的返回处理负责；Compose 没有消费返回键时
+ * 大屏（最小宽 ≥ 600dp，进出时现取）：横持时竖屏组件按双栏排，全屏靠 [onLandscapeOverrideChange] 打开强制横屏界面（电视浮层）；
+ * 同样请求横屏（竖持时转过来）。退出时关掉强制横屏并交还给策略，不锁竖屏、不等传感器。
+ * - [backCallback]：全屏态（见 [isInFullscreen]）时返回键先退出全屏。平时由 MainContent 的返回处理负责；Compose 没有消费返回键时
  *   （例如界面里没有任何焦点）由这里兜底，免得一按返回直接关掉播放器。
  */
-class PlayerOrientationController(private val activity: Activity) {
+class PlayerOrientationController(
+    private val activity: Activity,
+    private val onLandscapeOverrideChange: (Boolean) -> Unit,
+) {
     private var restoreListener: OrientationEventListener? = null
     private var fullscreenWatcher: OrientationEventListener? = null
     private var forcedLandscape = false
+    private var landscapeOverride = false
 
     val backCallback = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() = exitFullscreen()
@@ -93,12 +96,22 @@ class PlayerOrientationController(private val activity: Activity) {
         cancelRestoreListener()
         forcedLandscape = true
         activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        startFullscreenWatcher()
+        if (isLargeScreen(activity.resources.configuration)) {
+            setLandscapeOverride(true)
+        } else {
+            startFullscreenWatcher()
+        }
     }
 
     fun exitFullscreen() {
         forcedLandscape = false
         cancelFullscreenWatcher()
+        // 全屏期间折到外屏（变成手机）也要关掉强制横屏
+        setLandscapeOverride(false)
+        if (isLargeScreen(activity.resources.configuration)) {
+            OrientationPolicy.apply(activity)
+            return
+        }
         val policy = OrientationPolicy.resolve(activity)
         if (policy == ActivityInfo.SCREEN_ORIENTATION_FULL_USER) {
             activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT
@@ -108,9 +121,19 @@ class PlayerOrientationController(private val activity: Activity) {
         }
     }
 
-    /** onCreate 与 onConfigurationChanged 调用：横屏且本可以竖屏（即全屏态）时启用 [backCallback]。电视永远不启用。 */
+    /** onCreate 与 onConfigurationChanged 调用：全屏态时启用 [backCallback]。电视永远不启用。 */
     fun onConfigurationChanged(configuration: Configuration) {
-        backCallback.isEnabled = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE &&
+        backCallback.isEnabled = isInFullscreen(configuration)
+    }
+
+    /**
+     * 是否处于全屏态：强制横屏打开中；或手机上横屏且本可以竖屏。
+     * 大屏横持的双栏不是全屏态，返回键照常离开播放页。
+     */
+    fun isInFullscreen(configuration: Configuration = activity.resources.configuration): Boolean = when {
+        landscapeOverride -> true
+        isLargeScreen(configuration) -> false
+        else -> configuration.orientation == Configuration.ORIENTATION_LANDSCAPE &&
             OrientationPolicy.isPortraitCapable(activity)
     }
 
@@ -123,6 +146,16 @@ class PlayerOrientationController(private val activity: Activity) {
     fun release() {
         cancelRestoreListener()
         cancelFullscreenWatcher()
+    }
+
+    private fun isLargeScreen(configuration: Configuration): Boolean =
+        configuration.smallestScreenWidthDp >= LARGE_SCREEN_MIN_SMALLEST_WIDTH_DP
+
+    private fun setLandscapeOverride(value: Boolean) {
+        if (landscapeOverride == value) return
+        landscapeOverride = value
+        onLandscapeOverrideChange(value)
+        backCallback.isEnabled = isInFullscreen()
     }
 
     private fun startRestoreListener(policy: Int) {
@@ -181,12 +214,19 @@ class PlayerOrientationController(private val activity: Activity) {
     }
 }
 
-/** 只适合横屏的页面（多屏同播）在进入时强制横屏，离开时恢复策略。 */
+/** 大屏判定：最小宽 ≥ 600dp。折叠屏外屏仍按手机处理 */
+private const val LARGE_SCREEN_MIN_SMALLEST_WIDTH_DP = 600
+
+/**
+ * 只适合横屏的页面（多屏同播）在进入时强制横屏，离开时恢复策略。
+ * 同时打开 [LocalLandscapeOverride]：平板横持时保持电视界面，不走双栏。
+ */
 @Composable
 fun ForceLandscapeEffect() {
     val view = LocalView.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
+    val landscapeOverride = LocalLandscapeOverride.current
+    DisposableEffect(lifecycleOwner, landscapeOverride) {
         val activity = view.context.findHostActivity()
         // Activity.onResume 会重新应用策略；生命周期回调在它之后派发，这里再强制一次
         val observer = LifecycleEventObserver { _, event ->
@@ -195,9 +235,11 @@ fun ForceLandscapeEffect() {
             }
         }
         activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        landscapeOverride.value = true
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
+            landscapeOverride.value = false
             activity?.let { OrientationPolicy.apply(it) }
         }
     }

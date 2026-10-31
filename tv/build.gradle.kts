@@ -187,6 +187,7 @@ dependencies {
     implementation(libs.androidx.tvprovider)
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.datastore.preferences)
+    implementation(libs.androidx.window)
 
     // 播放器
     implementation(libs.androidx.media3.common)

@@ -1732,7 +1732,7 @@ object Configs {
     }
 
     enum class UiScreenOrientation(val value: Int) {
-        /** 自动：电视、平板横屏；手机跟随系统自动旋转 */
+        /** 自动：电视横屏；手机、平板跟随系统自动旋转（平板横持时双栏） */
         AUTO(0),
 
         /** 始终横屏（旧行为） */

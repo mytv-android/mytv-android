@@ -186,7 +186,8 @@ fun SettingsCategoriesScreen(
     }
 }
 
-private val PortraitSettingsGroups: List<Pair<Int, List<SettingsCategories>>> = listOf(
+/** 竖屏分类列表的分组与顺序；大屏分栏时右栏默认显示其中第一项（见 SettingsScreen） */
+internal val PortraitSettingsGroups: List<Pair<Int, List<SettingsCategories>>> = listOf(
     R.string.ui_portrait_settings_group_common to listOf(
         SettingsCategories.APP, SettingsCategories.IPTV, SettingsCategories.SERVICE,
         SettingsCategories.EPG, SettingsCategories.UI, SettingsCategories.THEME,

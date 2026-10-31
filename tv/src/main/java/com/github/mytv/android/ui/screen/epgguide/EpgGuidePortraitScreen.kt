@@ -2,7 +2,9 @@
 
 package com.github.mytv.android.ui.screen.epgguide
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -21,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface as MaterialSurface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -47,7 +50,12 @@ import com.github.mytv.android.ui.screen.epgguide.components.EpgGuideCombinedGri
 import com.github.mytv.android.ui.screen.epgguide.components.EpgGuideProgramDetail
 import com.github.mytv.android.ui.screen.settings.settingsVM
 import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
+import com.github.mytv.android.ui.utils.AdaptivePanes
 import com.github.mytv.android.ui.utils.Configs
+import com.github.mytv.android.ui.utils.LocalWindowLayout
+import com.github.mytv.android.ui.utils.PaneSplit
+import com.github.mytv.android.ui.utils.WindowLayout
+import com.github.mytv.android.ui.utils.isPortraitLayout
 import com.github.mytv.android.ui.utils.rememberProgrammeClock
 import com.github.mytv.core.data.entities.channel.Channel
 import com.github.mytv.core.data.entities.channel.ChannelGroup
@@ -165,12 +173,12 @@ fun EpgGuidePortraitScreen(
         }
     }
 
-    AppScreen(
-        header = { Text(stringResource(R.string.ui_dashboard_module_epg_guide)) },
-        headerExtra = { PortraitEpgClock() },
-        canBack = true,
-        onBackPressed = onBackPressed,
-    ) {
+    // 大屏左右两栏：节目详情不弹窗，放在右侧 400dp 栏；上下分（桌上姿态）沿用单栏 + 弹窗，对本页按单栏提供窗口布局
+    val windowLayout = LocalWindowLayout.current
+    val isSideBySide = isPortraitLayout() && windowLayout.split == PaneSplit.SIDE_BY_SIDE
+
+    // 时间轴（分组、日期、节目矩阵）：各形态下都是 AdaptivePanes 的第一栏，同一个调用点，切换形态时状态不丢
+    val timeline: @Composable () -> Unit = {
         Column(Modifier.fillMaxSize()) {
             PortraitEpgGroupRow(
                 modifier = Modifier.padding(top = 2.dp, bottom = 10.dp),
@@ -246,23 +254,63 @@ fun EpgGuidePortraitScreen(
         }
     }
 
-    detail?.let { (detailChannel, detailProgramme) ->
-        SimplePopup(
-            visibleProvider = { detail != null },
-            onDismissRequest = { detail = null },
-            backgroundAlpha = 0.5f,
-        ) {
-            EpgGuideProgramDetail(
-                modifier = Modifier.align(Alignment.Center),
-                channel = detailChannel,
-                program = detailProgramme,
-                isReserved = isReservedProvider(detailChannel, detailProgramme),
-                onPlayback = onPlaybackSelected,
-                onReserve = onReserveSelected,
-                onWatchLive = onChannelSelected,
-                onDismissRequest = { detail = null },
+    AppScreen(
+        header = { Text(stringResource(R.string.ui_dashboard_module_epg_guide)) },
+        headerExtra = { PortraitEpgClock() },
+        canBack = true,
+        onBackPressed = onBackPressed,
+    ) {
+        CompositionLocalProvider(LocalWindowLayout provides if (isSideBySide) windowLayout else WindowLayout.SINGLE) {
+            // 没有详情且没有折痕时时间轴铺满；有折痕时仍按折痕分栏，右栏留空
+            AdaptivePanes(
+                modifier = Modifier.fillMaxSize(),
+                showSecond = detail != null,
+                first = timeline,
+                second = {
+                    // 与弹窗同一个详情组件，在右栏顶部居中
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        detail?.let { (detailChannel, detailProgramme) ->
+                            EpgGuideProgramDetail(
+                                modifier = Modifier.align(Alignment.TopCenter),
+                                channel = detailChannel,
+                                program = detailProgramme,
+                                isReserved = isReservedProvider(detailChannel, detailProgramme),
+                                onPlayback = onPlaybackSelected,
+                                onReserve = onReserveSelected,
+                                onWatchLive = onChannelSelected,
+                                onDismissRequest = { detail = null },
+                            )
+                        }
+                    }
+                },
             )
         }
+    }
+
+    if (!isSideBySide) {
+        detail?.let { (detailChannel, detailProgramme) ->
+            SimplePopup(
+                visibleProvider = { detail != null },
+                onDismissRequest = { detail = null },
+                backgroundAlpha = 0.5f,
+            ) {
+                EpgGuideProgramDetail(
+                    modifier = Modifier.align(Alignment.Center),
+                    channel = detailChannel,
+                    program = detailProgramme,
+                    isReserved = isReservedProvider(detailChannel, detailProgramme),
+                    onPlayback = onPlaybackSelected,
+                    onReserve = onReserveSelected,
+                    onWatchLive = onChannelSelected,
+                    onDismissRequest = { detail = null },
+                )
+            }
+        }
+    }
+
+    // 右栏显示详情时，返回先关掉详情（注册在页面之后，优先于页面返回）
+    BackHandler(enabled = isSideBySide && detail != null) {
+        detail = null
     }
 }
 

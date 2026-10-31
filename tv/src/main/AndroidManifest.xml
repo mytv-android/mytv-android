@@ -80,7 +80,7 @@
         <property android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY" android:value="true" />
         <activity
             android:name=".MainActivity"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|screenLayout|keyboardHidden|uiMode"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|screenLayout|keyboardHidden|uiMode|keyboard|navigation|density"
             android:exported="true"
             android:resizeableActivity="true"
             android:canDisplayOnRemoteDevices="true"
@@ -128,7 +128,7 @@
         <activity
             android:name=".PlayerActivity"
             android:process=":player"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|screenLayout|keyboardHidden|uiMode"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|screenLayout|keyboardHidden|uiMode|keyboard|navigation|density"
             android:exported="false"
             android:resizeableActivity="true"
             android:canDisplayOnRemoteDevices="true"
@@ -138,7 +138,7 @@
 
         <activity
             android:name=".SettingsActivity"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|screenLayout|keyboardHidden|uiMode"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|screenLayout|keyboardHidden|uiMode|keyboard|navigation|density"
             android:exported="false"
             android:resizeableActivity="true"
             android:canDisplayOnRemoteDevices="true"
@@ -147,7 +147,7 @@
 
         <activity
             android:name=".EpgGuideActivity"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|screenLayout|keyboardHidden|uiMode"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|screenLayout|keyboardHidden|uiMode|keyboard|navigation|density"
             android:exported="false"
             android:resizeableActivity="true"
             android:canDisplayOnRemoteDevices="true"

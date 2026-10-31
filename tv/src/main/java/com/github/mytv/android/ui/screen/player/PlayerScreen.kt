@@ -6,7 +6,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.github.mytv.core.data.entities.channel.Channel
@@ -28,7 +27,6 @@ import com.github.mytv.android.ui.screen.settings.settingsVM
 import com.github.mytv.android.ui.screensold.main.components.MainContent
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.utils.IptvSourcePreview
-import com.github.mytv.android.ui.utils.isPortraitLayout
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.platform.LocalContext
 
@@ -44,7 +42,7 @@ fun PlayerScreen(
     onVoiceKeywordConsumed: () -> Unit = {},
     onRequestFullscreen: () -> Unit = {},
     onExitFullscreen: () -> Unit = {},
-    isPortraitCapableProvider: () -> Boolean = { false },
+    isInFullscreenProvider: () -> Boolean = { false },
     settingsViewModel: SettingsViewModel = settingsVM,
 ) {
     val viewModel = playerVM
@@ -136,9 +134,6 @@ fun PlayerScreen(
         }
     }
 
-    val isPortrait = isPortraitLayout()
-    val currentIsPortrait by rememberUpdatedState(isPortrait)
-
     MainContent(
         modifier = Modifier.fillMaxSize(),
         voiceKeyword = voiceKeyword,
@@ -158,8 +153,9 @@ fun PlayerScreen(
         },
         onReload = { onExitToHome(PlayerExitTarget.Reload) },
         onBackPressed = {
-            // 可竖屏的设备上，横屏 = 全屏态：返回先退出全屏回到竖屏，不关闭播放器
-            if (!currentIsPortrait && isPortraitCapableProvider()) onExitFullscreen()
+            // 全屏态（手机上可竖屏时的横屏、大屏的强制横屏）：返回先退出全屏，不关闭播放器。
+            // 大屏横持的双栏不是全屏态，返回照常离开播放页
+            if (isInFullscreenProvider()) onExitFullscreen()
             else onExitToHome(PlayerExitTarget.Back)
         },
         onRequestFullscreen = onRequestFullscreen,

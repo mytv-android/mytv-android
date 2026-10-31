@@ -15,12 +15,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Density
@@ -31,13 +34,20 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.github.mytv.android.ui.screen.components.AppThemeBackdrop
 import com.github.mytv.android.ui.theme.DESIGN_WIDTH
 
-/** 界面布局形态：只由窗口实际宽高决定，与设备类型无关 */
+/**
+ * 界面布局形态：由窗口实际宽高决定，与设备类型无关。
+ * 例外：分栏（双栏、上下两半，见 [LocalWindowLayout]）时整窗按 [PORTRAIT]，栏内渲染竖屏组件；
+ * 强制横屏（[LocalLandscapeOverride]、播放页大屏全屏）时按 [LANDSCAPE]。
+ */
 enum class LayoutMode { LANDSCAPE, PORTRAIT }
 
 val LocalLayoutMode = staticCompositionLocalOf { LayoutMode.LANDSCAPE }
 
 /** 竖屏设计基准宽度：竖屏界面按「窗口宽 / 400dp」缩放，所有竖屏稿按 400dp 宽设计 */
 const val PORTRAIT_DESIGN_WIDTH = 400f
+
+/** 竖屏窗口宽达到这个值（平板竖持、大窗口）时不再放大，缩放固定 1.0 */
+private const val PORTRAIT_NO_SCALE_MIN_WIDTH_DP = 600
 
 @Composable
 @ReadOnlyComposable
@@ -46,10 +56,25 @@ fun isPortraitLayout(): Boolean = LocalLayoutMode.current == LayoutMode.PORTRAIT
 internal fun resolveLayoutMode(widthDp: Int, heightDp: Int): LayoutMode =
     if (heightDp > widthDp) LayoutMode.PORTRAIT else LayoutMode.LANDSCAPE
 
-/** 横屏保持旧公式（含手动缩放）；竖屏忽略手动缩放，按 400dp 设计宽缩放并夹在 0.85~1.3 */
-internal fun resolveDensityScale(mode: LayoutMode, widthDp: Int, manualRatio: Float): Float =
+/**
+ * 横屏保持旧公式（含手动缩放）。竖屏忽略手动缩放：
+ * - 非电视设备分栏（[split] 不是 [PaneSplit.NONE]）或窗口宽 ≥ 600dp 时固定 1.0，大屏不放大；
+ * - 其余按 400dp 设计宽缩放并夹在 0.85~1.3。
+ */
+internal fun resolveDensityScale(
+    mode: LayoutMode,
+    widthDp: Int,
+    manualRatio: Float,
+    isTv: Boolean,
+    split: PaneSplit,
+): Float =
     when (mode) {
-        LayoutMode.PORTRAIT -> (widthDp / PORTRAIT_DESIGN_WIDTH).coerceIn(0.85f, 1.3f)
+        LayoutMode.PORTRAIT ->
+            if (!isTv && (split != PaneSplit.NONE || widthDp >= PORTRAIT_NO_SCALE_MIN_WIDTH_DP)) {
+                1f
+            } else {
+                (widthDp / PORTRAIT_DESIGN_WIDTH).coerceIn(0.85f, 1.3f)
+            }
         LayoutMode.LANDSCAPE -> if (manualRatio == 0f) widthDp.toFloat() / DESIGN_WIDTH else manualRatio
     }
 
@@ -57,13 +82,29 @@ internal fun resolveDensityScale(mode: LayoutMode, widthDp: Int, manualRatio: Fl
  * 每个 Activity 的 setContent 里包一层，取代原来的 LocalDensity 缩放代码。
  * 竖屏时：显示系统栏；主题背景（背景图 / 纹理 / surfaceDim + 遮罩，与横屏 AppThemeWrapper 同一套）铺满整窗，
  * 连状态栏、导航栏底下也画；内容避开安全区与输入法。竖屏页面自己不再画整页底色。
+ * 分栏（双栏、上下两半）同样按竖屏处理，系统栏、主题背景与安全区都跟随 isPortrait。
+ *
+ * 形态判定：强制横屏（[landscapeOverride] 或 [LocalLandscapeOverride]）→ 横屏、不分栏；
+ * 否则分栏 → 竖屏；否则按窗口宽高（[resolveLayoutMode]）。
+ * @param landscapeOverride 为 true 时强制横屏（电视界面），播放页大屏全屏用
  */
 @Composable
 fun ProvideAdaptiveLayout(
+    landscapeOverride: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val configuration = LocalConfiguration.current
-    val mode = resolveLayoutMode(configuration.screenWidthDp, configuration.screenHeightDp)
+    val context = LocalContext.current
+    val isTv = remember { OrientationPolicy.isTvDevice(context) }
+    val landscapeOverrideState = remember { mutableStateOf(false) }
+    val forceLandscape = landscapeOverride || landscapeOverrideState.value
+    val windowLayout = rememberWindowLayout(isTv, configuration.screenWidthDp, configuration.screenHeightDp)
+        .let { if (forceLandscape) WindowLayout.SINGLE else it }
+    val mode = when {
+        forceLandscape -> LayoutMode.LANDSCAPE
+        windowLayout.split != PaneSplit.NONE -> LayoutMode.PORTRAIT
+        else -> resolveLayoutMode(configuration.screenWidthDp, configuration.screenHeightDp)
+    }
     val isPortrait = mode == LayoutMode.PORTRAIT
     val systemDensity = LocalDensity.current
 
@@ -71,9 +112,16 @@ fun ProvideAdaptiveLayout(
 
     CompositionLocalProvider(
         LocalLayoutMode provides mode,
+        LocalWindowLayout provides windowLayout,
+        LocalLandscapeOverride provides landscapeOverrideState,
         LocalDensity provides Density(
-            density = systemDensity.density *
-                resolveDensityScale(mode, configuration.screenWidthDp, Configs.uiDensityScaleRatio),
+            density = systemDensity.density * resolveDensityScale(
+                mode = mode,
+                widthDp = configuration.screenWidthDp,
+                manualRatio = Configs.uiDensityScaleRatio,
+                isTv = isTv,
+                split = windowLayout.split,
+            ),
             fontScale = systemDensity.fontScale * Configs.uiFontScaleRatio,
         ),
     ) {
@@ -82,7 +130,8 @@ fun ProvideAdaptiveLayout(
         Box(modifier = Modifier.fillMaxSize(), propagateMinConstraints = true) {
             // 条件块是独立的组，切换时不影响下面内容 Box 的身份
             if (isPortrait) AppThemeBackdrop(cacheImage = true)
-            // 两种形态必须是同一个 Box 调用点，只换 modifier；否则旋转会销毁整棵子树，播放器重新起播。
+            // 所有形态（横屏、竖屏、分栏、强制横屏）必须是同一个 Box 调用点，只换 modifier；
+            // 否则旋转、折叠 / 展开、进出全屏会销毁整棵子树，播放器重新起播。
             Box(
                 modifier = if (isPortrait) Modifier.windowInsetsPadding(WindowInsets.safeDrawing) else Modifier,
                 propagateMinConstraints = true,

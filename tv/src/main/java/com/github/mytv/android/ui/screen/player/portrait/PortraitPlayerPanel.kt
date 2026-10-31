@@ -27,8 +27,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -61,12 +65,16 @@ import com.github.mytv.android.ui.screen.settings.settingsVM
 import com.github.mytv.android.ui.screensold.main.components.MainContentState
 import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.utils.Configs
+import com.github.mytv.android.ui.utils.PaneBounds
+import com.github.mytv.android.ui.utils.PaneLayoutState
+import com.github.mytv.android.ui.utils.PaneSplit
 
 enum class PortraitPlayerTab { CHANNELS, EPG, MORE }
 
 /**
  * 竖屏播放页视频下方的面板：「正在播放」英雄卡 + 连接式按钮组 Tab + 当前 Tab 内容。
  * 当前 Tab 由调用方持有：全屏（横屏）时本面板不在界面上，状态放在这里会在退回竖屏后丢失。
+ * 大屏分栏时两部分分开摆放，见 [PortraitPlayerPanes]。
  */
 @Composable
 fun PortraitPlayerPanel(
@@ -88,33 +96,232 @@ fun PortraitPlayerPanel(
     onForceSoftDecodeModified: () -> Unit,
     settingsViewModel: SettingsViewModel = settingsVM,
 ) {
+    // 不画整页底色：下面是 ProvideAdaptiveLayout 铺满整窗的主题背景
+    Column(modifier = modifier) {
+        PortraitNowPlayingCard(
+            mainContentState = mainContentState,
+            epgListProvider = epgListProvider,
+            onChannelFavoriteToggle = onChannelFavoriteToggle,
+            settingsViewModel = settingsViewModel,
+        )
+
+        PortraitPlayerTabs(
+            modifier = Modifier.weight(1f),
+            tab = tab,
+            onTabChange = onTabChange,
+            mainContentState = mainContentState,
+            isLoadingProvider = isLoadingProvider,
+            filteredChannelGroupListProvider = filteredChannelGroupListProvider,
+            favoriteChannelListProvider = favoriteChannelListProvider,
+            historyChannelListProvider = historyChannelListProvider,
+            epgListProvider = epgListProvider,
+            onChannelFavoriteToggle = onChannelFavoriteToggle,
+            onRequestFullscreen = onRequestFullscreen,
+            toSettingsScreen = toSettingsScreen,
+            toDashboardScreen = toDashboardScreen,
+            toEpgGuideScreen = toEpgGuideScreen,
+            onClearCache = onClearCache,
+            onForceSoftDecodeModified = onForceSoftDecodeModified,
+        )
+    }
+}
+
+/** 分栏时 Tab 面板与上方（折痕、栏顶或视频）的间距，与手机上「正在播放」卡的下边距一致 */
+private val PaneTabsTopGap = 12.dp
+
+/**
+ * 大屏分栏时的竖屏播放面板：「正在播放」卡与 Tab 面板分开摆放，外观与 [PortraitPlayerPanel] 相同。
+ * 视频由调用方（MainContent 的视频 Box，调用点不变）按 [portraitPaneVideoRect] 摆放，这里只摆面板。
+ * - 左右分：卡片在第一栏视频下方；Tab 面板占满第二栏（顶部留 12dp）。
+ * - 上下分：卡片在上半区放得下就紧贴视频，放不下挪到下半区顶部；Tab 面板占下半区余下部分。
+ * - 算不出两栏时退回单栏：视频、卡片、Tab 面板自上而下排，同手机。
+ * 本节点须铺满 [paneLayoutState] 所在的容器并从容器原点摆放；遮挡型铰链区域不放任何内容。
+ */
+@Composable
+fun PortraitPlayerPanes(
+    paneLayoutState: PaneLayoutState,
+    modifier: Modifier = Modifier,
+    tab: PortraitPlayerTab,
+    onTabChange: (PortraitPlayerTab) -> Unit,
+    mainContentState: MainContentState,
+    isLoadingProvider: () -> Boolean,
+    filteredChannelGroupListProvider: () -> ChannelGroupList,
+    favoriteChannelListProvider: () -> ChannelList,
+    historyChannelListProvider: () -> ChannelList,
+    epgListProvider: () -> EpgList,
+    onChannelFavoriteToggle: (Channel) -> Unit,
+    onRequestFullscreen: () -> Unit,
+    toSettingsScreen: (SettingsSubCategories?) -> Unit,
+    toDashboardScreen: () -> Unit,
+    toEpgGuideScreen: (channelHash: Int?, playbackStartAt: Long?) -> Unit,
+    onClearCache: () -> Unit,
+    onForceSoftDecodeModified: () -> Unit,
+    settingsViewModel: SettingsViewModel = settingsVM,
+) {
+    // 两个子节点：PortraitNowPlayingCard、PortraitPlayerTabs 各自只有一个根布局
+    Layout(
+        modifier = modifier,
+        content = {
+            PortraitNowPlayingCard(
+                mainContentState = mainContentState,
+                epgListProvider = epgListProvider,
+                onChannelFavoriteToggle = onChannelFavoriteToggle,
+                settingsViewModel = settingsViewModel,
+            )
+            PortraitPlayerTabs(
+                tab = tab,
+                onTabChange = onTabChange,
+                mainContentState = mainContentState,
+                isLoadingProvider = isLoadingProvider,
+                filteredChannelGroupListProvider = filteredChannelGroupListProvider,
+                favoriteChannelListProvider = favoriteChannelListProvider,
+                historyChannelListProvider = historyChannelListProvider,
+                epgListProvider = epgListProvider,
+                onChannelFavoriteToggle = onChannelFavoriteToggle,
+                onRequestFullscreen = onRequestFullscreen,
+                toSettingsScreen = toSettingsScreen,
+                toDashboardScreen = toDashboardScreen,
+                toEpgGuideScreen = toEpgGuideScreen,
+                onClearCache = onClearCache,
+                onForceSoftDecodeModified = onForceSoftDecodeModified,
+            )
+        },
+    ) { measurables, constraints ->
+        val (cardMeasurable, tabsMeasurable) = measurables
+        val width = constraints.maxWidth
+        val height = constraints.maxHeight
+        val split = paneLayoutState.split
+        // 与 portraitPaneVideoRect 同一口径：分栏刚退出的那一帧按单栏摆
+        val bounds = if (split == PaneSplit.NONE) null else paneLayoutState.bounds(width, height)
+        val video = portraitPaneVideoRect(split, bounds, width)
+        val gap = PaneTabsTopGap.roundToPx()
+
+        when {
+            bounds == null -> {
+                val card = cardMeasurable.measure(Constraints.fixedWidth(width))
+                val tabsTop = video.bottom + card.height
+                val tabs = tabsMeasurable.measure(Constraints.fixed(width, (height - tabsTop).coerceAtLeast(0)))
+                layout(width, height) {
+                    card.place(0, video.bottom)
+                    tabs.place(0, tabsTop)
+                }
+            }
+
+            split == PaneSplit.TOP_BOTTOM -> {
+                val top = bounds.first
+                val bottom = bounds.second
+                val card = cardMeasurable.measure(Constraints.fixedWidth(top.width))
+                val cardInTop = video.bottom + card.height <= top.bottom
+                val tabsTop = if (cardInTop) bottom.top + gap else bottom.top + card.height
+                val tabs = tabsMeasurable.measure(
+                    Constraints.fixed(bottom.width, (bottom.bottom - tabsTop).coerceAtLeast(0)),
+                )
+                layout(width, height) {
+                    if (cardInTop) card.place(top.left, video.bottom) else card.place(bottom.left, bottom.top)
+                    tabs.place(bottom.left, tabsTop)
+                }
+            }
+
+            else -> {
+                val first = bounds.first
+                val second = bounds.second
+                val card = cardMeasurable.measure(Constraints.fixedWidth(first.width))
+                val tabs = tabsMeasurable.measure(
+                    Constraints.fixed(second.width, (second.height - gap).coerceAtLeast(0)),
+                )
+                layout(width, height) {
+                    card.place(first.left, video.bottom)
+                    tabs.place(second.left, second.top + gap)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 分栏时视频的矩形（容器坐标，px）：在第一栏（左右分为左栏，上下分为上半区）顶部水平居中，16:9，
+ * 宽取栏宽与「栏高 × 16/9」的较小值（左右分时通常就是栏宽）。算不出两栏时（[bounds] 为 null）铺满容器宽，同手机。
+ */
+internal fun portraitPaneVideoRect(split: PaneSplit, bounds: PaneBounds?, containerWidthPx: Int): IntRect {
+    val region = bounds?.first
+    if (split == PaneSplit.NONE || region == null) {
+        return IntRect(0, 0, containerWidthPx, containerWidthPx * 9 / 16)
+    }
+    val width = minOf(region.width, region.height * 16 / 9)
+    val left = region.left + (region.width - width) / 2
+    return IntRect(left, region.top, left + width, region.top + width * 9 / 16)
+}
+
+/**
+ * 分栏时视频 Box 的 modifier：只换位置和尺寸（按 [portraitPaneVideoRect]），视频 Box 调用点不变，播放器不重建。
+ * 视频 Box 须是 [state] 所在容器的直接子节点。本节点报告整个容器的尺寸、按绝对坐标摆放内容：
+ * 父 Box 总把它摆在原点，从右到左语言下也与 [PortraitPlayerPanes] 一致，不镜像。
+ */
+fun Modifier.portraitPaneVideo(state: PaneLayoutState): Modifier = layout { measurable, constraints ->
+    val width = constraints.maxWidth
+    val height = constraints.maxHeight
+    val rect = portraitPaneVideoRect(state.split, state.bounds(width, height), width)
+    val placeable = measurable.measure(Constraints.fixed(rect.width, rect.height))
+    layout(width, height) {
+        placeable.place(rect.left, rect.top)
+    }
+}
+
+/** 「正在播放」卡（外观见 NowPlayingCard），竖屏面板与大屏分栏共用 */
+@Composable
+fun PortraitNowPlayingCard(
+    mainContentState: MainContentState,
+    epgListProvider: () -> EpgList,
+    onChannelFavoriteToggle: (Channel) -> Unit,
+    settingsViewModel: SettingsViewModel = settingsVM,
+) {
+    NowPlayingCard(
+        mainContentState = mainContentState,
+        epgListProvider = epgListProvider,
+        isFavoriteProvider = {
+            settingsViewModel.iptvChannelFavoriteList.any {
+                it.channel.name == mainContentState.currentChannel.name
+            }
+        },
+        onToggleFavorite = { onChannelFavoriteToggle(mainContentState.currentChannel) },
+        onNextLine = {
+            val channel = mainContentState.currentChannel
+            val size = channel.lineList.size
+            if (size > 1) {
+                mainContentState.changeCurrentChannel(channel, (mainContentState.currentChannelLineIdx + 1) % size)
+            }
+        },
+        onShowLines = { mainContentState.isChannelLineScreenVisible = true },
+    )
+}
+
+/** Tab 面板：连接式按钮组 Tab + 当前 Tab 内容（占满余下高度），竖屏面板与大屏分栏共用 */
+@Composable
+fun PortraitPlayerTabs(
+    modifier: Modifier = Modifier,
+    tab: PortraitPlayerTab,
+    onTabChange: (PortraitPlayerTab) -> Unit,
+    mainContentState: MainContentState,
+    isLoadingProvider: () -> Boolean,
+    filteredChannelGroupListProvider: () -> ChannelGroupList,
+    favoriteChannelListProvider: () -> ChannelList,
+    historyChannelListProvider: () -> ChannelList,
+    epgListProvider: () -> EpgList,
+    onChannelFavoriteToggle: (Channel) -> Unit,
+    onRequestFullscreen: () -> Unit,
+    toSettingsScreen: (SettingsSubCategories?) -> Unit,
+    toDashboardScreen: () -> Unit,
+    toEpgGuideScreen: (channelHash: Int?, playbackStartAt: Long?) -> Unit,
+    onClearCache: () -> Unit,
+    onForceSoftDecodeModified: () -> Unit,
+) {
     val segments = listOf(
         PortraitSegment(stringResource(R.string.ui_portrait_tab_channels), Filled.FormatListBulleted),
         PortraitSegment(stringResource(R.string.ui_channel_view_epg), Filled.TvGuide),
         PortraitSegment(stringResource(R.string.ui_portrait_tab_more), Filled.GridView),
     )
 
-    // 不画整页底色：下面是 ProvideAdaptiveLayout 铺满整窗的主题背景
     Column(modifier = modifier) {
-        NowPlayingCard(
-            mainContentState = mainContentState,
-            epgListProvider = epgListProvider,
-            isFavoriteProvider = {
-                settingsViewModel.iptvChannelFavoriteList.any {
-                    it.channel.name == mainContentState.currentChannel.name
-                }
-            },
-            onToggleFavorite = { onChannelFavoriteToggle(mainContentState.currentChannel) },
-            onNextLine = {
-                val channel = mainContentState.currentChannel
-                val size = channel.lineList.size
-                if (size > 1) {
-                    mainContentState.changeCurrentChannel(channel, (mainContentState.currentChannelLineIdx + 1) % size)
-                }
-            },
-            onShowLines = { mainContentState.isChannelLineScreenVisible = true },
-        )
-
         PortraitConnectedButtonGroup(
             modifier = Modifier.padding(horizontal = 16.dp),
             segments = segments,

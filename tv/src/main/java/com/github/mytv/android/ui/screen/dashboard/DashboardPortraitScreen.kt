@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -38,6 +39,7 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 import kotlinx.coroutines.delay
 import com.github.mytv.core.data.entities.channel.Channel
+import com.github.mytv.core.data.entities.channel.ChannelFavorite
 import com.github.mytv.core.data.entities.channel.ChannelFavoriteList
 import com.github.mytv.core.data.entities.channel.ChannelList
 import com.github.mytv.core.data.entities.epg.EpgList
@@ -63,7 +65,12 @@ import com.github.mytv.android.ui.screen.dashboard.components.dashboardModules
 import com.github.mytv.android.ui.screen.settings.SettingsViewModel
 import com.github.mytv.android.ui.screen.settings.settingsVM
 import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
+import com.github.mytv.android.ui.utils.AdaptivePanes
 import com.github.mytv.android.ui.utils.Configs
+import com.github.mytv.android.ui.utils.FixedPane
+import com.github.mytv.android.ui.utils.LocalWindowLayout
+import com.github.mytv.android.ui.utils.PaneSplit
+import com.github.mytv.android.ui.utils.isPortraitLayout
 
 /**
  * 竖屏首页：小应用栏（当前订阅源 + 搜索、设置）、「继续观看」英雄卡、功能入口、收藏、最近观看。
@@ -108,6 +115,8 @@ fun DashboardPortraitScreen(
     ).filterNot {
         it.title == R.string.ui_dashboard_module_search || it.title == R.string.ui_dashboard_module_settings
     }
+    // 上下分（桌上姿态）沿用单列
+    val isSideBySide = isPortraitLayout() && LocalWindowLayout.current.split == PaneSplit.SIDE_BY_SIDE
 
     AppScreen(onBackPressed = onBackPressed) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -147,66 +156,119 @@ fun DashboardPortraitScreen(
                 PortraitIconButton(Filled.Settings, stringResource(R.string.ui_dashboard_module_settings), toSettingsScreen)
             }
 
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(SegmentedGap),
-            ) {
-                if (lastPlay.name.isNotBlank()) {
-                    item {
-                        ContinueWatchingCard(
-                            channel = lastPlay,
-                            epgListProvider = epgListProvider,
-                            onPlay = toLiveScreen,
-                        )
-                    }
-                }
-
-                item {
-                    ModuleGrid(modules = modules)
-                }
-
-                if (Configs.iptvChannelFavoriteEnable) {
-                    item {
-                        SectionTitle(
-                            title = stringResource(R.string.ui_dashboard_module_favorites),
-                            actionLabel = stringResource(R.string.ui_portrait_view_all),
-                            onAction = toFavoritesScreen,
-                        )
-                    }
-                    if (favorites.isEmpty()) {
-                        item {
-                            Text(
-                                text = stringResource(R.string.ui_portrait_favorites_empty_hint),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.onSurfaceVariant,
-                                modifier = Modifier.padding(vertical = 8.dp),
-                            )
+            val contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp)
+            if (isSideBySide) {
+                // 大屏左右两栏：同一串条目分到两列（左列继续观看、功能入口、最近观看；右列收藏），有折痕时以折痕为界
+                AdaptivePanes(
+                    modifier = Modifier.weight(1f),
+                    fixed = FixedPane.NONE,
+                    first = {
+                        LazyColumn(
+                            contentPadding = contentPadding,
+                            verticalArrangement = Arrangement.spacedBy(SegmentedGap),
+                        ) {
+                            continueWatchingAndModuleItems(lastPlay, epgListProvider, toLiveScreen, modules)
+                            historyItems(settingsViewModel.iptvChannelHistoryEnable, history, onChannelSelected)
                         }
-                    } else {
-                        // 不传 key：同名频道可能出现两次
-                        itemsIndexed(favorites) { index, favorite ->
-                            PortraitChannelListItem(
-                                channelProvider = { favorite.channel },
-                                corners = segmentedCorners(index, favorites.size),
-                                recentEpgProgrammeProvider = {
-                                    epgListProvider().recentProgramme(favorite.channel, Configs.epgSourceFollowIptv)
-                                },
-                                onClick = { onChannelSelected(favorite.channel) },
-                            )
+                    },
+                    second = {
+                        LazyColumn(
+                            contentPadding = contentPadding,
+                            verticalArrangement = Arrangement.spacedBy(SegmentedGap),
+                        ) {
+                            favoriteItems(favorites, epgListProvider, toFavoritesScreen, onChannelSelected)
                         }
-                    }
+                    },
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    contentPadding = contentPadding,
+                    verticalArrangement = Arrangement.spacedBy(SegmentedGap),
+                ) {
+                    continueWatchingAndModuleItems(lastPlay, epgListProvider, toLiveScreen, modules)
+                    favoriteItems(favorites, epgListProvider, toFavoritesScreen, onChannelSelected)
+                    historyItems(settingsViewModel.iptvChannelHistoryEnable, history, onChannelSelected)
                 }
+            }
+        }
+    }
+}
 
-                if (settingsViewModel.iptvChannelHistoryEnable && history.isNotEmpty()) {
-                    item { SectionTitle(title = stringResource(R.string.ui_portrait_recent)) }
-                    item {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(history.take(20)) { channel ->
-                                RecentChannelCard(channel = channel, onClick = { onChannelSelected(channel) })
-                            }
-                        }
-                    }
+/** 「继续观看」英雄卡（有最近播放时）+ 功能入口 */
+private fun LazyListScope.continueWatchingAndModuleItems(
+    lastPlay: Channel,
+    epgListProvider: () -> EpgList,
+    toLiveScreen: () -> Unit,
+    modules: List<DashboardModuleSpec>,
+) {
+    if (lastPlay.name.isNotBlank()) {
+        item {
+            ContinueWatchingCard(
+                channel = lastPlay,
+                epgListProvider = epgListProvider,
+                onPlay = toLiveScreen,
+            )
+        }
+    }
+
+    item {
+        ModuleGrid(modules = modules)
+    }
+}
+
+/** 收藏：标题 + 列表（空时是提示），收藏功能关闭时不出现 */
+private fun LazyListScope.favoriteItems(
+    favorites: List<ChannelFavorite>,
+    epgListProvider: () -> EpgList,
+    toFavoritesScreen: () -> Unit,
+    onChannelSelected: (Channel) -> Unit,
+) {
+    if (Configs.iptvChannelFavoriteEnable) {
+        item {
+            SectionTitle(
+                title = stringResource(R.string.ui_dashboard_module_favorites),
+                actionLabel = stringResource(R.string.ui_portrait_view_all),
+                onAction = toFavoritesScreen,
+            )
+        }
+        if (favorites.isEmpty()) {
+            item {
+                Text(
+                    text = stringResource(R.string.ui_portrait_favorites_empty_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 8.dp),
+                )
+            }
+        } else {
+            // 不传 key：同名频道可能出现两次
+            itemsIndexed(favorites) { index, favorite ->
+                PortraitChannelListItem(
+                    channelProvider = { favorite.channel },
+                    corners = segmentedCorners(index, favorites.size),
+                    recentEpgProgrammeProvider = {
+                        epgListProvider().recentProgramme(favorite.channel, Configs.epgSourceFollowIptv)
+                    },
+                    onClick = { onChannelSelected(favorite.channel) },
+                )
+            }
+        }
+    }
+}
+
+/** 最近观看：标题 + 横向卡片，观看历史关闭或为空时不出现 */
+private fun LazyListScope.historyItems(
+    historyEnable: Boolean,
+    history: ChannelList,
+    onChannelSelected: (Channel) -> Unit,
+) {
+    if (historyEnable && history.isNotEmpty()) {
+        item { SectionTitle(title = stringResource(R.string.ui_portrait_recent)) }
+        item {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(history.take(20)) { channel ->
+                    RecentChannelCard(channel = channel, onClick = { onChannelSelected(channel) })
                 }
             }
         }

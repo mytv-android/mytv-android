@@ -828,7 +828,7 @@
     <string name="ui_screen_orientation">屏幕方向</string>
     <string name="ui_screen_orientation_desc">手机可使用竖屏界面，电视设备始终横屏</string>
     <string name="ui_screen_orientation_auto">自动</string>
-    <string name="ui_screen_orientation_auto_desc">平板保持横屏，手机跟随系统自动旋转</string>
+    <string name="ui_screen_orientation_auto_desc">跟随系统自动旋转；平板横持时使用双栏</string>
     <string name="ui_screen_orientation_landscape">横屏</string>
     <string name="ui_screen_orientation_landscape_desc">始终使用横屏电视界面</string>
     <string name="ui_screen_orientation_portrait">竖屏</string>
