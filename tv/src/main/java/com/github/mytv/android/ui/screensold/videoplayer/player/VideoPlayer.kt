@@ -1015,6 +1015,17 @@ abstract class VideoPlayer(
     @Volatile private var retryInProgress = false
     @Volatile private var interruptGeneration = 0L
 
+    /** 本次播放已渲染的视频帧数，由上报渲染帧的内核（Media3 帧元数据回调）逐帧累加。
+     *
+     *  画面冻结但音频继续播时播放位置仍在走，只看位置的停滞看门狗永远等不到重试；
+     *  此时解码器或渲染链路已经停摆，只有帧计数能看出异常。取 0 表示内核不上报渲染帧
+     *  （纯音频频道、隧道解码、IJK/VLC 内核），退回只看位置的老逻辑。 */
+    @Volatile
+    protected var videoFramesRendered: Long = 0L
+
+    /** 上一次位置采样时看到的帧计数，用于判断这一轮 50ms 内有没有出新帧 */
+    private var videoFramesAtLastPositionTick = 0L
+
     private val onResolutionListeners = mutableListOf<(width: Int, height: Int) -> Unit>()
     private val onErrorListeners = mutableListOf<(error: PlaybackException?) -> Unit>()
     private val onReadyListeners = mutableListOf<() -> Unit>()
@@ -1182,6 +1193,9 @@ abstract class VideoPlayer(
         // end of the launched callback, an early native metadata invalidation could publish
         // the new source snapshot first and then be overwritten by stale async work.
         metadata = Metadata()
+        // 换源后从零开始数帧：旧源的帧计数会让新一轮播放被误判成「画面已恢复」
+        videoFramesRendered = 0
+        videoFramesAtLastPositionTick = 0
         coroutineScope.launch {
             onPreparedListeners.forEach { it() }
             loadTimeoutJob?.cancel()
@@ -1251,16 +1265,24 @@ abstract class VideoPlayer(
                 interruptJob?.cancel()
                 val generation = interruptGeneration
                 val positionAtStart = currentPosition
+                val videoFramesAtStart = videoFramesRendered
                 interruptJob = coroutineScope.launch {
                     delay(stallTimeoutMs)
+                    val positionStalled = currentPosition == positionAtStart
+                    // 画面冻结但音频继续时位置仍在走，此时帧计数不变才是停滞证据；
+                    // videoFramesAtStart == 0 表示内核不上报渲染帧，只看位置
+                    val videoStalled =
+                        videoFramesAtStart > 0 && videoFramesRendered == videoFramesAtStart
                     if (generation != interruptGeneration ||
                         !isPlaybackStallEligible() ||
-                        currentPosition != positionAtStart
+                        (!positionStalled && !videoStalled)
                     ) return@launch
 
                     interruptJob = null
                     retryInProgress = true
-                    logger.w("播放位置 ${positionAtStart} 在 ${stallTimeoutMs}ms 内未变化，触发同线路重试")
+                    logger.w(
+                        "播放停滞 ${stallTimeoutMs}ms（位置未变=$positionStalled，画面未更新=$videoStalled），触发同线路重试"
+                    )
                     onInterruptListeners.forEach { it() }
                 }
             }
@@ -1326,12 +1348,18 @@ abstract class VideoPlayer(
             val positionChanged = currentPosition != position
             currentPosition = position
             currentAsrPosition = asrPosition
+            // 有画面的源必须同时看出帧：位置在走却不出帧（解码器停摆、帧被当迟到帧丢弃）时，
+            // 只靠位置变化重置看门狗会让停滞永远无法触发重试
+            val videoFramesNow = videoFramesRendered
+            val videoProgress = videoFramesNow == 0L || videoFramesNow != videoFramesAtLastPositionTick
+            videoFramesAtLastPositionTick = videoFramesNow
             applyInterruptWatchdogAction(
                 nextPlaybackInterruptWatchdogAction(
                     isPlaying = playbackActive,
                     positionChanged = positionChanged,
                     isBuffering = playbackBuffering,
                     isRetrying = isPlaybackRetrying(),
+                    videoProgress = videoProgress,
                 ),
             )
             onCurrentPositionChanged.forEach { it(position) }
@@ -1949,14 +1977,22 @@ internal fun sanitizePlaybackErrorDetail(detail: String?): String? {
     return DETAIL_URL_QUERY.replace(trimmed) { it.groupValues[1] }
 }
 
+/**
+ * 停滞看门狗的下一步动作。
+ *
+ * [positionChanged] 与 [videoProgress] 分别代表「播放位置在走」和「画面在出帧」。
+ * 两者必须同时成立才算有进展：画面冻结但音频继续播时位置仍在走，只认位置会漏判，
+ * 看门狗也就永远不会触发同线路重试。
+ */
 internal fun nextPlaybackInterruptWatchdogAction(
     isPlaying: Boolean,
     positionChanged: Boolean,
     isBuffering: Boolean = false,
     isRetrying: Boolean = false,
+    videoProgress: Boolean = true,
 ): PlaybackInterruptWatchdogAction = when {
     !isPlaying || isBuffering || isRetrying -> PlaybackInterruptWatchdogAction.CANCEL
-    positionChanged -> PlaybackInterruptWatchdogAction.RESTART
+    positionChanged && videoProgress -> PlaybackInterruptWatchdogAction.RESTART
     else -> PlaybackInterruptWatchdogAction.KEEP
 }
 

@@ -549,6 +549,8 @@ class Media3VideoPlayer(
         videoPlayer.addAnalyticsListener(eventLogger)
         videoPlayer.setVideoFrameMetadataListener { presentationTimeUs, _, _, _ ->
             frameRateMeter?.onVideoFrame(presentationTimeUs)
+            // 画面停滞看门狗的进展信号：解码器停摆、帧被当迟到帧丢弃时这里就不涨了
+            videoFramesRendered += 1
         }
 
         surfaceView?.let { setVideoSurfaceView(it) }
@@ -1269,6 +1271,8 @@ class Media3VideoPlayer(
         videoPlayer.addAnalyticsListener(eventLogger)
         videoPlayer.setVideoFrameMetadataListener { presentationTimeUs, _, _, _ ->
             frameRateMeter?.onVideoFrame(presentationTimeUs)
+            // 画面停滞看门狗的进展信号：解码器停摆、帧被当迟到帧丢弃时这里就不涨了
+            videoFramesRendered += 1
         }
     }
 
