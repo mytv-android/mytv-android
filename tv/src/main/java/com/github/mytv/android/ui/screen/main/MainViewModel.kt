@@ -1,6 +1,7 @@
 package com.github.mytv.android.ui.screen.main
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -12,6 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -133,6 +135,21 @@ class MainViewModel : ViewModel() {
             AppRefreshCoordinator.requestInit(this@MainViewModel, AppRefreshCoordinator.Reason.SessionStart)
             _lastJob?.join()
             refreshOtherIptvSource()
+        }
+        // 分组隐藏/频道隐藏正则在设置（或网页面板、云同步）里改动后，
+        // Ready 状态下就地重算过滤结果，不再依赖返回时的整包 reload。
+        viewModelScope.launch {
+            snapshotFlow { Configs.iptvChannelGroupHiddenList to Configs.iptvChannelHiddenList }
+                .drop(1)
+                .collect { applyChannelFiltersToCurrentState() }
+        }
+    }
+
+    private suspend fun applyChannelFiltersToCurrentState() {
+        val state = _uiState.value as? MainUiState.Ready ?: return
+        val filteredChannelGroupList = IptvChannelProcessor.applyChannelFilters(state.channelGroupList)
+        if (filteredChannelGroupList != state.filteredChannelGroupList) {
+            _uiState.value = state.copy(filteredChannelGroupList = filteredChannelGroupList)
         }
     }
 

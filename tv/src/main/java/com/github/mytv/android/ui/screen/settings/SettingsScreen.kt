@@ -1,13 +1,11 @@
 package com.github.mytv.android.ui.screen.settings
 
+import androidx.activity.compose.BackHandler
 import com.github.mytv.android.ui.screen.settings.subcategories.SettingsNetworkRetryIntervalScreen
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -549,33 +547,24 @@ fun SettingsScreen(
                 }
 
                 composable(SettingsSubCategories.CHANNEL_GROUP_VISIBILITY.name) {
-                    var hasChanged by remember { mutableStateOf(false) }
                     SettingsChannelGroupVisibilityScreen(
                         channelGroupListProvider = channelGroupListProvider,
                         channelGroupNameHiddenListProvider = { Configs.iptvChannelGroupHiddenList },
                         onChannelGroupNameHiddenListChange = {
+                            // 过滤结果由 MainViewModel 监听该配置就地重算，返回键照常回上一页
                             Configs.iptvChannelGroupHiddenList = it
-                            hasChanged = true
                         },
-                        onBackPressed = {
-                            if (hasChanged) onReload()
-                            else navController.navigateUp()
-                        },
+                        onBackPressed = { navController.navigateUp() },
                     )
                 }
 
                 composable(SettingsSubCategories.CHANNEL_HIDDEN_LIST.name) {
-                    var hasChanged by remember { mutableStateOf(false) }
                     SettingsChannelHiddenListScreen(
                         channelHiddenListProvider = { Configs.iptvChannelHiddenList.toList() },
                         onChannelHiddenListChange = {
                             Configs.iptvChannelHiddenList = it.toSet()
-                            hasChanged = true
                         },
-                        onBackPressed = {
-                            if (hasChanged) onReload()
-                            else navController.navigateUp()
-                        },
+                        onBackPressed = { navController.navigateUp() },
                     )
                 }
 
@@ -1177,5 +1166,13 @@ fun SettingsScreen(
         // 更新强提醒：SettingsActivity 没有承载更新页的 NavHost，启动检查发现新版本时
         // 只能消息提示。这里补上全屏覆盖层，与播放器侧同一套检查与忽略语义。
         UpdateRemindScreen()
+    }
+
+    // 返回键兜底：注册在 AppScreen 内容之后（回调列表最后、优先级最高），嵌套栈可弹时
+    // 由这里直接弹出。遥控器返回键此前依赖 NavHost 内部/预测性返回的交接，实测存在
+    // "闪一下停在当前页"的路径；这里保证返回键语义确定。代价是手机手势返回在设置
+    // 子页不再走跟手预览，直接提交弹出。
+    BackHandler(enabled = innerNavHostCanPop) {
+        navController.navigateUp()
     }
 }
