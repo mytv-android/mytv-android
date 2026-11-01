@@ -80,6 +80,18 @@
         android:dataExtractionRules="@xml/data_extraction_rules"
         tools:targetApi="s">
         <property android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY" android:value="true" />
+        <!-- WorkManager 的启动初始化器在每个进程创建时无条件运行，解锁前被拉起时
+             （设备加密存储上下文）会直接抛异常杀掉进程；改由 MyTVApplication 按需初始化。 -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+        </provider>
         <activity
             android:name=".MainActivity"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|screenLayout|keyboardHidden|uiMode|keyboard|navigation|density"

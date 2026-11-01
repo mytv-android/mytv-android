@@ -9,6 +9,7 @@ import android.os.Build
 import android.util.Log
 import android.webkit.WebView
 import androidx.core.content.ContextCompat
+import androidx.work.Configuration
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.PlatformContext
@@ -29,7 +30,12 @@ import java.lang.reflect.InvocationHandler
 import java.lang.reflect.Method
 import java.lang.reflect.Proxy
 
-class MyTVApplication : Application(), SingletonImageLoader.Factory, InvocationHandler {
+class MyTVApplication : Application(), SingletonImageLoader.Factory, Configuration.Provider, InvocationHandler {
+
+    // 关闭了 WorkManager 的自动初始化（见 AndroidManifest），配置由这里提供：
+    // Glance 小部件更新调用 WorkManager.getInstance() 时按需初始化。
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder().build()
 
     private var originalPM: Any? = null
     private lateinit var realPackageName: String
@@ -41,6 +47,13 @@ class MyTVApplication : Application(), SingletonImageLoader.Factory, InvocationH
 
     override fun onCreate() {
         super.onCreate()
+
+        // 解锁前被拉起的进程整个生命周期都是设备加密存储上下文，本应用的数据与
+        // WorkManager 都不可用，且该上下文解锁后不会切换，直接结束等正常启动。
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isDeviceProtectedStorage) {
+            android.os.Process.killProcess(android.os.Process.myPid())
+            return
+        }
 
         okhttp3.OkHttp.initialize(this)
 
