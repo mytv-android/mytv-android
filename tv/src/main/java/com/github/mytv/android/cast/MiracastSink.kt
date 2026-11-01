@@ -276,16 +276,20 @@ internal class MiracastSink(
     }
 
     /**
-     * WFD enabled 位：setEnabled 是 API 29 新增，API 28 只有已弃用的 setWfdEnabled。
+     * WFD enabled 位：setEnabled 是 API 29 新增，API 28 只有 setWfdEnabled。
      * 直接调 setEnabled 在 Android 9 上抛 NoSuchMethodError（Error 不是 Exception），
-     * 曾把 Miracast 探测的协程整个带崩。
+     * 曾把 Miracast 探测的协程整个带崩；而 setWfdEnabled 又已被移出新版 SDK 的公开
+     * API（android-36 的 jar 里只剩 setEnabled），所以 API 28 分支只能反射调用。
      */
-    @Suppress("DEPRECATION")
     private fun setWfdEnabledCompat(info: WifiP2pWfdInfo, enabled: Boolean) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             info.setEnabled(enabled)
         } else {
-            info.setWfdEnabled(enabled)
+            runCatching {
+                WifiP2pWfdInfo::class.java
+                    .getMethod("setWfdEnabled", java.lang.Boolean.TYPE)
+                    .invoke(info, enabled)
+            }.onFailure { log.w("setWfdEnabled 调用失败: ${it.message}") }
         }
     }
 
