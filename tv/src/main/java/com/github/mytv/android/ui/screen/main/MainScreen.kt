@@ -1,7 +1,6 @@
 package com.github.mytv.android.ui.screen.main
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -19,12 +18,10 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import kotlinx.coroutines.delay
@@ -67,11 +64,8 @@ import com.github.mytv.android.ui.screen.update.UpdateScreen
 import com.github.mytv.android.ui.screen.update.UpdateViewModel
 import com.github.mytv.android.ui.screen.update.updateVM
 import com.github.mytv.android.ui.utils.AppRefreshCoordinator
-import com.github.mytv.android.ui.utils.LocalNavHostPredictiveBack
-import com.github.mytv.android.ui.utils.PredictiveBackShift
 import com.github.mytv.android.ui.utils.handleAppRemoteKeys
 import com.github.mytv.android.ui.utils.navigateSingleTop
-import com.github.mytv.android.ui.utils.predictiveBackExitTransition
 import com.github.mytv.android.R
 import com.github.mytv.android.PlayerActivity
 import androidx.compose.ui.platform.LocalContext
@@ -306,225 +300,214 @@ fun MainScreen(
         && !currentRoute.startsWith(Screens.Loading.name)
         && !currentRoute.startsWith(Screens.Agreement.name)
 
-    val predictiveShiftPx = with(LocalDensity.current) { PredictiveBackShift.roundToPx() }
-    val currentBackStackEntry by navController.currentBackStackEntryAsState()
-    val navHostHandlesPredictiveBack =
-        LocalNavHostPredictiveBack.current ||
-            (currentBackStackEntry != null && navController.previousBackStackEntry != null)
-
     Box(Modifier.fillMaxSize()) {
-        CompositionLocalProvider(
-            LocalNavHostPredictiveBack provides navHostHandlesPredictiveBack,
-        ) {
-            NavHost(
-                modifier = Modifier.fillMaxSize(),
-                navController = navController,
-                // 移除 fadeIn/fadeOut(150ms)：渐变期间新旧 Screen 同时存在，GPU 双倍合成、焦点系统竞争，
-                // 在 TV 设备上是切屏掉帧的主因。改为瞬时切换，体感更顺。
-                enterTransition = { EnterTransition.None },
-                exitTransition = { ExitTransition.None },
-                popEnterTransition = { EnterTransition.None },
-                popExitTransition = { ExitTransition.None },
-                predictivePopExitTransition = { edge -> predictiveBackExitTransition(edge, predictiveShiftPx) },
-                startDestination = if (Configs.appAgreementAgreed) Screens.Loading() else Screens.Agreement(),
-                builder = {
-                    composable(Screens.Agreement()) {
-                        AgreementScreen(
-                            onAgree = {
-                                Configs.appAgreementAgreed = true
-                                navController.navigateSingleTop(Screens.Loading())
-                            },
-                            onDisagree = onBackPressed,
-                            onTouchTested = { Configs.uiFocusOptimize = false },
-                        )
-                    }
+        NavHost(
+            modifier = Modifier.fillMaxSize(),
+            navController = navController,
+            // 移除 fadeIn/fadeOut(150ms)：渐变期间新旧 Screen 同时存在，GPU 双倍合成、焦点系统竞争，
+            // 在 TV 设备上是切屏掉帧的主因。改为瞬时切换，体感更顺。
+            enterTransition = { EnterTransition.None },
+            exitTransition = { ExitTransition.None },
+            popEnterTransition = { EnterTransition.None },
+            popExitTransition = { ExitTransition.None },
+            startDestination = if (Configs.appAgreementAgreed) Screens.Loading() else Screens.Agreement(),
+            builder = {
+                composable(Screens.Agreement()) {
+                    AgreementScreen(
+                        onAgree = {
+                            Configs.appAgreementAgreed = true
+                            navController.navigateSingleTop(Screens.Loading())
+                        },
+                        onDisagree = onBackPressed,
+                        onTouchTested = { Configs.uiFocusOptimize = false },
+                    )
+                }
 
-                    composable(Screens.Loading()) {
-                        LoadingScreen(
-                            onShowDialog = {
-                                if (uiState is MainUiState.Loading)
-                                    isLoading = true
-                            },
-                            toDashboardScreen = {
-                                navController.navigateUp()
-                                // 启动起点：appStartupScreen=Live 已由 MainActivity 直接 startActivity(PlayerActivity)，
-                                // MainScreen 这里只负责非播放器的着陆页。
-                                // 启动页面来自持久化配置，云同步/网页面板推送可能写入设置页之外的值；
-                                // 不收敛的话 navigateSingleTop 会先 popUpTo 一个返回栈上不存在的路由，
-                                // 导航被忽略，用户停在主页。
-                                val startup = Screens.resolveStartupScreen(Configs.appStartupScreen).name
-                                if (toSettings) {
-                                    // 直接导航到设置，Dashboard 静默入栈保证 Back 键可退回
-                                    navController.navigate(Screens.Dashboard.name)
-                                    navController.navigate(
-                                        if (toSettingsSub != null)
-                                            Screens.Settings.withArgs(toSettingsSub)
-                                        else
-                                            Screens.Settings()
-                                    ) {
-                                        launchSingleTop = true
-                                    }
-                                    onNavRequestConsumed()
-                                } else if (toScreen != null) {
-                                    navController.navigateSingleTop(Screens.Dashboard.name)
-                                    navController.navigateSingleTop(toScreen)
-                                    onNavRequestConsumed()
-                                } else if (startup != Screens.Dashboard.name && startup != Screens.Live.name) {
-                                    navController.navigateSingleTop(Screens.Dashboard.name)
-                                    navController.navigateSingleTop(startup)
-                                } else {
-                                    navController.navigateSingleTop(Screens.Dashboard.name)
+                composable(Screens.Loading()) {
+                    LoadingScreen(
+                        onShowDialog = {
+                            if (uiState is MainUiState.Loading)
+                                isLoading = true
+                        },
+                        toDashboardScreen = {
+                            navController.navigateUp()
+                            // 启动起点：appStartupScreen=Live 已由 MainActivity 直接 startActivity(PlayerActivity)，
+                            // MainScreen 这里只负责非播放器的着陆页。
+                            // 启动页面来自持久化配置，云同步/网页面板推送可能写入设置页之外的值；
+                            // 不收敛的话 navigateSingleTop 会先 popUpTo 一个返回栈上不存在的路由，
+                            // 导航被忽略，用户停在主页。
+                            val startup = Screens.resolveStartupScreen(Configs.appStartupScreen).name
+                            if (toSettings) {
+                                // 直接导航到设置，Dashboard 静默入栈保证 Back 键可退回
+                                navController.navigate(Screens.Dashboard.name)
+                                navController.navigate(
+                                    if (toSettingsSub != null)
+                                        Screens.Settings.withArgs(toSettingsSub)
+                                    else
+                                        Screens.Settings()
+                                ) {
+                                    launchSingleTop = true
                                 }
-                                checkUpdate()
-                            },
-                        )
-                    }
+                                onNavRequestConsumed()
+                            } else if (toScreen != null) {
+                                navController.navigateSingleTop(Screens.Dashboard.name)
+                                navController.navigateSingleTop(toScreen)
+                                onNavRequestConsumed()
+                            } else if (startup != Screens.Dashboard.name && startup != Screens.Live.name) {
+                                navController.navigateSingleTop(Screens.Dashboard.name)
+                                navController.navigateSingleTop(startup)
+                            } else {
+                                navController.navigateSingleTop(Screens.Dashboard.name)
+                            }
+                            checkUpdate()
+                        },
+                    )
+                }
 
-                    composable(Screens.Dashboard()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .handleAppRemoteKeys(
-                                    onDashboardToggle = {
-                                        context.startActivity(PlayerActivity.intent(context))
-                                    },
-                                    onGlobalEpgToggle = {
-                                        navController.navigateSingleTop(Screens.EpgGuide())
-                                    },
-                                ),
-                        ) {
-                            DashboardScreen(
-                                currentIptvSourceProvider = { settingsViewModel.iptvSourceCurrent },
-                                channelFavoriteListProvider = { settingsViewModel.iptvChannelFavoriteList },
-                                channelHistoryListProvider = { settingsViewModel.iptvChannelHistoryList },
-                                onChannelSelected = onChannelSelectedCb,
-                                epgListProvider = epgListProvider,
-                                toLiveScreen = { context.startActivity(PlayerActivity.intent(context)) },
-                                toChannelsScreen = { navController.navigateSingleTop(Screens.Channels()) },
-                                toEPGScreen = { navController.navigateSingleTop(Screens.EpgGuide()) },
-                                toFavoritesScreen = { navController.navigateSingleTop(Screens.Favorites()) },
-                                toSearchScreen = { navController.navigateSingleTop(Screens.Search()) },
-                                toMultiViewScreen = { navController.navigateSingleTop(Screens.MultiView()) },
-                                toPushScreen = { navController.navigateSingleTop(Screens.Push()) },
-                                toSettingsScreen = { navController.navigateSingleTop(Screens.Settings()) },
-                                toAboutScreen = { navController.navigateSingleTop(Screens.About()) },
-                                toSettingsIptvSourceScreen = {
-                                    navController.navigateSingleTop(
-                                        Screens.Settings.withArgs(SettingsSubCategories.IPTV_SOURCE)
-                                    )
+                composable(Screens.Dashboard()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .handleAppRemoteKeys(
+                                onDashboardToggle = {
+                                    context.startActivity(PlayerActivity.intent(context))
                                 },
-                                onReload = { reload() },
-                                onBackPressed = onBackPressed,
-                            )
-                        }
-                    }
-
-                    composable(Screens.Channels()) {
-                        ChannelsScreen(
-                            channelGroupListProvider = filteredChannelGroupListProvider,
-                            onChannelSelected = onChannelSelectedCb,
-                            onChannelFavoriteToggle = onChannelFavoriteToggleCb,
-                            epgListProvider = epgListProvider,
-                            onBackPressed = { navController.navigateUp() },
-                        )
-                    }
-
-                    composable(Screens.Favorites()) {
-                        FavoritesScreen(
+                                onGlobalEpgToggle = {
+                                    navController.navigateSingleTop(Screens.EpgGuide())
+                                },
+                            ),
+                    ) {
+                        DashboardScreen(
+                            currentIptvSourceProvider = { settingsViewModel.iptvSourceCurrent },
                             channelFavoriteListProvider = { settingsViewModel.iptvChannelFavoriteList },
+                            channelHistoryListProvider = { settingsViewModel.iptvChannelHistoryList },
                             onChannelSelected = onChannelSelectedCb,
-                            onChannelFavoriteToggle = onChannelFavoriteToggleCb,
-                            onChannelFavoriteClear = onChannelFavoriteClearCb,
                             epgListProvider = epgListProvider,
-                            onBackPressed = { navController.navigateUp() },
-                        )
-                    }
-
-                    composable(Screens.Search()) {
-                        SearchScreen(
-                            channelGroupListProvider = filteredChannelGroupListProvider,
-                            onChannelSelected = onChannelSelectedCb,
-                            onChannelFavoriteToggle = onChannelFavoriteToggleCb,
-                            epgListProvider = epgListProvider,
-                            onBackPressed = { navController.navigateUp() },
-                        )
-                    }
-
-                    composable(Screens.Push()) {
-                        PushScreen(
-                            onBackPressed = { navController.navigateUp() },
-                        )
-                    }
-
-                    composable(Screens.EpgGuide()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .handleAppRemoteKeys(
-                                    onGlobalEpgToggle = {
-                                        context.startActivity(PlayerActivity.intent(context))
-                                    },
-                                ),
-                        ) {
-                            EpgGuideScreen(
-                                channelGroupListProvider = filteredChannelGroupListProvider,
-                                epgListProvider = epgListProvider,
-                                onChannelSelected = onChannelSelectedCb,
-                                onPlaybackSelected = onEpgPlaybackSelectedCb,
-                                onReserveSelected = onEpgReserveSelectedCb,
-                                isReservedProvider = { channel, programme ->
-                                    settingsViewModel.epgChannelReserveList.any { it.test(channel, programme) }
-                                },
-                                onBackPressed = { navController.navigateUp() },
-                            )
-                        }
-                    }
-
-                    composable(
-                        Screens.Settings(),
-                        arguments = listOf(
-                            navArgument(SettingsScreen.START_DESTINATION) { type = NavType.StringType }
-                        ),
-                    ) { backStackEntry ->
-                        SettingsScreen(
-                            startDestinationProvider = {
-                                val startDestination =
-                                    backStackEntry.arguments?.getString(SettingsScreen.START_DESTINATION)
-
-                                if (startDestination == "{${SettingsScreen.START_DESTINATION}}") null
-                                else startDestination
+                            toLiveScreen = { context.startActivity(PlayerActivity.intent(context)) },
+                            toChannelsScreen = { navController.navigateSingleTop(Screens.Channels()) },
+                            toEPGScreen = { navController.navigateSingleTop(Screens.EpgGuide()) },
+                            toFavoritesScreen = { navController.navigateSingleTop(Screens.Favorites()) },
+                            toSearchScreen = { navController.navigateSingleTop(Screens.Search()) },
+                            toMultiViewScreen = { navController.navigateSingleTop(Screens.MultiView()) },
+                            toPushScreen = { navController.navigateSingleTop(Screens.Push()) },
+                            toSettingsScreen = { navController.navigateSingleTop(Screens.Settings()) },
+                            toAboutScreen = { navController.navigateSingleTop(Screens.About()) },
+                            toSettingsIptvSourceScreen = {
+                                navController.navigateSingleTop(
+                                    Screens.Settings.withArgs(SettingsSubCategories.IPTV_SOURCE)
+                                )
                             },
-                            channelGroupListProvider = channelGroupListProvider,
-                            onCheckUpdate = { checkUpdate(false) },
                             onReload = { reload() },
-                            onBackPressed = { navController.navigateUp() },
+                            onBackPressed = onBackPressed,
                         )
                     }
+                }
 
-                    composable(Screens.About()) {
-                        AboutScreen(
-                            latestVersionProvider = { updateViewModel.latestRelease.version },
-                            toUpdateScreen = { navController.navigateSingleTop(Screens.Update()) },
-                            onBackPressed = { navController.navigateUp() },
-                        )
-                    }
+                composable(Screens.Channels()) {
+                    ChannelsScreen(
+                        channelGroupListProvider = filteredChannelGroupListProvider,
+                        onChannelSelected = onChannelSelectedCb,
+                        onChannelFavoriteToggle = onChannelFavoriteToggleCb,
+                        epgListProvider = epgListProvider,
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
 
-                    composable(Screens.Update()) {
-                        UpdateScreen(
-                            onBackPressed = { navController.navigateUp() },
-                        )
-                    }
+                composable(Screens.Favorites()) {
+                    FavoritesScreen(
+                        channelFavoriteListProvider = { settingsViewModel.iptvChannelFavoriteList },
+                        onChannelSelected = onChannelSelectedCb,
+                        onChannelFavoriteToggle = onChannelFavoriteToggleCb,
+                        onChannelFavoriteClear = onChannelFavoriteClearCb,
+                        epgListProvider = epgListProvider,
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
 
-                    composable(Screens.MultiView()) {
-                        MultiViewScreen(
+                composable(Screens.Search()) {
+                    SearchScreen(
+                        channelGroupListProvider = filteredChannelGroupListProvider,
+                        onChannelSelected = onChannelSelectedCb,
+                        onChannelFavoriteToggle = onChannelFavoriteToggleCb,
+                        epgListProvider = epgListProvider,
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
+
+                composable(Screens.Push()) {
+                    PushScreen(
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
+
+                composable(Screens.EpgGuide()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .handleAppRemoteKeys(
+                                onGlobalEpgToggle = {
+                                    context.startActivity(PlayerActivity.intent(context))
+                                },
+                            ),
+                    ) {
+                        EpgGuideScreen(
                             channelGroupListProvider = filteredChannelGroupListProvider,
                             epgListProvider = epgListProvider,
+                            onChannelSelected = onChannelSelectedCb,
+                            onPlaybackSelected = onEpgPlaybackSelectedCb,
+                            onReserveSelected = onEpgReserveSelectedCb,
+                            isReservedProvider = { channel, programme ->
+                                settingsViewModel.epgChannelReserveList.any { it.test(channel, programme) }
+                            },
                             onBackPressed = { navController.navigateUp() },
                         )
                     }
-                },
-            )
-        }
+                }
+
+                composable(
+                    Screens.Settings(),
+                    arguments = listOf(
+                        navArgument(SettingsScreen.START_DESTINATION) { type = NavType.StringType }
+                    ),
+                ) { backStackEntry ->
+                    SettingsScreen(
+                        startDestinationProvider = {
+                            val startDestination =
+                                backStackEntry.arguments?.getString(SettingsScreen.START_DESTINATION)
+
+                            if (startDestination == "{${SettingsScreen.START_DESTINATION}}") null
+                            else startDestination
+                        },
+                        channelGroupListProvider = channelGroupListProvider,
+                        onCheckUpdate = { checkUpdate(false) },
+                        onReload = { reload() },
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
+
+                composable(Screens.About()) {
+                    AboutScreen(
+                        latestVersionProvider = { updateViewModel.latestRelease.version },
+                        toUpdateScreen = { navController.navigateSingleTop(Screens.Update()) },
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
+
+                composable(Screens.Update()) {
+                    UpdateScreen(
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
+
+                composable(Screens.MultiView()) {
+                    MultiViewScreen(
+                        channelGroupListProvider = filteredChannelGroupListProvider,
+                        epgListProvider = epgListProvider,
+                        onBackPressed = { navController.navigateUp() },
+                    )
+                }
+            },
+        )
         // PopupContent(
         //     visibleProvider = { isLoading },
         //     requestFocus = false,

@@ -75,7 +75,6 @@ import com.github.mytv.android.ui.screen.settings.settingsVM
 import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.utils.HandlePredictiveBack
-import com.github.mytv.android.ui.utils.LocalNavHostPredictiveBack
 import com.github.mytv.android.ui.utils.focusOnLaunched
 import com.github.mytv.android.ui.utils.handleKeyEvents
 import com.github.mytv.android.ui.utils.predictiveBackLayer
@@ -99,8 +98,6 @@ fun AppScreen(
     canBack: Boolean = false,
     enableTopBarHidden: Boolean = false,
     onBackPressed: () -> Unit = {},
-    // 本页内容里嵌套的 NavHost 是否有可弹出的页面；有则预测性返回交给它（能同时显示上一级页面）。
-    navHostPredictiveBack: Boolean = false,
     content: @Composable BoxScope.(updateTopBarVisibility: (Boolean) -> Unit) -> Unit,
 ) {
     val density = LocalDensity.current
@@ -130,9 +127,7 @@ fun AppScreen(
     // 页面级预测性返回：手势跟手位移缩小，提交后执行页面自己的返回动作。
     // 无手势来源（TV 遥控器/三键导航）时不产生进度事件，等同普通返回，零视觉开销。
     val predictiveBack = rememberPredictiveBackVisuals()
-    // 外层 NavHost 接管时让位：它会在手势期间同时组合上一级页面，抢注册反而只剩当前页跟手。
-    val parentNavHostPredictiveBack = LocalNavHostPredictiveBack.current
-    HandlePredictiveBack(predictiveBack, enabled = !parentNavHostPredictiveBack) { onBackPressed() }
+    HandlePredictiveBack(predictiveBack) { onBackPressed() }
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -140,7 +135,6 @@ fun AppScreen(
     ) {
         CompositionLocalProvider(
             LocalContentColor provides MaterialTheme.colorScheme.onSurface,
-            LocalNavHostPredictiveBack provides (parentNavHostPredictiveBack || navHostPredictiveBack),
         ) {
             AppThemeWrapper(pageBackground = true) {
                 if (enableTopBarHidden) {
