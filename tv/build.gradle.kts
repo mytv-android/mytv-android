@@ -186,6 +186,9 @@ dependencies {
     // implementation(libs.androidx.material.icons.extended)
     implementation(libs.androidx.tvprovider)
     implementation(libs.androidx.glance.appwidget)
+    // Glance 只把 WorkManager 作为 runtime 依赖传入，编译期心智（MyTVApplication 的
+    // Configuration.Provider / 关闭默认初始化处的引用）需要显式声明；版本与 Glance 拉取的一致
+    implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.window)
 

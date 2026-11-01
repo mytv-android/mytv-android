@@ -45,6 +45,7 @@ room = "2.8.5"
 onnxruntime = "1.20.0"
 jna = "5.19.1"
 glance = "1.2.0"
+work = "2.7.1"
 window = "1.5.1"
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -91,6 +92,7 @@ androidx-material3 = { group = "androidx.compose.material3", name = "material3",
 androidx-ui = { group = "androidx.compose.ui", name = "ui" }
 androidx-tvprovider = { module = "androidx.tvprovider:tvprovider", version.ref = "androidx_tvprovider"}
 androidx-glance-appwidget = { module = "androidx.glance:glance-appwidget", version.ref = "glance" }
+androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 androidx-window = { group = "androidx.window", name = "window", version.ref = "window" }
 androidx-navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "navigationCompose" }
 tinypinyin = { module = "io.github.biezhi:TinyPinyin", version.ref = "tinypinyin" }
