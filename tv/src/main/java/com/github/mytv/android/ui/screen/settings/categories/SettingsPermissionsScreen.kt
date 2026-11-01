@@ -15,6 +15,7 @@ import com.github.mytv.android.ui.utils.rememberNotificationPermission
 import com.github.mytv.android.ui.utils.rememberReadExternalStoragePermission
 import com.github.mytv.android.ui.utils.rememberReadPhoneStatePermission
 import com.github.mytv.android.ui.utils.rememberNearbyWifiDevicesPermission
+import com.github.mytv.android.ui.utils.rememberOverlayPermission
 import com.github.mytv.android.R
 import com.github.mytv.core.designsystem.Icon.Outlined
 import androidx.compose.ui.res.stringResource
@@ -88,6 +89,20 @@ fun SettingsPermissionsScreen(
 
             SettingsListItem(
                 headlineContent = stringResource(R.string.ui_permission_nearby_devices),
+                trailingContent = { PermissionStatusIcon(hasPermission) },
+                index = -1,
+                onSelect = {
+                    requestPermission()
+                },
+            )
+        }
+
+        item {
+            // 投屏接收：应用在后台时，Android 10+ 只有拿到悬浮窗权限才允许拉起播放器
+            val (hasPermission, requestPermission) = rememberOverlayPermission()
+
+            SettingsListItem(
+                headlineContent = stringResource(R.string.ui_permission_overlay),
                 trailingContent = { PermissionStatusIcon(hasPermission) },
                 index = -1,
                 onSelect = {

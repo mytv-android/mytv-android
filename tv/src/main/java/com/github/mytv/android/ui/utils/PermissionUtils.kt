@@ -242,6 +242,52 @@ fun rememberReadPhoneStatePermission(): Pair<Boolean, () -> Unit> {
 }
 
 @Composable
+fun rememberOverlayPermission(): Pair<Boolean, () -> Unit> {
+
+    val context = LocalContext.current
+
+    var hasPermission by remember { mutableStateOf(false) }
+
+    val checkGranted = { Settings.canDrawOverlays(context) }
+
+    val launcher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) {
+        hasPermission = checkGranted()
+
+        if (!hasPermission) {
+            Snackbar.show("未授予 显示在其他应用上层 权限", type = SnackbarType.ERROR)
+        }
+    }
+
+    fun requestPermission() {
+        if (hasPermission) return
+
+        runCatching {
+            // 带包名的入口只在部分 ROM 上提供，失败退回通用的悬浮窗管理页
+            val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
+                .setData(Uri.parse("package:${context.packageName}"))
+            launcher.launch(intent)
+        }.onFailure {
+            runCatching {
+                launcher.launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
+            }.onFailure {
+                Snackbar.show(
+                    "无法找到对应的设置项，请手动授予 显示在其他应用上层 权限",
+                    type = SnackbarType.ERROR,
+                )
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        hasPermission = checkGranted()
+    }
+
+    return Pair(hasPermission, ::requestPermission)
+}
+
+@Composable
 fun rememberNearbyWifiDevicesPermission(): Pair<Boolean, () -> Unit> {
 
     val context = LocalContext.current

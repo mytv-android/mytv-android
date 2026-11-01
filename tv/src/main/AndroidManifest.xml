@@ -46,6 +46,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- 投屏接收：Android 10+ 后台拉起播放器需「显示在其他应用上层」（后台启动 Activity 豁免） -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- DLNA 投屏接收：MulticastLock 接收 SSDP 组播 -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <!-- Miracast(WFD) 接收：P2P 组操作 + WFD IE（探测失败则该功能整体不出现） -->

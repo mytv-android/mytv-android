@@ -283,6 +283,7 @@
     <string name="ui_permission_notification">通知</string>
     <string name="ui_permission_read_phone_state">读取电话状态</string>
     <string name="ui_permission_nearby_devices">附近设备/Wi-Fi 直连（Miracast 投屏接收）</string>
+    <string name="ui_permission_overlay">显示在其他应用上层（投屏后台拉起播放器）</string>
     <string name="ui_theme_reset_to_default">恢复默认</string>
     <string name="ui_show_epg_programme_progress">节目进度</string>
     <string name="ui_show_epg_programme_progress_desc">在频道底部显示当前节目进度条</string>

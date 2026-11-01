@@ -274,6 +274,7 @@
     <string name="ui_permission_notification">Notifications</string>
     <string name="ui_permission_read_phone_state">Read Phone State</string>
     <string name="ui_permission_nearby_devices">Nearby Devices / Wi-Fi Direct (Miracast Cast)</string>
+    <string name="ui_permission_overlay">Display Over Other Apps (Open Player for Casting in Background)</string>
     <string name="ui_theme_reset_to_default">Reset to Default</string>
     <string name="ui_show_epg_programme_progress">EPG Progress</string>
     <string name="ui_show_epg_programme_progress_desc">Show current program progress bar at the bottom of the channel</string>
