@@ -141,7 +141,7 @@ private data class GestureZoneSelection(
 @Composable
 private fun SettingsGestureZoneItem(
     modifier: Modifier = Modifier,
-    titleProvider: () -> String,
+    titleProvider: @Composable () -> String,
     valueProvider: () -> GestureZoneAction,
     index: Int = 0,
     onSelect: () -> Unit,
