@@ -3,6 +3,7 @@ package com.github.mytv.android.cast
 import android.content.Context
 import android.net.wifi.WifiManager
 import android.os.Build
+import com.github.mytv.android.utlis.LanIp
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.core.data.utils.Logger
 import kotlinx.coroutines.CoroutineScope
@@ -103,7 +104,26 @@ object Mdns {
         val socket = MulticastSocket(null as java.net.SocketAddress?)
         socket.reuseAddress = true
         socket.bind(InetSocketAddress(PORT))
-        socket.joinGroup(InetAddress.getByName(MULTICAST_ADDRESS))
+        val group = InetAddress.getByName(MULTICAST_ADDRESS)
+        // 逐网卡加入组播组（与 Ssdp 同一套处理）：盒子多网卡时只按默认路由加入，
+        // 手机/iPhone 的 mDNS 查询从另一块网卡进来就收不到，表现为投屏列表里搜不到设备
+        val joined = mutableListOf<String>()
+        for (intf in Ssdp.multicastInterfaces()) {
+            val ok = runCatching {
+                socket.joinGroup(InetSocketAddress(group, PORT), intf)
+                true
+            }.getOrDefault(false)
+            if (ok) joined.add(intf.name)
+        }
+        if (joined.isEmpty()) {
+            runCatching { socket.joinGroup(group) }
+                .onFailure { log.w("mDNS 加入组播组失败: ${it.message}") }
+        } else {
+            Ssdp.multicastInterfaces().firstOrNull { intf ->
+                intf.inetAddresses.toList().any { it.hostAddress == LanIp.get() }
+            }?.let { intf -> runCatching { socket.networkInterface = intf } }
+            log.i("mDNS 组播组已加入: ${joined.joinToString()}")
+        }
         socket.soTimeout = 1000
         return socket
     }

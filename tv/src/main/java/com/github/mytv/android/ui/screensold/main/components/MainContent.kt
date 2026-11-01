@@ -74,6 +74,7 @@ import com.github.mytv.core.data.entities.epg.EpgProgramme
 import com.github.mytv.core.data.entities.epg.EpgProgrammeReserveList
 import com.github.mytv.core.data.entities.iptvsource.IptvSource
 import com.github.mytv.core.data.entities.iptvsource.IptvSourceList
+import com.github.mytv.android.cast.CastPlayBridge
 import com.github.mytv.android.ui.material.PopupContent
 import com.github.mytv.android.ui.material.Snackbar
 import com.github.mytv.android.ui.material.SnackbarType
@@ -320,6 +321,16 @@ fun MainContent(
         }.distinctUntilChanged().collect { BackgroundPlayBridge.invalidate() }
     }
 
+    // 投屏推送（DLNA / Google Cast / AirPlay 视频）：CastReceiverService 随 PlayerActivity Intent
+    // 送进 [CastPlayBridge]，这里切到推流地址。推流地址不在订阅源目录里，切换后由
+    // MainContentState.isExternalPlayback 挡住下面「目录就绪回到内置频道」的回退。
+    val castPlayRequest = CastPlayBridge.request
+    LaunchedEffect(castPlayRequest) {
+        val request = castPlayRequest ?: return@LaunchedEffect
+        CastPlayBridge.consume()
+        mainContentState.playExternalChannel(request.url, request.title)
+    }
+
     val isReady = uiState is MainUiState.Ready
     val readyChannelCount = (uiState as? MainUiState.Ready)?.filteredChannelGroupList?.sumOf { it.channelList.size } ?: 0
     LaunchedEffect(isReady, readyChannelCount) {
@@ -339,6 +350,8 @@ fun MainContent(
         // EpgGuide 通过 SP 写入的待回看节目。消费后清空，避免下次启动误入回看。
         val pendingPlayback = Configs.iptvChannelPendingPlaybackProgramme
         if (pendingPlayback != null) Configs.iptvChannelPendingPlaybackProgramme = null
+        // 正在投屏推流（地址不在频道目录里）：保持推流，不要回到内置频道
+        if (mainContentState.isExternalPlayback) return@LaunchedEffect
         if (initCurrentChannel != null) {
             val lineList = initCurrentChannel.lineList
             val targetLineIdx = if (lineList.isNotEmpty()) (lastLineIdx + lineList.size) % lineList.size else 0

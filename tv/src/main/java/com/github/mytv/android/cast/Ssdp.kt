@@ -158,8 +158,8 @@ object Ssdp {
         return socket
     }
 
-    /** 参与组播的物理网卡：启用、支持组播、有 IPv4 地址；排除 p2p/rmnet/tun 等虚拟网卡 */
-    private fun multicastInterfaces(): List<NetworkInterface> = runCatching {
+    /** 参与组播的物理网卡：启用、支持组播、有 IPv4 地址；排除 p2p/rmnet/tun 等虚拟网卡（mDNS 共用） */
+    internal fun multicastInterfaces(): List<NetworkInterface> = runCatching {
         NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
     }.getOrDefault(emptyList())
         .filter { intf ->

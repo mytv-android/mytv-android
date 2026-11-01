@@ -340,6 +340,10 @@ class CastReceiverService : Service() {
             // 服务上下文启动 Activity 必须带 NEW_TASK
             startActivity(
                 PlayerActivity.intent(this)
+                    // 推流地址随 Intent 传给播放页（CastPlayBridge），播放页不必再读 SP 里的
+                    // 上次播放——跨进程 SP 缓存重建时可能还是旧频道
+                    .putExtra(PlayerActivity.EXTRA_CAST_PLAY_URL, url)
+                    .putExtra(PlayerActivity.EXTRA_CAST_PLAY_TITLE, name)
                     .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK)
             )
         }

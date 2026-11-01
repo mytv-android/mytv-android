@@ -100,6 +100,12 @@ class MainContentState(
 
     private var _webViewVideoFallbackActive: Boolean by mutableStateOf(false)
 
+    /** 当前播放目标若是投屏推送的地址（不在订阅源频道目录里），记下来；换到别的频道即清空 */
+    private var _externalChannel by mutableStateOf<Channel?>(null)
+
+    /** 当前是否在播放投屏推流：频道目录就绪后不要用内置频道覆盖它 */
+    val isExternalPlayback: Boolean get() = _externalChannel != null
+
     val currentChannelLine: ChannelLine
         get() {
             val line = _currentChannel.lineList.getOrNull(_currentChannelLineIdx)
@@ -627,12 +633,32 @@ class MainContentState(
         return max(0, min(idx, lineList.size - 1))
     }
 
+    /**
+     * 播放投屏推送的外部地址（DLNA / Google Cast / AirPlay 视频）：构造单线路频道切过去，
+     * 并标记为外部播放，供频道目录就绪后的初始化逻辑跳过覆盖。
+     */
+    fun playExternalChannel(url: String, title: String) {
+        val name = title.takeIf { it.isNotBlank() }
+            ?: runCatching { URI(url).host }.getOrNull()?.takeIf { it.isNotBlank() }
+            ?: url
+        val channel = Channel(
+            name = name,
+            standardName = name,
+            lineList = ChannelLineList(listOf(ChannelLine(url = url))),
+            index = -1,
+        )
+        changeCurrentChannel(channel)
+        _externalChannel = channel
+        log.i("投屏推流接管播放: $name -> $url")
+    }
+
     fun changeCurrentChannel(
         channel: Channel,
         lineIdx: Int? = null,
         playbackEpgProgramme: EpgProgramme? = null,
         isReplacePlaybackEpgProgramme: Boolean = true,
     ) {
+        if (channel != _externalChannel) _externalChannel = null
         _isPlaybackEndedOptionScreenVisible = false
         _webViewVideoFallbackActive = false
         settingsViewModel.iptvChannelLastPlay = channel

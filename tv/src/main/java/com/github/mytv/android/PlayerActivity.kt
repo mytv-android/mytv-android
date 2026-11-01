@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.github.mytv.android.cast.CastPlayBridge
 import com.github.mytv.android.ui.material.Snackbar
 import com.github.mytv.android.ui.material.SnackbarUI
 import com.github.mytv.android.ui.material.Visibility
@@ -118,6 +119,8 @@ class PlayerActivity : AppCompatActivity() {
                 runCatching { Globals.json.decodeFromString<EpgProgramme>(json) }.getOrNull()
             }
             ?.let { Configs.iptvChannelPendingPlaybackProgramme = it }
+        // 投屏推送（DLNA/CastV2/AirPlay 视频）的播放地址，随 Intent 传入
+        applyCastPlay(intent)
 
         setContent {
             MyTvTheme {
@@ -157,6 +160,7 @@ class PlayerActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         applyVoiceKeyword(intent)
+        applyCastPlay(intent)
         // AirPlay 视频推送控制命令（scrub/rate）：主进程 CastReceiverService 经同一条
         // Activity Intent 信道下发（与回看节目 EXTRA_PENDING_PLAYBACK_PROGRAMME 同信道），
         // 转给播放页注册的处理器执行（PlayerCommandBridge）
@@ -191,6 +195,19 @@ class PlayerActivity : AppCompatActivity() {
                 voiceKeywordState.value = keyword
                 intent.removeExtra(EXTRA_VOICE_KEYWORD)
             }
+    }
+
+    /**
+     * 投屏推送的播放地址转给播放页（[CastPlayBridge]，:player 进程内）切换播放。
+     * 取出后移除，避免配置变更重建时重复触发。
+     */
+    private fun applyCastPlay(intent: Intent?) {
+        intent ?: return
+        val url = intent.getStringExtra(EXTRA_CAST_PLAY_URL)?.takeIf { it.isNotBlank() } ?: return
+        val title = intent.getStringExtra(EXTRA_CAST_PLAY_TITLE).orEmpty()
+        intent.removeExtra(EXTRA_CAST_PLAY_URL)
+        intent.removeExtra(EXTRA_CAST_PLAY_TITLE)
+        CastPlayBridge.request(url, title)
     }
 
     private fun handleExit(target: PlayerExitTarget, exitOnBack: Boolean) {
@@ -317,6 +334,10 @@ class PlayerActivity : AppCompatActivity() {
          * onNewIntent 消费后移除；线格式与解析见 [PlayerCommand.fromWire]。
          */
         const val EXTRA_AIRPLAY_COMMAND = "airplay_command"
+
+        /** 投屏推送（DLNA/CastV2/AirPlay 视频）的播放地址与标题，CastReceiverService 下发 */
+        const val EXTRA_CAST_PLAY_URL = "cast_play_url"
+        const val EXTRA_CAST_PLAY_TITLE = "cast_play_title"
 
         fun intent(context: Context, exitOnBack: Boolean = false): Intent =
             Intent(context, PlayerActivity::class.java).apply {
