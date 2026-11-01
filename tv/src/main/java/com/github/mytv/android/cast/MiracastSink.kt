@@ -161,7 +161,7 @@ internal class MiracastSink(
             // 清 WFD IE：异步发车不等待（stop 可能在主线程被调，避免 runBlocking 卡 UI）
             runCatching {
                 val info = WifiP2pWfdInfo()
-                info.setEnabled(false)
+                setWfdEnabledCompat(info, false)
                 applyWfdInfoAsync(m, c, info)
             }
             if (groupCreated) {
@@ -194,7 +194,16 @@ internal class MiracastSink(
         }
         channel = c
 
-        val info = buildSinkWfdInfo()
+        // 兜住 Throwable（NoSuchMethodError 这类 Error 也算）：探测失败必须降级为不可用，
+        // 不能让异常逃出协程把整个进程带崩
+        val info = runCatching { buildSinkWfdInfo() }.getOrElse {
+            stop()
+            unavailable(
+                CastStatus.MiracastReason.WFD_IE_FAILED,
+                "WFD IE 构造失败（${it.javaClass.simpleName}: ${it.message}），Miracast 不可用",
+            )
+            return
+        }
         if (!applyWfdInfoBlocking(m, c, info)) {
             stop()
             unavailable(CastStatus.MiracastReason.WFD_IE_FAILED, "WFD IE 设置失败（hidden API 不可用或 HAL 拒绝），Miracast 不可用")
@@ -258,12 +267,26 @@ internal class MiracastSink(
 
     private fun buildSinkWfdInfo(): WifiP2pWfdInfo {
         val info = WifiP2pWfdInfo()
-        info.setEnabled(true)
+        setWfdEnabledCompat(info, true)
         info.setDeviceType(WifiP2pWfdInfo.DEVICE_TYPE_PRIMARY_SINK)
         info.setSessionAvailable(true)
         info.setControlPort(RTSP_PORT)
         info.setMaxThroughput(MAX_THROUGHPUT)
         return info
+    }
+
+    /**
+     * WFD enabled 位：setEnabled 是 API 29 新增，API 28 只有已弃用的 setWfdEnabled。
+     * 直接调 setEnabled 在 Android 9 上抛 NoSuchMethodError（Error 不是 Exception），
+     * 曾把 Miracast 探测的协程整个带崩。
+     */
+    @Suppress("DEPRECATION")
+    private fun setWfdEnabledCompat(info: WifiP2pWfdInfo, enabled: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            info.setEnabled(enabled)
+        } else {
+            info.setWfdEnabled(enabled)
+        }
     }
 
     /**
