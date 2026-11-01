@@ -3,6 +3,7 @@ package com.github.mytv.android.cast
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
@@ -12,10 +13,13 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.view.Gravity
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.WindowManager
+import android.widget.FrameLayout
+import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.util.ArrayDeque
 import java.util.concurrent.LinkedBlockingDeque
@@ -34,6 +38,11 @@ import java.util.concurrent.TimeUnit
  *
  * 编解码全部走每流一条 actor 线程（命令队列串行化：配置/喂数据/flush/release 不并发，
  * MediaCodec 非线程安全）。
+ *
+ * AirPlay 镜像的每包 data 是一帧的**片段**（一片 slice 或若干 NAL），不是完整 access unit：
+ * 按 slice 头判断新图起点，把同一帧的多个包拼成一个 AU 再喂 MediaCodec
+ * （MediaCodec 约定一个输入 buffer 一个 access unit；静态画面一帧一包不出问题，
+ * 动态画面一帧多包时逐包喂会被当成多个不完整帧解出花屏）。
  *
  * A/V 对齐：音频以 AudioTrack.write 堵写为自然节奏（隐式主时钟），视频帧携带 libplay
  * 的 NTP 本地时间戳作 PTS（叠加 AudioTrack 缓冲时延补偿），经解码器透传后在
@@ -61,12 +70,27 @@ class CastMirrorActivity : Activity(), SurfaceHolder.Callback {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var pipeline: Pipeline? = null
 
+    /** 视频层容器与 SurfaceView：按视频宽高比居中留黑边（不拉伸铺满） */
+    private var videoContainer: FrameLayout? = null
+    private var videoSurfaceView: SurfaceView? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        val container = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         val surfaceView = SurfaceView(this)
         surfaceView.holder.addCallback(this)
-        setContentView(surfaceView)
+        container.addView(
+            surfaceView,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                Gravity.CENTER,
+            ),
+        )
+        setContentView(container)
+        videoContainer = container
+        videoSurfaceView = surfaceView
         alive = true
         val p = Pipeline()
         pipeline = p
@@ -89,6 +113,23 @@ class CastMirrorActivity : Activity(), SurfaceHolder.Callback {
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
         pipeline?.setSurface(null)
+    }
+
+    /** 按视频宽高比居中留黑边；SurfaceView 铺满会把竖屏镜像横向拉伸 */
+    private fun applyVideoAspect(width: Int, height: Int) {
+        if (width <= 0 || height <= 0) return
+        mainHandler.post {
+            val surfaceView = videoSurfaceView ?: return@post
+            val container = videoContainer ?: return@post
+            val viewW = container.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+            val viewH = container.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
+            val scale = minOf(viewW.toFloat() / width, viewH.toFloat() / height)
+            val w = (width * scale).toInt().coerceAtLeast(1)
+            val h = (height * scale).toInt().coerceAtLeast(1)
+            val lp = surfaceView.layoutParams
+            if (lp != null && lp.width == w && lp.height == h) return@post
+            surfaceView.layoutParams = FrameLayout.LayoutParams(w, h, Gravity.CENTER)
+        }
     }
 
     // ------------------------------------------------------------------
@@ -131,11 +172,20 @@ class CastMirrorActivity : Activity(), SurfaceHolder.Callback {
         private var videoDisabled = false
         private val videoQueue = LinkedBlockingDeque<Cmd>(VIDEO_QUEUE_CAP)
 
-        /** 解码器就绪前到达的帧（镜像页冷启动期间，起始 IDR 就在其中）；就绪后按序补放 */
+        /** 解码器就绪前到达的包（镜像页冷启动期间，起始 IDR 就在其中）；就绪后按序补放 */
         private val pendingVideo = ArrayDeque<Cmd.VideoData>()
 
         /** 本次会话是否已渲染出首帧（诊断用，一次会话只打一条） */
         private var firstFrameRendered = false
+
+        /**
+         * 当前 access unit 的拼接缓冲：AirPlay 一帧可能拆成多个包（多片/大 IDR），
+         * 攒到下一个"新图起点"再整帧喂解码器；auHasVcl 用于把纯参数集/SEI 包并入下一帧。
+         */
+        private val auBuffer = ByteArrayOutputStream(64 * 1024)
+        private var auHasData = false
+        private var auHasVcl = false
+        private var auPtsUs = 0L
 
         // ---- 音视频对齐（NTP 时基） ----
         // 音频走 AudioTrack.write 自然节奏（隐式主时钟，恒定滞后 AudioTrack 缓冲时长），
@@ -234,7 +284,8 @@ class CastMirrorActivity : Activity(), SurfaceHolder.Callback {
             while (running) {
                 val cmd = videoQueue.pollFirst(200, TimeUnit.MILLISECONDS)
                 if (cmd == null) {
-                    // 客户端停在静帧时不再有输入：已解码待呈现的帧仍要交出去
+                    // 客户端停在静帧时不再有输入：缓存中的最后一帧与已解码待呈现的帧仍要交出去
+                    flushVideoAu()
                     drainVideoOutput()
                     continue
                 }
@@ -252,7 +303,9 @@ class CastMirrorActivity : Activity(), SurfaceHolder.Callback {
                             pendingVideo.clear()
                         }
                         firstFrameRendered = false
+                        dropVideoAu()
                         configureVideoIfNeeded()
+                        applyVideoAspect(cmd.width, cmd.height)
                         flushPendingVideo()
                     }
                     is Cmd.VideoData -> {
@@ -266,7 +319,7 @@ class CastMirrorActivity : Activity(), SurfaceHolder.Callback {
                             }
                             flushPendingVideo()
                         }
-                        feedVideo(cmd.data, cmd.ptsUs)
+                        queueVideoPacket(cmd.data, cmd.ptsUs)
                         drainVideoOutput()
                     }
                     is Cmd.VideoSurface -> {
@@ -274,6 +327,7 @@ class CastMirrorActivity : Activity(), SurfaceHolder.Callback {
                         if (cmd.surface == null) {
                             releaseVideoCodec()
                             pendingVideo.clear()
+                            dropVideoAu()
                         } else {
                             configureVideoIfNeeded()
                             flushPendingVideo()
@@ -282,6 +336,7 @@ class CastMirrorActivity : Activity(), SurfaceHolder.Callback {
                     Cmd.VideoFlush -> {
                         refreshTimeAnchor()
                         pendingVideo.clear()
+                        dropVideoAu()
                         firstFrameRendered = false
                         runCatching { videoCodec?.flush() }
                             .onFailure { Log.w(TAG, "video flush failed: ${it.message}") }
@@ -289,12 +344,14 @@ class CastMirrorActivity : Activity(), SurfaceHolder.Callback {
                     Cmd.VideoStop -> {
                         clearData(videoQueue)
                         pendingVideo.clear()
+                        dropVideoAu()
                         releaseVideoCodec()
                         videoConfig = null
                         mainHandler.post { finish() }
                     }
                     Cmd.Shutdown -> {
                         pendingVideo.clear()
+                        dropVideoAu()
                         releaseVideoCodec()
                         running = false
                     }
@@ -313,15 +370,47 @@ class CastMirrorActivity : Activity(), SurfaceHolder.Callback {
             }
         }
 
-        /** 解码器就绪后按序补放缓存帧（含起始 IDR），让画面立刻出来 */
+        /** 解码器就绪后按序补放缓存包（含起始 IDR），让画面立刻出来 */
         private fun flushPendingVideo() {
             if (videoCodec == null || pendingVideo.isEmpty()) return
-            Log.i(TAG, "replaying ${pendingVideo.size} buffered video frames")
+            Log.i(TAG, "replaying ${pendingVideo.size} buffered video packets")
             while (pendingVideo.isNotEmpty()) {
-                val frame = pendingVideo.removeFirst()
-                feedVideo(frame.data, frame.ptsUs)
+                val packet = pendingVideo.removeFirst()
+                queueVideoPacket(packet.data, packet.ptsUs)
                 drainVideoOutput()
             }
+        }
+
+        /**
+         * 收一包视频数据并归组到当前 AU：AirPlay 一帧常拆成多包（多片 slice / 大 IDR），
+         * 逐包喂 MediaCodec 会把半帧当成一帧解，动态画面必然花屏（静态画面一帧一包才碰巧正常）。
+         * 以 slice 头"新图起点"为界收口；纯参数集/SEI 包并入下一帧。
+         */
+        private fun queueVideoPacket(data: ByteArray, ptsUs: Long) {
+            val info = scanVideoPacket(data, videoConfig?.isH265 == true)
+            if (info.startsPicture && auHasData && auHasVcl) flushVideoAu()
+            if (!auHasData) {
+                auPtsUs = ptsUs
+                auHasData = true
+            }
+            auHasVcl = auHasVcl || info.hasVcl
+            auBuffer.write(data)
+        }
+
+        /** 把攒好的一整帧交给解码器（PTS 取该帧首包的采集时刻） */
+        private fun flushVideoAu() {
+            if (!auHasData) return
+            val au = auBuffer.toByteArray()
+            val ptsUs = auPtsUs
+            val hasVcl = auHasVcl
+            dropVideoAu()
+            if (hasVcl && !videoDisabled) feedVideo(au, ptsUs)
+        }
+
+        private fun dropVideoAu() {
+            auHasData = false
+            auHasVcl = false
+            auBuffer.reset()
         }
 
         private fun configureVideoIfNeeded() {
@@ -851,4 +940,80 @@ private fun containsIdr(data: ByteArray, isH265: Boolean): Boolean {
         i = headerIndex
     }
     return false
+}
+
+/** 一包 Annex-B 数据的概况：是否含 VCL 片、是否含"新图起点"片 */
+private class PacketInfo(val startsPicture: Boolean, val hasVcl: Boolean)
+
+/**
+ * 扫描一包 NAL，判断是否是新一帧的起点：AVC 看首个 ue(v) first_mb_in_slice == 0，
+ * HEVC 看 first_slice_segment_in_pic_flag == 1。镜像流一帧可拆多包，靠它拼 access unit。
+ */
+private fun scanVideoPacket(data: ByteArray, isH265: Boolean): PacketInfo {
+    var startsPicture = false
+    var hasVcl = false
+    var i = 0
+    while (i + 3 < data.size) {
+        val startLen = when {
+            data[i] == 0.toByte() && data[i + 1] == 0.toByte() && data[i + 2] == 1.toByte() -> 3
+            data[i] == 0.toByte() && data[i + 1] == 0.toByte() &&
+                data[i + 2] == 0.toByte() && data[i + 3] == 1.toByte() -> 4
+            else -> 0
+        }
+        if (startLen == 0) {
+            i++
+            continue
+        }
+        val headerIndex = i + startLen
+        if (headerIndex >= data.size) break
+        if (isH265) {
+            if (headerIndex + 1 < data.size) {
+                val type = ((data[headerIndex].toInt() and 0xFF) shr 1) and 0x3F
+                if (type <= 31) { // VCL
+                    hasVcl = true
+                    // 2 字节 NAL 头之后第 1 位即 first_slice_segment_in_pic_flag
+                    if (headerIndex + 2 < data.size &&
+                        (data[headerIndex + 2].toInt() and 0x80) != 0
+                    ) {
+                        startsPicture = true
+                    }
+                }
+            }
+        } else {
+            val type = data[headerIndex].toInt() and 0x1F
+            if (type == 1 || type == 2 || type == 5) {
+                hasVcl = true
+                if (readFirstMbInSlice(data, headerIndex + 1) == 0) startsPicture = true
+            }
+        }
+        i = headerIndex
+    }
+    return PacketInfo(startsPicture, hasVcl)
+}
+
+/** AVC 片头第一个 ue(v)（first_mb_in_slice）；越界返回 -1 */
+private fun readFirstMbInSlice(data: ByteArray, start: Int): Int {
+    var bitPos = start * 8
+    fun bit(): Int {
+        if (bitPos ushr 3 >= data.size) throw IndexOutOfBoundsException()
+        val v = (data[bitPos ushr 3].toInt() shr (7 - (bitPos and 7))) and 1
+        bitPos++
+        return v
+    }
+    return try {
+        var zeros = 0
+        while (bit() == 0) {
+            zeros++
+            if (zeros > 31) return -1
+        }
+        var value = 0
+        var k = 0
+        while (k < zeros) {
+            value = (value shl 1) or bit()
+            k++
+        }
+        (1 shl zeros) - 1 + value
+    } catch (_: IndexOutOfBoundsException) {
+        -1
+    }
 }
