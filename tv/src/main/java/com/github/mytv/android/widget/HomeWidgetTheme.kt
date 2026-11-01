@@ -20,7 +20,10 @@ import androidx.glance.unit.ColorProvider
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
+import coil3.request.allowHardware
+import coil3.request.maxBitmapSize
 import coil3.size.Scale
+import coil3.size.Size
 import coil3.toBitmap
 import com.github.mytv.android.ui.theme.SeedColorSchemeCache
 import com.github.mytv.android.ui.theme.darkScheme
@@ -130,6 +133,7 @@ internal object HomeWidgetImages {
                 .data(if (model.startsWith("file://")) Uri.parse(model) else model)
                 .size(128, 72)
                 .scale(Scale.FIT)
+                .maxBitmapSize(Size(128, 72))
                 .allowHardware(false)
                 .build()
             val result = SingletonImageLoader.get(context).execute(request) as? SuccessResult
