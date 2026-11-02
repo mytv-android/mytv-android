@@ -43,8 +43,10 @@ class MyTVApplication : Application(), SingletonImageLoader.Factory, Configurati
 
     // 关闭了 WorkManager 的自动初始化（见 AndroidManifest），配置由这里提供：
     // Glance 小部件更新调用 WorkManager.getInstance() 时按需初始化。
-    override val workManagerConfiguration: Configuration
-        get() = Configuration.Builder().build()
+    // work-runtime 2.7.1 的 Provider 在这个工具链下暴露为 getWorkManagerConfiguration()，
+    // Kotlin 的 val 覆盖不了它，必须实现成函数。
+    override fun getWorkManagerConfiguration(): Configuration =
+        Configuration.Builder().build()
 
     private var originalPM: Any? = null
     private lateinit var realPackageName: String
