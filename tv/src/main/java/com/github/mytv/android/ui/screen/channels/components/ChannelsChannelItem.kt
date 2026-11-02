@@ -22,14 +22,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -38,14 +35,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -63,7 +58,6 @@ import coil3.compose.AsyncImagePainter
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.isActive
 import com.github.mytv.core.data.entities.channel.Channel
 import com.github.mytv.core.data.entities.channel.ChannelLine
@@ -91,7 +85,11 @@ import com.github.mytv.android.R
 import com.github.mytv.android.ui.material.ProgressBarDefaults
 import com.github.mytv.android.ui.screen.components.PlayingIndicator
 
-private class ValueRef<T>(var value: T? = null)
+// 固定行高、不裁剪：台名混排中英文时，回退字体（CJK）会让行变高几个像素，同排卡片高度不一致，滚动时抖动
+private val FixedLineHeight = LineHeightStyle(
+    alignment = LineHeightStyle.Alignment.Center,
+    trim = LineHeightStyle.Trim.None,
+)
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -109,10 +107,6 @@ fun ChannelsChannelItem(
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
 
-    val bringIntoViewRequester = remember { BringIntoViewRequester() }
-    val scope = rememberCoroutineScope()
-    val measuredSize = remember { ValueRef<IntSize>() }
-
     Surface(
         modifier = modifier
             .width(3f.gridColumns())
@@ -120,23 +114,8 @@ fun ChannelsChannelItem(
                 onSelect = onChannelSelected,
                 onLongSelect = onChannelFavoriteToggle,
             )
-            .bringIntoViewRequester(bringIntoViewRequester)
-            .onSizeChanged { measuredSize.value = it }
             .onFocusEvent { focusState ->
                 if (focusState.isFocused) {
-                    scope.launch {
-                        val size = measuredSize.value
-                        if (size != null) {
-                            val w = size.width.toFloat()
-                            val h = size.height.toFloat()
-                            val extraX = w * 0.1f
-                            val extraY = h * 0.1f
-                            val rect = Rect(-extraX, -extraY, w + extraX, h + extraY)
-                            bringIntoViewRequester.bringIntoView(rect)
-                        } else {
-                            bringIntoViewRequester.bringIntoView()
-                        }
-                    }
                     onChannelFocused()
                 }
             },
@@ -477,7 +456,7 @@ fun ChannelsChannelItemContent(
             Text(
                 channel.name,
                 maxLines = 1,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMedium.copy(lineHeightStyle = FixedLineHeight),
                 modifier = Modifier
                     .weight(1f, fill = false)
                     .ifElse(isFocused, Modifier.basicMarquee()),
@@ -493,7 +472,7 @@ fun ChannelsChannelItemContent(
             nowProgramme?.title ?: stringResource(R.string.ui_dashboard_featured_no_program),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyMedium.copy(lineHeightStyle = FixedLineHeight),
             color = if (isFocused) dynamicCinema.focus.content.copy(alpha = 0.74f)
             else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.ifElse(isFocused, Modifier.basicMarquee()),

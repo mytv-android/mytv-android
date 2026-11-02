@@ -224,10 +224,13 @@ fun Surface(
     } else null
     M3Surface(
         // 缩放值在绘制阶段读取；无交互容器不需要交互订阅或额外缩放层。
-        modifier = modifier.then(if (interactive) Modifier.graphicsLayer {
-            scaleX = animatedScale?.value ?: 1f
-            scaleY = animatedScale?.value ?: 1f
-        } else Modifier).ifElse(isFocusable, Modifier.focusable(interactionSource = applyedInteractionSource)),
+        // focusable 必须放在缩放 graphicsLayer 之前（外层）：聚焦时系统用 focusable 的外框做 bringIntoView，
+        // 放在缩放层内会把放大后的外框（多出几 px）算进去，导致换方向后第一次横向切换网格多滚一下
+        modifier = modifier.ifElse(isFocusable, Modifier.focusable(interactionSource = applyedInteractionSource))
+            .then(if (interactive) Modifier.graphicsLayer {
+                scaleX = animatedScale?.value ?: 1f
+                scaleY = animatedScale?.value ?: 1f
+            } else Modifier),
         shape = targetShape,
         color = animatedColor,
         contentColor = animatedContentColor,
