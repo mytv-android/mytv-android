@@ -32,6 +32,15 @@ import java.lang.reflect.Proxy
 
 class MyTVApplication : Application(), SingletonImageLoader.Factory, Configuration.Provider, InvocationHandler {
 
+    companion object {
+        /**
+         * 进程跑在设备加密（DE）存储上下文时，CE 里的数据与 WorkManager 都不可用。
+         * 此时只跳过依赖 WorkManager 的小部件更新/调度，进程继续正常运行。
+         */
+        var isDeviceProtectedContext: Boolean = false
+            private set
+    }
+
     // 关闭了 WorkManager 的自动初始化（见 AndroidManifest），配置由这里提供：
     // Glance 小部件更新调用 WorkManager.getInstance() 时按需初始化。
     override val workManagerConfiguration: Configuration
@@ -48,11 +57,11 @@ class MyTVApplication : Application(), SingletonImageLoader.Factory, Configurati
     override fun onCreate() {
         super.onCreate()
 
-        // 解锁前被拉起的进程整个生命周期都是设备加密存储上下文，本应用的数据与
-        // WorkManager 都不可用，且该上下文解锁后不会切换，直接结束等正常启动。
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isDeviceProtectedStorage) {
-            android.os.Process.killProcess(android.os.Process.myPid())
-            return
+        // DE 上下文里 WorkManager 无法初始化：不结束进程，只跳过依赖它的部分。
+        isDeviceProtectedContext =
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isDeviceProtectedStorage
+        if (isDeviceProtectedContext) {
+            Log.w("myTV", "设备加密存储（DE）上下文：跳过 WorkManager 相关的小部件更新与调度")
         }
 
         okhttp3.OkHttp.initialize(this)
@@ -73,12 +82,14 @@ class MyTVApplication : Application(), SingletonImageLoader.Factory, Configurati
         AppData.init(applicationContext)
 
         if (isMain) {
-            ContextCompat.registerReceiver(
-                this,
-                HomeWidgetRefreshReceiver(),
-                IntentFilter(Intent.ACTION_CONFIGURATION_CHANGED),
-                ContextCompat.RECEIVER_NOT_EXPORTED,
-            )
+            if (!isDeviceProtectedContext) {
+                ContextCompat.registerReceiver(
+                    this,
+                    HomeWidgetRefreshReceiver(),
+                    IntentFilter(Intent.ACTION_CONFIGURATION_CHANGED),
+                    ContextCompat.RECEIVER_NOT_EXPORTED,
+                )
+            }
             // ChannelAlias 默认映射表可由网页面板/云同步覆盖，在此把当前配置注入到 core:data。
             // ChannelAlias.defaultAlias 延迟加载，首次使用前注入即可生效。
             com.github.mytv.core.data.utils.ChannelAlias.configuredDefaultAlias =

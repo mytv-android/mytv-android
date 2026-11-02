@@ -13,6 +13,7 @@ import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.appwidget.updateAll
 import androidx.glance.state.PreferencesGlanceStateDefinition
+import com.github.mytv.android.MyTVApplication
 import com.github.mytv.android.ui.screen.main.MainUiState
 import com.github.mytv.android.ui.screen.main.MainViewModel
 import com.github.mytv.android.ui.utils.Configs
@@ -235,16 +236,20 @@ internal object HomeWidgetUpdater {
         }
     }
 
-    suspend fun refreshAll(context: Context, epgList: EpgList? = null) = refreshMutex.withLock {
-        HomeWidgetRepository.refreshSnapshot(context, epgList)
-        coroutineScope {
-            launch { ContinueWidget().updateAll(context) }
-            launch { FavoritesWidget().updateAll(context) }
-            launch { GuideWidget().updateAll(context) }
-            launch { RecentWidget().updateAll(context) }
-            launch { ShortcutsWidget().updateAll(context) }
+    suspend fun refreshAll(context: Context, epgList: EpgList? = null) {
+        // DE 上下文里 WorkManager 无法初始化，整条小部件刷新链路（Glance updateAll）都要跳过
+        if (MyTVApplication.isDeviceProtectedContext) return
+        refreshMutex.withLock {
+            HomeWidgetRepository.refreshSnapshot(context, epgList)
+            coroutineScope {
+                launch { ContinueWidget().updateAll(context) }
+                launch { FavoritesWidget().updateAll(context) }
+                launch { GuideWidget().updateAll(context) }
+                launch { RecentWidget().updateAll(context) }
+                launch { ShortcutsWidget().updateAll(context) }
+            }
+            scheduleNextBoundary(context)
         }
-        scheduleNextBoundary(context)
     }
 
     private fun scheduleNextBoundary(context: Context) {

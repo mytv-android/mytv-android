@@ -37,6 +37,7 @@ import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
+import com.github.mytv.android.MyTVApplication
 import com.github.mytv.android.R
 import com.github.mytv.android.ui.screen.Screens
 import com.github.mytv.android.ui.utils.Configs
@@ -73,6 +74,8 @@ private fun programmeAction(context: Context, channel: Channel, programme: EpgPr
 
 abstract class BaseHomeWidgetReceiver : GlanceAppWidgetReceiver() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        // DE 上下文里 WorkManager 无法初始化，Glance 的更新链路一并跳过
+        if (MyTVApplication.isDeviceProtectedContext) return
         super.onUpdate(context, appWidgetManager, appWidgetIds)
         HomeWidgetUpdater.scheduleSoon(context)
     }
