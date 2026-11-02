@@ -217,27 +217,46 @@ class SherpaOnnxASREngine(
             }
 
             "moonshine" -> {
-                // Moonshine: preprocess.onnx + encode.onnx + uncached_decode.onnx + cached_decode.onnx
-                val preprocessor = modelDir.listFiles()
-                    ?.firstOrNull { it.name.startsWith("preprocess") && it.name.endsWith(".onnx") }
-                val encoder = modelDir.listFiles()
-                    ?.firstOrNull { it.name.startsWith("encode") && it.name.endsWith(".onnx") }
-                val uncachedDecoder = modelDir.listFiles()
-                    ?.firstOrNull { it.name.startsWith("uncached_decode") && it.name.endsWith(".onnx") }
-                val cachedDecoder = modelDir.listFiles()
-                    ?.firstOrNull { it.name.startsWith("cached_decode") && it.name.endsWith(".onnx") }
-                if (preprocessor == null || encoder == null || uncachedDecoder == null || cachedDecoder == null) {
-                    throw IllegalArgumentException(
+                // v1（仅英文）：preprocess.onnx + encode.onnx + uncached_decode.onnx + cached_decode.onnx
+                // v2（2026-02-27 多语言）：encoder_model.ort + decoder_model_merged.ort
+                // sherpa-onnx 按 merged_decoder 是否为空在 v1/v2 两套实现间分派，两种布局都要能认出来
+                val files = modelDir.listFiles()
+                val preprocessor = files?.firstOrNull {
+                    it.name.startsWith("preprocess") && it.name.endsWith(".onnx")
+                }
+                val v1Encoder = files?.firstOrNull {
+                    it.name.startsWith("encode") && it.name.endsWith(".onnx")
+                }
+                val uncachedDecoder = files?.firstOrNull {
+                    it.name.startsWith("uncached_decode") && it.name.endsWith(".onnx")
+                }
+                val cachedDecoder = files?.firstOrNull {
+                    it.name.startsWith("cached_decode") && it.name.endsWith(".onnx")
+                }
+                val v2Encoder = files?.firstOrNull { it.name == "encoder_model.ort" }
+                val mergedDecoder = files?.firstOrNull { it.name == "decoder_model_merged.ort" }
+                val moonshineConfig = when {
+                    v2Encoder != null && mergedDecoder != null ->
+                        OfflineMoonshineModelConfig(
+                            encoder = v2Encoder.absolutePath,
+                            mergedDecoder = mergedDecoder.absolutePath,
+                        )
+
+                    preprocessor != null && v1Encoder != null &&
+                        uncachedDecoder != null && cachedDecoder != null ->
+                        OfflineMoonshineModelConfig(
+                            preprocessor = preprocessor.absolutePath,
+                            encoder = v1Encoder.absolutePath,
+                            uncachedDecoder = uncachedDecoder.absolutePath,
+                            cachedDecoder = cachedDecoder.absolutePath,
+                        )
+
+                    else -> throw IllegalArgumentException(
                         "Moonshine model files not found in ${modelDir.absolutePath}"
                     )
                 }
                 OfflineModelConfig(
-                    moonshine = OfflineMoonshineModelConfig(
-                        preprocessor = preprocessor.absolutePath,
-                        encoder = encoder.absolutePath,
-                        uncachedDecoder = uncachedDecoder.absolutePath,
-                        cachedDecoder = cachedDecoder.absolutePath,
-                    ),
+                    moonshine = moonshineConfig,
                     tokens = File(modelDir, "tokens.txt").absolutePath,
                     modelType = "moonshine",
                     numThreads = 2,
