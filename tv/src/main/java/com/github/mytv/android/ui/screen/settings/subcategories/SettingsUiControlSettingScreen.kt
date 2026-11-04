@@ -65,6 +65,18 @@ fun SettingsUiControlSettingScreen(
     onkeyDownEventLongLeftChanged: (KeyDownAction) -> Unit = {},
     keyDownEventLongRightProvider: () -> KeyDownAction = { KeyDownAction.ToVideoPlayerControllerScreen},
     onkeyDownEventLongRightChanged: (KeyDownAction) -> Unit = {},
+    gestureZoneLeftUpProvider: () -> KeyDownAction = { KeyDownAction.BrightnessUp },
+    onGestureZoneLeftUpChanged: (KeyDownAction) -> Unit = {},
+    gestureZoneLeftDownProvider: () -> KeyDownAction = { KeyDownAction.BrightnessDown },
+    onGestureZoneLeftDownChanged: (KeyDownAction) -> Unit = {},
+    gestureZoneMiddleUpProvider: () -> KeyDownAction = { KeyDownAction.ChangeCurrentChannelToNext },
+    onGestureZoneMiddleUpChanged: (KeyDownAction) -> Unit = {},
+    gestureZoneMiddleDownProvider: () -> KeyDownAction = { KeyDownAction.ChangeCurrentChannelToPrev },
+    onGestureZoneMiddleDownChanged: (KeyDownAction) -> Unit = {},
+    gestureZoneRightUpProvider: () -> KeyDownAction = { KeyDownAction.VolumeUp },
+    onGestureZoneRightUpChanged: (KeyDownAction) -> Unit = {},
+    gestureZoneRightDownProvider: () -> KeyDownAction = { KeyDownAction.VolumeDown },
+    onGestureZoneRightDownChanged: (KeyDownAction) -> Unit = {},
     onBackPressed: () -> Unit = {},
 ) {
     
@@ -80,6 +92,12 @@ fun SettingsUiControlSettingScreen(
     val longDownTitle = stringResource(R.string.ui_control_long_down)
     val longLeftTitle = stringResource(R.string.ui_control_long_left)
     val longRightTitle = stringResource(R.string.ui_control_long_right)
+    val gestureZoneLeftUpTitle = stringResource(R.string.ui_gesture_zone_left_up)
+    val gestureZoneLeftDownTitle = stringResource(R.string.ui_gesture_zone_left_down)
+    val gestureZoneMiddleUpTitle = stringResource(R.string.ui_gesture_zone_middle_up)
+    val gestureZoneMiddleDownTitle = stringResource(R.string.ui_gesture_zone_middle_down)
+    val gestureZoneRightUpTitle = stringResource(R.string.ui_gesture_zone_right_up)
+    val gestureZoneRightDownTitle = stringResource(R.string.ui_gesture_zone_right_down)
     
     SettingsCategoryScreen(
         modifier = modifier,
@@ -219,11 +237,95 @@ fun SettingsUiControlSettingScreen(
             SettingsUiControlSettingItem(
                 titleProvider = { longRightTitle },
                 valueProvider = keyDownEventLongRightProvider,
-                index = -1,
                 onValueChanged = {
                     popupConfig = KeyActionConfig(
                         provider = keyDownEventLongRightProvider,
                         onValueChanged = onkeyDownEventLongRightChanged,
+                    )
+                    visible = true
+                }
+            )
+        }
+
+        item {
+            SettingsUiControlSettingItem(
+                titleProvider = { gestureZoneLeftUpTitle },
+                valueProvider = gestureZoneLeftUpProvider,
+                onValueChanged = {
+                    popupConfig = KeyActionConfig(
+                        provider = gestureZoneLeftUpProvider,
+                        onValueChanged = onGestureZoneLeftUpChanged,
+                    )
+                    visible = true
+                }
+            )
+        }
+
+        item {
+            SettingsUiControlSettingItem(
+                titleProvider = { gestureZoneLeftDownTitle },
+                valueProvider = gestureZoneLeftDownProvider,
+                onValueChanged = {
+                    popupConfig = KeyActionConfig(
+                        provider = gestureZoneLeftDownProvider,
+                        onValueChanged = onGestureZoneLeftDownChanged,
+                    )
+                    visible = true
+                }
+            )
+        }
+
+        item {
+            SettingsUiControlSettingItem(
+                titleProvider = { gestureZoneMiddleUpTitle },
+                valueProvider = gestureZoneMiddleUpProvider,
+                onValueChanged = {
+                    popupConfig = KeyActionConfig(
+                        provider = gestureZoneMiddleUpProvider,
+                        onValueChanged = onGestureZoneMiddleUpChanged,
+                    )
+                    visible = true
+                }
+            )
+        }
+
+        item {
+            SettingsUiControlSettingItem(
+                titleProvider = { gestureZoneMiddleDownTitle },
+                valueProvider = gestureZoneMiddleDownProvider,
+                onValueChanged = {
+                    popupConfig = KeyActionConfig(
+                        provider = gestureZoneMiddleDownProvider,
+                        onValueChanged = onGestureZoneMiddleDownChanged,
+                    )
+                    visible = true
+                }
+            )
+        }
+
+        item {
+            SettingsUiControlSettingItem(
+                titleProvider = { gestureZoneRightUpTitle },
+                valueProvider = gestureZoneRightUpProvider,
+                onValueChanged = {
+                    popupConfig = KeyActionConfig(
+                        provider = gestureZoneRightUpProvider,
+                        onValueChanged = onGestureZoneRightUpChanged,
+                    )
+                    visible = true
+                }
+            )
+        }
+
+        item {
+            SettingsUiControlSettingItem(
+                titleProvider = { gestureZoneRightDownTitle },
+                valueProvider = gestureZoneRightDownProvider,
+                index = -1,
+                onValueChanged = {
+                    popupConfig = KeyActionConfig(
+                        provider = gestureZoneRightDownProvider,
+                        onValueChanged = onGestureZoneRightDownChanged,
                     )
                     visible = true
                 }
@@ -289,6 +391,10 @@ fun SettingsUiControlSettingSubMenu(
         KeyDownAction.ToEpgScreen,
         KeyDownAction.ToChannelLineScreen,
         KeyDownAction.ToVideoPlayerControllerScreen,
+        KeyDownAction.BrightnessUp,
+        KeyDownAction.BrightnessDown,
+        KeyDownAction.VolumeUp,
+        KeyDownAction.VolumeDown,
         KeyDownAction.NoAction
     )
     val childPadding = rememberChildPadding()
@@ -352,6 +458,10 @@ val KeyDownAction.label: String
         KeyDownAction.ToEpgScreen -> stringResource(R.string.ui_keydown_action_program_list)
         KeyDownAction.ToChannelLineScreen -> stringResource(R.string.ui_keydown_action_line_list)
         KeyDownAction.ToVideoPlayerControllerScreen -> stringResource(R.string.ui_keydown_action_playback_control)
+        KeyDownAction.BrightnessUp -> stringResource(R.string.ui_keydown_action_brightness_up)
+        KeyDownAction.BrightnessDown -> stringResource(R.string.ui_keydown_action_brightness_down)
+        KeyDownAction.VolumeUp -> stringResource(R.string.ui_keydown_action_volume_up)
+        KeyDownAction.VolumeDown -> stringResource(R.string.ui_keydown_action_volume_down)
         KeyDownAction.NoAction -> stringResource(R.string.ui_keydown_action_no_action)
         KeyDownAction.SeekForward -> stringResource(R.string.ui_keydown_action_seek_forward)
         KeyDownAction.SeekBackward -> stringResource(R.string.ui_keydown_action_seek_backward)

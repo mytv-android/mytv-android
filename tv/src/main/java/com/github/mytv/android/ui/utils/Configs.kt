@@ -7,7 +7,6 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.encodeToString
-import com.github.mytv.core.data.entities.actions.GestureZoneAction
 import com.github.mytv.core.data.entities.actions.KeyDownAction
 import com.github.mytv.core.data.entities.channel.Channel
 import com.github.mytv.core.data.entities.channel.ChannelList
@@ -220,17 +219,23 @@ object Configs {
         KEYDOWN_EVENT_LONG_SELECT,
 
         /** ==================== 全屏滑动手势 ==================== */
-        /** 全屏滑动 左区域操作 */
-        GESTURE_ZONE_LEFT,
+        /** 全屏滑动 左区域上滑 */
+        GESTURE_ZONE_LEFT_UP,
 
-        /** 全屏滑动 中间区域操作 */
-        GESTURE_ZONE_MIDDLE,
+        /** 全屏滑动 左区域下滑 */
+        GESTURE_ZONE_LEFT_DOWN,
 
-        /** 全屏滑动 右区域操作 */
-        GESTURE_ZONE_RIGHT,
+        /** 全屏滑动 中间区域上滑 */
+        GESTURE_ZONE_MIDDLE_UP,
 
-        /** 反转换台方向 */
-        GESTURE_REVERSE_CHANNEL_DIRECTION,
+        /** 全屏滑动 中间区域下滑 */
+        GESTURE_ZONE_MIDDLE_DOWN,
+
+        /** 全屏滑动 右区域上滑 */
+        GESTURE_ZONE_RIGHT_UP,
+
+        /** 全屏滑动 右区域下滑 */
+        GESTURE_ZONE_RIGHT_DOWN,
 
         /** ==================== 节目单 ==================== */
         /** 启用节目单 */
@@ -1106,34 +1111,52 @@ object Configs {
     )
 
     /** ==================== 全屏滑动手势 ==================== */
-    /** 全屏滑动 左区域：竖向滑动对应的操作 */
-    var gestureZoneLeftAction by SpState.enumInt(
-        KEY.GESTURE_ZONE_LEFT.name,
-        GestureZoneAction.Brightness,
+    /** 全屏滑动 左区域上滑 */
+    var gestureZoneLeftUp by SpState.enumInt(
+        KEY.GESTURE_ZONE_LEFT_UP.name,
+        legacyGestureZoneAction(KEY.GESTURE_ZONE_LEFT, true, KeyDownAction.BrightnessUp),
         { it.value },
-        { GestureZoneAction.fromValue(it) }
+        { KeyDownAction.fromValue(it) }
     )
 
-    /** 全屏滑动 中间区域：竖向滑动对应的操作 */
-    var gestureZoneMiddleAction by SpState.enumInt(
-        KEY.GESTURE_ZONE_MIDDLE.name,
-        GestureZoneAction.ChangeChannel,
+    /** 全屏滑动 左区域下滑 */
+    var gestureZoneLeftDown by SpState.enumInt(
+        KEY.GESTURE_ZONE_LEFT_DOWN.name,
+        legacyGestureZoneAction(KEY.GESTURE_ZONE_LEFT, false, KeyDownAction.BrightnessDown),
         { it.value },
-        { GestureZoneAction.fromValue(it) }
+        { KeyDownAction.fromValue(it) }
     )
 
-    /** 全屏滑动 右区域：竖向滑动对应的操作 */
-    var gestureZoneRightAction by SpState.enumInt(
-        KEY.GESTURE_ZONE_RIGHT.name,
-        GestureZoneAction.Volume,
+    /** 全屏滑动 中间区域上滑 */
+    var gestureZoneMiddleUp by SpState.enumInt(
+        KEY.GESTURE_ZONE_MIDDLE_UP.name,
+        legacyGestureZoneAction(KEY.GESTURE_ZONE_MIDDLE, true, KeyDownAction.ChangeCurrentChannelToNext),
         { it.value },
-        { GestureZoneAction.fromValue(it) }
+        { KeyDownAction.fromValue(it) }
     )
 
-    /** 反转换台方向：换台区域上滑/下滑对应的频道方向对调 */
-    var gestureReverseChannelDirection by SpState.boolean(
-        KEY.GESTURE_REVERSE_CHANNEL_DIRECTION.name,
-        false,
+    /** 全屏滑动 中间区域下滑 */
+    var gestureZoneMiddleDown by SpState.enumInt(
+        KEY.GESTURE_ZONE_MIDDLE_DOWN.name,
+        legacyGestureZoneAction(KEY.GESTURE_ZONE_MIDDLE, false, KeyDownAction.ChangeCurrentChannelToPrev),
+        { it.value },
+        { KeyDownAction.fromValue(it) }
+    )
+
+    /** 全屏滑动 右区域上滑 */
+    var gestureZoneRightUp by SpState.enumInt(
+        KEY.GESTURE_ZONE_RIGHT_UP.name,
+        legacyGestureZoneAction(KEY.GESTURE_ZONE_RIGHT, true, KeyDownAction.VolumeUp),
+        { it.value },
+        { KeyDownAction.fromValue(it) }
+    )
+
+    /** 全屏滑动 右区域下滑 */
+    var gestureZoneRightDown by SpState.enumInt(
+        KEY.GESTURE_ZONE_RIGHT_DOWN.name,
+        legacyGestureZoneAction(KEY.GESTURE_ZONE_RIGHT, false, KeyDownAction.VolumeDown),
+        { it.value },
+        { KeyDownAction.fromValue(it) }
     )
 
     /** ==================== 更新 ==================== */
@@ -2212,10 +2235,12 @@ object Configs {
             keyDownEventLongLeft = keyDownEventLongLeft,
             keyDownEventLongRight = keyDownEventLongRight,
             keyDownEventLongSelect = keyDownEventLongSelect,
-            gestureZoneLeftAction = gestureZoneLeftAction,
-            gestureZoneMiddleAction = gestureZoneMiddleAction,
-            gestureZoneRightAction = gestureZoneRightAction,
-            gestureReverseChannelDirection = gestureReverseChannelDirection,
+            gestureZoneLeftUp = gestureZoneLeftUp,
+            gestureZoneLeftDown = gestureZoneLeftDown,
+            gestureZoneMiddleUp = gestureZoneMiddleUp,
+            gestureZoneMiddleDown = gestureZoneMiddleDown,
+            gestureZoneRightUp = gestureZoneRightUp,
+            gestureZoneRightDown = gestureZoneRightDown,
             updateForceRemind = updateForceRemind,
             updateChannel = updateChannel,
             globalVideoPlayerCore = globalVideoPlayerCore,
@@ -2398,10 +2423,12 @@ object Configs {
         configs.keyDownEventLongLeft?.let { keyDownEventLongLeft = it }
         configs.keyDownEventLongRight?.let { keyDownEventLongRight = it }
         configs.keyDownEventLongSelect?.let { keyDownEventLongSelect = it }
-        configs.gestureZoneLeftAction?.let { gestureZoneLeftAction = it }
-        configs.gestureZoneMiddleAction?.let { gestureZoneMiddleAction = it }
-        configs.gestureZoneRightAction?.let { gestureZoneRightAction = it }
-        configs.gestureReverseChannelDirection?.let { gestureReverseChannelDirection = it }
+        configs.gestureZoneLeftUp?.let { gestureZoneLeftUp = it }
+        configs.gestureZoneLeftDown?.let { gestureZoneLeftDown = it }
+        configs.gestureZoneMiddleUp?.let { gestureZoneMiddleUp = it }
+        configs.gestureZoneMiddleDown?.let { gestureZoneMiddleDown = it }
+        configs.gestureZoneRightUp?.let { gestureZoneRightUp = it }
+        configs.gestureZoneRightDown?.let { gestureZoneRightDown = it }
         configs.updateForceRemind?.let { updateForceRemind = it }
         configs.updateChannel?.let { updateChannel = it }
         configs.globalVideoPlayerCore?.let { globalVideoPlayerCore = it }
@@ -2588,10 +2615,12 @@ object Configs {
         val keyDownEventLongLeft: KeyDownAction? = null,
         val keyDownEventLongRight: KeyDownAction? = null,
         val keyDownEventLongSelect: KeyDownAction? = null,
-        val gestureZoneLeftAction: GestureZoneAction? = null,
-        val gestureZoneMiddleAction: GestureZoneAction? = null,
-        val gestureZoneRightAction: GestureZoneAction? = null,
-        val gestureReverseChannelDirection: Boolean? = null,
+        val gestureZoneLeftUp: KeyDownAction? = null,
+        val gestureZoneLeftDown: KeyDownAction? = null,
+        val gestureZoneMiddleUp: KeyDownAction? = null,
+        val gestureZoneMiddleDown: KeyDownAction? = null,
+        val gestureZoneRightUp: KeyDownAction? = null,
+        val gestureZoneRightDown: KeyDownAction? = null,
         val updateForceRemind: Boolean? = null,
         val updateChannel: String? = null,
         val globalVideoPlayerCore: VideoPlayerCore? = null,
@@ -2762,4 +2791,19 @@ object Configs {
     data class MultiViewSchemeList(
         val value: List<MultiViewScheme> = emptyList(),
     ) : List<MultiViewScheme> by value
+}
+
+/**
+ * 旧版全屏滑动一个区域只有一个竖向操作，拆成上滑/下滑两个绑定后按旧值迁移：
+ * 亮度、音量跟手连续调节，换台上滑下一频道、下滑上一频道。
+ */
+private fun legacyGestureZoneAction(legacyKey: Configs.KEY, isUp: Boolean, default: KeyDownAction): KeyDownAction {
+    if (!SP.contains(legacyKey.name)) return default
+    // 旧值：0 亮度、1 音量、2 换台、3 无操作
+    return when (SP.getInt(legacyKey.name, -1)) {
+        0 -> if (isUp) KeyDownAction.BrightnessUp else KeyDownAction.BrightnessDown
+        1 -> if (isUp) KeyDownAction.VolumeUp else KeyDownAction.VolumeDown
+        2 -> if (isUp) KeyDownAction.ChangeCurrentChannelToNext else KeyDownAction.ChangeCurrentChannelToPrev
+        else -> KeyDownAction.NoAction
+    }
 }

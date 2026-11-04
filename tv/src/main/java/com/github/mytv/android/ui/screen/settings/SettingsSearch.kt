@@ -596,12 +596,6 @@ fun rememberSettingsSearchEntries(
     )
     list += SettingsSearchEntry(
         category = SettingsCategories.CONTROL,
-        title = stringResource(R.string.ui_gesture_zones),
-        description = stringResource(R.string.ui_gesture_zones_desc),
-        subCategory = SettingsSubCategories.UI_GESTURE_ZONES,
-    )
-    list += SettingsSearchEntry(
-        category = SettingsCategories.CONTROL,
         title = stringResource(R.string.ui_control_action_settings),
         description = stringResource(R.string.ui_control_action_settings_desc),
         subCategory = SettingsSubCategories.UI_CONTROL_ACTION,

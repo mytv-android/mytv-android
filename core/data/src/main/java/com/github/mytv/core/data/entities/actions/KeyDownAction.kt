@@ -13,7 +13,11 @@ enum class KeyDownAction(val value: Int){
     ToVideoPlayerControllerScreen(9),
     NoAction(10),
     SeekForward(11),
-    SeekBackward(12);
+    SeekBackward(12),
+    BrightnessUp(13),
+    BrightnessDown(14),
+    VolumeUp(15),
+    VolumeDown(16);
     companion object {
         fun fromValue(value: Int): KeyDownAction {
             return entries.firstOrNull { it.value == value } ?: ChangeCurrentChannelToPrev

@@ -60,7 +60,6 @@ import com.github.mytv.android.ui.screen.settings.subcategories.SettingsEpgRefre
 import com.github.mytv.android.ui.screen.settings.subcategories.SettingsEpgSourceScreen
 import com.github.mytv.android.ui.screen.settings.subcategories.SettingsIptvHybridModeScreen
 import com.github.mytv.android.ui.screen.settings.subcategories.SettingsUiControlSettingScreen
-import com.github.mytv.android.ui.screen.settings.subcategories.SettingsGestureZonesScreen
 import com.github.mytv.android.ui.screen.settings.subcategories.SettingsIptvSourceCacheTimeScreen
 import com.github.mytv.android.ui.screen.settings.subcategories.SettingsIptvSourceScreen
 import com.github.mytv.android.ui.screen.settings.subcategories.SettingsLanguageScreen
@@ -307,9 +306,6 @@ fun SettingsScreen(
                         settingsViewModel = settingsViewModel,
                         toUiControlActionSettingsScreen = {
                             navController.navigateSingleTop(SettingsSubCategories.UI_CONTROL_ACTION.name)
-                        },
-                        toGestureZonesScreen = {
-                            navController.navigateSingleTop(SettingsSubCategories.UI_GESTURE_ZONES.name)
                         },
                         onBackPressed = navigateUpInPane,
                     )
@@ -568,20 +564,30 @@ fun SettingsScreen(
                         onkeyDownEventLongRightChanged = {
                             Configs.keyDownEventLongRight = it
                         },
-                        onBackPressed = navigateUpInPane,
-                    )
-                }
-
-                composable(SettingsSubCategories.UI_GESTURE_ZONES.name) {
-                    SettingsGestureZonesScreen(
-                        leftActionProvider = { Configs.gestureZoneLeftAction },
-                        onLeftActionChanged = { Configs.gestureZoneLeftAction = it },
-                        middleActionProvider = { Configs.gestureZoneMiddleAction },
-                        onMiddleActionChanged = { Configs.gestureZoneMiddleAction = it },
-                        rightActionProvider = { Configs.gestureZoneRightAction },
-                        onRightActionChanged = { Configs.gestureZoneRightAction = it },
-                        reverseChannelProvider = { Configs.gestureReverseChannelDirection },
-                        onReverseChannelChanged = { Configs.gestureReverseChannelDirection = it },
+                        gestureZoneLeftUpProvider = { Configs.gestureZoneLeftUp },
+                        onGestureZoneLeftUpChanged = {
+                            Configs.gestureZoneLeftUp = it
+                        },
+                        gestureZoneLeftDownProvider = { Configs.gestureZoneLeftDown },
+                        onGestureZoneLeftDownChanged = {
+                            Configs.gestureZoneLeftDown = it
+                        },
+                        gestureZoneMiddleUpProvider = { Configs.gestureZoneMiddleUp },
+                        onGestureZoneMiddleUpChanged = {
+                            Configs.gestureZoneMiddleUp = it
+                        },
+                        gestureZoneMiddleDownProvider = { Configs.gestureZoneMiddleDown },
+                        onGestureZoneMiddleDownChanged = {
+                            Configs.gestureZoneMiddleDown = it
+                        },
+                        gestureZoneRightUpProvider = { Configs.gestureZoneRightUp },
+                        onGestureZoneRightUpChanged = {
+                            Configs.gestureZoneRightUp = it
+                        },
+                        gestureZoneRightDownProvider = { Configs.gestureZoneRightDown },
+                        onGestureZoneRightDownChanged = {
+                            Configs.gestureZoneRightDown = it
+                        },
                         onBackPressed = navigateUpInPane,
                     )
                 }

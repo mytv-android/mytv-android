@@ -403,12 +403,19 @@ fun MainContent(
     // 组合期注册，晚于根节点、早于子面板；Android 16 上面板回调仍能优先关闭面板。
     BackHandler(onBack = handleBack)
     val epgSourceFollowIptv = Configs.epgSourceFollowIptv
-    // 全屏三区滑动：落点所在区域决定操作，换台区域一次滑动换一个频道
-    val playerSwipeState = rememberPlayerSwipeState { next ->
-        if (next) {
-            mainContentState.changeCurrentChannelToNext()
-        } else {
-            mainContentState.changeCurrentChannelToPrev()
+    // 全屏三区滑动：落点所在区域 + 上滑/下滑各自绑定一个操作。
+    // 亮度、音量由 PlayerSwipeState 跟手连续调节，其余操作回到这里与遥控按键同一套派发。
+    val playerSwipeState = rememberPlayerSwipeState { action ->
+        getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading)
+    }
+    // 遥控按键派发入口：亮度/音量借滑动状态的步进（同一份窗口音量与提示），其余交给 getKeyDownEvent
+    val dispatchControlAction: (KeyDownAction) -> Unit = { action ->
+        when (action) {
+            KeyDownAction.BrightnessUp, KeyDownAction.BrightnessDown,
+            KeyDownAction.VolumeUp, KeyDownAction.VolumeDown,
+            -> playerSwipeState.step(action)
+
+            else -> getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading)
         }
     }
     val hazeState = rememberHazeState()
@@ -463,12 +470,12 @@ fun MainContent(
             if (channelNumberSelectState.channelNumber.isNotEmpty()) {
                 channelNumberSelectState.confirm()
             } else {
-                getKeyDownEvent(Configs.keyDownEventSelect, settingsViewModel, mainContentState, isLoading)
+                dispatchControlAction(Configs.keyDownEventSelect)
             }
         }
     val parentLongSelectHandler: (() -> Unit)? =
         {
-            getKeyDownEvent(Configs.keyDownEventLongSelect, settingsViewModel, mainContentState, isLoading)
+            dispatchControlAction(Configs.keyDownEventLongSelect)
         }
     val parentContinuousLongSelectHandler: (() -> Unit)? =
         {
@@ -523,19 +530,19 @@ fun MainContent(
                 .hazeSource(state = hazeState)
                 .handleKeyEvents(
                     onUp = {
-                        getKeyDownEvent(Configs.keyDownEventUp, settingsViewModel, mainContentState, isLoading)
+                        dispatchControlAction(Configs.keyDownEventUp)
                     },
                     onDown = {
-                        getKeyDownEvent(Configs.keyDownEventDown, settingsViewModel, mainContentState, isLoading)
+                        dispatchControlAction(Configs.keyDownEventDown)
                     },
                     onLeft = {
-                        getKeyDownEvent(Configs.keyDownEventLeft, settingsViewModel, mainContentState, isLoading)
+                        dispatchControlAction(Configs.keyDownEventLeft)
                     },
                     onRight = {
-                        getKeyDownEvent(Configs.keyDownEventRight, settingsViewModel, mainContentState, isLoading)
+                        dispatchControlAction(Configs.keyDownEventRight)
                     },
                     onLongUp = {
-                        getKeyDownEvent(Configs.keyDownEventLongUp, settingsViewModel, mainContentState, isLoading)
+                        dispatchControlAction(Configs.keyDownEventLongUp)
                     },
                     onLongPressStartUp = {
                         handleLongPressSeek(Configs.keyDownEventLongUp, isPressStart = true)
@@ -543,7 +550,7 @@ fun MainContent(
                     onLongPressEndUp = {
                         val action = Configs.keyDownEventLongUp
                         if (!action.isSeekAction()) {
-                            getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading)
+                            dispatchControlAction(action)
                         }
                     },
                     onContinuousLongUp = {
@@ -554,7 +561,7 @@ fun MainContent(
                     onContinuousLongSelect = parentContinuousLongSelectHandler,
                     onSettings = { mainContentState.isQuickOpScreenVisible = true },
                     onLongLeft = {
-                        getKeyDownEvent(Configs.keyDownEventLongLeft, settingsViewModel, mainContentState, isLoading)
+                        dispatchControlAction(Configs.keyDownEventLongLeft)
                     },
                     onLongPressStartLeft = {
                         handleLongPressSeek(Configs.keyDownEventLongLeft, isPressStart = true)
@@ -562,14 +569,14 @@ fun MainContent(
                     onLongPressEndLeft = {
                         val action = Configs.keyDownEventLongLeft
                         if (!action.isSeekAction()) {
-                            getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading)
+                            dispatchControlAction(action)
                         }
                     },
                     onContinuousLongLeft = {
                         handleLongPressSeek(Configs.keyDownEventLongLeft, isPressStart = false)
                     },
                     onLongRight = {
-                        getKeyDownEvent(Configs.keyDownEventLongRight, settingsViewModel, mainContentState, isLoading)
+                        dispatchControlAction(Configs.keyDownEventLongRight)
                     },
                     onLongPressStartRight = {
                         handleLongPressSeek(Configs.keyDownEventLongRight, isPressStart = true)
@@ -577,14 +584,14 @@ fun MainContent(
                     onLongPressEndRight = {
                         val action = Configs.keyDownEventLongRight
                         if (!action.isSeekAction()) {
-                            getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading)
+                            dispatchControlAction(action)
                         }
                     },
                     onContinuousLongRight = {
                         handleLongPressSeek(Configs.keyDownEventLongRight, isPressStart = false)
                     },
                     onLongDown = {
-                        getKeyDownEvent(Configs.keyDownEventLongDown, settingsViewModel, mainContentState, isLoading)
+                        dispatchControlAction(Configs.keyDownEventLongDown)
                     },
                     onLongPressStartDown = {
                         handleLongPressSeek(Configs.keyDownEventLongDown, isPressStart = true)
@@ -592,7 +599,7 @@ fun MainContent(
                     onLongPressEndDown = {
                         val action = Configs.keyDownEventLongDown
                         if (!action.isSeekAction()) {
-                            getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading)
+                            dispatchControlAction(action)
                         }
                     },
                     onContinuousLongDown = {
@@ -603,9 +610,7 @@ fun MainContent(
                 )
                 .ifElse(
                     !isPortrait,
-                    Modifier.playerSwipeGestures(playerSwipeState) {
-                        Configs.gestureReverseChannelDirection
-                    },
+                    Modifier.playerSwipeGestures(playerSwipeState),
                 )
                 .handleAppRemoteKeys(
                     onFastForward = {
@@ -753,9 +758,7 @@ fun MainContent(
                         onPrevChannel = { mainContentState.changeCurrentChannelToPrev() },
                         onNextChannel = { mainContentState.changeCurrentChannelToNext() },
                         // 与横屏同一套全屏三区滑动：落点分左/中/右，各自执行配置的操作
-                        gestureModifier = Modifier.playerSwipeGestures(playerSwipeState) {
-                            Configs.gestureReverseChannelDirection
-                        },
+                        gestureModifier = Modifier.playerSwipeGestures(playerSwipeState),
                         onBack = onBackPressed,
                         onShowController = { mainContentState.isVideoPlayerControllerScreenVisible = true },
                         onFullscreen = onRequestFullscreen,
