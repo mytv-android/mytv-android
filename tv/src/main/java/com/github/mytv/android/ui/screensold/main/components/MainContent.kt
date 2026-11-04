@@ -403,7 +403,7 @@ fun MainContent(
     // 组合期注册，晚于根节点、早于子面板；Android 16 上面板回调仍能优先关闭面板。
     BackHandler(onBack = handleBack)
     val epgSourceFollowIptv = Configs.epgSourceFollowIptv
-    // 全屏三区滑动：落点所在区域 + 上滑/下滑各自绑定一个操作。
+    // 全屏三区滑动：落点所在区域 + 上滑/下滑各自绑定一个操作；横向滑动派发左右键动作（默认换源）。
     // 亮度、音量由 PlayerSwipeState 跟手连续调节，其余操作回到这里与遥控按键同一套派发。
     val playerSwipeState = rememberPlayerSwipeState { action ->
         getKeyDownEvent(action, settingsViewModel, mainContentState, isLoading)
