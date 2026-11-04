@@ -226,6 +226,9 @@
     <string name="ui_gesture_zone_right_down">右侧下滑</string>
     <string name="ui_control_action_settings">按键/滑动行为</string>
     <string name="ui_control_action_settings_desc">自定义播放界面遥控器按键与全屏滑动的行为</string>
+    <string name="ui_control_group_key">按键</string>
+    <string name="ui_control_group_long_key">长按按键</string>
+    <string name="ui_control_group_swipe">全屏滑动</string>
     <string name="ui_debug_show_fps">显示性能信息</string>
     <string name="ui_debug_show_fps_desc">在屏幕角落显示 FPS、帧时间、Jank、PSS 内存等性能信息</string>
     <string name="ui_debug_show_player_metadata">显示播放器信息</string>

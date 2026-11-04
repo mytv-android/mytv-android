@@ -226,6 +226,9 @@
     <string name="ui_gesture_zone_right_down">Swipe Down on Right Zone</string>
     <string name="ui_control_action_settings">Key / Swipe Actions</string>
     <string name="ui_control_action_settings_desc">Customize remote key and full-screen swipe actions in the playback interface</string>
+    <string name="ui_control_group_key">Keys</string>
+    <string name="ui_control_group_long_key">Long-press Keys</string>
+    <string name="ui_control_group_swipe">Full-screen Swipe</string>
     <string name="ui_debug_show_fps">Show Performance Info</string>
     <string name="ui_debug_show_fps_desc">Display FPS, frame time, jank count, PSS memory at the corner</string>
     <string name="ui_debug_show_player_metadata">Show Player Info</string>

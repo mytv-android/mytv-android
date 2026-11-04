@@ -23,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import com.github.mytv.android.ui.material.ListItem
 import androidx.compose.material3.Text
 import com.github.mytv.android.ui.rememberChildPadding
@@ -92,6 +93,9 @@ fun SettingsUiControlSettingScreen(
     val longDownTitle = stringResource(R.string.ui_control_long_down)
     val longLeftTitle = stringResource(R.string.ui_control_long_left)
     val longRightTitle = stringResource(R.string.ui_control_long_right)
+    val keyGroupTitle = stringResource(R.string.ui_control_group_key)
+    val longKeyGroupTitle = stringResource(R.string.ui_control_group_long_key)
+    val swipeGroupTitle = stringResource(R.string.ui_control_group_swipe)
     val gestureZoneLeftUpTitle = stringResource(R.string.ui_gesture_zone_left_up)
     val gestureZoneLeftDownTitle = stringResource(R.string.ui_gesture_zone_left_down)
     val gestureZoneMiddleUpTitle = stringResource(R.string.ui_gesture_zone_middle_up)
@@ -104,7 +108,10 @@ fun SettingsUiControlSettingScreen(
         header = { BreadcrumbTitle("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_control)} / ${stringResource(R.string.ui_control_action_settings)}") },
         onBackPressed = onBackPressed,
     ) { firstItemFocusRequester ->
-        
+        item {
+            SettingsSectionTitle(keyGroupTitle)
+        }
+
         item {
             SettingsUiControlSettingItem(
                 modifier = Modifier.focusRequester(firstItemFocusRequester),
@@ -178,6 +185,10 @@ fun SettingsUiControlSettingScreen(
         }
 
         item {
+            SettingsSectionTitle(longKeyGroupTitle)
+        }
+
+        item {
             SettingsUiControlSettingItem(
                 titleProvider = { longSelectTitle },
                 valueProvider = keyDownEventLongSelectProvider,
@@ -237,6 +248,7 @@ fun SettingsUiControlSettingScreen(
             SettingsUiControlSettingItem(
                 titleProvider = { longRightTitle },
                 valueProvider = keyDownEventLongRightProvider,
+                index = -1,
                 onValueChanged = {
                     popupConfig = KeyActionConfig(
                         provider = keyDownEventLongRightProvider,
@@ -248,9 +260,14 @@ fun SettingsUiControlSettingScreen(
         }
 
         item {
+            SettingsSectionTitle(swipeGroupTitle)
+        }
+
+        item {
             SettingsUiControlSettingItem(
                 titleProvider = { gestureZoneLeftUpTitle },
                 valueProvider = gestureZoneLeftUpProvider,
+                index = 1,
                 onValueChanged = {
                     popupConfig = KeyActionConfig(
                         provider = gestureZoneLeftUpProvider,
@@ -347,6 +364,17 @@ fun SettingsUiControlSettingScreen(
         )
     }
         
+}
+
+/** 分组小标题：与设置分类列表的分组标题同一规格（次要色、labelMedium） */
+@Composable
+private fun SettingsSectionTitle(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp),
+    )
 }
 
 @Composable

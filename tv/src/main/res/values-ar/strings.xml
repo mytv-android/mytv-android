@@ -227,6 +227,9 @@
     <string name="ui_gesture_zone_right_down">التمرير لأسفل في المنطقة اليمنى</string>
     <string name="ui_control_action_settings">إجراءات الأزرار والتمرير</string>
     <string name="ui_control_action_settings_desc">تخصيص إجراءات أزرار الجهاز والتمرير بملء الشاشة في واجهة التشغيل</string>
+    <string name="ui_control_group_key">الأزرار</string>
+    <string name="ui_control_group_long_key">الضغط الطويل على الأزرار</string>
+    <string name="ui_control_group_swipe">التمرير بملء الشاشة</string>
     <string name="ui_debug_show_fps">عرض معلومات الأداء</string>
     <string name="ui_debug_show_fps_desc">عرض معدل الإطارات في الثانية، وزمن الإطار، وعدد التعثرات، وذاكرة PSS في زاوية الشاشة</string>
     <string name="ui_debug_show_player_metadata">عرض معلومات المشغل</string>
