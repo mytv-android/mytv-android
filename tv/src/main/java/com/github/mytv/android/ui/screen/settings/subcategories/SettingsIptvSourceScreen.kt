@@ -86,7 +86,7 @@ fun SettingsIptvSourceScreen(
 
     AppScreen(
         modifier = modifier,
-        header = { BreadcrumbTitle("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_source)} / ${stringResource(R.string.ui_custom_subscription_source)}") },
+        header = { BreadcrumbTitle("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.settings_category_source)} / ${stringResource(R.string.ui_custom_subscription_source)}") },
         headerExtra = {
             AppScaffoldHeaderBtn(
                 title = stringResource(R.string.ui_refresh_all),

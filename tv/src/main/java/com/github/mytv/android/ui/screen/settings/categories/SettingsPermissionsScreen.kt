@@ -27,7 +27,7 @@ fun SettingsPermissionsScreen(
 ) {
     SettingsCategoryScreen(
         modifier = modifier,
-        header = { BreadcrumbTitle("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_permissions)}") },
+        header = { BreadcrumbTitle("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.settings_category_app)} / ${stringResource(R.string.ui_channel_view_permissions)}") },
         onBackPressed = onBackPressed,
     ) { firstItemFocusRequester ->
         item {
@@ -75,6 +75,7 @@ fun SettingsPermissionsScreen(
 
             SettingsListItem(
                 headlineContent = stringResource(R.string.ui_permission_read_phone_state),
+                supportingContent = stringResource(R.string.settings_permission_read_phone_state_desc),
                 trailingContent = { PermissionStatusIcon(hasPermission) },
                 index = -1,
                 onSelect = {

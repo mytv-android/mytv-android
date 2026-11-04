@@ -3,14 +3,20 @@ package com.github.mytv.android.ui.screen.settings.subcategories
 import com.github.mytv.android.ui.screen.components.BreadcrumbTitle
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import com.github.mytv.android.R
+import com.github.mytv.android.ui.screen.settings.components.LocalSettingsItemPosition
 import com.github.mytv.android.ui.screen.settings.components.SettingsCategoryScreen
+import com.github.mytv.android.ui.screen.settings.components.SettingsItemPosition
 import com.github.mytv.android.ui.screen.settings.components.SettingsListItem
+import com.github.mytv.android.ui.screen.settings.components.SettingsPickerItem
 import com.github.mytv.android.ui.screen.settings.components.SettingsTextListItem
+import com.github.mytv.android.ui.screen.settings.components.translationEngineChoice
+import com.github.mytv.android.ui.screen.settings.components.translationTargetLangChoice
 import com.github.mytv.android.ui.material.Switch
 import com.github.mytv.android.ui.theme.MyTvTheme
 import java.text.DecimalFormat
@@ -19,9 +25,6 @@ import java.text.DecimalFormat
 fun SettingsVideoPlayerTranslationScreen(
     modifier: Modifier = Modifier,
     engineProvider: () -> String = { "" },
-    toTranslationEngineScreen: () -> Unit = {},
-    targetLangProvider: () -> String = { "en" },
-    toTranslationTargetLangScreen: () -> Unit = {},
     fontScaleProvider: () -> Float = { 1f },
     colorProvider: () -> Int = { 0 },
     toTranslationStyleScreen: () -> Unit = {},
@@ -60,66 +63,36 @@ fun SettingsVideoPlayerTranslationScreen(
     }
     val styleSummary = "×${DecimalFormat("#.#").format(fontScaleProvider())}  $colorText"
 
-    val langOptions = listOf(
-        "en" to "English",
-        "zh" to "中文",
-        "ja" to "日本語",
-        "ko" to "한국어",
-        "fr" to "Français",
-        "de" to "Deutsch",
-        "es" to "Español",
-        "ru" to "Русский",
-        "pt" to "Português",
-        "it" to "Italiano",
-        "th" to "ไทย",
-        "vi" to "Tiếng Việt",
-        "id" to "Bahasa Indonesia",
-        "ms" to "Bahasa Melayu",
-        "ar" to "العربية",
-        "yue" to "粤语",
-    )
-
     SettingsCategoryScreen(
         modifier = modifier,
         header = {
             BreadcrumbTitle(
                 "${stringResource(R.string.ui_dashboard_module_settings)} / " +
-                    "${stringResource(R.string.ui_channel_view_player)} / " +
+                    "${stringResource(R.string.settings_category_enhance)} / " +
                     "${stringResource(R.string.ui_player_view_asr_translation_settings)}"
             )
         },
         onBackPressed = onBackPressed,
     ) { firstItemFocusRequester ->
         item {
-            SettingsListItem(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusRequester(firstItemFocusRequester),
-                headlineContent = stringResource(R.string.ui_player_view_asr_translation_engine),
-                trailingContent = when (engine) {
-                    "tencent" -> stringResource(R.string.ui_player_view_asr_translation_engine_tencent)
-                    "baidu" -> stringResource(R.string.ui_player_view_asr_translation_engine_baidu)
-                    "mtranserver" -> stringResource(R.string.ui_player_view_asr_translation_engine_mtranserver)
-                    "youdao" -> stringResource(R.string.ui_player_view_asr_translation_engine_youdao)
-                    "google" -> stringResource(R.string.ui_player_view_asr_translation_engine_google)
-                    "microsoft" -> stringResource(R.string.ui_player_view_asr_translation_engine_microsoft)
-                    else -> stringResource(R.string.ui_player_view_asr_translation_not_configured)
-                },
-                onSelect = toTranslationEngineScreen,
-                link = true,
-                index = 1,
-            )
+            // 旧版页面靠行的 index 取分段圆角；选择行没有 index 参数，用位置给出组首的上外角
+            CompositionLocalProvider(LocalSettingsItemPosition provides SettingsItemPosition(0, 2)) {
+                SettingsPickerItem(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(firstItemFocusRequester),
+                    title = stringResource(R.string.ui_player_view_asr_translation_engine),
+                    choice = translationEngineChoice(),
+                )
+            }
         }
 
         item {
-            val currentLang = targetLangProvider().ifBlank { "en" }
-            SettingsListItem(
+            SettingsPickerItem(
                 modifier = Modifier.fillMaxWidth(),
-                headlineContent = stringResource(R.string.ui_player_view_asr_translation_target_lang),
-                supportingContent = stringResource(R.string.ui_player_view_asr_translation_target_lang_desc),
-                trailingContent = langOptions.find { it.first == currentLang }?.second ?: currentLang,
-                onSelect = toTranslationTargetLangScreen,
-                link = true,
+                title = stringResource(R.string.ui_player_view_asr_translation_target_lang),
+                choice = translationTargetLangChoice(),
+                description = stringResource(R.string.ui_player_view_asr_translation_target_lang_desc),
             )
         }
 

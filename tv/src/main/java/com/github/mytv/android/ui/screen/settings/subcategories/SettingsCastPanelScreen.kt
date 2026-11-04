@@ -58,7 +58,7 @@ fun SettingsCastPanelScreen(
         header = {
             BreadcrumbTitle(
                 "${stringResource(R.string.ui_dashboard_module_settings)} / " +
-                    "${stringResource(R.string.ui_channel_view_general)} / " +
+                    "${stringResource(R.string.settings_category_cast)} / " +
                     stringResource(R.string.settings_cast_panel),
             )
         },

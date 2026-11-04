@@ -18,17 +18,20 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.mytv.android.ui.utils.DevicePerformance
 
-data class PortraitSegment(val label: String, val icon: ImageVector)
+/** [icon] 为 null 时只显示文字（设置页的行内单选） */
+data class PortraitSegment(val label: String, val icon: ImageVector? = null)
 
 /**
  * 单选的连接式按钮组（M3E connected button group），尺寸照 ConnectedButtonGroupSmallTokens：
  * 高 40dp、按钮间 2dp、外角全圆（20dp）、内角 8dp、按下内角 4dp、选中全圆；选中切换与按下时圆角过渡（[PortraitPressable] 内部用 [animatedCorners]）。
  * 选中 primary / onPrimary，未选 portraitContainerColor / onSurfaceVariant（页面底是主题背景，未选态要比它亮一级）。
+ * 放进容器行里（设置页行内单选）时未选态再拉开一级：传 [unselectedColor] = portraitInsetColor()。
  */
 @Composable
 fun PortraitConnectedButtonGroup(
@@ -36,6 +39,7 @@ fun PortraitConnectedButtonGroup(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    unselectedColor: Color = portraitContainerColor(),
 ) {
     val colors = MaterialTheme.colorScheme
     val full = 20.dp
@@ -66,7 +70,7 @@ fun PortraitConnectedButtonGroup(
                 } else {
                     Corners.horizontal(start = if (isFirst) full else pressedInner, end = if (isLast) full else pressedInner)
                 },
-                color = if (selected) colors.primary else portraitContainerColor(),
+                color = if (selected) colors.primary else unselectedColor,
                 contentColor = if (selected) colors.onPrimary else colors.onSurfaceVariant,
                 onClick = { onSelect(index) },
                 contentAlignment = Alignment.Center,
@@ -75,7 +79,9 @@ fun PortraitConnectedButtonGroup(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Icon(segment.icon, contentDescription = null, modifier = Modifier.size(18.dp))
+                    if (segment.icon != null) {
+                        Icon(segment.icon, contentDescription = null, modifier = Modifier.size(18.dp))
+                    }
                     Text(
                         text = segment.label,
                         style = if (selected) MaterialTheme.typography.labelLargeEmphasized

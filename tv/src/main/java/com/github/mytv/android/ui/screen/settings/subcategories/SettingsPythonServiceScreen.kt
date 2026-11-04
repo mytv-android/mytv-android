@@ -242,6 +242,7 @@ fun SettingsPythonServiceScreen(
         header = {
             BreadcrumbTitle(
                 "${stringResource(R.string.ui_dashboard_module_settings)} / " +
+                    "${stringResource(R.string.settings_category_cast)} / " +
                     stringResource(R.string.ui_python_service)
             )
         },

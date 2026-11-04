@@ -56,7 +56,7 @@ fun SettingsVideoPlayerProxyRuleScreen(
         header = {
             BreadcrumbTitle(
                 "${stringResource(R.string.ui_dashboard_module_settings)} / " +
-                    "${stringResource(R.string.ui_channel_view_player)} / " +
+                    "${stringResource(R.string.settings_category_network)} / " +
                     stringResource(R.string.ui_player_view_proxy_rules)
             )
         },
@@ -156,7 +156,7 @@ fun SettingsVideoPlayerDecoderRegexScreen(
         header = {
             BreadcrumbTitle(
                 "${stringResource(R.string.ui_dashboard_module_settings)} / " +
-                    "${stringResource(R.string.ui_channel_view_player)} / " +
+                    "${stringResource(R.string.settings_category_player)} / " +
                     stringResource(R.string.ui_player_view_decoder_regex)
             )
         },

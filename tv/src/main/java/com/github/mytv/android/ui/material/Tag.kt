@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.dp
@@ -39,22 +40,19 @@ fun Tag(
     val tagShape = LocalDynamicCinemaTokens.current.shapes.tag
     Box(
         modifier = modifier
-            .ifElse(
-                size == TagSize.Default,
-                Modifier.height(22.dp),
-                Modifier.height(24.dp),
-            )
+            .height(size.height)
             .ifElse(
                 outline,
                 Modifier.border(1.dp, colors.containerColor, tagShape),
                 Modifier.background(colors.containerColor, tagShape),
             )
-            .padding(horizontal = 8.dp, vertical = 2.dp),
+            .padding(horizontal = if (size == TagSize.Small) 6.dp else 8.dp, vertical = 2.dp),
     ) {
         Text(
             text = text,
             modifier = Modifier.align(Alignment.Center),
             style = when (size) {
+                TagSize.Small -> MaterialTheme.typography.labelSmall
                 TagSize.Default -> MaterialTheme.typography.labelMedium
                 TagSize.Large -> MaterialTheme.typography.labelLarge
             },
@@ -95,11 +93,7 @@ fun Tag(
     val tagShape = LocalDynamicCinemaTokens.current.shapes.tag
     Box(
         modifier = modifier
-            .ifElse(
-                size == TagSize.Default,
-                Modifier.height(22.dp),
-                Modifier.height(24.dp),
-            )
+            .height(size.height)
             .ifElse(
                 outline,
                 Modifier.border(1.dp, colors.containerColor, tagShape),
@@ -121,6 +115,7 @@ fun Tag(
                 Text(
                     text = label,
                     style = when (size) {
+                        TagSize.Small -> MaterialTheme.typography.labelSmall
                         TagSize.Default -> MaterialTheme.typography.labelMedium
                         TagSize.Large -> MaterialTheme.typography.labelLarge
                     },
@@ -131,8 +126,9 @@ fun Tag(
     }
 }
 
-enum class TagSize {
-    Default, Large
+/** 标签高度：Small 20（设置行标题后的推荐 / Beta / 条件标签），Default 22，Large 24 */
+enum class TagSize(val height: Dp) {
+    Small(20.dp), Default(22.dp), Large(24.dp)
 }
 
 data class TagColors(

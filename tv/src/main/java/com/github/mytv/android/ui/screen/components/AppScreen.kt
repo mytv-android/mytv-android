@@ -20,6 +20,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -372,8 +373,15 @@ data class AppThemeDef(
 )
 
 /**
+ * 整页背景开关：false 时 [AppScreen] 不再画整页主题背景，由外层已画好的背景透出。
+ * 电视设置页左侧导航 + 右侧分类页时，分类页只占右侧一块，再画一次背景会与外层背景在导航边界错开。
+ */
+val LocalPageBackdrop = compositionLocalOf { true }
+
+/**
  * [pageBackground] 为 true 表示这是整页背景：竖屏时整窗主题背景已由 ProvideAdaptiveLayout 铺满（连状态栏、导航栏底下也画），
- * 这里再画一次会在安全区边界留下接缝，所以竖屏跳过；横屏照常画。主题预览、音频屏保这类局部用法保持 false。
+ * 这里再画一次会在安全区边界留下接缝，所以竖屏跳过；横屏照常画（[LocalPageBackdrop] 为 false 时也跳过）。
+ * 主题预览、音频屏保这类局部用法保持 false。
  */
 @Composable
 fun AppThemeWrapper(
@@ -381,7 +389,7 @@ fun AppThemeWrapper(
     pageBackground: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    if (!(pageBackground && isPortraitLayout())) {
+    if (!(pageBackground && (isPortraitLayout() || !LocalPageBackdrop.current))) {
         AppThemeBackdrop(appThemeDef, cacheImage = pageBackground)
     }
     content()

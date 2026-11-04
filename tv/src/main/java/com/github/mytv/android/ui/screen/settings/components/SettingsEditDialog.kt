@@ -444,6 +444,8 @@ fun SettingsTextListItem(
     monospace: Boolean = false,
     keyboardType: KeyboardType = KeyboardType.Text,
     validate: (String) -> String? = { null },
+    tags: List<SettingsTag> = emptyList(),
+    detail: String? = null,
 ) {
     var editing by remember { mutableStateOf(false) }
 
@@ -457,6 +459,8 @@ fun SettingsTextListItem(
             trailingIcon = trailingIcon,
             onSelect = { editing = true },
             remoteConfig = true,
+            tags = tags,
+            detail = detail,
         )
     } else {
         SettingsListItem(
@@ -468,6 +472,8 @@ fun SettingsTextListItem(
             trailingIcon = trailingIcon,
             onSelect = { editing = true },
             remoteConfig = true,
+            tags = tags,
+            detail = detail,
         )
     }
 

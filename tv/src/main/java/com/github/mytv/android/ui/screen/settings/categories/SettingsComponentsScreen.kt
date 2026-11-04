@@ -191,6 +191,7 @@ fun SettingsComponentsScreen(
         header = {
             BreadcrumbTitle(
                 "${stringResource(R.string.ui_dashboard_module_settings)} / " +
+                    "${stringResource(R.string.settings_category_cast)} / " +
                     "${stringResource(R.string.ui_settings_components)}"
             )
         },
@@ -204,7 +205,7 @@ fun SettingsComponentsScreen(
                     .fillMaxWidth()
                     .focusRequester(firstItemFocusRequester),
                 title = runtimeTitle,
-                description = stringResource(R.string.ui_python_service_runtime_desc),
+                description = stringResource(R.string.settings_component_python_desc),
                 stateText = when (state) {
                     is PythonRuntimeManager.State.Ready -> "已安装"
                     is PythonRuntimeManager.State.NotDownloaded -> "未下载"
@@ -238,7 +239,7 @@ fun SettingsComponentsScreen(
             ComponentDownloadRow(
                 modifier = Modifier.fillMaxWidth(),
                 title = runtimeTitle,
-                description = stringResource(R.string.ui_php_service_runtime_desc),
+                description = stringResource(R.string.settings_component_php_desc),
                 stateText = when (state) {
                     is PhpRuntimeManager.State.Ready -> "已安装"
                     is PhpRuntimeManager.State.NotDownloaded -> "未下载"

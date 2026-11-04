@@ -51,7 +51,7 @@ fun SettingsChannelGroupVisibilityScreen(
 
     AppScreen(
         modifier = modifier.padding(top = 10.dp),
-        header = { BreadcrumbTitle("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_source)} / ${stringResource(R.string.ui_channel_group_manage)}") },
+        header = { BreadcrumbTitle("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.settings_category_source)} / ${stringResource(R.string.ui_channel_group_manage)}") },
         canBack = true,
         onBackPressed = onBackPressed,
     ) {

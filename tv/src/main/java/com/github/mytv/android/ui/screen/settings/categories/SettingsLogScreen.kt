@@ -54,7 +54,7 @@ fun SettingsLogScreen(
     
     SettingsCategoryScreen(
         modifier = modifier,
-        header = { BreadcrumbTitle("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_log)}") },
+        header = { BreadcrumbTitle("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.settings_category_debug)} / ${stringResource(R.string.ui_channel_view_log)}") },
         onBackPressed = onBackPressed,
     ) { firstItemFocusRequester ->
         itemsIndexed(logItems) { index, log ->

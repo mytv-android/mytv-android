@@ -187,7 +187,7 @@ fun SettingsVideoPlayerASRScreen(
         header = {
             BreadcrumbTitle(
                 "${stringResource(R.string.ui_dashboard_module_settings)} / " +
-                    "${stringResource(R.string.ui_channel_view_player)} / " +
+                    "${stringResource(R.string.settings_category_enhance)} / " +
                     "${stringResource(R.string.ui_player_view_asr_settings)}"
             )
         },

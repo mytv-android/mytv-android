@@ -156,7 +156,7 @@ fun SettingsEpgSourceScreen(
 
     AppScreen(
         modifier = modifier,
-        header = { BreadcrumbTitle("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_epg)} / ${stringResource(R.string.ui_epg_source_custom)}") },
+        header = { BreadcrumbTitle("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.settings_category_source)} / ${stringResource(R.string.ui_epg_source_custom)}") },
         headerExtra = {
             AppScaffoldHeaderBtn(
                 title = stringResource(R.string.ui_refresh_all),

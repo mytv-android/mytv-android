@@ -141,7 +141,10 @@ object HttpServer : Loggable("HttpServer") {
                 }
                 
                 server.get("/(?!api)[^.]*") { request, response ->
-                    handleAssets(response, context, "text/html", "panel/" + request.path.removePrefix("/") + "/index.html")
+                    val page = "panel/" + request.path.removePrefix("/") + "/index.html"
+                    // 没有预渲染页（旧地址重定向等）时回落到客户端渲染入口，由面板路由跳转
+                    val exists = runCatching { context.assets.open(page).close() }.isSuccess
+                    handleAssets(response, context, "text/html", if (exists) page else "panel/index.csr.html")
                 }
 
                 server.get("/(?!api).*") { request, response ->

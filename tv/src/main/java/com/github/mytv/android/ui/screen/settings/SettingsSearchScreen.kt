@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -51,6 +52,7 @@ import com.github.mytv.android.ui.screen.components.AppScreen
 import com.github.mytv.android.ui.screen.components.BreadcrumbTitle
 import com.github.mytv.android.ui.screen.components.portrait.portraitContainerColor
 import com.github.mytv.android.ui.screen.search.components.SearchKeyboard
+import com.github.mytv.android.ui.screen.settings.components.LocalSettingsPicker
 import com.github.mytv.android.ui.screen.settings.components.SettingsListItem
 import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.theme.MyTvTheme
@@ -61,13 +63,15 @@ import com.github.mytv.core.designsystem.Icon.Filled
 
 /**
  * 设置搜索页：横屏复用现有搜索页（输入 + 虚拟键盘 + 设置行），竖屏复用搜索胶囊与分段列表。
- * 结果行为：有子页面就进入子页面；纯开关就地切换；其余进入所属分类。
+ * 结果行为：单选设置就地打开选择面板（与设置页同一个面板）；有子页面就进入子页面；纯开关就地切换；其余进入所属分类。
+ * [onCheckUpdate] 给「更新渠道」的选择面板用：选完按新渠道检查更新（与「应用」页一致）。
  */
 @Composable
 fun SettingsSearchScreen(
     modifier: Modifier = Modifier,
     onOpenSubCategory: (SettingsSubCategories) -> Unit = {},
     onOpenCategory: (SettingsCategories) -> Unit = {},
+    onCheckUpdate: () -> Unit = {},
     onBackPressed: () -> Unit = {},
 ) {
     val dynamicCinema = LocalDynamicCinemaTokens.current
@@ -76,7 +80,7 @@ fun SettingsSearchScreen(
     // 就地切换开关后用它触发重组，让结果里的取值跟着变
     var revision by remember { mutableIntStateOf(0) }
 
-    val entries = rememberSettingsSearchEntries()
+    val entries = rememberSettingsSearchEntries(onCheckUpdate = onCheckUpdate)
     val categoryNames = SettingsCategories.entries.associateWith { stringResource(it.title) }
     // 输入时 entries 每次重组都是新列表；用内容签名做 key，避免每个按键都重建拼音索引
     val entriesSignature = entries.joinToString("|") { "${it.title}\u0001${it.value}\u0001${it.switchOn}" }
@@ -251,42 +255,11 @@ fun SettingsSearchResults(
     firstItemFocusRequester: FocusRequester? = null,
 ) {
     if (grouped) {
-        val groups = results.groupBy { it.category }
         LazyColumn(
             modifier = modifier,
             contentPadding = contentPadding,
         ) {
-            groups.forEach { (category, entries) ->
-                item(key = "search-header-${category.name}") {
-                    Text(
-                        text = stringResource(category.title),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp),
-                    )
-                }
-                item(key = "search-group-${category.name}") {
-                    Column(
-                        modifier = Modifier
-                            .padding(horizontal = 16.dp)
-                            .clip(RoundedCornerShape(16.dp)),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        entries.forEachIndexed { index, entry ->
-                            SettingsSearchResultRow(
-                                entry = entry,
-                                index = when {
-                                    entries.size == 1 -> 2
-                                    index == 0 -> 1
-                                    index == entries.lastIndex -> -1
-                                    else -> 0
-                                },
-                                onSelect = onSelect,
-                            )
-                        }
-                    }
-                }
-            }
+            settingsSearchResultGroups(results = results, onSelect = onSelect)
         }
     } else {
         LazyColumn(
@@ -315,6 +288,48 @@ fun SettingsSearchResults(
     }
 }
 
+/** 竖屏结果：按分类分段（分类名 + 16dp 圆角分段组）；设置首页就地搜索与搜索页共用 */
+fun LazyListScope.settingsSearchResultGroups(
+    results: List<SettingsSearchEntry>,
+    onSelect: (SettingsSearchEntry) -> Unit,
+) {
+    results.groupBy { it.category }.forEach { (category, entries) ->
+        item(key = "search-header-${category.name}") {
+            Text(
+                text = stringResource(category.title),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp),
+            )
+        }
+        item(key = "search-group-${category.name}") {
+            Column(
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .clip(RoundedCornerShape(16.dp)),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                entries.forEachIndexed { index, entry ->
+                    SettingsSearchResultRow(
+                        entry = entry,
+                        index = when {
+                            entries.size == 1 -> 2
+                            index == 0 -> 1
+                            index == entries.lastIndex -> -1
+                            else -> 0
+                        },
+                        onSelect = onSelect,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 一条结果。单选设置（[SettingsSearchEntry.picker]）在这里就地打开选择面板，面板关闭后焦点回到本行（竖屏不放焦点）；
+ * 其余交给 [onSelect]。
+ */
 @Composable
 private fun SettingsSearchResultRow(
     entry: SettingsSearchEntry,
@@ -322,6 +337,19 @@ private fun SettingsSearchResultRow(
     onSelect: (SettingsSearchEntry) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val picker = LocalSettingsPicker.current
+    val isPortrait = isPortraitLayout()
+    val focusRequester = remember { FocusRequester() }
+    val pickerSpec = entry.picker
+    val select: () -> Unit = {
+        if (pickerSpec != null) {
+            picker.open(pickerSpec, if (isPortrait) null else focusRequester)
+        } else {
+            onSelect(entry)
+        }
+    }
+    val link = entry.subCategory != null || (pickerSpec != null && isPortrait)
+    val rowModifier = modifier.focusRequester(focusRequester)
     val categoryName = stringResource(entry.category.title)
     val supporting = if (entry.description.isNullOrBlank()) {
         categoryName
@@ -334,31 +362,31 @@ private fun SettingsSearchResultRow(
     }
     when {
         entry.isSwitch -> SettingsListItem(
-            modifier = modifier,
+            modifier = rowModifier,
             headlineContent = entry.title,
             supportingContent = supporting,
             trailingContent = { Switch(entry.switchOn, null) },
             index = index,
-            onSelect = { onSelect(entry) },
+            onSelect = select,
         )
 
         value != null -> SettingsListItem(
-            modifier = modifier,
+            modifier = rowModifier,
             headlineContent = entry.title,
             supportingContent = supporting,
             trailingContent = value,
             index = index,
-            link = entry.subCategory != null,
-            onSelect = { onSelect(entry) },
+            link = link,
+            onSelect = select,
         )
 
         else -> SettingsListItem(
-            modifier = modifier,
+            modifier = rowModifier,
             headlineContent = entry.title,
             supportingContent = supporting,
             index = index,
-            link = entry.subCategory != null,
-            onSelect = { onSelect(entry) },
+            link = link,
+            onSelect = select,
         )
     }
 }

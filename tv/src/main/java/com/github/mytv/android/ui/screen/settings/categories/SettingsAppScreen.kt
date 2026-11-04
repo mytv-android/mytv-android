@@ -1,6 +1,5 @@
 package com.github.mytv.android.ui.screen.settings.categories
 
-import com.github.mytv.android.ui.screen.components.BreadcrumbTitle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -10,226 +9,175 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
-import com.github.mytv.android.ui.utils.Configs
+import com.github.mytv.android.R
+import com.github.mytv.android.ui.material.Snackbar
 import com.github.mytv.android.ui.material.Switch
-import androidx.compose.material3.Text
-import kotlinx.coroutines.launch
+import com.github.mytv.android.ui.screen.settings.SettingsViewModel
+import com.github.mytv.android.ui.screen.settings.components.SettingsAction
+import com.github.mytv.android.ui.screen.settings.components.SettingsActionItem
+import com.github.mytv.android.ui.screen.settings.components.SettingsCategoryScreen
+import com.github.mytv.android.ui.screen.settings.components.SettingsChoiceItem
+import com.github.mytv.android.ui.screen.settings.components.SettingsListItem
+import com.github.mytv.android.ui.screen.settings.components.settingsSection
+import com.github.mytv.android.ui.screen.settings.components.updateChannelChoice
+import com.github.mytv.android.ui.screen.settings.settingsVM
+import com.github.mytv.android.ui.theme.MyTvTheme
+import com.github.mytv.android.ui.utils.AppCacheCleaner
+import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.core.data.utils.Globals
 import com.github.mytv.core.data.utils.SP
 import com.github.mytv.core.util.utils.FsUtil
 import com.github.mytv.core.util.utils.humanizeBytes
-import com.github.mytv.android.ui.material.Snackbar
-import com.github.mytv.android.ui.screen.Screens
-import com.github.mytv.android.ui.screen.settings.SettingsViewModel
-import com.github.mytv.android.ui.screen.settings.components.SettingsCategoryScreen
-import com.github.mytv.android.ui.screen.settings.components.SettingsListItem
-import com.github.mytv.android.ui.screen.settings.settingsVM
-import com.github.mytv.android.ui.theme.MyTvTheme
-import com.github.mytv.android.ui.utils.AppCacheCleaner
-import com.github.mytv.android.R
-import com.github.mytv.android.cast.CastReceiver
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
+import kotlinx.coroutines.launch
+
+/**
+ * 应用与系统：开机（自动打开 / 只启动后台服务，二者互斥）、更新（渠道、弹窗提醒）、
+ * 存储与权限（清除缓存、缓存位置、权限子页、恢复初始设置）。
+ */
 @Composable
 fun SettingsAppScreen(
     modifier: Modifier = Modifier,
     settingsViewModel: SettingsViewModel = settingsVM,
-    toLanguageScreen: () -> Unit = {},
-    toStartupScreen: () -> Unit = {},
-    toCastPanelScreen: () -> Unit = {},
-    toBackupScreen: () -> Unit = {},
+    toPermissionsScreen: () -> Unit = {},
+    onCheckUpdate: () -> Unit = {},
     onReload: () -> Unit = {},
     onBackPressed: () -> Unit = {},
 ) {
     val coroutineScope = rememberCoroutineScope()
-    val context = LocalContext.current
-    val string_cacheCleared = stringResource(R.string.ui_cache_cleared)
-    val string_inited = stringResource(R.string.ui_channel_view_restore_initialization_support)
+    val stringCacheCleared = stringResource(R.string.ui_cache_cleared)
+    val stringInited = stringResource(R.string.ui_channel_view_restore_initialization_support)
+
     SettingsCategoryScreen(
         modifier = modifier,
-        header = { BreadcrumbTitle("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_general)}") },
+        title = stringResource(R.string.settings_category_app),
+        summary = stringResource(R.string.settings_category_app_summary),
         onBackPressed = onBackPressed,
     ) { firstItemFocusRequester ->
-        item {
-            SettingsListItem(
-                modifier = Modifier.focusRequester(firstItemFocusRequester),
-                index = 1,
-                headlineContent = stringResource(R.string.ui_settings_language),
-                supportingContent = stringResource(R.string.ui_settings_language_desc),
-                onSelect = toLanguageScreen,
-                link = true,
-            )
-        }
-
-        item {
-            SettingsListItem(
-                headlineContent = stringResource(R.string.ui_channel_view_boot_start),
-                supportingContent = stringResource(R.string.ui_channel_view_boot_start_support),
-                trailingContent = {
-                    Switch(Configs.appBootLaunch, null)
-                },
-                onSelect = {
-                    Configs.appBootLaunch = !Configs.appBootLaunch
-                    if (Configs.appBootLaunch) Configs.appBootSilentService = false
-                },
-            )
-        }
-
-        item {
-            SettingsListItem(
-                headlineContent = stringResource(R.string.ui_channel_view_boot_silent_service),
-                supportingContent = stringResource(R.string.ui_channel_view_boot_silent_service_support),
-                trailingContent = {
-                    Switch(Configs.appBootSilentService, null)
-                },
-                onSelect = {
-                    Configs.appBootSilentService = !Configs.appBootSilentService
-                    if (Configs.appBootSilentService) Configs.appBootLaunch = false
-                },
-            )
-        }
-
-        item {
-
-            val startupScreenLabel = when (Configs.appStartupScreen) {
-                Screens.Dashboard.name -> stringResource(R.string.ui_dashboard_module_dashboard)
-                Screens.Live.name -> stringResource(R.string.ui_dashboard_module_live)
-                Screens.Favorites.name -> stringResource(R.string.ui_dashboard_module_favorites)
-                Screens.Search.name -> stringResource(R.string.ui_dashboard_module_search)
-                Screens.MultiView.name -> stringResource(R.string.ui_dashboard_module_multi_view)
-                Screens.Channels.name -> stringResource(R.string.ui_dashboard_module_all_channels)
-                Screens.EpgGuide.name -> stringResource(R.string.ui_dashboard_module_epg_guide)
-                else -> ""
+        settingsSection(R.string.settings_section_app_boot, key = "app_boot") {
+            item(key = "app_boot_launch") {
+                SettingsListItem(
+                    modifier = Modifier.focusRequester(firstItemFocusRequester),
+                    headlineContent = stringResource(R.string.ui_channel_view_boot_start),
+                    supportingContent = stringResource(R.string.ui_channel_view_boot_start_support),
+                    trailingContent = { Switch(Configs.appBootLaunch, null) },
+                    onSelect = {
+                        Configs.appBootLaunch = !Configs.appBootLaunch
+                        if (Configs.appBootLaunch) Configs.appBootSilentService = false
+                    },
+                )
             }
 
-            SettingsListItem(
-                headlineContent = stringResource(R.string.ui_app_startup_page),
-                trailingContent = {
-                    Text(startupScreenLabel)
-                },
-                onSelect = toStartupScreen,
-                link = true,
-            )
+            item(key = "app_boot_silent_service") {
+                SettingsListItem(
+                    headlineContent = stringResource(R.string.ui_channel_view_boot_silent_service),
+                    supportingContent = stringResource(R.string.ui_channel_view_boot_silent_service_support),
+                    trailingContent = { Switch(Configs.appBootSilentService, null) },
+                    onSelect = {
+                        Configs.appBootSilentService = !Configs.appBootSilentService
+                        if (Configs.appBootSilentService) Configs.appBootLaunch = false
+                    },
+                )
+            }
         }
 
-        item {
-            SettingsListItem(
-                headlineContent = stringResource(R.string.ui_channel_view_picture_in_picture),
-                trailingContent = {
-                    Switch(Configs.appPipEnable, null)
-                },
-                onSelect = {
-                    Configs.appPipEnable = !Configs.appPipEnable
-                    if (Configs.appPipEnable) Configs.appBackgroundPlayEnable = false
-                },
-            )
-        }
-
-        item {
-            SettingsListItem(
-                headlineContent = stringResource(R.string.ui_app_background_play),
-                supportingContent = stringResource(R.string.ui_app_background_play_desc),
-                trailingContent = {
-                    Switch(Configs.appBackgroundPlayEnable, null)
-                },
-                onSelect = {
-                    Configs.appBackgroundPlayEnable = !Configs.appBackgroundPlayEnable
-                    if (Configs.appBackgroundPlayEnable) Configs.appPipEnable = false
-                },
-            )
-        }
-
-        item {
-            SettingsListItem(
-                headlineContent = stringResource(R.string.settings_app_cast_receiver),
-                supportingContent = stringResource(R.string.settings_app_cast_receiver_desc),
-                trailingContent = {
-                    Switch(Configs.castReceiverEnabled, null)
-                },
-                onSelect = {
-                    Configs.castReceiverEnabled = !Configs.castReceiverEnabled
-                    if (Configs.castReceiverEnabled) {
-                        CastReceiver.start(context)
-                    } else {
-                        CastReceiver.stop(context)
-                    }
-                },
-            )
-        }
-
-        item {
-            SettingsListItem(
-                headlineContent = stringResource(R.string.settings_cast_panel),
-                supportingContent = stringResource(R.string.settings_cast_panel_link_desc),
-                onSelect = toCastPanelScreen,
-                link = true,
-            )
-        }
-
-        item {
-            SettingsListItem(
-                headlineContent = stringResource(R.string.ui_app_cache_path_external),
-                supportingContent = stringResource(R.string.ui_app_cache_path_external_desc),
-                trailingContent = {
-                    Switch(Configs.cachePathExternal, null)
-                },
-                onSelect = {
-                    Configs.cachePathExternal = !Configs.cachePathExternal
-                },
-            )
-        }
-
-        item {
-            var totalSize by remember { mutableLongStateOf(0L) }
-            var cacheRefreshKey by remember { mutableLongStateOf(0L) }
-            LaunchedEffect(cacheRefreshKey) {
-                FsUtil.getDirSizeFlow(Globals.cacheDir).collect { totalSize = it }
+        settingsSection(R.string.settings_section_app_update, key = "app_update") {
+            item(key = "app_update_channel") {
+                SettingsChoiceItem(
+                    title = stringResource(R.string.ui_channel_view_update_channel),
+                    choice = updateChannelChoice(onCheckUpdate),
+                    description = stringResource(R.string.settings_app_update_channel_desc),
+                )
             }
 
-            SettingsListItem(
-                headlineContent = stringResource(R.string.ui_channel_view_clear_cache),
-                trailingContent = "${stringResource(R.string.ui_channel_view_clear_cache_support)} ${totalSize.humanizeBytes()}",
-                onSelect = {
-                    settingsViewModel.iptvChannelLinePlayableHostList = emptySet()
-                    settingsViewModel.iptvChannelLinePlayableUrlList = emptySet()
-                    coroutineScope.launch {
-                        AppCacheCleaner.clearAllCaches()
-                        cacheRefreshKey = System.currentTimeMillis()
-
-                        Snackbar.show(string_cacheCleared)
-                        onReload()
-                    }
-                },
-            )
+            item(key = "app_update_force_remind") {
+                SettingsListItem(
+                    headlineContent = stringResource(R.string.ui_channel_view_force_remind),
+                    trailingContent = { Switch(Configs.updateForceRemind, null) },
+                    onSelect = {
+                        Configs.updateForceRemind = !Configs.updateForceRemind
+                    },
+                )
+            }
         }
 
-        item {
-            SettingsListItem(
-                headlineContent = stringResource(R.string.ui_backup_manager),
-                supportingContent = stringResource(R.string.ui_backup_manager_desc),
-                onSelect = toBackupScreen,
-                link = true,
-            )
-        }
+        settingsSection(R.string.settings_section_app_storage, key = "app_storage") {
+            item(key = "app_clear_cache") {
+                var totalSize by remember { mutableLongStateOf(0L) }
+                var cacheRefreshKey by remember { mutableLongStateOf(0L) }
+                LaunchedEffect(cacheRefreshKey) {
+                    FsUtil.getDirSizeFlow(Globals.cacheDir).collect { totalSize = it }
+                }
 
-        item {
-            SettingsListItem(
-                headlineContent = stringResource(R.string.ui_channel_view_restore_initialization),
-                index = -1,
-                onSelect = {
-                    SP.clear()
-                    Snackbar.show(string_inited)
-                    onReload()
-                },
-            )
+                SettingsActionItem(
+                    title = stringResource(R.string.ui_channel_view_clear_cache),
+                    description = stringResource(R.string.settings_app_clear_cache_desc),
+                    valueLabel = totalSize.humanizeBytes(),
+                    actions = listOf(
+                        SettingsAction(
+                            label = stringResource(R.string.settings_action_clear),
+                            onSelect = {
+                                settingsViewModel.iptvChannelLinePlayableHostList = emptySet()
+                                settingsViewModel.iptvChannelLinePlayableUrlList = emptySet()
+                                coroutineScope.launch {
+                                    AppCacheCleaner.clearAllCaches()
+                                    cacheRefreshKey = System.currentTimeMillis()
+
+                                    Snackbar.show(stringCacheCleared)
+                                    onReload()
+                                }
+                            },
+                        ),
+                    ),
+                )
+            }
+
+            item(key = "app_cache_external") {
+                SettingsListItem(
+                    headlineContent = stringResource(R.string.ui_app_cache_path_external),
+                    supportingContent = stringResource(R.string.ui_app_cache_path_external_desc),
+                    trailingContent = { Switch(Configs.cachePathExternal, null) },
+                    onSelect = {
+                        Configs.cachePathExternal = !Configs.cachePathExternal
+                    },
+                )
+            }
+
+            item(key = "app_permissions") {
+                SettingsListItem(
+                    headlineContent = stringResource(R.string.ui_channel_view_permissions),
+                    supportingContent = stringResource(R.string.settings_app_permissions_desc),
+                    onSelect = toPermissionsScreen,
+                    link = true,
+                )
+            }
+
+            item(key = "app_restore_initialization") {
+                SettingsActionItem(
+                    title = stringResource(R.string.ui_channel_view_restore_initialization),
+                    description = stringResource(R.string.settings_app_restore_desc),
+                    danger = true,
+                    actions = listOf(
+                        SettingsAction(
+                            label = stringResource(R.string.settings_action_restore),
+                            danger = true,
+                            onSelect = {
+                                SP.clear()
+                                Snackbar.show(stringInited)
+                                onReload()
+                            },
+                        ),
+                    ),
+                )
+            }
         }
     }
 }
 
 @Preview(device = "id:automotive_1408p_landscape_with_play")
 @Composable
-private fun SettingsSystemScreenPreview() {
+private fun SettingsAppScreenPreview() {
     MyTvTheme {
         SettingsAppScreen()
     }

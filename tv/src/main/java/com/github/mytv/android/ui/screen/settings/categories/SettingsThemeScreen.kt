@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -56,8 +55,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import com.github.mytv.core.data.utils.Globals
 import com.github.mytv.android.R
-import com.github.mytv.android.ui.material.ListItem
-import com.github.mytv.android.ui.material.SingleChoiceSegmentedButton
 import com.github.mytv.android.ui.screen.components.AppScaffoldHeaderBtn
 import com.github.mytv.android.ui.screen.components.AppScreen
 import com.github.mytv.android.ui.screen.components.AppThemeDef
@@ -74,8 +71,8 @@ import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.utils.gridColumns
 import com.github.mytv.android.ui.utils.focusOnLaunched
+import com.github.mytv.android.ui.screen.settings.LocalSettingsNavRail
 import com.github.mytv.android.ui.utils.isPortraitLayout
-import com.github.mytv.android.ui.rememberChildPadding
 import com.github.mytv.core.designsystem.Icon.Filled
 import androidx.compose.ui.res.stringResource
 import com.materialkolor.ktx.themeColors
@@ -103,7 +100,7 @@ fun SettingsThemeScreen(
 
     AppScreen(
         modifier = modifier.padding(top = 10.dp),
-        header = { BreadcrumbTitle("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.ui_channel_view_theme)}") },
+        header = { BreadcrumbTitle("${stringResource(R.string.ui_dashboard_module_settings)} / ${stringResource(R.string.settings_category_look)} / ${stringResource(R.string.ui_channel_view_theme)}") },
         headerExtra = {
             AppScaffoldHeaderBtn(
                 title = stringResource(R.string.ui_theme_reset_to_default),
@@ -111,7 +108,8 @@ fun SettingsThemeScreen(
                 onSelect = { settingsViewModel.themeAppCurrent = null },
             )
         },
-        canBack = true,
+        // 在电视设置左侧导航的右栏里不画返回按钮：返回键回到导航，进页面也不抢导航的焦点
+        canBack = LocalSettingsNavRail.current == null,
         onBackPressed = onBackPressed,
     ) {
         val isPortrait = isPortraitLayout()
@@ -120,20 +118,6 @@ fun SettingsThemeScreen(
             else PaddingValues(38.dp, 10.dp, 38.dp, 24.dp),
             verticalArrangement = Arrangement.spacedBy(if (isPortrait) 16.dp else 20.dp),
         ) {
-            item{
-                AppThemeMode(
-                    currentAppThemeMode = Configs.themeMode,
-                    onSelected = { Configs.themeMode = it },
-                )
-            }
-
-            item{
-                AppThemeColorProvider(
-                    currentAppThemeColorProvider = Configs.themeColorProvider,
-                    onSelected = { Configs.themeColorProvider = it },
-                )
-            }
-
             item {
                 var editing by remember { mutableStateOf(false) }
 
@@ -386,105 +370,6 @@ private fun AppThemeDefItem(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun AppThemeMode(
-    modifier: Modifier = Modifier,
-    currentAppThemeMode: Int = 0,
-    onSelected: (Int) -> Unit = {},
-) {
-    val childPadding = rememberChildPadding()
-    data class ThemeMode(val value: Int, val label: String)
-    val themeModes = listOf(
-        ThemeMode(0, stringResource(R.string.app_theme_light)),
-        ThemeMode(1, stringResource(R.string.app_theme_dark)),
-        ThemeMode(2, stringResource(R.string.app_theme_system)),
-    )
-    AppThemeSettingsGroup(
-        title = stringResource(R.string.app_theme_mode),
-        description = stringResource(R.string.app_theme_mode_desc),
-    ) {
-        Box(
-            modifier = Modifier.padding(childPadding.copy(top = 10.dp).paddingValues),
-        ) {
-            SingleChoiceSegmentedButton(
-                modifier = Modifier.fillMaxWidth(),
-                items = themeModes,
-                selectedItem = themeModes.first { it.value == currentAppThemeMode },
-                onSelectedChange = { onSelected(it.value) },
-                label = { Text(it.label) },
-            )
-            // Row(
-            //     horizontalArrangement = Arrangement.spacedBy(spacing),
-            // ) {
-            //     themeModes.forEach { mode ->
-            //         ListItem(
-            //             modifier = Modifier.handleKeyEvents(
-            //                 onSelect = { onSelected(mode.value) },
-            //             ).width(itemWidth),
-            //             selected = mode.value == currentAppThemeMode,
-            //             headlineContent = { Text(mode.label) },
-            //             trailingContent = {
-            //                 if (currentAppThemeMode == mode.value) {
-            //                     Icon(Filled.CheckCircle, contentDescription = null)
-            //                 }
-            //             },
-            //         )
-            //     }
-            // }
-        }
-    }
-}
-
-@Composable
-private fun AppThemeColorProvider(
-    modifier: Modifier = Modifier,
-    currentAppThemeColorProvider: Int = 0,
-    onSelected: (Int) -> Unit = {},
-) {
-    val childPadding = rememberChildPadding()
-    data class ThemeColorProvider(val value: Int, val label: String)
-    val themeColorsProvider = listOf(
-        ThemeColorProvider(0, stringResource(R.string.app_theme_color_follow_system)),
-        ThemeColorProvider(1, stringResource(R.string.app_theme_color_follow_app_background)),
-        ThemeColorProvider(2, stringResource(R.string.app_theme_color_pure)),
-    )
-    AppThemeSettingsGroup(
-        title = stringResource(R.string.app_theme_color),
-        description = stringResource(R.string.app_theme_color_desc),
-    ) {
-        Box(
-            modifier = Modifier.padding(childPadding.copy(top = 10.dp).paddingValues),
-        ) {
-            
-            SingleChoiceSegmentedButton(
-                modifier = Modifier.fillMaxWidth(),
-                items = themeColorsProvider,
-                selectedItem = themeColorsProvider.first { it.value == currentAppThemeColorProvider },
-                onSelectedChange = { onSelected(it.value) },
-                label = { Text(it.label) },
-            )
-            // Row(
-            //     horizontalArrangement = Arrangement.spacedBy(spacing),
-            // ) {
-            //     themeColorsProvider.forEach { colorProvider ->
-            //         ListItem(
-            //             modifier = Modifier.handleKeyEvents(
-            //                 onSelect = { onSelected(colorProvider.value) },
-            //             ).width(itemWidth),
-            //             selected = colorProvider.value == currentAppThemeColorProvider,
-            //             headlineContent = { Text(colorProvider.label) },
-            //             trailingContent = {
-            //                 if (currentAppThemeColorProvider == colorProvider.value) {
-            //                     Icon(Filled.CheckCircle, contentDescription = null)
-            //                 }
-            //             },
-            //         )
-            //     }
-            // }
         }
     }
 }

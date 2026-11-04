@@ -5,17 +5,56 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.github.mytv.android.R
+import com.github.mytv.android.cast.Mdns
 import com.github.mytv.android.sync.CloudSyncProvider
-import com.github.mytv.android.ui.screen.Screens
+import com.github.mytv.android.ui.screen.settings.categories.label
+import com.github.mytv.android.ui.screen.settings.components.SettingsChoice
+import com.github.mytv.android.ui.screen.settings.components.SettingsPickerSpec
+import com.github.mytv.android.ui.screen.settings.components.appLanguageChoice
+import com.github.mytv.android.ui.screen.settings.components.appStartupScreenChoice
+import com.github.mytv.android.ui.screen.settings.components.channelPreviewParallelCountChoice
+import com.github.mytv.android.ui.screen.settings.components.cloudSyncProviderChoice
+import com.github.mytv.android.ui.screen.settings.components.epgRefreshTimeThresholdChoice
+import com.github.mytv.android.ui.screen.settings.components.iptvHybridModeChoice
+import com.github.mytv.android.ui.screen.settings.components.iptvSourceCacheTimeChoice
+import com.github.mytv.android.ui.screen.settings.components.networkRetryCountChoice
+import com.github.mytv.android.ui.screen.settings.components.networkRetryIntervalChoice
+import com.github.mytv.android.ui.screen.settings.components.pickerSpec
+import com.github.mytv.android.ui.screen.settings.components.translationEngineChoice
+import com.github.mytv.android.ui.screen.settings.components.translationTargetLangChoice
+import com.github.mytv.android.ui.screen.settings.components.uiDensityScaleRatioChoice
+import com.github.mytv.android.ui.screen.settings.components.uiFontScaleRatioChoice
+import com.github.mytv.android.ui.screen.settings.components.uiLazyRenderIntervalChoice
+import com.github.mytv.android.ui.screen.settings.components.uiLazyRenderParallelCountChoice
+import com.github.mytv.android.ui.screen.settings.components.uiScreenOrientationChoice
+import com.github.mytv.android.ui.screen.settings.components.uiTimeShowModeChoice
+import com.github.mytv.android.ui.screen.settings.components.updateChannelChoice
+import com.github.mytv.android.ui.screen.settings.components.videoPlayerBufferTimeLabel
+import com.github.mytv.android.ui.screen.settings.components.videoPlayerBufferTimePickerSpec
+import com.github.mytv.android.ui.screen.settings.components.videoPlayerCoreChoice
+import com.github.mytv.android.ui.screen.settings.components.videoPlayerDecoderConfigChoice
+import com.github.mytv.android.ui.screen.settings.components.videoPlayerDisplayModeChoice
+import com.github.mytv.android.ui.screen.settings.components.videoPlayerFrameRateFallbackChoice
+import com.github.mytv.android.ui.screen.settings.components.videoPlayerLoadTimeoutChoice
+import com.github.mytv.android.ui.screen.settings.components.videoPlayerRenderModeChoice
+import com.github.mytv.android.ui.screen.settings.components.videoPlayerRtspTransportChoice
+import com.github.mytv.android.ui.screen.settings.components.videoPlayerSeekToModeChoice
+import com.github.mytv.android.ui.screen.settings.components.videoPlayerStallRetryChoice
+import com.github.mytv.android.ui.screen.settings.components.videoPlayerVolumeBalanceChoice
+import com.github.mytv.android.ui.screen.settings.components.webViewCoreChoice
+import com.github.mytv.android.ui.screen.settings.components.webViewLayerAccelChoice
+import com.github.mytv.android.ui.screen.settings.components.webViewLoadTimeoutChoice
+import com.github.mytv.android.ui.screen.settings.components.webViewLoadingStyleChoice
+import com.github.mytv.android.ui.screen.settings.components.webViewResolutionChoice
+import com.github.mytv.android.ui.screen.settings.components.webViewUaPresetChoice
 import com.github.mytv.android.ui.utils.Configs
-import com.github.mytv.core.util.utils.humanizeBufferNum
-import com.github.mytv.core.util.utils.humanizeMs
+import com.github.mytv.android.ui.utils.isPortraitLayout
 import com.github.promeg.pinyinhelper.Pinyin
-import java.text.DecimalFormat
 
 /**
  * 设置搜索的一条结果。title / description 已本地化，value 为当前取值文本；
  * switch 行展示开关，[onToggle] 为空时选中会进入所属分类（有副作用、不能就地切换的开关）。
+ * [picker] 不为空时（单选设置）选中就地打开选择面板，与设置页同一个面板，选完取值随配置刷新。
  */
 data class SettingsSearchEntry(
     val category: SettingsCategories,
@@ -26,6 +65,25 @@ data class SettingsSearchEntry(
     val switchOn: Boolean = false,
     val onToggle: (() -> Unit)? = null,
     val subCategory: SettingsSubCategories? = null,
+    val picker: SettingsPickerSpec? = null,
+)
+
+/**
+ * 单选设置的搜索条目：取值文字与选择面板都来自设置页用的同一个 [choice]；
+ * [purpose] 是面板标题下的说明，与设置页该行的说明一致（页面行没有说明时为空）。
+ */
+private fun choiceEntry(
+    category: SettingsCategories,
+    title: String,
+    choice: SettingsChoice,
+    description: String? = null,
+    purpose: String? = description,
+) = SettingsSearchEntry(
+    category = category,
+    title = title,
+    description = description,
+    value = choice.valueLabel,
+    picker = choice.pickerSpec(title, purpose),
 )
 
 /** 预计算名称与拼音首字母，查询时只做包含匹配；与会话内搜索（ChannelSearchIndex）同一套规则。 */
@@ -78,21 +136,25 @@ private fun pinyinInitials(text: String): String =
         .joinToString("") { token -> token.firstOrNull()?.lowercase() ?: "" }
 
 /**
- * 构建全部可搜索设置（只含分类页顶层的行）。条件行按当前开关过滤，
- * 保证结果一定是当前页面上能看到的行。
+ * 构建全部可搜索设置（只含分类页顶层的行）。依赖其他开关的行、只对经典选台界面生效的行在页面上常驻显示，
+ * 这里也不过滤；仍按条件出现的行（非电视设备才有的屏幕方向、当前云同步服务商的字段、
+ * 「遥控与手势」里按设备与横竖屏显示的按键 / 手势行）与页面同样过滤。
+ * [onCheckUpdate] 给「更新渠道」的选择面板用（选完按新渠道检查更新）。
  */
 @Composable
 fun rememberSettingsSearchEntries(
     settingsViewModel: SettingsViewModel = settingsVM,
+    onCheckUpdate: () -> Unit = {},
 ): List<SettingsSearchEntry> {
     val list = ArrayList<SettingsSearchEntry>(96)
 
     // 通用
-    list += SettingsSearchEntry(
-        category = SettingsCategories.APP,
+    list += choiceEntry(
+        category = SettingsCategories.LOOK,
         title = stringResource(R.string.ui_settings_language),
+        choice = appLanguageChoice(),
         description = stringResource(R.string.ui_settings_language_desc),
-        subCategory = SettingsSubCategories.APP_LANGUAGE,
+        purpose = null,
     )
     list += SettingsSearchEntry(
         category = SettingsCategories.APP,
@@ -108,46 +170,36 @@ fun rememberSettingsSearchEntries(
         isSwitch = true,
         switchOn = Configs.appBootSilentService,
     )
-    val startupScreenLabel = when (Configs.appStartupScreen) {
-        Screens.Dashboard.name -> stringResource(R.string.ui_dashboard_module_dashboard)
-        Screens.Live.name -> stringResource(R.string.ui_dashboard_module_live)
-        Screens.Favorites.name -> stringResource(R.string.ui_dashboard_module_favorites)
-        Screens.Search.name -> stringResource(R.string.ui_dashboard_module_search)
-        Screens.MultiView.name -> stringResource(R.string.ui_dashboard_module_multi_view)
-        Screens.Channels.name -> stringResource(R.string.ui_dashboard_module_all_channels)
-        Screens.EpgGuide.name -> stringResource(R.string.ui_dashboard_module_epg_guide)
-        else -> ""
-    }
-    list += SettingsSearchEntry(
-        category = SettingsCategories.APP,
+    list += choiceEntry(
+        category = SettingsCategories.LOOK,
         title = stringResource(R.string.ui_app_startup_page),
-        value = startupScreenLabel,
-        subCategory = SettingsSubCategories.APP_STARTUP_PAGE,
+        choice = appStartupScreenChoice(),
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.APP,
+        category = SettingsCategories.PLAYER,
         title = stringResource(R.string.ui_channel_view_picture_in_picture),
         isSwitch = true,
         switchOn = Configs.appPipEnable,
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.APP,
+        category = SettingsCategories.PLAYER,
         title = stringResource(R.string.ui_app_background_play),
         description = stringResource(R.string.ui_app_background_play_desc),
         isSwitch = true,
         switchOn = Configs.appBackgroundPlayEnable,
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.APP,
+        category = SettingsCategories.CAST,
         title = stringResource(R.string.settings_app_cast_receiver),
         description = stringResource(R.string.settings_app_cast_receiver_desc),
         isSwitch = true,
         switchOn = Configs.castReceiverEnabled,
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.APP,
-        title = stringResource(R.string.settings_cast_panel),
+        category = SettingsCategories.CAST,
+        title = stringResource(R.string.settings_cast_panel_link),
         description = stringResource(R.string.settings_cast_panel_link_desc),
+        value = Mdns.deviceDisplayName(),
         subCategory = SettingsSubCategories.CAST_PANEL,
     )
     list += SettingsSearchEntry(
@@ -161,9 +213,10 @@ fun rememberSettingsSearchEntries(
     list += SettingsSearchEntry(
         category = SettingsCategories.APP,
         title = stringResource(R.string.ui_channel_view_clear_cache),
+        description = stringResource(R.string.settings_app_clear_cache_desc),
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.APP,
+        category = SettingsCategories.SYNC,
         title = stringResource(R.string.ui_backup_manager),
         description = stringResource(R.string.ui_backup_manager_desc),
         subCategory = SettingsSubCategories.APP_BACKUP,
@@ -171,33 +224,29 @@ fun rememberSettingsSearchEntries(
     list += SettingsSearchEntry(
         category = SettingsCategories.APP,
         title = stringResource(R.string.ui_channel_view_restore_initialization),
+        description = stringResource(R.string.settings_app_restore_desc),
     )
 
     // 订阅源
     list += SettingsSearchEntry(
-        category = SettingsCategories.IPTV,
+        category = SettingsCategories.SOURCE,
         title = stringResource(R.string.ui_custom_subscription_source),
         value = settingsViewModel.iptvSourceCurrent.name,
         subCategory = SettingsSubCategories.IPTV_SOURCE,
     )
-    val iptvCacheTime = Configs.iptvSourceCacheTime
-    list += SettingsSearchEntry(
-        category = SettingsCategories.IPTV,
+    list += choiceEntry(
+        category = SettingsCategories.SOURCE,
         title = stringResource(R.string.ui_subscription_source_cache_time),
-        value = when (iptvCacheTime) {
-            0L -> stringResource(R.string.ui_subscription_source_cache_time_none)
-            Long.MAX_VALUE -> stringResource(R.string.ui_subscription_source_cache_time_forever)
-            else -> iptvCacheTime.humanizeMs()
-        },
-        subCategory = SettingsSubCategories.IPTV_SOURCE_CACHE_TIME,
+        choice = iptvSourceCacheTimeChoice(),
+        purpose = stringResource(R.string.settings_source_cache_time_desc),
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.IPTV,
+        category = SettingsCategories.SOURCE,
         title = stringResource(R.string.ui_channel_group_manage),
         subCategory = SettingsSubCategories.CHANNEL_GROUP_VISIBILITY,
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.IPTV,
+        category = SettingsCategories.SOURCE,
         title = stringResource(R.string.ui_channel_hidden_list),
         description = stringResource(R.string.ui_channel_hidden_list_desc),
         value = if (Configs.iptvChannelHiddenList.isEmpty()) {
@@ -208,7 +257,7 @@ fun rememberSettingsSearchEntries(
         subCategory = SettingsSubCategories.CHANNEL_HIDDEN_LIST,
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.IPTV,
+        category = SettingsCategories.SOURCE,
         title = stringResource(R.string.ui_support_encrypted_channel_groups),
         description = stringResource(R.string.ui_support_encrypted_channel_groups_desc),
         isSwitch = true,
@@ -216,7 +265,7 @@ fun rememberSettingsSearchEntries(
         onToggle = { Configs.iptvChannelGroupEncrypted = !Configs.iptvChannelGroupEncrypted },
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.IPTV,
+        category = SettingsCategories.SOURCE,
         title = stringResource(R.string.ui_settings_iptv_channel_group_config),
         description = stringResource(R.string.ui_settings_iptv_channel_group_config_desc),
         isSwitch = true,
@@ -224,11 +273,11 @@ fun rememberSettingsSearchEntries(
         onToggle = { Configs.iptvChannelGroupConfigEnable = !Configs.iptvChannelGroupConfigEnable },
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.IPTV,
+        category = SettingsCategories.SOURCE,
         title = stringResource(R.string.ui_channel_alias),
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.IPTV,
+        category = SettingsCategories.SOURCE,
         title = stringResource(R.string.ui_similar_channel_merge),
         description = stringResource(R.string.ui_similar_channel_merge_desc),
         isSwitch = true,
@@ -236,11 +285,11 @@ fun rememberSettingsSearchEntries(
         onToggle = { Configs.iptvSimilarChannelMerge = !Configs.iptvSimilarChannelMerge },
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.IPTV,
+        category = SettingsCategories.SOURCE,
         title = stringResource(R.string.ui_channel_logo_provider),
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.IPTV,
+        category = SettingsCategories.SOURCE,
         title = stringResource(R.string.ui_channel_logo_override),
         description = stringResource(R.string.ui_channel_logo_override_desc),
         isSwitch = true,
@@ -248,33 +297,28 @@ fun rememberSettingsSearchEntries(
         onToggle = { Configs.iptvChannelLogoOverride = !Configs.iptvChannelLogoOverride },
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.IPTV,
+        category = SettingsCategories.SOURCE,
         title = stringResource(R.string.ui_iptv_pltv_to_tvod),
         description = stringResource(R.string.ui_iptv_pltv_to_tvod_desc),
         isSwitch = true,
         switchOn = Configs.iptvPLTVToTVOD,
         onToggle = { Configs.iptvPLTVToTVOD = !Configs.iptvPLTVToTVOD },
     )
-    list += SettingsSearchEntry(
-        category = SettingsCategories.IPTV,
+    list += choiceEntry(
+        category = SettingsCategories.SOURCE,
         title = stringResource(R.string.ui_auto_add_web_source),
+        choice = iptvHybridModeChoice(),
         description = stringResource(R.string.ui_auto_add_web_source_desc),
-        value = when (Configs.iptvHybridMode) {
-            Configs.IptvHybridMode.DISABLE -> stringResource(R.string.ui_hybrid_mode_disable)
-            Configs.IptvHybridMode.IPTV_FIRST -> stringResource(R.string.ui_hybrid_mode_to_back)
-            Configs.IptvHybridMode.HYBRID_FIRST -> stringResource(R.string.ui_hybrid_mode_to_front)
-        },
-        subCategory = SettingsSubCategories.IPTV_HYBRID_MODE,
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.IPTV,
+        category = SettingsCategories.SOURCE,
         title = stringResource(R.string.ui_iptv_hybrid_yangshipin_cookie),
         description = stringResource(R.string.ui_iptv_hybrid_yangshipin_cookie_desc),
     )
 
     // 节目单
     list += SettingsSearchEntry(
-        category = SettingsCategories.EPG,
+        category = SettingsCategories.SOURCE,
         title = stringResource(R.string.ui_epg_enable),
         description = stringResource(R.string.ui_epg_enable_desc),
         isSwitch = true,
@@ -282,7 +326,7 @@ fun rememberSettingsSearchEntries(
         onToggle = { Configs.epgEnable = !Configs.epgEnable },
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.EPG,
+        category = SettingsCategories.SOURCE,
         title = stringResource(R.string.ui_epg_source_follow_iptv),
         description = stringResource(R.string.ui_epg_source_follow_iptv_desc),
         isSwitch = true,
@@ -290,47 +334,45 @@ fun rememberSettingsSearchEntries(
         onToggle = { Configs.epgSourceFollowIptv = !Configs.epgSourceFollowIptv },
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.EPG,
+        category = SettingsCategories.SOURCE,
         title = stringResource(R.string.ui_epg_source_load_all),
         description = stringResource(R.string.ui_epg_source_load_all_desc),
         isSwitch = true,
         switchOn = Configs.epgSourceLoadAll,
         onToggle = { Configs.epgSourceLoadAll = !Configs.epgSourceLoadAll },
     )
-    if (Configs.uiUseClassicPanelScreen) {
-        list += SettingsSearchEntry(
-            category = SettingsCategories.EPG,
-            title = stringResource(R.string.ui_epg_always_show_in_classic_channel_screen),
-            description = stringResource(R.string.ui_epg_always_show_in_classic_channel_screen_desc),
-            isSwitch = true,
-            switchOn = Configs.alwaysShowEPGInClassicChannelScreen,
-            onToggle = {
-                Configs.alwaysShowEPGInClassicChannelScreen = !Configs.alwaysShowEPGInClassicChannelScreen
-            },
-        )
-    }
     list += SettingsSearchEntry(
-        category = SettingsCategories.EPG,
+        category = SettingsCategories.CHANNELS,
+        title = stringResource(R.string.ui_epg_always_show_in_classic_channel_screen),
+        description = stringResource(R.string.ui_epg_always_show_in_classic_channel_screen_desc),
+        isSwitch = true,
+        switchOn = Configs.alwaysShowEPGInClassicChannelScreen,
+        onToggle = {
+            Configs.alwaysShowEPGInClassicChannelScreen = !Configs.alwaysShowEPGInClassicChannelScreen
+        },
+    )
+    list += SettingsSearchEntry(
+        category = SettingsCategories.SOURCE,
         title = stringResource(R.string.ui_epg_source_custom),
         value = settingsViewModel.epgSourceCurrent.name,
         subCategory = SettingsSubCategories.EPG_SOURCE,
     )
     val epgThreshold = Configs.epgRefreshTimeThreshold
-    list += SettingsSearchEntry(
-        category = SettingsCategories.EPG,
+    list += choiceEntry(
+        category = SettingsCategories.SOURCE,
         title = stringResource(R.string.ui_epg_refresh_time_threshold),
+        choice = epgRefreshTimeThresholdChoice(),
         description = if (epgThreshold < 0) {
             stringResource(R.string.ui_epg_refresh_time_on_startup_threshold_desc)
         } else {
             stringResource(R.string.ui_epg_refresh_time_threshold_desc, epgThreshold)
         },
-        value = if (epgThreshold < 0) stringResource(R.string.epg_loaded_on_Startup) else "${epgThreshold}:00",
-        subCategory = SettingsSubCategories.EPG_REFRESH_TIME_THRESHOLD,
+        purpose = stringResource(R.string.settings_source_epg_refresh_desc),
     )
 
     // 界面
     list += SettingsSearchEntry(
-        category = SettingsCategories.UI,
+        category = SettingsCategories.CHANNELS,
         title = stringResource(R.string.ui_show_epg_programme_progress),
         description = stringResource(R.string.ui_show_epg_programme_progress_desc),
         isSwitch = true,
@@ -338,7 +380,7 @@ fun rememberSettingsSearchEntries(
         onToggle = { Configs.uiShowEpgProgrammeProgress = !Configs.uiShowEpgProgrammeProgress },
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.UI,
+        category = SettingsCategories.CHANNELS,
         title = stringResource(R.string.ui_show_epg_programme_permanent_progress),
         description = stringResource(R.string.ui_show_epg_programme_permanent_progress_desc),
         isSwitch = true,
@@ -348,14 +390,14 @@ fun rememberSettingsSearchEntries(
         },
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.UI,
+        category = SettingsCategories.CHANNELS,
         title = stringResource(R.string.ui_show_channel_logo),
         isSwitch = true,
         switchOn = Configs.uiShowChannelLogo,
         onToggle = { Configs.uiShowChannelLogo = !Configs.uiShowChannelLogo },
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.UI,
+        category = SettingsCategories.CHANNELS,
         title = stringResource(R.string.ui_show_replay_badge),
         description = stringResource(R.string.ui_show_replay_badge_desc),
         isSwitch = true,
@@ -363,21 +405,20 @@ fun rememberSettingsSearchEntries(
         onToggle = { Configs.uiShowReplayBadge = !Configs.uiShowReplayBadge },
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.UI,
+        category = SettingsCategories.CHANNELS,
         title = stringResource(R.string.ui_show_channel_preview),
         isSwitch = true,
         switchOn = Configs.uiShowChannelPreview,
         onToggle = { Configs.uiShowChannelPreview = !Configs.uiShowChannelPreview },
     )
-    list += SettingsSearchEntry(
-        category = SettingsCategories.UI,
+    list += choiceEntry(
+        category = SettingsCategories.CHANNELS,
         title = stringResource(R.string.ui_channel_preview_parallel_count),
+        choice = channelPreviewParallelCountChoice(),
         description = stringResource(R.string.ui_channel_preview_parallel_count_desc),
-        value = Configs.channelPreviewParallelCount.toString(),
-        subCategory = SettingsSubCategories.UI_CHANNEL_PREVIEW_PARALLEL_COUNT,
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.UI,
+        category = SettingsCategories.CHANNELS,
         title = stringResource(R.string.ui_list_animation),
         description = stringResource(R.string.ui_list_animation_desc),
         isSwitch = true,
@@ -385,74 +426,69 @@ fun rememberSettingsSearchEntries(
         onToggle = { Configs.uiListAnimation = !Configs.uiListAnimation },
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.UI,
+        category = SettingsCategories.CHANNELS,
         title = stringResource(R.string.ui_lazy_render),
         description = stringResource(R.string.ui_lazy_render_desc),
         isSwitch = true,
         switchOn = Configs.uiLazyRender,
         onToggle = { Configs.uiLazyRender = !Configs.uiLazyRender },
     )
-    if (Configs.uiLazyRender) {
-        list += SettingsSearchEntry(
-            category = SettingsCategories.UI,
-            title = stringResource(R.string.ui_lazy_render_parallel_count),
-            description = stringResource(R.string.ui_lazy_render_parallel_count_desc),
-            value = Configs.uiLazyRenderParallelCount.toString(),
-            subCategory = SettingsSubCategories.UI_LAZY_RENDER_PARALLEL_COUNT,
-        )
-        val interval = Configs.uiLazyRenderInterval
-        list += SettingsSearchEntry(
-            category = SettingsCategories.UI,
-            title = stringResource(R.string.ui_lazy_render_interval),
-            description = stringResource(R.string.ui_lazy_render_interval_desc),
-            value = if (interval < 0) "关闭" else "${interval}ms",
-            subCategory = SettingsSubCategories.UI_LAZY_RENDER_INTERVAL,
-        )
-    }
-    list += SettingsSearchEntry(
-        category = SettingsCategories.UI,
-        title = stringResource(R.string.ui_use_classic_panel_screen),
-        description = stringResource(R.string.ui_use_classic_panel_screen_desc),
-        isSwitch = true,
-        switchOn = Configs.uiUseClassicPanelScreen,
-        onToggle = { Configs.uiUseClassicPanelScreen = !Configs.uiUseClassicPanelScreen },
+    list += choiceEntry(
+        category = SettingsCategories.CHANNELS,
+        title = stringResource(R.string.ui_lazy_render_parallel_count),
+        choice = uiLazyRenderParallelCountChoice(),
+        description = stringResource(R.string.ui_lazy_render_parallel_count_desc),
     )
-    if (Configs.uiUseClassicPanelScreen) {
-        list += SettingsSearchEntry(
-            category = SettingsCategories.UI,
-            title = stringResource(R.string.ui_classic_show_source_list),
-            description = stringResource(R.string.ui_classic_show_source_list_desc),
-            isSwitch = true,
-            switchOn = Configs.uiClassicShowSourceList,
-            onToggle = { Configs.uiClassicShowSourceList = !Configs.uiClassicShowSourceList },
-        )
-        list += SettingsSearchEntry(
-            category = SettingsCategories.UI,
-            title = stringResource(R.string.ui_classic_show_channel_info),
-            description = stringResource(R.string.ui_classic_show_channel_info_desc),
-            isSwitch = true,
-            switchOn = Configs.uiClassicShowChannelInfo,
-            onToggle = { Configs.uiClassicShowChannelInfo = !Configs.uiClassicShowChannelInfo },
-        )
-        list += SettingsSearchEntry(
-            category = SettingsCategories.UI,
-            title = stringResource(R.string.ui_classic_show_channel_no),
-            description = stringResource(R.string.ui_classic_show_channel_no_desc),
-            isSwitch = true,
-            switchOn = Configs.uiClassicShowChannelNo,
-            onToggle = { Configs.uiClassicShowChannelNo = !Configs.uiClassicShowChannelNo },
-        )
-        list += SettingsSearchEntry(
-            category = SettingsCategories.UI,
-            title = stringResource(R.string.ui_classic_show_all_channels),
-            description = stringResource(R.string.ui_classic_show_all_channels_desc),
-            isSwitch = true,
-            switchOn = Configs.uiClassicShowAllChannels,
-            onToggle = { Configs.uiClassicShowAllChannels = !Configs.uiClassicShowAllChannels },
-        )
-    }
+    list += choiceEntry(
+        category = SettingsCategories.CHANNELS,
+        title = stringResource(R.string.ui_lazy_render_interval),
+        choice = uiLazyRenderIntervalChoice(),
+        description = stringResource(R.string.ui_lazy_render_interval_desc),
+    )
     list += SettingsSearchEntry(
-        category = SettingsCategories.UI,
+        category = SettingsCategories.CHANNELS,
+        title = stringResource(R.string.settings_channels_panel_style),
+        description = stringResource(R.string.settings_channels_panel_style_desc),
+        value = if (Configs.uiUseClassicPanelScreen) {
+            stringResource(R.string.settings_choice_panel_classic)
+        } else {
+            stringResource(R.string.settings_choice_panel_new)
+        },
+    )
+    list += SettingsSearchEntry(
+        category = SettingsCategories.CHANNELS,
+        title = stringResource(R.string.ui_classic_show_source_list),
+        description = stringResource(R.string.ui_classic_show_source_list_desc),
+        isSwitch = true,
+        switchOn = Configs.uiClassicShowSourceList,
+        onToggle = { Configs.uiClassicShowSourceList = !Configs.uiClassicShowSourceList },
+    )
+    list += SettingsSearchEntry(
+        category = SettingsCategories.CHANNELS,
+        title = stringResource(R.string.ui_classic_show_channel_info),
+        description = stringResource(R.string.ui_classic_show_channel_info_desc),
+        isSwitch = true,
+        switchOn = Configs.uiClassicShowChannelInfo,
+        onToggle = { Configs.uiClassicShowChannelInfo = !Configs.uiClassicShowChannelInfo },
+    )
+    list += SettingsSearchEntry(
+        category = SettingsCategories.CHANNELS,
+        title = stringResource(R.string.ui_classic_show_channel_no),
+        description = stringResource(R.string.ui_classic_show_channel_no_desc),
+        isSwitch = true,
+        switchOn = Configs.uiClassicShowChannelNo,
+        onToggle = { Configs.uiClassicShowChannelNo = !Configs.uiClassicShowChannelNo },
+    )
+    list += SettingsSearchEntry(
+        category = SettingsCategories.CHANNELS,
+        title = stringResource(R.string.ui_classic_show_all_channels),
+        description = stringResource(R.string.ui_classic_show_all_channels_desc),
+        isSwitch = true,
+        switchOn = Configs.uiClassicShowAllChannels,
+        onToggle = { Configs.uiClassicShowAllChannels = !Configs.uiClassicShowAllChannels },
+    )
+    list += SettingsSearchEntry(
+        category = SettingsCategories.CHANNELS,
         title = stringResource(R.string.ui_channel_change_show_info_panel),
         description = stringResource(R.string.ui_channel_change_show_info_panel_desc),
         isSwitch = true,
@@ -460,68 +496,51 @@ fun rememberSettingsSearchEntries(
         onToggle = { Configs.iptvChannelChangeShowInfoPanel = !Configs.iptvChannelChangeShowInfoPanel },
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.UI,
+        category = SettingsCategories.PLAYER,
         title = stringResource(R.string.ui_channel_change_black_screen),
         description = stringResource(R.string.ui_channel_change_black_screen_desc),
         isSwitch = true,
         switchOn = Configs.iptvChannelChangeBlackScreen,
         onToggle = { Configs.iptvChannelChangeBlackScreen = !Configs.iptvChannelChangeBlackScreen },
     )
-    list += SettingsSearchEntry(
-        category = SettingsCategories.UI,
+    list += choiceEntry(
+        category = SettingsCategories.LOOK,
         title = stringResource(R.string.ui_time_show_mode),
-        value = when (Configs.uiTimeShowMode) {
-            Configs.UiTimeShowMode.HIDDEN -> stringResource(R.string.ui_time_shows_hidden)
-            Configs.UiTimeShowMode.ALWAYS -> stringResource(R.string.ui_time_shows_always)
-            Configs.UiTimeShowMode.EVERY_HOUR -> stringResource(R.string.ui_time_shows_every_hour)
-            Configs.UiTimeShowMode.HALF_HOUR -> stringResource(R.string.ui_time_shows_half_hour)
-        },
-        subCategory = SettingsSubCategories.UI_TIME_SHOW_MODE,
+        choice = uiTimeShowModeChoice(),
+        description = stringResource(R.string.settings_look_time_desc),
     )
     val context = LocalContext.current
     val isTvDevice = remember(context) {
         com.github.mytv.android.ui.utils.OrientationPolicy.isTvDevice(context)
     }
     if (!isTvDevice) {
-        list += SettingsSearchEntry(
-            category = SettingsCategories.UI,
+        list += choiceEntry(
+            category = SettingsCategories.LOOK,
             title = stringResource(R.string.ui_screen_orientation),
+            choice = uiScreenOrientationChoice(),
             description = stringResource(R.string.ui_screen_orientation_desc),
-            value = stringResource(
-                when (Configs.uiScreenOrientation) {
-                    Configs.UiScreenOrientation.AUTO -> R.string.ui_screen_orientation_auto
-                    Configs.UiScreenOrientation.LANDSCAPE -> R.string.ui_screen_orientation_landscape
-                    Configs.UiScreenOrientation.PORTRAIT -> R.string.ui_screen_orientation_portrait
-                }
-            ),
-            subCategory = SettingsSubCategories.UI_SCREEN_ORIENTATION,
         )
     }
-    val densityScale = Configs.uiDensityScaleRatio
-    list += SettingsSearchEntry(
-        category = SettingsCategories.UI,
+    list += choiceEntry(
+        category = SettingsCategories.LOOK,
         title = stringResource(R.string.ui_density_scale_ratio),
-        value = if (densityScale == 0f) {
-            stringResource(R.string.ui_density_scale_ratio_auto)
-        } else {
-            "×${DecimalFormat("#.#").format(densityScale)}"
-        },
-        subCategory = SettingsSubCategories.UI_DENSITY_SCALE_RATIO,
+        choice = uiDensityScaleRatioChoice(),
+        description = stringResource(R.string.settings_look_density_desc),
     )
-    list += SettingsSearchEntry(
-        category = SettingsCategories.UI,
+    list += choiceEntry(
+        category = SettingsCategories.LOOK,
         title = stringResource(R.string.ui_font_scale_ratio),
-        value = "×${DecimalFormat("#.#").format(Configs.uiFontScaleRatio)}",
-        subCategory = SettingsSubCategories.UI_FONT_SCALE_RATIO,
+        choice = uiFontScaleRatioChoice(),
+        description = stringResource(R.string.settings_look_font_desc),
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.UI,
+        category = SettingsCategories.ENHANCE,
         title = stringResource(R.string.ui_video_player_subtitle_settings),
         description = stringResource(R.string.ui_video_player_subtitle_settings_desc),
         subCategory = SettingsSubCategories.UI_VIDEO_PLAYER_SUBTITLE,
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.UI,
+        category = SettingsCategories.DEBUG,
         title = stringResource(R.string.ui_focus_optimize),
         description = stringResource(R.string.ui_focus_optimize_desc),
         isSwitch = true,
@@ -529,7 +548,7 @@ fun rememberSettingsSearchEntries(
         onToggle = { Configs.uiFocusOptimize = !Configs.uiFocusOptimize },
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.UI,
+        category = SettingsCategories.CHANNELS,
         title = stringResource(R.string.iptv_channel_favorite_enable),
         description = stringResource(R.string.iptv_channel_favorite_enable_desc),
         isSwitch = true,
@@ -537,7 +556,7 @@ fun rememberSettingsSearchEntries(
         onToggle = { Configs.iptvChannelFavoriteEnable = !Configs.iptvChannelFavoriteEnable },
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.UI,
+        category = SettingsCategories.CHANNELS,
         title = stringResource(R.string.iptv_channel_recent_enable),
         description = stringResource(R.string.iptv_channel_recent_enable_desc),
         isSwitch = true,
@@ -547,9 +566,8 @@ fun rememberSettingsSearchEntries(
 
     // 主题
     list += SettingsSearchEntry(
-        category = SettingsCategories.THEME,
+        category = SettingsCategories.LOOK,
         title = stringResource(R.string.app_theme_mode),
-        description = stringResource(R.string.app_theme_mode_desc),
         value = stringResource(
             when (Configs.themeMode) {
                 0 -> R.string.app_theme_light
@@ -559,7 +577,7 @@ fun rememberSettingsSearchEntries(
         ),
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.THEME,
+        category = SettingsCategories.LOOK,
         title = stringResource(R.string.app_theme_color),
         description = stringResource(R.string.app_theme_color_desc),
         value = stringResource(
@@ -571,10 +589,11 @@ fun rememberSettingsSearchEntries(
         ),
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.THEME,
+        category = SettingsCategories.LOOK,
         title = stringResource(R.string.ui_theme_custom),
         description = stringResource(R.string.ui_theme_custom_desc),
         value = settingsViewModel.themeAppCurrent?.name,
+        subCategory = SettingsSubCategories.THEME,
     )
 
     // 控制
@@ -594,32 +613,55 @@ fun rememberSettingsSearchEntries(
         switchOn = Configs.iptvChannelChangeCrossGroup,
         onToggle = { Configs.iptvChannelChangeCrossGroup = !Configs.iptvChannelChangeCrossGroup },
     )
-    list += SettingsSearchEntry(
-        category = SettingsCategories.CONTROL,
-        title = stringResource(R.string.ui_control_action_settings),
-        description = stringResource(R.string.ui_control_action_settings_desc),
-        subCategory = SettingsSubCategories.UI_CONTROL_ACTION,
-    )
+    val isPortrait = isPortraitLayout()
+    val controlRows = ArrayList<Pair<String, String>>()
+    if (isTvDevice || !isPortrait) {
+        controlRows += stringResource(R.string.ui_control_up) to Configs.keyDownEventUp.label
+        controlRows += stringResource(R.string.ui_control_down) to Configs.keyDownEventDown.label
+        controlRows += stringResource(R.string.ui_control_left) to Configs.keyDownEventLeft.label
+        controlRows += stringResource(R.string.ui_control_right) to Configs.keyDownEventRight.label
+        controlRows += stringResource(R.string.ui_control_select) to Configs.keyDownEventSelect.label
+        controlRows += stringResource(R.string.ui_control_long_select) to Configs.keyDownEventLongSelect.label
+        controlRows += stringResource(R.string.ui_control_long_up) to Configs.keyDownEventLongUp.label
+        controlRows += stringResource(R.string.ui_control_long_down) to Configs.keyDownEventLongDown.label
+        controlRows += stringResource(R.string.ui_control_long_left) to Configs.keyDownEventLongLeft.label
+        controlRows += stringResource(R.string.ui_control_long_right) to Configs.keyDownEventLongRight.label
+    }
+    if (!isTvDevice) {
+        controlRows += stringResource(R.string.ui_gesture_zone_left_up) to Configs.gestureZoneLeftUp.label
+        controlRows += stringResource(R.string.ui_gesture_zone_left_down) to Configs.gestureZoneLeftDown.label
+        controlRows += stringResource(R.string.ui_gesture_zone_middle_up) to Configs.gestureZoneMiddleUp.label
+        controlRows += stringResource(R.string.ui_gesture_zone_middle_down) to Configs.gestureZoneMiddleDown.label
+        controlRows += stringResource(R.string.ui_gesture_zone_right_up) to Configs.gestureZoneRightUp.label
+        controlRows += stringResource(R.string.ui_gesture_zone_right_down) to Configs.gestureZoneRightDown.label
+        controlRows += stringResource(R.string.settings_control_swipe_left) to Configs.keyDownEventLeft.label
+        controlRows += stringResource(R.string.settings_control_swipe_right) to Configs.keyDownEventRight.label
+        controlRows += stringResource(R.string.settings_control_tap) to Configs.keyDownEventSelect.label
+        controlRows += stringResource(R.string.settings_control_long_press) to Configs.keyDownEventLongSelect.label
+    }
+    controlRows.forEach { (title, value) ->
+        list += SettingsSearchEntry(
+            category = SettingsCategories.CONTROL,
+            title = title,
+            value = value,
+        )
+    }
 
     // 播放器
-    list += SettingsSearchEntry(
-        category = SettingsCategories.VIDEO_PLAYER,
+    list += choiceEntry(
+        category = SettingsCategories.PLAYER,
         title = stringResource(R.string.ui_player_view_render_mode),
-        value = Configs.videoPlayerRenderMode.label,
-        subCategory = SettingsSubCategories.VIDEO_PLAYER_RENDER_MODE,
+        choice = videoPlayerRenderModeChoice(),
+        purpose = stringResource(R.string.settings_player_render_mode_desc),
     )
-    list += SettingsSearchEntry(
-        category = SettingsCategories.VIDEO_PLAYER,
+    list += choiceEntry(
+        category = SettingsCategories.PLAYER,
         title = stringResource(R.string.ui_player_view_player_config),
-        value = when (Configs.videoPlayerDecoderConfig) {
-            0 -> stringResource(R.string.ui_player_view_player_config_none)
-            1 -> stringResource(R.string.ui_player_view_player_config_host)
-            else -> stringResource(R.string.ui_player_view_player_config_url)
-        },
-        subCategory = SettingsSubCategories.VIDEO_PLAYER_CONFIG,
+        choice = videoPlayerDecoderConfigChoice(),
+        purpose = stringResource(R.string.settings_player_decoder_config_desc),
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.VIDEO_PLAYER,
+        category = SettingsCategories.PLAYER,
         title = stringResource(R.string.ui_player_view_decoder_regex),
         description = stringResource(R.string.ui_player_view_decoder_regex_desc),
         value = stringResource(
@@ -628,26 +670,20 @@ fun rememberSettingsSearchEntries(
         ),
         subCategory = SettingsSubCategories.VIDEO_PLAYER_DECODER_REGEX,
     )
-    list += SettingsSearchEntry(
-        category = SettingsCategories.VIDEO_PLAYER,
+    list += choiceEntry(
+        category = SettingsCategories.PLAYER,
         title = stringResource(R.string.ui_player_view_player_core),
-        value = Configs.globalVideoPlayerCore.label,
-        subCategory = SettingsSubCategories.VIDEO_PLAYER_CORE,
+        choice = videoPlayerCoreChoice(),
+        purpose = stringResource(R.string.settings_player_core_desc),
     )
-    list += SettingsSearchEntry(
-        category = SettingsCategories.VIDEO_PLAYER,
+    list += choiceEntry(
+        category = SettingsCategories.PLAYER,
         title = stringResource(R.string.ui_player_view_volume_normalization),
+        choice = videoPlayerVolumeBalanceChoice(settingsViewModel),
         description = stringResource(R.string.ui_player_view_volume_normalization_desc),
-        value = when (settingsViewModel.videoPlayerVolumeBalanceLevel) {
-            Configs.AudioBalanceLevel.Off -> stringResource(R.string.ui_player_view_volume_balance_level_off)
-            Configs.AudioBalanceLevel.Low -> stringResource(R.string.ui_player_view_volume_balance_level_low)
-            Configs.AudioBalanceLevel.Medium -> stringResource(R.string.ui_player_view_volume_balance_level_medium)
-            Configs.AudioBalanceLevel.High -> stringResource(R.string.ui_player_view_volume_balance_level_high)
-        },
-        subCategory = SettingsSubCategories.VIDEO_PLAYER_VOLUME_BALANCE,
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.VIDEO_PLAYER,
+        category = SettingsCategories.ENHANCE,
         title = stringResource(R.string.ui_player_view_real_time_asr),
         description = stringResource(R.string.ui_player_view_real_time_asr_desc),
         value = if (Configs.videoPlayerRealTimeASR) {
@@ -658,7 +694,7 @@ fun rememberSettingsSearchEntries(
         subCategory = SettingsSubCategories.VIDEO_PLAYER_ASR,
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.VIDEO_PLAYER,
+        category = SettingsCategories.ENHANCE,
         title = stringResource(R.string.ui_player_view_asr_translation),
         description = stringResource(R.string.ui_player_view_asr_translation_desc),
         value = Configs.videoPlayerASRTranslationEngine.ifBlank {
@@ -666,8 +702,19 @@ fun rememberSettingsSearchEntries(
         },
         subCategory = SettingsSubCategories.VIDEO_PLAYER_TRANSLATION,
     )
+    list += choiceEntry(
+        category = SettingsCategories.ENHANCE,
+        title = stringResource(R.string.ui_player_view_asr_translation_engine),
+        choice = translationEngineChoice(),
+    )
+    list += choiceEntry(
+        category = SettingsCategories.ENHANCE,
+        title = stringResource(R.string.ui_player_view_asr_translation_target_lang),
+        choice = translationTargetLangChoice(),
+        description = stringResource(R.string.ui_player_view_asr_translation_target_lang_desc),
+    )
     list += SettingsSearchEntry(
-        category = SettingsCategories.VIDEO_PLAYER,
+        category = SettingsCategories.PLAYER,
         title = stringResource(R.string.ui_player_view_force_soft_decode),
         description = stringResource(R.string.ui_player_view_force_soft_decode_desc),
         isSwitch = true,
@@ -675,7 +722,7 @@ fun rememberSettingsSearchEntries(
         onToggle = { Configs.globalVideoPlayerForceSoftDecode = !Configs.globalVideoPlayerForceSoftDecode },
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.VIDEO_PLAYER,
+        category = SettingsCategories.PLAYER,
         title = stringResource(R.string.ui_player_view_media3_soft_decode_audio_only),
         description = stringResource(R.string.ui_player_view_media3_soft_decode_audio_only_desc),
         isSwitch = true,
@@ -685,7 +732,7 @@ fun rememberSettingsSearchEntries(
         },
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.VIDEO_PLAYER,
+        category = SettingsCategories.PLAYER,
         title = stringResource(R.string.ui_player_view_media3_tunneled),
         description = stringResource(R.string.ui_player_view_media3_tunneled_desc),
         isSwitch = true,
@@ -693,7 +740,7 @@ fun rememberSettingsSearchEntries(
         onToggle = { Configs.videoPlayerMedia3Tunneled = !Configs.videoPlayerMedia3Tunneled },
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.VIDEO_PLAYER,
+        category = SettingsCategories.PLAYER,
         title = stringResource(R.string.ui_player_view_aac_prefer),
         description = stringResource(R.string.ui_player_view_aac_prefer_desc),
         isSwitch = true,
@@ -701,7 +748,7 @@ fun rememberSettingsSearchEntries(
         onToggle = { Configs.videoPlayerAacPrefer = !Configs.videoPlayerAacPrefer },
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.VIDEO_PLAYER,
+        category = SettingsCategories.PLAYER,
         title = stringResource(R.string.ui_player_view_audio_screensaver),
         description = stringResource(R.string.ui_player_view_audio_screensaver_desc),
         isSwitch = true,
@@ -716,38 +763,35 @@ fun rememberSettingsSearchEntries(
             " · ${stringResource(Configs.globalVideoPlayerInterpolationTargetFps.labelResId)}"
         }
     list += SettingsSearchEntry(
-        category = SettingsCategories.VIDEO_PLAYER,
+        category = SettingsCategories.ENHANCE,
         title = stringResource(R.string.ui_player_view_video_enhancement),
         description = stringResource(R.string.ui_player_view_video_enhancement_desc),
         value = enhancementValue,
         subCategory = SettingsSubCategories.VIDEO_PLAYER_ENHANCEMENT,
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.VIDEO_PLAYER,
+        category = SettingsCategories.PLAYER,
         title = stringResource(R.string.ui_player_view_stop_previous_media_item),
         isSwitch = true,
         switchOn = Configs.videoPlayerStopPreviousMediaItem,
         onToggle = { Configs.videoPlayerStopPreviousMediaItem = !Configs.videoPlayerStopPreviousMediaItem },
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.VIDEO_PLAYER,
+        category = SettingsCategories.PLAYER,
         title = stringResource(R.string.ui_player_view_fit_frame_rate),
         description = stringResource(R.string.ui_player_view_fit_frame_rate_desc),
         isSwitch = true,
         switchOn = Configs.videoPlayerFitFrameRate,
         onToggle = { Configs.videoPlayerFitFrameRate = !Configs.videoPlayerFitFrameRate },
     )
-    if (Configs.videoPlayerFitFrameRate) {
-        list += SettingsSearchEntry(
-            category = SettingsCategories.VIDEO_PLAYER,
-            title = stringResource(R.string.ui_player_view_frame_rate_fallback),
-            description = stringResource(R.string.ui_player_view_frame_rate_fallback_desc),
-            value = stringResource(Configs.videoPlayerFrameRateFallback.labelResId),
-            subCategory = SettingsSubCategories.VIDEO_PLAYER_FRAME_RATE_FALLBACK,
-        )
-    }
+    list += choiceEntry(
+        category = SettingsCategories.PLAYER,
+        title = stringResource(R.string.ui_player_view_frame_rate_fallback),
+        choice = videoPlayerFrameRateFallbackChoice(),
+        description = stringResource(R.string.ui_player_view_frame_rate_fallback_desc),
+    )
     list += SettingsSearchEntry(
-        category = SettingsCategories.VIDEO_PLAYER,
+        category = SettingsCategories.PLAYER,
         title = stringResource(R.string.video_player_support_better_detection),
         description = stringResource(R.string.video_player_support_better_detection_desc),
         isSwitch = true,
@@ -755,80 +799,87 @@ fun rememberSettingsSearchEntries(
         onToggle = { Configs.videoPlayerApplyBetterDetection = !Configs.videoPlayerApplyBetterDetection },
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.VIDEO_PLAYER,
+        category = SettingsCategories.PLAYER,
         title = stringResource(R.string.ui_player_view_extract_header_from_link),
         description = stringResource(R.string.ui_player_view_extract_header_from_link_desc),
         isSwitch = true,
         switchOn = Configs.videoPlayerExtractHeaderFromLink,
         onToggle = { Configs.videoPlayerExtractHeaderFromLink = !Configs.videoPlayerExtractHeaderFromLink },
     )
-    list += SettingsSearchEntry(
-        category = SettingsCategories.VIDEO_PLAYER,
+    list += choiceEntry(
+        category = SettingsCategories.PLAYER,
         title = stringResource(R.string.ui_player_view_display_mode),
-        value = Configs.videoPlayerDisplayMode.label,
-        subCategory = SettingsSubCategories.VIDEO_PLAYER_DISPLAY_MODE,
+        choice = videoPlayerDisplayModeChoice(),
+        purpose = stringResource(R.string.settings_player_display_mode_desc),
     )
-    list += SettingsSearchEntry(
-        category = SettingsCategories.VIDEO_PLAYER,
+    list += choiceEntry(
+        category = SettingsCategories.PLAYER,
         title = stringResource(R.string.ui_player_view_seekto_mode),
-        value = Configs.videoPlayerSeekToMode.label,
-        subCategory = SettingsSubCategories.VIDEO_PLAYER_SEEKTO_MODE,
+        choice = videoPlayerSeekToModeChoice(),
+        purpose = stringResource(R.string.settings_player_seek_desc),
     )
-    list += SettingsSearchEntry(
-        category = SettingsCategories.VIDEO_PLAYER,
+    list += choiceEntry(
+        category = SettingsCategories.PLAYER,
         title = stringResource(R.string.ui_player_view_load_timeout),
+        choice = videoPlayerLoadTimeoutChoice(),
         description = stringResource(R.string.ui_player_view_load_timeout_desc),
-        value = Configs.videoPlayerLoadTimeout.humanizeMs(),
-        subCategory = SettingsSubCategories.VIDEO_PLAYER_LOAD_TIMEOUT,
     )
+    // 起播前缓冲：与设置页同一个自定义面板（预设 + 滑块）
     list += SettingsSearchEntry(
-        category = SettingsCategories.VIDEO_PLAYER,
+        category = SettingsCategories.PLAYER,
         title = stringResource(R.string.ui_player_view_buffer_time),
         description = stringResource(R.string.ui_player_view_buffer_time_desc),
-        value = Configs.videoPlayerBufferTime.humanizeBufferNum(),
-        subCategory = SettingsSubCategories.VIDEO_PLAYER_BUFFER_TIME,
+        value = videoPlayerBufferTimeLabel(),
+        picker = videoPlayerBufferTimePickerSpec(),
     )
-    list += SettingsSearchEntry(
-        category = SettingsCategories.VIDEO_PLAYER,
+    list += choiceEntry(
+        category = SettingsCategories.PLAYER,
         title = stringResource(R.string.ui_player_view_stall_retry),
+        choice = videoPlayerStallRetryChoice(),
         description = stringResource(R.string.ui_player_view_stall_retry_desc),
-        value = if (Configs.videoPlayerStallRetryTimeout <= 0) {
-            stringResource(R.string.ui_player_view_stall_retry_off)
-        } else {
-            Configs.videoPlayerStallRetryTimeout.humanizeMs()
-        },
-        subCategory = SettingsSubCategories.VIDEO_PLAYER_STALL_RETRY,
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.VIDEO_PLAYER,
+        category = SettingsCategories.PLAYER,
+        title = stringResource(R.string.ui_player_view_epg_timeline),
+        description = stringResource(R.string.ui_player_view_epg_timeline_desc),
+        isSwitch = true,
+        switchOn = Configs.videoPlayerEpgTimeline,
+        onToggle = { Configs.videoPlayerEpgTimeline = !Configs.videoPlayerEpgTimeline },
+    )
+    list += choiceEntry(
+        category = SettingsCategories.PLAYER,
         title = stringResource(R.string.ui_player_view_rtsp_transport),
-        value = Configs.videoPlayerRtspTransport.label,
-        subCategory = SettingsSubCategories.VIDEO_PLAYER_RTSP_TRANSPORT,
+        choice = videoPlayerRtspTransportChoice(),
+        purpose = stringResource(R.string.settings_player_rtsp_desc),
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.VIDEO_PLAYER,
+        category = SettingsCategories.NETWORK,
         title = stringResource(R.string.ui_player_view_user_agent),
+        description = stringResource(R.string.settings_network_ua_desc),
         value = Configs.videoPlayerUserAgent,
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.VIDEO_PLAYER,
+        category = SettingsCategories.NETWORK,
         title = stringResource(R.string.ui_player_view_custom_headers),
+        description = stringResource(R.string.settings_network_headers_desc),
         value = Configs.videoPlayerHeaders,
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.VIDEO_PLAYER,
+        category = SettingsCategories.NETWORK,
         title = stringResource(R.string.ui_player_view_dns),
         description = stringResource(R.string.ui_player_view_dns_desc),
         value = Configs.videoPlayerDns,
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.VIDEO_PLAYER,
+        category = SettingsCategories.NETWORK,
         title = stringResource(R.string.ui_player_view_proxy),
+        description = stringResource(R.string.settings_network_proxy_desc),
         value = Configs.videoPlayerProxy,
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.VIDEO_PLAYER,
-        title = stringResource(R.string.ui_player_view_proxy_rules),
+        category = SettingsCategories.NETWORK,
+        title = stringResource(R.string.settings_network_proxy_rules),
+        description = stringResource(R.string.settings_network_proxy_rules_desc),
         value = String.format(
             stringResource(R.string.ui_player_view_proxy_rules_count),
             settingsViewModel.videoPlayerProxyRuleList.list.size,
@@ -837,101 +888,73 @@ fun rememberSettingsSearchEntries(
     )
 
     // 网页播放器
-    list += SettingsSearchEntry(
-        category = SettingsCategories.WEBVIEW_PLAYER,
+    list += choiceEntry(
+        category = SettingsCategories.PLAYER,
         title = stringResource(R.string.ui_player_view_webview_core),
-        value = Configs.webViewCore.label,
-        subCategory = SettingsSubCategories.WEBVIEW_CORE,
+        choice = webViewCoreChoice(),
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.WEBVIEW_PLAYER,
+        category = SettingsCategories.PLAYER,
         title = stringResource(R.string.ui_replace_system_webview),
         description = stringResource(R.string.ui_replace_system_webview_desc),
         isSwitch = true,
         switchOn = Configs.replaceSystemWebView,
         onToggle = { Configs.replaceSystemWebView = !Configs.replaceSystemWebView },
     )
-    list += SettingsSearchEntry(
-        category = SettingsCategories.WEBVIEW_PLAYER,
+    list += choiceEntry(
+        category = SettingsCategories.PLAYER,
         title = stringResource(R.string.ui_webview_load_timeout),
+        choice = webViewLoadTimeoutChoice(),
         description = stringResource(R.string.ui_webview_load_timeout_desc),
-        value = Configs.webViewLoadTimeout.humanizeMs(),
-        subCategory = SettingsSubCategories.WEBVIEW_PLAYER_LOAD_TIMEOUT,
     )
-    list += SettingsSearchEntry(
-        category = SettingsCategories.WEBVIEW_PLAYER,
+    list += choiceEntry(
+        category = SettingsCategories.PLAYER,
         title = stringResource(R.string.ui_webview_loading_style),
+        choice = webViewLoadingStyleChoice(),
         description = stringResource(R.string.ui_webview_loading_style_desc),
-        value = when (Configs.webViewLoadingStyle) {
-            1 -> stringResource(R.string.ui_webview_loading_style_percent)
-            2 -> stringResource(R.string.ui_webview_loading_style_black)
-            else -> stringResource(R.string.ui_webview_loading_style_normal)
-        },
-        subCategory = SettingsSubCategories.WEBVIEW_LOADING_STYLE,
     )
-    list += SettingsSearchEntry(
-        category = SettingsCategories.WEBVIEW_PLAYER,
+    list += choiceEntry(
+        category = SettingsCategories.PLAYER,
         title = stringResource(R.string.ui_webview_resolution),
+        choice = webViewResolutionChoice(),
         description = stringResource(R.string.ui_webview_resolution_desc),
-        value = when (Configs.webViewResolution) {
-            1 -> stringResource(R.string.ui_webview_resolution_full)
-            2 -> stringResource(R.string.ui_webview_resolution_p75)
-            3 -> stringResource(R.string.ui_webview_resolution_p50)
-            else -> stringResource(R.string.ui_webview_resolution_auto)
-        },
-        subCategory = SettingsSubCategories.WEBVIEW_RESOLUTION,
     )
-    list += SettingsSearchEntry(
-        category = SettingsCategories.WEBVIEW_PLAYER,
+    list += choiceEntry(
+        category = SettingsCategories.PLAYER,
         title = stringResource(R.string.ui_webview_ua_preset),
+        choice = webViewUaPresetChoice(),
         description = stringResource(R.string.ui_webview_ua_preset_desc),
-        value = when (Configs.webViewUaPreset) {
-            1 -> stringResource(R.string.ui_webview_ua_windows)
-            2 -> stringResource(R.string.ui_webview_ua_macos)
-            3 -> stringResource(R.string.ui_webview_ua_ipad)
-            else -> stringResource(R.string.ui_webview_ua_system)
-        },
-        subCategory = SettingsSubCategories.WEBVIEW_UA_PRESET,
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.WEBVIEW_PLAYER,
+        category = SettingsCategories.PLAYER,
         title = stringResource(R.string.ui_webview_load_image),
         description = stringResource(R.string.ui_webview_load_image_desc),
         isSwitch = true,
         switchOn = Configs.webViewLoadImage,
         onToggle = { Configs.webViewLoadImage = !Configs.webViewLoadImage },
     )
-    list += SettingsSearchEntry(
-        category = SettingsCategories.WEBVIEW_PLAYER,
+    list += choiceEntry(
+        category = SettingsCategories.PLAYER,
         title = stringResource(R.string.ui_webview_layer_accel),
+        choice = webViewLayerAccelChoice(),
         description = stringResource(R.string.ui_webview_layer_accel_desc),
-        value = when (Configs.webViewLayerAccel) {
-            1 -> stringResource(R.string.ui_webview_layer_hardware)
-            2 -> stringResource(R.string.ui_webview_layer_software)
-            else -> stringResource(R.string.ui_webview_layer_off)
-        },
-        subCategory = SettingsSubCategories.WEBVIEW_LAYER_ACCEL,
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.WEBVIEW_PLAYER,
+        category = SettingsCategories.PLAYER,
         title = stringResource(R.string.ui_webview_clear_cache),
         description = stringResource(R.string.ui_webview_clear_cache_desc),
+        subCategory = SettingsSubCategories.WEBVIEW_PLAYER,
     )
 
     // 更新
-    list += SettingsSearchEntry(
-        category = SettingsCategories.UPDATE,
+    list += choiceEntry(
+        category = SettingsCategories.APP,
         title = stringResource(R.string.ui_channel_view_update_channel),
-        value = when (Configs.updateChannel) {
-            "stable" -> stringResource(R.string.ui_channel_view_stable)
-            "beta" -> stringResource(R.string.ui_channel_view_beta)
-            "dev" -> stringResource(R.string.ui_channel_view_dev)
-            else -> Configs.updateChannel
-        },
-        subCategory = SettingsSubCategories.UPDATE_CHANNEL,
+        choice = updateChannelChoice(onCheckUpdate),
+        description = stringResource(R.string.settings_app_update_channel_desc),
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.UPDATE,
+        category = SettingsCategories.APP,
         title = stringResource(R.string.ui_channel_view_force_remind),
         description = if (Configs.updateForceRemind) {
             stringResource(R.string.ui_channel_view_force_remind_on)
@@ -944,29 +967,32 @@ fun rememberSettingsSearchEntries(
     )
 
     // 网络
-    list += SettingsSearchEntry(
+    list += choiceEntry(
         category = SettingsCategories.NETWORK,
         title = stringResource(R.string.ui_network_retry_count),
+        choice = networkRetryCountChoice(),
         description = stringResource(R.string.ui_network_retry_count_desc),
-        value = Configs.networkRetryCount.toString(),
-        subCategory = SettingsSubCategories.NETWORK_RETRY_COUNT,
     )
-    list += SettingsSearchEntry(
+    list += choiceEntry(
         category = SettingsCategories.NETWORK,
         title = stringResource(R.string.ui_network_retry_interval),
+        choice = networkRetryIntervalChoice(),
         description = stringResource(R.string.ui_network_retry_interval_desc),
-        value = Configs.networkRetryInterval.humanizeMs(),
-        subCategory = SettingsSubCategories.NETWORK_RETRY_INTERVAL,
+        purpose = null,
     )
 
     // 云同步
     list += SettingsSearchEntry(
-        category = SettingsCategories.CLOUD_SYNC,
-        title = stringResource(R.string.cloud_sync_data),
-        description = stringResource(R.string.cloud_sync_data_long_press),
+        category = SettingsCategories.SYNC,
+        title = stringResource(R.string.settings_sync_now),
+        description = if (Configs.cloudSyncProvider.supportPush) {
+            "${stringResource(R.string.cloud_sync_push)} / ${stringResource(R.string.cloud_sync_pull)}"
+        } else {
+            stringResource(R.string.cloud_sync_pull)
+        },
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.CLOUD_SYNC,
+        category = SettingsCategories.SYNC,
         title = stringResource(R.string.cloud_sync_auto_pull),
         description = stringResource(R.string.cloud_sync_auto_pull_desc),
         isSwitch = true,
@@ -974,47 +1000,47 @@ fun rememberSettingsSearchEntries(
         onToggle = { Configs.cloudSyncAutoPull = !Configs.cloudSyncAutoPull },
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.CLOUD_SYNC,
+        category = SettingsCategories.SYNC,
         title = stringResource(R.string.ui_app_backup_enable),
         description = stringResource(R.string.ui_app_backup_enable_desc),
         isSwitch = true,
         switchOn = Configs.appBackupEnable,
         onToggle = { Configs.appBackupEnable = !Configs.appBackupEnable },
     )
-    list += SettingsSearchEntry(
-        category = SettingsCategories.CLOUD_SYNC,
+    list += choiceEntry(
+        category = SettingsCategories.SYNC,
         title = stringResource(R.string.cloud_sync_provider),
-        value = Configs.cloudSyncProvider.label,
-        subCategory = SettingsSubCategories.CLOUD_SYNC_PROVIDER,
+        choice = cloudSyncProviderChoice(),
+        description = stringResource(R.string.settings_sync_provider_desc),
     )
     when (Configs.cloudSyncProvider) {
         CloudSyncProvider.GITHUB_GIST -> {
             list += SettingsSearchEntry(
-                category = SettingsCategories.CLOUD_SYNC,
+                category = SettingsCategories.SYNC,
                 title = stringResource(R.string.cloud_sync_github_gist_id),
                 value = Configs.cloudSyncGithubGistId,
             )
             list += SettingsSearchEntry(
-                category = SettingsCategories.CLOUD_SYNC,
+                category = SettingsCategories.SYNC,
                 title = stringResource(R.string.cloud_sync_github_gist_token),
             )
         }
 
         CloudSyncProvider.GITEE_GIST -> {
             list += SettingsSearchEntry(
-                category = SettingsCategories.CLOUD_SYNC,
+                category = SettingsCategories.SYNC,
                 title = stringResource(R.string.cloud_sync_gitee_gist_id),
                 value = Configs.cloudSyncGiteeGistId,
             )
             list += SettingsSearchEntry(
-                category = SettingsCategories.CLOUD_SYNC,
+                category = SettingsCategories.SYNC,
                 title = stringResource(R.string.cloud_sync_gitee_gist_token),
             )
         }
 
         CloudSyncProvider.NETWORK_URL -> {
             list += SettingsSearchEntry(
-                category = SettingsCategories.CLOUD_SYNC,
+                category = SettingsCategories.SYNC,
                 title = stringResource(R.string.cloud_sync_network_url),
                 value = Configs.cloudSyncNetworkUrl,
             )
@@ -1022,7 +1048,7 @@ fun rememberSettingsSearchEntries(
 
         CloudSyncProvider.LOCAL_FILE -> {
             list += SettingsSearchEntry(
-                category = SettingsCategories.CLOUD_SYNC,
+                category = SettingsCategories.SYNC,
                 title = stringResource(R.string.cloud_sync_local_file_path),
                 value = Configs.cloudSyncLocalFilePath,
             )
@@ -1030,17 +1056,17 @@ fun rememberSettingsSearchEntries(
 
         CloudSyncProvider.WEBDAV -> {
             list += SettingsSearchEntry(
-                category = SettingsCategories.CLOUD_SYNC,
+                category = SettingsCategories.SYNC,
                 title = stringResource(R.string.cloud_sync_webdav_url),
                 value = Configs.cloudSyncWebDavUrl,
             )
             list += SettingsSearchEntry(
-                category = SettingsCategories.CLOUD_SYNC,
+                category = SettingsCategories.SYNC,
                 title = stringResource(R.string.cloud_sync_webdav_username),
                 value = Configs.cloudSyncWebDavUsername,
             )
             list += SettingsSearchEntry(
-                category = SettingsCategories.CLOUD_SYNC,
+                category = SettingsCategories.SYNC,
                 title = stringResource(R.string.cloud_sync_webdav_password),
             )
         }
@@ -1048,24 +1074,36 @@ fun rememberSettingsSearchEntries(
 
     // 权限
     list += SettingsSearchEntry(
-        category = SettingsCategories.PERMISSIONS,
+        category = SettingsCategories.APP,
+        title = stringResource(R.string.ui_channel_view_permissions),
+        description = stringResource(R.string.settings_app_permissions_desc),
+        subCategory = SettingsSubCategories.PERMISSIONS,
+    )
+    list += SettingsSearchEntry(
+        category = SettingsCategories.APP,
         title = stringResource(R.string.ui_permission_install_other_apps),
+        subCategory = SettingsSubCategories.PERMISSIONS,
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.PERMISSIONS,
+        category = SettingsCategories.APP,
         title = stringResource(R.string.ui_permission_read_external_storage),
+        subCategory = SettingsSubCategories.PERMISSIONS,
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.PERMISSIONS,
+        category = SettingsCategories.APP,
         title = stringResource(R.string.ui_permission_notification),
+        subCategory = SettingsSubCategories.PERMISSIONS,
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.PERMISSIONS,
+        category = SettingsCategories.APP,
         title = stringResource(R.string.ui_permission_read_phone_state),
+        description = stringResource(R.string.settings_permission_read_phone_state_desc),
+        subCategory = SettingsSubCategories.PERMISSIONS,
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.PERMISSIONS,
+        category = SettingsCategories.APP,
         title = stringResource(R.string.ui_permission_nearby_devices),
+        subCategory = SettingsSubCategories.PERMISSIONS,
     )
 
     // 调试
@@ -1079,7 +1117,7 @@ fun rememberSettingsSearchEntries(
     )
     list += SettingsSearchEntry(
         category = SettingsCategories.DEBUG,
-        title = stringResource(R.string.ui_debug_show_player_metadata),
+        title = stringResource(R.string.settings_debug_player_info),
         description = stringResource(R.string.ui_debug_show_player_metadata_desc),
         isSwitch = true,
         switchOn = Configs.debugShowVideoPlayerMetadata,
@@ -1088,6 +1126,7 @@ fun rememberSettingsSearchEntries(
     list += SettingsSearchEntry(
         category = SettingsCategories.DEBUG,
         title = stringResource(R.string.ui_debug_show_layout_grids),
+        description = stringResource(R.string.settings_debug_layout_grids_desc),
         isSwitch = true,
         switchOn = Configs.debugShowLayoutGrids,
         onToggle = { Configs.debugShowLayoutGrids = !Configs.debugShowLayoutGrids },
@@ -1098,31 +1137,54 @@ fun rememberSettingsSearchEntries(
         description = stringResource(R.string.ui_debug_decoder_info_desc),
         subCategory = SettingsSubCategories.UI_SETTINGS_DECODER_INFO,
     )
+    list += SettingsSearchEntry(
+        category = SettingsCategories.DEBUG,
+        title = stringResource(R.string.ui_channel_view_log),
+        description = stringResource(R.string.settings_debug_log_desc),
+        subCategory = SettingsSubCategories.LOG,
+    )
 
-    // 组件（下载管理）
+    // 脚本服务、组件（下载管理）
     list += SettingsSearchEntry(
-        category = SettingsCategories.COMPONENTS,
+        category = SettingsCategories.CAST,
+        title = stringResource(R.string.ui_python_service),
+        description = stringResource(R.string.settings_cast_script_desc),
+        subCategory = SettingsSubCategories.PYTHON_SERVICE,
+    )
+    list += SettingsSearchEntry(
+        category = SettingsCategories.CAST,
+        title = stringResource(R.string.ui_settings_components),
+        description = stringResource(R.string.settings_cast_components_desc),
+        subCategory = SettingsSubCategories.COMPONENTS,
+    )
+    list += SettingsSearchEntry(
+        category = SettingsCategories.CAST,
         title = stringResource(R.string.ui_python_service_runtime),
-        description = stringResource(R.string.ui_python_service_runtime_desc),
+        description = stringResource(R.string.settings_component_python_desc),
+        subCategory = SettingsSubCategories.COMPONENTS,
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.COMPONENTS,
+        category = SettingsCategories.CAST,
         title = stringResource(R.string.ui_php_service_runtime),
-        description = stringResource(R.string.ui_php_service_runtime_desc),
+        description = stringResource(R.string.settings_component_php_desc),
+        subCategory = SettingsSubCategories.COMPONENTS,
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.COMPONENTS,
+        category = SettingsCategories.CAST,
         title = stringResource(R.string.ui_cast_airplay_runtime),
         description = stringResource(R.string.ui_cast_airplay_runtime_desc),
+        subCategory = SettingsSubCategories.COMPONENTS,
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.COMPONENTS,
+        category = SettingsCategories.CAST,
         title = stringResource(R.string.ui_components_sherpa),
         description = stringResource(R.string.ui_components_sherpa_desc),
+        subCategory = SettingsSubCategories.COMPONENTS,
     )
     list += SettingsSearchEntry(
-        category = SettingsCategories.COMPONENTS,
+        category = SettingsCategories.CAST,
         title = stringResource(R.string.ui_components_asr_models),
+        subCategory = SettingsSubCategories.COMPONENTS,
     )
 
     return list
