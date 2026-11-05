@@ -1753,6 +1753,11 @@ private fun getKeyDownEvent(
             }
             seekByKey(mainContentState, -KEY_SEEK_STEP_MS)
         }
+        // 亮度/音量由 dispatchControlAction 转交滑动状态步进（屏上提示同一款），走不到这里
+        KeyDownAction.BrightnessUp, KeyDownAction.BrightnessDown,
+        KeyDownAction.VolumeUp, KeyDownAction.VolumeDown,
+        -> Unit
+
         KeyDownAction.NoAction -> {}
     }
 }

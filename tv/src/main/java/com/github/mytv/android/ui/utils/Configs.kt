@@ -237,6 +237,11 @@ object Configs {
         /** 全屏滑动 右区域下滑 */
         GESTURE_ZONE_RIGHT_DOWN,
 
+        /** 旧版全屏滑动每区只有一个竖向操作，拆成上滑/下滑后仅用于迁移旧值 */
+        GESTURE_ZONE_LEFT,
+        GESTURE_ZONE_MIDDLE,
+        GESTURE_ZONE_RIGHT,
+
         /** ==================== 节目单 ==================== */
         /** 启用节目单 */
         EPG_ENABLE,
