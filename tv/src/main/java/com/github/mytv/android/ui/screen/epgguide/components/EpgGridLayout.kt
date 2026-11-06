@@ -53,9 +53,10 @@ internal class EpgGridLayout(val blocks: List<EpgGridItem>, private val hourWidt
     fun prefixDp(index: Int): Float = durations[index].toFloat() / 3_600_000f * hourWidthDp
     fun suffixDp(index: Int): Float = (durations.last() - durations[index]).toFloat() / 3_600_000f * hourWidthDp
 
-    fun range(scrollPx: Float, screenWidthPx: Float, viewportPx: Float): EpgGridRange {
-        val first = firstIndex(ends) { it >= scrollPx - 2500f }
-        val end = firstIndex(starts) { it > scrollPx + screenWidthPx + 2500f }.coerceAtLeast(first)
+    /** [prewarmPx]：视口两侧额外组合的预热宽度（竖屏 2500px，横屏按半个视口）。 */
+    fun range(scrollPx: Float, screenWidthPx: Float, viewportPx: Float, prewarmPx: Float = 2500f): EpgGridRange {
+        val first = firstIndex(ends) { it >= scrollPx - prewarmPx }
+        val end = firstIndex(starts) { it > scrollPx + screenWidthPx + prewarmPx }.coerceAtLeast(first)
         return EpgGridRange(
             first, end,
             firstIndex(ends) { it > scrollPx },

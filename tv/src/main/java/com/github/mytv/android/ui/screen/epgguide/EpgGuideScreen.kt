@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -26,6 +25,7 @@ import androidx.compose.material3.Surface as MaterialSurface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.produceState
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -43,7 +43,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -66,7 +65,6 @@ import com.github.mytv.core.data.entities.epg.EpgProgramme.Companion.progress
 import com.github.mytv.android.ui.material.ProgressBar
 import com.github.mytv.android.ui.screen.components.AppScreen
 import com.github.mytv.android.ui.screen.components.ChannelLogo
-import com.github.mytv.android.ui.screen.dashboard.components.DashboardTime
 import com.github.mytv.android.ui.screensold.update.UpdateRemindScreen
 import com.github.mytv.android.ui.screen.epgguide.components.EpgGuideCombinedGrid
 import com.github.mytv.android.ui.screen.epgguide.components.EpgGuideProgramDetail
@@ -85,7 +83,6 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
-import android.util.Log
 
 internal data class InitialChannelLocation(
     val groupIndex: Int,
@@ -166,9 +163,8 @@ fun EpgGuideScreen(
     var pendingInitialChannelHash by rememberSaveable { mutableStateOf(initialChannelHash) }
     var pendingInitialPlaybackStartAt by rememberSaveable { mutableStateOf(initialPlaybackStartAt) }
     var requestSidebarInitialFocus by rememberSaveable { mutableStateOf(initialChannelHash == null) }
-    var focusedProgram by remember { mutableStateOf<EpgProgramme?>(null) }
-    var focusedChannel by remember { mutableStateOf<Channel?>(null) }
-    var previewChannel by remember { mutableStateOf<Channel?>(null) }
+    // 网格焦点只有 hero 在组合期读取：每次移动焦点只重组 hero，不会让整页内容重组。
+    val focusState = remember { EpgGuideFocusState() }
     var showProgramDetail by remember { mutableStateOf(false) }
     var selectedProgram by remember { mutableStateOf<EpgProgramme?>(null) }
     var selectedChannel by remember { mutableStateOf<Channel?>(null) }
@@ -178,10 +174,6 @@ fun EpgGuideScreen(
     // 导致从网格按左/上时永远先命中日期 chip，出不了网格。
     val sidebarFocusRequester = remember { FocusRequester() }
     val playButtonFocusRequester = remember { FocusRequester() }
-    // 「立即播放」只有 focusedChannel != null 时才组合。指向未挂载的 requester 时
-    // findFocusTarget 会直接返回 false 且不回落默认搜索，那样向上就彻底走不动了，
-    // 所以未挂载时传 null，让该方向保持默认行为。
-    val isPlayButtonAttached = focusedChannel != null
 
     val timeZone = TimeZone.getDefault()
     val availableDates by produceState(
@@ -250,34 +242,7 @@ fun EpgGuideScreen(
         }
     }
 
-    val previewLine = remember(previewChannel) {
-        previewChannel?.lineList?.firstOrNull { line ->
-            Configs.iptvChannelLinePlayableUrlList.contains(line.url)
-        } ?: previewChannel?.lineList?.firstOrNull { line ->
-            Configs.iptvChannelLinePlayableHostList.contains(line.url.urlHost())
-        } ?: previewChannel?.lineList?.firstOrNull()
-    }
-    val isWebViewLine = remember(previewLine) {
-        previewLine?.hybridType == ChannelLine.HybridType.WebView
-    }
-
-    val player = rememberVideoPlayerState(
-        hybridTypeProvider = { if (isWebViewLine) ChannelLine.HybridType.WebView else ChannelLine.HybridType.None },
-        allowBackgroundPlayback = false,
-    )
-
-    LaunchedEffect(focusedChannel) {
-        delay(600L)
-        previewChannel = focusedChannel
-    }
-
-    LaunchedEffect(previewLine) {
-        if (previewLine != null) {
-            player.prepare(previewLine)
-        }
-    }
-
-    // 顶栏（标题 + 时钟）画在内容里：AppScreen 的顶栏会带一个抢初始焦点的返回键
+    // AppScreen 不传 header：它的顶栏会带一个抢初始焦点的返回键
     AppScreen(
         modifier = modifier,
         header = null,
@@ -286,146 +251,105 @@ fun EpgGuideScreen(
         onBackPressed = onBackPressed,
     ) { _ ->
         // Sidebar-first layout (see Google TV Freeplay EPG reference):
-        //   ┌─ Sidebar (groups) ─┬─ Main column (hero + date bar + grid) ─┐
-        //   │ Favorites          │ Hero (info + preview)                  │
-        //   │ Group 1*           │ Date chips (compact)                   │
-        //   │ Group 2            │ EPG grid (filtered by selected group)  │
+        //   ┌─ Sidebar ──────────┬─ Main column ───────────────────────────┐
+        //   │ 节目指南           │ Hero (info + 立即播放 + preview)        │
+        //   │ Favorites          ├─────────────────────────────────────────┤
+        //   │ Group 1*           │ Ruler / date chips / EPG grid           │
+        //   │ Group 2            │ (filtered by selected group)            │
         //   │ ...                │                                         │
         //   └────────────────────┴─────────────────────────────────────────┘
-        // 页面不铺整页底色，直接透出主题背景
-        Column(
+        // 页面不铺整页底色，直接透出主题背景；不再单设顶栏，标题收进侧栏顶部
+        Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 24.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(horizontal = 24.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // 顶栏：标题 + 时钟（左右 24dp，节目指南是唯一的宽内容例外）
-            Row(
+            // ── Left sidebar: channel groups + favorites virtual group ──
+            EpgGroupSidebar(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(R.string.ui_dashboard_module_epg_guide),
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleLargeEmphasized,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                DashboardTime(modifier = Modifier.height(40.dp))
-            }
+                    .width(120.dp)
+                    .fillMaxHeight(),
+                channelGroupList = channelGroupList,
+                hasFavorites = hasFavorites,
+                favoritesLabel = favoritesLabel,
+                selectedGroupIdx = selectedGroupIdx,
+                requestInitialFocus = requestSidebarInitialFocus,
+                focusRequester = sidebarFocusRequester,
+                onGroupFocused = {
+                    // 用户在 sidebar 里换组 → 取消迟到的初始定位。
+                    // 初次 focusOnLaunched 也会 fire 当前已选中项（值相等），那种情况跳过。
+                    if (it != selectedGroupIdx) {
+                        pendingInitialChannelHash = null
+                        pendingInitialPlaybackStartAt = null
+                    }
+                    selectedGroupIdx = it
+                },
+            )
 
-            Row(
+            // ── Main column: compact hero, EPG grid ──
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    .weight(1f)
+                    .fillMaxHeight(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                // ── Left sidebar: channel groups + favorites virtual group ──
-                EpgGroupSidebar(
-                    modifier = Modifier
-                        .width(160.dp)
-                        .fillMaxHeight(),
-                    channelGroupList = channelGroupList,
-                    hasFavorites = hasFavorites,
-                    favoritesLabel = favoritesLabel,
-                    selectedGroupIdx = selectedGroupIdx,
-                    requestInitialFocus = requestSidebarInitialFocus,
-                    focusRequester = sidebarFocusRequester,
-                    onGroupFocused = {
-                        // 用户在 sidebar 里换组 → 取消迟到的初始定位。
-                        // 初次 focusOnLaunched 也会 fire 当前已选中项（值相等），那种情况跳过。
-                        if (it != selectedGroupIdx) {
-                            pendingInitialChannelHash = null
-                            pendingInitialPlaybackStartAt = null
-                        }
-                        selectedGroupIdx = it
-                    },
+                HeroSection(
+                    focusState = focusState,
+                    onChannelSelected = onChannelSelected,
+                    playButtonFocusRequester = playButtonFocusRequester,
                 )
 
-                // ── Main column: hero, date filter bar, EPG grid ──
-                Column(
+                MaterialSurface(
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxHeight(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                        .fillMaxWidth(),
+                    shape = dynamicCinema.shapes.hero,
+                    color = dynamicCinema.pageCard,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    tonalElevation = 0.dp,
                 ) {
-                    HeroSection(
-                        channel = focusedChannel,
-                        program = focusedProgram,
-                        onPrimaryAction = { focusedChannel?.let(onChannelSelected) },
-                        playButtonFocusRequester = playButtonFocusRequester,
-                        previewContent = {
-                            if (focusedChannel == null || previewLine == null) {
-                                Box(
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.ui_epg_guide_select_program),
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            } else {
-                                val line = previewLine
-                                VideoPlayerScreen(
-                                    state = player,
-                                    forceTextureView = false,
-                                    lineProvider = { line },
-                                )
-                            }
-                        },
-                    )
-
-                    MaterialSurface(
+                    EpgGuideCombinedGrid(
                         modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
-                        shape = dynamicCinema.shapes.hero,
-                        color = dynamicCinema.pageCard,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                        tonalElevation = 0.dp,
-                    ) {
-                        EpgGuideCombinedGrid(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(top = 14.dp),
-                            channelGroupListProvider = { filteredChannelGroupList },
-                            epgListProvider = { epgList },
-                            selectedDateProvider = { selectedDate },
-                            availableDatesProvider = { availableDates },
-                            onDateSelected = { selectedDate = it },
-                            favoriteChannelNamesProvider = { favoriteChannelNames },
-                            sidebarFocusRequesterProvider = { sidebarFocusRequester },
-                            playButtonFocusRequesterProvider = {
-                                playButtonFocusRequester.takeIf { isPlayButtonAttached }
-                            },
-                            initialChannelHash = pendingInitialChannelHash,
-                            initialPlaybackStartAt = pendingInitialPlaybackStartAt,
-                            onInitialChannelPositioned = { pendingInitialChannelHash = null },
-                            onInitialProgrammePositioned = {
-                                pendingInitialChannelHash = null
-                                pendingInitialPlaybackStartAt = null
-                            },
-                            onChannelSelected = onChannelSelected,
-                            onProgramFocused = { channel, program ->
-                                // 用户主动把焦点挪进 grid 内容区 → 取消迟到的初始定位，
-                                // 避免 EPG 数据晚到时把列表又拉回初始频道。
-                                pendingInitialChannelHash = null
-                                pendingInitialPlaybackStartAt = null
-                                focusedChannel = channel
-                                focusedProgram = program
-                            },
-                            onProgramSelected = { channel, program ->
-                                selectedChannel = channel
-                                selectedProgram = program
-                                showProgramDetail = true
-                            },
-                            updateTopBarVisibility = { },
-                            workerDispatcher = workerDispatcher,
-                        )
-                    }
+                            .fillMaxSize()
+                            .padding(top = 8.dp),
+                        channelGroupListProvider = { filteredChannelGroupList },
+                        epgListProvider = { epgList },
+                        selectedDateProvider = { selectedDate },
+                        availableDatesProvider = { availableDates },
+                        onDateSelected = { selectedDate = it },
+                        favoriteChannelNamesProvider = { favoriteChannelNames },
+                        sidebarFocusRequesterProvider = { sidebarFocusRequester },
+                        // 「立即播放」只有 hero 有频道时才组合。指向未挂载的 requester 时
+                        // findFocusTarget 会直接返回 false 且不回落默认搜索，那样向上就彻底走不动了，
+                        // 所以未挂载时传 null，让该方向保持默认行为。由网格惰性调用，本页组合期不读焦点。
+                        playButtonFocusRequesterProvider = {
+                            playButtonFocusRequester.takeIf { focusState.channel != null }
+                        },
+                        initialChannelHash = pendingInitialChannelHash,
+                        initialPlaybackStartAt = pendingInitialPlaybackStartAt,
+                        onInitialChannelPositioned = { pendingInitialChannelHash = null },
+                        onInitialProgrammePositioned = {
+                            pendingInitialChannelHash = null
+                            pendingInitialPlaybackStartAt = null
+                        },
+                        onChannelSelected = onChannelSelected,
+                        onProgramFocused = { channel, program ->
+                            // 用户主动把焦点挪进 grid 内容区 → 取消迟到的初始定位，
+                            // 避免 EPG 数据晚到时把列表又拉回初始频道。
+                            pendingInitialChannelHash = null
+                            pendingInitialPlaybackStartAt = null
+                            focusState.channel = channel
+                            focusState.program = program
+                        },
+                        onProgramSelected = { channel, program ->
+                            selectedChannel = channel
+                            selectedProgram = program
+                            showProgramDetail = true
+                        },
+                        updateTopBarVisibility = { },
+                        workerDispatcher = workerDispatcher,
+                    )
                 }
             }
         }
@@ -461,54 +385,118 @@ fun EpgGuideScreen(
     }
 }
 
+/** 网格当前聚焦的频道 / 节目。只有 [HeroSection] 在组合期读取，其他地方只写或在回调里惰性读取。 */
+@Stable
+private class EpgGuideFocusState {
+    var channel by mutableStateOf<Channel?>(null)
+    var program by mutableStateOf<EpgProgramme?>(null)
+}
+
 /**
- * Hero：左侧节目信息 + 立即播放，右侧 16:9 预览（左上角压台标底板）。
+ * 紧凑 Hero（104dp）：左侧节目信息，中间立即播放，右侧 16:9 预览（左上角压台标底板）。
  * 中性容器 card 72%、圆角 20；主题色只落在主按钮与直播进度上。
+ * 焦点读取和预览播放都收在这里：焦点移动只重组 hero，不牵动整页。
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun HeroSection(
-    channel: Channel?,
-    program: EpgProgramme?,
-    onPrimaryAction: () -> Unit,
+    focusState: EpgGuideFocusState,
+    onChannelSelected: (Channel) -> Unit,
     playButtonFocusRequester: FocusRequester? = null,
-    previewContent: @Composable () -> Unit,
 ) {
     val dynamicCinema = LocalDynamicCinemaTokens.current
+    val channel = focusState.channel
+    val program = focusState.program
+
+    // 焦点在同一频道停留 600ms 才切预览，快速翻动时不反复起播
+    var previewChannel by remember { mutableStateOf<Channel?>(null) }
+    val previewLine = remember(previewChannel) {
+        previewChannel?.lineList?.firstOrNull { line ->
+            Configs.iptvChannelLinePlayableUrlList.contains(line.url)
+        } ?: previewChannel?.lineList?.firstOrNull { line ->
+            Configs.iptvChannelLinePlayableHostList.contains(line.url.urlHost())
+        } ?: previewChannel?.lineList?.firstOrNull()
+    }
+    val isWebViewLine = remember(previewLine) {
+        previewLine?.hybridType == ChannelLine.HybridType.WebView
+    }
+
+    val player = rememberVideoPlayerState(
+        hybridTypeProvider = { if (isWebViewLine) ChannelLine.HybridType.WebView else ChannelLine.HybridType.None },
+        allowBackgroundPlayback = false,
+    )
+
+    LaunchedEffect(channel) {
+        delay(600L)
+        previewChannel = channel
+    }
+
+    LaunchedEffect(previewLine) {
+        if (previewLine != null) {
+            player.prepare(previewLine)
+        }
+    }
 
     MaterialSurface(
         modifier = Modifier
             .fillMaxWidth()
-            .height(172.dp),
+            .height(104.dp),
         shape = dynamicCinema.shapes.hero,
         color = dynamicCinema.pageCard,
         contentColor = MaterialTheme.colorScheme.onSurface,
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
     ) {
+        // 上下 8dp 只留给预览：信息列四行（中文回退字体下约 99dp）要用满 104dp，否则简介会被裁掉
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(start = 22.dp, top = 16.dp, end = 16.dp, bottom = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(20.dp),
+                .padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             EpgHeroInfo(
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxHeight(),
+                    .fillMaxHeight()
+                    .padding(start = 8.dp),
                 channel = channel,
                 program = program,
-                onPrimaryAction = onPrimaryAction,
-                playButtonFocusRequester = playButtonFocusRequester,
             )
+
+            if (channel != null) {
+                PlayPrimaryButton(
+                    onClick = { focusState.channel?.let(onChannelSelected) },
+                    focusRequester = playButtonFocusRequester,
+                )
+            }
 
             // Preview anchors to hero height → 16:9 keeps width predictable.
             EpgPreviewCard(
-                modifier = Modifier.fillMaxHeight(),
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .padding(vertical = 8.dp),
                 channel = channel,
-                content = previewContent,
-            )
+            ) {
+                if (channel == null || previewLine == null) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.ui_epg_guide_select_program),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else {
+                    val line = previewLine
+                    VideoPlayerScreen(
+                        state = player,
+                        forceTextureView = false,
+                        lineProvider = { line },
+                    )
+                }
+            }
         }
     }
 }
@@ -520,9 +508,7 @@ private fun EpgPreviewCard(
     content: @Composable () -> Unit,
 ) {
     MaterialSurface(
-        modifier = modifier
-            .aspectRatio(16f / 9f)
-            .onFocusChanged { if (it.isFocused) Log.e("EPG_FOCUS", "EpgPreviewCard") },
+        modifier = modifier.aspectRatio(16f / 9f),
         shape = LocalDynamicCinemaTokens.current.shapes.item,
         color = Color.Black,
         tonalElevation = 0.dp,
@@ -536,8 +522,8 @@ private fun EpgPreviewCard(
                     channelProvider = { channel },
                     modifier = Modifier
                         .align(Alignment.TopStart)
-                        .padding(8.dp)
-                        .width(56.dp),
+                        .padding(6.dp)
+                        .width(40.dp),
                 )
             }
         }
@@ -545,7 +531,7 @@ private fun EpgPreviewCard(
 }
 
 /**
- * Hero 左侧信息列：频道 · 直播中 / 节目标题 / 时间（等宽数字）+ 直播进度 / 简介 / 立即播放。
+ * Hero 左侧信息列（垂直居中）：频道 · 直播中 / 节目标题 / 时间（等宽数字）+ 直播进度 / 简介。
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -553,8 +539,6 @@ private fun EpgHeroInfo(
     modifier: Modifier = Modifier,
     channel: Channel?,
     program: EpgProgramme?,
-    onPrimaryAction: () -> Unit,
-    playButtonFocusRequester: FocusRequester? = null,
 ) {
     val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
     val secondaryColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -563,7 +547,7 @@ private fun EpgHeroInfo(
 
     Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
     ) {
         Text(
             text = buildString {
@@ -581,7 +565,7 @@ private fun EpgHeroInfo(
 
         Text(
             text = program?.title ?: stringResource(R.string.ui_epg_guide_select_program),
-            style = MaterialTheme.typography.headlineSmallEmphasized,
+            style = MaterialTheme.typography.titleLargeEmphasized,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -616,24 +600,14 @@ private fun EpgHeroInfo(
             }
         }
 
-        // 简介只留一行，不把操作按钮挤出去
+        // 简介只留一行
         if (!program?.description.isNullOrBlank()) {
             Text(
                 text = program!!.description!!,
-                modifier = Modifier.padding(top = 2.dp),
                 style = MaterialTheme.typography.bodyMedium,
                 color = secondaryColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-            )
-        }
-
-        Spacer(modifier = Modifier.weight(1f))
-
-        if (channel != null) {
-            PlayPrimaryButton(
-                onClick = onPrimaryAction,
-                focusRequester = playButtonFocusRequester,
             )
         }
     }
@@ -652,8 +626,7 @@ private fun PlayPrimaryButton(
     TvSurface(
         modifier = Modifier
             .height(40.dp)
-            .then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
-            .onFocusChanged { if (it.isFocused) Log.e("EPG_FOCUS", "PlayPrimaryButton") },
+            .then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier),
         onSelect = onClick,
         isFocusable = true,
         color = MaterialTheme.colorScheme.primary,
@@ -689,8 +662,9 @@ private fun PlayPrimaryButton(
  * Mirrors the Google TV Freeplay EPG reference: a full-height rail where
  * the active group renders as a tonal pill and other items stay transparent.
  * Focus automatically updates the selection so the grid content tracks the
- * user's traversal.
+ * user's traversal. 页面标题（不可聚焦）放在侧栏顶部。
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun EpgGroupSidebar(
     modifier: Modifier = Modifier,
@@ -740,40 +714,51 @@ private fun EpgGroupSidebar(
         contentColor = MaterialTheme.colorScheme.onSurface,
         tonalElevation = 0.dp,
     ) {
-        // focusRestorer()：从右侧 grid 按左跨列回到 sidebar 时，让焦点恢复到
-        // 当前选中的 group item（即 selectedGroupIdx），而不是默认的第一个 item。
-        // 否则用户会感觉"回到分组后位置不对"。
-        // focusRequester 挂在 LazyColumn 上而不是选中项上：选中项可能被 LazyColumn
-        // 回收而未挂载，那样 findFocusTarget 会返回 false 导致按左彻底失效。
-        // 挂在容器上则始终有效，落点由 focusRestorer 的 onEnter 负责恢复。
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
-                .focusRestorer(),
-            state = listState,
-            contentPadding = PaddingValues(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            itemsIndexed(
-                items = items,
-                key = { _, item -> item.index },
-            ) { listIndex, item ->
-                val isItemSelected = item.index == selectedGroupIdx
-                EpgGroupSidebarItem(
-                    // Screen-level initial focus lives on the sidebar's first item to match
-                    // the reference design. Keyed by channel group hash so it fires once per
-                    // data-source load, not on every group selection change.
-                    modifier = if (requestInitialFocus && listIndex == 0) {
-                        Modifier.focusOnLaunched()
-                    } else {
-                        Modifier
-                    },
-                    text = item.label,
-                    leadingIcon = item.icon,
-                    isSelected = isItemSelected,
-                    onFocused = { onGroupFocused(item.index) },
-                )
+        Column(modifier = Modifier.fillMaxSize()) {
+            Text(
+                text = stringResource(R.string.ui_dashboard_module_epg_guide),
+                modifier = Modifier.padding(start = 14.dp, top = 12.dp, end = 10.dp, bottom = 4.dp),
+                style = MaterialTheme.typography.titleSmallEmphasized,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+
+            // focusRestorer()：从右侧 grid 按左跨列回到 sidebar 时，让焦点恢复到
+            // 当前选中的 group item（即 selectedGroupIdx），而不是默认的第一个 item。
+            // 否则用户会感觉"回到分组后位置不对"。
+            // focusRequester 挂在 LazyColumn 上而不是选中项上：选中项可能被 LazyColumn
+            // 回收而未挂载，那样 findFocusTarget 会返回 false 导致按左彻底失效。
+            // 挂在容器上则始终有效，落点由 focusRestorer 的 onEnter 负责恢复。
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
+                    .focusRestorer(),
+                state = listState,
+                contentPadding = PaddingValues(6.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                itemsIndexed(
+                    items = items,
+                    key = { _, item -> item.index },
+                ) { listIndex, item ->
+                    val isItemSelected = item.index == selectedGroupIdx
+                    EpgGroupSidebarItem(
+                        // Screen-level initial focus lives on the sidebar's first item to match
+                        // the reference design. Keyed by channel group hash so it fires once per
+                        // data-source load, not on every group selection change.
+                        modifier = if (requestInitialFocus && listIndex == 0) {
+                            Modifier.focusOnLaunched()
+                        } else {
+                            Modifier
+                        },
+                        text = item.label,
+                        leadingIcon = item.icon,
+                        isSelected = isItemSelected,
+                        onFocused = { onGroupFocused(item.index) },
+                    )
+                }
             }
         }
     }
@@ -794,8 +779,7 @@ private fun EpgGroupSidebarItem(
     TvSurface(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 40.dp)
-            .onFocusChanged { if (it.isFocused) Log.e("EPG_FOCUS", "SidebarItem: $text") },
+            .heightIn(min = 36.dp),
         onSelect = onFocused,
         isFocusable = true,
         color = if (isSelected) dynamicCinema.state.selected else Color.Transparent,
@@ -808,7 +792,7 @@ private fun EpgGroupSidebarItem(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -816,13 +800,13 @@ private fun EpgGroupSidebarItem(
                 Icon(
                     imageVector = Filled.Check,
                     contentDescription = null,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(16.dp),
                 )
             } else if (leadingIcon != null) {
                 Icon(
                     imageVector = leadingIcon,
                     contentDescription = null,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(16.dp),
                     tint = LocalContentColor.current.copy(alpha = 0.74f),
                 )
             }

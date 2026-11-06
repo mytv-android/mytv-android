@@ -1,6 +1,8 @@
 package com.github.mytv.android.ui.screen.epgguide.components
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +22,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -40,12 +43,18 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorProducer
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -70,6 +79,7 @@ import com.github.mytv.android.ui.screen.components.AppScreen
 import com.github.mytv.android.ui.screen.components.ChannelLogo
 import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.theme.MyTvTheme
+import com.github.mytv.android.ui.utils.DevicePerformance
 import com.github.mytv.android.ui.utils.handleKeyEvents
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -132,14 +142,17 @@ fun EpgGuideCombinedGrid(
         }
     }
 
-    val hourWidth = if (portraitLayout) 144.dp else 280.dp
-    val startPadding = if (portraitLayout) 132.dp else 256.dp
-    val rowHeight = if (portraitLayout) 70.dp else 62.dp
-    val horizontalPadding = if (portraitLayout) 0.dp else 24.dp
-    // 横屏保留原有几何；竖屏时间轴紧跟 132dp 频道格和 4dp 行间距。
-    val timelineStartPadding = if (portraitLayout) startPadding + 4.dp else startPadding + 24.dp
-    val showMetaThreshold = if (portraitLayout) 104.dp else 180.dp
-    
+    val hourWidth = if (portraitLayout) 144.dp else 200.dp
+    val startPadding = if (portraitLayout) 132.dp else 168.dp
+    val rowHeight = if (portraitLayout) 70.dp else 44.dp
+    val horizontalPadding = if (portraitLayout) 0.dp else 8.dp
+    // 时间轴起点 = 列表左内边距 + 频道格 + 行内 4dp 间距，横竖屏同一公式，标尺与节目块对齐。
+    val timelineStartPadding = horizontalPadding + startPadding + 4.dp
+    val showMetaThreshold = if (portraitLayout) 104.dp else 88.dp
+    // 全网格共用一个整分钟时钟：横屏节目块只在绘制阶段读它，分钟跳变只重绘、不重组。
+    val clock = rememberProgrammeClock()
+    val nowProvider: () -> Long = remember(clock) { { clock.value } }
+
     // Calculate day start and end
     val (dayStart, dayEnd) = remember(selectedDate) {
         val calendar = Calendar.getInstance().apply {
@@ -170,6 +183,8 @@ fun EpgGuideCombinedGrid(
     ) {
         BoxWithConstraints(modifier = Modifier.weight(1f)) {
             val screenWidth = maxWidth
+            // 时间轴可视宽度：扣掉左侧（列表内边距 + 频道格 + 间距）和右侧列表内边距。
+            val timelineViewportWidth = screenWidth - timelineStartPadding - horizontalPadding
 
             // We need LocalDensity to calculate scroll offset in pixels
             val density = androidx.compose.ui.platform.LocalDensity.current
@@ -221,7 +236,7 @@ fun EpgGuideCombinedGrid(
                 )
 
                 val totalWidthPx = with(density) { 24 * hourWidth.toPx() }
-                val viewportPx = with(density) { (screenWidth - timelineStartPadding).toPx() }
+                val viewportPx = with(density) { timelineViewportWidth.toPx() }
                 val clippedStart = max(targetProgram.startAt, dayStart)
                 val clippedEnd = kotlin.math.min(targetProgram.endAt, dayEnd)
                 val centerProgress = ((clippedStart - dayStart).toFloat() +
@@ -241,7 +256,7 @@ fun EpgGuideCombinedGrid(
                     val totalWidthPx = with(density) { (24 * hourWidth.toPx()) }
                     val progress = (now - dayStart).toFloat() / (dayEnd - dayStart)
                     val currentX = totalWidthPx * progress
-                    val halfScreen = with(density) { (screenWidth - timelineStartPadding).toPx() / 2 }
+                    val halfScreen = with(density) { timelineViewportWidth.toPx() / 2 }
 
                     val targetScroll = (currentX - halfScreen).coerceAtLeast(0f)
                     scrollState.scrollTo(targetScroll.toInt())
@@ -257,6 +272,7 @@ fun EpgGuideCombinedGrid(
                     hourWidth = hourWidth,
                     startPadding = timelineStartPadding,
                     portraitLayout = portraitLayout,
+                    horizontalPadding = horizontalPadding,
                 )
 
                 LazyColumn(
@@ -266,7 +282,7 @@ fun EpgGuideCombinedGrid(
                         end = horizontalPadding,
                         bottom = childPadding.bottom,
                     ),
-                    verticalArrangement = Arrangement.spacedBy(if (portraitLayout) 8.dp else 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (portraitLayout) 8.dp else 4.dp),
                 ) {
                     // Date filter bar as first item in the LazyColumn
                     if (availableDates.isNotEmpty()) {
@@ -314,11 +330,12 @@ fun EpgGuideCombinedGrid(
                             onProgramSelected = onProgramSelected,
                             sidebarFocusRequester = sidebarFocusRequesterProvider(),
                             startPadding = startPadding,
-                            timelineStartPadding = timelineStartPadding,
+                            timelineViewportWidth = timelineViewportWidth,
                             screenWidth = screenWidth,
                             workerDispatcher = workerDispatcher,
                             portraitLayout = portraitLayout,
                             showMetaThreshold = showMetaThreshold,
+                            nowProvider = nowProvider,
                         )
                     }
                 }
@@ -330,6 +347,7 @@ fun EpgGuideCombinedGrid(
                 dayEnd = dayEnd,
                 hourWidth = hourWidth,
                 startPadding = timelineStartPadding,
+                endPadding = horizontalPadding,
                 scrollState = scrollState,
                 portraitLayout = portraitLayout,
             )
@@ -343,6 +361,8 @@ private fun EpgNowIndicator(
     dayEnd: Long,
     hourWidth: Dp,
     startPadding: Dp,
+    // 时间轴右侧的列表内边距：现在线越过它就算出了视口
+    endPadding: Dp = 0.dp,
     scrollState: androidx.compose.foundation.ScrollState,
     portraitLayout: Boolean = false,
 ) {
@@ -354,7 +374,7 @@ private fun EpgNowIndicator(
         val startOffset = startPadding.toPx()
         val x = startOffset + 24 * hourWidth.toPx() * progress - scrollState.value
         val top = if (portraitLayout) 42.dp.toPx() else 0f
-        if (x >= startOffset && x <= size.width) {
+        if (x >= startOffset && x <= size.width - endPadding.toPx()) {
             drawLine(indicatorColor.copy(alpha = 0.3f), Offset(x, top), Offset(x, size.height), 3.dp.toPx())
             drawLine(indicatorColor, Offset(x, top), Offset(x, size.height), 1.dp.toPx())
         }
@@ -369,7 +389,7 @@ private fun EpgNowIndicator(
             layout(placeable.width, placeable.height) {
                 val startOffset = startPadding.toPx()
                 val x = startOffset + 24 * hourWidth.toPx() * progress - scrollState.value
-                if (x >= startOffset && x <= constraints.maxWidth) {
+                if (x >= startOffset && x <= constraints.maxWidth - endPadding.toPx()) {
                     val y = if (portraitLayout) 22.dp.toPx().roundToInt() else 0
                     placeable.place((x - placeable.width / 2f).roundToInt(), y)
                 }
@@ -386,21 +406,30 @@ private fun TimeHeader(
     hourWidth: Dp,
     startPadding: Dp,
     portraitLayout: Boolean = false,
+    horizontalPadding: Dp = 0.dp,
 ) {
     val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
 
+    if (!portraitLayout) {
+        LandscapeTimeHeader(
+            scrollState = scrollState,
+            dayStart = dayStart,
+            hourWidth = hourWidth,
+            startPadding = startPadding,
+            horizontalPadding = horizontalPadding,
+            timeFormat = timeFormat,
+        )
+        return
+    }
+
     Row(
-        modifier = if (portraitLayout) {
-            Modifier.fillMaxWidth().height(42.dp)
-        } else {
-            Modifier.fillMaxWidth().padding(bottom = 12.dp)
-        },
+        modifier = Modifier.fillMaxWidth().height(42.dp),
     ) {
         Box(modifier = Modifier.width(startPadding))
 
         Row(
             modifier = Modifier.horizontalScroll(scrollState),
-            horizontalArrangement = Arrangement.spacedBy(if (portraitLayout) 0.dp else 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(0.dp),
         ) {
             (0..23).forEach { hour ->
                 val time = dayStart + hour * 3600000L
@@ -430,6 +459,73 @@ private fun TimeHeader(
     }
 }
 
+/**
+ * 横屏时间标尺（24dp）：左上角是当天日期，右侧 48 个半小时刻度。
+ * 刻度之间不留间距，总宽恰为 24 × hourWidth，与节目块逐像素对齐；
+ * 右侧让出列表内边距，标尺和频道行的可视宽度一致（共用同一个 ScrollState）。
+ */
+@Composable
+private fun LandscapeTimeHeader(
+    scrollState: androidx.compose.foundation.ScrollState,
+    dayStart: Long,
+    hourWidth: Dp,
+    startPadding: Dp,
+    horizontalPadding: Dp,
+    timeFormat: SimpleDateFormat,
+) {
+    val dayLabel = remember(dayStart) {
+        "${EPG_DAY_LABEL_FMT.format(dayStart)} ${EPG_DATE_LABEL_FMT.format(dayStart)}"
+    }
+    val labelStyle = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
+    val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val tickColor = MaterialTheme.colorScheme.outlineVariant
+
+    Row(modifier = Modifier.fillMaxWidth().height(24.dp)) {
+        Box(
+            modifier = Modifier
+                .width(startPadding)
+                .fillMaxHeight()
+                .padding(start = horizontalPadding + 10.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Text(
+                text = dayLabel,
+                style = labelStyle,
+                color = labelColor,
+                maxLines = 1,
+            )
+        }
+
+        Row(
+            modifier = Modifier
+                .padding(end = horizontalPadding)
+                .horizontalScroll(scrollState),
+        ) {
+            repeat(48) { slot ->
+                Box(modifier = Modifier.width(hourWidth / 2).height(24.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .width(1.dp)
+                            .height(6.dp)
+                            .background(tickColor),
+                    )
+                    Text(
+                        text = timeFormat.format(dayStart + slot * 1_800_000L),
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .padding(start = 4.dp),
+                        style = labelStyle,
+                        // 整点实色，半点降到 60%
+                        color = if (slot % 2 == 0) labelColor else labelColor.copy(alpha = 0.6f),
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun CombinedChannelRow(
     modifier: Modifier = Modifier,
@@ -447,11 +543,12 @@ private fun CombinedChannelRow(
     onProgramSelected: (Channel, EpgProgramme) -> Unit = { _, _ -> },
     sidebarFocusRequester: FocusRequester? = null,
     startPadding: Dp,
-    timelineStartPadding: Dp,
+    timelineViewportWidth: Dp,
     screenWidth: Dp,
     workerDispatcher: CoroutineDispatcher,
     portraitLayout: Boolean = false,
     showMetaThreshold: Dp = 180.dp,
+    nowProvider: () -> Long,
 ) {
     // 横屏焦点跟随滚动：横屏行禁用手势横滚，焦点移动不会自动带动滚动。
     // 需要把聚焦块完整滚进视口——否则跨过右边界的下一个块不可聚焦，右移会卡死。
@@ -463,7 +560,7 @@ private fun CombinedChannelRow(
             val dayDuration = (dayEnd - dayStart).toFloat()
             if (dayDuration > 0f) {
                 val totalWidthPx = with(rowDensity) { 24 * hourWidth.toPx() }
-                val viewportPx = with(rowDensity) { (screenWidth - timelineStartPadding).toPx() }
+                val viewportPx = with(rowDensity) { timelineViewportWidth.toPx() }
                 val margin = with(rowDensity) { 24.dp.toPx() }
                 val startPx = totalWidthPx * ((blockStart - dayStart).toFloat() / dayDuration)
                 val endPx = totalWidthPx * ((blockEnd - dayStart).toFloat() / dayDuration)
@@ -523,7 +620,6 @@ private fun CombinedChannelRow(
                 // 导致焦点永远出不去，这里显式指定去向。
                 .focusProperties { sidebarFocusRequester?.let { left = it } }
                 .onFocusChanged { focusState ->
-                    if (focusState.isFocused) android.util.Log.e("EPG_FOCUS", "ChannelNameBlock: ${channel.name}")
                     nameFocus.isFocused = focusState.isFocused || focusState.hasFocus
                     if (nameFocus.isFocused) publishNameProgram()
                 }
@@ -533,7 +629,7 @@ private fun CombinedChannelRow(
                 }),
             channel = channel,
             isFavorite = isFavorite,
-            logoWidth = if (portraitLayout) 40.dp else 56.dp,
+            logoWidth = if (portraitLayout) 40.dp else 44.dp,
             compact = portraitLayout,
         )
 
@@ -562,13 +658,15 @@ private fun CombinedChannelRow(
             val density = androidx.compose.ui.platform.LocalDensity.current
             val screenWidthPx = with(density) { screenWidth.toPx() }
             // 行内可视宽度（扣掉频道名列与左右 padding）。落在严格可视区之外的节目块
-            // 虽然仍在 ±2500px 预热区里被组合，但已被 horizontalScroll 裁剪，必须标记
+            // 虽然仍在预热区里被组合，但已被 horizontalScroll 裁剪，必须标记
             // 为不可聚焦——否则焦点搜索会跳到这些看不见的块上，出现"焦点消失"。
-            val rowViewportPx = with(density) { (screenWidth - timelineStartPadding).toPx() }
+            val rowViewportPx = with(density) { timelineViewportWidth.toPx() }
+            // 预热区：竖屏 ±2500px（触摸横滑要连续）；横屏焦点逐块移动，两侧各半个视口就够。
+            val prewarmPx = if (portraitLayout) 2500f else rowViewportPx * 0.5f
 
-            val visibleRange by remember(preparedLayout, scrollState, screenWidthPx, rowViewportPx) {
+            val visibleRange by remember(preparedLayout, scrollState, screenWidthPx, rowViewportPx, prewarmPx) {
                 androidx.compose.runtime.derivedStateOf {
-                    preparedLayout.range(scrollState.value.toFloat(), screenWidthPx, rowViewportPx)
+                    preparedLayout.range(scrollState.value.toFloat(), screenWidthPx, rowViewportPx, prewarmPx)
                 }
             }
             val prefixDp = preparedLayout.prefixDp(visibleRange.first)
@@ -585,14 +683,13 @@ private fun CombinedChannelRow(
 
                 androidx.compose.runtime.key(block.start) {
                     when (block) {
-                        is EpgGridItem.Program -> {
+                        is EpgGridItem.Program -> if (portraitLayout) {
                             ProgramBlock(
                                 modifier = Modifier
                                     .width(widthDp.dp)
                                     .height(rowHeight)
                                     .padding(end = 2.dp)
                                     .onFocusChanged { focusState ->
-                                        if (focusState.isFocused) android.util.Log.e("EPG_FOCUS", "ProgramBlock: ${block.program.title}")
                                         if (focusState.isFocused || focusState.hasFocus) {
                                             onProgramFocused(channel, block.program)
                                             // 横屏行禁用手势横滚，焦点移动不会自动带动滚动。
@@ -609,6 +706,28 @@ private fun CombinedChannelRow(
                                 onSelect = { onProgramSelected(channel, block.program) },
                                 showMetaThreshold = showMetaThreshold,
                                 portraitLayout = portraitLayout,
+                            )
+                        } else {
+                            TvProgramCell(
+                                modifier = Modifier
+                                    .width(widthDp.dp)
+                                    .height(rowHeight)
+                                    .onFocusChanged { focusState ->
+                                        if (focusState.isFocused) {
+                                            onProgramFocused(channel, block.program)
+                                            // 横屏行禁用手势横滚，焦点移动不会自动带动滚动。
+                                            // 手动把聚焦块滚进视口，否则再往右会走到被裁剪的位置。
+                                            onProgramBlockFocused(block.start, block.end)
+                                        }
+                                    },
+                                program = block.program,
+                                // 块内 padding(end = 2.dp) 是块间缝，内容宽度 = 块宽 - 2dp。
+                                contentWidth = widthDp.dp - 2.dp,
+                                // 裁剪区外的块不可聚焦，否则焦点会走进看不见的位置。
+                                isFocusable = isWithinViewport,
+                                onSelect = { onProgramSelected(channel, block.program) },
+                                showMetaThreshold = showMetaThreshold,
+                                nowProvider = nowProvider,
                             )
                         }
                         is EpgGridItem.Gap -> {
@@ -661,13 +780,16 @@ private fun EpgDateFilterRow(
     Row(
         // 日期条在 LazyColumn 顶部：向上默认会撞到 hero 里几何最近的元素而不是
         // 「立即播放」；向左会留在本行内。两个方向都显式连线到目标面板。
+        // 横滚放在 focusProperties 外层：chip 取焦点属性时向上找到第一个焦点目标为止，
+        // 滚动容器自带的焦点组若夹在中间会截住 up / left。日期多于一屏时聚焦的 chip 自动滚进视口。
         modifier = Modifier
             .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
             .focusProperties {
                 playButtonFocusRequester?.let { up = it }
                 sidebarFocusRequester?.let { left = it }
             },
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         dates.forEach { date ->
             EpgDateChip(
@@ -706,7 +828,6 @@ internal fun EpgDateChip(
 
     // 筛选 Chip 规格：静止 card 72% < 已选 secondaryContainer + ✓ < 聚焦反色；形状固定 8dp，不缩放、不描边
     Surface(
-        modifier = Modifier.onFocusChanged { if (it.isFocused) android.util.Log.e("EPG_FOCUS", "DateChip") },
         onSelect = { onDateSelected(date) },
         isFocusable = true,
         color = if (isSelected) dynamicCinema.state.selected else dynamicCinema.pageCard,
@@ -716,37 +837,58 @@ internal fun EpgDateChip(
         focusedBorder = dynamicCinema.focus.borderStroke,
         shape = dynamicCinema.shapes.chip,
     ) {
-        Column(
-            modifier = Modifier
-                .width(if (compact) 64.dp else 80.dp)
-                .padding(
-                    horizontal = if (compact) 4.dp else 8.dp,
-                    vertical = if (compact) 6.dp else 8.dp,
-                ),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(
-                text = dayLabel,
-                style = MaterialTheme.typography.labelSmall,
-                color = LocalContentColor.current.copy(alpha = 0.74f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+        if (compact) {
+            Column(
+                modifier = Modifier
+                    .width(64.dp)
+                    .padding(horizontal = 4.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = dayLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = LocalContentColor.current.copy(alpha = 0.74f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    if (isSelected) {
+                        androidx.compose.material3.Icon(
+                            imageVector = Filled.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(12.dp),
+                        )
+                    }
+                    Text(
+                        text = dateLabel,
+                        style = MaterialTheme.typography.titleSmallEmphasized.copy(fontFeatureSettings = "tnum"),
+                        maxLines = 1,
+                    )
+                }
+            }
+        } else {
+            // 横屏单行 chip（32dp）：「周五 11/06」，已选前加 ✓
             Row(
+                modifier = Modifier
+                    .height(32.dp)
+                    .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 if (isSelected) {
                     androidx.compose.material3.Icon(
                         imageVector = Filled.Check,
                         contentDescription = null,
-                        modifier = Modifier.size(if (compact) 12.dp else 14.dp),
+                        modifier = Modifier.size(14.dp),
                     )
                 }
                 Text(
-                    text = dateLabel,
-                    style = MaterialTheme.typography.titleSmallEmphasized.copy(fontFeatureSettings = "tnum"),
+                    text = "$dayLabel $dateLabel",
+                    style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
                     maxLines = 1,
                 )
             }
@@ -786,9 +928,9 @@ private fun ChannelNameBlock(
         Row(
             modifier = Modifier
                 .align(Alignment.CenterStart)
-                .padding(horizontal = if (compact) 8.dp else 10.dp),
+                .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             ProvideListScrolling(logoPendingProvider) {
                 ChannelLogo(
@@ -819,6 +961,140 @@ private fun ChannelNameBlock(
                     else MaterialTheme.typography.titleSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+// 聚焦进度只在绘制阶段读取。target 记录最后一次请求的目标：挂载时的首个 Inactive 回调不起协程；
+// 快速进出焦点时也以最后一次为准（Animatable.targetValue 要等协程真正跑起来才更新，不能拿来去重）。
+private class ProgramCellFocus {
+    val fraction = Animatable(0f)
+    var target = 0f
+}
+
+/**
+ * 横屏节目块：不用 TvSurface（M3Surface + 过渡动画 + 交互订阅），也不给每块开一个时钟协程。
+ * 直播 / 已播 / 未播配色（与 ProgramBlock 一致）、聚焦插值和直播进度都在绘制阶段计算：
+ * 分钟时钟与聚焦动画只重绘本块，不触发重组；静止时不挂任何协程。
+ */
+@Composable
+private fun TvProgramCell(
+    modifier: Modifier = Modifier,
+    program: EpgProgramme,
+    contentWidth: Dp,
+    isFocusable: Boolean,
+    onSelect: () -> Unit,
+    showMetaThreshold: Dp,
+    nowProvider: () -> Long,
+) {
+    val dynamicCinema = LocalDynamicCinemaTokens.current
+    val card = dynamicCinema.state.card
+    val liveContainer = dynamicCinema.state.selected
+    val pastContainer = card.copy(alpha = 0.4f)
+    val futureContainer = card.copy(alpha = 0.8f)
+    val liveContent = dynamicCinema.state.onSelected
+    val pastContent = MaterialTheme.colorScheme.onSurfaceVariant
+    val futureContent = MaterialTheme.colorScheme.onSurface
+    val focusContainer = dynamicCinema.focus.container
+    val focusContent = dynamicCinema.focus.content
+    val focusBorder = dynamicCinema.focus.borderStroke
+    val shape = dynamicCinema.shapes.chip
+    val focusSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    val focus = remember { ProgramCellFocus() }
+    val scope = rememberCoroutineScope()
+    val showMeta = contentWidth >= showMetaThreshold
+
+    val contentColor = ColorProducer {
+        val now = nowProvider()
+        val rest = when {
+            now >= program.startAt && now < program.endAt -> liveContent
+            program.endAt <= now -> pastContent
+            else -> futureContent
+        }
+        lerp(rest, focusContent, focus.fraction.value)
+    }
+
+    Box(
+        modifier = modifier
+            .padding(end = 2.dp)
+            // 裁剪区外的块不可聚焦，否则焦点会走进看不见的位置。
+            .focusProperties { canFocus = isFocusable }
+            .onFocusChanged { state ->
+                val target = if (state.isFocused) 1f else 0f
+                if (target != focus.target) {
+                    focus.target = target
+                    scope.launch {
+                        if (DevicePerformance.isLowPerformance) focus.fraction.snapTo(target)
+                        else focus.fraction.animateTo(target, focusSpec)
+                    }
+                }
+            }
+            .handleKeyEvents(onSelect = onSelect)
+            .focusable()
+            .drawWithCache {
+                val outline = shape.createOutline(size, layoutDirection, this)
+                val borderWidth = focusBorder?.width?.toPx() ?: 0f
+                val trackStart = 8.dp.toPx()
+                val trackEnd = size.width - 8.dp.toPx()
+                val trackY = size.height - 3.dp.toPx()
+                val trackWidth = 2.dp.toPx()
+                onDrawBehind {
+                    val now = nowProvider()
+                    val fraction = focus.fraction.value
+                    val isLive = now >= program.startAt && now < program.endAt
+                    val rest = when {
+                        isLive -> liveContainer
+                        program.endAt <= now -> pastContainer
+                        else -> futureContainer
+                    }
+                    drawOutline(outline, lerp(rest, focusContainer, fraction))
+                    if (focusBorder != null && fraction > 0f) {
+                        drawOutline(outline, focusBorder.brush, alpha = fraction, style = Stroke(borderWidth))
+                    }
+                    if (isLive && trackEnd > trackStart) {
+                        val color = contentColor()
+                        drawLine(
+                            color = color.copy(alpha = 0.24f),
+                            start = Offset(trackStart, trackY),
+                            end = Offset(trackEnd, trackY),
+                            strokeWidth = trackWidth,
+                            cap = StrokeCap.Round,
+                        )
+                        val progressEnd = trackStart +
+                            (trackEnd - trackStart) * program.progress(now).coerceIn(0f, 1f)
+                        if (progressEnd > trackStart) {
+                            drawLine(
+                                color = color,
+                                start = Offset(trackStart, trackY),
+                                end = Offset(progressEnd, trackY),
+                                strokeWidth = trackWidth,
+                                cap = StrokeCap.Round,
+                            )
+                        }
+                    }
+                }
+            }
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        // 窄块只有标题，垂直居中；够宽时标题下加一行起止时间
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Column {
+            BasicText(
+                text = program.title,
+                style = MaterialTheme.typography.titleSmall,
+                overflow = TextOverflow.Ellipsis,
+                maxLines = 1,
+                color = contentColor,
+            )
+            if (showMeta) {
+                BasicText(
+                    text = "${EPG_TIME_FMT.format(program.startAt)}–${EPG_TIME_FMT.format(program.endAt)}",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                    overflow = TextOverflow.Ellipsis,
+                    maxLines = 1,
+                    color = ColorProducer { contentColor().copy(alpha = 0.74f) },
                 )
             }
         }
