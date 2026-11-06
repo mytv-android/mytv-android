@@ -1,0 +1,739 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>横屏节目指南改版</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap">
+<style>
+/* 结构：结论 → 现状 / 改版样机（同一份数据、同一个渲染器，按代码里的 dp 1:1）→ 尺寸对照 → 卡顿工作量 → 焦点走向 → 待确认 */
+:root {
+  --bg: #F9F9FB; --fg: #191C1D; --muted: #41484C; --line: #DDE3E9; --chip: #EDEEF0;
+  --sel: #D2E5F1; --on-sel: #0B1E28; --accent: #32647B; --bad: #B3261E; --good: #2E6B3A;
+  --frame: #1B1D1F; --shadow: 0 18px 48px rgba(17,20,21,.16);
+  --font: "Google Sans Flex", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111415; --fg: #E2E2E4; --muted: #C0C7CD; --line: #2B3337; --chip: #1D2022;
+    --sel: #3A4B55; --on-sel: #D2E5F1; --accent: #9CCDE8; --bad: #F2B8B5; --good: #9DD6A6;
+    --frame: #050607; --shadow: 0 18px 48px rgba(0,0,0,.5); color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111415; --fg: #E2E2E4; --muted: #C0C7CD; --line: #2B3337; --chip: #1D2022;
+  --sel: #3A4B55; --on-sel: #D2E5F1; --accent: #9CCDE8; --bad: #F2B8B5; --good: #9DD6A6;
+  --frame: #050607; --shadow: 0 18px 48px rgba(0,0,0,.5); color-scheme: dark;
+}
+
+/* 样机配色：内置深色 / 内置浅色 / 跟随背景取色（与 settings-redesign.html 同一组值） */
+.mock-root, .mock-root[data-scheme="dark"] {
+  --m-wall: radial-gradient(120% 70% at 0% 0%, #1d3c46 0%, transparent 60%), radial-gradient(100% 60% at 100% 100%, #23293f 0%, transparent 60%), linear-gradient(180deg, #121718, #0c0f11);
+  --m-card: #282A2C; --m-fg: #E2E2E4; --m-muted: #C0C7CD; --m-line: #41484C;
+  --m-primary: #9CCDE8; --m-on-primary: #003547; --m-sel: #3A4B55; --m-on-sel: #D2E5F1;
+  --m-focus: #E2E2E4; --m-on-focus: #2E3132; --m-err: #FFB4AB; --m-on-err: #690005;
+  --m-plate: #0C0F10; --m-on-plate: #E2E2E4;
+}
+.mock-root[data-scheme="light"] {
+  --m-wall: radial-gradient(120% 70% at 0% 0%, #dbe8ee 0%, transparent 60%), linear-gradient(180deg, #f3f5f7, #e7eaed);
+  --m-card: #FFFFFF; --m-fg: #191C1D; --m-muted: #41484C; --m-line: #C0C7CD;
+  --m-primary: #32647B; --m-on-primary: #FFFFFF; --m-sel: #D2E5F1; --m-on-sel: #0B1E28;
+  --m-focus: #2E3132; --m-on-focus: #F0F1F3; --m-err: #BA1A1A; --m-on-err: #FFFFFF;
+  --m-plate: #2E3132; --m-on-plate: #F0F1F3;
+}
+.mock-root[data-scheme="bg"] {
+  --m-wall: radial-gradient(60% 40% at 18% 62%, rgba(150,110,165,.55) 0%, transparent 70%), radial-gradient(50% 35% at 80% 20%, rgba(214,196,220,.7) 0%, transparent 70%), linear-gradient(180deg, #c3b1c7 0%, #a98fae 100%);
+  --m-card: #FFFFFF; --m-fg: #1F1A20; --m-muted: #4E444F; --m-line: #D3C2D6;
+  --m-primary: #7A4C8C; --m-on-primary: #FFFFFF; --m-sel: #CFF3D6; --m-on-sel: #0E2A16;
+  --m-focus: #362E38; --m-on-focus: #F8EEF8; --m-err: #BA1A1A; --m-on-err: #FFFFFF;
+  --m-plate: #362E38; --m-on-plate: #F8EEF8;
+}
+.mock-root { --m-page: color-mix(in srgb, var(--m-card) 72%, transparent); }
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.7 var(--font); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+svg { display: block; flex: none; }
+.wrap { max-width: 1100px; margin: 0 auto; padding: 40px max(16px, env(safe-area-inset-right, 0px)) 96px max(16px, env(safe-area-inset-left, 0px)); }
+h1 { font-size: clamp(28px, 4vw, 38px); line-height: 1.2; font-weight: 700; margin: 0 0 12px; text-wrap: balance; }
+h2 { font-size: 22px; line-height: 1.3; font-weight: 700; margin: 0; }
+h3 { font-size: 16px; line-height: 1.4; font-weight: 600; margin: 0 0 6px; }
+p { margin: 0; }
+.lede { color: var(--muted); max-width: 72ch; }
+.lede b, .note b, li b { color: var(--fg); font-weight: 600; }
+section.blk { margin-top: 56px; display: grid; gap: 16px; }
+section.blk > * { min-width: 0; }
+.eyebrow { font-size: 12px; letter-spacing: .6px; color: var(--accent); font-weight: 600; }
+.note { color: var(--muted); font-size: 14px; max-width: 80ch; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip-s { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 8px; font-size: 13px; background: var(--chip); color: var(--muted); }
+.chip-s b { color: var(--fg); font-weight: 600; font-variant-numeric: tabular-nums; }
+.chip-s.good b { color: var(--good); } .chip-s.bad b { color: var(--bad); }
+.status { padding: 12px 16px; border-radius: 12px; background: var(--chip); font-size: 14px; color: var(--muted); }
+
+.toolbar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 0; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); }
+.toolbar .lbl { font-size: 13px; color: var(--muted); }
+.bgroup { display: inline-flex; gap: 2px; }
+.bgroup button { height: 36px; padding: 0 14px; font-size: 13px; font-weight: 500; background: var(--chip); color: var(--fg); border-radius: 6px; transition: border-radius .25s cubic-bezier(.2,.9,.3,1.2), background .15s; }
+.bgroup button:first-child { border-radius: 18px 6px 6px 18px; }
+.bgroup button:last-child { border-radius: 6px 18px 18px 6px; }
+.bgroup button[aria-pressed="true"] { background: var(--accent); color: var(--bg); border-radius: 18px; }
+
+.mock-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 14px; }
+.mock-head h3 { margin: 0; }
+.stage { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: #000; box-shadow: var(--shadow); }
+.stage.interactive { cursor: pointer; }
+.stage.interactive:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.hint { font-size: 13px; color: var(--muted); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--muted); }
+.legend i { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 6px; }
+
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.tbl-wrap { overflow-x: auto; border-radius: 12px; background: var(--chip); }
+th, td { text-align: left; padding: 9px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: 13px; }
+tr:last-child td { border-bottom: 0; }
+td:first-child { color: var(--muted); white-space: nowrap; }
+td.new { color: var(--fg); font-weight: 500; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.card-s { padding: 16px; border-radius: 16px; background: var(--chip); min-width: 0; }
+.card-s p { font-size: 14px; color: var(--muted); }
+.card-s .was { font-size: 13px; color: var(--bad); margin-top: 8px; }
+.card-s .now { font-size: 13px; color: var(--good); }
+ol.ask { margin: 0; padding-left: 22px; display: grid; gap: 10px; }
+ol.ask li { padding-left: 4px; }
+ol.ask .opt { color: var(--muted); font-size: 14px; }
+ul.plain { margin: 0; padding-left: 20px; display: grid; gap: 6px; color: var(--muted); font-size: 14px; }
+
+/* ───────── 电视样机：960×540 逻辑像素 = dp，JS 按容器宽度整体缩放 ───────── */
+.tv { position: absolute; left: 0; top: 0; width: 960px; height: 540px; transform-origin: 0 0; overflow: hidden;
+  background: var(--m-wall); color: var(--m-fg); font-family: var(--font); font-size: 14px; line-height: 20px; }
+.tv .abs { position: absolute; }
+.tv .card { background: var(--m-page); border-radius: 20px; }
+.tv .clip { overflow: hidden; }
+.tv .track { transition: transform .26s cubic-bezier(.2,0,0,1); will-change: transform; }
+.tv .list { transition: transform .26s cubic-bezier(.2,0,0,1); }
+.tv .ell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.tv .tnum { font-variant-numeric: tabular-nums; }
+.tv .focus { background: var(--m-focus) !important; color: var(--m-on-focus) !important; }
+.tv .focus .pv-empty, .tv .focus .muted { color: inherit; }
+
+.topbar { display: flex; align-items: center; }
+.tb-title { flex: 1; font-size: 22px; line-height: 28px; font-weight: 600; }
+.tb-clock { display: flex; align-items: baseline; gap: 8px; }
+.tb-date { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--m-muted); }
+.tb-time { font-size: 22px; line-height: 28px; font-weight: 600; }
+
+.rail { display: flex; flex-direction: column; overflow: hidden; }
+.rail-title { font-weight: 600; color: var(--m-muted); padding: 12px 10px 4px 14px; flex: none; }
+.rail-list { display: flex; flex-direction: column; }
+.ri { display: flex; align-items: center; gap: 8px; border-radius: 12px; font-weight: 500; transition: background .15s, color .15s; }
+.ri .ic { opacity: .74; } .ri.sel { background: var(--m-sel); color: var(--m-on-sel); }
+
+.hero { overflow: hidden; }
+.h-row { display: flex; align-items: center; height: 100%; }
+.h-info { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; gap: 2px; }
+.h-l1 { font-weight: 500; color: var(--m-muted); }
+.h-l2 { font-weight: 600; }
+.h-l3 { display: flex; align-items: center; gap: 10px; font-weight: 500; color: var(--m-muted); white-space: nowrap; }
+.h-l4 { color: var(--m-muted); }
+.pbar { display: block; width: 120px; height: 3px; border-radius: 2px; background: var(--m-line); overflow: hidden; flex: none; }
+.pbar b { display: block; height: 100%; background: var(--m-primary); border-radius: 2px; }
+.play { height: 40px; padding: 0 16px; border-radius: 20px; background: var(--m-primary); color: var(--m-on-primary); display: flex; align-items: center; gap: 8px; font-weight: 600; flex: none; transition: background .15s, color .15s; }
+.preview { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #000; flex: none; }
+.pv-video { position: absolute; inset: 0; }
+.pv-empty { position: absolute; inset: 0; display: grid; place-items: center; color: #C0C7CD; font-size: 13px; }
+.plate { aspect-ratio: 16 / 9; border-radius: 8px; background: var(--m-plate); color: var(--m-on-plate); display: grid; place-items: center; font-weight: 700; font-size: 10px; line-height: 1; letter-spacing: -.2px; flex: none; }
+.pv-logo { position: absolute; }
+
+.ruler-day { display: flex; align-items: center; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--m-muted); }
+.slot .tick { position: absolute; left: 0; bottom: 0; width: 1px; height: 6px; background: var(--m-line); }
+.slot span { position: absolute; left: 4px; top: 4px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--m-muted); }
+.slot span.half { opacity: .6; }
+.hcol span { position: absolute; left: 6px; top: 4px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--m-muted); }
+.hcol .hline { position: absolute; left: 0; right: 0; top: 28px; height: 1px; border-radius: 1px; background: color-mix(in srgb, var(--m-line) 45%, transparent); }
+
+.daterow { display: flex; overflow: hidden; align-items: stretch; }
+.chip { border-radius: 8px; background: var(--m-page); display: flex; align-items: center; flex: none; transition: background .15s, color .15s; }
+.chip.single { padding: 0 12px; gap: 4px; font-weight: 500; }
+.chip.double { width: 80px; padding: 8px; flex-direction: column; justify-content: center; gap: 2px; }
+.chip.double .wd { font-size: 11px; line-height: 16px; opacity: .74; }
+.chip.double .dt { display: flex; align-items: center; gap: 2px; font-weight: 600; }
+.chip.sel { background: var(--m-sel); color: var(--m-on-sel); }
+
+.name { border-radius: 12px; display: flex; align-items: center; transition: background .15s, color .15s; }
+.nm-in { display: flex; align-items: center; width: 100%; min-width: 0; }
+.nm-t { font-weight: 500; }
+
+.cell { border-radius: 8px; overflow: hidden; transition: background .15s, color .15s; }
+.cell.future { background: color-mix(in srgb, var(--m-card) 80%, transparent); }
+.cell.past { background: color-mix(in srgb, var(--m-card) 40%, transparent); color: var(--m-muted); }
+.cell.live { background: var(--m-sel); color: var(--m-on-sel); }
+.cell .ci { height: 100%; display: flex; flex-direction: column; min-width: 0; }
+.cell.new .ci { padding: 4px 8px; justify-content: center; }
+.cell .ct { font-weight: 500; }
+.cell.new .cm { font-size: 11px; line-height: 16px; font-weight: 500; opacity: .74; }
+.cell.old .ci { padding-top: 8px; padding-bottom: 8px; gap: 4px; }
+.cell.old .cm { font-size: 12px; line-height: 16px; font-weight: 500; opacity: .74; }
+.cell.old .ct.two { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.cp { position: absolute; left: 8px; right: 8px; bottom: 2px; height: 2px; border-radius: 1px; background: color-mix(in srgb, currentColor 24%, transparent); }
+.cp b, .cpo b { display: block; height: 100%; border-radius: inherit; background: currentColor; }
+.cpo { display: block; height: 3px; border-radius: 2px; background: color-mix(in srgb, currentColor 24%, transparent); flex: none; }
+
+.nowline { width: 3px; background: color-mix(in srgb, var(--m-err) 30%, transparent); transition: left .26s cubic-bezier(.2,0,0,1); pointer-events: none; }
+.nowline::after { content: ""; position: absolute; left: 1px; top: 0; bottom: 0; width: 1px; background: var(--m-err); }
+.nowpill { background: var(--m-err); color: var(--m-on-err); font-size: 12px; line-height: 16px; font-weight: 500; padding: 3px 8px; border-radius: 6px; transform: translateX(-50%); transition: left .26s cubic-bezier(.2,0,0,1); pointer-events: none; }
+.toast { left: 50%; bottom: 20px; transform: translate(-50%, 8px); padding: 8px 16px; border-radius: 12px; background: var(--m-focus); color: var(--m-on-focus); font-size: 14px; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; white-space: nowrap; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.callout { border: 2px dashed var(--m-err); border-radius: 8px; pointer-events: none; }
+.callout-t { background: var(--m-err); color: var(--m-on-err); font-size: 12px; line-height: 16px; padding: 2px 8px; border-radius: 6px; white-space: nowrap; pointer-events: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="eyebrow">myTV · 设计稿 · 2026-11-06</div>
+  <h1>横屏节目指南改版</h1>
+  <p class="lede">目标两件事：<b>一屏多放台、多放时间</b>，<b>翻动不卡</b>。同样 960×540dp 的横屏画布，节目网格从约 <b>2 行 × 1.5 小时</b>扩到约 <b>7 行 × 3 小时</b>：去掉顶栏和右上角时钟，顶部信息区从 172dp 压到 104dp，日期改成一行小 chip，行高、每小时宽度、频道列都收紧。节目块换成轻量的绘制块，焦点移动只刷新顶部信息区。竖屏不动。</p>
+
+  <div class="status" style="margin-top:16px">实现状态：本稿对应本地提交 <b>08bda1eb</b>（beta，<b>未推送</b>）。你看稿后提的修改会照着改实现；如果方向要推翻，我就撤掉那个提交按新稿重做。</div>
+
+  <div class="toolbar" role="group" aria-label="样机配色">
+    <span class="lbl">样机配色</span>
+    <div class="bgroup">
+      <button type="button" data-scheme="dark" aria-pressed="true">内置深色</button>
+      <button type="button" data-scheme="light" aria-pressed="false">内置浅色</button>
+      <button type="button" data-scheme="bg" aria-pressed="false">跟随背景取色</button>
+    </div>
+  </div>
+
+  <section class="blk mock-root" data-scheme="dark" style="margin-top:20px">
+    <div class="mock-head">
+      <h3>现状</h3>
+      <div class="chips">
+        <span class="chip-s bad">网格可见 <b id="old-rows">—</b></span>
+        <span class="chip-s bad">可见时长 <b id="old-hours">—</b></span>
+      </div>
+    </div>
+    <div class="stage" id="stage-old"></div>
+    <p class="note">按改版前代码的 dp 复原（不是截图）。虚线框是两个问题：<b>网格只剩 2 行多一点</b>；<b>时间标尺每小时多出 8dp 间距</b>，越往后越偏，晚上 8 点前后标尺上的「19:00」实际对着 19:30 左右的节目（红线是真实的 19:52）。</p>
+  </section>
+
+  <section class="blk mock-root" data-scheme="dark">
+    <div class="mock-head">
+      <h3>改版</h3>
+      <div class="chips">
+        <span class="chip-s good">网格可见 <b id="new-rows">—</b></span>
+        <span class="chip-s good">可见时长 <b id="new-hours">—</b></span>
+      </div>
+    </div>
+    <div class="stage interactive" id="stage-new" tabindex="0" aria-label="改版样机，聚焦后用方向键操作"></div>
+    <p class="hint">点一下样机，然后用 <b>方向键</b> 移动焦点、<b>Enter</b> 当确认键；也可以直接点节目块。样机里各分组共用同一份央视数据。</p>
+    <div class="legend">
+      <span><i style="background:color-mix(in srgb, var(--m-card) 80%, var(--m-wall-solid, #555))"></i>未播（card 80%）</span>
+      <span><i style="background:color-mix(in srgb, var(--m-card) 40%, transparent);outline:1px solid var(--line)"></i>已播（card 40% + 次要文字）</span>
+      <span><i style="background:var(--m-sel)"></i>正在播（secondaryContainer + 底部进度）</span>
+      <span><i style="background:var(--m-focus)"></i>聚焦（反色，与全 App 一致）</span>
+      <span><i style="background:var(--m-err)"></i>现在线</span>
+    </div>
+  </section>
+
+  <section class="blk">
+    <div class="eyebrow">尺寸对照（dp）</div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>位置</th><th>现状</th><th>改版</th></tr></thead>
+        <tbody>
+          <tr><td>页面外边距</td><td>左右 24 / 上下 10</td><td class="new">左右 24 / 上下 12</td></tr>
+          <tr><td>顶栏</td><td>标题 + 右上角日期时钟，48 高 + 12 间距</td><td class="new">去掉；「节目指南」移到分组栏顶部</td></tr>
+          <tr><td>分组栏</td><td>160 宽，项高 40，图标 18</td><td class="new">120 宽，项高 36，图标 16</td></tr>
+          <tr><td>顶部信息区</td><td>172 高；按钮在信息列底部；预览 249×140</td><td class="new">104 高；信息四行垂直居中 + 立即观看 + 预览 156×88（台标 40）</td></tr>
+          <tr><td>节目标题字号</td><td>headlineSmall 24</td><td class="new">titleLarge 22（Emphasized）</td></tr>
+          <tr><td>日期</td><td>两行 chip 80×54，间距 10，超出 8 天会被裁掉</td><td class="new">单行 chip 32 高「周五 11/06」，间距 6，可横滚</td></tr>
+          <tr><td>时间标尺</td><td>41 高，整点刻度，每小时多 8dp（错位）</td><td class="new">24 高，半点刻度与节目块逐像素对齐；左上角显示所看日期</td></tr>
+          <tr><td>频道列</td><td>256 宽，台标 56</td><td class="new">168 宽，台标 44</td></tr>
+          <tr><td>行高 / 行距</td><td>62 / 10</td><td class="new">44 / 4</td></tr>
+          <tr><td>每小时宽度</td><td>280</td><td class="new">200</td></tr>
+          <tr><td>节目块</td><td>宽 ≥180 才显示时间，标题最多两行，进度 3dp 在文字下</td><td class="new">标题一行；宽 ≥88 加一行起止时间；直播进度 2dp 贴底</td></tr>
+          <tr><td>网格可见</td><td>约 2 行 × 1.5 小时</td><td class="new">约 7 行 × 3 小时（日期行滚走后约 7.7 行）</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="blk">
+    <div class="eyebrow">卡顿：每次交互的工作量</div>
+    <p class="note">下面是按代码推算的工作量（1080p、density 2），没有在设备上测帧时间。行数变多了，所以关键是把<b>每个节目块的成本</b>压下来。</p>
+    <div class="cards">
+      <div class="card-s"><h3>节目块</h3><p>改成直接绘制的轻量块：背景色、聚焦过渡、直播进度、文字颜色都在绘制阶段算，静止时不挂任何协程，聚焦变化时才跑一次过渡。</p>
+        <div class="was">现状：完整的 TV Surface（M3 Surface + 颜色/阴影/缩放过渡 + 2 个交互订阅协程）+ 每块 1 个分钟时钟协程</div>
+        <div class="now">改版：每块 0 个常驻协程</div></div>
+      <div class="card-s"><h3>分钟时钟</h3><p>整个网格共用一个整分钟时钟，只在绘制时读取：到点只重绘，不重组。</p>
+        <div class="was">现状：每个节目块各 1 个（约 3 行 × 20 块 ≈ 60 个）</div>
+        <div class="now">改版：全网格 1 个</div></div>
+      <div class="card-s"><h3>每行预先组合的范围</h3><p>横屏是遥控器逐块移动，屏外不必备那么多。</p>
+        <div class="was">现状：视口两侧各 2500px，每行约 11 小时、≈20 块</div>
+        <div class="now">改版：两侧各半个视口，每行约 7 小时、≈13 块</div></div>
+      <div class="card-s"><h3>移动焦点</h3><p>聚焦的频道/节目只由顶部信息区读取，预览播放逻辑也收进信息区。</p>
+        <div class="was">现状：每移一格，整页内容区重组</div>
+        <div class="now">改版：只重组顶部信息区</div></div>
+      <div class="card-s"><h3>调试日志</h3><p>节目块、频道名、日期、侧栏每次焦点变化都打 Log.e 并拼接字符串。</p>
+        <div class="was">现状：每次焦点变化 1 条</div>
+        <div class="now">改版：删除</div></div>
+    </div>
+  </section>
+
+  <section class="blk">
+    <div class="eyebrow">焦点走向（与现在一致）</div>
+    <ul class="plain">
+      <li>频道名按 <b>左</b> → 分组栏（回到当前分组）；分组栏上下移动即切换分组。</li>
+      <li>第一行按 <b>上</b> → 日期行；日期行按 <b>上</b> → 「立即观看」，按 <b>左</b>（第一个日期）→ 分组栏。</li>
+      <li>节目块左右逐块移动，超出视口自动横滚；上下换行时落在时间上重叠的那一块。</li>
+      <li>节目块按 <b>确认</b> → 现有节目详情弹窗（回看 / 预约 / 观看直播）；频道名按确认只更新上方信息；播放频道用「立即观看」。</li>
+    </ul>
+  </section>
+
+  <section class="blk">
+    <div class="eyebrow">待确认</div>
+    <ol class="ask">
+      <li><b>实时预览</b>保留 156×88（本稿），还是去掉？去掉后顶部信息区可以压到约 64dp 纯文字，网格再多 1 行，翻动时也不再起播。<div class="opt">当前：保留</div></li>
+      <li><b>每小时宽度</b> 200dp（一屏 3 小时，30 分钟节目约显示 5 个汉字），还是 240dp（2.5 小时，约 7 个汉字）？<div class="opt">当前：200</div></li>
+      <li><b>行高</b> 44dp（约 7 行），还是 48dp（约 6.5 行，字更松）？<div class="opt">当前：44</div></li>
+      <li>没有聚焦时，顶部信息区第一行显示「节目指南」，和分组栏标题重复。改成第一行留空、只显示「请选择节目」？<div class="opt">当前：重复显示</div></li>
+      <li>横屏节目块不再响应<b>触屏长按</b>，也没有按下缩小效果（只影响手机横屏触摸，遥控器不受影响）。可以接受吗？</li>
+    </ol>
+  </section>
+</div>
+
+<script>
+(() => {
+  const NOW = 19 * 60 + 52, T0 = 16 * 60, T1 = 24 * 60;
+  const pad2 = n => String(n).padStart(2, '0');
+  const fmt = m => pad2(Math.floor(m / 60) % 24) + ':' + pad2(m % 60);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  const RAW = [
+    ['CCTV-1 综合', 'CCTV1', 2, '16:00 精彩一刻|16:10 电视剧 人世间 第 11 集|17:00 第一动画乐园|18:00 生活圈|18:45 天天饮食|19:00 新闻联播|19:31 焦点访谈|19:45 黄金强档剧场 人世间 第 12 集|20:35 黄金强档剧场 人世间 第 13 集|21:28 精彩一刻|21:33 今晚|22:00 晚间新闻|22:40 寻宝|23:40 午夜剧场'],
+    ['CCTV-2 财经', 'CCTV2', 1, '16:00 职场健康课|16:55 是真的吗|17:35 消费主张|18:25 正点财经|19:00 经济信息联播|19:55 生财有道|20:30 经济半小时|21:00 对话|22:00 央视财经评论|22:30 回家吃饭|23:20 正点财经'],
+    ['CCTV-3 综艺', 'CCTV3', 1, '16:00 综艺喜乐汇|17:30 开门大吉|18:30 越战越勇|19:30 星光大道|21:00 天天把歌唱|22:20 我的艺术清单|23:30 综艺喜乐汇'],
+    ['CCTV-4 中文国际', 'CCTV4', 2, '16:00 中国新闻|16:30 华人世界|17:00 远方的家|18:00 中国新闻|18:30 走遍中国|19:00 中国新闻|19:30 今日关注|20:00 海峡两岸|20:30 国家记忆|21:00 中国新闻|21:30 今日亚洲|22:00 远方的家|23:00 中国新闻'],
+    ['CCTV-5 体育', 'CCTV5', 3, '16:00 篮球公园|17:00 天下足球|18:00 体育新闻|18:30 足球之夜|19:30 中超联赛 第 29 轮 上海申花—北京国安|21:30 体育世界|22:00 NBA 常规赛 湖人—勇士'],
+    ['CCTV-5+ 体育赛事', 'CCTV5+', 1, '16:00 WTA 500 东京站 半决赛|18:30 CBA 常规赛 辽宁—广东|21:00 赛事集锦|21:30 斯诺克英锦赛 第 2 日'],
+    ['CCTV-6 电影', 'CCTV6', 1, '16:00 光影星播客|16:20 电影 流浪地球 2|19:15 中国电影报道|19:45 电影 长津湖|22:45 光影星播客|23:15 电影 我和我的祖国'],
+    ['CCTV-7 国防军事', 'CCTV7', 1, '16:00 军事科技|17:00 讲武堂|18:00 防务新观察|19:00 军事报道|19:30 军旅文化|20:30 国防故事|21:30 军事纪实|22:30 讲武堂|23:30 军事报道'],
+    ['CCTV-8 电视剧', 'CCTV8', 2, '16:00 电视剧 繁花 第 21 集|16:50 电视剧 繁花 第 22 集|17:40 电视剧 繁花 第 23 集|18:30 剧场精选|19:30 黄金剧场 狂飙 第 8 集|20:20 黄金剧场 狂飙 第 9 集|21:10 黄金剧场 狂飙 第 10 集|22:00 星推荐|22:10 电视剧 山海情 第 3 集|23:00 电视剧 山海情 第 4 集'],
+    ['CCTV-9 纪录', 'CCTV9', 1, '16:00 自然传奇|17:00 跟着书本去旅行|18:00 我们的国家公园|19:00 地球脉动 第三季|20:00 万里走单骑|21:00 舌尖上的中国|22:00 寰宇视野|23:00 自然传奇'],
+    ['CCTV-10 科教', 'CCTV10', 1, '16:00 百家讲坛|16:45 探索·发现|17:30 地理·中国|18:15 健康之路|19:00 科技之光|19:45 人物·故事|20:30 百家讲坛|21:15 探索·发现|22:00 透视新科技|22:45 健康之路'],
+    ['CCTV-11 戏曲', 'CCTV11', 1, '16:00 戏曲青年说|17:00 跟我学|18:00 角儿来了|19:30 名段欣赏|20:00 九州大戏台|22:00 戏曲采风|23:00 梨园闯关我挂帅'],
+    ['CCTV-12 社会与法', 'CCTV12', 1, '16:00 方圆剧阵|17:00 法律讲堂|17:30 天网|18:30 道德观察|19:00 一线|19:45 现场|20:30 社会与法|21:00 夜线|22:00 法律讲堂|23:00 天网'],
+    ['CCTV-13 新闻', 'CCTV13', 2, '16:00 新闻直播间|17:00 新闻直播间|18:00 共同关注|19:00 新闻联播|19:30 新闻直播间|20:00 东方时空|21:00 新闻 1+1|21:30 国际时讯|22:00 环球视线|22:30 新闻调查|23:00 24 小时'],
+    ['CCTV-14 少儿', 'CCTV14', 1, '16:00 智慧树|16:30 动画大放映|17:30 大风车|18:30 动画大放映|19:30 小小智慧树|20:00 大手牵小手|20:30 动画剧场|21:30 快乐体验|22:00 动画剧场|23:00 智慧树'],
+  ];
+  const DESC = {
+    '黄金强档剧场 人世间 第 12 集': '周秉昆为郑娟一家的生计四处奔走，周家三兄妹在光字片迎来新的变化。',
+    '经济信息联播': '聚焦当日宏观经济、产业与市场动态。',
+    '中超联赛 第 29 轮 上海申花—北京国安': '第 29 轮焦点战，上海申花主场迎战北京国安。',
+    '电影 长津湖': '抗美援朝战争中长津湖战役的故事。',
+    '地球脉动 第三季': '从深海到城市，记录地球上最极端环境里的生命。',
+    '新闻联播': '每日 19:00 播出的综合新闻节目。',
+  };
+  const CH = RAW.map(([name, logo, lines, s], i) => {
+    const progs = s.split('|').map(x => {
+      const sp = x.indexOf(' ');
+      const [h, m] = x.slice(0, sp).split(':').map(Number);
+      return { start: h * 60 + m, title: x.slice(sp + 1) };
+    });
+    progs.forEach((p, j) => { p.end = j + 1 < progs.length ? progs[j + 1].start : T1; });
+    return { no: i + 1, name, logo, lines, progs };
+  });
+  const GROUPS = [['收藏', 'heart'], ['央视频道'], ['卫视频道'], ['地方频道'], ['4K 超高清'], ['体育赛事'], ['电影轮播'], ['少儿动画'], ['新闻资讯'], ['纪录片'], ['港澳台'], ['广播']];
+  const DATES = [['周二', '11/03'], ['周三', '11/04'], ['周四', '11/05'], ['周五', '11/06'], ['周六', '11/07'], ['周日', '11/08']];
+  const TODAY = 3;
+  const PATHS = {
+    heart: 'M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z',
+    check: 'M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z',
+    play: 'M8 5v14l11-7z',
+  };
+  const svg = (n, s) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${PATHS[n]}"/></svg>`;
+  const status = p => p.end <= NOW ? 'past' : (p.start <= NOW ? 'live' : 'future');
+  const liveIdx = ch => Math.max(0, ch.progs.findIndex(p => p.start <= NOW && NOW < p.end));
+
+  // 两套几何，数值直接取自代码（改版前 / 改版后）
+  const OLD = {
+    key: 'old', padH: 24, padV: 10, topBar: 48, gapMain: 14, railW: 160, railTitle: false, railPad: 8, railGap: 4, railItemPad: [10, 12], railIcon: 18,
+    heroH: 172, hero: 'old', gapCol: 12, gridPadTop: 14, ruler: 'hour', rulerH: 41, rulerStart: 280, rulerEndPad: 0, rulerSpacing: 8,
+    listPadH: 24, chW: 256, chPad: 10, chGap: 10, logoW: 56, rowGap: 10, rowH: 62, hourW: 280, metaW: 180,
+    date: 'double', dateH: 54, dateGap: 10, nowStart: 280, nowEndPad: 0, bottomPad: 24, cell: 'old',
+  };
+  const NEW = {
+    key: 'new', padH: 24, padV: 12, topBar: 0, gapMain: 8, railW: 120, railTitle: true, railPad: 6, railGap: 2, railItemPad: [8, 10], railIcon: 16,
+    heroH: 104, hero: 'compact', gapCol: 8, gridPadTop: 8, ruler: 'half', rulerH: 24, rulerStart: 180, rulerEndPad: 8, rulerSpacing: 0,
+    listPadH: 8, chW: 168, chPad: 8, chGap: 8, logoW: 44, rowGap: 4, rowH: 44, hourW: 200, metaW: 88,
+    date: 'single', dateH: 32, dateGap: 6, nowStart: 180, nowEndPad: 8, bottomPad: 24, cell: 'new',
+  };
+
+  function geo(c) {
+    const W = 960, H = 540;
+    const top = c.padV + (c.topBar ? c.topBar + 12 : 0);
+    const mainX = c.padH + c.railW + c.gapMain, mainW = W - c.padH - mainX;
+    const gridY = top + c.heroH + c.gapCol, gridH = H - c.padV - gridY;
+    const vp = mainW - 2 * c.listPadH - c.chW - 4;
+    const listY = c.gridPadTop + c.rulerH, listH = gridH - listY;
+    const contentH = c.dateH + c.rowGap + CH.length * (c.rowH + c.rowGap) - c.rowGap + c.bottomPad;
+    return { W, H, top, mainX, mainW, gridY, gridH, vp, listY, listH, contentH };
+  }
+  const px = n => n + 'px';
+  function box(parent, cls, x, y, w, h, html) {
+    const e = document.createElement('div');
+    e.className = cls;
+    e.style.left = px(x); e.style.top = px(y);
+    if (w != null) e.style.width = px(w);
+    if (h != null) e.style.height = px(h);
+    if (html != null) e.innerHTML = html;
+    parent.appendChild(e);
+    return e;
+  }
+
+  function cellHTML(c, p, w) {
+    const st = status(p);
+    const pct = st === 'live' ? ((NOW - p.start) / (p.end - p.start) * 100).toFixed(1) : 0;
+    const meta = w >= c.metaW;
+    const time = `${fmt(p.start)}–${fmt(p.end)}`;
+    if (c.cell === 'new') {
+      return `<div class="ci"><div class="ct ell">${esc(p.title)}</div>${meta ? `<div class="cm tnum ell">${time}</div>` : ''}</div>` +
+        (st === 'live' ? `<i class="cp"><b style="width:${pct}%"></b></i>` : '');
+    }
+    const ph = meta ? 12 : 8;
+    return `<div class="ci" style="padding-left:${ph}px;padding-right:${ph}px">${meta ? `<div class="cm tnum ell">${time}</div>` : ''}` +
+      `<div class="ct ${meta ? 'two' : 'ell'}">${esc(p.title)}</div>` +
+      (st === 'live' ? `<i class="cpo"><b style="width:${pct}%"></b></i>` : '') + '</div>';
+  }
+
+  function previewHTML(c, ch) {
+    if (!ch) return '<div class="pv-empty">请选择节目</div>';
+    const hue = (ch.no * 47 + 190) % 360;
+    const lw = c.hero === 'compact' ? 40 : 56, lp = c.hero === 'compact' ? 6 : 8;
+    return `<div class="pv-video" style="background:radial-gradient(70% 90% at 70% 40%, hsl(${hue} 45% 42%) 0%, transparent 70%), linear-gradient(160deg, hsl(${hue} 35% 24%), hsl(${(hue + 40) % 360} 40% 8%))"></div>` +
+      `<div class="plate pv-logo" style="width:${lw}px;left:${lp}px;top:${lp}px">${ch.logo}</div>`;
+  }
+
+  function renderHero(R) {
+    const { c } = R;
+    const ch = R.heroCh, p = R.heroP;
+    const live = p && p.start <= NOW && NOW < p.end;
+    const l1 = `${ch ? esc(ch.name) : '节目指南'}${live ? ' · LIVE' : ''}`;
+    const l3 = p ? `${fmt(p.start)}–${fmt(p.end)}${ch && ch.lines > 1 ? ` · ${ch.lines} 路流` : ''}` : '';
+    const pct = live ? (NOW - p.start) / (p.end - p.start) * 100 : 0;
+    const desc = (p && DESC[p.title]) || '';
+    const playFocus = R.st.area === 'play' ? ' focus' : '';
+    const title = p ? esc(p.title) : '请选择节目';
+    const timeRow = p ? `<div class="h-l3"><span class="tnum">${l3}</span>${live ? `<i class="pbar"><b style="width:${pct}%"></b></i>` : ''}</div>` : '';
+    const play = ch ? `<div class="play${playFocus}">${svg('play', 20)}<span>立即观看</span></div>` : '';
+    if (c.hero === 'compact') {
+      R.hero.innerHTML = `<div class="h-row" style="padding:0 8px;gap:16px">` +
+        `<div class="h-info" style="padding-left:8px;justify-content:center">` +
+        `<div class="h-l1 ell">${l1}</div><div class="h-l2 ell" style="font-size:22px;line-height:28px">${title}</div>${timeRow}` +
+        (desc ? `<div class="h-l4 ell">${esc(desc)}</div>` : '') + `</div>${play}` +
+        `<div class="preview" style="height:88px">${previewHTML(c, ch)}</div></div>`;
+    } else {
+      R.hero.innerHTML = `<div class="h-row" style="padding:16px 16px 16px 22px;gap:20px">` +
+        `<div class="h-info">` +
+        `<div class="h-l1 ell">${l1}</div><div class="h-l2 ell" style="font-size:24px;line-height:32px">${title}</div>${timeRow}` +
+        (desc ? `<div class="h-l4 ell" style="padding-top:2px">${esc(desc)}</div>` : '') +
+        `<div style="flex:1"></div><div style="align-self:flex-start">${play}</div></div>` +
+        `<div class="preview" style="height:140px">${previewHTML(c, ch)}</div></div>`;
+    }
+  }
+
+  function build(stage, c) {
+    const g = geo(c);
+    const tv = document.createElement('div');
+    tv.className = 'tv';
+    stage.appendChild(tv);
+    const R = { c, g, tv, stage, cells: [], names: [], chips: [], rails: [], tracks: [] };
+
+    if (c.topBar) {
+      box(tv, 'abs topbar', c.padH, c.padV, g.W - 2 * c.padH, c.topBar,
+        '<div class="tb-title">节目指南</div><div class="tb-clock"><span class="tb-date">11月6日周五</span><span class="tb-time tnum">19:52:08</span></div>');
+    }
+
+    const rail = box(tv, 'abs card rail', c.padH, g.top, c.railW, g.H - c.padV - g.top);
+    if (c.railTitle) rail.insertAdjacentHTML('beforeend', '<div class="rail-title ell">节目指南</div>');
+    const rl = document.createElement('div');
+    rl.className = 'rail-list';
+    rl.style.padding = px(c.railPad);
+    rl.style.gap = px(c.railGap);
+    rail.appendChild(rl);
+    GROUPS.forEach(([name, icon], i) => {
+      const it = document.createElement('div');
+      it.style.padding = `${c.railItemPad[0]}px ${c.railItemPad[1]}px`;
+      it.dataset.rail = i;
+      rl.appendChild(it);
+      R.rails.push({ el: it, name, icon });
+    });
+
+    R.hero = box(tv, 'abs card hero', g.mainX, g.top, g.mainW, c.heroH);
+
+    const grid = box(tv, 'abs card grid', g.mainX, g.gridY, g.mainW, g.gridH);
+    grid.style.overflow = 'hidden';
+    R.grid = grid;
+    const ruler = box(grid, 'abs', 0, c.gridPadTop, g.mainW, c.rulerH);
+    if (c.ruler === 'half') {
+      R.rulerDay = box(ruler, 'abs ruler-day tnum', 0, 0, c.rulerStart, c.rulerH, '');
+      R.rulerDay.style.paddingLeft = px(c.listPadH + 10);
+    }
+    const rclip = box(ruler, 'abs clip', c.rulerStart, 0, g.mainW - c.rulerStart - c.rulerEndPad, c.rulerH);
+    const rtrack = box(rclip, 'abs track', 0, 0, null, c.rulerH);
+    if (c.ruler === 'half') {
+      for (let i = 0; i < 48; i++) {
+        box(rtrack, 'abs slot', i * 30 * c.hourW / 60, 0, c.hourW / 2, c.rulerH,
+          `<i class="tick"></i><span class="tnum${i % 2 ? ' half' : ''}">${fmt(i * 30)}</span>`);
+      }
+    } else {
+      for (let h = 0; h < 24; h++) {
+        box(rtrack, 'abs hcol', h * (c.hourW + c.rulerSpacing), 0, c.hourW, c.rulerH,
+          `<span class="tnum">${fmt(h * 60)}</span><i class="hline"></i>`);
+      }
+    }
+    R.tracks.push(rtrack);
+
+    const lclip = box(grid, 'abs clip', 0, g.listY, g.mainW, g.listH);
+    R.list = box(lclip, 'abs list', 0, 0, g.mainW, g.contentH);
+    const dr = box(R.list, 'abs daterow', c.listPadH, 0, g.mainW - 2 * c.listPadH, c.dateH);
+    dr.style.gap = px(c.dateGap);
+    DATES.forEach((_, i) => {
+      const chip = document.createElement('div');
+      chip.dataset.date = i;
+      dr.appendChild(chip);
+      R.chips.push(chip);
+    });
+
+    CH.forEach((ch, r) => {
+      const y = c.dateH + c.rowGap + r * (c.rowH + c.rowGap);
+      const row = box(R.list, 'abs', c.listPadH, y, g.mainW - 2 * c.listPadH, c.rowH);
+      const nm = box(row, 'abs name', 0, 0, c.chW, c.rowH,
+        `<div class="nm-in" style="padding:0 ${c.chPad}px;gap:${c.chGap}px"><div class="plate" style="width:${c.logoW}px">${ch.logo}</div><div class="nm-t ell">${esc(ch.name)}</div></div>`);
+      nm.dataset.name = r;
+      R.names.push(nm);
+      const clip = box(row, 'abs clip', c.chW + 4, 0, g.vp, c.rowH);
+      const tr = box(clip, 'abs track', 0, 0, null, c.rowH);
+      R.tracks.push(tr);
+      R.cells.push(ch.progs.map((p, j) => {
+        const w = (p.end - p.start) * c.hourW / 60 - 2;
+        const e = box(tr, `abs cell ${c.cell} ${status(p)}`, p.start * c.hourW / 60, 0, w, c.rowH, cellHTML(c, p, w));
+        e.dataset.r = r; e.dataset.j = j;
+        return e;
+      }));
+    });
+
+    R.now = box(grid, 'abs nowline', 0, c.gridPadTop, null, g.gridH - c.gridPadTop);
+    R.nowPill = box(grid, 'abs nowpill tnum', 0, c.gridPadTop, null, null, fmt(NOW));
+    R.toast = box(tv, 'abs toast', 0, 0, null, null, '');
+
+    const hw = c.hourW / 60;
+    R.clampX = sx => Math.max(T0 * hw, Math.min(sx, T1 * hw - g.vp));
+    R.st = { area: 'grid', row: 0, cell: liveIdx(CH[0]), sx: R.clampX(NOW * hw - g.vp / 2), sy: 0, date: TODAY, dateSel: TODAY, group: 1, rail: 1 };
+    R.heroCh = CH[0];
+    R.heroP = CH[0].progs[R.st.cell];
+    return R;
+  }
+
+  function update(R) {
+    const { c, g, st } = R;
+    R.rails.forEach((it, i) => {
+      const sel = i === st.group;
+      it.el.className = 'ri' + (sel ? ' sel' : '') + (st.area === 'rail' && st.rail === i ? ' focus' : '');
+      it.el.innerHTML = (sel ? svg('check', c.railIcon) : (it.icon ? `<span class="ic">${svg('heart', c.railIcon)}</span>` : '')) +
+        `<span class="ell">${it.name}</span>`;
+    });
+    R.chips.forEach((chip, i) => {
+      const sel = i === st.dateSel;
+      const [wd, d] = DATES[i];
+      chip.className = `chip ${c.date}` + (sel ? ' sel' : '') + (st.area === 'date' && st.date === i ? ' focus' : '');
+      chip.innerHTML = c.date === 'single'
+        ? `${sel ? svg('check', 14) : ''}<span class="tnum">${wd} ${d}</span>`
+        : `<span class="wd">${wd}</span><span class="dt tnum">${sel ? svg('check', 14) : ''}${d}</span>`;
+    });
+    if (R.rulerDay) R.rulerDay.textContent = `${DATES[st.dateSel][0]} ${DATES[st.dateSel][1]}`;
+
+    R.cells.forEach(row => row.forEach(e => e.classList.remove('focus')));
+    R.names.forEach(e => e.classList.remove('focus'));
+    if (st.area === 'grid') {
+      R.cells[st.row][st.cell].classList.add('focus');
+      R.heroCh = CH[st.row];
+      R.heroP = CH[st.row].progs[st.cell];
+    } else if (st.area === 'name') {
+      R.names[st.row].classList.add('focus');
+      R.heroCh = CH[st.row];
+      R.heroP = CH[st.row].progs[liveIdx(CH[st.row])];
+    }
+    renderHero(R);
+
+    R.tracks.forEach(t => { t.style.transform = `translateX(${-st.sx}px)`; });
+    R.list.style.transform = `translateY(${-st.sy}px)`;
+    const x = c.nowStart + NOW * c.hourW / 60 - st.sx;
+    const vis = x >= c.nowStart && x <= g.mainW - c.nowEndPad;
+    R.now.style.display = R.nowPill.style.display = vis ? '' : 'none';
+    R.now.style.left = px(x - 1.5);
+    R.nowPill.style.left = px(x);
+  }
+
+  function toast(R, msg) {
+    R.toast.textContent = msg;
+    R.toast.classList.add('show');
+    clearTimeout(R.toastTimer);
+    R.toastTimer = setTimeout(() => R.toast.classList.remove('show'), 1800);
+  }
+
+  function makeNav(R) {
+    const { c, g, st } = R;
+    const hw = c.hourW / 60;
+    const rowTop = r => c.dateH + c.rowGap + r * (c.rowH + c.rowGap);
+    const ensureY = (top, bottom) => {
+      let sy = st.sy;
+      if (top < sy) sy = top;
+      else if (bottom > sy + g.listH) sy = bottom - g.listH;
+      st.sy = Math.max(0, Math.min(sy, g.contentH - g.listH));
+    };
+    const ensureX = p => {
+      const m = 24, a = p.start * hw, b = p.end * hw;
+      let sx = st.sx;
+      if (a < sx + m) sx = a - m;
+      else if (b > sx + g.vp - m) sx = b - g.vp + m;
+      st.sx = R.clampX(sx);
+    };
+    const cellAt = (r, t) => {
+      const ps = CH[r].progs;
+      const j = ps.findIndex(p => p.start <= t && t < p.end);
+      return j >= 0 ? j : (t < ps[0].start ? 0 : ps.length - 1);
+    };
+    const leftTime = () => st.sx / hw;
+    const centerTime = () => {
+      const p = CH[st.row].progs[st.cell];
+      const a = Math.max(p.start, leftTime()), b = Math.min(p.end, leftTime() + g.vp / hw);
+      return (a + b) / 2;
+    };
+    const focusCell = (r, j) => { st.area = 'grid'; st.row = r; st.cell = j; ensureX(CH[r].progs[j]); ensureY(rowTop(r), rowTop(r) + c.rowH); };
+    const focusName = r => { st.area = 'name'; st.row = r; ensureY(rowTop(r), rowTop(r) + c.rowH); };
+    const focusDate = i => { st.area = 'date'; st.date = i; ensureY(0, c.dateH); };
+    const focusRail = () => { st.area = 'rail'; st.rail = st.group; };
+    const firstVisibleRow = () => Math.max(0, Math.min(CH.length - 1, Math.ceil((st.sy - c.dateH - c.rowGap) / (c.rowH + c.rowGap))));
+
+    function key(k) {
+      const ps = st.area === 'grid' || st.area === 'name' ? CH[st.row].progs : null;
+      switch (st.area) {
+        case 'grid':
+          if (k === 'ArrowLeft') {
+            const j = st.cell - 1;
+            if (j < 0 || ps[j].end * hw <= st.sx) focusName(st.row); else focusCell(st.row, j);
+          } else if (k === 'ArrowRight') {
+            if (st.cell + 1 < ps.length) focusCell(st.row, st.cell + 1);
+          } else if (k === 'ArrowUp') {
+            if (st.row === 0) focusDate(st.dateSel); else focusCell(st.row - 1, cellAt(st.row - 1, centerTime()));
+          } else if (k === 'ArrowDown') {
+            if (st.row + 1 < CH.length) focusCell(st.row + 1, cellAt(st.row + 1, centerTime()));
+          } else if (k === 'Enter') {
+            toast(R, `打开「${ps[st.cell].title}」详情（沿用现有弹窗）`);
+          }
+          break;
+        case 'name':
+          if (k === 'ArrowRight') focusCell(st.row, cellAt(st.row, leftTime() + 1));
+          else if (k === 'ArrowLeft') focusRail();
+          else if (k === 'ArrowUp') { if (st.row === 0) focusDate(st.dateSel); else focusName(st.row - 1); }
+          else if (k === 'ArrowDown') { if (st.row + 1 < CH.length) focusName(st.row + 1); }
+          else if (k === 'Enter') toast(R, '频道名确认：只更新上方信息（与现在一致）');
+          break;
+        case 'date':
+          if (k === 'ArrowLeft') { if (st.date > 0) st.date--; else focusRail(); }
+          else if (k === 'ArrowRight') { if (st.date < DATES.length - 1) st.date++; }
+          else if (k === 'ArrowUp') { if (R.heroCh) st.area = 'play'; }
+          else if (k === 'ArrowDown') focusName(0);
+          else if (k === 'Enter') { st.dateSel = st.date; toast(R, `切换到 ${DATES[st.date].join(' ')}（样机只放了当天数据）`); }
+          break;
+        case 'play':
+          if (k === 'ArrowDown') focusDate(st.dateSel);
+          else if (k === 'ArrowLeft') focusRail();
+          else if (k === 'Enter') toast(R, `立即观看 ${R.heroCh.name}`);
+          break;
+        case 'rail':
+          if (k === 'ArrowUp' && st.rail > 0) st.rail--;
+          else if (k === 'ArrowDown' && st.rail < GROUPS.length - 1) st.rail++;
+          else if (k === 'ArrowRight') focusName(firstVisibleRow());
+          st.group = st.rail;
+          break;
+      }
+      update(R);
+    }
+    return { key, focusCell, focusName, focusDate };
+  }
+
+  function fit() {
+    document.querySelectorAll('.stage').forEach(s => {
+      const tv = s.querySelector('.tv');
+      if (tv) tv.style.transform = `scale(${s.clientWidth / 960})`;
+    });
+  }
+
+  function stats(c, ids) {
+    const g = geo(c);
+    const first = (g.listH - c.dateH - c.rowGap + c.rowGap) / (c.rowH + c.rowGap);
+    const later = (g.listH + c.rowGap) / (c.rowH + c.rowGap);
+    document.getElementById(ids[0]).textContent = c.key === 'old'
+      ? `约 ${first.toFixed(1)} 行`
+      : `约 ${first.toFixed(1)} 行（日期行滚走后 ${later.toFixed(1)}）`;
+    document.getElementById(ids[1]).textContent = `约 ${(g.vp / c.hourW).toFixed(1)} 小时`;
+  }
+
+  // 现状：静态，焦点停在 CCTV-1 正在播的节目上；标出两个问题
+  const oldR = build(document.getElementById('stage-old'), OLD);
+  update(oldR);
+  {
+    const g = oldR.g;
+    box(oldR.tv, 'abs callout', g.mainX - 4, g.gridY + OLD.gridPadTop + OLD.rulerH - 2, g.mainW + 8, g.listH + 4);
+    box(oldR.tv, 'abs callout-t', g.mainX + 8, g.gridY + g.gridH - 26, null, null, '网格只剩 2 行多');
+    const hx = OLD.rulerStart + 19 * (OLD.hourW + OLD.rulerSpacing) - oldR.st.sx;
+    box(oldR.grid, 'abs callout', hx - 2, OLD.gridPadTop - 2, 44, 24);
+    box(oldR.grid, 'abs callout-t', hx + 46, OLD.gridPadTop + 1, null, null, '标尺 19:00 对着 19:30 的节目');
+  }
+  stats(OLD, ['old-rows', 'old-hours']);
+
+  // 改版：可交互
+  const newR = build(document.getElementById('stage-new'), NEW);
+  update(newR);
+  stats(NEW, ['new-rows', 'new-hours']);
+  const nav = makeNav(newR);
+  const stageNew = newR.stage;
+  stageNew.addEventListener('keydown', e => {
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter'].includes(e.key)) {
+      e.preventDefault();
+      nav.key(e.key);
+    }
+  });
+  stageNew.addEventListener('click', e => {
+    stageNew.focus({ preventScroll: true });
+    const cell = e.target.closest('[data-r]');
+    const name = e.target.closest('[data-name]');
+    const chip = e.target.closest('[data-date]');
+    if (cell) {
+      const r = +cell.dataset.r, j = +cell.dataset.j;
+      if (newR.st.area === 'grid' && newR.st.row === r && newR.st.cell === j) nav.key('Enter');
+      else { nav.focusCell(r, j); update(newR); }
+    } else if (name) { nav.focusName(+name.dataset.name); update(newR); }
+    else if (chip) { nav.focusDate(+chip.dataset.date); update(newR); }
+  });
+
+  // 样机配色切换
+  document.querySelectorAll('.bgroup button').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.bgroup button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    document.querySelectorAll('.mock-root').forEach(m => { m.dataset.scheme = b.dataset.scheme; });
+  }));
+
+  fit();
+  new ResizeObserver(fit).observe(document.querySelector('.wrap'));
+})();
+</script>
+</body>
+</html>
