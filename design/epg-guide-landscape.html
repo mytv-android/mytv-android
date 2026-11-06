@@ -287,12 +287,13 @@ ul.plain { margin: 0; padding-left: 20px; display: grid; gap: 6px; color: var(--
   </section>
 
   <section class="blk">
-    <div class="eyebrow">焦点走向（与现在一致）</div>
+    <div class="eyebrow">焦点与触屏（与现在一致）</div>
     <ul class="plain">
       <li>频道名按 <b>左</b> → 分组栏（回到当前分组）；分组栏上下移动即切换分组。</li>
       <li>第一行按 <b>上</b> → 日期行；日期行按 <b>上</b> → 「立即观看」，按 <b>左</b>（第一个日期）→ 分组栏。</li>
       <li>节目块左右逐块移动，超出视口自动横滚；上下换行时落在时间上重叠的那一块。</li>
       <li>节目块按 <b>确认</b> → 现有节目详情弹窗（回看 / 预约 / 观看直播）；频道名按确认只更新上方信息；播放频道用「立即观看」。</li>
+      <li>触屏：点一下节目块打开详情；按住约 0.5 秒不松手也直接打开（带震动）；按下时块缩到 0.98。</li>
     </ul>
   </section>
 
@@ -303,7 +304,6 @@ ul.plain { margin: 0; padding-left: 20px; display: grid; gap: 6px; color: var(--
       <li><b>每小时宽度</b> 200dp（一屏 3 小时，30 分钟节目约显示 5 个汉字），还是 240dp（2.5 小时，约 7 个汉字）？<div class="opt">当前：200</div></li>
       <li><b>行高</b> 44dp（约 7 行），还是 48dp（约 6.5 行，字更松）？<div class="opt">当前：44</div></li>
       <li>没有聚焦时，顶部信息区第一行显示「节目指南」，和分组栏标题重复。改成第一行留空、只显示「请选择节目」？<div class="opt">当前：重复显示</div></li>
-      <li>横屏节目块不再响应<b>触屏长按</b>，也没有按下缩小效果（只影响手机横屏触摸，遥控器不受影响）。可以接受吗？</li>
     </ol>
   </section>
 </div>
