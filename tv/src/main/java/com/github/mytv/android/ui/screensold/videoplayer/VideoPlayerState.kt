@@ -186,6 +186,11 @@ class VideoPlayerState(
 
     internal fun pauseForLifecycle() {
         lifecyclePausedAtRealtimeMs = SystemClock.elapsedRealtime()
+        // IJK 内核在 ASYNC_PREPARING 状态会直接丢弃 pause 请求（ijkmp 的状态检查），
+        // 而 start-on-prepared=1 让它就绪后必然自动起播：只调一次 pause()，在起播/换台
+        // 途中按主页键时声音会留在后台一直响。关掉前台播放闸门，让 onReady / onPrepared /
+        // onIsPlayingChanged 在就绪时补一次暂停；回到前台由 syncForegroundPolicy 重新打开。
+        foregroundPlaybackAllowed = false
         instance.pause()
     }
 
@@ -701,7 +706,9 @@ fun rememberVideoPlayerState(
                     state.setForegroundPlaybackAllowed(false)
                 } else if (Configs.appBackgroundPlayEnable && state.isPlaying) {
                     dropVideoTrackForBackgroundPlay()
-                } else if (!Configs.appPipEnable) {
+                } else if (!context.isInPictureInPicture()) {
+                    // 画中画开关只是「允许」：电视等不支持 PiP 的设备上 enterPictureInPictureMode
+                    // 会直接失败，此时按开关跳过暂停会让声音一直留在后台。
                     state.pauseForLifecycle()
                 }
             }
@@ -792,6 +799,11 @@ private fun Context.findActivity(): Activity? {
         ctx = ctx.baseContext
     }
     return null
+}
+
+private fun Context.isInPictureInPicture(): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return false
+    return findActivity()?.isInPictureInPictureMode == true
 }
 
 enum class VideoPlayerSeekToMode(val value: Int, val label: String) {

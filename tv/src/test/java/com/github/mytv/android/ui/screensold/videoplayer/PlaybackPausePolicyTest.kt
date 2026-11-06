@@ -31,6 +31,27 @@ class PlaybackPausePolicyTest {
         assertEquals(2, player.pauseCalls)
     }
 
+    /**
+     * 后台期间必须挡住 play：IJK 在 prepare 中会丢弃 pause，内核就绪后 start-on-prepared
+     * 自动起播，只有闸门能拦住它继续出声。
+     */
+    @Test
+    fun lifecyclePauseBlocksPlayUntilForegroundAllowed() {
+        val player = RecordingVideoPlayer()
+        val state = VideoPlayerState(player, CoroutineScope(Dispatchers.Unconfined))
+
+        state.play()
+        assertEquals(1, player.playCalls)
+
+        state.pauseForLifecycle()
+        state.play()
+        assertEquals(1, player.playCalls)
+
+        state.setForegroundPlaybackAllowed(true)
+        state.play()
+        assertEquals(2, player.playCalls)
+    }
+
     @Test
     fun pausedPositionUpdatesCancelInterruptReload() {
         assertEquals(
@@ -82,8 +103,9 @@ class PlaybackPausePolicyTest {
 
     private class RecordingVideoPlayer : VideoPlayer(CoroutineScope(Dispatchers.Unconfined)) {
         var pauseCalls = 0
+        var playCalls = 0
 
-        override fun play() = Unit
+        override fun play() { playCalls++ }
         override fun pause() { pauseCalls++ }
         override fun seekTo(position: Long) = Unit
         override fun setVolume(volume: Float) = Unit
