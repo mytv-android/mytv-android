@@ -1,8 +1,11 @@
 package com.github.mytv.android.ui.screen.epgguide.components
 
+import android.view.SoundEffectConstants
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,7 +57,14 @@ import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.isOutOfBounds
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -62,6 +72,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.size
+import androidx.core.view.HapticFeedbackConstantsCompat
 import com.github.mytv.core.data.entities.channel.Channel
 import com.github.mytv.core.data.entities.channel.ChannelGroupList
 import com.github.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelList
@@ -86,6 +97,7 @@ import java.util.Calendar
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -972,12 +984,43 @@ private fun ChannelNameBlock(
 private class ProgramCellFocus {
     val fraction = Animatable(0f)
     var target = 0f
+    // 触屏按下进度 0→1：驱动按下缩放与按压态层，同样只在绘制阶段读取
+    val press = Animatable(0f)
+}
+
+/**
+ * 只观察、不消费的按下手势；点按、长按仍由 handleKeyEvents 的点击节点处理。
+ * 与 clickable 一致：按下态延迟一个 tapTimeout 再出现，起手就滑动（被列表滚动消费）则不出现。
+ * 手势协程在第一次触摸时才启动，静止时不常驻。
+ */
+private suspend fun PointerInputScope.observePress(onPress: () -> Unit, onRelease: () -> Unit) {
+    val pressDelayMs = android.view.ViewConfiguration.getTapTimeout().toLong()
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false)
+        var released: Boolean? = null
+        withTimeoutOrNull(pressDelayMs) { released = awaitPressEnd() }
+        if (released == false) return@awaitEachGesture
+        onPress()
+        if (released == null) awaitPressEnd()
+        onRelease()
+    }
+}
+
+/** 手指全部抬起返回 true；被滚动等消费或移出范围返回 false。 */
+private suspend fun AwaitPointerEventScope.awaitPressEnd(): Boolean {
+    while (true) {
+        val event = awaitPointerEvent(PointerEventPass.Final)
+        if (event.changes.all { !it.pressed }) return true
+        if (event.changes.any { it.isConsumed || it.isOutOfBounds(size, extendedTouchPadding) }) return false
+    }
 }
 
 /**
  * 横屏节目块：不用 TvSurface（M3Surface + 过渡动画 + 交互订阅），也不给每块开一个时钟协程。
  * 直播 / 已播 / 未播配色（与 ProgramBlock 一致）、聚焦插值和直播进度都在绘制阶段计算：
  * 分钟时钟与聚焦动画只重绘本块，不触发重组；静止时不挂任何协程。
+ * 交互与原 Surface(onSelect) 保持一致：长按同点按、获得焦点时轻触反馈 + 点击音、
+ * 触屏按下缩放（pressedScale）并叠 M3 按压态层。
  */
 @Composable
 private fun TvProgramCell(
@@ -1002,8 +1045,12 @@ private fun TvProgramCell(
     val focusBorder = dynamicCinema.focus.borderStroke
     val shape = dynamicCinema.shapes.chip
     val focusSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    val pressSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    // 与 Surface 一致：低性能档 enableScale = false、pressedScale = 1f，不缩放
+    val pressedScale = if (dynamicCinema.motion.enableScale) dynamicCinema.focus.pressedScale else 1f
     val focus = remember { ProgramCellFocus() }
     val scope = rememberCoroutineScope()
+    val view = LocalView.current
     val showMeta = contentWidth >= showMetaThreshold
 
     val contentColor = ColorProducer {
@@ -1025,13 +1072,33 @@ private fun TvProgramCell(
                 val target = if (state.isFocused) 1f else 0f
                 if (target != focus.target) {
                     focus.target = target
+                    // 获得焦点时轻触反馈 + 点击音，同 Surface(onSelect) 的交互反馈
+                    if (target == 1f) {
+                        view.performHapticFeedback(HapticFeedbackConstantsCompat.KEYBOARD_TAP)
+                        view.playSoundEffect(SoundEffectConstants.CLICK)
+                    }
                     scope.launch {
                         if (DevicePerformance.isLowPerformance) focus.fraction.snapTo(target)
                         else focus.fraction.animateTo(target, focusSpec)
                     }
                 }
             }
-            .handleKeyEvents(onSelect = onSelect)
+            // 长按与点按同为打开详情：遥控器长按确认键、触屏按住都直接生效
+            .handleKeyEvents(onSelect = onSelect, onLongSelect = onSelect)
+            .pointerInput(pressSpec) {
+                var pressIn: Job? = null
+                observePress(
+                    onPress = { pressIn = scope.launch { focus.press.animateTo(1f, pressSpec) } },
+                    onRelease = {
+                        val entering = pressIn
+                        scope.launch {
+                            // 快速点按也先走完按下再弹回；期间又按下（连点）就交给新一次处理
+                            entering?.join()
+                            if (pressIn === entering) focus.press.animateTo(0f, pressSpec)
+                        }
+                    },
+                )
+            }
             .focusable()
             .drawWithCache {
                 val outline = shape.createOutline(size, layoutDirection, this)
@@ -1040,39 +1107,48 @@ private fun TvProgramCell(
                 val trackEnd = size.width - 8.dp.toPx()
                 val trackY = size.height - 3.dp.toPx()
                 val trackWidth = 2.dp.toPx()
-                onDrawBehind {
+                onDrawWithContent {
                     val now = nowProvider()
                     val fraction = focus.fraction.value
+                    val press = focus.press.value
                     val isLive = now >= program.startAt && now < program.endAt
                     val rest = when {
                         isLive -> liveContainer
                         program.endAt <= now -> pastContainer
                         else -> futureContainer
                     }
-                    drawOutline(outline, lerp(rest, focusContainer, fraction))
-                    if (focusBorder != null && fraction > 0f) {
-                        drawOutline(outline, focusBorder.brush, alpha = fraction, style = Stroke(borderWidth))
-                    }
-                    if (isLive && trackEnd > trackStart) {
-                        val color = contentColor()
-                        drawLine(
-                            color = color.copy(alpha = 0.24f),
-                            start = Offset(trackStart, trackY),
-                            end = Offset(trackEnd, trackY),
-                            strokeWidth = trackWidth,
-                            cap = StrokeCap.Round,
-                        )
-                        val progressEnd = trackStart +
-                            (trackEnd - trackStart) * program.progress(now).coerceIn(0f, 1f)
-                        if (progressEnd > trackStart) {
+                    // 按下缩放作用于整块（含文字），只是绘制变换，不额外开图层
+                    scale(1f - (1f - pressedScale) * press) {
+                        drawOutline(outline, lerp(rest, focusContainer, fraction))
+                        if (focusBorder != null && fraction > 0f) {
+                            drawOutline(outline, focusBorder.brush, alpha = fraction, style = Stroke(borderWidth))
+                        }
+                        // M3 按压态层（内容色 10%），裁在圆角内
+                        if (press > 0f) {
+                            drawOutline(outline, contentColor(), alpha = 0.1f * press)
+                        }
+                        if (isLive && trackEnd > trackStart) {
+                            val color = contentColor()
                             drawLine(
-                                color = color,
+                                color = color.copy(alpha = 0.24f),
                                 start = Offset(trackStart, trackY),
-                                end = Offset(progressEnd, trackY),
+                                end = Offset(trackEnd, trackY),
                                 strokeWidth = trackWidth,
                                 cap = StrokeCap.Round,
                             )
+                            val progressEnd = trackStart +
+                                (trackEnd - trackStart) * program.progress(now).coerceIn(0f, 1f)
+                            if (progressEnd > trackStart) {
+                                drawLine(
+                                    color = color,
+                                    start = Offset(trackStart, trackY),
+                                    end = Offset(progressEnd, trackY),
+                                    strokeWidth = trackWidth,
+                                    cap = StrokeCap.Round,
+                                )
+                            }
                         }
+                        this@onDrawWithContent.drawContent()
                     }
                 }
             }

@@ -549,19 +549,22 @@ private fun EpgHeroInfo(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
     ) {
-        Text(
-            text = buildString {
-                append(channel?.name ?: stringResource(R.string.ui_dashboard_module_epg_guide))
-                if (isLive) {
-                    append(" · ")
-                    append(stringResource(R.string.ui_epg_guide_live))
-                }
-            },
-            style = MaterialTheme.typography.labelLarge,
-            color = secondaryColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        // 未聚焦频道时不再回落显示「节目指南」：侧栏顶部已有页面标题
+        if (channel != null) {
+            Text(
+                text = buildString {
+                    append(channel.name)
+                    if (isLive) {
+                        append(" · ")
+                        append(stringResource(R.string.ui_epg_guide_live))
+                    }
+                },
+                style = MaterialTheme.typography.labelLarge,
+                color = secondaryColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
 
         Text(
             text = program?.title ?: stringResource(R.string.ui_epg_guide_select_program),
