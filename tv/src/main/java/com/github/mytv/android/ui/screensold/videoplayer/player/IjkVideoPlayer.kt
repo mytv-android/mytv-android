@@ -28,6 +28,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import com.github.mytv.core.data.entities.channel.ChannelLine
 import com.github.mytv.core.data.utils.Globals
@@ -286,6 +288,14 @@ class IjkVideoPlayer(
     private var prepareJob: Job? = null
     private var fallbackPositionJob: Job? = null
 
+    /**
+     * 内核销毁/重建（reset/stop/release）必须串行。IJK 的 reset 内部会 release 原生播放器
+     * 并 join 读/解码线程；两次 reset 并发时，后一次 join 到的 pthread 已被前一次回收，
+     * bionic 直接 abort（issue #371：长按左键快退，每次按键重载 URL，播放进程闪退）。
+     * prepare() 里的 cancel() 打断不了正在阻塞的 JNI 调用，光取消挡不住并发。
+     */
+    private val kernelMutex = Mutex()
+
     /** 内核是否已上报位置事件（0.9.1+ 组件）；上报后旧组件用的兜底轮询退出 */
     @Volatile private var kernelPositionEventsSeen = false
 
@@ -418,12 +428,14 @@ class IjkVideoPlayer(
     private fun withKernelThread(block: (IjkMediaPlayer) -> Unit) {
         val target = _player ?: return
         coroutineScope.launch(Dispatchers.IO) {
-            // release() 已把 _player 置空并在另一线程拆内核，此时再进内核就是踩已释放对象
-            if (_player !== target) return@launch
-            try {
-                block(target)
-            } catch (e: Exception) {
-                logger.e("IJK 内核调用失败: ${e.message}", e)
+            kernelMutex.withLock {
+                // release() 已把 _player 置空并在另一线程拆内核，此时再进内核就是踩已释放对象
+                if (_player !== target) return@withLock
+                try {
+                    block(target)
+                } catch (e: Exception) {
+                    logger.e("IJK 内核调用失败: ${e.message}", e)
+                }
             }
         }
     }
@@ -977,8 +989,12 @@ class IjkVideoPlayer(
         if (!initialized && initJob?.isActive != true) startNativeInitIfNeeded()
 
         // 取消之前的 prepare 协程，避免切换源时的竞态条件
-        prepareJob?.cancel()
+        val previousPrepareJob = prepareJob
+        previousPrepareJob?.cancel()
         prepareJob = coroutineScope.launch {
+            // cancel() 打断不了正卡在阻塞 JNI 里的上一次 prepare：必须等它退出内核
+            // （reset 的 release + 线程 join 跑完），否则两个线程并发 reset 同一个内核。
+            previousPrepareJob?.cancelAndJoin()
             initJob?.join()
             if (!initialized || sourceOwnershipToken.get() != prepareToken) {
                 if (!initialized) {
@@ -996,8 +1012,11 @@ class IjkVideoPlayer(
                 return@launch
             }
 
-            if (Configs.videoPlayerStopPreviousMediaItem)
-                playerInstance.stop()
+            if (Configs.videoPlayerStopPreviousMediaItem) {
+                withContext(Dispatchers.IO) {
+                    kernelMutex.withLock { playerInstance.stop() }
+                }
+            }
             val playData = getPlayableData()
             if (sourceOwnershipToken.get() != prepareToken) return@launch
             if (playData == null)
@@ -1060,7 +1079,7 @@ class IjkVideoPlayer(
             // 起播前的内核调用（reset/setDataSource/setOption/prepareAsync）全部下工作线程：
             // 内核线程卡住时它们会长时间不返回，占住主线程就是整个 app 卡死。
             withContext(Dispatchers.IO) {
-                playerInstance.reset()
+                kernelMutex.withLock { playerInstance.reset() }
             }
             // reset() 会整棵重建原生播放器；这期间一旦 release() 拆掉内核，后面的
             // setDataSource/prepareAsync 踩的就是已释放对象
@@ -1071,10 +1090,12 @@ class IjkVideoPlayer(
             metadata = Metadata()
             triggerMetadata(metadata)
             withContext(Dispatchers.IO) {
-                playerInstance.setDataSource(
-                    uri,
-                    headers
-                )
+                kernelMutex.withLock {
+                    playerInstance.setDataSource(
+                        uri,
+                        headers
+                    )
+                }
             }
 
             val effectiveProxy = resolveEffectiveProxy(uri)
@@ -1082,11 +1103,13 @@ class IjkVideoPlayer(
             val av3aModelFile = copyModelBinToCache()
             if (sourceOwnershipToken.get() != prepareToken || _player !== playerInstance) return@launch
             withContext(Dispatchers.IO) {
-                setOption(userAgent, effectiveProxy, av3aModelFile, line.ijkAnalyzeDurationUs)
-                // reset() 会把音量还原为默认，prepare 前重新应用缓存音量（多屏静音依赖此值）
-                playerInstance.setVolume(cachedVolume, cachedVolume)
-                awaitingPreparedSourceToken.set(prepareToken)
-                playerInstance.prepareAsync()
+                kernelMutex.withLock {
+                    setOption(userAgent, effectiveProxy, av3aModelFile, line.ijkAnalyzeDurationUs)
+                    // reset() 会把音量还原为默认，prepare 前重新应用缓存音量（多屏静音依赖此值）
+                    playerInstance.setVolume(cachedVolume, cachedVolume)
+                    awaitingPreparedSourceToken.set(prepareToken)
+                    playerInstance.prepareAsync()
+                }
             }
             triggerPrepared()
         }
@@ -1465,10 +1488,12 @@ class IjkVideoPlayer(
                 // 两个线程同时对同一个 VideoState 跑 stream_close，解码线程跟着踩已释放
                 // 内存崩溃（换台时旧实例被回收的那一下）。
                 inFlightPrepare?.cancelAndJoin()
-                releasedPlayer?.stop()
-                releasedPlayer?.setDisplay(null)
-                releasedPlayer?.setSurface(null)
-                releasedPlayer?.release()
+                kernelMutex.withLock {
+                    releasedPlayer?.stop()
+                    releasedPlayer?.setDisplay(null)
+                    releasedPlayer?.setSurface(null)
+                    releasedPlayer?.release()
+                }
             } catch (e: Exception) {
                 logger.e("IJK 内核释放失败: ${e.message}", e)
             }
