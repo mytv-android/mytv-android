@@ -56,6 +56,17 @@ android {
         vectorDrawables {
             useSupportLibrary = true
         }
+        // Android 17（API 37）本地网络保护：只有 targetSdk ≥ 37 时才在清单里声明
+        // ACCESS_LOCAL_NETWORK；更低 targetSdk 由 INTERNET 隐式授予本地网络访问，官方明确要求
+        // 不声明也不申请（占位成 INTERNET 仅为占位，上面的声明才是 INTERNET 的正主）。
+        // 升 targetSdk 到 37 时清单自动带上，不需要另外改。
+        addManifestPlaceholders(
+            mapOf(
+                "localNetworkPermission" to
+                    if (libs.versions.targetSdk.get().toInt() >= 37) "android.permission.ACCESS_LOCAL_NETWORK"
+                    else "android.permission.INTERNET"
+            )
+        )
     }
 
     buildTypes {

@@ -2,6 +2,7 @@ package com.github.mytv.android
 
 import android.content.Intent
 import android.content.Context
+import android.Manifest
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -9,6 +10,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -20,6 +22,8 @@ import com.github.mytv.android.ui.screen.main.MainViewModel
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.utils.OrientationPolicy
+import com.github.mytv.android.ui.utils.hasLocalNetworkPermission
+import com.github.mytv.android.ui.utils.isLocalNetworkPermissionRequired
 import com.github.mytv.android.ui.utils.navigateSingleTop
 import com.github.mytv.android.cast.CastReceiver
 import com.github.mytv.android.services.ServiceRegistry
@@ -49,6 +53,15 @@ class MainActivity : AppCompatActivity() {
     private var navController: NavHostController? = null
     private var startupPlayerLaunched = false
     private var startupLaunchEvaluated = false
+
+    // Android 17（API 37）本地网络保护：网页面板、本地脚本服务、DLNA 投屏的局域网可达性
+    // 都依赖这个运行时权限。权限按 UID 生效，授予后已在监听的 socket 立刻恢复可达，无需重启服务。
+    private val localNetworkPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            log.i("ACCESS_LOCAL_NETWORK granted=$granted")
+        }
+
+    private var localNetworkPermissionRequested = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -312,9 +325,23 @@ class MainActivity : AppCompatActivity() {
         startActivity(PlayerActivity.intent(this, exitOnBack = true))
     }
 
+    /**
+     * 进首页后申请一次本地网络访问权限（只在 Android 17 且 targetSdk ≥ 37 时需要，
+     * 见 [isLocalNetworkPermissionRequired]）。不重复申请：用户拒绝后每次回前台都弹会变成骚扰，
+     * 需要时从「设置 → 权限 → 本地网络访问」重新授予。
+     */
+    private fun requestLocalNetworkPermissionIfNeeded() {
+        if (localNetworkPermissionRequested) return
+        if (!isLocalNetworkPermissionRequired(this)) return
+        if (hasLocalNetworkPermission(this)) return
+        localNetworkPermissionRequested = true
+        localNetworkPermissionLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+    }
+
     override fun onResume() {
         super.onResume()
         OrientationPolicy.apply(this)
+        requestLocalNetworkPermissionIfNeeded()
         HttpServer.startService(applicationContext)
         // 投屏接收端跟随面板服务的启动位置，按设置启停（回前台时也能吃到设置变更）
         if (Configs.castReceiverEnabled) {

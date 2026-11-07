@@ -1,6 +1,8 @@
 package com.github.mytv.android.ui.utils
 
 import android.Manifest
+import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -338,4 +340,69 @@ fun rememberNearbyWifiDevicesPermission(): Pair<Boolean, () -> Unit> {
     }
 
     return Pair(hasPermission, ::requestPermission)
+}
+
+/**
+ * Android 17（API 37）本地网络保护是否适用于本应用：只有 API 37+ 且 targetSdk ≥ 37 才需要。
+ * targetSdk ≤ 36 时 INTERNET 隐式授予本地网络访问，此时申请会被系统直接拒绝，故不能申请。
+ */
+fun isLocalNetworkPermissionRequired(context: Context): Boolean =
+    Build.VERSION.SDK_INT >= 37 && context.applicationInfo.targetSdkVersion >= 37
+
+/** 本地网络访问是否已就绪（不需要时视为已就绪） */
+fun hasLocalNetworkPermission(context: Context): Boolean =
+    !isLocalNetworkPermissionRequired(context) ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) ==
+        PackageManager.PERMISSION_GRANTED
+
+@Composable
+fun rememberLocalNetworkPermission(): Pair<Boolean, () -> Unit> {
+
+    val context = LocalContext.current
+
+    var hasPermission by remember { mutableStateOf(true) }
+    // 是否已弹过系统对话框：弹过之后系统不再展示（拒绝/不再询问、或在设置里撤销过），只能转设置页
+    var requested by remember { mutableStateOf(false) }
+
+    val launcher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasPermission = granted
+
+        if (!granted) {
+            Snackbar.show("未授予 本地网络访问 权限", type = SnackbarType.ERROR)
+        }
+    }
+
+    fun requestPermission() {
+        if (hasPermission || !isLocalNetworkPermissionRequired(context)) return
+
+        val activity = context as? Activity
+        if (requested && activity != null &&
+            !activity.shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_LOCAL_NETWORK)
+        ) {
+            openAppDetailsSettings(context)
+            return
+        }
+        requested = true
+        launcher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+    }
+
+    LaunchedEffect(Unit) {
+        hasPermission = hasLocalNetworkPermission(context)
+    }
+
+    return Pair(hasPermission, ::requestPermission)
+}
+
+/** 权限被系统拒绝后转应用详情设置页，让用户手动授予（系统不再弹窗时的唯一入口） */
+private fun openAppDetailsSettings(context: Context) {
+    runCatching {
+        context.startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                .setData(Uri.fromParts("package", context.packageName, null))
+        )
+    }.onFailure {
+        Snackbar.show("无法找到对应的设置项，请手动授予 本地网络访问 权限", type = SnackbarType.ERROR)
+    }
 }

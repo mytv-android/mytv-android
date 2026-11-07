@@ -295,6 +295,8 @@
     <string name="ui_permission_read_phone_state">Read Phone State</string>
     <string name="ui_permission_nearby_devices">Nearby Devices / Wi-Fi Direct (Miracast Cast)</string>
     <string name="ui_permission_overlay">Display Over Other Apps (Open Player for Casting in Background)</string>
+    <string name="ui_permission_local_network">Local Network Access</string>
+    <string name="settings_permission_local_network_desc">Required on Android 17+ for phones/PCs to reach the on-device web panel and cast receiver; without it only this device can connect</string>
     <string name="ui_theme_reset_to_default">Reset to Default</string>
     <string name="ui_show_epg_programme_progress">Show program progress</string>
     <string name="ui_show_epg_programme_progress_desc">Shows how far the current program has played under the channel name</string>

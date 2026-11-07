@@ -11,6 +11,7 @@ import com.github.mytv.android.ui.screen.settings.components.SettingsCategoryScr
 import com.github.mytv.android.ui.screen.settings.components.SettingsListItem
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.utils.rememberCanRequestPackageInstallsPermission
+import com.github.mytv.android.ui.utils.rememberLocalNetworkPermission
 import com.github.mytv.android.ui.utils.rememberNotificationPermission
 import com.github.mytv.android.ui.utils.rememberReadExternalStoragePermission
 import com.github.mytv.android.ui.utils.rememberReadPhoneStatePermission
@@ -104,6 +105,21 @@ fun SettingsPermissionsScreen(
 
             SettingsListItem(
                 headlineContent = stringResource(R.string.ui_permission_overlay),
+                trailingContent = { PermissionStatusIcon(hasPermission) },
+                index = -1,
+                onSelect = {
+                    requestPermission()
+                },
+            )
+        }
+
+        item {
+            // Android 17 本地网络保护：面板/投屏等内嵌服务的局域网可达性（targetSdk ≤ 36 时不需要，恒显示已授权）
+            val (hasPermission, requestPermission) = rememberLocalNetworkPermission()
+
+            SettingsListItem(
+                headlineContent = stringResource(R.string.ui_permission_local_network),
+                supportingContent = stringResource(R.string.settings_permission_local_network_desc),
                 trailingContent = { PermissionStatusIcon(hasPermission) },
                 index = -1,
                 onSelect = {

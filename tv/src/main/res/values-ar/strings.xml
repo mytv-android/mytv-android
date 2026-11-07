@@ -296,6 +296,8 @@
     <string name="ui_permission_read_phone_state">قراءة حالة الهاتف</string>
     <string name="ui_permission_nearby_devices">الأجهزة القريبة / Wi-Fi Direct (Miracast)</string>
     <string name="ui_permission_overlay">العرض فوق التطبيقات الأخرى (فتح المشغل للبث في الخلفية)</string>
+    <string name="ui_permission_local_network">الوصول إلى الشبكة المحلية</string>
+    <string name="settings_permission_local_network_desc">مطلوب من Android 17 لكي تصل الهواتف والحواسيب إلى لوحة الجهاز ومستقبل البث؛ بدونه يستطيع هذا الجهاز فقط الاتصال</string>
     <string name="ui_theme_reset_to_default">استعادة الإعدادات الافتراضية</string>
     <string name="ui_show_epg_programme_progress">عرض تقدم البرنامج</string>
     <string name="ui_show_epg_programme_progress_desc">يعرض مقدار ما عُرض من البرنامج الحالي أسفل اسم القناة</string>

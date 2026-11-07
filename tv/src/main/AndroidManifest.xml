@@ -58,6 +58,11 @@
     <uses-permission
         android:name="android.permission.NEARBY_WIFI_DEVICES"
         android:usesPermissionFlags="neverForLocation" />
+    <!-- Android 17（API 37）本地网络保护：targetSdk ≥ 37 后局域网入站/出站流量（网页面板、
+         Python/PHP/JS 服务、DLNA 投屏的入站连接）都要 ACCESS_LOCAL_NETWORK 运行时权限，否则只有
+         127.0.0.1 可达。低 targetSdk 由 INTERNET 隐式授予本地网络访问，官方明确要求不声明也不申请，
+         故用占位符跟着 targetSdk 走（见 tv/build.gradle.kts 的 localNetworkPermission）。 -->
+    <uses-permission android:name="${localNetworkPermission}" />
     <uses-permission android:name="com.peasun.aispeech.aiopen.control"/>
 
     <application
