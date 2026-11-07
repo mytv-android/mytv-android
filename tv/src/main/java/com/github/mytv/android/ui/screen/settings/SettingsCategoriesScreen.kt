@@ -401,47 +401,57 @@ enum class SettingsCategoryGroup(@StringRes val title: Int) {
 
 enum class SettingsCategories(
     val icon: Int,
+    /** 已选时的实心图标（电视导航的当前分类） */
+    val selectedIcon: Int,
     @StringRes val title: Int,
     @StringRes val summary: Int,
     val group: SettingsCategoryGroup,
 ) {
     SOURCE(
         Outlined.SubscriptionsRes,
+        Filled.SubscriptionsRes,
         R.string.settings_category_source,
         R.string.settings_category_source_summary,
         SettingsCategoryGroup.WATCH,
     ),
     PLAYER(
         Outlined.PlayCircleRes,
+        Filled.PlayCircleRes,
         R.string.settings_category_player,
         R.string.settings_category_player_summary,
         SettingsCategoryGroup.WATCH,
     ),
     ENHANCE(
         Outlined.SubtitlesRes,
+        Filled.SubtitlesRes,
         R.string.settings_category_enhance,
         R.string.settings_category_enhance_summary,
         SettingsCategoryGroup.WATCH,
     ),
     CHANNELS(
         Outlined.FormatListBulletedRes,
+        Filled.FormatListBulletedRes,
         R.string.settings_category_channels,
         R.string.settings_category_channels_summary,
         SettingsCategoryGroup.WATCH,
     ),
     LOOK(
         Outlined.PaletteRes,
+        Filled.PaletteRes,
         R.string.settings_category_look,
         R.string.settings_category_look_summary,
         SettingsCategoryGroup.PERSONALIZE,
     ),
     CONTROL(
         Outlined.ControlCameraRes,
+        Filled.ControlCameraRes,
         R.string.settings_category_control,
         R.string.settings_category_control_summary,
         SettingsCategoryGroup.PERSONALIZE,
     ),
     CAST(
+        // 没有线性版投屏图标，已选与未选同一个
+        Filled.CastRes,
         Filled.CastRes,
         R.string.settings_category_cast,
         R.string.settings_category_cast_summary,
@@ -449,24 +459,28 @@ enum class SettingsCategories(
     ),
     NETWORK(
         Outlined.WifiRes,
+        Filled.WifiRes,
         R.string.settings_category_network,
         R.string.settings_category_network_summary,
         SettingsCategoryGroup.CONNECT,
     ),
     SYNC(
         Outlined.CloudSyncRes,
+        Filled.CloudSyncRes,
         R.string.settings_category_sync,
         R.string.settings_category_sync_summary,
         SettingsCategoryGroup.CONNECT,
     ),
     APP(
         Outlined.DevicesRes,
+        Filled.DevicesRes,
         R.string.settings_category_app,
         R.string.settings_category_app_summary,
         SettingsCategoryGroup.SYSTEM,
     ),
     DEBUG(
         Outlined.BugReportRes,
+        Filled.BugReportRes,
         R.string.settings_category_debug,
         R.string.settings_category_debug_summary,
         SettingsCategoryGroup.SYSTEM,

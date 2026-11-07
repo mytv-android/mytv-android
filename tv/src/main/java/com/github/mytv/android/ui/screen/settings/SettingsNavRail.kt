@@ -1,5 +1,6 @@
 package com.github.mytv.android.ui.screen.settings
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -19,7 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -46,9 +47,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.github.mytv.android.R
+import com.github.mytv.android.ui.material.ProvideScrollFadingEdgesBringIntoViewSpec
 import com.github.mytv.android.ui.material.Surface
 import com.github.mytv.android.ui.rememberChildPadding
 import com.github.mytv.android.ui.screen.components.LocalPageBackdrop
@@ -108,12 +112,12 @@ class SettingsNavRailState {
 val LocalSettingsNavRail = compositionLocalOf<SettingsNavRailState?> { null }
 
 /**
- * 电视 / 横屏设置的左侧导航：标题「设置」、搜索设置、11 个分类（按组留间距，不写组名）。
+ * 电视 / 横屏设置的左侧导航：浮动面板里放标题「设置」、搜索栏、11 个分类（按组留间距，不写组名）。
+ * 面板按 M3E 展开式导航条：surfaceContainer 92% 容器、全圆胶囊指示器、已选项换实心图标；不加装饰形状，选中和聚焦都不变形。
  * - 焦点停留 150ms 切换右侧分类页，焦点仍留在导航；
  * - 确认 / 点按 / 右键：立即切换并进入右侧列表；
  * - 上下到头不出导航。
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SettingsNavRail(
     state: SettingsNavRailState,
@@ -123,6 +127,9 @@ fun SettingsNavRail(
     modifier: Modifier = Modifier,
 ) {
     val childPadding = rememberChildPadding()
+    val dynamicCinema = LocalDynamicCinemaTokens.current
+    val colorScheme = MaterialTheme.colorScheme
+    val labelStyle = MaterialTheme.typography.labelLarge
     val currentState = rememberUpdatedState(current)
     val onSelectCategoryState = rememberUpdatedState(onSelectCategory)
     var focusedCategory by remember { mutableStateOf<SettingsCategories?>(null) }
@@ -154,72 +161,95 @@ fun SettingsNavRail(
         }
     }
 
-    Column(
-        modifier = modifier
-            .width(childPadding.start + SettingsNavRailWidth)
-            .fillMaxHeight()
-            .onFocusChanged {
-                state.navHasFocus = it.hasFocus
-                if (it.hasFocus) state.paneLocked = true else focusedCategory = null
-            }
-            .focusProperties {
-                onExit = {
-                    val direction = requestedFocusDirection
-                    if (direction == FocusDirection.Up || direction == FocusDirection.Down) {
-                        cancelFocusChange()
+    // 焦点滚动时聚焦项离面板边缘至少留 12dp（与面板内边距一致），放大后也不会被面板裁到
+    ProvideScrollFadingEdgesBringIntoViewSpec(length = SettingsNavPanelPadding) {
+        Column(
+            modifier = modifier
+                .width(childPadding.start + SettingsNavRailWidth)
+                .fillMaxHeight()
+                .onFocusChanged {
+                    state.navHasFocus = it.hasFocus
+                    if (it.hasFocus) state.paneLocked = true else focusedCategory = null
+                }
+                .focusProperties {
+                    onExit = {
+                        val direction = requestedFocusDirection
+                        if (direction == FocusDirection.Up || direction == FocusDirection.Down) {
+                            cancelFocusChange()
+                        }
                     }
                 }
-            }
-            .focusGroup()
-            .verticalScroll(rememberScrollState())
-            .padding(start = childPadding.start, top = 14.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Text(
-            text = stringResource(R.string.ui_dashboard_module_settings),
-            modifier = Modifier.padding(start = 14.dp, bottom = 8.dp),
-            style = MaterialTheme.typography.titleLargeEmphasized,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-        )
+                .focusGroup()
+                // 浮动面板：左缘在安全区，上下各留 16dp，右缘仍在 childPadding.start + 212dp；
+                // 面板本身不接收焦点，内容整列滚动
+                .padding(start = childPadding.start, top = 16.dp, bottom = 16.dp)
+                .clip(dynamicCinema.shapes.panel)
+                .background(dynamicCinema.surfaces.content.copy(alpha = dynamicCinema.alpha.panel))
+                .verticalScroll(rememberScrollState())
+                .padding(SettingsNavPanelPadding),
+        ) {
+            Text(
+                text = stringResource(R.string.ui_dashboard_module_settings),
+                modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 8.dp),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = colorScheme.onSurface,
+                maxLines = 1,
+            )
 
-        SettingsNavItem(
-            icon = Outlined.Search,
-            label = stringResource(R.string.ui_settings_search_hint),
-            selected = false,
-            onFocused = { focusedCategory = null },
-            onSelect = {
-                state.paneLocked = true
-                onOpenSearch()
-            },
-            // 右键与分类项一致：进入右侧当前分类的列表
-            onRight = { enter(currentState.value) },
-        )
+            // 搜索栏：M3 搜索栏样式的胶囊（surfaceContainerHighest），确认打开搜索页
+            SettingsNavItem(
+                icon = Outlined.Search,
+                label = stringResource(R.string.ui_settings_search_hint),
+                color = colorScheme.surfaceContainerHighest,
+                contentColor = colorScheme.onSurfaceVariant,
+                textStyle = MaterialTheme.typography.bodyLarge,
+                onFocused = { focusedCategory = null },
+                onSelect = {
+                    state.paneLocked = true
+                    onOpenSearch()
+                },
+                // 右键与分类项一致：进入右侧当前分类的列表
+                onRight = { enter(currentState.value) },
+            )
 
-        PortraitSettingsGroups.forEach { (_, categories) ->
-            // 组间 8dp（列表行距 2dp + 4dp + 2dp）
-            Spacer(modifier = Modifier.height(4.dp))
-            categories.forEach { category ->
-                SettingsNavItem(
-                    modifier = Modifier.focusRequester(state.itemRequester(category)),
-                    icon = category.icon.asImageVector(),
-                    label = stringResource(category.title),
-                    selected = category == current,
-                    onFocused = { focusedCategory = category },
-                    onSelect = { enter(category) },
-                    onRight = { enter(category) },
-                )
+            PortraitSettingsGroups.forEach { (_, categories) ->
+                // 组间 12dp，搜索栏与第一组之间同样 12dp；组内项距 0
+                Spacer(modifier = Modifier.height(12.dp))
+                categories.forEach { category ->
+                    val selected = category == current
+                    SettingsNavItem(
+                        modifier = Modifier.focusRequester(state.itemRequester(category)),
+                        // 已选项换实心图标，聚焦时也保持实心
+                        icon = (if (selected) category.selectedIcon else category.icon).asImageVector(),
+                        label = stringResource(category.title),
+                        color = if (selected) dynamicCinema.state.selected else Color.Transparent,
+                        contentColor = if (selected) dynamicCinema.state.onSelected else colorScheme.onSurfaceVariant,
+                        textStyle = if (selected) labelStyle.copy(fontWeight = FontWeight.SemiBold) else labelStyle,
+                        onFocused = { focusedCategory = category },
+                        onSelect = { enter(category) },
+                        onRight = { enter(category) },
+                    )
+                }
             }
         }
     }
 }
 
-/** 导航项：图标 + 名称；当前分类用选中色，聚焦走焦点令牌并放大 */
+/** 导航面板内边距 */
+private val SettingsNavPanelPadding = 12.dp
+
+/**
+ * 导航面板里的一项（搜索栏与分类项共用）：48dp 全圆胶囊、左右 16dp、24dp 图标 + 一行文字。
+ * 静止态用调用方给的 [color] / [contentColor]；聚焦走焦点令牌（反色）并放大，盖过已选。
+ */
 @Composable
 private fun SettingsNavItem(
     icon: ImageVector,
     label: String,
-    selected: Boolean,
+    color: Color,
+    contentColor: Color,
+    textStyle: TextStyle,
     onFocused: () -> Unit,
     onSelect: () -> Unit,
     onRight: () -> Unit,
@@ -230,13 +260,13 @@ private fun SettingsNavItem(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 44.dp)
+            .heightIn(min = 48.dp)
             .onFocusChanged { if (it.isFocused) onFocused() }
             .handleKeyEvents(onSelect = onSelect, onRight = onRight),
         isFocusable = true,
-        shape = dynamicCinema.shapes.item,
-        color = if (selected) dynamicCinema.state.selected else Color.Transparent,
-        contentColor = if (selected) dynamicCinema.state.onSelected else MaterialTheme.colorScheme.onSurface,
+        shape = dynamicCinema.shapes.pill,
+        color = color,
+        contentColor = contentColor,
         focusedColor = dynamicCinema.focus.container,
         focusedContentColor = dynamicCinema.focus.content,
         focusedScale = dynamicCinema.focus.scale,
@@ -244,14 +274,14 @@ private fun SettingsNavItem(
         Row(
             modifier = Modifier
                 .align(Alignment.CenterStart)
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+            Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
             Text(
                 text = label,
-                style = MaterialTheme.typography.titleSmall,
+                style = textStyle,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
