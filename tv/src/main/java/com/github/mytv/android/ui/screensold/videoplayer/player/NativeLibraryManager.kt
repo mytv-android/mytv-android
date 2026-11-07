@@ -14,6 +14,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
+import com.github.mytv.android.utlis.NativeLibReadOnly
 import com.github.mytv.core.data.utils.Globals
 import java.io.BufferedInputStream
 import java.io.File
@@ -363,7 +364,10 @@ object NativeLibraryManager {
         return try {
             SherpaNativeLoader.prepareNativeLibraryPath(abiDir)
             for (so in component.soFiles) {
-                System.load(File(abiDir, so).absolutePath)
+                val soFile = File(abiDir, so)
+                // Android 17 起 System.load 的文件必须只读，否则 UnsatisfiedLinkError
+                NativeLibReadOnly.mark(soFile)
+                System.load(soFile.absolutePath)
             }
             Log.i(TAG, "Loaded ${component.displayName} .so files from $abiDir")
             if (component == NativeComponent.VLC) {

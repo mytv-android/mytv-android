@@ -12,6 +12,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import com.github.mytv.android.utlis.NativeLibReadOnly
 import com.github.mytv.core.data.utils.Globals
 import java.io.File
 import java.io.FileDescriptor
@@ -131,6 +132,8 @@ object PhpExecutor {
 
         val libFile = PhpRuntimeManager.nativeLibFile()
         check(libFile.exists()) { "缺少 ${libFile.name}，请重新下载 PHP 运行环境" }
+        // Android 17 起 System.load/dlopen 的文件必须只读，否则 UnsatisfiedLinkError
+        NativeLibReadOnly.mark(libFile)
 
         // TMPDIR 供 PHP 临时文件使用（upload/临时流）；HOME 不设置，与 NativePHP 一致
         Os.setenv("TMPDIR", PhpRuntimeManager.tmpDir().absolutePath, true)

@@ -55,6 +55,7 @@ import com.github.mytv.android.ui.material.Snackbar
 import com.github.mytv.android.ui.material.SnackbarType
 import com.github.mytv.android.ui.utils.Configs
 import java.io.File
+import java.io.IOException
 import java.net.SocketException
 
 
@@ -969,7 +970,13 @@ object HttpServer : Loggable("HttpServer") {
 
         target.parentFile?.mkdirs()
         val targetExisted = target.exists()
-        val os = target.outputStream()
+        // 已加载过的 .so 是只读态（Android 17 的 Safer DCL 要求），直接开会失败；先删再重建
+        if (targetExisted) runCatching { target.delete() }
+        val os = try {
+            target.outputStream()
+        } catch (e: IOException) {
+            return responseError(response, 500, "无法写入目标文件：${e.message}")
+        }
         val body = request.getBody<MultipartFormDataBody>()
         var received = false
 

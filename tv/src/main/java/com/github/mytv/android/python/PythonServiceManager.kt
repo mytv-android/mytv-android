@@ -26,6 +26,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import com.github.mytv.android.utlis.LanIp
+import com.github.mytv.android.utlis.NativeLibReadOnly
 import com.github.mytv.core.data.network.DownloadProxy
 import com.github.mytv.core.data.utils.Globals
 import java.io.BufferedInputStream
@@ -218,15 +219,25 @@ object PythonServiceManager {
         Os.setenv("SSL_CERT_FILE", PythonRuntimeManager.cacertFile().absolutePath, true)
 
         for (so in PythonRuntimeManager.SO_FILES) {
-            System.load(File(abiDir, so).absolutePath)
+            val soFile = File(abiDir, so)
+            // Android 17 起 System.load 的文件必须只读，否则 UnsatisfiedLinkError
+            NativeLibReadOnly.mark(soFile)
+            System.load(soFile.absolutePath)
         }
 
-        // 垫片先加载：把真正的 libpython 通过 NEEDED 带进本进程，供扩展模块按 SONAME 命中
-        System.load(prepareSonameShim(abiDir).absolutePath)
+        // 扩展模块由解释器自行 dlopen，不经过 System.load，整个 lib 目录统一标记
+        NativeLibReadOnly.markTree(File(abiDir, "lib"))
 
-        val libPython = File(abiDir, "lib/libpython3.11.so").absolutePath
+        // 垫片先加载：把真正的 libpython 通过 NEEDED 带进本进程，供扩展模块按 SONAME 命中
+        val shim = prepareSonameShim(abiDir)
+        NativeLibReadOnly.mark(shim)
+        System.load(shim.absolutePath)
+
+        val libPython = File(abiDir, "lib/libpython3.11.so")
+        // JNA 走 dlopen，与 System.load 同样受 Safer DCL 约束
+        NativeLibReadOnly.mark(libPython)
         val binding = runCatching {
-            Native.load(libPython, PythonCapi::class.java)
+            Native.load(libPython.absolutePath, PythonCapi::class.java)
         }.getOrElse {
             // 个别 ROM 对按绝对路径 dlopen 有限制；退化为按名字加载
             Log.w(TAG, "Native.load($libPython) failed: ${it.message}, retry by name")
@@ -331,6 +342,8 @@ object PythonServiceManager {
         val shimFile = File(abiDir, "lib/mytv-python-shim.so")
         if (!shimFile.exists() || !shimFile.readBytes().contentEquals(patched)) {
             shimFile.parentFile?.mkdirs()
+            // 上一轮加载时已标记只读，直接写会失败；先删再写
+            runCatching { shimFile.delete() }
             shimFile.writeBytes(patched)
         }
         return shimFile

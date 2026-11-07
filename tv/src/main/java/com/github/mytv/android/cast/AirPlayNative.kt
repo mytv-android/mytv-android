@@ -2,6 +2,7 @@ package com.github.mytv.android.cast
 
 import android.os.Build
 import android.util.Log
+import com.github.mytv.android.utlis.NativeLibReadOnly
 import com.github.mytv.core.data.utils.Globals
 import java.io.File
 
@@ -115,6 +116,8 @@ object AirPlayNative {
             val so = File(File(base, "$COMPONENT_DIR/$abi"), "lib$LIB_NAME.so")
             if (!so.exists()) continue
             return try {
+                // Android 17 起 System.load 的文件必须只读，否则 UnsatisfiedLinkError
+                NativeLibReadOnly.mark(so)
                 System.load(so.absolutePath)
                 Log.i(TAG, "loaded $LIB_NAME from component dir: $so")
                 true

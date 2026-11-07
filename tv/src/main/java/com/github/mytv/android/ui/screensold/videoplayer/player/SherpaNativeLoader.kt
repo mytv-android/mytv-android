@@ -11,6 +11,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
+import com.github.mytv.android.utlis.NativeLibReadOnly
 import com.github.mytv.core.data.utils.Globals
 import java.io.BufferedInputStream
 import java.io.File
@@ -149,10 +150,10 @@ object SherpaNativeLoader {
 
             _state.value = State.Loading
             // 按依赖顺序加载：onnxruntime → c-api → cxx-api → jni
-            if (!packagedOnnxRuntimeLoaded) System.load(onnx.absolutePath)
-            if (cApi.exists()) System.load(cApi.absolutePath)
-            if (cxxApi.exists()) System.load(cxxApi.absolutePath)
-            System.load(jni.absolutePath)
+            if (!packagedOnnxRuntimeLoaded) loadReadOnly(onnx)
+            if (cApi.exists()) loadReadOnly(cApi)
+            if (cxxApi.exists()) loadReadOnly(cxxApi)
+            loadReadOnly(jni)
 
             loaded = true
             _state.value = State.Ready
@@ -178,6 +179,12 @@ object SherpaNativeLoader {
             Log.i(TAG, "Packaged ONNX Runtime native library is unavailable", error)
             false
         }
+    }
+
+    /** Android 17 起 System.load 的文件必须只读，先标记再加载 */
+    private fun loadReadOnly(file: File) {
+        NativeLibReadOnly.mark(file)
+        System.load(file.absolutePath)
     }
 
     /**
