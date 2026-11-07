@@ -64,7 +64,6 @@ import com.github.mytv.core.data.entities.epg.EpgProgramme
 import com.github.mytv.core.data.entities.epg.EpgProgramme.Companion.progress
 import com.github.mytv.android.ui.material.ProgressBar
 import com.github.mytv.android.ui.screen.components.AppScreen
-import com.github.mytv.android.ui.screen.components.ChannelLogo
 import com.github.mytv.android.ui.screensold.update.UpdateRemindScreen
 import com.github.mytv.android.ui.screen.epgguide.components.EpgGuideCombinedGrid
 import com.github.mytv.android.ui.screen.epgguide.components.EpgGuideProgramDetail
@@ -393,7 +392,7 @@ private class EpgGuideFocusState {
 }
 
 /**
- * 紧凑 Hero（104dp）：左侧节目信息，中间立即播放，右侧 16:9 预览（左上角压台标底板）。
+ * 紧凑 Hero（104dp）：左侧节目信息，中间立即播放，右侧 16:9 预览。
  * 中性容器 card 72%、圆角 20；主题色只落在主按钮与直播进度上。
  * 焦点读取和预览播放都收在这里：焦点移动只重组 hero，不牵动整页。
  */
@@ -475,7 +474,6 @@ private fun HeroSection(
                 modifier = Modifier
                     .fillMaxHeight()
                     .padding(vertical = 8.dp),
-                channel = channel,
             ) {
                 if (channel == null || previewLine == null) {
                     Box(
@@ -504,7 +502,6 @@ private fun HeroSection(
 @Composable
 private fun EpgPreviewCard(
     modifier: Modifier = Modifier,
-    channel: Channel?,
     content: @Composable () -> Unit,
 ) {
     MaterialSurface(
@@ -516,16 +513,6 @@ private fun EpgPreviewCard(
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             content()
-
-            if (channel != null) {
-                ChannelLogo(
-                    channelProvider = { channel },
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(6.dp)
-                        .width(40.dp),
-                )
-            }
         }
     }
 }
