@@ -46,7 +46,8 @@ pub struct Channel {
     pub id: String,
     pub names: Vec<String>,
     pub logo: Option<String>,
-    pub programmes: Vec<Programme>,
+    /// 重复频道 id 共用同一份节目，避免深拷贝整份字符串。
+    pub programmes: std::rc::Rc<[Programme]>,
 }
 
 #[derive(Debug, Clone)]
@@ -122,13 +123,5 @@ fn open_stripped(path: &Path) -> Result<BufReader<File>, Error> {
 
 /// Write a `.epgb` v1 file. Returns `(channel_count, programme_count)`.
 pub fn write_epgb(db: &Db, out: &Path, cancel: &dyn Fn() -> bool) -> Result<(u32, u32), Error> {
-    let (bytes, channels, programmes) = epgb::encode(db, cancel)?;
-    {
-        use std::io::Write;
-        let file = std::fs::File::create(out).map_err(Error::Io)?;
-        let mut writer = std::io::BufWriter::new(file);
-        writer.write_all(&bytes).map_err(Error::Io)?;
-        writer.flush().map_err(Error::Io)?;
-    }
-    Ok((channels, programmes))
+    epgb::write(db, out, cancel)
 }

@@ -204,7 +204,7 @@ fn on_start<R: BufRead>(
                     id: id.trim().to_string(),
                     names: Vec::new(),
                     logo: None,
-                    programmes: Vec::new(),
+                    programmes: std::rc::Rc::from(Vec::new()),
                 });
             }
         }
@@ -417,18 +417,21 @@ fn build_db(channels: Vec<Channel>, programmes: Vec<PendingProgramme>) -> Db {
             .or_default()
             .push(programme.into_programme());
     }
-    for list in grouped.values_mut() {
+
+    let mut shared: HashMap<String, std::rc::Rc<[Programme]>> = HashMap::with_capacity(grouped.len());
+    for (channel_id, mut list) in grouped {
         // Stable sort, matching Kotlin's sortedBy.
         list.sort_by_key(|programme| programme.start);
+        shared.insert(channel_id, std::rc::Rc::from(list));
     }
 
     let mut total: u64 = 0;
     let channels = channels
         .into_iter()
         .map(|mut channel| {
-            if let Some(list) = grouped.get(&channel.id) {
+            if let Some(list) = shared.get(&channel.id) {
                 total += list.len() as u64;
-                channel.programmes = list.clone();
+                channel.programmes = std::rc::Rc::clone(list);
             }
             channel
         })
