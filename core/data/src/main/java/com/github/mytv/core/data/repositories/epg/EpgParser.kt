@@ -17,18 +17,24 @@ import java.util.Locale
 import kotlin.time.measureTimedValue
 
 object EpgParser : Loggable("EpgParser") {
-    private fun parseTime(time: String?): Long {
-        val s = time?.trim() ?: return 0
-        if (s.length < 14) return 0
+    /** 每份节目单建一个，只在单个解析线程内使用（SimpleDateFormat 非线程安全）。 */
+    private class TimeParser {
+        private val zoned by lazy(LazyThreadSafetyMode.NONE) {
+            SimpleDateFormat("yyyyMMddHHmmss Z", Locale.getDefault())
+        }
+        private val local by lazy(LazyThreadSafetyMode.NONE) {
+            SimpleDateFormat("yyyyMMddHHmmss", Locale.getDefault())
+        }
 
-        return runCatching {
-            val format = if (s.contains(" ") || s.length > 14) {
-                "yyyyMMddHHmmss Z"
-            } else {
-                "yyyyMMddHHmmss"
-            }
-            SimpleDateFormat(format, Locale.getDefault()).parse(s)?.time ?: 0
-        }.getOrElse { 0 }
+        fun parse(time: String?): Long {
+            val s = time?.trim() ?: return 0
+            if (s.length < 14) return 0
+
+            return runCatching {
+                val format = if (s.contains(" ") || s.length > 14) zoned else local
+                format.parse(s)?.time ?: 0
+            }.getOrElse { 0 }
+        }
     }
 
     private data class ChannelItem(
@@ -43,6 +49,8 @@ object EpgParser : Loggable("EpgParser") {
         val end: Long,
         val title: String,
         val description: String? = null,
+        val titlePreferred: Boolean = false,
+        val descriptionPreferred: Boolean = false,
     )
 
     private suspend fun parse(inputStream: InputStream) = withContext(Dispatchers.IO) {
@@ -63,7 +71,17 @@ object EpgParser : Loggable("EpgParser") {
             val channelIdSet = HashSet<String>()
             val programmeList = mutableListOf<ProgrammeItem>()
 
-            val currentLang = AppCompatDelegate.getApplicationLocales().get(0)
+            val timeParser = TimeParser()
+            // 只比语言子标签：界面语言是 zh-Hans，节目单常写 lang="zh"/"zh-CN"，整 Locale 比较永远不相等。
+            val preferredLanguage =
+                (AppCompatDelegate.getApplicationLocales().get(0) ?: Locale.getDefault()).language
+            val langMatches = HashMap<String, Boolean>()
+            fun isPreferredLang(lang: String?): Boolean {
+                if (lang.isNullOrEmpty()) return false
+                return langMatches.getOrPut(lang) {
+                    Locale.forLanguageTag(lang.replace('_', '-')).language == preferredLanguage
+                }
+            }
 
             var eventType = parser.eventType
             while (eventType != XmlPullParser.END_DOCUMENT) {
@@ -114,8 +132,8 @@ object EpgParser : Loggable("EpgParser") {
                                         val stop = parser.getAttributeValue(null, "stop")
                                         lastProgramme = ProgrammeItem(
                                             channel = channel.trim(),
-                                            start = parseTime(start),
-                                            end = parseTime(stop),
+                                            start = timeParser.parse(start),
+                                            end = timeParser.parse(stop),
                                             title = "",
                                             description = null
                                         )
@@ -123,24 +141,22 @@ object EpgParser : Loggable("EpgParser") {
                                 }
                             }
                             "title" -> {
-                                val lang = parser.getAttributeValue(null, "zh")
+                                val preferred = isPreferredLang(parser.getAttributeValue(null, "lang"))
                                 val title = parser.nextText()
                                 lastProgramme?.let {
-                                    val preferred = !lang.isNullOrEmpty() && Locale.forLanguageTag(lang) == currentLang
-                                    if (it.title.isEmpty() || preferred) {
-                                        lastProgramme = it.copy(title = title)
+                                    if (it.title.isEmpty() || (preferred && !it.titlePreferred)) {
+                                        lastProgramme = it.copy(title = title, titlePreferred = preferred)
                                     }
                                 }
                                 
                             }
                             "desc" -> {
-                                val lang = parser.getAttributeValue(null, "zh")
+                                val preferred = isPreferredLang(parser.getAttributeValue(null, "lang"))
                                 val desc = parser.nextText()
                                 if (desc.isNotEmpty() && desc.isNotBlank()) {
                                     lastProgramme?.let {
-                                        val preferred = !lang.isNullOrEmpty() && Locale.forLanguageTag(lang) == currentLang
-                                        if (it.description.isNullOrEmpty() || preferred) {
-                                            lastProgramme = it.copy(description = desc)
+                                        if (it.description.isNullOrEmpty() || (preferred && !it.descriptionPreferred)) {
+                                            lastProgramme = it.copy(description = desc, descriptionPreferred = preferred)
                                         }
                                     }
                                 }
