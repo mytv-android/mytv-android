@@ -236,8 +236,8 @@
     <string name="ui_debug_hide_player_metadata">إخفاء معلومات المشغل</string>
     <string name="ui_debug_show_player_metadata_desc">الدقة، الترميز، فك الترميز، معدل البت</string>
     <string name="ui_debug_show_layout_grids">عرض شبكات التخطيط</string>
-    <string name="ui_debug_decoder_info">تنسيقات الفيديو المدعومة</string>
-    <string name="ui_debug_decoder_info_desc">معرفة التنسيقات التي يفك الجهاز ترميزها عتاديًا</string>
+    <string name="ui_debug_decoder_info">تنسيقات الصوت والفيديو المدعومة</string>
+    <string name="ui_debug_decoder_info_desc">معرفة تنسيقات الصوت والفيديو التي يفك الجهاز ترميزها، وأيها عتاديًا</string>
     <string name="ui_epg_enable">عرض دليل البرامج</string>
     <string name="ui_epg_enable_desc">عرض البرنامج الحالي والتالي بجانب كل قناة</string>
     <string name="ui_epg_source_follow_iptv">تفضيل دليل البرامج المرفق بالمصدر</string>

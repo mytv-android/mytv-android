@@ -235,8 +235,8 @@
     <string name="ui_debug_hide_player_metadata">Hide Player Info</string>
     <string name="ui_debug_show_player_metadata_desc">Resolution, codec, decoder, bitrate</string>
     <string name="ui_debug_show_layout_grids">Show Layout Grids</string>
-    <string name="ui_debug_decoder_info">Supported video formats</string>
-    <string name="ui_debug_decoder_info_desc">See which formats this device can decode in hardware</string>
+    <string name="ui_debug_decoder_info">Supported audio and video formats</string>
+    <string name="ui_debug_decoder_info_desc">See which audio and video formats this device can decode, and which in hardware</string>
     <string name="ui_epg_enable">Show program guide</string>
     <string name="ui_epg_enable_desc">Show what is on now and next beside each channel</string>
     <string name="ui_epg_source_follow_iptv">Prefer the source guide</string>

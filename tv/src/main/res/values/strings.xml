@@ -235,8 +235,8 @@
     <string name="ui_debug_hide_player_metadata">隐藏播放器信息</string>
     <string name="ui_debug_show_player_metadata_desc">分辨率、编码、解码器、码率</string>
     <string name="ui_debug_show_layout_grids">显示布局网格</string>
-    <string name="ui_debug_decoder_info">本机支持的视频格式</string>
-    <string name="ui_debug_decoder_info_desc">查看设备能硬件解码哪些格式</string>
+    <string name="ui_debug_decoder_info">本机支持的音视频格式</string>
+    <string name="ui_debug_decoder_info_desc">查看设备能解码哪些音视频格式，哪些是硬解</string>
     <string name="ui_epg_enable">显示节目单</string>
     <string name="ui_epg_enable_desc">在频道旁显示正在播和接下来播的节目</string>
     <string name="ui_epg_source_follow_iptv">优先用订阅源自带的节目单</string>
