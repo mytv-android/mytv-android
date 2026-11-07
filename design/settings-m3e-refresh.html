@@ -1,0 +1,1178 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>myTV 设置细节修订</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap">
+<style>
+/* 布局：结论 → 现状（样机 + 对比度表）→ 方案 A 导航 → 方案 B 照片遮罩 → 方案 C 音视频格式页 → 组件规格 → 待确认
+   页面外壳与 design/settings-redesign.html 同一套；样机配色 --m-* 由脚本按 PAL 生成（同一份数据也用来算对比度） */
+:root {
+  --bg: #F9F9FB; --fg: #191C1D; --muted: #41484C; --line: #DDE3E9; --chip: #EDEEF0;
+  --sel: #D2E5F1; --on-sel: #0B1E28; --accent: #32647B; --bad: #B3261E; --warn: #8A5A00; --good: #2E6B3A;
+  --bad-bg: #FFDAD6; --good-bg: #D5ECD9;
+  --frame: #1B1D1F; --shadow: 0 18px 48px rgba(17,20,21,.16);
+  --font: "Google Sans Flex", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, "Noto Sans SC", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111415; --fg: #E2E2E4; --muted: #C0C7CD; --line: #2B3337; --chip: #1D2022;
+    --sel: #3A4B55; --on-sel: #D2E5F1; --accent: #9CCDE8; --bad: #F2B8B5; --warn: #F0C27A; --good: #9DD6A6;
+    --bad-bg: #5C1A16; --good-bg: #1E3A24;
+    --frame: #050607; --shadow: 0 18px 48px rgba(0,0,0,.5); color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111415; --fg: #E2E2E4; --muted: #C0C7CD; --line: #2B3337; --chip: #1D2022;
+  --sel: #3A4B55; --on-sel: #D2E5F1; --accent: #9CCDE8; --bad: #F2B8B5; --warn: #F0C27A; --good: #9DD6A6;
+  --bad-bg: #5C1A16; --good-bg: #1E3A24;
+  --frame: #050607; --shadow: 0 18px 48px rgba(0,0,0,.5); color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.7 var(--font); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+svg { display: block; flex: none; }
+code { font-family: var(--mono); font-size: .92em; }
+.wrap { max-width: 1240px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 40px 96px; }
+h1 { font-size: clamp(28px, 4vw, 40px); line-height: 1.2; font-weight: 700; letter-spacing: -.2px; margin: 0 0 12px; text-wrap: balance; }
+h2 { font-size: 22px; line-height: 1.3; font-weight: 700; margin: 0; text-wrap: balance; }
+h3 { font-size: 16px; line-height: 1.4; font-weight: 600; margin: 0 0 6px; }
+p { margin: 0; }
+.lede { color: var(--muted); max-width: 72ch; }
+.lede b, .note b, .sum b, .cap b { color: var(--fg); font-weight: 600; }
+section.blk { margin-top: 64px; display: grid; gap: 18px; }
+section.blk > * { min-width: 0; }
+.blk-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.eyebrow { font-size: 12px; letter-spacing: .6px; color: var(--accent); font-weight: 600; }
+.note { color: var(--muted); font-size: 14px; max-width: 80ch; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 8px; font-size: 13px; background: var(--chip); color: var(--muted); }
+.chip b { color: var(--fg); font-weight: 600; font-variant-numeric: tabular-nums; }
+.sample { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 6px; font-size: 12px; font-weight: 600; background: var(--bad-bg); color: var(--bad); }
+
+/* 工具条：配色 + 背景（连接按钮组，与 App 的 ButtonGroup 同形） */
+.toolbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 0; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); }
+@media (max-width: 720px) { .toolbar { position: static; } }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.toolbar .lbl { font-size: 13px; color: var(--muted); }
+.tgroup { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.bgroup { display: inline-flex; gap: 2px; flex-wrap: wrap; }
+.bgroup > button, .bgroup > label { height: 36px; padding: 0 14px; font-size: 13px; font-weight: 500; background: var(--chip); color: var(--fg); border-radius: 6px; display: inline-flex; align-items: center; cursor: pointer; white-space: nowrap; transition: background .15s; }
+.bgroup > :first-child { border-radius: 18px 6px 6px 18px; }
+.bgroup > :last-child { border-radius: 6px 18px 18px 6px; }
+.bgroup > [aria-pressed="true"] { background: var(--accent); color: var(--bg); border-radius: 18px; }
+.bgroup > label:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bgroup input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+/* 结论 */
+.sum { display: grid; gap: 10px; margin: 0; padding-left: 22px; max-width: 92ch; }
+.sum li { color: var(--muted); }
+.sum li::marker { color: var(--accent); font-weight: 700; }
+
+/* 样机舞台：缩放到页面宽度，不出横向滚动 */
+.fit { width: 100%; position: relative; }
+.fit > .fit-in { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.cap { margin-top: 10px; font-size: 13px; color: var(--muted); max-width: 980px; }
+.cap ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 2px; }
+.mock-title { font-size: 13px; font-weight: 600; color: var(--fg); margin-bottom: 8px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.mock-title small { font-weight: 500; color: var(--muted); }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+@media (min-width: 1100px) { .pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.phones { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 24px; }
+.phones > div { min-width: 0; max-width: 376px; }
+.crops { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; }
+.crops > div { min-width: 0; max-width: 300px; }
+.crop-cap { font-size: 12.5px; color: var(--muted); margin-top: 8px; line-height: 1.5; }
+.crop-cap b { color: var(--fg); font-weight: 600; display: block; }
+.ctl-row { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; }
+.ctl-row .tgroup .lbl { font-size: 13px; color: var(--muted); }
+
+/* 滑杆 */
+.slider-box { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; padding: 14px 16px; border-radius: 16px; background: var(--chip); }
+.slider-box input[type=range] { width: min(360px, 100%); accent-color: var(--accent); }
+.slider-box .val { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 64px; }
+.slider-box .hint { font-size: 13px; color: var(--muted); }
+.adapt { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: start; padding: 16px; border-radius: 16px; background: var(--chip); }
+@media (max-width: 560px) { .adapt { grid-template-columns: minmax(0, 1fr); } }
+.adapt canvas { width: 192px; height: 108px; image-rendering: pixelated; border-radius: 8px; display: block; }
+.adapt .thumb { position: relative; width: 192px; height: 108px; }
+.adapt .mk { position: absolute; width: 6px; height: 6px; box-shadow: 0 0 0 2px #fff, 0 0 0 3px #000; }
+.adapt p { font-size: 14px; color: var(--muted); }
+.adapt p + p { margin-top: 6px; }
+.adapt b { color: var(--fg); }
+.mini-btn { height: 32px; padding: 0 14px; border-radius: 16px; background: var(--accent); color: var(--bg); font-size: 13px; font-weight: 600; margin-top: 10px; }
+
+/* 表格 */
+.tbl-wrap { overflow-x: auto; border-radius: 12px; }
+table.t { border-collapse: collapse; width: 100%; font-size: 13.5px; line-height: 1.5; }
+table.t th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; letter-spacing: .3px; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: bottom; }
+table.t td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.t td.n { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; font-weight: 600; }
+table.t th.n { text-align: right; }
+table.t td.bad { color: var(--bad); background: color-mix(in srgb, var(--bad-bg) 55%, transparent); }
+table.t td.ok { color: var(--good); }
+table.t tr.grp td { font-weight: 700; color: var(--fg); background: var(--chip); }
+table.t td small { color: var(--muted); font-size: 12px; display: block; }
+table.contrast { min-width: 900px; }
+table.spec { min-width: 980px; }
+table.spec td:first-child { font-weight: 600; white-space: nowrap; }
+table.spec tr.grp td { font-size: 12px; letter-spacing: .4px; }
+table.fmt { min-width: 520px; }
+table.fmt td:first-child { font-family: var(--mono); font-size: 12.5px; }
+details.more { border-radius: 16px; background: var(--chip); padding: 4px 16px; }
+details.more summary { cursor: pointer; padding: 12px 0; font-weight: 600; list-style: none; }
+details.more summary::-webkit-details-marker { display: none; }
+details.more summary::before { content: "▸ "; color: var(--muted); }
+details.more[open] summary::before { content: "▾ "; }
+.qs { display: grid; gap: 12px; max-width: 920px; padding-left: 22px; margin: 0; }
+.qs li { color: var(--muted); font-size: 14px; }
+.qs li b { color: var(--fg); }
+.qs li .rec { display: inline-block; margin-left: 4px; padding: 0 8px; border-radius: 6px; font-size: 12px; font-weight: 600; background: var(--sel); color: var(--on-sel); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+<style>
+/* ================= 样机（1px = 1dp） ================= */
+.mock-root { color: var(--m-fg); font-family: var(--font); }
+.mock-root .ic { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.mock-root .ic .fc { fill: currentColor; stroke: none; }
+.mock-root .ic .fs { fill: currentColor; }
+.mock-root .ic .eo { fill: currentColor; fill-rule: evenodd; stroke: none; }
+.mock-root .ic20 { width: 20px; height: 20px; }
+.mock-root .mono { font-family: var(--mono); }
+.mock-root .wall { position: absolute; inset: 0; background-color: var(--m-bg); background-image: var(--wall-img, none); background-position: center; background-size: cover; background-repeat: no-repeat; }
+.mock-root .scrim { position: absolute; inset: 0; background: color-mix(in srgb, var(--m-sc) var(--a, 40%), transparent); }
+.mock-root .sw { position: relative; width: 52px; height: 32px; border-radius: 16px; flex: none; background: var(--m-sc-highest); box-shadow: inset 0 0 0 2px var(--m-outline); }
+.mock-root .sw::after { content: ""; position: absolute; left: 8px; top: 8px; width: 16px; height: 16px; border-radius: 50%; background: var(--m-outline); }
+.mock-root .sw.on { background: var(--m-primary); box-shadow: none; }
+.mock-root .sw.on::after { left: 24px; top: 4px; width: 24px; height: 24px; background: var(--m-on-primary); }
+.mock-root .tag { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 6px; font: 500 14px/20px var(--font); white-space: nowrap; flex: none; }
+.mock-root .tag.hw { background: var(--m-sel); color: var(--m-on-sel); }
+.mock-root .tag.soft { background: color-mix(in srgb, currentColor 10%, transparent); }
+
+/* 设备外框 */
+.dev-tv { padding: 10px; background: var(--frame); border-radius: 18px; box-shadow: var(--shadow); width: 980px; height: 560px; }
+.tv { position: relative; width: 960px; height: 540px; overflow: hidden; border-radius: 8px; color: var(--m-fg); background: var(--m-bg); isolation: isolate; font: 400 14px/20px var(--font); }
+.tv:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+.crop-in { width: 300px; height: 540px; overflow: hidden; border-radius: 12px; box-shadow: var(--shadow); position: relative; }
+.dev-ph { padding: 8px; background: var(--frame); border-radius: 40px; box-shadow: var(--shadow); width: 376px; height: 776px; }
+.ph { position: relative; width: 360px; height: 760px; border-radius: 32px; overflow: hidden; color: var(--m-fg); background: var(--m-bg); isolation: isolate; font: 400 14px/20px var(--font); }
+.ph .stat { position: absolute; inset: 0 0 auto; height: 32px; display: flex; align-items: center; justify-content: space-between; padding: 0 24px; font: 500 13px/1 var(--font); z-index: 3; }
+.ph .body { position: absolute; inset: 32px 0 0; overflow-y: auto; scrollbar-width: none; }
+.ph .body::-webkit-scrollbar { display: none; }
+.ph .bar { height: 64px; display: flex; align-items: center; padding: 0 4px; gap: 4px; }
+.ph .ibtn { width: 48px; height: 48px; border-radius: 24px; display: grid; place-items: center; flex: none; }
+
+/* ---------- 电视设置：现在的导航（SettingsNavRail.kt） ---------- */
+.navc { position: absolute; left: 0; top: 0; bottom: 0; width: 270px; overflow: hidden; }
+.navc .in { padding: 14px 0 24px 58px; display: flex; flex-direction: column; gap: 2px; }
+.navc h4 { margin: 0 0 8px; padding-left: 14px; font: 700 22px/28px var(--font); color: var(--m-fg); }
+.navc .it { min-height: 44px; flex: none; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 12px; font: 500 14px/20px var(--font); color: var(--m-fg); cursor: pointer; transition: transform .2s cubic-bezier(.2,0,0,1); }
+.navc .it .ic { width: 20px; height: 20px; }
+.navc .it.sel { background: var(--m-sel); color: var(--m-on-sel); }
+.navc .it.focus { background: var(--m-focus); color: var(--m-on-focus); transform: scale(1.04); }
+.navc .gsp { height: 4px; flex: none; }
+
+/* ---------- 电视设置：方案 A 导航（浮动面板 + 胶囊指示器） ---------- */
+.navn { position: absolute; left: 58px; top: 16px; bottom: 16px; width: 212px; border-radius: 20px; background: color-mix(in srgb, var(--m-sc) 92%, transparent); overflow: hidden; }
+.navn .in { padding: 12px; display: flex; flex-direction: column; }
+.navn h4 { margin: 4px 0 8px; padding-left: 16px; font: 600 24px/32px var(--font); color: var(--m-fg); flex: none; }
+.navn .search { height: 48px; flex: none; border-radius: 24px; background: var(--m-sc-highest); display: flex; align-items: center; gap: 12px; padding: 0 16px; color: var(--m-muted); font: 400 16px/24px var(--font); cursor: pointer; transition: transform .2s cubic-bezier(.2,0,0,1); }
+.navn .search.focus { background: var(--m-focus); color: var(--m-on-focus); transform: scale(1.04); }
+.navn .gap { height: 12px; flex: none; }
+.navn .gh { flex: none; padding: 12px 16px 4px; font: 600 14px/20px var(--font); color: var(--m-muted); }
+.navn .it { height: var(--ih, 48px); flex: none; display: flex; align-items: center; gap: 12px; padding: 0 16px; border-radius: 999px; color: var(--m-muted); font: 500 14px/20px var(--font); white-space: nowrap; cursor: pointer; transition: transform .2s cubic-bezier(.2,0,0,1); }
+.navn.hug .it { align-self: flex-start; }
+.navn .it.sel { background: var(--m-sel); color: var(--m-on-sel); font-weight: 600; }
+.navn .it.focus { background: var(--m-focus); color: var(--m-on-focus); transform: scale(1.04); }
+
+/* ---------- 电视设置：右侧分类页（SettingsCategoryScreen + SettingsSection，两版相同） ---------- */
+.pane { position: absolute; left: 270px; right: 0; top: 0; bottom: 0; }
+.pane .phd { position: absolute; left: 24px; right: 58px; top: 10px; padding: 4px 0; }
+.pane .phd h5, .cph h5 { margin: 0; font: 700 22px/28px var(--font); color: var(--m-fg); }
+.pane .phd p, .cph p { margin-top: 2px; font: 400 14px/20px var(--font); color: var(--m-muted); }
+.pane .lst { position: absolute; left: 24px; right: 58px; top: 68px; bottom: 0; overflow: hidden; padding: 8px 0 24px; display: flex; flex-direction: column; gap: 2px; }
+.tv .sh { flex: none; padding: 12px 16px 4px; font: 600 14px/20px var(--font); color: var(--m-muted); }
+.row { flex: none; display: flex; align-items: center; gap: 16px; min-height: 56px; padding: 8px 16px; background: color-mix(in srgb, var(--m-card) 72%, transparent); border-radius: 4px; color: var(--m-fg); cursor: pointer; }
+.row.two { min-height: 72px; }
+.row.rt { border-radius: 16px 16px 4px 4px; } .row.rb { border-radius: 4px 4px 16px 16px; } .row.r1 { border-radius: 16px; }
+.row .tx { flex: 1; min-width: 0; }
+.row .t { font: 400 16px/24px var(--font); }
+.row .d { font: 400 12px/16px var(--font); color: color-mix(in srgb, var(--m-fg) 78%, transparent); }
+.row .vchip { padding: 4px 12px; border-radius: 8px; background: var(--m-sel); color: var(--m-on-sel); font: 500 14px/20px var(--font); white-space: nowrap; flex: none; }
+.row.focus { background: var(--m-focus); color: var(--m-on-focus); }
+.row.focus .d { color: color-mix(in srgb, var(--m-on-focus) 78%, transparent); }
+.row.focus .vchip { background: color-mix(in srgb, var(--m-on-focus) 14%, transparent); color: var(--m-on-focus); }
+.row.focus .sw:not(.on) { background: transparent; }
+.row.sel { background: var(--m-sel); color: var(--m-on-sel); }
+.row.sel .d { color: color-mix(in srgb, var(--m-on-sel) 78%, transparent); }
+.row.sel .tag.hw { background: var(--m-on-sel); color: var(--m-sel); }
+.row .d.mono { font: 400 12px/16px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- 音视频格式页：现状（SettingsDecoderInfoScreen.kt） ---------- */
+.tbar { position: absolute; left: 58px; right: 58px; top: 24px; height: 40px; display: flex; align-items: center; gap: 16px; }
+.tbtn { height: 40px; display: inline-flex; align-items: center; gap: 8px; padding: 0 24px; border-radius: 20px; background: color-mix(in srgb, var(--m-card) 72%, transparent); font: 500 14px/20px var(--font); flex: none; }
+.tbtn.focus { background: var(--m-focus); color: var(--m-on-focus); }
+.crumb-t { min-width: 0; font: 700 22px/28px var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.crumb-t .m { color: var(--m-muted); font-weight: 400; }
+.ocodec { display: flex; }
+.tv .ocodec { position: absolute; left: 58px; right: 58px; top: 84px; bottom: 24px; }
+.ph .ocodec { height: calc(100% - 64px); padding: 20px 16px 12px; }
+.ocodec .ol { flex: 3 1 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+.ocodec .od { flex: 5 1 0; min-width: 0; padding: 24px 48px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; scrollbar-width: none; }
+.ocodec .od::-webkit-scrollbar { display: none; }
+.oli { flex: none; background: color-mix(in srgb, var(--m-card) 72%, transparent); border-radius: 12px; padding: 8px 16px; min-height: 72px; display: flex; flex-direction: column; justify-content: center; }
+.oli.sel { background: var(--m-sel); color: var(--m-on-sel); }
+.oli.focus { background: var(--m-focus); color: var(--m-on-focus); }
+.oli .ov { display: flex; align-items: center; gap: 8px; padding: 0 16px; min-width: 0; }
+.oli .ov .ic { flex: 0 1 24px; min-width: 0; }
+.mchip { padding: 0 8px; border-radius: 8px; background: var(--m-sv); color: var(--m-muted); font: 500 16px/24px var(--font); overflow-wrap: anywhere; min-width: 0; }
+.oli .hl { padding: 0 16px; font: 400 16px/24px var(--font); overflow-wrap: anywhere; }
+.odi { flex: none; background: color-mix(in srgb, var(--m-card) 72%, transparent); border-radius: 12px; padding: 8px 16px; min-height: 72px; display: flex; flex-direction: column; justify-content: center; }
+.odi .t { font: 400 16px/24px var(--font); overflow-wrap: anywhere; }
+.odi .s { font: 400 14px/20px var(--font); white-space: pre-line; overflow-wrap: anywhere; }
+
+/* ---------- 音视频格式页：方案（电视） ---------- */
+.tv .tbtn.solo { position: absolute; left: 58px; top: 24px; }
+.cph { position: absolute; left: 58px; right: 58px; top: 74px; padding-top: 4px; }
+.clist { position: absolute; left: 58px; top: 132px; width: 307.5px; bottom: 0; overflow: hidden; padding: 8px 0 24px; display: flex; flex-direction: column; gap: 2px; }
+.cdet { position: absolute; left: 389.5px; right: 58px; top: 140px; bottom: 24px; border-radius: 20px; background: color-mix(in srgb, var(--m-card) 72%, transparent); padding: 24px; overflow: hidden; }
+.cdet .dt { display: flex; align-items: center; gap: 12px; font: 600 22px/28px var(--font); }
+.cdet .dm { margin-top: 4px; font: 400 13px/20px var(--mono); color: var(--m-muted); overflow-wrap: anywhere; }
+.cdet .db { margin-top: 16px; display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 24px; }
+.cdet .db.audio { grid-template-columns: minmax(0, 1fr); }
+.kv { display: flex; flex-direction: column; gap: 8px; }
+.kv .k { font: 400 12px/16px var(--font); color: var(--m-muted); }
+.kv .v { font: 400 16px/24px var(--font); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.kv .v.long { font-size: 12px; line-height: 16px; }
+.rtab { width: 100%; border-collapse: collapse; }
+.rtab th { text-align: left; font: 500 12px/16px var(--font); color: var(--m-muted); padding: 0 8px 8px 0; white-space: nowrap; }
+.rtab td { height: 32px; padding: 0 8px 0 0; font: 400 14px/20px var(--font); font-variant-numeric: tabular-nums; border-top: 1px solid var(--m-line); white-space: nowrap; }
+.rtab td.na { color: var(--m-muted); }
+.dnote { font: 400 14px/20px var(--font); color: var(--m-muted); }
+
+/* ---------- 竖屏新版页面（SettingsCategoryScreen 竖屏） ---------- */
+.pl { padding: 0 16px 16px; display: flex; flex-direction: column; gap: 2px; }
+.pl .hd { padding: 4px 8px 12px; }
+.pl .hd h4 { margin: 0; font: 600 30px/38px var(--font); text-wrap: balance; }
+.pl .hd p { margin-top: 2px; font: 400 14px/20px var(--font); color: var(--m-muted); }
+.pl .sh { padding: 18px 16px 6px; font: 600 14px/20px var(--font); color: var(--m-primary); display: flex; gap: 8px; align-items: baseline; }
+.pl .sh small { font: 500 12px/16px var(--font); color: var(--m-muted); }
+.prow { display: flex; align-items: center; gap: 16px; min-height: 56px; padding: 8px 16px; background: var(--m-card); border-radius: 4px; width: 100%; text-align: left; color: var(--m-fg); }
+.prow.two { min-height: 72px; }
+.prow.rt { border-radius: 16px 16px 4px 4px; } .prow.rb { border-radius: 4px 4px 16px 16px; } .prow.r1 { border-radius: 16px; }
+.prow .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.prow .t { font: 400 16px/24px var(--font); }
+.prow .d { font: 400 14px/20px var(--font); color: var(--m-muted); }
+.prow .v { font: 600 14px/20px var(--font); color: var(--m-primary); }
+.prow .d.mono { font: 400 13px/18px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prow .chev { color: var(--m-muted); }
+.lead { width: 40px; height: 40px; border-radius: 20px; display: grid; place-items: center; background: color-mix(in srgb, var(--m-fg) 8%, transparent); color: var(--m-muted); flex: none; }
+.lead .ic { width: 22px; height: 22px; }
+
+/* ---------- 竖屏底部面板（Drawer.kt 底部弹层） ---------- */
+.sh-scrim { position: absolute; inset: 0; background: rgba(0,0,0,.32); z-index: 4; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; max-height: 75%; z-index: 5; background: var(--m-sc-low); border-radius: 24px 24px 0 0; padding: 0 16px 16px; display: flex; flex-direction: column; }
+.sheet .handle { flex: none; width: 32px; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--m-muted) 40%, transparent); margin: 22px auto; }
+.sheet .sc { overflow-y: auto; scrollbar-width: none; min-height: 0; }
+.sheet .sc::-webkit-scrollbar { display: none; }
+.sheet .st { display: flex; align-items: center; gap: 12px; font: 700 22px/28px var(--font); padding: 0 8px; }
+.sheet .sm { padding: 0 8px; margin-top: 2px; font: 400 13px/18px var(--mono); color: var(--m-muted); overflow-wrap: anywhere; }
+.sheet .seg { margin-top: 16px; display: flex; flex-direction: column; gap: 2px; }
+.kvr { display: flex; gap: 16px; align-items: flex-start; min-height: 48px; padding: 14px 16px; background: var(--m-card); border-radius: 4px; }
+.kvr.rt { border-radius: 16px 16px 4px 4px; } .kvr.rb { border-radius: 4px 4px 16px 16px; } .kvr.r1 { border-radius: 16px; }
+.kvr .k { flex: none; width: 92px; font: 400 14px/20px var(--font); color: var(--m-muted); }
+.kvr .v { flex: 1; min-width: 0; text-align: right; font: 400 14px/20px var(--font); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.sheet .ssh { padding: 18px 16px 6px; font: 600 14px/20px var(--font); color: var(--m-primary); }
+.sheet .rtc { background: var(--m-card); border-radius: 16px; padding: 12px 16px 4px; }
+.sheet .rtab td { height: 36px; }
+.sheet .snote { padding: 10px 8px 0; font: 400 12px/18px var(--font); color: var(--m-muted); }
+</style>
+<style id="pal"></style>
+</head>
+<body>
+<div class="wrap">
+  <header style="display:grid;gap:14px">
+    <div class="eyebrow">设置 · 电视导航 / 照片背景 / 音视频格式页 · 修订稿 · 2026-11-07</div>
+    <h1>设置三处修订：导航、照片背景、音视频格式页</h1>
+    <p class="lede">接着 11-04 的设置改版稿。用户反馈三件事：<b>电视左侧导航不像 Material 3 Expressive</b>；<b>「Bing每日」这类照片当背景时有些字看不清</b>；<b>「本机支持的音视频格式」在手机竖屏上挤成两条窄栏</b>。样机按 dp 1:1 画（电视 960×540，手机 360 宽），用的是现在代码里的尺寸和令牌；上方可以切换配色和背景，背景也可以换成自己的图。照片背景是脚本合成的，不是真实照片。</p>
+    <div class="chips">
+      <span class="chip">导航项 <b>44 → 48dp</b></span>
+      <span class="chip">导航容器 <b>无 → 面板 92%</b></span>
+      <span class="chip">照片遮罩 <b>40% → <span data-k="pa">70</span>%</b></span>
+      <span class="chip">格式名对照 <b id="k-fmtn">—</b> 个 mime</span>
+    </div>
+  </header>
+
+  <div class="toolbar" role="group" aria-label="样机配色与背景">
+    <div class="tgroup">
+      <span class="lbl">样机配色</span>
+      <div class="bgroup" id="scheme">
+        <button type="button" data-s="dark" aria-pressed="true">内置深色</button>
+        <button type="button" data-s="light" aria-pressed="false">内置浅色</button>
+        <button type="button" data-s="bg" aria-pressed="false">跟随背景取色</button>
+      </div>
+    </div>
+    <div class="tgroup">
+      <span class="lbl">背景</span>
+      <div class="bgroup" id="wallsel">
+        <button type="button" data-w="builtin" aria-pressed="false">内置「地海蔚蓝」</button>
+        <button type="button" data-w="bright" aria-pressed="true">明亮照片</button>
+        <button type="button" data-w="busy" aria-pressed="false">繁杂照片</button>
+        <label data-w="custom" aria-pressed="false">自选图片…<input type="file" id="file" accept="image/*"></label>
+      </div>
+    </div>
+    <span class="chip" id="wall-info">正在生成背景…</span>
+  </div>
+
+  <section class="blk" id="sum-sec">
+    <div class="blk-head"><span class="eyebrow">结论</span><h2>三个改动</h2></div>
+    <ol class="sum">
+      <li><b>A 导航改成 M3E 展开式导航条的样子：</b>整列放进浮动面板（surfaceContainer 92%、圆角 20），项改为 48dp 胶囊指示器、24dp 图标，已选项换实心图标并加粗；聚焦仍是反色放大 1.04。面板顺带把照片挡住了。</li>
+      <li><b>B 背景是照片时加深遮罩：</b>解码后宽或高超过 64px 就算照片（内置主题都是 5×5），页面遮罩从 40% 提到 70%；只改页面背景层，视频上的浮层不动。</li>
+      <li><b>C 音视频格式页改写：</b>显示格式名（H.264、AAC…），分视频 / 音频两组，硬解 / 软解用标签；电视保留左右两栏、详情放进卡片；手机改成单列，点一行从底部弹出详情。</li>
+      <li><b>实测提醒：</b>70% 时 onSurface 的字在纯白 / 纯黑像素上都过 4.5:1，但页摘要、分组小标题用的 onSurfaceVariant 只有 <b data-k="v70d">—</b>:1（深色压纯白）/ <b data-k="v70l">—</b>:1（浅色压纯黑）；要全部过线得 <b data-k="need">—</b>%。所以待确认第 4 条推荐按亮度自适应，不建议固定 70%。</li>
+    </ol>
+  </section>
+
+  <section class="blk" id="now-sec">
+    <div class="blk-head"><span class="eyebrow">现状</span><h2>照片背景上，导航和页头没有底</h2></div>
+    <p class="note">电视设置页的背景层是：背景图（Crop）+ <b>surfaceContainer 40%</b> 遮罩（<code>AppScreen.kt</code> 的 <code>AppThemeBackdrop</code>）。内置主题是 5×5 像素的 PNG，放大后是平滑渐变，40% 够用；「Bing每日」和自定义主题是真实照片，亮处接近纯白、暗处接近纯黑，40% 压不住。左侧导航（<code>SettingsNavRail.kt</code>）、页标题、页摘要、分组小标题都没有底，直接压在背景上；只有设置行是 72% 的卡片。切到「明亮照片」+「内置深色」、「繁杂照片」+「内置浅色」看最明显。</p>
+    <div class="mock-root" data-scheme="dark">
+      <div class="mock-title">现在 · 外观 <small>焦点停在导航「外观」上 · 遮罩 40%</small></div>
+      <div class="fit" data-w="980" data-h="560"><div class="fit-in"><div class="dev-tv"><div class="tv" id="tv-now"></div></div></div></div>
+      <div class="cap"><b>现在的数值：</b>导航宽 212dp + 左侧安全边距 58dp，上 14dp；标题 22sp 粗体；项最小高 44dp，左右 14 / 上下 10，图标 20dp 线性，图标与文字 12dp，文字 14sp 500 onSurface；项距 2dp，组距 8dp，不写组名；已选 secondaryContainer + 12dp 圆角矩形，聚焦 inverseSurface 放大 1.04。
+        <ul>
+          <li>导航文字、页摘要、分组小标题直接压在照片上，对比度见下表。</li>
+          <li>已选与未选用同一个线性图标，高亮是 12dp 圆角矩形，没有容器：看起来是普通列表，不像导航条。</li>
+          <li>11 个分类加标题和搜索共 <b data-k="navc-h">—</b>dp 高，540dp 里首屏只看得到 <b data-k="navc-vis">—</b> 个分类，其余要滚动。</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3 style="margin-top:8px">对比度（WCAG 2，正文低于 4.5:1、大字低于 3:1 标红）</h3>
+    <p class="note">有效底色 = 遮罩色按透明度叠在照片像素上；设置行、导航面板再叠自己的容器色；行说明的文字本身是 onSurface 78%，也先叠到底色上。按 Android 一样的 sRGB source-over 计算。「白像素 / 黑像素」是照片里最坏的两种情况（#FFFFFF / #000000）；「所选背景最差处」是对当前背景图、在该元素所在区域里逐点算出的最小值。方案列 = 方案 A 面板 + 方案 B 遮罩（数值跟下面的滑杆走）。页标题是 22sp 粗体，按 WCAG 属大字，3:1 即可。</p>
+    <div class="tbl-wrap"><table class="t contrast" id="ctable"></table></div>
+    <p class="note" id="cneed"></p>
+  </section>
+
+  <section class="blk" id="nav-sec">
+    <div class="blk-head"><span class="eyebrow">方案 A</span><h2>左侧导航：按 M3E 展开式导航条的规格</h2></div>
+    <p class="note">M3E 展开式导航条（宽导航条）的特征：有容器承载、胶囊形活动指示器、24dp 图标、已选项换实心图标；模态展开形态用 surfaceContainer 做容器。按 Foundational 强度落地：不加装饰形状，选中和聚焦都不变形，动效用标准缓动。<b>右侧分类页的位置不变</b>（面板右缘仍在 270dp，列表从 294dp 开始）。这台样机的遮罩保持 40%，只看导航；页头的问题由方案 B 解决。</p>
+    <div class="ctl-row">
+      <div class="tgroup"><span class="lbl">项高</span><div class="bgroup" id="opt-h"><button type="button" data-v="48" aria-pressed="true">48dp（推荐）</button><button type="button" data-v="56" aria-pressed="false">56dp（规范值）</button></div></div>
+      <div class="tgroup"><span class="lbl">指示器</span><div class="bgroup" id="opt-ind"><button type="button" data-v="full" aria-pressed="true">整宽（推荐）</button><button type="button" data-v="hug" aria-pressed="false">贴合图标和文字</button></div></div>
+      <div class="tgroup"><span class="lbl">分组</span><div class="bgroup" id="opt-grp"><button type="button" data-v="0" aria-pressed="true">只留间距（推荐）</button><button type="button" data-v="1" aria-pressed="false">组标题</button></div></div>
+    </div>
+    <div class="mock-root" data-scheme="dark">
+      <div class="mock-title">方案 A · 可操作 <small>先点一下样机，再按 ↑ ↓ 移动焦点；停 150ms 右侧换页；→ 或 Enter 进入列表，← 回到导航</small></div>
+      <div class="fit" data-w="980" data-h="560"><div class="fit-in"><div class="dev-tv"><div class="tv" id="tv-a" tabindex="0" aria-label="方案 A 电视设置样机，可用方向键操作"></div></div></div></div>
+      <div class="cap"><b>规格：</b>面板 212dp 宽、左缘在安全区 58dp、上下各留 16dp、内边距 12dp、surfaceContainer 92%（<code>alpha.panel</code>）、圆角 20。标题「设置」24/32 600，左 16。搜索做成 M3 搜索栏：48dp 胶囊、surfaceContainerHighest、24dp 图标、占位「搜索设置」onSurfaceVariant。项：48dp 全圆胶囊，左右 16，图标 24，图标与文字 12，文字 14/20 500 onSurfaceVariant；已选 secondaryContainer + 实心图标 + 600 onSecondaryContainer；聚焦反色放大 1.04，盖过已选（已选项聚焦时图标保持实心）；项距 0，组距 12。当前组合首屏可见 <b data-k="a-vis">—</b> / 11 个分类，内容总高 <b data-k="a-h">—</b>dp（面板 508dp）。</div>
+    </div>
+    <h3 style="margin-top:8px">待确认项并排看（只截左侧 300dp）</h3>
+    <p class="note">四张都是：已选「外观」、焦点在「遥控与手势」，遮罩 40%。第一张是推荐组合，后三张各只改一处。</p>
+    <div class="mock-root crops" data-scheme="dark" id="crops"></div>
+  </section>
+
+  <section class="blk" id="wall-sec">
+    <div class="blk-head"><span class="eyebrow">方案 B</span><h2>照片背景：遮罩跟着背景类型走</h2></div>
+    <p class="note"><b>规则：</b>背景图解码后宽或高大于 64px 就当作照片（内置主题都是 5×5，「Bing每日」和自定义主题都是大图），页面遮罩用照片档；否则仍是 40%。改在 <code>AppThemeBackdrop</code> 一处，首页、频道列表、设置等所有用页面背景的界面一起生效；<b>视频上的浮层（videoOverlay 边缘渐变）不受影响</b>。再加上方案 A 的导航面板。拖动滑杆看不同遮罩值；当前背景不是照片时，右边样机按规则仍是 40%。</p>
+    <div class="slider-box">
+      <label for="alpha" class="hint">照片遮罩</label>
+      <input type="range" id="alpha" min="40" max="85" step="1" value="70" list="alpha-ticks">
+      <datalist id="alpha-ticks"><option value="40"></option><option value="55"></option><option value="70"></option><option value="80"></option></datalist>
+      <span class="val"><span data-k="pa">70</span>%</span>
+      <div class="bgroup" id="alpha-presets"><button type="button" data-v="40">40</button><button type="button" data-v="55">55</button><button type="button" data-v="70" aria-pressed="true">70</button><button type="button" data-v="80">80</button></div>
+      <span class="hint" id="rule-hint"></span>
+    </div>
+    <div class="mock-root pair" data-scheme="dark">
+      <div><div class="mock-title">现状 <small>遮罩 40% · 导航无底</small></div><div class="fit" data-w="980" data-h="560"><div class="fit-in"><div class="dev-tv"><div class="tv" id="tv-b0"></div></div></div></div></div>
+      <div><div class="mock-title">方案 A + B <small id="b1-label">—</small></div><div class="fit" data-w="980" data-h="560"><div class="fit-in"><div class="dev-tv"><div class="tv" id="tv-b1"></div></div></div></div></div>
+    </div>
+    <div class="mock-root phones" data-scheme="dark">
+      <div><div class="mock-title">手机现状 <small>40%</small></div><div class="fit" data-w="376" data-h="776"><div class="fit-in"><div class="dev-ph"><div class="ph" id="ph-b0"></div></div></div></div></div>
+      <div><div class="mock-title">手机方案 B <small id="pb1-label">—</small></div><div class="fit" data-w="376" data-h="776"><div class="fit-in"><div class="dev-ph"><div class="ph" id="ph-b1"></div></div></div></div><p class="cap">竖屏的行本来就是不透明卡片，受影响的是大标题、摘要和 primary 色的分组小标题，同一条规则一起改。</p></div>
+    </div>
+    <h3 style="margin-top:8px">另一种做法：按图片亮度自适应（待确认 4）</h3>
+    <div class="adapt">
+      <div><div class="thumb"><canvas id="tiny" width="32" height="18"></canvas><span class="mk" id="mk-d"></span><span class="mk" id="mk-l"></span></div></div>
+      <div>
+        <p>把背景缩到 32×18，取亮度第 90 百分位的像素（深色配色，怕亮）或第 10 百分位的像素（浅色配色，怕暗），从 40% 往上找<b>让 onSurfaceVariant 刚好过 4.5:1 的最小遮罩</b>。左图是当前背景的 32×18 缩略，白框是 p90、黑框是 p10。</p>
+        <p id="adapt-out">—</p>
+        <p>取色流程已经有一次 128×128 的小图解码（<code>SettingsThemeScreen.kt</code>），亮度统计可以挂在同一处，结果按背景缓存。p90 / p10 之外最亮 / 最暗的 10% 仍可能低于 4.5:1，通常是小块高光。</p>
+        <button type="button" class="mini-btn" id="use-adapt">把滑杆设成当前配色的自适应值</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="blk" id="codec-sec">
+    <div class="blk-head"><span class="eyebrow">方案 C</span><h2>本机支持的音视频格式</h2><span class="sample">示例数据（虚构设备）</span></div>
+    <p class="note"><b>现在的问题：</b>列表只写 mime（video/avc）和解码器名，用户认不出是什么格式；硬解还是软解要看详情；竖屏也用 3:5 两栏，360dp 宽时列表只有约 123dp、详情去掉 48dp 左右边距后只剩约 109dp；帧率用换行拼成一长段；实测帧率没有数据时也显示「不受支持」。<b>改法：</b>格式名放标题、解码器名放第二行、硬解 / 软解做成标签；视频、音频分两组；详情改成键值行 + 分辨率表；电视保留两栏，手机改单列 + 底部面板。数据仍是每个解码器一行，和 <code>CodecUtil.parseCodecs</code> 一一对应。</p>
+    <div class="mock-root pair" data-scheme="dark">
+      <div><div class="mock-title">电视现状 <small>焦点在第一行</small></div><div class="fit" data-w="980" data-h="560"><div class="fit-in"><div class="dev-tv"><div class="tv" id="tv-c0"></div></div></div></div></div>
+      <div><div class="mock-title">电视方案 <small>先点一下样机，再按 ↑ ↓；第一行再往上到「返回」</small></div><div class="fit" data-w="980" data-h="560"><div class="fit-in"><div class="dev-tv"><div class="tv" id="tv-c1" tabindex="0" aria-label="音视频格式页电视样机，可用方向键操作"></div></div></div></div></div>
+    </div>
+    <p class="cap"><b>电视：</b>页头（标题 + 摘要）固定在两栏上方；左栏 3/8 是分组列表（视频 / 音频小标题 + 分段行），右栏 5/8 是 pageCard 卡片、圆角 20、内边距 24，跟着左侧焦点行变化，不接收焦点。视频详情左边是键值、右边是分辨率表，一屏放得下，不用滚动。焦点移到「返回」时，当前行显示已选色。</p>
+    <div class="mock-root phones" data-scheme="dark">
+      <div><div class="mock-title">手机现状 <small>360dp</small></div><div class="fit" data-w="376" data-h="776"><div class="fit-in"><div class="dev-ph"><div class="ph" id="ph-c0"></div></div></div></div></div>
+      <div><div class="mock-title">手机方案 · 列表 <small>点一行打开详情</small></div><div class="fit" data-w="376" data-h="776"><div class="fit-in"><div class="dev-ph"><div class="ph" id="ph-c1"></div></div></div></div></div>
+      <div><div class="mock-title">手机方案 · 详情 <small>底部面板，最高 75% 屏高</small></div><div class="fit" data-w="376" data-h="776"><div class="fit-in"><div class="dev-ph"><div class="ph" id="ph-c2"></div></div></div></div></div>
+      <div><div class="mock-title">手机方案 · 详情 <small>面板内滚到底</small></div><div class="fit" data-w="376" data-h="776"><div class="fit-in"><div class="dev-ph"><div class="ph" id="ph-c3"></div></div></div></div></div>
+    </div>
+    <p class="cap"><b>手机：</b>新版设置页样式——30sp 大标题和摘要随列表滚动（标题 10 个字约 300dp，360dp 屏刚好一行；调大字号后会折行，用平衡换行避免第二行只剩一个字）；小标题 primary 14sp 600；分段行 16 / 4 用竖屏容器色；前置 40dp 圆形图标（视频 videocam、音频 music_note）。点一行弹出底部面板（顶角 24，复用 <code>Drawer.kt</code> 现有的底部弹层），内容同电视详情。</p>
+    <details class="more"><summary>格式名对照（mime → 显示名，认不出的照原样显示 mime）</summary><div class="tbl-wrap"><table class="t fmt" id="fmt-table"></table></div></details>
+    <details class="more"><summary>详情字段：旧名称 → 新名称</summary><div class="tbl-wrap"><table class="t fmt">
+      <thead><tr><th>原字符串</th><th>新名称</th><th>取值写法</th></tr></thead><tbody>
+        <tr><td>codec_detail_hs_title「软硬解码」</td><td>解码方式</td><td>硬件解码 / 软件解码（占用 CPU）</td></tr>
+        <tr><td>codec_detail_max_supported_instances_title「最大并发编解码器实例数量」</td><td>最多同时解码</td><td>16 路</td></tr>
+        <tr><td>codec_detail_video_max_bitrate_title「最大视频码率」</td><td>最高码率</td><td>120 Mbps（保留小数，不再整除成 4 Kbps）</td></tr>
+        <tr><td>codec_detail_video_frame_range_title「视频帧率范围」</td><td>帧率范围</td><td>1 – 240 fps</td></tr>
+        <tr><td>codec_detail_color_formats_title「颜色格式」</td><td>颜色格式</td><td>YUV420Flexible、YUV420SemiPlanar、Surface；认不出的写数字</td></tr>
+        <tr><td>codec_detail_audio_bitrate_range_title「音频码率范围」</td><td>码率范围</td><td>8 – 960 kbps</td></tr>
+        <tr><td>codec_detail_video_frame_supported_title「支持的视频帧率」</td><td>表格列「标称最高帧率」</td><td>240 fps；分辨率不支持写「不支持」</td></tr>
+        <tr><td>codec_detail_video_frame_achievable_title「可实现的视频帧率（可能无数据）」</td><td>表格列「实测可达帧率」</td><td>118.5 fps；分辨率支持但没有实测数据写「无数据」</td></tr>
+      </tbody></table></div></details>
+  </section>
+
+  <section class="blk" id="spec-sec">
+    <div class="blk-head"><span class="eyebrow">规格</span><h2>新元素的尺寸与令牌</h2></div>
+    <p class="note">尺寸单位 dp，文字写「字号/行高 字重」（sp）。颜色都是 <code>MaterialTheme.colorScheme</code> 角色或 <code>LocalDynamicCinemaTokens</code> 里已有的令牌；形状只用现有五档（面板 20、行 12、分段 16 / 4、Chip 8、标签 6）和全圆。低性能模式照旧收成 4 / 8，不放大。</p>
+    <div class="tbl-wrap"><table class="t spec">
+      <thead><tr><th>元素</th><th>尺寸</th><th>文字</th><th>颜色</th><th>形状</th><th>状态与说明</th></tr></thead>
+      <tbody>
+        <tr class="grp"><td colspan="6">电视左侧导航（方案 A）</td></tr>
+        <tr><td>导航面板</td><td>宽 212，左缘 58（安全区），上下各 16，内边距 12</td><td>—</td><td>surfaceContainer × 0.92（alpha.panel）</td><td>20（shapes.panel）</td><td>面板不接收焦点；内容整列滚动，焦点项滚入可见区（留 12）</td></tr>
+        <tr><td>标题「设置」</td><td>行高 32，左 16，上 4 下 8</td><td>24/32 600</td><td>onSurface</td><td>—</td><td>—</td></tr>
+        <tr><td>搜索栏</td><td>高 48，左右 16，图标 24，图标与文字 12</td><td>16/24 400</td><td>底 surfaceContainerHighest；图标、占位 onSurfaceVariant</td><td>全圆（shapes.pill）</td><td>聚焦 inverseSurface / inverseOnSurface，放大 1.04；确认打开搜索页</td></tr>
+        <tr><td>导航项</td><td>高 48（待定 56），左右 16，图标 24，图标与文字 12；项距 0，组距 12</td><td>14/20 500；已选 600</td><td>静止：透明底，onSurfaceVariant；已选：secondaryContainer / onSecondaryContainer；聚焦：inverseSurface / inverseOnSurface</td><td>全圆</td><td>已选换实心图标（Filled）；聚焦盖过已选，已选项聚焦时图标保持实心；焦点停留 150ms 切换右侧，逻辑不变</td></tr>
+        <tr><td>组标题（如采用）</td><td>高 36：上 12 下 4，左 16</td><td>14/20 600</td><td>onSurfaceVariant</td><td>—</td><td>代替 12 的组距；不可聚焦</td></tr>
+        <tr class="grp"><td colspan="6">页面背景（方案 B）</td></tr>
+        <tr><td>页面遮罩</td><td>整页</td><td>—</td><td>surfaceContainer × 0.40（内置主题）/ 照片档（固定或自适应，见待确认 4）</td><td>—</td><td>照片 = 解码后宽或高 &gt; 64px；只改 <code>AppThemeBackdrop</code>，videoOverlay 不变</td></tr>
+        <tr class="grp"><td colspan="6">本机支持的音视频格式（方案 C）</td></tr>
+        <tr><td>页头</td><td>电视：左 58，固定在两栏上方；手机：列表第一项，左右 24</td><td>电视 22/28 粗 + 14/20；手机 30/38 600 + 14/20</td><td>onSurface / onSurfaceVariant</td><td>—</td><td>摘要「视频解码器 N 个（硬解 M 个）· 音频解码器 K 个」；手机标题 <code>LineBreak.Heading</code></td></tr>
+        <tr><td>分组小标题</td><td>同设置页 SettingsSectionHeader</td><td>14/20 600</td><td>电视 onSurfaceVariant；手机 primary</td><td>—</td><td>视频 / 音频；手机后接「N 个」12sp onSurfaceVariant</td></tr>
+        <tr><td>解码器行</td><td>最小高 72，左右 16，行距 2</td><td>格式名 16/24；解码器名 电视 12/16、手机 13/18 等宽</td><td>电视 pageCard（card × 0.72），解码器名 onSurface 78%；手机 card，解码器名 onSurfaceVariant</td><td>分段 16 / 4</td><td>电视：聚焦反色、不放大（与设置行一致），焦点不在列表时当前行 secondaryContainer；手机：点按开详情</td></tr>
+        <tr><td>硬解 / 软解标签</td><td>高 24（TagSize.Large），左右 8</td><td>14/20 500（labelLarge）</td><td>硬解 secondaryContainer / onSecondaryContainer；软解 内容色 10%（Tag 默认中性底）</td><td>6（shapes.tag）</td><td>所在行是已选色时，硬解标签前景背景对调；聚焦行上软解随内容色变</td></tr>
+        <tr><td>手机行前置图标</td><td>圆 40，图标 22</td><td>—</td><td>onSurface × 0.08 底，onSurfaceVariant 图标</td><td>圆</td><td>视频 Filled.Videocam，音频 Filled.MusicNote</td></tr>
+        <tr><td>详情卡片（电视）</td><td>右侧 5/8，两栏间距 24，内边距 24；视频：键值列 200 + 间距 24 + 表格（卡片不接收焦点、不能滚动，内容须一屏放下）</td><td>格式名 22/28 600；解码器名 · mime 13/20 等宽</td><td>pageCard；次要文字 onSurfaceVariant</td><td>20（shapes.panel）</td><td>跟随左侧焦点行；不接收焦点</td></tr>
+        <tr><td>键值行</td><td>电视：标签在上，项距 8；手机：左右排列，最小高 48，左右 16，标签列 92</td><td>电视 标签 12/16、值 16/24（颜色格式 12/16）；手机 14/20</td><td>标签 onSurfaceVariant，值 onSurface；手机行底 card</td><td>手机分段 16 / 4</td><td>颜色格式写名称，认不出的写数字</td></tr>
+        <tr><td>分辨率表</td><td>行高 电视 32 / 手机 36；三列：分辨率、标称最高帧率、实测可达帧率</td><td>表头 12/16 500；值 14/20 等宽数字</td><td>分隔线 outlineVariant；「不支持」「无数据」onSurfaceVariant</td><td>手机外框 card 圆角 16</td><td>帧率去掉多余的 .0；分辨率支持但 <code>getAchievableFrameRatesFor</code> 为 null 时写「无数据」</td></tr>
+        <tr><td>底部面板（手机）</td><td>宽满（最宽 640），最高 75% 屏高，左右 16，下 16；拖拽条 32×4，上下 22</td><td>标题 22/28（titleLarge）</td><td>surfaceContainerLow；遮罩黑 32%</td><td>顶角 24（shapes.sheet）</td><td>复用 <code>Drawer</code> 的底部弹层；点遮罩、返回关闭，回到列表原位置</td></tr>
+      </tbody></table></div>
+  </section>
+
+  <section class="blk" id="q-sec">
+    <div class="blk-head"><span class="eyebrow">待确认</span><h2>请定这几条</h2></div>
+    <ol class="qs">
+      <li><b>导航项高度：48dp 还是 56dp（M3E 规范值）？</b><span class="rec">推荐 48dp</span><br>540dp 高里，48dp 首屏能看到 <b data-k="q-v48">—</b> 个分类，56dp 只有 <b data-k="q-v56">—</b> 个；右侧设置行是 56–72dp，导航用 48dp 层级也更清楚。</li>
+      <li><b>指示器：整宽还是贴合图标和文字（规范默认）？</b><span class="rec">推荐整宽</span><br>整宽时上下移动，焦点胶囊左右两端不跳，左缘对齐；贴合时每项宽度不同，「播放」只有 <b data-k="q-hugw">—</b>dp 宽、「订阅源与节目单」<b data-k="q-hugw2">—</b>dp。</li>
+      <li><b>导航要不要组标题？</b><span class="rec">推荐不加</span><br>沿用 11-04 已定的「电视导航用间距分组」。加了以后首屏少看 <b data-k="q-grp">—</b> 个分类。</li>
+      <li><b>照片遮罩：固定 70%、固定 80%，还是按亮度自适应？</b><span class="rec">推荐自适应</span><br>固定 70%：onSurfaceVariant 文字在极亮处约 <b data-k="v70d">—</b>:1（深色）、极暗处约 <b data-k="v70l">—</b>:1（浅色），不达标；固定 80%：全部过线，但暗照片在深色配色下也被盖得很重；自适应只在需要时加深（当前背景：深色 <b data-k="ad">—</b>%、浅色 <b data-k="al">—</b>%）。如果不想加亮度统计，选固定 80%。</li>
+      <li><b>手机上看解码器详情：底部面板还是单独一页？</b><span class="rec">推荐底部面板</span><br>复用现有 Drawer 底部弹层，关掉直接回到列表原位置；单独一页要多一次导航和返回。</li>
+      <li><b>格式列表：每个解码器一行，还是按格式合并？</b><span class="rec">推荐每个解码器一行</span><br>与系统返回的数据一一对应，同一格式的硬解、软解各一行，用标签区分；合并后行数少（示例里视频 12 行变 8 行），但详情里还要再选解码器。</li>
+      <li><b>实测帧率「无数据」和「不支持」分开写？</b><span class="rec">推荐分开</span><br>现在分辨率支持、只是系统没测过的，也显示「不受支持」，会让人以为放不了。</li>
+    </ol>
+  </section>
+</div>
+
+<script>
+"use strict";
+/* ================= 数据 ================= */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+
+/* 样机配色：沿用 settings-redesign.html 的三套，补齐 surfaceContainer* / outline 等角色（数值来自 Color.kt 同一套） */
+const PAL = {
+  dark: { name: "内置深色", surface: "#111415", scLow: "#191C1D", sc: "#1D2022", scHigh: "#282A2C", scHighest: "#333537", card: "#282A2C",
+    onSurface: "#E2E2E4", onSurfaceVariant: "#C0C7CD", outline: "#8B9297", outlineVariant: "#41484C", surfaceVariant: "#41484C",
+    primary: "#9CCDE8", onPrimary: "#003547", secondaryContainer: "#3A4B55", onSecondaryContainer: "#A8BBC7",
+    inverseSurface: "#E2E2E4", inverseOnSurface: "#2E3132", inversePrimary: "#32647B" },
+  light: { name: "内置浅色", surface: "#F9F9FB", scLow: "#F3F3F5", sc: "#EDEEF0", scHigh: "#E7E8EA", scHighest: "#E2E2E4", card: "#FFFFFF",
+    onSurface: "#191C1D", onSurfaceVariant: "#41484C", outline: "#71787D", outlineVariant: "#C0C7CD", surfaceVariant: "#DDE3E9",
+    primary: "#32647B", onPrimary: "#FFFFFF", secondaryContainer: "#D2E5F1", onSecondaryContainer: "#556771",
+    inverseSurface: "#2E3132", inverseOnSurface: "#F0F1F3", inversePrimary: "#9CCDE8" },
+  bg: { name: "跟随背景取色", surface: "#F7EEF7", scLow: "#F1E6F2", sc: "#EBE0EC", scHigh: "#E5DAE6", scHighest: "#DFD4E0", card: "#FFFFFF",
+    onSurface: "#1F1A20", onSurfaceVariant: "#4E444F", outline: "#807382", outlineVariant: "#D3C2D6", surfaceVariant: "#EBDFEC",
+    primary: "#7A4C8C", onPrimary: "#FFFFFF", secondaryContainer: "#CFF3D6", onSecondaryContainer: "#0E2A16",
+    inverseSurface: "#362E38", inverseOnSurface: "#F8EEF8", inversePrimary: "#E5B4F6" },
+};
+const VARMAP = { bg: "surface", "sc-low": "scLow", sc: "sc", "sc-high": "scHigh", "sc-highest": "scHighest", card: "card", fg: "onSurface", muted: "onSurfaceVariant",
+  outline: "outline", line: "outlineVariant", sv: "surfaceVariant", primary: "primary", "on-primary": "onPrimary", sel: "secondaryContainer", "on-sel": "onSecondaryContainer",
+  focus: "inverseSurface", "on-focus": "inverseOnSurface", "focus-acc": "inversePrimary" };
+$("#pal").textContent = Object.entries(PAL).map(([k, p]) => `.mock-root[data-scheme="${k}"]{${Object.entries(VARMAP).map(([v, r]) => `--m-${v}:${p[r]};`).join("")}}`).join("\n");
+
+const GROUPS = ["观看", "个性化", "连接与数据", "系统"];
+/* 行：[标题, 说明, 取值, 类型]；类型 link 带箭头，sw 为开关（取值 1/0） */
+const CATS = [
+  { g: 0, ic: "subs", n: "订阅源与节目单", s: "直播源地址、节目单、频道整理", secs: [
+    ["订阅源", [["订阅源", "添加或切换直播源，频道都从这里来", "3 个", "link"], ["订阅源多久更新一次", "超过这个时间，下次打开应用时重新下载", "12 小时"], ["网页源线路", "给有官网直播的频道多加一条网页播放线路", "排在后面"]]],
+    ["节目单", [["显示节目单", "在频道旁显示正在播和接下来播的节目", 1, "sw"], ["节目单地址", "添加 XMLTV 节目单链接", "2 个", "link"], ["优先用订阅源自带的节目单", "订阅源里写了节目单地址时先用它", 1, "sw"]]]] },
+  { g: 0, ic: "play", n: "播放", s: "播放内核、画面比例、卡顿与换台", secs: [
+    ["常用", [["播放内核", "播不了或卡顿时，换一个内核试试", "Media3"], ["画面比例", "画面被拉变形或有黑边时调整", "16:9"], ["换台时先黑屏", "新画面出来前不显示上一个台的残影", 1, "sw"], ["音量均衡", "不同频道声音忽大忽小时开启", "关闭"]]],
+    ["播不了或卡顿时", [["多久打不开就换线路", "超时后自动试下一条线路，断线重连也按这个时间", "10 秒"], ["起播前缓冲", "越长越不容易卡，换台也越慢", "0 秒"]]]] },
+  { g: 0, ic: "subtitles", n: "字幕与画质", s: "AI 字幕、翻译、字幕样式、画质增强", secs: [
+    ["字幕", [["AI 实时字幕", "把节目里的说话声实时转成文字", "关闭", "link"], ["字幕翻译", "把字幕翻译成你选的语言", "未设置", "link"], ["字幕样式", "文字大小、颜色、背景和位置", "跟随节目", "link"]]],
+    ["画质", [["画质增强", "让低清画面更清晰、动作更流畅；部分设备可能闪退", "关闭", "link"]]]] },
+  { g: 0, ic: "list", n: "选台与频道列表", s: "选台界面样式、台标、预览、收藏", secs: [
+    ["选台界面", [["选台界面样式", "按确认键弹出的频道列表", "经典"], ["显示订阅源列表", "按左键可以切换订阅源", 1, "sw"], ["显示频道详情", "右侧显示当前频道的节目信息", 1, "sw"]]],
+    ["频道列表", [["显示台标", "", 1, "sw"], ["显示节目进度", "频道名下面显示当前节目播了多少", 1, "sw"], ["频道预览画面", "列表里显示各频道的实时小画面，会多用流量", 0, "sw"]]]] },
+  { g: 1, ic: "palette", n: "外观", s: "主题、语言、界面大小、屏幕时钟", secs: [
+    ["主题", [["深浅模式", "", "跟随系统"], ["配色", "Android 12 以上可以跟随系统壁纸取色", "跟随背景取色"], ["自定义主题", "换成自己的背景图", "Bing每日", "link"]]],
+    ["语言与启动", [["语言", "", "简体中文"], ["打开应用时进入", "", "首页"]]],
+    ["大小", [["界面大小", "文字和图片一起放大或缩小", "自动"], ["文字大小", "只调整文字", "100%"]]],
+    ["屏幕时钟", [["播放时显示时间", "右上角的时钟", "整点"]]]] },
+  { g: 1, ic: "control", n: "遥控与手势", s: "换台方式、按键与手势", secs: [
+    ["换台", [["到头后从另一端继续", "在最后一个台再往下，回到第一个", 1, "sw"], ["跨分组换台", "关闭后只在当前分组里换台", 1, "sw"]]],
+    ["遥控器按键", [["上键", "", "上一个频道"], ["下键", "", "下一个频道"], ["左键", "", "上一条线路"], ["右键", "", "下一条线路"]]]] },
+  { g: 2, ic: "cast", n: "投屏与扩展", s: "投屏接收、脚本服务、可下载组件", secs: [
+    ["投屏", [["接收投屏", "手机里的视频可以投到这台设备上播放", 1, "sw"], ["设备名称与投屏状态", "改名，查看 DLNA、AirPlay、Miracast 能否使用", "客厅电视", "link"]]],
+    ["脚本服务", [["脚本服务", "运行 Python / PHP 脚本，生成能播放的直播源", "2 个运行中", "link"]]],
+    ["可下载组件", [["Python 运行环境", "脚本服务需要，约 7 MB", "已安装", "link"], ["AirPlay 投屏组件", "接收 iPhone、iPad 的屏幕镜像和音频", "未安装", "link"]]]] },
+  { g: 2, ic: "wifi", n: "网络与代理", s: "失败重试、代理、请求头、DNS", secs: [
+    ["下载失败时", [["重试次数", "订阅源、节目单下载失败时再试几次", "3 次"], ["重试间隔", "", "1 秒"]]],
+    ["代理", [["代理服务器", "填 http:// 或 socks5:// 开头的地址", "未设置"], ["哪些地址走代理", "只有符合规则的地址使用代理", "0 条规则", "link"]]]] },
+  { g: 2, ic: "cloud", n: "备份与同步", s: "云同步、本机备份、换机迁移", secs: [
+    ["云同步", [["存到哪里", "下面只显示所选方式需要填的项", "WebDAV"], ["打开应用时自动恢复", "启动时下载云端的设置并应用", 0, "sw"]]],
+    ["本机", [["本机备份", "在这台设备上保存或恢复一份快照", "2 份", "link"], ["允许系统备份", "换新设备时可以通过系统迁移设置和收藏", 1, "sw"]]]] },
+  { g: 3, ic: "devices", n: "应用与系统", s: "开机启动、存储、更新、权限", secs: [
+    ["开机", [["开机自动打开", "部分设备还需要在系统设置里允许", 0, "sw"], ["开机只启动后台服务", "不打开界面，只运行脚本服务和网页面板", 0, "sw"]]],
+    ["更新", [["更新渠道", "测试版更早拿到新功能，也可能不稳定", "正式版"], ["有新版本时弹窗提醒", "", 1, "sw"]]],
+    ["存储与权限", [["清除缓存", "台标、预览图等临时文件", "126 MB"], ["权限", "查看应用需要的权限和用途", "2 项未开启", "link"]]]] },
+  { g: 3, ic: "bug", n: "帮助与诊断", s: "播放信息、解码能力、运行日志", secs: [
+    ["排查播放问题", [["在画面上显示播放信息", "分辨率、编码、解码器、码率", 0, "sw"], ["本机支持的音视频格式", "查看设备能解码哪些音视频格式，哪些是硬解", "", "link"], ["运行日志", "出问题时把日志发给作者", "", "link"]]],
+    ["流畅度", [["显示性能信息", "屏幕角落显示帧率和内存", 0, "sw"], ["返回时回到原来的位置", "触屏设备遇到闪退时关闭", 1, "sw"]]]] },
+];
+const LOOK = 4;
+
+/* 图标：o 线性（未选），f 实心（已选）。实心的镂空用 evenodd，不依赖底色 */
+const PALETTE_P = "M12 3a9 9 0 0 0 0 18c1.1 0 1.6-.8 1.3-1.7-.4-1 .3-2.3 1.5-2.3H17a4 4 0 0 0 4-4c0-5.5-4-10-9-10z";
+const CLOUD_P = "M7.2 18.5a4.2 4.2 0 0 1-.7-8.35a5.8 5.8 0 0 1 11.1 1.2a3.6 3.6 0 0 1-.1 7.15z";
+const dot = (x, y, r) => `M${x} ${y - r}a${r} ${r} 0 1 0 0 ${2 * r}a${r} ${r} 0 1 0 0 ${-2 * r}z`;
+const ICO = {
+  search: { o: '<circle cx="10.5" cy="10.5" r="6.2"/><path d="M15.2 15.2L20 20"/>' },
+  subs: { o: '<rect x="4" y="9" width="16" height="11" rx="1.6"/><path d="M6.5 6h11M8.5 3.5h7"/><path class="fc" d="M10.6 11.8v5.4l4.4-2.7z"/>',
+    f: '<path class="eo" d="M5.5 8.1h13a2.4 2.4 0 0 1 2.4 2.4v8a2.4 2.4 0 0 1-2.4 2.4h-13a2.4 2.4 0 0 1-2.4-2.4v-8a2.4 2.4 0 0 1 2.4-2.4zM10.6 11.8v5.4l4.4-2.7z"/><path d="M6.5 6h11M8.5 3.5h7"/>' },
+  play: { o: '<circle cx="12" cy="12" r="8.6"/><path class="fc" d="M10.2 8.4v7.2l5.6-3.6z"/>',
+    f: '<path class="eo" d="M12 2.5a9.5 9.5 0 1 0 0 19a9.5 9.5 0 1 0 0-19zM10.2 8.4v7.2l5.6-3.6z"/>' },
+  subtitles: { o: '<rect x="3" y="5" width="18" height="14" rx="2.2"/><path d="M6.8 12.2h2.6M12 12.2h5.2M6.8 15.6h7.6M16.6 15.6h.6"/>',
+    f: '<path class="eo" d="M5.2 4.1h13.6a3.1 3.1 0 0 1 3.1 3.1v9.6a3.1 3.1 0 0 1-3.1 3.1H5.2a3.1 3.1 0 0 1-3.1-3.1V7.2a3.1 3.1 0 0 1 3.1-3.1zM5.9 11.3h4.4v1.8H5.9zM11.1 11.3h7v1.8h-7zM5.9 14.7h9.4v1.8H5.9zM15.7 14.7h2.4v1.8h-2.4z"/>' },
+  list: { o: '<path d="M9.5 6.5H20M9.5 12H20M9.5 17.5H20"/><circle class="fc" cx="5" cy="6.5" r="1.4"/><circle class="fc" cx="5" cy="12" r="1.4"/><circle class="fc" cx="5" cy="17.5" r="1.4"/>',
+    f: '<path d="M9.5 6.5H20M9.5 12H20M9.5 17.5H20" stroke-width="2.6"/><circle class="fc" cx="5" cy="6.5" r="1.9"/><circle class="fc" cx="5" cy="12" r="1.9"/><circle class="fc" cx="5" cy="17.5" r="1.9"/>' },
+  palette: { o: `<path d="${PALETTE_P}"/><circle class="fc" cx="7.6" cy="11.6" r="1.3"/><circle class="fc" cx="9.6" cy="7.6" r="1.3"/><circle class="fc" cx="14.4" cy="7.6" r="1.3"/><circle class="fc" cx="17" cy="11.2" r="1.3"/>`,
+    f: `<path d="${PALETTE_P}"/><path class="eo" d="${PALETTE_P}${dot(7.6, 11.6, 1.5)}${dot(9.6, 7.6, 1.5)}${dot(14.4, 7.6, 1.5)}${dot(17, 11.2, 1.5)}"/>` },
+  control: { o: '<circle cx="12" cy="12" r="2.8"/><path d="M8.6 6.2L12 2.9l3.4 3.3M8.6 17.8l3.4 3.3 3.4-3.3M6.2 8.6L2.9 12l3.3 3.4M17.8 8.6l3.3 3.4-3.3 3.4"/>',
+    f: '<circle class="fc" cx="12" cy="12" r="3.8"/><path d="M8.6 6.2L12 2.9l3.4 3.3M8.6 17.8l3.4 3.3 3.4-3.3M6.2 8.6L2.9 12l3.3 3.4M17.8 8.6l3.3 3.4-3.3 3.4" stroke-width="2.4"/>' },
+  cast: { o: '<path d="M3 8.6V6.6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10.8a2 2 0 0 1-2 2h-6.2M3 12.4a7 7 0 0 1 7 7M3 16a3.4 3.4 0 0 1 3.4 3.4"/><circle class="fc" cx="3.6" cy="19.4" r="1.1"/>',
+    f: '<path d="M3 8.6V6.6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10.8a2 2 0 0 1-2 2h-6.2M3 12.4a7 7 0 0 1 7 7M3 16a3.4 3.4 0 0 1 3.4 3.4" stroke-width="2.4"/><circle class="fc" cx="3.6" cy="19.4" r="1.5"/>' },
+  wifi: { o: '<path d="M2.6 9.2a13.5 13.5 0 0 1 18.8 0M5.6 12.6a9.2 9.2 0 0 1 12.8 0M8.7 16a4.7 4.7 0 0 1 6.6 0"/><circle class="fc" cx="12" cy="19.2" r="1.3"/>',
+    f: '<path class="fs" d="M12 20.4L1.8 8.7a15.2 15.2 0 0 1 20.4 0z"/>' },
+  cloud: { o: `<path d="${CLOUD_P}"/><path d="M12 16.2v-4.6M9.9 13.6L12 11.5l2.1 2.1"/>`,
+    f: `<path d="${CLOUD_P}"/><path class="eo" d="${CLOUD_P}M11.1 16.4v-3.1l-.6.6-1.3-1.3L12 9.8l2.8 2.8-1.3 1.3-.6-.6v3.1z"/>` },
+  devices: { o: '<rect x="3" y="5" width="13.5" height="10" rx="1.2"/><path d="M6.5 19h6.5M9.75 15v4"/><rect x="18" y="9" width="3.5" height="10" rx="1"/>',
+    f: '<rect class="fs" x="3" y="5" width="13.5" height="10" rx="1.2"/><path d="M6.5 19h6.5M9.75 15v4"/><rect class="fs" x="18" y="9" width="3.5" height="10" rx="1"/>' },
+  bug: { o: '<rect x="7" y="8.6" width="10" height="11.6" rx="5"/><path d="M9.3 8.8a2.7 2.7 0 0 1 5.4 0M12 12.2v5M7 13H3.6M20.4 13H17M7.2 17l-3 1.6M16.8 17l3 1.6M7.6 10.2L5 7.8M16.4 10.2L19 7.8"/>',
+    f: '<rect x="7" y="8.6" width="10" height="11.6" rx="5"/><path class="eo" d="M12 8.6a5 5 0 0 1 5 5v1.6a5 5 0 0 1-10 0v-1.6a5 5 0 0 1 5-5zM11.1 12.2h1.8v5h-1.8z"/><path d="M9.3 8.8a2.7 2.7 0 0 1 5.4 0M7 13H3.6M20.4 13H17M7.2 17l-3 1.6M16.8 17l3 1.6M7.6 10.2L5 7.8M16.4 10.2L19 7.8"/>' },
+  chev: { o: '<path d="M9.5 6l6 6-6 6"/>' },
+  back: { o: '<path d="M19 12H5.5M11 6l-6 6 6 6"/>' },
+  videocam: { o: '<rect class="fs" x="3" y="6.5" width="12" height="11" rx="2"/><path class="fs" d="M15 10.4l5.6-3.2v9.6L15 13.6z"/>' },
+  music: { o: '<circle class="fc" cx="8.2" cy="17.2" r="3"/><path class="fc" d="M10.2 4h8v3.8h-5.8v9.4h-2.2z"/>' },
+};
+const svg = (n, cls = "ic", filled = false) => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${filled && ICO[n].f ? ICO[n].f : ICO[n].o}</svg>`;
+
+/* ---------- 解码器示例数据（虚构设备） ---------- */
+const RES = ["360P", "480P", "720P", "1080P", "2K", "4K", "8K"];
+const CF = { 19: "YUV420Planar", 21: "YUV420SemiPlanar", 54: "YUVP010", 2135033992: "YUV420Flexible", 2130708361: "Surface" };
+const _ = null;
+const V = (name, mime, hw, inst, br, fr, colors, sup, ach) => ({ name, mime, hw, video: true, inst, br: [1, br], fr, colors, sup, ach });
+const A = (name, mime, br) => ({ name, mime, hw: false, video: false, inst: 32, br });
+const VIDEO = [
+  V("OMX.vendor.video.decoder.avc", "video/avc", true, 16, 120e6, [1, 240], [2135033992, 21, 2130708361], [960, 960, 480, 240, 120, 60, _], [480, 360, 240, 118.5, 60.3, 30.5, _]),
+  V("OMX.vendor.video.decoder.hevc", "video/hevc", true, 16, 160e6, [1, 240], [2135033992, 21, 54, 2130708361], [960, 960, 480, 240, 120, 60, _], [600, 480, 240, 120, 62.5, 60.2, _]),
+  V("OMX.vendor.video.decoder.vp9", "video/x-vnd.on2.vp9", true, 16, 160e6, [1, 240], [2135033992, 21, 2130708361], [960, 960, 480, 240, 120, 60, _], [_, _, _, _, _, _, _]),
+  V("OMX.vendor.video.decoder.av1", "video/av01", true, 8, 120e6, [1, 120], [2135033992, 54, 2130708361], [240, 240, 240, 120, 60, 60, _], [240, 240, 180, 90.2, 60.1, 30.4, _]),
+  V("OMX.vendor.video.decoder.mpeg2", "video/mpeg2", true, 16, 80e6, [1, 120], [2135033992, 21, 2130708361], [240, 240, 120, 60, _, _, _], [240, 200, 120, 60, _, _, _]),
+  V("OMX.vendor.video.decoder.avs2", "video/avs2", true, 4, 120e6, [1, 120], [2135033992, 21], [120, 120, 120, 120, 60, 60, _], [_, _, _, _, _, _, _]),
+  V("c2.android.avc.decoder", "video/avc", false, 32, 48e6, [1, 960], [2135033992, 19, 21, 2130708361], [960, 960, 480, 240, 120, 60, _], [240, 180, 120, 60.3, 30.1, 15.2, _]),
+  V("c2.android.hevc.decoder", "video/hevc", false, 32, 10e6, [1, 960], [2135033992, 19, 21, 54, 2130708361], [960, 480, 240, 120, 60, 30, _], [180, 120, 60.2, 30.4, 15.1, _, _]),
+  V("c2.android.vp9.decoder", "video/x-vnd.on2.vp9", false, 32, 40e6, [1, 960], [2135033992, 19, 21, 2130708361], [960, 960, 480, 240, 120, 60, _], [240, 180, 120, 60, 30.2, 15.1, _]),
+  V("c2.android.av1.decoder", "video/av01", false, 32, 40e6, [1, 960], [2135033992, 19, 21, 54, 2130708361], [960, 480, 240, 120, 60, 30, _], [120, 90, 60.5, 30.2, _, _, _]),
+  V("c2.android.mpeg4.decoder", "video/mp4v-es", false, 32, 12e6, [1, 60], [2135033992, 19, 21, 2130708361], [60, 60, 30, 30, _, _, _], [60, 60, 30, _, _, _, _]),
+  V("c2.android.h263.decoder", "video/3gpp", false, 32, 384e3, [1, 30], [2135033992, 19, 21, 2130708361], [_, _, _, _, _, _, _], [_, _, _, _, _, _, _]),
+];
+const AUDIO = [
+  A("c2.android.aac.decoder", "audio/mp4a-latm", [8000, 960000]),
+  A("c2.android.mp3.decoder", "audio/mpeg", [8000, 320000]),
+  A("c2.android.opus.decoder", "audio/opus", [6000, 510000]),
+  A("c2.android.vorbis.decoder", "audio/vorbis", [32000, 500000]),
+  A("c2.android.flac.decoder", "audio/flac", [1, 21000000]),
+  A("c2.android.raw.decoder", "audio/raw", [1, 10000000]),
+  A("c2.android.g711.alaw.decoder", "audio/g711-alaw", [64000, 64000]),
+  A("c2.android.g711.mlaw.decoder", "audio/g711-mlaw", [64000, 64000]),
+  A("c2.android.amrnb.decoder", "audio/3gpp", [4750, 12200]),
+  A("c2.android.amrwb.decoder", "audio/amr-wb", [6600, 23850]),
+];
+const DECODERS = VIDEO.concat(AUDIO);
+
+const FMT = [
+  ["video/avc", "H.264（AVC）"], ["video/hevc", "H.265（HEVC）"], ["video/av01", "AV1"], ["video/x-vnd.on2.vp9", "VP9"], ["video/x-vnd.on2.vp8", "VP8"],
+  ["video/mpeg2", "MPEG-2"], ["video/mp4v-es", "MPEG-4"], ["video/3gpp", "H.263"], ["video/dolby-vision", "杜比视界"], ["video/avs", "AVS"], ["video/avs2", "AVS2"], ["video/avs3", "AVS3"],
+  ["audio/mp4a-latm", "AAC"], ["audio/mpeg", "MP3"], ["audio/mpeg-L2", "MP2"], ["audio/ac3", "杜比数字（AC-3）"], ["audio/eac3", "杜比数字+（E-AC-3）"], ["audio/eac3-joc", "杜比全景声（E-AC-3 JOC）"],
+  ["audio/ac4", "AC-4"], ["audio/true-hd", "杜比 TrueHD"], ["audio/vnd.dts", "DTS"], ["audio/vnd.dts.hd", "DTS-HD"], ["audio/opus", "Opus"], ["audio/vorbis", "Vorbis"], ["audio/flac", "FLAC"],
+  ["audio/alac", "ALAC"], ["audio/raw", "PCM"], ["audio/3gpp", "AMR-NB"], ["audio/amr-wb", "AMR-WB"], ["audio/g711-alaw", "G.711 A-law"], ["audio/g711-mlaw", "G.711 μ-law"],
+];
+const FMTMAP = new Map(FMT.map(([m, n]) => [m.toLowerCase(), n]));
+const fmtName = m => FMTMAP.get(String(m).toLowerCase()) || m;
+
+const trimNum = (x, d = 2) => String(Math.round(x * 10 ** d) / 10 ** d);
+const unitOf = v => v >= 1e6 ? [1e6, "Mbps"] : v >= 1e3 ? [1e3, "kbps"] : [1, "bps"];
+const bps = v => { const [u, n] = unitOf(v); return `${trimNum(v / u)} ${n}`; };
+const bpsRange = ([lo, hi]) => { if (lo === hi) return bps(hi); const [u1, n1] = unitOf(lo), [u2, n2] = unitOf(hi); return n1 === n2 ? `${trimNum(lo / u1)} – ${trimNum(hi / u2)} ${n2}` : `${bps(lo)} – ${bps(hi)}`; };
+const fps = v => `${trimNum(v, 1)} fps`;
+const hwCount = arr => arr.filter(d => d.hw).length;
+const codecSummary = () => `视频解码器 ${VIDEO.length} 个（硬解 ${hwCount(VIDEO)} 个）· 音频解码器 ${AUDIO.length} 个${hwCount(AUDIO) ? `（硬解 ${hwCount(AUDIO)} 个）` : ""}`;
+
+/* ================= 颜色与对比度 ================= */
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const RGB = Object.fromEntries(Object.entries(PAL).map(([k, p]) => [k, Object.fromEntries(Object.entries(p).filter(([, v]) => String(v).startsWith("#")).map(([r, v]) => [r, hex(v)]))]));
+const LIN = Array.from({ length: 256 }, (_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); });
+const lum = c => 0.2126 * LIN[Math.max(0, Math.min(255, Math.round(c[0])))] + 0.7152 * LIN[Math.max(0, Math.min(255, Math.round(c[1])))] + 0.0722 * LIN[Math.max(0, Math.min(255, Math.round(c[2])))];
+const mix = (fg, a, bg) => [fg[0] * a + bg[0] * (1 - a), fg[1] * a + bg[1] * (1 - a), fg[2] * a + bg[2] * (1 - a)];
+const ratio = (a, b) => { const la = lum(a), lb = lum(b); return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05); };
+const WHITE = [255, 255, 255], BLACK = [0, 0, 0];
+
+/* 区域按 960×540dp 画布；照片分析图是 480×270，一个像素 = 2dp */
+const ELEMS = [
+  { id: "nav", name: "导航文字", note: "14sp 500", desc: "现状 onSurface 直接在背景上；方案 onSurfaceVariant 在面板（surfaceContainer 92%）上", text: "onSurface", textNew: "onSurfaceVariant", layersNew: [["sc", 0.92]], region: [72, 50, 256, 530] },
+  { id: "title", name: "页标题", note: "22sp 粗体（大字，3:1 即可）", th: 3, desc: "onSurface，直接在背景上", text: "onSurface", region: [294, 14, 520, 42] },
+  { id: "sum", name: "页摘要", note: "14sp", desc: "onSurfaceVariant，直接在背景上", text: "onSurfaceVariant", region: [294, 44, 620, 64] },
+  { id: "sec", name: "分组小标题", note: "14sp 600", desc: "onSurfaceVariant，直接在背景上", text: "onSurfaceVariant", region: [310, 76, 470, 530] },
+  { id: "rowT", name: "行标题", note: "16sp", desc: "onSurface，在 card 72% 上", text: "onSurface", layers: [["card", 0.72]], region: [294, 76, 902, 530] },
+  { id: "rowD", name: "行说明", note: "12sp", desc: "onSurface 78%，在 card 72% 上", text: "onSurface", textAlpha: 0.78, layers: [["card", 0.72]], region: [294, 76, 902, 530] },
+];
+function eff(e, st, P, a, px) {
+  let bg = mix(P.sc, a, px);
+  for (const [role, la] of (st === "new" && e.layersNew ? e.layersNew : e.layers || [])) bg = mix(P[role], la, bg);
+  let fg = P[st === "new" && e.textNew ? e.textNew : e.text];
+  if (e.textAlpha) fg = mix(fg, e.textAlpha, bg);
+  return ratio(fg, bg);
+}
+function regionMin(e, st, P, a, img) {
+  const [x0, y0, x1, y1] = e.region.map(v => Math.round(v / 2)), d = img.data, W = img.width;
+  let m = Infinity;
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = (y * W + x) * 4, c = eff(e, st, P, a, [d[i], d[i + 1], d[i + 2]]); if (c < m) m = c; }
+  return m;
+}
+function needAlpha(pk) {
+  const P = RGB[pk];
+  for (let k = 40; k <= 95; k++) if (ELEMS.every(e => eff(e, "new", P, k / 100, WHITE) >= (e.th || 4.5) && eff(e, "new", P, k / 100, BLACK) >= (e.th || 4.5))) return k;
+  return 95;
+}
+
+/* ================= 状态 ================= */
+const S = {
+  scheme: "dark", wallKind: "bright", wall: null, photoA: 0.70,
+  a: { h: 48, ind: "full", groups: false, cur: LOOK, f: LOOK + 1, zone: "nav", row: 0, scroll: 0 },
+  c: { zone: "list", idx: 1 },
+  sheet: null,
+};
+const ruleAlpha = () => (S.wall && S.wall.isPhoto ? S.photoA : 0.40);
+const pct = a => `${Math.round(a * 100)}%`;
+
+/* ================= 电视设置样机 ================= */
+const segClass = (i, n) => (n === 1 ? "r1" : i === 0 ? "rt" : i === n - 1 ? "rb" : "");
+function navCurHtml(cur, f) {
+  let h = `<div class="in"><h4>设置</h4><div class="it${f === 0 ? " focus" : ""}" data-n="0">${svg("search")}<span>搜索设置</span></div>`;
+  GROUPS.forEach((g, gi) => {
+    h += `<span class="gsp"></span>`;
+    CATS.forEach((c, ci) => { if (c.g === gi) h += `<div class="it${ci === cur ? " sel" : ""}${f === ci + 1 ? " focus" : ""}" data-n="${ci + 1}">${svg(c.ic)}<span>${c.n}</span></div>`; });
+  });
+  return h + `</div>`;
+}
+function navNewHtml(o) {
+  let h = `<div class="in"><h4>设置</h4><div class="search${o.fNav === 0 ? " focus" : ""}" data-n="0">${svg("search")}<span>搜索设置</span></div>`;
+  GROUPS.forEach((g, gi) => {
+    h += o.groups ? `<div class="gh">${g}</div>` : `<span class="gap"></span>`;
+    CATS.forEach((c, ci) => {
+      if (c.g !== gi) return;
+      const sel = ci === o.cur, foc = o.fNav === ci + 1;
+      h += `<div class="it${sel ? " sel" : ""}${foc ? " focus" : ""}" data-n="${ci + 1}">${svg(c.ic, "ic", sel)}<span>${c.n}</span></div>`;
+    });
+  });
+  return h + `</div>`;
+}
+function tvRow([t, d, v, k], seg, foc, i) {
+  const right = k === "sw" ? `<span class="sw${v ? " on" : ""}"></span>` : `${v ? `<span class="vchip">${v}</span>` : ""}${k === "link" ? svg("chev", "ic ic20") : ""}`;
+  return `<div class="row ${seg}${d ? " two" : ""}${foc ? " focus" : ""}" data-i="${i}"><div class="tx"><div class="t">${t}</div>${d ? `<div class="d">${d}</div>` : ""}</div>${right}</div>`;
+}
+function paneHtml(cat, fRow) {
+  let i = 0, h = `<div class="phd"><h5>${cat.n}</h5><p>${cat.s}</p></div><div class="lst">`;
+  cat.secs.forEach(([title, rows]) => { h += `<div class="sh">${title}</div>`; rows.forEach((r, ri) => { h += tvRow(r, segClass(ri, rows.length), fRow === i, i); i++; }); });
+  return h + `</div>`;
+}
+const rowCount = cat => cat.secs.reduce((n, [, rows]) => n + rows.length, 0);
+function tvSettingsHtml(o) {
+  const nav = o.nav === "cur" ? `<nav class="navc">${navCurHtml(o.cur, o.fNav)}</nav>`
+    : `<nav class="navn${o.ind === "hug" ? " hug" : ""}" style="--ih:${o.h}px">${navNewHtml(o)}</nav>`;
+  return `<div class="wall"></div><div class="scrim" style="--a:${pct(o.alpha)}"></div>${nav}${o.noPane ? "" : `<div class="pane">${paneHtml(CATS[o.cur], o.fList)}</div>`}`;
+}
+function keepVisible(sc, it, top0, margin = 12) {
+  if (!sc) return 0;
+  sc.scrollTop = top0 || 0;
+  if (!it) return sc.scrollTop;
+  const head = it.previousElementSibling, t = head && head.matches(".sh, .gh") ? head.offsetTop : it.offsetTop, b = it.offsetTop + it.offsetHeight;
+  if (b > sc.scrollTop + sc.clientHeight - margin) sc.scrollTop = b - sc.clientHeight + margin;
+  if (t < sc.scrollTop + margin) sc.scrollTop = Math.max(0, t - margin);
+  return sc.scrollTop;
+}
+function navStats(sc) {
+  const items = $$(".it", sc).filter(x => +x.dataset.n >= 1);
+  const vis = items.filter(x => x.offsetTop + x.offsetHeight <= sc.scrollTop + sc.clientHeight).length;
+  return { vis, h: $(".in", sc).offsetHeight };
+}
+const setK = (k, v) => $$(`[data-k="${k}"]`).forEach(x => { x.textContent = v; });
+
+function renderNow() {
+  const el = $("#tv-now");
+  el.innerHTML = tvSettingsHtml({ nav: "cur", alpha: 0.40, cur: LOOK, fNav: LOOK + 1, fList: -1 });
+  const sc = $(".navc", el);
+  keepVisible(sc, $(".focus", sc), 0);
+  sc.scrollTop = 0;
+  const st = navStats(sc);
+  setK("navc-vis", st.vis); setK("navc-h", st.h);
+}
+function renderA() {
+  const el = $("#tv-a"), a = S.a;
+  el.innerHTML = tvSettingsHtml({ nav: "new", alpha: 0.40, h: a.h, ind: a.ind, groups: a.groups, cur: a.cur, fNav: a.zone === "nav" ? a.f : -1, fList: a.zone === "list" ? a.row : -1 });
+  const sc = $(".navn", el);
+  a.scroll = keepVisible(sc, $(".focus", sc), a.zone === "nav" && a.f === 0 ? 0 : a.scroll);
+  if (a.zone === "list") keepVisible($(".lst", el), $(".lst .focus", el), 0);
+  const top = sc.scrollTop; sc.scrollTop = 0;
+  const st = navStats(sc); sc.scrollTop = top;
+  setK("a-vis", st.vis); setK("a-h", st.h);
+}
+let dwellT = 0;
+function dwell() {
+  clearTimeout(dwellT);
+  const f = S.a.f;
+  if (f < 1) return;
+  dwellT = setTimeout(() => { if (S.a.zone === "nav" && S.a.f === f && S.a.cur !== f - 1) { S.a.cur = f - 1; renderA(); } }, 150);
+}
+function onKeyA(e) {
+  const k = e.key, a = S.a;
+  if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter"].includes(k)) return;
+  e.preventDefault();
+  if (a.zone === "nav") {
+    if (k === "ArrowUp") { a.f = Math.max(0, a.f - 1); dwell(); }
+    if (k === "ArrowDown") { a.f = Math.min(CATS.length, a.f + 1); dwell(); }
+    if (k === "ArrowRight" || (k === "Enter" && a.f >= 1)) { if (a.f >= 1) a.cur = a.f - 1; a.zone = "list"; a.row = 0; }
+  } else {
+    const n = rowCount(CATS[a.cur]);
+    if (k === "ArrowUp") a.row = Math.max(0, a.row - 1);
+    if (k === "ArrowDown") a.row = Math.min(n - 1, a.row + 1);
+    if (k === "ArrowLeft") { a.zone = "nav"; a.f = a.cur + 1; }
+  }
+  renderA();
+}
+const VARIANTS = [
+  { t: "推荐：48dp · 整宽 · 只留间距", h: 48, ind: "full", groups: false },
+  { t: "项高 56dp（M3E 规范值）", h: 56, ind: "full", groups: false },
+  { t: "指示器贴合图标和文字", h: 48, ind: "hug", groups: false },
+  { t: "加组标题", h: 48, ind: "full", groups: true },
+];
+function renderCrops() {
+  const box = $("#crops");
+  box.innerHTML = VARIANTS.map((v, i) => `<div><div class="fit" data-w="300" data-h="540"><div class="fit-in"><div class="crop-in"><div class="tv" id="crop-${i}"></div></div></div></div><p class="crop-cap"><b>${v.t}</b><span id="crop-cap-${i}"></span></p></div>`).join("");
+  const stats = VARIANTS.map((v, i) => {
+    const el = $(`#crop-${i}`);
+    el.innerHTML = tvSettingsHtml({ nav: "new", alpha: 0.40, h: v.h, ind: v.ind, groups: v.groups, cur: LOOK, fNav: LOOK + 2, noPane: true });
+    const sc = $(".navn", el), st = navStats(sc);
+    $(`#crop-cap-${i}`).textContent = `首屏可见 ${st.vis} / 11 个分类，内容高 ${st.h}dp`;
+    return { st, sc };
+  });
+  setK("q-v48", stats[0].st.vis); setK("q-v56", stats[1].st.vis); setK("q-grp", stats[0].st.vis - stats[3].st.vis);
+  const hugItems = $$(".it", stats[2].sc);
+  const w = n => { const x = hugItems.find(it => it.textContent.trim() === n); return x ? Math.round(x.offsetWidth) : "—"; };
+  setK("q-hugw", w("播放")); setK("q-hugw2", w("订阅源与节目单"));
+  box.querySelectorAll(".fit").forEach(setupFit);
+}
+
+/* ================= 竖屏设置页（方案 B 用） ================= */
+const phoneShell = (alpha, inner, extra = "") => `<div class="wall"></div><div class="scrim" style="--a:${pct(alpha)}"></div><div class="stat"><span>21:40</span><span>5G ▮</span></div><div class="body">${inner}</div>${extra}`;
+function pRow([t, d, v, k], seg) {
+  const val = k !== "sw" && v ? `<span class="v">${v}</span>` : "";
+  const lines = 1 + (d ? 1 : 0) + (val ? 1 : 0);
+  const right = k === "sw" ? `<span class="sw${v ? " on" : ""}"></span>` : k === "link" ? svg("chev", "ic ic20 chev") : "";
+  return `<div class="prow ${seg}${lines > 1 ? " two" : ""}"><span class="tx"><span class="t">${t}</span>${d ? `<span class="d">${d}</span>` : ""}${val}</span>${right}</div>`;
+}
+function phoneSettingsHtml(cat) {
+  let h = `<div class="bar"><span class="ibtn">${svg("back")}</span></div><div class="pl"><div class="hd"><h4>${cat.n}</h4><p>${cat.s}</p></div>`;
+  cat.secs.forEach(([title, rows]) => { h += `<div class="sh">${title}</div>`; rows.forEach((r, ri) => { h += pRow(r, segClass(ri, rows.length)); }); });
+  return h + `</div>`;
+}
+function renderB() {
+  const a = ruleAlpha(), photo = S.wall && S.wall.isPhoto;
+  $("#tv-b0").innerHTML = tvSettingsHtml({ nav: "cur", alpha: 0.40, cur: LOOK, fNav: LOOK + 1, fList: -1 });
+  $("#tv-b1").innerHTML = tvSettingsHtml({ nav: "new", alpha: a, h: S.a.h, ind: S.a.ind, groups: S.a.groups, cur: LOOK, fNav: LOOK + 1, fList: -1 });
+  [$("#tv-b0 .navc"), $("#tv-b1 .navn")].forEach(sc => keepVisible(sc, $(".focus", sc), 0));
+  $("#b1-label").textContent = photo ? `照片遮罩 ${pct(a)} · 导航面板` : `不是照片，遮罩仍 40% · 导航面板`;
+  $("#ph-b0").innerHTML = phoneShell(0.40, phoneSettingsHtml(CATS[LOOK]));
+  $("#ph-b1").innerHTML = phoneShell(a, phoneSettingsHtml(CATS[LOOK]));
+  $("#pb1-label").textContent = photo ? `照片遮罩 ${pct(a)}` : "不是照片，40%";
+  $("#rule-hint").textContent = S.wall ? (photo ? `当前背景 ${S.wall.nat[0]}×${S.wall.nat[1]}，按照片处理` : `当前背景 ${S.wall.nat[0]}×${S.wall.nat[1]}，不是照片，样机仍用 40%`) : "";
+}
+
+/* ================= 音视频格式页 ================= */
+function oldDetails(d) {
+  const toBps = v => (v >= 1e6 ? `${Math.floor(v / 1e6)} Mbps` : v >= 1e3 ? `${Math.floor(v / 1e3)} Kbps` : `${v} bps`);
+  const out = [["软硬解码", d.hw ? "硬解" : "软解"], ["最大并发编解码器实例数量", String(d.inst)]];
+  if (d.video) out.push(["颜色格式", d.colors.join(", ")]);
+  else out.push(["音频码率范围", `${toBps(d.br[0])} - ${toBps(d.br[1])}`]);
+  if (d.video) {
+    out.push(["最大视频码率", toBps(d.br[1])], ["视频帧率范围", `${d.fr[0]}fps - ${d.fr[1]}fps`]);
+    out.push(["支持的视频帧率", RES.map((r, i) => `${r}: ${d.sup[i] == null ? "不受支持" : d.sup[i].toFixed(1) + "fps"}`).join("\n")]);
+    out.push(["可实现的视频帧率（可能无数据）", RES.map((r, i) => `${r}: ${d.sup[i] == null || d.ach[i] == null ? "不受支持" : d.ach[i].toFixed(1) + "fps"}`).join("\n")]);
+  }
+  return out;
+}
+function oldCodecHtml(focusFirst) {
+  const list = DECODERS.map((d, i) => `<div class="oli${i === 0 ? (focusFirst ? " focus" : " sel") : ""}"><div class="ov"><span class="mchip">${d.mime}</span>${svg(d.video ? "videocam" : "music")}</div><div class="hl">${d.name}</div></div>`).join("");
+  const det = oldDetails(DECODERS[0]).map(([t, s]) => `<div class="odi"><div class="t">${t}</div><div class="s">${s}</div></div>`).join("");
+  return `<div class="ocodec"><div class="ol">${list}</div><div class="od">${det}</div></div>`;
+}
+const crumb = `<span class="m">设置 / 帮助与诊断 / </span>本机支持的音视频格式`;
+const hwTag = d => `<span class="tag ${d.hw ? "hw" : "soft"}">${d.hw ? "硬解" : "软解"}</span>`;
+function detailKV(d) {
+  const kv = [["解码方式", d.hw ? "硬件解码" : "软件解码（占用 CPU）"], ["最多同时解码", `${d.inst} 路`]];
+  if (d.video) kv.push(["最高码率", bps(d.br[1])], ["帧率范围", `${d.fr[0]} – ${d.fr[1]} fps`], ["颜色格式", d.colors.map(c => CF[c] || c).join("、")]);
+  else kv.push(["码率范围", bpsRange(d.br)]);
+  return kv;
+}
+function resTable(d) {
+  const cell = (v, na) => (v == null ? `<td class="na">${na}</td>` : `<td>${fps(v)}</td>`);
+  return `<table class="rtab"><thead><tr><th>分辨率</th><th>标称最高帧率</th><th>实测可达帧率</th></tr></thead><tbody>${RES.map((r, i) => `<tr><td>${r}</td>${d.sup[i] == null ? `<td class="na">不支持</td><td class="na">不支持</td>` : cell(d.sup[i]) + cell(d.ach[i], "无数据")}</tr>`).join("")}</tbody></table>`;
+}
+function tvDetailHtml(d) {
+  const kv = detailKV(d).map(([k, v]) => `<div><div class="k">${k}</div><div class="v${k === "颜色格式" ? " long" : ""}">${v}</div></div>`).join("");
+  return `<div class="dt"><span>${fmtName(d.mime)}</span>${hwTag(d)}</div><div class="dm">${d.name} · ${d.mime}</div>
+    <div class="db${d.video ? "" : " audio"}"><div class="kv">${kv}</div>${d.video ? resTable(d) : `<p class="dnote">音频解码器没有分辨率和帧率数据。</p>`}</div>`;
+}
+function renderC0() {
+  $("#tv-c0").innerHTML = `<div class="wall"></div><div class="scrim" style="--a:40%"></div><div class="tbar"><span class="tbtn">${svg("back", "ic ic20")}返回</span><div class="crumb-t">${crumb}</div></div>${oldCodecHtml(true)}`;
+  $("#ph-c0").innerHTML = phoneShell(0.40, `<div class="bar"><span class="ibtn">${svg("back")}</span><div class="crumb-t">${crumb}</div></div>${oldCodecHtml(false)}`);
+}
+function renderC1() {
+  const c = S.c, d = DECODERS[c.idx];
+  let list = "";
+  [["视频", VIDEO], ["音频", AUDIO]].forEach(([title, arr]) => {
+    list += `<div class="sh">${title}</div>`;
+    arr.forEach((x, j) => {
+      const i = DECODERS.indexOf(x), here = i === c.idx;
+      list += `<div class="row two ${segClass(j, arr.length)}${here && c.zone === "list" ? " focus" : ""}${here && c.zone !== "list" ? " sel" : ""}" data-d="${i}"><div class="tx"><div class="t">${fmtName(x.mime)}</div><div class="d mono">${x.name}</div></div>${hwTag(x)}</div>`;
+    });
+  });
+  const el = $("#tv-c1");
+  el.innerHTML = `<div class="wall"></div><div class="scrim" style="--a:${pct(ruleAlpha())}"></div>
+    <span class="tbtn solo${c.zone === "back" ? " focus" : ""}">${svg("back", "ic ic20")}返回</span>
+    <div class="cph"><h5>本机支持的音视频格式</h5><p>${codecSummary()}</p></div>
+    <div class="clist">${list}</div><div class="cdet">${tvDetailHtml(d)}</div>`;
+  const sc = $(".clist", el);
+  S.c.scroll = keepVisible(sc, $(`.row[data-d="${c.idx}"]`, sc), c.idx === 0 ? 0 : S.c.scroll || 0);
+}
+function onKeyC(e) {
+  const k = e.key, c = S.c;
+  if (!["ArrowUp", "ArrowDown"].includes(k)) return;
+  e.preventDefault();
+  if (c.zone === "back") { if (k === "ArrowDown") c.zone = "list"; }
+  else if (k === "ArrowUp") { if (c.idx === 0) c.zone = "back"; else c.idx--; }
+  else c.idx = Math.min(DECODERS.length - 1, c.idx + 1);
+  renderC1();
+}
+function phoneCodecHtml() {
+  let h = `<div class="bar"><span class="ibtn">${svg("back")}</span></div><div class="pl"><div class="hd"><h4>本机支持的音视频格式</h4><p>${codecSummary()}</p></div>`;
+  [["视频", VIDEO, "videocam"], ["音频", AUDIO, "music"]].forEach(([title, arr, ic]) => {
+    h += `<div class="sh">${title}<small>${arr.length} 个</small></div>`;
+    arr.forEach((x, j) => { h += `<button type="button" class="prow two ${segClass(j, arr.length)}" data-d="${DECODERS.indexOf(x)}"><span class="lead">${svg(ic)}</span><span class="tx"><span class="t">${fmtName(x.mime)}</span><span class="d mono">${x.name}</span></span>${hwTag(x)}</button>`; });
+  });
+  return h + `</div>`;
+}
+function sheetHtml(d) {
+  const kv = detailKV(d);
+  return `<div class="sh-scrim" data-close></div><div class="sheet" role="dialog" aria-label="${fmtName(d.mime)}"><span class="handle"></span><div class="sc">
+    <div class="st"><span>${fmtName(d.mime)}</span>${hwTag(d)}</div><div class="sm">${d.name}</div><div class="sm">${d.mime}</div>
+    <div class="seg">${kv.map(([k, v], i) => `<div class="kvr ${segClass(i, kv.length)}"><span class="k">${k}</span><span class="v">${v}</span></div>`).join("")}</div>
+    ${d.video ? `<div class="ssh">各分辨率帧率</div><div class="rtc">${resTable(d)}</div><p class="snote">标称：解码器声明支持的最高帧率。实测：系统测过能达到的帧率，没测过的写「无数据」。</p>` : ""}
+  </div></div>`;
+}
+function renderPhonesC() {
+  const a = ruleAlpha();
+  const p1 = $("#ph-c1"), top = $(".body", p1) ? $(".body", p1).scrollTop : 0;
+  p1.innerHTML = phoneShell(a, phoneCodecHtml(), S.sheet == null ? "" : sheetHtml(DECODERS[S.sheet]));
+  $(".body", p1).scrollTop = top;
+  $("#ph-c2").innerHTML = phoneShell(a, phoneCodecHtml(), sheetHtml(VIDEO[1]));
+  $("#ph-c3").innerHTML = phoneShell(a, phoneCodecHtml(), sheetHtml(VIDEO[1]));
+  const s3 = $("#ph-c3 .sheet .sc"); s3.scrollTop = s3.scrollHeight;
+}
+function renderFmtTable() {
+  $("#fmt-table").innerHTML = `<thead><tr><th>mime</th><th>显示名</th><th>mime</th><th>显示名</th></tr></thead><tbody>${
+    Array.from({ length: Math.ceil(FMT.length / 2) }, (_, i) => { const a = FMT[i], b = FMT[i + Math.ceil(FMT.length / 2)]; return `<tr><td>${a[0]}</td><td>${a[1]}</td>${b ? `<td style="font-family:var(--mono);font-size:12.5px">${b[0]}</td><td>${b[1]}</td>` : "<td></td><td></td>"}</tr>`; }).join("")
+  }</tbody>`;
+  $("#k-fmtn").textContent = FMT.length;
+}
+
+/* ================= 对比度表与自适应 ================= */
+function renderTable() {
+  const img = S.wall && S.wall.small, pa = S.photoA, la = ruleAlpha();
+  const cell = (v, th = 4.5) => (v == null ? `<td class="n">—</td>` : `<td class="n ${v < th ? "bad" : "ok"}">${v.toFixed(1)}</td>`);
+  let h = `<thead><tr><th rowspan="2">元素</th><th rowspan="2">文字 · 底</th><th colspan="2">现状 · 遮罩 40%</th><th colspan="2">方案 · 遮罩 ${pct(pa)}</th><th colspan="2">所选背景最差处${S.wall ? (S.wall.isPhoto ? "（照片）" : "（非照片，方案仍 40%）") : ""}</th></tr>
+    <tr><th class="n">白像素</th><th class="n">黑像素</th><th class="n">白像素</th><th class="n">黑像素</th><th class="n">现状</th><th class="n">方案</th></tr></thead><tbody>`;
+  for (const pk of ["dark", "light"]) {
+    const P = RGB[pk];
+    h += `<tr class="grp"><td colspan="8">${PAL[pk].name}</td></tr>`;
+    for (const e of ELEMS) {
+      h += `<tr><td>${e.name}<small>${e.note}</small></td><td>${e.desc}</td>${cell(eff(e, "cur", P, 0.40, WHITE), e.th)}${cell(eff(e, "cur", P, 0.40, BLACK), e.th)}${cell(eff(e, "new", P, pa, WHITE), e.th)}${cell(eff(e, "new", P, pa, BLACK), e.th)}${cell(img ? regionMin(e, "cur", P, 0.40, img) : null, e.th)}${cell(img ? regionMin(e, "new", P, la, img) : null, e.th)}</tr>`;
+    }
+  }
+  $("#ctable").innerHTML = h + `</tbody>`;
+  const nd = needAlpha("dark"), nl = needAlpha("light");
+  $("#cneed").innerHTML = `按纯白 / 纯黑像素算，<b>全部过线（正文 4.5:1、大字 3:1）所需的最低照片遮罩：深色 ${nd}%，浅色 ${nl}%</b>（导航已在面板里）。跟随背景取色是浅色方案，结果接近浅色。`;
+  const sumE = ELEMS.find(e => e.id === "sum");
+  setK("v70d", eff(sumE, "new", RGB.dark, 0.70, WHITE).toFixed(1));
+  setK("v70l", eff(sumE, "new", RGB.light, 0.70, BLACK).toFixed(1));
+  setK("need", Math.max(nd, nl));
+}
+function adaptiveFor(pk) {
+  const t = S.wall.tiny, d = t.data, px = [];
+  for (let i = 0; i < d.length; i += 4) px.push({ c: [d[i], d[i + 1], d[i + 2]], l: lum([d[i], d[i + 1], d[i + 2]]), i: i / 4 });
+  px.sort((a, b) => a.l - b.l);
+  const q = pk === "dark" ? px[Math.floor(0.9 * (px.length - 1))] : px[Math.floor(0.1 * (px.length - 1))];
+  const P = RGB[pk];
+  let k = 40;
+  while (k < 95 && ratio(P.onSurfaceVariant, mix(P.sc, k / 100, q.c)) < 4.5) k++;
+  return { k, q };
+}
+function renderAdaptive() {
+  if (!S.wall) return;
+  const cv = $("#tiny"); cv.getContext("2d").putImageData(S.wall.tiny, 0, 0);
+  const ad = adaptiveFor("dark"), al = adaptiveFor("light"), ab = adaptiveFor("bg");
+  const place = (el, q) => { const x = q.i % 32, y = Math.floor(q.i / 32); el.style.left = `${x * 6}px`; el.style.top = `${y * 6}px`; };
+  place($("#mk-d"), ad.q); place($("#mk-l"), al.q);
+  $("#mk-l").style.boxShadow = "0 0 0 2px #000, 0 0 0 3px #fff";
+  const photo = S.wall.isPhoto;
+  $("#adapt-out").innerHTML = `当前背景：深色配色 p90 像素亮度 ${ad.q.l.toFixed(2)} → <b>${ad.k}%</b>；浅色配色 p10 像素亮度 ${al.q.l.toFixed(2)} → <b>${al.k}%</b>；跟随背景取色 → <b>${ab.k}%</b>。${photo ? "" : "（当前背景不是照片，实际不走这条，仍是 40%。）"}`;
+  setK("ad", ad.k); setK("al", al.k);
+  S.adapt = { dark: ad.k, light: al.k, bg: ab.k };
+}
+
+/* ================= 背景图（合成「照片」） ================= */
+const BUILTIN_PNG = "iVBORw0KGgoAAAANSUhEUgAAAAUAAAAFCAYAAACNbyblAAAAAXNSR0IArs4c6QAAAHFJREFUGFdjTOyZ/YeRiZHp////DExMjJ+4uXjuM8Z1TP/DzMzMyMjI+JeVhfUXn4DgH8bgip5/bGys/xhZmH/zCwgyComLsjI6xpaDBP+wc3N+l1NVZZWQEeNgtArI/8HMyvSRT1z4g7K+Dr+4uIggAGfFG/oO8CLdAAAAAElFTkSuQmCC";
+function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function noise1(r, n) { const v = Array.from({ length: n + 1 }, r); return x => { const xx = ((x % n) + n) % n, i = Math.floor(xx), f = xx - i, u = (1 - Math.cos(f * Math.PI)) / 2; return v[i] * (1 - u) + v[i + 1] * u; }; }
+function fbm1(r, oct) { const ns = Array.from({ length: oct }, () => noise1(r, 64)); return x => { let s = 0, amp = 1, f = 1, norm = 0; for (const n of ns) { s += n(x * f) * amp; norm += amp; amp *= 0.5; f *= 2.03; } return s / norm; }; }
+function grain(ctx, W, H, r, amt, sparkle) {
+  const im = ctx.getImageData(0, 0, W, H), p = im.data;
+  for (let i = 0; i < p.length; i += 4) { const n = (r() - 0.5) * 2 * amt; p[i] += n; p[i + 1] += n; p[i + 2] += n; if (sparkle && r() < sparkle) { p[i] = p[i + 1] = p[i + 2] = 255; } }
+  ctx.putImageData(im, 0, 0);
+}
+function ellipse(ctx, x, y, rx, ry, rot) { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2); ctx.fill(); }
+function drawSnow(ctx, W, H) {
+  const r = rng(11);
+  let g = ctx.createLinearGradient(0, 0, 0, H * 0.6);
+  g.addColorStop(0, "#8fb7de"); g.addColorStop(0.5, "#cfe2f2"); g.addColorStop(1, "#f1f6fb");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const sg = ctx.createRadialGradient(W * 0.8, H * 0.12, 0, W * 0.8, H * 0.12, W * 0.36);
+  sg.addColorStop(0, "rgba(255,255,255,1)"); sg.addColorStop(0.08, "rgba(255,253,245,.95)"); sg.addColorStop(0.35, "rgba(255,255,255,.35)"); sg.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = sg; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.filter = "blur(10px)";
+  for (let i = 0; i < 90; i++) { ctx.fillStyle = `rgba(255,255,255,${0.18 + r() * 0.4})`; ellipse(ctx, r() * W, 30 + r() * H * 0.36, 60 + r() * 300, 4 + r() * 18, -0.06 + r() * 0.12); }
+  ctx.restore();
+  const ridgeA = fbm1(r, 5), far = x => H * 0.585 - Math.pow(ridgeA(x / W * 7), 1.6) * H * 0.3;
+  ctx.beginPath(); ctx.moveTo(0, H); for (let x = 0; x <= W; x += 4) ctx.lineTo(x, far(x)); ctx.lineTo(W, H); ctx.closePath();
+  g = ctx.createLinearGradient(0, H * 0.3, 0, H * 0.62); g.addColorStop(0, "#7f96ad"); g.addColorStop(1, "#b7c8d8"); ctx.fillStyle = g; ctx.fill();
+  const capN = fbm1(r, 4);
+  ctx.beginPath(); for (let x = 0; x <= W; x += 4) ctx.lineTo(x, far(x)); for (let x = W; x >= 0; x -= 4) ctx.lineTo(x, far(x) + 14 + capN(x / W * 30) * 70); ctx.closePath();
+  ctx.fillStyle = "rgba(246,249,252,.92)"; ctx.fill();
+  ctx.strokeStyle = "rgba(70,86,104,.55)"; ctx.lineCap = "round";
+  for (let i = 0; i < 280; i++) { const x = r() * W, y0 = far(x) + 6 + r() * 30; ctx.lineWidth = 1 + r() * 2.5; ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x + (r() - 0.5) * 20, y0 + 10 + r() * 50); ctx.stroke(); }
+  const ridgeB = fbm1(r, 4), near = x => H * 0.66 - ridgeB(x / W * 4) * H * 0.1;
+  ctx.beginPath(); ctx.moveTo(0, H); for (let x = 0; x <= W; x += 4) ctx.lineTo(x, near(x)); ctx.lineTo(W, H); ctx.closePath();
+  g = ctx.createLinearGradient(0, H * 0.55, 0, H * 0.72); g.addColorStop(0, "#dfe8f1"); g.addColorStop(1, "#f4f8fb"); ctx.fillStyle = g; ctx.fill();
+  const trees = ["#1a262b", "#22313a", "#2e3f45", "#141d1f"];
+  for (let x = -10; x < W + 10;) {
+    const dense = ridgeB(x / W * 11) > 0.45;
+    x += dense ? 3 + r() * 6 : 10 + r() * 40;
+    if (!dense && r() < 0.6) continue;
+    const base = near(x) + 2 + r() * 10, h = 14 + r() * (dense ? 60 : 30), w = h * (0.28 + r() * 0.14);
+    ctx.fillStyle = trees[(r() * 4) | 0]; ctx.beginPath(); ctx.moveTo(x, base - h); ctx.lineTo(x + w / 2, base); ctx.lineTo(x - w / 2, base); ctx.closePath(); ctx.fill();
+    if (r() < 0.5) { ctx.fillStyle = "rgba(240,245,250,.8)"; ctx.beginPath(); ctx.moveTo(x, base - h); ctx.lineTo(x + w * 0.18, base - h * 0.62); ctx.lineTo(x - w * 0.18, base - h * 0.62); ctx.closePath(); ctx.fill(); }
+  }
+  const fy = H * 0.7;
+  g = ctx.createLinearGradient(0, fy, 0, H); g.addColorStop(0, "#eaf1f7"); g.addColorStop(0.4, "#f8fbfe"); g.addColorStop(1, "#ffffff");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, H); for (let x = 0; x <= W; x += 8) ctx.lineTo(x, fy + Math.sin(x / W * 6) * 14); ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+  ctx.save(); ctx.filter = "blur(6px)";
+  for (let i = 0; i < 14; i++) {
+    const y = fy + 30 + r() * (H - fy - 40), k1 = 120 + r() * 80, th = 8 + r() * 14;
+    ctx.fillStyle = `rgba(170,190,212,${0.18 + r() * 0.25})`; ctx.beginPath(); ctx.moveTo(-50, y);
+    for (let x = -50; x <= W + 50; x += 40) ctx.lineTo(x, y + Math.sin(x / k1 + i) * 10);
+    for (let x = W + 50; x >= -50; x -= 40) ctx.lineTo(x, y + th + Math.sin(x / 160 + i) * 10);
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+  ctx.strokeStyle = "rgba(150,172,196,.7)"; ctx.lineWidth = 3;
+  for (const off of [0, 14]) { ctx.beginPath(); ctx.moveTo(W * 0.05 + off, H); ctx.bezierCurveTo(W * 0.3 + off, H * 0.9, W * 0.35 + off, H * 0.8, W * 0.62 + off, fy + 20); ctx.stroke(); }
+  for (let i = 0; i < 7; i++) {
+    const x = W * (0.55 + r() * 0.42), y = fy + 60 + r() * (H - fy - 80), s = 12 + r() * 34;
+    ctx.fillStyle = "#3e4852"; ellipse(ctx, x, y, s, s * 0.55, 0);
+    ctx.fillStyle = "rgba(250,252,255,.95)"; ellipse(ctx, x - s * 0.1, y - s * 0.28, s * 0.9, s * 0.3, 0);
+  }
+  grain(ctx, W, H, r, 5, 0.0015);
+}
+function drawForest(ctx, W, H) {
+  const r = rng(23);
+  let g = ctx.createLinearGradient(0, 0, W * 0.3, H); g.addColorStop(0, "#f4f9ff"); g.addColorStop(0.5, "#d6e8f7"); g.addColorStop(1, "#b5d0e6");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const sg = ctx.createRadialGradient(W * 0.34, H * 0.24, 0, W * 0.34, H * 0.24, W * 0.4);
+  sg.addColorStop(0, "rgba(255,255,255,1)"); sg.addColorStop(0.15, "rgba(255,255,248,.95)"); sg.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = sg; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.filter = "blur(8px)";
+  for (let i = 0; i < 60; i++) { ctx.fillStyle = `rgba(120,150,110,${0.15 + r() * 0.2})`; ellipse(ctx, r() * W, H * 0.62 + r() * H * 0.2, 40 + r() * 120, 30 + r() * 80, 0); }
+  ctx.restore();
+  const spots = [];
+  const branch = (x, y, ang, len, w, depth) => {
+    const x2 = x + Math.cos(ang) * len, y2 = y + Math.sin(ang) * len;
+    ctx.strokeStyle = "#161c10"; ctx.lineWidth = w; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo((x + x2) / 2 + (r() - 0.5) * len * 0.3, (y + y2) / 2 + (r() - 0.5) * len * 0.3, x2, y2); ctx.stroke();
+    if (depth <= 0 || len < 30) { spots.push([x2, y2]); return; }
+    const n = 2 + (r() < 0.4 ? 1 : 0);
+    for (let i = 0; i < n; i++) branch(x2, y2, ang + (r() - 0.5) * 1.3, len * (0.62 + r() * 0.2), Math.max(1.2, w * 0.66), depth - 1);
+    if (r() < 0.5) spots.push([x2, y2]);
+  };
+  branch(-40, H * 0.95, -1.05, 380, 26, 5);
+  branch(-30, H * 0.15, 0.15, 360, 20, 5);
+  branch(W * 0.86, H + 20, -1.65, 420, 30, 5);
+  branch(W * 0.55, -30, 1.9, 300, 16, 4);
+  branch(W + 30, H * 0.3, 3.0, 340, 18, 5);
+  const dark = ["#0a170b", "#102414", "#173019", "#1f3d1d", "#25481f"], mid = ["#3b6527", "#4f7d33"], lit = ["#8ab84c", "#b6d671", "#e2efa4"];
+  const leaf = (x, y) => { const t = r(); ctx.fillStyle = t < 0.74 ? dark[(r() * dark.length) | 0] : t < 0.93 ? mid[(r() * mid.length) | 0] : lit[(r() * lit.length) | 0]; ellipse(ctx, x, y, 5 + r() * 12, 2.5 + r() * 6, r() * Math.PI); };
+  for (const [x, y] of spots) { const n = (18 + r() * 34) | 0, rad = 30 + r() * 60; for (let i = 0; i < n; i++) { const a = r() * Math.PI * 2, d = Math.sqrt(r()) * rad; leaf(x + Math.cos(a) * d, y + Math.sin(a) * d); } }
+  for (let i = 0; i < 5200; i++) leaf(r() * W, H * 0.8 + Math.pow(r(), 0.6) * H * 0.25);
+  for (let i = 0; i < 2600; i++) leaf(Math.pow(r(), 1.4) * W * 0.55, Math.pow(r(), 1.6) * H * 0.42);
+  ctx.save(); ctx.globalCompositeOperation = "screen"; ctx.filter = "blur(2px)";
+  for (let i = 0; i < 70; i++) { ctx.fillStyle = `rgba(255,250,225,${0.12 + r() * 0.3})`; ellipse(ctx, r() * W, r() * H, 4 + r() * 22, 4 + r() * 22, 0); }
+  ctx.restore();
+  grain(ctx, W, H, r, 6, 0);
+}
+const loadImg = src => new Promise((ok, bad) => { const im = new Image(); im.onload = () => ok(im); im.onerror = bad; im.src = src; });
+function coverDraw(ctx, img, iw, ih, W, H) { const s = Math.max(W / iw, H / ih), sw = W / s, sh = H / s; ctx.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, 0, 0, W, H); }
+const canvas = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+const WALLS = {};
+async function buildWall(kind, file) {
+  if (kind !== "custom" && WALLS[kind]) return WALLS[kind];
+  const W = 1920, H = 1080, c = canvas(W, H), ctx = c.getContext("2d");
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+  let nat;
+  if (kind === "builtin") { const im = await loadImg("data:image/png;base64," + BUILTIN_PNG); coverDraw(ctx, im, 5, 5, W, H); nat = [5, 5]; }
+  else if (kind === "bright") { drawSnow(ctx, W, H); nat = [W, H]; }
+  else if (kind === "busy") { drawForest(ctx, W, H); nat = [W, H]; }
+  else { const u = URL.createObjectURL(file); try { const im = await loadImg(u); nat = [im.naturalWidth, im.naturalHeight]; coverDraw(ctx, im, nat[0], nat[1], W, H); } finally { URL.revokeObjectURL(u); } }
+  const blob = await new Promise(ok => c.toBlob(ok, "image/jpeg", 0.92));
+  const small = canvas(480, 270), sx = small.getContext("2d"); sx.imageSmoothingQuality = "high"; sx.drawImage(c, 0, 0, 480, 270);
+  const mid = canvas(120, 68), mx = mid.getContext("2d"); mx.imageSmoothingQuality = "high"; mx.drawImage(small, 0, 0, 120, 68);
+  const tiny = canvas(32, 18), tx = tiny.getContext("2d"); tx.imageSmoothingQuality = "high"; tx.drawImage(mid, 0, 0, 32, 18);
+  const w = { kind, url: URL.createObjectURL(blob), nat, isPhoto: Math.max(nat[0], nat[1]) > 64, small: sx.getImageData(0, 0, 480, 270), tiny: tx.getImageData(0, 0, 32, 18) };
+  if (kind !== "custom") WALLS[kind] = w;
+  return w;
+}
+const WALL_NAME = { builtin: "内置「地海蔚蓝」", bright: "明亮照片（合成）", busy: "繁杂照片（合成）", custom: "自选图片" };
+async function setWall(kind, file) {
+  $("#wall-info").textContent = "正在生成背景…";
+  try {
+    const w = await buildWall(kind, file);
+    if (S.wall && S.wall.kind === "custom" && S.wall !== w) URL.revokeObjectURL(S.wall.url);
+    S.wall = w; S.wallKind = kind;
+    document.documentElement.style.setProperty("--wall-img", `url("${w.url}")`);
+    $$("#wallsel > [data-w]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.w === kind)));
+    $("#wall-info").innerHTML = `${WALL_NAME[kind]} · <b>${w.nat[0]}×${w.nat[1]}</b> · ${w.isPhoto ? "按照片处理" : "内置主题，遮罩 40%"}`;
+    renderDynamic();
+  } catch (err) {
+    $("#wall-info").textContent = "图片读取失败，换一张试试";
+  }
+}
+
+/* ================= 缩放与交互 ================= */
+function setupFit(el) {
+  if (el._fit) return; el._fit = true;
+  const w = +el.dataset.w, h = +el.dataset.h, inner = el.firstElementChild;
+  el.style.maxWidth = `${w}px`; inner.style.width = `${w}px`; inner.style.height = `${h}px`;
+  const apply = () => { const s = Math.min(1, el.clientWidth / w); inner.style.transform = `scale(${s})`; el.style.height = `${h * s}px`; };
+  new ResizeObserver(apply).observe(el); apply();
+}
+function setScheme(s) {
+  S.scheme = s;
+  $$(".mock-root").forEach(m => { m.dataset.scheme = s; });
+  $$("#scheme button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.s === s)));
+  try { localStorage.setItem("mytv-m3e-refresh-scheme", s); } catch (e) { /* 无痕模式等 */ }
+}
+function setPhotoA(v) {
+  S.photoA = v / 100;
+  $("#alpha").value = String(v);
+  setK("pa", v);
+  $$("#alpha-presets button").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.v === v)));
+  scheduleDynamic();
+}
+let rafId = 0;
+const scheduleDynamic = () => { cancelAnimationFrame(rafId); rafId = requestAnimationFrame(renderDynamic); };
+function renderDynamic() { renderB(); renderC1(); renderPhonesC(); renderTable(); renderAdaptive(); }
+function bindGroup(id, fn) {
+  $$(`#${id} button`).forEach(b => b.addEventListener("click", () => {
+    $$(`#${id} button`).forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+    fn(b.dataset.v);
+  }));
+}
+
+$$("#scheme button").forEach(b => b.addEventListener("click", () => setScheme(b.dataset.s)));
+$$("#wallsel > button").forEach(b => b.addEventListener("click", () => setWall(b.dataset.w)));
+$("#file").addEventListener("change", e => { const f = e.target.files && e.target.files[0]; if (f) setWall("custom", f); e.target.value = ""; });
+$("#alpha").addEventListener("input", e => setPhotoA(+e.target.value));
+$$("#alpha-presets button").forEach(b => b.addEventListener("click", () => setPhotoA(+b.dataset.v)));
+$("#use-adapt").addEventListener("click", () => { if (S.adapt) setPhotoA(S.adapt[S.scheme]); });
+bindGroup("opt-h", v => { S.a.h = +v; renderA(); renderB(); });
+bindGroup("opt-ind", v => { S.a.ind = v; renderA(); renderB(); });
+bindGroup("opt-grp", v => { S.a.groups = v === "1"; renderA(); renderB(); });
+
+const tvA = $("#tv-a");
+tvA.addEventListener("keydown", onKeyA);
+tvA.addEventListener("click", e => {
+  const it = e.target.closest("[data-n]"), row = e.target.closest(".row");
+  if (it) { S.a.zone = "nav"; S.a.f = +it.dataset.n; dwell(); }
+  else if (row) { S.a.zone = "list"; S.a.row = +row.dataset.i; }
+  renderA(); tvA.focus({ preventScroll: true });
+});
+const tvC = $("#tv-c1");
+tvC.addEventListener("keydown", onKeyC);
+tvC.addEventListener("click", e => {
+  const row = e.target.closest(".row[data-d]"), back = e.target.closest(".tbtn");
+  if (row) { S.c.zone = "list"; S.c.idx = +row.dataset.d; } else if (back) S.c.zone = "back";
+  renderC1(); tvC.focus({ preventScroll: true });
+});
+$("#ph-c1").addEventListener("click", e => {
+  const row = e.target.closest("[data-d]");
+  if (e.target.closest("[data-close]")) S.sheet = null;
+  else if (row && !e.target.closest(".sheet")) S.sheet = +row.dataset.d;
+  else return;
+  renderPhonesC();
+});
+
+/* 初次渲染：先用纯色底画出来，背景图生成好再刷新 */
+renderNow(); renderA(); renderCrops(); renderC0(); renderFmtTable(); renderDynamic();
+$$(".fit").forEach(setupFit);
+try { const s = localStorage.getItem("mytv-m3e-refresh-scheme"); if (s && PAL[s]) setScheme(s); } catch (e) { /* 无痕模式等 */ }
+requestAnimationFrame(() => setWall("bright"));
+</script>
+</body>
+</html>
