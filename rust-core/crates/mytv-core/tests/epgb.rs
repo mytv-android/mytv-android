@@ -220,3 +220,38 @@ fn parse_helper_path_is_stable() {
     // Guards against accidental fixture moves.
     assert!(Path::new(&fixture("basic.xml")).exists());
 }
+
+#[test]
+fn invalid_utf8_file_falls_back_to_lossy_streaming() {
+    let xml_path = temp_path("xml");
+    let out = temp_path("epgb");
+    let mut xml = b"<?xml version=\"1.0\" encoding=\"UTF-8\"?><tv><channel id=\"c\"><display-name>C</display-name></channel>\
+        <programme channel=\"c\" start=\"20240101120000\" stop=\"20240101130000\"><title>A"
+        .to_vec();
+    xml.push(0xFF);
+    xml.extend_from_slice(b"B</title></programme></tv>");
+    std::fs::write(&xml_path, &xml).unwrap();
+
+    let (channels, programmes) = xmltv_to_epgb(&xml_path, &out, &options(), &|| false).unwrap();
+    assert_eq!((channels, programmes), (1, 1));
+
+    let data = std::fs::read(&out).unwrap();
+    std::fs::remove_file(&xml_path).ok();
+    std::fs::remove_file(&out).ok();
+
+    let string_count = u32_at(&data, 24);
+    let string_offset = u64_at(&data, 56) as usize;
+    let offset_table = string_offset + 4;
+    let data_start = offset_table + 4 * (string_count as usize + 1);
+    let strings: Vec<&str> = (0..string_count as usize)
+        .map(|i| {
+            let start = u32_at(&data, offset_table + 4 * i) as usize;
+            let end = u32_at(&data, offset_table + 4 * (i + 1)) as usize;
+            std::str::from_utf8(&data[data_start + start..data_start + end]).unwrap()
+        })
+        .collect();
+    assert!(
+        strings.iter().any(|value| value.contains('\u{FFFD}')),
+        "lossy replacement missing: {strings:?}"
+    );
+}

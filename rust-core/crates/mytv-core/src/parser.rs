@@ -67,6 +67,15 @@ pub(crate) fn parse(bytes: &[u8], opts: &Options, cancel: &dyn Fn() -> bool) -> 
     }
 }
 
+/// 从任意 `BufRead` 流式解析：不把整份 XML 读进内存，峰值只剩解析结果本身。
+pub(crate) fn parse_reader<R: BufRead>(
+    reader: R,
+    opts: &Options,
+    cancel: &dyn Fn() -> bool,
+) -> Result<Db, Error> {
+    parse_once(reader, opts, cancel)
+}
+
 fn strip_bom(bytes: &[u8]) -> &[u8] {
     match bytes {
         [0xEF, 0xBB, 0xBF, rest @ ..] => rest,
@@ -74,8 +83,8 @@ fn strip_bom(bytes: &[u8]) -> &[u8] {
     }
 }
 
-fn parse_once(bytes: &[u8], opts: &Options, cancel: &dyn Fn() -> bool) -> Result<Db, Error> {
-    let mut reader = Reader::from_reader(bytes);
+fn parse_once<R: BufRead>(input: R, opts: &Options, cancel: &dyn Fn() -> bool) -> Result<Db, Error> {
+    let mut reader = Reader::from_reader(input);
     reader.config_mut().trim_text(false);
 
     let preferred_language = opts.preferred_language.to_lowercase();
