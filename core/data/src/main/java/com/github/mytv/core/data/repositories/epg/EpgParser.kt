@@ -43,6 +43,10 @@ object EpgParser : Loggable("EpgParser") {
         var icon: String? = null,
     )
 
+    /** 标题/简介的首选语言：已设置的 App 语言，未设置时取系统语言。 */
+    fun preferredLanguage(): String =
+        (AppCompatDelegate.getApplicationLocales().get(0) ?: Locale.getDefault()).language
+
     private data class ProgrammeItem(
         val channel: String,
         val start: Long,
@@ -73,8 +77,7 @@ object EpgParser : Loggable("EpgParser") {
 
             val timeParser = TimeParser()
             // 只比语言子标签：界面语言是 zh-Hans，节目单常写 lang="zh"/"zh-CN"，整 Locale 比较永远不相等。
-            val preferredLanguage =
-                (AppCompatDelegate.getApplicationLocales().get(0) ?: Locale.getDefault()).language
+            val preferredLanguage = EpgParser.preferredLanguage()
             val langMatches = HashMap<String, Boolean>()
             fun isPreferredLang(lang: String?): Boolean {
                 if (lang.isNullOrEmpty()) return false

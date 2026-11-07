@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tv>
+  <channel id="c">
+    <display-name>C</display-name>
+  </channel>
+  <programme channel="c" start="20240101120000" stop="20240101130000"><title>local</title></programme>
+  <programme channel="c" start="20240101120000 +0800" stop="20240101130000 +0800"><title>plus</title></programme>
+  <programme channel="c" start="20240101120000 -0530" stop="20240101130000 -0530"><title>minus</title></programme>
+  <programme channel="c" start="20240101120000junk" stop=""><title>trailing</title></programme>
+  <programme channel="c" start="20240101120000 +9999" stop="2024"><title>badzone</title></programme>
+  <programme channel="c" start="20240101" stop="20241301120000"><title>short</title></programme>
+  <programme channel="c" start="20240101120000+0800" stop="20240101130000+08:00"><title>nospace</title></programme>
+  <programme channel="c" start="20240101120000 GMT+08:00" stop=" 20240101130000 "><title>gmt</title></programme>
+  <programme channel="c" start="20240230120000" stop="20240230130000"><title>invalid day</title></programme>
+</tv>

@@ -107,12 +107,20 @@ fun SettingsEpgSourceScreen(
                     if (cacheSize > 0) {
                         try {
                             val jsonFile = epgSource.cacheFile("json")
-                            if (jsonFile.exists()) {
-                                val json = jsonFile.readText()
-                                val epgList = com.github.mytv.core.data.utils.Globals.json.decodeFromString<com.github.mytv.core.data.entities.epg.EpgList>(json)
+                            val binaryFile = epgSource.cacheFile("epgb")
+                            val counts = when {
+                                binaryFile.exists() ->
+                                    com.github.mytv.core.data.repositories.epg.EpgBinary.readCounts(binaryFile)
+                                jsonFile.exists() -> {
+                                    val epgList = com.github.mytv.core.data.utils.Globals.json.decodeFromString<com.github.mytv.core.data.entities.epg.EpgList>(jsonFile.readText())
+                                    epgList.size to epgList.sumOf { it.programmeList.size }
+                                }
+                                else -> null
+                            }
+                            if (counts != null) {
                                 epgSourceDetails[epgSource.hashCode()] = EpgSourceDetail.Ready(
-                                    channelCount = epgList.size,
-                                    programCount = epgList.sumOf { it.programmeList.size },
+                                    channelCount = counts.first,
+                                    programCount = counts.second,
                                     cacheSize = cacheSize,
                                     lastUpdate = lastModified,
                                 )

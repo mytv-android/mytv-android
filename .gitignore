@@ -33,5 +33,7 @@ output
 # 本地交叉编译 AirPlay 接收核心（cast-native/build.sh）的中间目录与产物
 /cast-native/build
 /cast-native/dist
+# 本地交叉编译 Rust 核心库（rust-core/build.ps1）的中间目录；产物已拷入 jniLibs
+/rust-core/target
 # Python 工具脚本产生的字节码
 __pycache__/

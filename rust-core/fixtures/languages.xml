@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tv>
+  <channel id="c1">
+    <display-name>Channel 1</display-name>
+  </channel>
+  <programme channel="c1" start="20240101000000">
+    <title lang="en">English only</title>
+    <desc lang="en">D-en</desc>
+  </programme>
+  <programme channel="c1" start="20240101010000">
+    <title lang="en">English</title>
+    <title lang="zh-CN">简体</title>
+    <desc lang="en">English description</desc>
+    <desc lang="zh_CN">中文简介</desc>
+  </programme>
+  <programme channel="c1" start="20240101020000">
+    <title lang="zh-Hans">简体二</title>
+    <desc lang="ZH">大写语言</desc>
+  </programme>
+  <programme channel="c1" start="20240101030000">
+    <title>NoLang</title>
+    <title lang="en">Later English</title>
+    <desc>   </desc>
+    <desc>Real description</desc>
+  </programme>
+  <programme channel="c1" start="20240101040000">
+    <title>   </title>
+    <desc> </desc>
+  </programme>
+</tv>

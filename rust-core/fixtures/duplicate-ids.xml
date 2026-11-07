@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tv>
+  <channel id="dup"><display-name>First</display-name></channel>
+  <channel id="dup"><display-name>Second</display-name></channel>
+  <channel id="other"><display-name>Other</display-name></channel>
+  <programme channel="dup" start="20240101020000"><title>Second programme</title></programme>
+  <programme channel="dup" start="20240101010000"><title>First programme</title></programme>
+  <programme channel="other" start="20240101030000"><title>Other programme</title></programme>
+</tv>

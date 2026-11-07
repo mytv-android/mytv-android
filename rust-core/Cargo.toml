@@ -1,0 +1,20 @@
+[workspace]
+resolver = "2"
+members = ["crates/mytv-core", "crates/mytv-jni"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+
+[workspace.dependencies]
+jni = "0.22.4"
+quick-xml = "0.42"
+xxhash-rust = { version = "0.8", features = ["xxh64"] }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "unwind"
+debug = "line-tables-only"
+strip = false

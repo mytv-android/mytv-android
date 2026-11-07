@@ -364,12 +364,15 @@ class SettingsViewModel : ViewModel() {
         // 外存开关开启时缓存位于外部存储目录，缓存信息必须按实际路径统计
         val jsonFile = source.cacheFile("json")
         val xmlFile = source.cacheFile("xml")
+        val binaryFile = source.cacheFile("epgb")
 
         val size = (if (jsonFile.exists()) jsonFile.length() else 0L) +
-                (if (xmlFile.exists()) xmlFile.length() else 0L)
+                (if (xmlFile.exists()) xmlFile.length() else 0L) +
+                (if (binaryFile.exists()) binaryFile.length() else 0L)
         val lastModified = maxOf(
             if (jsonFile.exists()) jsonFile.lastModified() else 0L,
-            if (xmlFile.exists()) xmlFile.lastModified() else 0L
+            if (xmlFile.exists()) xmlFile.lastModified() else 0L,
+            if (binaryFile.exists()) binaryFile.lastModified() else 0L
         )
         return size to lastModified
     }

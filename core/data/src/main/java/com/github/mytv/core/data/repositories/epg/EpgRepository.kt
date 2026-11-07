@@ -1,7 +1,10 @@
 package com.github.mytv.core.data.repositories.epg
 
+import android.content.pm.ApplicationInfo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.encodeToStream
@@ -13,6 +16,7 @@ import com.github.mytv.core.data.network.HttpException
 import com.github.mytv.core.data.network.request
 import com.github.mytv.core.data.repositories.FileCacheRepository
 import com.github.mytv.core.data.repositories.epg.fetcher.EpgFetcher
+import com.github.mytv.core.data.rust.RustCore
 import com.github.mytv.core.data.repositories.epg.fetcher.JsonTemplateEpgFetcher
 import com.github.mytv.core.data.repositories.epg.fetcher.StalkerEpgFetcher
 import com.github.mytv.core.data.utils.Globals
@@ -133,6 +137,97 @@ class EpgRepository(private val source: EpgSource) :
     }
 
     /**
+     * XML 源优先走 Rust 解析生成的 `.epgb` 缓存：库不可用、解析失败或校验不通过时返回 null，
+     * 由调用方回退原 JSON 路径。
+     */
+    private suspend fun loadXmlEpgByRust(noCache: Boolean): EpgList? {
+        if (!RustCore.isAvailable) return null
+        val cache = object : FileCacheRepository(source.cacheFile("epgb").absolutePath, true) {
+            suspend fun open(refresh: suspend () -> InputStream): InputStream =
+                getOrRefreshInputStream({ lastModified, _ -> isExpired(lastModified, noCache) }, refresh)
+
+            fun cachedFile(): File = getCacheFile()
+        }
+        return try {
+            val t = measureTimedValue {
+                cache.open { generateEpgb() }.use { EpgBinary.read(it) }
+            }
+            val epgList = t.value
+            if (epgList.isEmpty()) throw Exception("获取节目单为空")
+            log.i(
+                "加载节目单（${source.name}）：${epgList.size}个频道，${epgList.sumOf { it.programmeList.size }}个节目（Rust）",
+                null,
+                t.duration,
+            )
+            if (isDebuggable) verifyWithKotlinParser(epgList)
+            epgList
+        } catch (ex: Throwable) {
+            currentCoroutineContext().ensureActive()
+            if (ex is CancellationException) throw ex
+            log.e("Rust 解析节目单（${source.name}）失败，回退 Kotlin", ex)
+            runCatching { cache.cachedFile().delete() }
+            null
+        }
+    }
+
+    /** Rust 需要文件路径；xml 缓存由 [EpgXmlRepository] 负责刷新与原子落盘。 */
+    private suspend fun generateEpgb(): InputStream {
+        val xmlFile = epgXmlRepository.getXmlFile()
+        val tempFile = File.createTempFile("epg_", ".epgb", Globals.cacheDir)
+        try {
+            val counts = RustCore.convert(
+                xml = xmlFile,
+                out = tempFile,
+                preferredLanguage = EpgParser.preferredLanguage(),
+                timeZoneOffsetHours = source.timeZoneOffset,
+            )
+            if (counts[0] <= 0) throw Exception("获取节目单为空")
+        } catch (ex: Throwable) {
+            tempFile.delete()
+            throw ex
+        }
+        return object : FilterInputStream(tempFile.inputStream()) {
+            override fun close() {
+                try { super.close() } finally { tempFile.delete() }
+            }
+        }
+    }
+
+    private val isDebuggable: Boolean by lazy {
+        Globals.context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+    }
+
+    /** 影子对比：debug 构建额外跑一遍 Kotlin 解析，只比摘要，不一致写日志。 */
+    private suspend fun verifyWithKotlinParser(rust: EpgList) {
+        runCatching {
+            val kotlin = EpgParser.fromXml(epgXmlRepository.cachedFile().inputStream()).shiftTimeZone()
+            val rustSummary = epgSummary(rust)
+            val kotlinSummary = epgSummary(kotlin)
+            if (rustSummary == kotlinSummary) {
+                log.d("节目单解析影子对比一致：$rustSummary")
+            } else {
+                log.e("节目单解析影子对比不一致：rust=$rustSummary kotlin=$kotlinSummary")
+            }
+        }.onFailure { log.e("节目单解析影子对比失败", it) }
+    }
+
+    private fun epgSummary(epgList: EpgList): String {
+        var channelHash = 0L
+        var programmeHash = 0L
+        var programmeCount = 0
+        for (epg in epgList) {
+            channelHash = channelHash * 31 + epg.id.hashCode()
+            for (name in epg.channelList) channelHash = channelHash * 31 + name.hashCode()
+            for (programme in epg.programmeList) {
+                programmeHash = programmeHash * 31 + programme.startAt + programme.endAt * 7 +
+                    programme.title.hashCode() + (programme.description?.hashCode() ?: 0)
+                programmeCount++
+            }
+        }
+        return "${epgList.size}/$programmeCount/$channelHash/$programmeHash"
+    }
+
+    /**
      * 获取节目单列表
      *
      * @param channelKeys 频道名集合，仅对 DIYP/Lovetv/SPTV 类型源生效（每频道抓取）；XML 源忽略此参数。
@@ -140,6 +235,9 @@ class EpgRepository(private val source: EpgSource) :
     suspend fun getEpgList(noCache: Boolean, channelKeys: Set<String>? = null): EpgList =
         withContext(Dispatchers.Default) {
             try {
+                if (source.type in BINARY_CACHE_TYPES) {
+                    loadXmlEpgByRust(noCache)?.let { return@withContext it }
+                }
                 val stream = getOrRefreshInputStream(
                     { lastModified, _ -> isExpired(lastModified, noCache) },
                 ) {
@@ -165,6 +263,17 @@ class EpgRepository(private val source: EpgSource) :
         }
 
     suspend fun getCachedEpgListOrNull(): EpgList? = withContext(Dispatchers.Default) {
+        if (source.type in BINARY_CACHE_TYPES && RustCore.isAvailable) {
+            val binaryFile = source.cacheFile("epgb")
+            if (binaryFile.isFile && binaryFile.length() > 0L) {
+                runCatching { binaryFile.inputStream().use { EpgBinary.read(it) } }
+                    .onSuccess { epgList ->
+                        log.i("加载节目单缓存（${source.name}）：${epgList.size}个频道，${epgList.sumOf { it.programmeList.size }}个节目")
+                        return@withContext epgList
+                    }
+                    .onFailure { log.e("加载节目单缓存（${source.name}）失败", it) }
+            }
+        }
         val stream = getCacheInputStream() ?: return@withContext null
         runCatching {
             stream.use {
@@ -180,10 +289,14 @@ class EpgRepository(private val source: EpgSource) :
 
     override suspend fun clearCache() {
         epgXmlRepository.clearCache()
+        source.cacheFile("epgb").delete()
         super.clearCache()
     }
 
     companion object {
+        /** 走 Rust `.epgb` 缓存的节目单源类型；其余源保持 JSON 缓存。 */
+        private val BINARY_CACHE_TYPES = setOf(EpgSourceType.XML, EpgSourceType.XML_GZ)
+
         /** 按频道逐次请求的节目单源类型（JSON 模板 / SPTV） */
         private val CHANNEL_BASED_TYPES = setOf(
             EpgSourceType.DIYP,
@@ -204,6 +317,15 @@ private class EpgXmlRepository(private val source: EpgSource) :
     FileCacheRepository(source.cacheFile("xml").absolutePath, true) {
 
     private val log = Logger.create("EpgXmlRepository")
+
+    /** 确保 xml 已刷新并落盘后返回缓存文件：Rust 解析需要文件路径。 */
+    suspend fun getXmlFile(): File {
+        getXml().use { }
+        return getCacheFile()
+    }
+
+    /** 已落盘的 xml 缓存，不触发刷新；供影子对比使用。 */
+    fun cachedFile(): File = getCacheFile()
 
     suspend fun getXml(): InputStream {
         return getOrRefreshInputStream(0) {

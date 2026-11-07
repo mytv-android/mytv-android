@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tv>
+  <channel id=" cctv1 ">
+    <display-name>CCTV-1</display-name>
+    <display-name>  </display-name>
+    <logo src="http://logo/one.png"/>
+    <icon src="http://logo/one2.png"/>
+  </channel>
+  <channel id="cctv2">
+    <display-name>CCTV-2</display-name>
+    <icon src="http://logo/two.png"/>
+  </channel>
+  <channel id="noname">
+    <logo src="http://logo/none.png"/>
+  </channel>
+  <programme channel="cctv1" start="20240101120000 +0800" stop="20240101130000 +0800">
+    <title lang="en">Morning News</title>
+    <title lang="zh">早间新闻</title>
+    <desc lang="en">English description</desc>
+    <desc lang="zh-CN">中文简介</desc>
+  </programme>
+  <programme channel="cctv1" start="20240101100000 +0800" stop="20240101110000 +0800">
+    <title>Earlier &amp; First</title>
+    <desc><![CDATA[CDATA <text>]]></desc>
+  </programme>
+  <programme channel="cctv2" start="20240101120000 +0800" stop="20240101130000 +0800">
+    <title>A &#38; B &#x4E2D;</title>
+  </programme>
+</tv>

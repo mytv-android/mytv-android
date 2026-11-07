@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tv>
+  <programme channel="late" start="20240101000000"><title>before channel</title></programme>
+  <channel id="late"><display-name>Late</display-name></channel>
+  <programme channel="late" start="20240101030000"><title>third start</title></programme>
+  <programme channel="late" start="20240101010000"><title>first A</title></programme>
+  <programme channel="late" start="20240101010000"><title>first B</title></programme>
+  <programme channel="unknown" start="20240101020000"><title>unknown channel</title></programme>
+  <programme start="20240101020000"><title>no channel attr</title></programme>
+</tv>

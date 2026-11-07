@@ -1,0 +1,8 @@
+[package]
+name = "mytv-core"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+quick-xml.workspace = true
+xxhash-rust.workspace = true

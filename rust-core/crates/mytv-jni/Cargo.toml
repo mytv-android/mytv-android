@@ -1,0 +1,12 @@
+[package]
+name = "mytv-jni"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+name = "mytv_core"
+crate-type = ["cdylib"]
+
+[dependencies]
+mytv-core = { path = "../mytv-core" }
+jni.workspace = true
