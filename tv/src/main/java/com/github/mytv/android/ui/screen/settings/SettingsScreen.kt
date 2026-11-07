@@ -124,7 +124,8 @@ fun SettingsScreen(
     val showNavRail = !isPortrait && currentCategory != null
     val showNavRailState = rememberUpdatedState(showNavRail)
     // 返回上一页；左右两栏且右栏已在根页（见 isAtPaneRoot）时直接退出设置，右栏不露出分类列表。
-    // 电视导航旁的分类页：焦点在列表里时先回到导航，焦点已在导航上再退出设置
+    // 电视导航旁的分类页：焦点在列表里时先回到导航，焦点已在导航上再退出设置。
+    // 直接打开到子页（它就是起始页，没有上一页可弹）时退出设置，不然返回键没反应
     val navigateUpInPane: () -> Unit = {
         when {
             isSideBySideState.value && navController.isAtPaneRoot() -> onBackPressed()
@@ -135,7 +136,7 @@ fun SettingsScreen(
                 if (navRailState.paneHasFocus && category != null) navRailState.focusNav(category) else onBackPressed()
             }
 
-            else -> navController.navigateUp()
+            else -> if (!navController.navigateUp()) onBackPressed()
         }
     }
     // 左栏点分类：只换右栏的分类页，右栏返回栈保持 [起始页, 分类页, 子页…]；右栏正显示这个分类时不重建

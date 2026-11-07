@@ -95,8 +95,10 @@ enum class CodecMode {
 
     companion object {
         fun fromMediaCodecInfo(mediaCodecInfo: MediaCodecInfo): CodecMode {
+            // 系统标记优先；OMX.google.* 在 Android 10–12 两个标记都不带（会被误判成硬解），落到下面按名称判断
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                return if (mediaCodecInfo.isSoftwareOnly) Software else Hardware
+                if (mediaCodecInfo.isHardwareAccelerated) return Hardware
+                if (mediaCodecInfo.isSoftwareOnly) return Software
             }
 
             if (mediaCodecInfo.isAudioCodec()) return Software
