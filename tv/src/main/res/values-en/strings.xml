@@ -1014,7 +1014,7 @@
     <string name="settings_choice_seek_reload">Reload the URL</string>
     <string name="settings_choice_seek_player">Seek in player</string>
     <string name="settings_choice_update_stable">Stable</string>
-    <string name="settings_choice_update_beta">Beta</string>
+    <string name="settings_choice_update_beta">Preview</string>
     <string name="settings_choice_update_dev">Dev</string>
     <string name="settings_choice_decoder_config_none">Do not remember</string>
     <string name="settings_choice_decoder_config_host">Per website</string>
@@ -1175,7 +1175,7 @@
     <string name="settings_section_app_boot">On boot</string>
     <string name="settings_section_app_update">Updates</string>
     <string name="settings_section_app_storage">Storage &amp; permissions</string>
-    <string name="settings_app_update_channel_desc">Beta gets new features sooner but may be less stable</string>
+    <string name="settings_app_update_channel_desc">Preview gets new features sooner but may be less stable</string>
     <string name="settings_app_clear_cache_desc">Channel logos, previews and other temporary files</string>
     <string name="settings_app_permissions_desc">See which permissions the app needs and why</string>
     <string name="settings_app_restore_desc">Return every setting to how it was after install</string>

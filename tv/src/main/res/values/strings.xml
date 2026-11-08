@@ -1041,9 +1041,9 @@
     <string name="settings_choice_time_always">一直显示</string>
     <string name="settings_choice_seek_reload">重新请求地址</string>
     <string name="settings_choice_seek_player">播放器内跳转</string>
-    <string name="settings_choice_update_stable">正式版</string>
-    <string name="settings_choice_update_beta">测试版</string>
-    <string name="settings_choice_update_dev">开发版</string>
+    <string name="settings_choice_update_stable">稳定版本</string>
+    <string name="settings_choice_update_beta">预览版本</string>
+    <string name="settings_choice_update_dev">开发版本</string>
     <string name="settings_choice_decoder_config_none">不记忆</string>
     <string name="settings_choice_decoder_config_host">按网站记忆</string>
     <string name="settings_choice_decoder_config_url">按完整地址记忆</string>
@@ -1194,7 +1194,7 @@
     <string name="settings_section_app_boot">开机</string>
     <string name="settings_section_app_update">更新</string>
     <string name="settings_section_app_storage">存储与权限</string>
-    <string name="settings_app_update_channel_desc">测试版更早拿到新功能，也可能不稳定</string>
+    <string name="settings_app_update_channel_desc">预览版本更早拿到新功能，也可能不稳定</string>
     <string name="settings_app_clear_cache_desc">台标、预览图等临时文件</string>
     <string name="settings_app_permissions_desc">查看应用需要的权限和用途</string>
     <string name="settings_app_restore_desc">所有设置回到刚安装时的状态</string>

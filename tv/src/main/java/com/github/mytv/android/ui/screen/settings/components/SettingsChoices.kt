@@ -648,7 +648,7 @@ fun networkRetryIntervalChoice(): SettingsChoice {
     }
 }
 
-/** 更新渠道：正式版 / 测试版 / 开发版；选完立即按新渠道检查更新（[onCheckUpdate] 即 SettingsScreen 的同名参数） */
+/** 更新渠道：稳定版本 / 预览版本 / 开发版本；选完立即按新渠道检查更新（[onCheckUpdate] 即 SettingsScreen 的同名参数） */
 @Composable
 fun updateChannelChoice(onCheckUpdate: () -> Unit): SettingsChoice {
     val values = listOf("stable", "beta", "dev")

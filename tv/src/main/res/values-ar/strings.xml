@@ -890,7 +890,7 @@
     <string name="settings_choice_seek_reload">إعادة طلب الرابط</string>
     <string name="settings_choice_seek_player">التنقل داخل المشغّل</string>
     <string name="settings_choice_update_stable">مستقر</string>
-    <string name="settings_choice_update_beta">تجريبي</string>
+    <string name="settings_choice_update_beta">معاينة</string>
     <string name="settings_choice_update_dev">تطوير</string>
     <string name="settings_choice_decoder_config_none">عدم التذكر</string>
     <string name="settings_choice_decoder_config_host">حسب الموقع</string>
@@ -1068,7 +1068,7 @@
     <string name="settings_section_app_boot">عند الإقلاع</string>
     <string name="settings_section_app_update">التحديثات</string>
     <string name="settings_section_app_storage">التخزين والأذونات</string>
-    <string name="settings_app_update_channel_desc">يحصل الإصدار التجريبي على الميزات الجديدة أسرع لكنه قد يكون أقل استقرارًا</string>
+    <string name="settings_app_update_channel_desc">يحصل إصدار المعاينة على الميزات الجديدة أسرع لكنه قد يكون أقل استقرارًا</string>
     <string name="settings_app_clear_cache_desc">شعارات القنوات والمعاينات وغيرها من الملفات المؤقتة</string>
     <string name="settings_app_permissions_desc">عرض الأذونات التي يحتاجها التطبيق والغرض منها</string>
     <string name="settings_app_restore_desc">إعادة جميع الإعدادات إلى حالتها بعد التثبيت</string>
