@@ -35,8 +35,13 @@ fun rememberCanRequestPackageInstallsPermission(): Pair<Boolean, () -> Unit> {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 hasPermission = context.packageManager.canRequestPackageInstalls()
 
+                // 部分定制 ROM（尤其是电视盒子）该接口恒返回 false，但安装器其实可用，
+                // 所以不能断言「一定没授予」，只提示状态未刷新。
                 if (!hasPermission) {
-                    Snackbar.show("未授予 应用内安装其他应用 权限", type = SnackbarType.ERROR)
+                    Snackbar.show(
+                        "安装未知应用 状态未刷新，若已开启开关请直接重试更新",
+                        type = SnackbarType.ERROR,
+                    )
                 }
             }
         }
@@ -50,14 +55,29 @@ fun rememberCanRequestPackageInstallsPermission(): Pair<Boolean, () -> Unit> {
             hasPermission = context.packageManager.canRequestPackageInstalls()
 
             if (!hasPermission) {
+                // 电视盒子上这一页经常缺失：带包名 → 不带包名 → 应用详情页逐级降级
                 runCatching {
-                    val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
+                    val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
+                        data = Uri.parse("package:${context.packageName}")
+                    }
                     launcher.launch(intent)
                 }.onFailure {
-                    Snackbar.show(
-                        "无法找到对应的设置项，请手动授予 应用内安装其他应用 权限。",
-                        type = SnackbarType.ERROR,
-                    )
+                    runCatching {
+                        launcher.launch(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES))
+                    }.onFailure {
+                        runCatching {
+                            launcher.launch(
+                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                    data = Uri.parse("package:${context.packageName}")
+                                }
+                            )
+                        }.onFailure {
+                            Snackbar.show(
+                                "无法找到对应的设置项，请手动授予 应用内安装其他应用 权限。",
+                                type = SnackbarType.ERROR,
+                            )
+                        }
+                    }
                 }
             }
         }

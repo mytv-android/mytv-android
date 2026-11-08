@@ -14,12 +14,17 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.KeyEventType
@@ -47,7 +52,6 @@ import com.github.mytv.android.ui.utils.focusOnLaunched
 import com.github.mytv.android.ui.utils.gridColumns
 import com.github.mytv.android.ui.utils.handleKeyEvents
 import com.github.mytv.android.ui.utils.isPortraitLayout
-import com.github.mytv.android.ui.utils.rememberCanRequestPackageInstallsPermission
 import java.io.File
 
 /**
@@ -72,18 +76,28 @@ fun BoxScope.UpdateRemindScreen(
     val dynamicCinema = LocalDynamicCinemaTokens.current
     var visible by remember { mutableStateOf(false) }
 
-    val (hasPermission, requestPermission) = rememberCanRequestPackageInstallsPermission()
-
-    LaunchedEffect(hasPermission) {
-        if (hasPermission && updateViewModel.updateDownloaded) {
-            ApkInstaller.installApk(context, latestFile.path)
-        }
-    }
+    // 安装权限不做事前判断：部分电视盒子 canRequestPackageInstalls() 恒返回 false，
+    // 但系统安装器完全可用，能否安装由 startActivity 的结果说话，降级逻辑全在 ApkInstaller 里。
+    // 只有三级安装入口全都起不来时才需要回前台重试——用户可能刚去设置里补了授权。
+    var installRetryPending by remember { mutableStateOf(false) }
+    val retryPending by rememberUpdatedState(installRetryPending)
 
     LaunchedEffect(updateViewModel.updateDownloaded) {
         if (!updateViewModel.updateDownloaded) return@LaunchedEffect
-        if (hasPermission) ApkInstaller.installApk(context, latestFile.path)
-        else requestPermission()
+
+        ApkInstaller.installApk(context, latestFile.path) { installRetryPending = true }
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && retryPending) {
+                installRetryPending = false
+                ApkInstaller.installApk(context, latestFile.path) { installRetryPending = true }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     LaunchedEffect(Unit) {

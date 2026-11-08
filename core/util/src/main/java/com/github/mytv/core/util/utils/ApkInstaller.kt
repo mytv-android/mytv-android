@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -11,6 +12,7 @@ import android.content.IntentSender
 import android.content.pm.PackageInstaller
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -26,6 +28,13 @@ object ApkInstaller {
     private const val MIME_APK = "application/vnd.android.package-archive"
     private const val INSTALL_RESULT_ACTION = "com.github.mytv.core.util.action.INSTALL_RESULT"
 
+    /**
+     * 授权页跳转次数上限。授权页打得开、但固件根本不认这个开关时，
+     * 「回前台重试安装 → 再跳授权页」会无限循环，超限后直接转手动安装。
+     */
+    private const val MAX_PERMISSION_PAGE_ATTEMPTS = 2
+    private var permissionPageAttempts = 0
+
     /** PackageInstaller 结果回传用的动态接收器，同一时刻只保留一个。 */
     private var installResultReceiver: BroadcastReceiver? = null
 
@@ -34,9 +43,18 @@ object ApkInstaller {
      * startActivity 会直接抛 ActivityNotFoundException，因此按
      * ACTION_VIEW → ACTION_INSTALL_PACKAGE → PackageInstaller 会话依次尝试，
      * 全部不可用时引导去系统设置页。
+     *
+     * 这里刻意不判断 PackageManager.canRequestPackageInstalls()：部分定制 ROM（尤其是电视盒子）
+     * 恒返回 false，但系统安装器完全可用，用它做前置门槛会把能装的更新判成不能装。
+     *
+     * @param onInstallUnavailable 三级安装入口全部起不来时回调，调用方可据此在回前台时重试一次
      */
     @SuppressLint("SetWorldReadable")
-    fun installApk(context: Context, originalApkPath: String) {
+    fun installApk(
+        context: Context,
+        originalApkPath: String,
+        onInstallUnavailable: () -> Unit = {},
+    ) {
         val sourceFile = File(originalApkPath)
         if (!sourceFile.exists()) {
             Log.e(TAG, "Source APK not found: $originalApkPath")
@@ -51,6 +69,14 @@ object ApkInstaller {
         }
 
         Log.d(TAG, "Copied APK to: ${targetApk.absolutePath}")
+
+        packageRejectReason(context, targetApk)?.let { reason ->
+            Log.w(TAG, "拒绝安装：$reason")
+            onMain(context) {
+                Toast.makeText(context.applicationContext, reason, Toast.LENGTH_LONG).show()
+            }
+            return
+        }
 
         val apkUri: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             try {
@@ -80,7 +106,8 @@ object ApkInstaller {
                 "系统没有可用的安装器，请在设置中允许安装未知应用后重试",
                 Toast.LENGTH_LONG,
             ).show()
-            requestInstallPermission(context)
+            onInstallUnavailable()
+            requestInstallPermission(context, targetApk.absolutePath)
         }
     }
 
@@ -89,6 +116,8 @@ object ApkInstaller {
         val intent = Intent(action).apply {
             addCategory(Intent.CATEGORY_DEFAULT)
             setDataAndType(apkUri, MIME_APK)
+            // 部分 ROM 的安装器只读 clipData 不读 setData，漏了这一条会静默失败或报权限错误
+            clipData = ClipData.newRawUri("", apkUri)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
@@ -100,6 +129,45 @@ object ApkInstaller {
     } catch (e: Exception) {
         Log.w(TAG, "$action 唤起安装器失败", e)
         false
+    }
+
+    /**
+     * 安装前核对包名与版本号，防止装错包 / 降级。
+     *
+     * 解析不出信息时返回 null 放行：部分 ROM 的 getPackageArchiveInfo 对合法 APK 也返回 null，
+     * 不能因为核验不到就拦住正常更新。
+     */
+    @Suppress("DEPRECATION")
+    private fun packageRejectReason(context: Context, apkFile: File): String? {
+        val archive = try {
+            context.packageManager.getPackageArchiveInfo(apkFile.absolutePath, 0)
+        } catch (e: Exception) {
+            Log.w(TAG, "解析安装包信息失败", e)
+            null
+        } ?: return null
+
+        if (archive.packageName != context.packageName) {
+            return "安装包（${archive.packageName}）与本应用不匹配，已取消安装"
+        }
+
+        val archiveVersionCode =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) archive.longVersionCode
+            else archive.versionCode.toLong()
+
+        val installedVersionCode = try {
+            context.packageManager.getPackageInfo(context.packageName, 0).let {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) it.longVersionCode
+                else it.versionCode.toLong()
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "读取已安装版本号失败", e)
+            -1L
+        }
+
+        if (installedVersionCode >= 0 && archiveVersionCode < installedVersionCode) {
+            return "安装包版本（$archiveVersionCode）低于已安装版本（$installedVersionCode），已取消安装"
+        }
+        return null
     }
 
     /**
@@ -208,13 +276,82 @@ object ApkInstaller {
         else Handler(Looper.getMainLooper()).post(block)
     }
 
-    fun requestInstallPermission(context: Context) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
-                data = Uri.parse("package:${context.packageName}")
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK
-            }
-            context.startActivity(intent)
+    /**
+     * 打开「安装未知应用」授权页。电视盒子上这一页经常缺失，按
+     * 带包名 → 不带包名 → 应用详情页 逐级降级；跳转次数有上限，
+     * 超限（或三级都打不开）时把 APK 导出到外部目录，让用户手动安装。
+     */
+    fun requestInstallPermission(context: Context, apkPath: String? = null) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+
+        if (permissionPageAttempts >= MAX_PERMISSION_PAGE_ATTEMPTS) {
+            Log.w(TAG, "授权页跳转已达上限，转手动安装")
+            exportApkForManualInstall(context, apkPath)
+            return
         }
+        permissionPageAttempts++
+
+        val candidates = listOf(
+            // 部分 ROM 只认带包名的页面
+            Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
+                data = Uri.parse("package:${context.packageName}")
+            },
+            // 部分 ROM 只提供全局页面
+            Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES),
+            // 兜底：应用详情页里也有「安装未知应用」开关
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.parse("package:${context.packageName}")
+            },
+        )
+
+        for (intent in candidates) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            try {
+                context.startActivity(intent)
+                return
+            } catch (e: Exception) {
+                Log.w(TAG, "打不开安装授权设置页", e)
+            }
+        }
+
+        exportApkForManualInstall(context, apkPath)
+    }
+
+    /** 最后退路：把 APK 复制到外部可访问目录并给出完整路径，交给文件管理器/U 盘安装。 */
+    private fun exportApkForManualInstall(context: Context, apkPath: String?) {
+        val exportedPath = exportApkPath(context, apkPath)
+        val text = if (exportedPath != null) {
+            "无法打开安装授权设置，安装包已导出到：$exportedPath，请用文件管理器打开该文件完成安装"
+        } else {
+            "无法打开安装授权设置，且安装包导出失败，请重启应用后重试"
+        }
+        Log.w(TAG, text)
+        onMain(context) {
+            Toast.makeText(context.applicationContext, text, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /**
+     * 优先放公共 Downloads（文件管理器/U 盘都看得到），失败再退回应用自己的外部文件目录。
+     * Android 11+ 未授予「管理全部文件」时公共目录不可写，此时只能给出应用目录路径。
+     */
+    @Suppress("DEPRECATION")
+    private fun exportApkPath(context: Context, apkPath: String?): String? {
+        val source = apkPath?.let(::File)?.takeIf { it.exists() } ?: return null
+        val targets = listOfNotNull(
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+            context.getExternalFilesDir(null),
+        )
+        for (dir in targets) {
+            try {
+                if (!dir.exists() && !dir.mkdirs()) continue
+                return File(dir, source.name)
+                    .apply { writeBytes(source.readBytes()) }
+                    .absolutePath
+            } catch (e: Exception) {
+                Log.w(TAG, "导出到 ${dir.absolutePath} 失败", e)
+            }
+        }
+        return null
     }
 }
