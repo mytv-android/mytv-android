@@ -180,7 +180,7 @@ class FsVideoPlayer(
                     target.reset()
                     metadata = Metadata()
                     triggerMetadata(metadata)
-                    applyOptions(target, playData.headers, playData.url, line.ijkAnalyzeDurationUs)
+                    applyOptions(target, playData.headers, playData.url)
                     target.setDataSource(playData.url)
                     withContext(Dispatchers.Main) { target.prepareAsync() }
                     triggerPrepared()
@@ -198,7 +198,6 @@ class FsVideoPlayer(
         player: FSPlayer,
         headers: Map<String, String>,
         url: String,
-        analyzeDurationUs: Long?,
     ) {
         player.setOption(FSPlayer.OPT_CATEGORY_PLAYER, "video-renderer", "auto")
         // 文本字幕 cue 回传，供应用层字幕翻译；原文仍由内核渲染。
@@ -218,28 +217,6 @@ class FsVideoPlayer(
         player.setOption(FSPlayer.OPT_CATEGORY_PLAYER, "start-on-prepared", 1L)
         player.setOption(FSPlayer.OPT_CATEGORY_PLAYER, "soundtouch", 1L)
 
-        // 秒开：与 IJK 的选项配对齐——解码器快速模式、跳过帧率探测、异步初始化解码器，
-        // 以及按「更好的探测」开关选择 analyzeduration/probesize/fflags。
-        val betterDetection = Configs.videoPlayerApplyBetterDetection
-        player.setOption(FSPlayer.OPT_CATEGORY_PLAYER, "fast", 1L)
-        player.setOption(FSPlayer.OPT_CATEGORY_PLAYER, "skip-calc-frame-rate", 1L)
-        player.setOption(FSPlayer.OPT_CATEGORY_PLAYER, "async-init-decoder", 1L)
-        player.setOption(
-            FSPlayer.OPT_CATEGORY_FORMAT,
-            "fflags",
-            if (betterDetection) "+discardcorrupt+genpts+nobuffer" else "+fastseek+nobuffer",
-        )
-        player.setOption(
-            FSPlayer.OPT_CATEGORY_FORMAT,
-            "analyzeduration",
-            analyzeDurationUs ?: if (betterDetection) 2_500_000L else 1L,
-        )
-        player.setOption(
-            FSPlayer.OPT_CATEGORY_FORMAT,
-            "probesize",
-            if (betterDetection) 5_000_000L else 102_400L,
-        )
-
         val rtspTransport =
             if (Configs.videoPlayerRtspTransport == Configs.RtspTransport.TCP) "tcp" else "udp"
         player.setOption(FSPlayer.OPT_CATEGORY_FORMAT, "rtsp_transport", rtspTransport)
@@ -252,11 +229,6 @@ class FsVideoPlayer(
         player.setOption(FSPlayer.OPT_CATEGORY_FORMAT, "reconnect", 1L)
         player.setOption(FSPlayer.OPT_CATEGORY_FORMAT, "multiple_requests", 1L)
         player.setOption(FSPlayer.OPT_CATEGORY_FORMAT, "icy", 0L)
-        player.setOption(
-            FSPlayer.OPT_CATEGORY_FORMAT,
-            "timeout",
-            Configs.videoPlayerLoadTimeout * 1000L,
-        )
         player.setOption(
             FSPlayer.OPT_CATEGORY_FORMAT,
             "protocol_whitelist",
