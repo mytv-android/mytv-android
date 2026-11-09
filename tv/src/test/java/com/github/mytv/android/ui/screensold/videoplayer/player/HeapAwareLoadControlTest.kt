@@ -27,6 +27,7 @@ class HeapAwareLoadControlTest {
         limit: Int = 128,
         delegateAllocator: Allocator = pool,
         shouldLoad: Boolean = true,
+        forceGc: () -> Unit = {},
     ): HeapAwareLoadControl =
         HeapAwareLoadControl(
             delegate = object : LoadControl {
@@ -44,6 +45,7 @@ class HeapAwareLoadControlTest {
             maxBufferBytes = limit,
             reserveBytes = 128L,
             freeHeapBytes = LongSupplier { freeBytes },
+            forceGc = forceGc,
         )
 
     private fun parameters(bufferedDurationUs: Long = 1_000_000L) = LoadControl.Parameters(
@@ -103,6 +105,22 @@ class HeapAwareLoadControlTest {
         freeBytes = 192L
         allocator.allocate()
         assertEquals(64, pool.totalBytesAllocated)
+    }
+
+    @Test
+    fun headroomIsRecheckedAfterForcedGcBeforeBlockingLoading() {
+        var gcCalls = 0
+        val control = control(forceGc = { gcCalls++; freeBytes = 1024L })
+        freeBytes = 0L
+
+        // 余量不足先回收再判定：回收后余量恢复，加载继续，不必等到缓冲放空
+        assertTrue(control.shouldContinueLoading(parameters()))
+        assertEquals(1, gcCalls)
+
+        // 回收后仍不足才停止加载；限频窗口内不重复 GC
+        freeBytes = 0L
+        assertFalse(control.shouldContinueLoading(parameters()))
+        assertEquals(1, gcCalls)
     }
 
     @Test

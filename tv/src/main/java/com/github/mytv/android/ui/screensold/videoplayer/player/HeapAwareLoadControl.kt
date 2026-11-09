@@ -22,7 +22,7 @@ import java.util.function.LongSupplier
  * Media3 的缓冲分配在 Java 堆上。缓冲上限不能在创建播放器时按当时的空闲堆一次算死：
  * 那一刻堆几乎是空的，算出来接近整条堆；之后堆被其他部分占用，或解码停摆、缓冲只进不出时，
  * 加载线程仍按那个数一路灌到 OOM。这里每次加载决策都重新读取堆余量，低于 [reserveBytes]
- * 就停止加载；同时允许用已有缓冲起播，避免"不加载也不起播"。
+ * 就触发一次回收再判定，仍不足才停止加载；同时允许用已有缓冲起播，避免"不加载也不起播"。
  * RTSP 和正在加载的 HLS 分片不一定及时响应加载决策，因此分配每个采样块前还要检查硬上限。
  *
  * @param allocator 必须是 [delegate] 正在使用的分配器。池内空闲块仍占着堆，不能算作堆余量；
@@ -39,20 +39,41 @@ internal class HeapAwareLoadControl(
         val runtime = Runtime.getRuntime()
         runtime.maxMemory() - runtime.totalMemory() + runtime.freeMemory()
     },
+    // 显式回收入口；单测替换掉，避免真的触发全量 GC。
+    private val forceGc: () -> Unit = { System.gc() },
 ) : LoadControl {
 
     // 多个音视频加载线程、多个 MediaPeriod 必须共同检查同一份预算。
     // 不持有 DefaultAllocator 的锁调用 playerAllocator，避免与 release 的锁顺序相反。
     private val allocationLock = Any()
+    private val headroomBytes: Long get() = reserveBytes + allocator.individualAllocationLength
+
+    // 归还采样块的线程也会走到检查里，限频状态按 volatile 读写即可（多跑一次 GC 无副作用）。
+    @Volatile
+    private var lastForceGcMs = 0L
+
+    @Volatile
+    private var hasForcedGc = false
 
     private fun hasHeapHeadroom(): Boolean {
-        if (freeHeapBytes.asLong >= reserveBytes + allocator.individualAllocationLength) return true
+        if (freeHeapBytes.asLong >= headroomBytes) return true
         // 这里只调整空闲池的保留量，不改变 delegate 的加载目标或丢弃正在使用的采样块。
         allocator.setTargetBufferSize(0)
         // 目标已是 0 时，setTargetBufferSize 不会再 trim；期间归还的块也必须清理。
         allocator.trim()
-        // 丢弃引用不等于 GC 已完成，不能把刚清理的容量直接加回堆余量。
-        return false
+        // trim 只丢引用。加载停住后进程不再分配，GC 不会自己跑，可回收的垃圾会一直被算成
+        // 已占用，余量永远回不来（缓冲放空后一直停在 BUFFERING）。所以先回收再判定。
+        forceGcIfDue()
+        return freeHeapBytes.asLong >= headroomBytes
+    }
+
+    private fun forceGcIfDue() {
+        val nowMs = System.nanoTime() / NANOS_PER_MILLI
+        // 解码线程逐个归还采样块，真内存紧张时限频，避免反复全量 GC 卡顿。
+        if (hasForcedGc && nowMs - lastForceGcMs < FORCE_GC_INTERVAL_MS) return
+        lastForceGcMs = nowMs
+        hasForcedGc = true
+        forceGc()
     }
 
     override fun shouldContinueLoading(parameters: LoadControl.Parameters): Boolean {
@@ -132,6 +153,8 @@ internal class HeapAwareLoadControl(
 
     companion object {
         private const val MIB = 1024 * 1024
+        private const val NANOS_PER_MILLI = 1_000_000L
+        private const val FORCE_GC_INTERVAL_MS = 1_000L
 
         // 预载上限与起播门槛解耦并封顶 30 秒：设为 0 时上限不能退化成 0，也不做更多预载。
         internal const val MAX_PREFETCH_MS = 30_000
