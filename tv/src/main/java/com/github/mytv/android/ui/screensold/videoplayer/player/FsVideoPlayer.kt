@@ -10,6 +10,7 @@ import androidx.media3.common.text.Cue
 import com.debugly.fsplayer.player.FSLibLoader
 import com.debugly.fsplayer.player.FSMeta
 import com.debugly.fsplayer.player.FSPlayer
+import com.debugly.fsplayer.player.FSSubtitlePreference
 import com.debugly.fsplayer.player.FSTimedText
 import com.debugly.fsplayer.player.IMediaPlayer
 import com.debugly.fsplayer.player.misc.ITrackInfo
@@ -31,6 +32,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -202,6 +204,30 @@ class FsVideoPlayer(
         player.setOption(FSPlayer.OPT_CATEGORY_PLAYER, "video-renderer", "auto")
         // 文本字幕 cue 回传，供应用层字幕翻译；原文仍由内核渲染。
         player.setOption(FSPlayer.OPT_CATEGORY_PLAYER, "subtitle-text-callback", 1L)
+        applySubtitlePreference(player)
+
+        // 加载超时：与 IJK 一致，配置值按毫秒存，FFmpeg 的 timeout 选项按微秒。
+        player.setOption(
+            FSPlayer.OPT_CATEGORY_FORMAT,
+            "timeout",
+            Configs.videoPlayerLoadTimeout * 1000L,
+        )
+
+        // 「更好的视频探测」开关：与 IJK 相同的探测/容错策略，未开启时偏向快速起播。
+        val betterDetection = Configs.videoPlayerApplyBetterDetection
+        val analyzeDurationUs = line?.ijkAnalyzeDurationUs
+            ?: if (betterDetection) 2_500_000L else 1L
+        player.setOption(
+            FSPlayer.OPT_CATEGORY_FORMAT,
+            "fflags",
+            if (betterDetection) "+discardcorrupt+genpts+nobuffer" else "+fastseek+nobuffer",
+        )
+        player.setOption(FSPlayer.OPT_CATEGORY_FORMAT, "analyzeduration", analyzeDurationUs)
+        player.setOption(
+            FSPlayer.OPT_CATEGORY_FORMAT,
+            "probesize",
+            if (betterDetection) 5_000_000L else 102_400L,
+        )
 
         val softDecode = Configs.videoPlayerForceSoftDecode
         if (softDecode) {
@@ -256,6 +282,39 @@ class FsVideoPlayer(
         headers.forEach { (key, value) ->
             if (value.isNotBlank()) append(key).append(':').append(value).append("\r\n")
         }
+    }
+
+    /**
+     * 把应用的字幕样式映射到内核原生渲染：字号按 70dp = 100% 换算，
+     * 底部留白直接用比例；关闭「应用内嵌样式」时强制使用下面的配色。
+     */
+    private fun applySubtitlePreference(player: FSPlayer) {
+        val cfg = Configs.uiVideoPlayerSubtitle
+        if (cfg.useSystemDefault) {
+            player.setSubtitlePreference(null)
+            return
+        }
+        val style = cfg.style
+        val preference = FSSubtitlePreference().apply {
+            Scale = (cfg.textSize / 70f).coerceIn(0.4f, 3f)
+            BottomMargin = cfg.bottomPaddingFraction.coerceIn(0f, 0.5f)
+            ForceOverride = if (cfg.isApplyEmbeddedStyles) 0 else 1
+            PrimaryColour = assColor(style.foregroundColor)
+            SecondaryColour = assColor(style.foregroundColor)
+            BackColour = assColor(style.backgroundColor)
+            OutlineColour = assColor(style.edgeColor)
+            Outline = 1.0f
+        }
+        player.setSubtitlePreference(preference)
+    }
+
+    /** Android ARGB → ASS 0xAABBGGRR（ASS 的 alpha 0 为不透明）。 */
+    private fun assColor(argb: Int): Int {
+        val alpha = (argb ushr 24) and 0xFF
+        val red = (argb ushr 16) and 0xFF
+        val green = (argb ushr 8) and 0xFF
+        val blue = argb and 0xFF
+        return ((255 - alpha) shl 24) or (blue shl 16) or (green shl 8) or red
     }
 
     override fun play() {
@@ -613,7 +672,17 @@ class FsVideoPlayer(
             asrTap = tap
             asrPipeline = session.pipeline
             asrTapJob = coroutineScope.launch(Dispatchers.IO) {
-                tap.frames.collect { session.pipeline.feed(it) }
+                // 领先字幕提前量：解码位置超出「播放位置 + 提前量」时先不喂识别，
+                // 避免直播源把 ASR 推得太远、白白烧云端额度。
+                val leadUs = Configs.videoPlayerASRLeadTimeMs.coerceAtLeast(0) * 1_000L
+                tap.frames.collect { frame ->
+                    while (currentCoroutineContext().isActive) {
+                        val positionMs = runCatching { target.currentPosition }.getOrNull() ?: break
+                        if (frame.ptsUs <= positionMs * 1_000L + leadUs) break
+                        delay(50L)
+                    }
+                    if (currentCoroutineContext().isActive) session.pipeline.feed(frame)
+                }
             }
             asrSubtitleJob = coroutineScope.launch {
                 session.pipeline.subtitleFlow.collect { triggerASRResult(it) }
