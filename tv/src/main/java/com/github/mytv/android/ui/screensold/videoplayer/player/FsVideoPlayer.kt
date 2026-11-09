@@ -80,6 +80,7 @@ class FsVideoPlayer(
     private var asrSubtitleJob: Job? = null
     private var asrTap: FsAudioTap? = null
     private var asrPipeline: AsrPipeline? = null
+    private var failedPlaybackStreamingFallbackModelId: String? = null
 
     override val rendersTextSubtitlesNatively: Boolean = true
 
@@ -151,6 +152,7 @@ class FsVideoPlayer(
     override fun prepare(line: ChannelLine) {
         super.prepare(line)
         stopAsr()
+        failedPlaybackStreamingFallbackModelId = null
         stopSubtitleTick()
         prepareJob?.cancel()
         prepareJob = coroutineScope.launch(Dispatchers.IO) {
@@ -657,8 +659,7 @@ class FsVideoPlayer(
         if (!asrEnabledForCurrentSource) return
         if (asrJob?.isActive == true) return
         asrJob = coroutineScope.launch(Dispatchers.IO) {
-            val model = ASRModels.findById(Configs.videoPlayerASRModel) ?: return@launch
-            val session = createAsrSession(model) ?: return@launch
+            val session = createAsrSessionWithFallback() ?: return@launch
             if (_player !== target || !asrEnabledForCurrentSource) {
                 session.pipeline.stop()
                 return@launch
@@ -699,6 +700,25 @@ class FsVideoPlayer(
                 }
                 logger.i("FSPlayer ASR 已启动")
             }
+        }
+    }
+
+    private fun resolveAsrModelForPlayback(): ASRModel? {
+        val selected = ASRModels.findById(Configs.videoPlayerASRModel) ?: return null
+        if (!Configs.videoPlayerASRAutoStreamingFallback || selected.isStreaming) return selected
+        val streaming = ASRModelManager.findDownloadedStreamingModel(selected.language)
+            ?.takeIf { it.id != failedPlaybackStreamingFallbackModelId }
+        return streaming ?: selected
+    }
+
+    private suspend fun createAsrSessionWithFallback(): AheadPipelineSession? {
+        val configuredModelId = Configs.videoPlayerASRModel
+        var model = resolveAsrModelForPlayback() ?: return null
+        while (true) {
+            createAsrSession(model)?.let { return it }
+            val retryModelId = fallbackModelAfterInitFailure(model.id, configuredModelId) ?: return null
+            failedPlaybackStreamingFallbackModelId = model.id
+            model = ASRModels.findById(retryModelId) ?: return null
         }
     }
 
