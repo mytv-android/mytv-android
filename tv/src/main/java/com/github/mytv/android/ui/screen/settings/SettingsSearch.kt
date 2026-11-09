@@ -21,6 +21,7 @@ import com.github.mytv.android.ui.screen.settings.components.networkRetryCountCh
 import com.github.mytv.android.ui.screen.settings.components.networkRetryIntervalChoice
 import com.github.mytv.android.ui.screen.settings.components.pickerSpec
 import com.github.mytv.android.ui.screen.settings.components.translationEngineChoice
+import com.github.mytv.android.ui.screen.settings.components.translationPositionChoice
 import com.github.mytv.android.ui.screen.settings.components.translationTargetLangChoice
 import com.github.mytv.android.ui.screen.settings.components.uiDensityScaleRatioChoice
 import com.github.mytv.android.ui.screen.settings.components.uiFontScaleRatioChoice
@@ -712,6 +713,12 @@ fun rememberSettingsSearchEntries(
         title = stringResource(R.string.ui_player_view_asr_translation_target_lang),
         choice = translationTargetLangChoice(),
         description = stringResource(R.string.ui_player_view_asr_translation_target_lang_desc),
+    )
+    list += choiceEntry(
+        category = SettingsCategories.ENHANCE,
+        title = stringResource(R.string.ui_player_view_asr_translation_position),
+        choice = translationPositionChoice(),
+        description = stringResource(R.string.ui_player_view_asr_translation_position_desc),
     )
     list += SettingsSearchEntry(
         category = SettingsCategories.PLAYER,

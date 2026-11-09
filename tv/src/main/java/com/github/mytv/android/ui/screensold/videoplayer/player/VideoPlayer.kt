@@ -142,12 +142,7 @@ abstract class VideoPlayer(
         // 关闭原文：有译文时只留译文，丢掉原文文本 cue；位图 cue 没有译文可替代，仍然保留
         val hideOriginalText = translatedSubtitleText != null &&
             Configs.videoPlayerASRTranslationHideOriginal
-        cues.forEach {
-            if (rendersTextSubtitlesNatively && it.bitmap == null) return@forEach
-            if (hideOriginalText && it.bitmap == null) return@forEach
-            combinedBuilder.add(it.avoidingCollisionUpward())
-        }
-        translatedSubtitleText?.let {
+        val translationCue = translatedSubtitleText?.let {
             val builder = Cue.Builder()
                 .setText(translationCueText(it))
                 .setCollisionAvoidance(Cue.COLLISION_AVOIDANCE_UP)
@@ -155,8 +150,18 @@ abstract class VideoPlayer(
                 // 原文由内核画在画面底部，译文上移一行避免叠字。
                 builder.setLine(NATIVE_SUBTITLE_TRANSLATION_LINE, Cue.LINE_TYPE_FRACTION)
             }
-            combinedBuilder.add(builder.build())
+            builder.build()
         }
+        // 译文与原文都贴底，靠向上避让堆叠：先加入的在下方、后加入的被推到它上方。
+        // 因此「译文在原文上方」先加原文、后加译文；「译文在原文下方」顺序相反。
+        val translationAbove = isTranslationAboveOriginal()
+        if (translationCue != null && !translationAbove) combinedBuilder.add(translationCue)
+        cues.forEach {
+            if (rendersTextSubtitlesNatively && it.bitmap == null) return@forEach
+            if (hideOriginalText && it.bitmap == null) return@forEach
+            combinedBuilder.add(it.avoidingCollisionUpward())
+        }
+        if (translationCue != null && translationAbove) combinedBuilder.add(translationCue)
         asrText?.let {
             combinedBuilder.add(Cue.Builder().setText(it).build())
         }
@@ -197,14 +202,24 @@ abstract class VideoPlayer(
         }
     }
 
+    /** 「译文在原文上方」：默认译文在原文下方 */
+    private fun isTranslationAboveOriginal(): Boolean =
+        Configs.videoPlayerASRTranslationPosition == "above"
+
     /**
-     * ASR 原文与译文合成一条 cue 文本（原文在上、译文在下），译文段按「译文大小/颜色」渲染。
+     * ASR 原文与译文合成一条 cue 文本，按「译文位置」决定上下顺序，译文段按「译文大小/颜色」渲染。
      * 开启「关闭原文」时只留译文；调用方仅在译文非空时进入，无译文自然回退显示原文。
      */
     private fun withTranslation(original: CharSequence, translation: String): CharSequence {
         val translated = translationCueText(translation)
         if (Configs.videoPlayerASRTranslationHideOriginal) return translated
-        return SpannableStringBuilder().append(original).append("\n").append(translated)
+        return SpannableStringBuilder().apply {
+            if (isTranslationAboveOriginal()) {
+                append(translated).append("\n").append(original)
+            } else {
+                append(original).append("\n").append(translated)
+            }
+        }
     }
 
     /**

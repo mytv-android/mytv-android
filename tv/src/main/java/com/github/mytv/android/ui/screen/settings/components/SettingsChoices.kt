@@ -635,6 +635,19 @@ fun translationTargetLangChoice(): SettingsChoice {
     ) { Configs.videoPlayerASRTranslationTargetLang = it }
 }
 
+/** 译文位置：原文下方（默认）/ 原文上方 */
+@Composable
+fun translationPositionChoice(): SettingsChoice {
+    val values = listOf("below", "above")
+    val labels = listOf(
+        stringResource(R.string.ui_player_view_asr_translation_position_below),
+        stringResource(R.string.ui_player_view_asr_translation_position_above),
+    )
+    return settingsChoice(values, labelOptions(labels), Configs.videoPlayerASRTranslationPosition) {
+        Configs.videoPlayerASRTranslationPosition = it
+    }
+}
+
 // ---------------------------------------------------------------- 网络 / 更新 / 云同步
 
 /** HTTP 请求重试次数：1~10、15、20、30、40、50 */

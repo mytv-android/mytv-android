@@ -600,6 +600,10 @@
     <string name="ui_player_view_asr_translation_font_scale_desc">翻译字幕相对原文字幕的字号比例</string>
     <string name="ui_player_view_asr_translation_hide_original">关闭原文</string>
     <string name="ui_player_view_asr_translation_hide_original_desc">只显示译文；译文还没到达时仍显示原文</string>
+    <string name="ui_player_view_asr_translation_position">译文位置</string>
+    <string name="ui_player_view_asr_translation_position_desc">译文显示在原文上方还是下方</string>
+    <string name="ui_player_view_asr_translation_position_below">原文下方</string>
+    <string name="ui_player_view_asr_translation_position_above">原文上方</string>
     <string name="ui_player_view_asr_translation_color">译文颜色</string>
     <string name="ui_player_view_asr_translation_color_desc">译文单独的字体颜色</string>
     <string name="ui_player_view_asr_translation_color_follow">跟随字幕颜色</string>

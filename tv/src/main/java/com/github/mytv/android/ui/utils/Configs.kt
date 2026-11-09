@@ -551,6 +551,9 @@ object Configs {
         /** 播放器 字幕翻译译文颜色（0 = 跟随字幕颜色） */
         VIDEO_PLAYER_ASR_TRANSLATION_COLOR,
 
+        /** 播放器 字幕翻译译文位置（below = 原文下方，above = 原文上方） */
+        VIDEO_PLAYER_ASR_TRANSLATION_POSITION,
+
         /** 播放器 ASR 模式 (OFF / RENDERER_ONLY / SOURCE_TAP_PREFERRED) */
         VIDEO_PLAYER_ASR_MODE,
 
@@ -1622,6 +1625,9 @@ object Configs {
     /** 播放器 字幕翻译译文颜色，ARGB；0（透明）表示跟随字幕前景色 */
     var videoPlayerASRTranslationColor by SpState.int(KEY.VIDEO_PLAYER_ASR_TRANSLATION_COLOR.name, 0)
 
+    /** 播放器 字幕翻译译文位置："below" 原文下方（默认）/ "above" 原文上方 */
+    var videoPlayerASRTranslationPosition by SpState.string(KEY.VIDEO_PLAYER_ASR_TRANSLATION_POSITION.name, "below")
+
     /** 播放器 ASR 模式 */
     var videoPlayerASRMode by SpState.enumInt(
         KEY.VIDEO_PLAYER_ASR_MODE.name,
@@ -2284,6 +2290,7 @@ object Configs {
             videoPlayerASRTranslationFontScale = videoPlayerASRTranslationFontScale,
             videoPlayerASRTranslationHideOriginal = videoPlayerASRTranslationHideOriginal,
             videoPlayerASRTranslationColor = videoPlayerASRTranslationColor,
+            videoPlayerASRTranslationPosition = videoPlayerASRTranslationPosition,
             videoPlayerASRMode = videoPlayerASRMode,
             videoPlayerASRLeadTimeMs = videoPlayerASRLeadTimeMs,
             videoPlayerASRAutoStreamingFallback = videoPlayerASRAutoStreamingFallback,
@@ -2474,6 +2481,9 @@ object Configs {
         }
         configs.videoPlayerASRTranslationHideOriginal?.let { videoPlayerASRTranslationHideOriginal = it }
         configs.videoPlayerASRTranslationColor?.let { videoPlayerASRTranslationColor = it }
+        configs.videoPlayerASRTranslationPosition?.let {
+            if (it == "above" || it == "below") videoPlayerASRTranslationPosition = it
+        }
         configs.videoPlayerASRMode?.let { videoPlayerASRMode = it }
         configs.videoPlayerASRLeadTimeMs?.let { videoPlayerASRLeadTimeMs = it.coerceIn(0, 10_000) }
         configs.videoPlayerASRAutoStreamingFallback?.let { videoPlayerASRAutoStreamingFallback = it }
@@ -2672,6 +2682,7 @@ object Configs {
         val videoPlayerASRTranslationFontScale: Float? = null,
         val videoPlayerASRTranslationHideOriginal: Boolean? = null,
         val videoPlayerASRTranslationColor: Int? = null,
+        val videoPlayerASRTranslationPosition: String? = null,
         val videoPlayerASRMode: ASRMode? = null,
         val videoPlayerASRLeadTimeMs: Int? = null,
         val videoPlayerASRAutoStreamingFallback: Boolean? = null,

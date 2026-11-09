@@ -11,11 +11,13 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.github.mytv.android.R
 import com.github.mytv.android.ui.screen.settings.components.LocalSettingsItemPosition
 import com.github.mytv.android.ui.screen.settings.components.SettingsCategoryScreen
+import com.github.mytv.android.ui.screen.settings.components.SettingsChoiceItem
 import com.github.mytv.android.ui.screen.settings.components.SettingsItemPosition
 import com.github.mytv.android.ui.screen.settings.components.SettingsListItem
 import com.github.mytv.android.ui.screen.settings.components.SettingsPickerItem
 import com.github.mytv.android.ui.screen.settings.components.SettingsTextListItem
 import com.github.mytv.android.ui.screen.settings.components.translationEngineChoice
+import com.github.mytv.android.ui.screen.settings.components.translationPositionChoice
 import com.github.mytv.android.ui.screen.settings.components.translationTargetLangChoice
 import com.github.mytv.android.ui.material.Switch
 import com.github.mytv.android.ui.theme.MyTvTheme
@@ -116,6 +118,15 @@ fun SettingsVideoPlayerTranslationScreen(
                     Switch(hideOriginalProvider(), null)
                 },
                 onSelect = { onHideOriginalChanged(!hideOriginalProvider()) },
+            )
+        }
+
+        item {
+            SettingsChoiceItem(
+                modifier = Modifier.fillMaxWidth(),
+                title = stringResource(R.string.ui_player_view_asr_translation_position),
+                choice = translationPositionChoice(),
+                description = stringResource(R.string.ui_player_view_asr_translation_position_desc),
             )
         }
 

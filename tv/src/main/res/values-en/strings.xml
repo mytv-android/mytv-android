@@ -585,6 +585,10 @@
     <string name="ui_player_view_asr_translation_font_scale_desc">Font size of the translation relative to the source subtitle</string>
     <string name="ui_player_view_asr_translation_hide_original">Hide Original</string>
     <string name="ui_player_view_asr_translation_hide_original_desc">Show only the translation; the original stays visible until a translation arrives</string>
+    <string name="ui_player_view_asr_translation_position">Translation Position</string>
+    <string name="ui_player_view_asr_translation_position_desc">Whether the translation appears above or below the original subtitle</string>
+    <string name="ui_player_view_asr_translation_position_below">Below Original</string>
+    <string name="ui_player_view_asr_translation_position_above">Above Original</string>
     <string name="ui_player_view_asr_translation_color">Translation Color</string>
     <string name="ui_player_view_asr_translation_color_desc">Separate font color for the translation</string>
     <string name="ui_player_view_asr_translation_color_follow">Follow subtitle color</string>
