@@ -37,6 +37,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.math.max
 
@@ -211,6 +212,15 @@ class FsVideoPlayer(
         // 文本字幕 cue 回传，供应用层字幕翻译；原文仍由内核渲染。
         player.setOption(FSPlayer.OPT_CATEGORY_PLAYER, "subtitle-text-callback", 1L)
         applySubtitlePreference(player)
+        copyAv3aModelToCache()?.let { file ->
+            player.setOption(FSPlayer.OPT_CATEGORY_CODEC, "av3a_model_path", file.absolutePath)
+        }
+        // AV3A 输出声道按 sink 实际上报能力钳制（native 仅对 av3a 生效；0 = 不限制）
+        player.setOption(
+            FSPlayer.OPT_CATEGORY_PLAYER,
+            "max-audio-output-channels",
+            (MultichannelOutputProbe.sinkReportedMaxChannels(context) ?: 0).toLong(),
+        )
 
         // 加载超时：与 IJK 一致，配置值按毫秒存，FFmpeg 的 timeout 选项按微秒。
         player.setOption(
@@ -289,6 +299,14 @@ class FsVideoPlayer(
             if (value.isNotBlank()) append(key).append(':').append(value).append("\r\n")
         }
     }
+
+    private fun copyAv3aModelToCache(): File? = runCatching {
+        File(context.cacheDir, "model.bin").also { file ->
+            context.assets.open("model.bin").use { input ->
+                file.outputStream().use(input::copyTo)
+            }
+        }
+    }.onFailure { logger.e("复制av3a模型文件失败: ${it.message}") }.getOrNull()
 
     /**
      * 把应用的字幕样式映射到内核原生渲染：字号按 70dp = 100% 换算，
