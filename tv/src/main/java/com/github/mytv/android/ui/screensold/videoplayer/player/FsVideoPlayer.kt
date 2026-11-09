@@ -82,6 +82,9 @@ class FsVideoPlayer(
     private var asrPipeline: AsrPipeline? = null
     private var failedPlaybackStreamingFallbackModelId: String? = null
 
+    /** MediaCodec 实际选中的解码器名（如 c2.goldfish.h264.decoder），供播放器信息展示。 */
+    @Volatile private var selectedVideoCodecName: String? = null
+
     override val rendersTextSubtitlesNatively: Boolean = true
 
     override val supportsColdStartLoadTimeoutRetry = true
@@ -184,6 +187,7 @@ class FsVideoPlayer(
                     target.reset()
                     metadata = Metadata()
                     triggerMetadata(metadata)
+                    installMediaCodecSelectListener(target)
                     applyOptions(target, playData.headers, playData.url)
                     target.setDataSource(playData.url)
                     withContext(Dispatchers.Main) { target.prepareAsync() }
@@ -809,6 +813,22 @@ class FsVideoPlayer(
         stopAsr()
     }
 
+    /**
+     * 原生层不上报解码器实现，这里挂到 MediaCodec 选择回调上，记下实际选中的硬解编码器名。
+     * 必须放在 reset() 之后设置，reset 会清空监听器。
+     */
+    private fun installMediaCodecSelectListener(target: FSPlayer) {
+        selectedVideoCodecName = null
+        target.setOnMediaCodecSelectListener { mp, mimeType, profile, level ->
+            val name = runCatching {
+                FSPlayer.DefaultMediaCodecSelector.sInstance
+                    .onMediaCodecSelect(mp, mimeType, profile, level)
+            }.getOrNull()
+            selectedVideoCodecName = name
+            name
+        }
+    }
+
     private fun refreshMetadata(target: FSPlayer) {
         val bundle = runCatching { target.mediaMeta }.getOrNull()
         val meta = bundle?.let { FSMeta.parse(it) }
@@ -841,7 +861,11 @@ class FsVideoPlayer(
                         scanType = Metadata.Video.ScanType.UNKNOWN,
                         bitrate = stream?.mBitrate?.takeIf { it > 0 }?.toInt(),
                         mimeType = stream?.mCodecName,
-                        decoder = if (hardwareDecode) "MediaCodec" else "FFmpeg",
+                        decoder = if (hardwareDecode) {
+                            selectedVideoCodecName ?: "MediaCodec"
+                        } else {
+                            "FFmpeg"
+                        },
                         language = track.language,
                     ),
                 )
@@ -854,6 +878,7 @@ class FsVideoPlayer(
                         sampleRate = stream?.mSampleRate?.takeIf { it > 0 },
                         bitrate = stream?.mBitrate?.takeIf { it > 0 }?.toInt(),
                         mimeType = stream?.mCodecName,
+                        decoder = "FFmpeg",
                         language = track.language,
                     ),
                 )
