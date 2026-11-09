@@ -105,6 +105,12 @@ abstract class VideoPlayer(
      * 打开后，ASR 文本不再在识别完成时立即显示，而是按播放位置查 ptsStore 显示。
      */
     protected var asrUseGatedDisplay: Boolean = false
+
+    /**
+     * 内核自己把文本字幕渲染进视频画面（FSPlayer 等）。此时 SubtitleView 只承载译文与
+     * ASR 文本，原文不再重复推给 SubtitleView。
+     */
+    protected open val rendersTextSubtitlesNatively: Boolean = false
     protected var asrUseVad: Boolean = false
     /** 流式 ASR：true 时一次 feed 即整句结果，SentenceBuffer 走段模式拆分 */
     protected var asrUseStreaming: Boolean = false
@@ -137,16 +143,19 @@ abstract class VideoPlayer(
         val hideOriginalText = translatedSubtitleText != null &&
             Configs.videoPlayerASRTranslationHideOriginal
         cues.forEach {
+            if (rendersTextSubtitlesNatively && it.bitmap == null) return@forEach
             if (hideOriginalText && it.bitmap == null) return@forEach
             combinedBuilder.add(it.avoidingCollisionUpward())
         }
         translatedSubtitleText?.let {
-            combinedBuilder.add(
-                Cue.Builder()
-                    .setText(translationCueText(it))
-                    .setCollisionAvoidance(Cue.COLLISION_AVOIDANCE_UP)
-                    .build(),
-            )
+            val builder = Cue.Builder()
+                .setText(translationCueText(it))
+                .setCollisionAvoidance(Cue.COLLISION_AVOIDANCE_UP)
+            if (rendersTextSubtitlesNatively) {
+                // 原文由内核画在画面底部，译文上移一行避免叠字。
+                builder.setLine(NATIVE_SUBTITLE_TRANSLATION_LINE, Cue.LINE_TYPE_FRACTION)
+            }
+            combinedBuilder.add(builder.build())
         }
         asrText?.let {
             combinedBuilder.add(Cue.Builder().setText(it).build())
@@ -1737,6 +1746,9 @@ abstract class VideoPlayer(
         /** 词级卡拉OK高亮刷新间隔。10Hz：单句字幕重建 Spannable+Cue 开销可忽略，
          *  且人眼对字幕高亮跟随语音的延迟感知下限约 100ms。 */
         private const val KARAOKE_TICK_MS = 100L
+
+        /** 内核原生字幕在画面底部，译文 cue 上移到 80% 高度避免与原文重叠。 */
+        private const val NATIVE_SUBTITLE_TRANSLATION_LINE = 0.80f
 
         /** 卡拉OK未播放 token 的半透明灰(已播放继承 SubtitleView 前景色)。 */
         private const val KARAOKE_UNPLAYED_COLOR = 0x66FFFFFF

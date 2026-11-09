@@ -6,32 +6,45 @@ import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.TextureView
+import androidx.media3.common.text.Cue
 import com.debugly.fsplayer.player.FSLibLoader
 import com.debugly.fsplayer.player.FSMeta
 import com.debugly.fsplayer.player.FSPlayer
+import com.debugly.fsplayer.player.FSTimedText
 import com.debugly.fsplayer.player.IMediaPlayer
 import com.debugly.fsplayer.player.misc.ITrackInfo
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AheadPipelineSession
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AsrOfflineScheduling
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AsrPipeline
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.FsAudioTap
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.VadDetector
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.core.data.entities.channel.ChannelLine
 import com.github.mytv.core.data.utils.Logger
+import com.google.common.collect.ImmutableList
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.math.max
 
 /**
  * FSPlayer 内核：ijkplayer 的继任者（FFmpeg 8，Vulkan / GLES3 渲染）。
  *
  * 与 IJK/VLC 的内核约定保持一致：起播、控制、停止、释放全部下工作线程并串行化。
- * 字幕由内核原生渲染（Vulkan/GLES 直接合成进视频画面），因此本类不向应用
- * SubtitleView 推送 Cue；外挂字幕通过 [loadExternalSubtitle] 直接交给内核。
+ * 字幕由内核原生渲染（Vulkan/GLES 直接合成进视频画面），原文不再推给 SubtitleView；
+ * 内核另外把文本字幕 cue 回传（subtitle-text-callback），供字幕翻译使用。
+ * 外挂字幕通过 [loadExternalSubtitle] 直接交给内核。
  */
 class FsVideoPlayer(
     private val context: Context,
@@ -42,7 +55,8 @@ class FsVideoPlayer(
     IMediaPlayer.OnErrorListener,
     IMediaPlayer.OnInfoListener,
     IMediaPlayer.OnCompletionListener,
-    IMediaPlayer.OnBufferingUpdateListener {
+    IMediaPlayer.OnBufferingUpdateListener,
+    IMediaPlayer.OnTimedTextListener {
 
     private val logger = Logger.create("FsVideoPlayer")
     private val kernelMutex = Mutex()
@@ -51,8 +65,21 @@ class FsVideoPlayer(
     private var initJob: Job? = null
     private var prepareJob: Job? = null
     private var positionJob: Job? = null
+    private var subtitleTickJob: Job? = null
     private var componentReadyRetryJob: Job? = null
     @Volatile private var initialized = false
+
+    /** 内核回传的文本字幕 cue（解码时提前到达，按播放位置调度显示）。 */
+    private data class TextCue(val beginMs: Long, val endMs: Long, val text: String)
+    private val textCues = CopyOnWriteArrayList<TextCue>()
+
+    private var asrJob: Job? = null
+    private var asrTapJob: Job? = null
+    private var asrSubtitleJob: Job? = null
+    private var asrTap: FsAudioTap? = null
+    private var asrPipeline: AsrPipeline? = null
+
+    override val rendersTextSubtitlesNatively: Boolean = true
 
     override val supportsColdStartLoadTimeoutRetry = true
 
@@ -79,6 +106,7 @@ class FsVideoPlayer(
                 created.setOnInfoListener(this)
                 created.setOnCompletionListener(this)
                 created.setOnBufferingUpdateListener(this)
+                created.setOnTimedTextListener(this)
                 _player = created
             }
         }
@@ -120,6 +148,8 @@ class FsVideoPlayer(
 
     override fun prepare(line: ChannelLine) {
         super.prepare(line)
+        stopAsr()
+        stopSubtitleTick()
         prepareJob?.cancel()
         prepareJob = coroutineScope.launch(Dispatchers.IO) {
             // 首次起播可能与组件加载并发；等初始化有结论后再判断，避免把“正在加载”报成错误。
@@ -150,7 +180,7 @@ class FsVideoPlayer(
                     target.reset()
                     metadata = Metadata()
                     triggerMetadata(metadata)
-                    applyOptions(target, playData.headers, playData.url)
+                    applyOptions(target, playData.headers, playData.url, line.ijkAnalyzeDurationUs)
                     target.setDataSource(playData.url)
                     withContext(Dispatchers.Main) { target.prepareAsync() }
                     triggerPrepared()
@@ -168,8 +198,11 @@ class FsVideoPlayer(
         player: FSPlayer,
         headers: Map<String, String>,
         url: String,
+        analyzeDurationUs: Long?,
     ) {
         player.setOption(FSPlayer.OPT_CATEGORY_PLAYER, "video-renderer", "auto")
+        // 文本字幕 cue 回传，供应用层字幕翻译；原文仍由内核渲染。
+        player.setOption(FSPlayer.OPT_CATEGORY_PLAYER, "subtitle-text-callback", 1L)
 
         val softDecode = Configs.videoPlayerForceSoftDecode
         if (softDecode) {
@@ -185,6 +218,28 @@ class FsVideoPlayer(
         player.setOption(FSPlayer.OPT_CATEGORY_PLAYER, "start-on-prepared", 1L)
         player.setOption(FSPlayer.OPT_CATEGORY_PLAYER, "soundtouch", 1L)
 
+        // 秒开：与 IJK 的选项配对齐——解码器快速模式、跳过帧率探测、异步初始化解码器，
+        // 以及按「更好的探测」开关选择 analyzeduration/probesize/fflags。
+        val betterDetection = Configs.videoPlayerApplyBetterDetection
+        player.setOption(FSPlayer.OPT_CATEGORY_PLAYER, "fast", 1L)
+        player.setOption(FSPlayer.OPT_CATEGORY_PLAYER, "skip-calc-frame-rate", 1L)
+        player.setOption(FSPlayer.OPT_CATEGORY_PLAYER, "async-init-decoder", 1L)
+        player.setOption(
+            FSPlayer.OPT_CATEGORY_FORMAT,
+            "fflags",
+            if (betterDetection) "+discardcorrupt+genpts+nobuffer" else "+fastseek+nobuffer",
+        )
+        player.setOption(
+            FSPlayer.OPT_CATEGORY_FORMAT,
+            "analyzeduration",
+            analyzeDurationUs ?: if (betterDetection) 2_500_000L else 1L,
+        )
+        player.setOption(
+            FSPlayer.OPT_CATEGORY_FORMAT,
+            "probesize",
+            if (betterDetection) 5_000_000L else 102_400L,
+        )
+
         val rtspTransport =
             if (Configs.videoPlayerRtspTransport == Configs.RtspTransport.TCP) "tcp" else "udp"
         player.setOption(FSPlayer.OPT_CATEGORY_FORMAT, "rtsp_transport", rtspTransport)
@@ -197,6 +252,11 @@ class FsVideoPlayer(
         player.setOption(FSPlayer.OPT_CATEGORY_FORMAT, "reconnect", 1L)
         player.setOption(FSPlayer.OPT_CATEGORY_FORMAT, "multiple_requests", 1L)
         player.setOption(FSPlayer.OPT_CATEGORY_FORMAT, "icy", 0L)
+        player.setOption(
+            FSPlayer.OPT_CATEGORY_FORMAT,
+            "timeout",
+            Configs.videoPlayerLoadTimeout * 1000L,
+        )
         player.setOption(
             FSPlayer.OPT_CATEGORY_FORMAT,
             "protocol_whitelist",
@@ -428,6 +488,8 @@ class FsVideoPlayer(
         triggerDuration(target.duration)
         target.start()
         startPositionPoll(target)
+        startSubtitleTick(target)
+        startAsrIfNeeded(target)
     }
 
     override fun onVideoSizeChanged(
@@ -484,6 +546,8 @@ class FsVideoPlayer(
     override fun onCompletion(mp: IMediaPlayer?) {
         if (mp !== _player) return
         stopPositionPoll()
+        stopSubtitleTick()
+        stopAsr()
         triggerPlaybackEnded()
     }
 
@@ -502,6 +566,186 @@ class FsVideoPlayer(
     private fun stopPositionPoll() {
         positionJob?.cancel()
         positionJob = null
+    }
+
+    /**
+     * 内核字幕文本回调。原生把时间轴编码进字符串：
+     * `<beginMs>\u0001<endMs>\u0001<text>`（Java 侧的 MEDIA_TIMED_TEXT 只透传字符串）。
+     */
+    override fun onTimedText(mp: IMediaPlayer?, text: FSTimedText?) {
+        if (mp !== _player) return
+        val payload = text?.text ?: return
+        val parts = payload.split(TIMED_TEXT_SEPARATOR, limit = 3)
+        if (parts.size != 3) return
+        val beginMs = parts[0].toLongOrNull() ?: return
+        val endMs = parts[1].toLongOrNull() ?: return
+        val cueText = parts[2].trim()
+        if (cueText.isEmpty()) return
+        logger.d("字幕 cue: $beginMs-$endMs $cueText")
+        textCues.add(TextCue(beginMs, endMs.coerceAtLeast(beginMs + 1), cueText))
+        // 只保留最近一段时间的 cue，避免长节目无限增长。
+        val keepFrom = beginMs - CUE_KEEP_WINDOW_MS
+        textCues.removeAll { it.endMs < keepFrom }
+    }
+
+    /**
+     * 字幕 cue 是解码时提前到达的，不能收到就显示；按播放位置挑选当前生效的 cue，
+     * 变化时才推给 SubtitleView（原文由内核渲染，这里只承载译文与 ASR 文本）。
+     */
+    private fun startSubtitleTick(target: FSPlayer) {
+        subtitleTickJob?.cancel()
+        subtitleTickJob = coroutineScope.launch(Dispatchers.IO) {
+            var lastKey: String? = null
+            while (_player === target) {
+                val position = runCatching { target.currentPosition }.getOrNull() ?: break
+                val active = textCues.filter { position >= it.beginMs && position < it.endMs }
+                val key = active.joinToString("\u0000") { it.text }
+                if (key != lastKey) {
+                    lastKey = key
+                    val cues = active.map { cue ->
+                        Cue.Builder().setText(cue.text).build()
+                    }
+                    withContext(Dispatchers.Main) {
+                        if (_player === target) {
+                            triggerCues(ImmutableList.copyOf(cues))
+                        }
+                    }
+                }
+                delay(SUBTITLE_TICK_INTERVAL_MS)
+            }
+        }
+    }
+
+    private fun stopSubtitleTick() {
+        subtitleTickJob?.cancel()
+        subtitleTickJob = null
+        textCues.clear()
+    }
+
+    private fun startAsrIfNeeded(target: FSPlayer) {
+        if (!asrEnabledForCurrentSource) return
+        if (asrJob?.isActive == true) return
+        asrJob = coroutineScope.launch(Dispatchers.IO) {
+            val model = ASRModels.findById(Configs.videoPlayerASRModel) ?: return@launch
+            val session = createAsrSession(model) ?: return@launch
+            if (_player !== target || !asrEnabledForCurrentSource) {
+                session.pipeline.stop()
+                return@launch
+            }
+            session.pipeline.start()
+            asrUseStreaming = session.isStreaming
+            asrUseVad = session.usesVad
+            // 回调不带 PTS，用「播放位置 + 解码领先量」近似媒体时间，开启门控显示。
+            asrUseGatedDisplay = true
+            val tap = FsAudioTap().also { it.start() }
+            asrTap = tap
+            asrPipeline = session.pipeline
+            asrTapJob = coroutineScope.launch(Dispatchers.IO) {
+                tap.frames.collect { session.pipeline.feed(it) }
+            }
+            asrSubtitleJob = coroutineScope.launch {
+                session.pipeline.subtitleFlow.collect { triggerASRResult(it) }
+            }
+            withContext(Dispatchers.Main) {
+                if (_player !== target || !asrEnabledForCurrentSource) {
+                    stopAsr()
+                    return@withContext
+                }
+                target.setOnAudioSamplesListener { samples, sampleRate, channels ->
+                    val positionMs = runCatching { target.currentPosition }.getOrDefault(0L)
+                    val aheadMs = runCatching { target.audioCachedDuration }.getOrDefault(0L)
+                    tap.onFrame(samples, sampleRate, channels, (positionMs + aheadMs) * 1000L)
+                }
+                logger.i("FSPlayer ASR 已启动")
+            }
+        }
+    }
+
+    private suspend fun createAsrSession(model: ASRModel): AheadPipelineSession? =
+        withContext(Dispatchers.IO) {
+            if (!model.isCloud && !SherpaNativeLoader.ensureLoaded()) return@withContext null
+            currentCoroutineContext().ensureActive()
+            if (model.isCloud) {
+                val engine = CloudAsrEngineFactory.create(model) ?: return@withContext null
+                currentCoroutineContext().ensureActive()
+                return@withContext AheadPipelineSession(
+                    pipeline = AsrPipeline(engine, coroutineScope),
+                    isStreaming = true,
+                    usesVad = false,
+                )
+            }
+            if (model.isStreaming) {
+                val engine = SherpaOnnxStreamingASREngine(model)
+                try {
+                    if (!engine.initialize()) {
+                        engine.release()
+                        return@withContext null
+                    }
+                    currentCoroutineContext().ensureActive()
+                } catch (e: CancellationException) {
+                    engine.release()
+                    throw e
+                }
+                return@withContext AheadPipelineSession(
+                    pipeline = AsrPipeline(engine, coroutineScope),
+                    isStreaming = true,
+                    usesVad = false,
+                )
+            }
+            val engine = SherpaOnnxASREngine(model)
+            try {
+                if (!engine.initialize()) {
+                    engine.release()
+                    return@withContext null
+                }
+                currentCoroutineContext().ensureActive()
+            } catch (e: CancellationException) {
+                engine.release()
+                throw e
+            }
+            val vad = VadDetector(
+                minSilenceDuration = Configs.videoPlayerASRSilenceThresholdMs / 1_000f,
+                vadType = Configs.videoPlayerASRVadType,
+            )
+            val usesVad = try {
+                vad.initialize().also { currentCoroutineContext().ensureActive() }
+            } catch (e: CancellationException) {
+                vad.release()
+                engine.release()
+                throw e
+            }
+            if (!usesVad) vad.release()
+            AheadPipelineSession(
+                pipeline = AsrPipeline(
+                    engine,
+                    coroutineScope,
+                    vad.takeIf { usesVad },
+                    AsrOfflineScheduling.CHASE_LATEST,
+                ),
+                isStreaming = false,
+                usesVad = usesVad,
+            )
+        }
+
+    private fun stopAsr() {
+        asrJob?.cancel()
+        asrJob = null
+        asrTapJob?.cancel()
+        asrTapJob = null
+        asrSubtitleJob?.cancel()
+        asrSubtitleJob = null
+        asrTap?.close()
+        asrTap = null
+        asrPipeline?.stop()
+        asrPipeline = null
+        asrUseStreaming = false
+        asrUseVad = false
+        asrUseGatedDisplay = false
+        _player?.let { target -> runCatching { target.setOnAudioSamplesListener(null) } }
+    }
+
+    override fun onSubtitleTrackAvailable() {
+        stopAsr()
     }
 
     private fun refreshMetadata(target: FSPlayer) {
@@ -605,6 +849,8 @@ class FsVideoPlayer(
         prepareJob = null
         positionJob?.cancel()
         positionJob = null
+        stopSubtitleTick()
+        stopAsr()
         initialized = false
         val releasedPlayer = _player
         _player = null
@@ -632,6 +878,11 @@ class FsVideoPlayer(
 
     companion object {
         private const val POSITION_POLL_INTERVAL_MS = 500L
+
+        /** 原生字幕 cue 载荷里 beginMs/endMs/text 的分隔符。 */
+        private const val TIMED_TEXT_SEPARATOR = '\u0001'
+        private const val SUBTITLE_TICK_INTERVAL_MS = 200L
+        private const val CUE_KEEP_WINDOW_MS = 30_000L
 
         private const val ERROR_PLAY_DATA = 10100
         private const val ERROR_PREPARE = 10101

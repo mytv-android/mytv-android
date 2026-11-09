@@ -248,7 +248,9 @@ fun VideoPlayerScreen(
                     update = { state.setVideoView(it) },
                 )
             }
-            if (state.instance is Media3VideoPlayer || state.instance is IjkVideoPlayer) {
+            if (state.instance is Media3VideoPlayer || state.instance is IjkVideoPlayer ||
+                state.instance is FsVideoPlayer
+            ) {
                 val subtitleStyle = settingsVM.uiVideoPlayerSubtitle
                 AndroidView(
                     factory = { SubtitleView(context) },
@@ -264,7 +266,11 @@ fun VideoPlayerScreen(
                         subtitleView.setApplyEmbeddedFontSizes(subtitleStyle.isApplyEmbeddedStyles)
                         subtitleView.setBottomPaddingFraction(subtitleStyle.bottomPaddingFraction)
                         state.instance.onCues { cues ->
-                            subtitleView.setCues(cues.withoutEmbeddedLine())
+                            // FS 的译文 cue 靠 line 定位在内核原生字幕上方，不能剥掉 line。
+                            subtitleView.setCues(
+                                if (state.instance is FsVideoPlayer) cues
+                                else cues.withoutEmbeddedLine(),
+                            )
                         }
                     },
                 )
