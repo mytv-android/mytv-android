@@ -1,0 +1,589 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>领先字幕改进方案</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap">
+<style>
+/* 布局：结论 → 时间线（为什么 5000ms 没用）→ 对号入座 → 问题清单 → 1 机制优化 → 2 FSPlayer → 对时 → 3 更多格式 → 分期 → 待确认
+   外壳与 design/settings-m3e-refresh.html 同一套令牌 */
+:root {
+  --bg: #F9F9FB; --fg: #191C1D; --muted: #41484C; --line: #DDE3E9; --chip: #EDEEF0; --card: #FFFFFF;
+  --accent: #32647B; --accent-bg: #D2E5F1;
+  --bad: #B3261E; --bad-bg: #FFDAD6; --warn: #8A5A00; --warn-bg: #FFE9C2; --good: #2E6B3A; --good-bg: #D5ECD9;
+  --font: "Google Sans Flex", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, "Noto Sans SC", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111415; --fg: #E2E2E4; --muted: #C0C7CD; --line: #2B3337; --chip: #1D2022; --card: #171A1C;
+    --accent: #9CCDE8; --accent-bg: #23394A;
+    --bad: #F2B8B5; --bad-bg: #5C1A16; --warn: #F0C27A; --warn-bg: #4A3510; --good: #9DD6A6; --good-bg: #1E3A24;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111415; --fg: #E2E2E4; --muted: #C0C7CD; --line: #2B3337; --chip: #1D2022; --card: #171A1C;
+  --accent: #9CCDE8; --accent-bg: #23394A;
+  --bad: #F2B8B5; --bad-bg: #5C1A16; --warn: #F0C27A; --warn-bg: #4A3510; --good: #9DD6A6; --good-bg: #1E3A24;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.75 var(--font); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+code { font-family: var(--mono); font-size: .88em; background: var(--chip); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+.wrap { max-width: 1120px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 32px 96px; }
+h1 { font-size: clamp(28px, 4vw, 38px); line-height: 1.2; font-weight: 700; margin: 0 0 12px; text-wrap: balance; }
+h2 { font-size: 22px; line-height: 1.3; font-weight: 700; margin: 0; text-wrap: balance; }
+h3 { font-size: 16px; line-height: 1.45; font-weight: 600; margin: 0; }
+p { margin: 0; }
+ul, ol { margin: 0; padding-left: 1.3em; }
+li + li { margin-top: 4px; }
+.lede { color: var(--muted); max-width: 76ch; }
+.lede b, .note b, .cell b { color: var(--fg); font-weight: 600; }
+section.blk { margin-top: 56px; display: grid; gap: 16px; }
+section.blk > * { min-width: 0; }
+.eyebrow { font-size: 12px; letter-spacing: .6px; color: var(--accent); font-weight: 600; }
+.note { color: var(--muted); font-size: 14px; max-width: 82ch; }
+
+.topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 28px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.seg button { padding: 6px 14px; font-size: 13px; color: var(--muted); }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--accent-bg); color: var(--fg); font-weight: 600; }
+.meta { font-size: 13px; color: var(--muted); }
+
+.tldr { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px 22px; display: grid; gap: 10px; }
+.tldr ol { display: grid; gap: 8px; }
+.tldr li b { font-weight: 600; }
+
+.fig { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; overflow-x: auto; }
+.fig svg { display: block; width: 100%; min-width: 760px; height: auto; }
+.fig .cap { font-size: 13px; color: var(--muted); margin-top: 8px; min-width: 0; }
+svg text { font-family: var(--font); fill: var(--fg); }
+svg .mut { fill: var(--muted); }
+svg .ax { stroke: var(--line); stroke-width: 1.5; }
+svg .grid { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 4; }
+svg .onset { stroke: var(--good); stroke-width: 1.5; stroke-dasharray: 5 4; }
+svg .speech { fill: var(--good-bg); stroke: var(--good); }
+svg .seg1 { fill: var(--chip); stroke: var(--line); }
+svg .burst { fill: var(--warn-bg); stroke: var(--warn); }
+svg .late { fill: var(--bad); }
+svg .ok { fill: var(--good); }
+svg .lateline { stroke: var(--bad); stroke-width: 2; }
+svg .t-bad { fill: var(--bad); }
+svg .t-good { fill: var(--good); }
+
+.tblwrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+tr:last-child td { border-bottom: 0; }
+th { font-weight: 600; font-size: 13px; color: var(--muted); background: var(--chip); white-space: nowrap; }
+table.matrix { min-width: 860px; }
+table.triage { min-width: 640px; }
+td.fmt { font-weight: 600; white-space: nowrap; }
+.cell { display: grid; gap: 2px; justify-items: start; }
+.callout ul { display: grid; gap: 6px; }
+.cell small { color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+
+.tag { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 6px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.t-bad { background: var(--bad-bg); color: var(--bad); }
+.t-warn { background: var(--warn-bg); color: var(--warn); }
+.t-good { background: var(--good-bg); color: var(--good); }
+.t-info { background: var(--accent-bg); color: var(--fg); }
+.t-mute { background: var(--chip); color: var(--muted); }
+
+.cards { display: grid; gap: 14px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; display: grid; gap: 10px; }
+.card-h { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.card-h .id { font-family: var(--mono); font-size: 13px; color: var(--muted); }
+.kv { display: grid; grid-template-columns: 7.5em 1fr; gap: 6px 14px; font-size: 14px; }
+.kv > dt { color: var(--muted); }
+.kv > dd { margin: 0; min-width: 0; }
+@media (max-width: 560px) { .kv { grid-template-columns: 1fr; } .kv > dt { margin-top: 6px; } }
+
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.step { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; display: grid; gap: 8px; align-content: start; }
+.step .n { font-size: 12px; font-weight: 600; color: var(--accent); letter-spacing: .4px; }
+.step p, .step li { font-size: 14px; }
+.step .foot { font-size: 13px; color: var(--muted); border-top: 1px dashed var(--line); padding-top: 8px; margin-top: 4px; }
+
+.callout { border-left: 3px solid var(--accent); background: var(--card); border-radius: 0 12px 12px 0; padding: 14px 18px; font-size: 14px; }
+.callout b { font-weight: 600; }
+
+.qs { display: grid; gap: 10px; counter-reset: q; }
+.q { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; display: grid; gap: 4px; }
+.q h3::before { counter-increment: q; content: "Q" counter(q) "  "; color: var(--accent); font-family: var(--mono); font-size: 13px; }
+.q p { font-size: 14px; color: var(--muted); }
+.q p b { color: var(--fg); font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="topbar">
+  <span class="meta">mytv-android · beta · 2026-11-10 · 静态分析（未上机复现）</span>
+  <div class="seg" role="group" aria-label="配色">
+    <button type="button" data-t="auto" aria-pressed="true">跟随系统</button>
+    <button type="button" data-t="light" aria-pressed="false">浅色</button>
+    <button type="button" data-t="dark" aria-pressed="false">深色</button>
+  </div>
+</div>
+
+<header>
+  <p class="eyebrow">ASR · 实验性领先字幕（HLS）</p>
+  <h1>领先字幕改进方案：先把锚点打准，再谈提前量</h1>
+  <p class="lede">用户反馈：「实时字幕」和「实验性领先字幕」都开着、提前量设 <b>5000 ms</b>，字幕仍比声音慢一点。本稿回答三个问题：
+  <b>①</b> 机制有没有可优化之处；<b>②</b> 能否支持 FSPlayer；<b>③</b> 能否支持更多格式。</p>
+</header>
+
+<section class="blk" aria-labelledby="h-tldr">
+  <div class="tldr">
+    <h2 id="h-tldr">结论</h2>
+    <ol>
+      <li><b>字幕何时出现，由「锚点 PTS」决定，提前量只决定文本来不来得及。</b>门控显示的规则是「播放到锚点才显示」。流式和云端引擎现在把锚点打在<b>文本回来那一刻正在喂的音频帧</b>上，识别时延等于原样写进了显示时间，提前量设得再大也补不回来。</li>
+      <li>叠加的三处偏差：<b>Media3 内核</b>按分片整段突发喂入，并且只在喂帧时才取识别结果，云端文本会被记到下一个分片开头，最多晚一个分片；<b>FSPlayer</b> 的 PCM 时间戳多加了一整段缓冲时长；<b>IJK/VLC 旁路</b>在直播源上和可见播放器用的不是同一套时间坐标（推断，待复现）。</li>
+      <li><b>机制改法</b>：锚点回溯到语音起点（优先用引擎给的时间戳，没有就用 VAD 起点），喂入改为匀速加背压，取结果改为定时轮询，修正 FS 时间戳，并把实际领先量显示出来。目标是提前量 ≥ 3 s 时，字幕和开口的时差压到 0.3 s 左右。</li>
+      <li><b>FSPlayer 能接</b>：先修时间戳（改一处），再复用隐藏 ExoPlayer 旁路（与 IJK 同一个协调器）。前提是先解决直播对时。</li>
+      <li><b>更多格式</b>：HTTP-TS/FLV 直播、组播、RTSP 这类源<b>拿不到「未来」的数据</b>，领先只能靠延后播放来换：起播多缓冲 N 秒，在下载或解复用这一侧截取音频，就能领先 N 秒。Media3 内核可以把仓库里已有、尚未接线的 <code>TeeDataSource</code> 用起来；IJK/FS 在分叉里做包级旁路。</li>
+    </ol>
+  </div>
+</section>
+
+<section class="blk" aria-labelledby="h-tl">
+  <div>
+    <p class="eyebrow">为什么 5000 ms 没用</p>
+    <h2 id="h-tl">同一句话，四条路径各把锚点打在哪</h2>
+  </div>
+  <p class="note">横轴是<b>媒体时间（PTS）</b>。语音在 10.0 s 开口、持续 3 s，云端首包时延按 1.2 s、FS 缓冲按 2 s、HLS 分片按 6 s 举例。字幕会在<b>可见播放器播到菱形所在位置时</b>出现，与提前量是 5 s 还是 10 s 无关。</p>
+  <figure class="fig" style="margin:0">
+    <svg viewBox="0 0 960 340" role="img" aria-labelledby="tl-t tl-d">
+      <title id="tl-t">锚点位置对比时间线</title>
+      <desc id="tl-d">语音在 10 秒开口。IJK/VLC 旁路加云端的锚点在 11.2 秒，Media3 分片突发加云端的锚点在 12 秒，FS 加云端的锚点在 13.2 秒，回溯后的锚点在 10 秒，与开口对齐。</desc>
+      <!-- x(t) = 170 + (t-6)*76 ; t:6..16 -->
+      <g class="mut" font-size="12">
+        <line class="ax" x1="170" y1="300" x2="930" y2="300"/>
+        <g>
+          <line class="grid" x1="170" y1="30" x2="170" y2="300"/><text class="mut" x="170" y="320" text-anchor="middle">6 s</text>
+          <line class="grid" x1="322" y1="30" x2="322" y2="300"/><text class="mut" x="322" y="320" text-anchor="middle">8 s</text>
+          <line class="grid" x1="626" y1="30" x2="626" y2="300"/><text class="mut" x="626" y="320" text-anchor="middle">12 s</text>
+          <line class="grid" x1="778" y1="30" x2="778" y2="300"/><text class="mut" x="778" y="320" text-anchor="middle">14 s</text>
+          <line class="grid" x1="930" y1="30" x2="930" y2="300"/><text class="mut" x="930" y="320" text-anchor="middle">16 s</text>
+        </g>
+      </g>
+      <line class="onset" x1="474" y1="22" x2="474" y2="300"/>
+      <text class="t-good" x="474" y="16" text-anchor="middle" font-size="12" font-weight="600">开口 10.0 s</text>
+      <text class="mut" x="474" y="320" text-anchor="middle" font-size="12">10 s</text>
+
+      <!-- row 1 speech -->
+      <text x="8" y="56" font-size="13" font-weight="600">语音</text>
+      <rect class="speech" x="474" y="40" width="228" height="24" rx="6"/>
+      <text x="588" y="57" text-anchor="middle" font-size="12">一句话 3 s</text>
+
+      <!-- row 2 IJK/VLC sidecar -->
+      <text x="8" y="106" font-size="13" font-weight="600">IJK/VLC 旁路</text>
+      <text class="mut" x="8" y="122" font-size="11.5">1× 实时喂 · 云端</text>
+      <line class="lateline" x1="474" y1="108" x2="565" y2="108"/>
+      <rect class="late" x="559" y="102" width="12" height="12" transform="rotate(45 565 108)"/>
+      <text class="t-bad" x="584" y="112" font-size="12.5">锚点 11.2 s：晚 ≈ 首包时延（F1）</text>
+
+      <!-- row 3 Media3 burst -->
+      <text x="8" y="160" font-size="13" font-weight="600">Media3 内核</text>
+      <text class="mut" x="8" y="176" font-size="11.5">分片突发喂 · 云端</text>
+      <rect class="burst" x="170" y="148" width="456" height="22" rx="5"/>
+      <text x="398" y="163" text-anchor="middle" font-size="11.5">分片 [6, 12) 解码后几乎瞬间整段送出，到下一片前不再取结果</text>
+      <rect class="seg1" x="626" y="148" width="304" height="22" rx="5"/>
+      <text class="mut" x="778" y="163" text-anchor="middle" font-size="11.5">分片 [12, 18)：首帧才把文本取走</text>
+      <line class="lateline" x1="474" y1="186" x2="626" y2="186"/>
+      <rect class="late" x="620" y="180" width="12" height="12" transform="rotate(45 626 186)"/>
+      <text class="t-bad" x="640" y="190" font-size="12.5">锚点 12.0 s：晚 0～1 个分片（F2）</text>
+
+      <!-- row 4 FS -->
+      <text x="8" y="232" font-size="13" font-weight="600">FSPlayer</text>
+      <text class="mut" x="8" y="248" font-size="11.5">输出级取样 · 云端</text>
+      <line class="lateline" x1="474" y1="236" x2="717" y2="236"/>
+      <rect class="late" x="711" y="230" width="12" height="12" transform="rotate(45 717 236)"/>
+      <text class="t-bad" x="734" y="240" font-size="12.5">锚点 13.2 s：+ 缓冲 2 s（F6）</text>
+
+      <!-- row 5 fixed -->
+      <text x="8" y="282" font-size="13" font-weight="600">回溯后</text>
+      <text class="mut" x="8" y="296" font-size="11.5">任意内核</text>
+      <rect class="ok" x="468" y="270" width="12" height="12" transform="rotate(45 474 276)"/>
+      <text class="t-good" x="490" y="281" font-size="12.5">锚点 10.0 s：与开口对齐（M1）</text>
+    </svg>
+    <p class="cap">回溯之后，提前量只需大于「整句时长 + 首包时延」，字幕就能在开口时出现。离线引擎（VAD + 非流式）的锚点是 VAD 段起点，本来就准；它晚的话一般是提前量没有兑现（F7）。</p>
+  </figure>
+</section>
+
+<section class="blk" aria-labelledby="h-triage">
+  <div>
+    <p class="eyebrow">对号入座</p>
+    <h2 id="h-triage">按「内核 × 引擎」判断用户这次大概率踩到哪几条</h2>
+  </div>
+  <div class="tblwrap">
+    <table class="triage">
+      <thead><tr><th>内核</th><th>ASR 引擎</th><th>主要成因</th><th>表现</th></tr></thead>
+      <tbody>
+        <tr><td>Media3（默认）</td><td>云端（百炼 / Gemini / Soniox）</td><td><span class="tag t-bad">F1</span> <span class="tag t-bad">F2</span> <span class="tag t-warn">F4</span></td><td>稳定晚 1～几秒，分片越长越明显</td></tr>
+        <tr><td>Media3</td><td>本地流式</td><td><span class="tag t-warn">F1</span> <span class="tag t-bad">F3</span></td><td>略晚（模型时延约 0.3–0.6 s），弱机型漏字、断句乱</td></tr>
+        <tr><td>Media3</td><td>本地离线（VAD）</td><td><span class="tag t-warn">F7</span></td><td>通常准；长句或未来分片不足时偏晚</td></tr>
+        <tr><td>IJK / VLC</td><td>云端</td><td><span class="tag t-bad">F1</span> <span class="tag t-warn">F5</span></td><td>点播晚 ≈ 首包时延；直播可能错位或断续</td></tr>
+        <tr><td>FSPlayer</td><td>任意</td><td><span class="tag t-bad">F6</span> <span class="tag t-bad">F1</span></td><td>整体晚一个缓冲深度（直播常见 1–5 s），且没有真正的领先</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="note">要定位这位用户的具体情况，请对方补三项：<b>播放内核</b>、<b>ASR 引擎</b>、<b>源类型</b>（直播还是点播，分片大约几秒）。</p>
+</section>
+
+<section class="blk" aria-labelledby="h-find">
+  <div>
+    <p class="eyebrow">问题清单</p>
+    <h2 id="h-find">现有链路的 8 处问题</h2>
+  </div>
+  <div class="cards">
+
+    <article class="card">
+      <div class="card-h"><span class="id">F1</span><span class="tag t-bad">主因</span><h3>流式/云端的锚点等于「文本回来时正在喂的那一帧」</h3></div>
+      <dl class="kv">
+        <dt>证据</dt><dd><code>asr/AsrPipeline.kt:170-176</code>：<code>pollResult()</code> 首次拿到非空文本时执行 <code>utteranceStartPtsUs = frame.ptsUs</code>；<code>AliyunLiveTranslateASREngine.kt:20</code> 的注释写明「PTS 按文本到达时的音频帧锚定」。</dd>
+        <dt>影响</dt><dd>字幕出现时刻 = 开口 + 引擎首包时延。本地流式约 0.3–0.6 s；云端是网络往返加服务端首包，估计 0.5–2 s。</dd>
+        <dt>提前量能补吗</dt><dd><span class="tag t-bad">不能</span>　领先只是让文本提早回来，锚点仍然落在开口之后。</dd>
+        <dt>范围</dt><dd>所有内核下的流式和云端引擎。离线 VAD 引擎的锚点是 VAD 段起点，不受影响。</dd>
+      </dl>
+    </article>
+
+    <article class="card">
+      <div class="card-h"><span class="id">F2</span><span class="tag t-bad">主因 · Media3</span><h3>分片整段突发喂入，且只有喂帧时才取结果</h3></div>
+      <dl class="kv">
+        <dt>证据</dt><dd><code>asr/HlsAheadMediaDecoder.kt:70</code> 每轮之间 <code>delay(1_000L)</code>，<code>:323</code> 整段解码后一次性送出；<code>pollResult()</code> 只在 <code>AsrPipeline.processStreaming</code> 里被调用（<code>:170</code>），全仓库没有别的调用点。</dd>
+        <dt>影响</dt><dd>云端文本通常在突发结束后 0.5–2 s 才回来，这时没有帧在喂，要等下一个分片的首帧才会被取走，锚点于是落到下一个分片开头，晚 0～1 个分片时长（常见分片为 2–10 s）。另外服务端 VAD 收到的是突发音频，断句是否与实时喂入一致，需要实测。</dd>
+        <dt>提前量能补吗</dt><dd><span class="tag t-bad">不能</span></dd>
+      </dl>
+    </article>
+
+    <article class="card">
+      <div class="card-h"><span class="id">F3</span><span class="tag t-bad">丢帧</span><h3>流式管线在领先模式下没有背压</h3></div>
+      <dl class="kv">
+        <dt>证据</dt><dd><code>AsrPipeline.kt:76</code> 的 <code>frameFlow</code> 只有 64 帧额外缓冲，<code>:264</code> 的 <code>feed()</code> 用 <code>tryEmit</code>，满了就丢；<code>HlsAheadCoordinator.kt:376</code> 流式走 <code>feed</code>，离线走可挂起的 <code>feedAhead</code>（这条有背压）。</dd>
+        <dt>影响</dt><dd>一个分片在百毫秒内解完，64 帧缓冲（约 1–2 s 音频）装不下，帧会被静默丢弃，结果是漏字、断句错乱。本地流式模型在实时率较高的盒子上更明显。IJK/VLC 旁路按 1× 实时送入，基本不触发。</dd>
+      </dl>
+    </article>
+
+    <article class="card">
+      <div class="card-h"><span class="id">F4</span><span class="tag t-warn">次要 · 百炼</span><h3>900 ms 出字节流在门控模式下是多余的</h3></div>
+      <dl class="kv">
+        <dt>证据</dt><dd><code>AliyunLiveTranslateASREngine.kt:97 / :142</code> 按墙钟限制相邻两条整句至少间隔 900 ms。</dd>
+        <dt>影响</dt><dd>门控本身已经防闪（按 PTS 显示，并保留到下一句）。节流会把成对的整句压到之后的轮询里，和 F1 叠加时，下一句的锚点也被往后推。</dd>
+      </dl>
+    </article>
+
+    <article class="card">
+      <div class="card-h"><span class="id">F5</span><span class="tag t-warn">推断 · 待复现</span><h3>IJK/VLC 旁路在直播源上与可见播放器不在同一时间坐标</h3></div>
+      <dl class="kv">
+        <dt>证据</dt><dd>IJK/VLC 的位置是内核 <code>getCurrentPosition</code> / <code>getTime</code>，从起播点开始计时（<code>IjkVideoPlayer.kt:165</code>、<code>VLCVideoPlayer.kt:96</code>）。<code>Media3AudioSidecar.kt:204-223</code> 拿这个值加上提前量去 seek 隐藏 ExoPlayer，但 ExoPlayer 直播时的位置是相对「直播窗口起点」的，窗口随直播滑动，数值基本不涨。Media3 内核自己为此写了 <code>Media3AsrPlaybackPosition</code> 做换算，旁路里没有。此外 <code>:223</code> 用<b>请求的目标位置</b>而不是实际位置给 PCM 打时间戳，<code>:180</code> 又用 ExoPlayer 自己的窗口位置重置，同一条流混用了两套坐标。</dd>
+        <dt>影响</dt><dd>点播两边都从 0 起，没有问题。直播时有两种可能（推断）：一是旁路播的是比画面还早的旧音频，却被标成「未来」；二是目标越过直播边缘，旁路每秒追一次 seek，音频断断续续。最终表现是字幕错位或时有时无。需要用滑动窗口的直播源复现确认。</dd>
+      </dl>
+    </article>
+
+    <article class="card">
+      <div class="card-h"><span class="id">F6</span><span class="tag t-bad">确定 · FSPlayer</span><h3>PCM 时间戳多加了一整段缓冲时长</h3></div>
+      <dl class="kv">
+        <dt>证据</dt><dd><code>FsVideoPlayer.kt:700-703</code> 把 PTS 设为 <code>currentPosition + audioCachedDuration</code>。fsplayer 分叉 <code>ff_ffplay.c:3190</code> 显示回调发生在 <code>sdl_audio_callback</code> 里，也就是<b>输出级</b>；<code>:1947</code> 显示 <code>audio_cache.duration</code> 是包队列加解码帧队列的时长。</dd>
+        <dt>影响</dt><dd>送进识别的音频其实就在当前播放位置，却被标到了缓冲末尾，门控显示因此整体晚一个缓冲深度，再加上首包时延。FS 里那段「提前量背压」也跟着失效，真实领先量是 0。</dd>
+      </dl>
+    </article>
+
+    <article class="card">
+      <div class="card-h"><span class="id">F7</span><span class="tag t-warn">体验</span><h3>提前量不一定能兑现，用户也看不到实际值</h3></div>
+      <dl class="kv">
+        <dt>说明</dt><dd>直播时能取到的未来内容 = 可见播放器距直播边缘的距离，减去最新分片的发布时延。Media3 默认的直播偏移取 HOLD-BACK 或 3 倍目标时长，2 s 分片约 6 s，1 s 分片约 3 s。<code>HlsAheadMediaDecoder</code> 只解完整分片，LL-HLS 的 part 用不上。默认提前量只有 500 ms（<code>Configs.kt:1640</code>）。</dd>
+        <dt>影响</dt><dd>用户设了 5000 ms，实际可能只有 2–3 s，长句照样来不及；界面上也看不出来。</dd>
+      </dl>
+    </article>
+
+    <article class="card">
+      <div class="card-h"><span class="id">F8</span><span class="tag t-mute">成本</span><h3>双倍流量</h3></div>
+      <dl class="kv">
+        <dt>说明</dt><dd>Media3 的自解析器和 IJK/VLC 的旁路都会把音视频复用的 TS 分片再下载一遍。IPTV 的 HLS 多数是复用 TS，流量约翻倍。</dd>
+      </dl>
+    </article>
+
+  </div>
+</section>
+
+<section class="blk" aria-labelledby="h-m">
+  <div>
+    <p class="eyebrow">① 机制优化</p>
+    <h2 id="h-m">六项改动，前四项直接对应用户这次的反馈</h2>
+  </div>
+  <div class="grid2">
+    <div class="step">
+      <span class="n">M1 · 锚点回溯（解决 F1，核心）</span>
+      <ul>
+        <li><code>AsrPipeline</code> 维护一张「已送入引擎的采样序号 → PTS」分段映射表：每送一帧记一条，seek 或切流时清空。引擎回报的任何「音频内时间」都能精确换回 PTS。</li>
+        <li>引擎时间来源，按优先级：
+          <b>Soniox</b> 的 token 带 <code>start_ms/end_ms</code>（官方字段，现在客户端只取了 text）；
+          <b>本地 sherpa 流式</b>结果的 <code>timestamps</code>（需核对 reset 之后的基准）；
+          <b>百炼</b>如果下发了 <code>speech_started.audio_start_ms</code> 就用（需核实协议）；
+          <b>Gemini</b> 没有时间戳，走 VAD 兜底。</li>
+        <li>VAD 起点兜底：在喂给引擎的同一路音频上做轻量起点检测，能量门限就够用，云端路径不必为此加载 sherpa。新句锚点取「上一句结束后的第一个语音起点」，限定在到达点之前 6 s 以内；找不到就退回现状。</li>
+        <li>能拿到句末（<code>end_ms</code> 或静音终点）时写入真实 <code>endPts</code>，6 s 的 <code>GATED_HOLD_UNTIL_NEXT</code> 只在没有终点时兜底。</li>
+      </ul>
+      <p class="foot">涉及 <code>AsrPipeline</code>、<code>SonioxLiveTranslateClient</code>、<code>SonioxLiveTranslateASREngine</code>、<code>StreamingAsrResult</code>（新增可选的音频内时间字段）</p>
+    </div>
+    <div class="step">
+      <span class="n">M2 · 匀速喂入 + 背压 + 定时取结果（解决 F2/F3）</span>
+      <ul>
+        <li><code>HlsAheadMediaDecoder</code> 的输出改走一个匀速送入器：本地流式用可挂起的 Channel 做背压，不再丢帧；云端按 1× 到 1.5× 实时速率送入。服务端是否接受超实时送入需要实测，费用按音频时长计，不受影响。</li>
+        <li><code>pollResult</code> 改由 50 ms 定时器驱动，文本到达不再依赖有没有帧在喂。有了 M1 之后，取结果的时机不再影响锚点，但仍影响出字速度。</li>
+      </ul>
+      <p class="foot">涉及 <code>HlsAheadCoordinator</code>、<code>AsrPipeline</code></p>
+    </div>
+    <div class="step">
+      <span class="n">M3 · 门控时绕过百炼 900 ms 节流（F4）</span>
+      <p>门控模式下由 PTS 决定什么时候显示，引擎层的墙钟节流没有必要。只给非门控路径保留。</p>
+      <p class="foot">一行级改动；引擎构造时传入「是否门控」</p>
+    </div>
+    <div class="step">
+      <span class="n">M4 · 修 FS 时间戳（F6）</span>
+      <p>PTS 改为 <code>currentPosition</code>，可选再加 AudioTrack 输出时延（约 50–150 ms），去掉 <code>audioCachedDuration</code>。原来的背压循环随之失去意义，可以删掉。</p>
+      <p class="foot">只改 <code>FsVideoPlayer.kt:700-703</code> 和 <code>:682-690</code></p>
+    </div>
+    <div class="step">
+      <span class="n">M5 · 让提前量看得见、能兑现（F7）</span>
+      <ul>
+        <li>在播放器信息浮层（或至少日志）里显示「实际领先 = 已解码到 − 播放位置」。</li>
+        <li>领先模式下把可见播放器的直播偏移设为 ≥ 提前量 + 1 个分片：Media3 用 <code>MediaItem.LiveConfiguration.targetOffsetMs</code>，IJK/FS 用 <code>live_start_index</code>。代价是直播延迟变大，需要你决定（Q1）。</li>
+        <li>默认提前量从 500 ms 调到 3000 ms，或者加一个「自动」档，按引擎首包时延加 3 s 最长 VAD 段估算（Q3）。</li>
+      </ul>
+    </div>
+    <div class="step">
+      <span class="n">M6 · 共享分片缓存（F8，仅 Media3 内核）</span>
+      <p>自解析器和可见播放器共用一个小 LRU 缓存（<code>CacheDataSource</code>）。领先方先下载，可见方直接命中，相当于预取，不再多花流量。IJK/FS 走原生 HTTP，无法共享；它们的根治办法是第 ③ 部分的包级旁路。</p>
+    </div>
+  </div>
+  <p class="note">如果 M5 新增了设置项（例如「自动」提前量、允许加大直播延迟），按规则 13 需要同步 mytv-panel 和 mytv-doc，并重新构建面板拷回 <code>tv/src/main/assets/panel</code>。设置说明里「Media3 HLS 会主动解码未来分片」这句已经过时，也要一起改。</p>
+</section>
+
+<section class="blk" aria-labelledby="h-fs">
+  <div>
+    <p class="eyebrow">② FSPlayer</p>
+    <h2 id="h-fs">可以支持，分三步</h2>
+  </div>
+  <div class="grid2">
+    <div class="step">
+      <span class="n">A · 修时间戳（即 M4）</span>
+      <p>不改内核，改完后现有的 FS 门控字幕就不会整体偏晚。FS 目前<b>没有</b>领先，只有输出级取样。</p>
+      <p class="foot">0.5 人日以内</p>
+    </div>
+    <div class="step">
+      <span class="n">B · 接入共享领先协调器</span>
+      <p><code>FsVideoPlayer</code> 实现 <code>HlsAheadPlayerAdapter</code>，领先源复用 <code>Media3AudioSidecar</code>，与 IJK/VLC 共用 <code>HlsAheadCoordinator</code>；回退路径就是现有的 <code>FsAudioTap</code> 输出级取样。FS 的位置语义与 IJK 相同（时钟减 start_time），所以<b>必须先解决 F5 的对时</b>（见下一节）。点播源可以先上。</p>
+      <p class="foot">约 1 人日（不含对时）；参照 <code>IjkVideoPlayer.kt</code> 的 <code>IjkAheadAdapter</code></p>
+    </div>
+    <div class="step">
+      <span class="n">C · 包级音频旁路（原生，可选）</span>
+      <p>在 fork 的 <code>read_thread</code> 把音频包入队时复制一份，用第二个 <code>AVCodecContext</code> 解码，再经已有的消息通道回传带内核 PTS 的 PCM。这样与画面同一个时钟，不需要对时，ffmpeg 能播的协议都能用，也不多花流量。需要重编 FS 四个 ABI 的组件并重新上传 gitee。IJK 分叉可以用同一套做法。</p>
+      <p class="foot">与第 ③ 部分的 R3 合并实施</p>
+    </div>
+  </div>
+</section>
+
+<section class="blk" aria-labelledby="h-align">
+  <div>
+    <p class="eyebrow">前置：对时</p>
+    <h2 id="h-align">旁路用自己的时钟打标，再单独算一个偏移</h2>
+  </div>
+  <div class="callout">
+    <b>原则：</b>旁路 PCM 一律用旁路自己的单调媒体时间打标，不再借用可见播放器的数值；另由一个对时器给出「旁路时间 → 可见时间」的偏移。这样 F5 和 FS 的 B 步骤都能解决。
+  </div>
+  <div class="tblwrap">
+    <table class="triage">
+      <thead><tr><th>场景</th><th>对时方法</th><th>可用内核</th></tr></thead>
+      <tbody>
+        <tr><td>点播 / 回看（有 ENDLIST 或文件）</td><td>偏移 = 0，两边都从 0 起</td><td>全部</td></tr>
+        <tr><td>直播，可见侧能取到 PCM</td><td><b>音频包络互相关</b>：取 10 ms RMS 包络，在 ±（提前量 + 10 s）范围内搜索，用峰值与次峰之比作置信度，每 10 s 复核一次；静音或纯音乐段不更新，沿用上一次的结果。计算量约每 10 s 三百万次乘加，可以忽略</td><td>IJK（原生 tap）、FS（输出回调）、Media3（渲染器）</td></tr>
+        <tr><td>直播，带 PROGRAM-DATE-TIME</td><td>两边都换算到绝对时间再对齐</td><td>Media3；其他内核需额外取 PDT</td></tr>
+        <tr><td>直播，VLC</td><td>libVLC 3 的 Java 绑定拿不到可见 PCM，没有参照，维持不可用或降级显示（Q6）</td><td>—</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="blk" aria-labelledby="h-fmt">
+  <div>
+    <p class="eyebrow">③ 更多格式</p>
+    <h2 id="h-fmt">能不能领先，取决于「未来的音频此刻能不能拿到」</h2>
+  </div>
+  <div class="callout">
+    <ul>
+      <li><b>HLS/DASH 直播</b>：播放器本来就落后直播边缘几个分片，未来分片已经在服务器上，直接取。</li>
+      <li><b>点播 / 回看</b>：整片可取。</li>
+      <li><b>HTTP-TS/FLV 直播、RTSP/RTMP/UDP 组播</b>（含 udpxy、rtp2httpd）：服务器按实时推送，<b>不存在未来数据</b>，只能用延后播放来换。起播先缓冲 N 秒；实时流的到达速度等于播放速度，缓冲水位会一直保持在 N 秒，所以在下载或解复用这一侧截取的音频天然领先 N 秒。代价是这个频道的直播延迟加 N 秒（Q2）。</li>
+    </ul>
+  </div>
+
+  <div class="tblwrap">
+    <table class="matrix">
+      <thead><tr><th>格式</th><th>Media3</th><th>IJK</th><th>VLC</th><th>FSPlayer</th></tr></thead>
+      <tbody>
+        <tr>
+          <td class="fmt">HLS 直播</td>
+          <td><div class="cell"><span><span class="tag t-good">已支持</span></span><small>自解析器；待修 F2/F3</small></div></td>
+          <td><div class="cell"><span><span class="tag t-warn">有缺陷</span></span><small>旁路；需对时（F5）</small></div></td>
+          <td><div class="cell"><span><span class="tag t-warn">有缺陷</span></span><small>旁路；直播缺对时参照</small></div></td>
+          <td><div class="cell"><span><span class="tag t-mute">不支持</span> → B / C</span><small>旁路或包级旁路</small></div></td>
+        </tr>
+        <tr>
+          <td class="fmt">HLS 点播 / 回看</td>
+          <td><div class="cell"><span class="tag t-good">已支持</span></div></td>
+          <td><div class="cell"><span class="tag t-good">已支持</span></div></td>
+          <td><div class="cell"><span class="tag t-good">已支持</span></div></td>
+          <td><div class="cell"><span><span class="tag t-mute">不支持</span> → B</span><small>点播无需对时，可先上</small></div></td>
+        </tr>
+        <tr>
+          <td class="fmt">AES-128 加密 HLS</td>
+          <td><div class="cell"><span><span class="tag t-mute">不支持</span> → R1</span><small>自解析器会拒绝；改走旁路，Media3 原生能解</small></div></td>
+          <td><div class="cell"><span><span class="tag t-good">已支持</span></span><small>旁路由 Media3 处理</small></div></td>
+          <td><div class="cell"><span class="tag t-good">已支持</span></div></td>
+          <td><div class="cell"><span><span class="tag t-mute">不支持</span> → B</span></div></td>
+        </tr>
+        <tr>
+          <td class="fmt">LL-HLS</td>
+          <td colspan="4"><div class="cell"><span><span class="tag t-warn">受限</span></span><small>只用完整分片，领先量取决于直播偏移；配合 M5 加大偏移</small></div></td>
+        </tr>
+        <tr>
+          <td class="fmt">DASH / Smooth</td>
+          <td><div class="cell"><span><span class="tag t-mute">不支持</span> → R1</span><small>用 Media3 旁路，同为 ExoPlayer，可按 period / 窗口起始时间对齐</small></div></td>
+          <td><div class="cell"><span><span class="tag t-warn">有缺陷</span></span><small>旁路已放行；直播需对时</small></div></td>
+          <td><div class="cell"><span><span class="tag t-warn">有缺陷</span></span><small>同上</small></div></td>
+          <td><div class="cell"><span><span class="tag t-mute">不支持</span> → B</span></div></td>
+        </tr>
+        <tr>
+          <td class="fmt">渐进式点播<br><small style="font-weight:400;color:var(--muted)">MP4 / MKV / MP3…</small></td>
+          <td><div class="cell"><span><span class="tag t-mute">不支持</span> → R1</span><small>旁路，位置同源</small></div></td>
+          <td><div class="cell"><span class="tag t-good">已支持</span><small>旁路白名单已含扩展名</small></div></td>
+          <td><div class="cell"><span class="tag t-good">已支持</span></div></td>
+          <td><div class="cell"><span><span class="tag t-mute">不支持</span> → B</span></div></td>
+        </tr>
+        <tr>
+          <td class="fmt">HTTP-TS / FLV 直播<br><small style="font-weight:400;color:var(--muted)">含 udpxy、rtp2httpd</small></td>
+          <td><div class="cell"><span><span class="tag t-mute">不支持</span> → R2</span><small>TeeDataSource 首字节旁路 + 起播缓冲</small></div></td>
+          <td><div class="cell"><span><span class="tag t-mute">不支持</span> → R3</span><small>包级旁路 + 起播缓冲</small></div></td>
+          <td><div class="cell"><span class="tag t-mute">不做</span></div></td>
+          <td><div class="cell"><span><span class="tag t-mute">不支持</span> → R3</span></div></td>
+        </tr>
+        <tr>
+          <td class="fmt">RTSP / RTMP / UDP 直连</td>
+          <td><div class="cell"><span class="tag t-mute">不做</span><small>RTSP 走 RTP 包，没有字节流可以旁路</small></div></td>
+          <td><div class="cell"><span><span class="tag t-mute">不支持</span> → R3</span></div></td>
+          <td><div class="cell"><span class="tag t-mute">不做</span></div></td>
+          <td><div class="cell"><span><span class="tag t-mute">不支持</span> → R3</span></div></td>
+        </tr>
+        <tr>
+          <td class="fmt">DRM（Widevine 等）</td>
+          <td colspan="4"><div class="cell"><span class="tag t-mute">不做</span><small>旁路拿不到许可证；维持现有排除逻辑（<code>hasLicenseOrDrm</code>）</small></div></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="grid2">
+    <div class="step">
+      <span class="n">R1 · Media3 内核用旁路承接「非 HLS」</span>
+      <p>DASH、渐进式点播、AES-128 加密 HLS 直接用现成的 <code>Media3AudioSidecar</code>，组件已经有了。代价是两个 ExoPlayer 同时打开同一条流（连接数和流量），可配合 M6。</p>
+      <p class="foot">0.5–1 人日</p>
+    </div>
+    <div class="step">
+      <span class="n">R2 · Media3 内核：渐进式直播</span>
+      <p>把已有但从未接线的 <code>asr/TeeDataSource.kt</code> 用起来：从第一个字节开始旁路，喂给独立的 TS/FLV 解复用和 MediaCodec AAC 解码。旁路读的和可见播放器是同一串字节、同一个起点，时间戳按同样的规则归零后天然一致，不需要对时，也不多花流量。重连时按代次重置。FLV 的时间戳一致性需要验证。</p>
+      <p class="foot">2–3 人日；<code>Media3SourceTapAudioTap.kt</code> 同为未接线代码，可参考或清理</p>
+    </div>
+    <div class="step">
+      <span class="n">R3 · IJK / FS：原生包级旁路</span>
+      <p>做法同第 ② 部分的 C 步骤：与画面同一个时钟，覆盖 ffmpeg 能播的全部协议，不多花流量。需要分别改 IJK 和 FS 两个分叉，重编四个 ABI，并上传 gitee（流程见 IJK 组件构建记录）。</p>
+      <p class="foot">4–6 人日（两套内核 + 四 ABI 构建验证）</p>
+    </div>
+    <div class="step">
+      <span class="n">R4 · 起播缓冲换领先</span>
+      <p>领先模式下，渐进式直播的起播缓冲取提前量：Media3 用 <code>bufferForPlaybackMs</code>，IJK/FS 用 <code>first-high-water-mark-ms</code> 或 <code>min-frames</code>。另一种做法是先起播，再以 0.95× 慢放逐步攒出领先：攒满 5 s 约需 100 s，但换台不变慢（Q2）。</p>
+      <p class="foot">与 R2/R3 同步实施</p>
+    </div>
+  </div>
+</section>
+
+<section class="blk" aria-labelledby="h-plan">
+  <div>
+    <p class="eyebrow">分期</p>
+    <h2 id="h-plan">建议先做第一期，单独发一个 beta 让用户复测</h2>
+  </div>
+  <div class="grid2">
+    <div class="step">
+      <span class="n">第一期 · 修这次的反馈（约 1.5–2 人日）</span>
+      <ul>
+        <li>M1（VAD 起点兜底版 + Soniox <code>start_ms</code>）、M2、M3、M4，以及 M5 的「实际领先量显示」。</li>
+        <li>验证：模拟器加 mock 百炼 WS（<code>output/tvtest/mock_bailian.py</code>，改为按可配延迟回文本），配带语音的 HLS 源，点播和宿主机脚本滚动生成的直播窗口各测一遍。高频截屏，统计「字幕首次出现时的播放位置 − 该句语音起点」。</li>
+        <li>目标：提前量 ≥ 3 s 时 p50 ≤ 0.3 s，p90 ≤ 0.6 s。最后用真实百炼凭据复核一次。</li>
+      </ul>
+    </div>
+    <div class="step">
+      <span class="n">第二期 · FS 领先 + 直播对时（约 2–3 人日）</span>
+      <ul>
+        <li>对时器（点播 / 包络互相关 / PDT），旁路改为用自身时间打标，FS 适配器。</li>
+        <li>验证：滑动窗口直播源，IJK 与 FS 两个内核对比 F5 修复前后的表现。模拟器上 FS 的 MediaCodec 起不来会回退软解，数字仅供参考。</li>
+      </ul>
+    </div>
+    <div class="step">
+      <span class="n">第三期 · 更多格式（视决定而定）</span>
+      <ul>
+        <li>R1（0.5–1 天）→ R2（2–3 天）→ R3 与 R4（4–6 天，含两套原生组件重编上传）。</li>
+        <li>格式范围扩大后，设置名「实验性领先字幕（HLS）」需要改名，并同步面板与文档。</li>
+      </ul>
+    </div>
+  </div>
+  <p class="note"><b>本稿未核实的点：</b>没有上机复现；F5 是静态推断；百炼是否下发音频时间偏移、云端是否接受超实时送入，都需要查协议并实测；sherpa 流式 <code>timestamps</code> 在 reset 之后的基准需要核对；文中的时延量级是估计值。</p>
+</section>
+
+<section class="blk" aria-labelledby="h-q">
+  <div>
+    <p class="eyebrow">待确认</p>
+    <h2 id="h-q">需要你拍板的六件事</h2>
+  </div>
+  <div class="qs">
+    <div class="q"><h3>领先模式下，是否允许自动加大直播延迟来兑现提前量？</h3><p>HLS 直播偏移设为 ≥ 提前量 + 1 个分片，渐进式直播起播缓冲 N 秒。<b>不允许</b>的话，就只显示实际领先量，不改延迟。</p></div>
+    <div class="q"><h3>渐进式直播的领先怎么攒：起播多等 N 秒，还是先播再 0.95× 慢放？</h3><p>前者简单但换台变慢；后者换台不受影响，但需要约 20×N 秒才能攒满。</p></div>
+    <div class="q"><h3>默认提前量 500 ms 是否改为 3000 ms，或者加一个「自动」档？</h3><p>500 ms 对云端引擎基本没有意义。</p></div>
+    <div class="q"><h3>IJK/FS 包级旁路需要改原生代码并重编两套组件，是否排期？</h3><p>这是覆盖 HTTP-TS/FLV、组播、RTSP、RTMP 的唯一干净做法。</p></div>
+    <div class="q"><h3>字幕是否允许比开口提前约 150 ms 出现？</h3><p>这是常见的字幕习惯，可以抵消一部分渲染延迟；当前设置说明写的是「不提前显示」。</p></div>
+    <div class="q"><h3>VLC 直播没有对时参照时，维持不可用，还是降级为不门控的实时显示？</h3><p>降级后字幕会晚，但至少有字幕可看。</p></div>
+  </div>
+</section>
+
+</div>
+<script>
+(function () {
+  var root = document.documentElement;
+  var btns = document.querySelectorAll('.seg button');
+  function apply(t) {
+    if (t === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', t);
+    btns.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.t === t)); });
+  }
+  var saved = 'auto';
+  try { saved = localStorage.getItem('asr-ahead-theme') || 'auto'; } catch (e) {}
+  apply(saved);
+  btns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      apply(b.dataset.t);
+      try { localStorage.setItem('asr-ahead-theme', b.dataset.t); } catch (e) {}
+    });
+  });
+})();
+</script>
+</body>
+</html>
