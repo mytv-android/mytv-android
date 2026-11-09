@@ -27,7 +27,8 @@ class AliyunLiveTranslateASREngine(
     private val targetLanguageCode: String,
 ) : ASRStreamingEngine {
 
-    private val pairer = AliyunTurnPairer()
+    // 单条字幕最多 20 字：百炼一段单元可能很长，按增量到顶就切，避免一屏铺满
+    private val pairer = AliyunTurnPairer(unitCutChars = MAX_SUBTITLE_CHARS)
 
     private var client: AliyunLiveTranslateClient? = null
 
@@ -84,9 +85,21 @@ class AliyunLiveTranslateASREngine(
         }
     }
 
+    /** 按长度切出的碎句可能同时到齐，逐条放出来，避免后一条瞬间顶掉前一条 */
+    private var pendingPair: Pair<String, String>? = null
+    private var lastPairAtMs = 0L
+
     override fun pollResult(): StreamingAsrResult? {
         // 已成对的整句优先抛出（带译文）
-        pairer.pollPaired()?.let { (src, tgt) ->
+        if (pendingPair == null) pendingPair = pairer.pollPaired()
+        pendingPair?.let { (src, tgt) ->
+            val nowMs = System.nanoTime() / 1_000_000
+            if (nowMs - lastPairAtMs < MIN_CUE_INTERVAL_MS) {
+                // 上一条还没停留够：这段时间不推 partial，免得把上一条顶掉
+                return null
+            }
+            pendingPair = null
+            lastPairAtMs = nowMs
             lastPartial = ""
             return StreamingAsrResult(src, isEndpoint = true, translation = tgt)
         }
@@ -109,6 +122,8 @@ class AliyunLiveTranslateASREngine(
         pairer.reset()
         synchronized(sendLock) { sendBuffer.reset() }
         lastPartial = ""
+        pendingPair = null
+        lastPairAtMs = 0L
     }
 
     companion object {
@@ -119,6 +134,12 @@ class AliyunLiveTranslateASREngine(
 
         /** 每次发送的 PCM 字节数：200ms @16kHz mono PCM16 */
         private const val SEND_CHUNK_BYTES = 6400
+
+        /** 单条字幕译文的最大字符数 */
+        private const val MAX_SUBTITLE_CHARS = 20
+
+        /** 相邻两条字幕的最小间隔（毫秒） */
+        private const val MIN_CUE_INTERVAL_MS = 900L
 
         /** App 的 16 个语言码与阿里云同名可直接使用，只兜底空值 */
         fun toAliyunLanguage(code: String): String = code.trim().ifBlank { "en" }

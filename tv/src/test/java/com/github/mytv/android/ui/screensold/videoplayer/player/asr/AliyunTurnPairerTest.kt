@@ -135,17 +135,26 @@ class AliyunTurnPairerTest {
     }
 
     @Test
-    fun unitWithoutPunctuationFlushesAtLengthCap() {
-        val pairer = AliyunTurnPairer()
-        val source = "word ".repeat(30).trim()
-        val target = "字".repeat(120)
-        pairer.appendSource(source)
-        pairer.appendTarget(target)
-        pairer.finishTargetUnit()
+    fun translationIsCutAtLengthCapWithoutWaitingForUnitBoundary() {
+        val pairer = AliyunTurnPairer(unitCutChars = 20)
+        pairer.appendSource("this is a fairly long English sentence")
+        pairer.appendTarget("这是一句比较长的中文译文内容，用来测试按长度切分")
 
         val pair = pairer.pollPaired()
-        assertEquals(source, pair!!.first)
-        assertEquals(target, pair.second)
+        // 上限 20 字，优先落在逗号上
+        assertEquals("这是一句比较长的中文译文内容，", pair!!.second)
+        assertNull(pairer.pollPaired())
+        // 余下部分留到后续增量，不会顶掉刚弹出的这条
+        assertEquals("用来测试按长度切分", pairer.partialTarget())
+    }
+
+    @Test
+    fun defaultPairerDoesNotCutByLength() {
+        val pairer = AliyunTurnPairer()
+        pairer.appendSource("source")
+        pairer.appendTarget("字".repeat(120))
+        assertNull(pairer.pollPaired())
+        assertEquals(120, pairer.partialTarget().length)
     }
 
     @Test
