@@ -17,8 +17,8 @@ package com.github.mytv.android.ui.screensold.videoplayer.player.asr
  * [kotlinx.coroutines.Dispatchers.Default]，所有状态经内部锁保护。
  */
 class AliyunTurnPairer(
-    /** 单条字幕译文的字符上限；0 = 不按长度切（Soniox 逐句定稿，不需要） */
-    private val unitCutChars: Int = 0,
+    /** 一直没有句末标点时的兜底字符上限；0 = 不按长度切（Soniox 逐句定稿，不需要） */
+    private val hardCutChars: Int = 0,
 ) {
 
     private val lock = Any()
@@ -50,12 +50,6 @@ class AliyunTurnPairer(
     /** 译文增量（response.text.delta / response.audio_transcript.delta 的 delta） */
     fun appendTarget(chunk: String) = synchronized(lock) {
         appendDelta(targetBuffer, chunk)
-        // 单元事件要等服务端翻完一小段才来，单段可能远超上限；按增量到顶就地切成一条
-        if (unitCutChars > 0 && unitTarget.length + targetBuffer.length >= unitCutChars) {
-            unitsSeen = true
-            moveToUnitBuffers()
-            flushUnit()
-        }
     }
 
     /**
@@ -177,26 +171,27 @@ class AliyunTurnPairer(
         targetBuffer.clear()
     }
 
-    /** 当前译文已经是一句（句末标点）或长到必须断行 */
+    /** 当前译文已经是一句（句末标点），或长到必须断行（长时间没有标点的兜底） */
     private fun unitTargetEndsSentence(): Boolean {
         val target = unitTarget.toString().trim()
         if (target.isEmpty()) return false
         if (target.last() in SENTENCE_END_CHARS) return true
-        return unitCutChars > 0 && target.length >= unitCutChars
+        return hardCutChars > 0 && target.length >= hardCutChars
     }
 
     /**
      * 把累积的原文/译文作为一对弹出。任一侧为空时不弹（保留内容等下一单元补齐），
      * 避免出现只有译文或只有原文的错位字幕。
      *
-     * 译文超过长度上限时只弹出上限内的前缀，余下部分留在缓冲里等后续增量，
-     * 否则单条字幕会超长，一次弹两条又会被后一条瞬间覆盖。
+     * 完整的一整句不拆：句末标点后整句弹出。只有长时间没有句末标点、
+     * 达到兜底长度时才在上限内切一段，余下部分留在缓冲里。
      */
     private fun flushUnit() {
         val source = unitSource.toString().trim()
         val target = unitTarget.toString().trim()
         if (source.isEmpty() || target.isEmpty()) return
-        if (unitCutChars > 0 && target.length > unitCutChars) {
+        val sentenceComplete = target.last() in SENTENCE_END_CHARS
+        if (!sentenceComplete && hardCutChars > 0 && target.length > hardCutChars) {
             var cut = preferredCut(target)
             if (cut < target.length && Character.isLowSurrogate(target[cut])) cut--
             // 两侧语种字数不同，按比例切原文；原文滞后时可能切不出，等下一批增量
@@ -219,11 +214,11 @@ class AliyunTurnPairer(
     }
 
     /**
-     * 超长译文的切点：优先落在逗号/顿号这类句中标点上（不早于上限的一半），
-     * 找不到就硬切在上限处，避免把一条字幕拖到整行铺满。
+     * 无标点长句的兜底切点：优先落在逗号/顿号这类句中标点上（不早于上限的一半），
+     * 找不到就硬切在上限处。正常整句不受这个上限影响。
      */
     private fun preferredCut(target: String): Int {
-        val cap = unitCutChars
+        val cap = hardCutChars
         val min = cap / 2
         for (i in minOf(target.length - 1, cap) downTo min) {
             if (i > 0 && target[i - 1] in CLAUSE_END_CHARS) return i

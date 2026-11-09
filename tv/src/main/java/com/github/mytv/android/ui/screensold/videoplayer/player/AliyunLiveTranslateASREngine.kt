@@ -27,8 +27,8 @@ class AliyunLiveTranslateASREngine(
     private val targetLanguageCode: String,
 ) : ASRStreamingEngine {
 
-    // 单条字幕最多 20 字：百炼一段单元可能很长，按增量到顶就切，避免一屏铺满
-    private val pairer = AliyunTurnPairer(unitCutChars = MAX_SUBTITLE_CHARS)
+    // 整句成条：只在句末标点处换字幕；一直没有句末标点时才按兜底长度切
+    private val pairer = AliyunTurnPairer(hardCutChars = MAX_CUE_CHARS)
 
     private var client: AliyunLiveTranslateClient? = null
 
@@ -135,8 +135,8 @@ class AliyunLiveTranslateASREngine(
         /** 每次发送的 PCM 字节数：200ms @16kHz mono PCM16 */
         private const val SEND_CHUNK_BYTES = 6400
 
-        /** 单条字幕译文的最大字符数 */
-        private const val MAX_SUBTITLE_CHARS = 20
+        /** 无句末标点长句的兜底字符上限（正常整句不按此截断） */
+        private const val MAX_CUE_CHARS = 40
 
         /** 相邻两条字幕的最小间隔（毫秒） */
         private const val MIN_CUE_INTERVAL_MS = 900L

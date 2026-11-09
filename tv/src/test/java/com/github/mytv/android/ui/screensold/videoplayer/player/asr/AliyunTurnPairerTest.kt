@@ -135,17 +135,28 @@ class AliyunTurnPairerTest {
     }
 
     @Test
-    fun translationIsCutAtLengthCapWithoutWaitingForUnitBoundary() {
-        val pairer = AliyunTurnPairer(unitCutChars = 20)
+    fun completeSentenceIsNotSplitByLengthCap() {
+        val pairer = AliyunTurnPairer(hardCutChars = 20)
         pairer.appendSource("this is a fairly long English sentence")
-        pairer.appendTarget("这是一句比较长的中文译文内容，用来测试按长度切分")
+        pairer.appendTarget("这是一句超过二十个字但完整的中文译文，不会拆到下一句。")
+        pairer.finishTargetUnit()
 
+        // 有句末标点：整句弹出，不按 20 字截断
         val pair = pairer.pollPaired()
-        // 上限 20 字，优先落在逗号上
-        assertEquals("这是一句比较长的中文译文内容，", pair!!.second)
+        assertEquals("这是一句超过二十个字但完整的中文译文，不会拆到下一句。", pair!!.second)
         assertNull(pairer.pollPaired())
-        // 余下部分留到后续增量，不会顶掉刚弹出的这条
-        assertEquals("用来测试按长度切分", pairer.partialTarget())
+        assertEquals("", pairer.partialTarget())
+    }
+
+    @Test
+    fun deltasNeverCutBeforeSentenceEnds() {
+        val pairer = AliyunTurnPairer(hardCutChars = 20)
+        pairer.appendSource("a long sentence without punctuation yet")
+        pairer.appendTarget("这是一句还没有结束也没有句号的中文译文内容")
+
+        // 增量到顶也不切：等单元边界/句末标点再决定
+        assertNull(pairer.pollPaired())
+        assertEquals("这是一句还没有结束也没有句号的中文译文内容", pairer.partialTarget())
     }
 
     @Test
