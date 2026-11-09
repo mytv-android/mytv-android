@@ -130,6 +130,8 @@ android {
                 "**/libijksdl.so",
                 "**/libijkplayer.so",
             )
+            // FSPlayer 原生库同样走运行时下载组件
+            excludes += "**/libfsplayer.so"
         }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -235,6 +237,8 @@ dependencies {
     implementation(project(":core:designsystem"))
     implementation(project(":core:util"))
     implementation(project(":ijkplayer-java"))
+    // FSPlayer：仅 Java 绑定（已剔除 jni/，libfsplayer.so 走组件下载）
+    implementation(files("libs/fsplayer-1.1.3.aar"))
     implementation(project(":webview"))
     // implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar"))))
     implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.jar"))))

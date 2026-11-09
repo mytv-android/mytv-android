@@ -28,6 +28,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.github.mytv.core.data.entities.channel.ChannelLine
+import com.github.mytv.android.ui.screensold.videoplayer.player.FsVideoPlayer
 import com.github.mytv.android.ui.screensold.videoplayer.player.IjkVideoPlayer
 import com.github.mytv.android.ui.screensold.videoplayer.player.Media3VideoPlayer
 import com.github.mytv.android.ui.screensold.videoplayer.player.VLCVideoPlayer
@@ -480,6 +481,7 @@ class VideoPlayerState(
                 val component = when (instance) {
                     is VLCVideoPlayer -> NativeComponent.VLC
                     is IjkVideoPlayer -> NativeComponent.IJK
+                    is FsVideoPlayer -> NativeComponent.FSPLAYER
                     else -> null
                 }
                 if (component != null) {
@@ -634,6 +636,7 @@ fun rememberVideoPlayerState(
                 Configs.VideoPlayerCore.MEDIA3 -> Media3VideoPlayer(context, coroutineScope)
                 Configs.VideoPlayerCore.IJK -> IjkVideoPlayer(context, coroutineScope)
                 Configs.VideoPlayerCore.VLC -> VLCVideoPlayer(context, coroutineScope)
+                Configs.VideoPlayerCore.FS -> FsVideoPlayer(context, coroutineScope)
             }
         }
         player.setDisplayModeRequester(

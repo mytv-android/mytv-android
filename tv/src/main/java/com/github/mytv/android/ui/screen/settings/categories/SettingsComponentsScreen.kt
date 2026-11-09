@@ -61,6 +61,7 @@ fun SettingsComponentsScreen(
     val coroutineScope = rememberCoroutineScope()
     val vlcState by NativeLibraryManager.state(NativeComponent.VLC).collectAsState()
     val ijkState by NativeLibraryManager.state(NativeComponent.IJK).collectAsState()
+    val fsPlayerState by NativeLibraryManager.state(NativeComponent.FSPLAYER).collectAsState()
     val onnxRuntimeState by NativeLibraryManager
         .state(NativeComponent.ONNX_RUNTIME_AI)
         .collectAsState()
@@ -85,6 +86,7 @@ fun SettingsComponentsScreen(
     LaunchedEffect(Unit) {
         NativeLibraryManager.checkStatus(NativeComponent.VLC)
         NativeLibraryManager.checkStatus(NativeComponent.IJK)
+        NativeLibraryManager.checkStatus(NativeComponent.FSPLAYER)
         NativeLibraryManager.checkStatus(NativeComponent.ONNX_RUNTIME_AI)
         RealtimeSuperResolutionModelManager.checkStatus()
         RealtimeVulkanEnhancementRuntimeManager.checkStatus(RealtimeVulkanRuntimeKind.RIFE)
@@ -436,6 +438,25 @@ fun SettingsComponentsScreen(
                 onDelete = {
                     pendingDeleteComponent = ComponentDeleteTarget("IJK 播放内核") {
                         NativeLibraryManager.delete(NativeComponent.IJK)
+                    }
+                },
+            )
+        }
+
+        item {
+            val state = fsPlayerState
+            ComponentDownloadRow(
+                modifier = Modifier.fillMaxWidth(),
+                title = NativeComponent.FSPLAYER.displayName,
+                description = "用于 FSPlayer 播放内核，需下载后使用",
+                stateText = componentStateText(state),
+                error = (state as? ComponentState.Error)?.message,
+                canDownload = state is ComponentState.NotDownloaded || state is ComponentState.Error,
+                isReady = state is ComponentState.Ready,
+                onDownload = { NativeLibraryManager.download(NativeComponent.FSPLAYER) },
+                onDelete = {
+                    pendingDeleteComponent = ComponentDeleteTarget("FSPlayer 播放内核") {
+                        NativeLibraryManager.delete(NativeComponent.FSPLAYER)
                     }
                 },
             )

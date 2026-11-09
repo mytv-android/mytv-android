@@ -755,6 +755,7 @@
     <string name="ui_webview_load_timeout">WebView Load Timeout</string>
     <string name="ui_webview_load_timeout_desc">WebView loading timeout (seconds)</string>
     <string name="ui_video_player_core_vlc_desc">VLC Player, supports more subtitle formats</string>
+    <string name="ui_video_player_core_fs_desc">FSPlayer, FFmpeg 8 kernel with 4K/HDR and ASS subtitle effects</string>
     <string name="app_theme_mode">Light / dark mode</string>
     <string name="app_theme_mode_desc">Select the color mode to apply</string>
     <string name="app_theme_light">Light</string>

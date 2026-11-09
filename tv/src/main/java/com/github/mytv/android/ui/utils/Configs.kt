@@ -1825,7 +1825,10 @@ object Configs {
         IJK(1, "IjkPlayer"),
 
         /** VLC */
-        VLC(2, "VLC");
+        VLC(2, "VLC"),
+
+        /** FSPlayer */
+        FS(3, "FSPlayer");
 
         companion object {
             fun fromValue(value: Int): VideoPlayerCore {

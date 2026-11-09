@@ -64,6 +64,17 @@ enum class NativeComponent(
         ),
         urlPrefix = "ijk-libs",
     ),
+    FSPLAYER(
+        displayName = "FSPlayer播放组件",
+        version = "1.1.3",
+        dirName = "fsplayer_libs",
+        soFiles = listOf("libfsplayer.so"),
+        sha256ByAbi = mapOf(
+            "arm64-v8a" to "650d77d4f3694ee51ca705f0dd4a4713968a44bdc27e3eb2842899cd99652b67",
+            "armeabi-v7a" to "b5d27be8a5949717d66608b0660aecd5cc365b7df5ecec0003d0f69eb06ea95a",
+        ),
+        urlPrefix = "fsplayer-libs",
+    ),
     ONNX_RUNTIME_AI(
         displayName = "AI Lite ONNX运行库",
         version = "1.20.0-0.13.0",

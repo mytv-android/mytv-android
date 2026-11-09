@@ -331,14 +331,16 @@ fun videoPlayerDecoderConfigChoice(): SettingsChoice {
     }
 }
 
-/** 播放内核：Media3 / IJK / VLC；IJK、VLC 组件未下载时说明改为提示下载 */
+/** 播放内核：Media3 / IJK / VLC / FSPlayer；外置组件未下载时提示下载 */
 @Composable
 fun videoPlayerCoreChoice(): SettingsChoice {
     val ijkState by NativeLibraryManager.state(NativeComponent.IJK).collectAsState()
     val vlcState by NativeLibraryManager.state(NativeComponent.VLC).collectAsState()
+    val fsState by NativeLibraryManager.state(NativeComponent.FSPLAYER).collectAsState()
     LaunchedEffect(Unit) {
         NativeLibraryManager.checkStatus(NativeComponent.IJK)
         NativeLibraryManager.checkStatus(NativeComponent.VLC)
+        NativeLibraryManager.checkStatus(NativeComponent.FSPLAYER)
     }
 
     val notDownloaded = stringResource(R.string.settings_choice_core_not_downloaded)
@@ -360,6 +362,12 @@ fun videoPlayerCoreChoice(): SettingsChoice {
                 "VLC",
                 if (vlcState !is ComponentState.Ready) notDownloaded
                 else stringResource(R.string.ui_video_player_core_vlc_desc),
+            )
+
+            Configs.VideoPlayerCore.FS -> SettingsChoiceOption(
+                "FSPlayer",
+                if (fsState !is ComponentState.Ready) notDownloaded
+                else stringResource(R.string.ui_video_player_core_fs_desc),
             )
         }
     }

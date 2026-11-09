@@ -50,6 +50,7 @@ import com.github.mytv.android.ui.screensold.videoplayer.components.VideoPlayerC
 import com.github.mytv.android.ui.screensold.videoplayer.components.VideoPlayerError
 import com.github.mytv.android.ui.screensold.videoplayer.components.VideoPlayerMetadata
 import com.github.mytv.android.ui.screensold.videoplayer.player.ComponentState
+import com.github.mytv.android.ui.screensold.videoplayer.player.FsVideoPlayer
 import com.github.mytv.android.ui.screensold.videoplayer.player.Media3VideoPlayer
 import com.github.mytv.android.ui.screensold.videoplayer.player.IjkVideoPlayer
 import com.github.mytv.android.ui.screensold.videoplayer.player.NativeComponent
@@ -323,6 +324,7 @@ fun VideoPlayerScreen(
         val componentState = when (state.instance) {
             is VLCVideoPlayer -> NativeLibraryManager.state(NativeComponent.VLC).collectAsState().value
             is IjkVideoPlayer -> NativeLibraryManager.state(NativeComponent.IJK).collectAsState().value
+            is FsVideoPlayer -> NativeLibraryManager.state(NativeComponent.FSPLAYER).collectAsState().value
             else -> null
         }
         VideoPlayerScreenCover(
