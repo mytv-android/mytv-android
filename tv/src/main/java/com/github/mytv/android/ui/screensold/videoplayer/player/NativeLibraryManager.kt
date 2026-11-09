@@ -76,6 +76,8 @@ enum class NativeComponent(
             "x86_64" to "be3d17e09393942920198413e8a8707a6a550ba135541d87be9c08b06f2d8eaf",
         ),
         urlPrefix = "fsplayer-libs",
+        // 线上包是根目录直放的 libfsplayer.so（没有 <abi>/ 前缀），解包时直接落进 ABI 目录
+        archiveIntoAbiDirectory = true,
     ),
     ONNX_RUNTIME_AI(
         displayName = "AI Lite ONNX运行库",
