@@ -88,6 +88,67 @@ class AliyunTurnPairerTest {
     }
 
     @Test
+    fun unitBoundariesAccumulateUntilSentenceEnds() {
+        val pairer = AliyunTurnPairer()
+        // 3.8 讲话期间只有单元边界：译文停在半句（逗号）时先不弹
+        pairer.appendSource("Welcome ")
+        pairer.appendTarget("欢迎，")
+        pairer.finishTargetUnit()
+        assertNull(pairer.pollPaired())
+        assertEquals("欢迎，", pairer.partialTarget())
+
+        pairer.appendSource("back home.")
+        pairer.appendTarget("回到现场。")
+        pairer.finishTargetUnit()
+
+        val pair = pairer.pollPaired()
+        assertEquals("Welcome back home.", pair!!.first)
+        assertEquals("欢迎，回到现场。", pair.second)
+        assertNull(pairer.pollPaired())
+        // 弹过的内容不带进下一句
+        assertEquals("", pairer.partialSource())
+        assertEquals("", pairer.partialTarget())
+    }
+
+    @Test
+    fun unitBoundariesDropWholeTurnReplayOnCompletion() {
+        val pairer = AliyunTurnPairer()
+        pairer.appendSource("First sentence.")
+        pairer.appendTarget("第一句。")
+        pairer.finishTargetUnit()
+        assertEquals("第一句。", pairer.pollPaired()!!.second)
+
+        // 最后一句还没到句末标点，等 turn 收尾补弹
+        pairer.appendSource("Second sentence")
+        pairer.appendTarget("第二句")
+        pairer.finishTargetUnit()
+        assertNull(pairer.pollPaired())
+
+        // .completed / response.done 给的是整段重放，不能再配一次
+        pairer.completeSource("First sentence. Second sentence")
+        pairer.completeTarget("第一句。第二句")
+
+        val tail = pairer.pollPaired()
+        assertEquals("Second sentence", tail!!.first)
+        assertEquals("第二句", tail.second)
+        assertNull(pairer.pollPaired())
+    }
+
+    @Test
+    fun unitWithoutPunctuationFlushesAtLengthCap() {
+        val pairer = AliyunTurnPairer()
+        val source = "word ".repeat(30).trim()
+        val target = "字".repeat(120)
+        pairer.appendSource(source)
+        pairer.appendTarget(target)
+        pairer.finishTargetUnit()
+
+        val pair = pairer.pollPaired()
+        assertEquals(source, pair!!.first)
+        assertEquals(target, pair.second)
+    }
+
+    @Test
     fun blankCompletionIsIgnored() {
         val pairer = AliyunTurnPairer()
         pairer.completeSource("   ")

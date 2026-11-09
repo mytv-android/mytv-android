@@ -39,6 +39,8 @@ internal class AliyunLiveTranslateClient(
     private val onSourceComplete: (String) -> Unit = {},
     /** 服务端确认一句话的译文完成（response.done 或 .done 的整段文本），作为句子边界 */
     private val onTargetComplete: (String) -> Unit = {},
+    /** 说话过程中的一个译文单元结束（3.8 的 response.inference_unit_finished，不带文本） */
+    private val onTargetUnitFinished: () -> Unit = {},
 ) {
     private val log = Logger.create("AliyunLiveTranslate")
 
@@ -230,6 +232,10 @@ internal class AliyunLiveTranslateClient(
             "response.audio_transcript.done" ->
                 json.optString("transcript").takeIf { it.isNotBlank() }
                     ?.let { emitTargetComplete(it, json.optString("response_id")) }
+            // 3.8 的一个 response 覆盖整段连续说话，讲话期间只有单元边界事件，
+            // response.done 要等整段说完才来。单元事件不带文本，两侧增量各自
+            // 累积到句末再弹出，字幕才会按句替换而不是一路变长。
+            "response.inference_unit_finished" -> onTargetUnitFinished()
             // 3.8 的官方事件流以 response.done 表示本轮响应结束，整段译文放在
             // response.output[].content[].text 里；官方示例代码也不处理 .text.done。
             // 漏掉它，译文永远凑不齐一对，partial 只增不减，字幕会滚成一长串。

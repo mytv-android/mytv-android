@@ -53,6 +53,7 @@ class AliyunLiveTranslateASREngine(
             onTargetText = { pairer.appendTarget(it) },
             onSourceComplete = { pairer.completeSource(it) },
             onTargetComplete = { pairer.completeTarget(it) },
+            onTargetUnitFinished = { pairer.finishTargetUnit() },
         )
         client = c
         connected = c.connect()
