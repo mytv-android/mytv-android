@@ -17,6 +17,7 @@ import com.github.mytv.core.data.utils.Logger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -34,7 +35,7 @@ import kotlin.math.max
  */
 class FsVideoPlayer(
     private val context: Context,
-    coroutineScope: CoroutineScope,
+    private val coroutineScope: CoroutineScope,
 ) : VideoPlayer(coroutineScope),
     IMediaPlayer.OnPreparedListener,
     IMediaPlayer.OnVideoSizeChangedListener,
