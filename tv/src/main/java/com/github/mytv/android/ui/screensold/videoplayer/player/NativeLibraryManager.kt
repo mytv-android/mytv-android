@@ -37,6 +37,8 @@ enum class NativeComponent(
     val requiredFiles: List<String> = soFiles,
     val archiveIntoAbiDirectory: Boolean = false,
     val releaseTag: String = "$urlPrefix-v$version",
+    /** 组件的发布地址前缀；留空用 gitee 的 mytv_lib，填了按各自仓库取 */
+    val releaseBaseUrl: String = "",
 ) {
     VLC(
         displayName = "VLC播放组件",
@@ -53,16 +55,17 @@ enum class NativeComponent(
     ),
     IJK(
         displayName = "IJK播放组件",
-        version = "0.9.4",
+        version = "0.9.5",
         dirName = "ijk_libs",
         soFiles = listOf("libijkffmpeg.so", "libijksdl.so", "libijkplayer.so"),
         sha256ByAbi = mapOf(
-            "arm64-v8a" to "42b330f6db5c78e67eab3ea6819d5b2e4dcb366320f456abde808f9984d11f40",
-            "armeabi-v7a" to "b55dcecc36e98b053659f97f7fc7e12e10f26415490968dbf11e50c0d630a352",
-            "x86" to "d95ed40cd87cdce024408e2443f9e1f80764e7f1963efe1177f73e319bb532bd",
-            "x86_64" to "3f47c237cb80abae093400b9bb4128496591e1599658a438b816725b34e6bb38",
+            "arm64-v8a" to "1f6ab0357edda372b63a2e4425d27d46984500b61f4445975f8dcc54cc96f4bc",
+            "armeabi-v7a" to "a2d3bb467f441a78ed14e5704f43acf6950c0aa906c4ffc591eeb53dfc1c9003",
+            "x86" to "f04c328b6203a03c2d3d361965af1c8ab82186d75a0ebf9576d39eb87f310e9e",
+            "x86_64" to "5606554358c4cc76362f830fbf16ad45c5b0df5418f6b1783e59316a27c0a463",
         ),
         urlPrefix = "ijk-libs",
+        releaseBaseUrl = "https://github.com/mytv-android/mytv-lib/releases/download/",
     ),
     FSPLAYER(
         displayName = "FSPlayer播放组件",
@@ -239,7 +242,9 @@ object NativeLibraryManager {
     }
 
     private fun urlFor(component: NativeComponent, abi: String): String =
-        "https://gitee.com/mytv-android/mytv_lib/releases/download/" +
+        component.releaseBaseUrl.ifBlank {
+            "https://gitee.com/mytv-android/mytv_lib/releases/download/"
+        } +
             "${component.releaseTag}/${component.urlPrefix}-${component.version}-$abi.tar.bz2"
 
     private fun baseDir(component: NativeComponent): File =

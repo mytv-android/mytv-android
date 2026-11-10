@@ -513,6 +513,7 @@ class IjkVideoPlayer(
         av3aModelFile: File? = null,
         analyzedurationUs: Long? = null,
         packetTapBufferOptions: IjkPacketTapBufferOptions? = null,
+        probeEarlyExit: Boolean = false,
     ) {
         // IjkMediaPlayer.native_setLogLevel(IjkMediaPlayer.IJK_LOG_DEBUG)
         av3aModelFile?.let { file ->
@@ -616,6 +617,10 @@ class IjkVideoPlayer(
                     max(25L, (Configs.videoPlayerBufferTime.toLong() * 0.03).toLong())
             )
             setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "start-on-prepared", 1)
+            if (probeEarlyExit) {
+                // 直播源：首路音视频参数齐就结束探测，不被迟到的副轨/图文流拖到探测上限
+                setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "probe-early-exit", 1)
+            }
             setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "user_agent", userAgent)
             // 组件内 OpenSSL 的默认 CA 目录被编译成构建机路径，设备上没有根证书；
             // 不关校验则所有 HTTPS 源都会 certificate verify failed
@@ -1193,10 +1198,11 @@ class IjkVideoPlayer(
                 null
             }
             packetTap = tap
+            val realtimeLiveSource = isIjkRealtimeLiveSource(uri, media3SourceEvidence)
             val packetTapBufferOptions = tap?.let {
                 ijkPacketTapBufferOptions(
                     leadMs = Configs.videoPlayerASRLeadTimeMs.coerceAtLeast(0).toLong(),
-                    realtimeLive = isIjkRealtimeLiveSource(uri, media3SourceEvidence),
+                    realtimeLive = realtimeLiveSource,
                 ).also { options -> logger.i("领先识别走包级旁路: $options") }
             }
             val aheadSource = tap?.source ?: sidecarSource
@@ -1248,6 +1254,7 @@ class IjkVideoPlayer(
                         av3aModelFile,
                         line.ijkAnalyzeDurationUs,
                         packetTapBufferOptions,
+                        realtimeLiveSource,
                     )
                     // reset() 会把音量还原为默认，prepare 前重新应用缓存音量（多屏静音依赖此值）
                     playerInstance.setVolume(cachedVolume, cachedVolume)
