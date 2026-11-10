@@ -1253,8 +1253,11 @@ class FsVideoPlayer(
             .getOrDefault(-1)
         val selectedSubtitle = runCatching { target.getSelectedTrack(ITrackInfo.MEDIA_TRACK_TYPE_TIMEDTEXT) }
             .getOrDefault(-1)
-        val hardwareDecode = runCatching { target.videoDecoder }.getOrDefault(-1) ==
-            FSPlayer.FFP_PROPV_DECODER_MEDIACODEC
+        // 原生在收到 MediaCodec 帧后上报的是 AVCODEC_HW（对应 video/videotoolbox 帧格式），
+        // 不是 AVCODEC；MEDIACODEC 只在部分老版本路径里出现，两者都算硬解。
+        val videoDecoderType = runCatching { target.videoDecoder }.getOrDefault(-1)
+        val hardwareDecode = videoDecoderType == FSPlayer.FFP_PROPV_DECODER_MEDIACODEC ||
+            videoDecoderType == FSPlayer.FFP_PROPV_DECODER_AVCODEC_HW
 
         tracks.forEachIndexed { index, track ->
             val stream = streams.getOrNull(index)
