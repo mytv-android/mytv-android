@@ -151,9 +151,6 @@ class FsVideoPlayer(
         adapter = FsAheadAdapter(),
     )
 
-    /** MediaCodec 实际选中的解码器名（如 c2.goldfish.h264.decoder），供播放器信息展示。 */
-    @Volatile private var selectedVideoCodecName: String? = null
-
     override val rendersTextSubtitlesNatively: Boolean = true
 
     override val supportsColdStartLoadTimeoutRetry = true
@@ -301,7 +298,6 @@ class FsVideoPlayer(
                     packetTapReceiver = tap?.buffer
                     metadata = Metadata()
                     triggerMetadata(metadata)
-                    installMediaCodecSelectListener(target)
                     // 包级旁路帧经采样回调送出：prepare 前就装上监听，起播缓冲期间的帧也收得到（onPrepared 会再装一次）
                     if (tap != null) installAudioSamplesListener(target)
                     applyOptions(target, playData.headers, playData.url, packetTapBufferOptions)
@@ -431,6 +427,8 @@ class FsVideoPlayer(
         player.setOption(FSPlayer.OPT_CATEGORY_PLAYER, "start-on-prepared", 1L)
         player.setOption(FSPlayer.OPT_CATEGORY_PLAYER, "soundtouch", 1L)
         player.setOption(FSPlayer.OPT_CATEGORY_PLAYER, "opensles", 0L)
+        // 与 IJK 一致：非标准优化（跳帧/快速定位），起播和换台更快
+        player.setOption(FSPlayer.OPT_CATEGORY_PLAYER, "fast", 1L)
 
         val rtspTransport =
             if (Configs.videoPlayerRtspTransport == Configs.RtspTransport.TCP) "tcp" else "udp"
@@ -1241,22 +1239,6 @@ class FsVideoPlayer(
         }
     }
 
-    /**
-     * 原生层不上报解码器实现，这里挂到 MediaCodec 选择回调上，记下实际选中的硬解编码器名。
-     * 必须放在 reset() 之后设置，reset 会清空监听器。
-     */
-    private fun installMediaCodecSelectListener(target: FSPlayer) {
-        selectedVideoCodecName = null
-        target.setOnMediaCodecSelectListener { mp, mimeType, profile, level ->
-            val name = runCatching {
-                FSPlayer.DefaultMediaCodecSelector.sInstance
-                    .onMediaCodecSelect(mp, mimeType, profile, level)
-            }.getOrNull()
-            selectedVideoCodecName = name
-            name
-        }
-    }
-
     private fun refreshMetadata(target: FSPlayer) {
         val bundle = runCatching { target.mediaMeta }.getOrNull()
         val meta = bundle?.let { FSMeta.parse(it) }
@@ -1272,11 +1254,10 @@ class FsVideoPlayer(
             .getOrDefault(-1)
         val selectedSubtitle = runCatching { target.getSelectedTrack(ITrackInfo.MEDIA_TRACK_TYPE_TIMEDTEXT) }
             .getOrDefault(-1)
-        // 原生在收到 MediaCodec 帧后上报的是 AVCODEC_HW（对应 video/videotoolbox 帧格式），
-        // 不是 AVCODEC；MEDIACODEC 只在部分老版本路径里出现，两者都算硬解。
-        val videoDecoderType = runCatching { target.videoDecoder }.getOrDefault(-1)
-        val hardwareDecode = videoDecoderType == FSPlayer.FFP_PROPV_DECODER_MEDIACODEC ||
-            videoDecoderType == FSPlayer.FFP_PROPV_DECODER_AVCODEC_HW
+        // 内核上报的真实解码器实现名：硬解是 MediaCodec 实现（c2./OMX.），软解是 FFmpeg 解码器名
+        val mediaInfo = runCatching { target.mediaInfo }.getOrNull()
+        val videoDecoderImpl = mediaInfo?.mVideoDecoderImpl?.takeIf { it.isNotBlank() }
+        val audioDecoderImpl = mediaInfo?.mAudioDecoderImpl?.takeIf { it.isNotBlank() }
 
         tracks.forEachIndexed { index, track ->
             val stream = streams.getOrNull(index)
@@ -1292,13 +1273,7 @@ class FsVideoPlayer(
                         scanType = Metadata.Video.ScanType.UNKNOWN,
                         bitrate = stream?.mBitrate?.takeIf { it > 0 }?.toInt(),
                         mimeType = stream?.mCodecName,
-                        // 硬解显示实际选中的 MediaCodec 实现；尚未选中时退回编解码器名（codec_name），
-                        // 软解同样是 codec_name。不用占位名。
-                        decoder = if (hardwareDecode) {
-                            selectedVideoCodecName ?: stream?.mCodecName
-                        } else {
-                            stream?.mCodecName
-                        },
+                        decoder = videoDecoderImpl,
                         language = track.language,
                     ),
                 )
@@ -1311,7 +1286,7 @@ class FsVideoPlayer(
                         sampleRate = stream?.mSampleRate?.takeIf { it > 0 },
                         bitrate = stream?.mBitrate?.takeIf { it > 0 }?.toInt(),
                         mimeType = stream?.mCodecName,
-                        decoder = stream?.mCodecName,
+                        decoder = audioDecoderImpl,
                         language = track.language,
                     ),
                 )

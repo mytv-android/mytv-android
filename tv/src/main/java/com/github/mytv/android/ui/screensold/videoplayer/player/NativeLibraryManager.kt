@@ -67,14 +67,14 @@ enum class NativeComponent(
     ),
     FSPLAYER(
         displayName = "FSPlayer播放组件",
-        version = "1.1.3-asr",
+        version = "1.1.3-asr2",
         dirName = "fsplayer_libs",
         soFiles = listOf("libfsplayer.so"),
         sha256ByAbi = mapOf(
-            "arm64-v8a" to "9b10e833cf81c7e83c87da07bd40ddd365489c313b1856cb82a9444c3db1d585",
-            "armeabi-v7a" to "4b87839ad76ca939dcdc0616ee5a07413b35494176ab176c2149ed6ad8370a99",
-            "x86" to "d10b59eb0472fea0b12b0d17c2440d8ba53c03f5d989544a1bd19627cd4caa08",
-            "x86_64" to "d79a690ada1acc5208f94831cceaf15c1456bf6fa889b6e8c25383cf11c89ba1",
+            "arm64-v8a" to "e65d6751127d88a460eb7a875629dcc6cfb7ee2b9d3a11fd09daa0ac0eeb4b1e",
+            "armeabi-v7a" to "b7dbbe2b7c8686738b590952bac2a994c38e9d22c515109cd80f709d5e6460d8",
+            "x86" to "f7ad1ae283699e8447b5d77920fa26b7f515eefdd75438ef33a1810fb87f9af3",
+            "x86_64" to "ba73208960306ca46af3604fc41cd555c7a0c2cbadf656d7c1998f22d43d0a9a",
         ),
         urlPrefix = "fsplayer-libs",
         // 线上包是根目录直放的 libfsplayer.so（没有 <abi>/ 前缀），解包时直接落进 ABI 目录
