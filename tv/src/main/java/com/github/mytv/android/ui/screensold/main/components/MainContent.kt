@@ -112,6 +112,7 @@ import com.github.mytv.android.ui.screensold.quickop.QuickOpScreen
 import com.github.mytv.android.ui.screensold.subtitletracks.SubtitleTracksScreen
 import com.github.mytv.android.ui.screensold.iptvsource.IptvSourceScreen
 import com.github.mytv.android.ui.screensold.videoplayer.VideoPlayerScreen
+import com.github.mytv.android.ui.screensold.videoplayer.components.VideoPlayerMetadataSheet
 import com.github.mytv.android.ui.screensold.videoplayer.VideoPlayerSeekToMode
 import com.github.mytv.android.ui.screensold.videoplayer.rememberVideoPlayerState
 import com.github.mytv.android.ui.screensold.videoplayer.player.WebViewVideoPlayer
@@ -687,7 +688,8 @@ fun MainContent(
             ) {
                 VideoPlayerScreen(
                     state = videoPlayerState,
-                    showMetadataProvider = { Configs.debugShowVideoPlayerMetadata },
+                    // 竖屏画面太小不叠播放器信息，改由「更多 → 播放器信息」弹层显示
+                    showMetadataProvider = { !isPortrait && Configs.debugShowVideoPlayerMetadata },
                     forceTextureView = false,
                     lineProvider = {
                         // 读取令牌以建立重组依赖：RELOAD_URL 模式 seek 后令牌自增，
@@ -1269,6 +1271,21 @@ fun MainContent(
                 },
                 hazeState = hazeState,
                 onClose = { mainContentState.isSubtitleTracksScreenVisible = false },
+            )
+        }
+
+        // 竖屏「更多 → 播放器信息」；横屏的播放器信息是画面浮层（见 VideoPlayerScreen 的 showMetadataProvider）
+        PopupContent(
+            visibleProvider = { isPortrait && mainContentState.isVideoPlayerMetadataScreenVisible },
+            onDismissRequest = { mainContentState.isVideoPlayerMetadataScreenVisible = false },
+        ) {
+            VideoPlayerMetadataSheet(
+                metadataProvider = { videoPlayerState.metadata },
+                realtimeBitrateProvider = { videoPlayerState.realtimeBitrate },
+                realtimeFrameRateProvider = { videoPlayerState.realtimeFrameRate },
+                asrAheadLeadMsProvider = { videoPlayerState.asrAheadLeadMs },
+                hazeState = hazeState,
+                onClose = { mainContentState.isVideoPlayerMetadataScreenVisible = false },
             )
         }
 

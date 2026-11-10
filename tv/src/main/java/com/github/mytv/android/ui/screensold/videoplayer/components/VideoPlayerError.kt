@@ -3,6 +3,7 @@ package com.github.mytv.android.ui.screensold.videoplayer.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -30,6 +31,7 @@ import com.github.mytv.android.ui.material.VideoOverlayScrim
 import com.github.mytv.android.ui.material.VideoOverlayScrimDefaults
 import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.theme.MyTvTheme
+import com.github.mytv.android.ui.utils.isPortraitLayout
 import com.github.mytv.core.designsystem.Icon.Filled
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -39,26 +41,34 @@ fun VideoPlayerError(
     errorProvider: () -> String? = { null },
     errorDetailProvider: () -> String? = { null },
 ) {
-    val errorTarget by remember(errorProvider) { derivedStateOf { errorProvider() } }
-    var displayedError by remember { mutableStateOf<String?>(null) }
-    var displayedDetail by remember { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(errorTarget) {
-        if (errorTarget == null) {
-            displayedError = null
-            displayedDetail = null
-        } else {
-            delay(3000)
-            displayedError = errorTarget
-            // 延迟后再读一次：播放器原始文本通常比错误码晚一步到达
-            displayedDetail = errorDetailProvider()
-        }
-    }
-
-    val error = displayedError ?: return
-    val detail = displayedDetail
+    val (error, detail) = rememberDisplayedVideoPlayerError(errorProvider, errorDetailProvider) ?: return
 
     val videoOverlay = LocalDynamicCinemaTokens.current.videoOverlay
+
+    // 竖屏画面太小，只留图标 +「播放失败」，完整内容在视频下方的报错卡（PortraitPlayerPanel）。
+    // 托底左右各让 120dp、上下各让 80dp，最窄的手机只剩约 136×51dp，图标与文字并排才放得下。
+    if (isPortraitLayout()) {
+        VideoPlayerCenterOverlay(modifier = modifier) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(
+                    painter = painterResource(Filled.ErrorRes),
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp),
+                    tint = MaterialTheme.colorScheme.error,
+                )
+                Text(
+                    text = "播放失败",
+                    style = MaterialTheme.typography.titleMediumEmphasized,
+                    color = videoOverlay.content,
+                    maxLines = 1,
+                )
+            }
+        }
+        return
+    }
 
     // 中心渐变托底，代替不透明卡片；不加按钮，行为不变
     VideoPlayerCenterOverlay(modifier = modifier) {
@@ -115,6 +125,32 @@ fun VideoPlayerError(
 }
 
 /**
+ * 当前要显示的报错（错误码 to 播放器原始文本）：报错出现 3 秒后才显示，报错清除立即消失。
+ * 画面里的提示与竖屏报错卡共用，两边同时出现、同时消失。
+ */
+@Composable
+internal fun rememberDisplayedVideoPlayerError(
+    errorProvider: () -> String?,
+    errorDetailProvider: () -> String?,
+): Pair<String, String?>? {
+    val errorTarget by remember(errorProvider) { derivedStateOf { errorProvider() } }
+    var displayed by remember { mutableStateOf<Pair<String, String?>?>(null) }
+
+    LaunchedEffect(errorTarget) {
+        val target = errorTarget
+        if (target == null) {
+            displayed = null
+        } else {
+            delay(3000)
+            // 延迟后再读一次：播放器原始文本通常比错误码晚一步到达
+            displayed = target to errorDetailProvider()
+        }
+    }
+
+    return displayed
+}
+
+/**
  * 屏幕中央状态提示（播放失败、组件未就绪、加载中）的托底：贴着内容的柔边矩形渐变，不画卡片。
  * 四周留 SideExtent（左右）/ VerticalExtent（上下）作淡出区，长行两端也落在浓的部分。
  */
@@ -142,7 +178,7 @@ internal fun VideoPlayerCenterOverlay(
     }
 }
 
-private fun getErrorCodeDesc(error: String): String? {
+internal fun getErrorCodeDesc(error: String): String? {
     return when (error.substringBefore("(")) {
         "ERROR_UNSUPPORTED_TYPE" -> "不支持的视频类型，请检查视频源。"
         "ERROR_LOAD_TIMEOUT" -> "加载超时，请检查网络连接或视频源。"

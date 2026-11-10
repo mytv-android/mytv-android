@@ -328,6 +328,7 @@ fun PortraitMoreTab(
     val fullscreenTitle = stringResource(R.string.ui_portrait_fullscreen)
     val castTitle = stringResource(R.string.ui_channel_view_cast)
     val clearCacheTitle = stringResource(R.string.ui_channel_view_clear_cache)
+    val playerInfoTitle = stringResource(R.string.ui_portrait_tile_player_info)
     val homeTitle = stringResource(R.string.ui_channel_view_home)
     val settingsTitle = stringResource(R.string.ui_dashboard_module_settings)
 
@@ -398,6 +399,10 @@ fun PortraitMoreTab(
         add(PortraitTile(Filled.Fullscreen, fullscreenTitle, onClick = onRequestFullscreen))
         add(PortraitTile(Filled.Cast, castTitle) { mainContentState.isCastScreenVisible = true })
         add(PortraitTile(Filled.ClearAll, clearCacheTitle, onClick = onClearCache))
+        // 横屏快捷面板的「显示播放器信息」在竖屏的落点：竖屏画面太小不叠浮层，改为打开底部弹层
+        add(PortraitTile(Filled.Info, playerInfoTitle, metadata.video?.shortLabel ?: metadata.audio?.shortLabel) {
+            mainContentState.isVideoPlayerMetadataScreenVisible = true
+        })
         add(PortraitTile(Filled.Home, homeTitle, onClick = toDashboardScreen))
         add(PortraitTile(Filled.Settings, settingsTitle) { toSettingsScreen(null) })
     }

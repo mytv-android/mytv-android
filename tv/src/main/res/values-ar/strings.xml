@@ -743,6 +743,7 @@
     <string name="ui_portrait_tile_decode">فك الترميز</string>
     <string name="ui_portrait_tile_super_resolution">الدقة الفائقة</string>
     <string name="ui_portrait_tile_interpolation">استيفاء الإطارات</string>
+    <string name="ui_portrait_tile_player_info">معلومات المشغل</string>
     <!-- 竖屏首页 / 频道 / 搜索 -->
     <string name="ui_portrait_continue_watching">متابعة المشاهدة</string>
     <string name="ui_portrait_continue_play">استئناف</string>

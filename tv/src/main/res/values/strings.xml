@@ -887,6 +887,7 @@
     <string name="ui_portrait_tile_decode">解码</string>
     <string name="ui_portrait_tile_super_resolution">超分</string>
     <string name="ui_portrait_tile_interpolation">插帧</string>
+    <string name="ui_portrait_tile_player_info">播放器信息</string>
     <!-- 竖屏首页 / 频道 / 搜索 -->
     <string name="ui_portrait_continue_watching">继续观看</string>
     <string name="ui_portrait_continue_play">继续播放</string>

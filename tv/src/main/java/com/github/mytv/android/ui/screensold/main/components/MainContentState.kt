@@ -356,6 +356,14 @@ class MainContentState(
             _isCastScreenVisible = value
         }
 
+    /** 竖屏「更多」里的播放器信息弹层；横屏的播放器信息是画面浮层，由 Configs.debugShowVideoPlayerMetadata 控制 */
+    private var _isVideoPlayerMetadataScreenVisible by mutableStateOf(false)
+    var isVideoPlayerMetadataScreenVisible
+        get() = _isVideoPlayerMetadataScreenVisible
+        set(value) {
+            _isVideoPlayerMetadataScreenVisible = value
+        }
+
     private fun registerPlayerListeners() {
         videoPlayerState.onInited{ state->
             lastProcessedLine?.let {

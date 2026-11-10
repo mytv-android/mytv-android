@@ -14,6 +14,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -63,6 +67,9 @@ import com.github.mytv.android.ui.screen.settings.SettingsSubCategories
 import com.github.mytv.android.ui.screen.settings.SettingsViewModel
 import com.github.mytv.android.ui.screen.settings.settingsVM
 import com.github.mytv.android.ui.screensold.main.components.MainContentState
+import com.github.mytv.android.ui.screensold.videoplayer.VideoPlayerState
+import com.github.mytv.android.ui.screensold.videoplayer.components.getErrorCodeDesc
+import com.github.mytv.android.ui.screensold.videoplayer.components.rememberDisplayedVideoPlayerError
 import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.utils.PaneBounds
@@ -267,7 +274,10 @@ fun Modifier.portraitPaneVideo(state: PaneLayoutState): Modifier = layout { meas
     }
 }
 
-/** 「正在播放」卡（外观见 NowPlayingCard），竖屏面板与大屏分栏共用 */
+/**
+ * 「正在播放」卡（外观见 NowPlayingCard），竖屏面板与大屏分栏共用。
+ * 播放失败时上方多一张报错卡（见 PlayerErrorCard）；两张卡包在同一个 Column 里，分栏布局仍只摆一个子节点。
+ */
 @Composable
 fun PortraitNowPlayingCard(
     mainContentState: MainContentState,
@@ -275,24 +285,83 @@ fun PortraitNowPlayingCard(
     onChannelFavoriteToggle: (Channel) -> Unit,
     settingsViewModel: SettingsViewModel = settingsVM,
 ) {
-    NowPlayingCard(
-        mainContentState = mainContentState,
-        epgListProvider = epgListProvider,
-        isFavoriteProvider = {
-            settingsViewModel.iptvChannelFavoriteList.any {
-                it.channel.name == mainContentState.currentChannel.name
+    Column {
+        PlayerErrorCard(videoPlayerState = mainContentState.videoPlayerState)
+        NowPlayingCard(
+            mainContentState = mainContentState,
+            epgListProvider = epgListProvider,
+            isFavoriteProvider = {
+                settingsViewModel.iptvChannelFavoriteList.any {
+                    it.channel.name == mainContentState.currentChannel.name
+                }
+            },
+            onToggleFavorite = { onChannelFavoriteToggle(mainContentState.currentChannel) },
+            onNextLine = {
+                val channel = mainContentState.currentChannel
+                val size = channel.lineList.size
+                if (size > 1) {
+                    mainContentState.changeCurrentChannel(channel, (mainContentState.currentChannelLineIdx + 1) % size)
+                }
+            },
+            onShowLines = { mainContentState.isChannelLineScreenVisible = true },
+        )
+    }
+}
+
+/**
+ * 报错卡：竖屏画面里只留图标 +「播放失败」（见 VideoPlayerError），完整内容放在这里，与横屏浮层同样五项：
+ * 标题、错误码、播放器原始信息、错误说明、建议。与「正在播放」卡同一容器（中性底、hero 圆角），error 色只用在图标上。
+ * 出现 / 消失时机与画面里的标记共用 [rememberDisplayedVideoPlayerError]（报错 3 秒后）；组件未就绪时画面另有提示，这里不出。
+ * 最高 240dp，超出在卡内滚动，免得把下面的 Tab 面板挤没。
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun PlayerErrorCard(videoPlayerState: VideoPlayerState) {
+    if (videoPlayerState.componentNotReady != null) return
+    val (error, detail) = rememberDisplayedVideoPlayerError(
+        errorProvider = { videoPlayerState.error },
+        errorDetailProvider = { videoPlayerState.errorDetail },
+    ) ?: return
+    val colors = MaterialTheme.colorScheme
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp)
+            .clip(LocalDynamicCinemaTokens.current.shapes.hero)
+            .background(portraitContainerColor())
+            .heightIn(max = 240.dp)
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        CompositionLocalProvider(LocalContentColor provides colors.onSurface) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(
+                    painter = painterResource(Filled.ErrorRes),
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp),
+                    tint = colors.error,
+                )
+                Text(text = "播放失败", style = MaterialTheme.typography.titleMediumEmphasized)
             }
-        },
-        onToggleFavorite = { onChannelFavoriteToggle(mainContentState.currentChannel) },
-        onNextLine = {
-            val channel = mainContentState.currentChannel
-            val size = channel.lineList.size
-            if (size > 1) {
-                mainContentState.changeCurrentChannel(channel, (mainContentState.currentChannelLineIdx + 1) % size)
-            }
-        },
-        onShowLines = { mainContentState.isChannelLineScreenVisible = true },
-    )
+            Text(
+                text = error,
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                color = colors.onSurfaceVariant,
+            )
+            detail?.let { Text(text = it, style = MaterialTheme.typography.bodyMedium) }
+            getErrorCodeDesc(error)?.let { Text(text = it, style = MaterialTheme.typography.bodyMedium) }
+            Text(
+                text = "请尝试切换线路或返回",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurfaceVariant,
+            )
+        }
+    }
 }
 
 /** Tab 面板：连接式按钮组 Tab + 当前 Tab 内容（占满余下高度），竖屏面板与大屏分栏共用 */

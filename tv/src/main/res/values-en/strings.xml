@@ -859,6 +859,7 @@
     <string name="ui_portrait_tile_decode">Decoding</string>
     <string name="ui_portrait_tile_super_resolution">Super resolution</string>
     <string name="ui_portrait_tile_interpolation">Frame interpolation</string>
+    <string name="ui_portrait_tile_player_info">Player info</string>
     <!-- 竖屏首页 / 频道 / 搜索 -->
     <string name="ui_portrait_continue_watching">Continue watching</string>
     <string name="ui_portrait_continue_play">Resume</string>
