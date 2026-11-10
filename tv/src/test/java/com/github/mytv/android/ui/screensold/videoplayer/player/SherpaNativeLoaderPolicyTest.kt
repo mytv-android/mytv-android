@@ -16,7 +16,7 @@ class SherpaNativeLoaderPolicyTest {
     @Test
     fun armv7ArtifactMatchesReleasePath() {
         assertEquals(
-            "https://gitee.com/mytv-android/mytv_lib/releases/download/" +
+            "https://github.com/mytv-android/mytv-lib/releases/download/" +
                 "sherpa-runtime-v1.13.4/sherpa-onnx-runtime-v1.13.4-armeabi-v7a.tar.bz2",
             SherpaNativeLoader.runtimeUrl("armeabi-v7a"),
         )

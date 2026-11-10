@@ -14,20 +14,18 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
+import com.github.mytv.core.data.network.GithubReleaseDownloader
 import com.github.mytv.core.data.utils.Globals
 import java.io.BufferedInputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import java.security.MessageDigest
 
 /**
  * PHP 运行时（PHP 8.4 进程内 embed + 静态依赖）组件。
  *
- * 与 Python 运行时相同的外置下载模式：按 ABI 从 gitee release 下载 tar.bz2，解压到
+ * 与 Python 运行时相同的外置下载模式：按 ABI 从 GitHub release 下载 tar.bz2，解压到
  * filesDir/php_runtime/<abi>/，由 PhpExecutor 通过 System.load + JNA 在应用进程内加载。
  * 运行包由 CI 交叉编译（.github/workflows/build-php-runtime.yml）后用 pack_php_runtime.py 打包。
  * 版本升级时需同步更新 VERSION 与 SHA256_BY_ABI（pack 脚本会打印新的校验值）。
@@ -44,7 +42,7 @@ object PhpRuntimeManager {
     private const val RELEASE_TAG = "php-runtime-v$VERSION"
     private const val DIR_NAME = "php_runtime"
 
-    /** 由 pack_php_runtime.py 输出；与 gitee mytv_lib 的 php-runtime-v8.4.26 包逐字节一致 */
+    /** 由 pack_php_runtime.py 输出；与 GitHub mytv-lib 的 php-runtime-v8.4.26 包逐字节一致 */
     private val SHA256_BY_ABI = mapOf(
         "arm64-v8a" to "7f0c57c721d7af55fbf1ec21c724a6320687922ef4d3b9d343faa6d877badef0",
         "armeabi-v7a" to "40671fd879d1f1e4767e677cc964a39f1d852454f99849e7a829348d9e7055f3",
@@ -194,14 +192,16 @@ object PhpRuntimeManager {
 
     private suspend fun downloadAndExtract(abi: String, abiDir: File) = withContext(Dispatchers.IO) {
         baseDir().mkdirs()
-        val url = "https://gitee.com/mytv-android/mytv_lib/releases/download/" +
-            "$RELEASE_TAG/$URL_PREFIX-$VERSION-$abi.tar.bz2"
+        val url = GithubReleaseDownloader.assetUrl(
+            RELEASE_TAG,
+            "$URL_PREFIX-$VERSION-$abi.tar.bz2",
+        )
         val expectedSha = SHA256_BY_ABI[abi]
             ?: throw IllegalStateException("No SHA256 entry for $abi")
         val tmp = File(baseDir(), "$abi-$VERSION.download")
         try {
             _state.value = State.Downloading(0f)
-            downloadFile(url, tmp) { progress ->
+            GithubReleaseDownloader.download(url, tmp, expectedSha) { progress ->
                 _state.value = State.Downloading(progress)
             }
 
@@ -219,57 +219,6 @@ object PhpRuntimeManager {
             tmp.delete()
         }
         versionFile().writeText(VERSION)
-    }
-
-    private fun downloadFile(urlStr: String, dest: File, onProgress: (Float) -> Unit) {
-        var connection: HttpURLConnection? = null
-        var redirectCount = 0
-        var currentUrl = urlStr
-        while (redirectCount < 5) {
-            connection = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 30_000
-                readTimeout = 120_000
-                instanceFollowRedirects = false
-            }
-            val code = connection.responseCode
-            if (code == HttpURLConnection.HTTP_MOVED_PERM ||
-                code == HttpURLConnection.HTTP_MOVED_TEMP ||
-                code == 307
-            ) {
-                val location = connection.getHeaderField("Location") ?: break
-                connection.disconnect()
-                currentUrl = location
-                redirectCount++
-                continue
-            }
-            break
-        }
-        connection ?: throw IOException("Failed to establish connection")
-
-        val finalCode = connection.responseCode
-        if (finalCode !in 200..299) {
-            connection.disconnect()
-            throw IOException("HTTP $finalCode: $currentUrl")
-        }
-
-        val totalSize = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            connection.contentLengthLong
-        } else {
-            connection.contentLength.toLong()
-        }.coerceAtLeast(1L)
-        connection.inputStream.use { input ->
-            FileOutputStream(dest).use { output ->
-                val buf = ByteArray(8192)
-                var totalRead = 0L
-                var n: Int
-                while (input.read(buf).also { n = it } != -1) {
-                    output.write(buf, 0, n)
-                    totalRead += n
-                    onProgress((totalRead.toFloat() / totalSize).coerceIn(0f, 1f))
-                }
-            }
-        }
-        connection.disconnect()
     }
 
     private fun extractTarBz2(archive: File, destDir: File) {

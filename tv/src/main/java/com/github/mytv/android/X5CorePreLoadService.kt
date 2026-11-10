@@ -7,9 +7,9 @@ import androidx.core.app.JobIntentService
 import com.tencent.smtt.sdk.QbSdk
 import com.tencent.smtt.sdk.TbsListener;
 
+import com.github.mytv.core.data.network.GithubReleaseDownloader
 import com.github.mytv.core.data.utils.Logger
 import java.io.File
-import java.net.URL
 import java.util.concurrent.Executors
 import android.os.Build
 import android.widget.Toast
@@ -62,14 +62,20 @@ class X5CorePreLoadService : JobIntentService() {
         val apkPath = "$apkDir/$apkName"
         val arch = Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown"
         val downloadUrl = when (arch) {
-            "arm64-v8a" -> "https://gitee.com/mytv-android/mytv_lib/releases/download/V1.0.0/046295.tbs.apk"
-            "armeabi-v7a" -> "https://gitee.com/mytv-android/mytv_lib/releases/download/V1.0.0/046238.tbs.apk"
+            "arm64-v8a" -> GithubReleaseDownloader.assetUrl("V1.0.0", "046295.tbs.apk")
+            "armeabi-v7a" -> GithubReleaseDownloader.assetUrl("V1.0.0", "046238.tbs.apk")
             else -> null
         }
         val code = when (arch) {
             "arm64-v8a" -> 46295
             "armeabi-v7a" -> 46238
             else -> 0
+        }
+        // 镜像下载需校验内容，避免第三方代理返回错误或被篡改的 APK。
+        val expectedSha = when (arch) {
+            "arm64-v8a" -> "79956dc6842299a9526d597faf679bd500ef9ca1d2e58a8e7a50121bc87684d1"
+            "armeabi-v7a" -> "e19dff88441bc7a9eb58dfff4d44755c0bb34da3ae897f49e5ecd8fb263a1bd2"
+            else -> null
         }
         if (downloadUrl != null) {
             try {
@@ -82,13 +88,7 @@ class X5CorePreLoadService : JobIntentService() {
                     runOnUiThread {
                         Toast.makeText(this@X5CorePreLoadService, this@X5CorePreLoadService.getString(R.string.ui_x5_core_preload_downloading), Toast.LENGTH_LONG).show()
                     }
-                    val url = URL(downloadUrl)
-                    val connection = url.openConnection()
-                    connection.connect()
-                    val inputStream = connection.getInputStream()
-                    file.outputStream().use { outputStream ->
-                        inputStream.copyTo(outputStream)
-                    }
+                    GithubReleaseDownloader.downloadBlocking(downloadUrl, file, expectedSha)
                     runOnUiThread {
                         Toast.makeText(this@X5CorePreLoadService, this@X5CorePreLoadService.getString(R.string.ui_x5_core_preload_download_success), Toast.LENGTH_SHORT).show()
                     }

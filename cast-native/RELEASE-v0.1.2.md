@@ -23,10 +23,10 @@ php_wrapper 的 OpenSSL 前缀），libcastairplay.so 运行期 NEEDED 仅系统
 | x86 | `libcastairplay-x86.so` | 4,686,248 B (4.5 MB) | `8d7f3325178755de2151db800d3c152ec2d4deb4e187ac00de23309e2b9bd0e1` |
 | x86_64 | `libcastairplay-x86_64.so` | 5,507,680 B (5.3 MB) | `22092fbaf387847fdf2b0fee9b0719ef900b3d7cbb66e29f48a39137206cbcfd` |
 
-## 上传指引（gitee mytv_lib）
+## 上传指引（GitHub mytv-lib）
 
 1. 本机构建：`bash cast-native/build.sh`（四 ABI 全量，结尾打印与上表一致的 SHA-256）。
-2. 在 `mytv-android/mytv_lib` 仓库创建 tag `cast-airplay-v0.1.2` 并发布 release
+2. 在 `mytv-android/mytv-lib` 仓库创建 tag `cast-airplay-v0.1.2` 并发布 release
    （旧 tag `cast-airplay-v0.1.0/v0.1.1` 保持不动；需同步改
    `CastAirPlayRuntimeManager.VERSION` 与 `SHA256_BY_ABI`，本版已完成）。
 3. 上传 `cast-native/dist/<abi>/libcastairplay-<abi>.so` 四个文件，保持文件名不变。

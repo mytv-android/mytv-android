@@ -24,10 +24,10 @@ TLS 栈符号串味。
 | x86 | `libcastairplay-x86.so` | 4,686,204 B (4.5 MB) | `c1ef68b6f02e8d7235e5d34897b12326cf2ca170e047a8a4ca0d95957ec51885` |
 | x86_64 | `libcastairplay-x86_64.so` | 5,506,272 B (5.2 MB) | `f4d344592af729969418fe6cf043291849b112a65b6dfd91210a805f99b4a364` |
 
-## 上传指引（gitee mytv_lib）
+## 上传指引（GitHub mytv-lib）
 
 1. 本机构建：`bash cast-native/build.sh`（四 ABI 全量，结尾打印与上表一致的 SHA-256）。
-2. 在 `mytv-android/mytv_lib` 仓库创建 tag `cast-airplay-v0.1.1` 并发布 release
+2. 在 `mytv-android/mytv-lib` 仓库创建 tag `cast-airplay-v0.1.1` 并发布 release
    （旧 tag 保持唯一；后续版本 tag 为 `cast-airplay-v0.1.1` 等，需同步改
    `CastAirPlayRuntimeManager.VERSION` 与 `SHA256_BY_ABI`）。
 3. 上传 `cast-native/dist/<abi>/libcastairplay-<abi>.so` 四个文件，保持文件名不变。

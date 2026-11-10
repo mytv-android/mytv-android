@@ -100,7 +100,7 @@ grep -E "e: file|error:" "$TEMP/ci.log"
 
 ## 已知坑
 
-- 设备端 Python 运行依赖 gitee `mytv_lib` release（tag `python-runtime-v3.11.14`）与
+- 设备端 Python 运行依赖 GitHub `mytv-lib` release（tag `python-runtime-v3.11.14`）与
   `PythonRuntimeManager.SHA256_BY_ABI` **逐字节一致**；换包后必须重新上传，否则下载校验失败。
 - APK 是 release 构建：`run-as` 不可用；设备文件用面板 `/api/file/content` 读写。
 - 模拟器为 user 构建（`ro.debuggable=0`），zygote `wrap.` 机制不可用。

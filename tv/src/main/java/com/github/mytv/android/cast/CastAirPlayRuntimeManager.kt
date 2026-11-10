@@ -12,19 +12,17 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import com.github.mytv.core.data.network.GithubReleaseDownloader
 import com.github.mytv.core.data.utils.Globals
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import java.security.MessageDigest
 
 /**
  * AirPlay 投屏组件（libcastairplay.so，UxPlay libplay 移植）的运行时下载管理器。
  *
- * 与 PhpRuntimeManager 相同的外置下载模式，gitee release + SHA-256 校验约定照
+ * 与 PhpRuntimeManager 相同的外置下载模式，GitHub release + SHA-256 校验约定照
  * RealtimeVulkanEnhancementRuntimeManager / NativeLibraryManager：按 ABI 下载裸 .so 资产
  * （libcastairplay-<abi>.so，tag cast-airplay-v<version>），校验后拷入
  * filesDir/cast-airplay/<abi>/libcastairplay.so 并写版本标记；装载由 [AirPlayNative]
@@ -49,7 +47,7 @@ object CastAirPlayRuntimeManager {
     private const val DIR_NAME = "cast-airplay"
     private const val SO_FILE_NAME = "libcastairplay.so"
 
-    /** 由 cast-native/build.sh 输出；与 gitee mytv_lib 的 cast-airplay-v0.1.2 资产逐字节一致 */
+    /** 由 cast-native/build.sh 输出；与 GitHub mytv-lib 的 cast-airplay-v0.1.2 资产逐字节一致 */
     private val SHA256_BY_ABI = mapOf(
         "arm64-v8a" to "9e5f408af56a9be9403f4d03db075fba2ab110022c7b5a73533dcdcf368d3c2e",
         "armeabi-v7a" to "3e53fde73383e79df89acc23b365e17c0ddae9fe150792532b7e96743012968e",
@@ -152,13 +150,12 @@ object CastAirPlayRuntimeManager {
     private suspend fun downloadAndInstall(abi: String) = withContext(Dispatchers.IO) {
         val expectedSha = SHA256_BY_ABI[abi]
             ?: throw IllegalStateException("No SHA256 entry for $abi")
-        val url = "https://gitee.com/mytv-android/mytv_lib/releases/download/" +
-            "$RELEASE_TAG/$ASSET_PREFIX-$abi.so"
+        val url = GithubReleaseDownloader.assetUrl(RELEASE_TAG, "$ASSET_PREFIX-$abi.so")
         baseDir().mkdirs()
         val tmp = File(baseDir(), "$abi-$VERSION.download")
         try {
             _state.value = State.Downloading(0f)
-            downloadFile(url, tmp) { progress ->
+            GithubReleaseDownloader.download(url, tmp, expectedSha) { progress ->
                 _state.value = State.Downloading(progress)
             }
 
@@ -187,57 +184,6 @@ object CastAirPlayRuntimeManager {
             FileOutputStream(dest).use { output -> input.copyTo(output) }
         }
         return dest
-    }
-
-    private fun downloadFile(urlStr: String, dest: File, onProgress: (Float) -> Unit) {
-        var connection: HttpURLConnection? = null
-        var redirectCount = 0
-        var currentUrl = urlStr
-        while (redirectCount < 5) {
-            connection = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 30_000
-                readTimeout = 120_000
-                instanceFollowRedirects = false
-            }
-            val code = connection.responseCode
-            if (code == HttpURLConnection.HTTP_MOVED_PERM ||
-                code == HttpURLConnection.HTTP_MOVED_TEMP ||
-                code == 307
-            ) {
-                val location = connection.getHeaderField("Location") ?: break
-                connection.disconnect()
-                currentUrl = location
-                redirectCount++
-                continue
-            }
-            break
-        }
-        connection ?: throw IOException("Failed to establish connection")
-
-        val finalCode = connection.responseCode
-        if (finalCode !in 200..299) {
-            connection.disconnect()
-            throw IOException("HTTP $finalCode: $currentUrl")
-        }
-
-        val totalSize = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            connection.contentLengthLong
-        } else {
-            connection.contentLength.toLong()
-        }.coerceAtLeast(1L)
-        connection.inputStream.use { input ->
-            FileOutputStream(dest).use { output ->
-                val buf = ByteArray(8192)
-                var totalRead = 0L
-                var n: Int
-                while (input.read(buf).also { n = it } != -1) {
-                    output.write(buf, 0, n)
-                    totalRead += n
-                    onProgress((totalRead.toFloat() / totalSize).coerceIn(0f, 1f))
-                }
-            }
-        }
-        connection.disconnect()
     }
 
     private fun sha256(file: File): String {
