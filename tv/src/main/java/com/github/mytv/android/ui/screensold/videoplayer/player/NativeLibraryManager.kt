@@ -70,10 +70,10 @@ enum class NativeComponent(
         dirName = "fsplayer_libs",
         soFiles = listOf("libfsplayer.so"),
         sha256ByAbi = mapOf(
-            "arm64-v8a" to "a70e2fc7fb3dc20db07b2a7ac35db359526247f27e1823695548a5412cca8b31",
-            "armeabi-v7a" to "beb29a7a0da6b1476eedb38c805d278d670d748f884f67b866bc3bf9d5a25a07",
-            "x86" to "b31f328311de23e197150dc9a456f11dc404a079afa88d0cea952d15e9d255bd",
-            "x86_64" to "9d9257018e29b6af61b6ea6ddcff9a15afea4b7235d3bd4fd82a291e678b5832",
+            "arm64-v8a" to "769e6242210e566da5e22130863b3b29b31946508d41dc2b2c20901f850ff8a4",
+            "armeabi-v7a" to "cb5fbbedfb1363f589fd31b85461b0cf0550cfb5c66fbff2d2e26babded7f067",
+            "x86" to "b2ebc8059d1c2c0bf2f911b10fedecebb4080e34b03be6753e13decb9b2240c4",
+            "x86_64" to "d084dd28371b0deb4bcce9804f5a4131b965438241bd6088796a7159df63043e",
         ),
         urlPrefix = "fsplayer-libs",
         // 线上包是根目录直放的 libfsplayer.so（没有 <abi>/ 前缀），解包时直接落进 ABI 目录
