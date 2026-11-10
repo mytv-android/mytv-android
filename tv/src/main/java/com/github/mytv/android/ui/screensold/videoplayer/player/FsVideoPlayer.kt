@@ -485,7 +485,7 @@ class FsVideoPlayer(
         resolveEffectiveProxy(url)?.takeIf { it.isNotBlank() }?.let { proxy ->
             player.setOption(FSPlayer.OPT_CATEGORY_FORMAT, "http_proxy", proxy)
         }
-        val extraHeaders = headers.filterKeys { !it.key.equals("User-Agent", ignoreCase = true) }
+        val extraHeaders = headers.filterKeys { !it.equals("User-Agent", ignoreCase = true) }
         if (extraHeaders.isNotEmpty()) {
             player.setOption(FSPlayer.OPT_CATEGORY_FORMAT, "headers", formatHeaders(extraHeaders))
         }
