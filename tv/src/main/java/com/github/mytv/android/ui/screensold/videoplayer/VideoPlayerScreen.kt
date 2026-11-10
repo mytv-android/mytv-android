@@ -56,6 +56,7 @@ import com.github.mytv.android.ui.screensold.videoplayer.components.VideoPlayerM
 import com.github.mytv.android.ui.screensold.videoplayer.player.ComponentState
 import com.github.mytv.android.ui.screensold.videoplayer.player.FsVideoPlayer
 import com.github.mytv.android.ui.screensold.videoplayer.player.Media3VideoPlayer
+import com.github.mytv.android.ui.screensold.videoplayer.player.MpvVideoPlayer
 import com.github.mytv.android.ui.screensold.videoplayer.player.IjkVideoPlayer
 import com.github.mytv.android.ui.screensold.videoplayer.player.NativeComponent
 import com.github.mytv.android.ui.screensold.videoplayer.player.NativeLibraryManager
@@ -207,6 +208,7 @@ fun VideoPlayerScreen(
         // MediaCodec -> Surface path; software-decoded PQ/HLG uses the GLES SDR tone map
         // on the same SurfaceView. TextureView is intentionally not used for either path.
         val useTextureView = state.instance !is IjkVideoPlayer &&
+            state.instance !is MpvVideoPlayer &&
             (forceTextureView || Configs.videoPlayerRenderMode == Configs.VideoPlayerRenderMode.TEXTURE_VIEW)
         val useVideoEnhancement = Configs.videoPlayerSuperResolutionMode.isRuntimeSupported ||
             Configs.videoPlayerFrameInterpolationMode.isRuntimeSupported
@@ -277,7 +279,7 @@ fun VideoPlayerScreen(
                 )
             }
             if (state.instance is Media3VideoPlayer || state.instance is IjkVideoPlayer ||
-                state.instance is FsVideoPlayer
+                state.instance is FsVideoPlayer || state.instance is MpvVideoPlayer
             ) {
                 val subtitleStyle = settingsVM.uiVideoPlayerSubtitle
                 AndroidView(
@@ -295,9 +297,9 @@ fun VideoPlayerScreen(
                         subtitleView.setApplyEmbeddedFontSizes(subtitleStyle.isApplyEmbeddedStyles)
                         subtitleView.setBottomPaddingFraction(subtitleStyle.bottomPaddingFraction)
                         state.instance.onCues { cues ->
-                            // FS 的译文 cue 靠 line 定位在内核原生字幕上方，不能剥掉 line。
+                            // FS/MPV 的译文 cue 靠 line 定位在内核原生字幕上方，不能剥掉 line。
                             subtitleView.setCues(
-                                if (state.instance is FsVideoPlayer) cues
+                                if (state.instance is FsVideoPlayer || state.instance is MpvVideoPlayer) cues
                                 else cues.withoutEmbeddedLine(),
                             )
                         }
@@ -363,6 +365,7 @@ fun VideoPlayerScreen(
             is VLCVideoPlayer -> NativeLibraryManager.state(NativeComponent.VLC).collectAsState().value
             is IjkVideoPlayer -> NativeLibraryManager.state(NativeComponent.IJK).collectAsState().value
             is FsVideoPlayer -> NativeLibraryManager.state(NativeComponent.FSPLAYER).collectAsState().value
+            is MpvVideoPlayer -> NativeLibraryManager.state(NativeComponent.MPV).collectAsState().value
             else -> null
         }
         VideoPlayerScreenCover(

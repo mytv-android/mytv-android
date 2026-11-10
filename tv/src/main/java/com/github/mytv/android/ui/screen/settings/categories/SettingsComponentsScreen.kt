@@ -62,6 +62,7 @@ fun SettingsComponentsScreen(
     val vlcState by NativeLibraryManager.state(NativeComponent.VLC).collectAsState()
     val ijkState by NativeLibraryManager.state(NativeComponent.IJK).collectAsState()
     val fsPlayerState by NativeLibraryManager.state(NativeComponent.FSPLAYER).collectAsState()
+    val mpvState by NativeLibraryManager.state(NativeComponent.MPV).collectAsState()
     val onnxRuntimeState by NativeLibraryManager
         .state(NativeComponent.ONNX_RUNTIME_AI)
         .collectAsState()
@@ -87,6 +88,7 @@ fun SettingsComponentsScreen(
         NativeLibraryManager.checkStatus(NativeComponent.VLC)
         NativeLibraryManager.checkStatus(NativeComponent.IJK)
         NativeLibraryManager.checkStatus(NativeComponent.FSPLAYER)
+        NativeLibraryManager.checkStatus(NativeComponent.MPV)
         NativeLibraryManager.checkStatus(NativeComponent.ONNX_RUNTIME_AI)
         RealtimeSuperResolutionModelManager.checkStatus()
         RealtimeVulkanEnhancementRuntimeManager.checkStatus(RealtimeVulkanRuntimeKind.RIFE)
@@ -457,6 +459,25 @@ fun SettingsComponentsScreen(
                 onDelete = {
                     pendingDeleteComponent = ComponentDeleteTarget("FSPlayer 播放内核") {
                         NativeLibraryManager.delete(NativeComponent.FSPLAYER)
+                    }
+                },
+            )
+        }
+
+        item {
+            val state = mpvState
+            ComponentDownloadRow(
+                modifier = Modifier.fillMaxWidth(),
+                title = NativeComponent.MPV.displayName,
+                description = "用于 MPV 播放内核，需下载后使用",
+                stateText = componentStateText(state),
+                error = (state as? ComponentState.Error)?.message,
+                canDownload = state is ComponentState.NotDownloaded || state is ComponentState.Error,
+                isReady = state is ComponentState.Ready,
+                onDownload = { NativeLibraryManager.download(NativeComponent.MPV) },
+                onDelete = {
+                    pendingDeleteComponent = ComponentDeleteTarget("MPV 播放内核") {
+                        NativeLibraryManager.delete(NativeComponent.MPV)
                     }
                 },
             )

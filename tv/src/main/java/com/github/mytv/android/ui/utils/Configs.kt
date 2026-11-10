@@ -1834,7 +1834,10 @@ object Configs {
         VLC(2, "VLC"),
 
         /** FSPlayer */
-        FS(3, "FSPlayer");
+        FS(3, "FSPlayer"),
+
+        /** MPV */
+        MPV(4, "MPV");
 
         companion object {
             fun fromValue(value: Int): VideoPlayerCore {

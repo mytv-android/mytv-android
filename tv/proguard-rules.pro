@@ -22,6 +22,10 @@
 
 -keep class tv.danmaku.ijk.media.player.** { *; }
 
+# libplayer.so 通过 Java_is_xyz_mpv_MPVLib_* 绑定 JNI，类名/包名不能混淆
+-keep class is.xyz.mpv.** { *; }
+-dontwarn is.xyz.mpv.**
+
 # 忽略 dnsjava 依赖的 javax.naming 类警告
 -dontwarn javax.naming.**
 -dontwarn javax.naming.directory.**

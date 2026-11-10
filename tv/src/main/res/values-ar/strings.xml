@@ -667,6 +667,7 @@
     <string name="ui_webview_load_timeout_desc">مدة تحميل WebView (بالثواني)</string>
     <string name="ui_video_player_core_vlc_desc">مشغل VLC، يدعم المزيد من تنسيقات الترجمة</string>
     <string name="ui_video_player_core_fs_desc">FSPlayer، نواة FFmpeg 8 تدعم 4K/HDR وتأثيرات ترجمة ASS</string>
+    <string name="ui_video_player_core_mpv_desc">MPV، نواة libmpv تدعم AV3A والصوت متعدد القنوات</string>
     <string name="app_theme_mode">الوضع الفاتح / الداكن</string>
     <string name="app_theme_mode_desc">اختر وضع الألوان الذي تريد تطبيقه</string>
     <string name="app_theme_light">فاتح</string>

@@ -778,6 +778,7 @@
     <string name="ui_webview_load_timeout_desc">WebView加载超时时间（秒）</string>
     <string name="ui_video_player_core_vlc_desc">VLC播放器，支持更多的字幕格式</string>
     <string name="ui_video_player_core_fs_desc">FSPlayer，FFmpeg 8 内核，支持 4K/HDR 与 ASS 特效字幕</string>
+    <string name="ui_video_player_core_mpv_desc">MPV，libmpv 内核，支持 AV3A 与多声道输出</string>
     <string name="app_theme_mode">深浅模式</string>
     <string name="app_theme_mode_desc">选择要应用的颜色模式</string>
     <string name="app_theme_light">浅色</string>

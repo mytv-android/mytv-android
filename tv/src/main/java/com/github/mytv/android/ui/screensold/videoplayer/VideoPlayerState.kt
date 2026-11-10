@@ -31,6 +31,7 @@ import com.github.mytv.core.data.entities.channel.ChannelLine
 import com.github.mytv.android.ui.screensold.videoplayer.player.FsVideoPlayer
 import com.github.mytv.android.ui.screensold.videoplayer.player.IjkVideoPlayer
 import com.github.mytv.android.ui.screensold.videoplayer.player.Media3VideoPlayer
+import com.github.mytv.android.ui.screensold.videoplayer.player.MpvVideoPlayer
 import com.github.mytv.android.ui.screensold.videoplayer.player.VLCVideoPlayer
 import com.github.mytv.android.ui.screensold.videoplayer.player.NativeComponent
 import com.github.mytv.android.ui.screensold.videoplayer.player.VideoPlayer
@@ -486,6 +487,7 @@ class VideoPlayerState(
                     is VLCVideoPlayer -> NativeComponent.VLC
                     is IjkVideoPlayer -> NativeComponent.IJK
                     is FsVideoPlayer -> NativeComponent.FSPLAYER
+                    is MpvVideoPlayer -> NativeComponent.MPV
                     else -> null
                 }
                 if (component != null) {
@@ -642,6 +644,7 @@ fun rememberVideoPlayerState(
                 Configs.VideoPlayerCore.IJK -> IjkVideoPlayer(context, coroutineScope)
                 Configs.VideoPlayerCore.VLC -> VLCVideoPlayer(context, coroutineScope)
                 Configs.VideoPlayerCore.FS -> FsVideoPlayer(context, coroutineScope)
+                Configs.VideoPlayerCore.MPV -> MpvVideoPlayer(context, coroutineScope)
             }
         }
         player.setDisplayModeRequester(

@@ -35,8 +35,8 @@ enum class NativeComponent(
     val requiredFiles: List<String> = soFiles,
     val archiveIntoAbiDirectory: Boolean = false,
     val releaseTag: String = "$urlPrefix-v$version",
-    /** 组件的发布地址前缀；留空用 GitHub 的 mytv-lib，填了按各自仓库取 */
-    val releaseBaseUrl: String = "https://github.com/mytv-android/mytv-lib/releases/download/",
+    /** 组件的发布地址前缀；留空用 gitee 的 mytv_lib，填了按各自仓库取 */
+    val releaseBaseUrl: String = "",
 ) {
     VLC(
         displayName = "VLC播放组件",
@@ -79,6 +79,34 @@ enum class NativeComponent(
         urlPrefix = "fsplayer-libs",
         // 线上包是根目录直放的 libfsplayer.so（没有 <abi>/ 前缀），解包时直接落进 ABI 目录
         archiveIntoAbiDirectory = true,
+    ),
+    MPV(
+        displayName = "MPV播放组件",
+        version = "0.41.0-av3a",
+        dirName = "mpv_libs",
+        // 依赖顺序加载：c++ 运行库 → FFmpeg → libmpv → JNI 包装层
+        soFiles = listOf(
+            "libc++_shared.so",
+            "libavutil.so",
+            "libswresample.so",
+            "libavcodec.so",
+            "libavformat.so",
+            "libavfilter.so",
+            "libswscale.so",
+            "libavdevice.so",
+            "libmpv.so",
+            "libplayer.so",
+        ),
+        sha256ByAbi = mapOf(
+            "arm64-v8a" to "a57a3a6c1e704e0c4dfaa024f364be9c846f7baf21e93b0431aa57f0ceac7195",
+            "armeabi-v7a" to "cab010e9da36574f0a835767395ebaf07108b575b33d61fc06941a8e072b2c4d",
+            "x86" to "7f04a7af06e4194c431bd98e0b311fac73c455c72104face86fd09be370933c8",
+            "x86_64" to "4d6c0e04462a075a3b630d1c1a3be9e8af581caf634b579469a9598a988379e5",
+        ),
+        urlPrefix = "mpv-libs",
+        // 线上包根目录直放各 .so，解包时直接落进 ABI 目录
+        archiveIntoAbiDirectory = true,
+        releaseBaseUrl = "https://github.com/mytv-android/mytv-lib/releases/download/",
     ),
     ONNX_RUNTIME_AI(
         displayName = "AI Lite ONNX运行库",
@@ -241,7 +269,7 @@ object NativeLibraryManager {
 
     private fun urlFor(component: NativeComponent, abi: String): String =
         component.releaseBaseUrl.ifBlank {
-            "https://github.com/mytv-android/mytv-lib/releases/download/"
+            "https://gitee.com/mytv-android/mytv_lib/releases/download/"
         } +
             "${component.releaseTag}/${component.urlPrefix}-${component.version}-$abi.tar.bz2"
 
@@ -385,7 +413,18 @@ object NativeLibraryManager {
                 val soFile = File(abiDir, so)
                 // Android 17 起 System.load 的文件必须只读，否则 UnsatisfiedLinkError
                 NativeLibReadOnly.mark(soFile)
-                System.load(soFile.absolutePath)
+                try {
+                    System.load(soFile.absolutePath)
+                } catch (e: UnsatisfiedLinkError) {
+                    // 进程里可能已由 APK 或其他组件加载过同名 C++ 运行库；继续加载其余依赖。
+                    val alreadyLoaded = e.message
+                        ?.contains("already", ignoreCase = true) == true
+                    if (so.startsWith("libc++_shared") && alreadyLoaded) {
+                        Log.w(TAG, "libc++_shared already loaded, skipping: ${e.message}")
+                        continue
+                    }
+                    throw e
+                }
             }
             Log.i(TAG, "Loaded ${component.displayName} .so files from $abiDir")
             if (component == NativeComponent.VLC) {
