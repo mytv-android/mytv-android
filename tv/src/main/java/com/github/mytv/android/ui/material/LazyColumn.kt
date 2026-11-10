@@ -1,6 +1,8 @@
 package com.github.mytv.android.ui.material
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +28,7 @@ import com.github.mytv.android.ui.utils.dpadSpeedLimit
 import com.github.mytv.android.ui.utils.saveFocusRestorer
 import com.github.mytv.android.ui.utils.tryRequestFocus
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun LazyColumn(
     modifier: Modifier = Modifier,
@@ -39,6 +42,8 @@ fun LazyColumn(
     userScrollEnabled: Boolean = true,
     backHandler: Boolean = false,
     initialFocusRequester: FocusRequester? = null,
+    // 非空时替换默认的电视焦点滚动规则（见 ProvideTvBringIntoViewSpec）
+    bringIntoViewSpec: BringIntoViewSpec? = null,
     content: LazyListScope.(LazyListRuntime) -> Unit,
 ) {
     val coroutineScope = rememberCoroutineScope()
@@ -62,7 +67,7 @@ fun LazyColumn(
     }
 
     ProvideListScrolling({ state.isScrollInProgress }) {
-    ProvideTvBringIntoViewSpec {
+    ProvideTvBringIntoViewSpec(bringIntoViewSpec) {
         androidx.compose.foundation.lazy.LazyColumn(
             modifier = modifier
                 .onFocusChanged { hasListFocus = it.hasFocus }

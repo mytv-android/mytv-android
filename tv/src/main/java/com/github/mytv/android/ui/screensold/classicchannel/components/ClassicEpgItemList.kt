@@ -11,7 +11,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -29,6 +28,7 @@ import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.tooling.PreviewWithLayoutGrids
 import com.github.mytv.android.ui.utils.gridColumns
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Locale
 
 @Composable
@@ -49,9 +49,8 @@ fun ClassicEpgItemList(
 ) {
     val epg = epgProvider() ?: return
     val dateFormat = remember { SimpleDateFormat("E MM-dd", Locale.getDefault()) }
-    val programDayGroup by remember(epg) {
-        derivedStateOf { epg.programmeList.groupBy { dateFormat.format(it.startAt) } }
-    }
+    // 节目单展开时频道列每次移焦都会换一份节目单，按天分组只在跨天时格式化一次日期
+    val programDayGroup = remember(epg) { epg.programmeList.groupByDay(dateFormat) }
     // 回看时节目单应默认落在回看节目所在日期；虚拟节目(isVirtual)是直播seek的48h壳，不算回看，
     // 用它会落到两天前，因此排除。
     var currentDay by remember {
@@ -108,6 +107,32 @@ fun ClassicEpgItemList(
             },
             onUserAction = onUserAction,
         )
+    }
+}
+
+/**
+ * 与 `groupBy { format.format(it.startAt) }` 结果一致（分组键与顺序都相同），但只在节目跨入新的一天时才格式化：
+ * 节目单按开始时间有序时 SimpleDateFormat 调用次数 = 天数，而不是节目数。
+ */
+private fun List<EpgProgramme>.groupByDay(format: SimpleDateFormat): Map<String, List<EpgProgramme>> {
+    val calendar = Calendar.getInstance()
+    var dayStart = Long.MAX_VALUE
+    var dayEnd = Long.MIN_VALUE
+    var day = ""
+    return groupBy { programme ->
+        val startAt = programme.startAt
+        if (startAt < dayStart || startAt >= dayEnd) {
+            calendar.timeInMillis = startAt
+            calendar.set(Calendar.HOUR_OF_DAY, 0)
+            calendar.set(Calendar.MINUTE, 0)
+            calendar.set(Calendar.SECOND, 0)
+            calendar.set(Calendar.MILLISECOND, 0)
+            dayStart = calendar.timeInMillis
+            calendar.add(Calendar.DAY_OF_MONTH, 1)
+            dayEnd = calendar.timeInMillis
+            day = format.format(startAt)
+        }
+        day
     }
 }
 

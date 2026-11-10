@@ -55,100 +55,33 @@ class ClassicSwitchingStateTest {
     val compose = createComposeRule()
 
     @Test
-    fun committedFocusKeepsStateAndRestoresTwoRowAnchor() {
+    fun committedFocusKeepsStateWithoutDelayedReposition() {
         val channels = ChannelList(List(30) { Channel(name = "Channel-$it", hash = it) })
         val group = ChannelGroup(name = "Group", channelList = channels)
         val source = IptvSource(name = "Source", url = "https://example.com/source.m3u")
         var focusedIndex by mutableIntStateOf(4)
+        var revision by mutableIntStateOf(0)
         lateinit var observed: LazyListState
         compose.setContent {
+            revision
             val state = rememberClassicChannelListState(source, group, channels, focusedIndex)
             SideEffect { observed = state }
         }
         compose.waitForIdle()
         val original = observed
         assertEquals(2, original.firstVisibleItemIndex)
-        for (next in (0..29) + (29 downTo 0) + listOf(29, 0)) {
-            compose.runOnIdle { focusedIndex = next }
-            compose.runOnIdle {
-                assertSame(original, observed)
-                assertEquals(maxOf(0, next - 2), observed.firstVisibleItemIndex)
-                assertEquals(0, observed.firstVisibleItemScrollOffset)
-            }
-        }
-    }
-
-    @Test
-    fun unrelatedRecompositionDoesNotRepeatFocusPositioning() {
-        val channels = ChannelList(List(30) { Channel(name = "Channel-$it", hash = it) })
-        val group = ChannelGroup(name = "Group", channelList = channels)
-        var focusedIndex by mutableIntStateOf(8)
-        var revision by mutableIntStateOf(0)
-        var observedRevision = -1
-        lateinit var observed: LazyListState
-        compose.setContent {
-            val currentRevision = revision
-            val state = rememberClassicChannelListState(null, group, channels, focusedIndex)
-            SideEffect {
-                observed = state
-                observedRevision = currentRevision
-            }
-        }
-        compose.waitForIdle()
-        val original = observed
-        assertEquals(6, original.firstVisibleItemIndex)
         compose.runOnIdle { observed.requestScrollToItem(12, 9) }
-        repeat(3) {
-            compose.runOnIdle { revision++ }
+        // 防抖回传的焦点索引与无关重组都不再触发补位滚动：第 3 行定位只由按键当帧的 bringIntoView 完成。
+        for (next in (0..29) + (29 downTo 0)) {
+            compose.runOnIdle {
+                focusedIndex = next
+                revision++
+            }
             compose.runOnIdle {
                 assertSame(original, observed)
-                assertEquals(revision, observedRevision)
                 assertEquals(12, observed.firstVisibleItemIndex)
                 assertEquals(9, observed.firstVisibleItemScrollOffset)
             }
-        }
-        compose.runOnIdle { focusedIndex = 14 }
-        compose.runOnIdle {
-            assertSame(original, observed)
-            assertEquals(12, observed.firstVisibleItemIndex)
-            assertEquals(0, observed.firstVisibleItemScrollOffset)
-        }
-    }
-
-    @Test
-    fun touchFocusIsConsumedWithoutPullbackOrKeyboardReplay() {
-        val channels = ChannelList(List(30) { Channel(name = "Channel-$it", hash = it) })
-        val group = ChannelGroup(name = "Group", channelList = channels)
-        var focusedIndex by mutableIntStateOf(8)
-        var keyboardMode by mutableStateOf(false)
-        lateinit var observed: LazyListState
-        compose.setContent {
-            val state = rememberClassicChannelListState(
-                null, group, channels, focusedIndex, restoreFocusPosition = keyboardMode,
-            )
-            SideEffect { observed = state }
-        }
-        compose.waitForIdle()
-        val original = observed
-        compose.runOnIdle {
-            observed.requestScrollToItem(16, 7)
-            focusedIndex = 12
-        }
-        compose.runOnIdle {
-            assertSame(original, observed)
-            assertEquals(16, observed.firstVisibleItemIndex)
-            assertEquals(7, observed.firstVisibleItemScrollOffset)
-            keyboardMode = true
-        }
-        compose.runOnIdle {
-            assertEquals(16, observed.firstVisibleItemIndex)
-            assertEquals(7, observed.firstVisibleItemScrollOffset)
-            focusedIndex = 13
-        }
-        compose.runOnIdle {
-            assertSame(original, observed)
-            assertEquals(11, observed.firstVisibleItemIndex)
-            assertEquals(0, observed.firstVisibleItemScrollOffset)
         }
     }
 
@@ -230,6 +163,17 @@ class ClassicSwitchingStateTest {
             compose.waitUntil { parentChannel == channels[15] }
             compose.waitForIdle()
             assertEquals(anchorTop, compose.onNodeWithText("Channel-13", useUnmergedTree = true)
+                .assertIsDisplayed().fetchSemanticsNode().boundsInRoot.top, 0.5f)
+            // 连续按键（长按）上下移动同样停在第 3 行：聚焦行上方始终保留两行。
+            repeat(3) { compose.runOnIdle { assertTrue(focusManager.moveFocus(FocusDirection.Down)) } }
+            compose.waitUntil { parentChannel == channels[18] }
+            compose.waitForIdle()
+            assertEquals(anchorTop, compose.onNodeWithText("Channel-16", useUnmergedTree = true)
+                .assertIsDisplayed().fetchSemanticsNode().boundsInRoot.top, 0.5f)
+            repeat(2) { compose.runOnIdle { assertTrue(focusManager.moveFocus(FocusDirection.Up)) } }
+            compose.waitUntil { parentChannel == channels[16] }
+            compose.waitForIdle()
+            assertEquals(anchorTop, compose.onNodeWithText("Channel-14", useUnmergedTree = true)
                 .assertIsDisplayed().fetchSemanticsNode().boundsInRoot.top, 0.5f)
         } finally {
             compose.runOnIdle {

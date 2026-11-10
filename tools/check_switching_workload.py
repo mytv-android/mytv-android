@@ -60,16 +60,6 @@ def observable(groups):
     return [[(c.identity_hash, c.index, c.channel_number) for c in group] for group in groups]
 
 
-def focus_scroll_target(previous, committed, count, keyboard, first, offset=0):
-    """Model the one-shot positioning decision, not Compose layout or timing."""
-    if previous == committed:
-        return previous, None
-    if not keyboard or not 0 <= committed < count:
-        return committed, None
-    target = max(0, committed - 2)
-    return committed, target if (first, offset) != (target, 0) else None
-
-
 class SwitchingWorkloadChecks(unittest.TestCase):
     def test_actual_metadata_source_builds_one_index_before_group_copy(self):
         source = (DATA / 'ChannelGroupList.kt').read_text(encoding='utf-8')
@@ -120,64 +110,42 @@ class SwitchingWorkloadChecks(unittest.TestCase):
         self.assertIn('val firstIndexByName = remember(channelList)', source)
         self.assertNotIn('channelList.indexOfFirst', source)
 
-    def test_committed_focus_repositions_existing_state_once(self):
+    def test_focus_anchor_is_bring_into_view_not_delayed_reposition(self):
         source = (UI / 'screensold/classicchannel/components/ClassicChannelItemList.kt').read_text(encoding='utf-8')
-        helper = source.split('internal fun rememberClassicChannelListState(', 1)[1].split('@OptIn', 1)[0]
+        helper = source.split('internal fun rememberClassicChannelListState(', 1)[1].split('private val ', 1)[0]
         self.assertEqual(helper.count('LazyListState('), 1)
-        self.assertIn('remember(state) { mutableIntStateOf(initialChannelIndex) }', helper)
-        self.assertIn('SideEffect {', helper)
-        self.assertIn('if (lastPositionedIndex.intValue != initialChannelIndex)', helper)
-        self.assertLess(helper.index('lastPositionedIndex.intValue = initialChannelIndex'),
-                        helper.index('if (restoreFocusPosition'))
-        self.assertIn('restoreFocusPosition && initialChannelIndex in channels.indices', helper)
-        self.assertIn('val target = max(0, initialChannelIndex - 2)', helper)
-        self.assertIn('state.firstVisibleItemIndex != target || state.firstVisibleItemScrollOffset != 0', helper)
-        self.assertEqual(helper.count('state.requestScrollToItem(target)'), 1)
-        self.assertNotIn('LaunchedEffect', helper)
-        self.assertNotIn('snapshotFlow', helper)
-        self.assertNotIn('channels.forEach', helper)
-        self.assertRegex(source, r'restoreFocusPosition = channelListHasFocus &&\s+LocalInputModeManager.current.inputMode == InputMode.Keyboard')
-        column = source.split('    LazyColumn(', 1)[1].split('state = listState', 1)[0]
-        self.assertIn('.onFocusChanged { channelListHasFocus = it.hasFocus }', column)
-        self.assertIn('var channelListHasFocus by remember { mutableStateOf(false) }', source)
+        self.assertIn('max(0, initialChannelIndex - ClassicChannelAnchorRows)', helper)
+        # 防抖回传后不再补位跳行：没有 SideEffect / requestScrollToItem / 焦点模式判定。
+        for removed in ('SideEffect', 'requestScrollToItem', 'restoreFocusPosition', 'lastPositionedIndex'):
+            self.assertNotIn(removed, source)
+        self.assertNotIn('channelListHasFocus', source)
+        self.assertNotIn('LocalInputModeManager', source)
+        self.assertIn('private const val ClassicChannelAnchorRows = 2', source)
+        spec = source.split('private class ClassicChannelAnchorBringIntoViewSpec(', 1)[1]
+        self.assertIn('topPaddingPx + ClassicChannelAnchorRows * (size + spacingPx)', spec)
+        self.assertIn('.roundToPx().toFloat()', source)
+        column = source.split('    LazyColumn(', 1)[1].split(') { _ ->', 1)[0]
+        self.assertIn('bringIntoViewSpec = anchorBringIntoViewSpec', column)
+        self.assertIn('vertical = ClassicChannelListVerticalPadding', column)
+        self.assertIn('Arrangement.spacedBy(ClassicChannelListSpacing)', column)
+        lazy = (UI / 'material/LazyColumn.kt').read_text(encoding='utf-8')
+        self.assertIn('bringIntoViewSpec: BringIntoViewSpec? = null', lazy)
+        self.assertIn('ProvideTvBringIntoViewSpec(bringIntoViewSpec)', lazy)
+        tv = (UI / 'material/TvLazy.kt').read_text(encoding='utf-8')
+        self.assertIn('LocalBringIntoViewSpec provides (spec ?: bringIntoViewSpec)', tv)
 
-    def test_focus_position_model_preserves_anchor_and_has_no_feedback(self):
-        previous, first = 0, 0
-        for committed in list(range(30)) + list(range(29, -1, -1)) + [29, 0]:
-            previous, target = focus_scroll_target(previous, committed, 30, True, first)
-            if target is not None:
-                first = target
-            self.assertEqual(first, max(0, committed - 2))
-            for _ in range(3):
-                previous, repeated = focus_scroll_target(previous, committed, 30, True, first)
-                self.assertIsNone(repeated)
-        self.assertEqual(focus_scroll_target(7, 8, 30, True, 3), (8, 6))
-        self.assertEqual(focus_scroll_target(13, 14, 30, True, 9), (14, 12))
-        self.assertEqual(focus_scroll_target(13, 14, 30, True, 12, 9), (14, 12))
-        self.assertEqual(focus_scroll_target(13, 14, 30, True, 12), (14, None))
-
-    def test_focus_position_model_leaves_touch_and_invalid_indices_alone(self):
-        # Consume touch focus changes so switching back to keyboard cannot replay them.
-        previous, target = focus_scroll_target(8, 12, 30, False, 16, 7)
-        self.assertEqual((previous, target), (12, None))
-        self.assertEqual(focus_scroll_target(previous, 12, 30, True, 16, 7), (12, None))
-        self.assertEqual(focus_scroll_target(previous, 13, 30, True, 16, 7), (13, 11))
-        # Manual scrolling and unrelated recomposition do not change the committed index.
-        self.assertEqual(focus_scroll_target(8, 8, 30, True, 16, 7), (8, None))
-        for count, index in [(0, 0), (4, -1), (4, 4)]:
-            self.assertEqual(focus_scroll_target(3, index, count, True, 1), (index, None))
-
-    def test_other_column_parent_updates_are_consumed_without_scroll_or_replay(self):
-        # C15 -> group (parent selects playing C01) -> another programmatic parent index.
-        previous, target = focus_scroll_target(14, 0, 30, False, 12)
-        self.assertEqual((previous, target), (0, None))
-        previous, target = focus_scroll_target(previous, 4, 30, False, 12)
-        self.assertEqual((previous, target), (4, None))
-        # Regaining channel focus alone must not replay the parent-selected C05.
-        self.assertEqual(focus_scroll_target(previous, 4, 30, True, 12), (4, None))
-        previous, target = focus_scroll_target(previous, 14, 30, True, 12)
-        self.assertEqual((previous, target), (14, None))
-        self.assertEqual(focus_scroll_target(previous, 15, 30, True, 12), (15, 13))
+    def test_key_press_does_not_recompose_list_container(self):
+        source = (UI / 'screensold/classicchannel/components/ClassicChannelItemList.kt').read_text(encoding='utf-8')
+        column = source.split('    LazyColumn(', 1)[1].split(') { _ ->', 1)[0]
+        # saveFocusRestorer 在组合期求值，里面不能读每次按键都写的实时焦点 State。
+        restorer = column.split('Modifier.saveFocusRestorer {', 1)[1].split('}', 1)[0]
+        self.assertNotIn('focusedChannelIndex', restorer)
+        self.assertIn('getOrElse(resolvedInitialChannelIndex)', restorer)
+        # 列表 DSL 不捕获防抖回传的索引值，回传时只有 initialFocused 翻转的行重组。
+        dsl = source.split(') { _ ->', 1)[1].split('ClassicChannelItem(', 1)[0]
+        self.assertNotIn('resolvedInitialChannelIndex', dsl)
+        self.assertIn('derivedStateOf { index == initialChannelIndexState.value }', dsl)
+        self.assertIn('val initialChannelIndexState = rememberUpdatedState(resolvedInitialChannelIndex)', source)
 
     def test_real_channel_focus_handoff_has_component_regression_coverage(self):
         test = (ROOT / 'tv/src/androidTest/java/com/github/mytv/android/ui/screensold/classicchannel/components/ClassicSwitchingStateTest.kt').read_text(encoding='utf-8')

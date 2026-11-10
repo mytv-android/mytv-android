@@ -1,8 +1,10 @@
 package com.github.mytv.android.ui.screensold.classicchannel.components
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.gestures.ScrollScope
@@ -25,7 +27,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -46,9 +48,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalInputModeManager
-import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.github.mytv.android.ui.material.DenseListItem
@@ -113,15 +114,15 @@ fun ClassicChannelItemList(
         }
     }
     val resolvedInitialChannelIndex = firstIndexByName[initialChannel.name] ?: 0
+    // 列表 DSL 只捕获这个 State、不捕获随防抖回传变化的索引值：回传时可见行不必全部重新执行，
+    // 只有 initialFocused 翻转的两行重组。
+    val initialChannelIndexState = rememberUpdatedState(resolvedInitialChannelIndex)
     val epgSourceFollowIptv = Configs.epgSourceFollowIptv
     val itemFocusRequesterList =
         remember(channelList) { List(channelList.size) { FocusRequester() } }
 
-    var channelListHasFocus by remember { mutableStateOf(false) }
     val listState = rememberClassicChannelListState(
         channelSource, channelGroup, channelList, resolvedInitialChannelIndex,
-        restoreFocusPosition = channelListHasFocus &&
-            LocalInputModeManager.current.inputMode == InputMode.Keyboard,
     )
     // 焦点是实时选择，不是滚动状态的生命周期 key；目录切换才重新初始化。
     var focusedChannelIndex by remember(listState) { mutableIntStateOf(resolvedInitialChannelIndex) }
@@ -177,30 +178,46 @@ fun ClassicChannelItemList(
         }
     }
 
+    val density = LocalDensity.current
+    val anchorBringIntoViewSpec = remember(density) {
+        // 与 LazyColumn 内部一致按整像素取内边距和行距，落点与 LazyListState(index - 2) 逐像素对齐
+        with(density) {
+            ClassicChannelAnchorBringIntoViewSpec(
+                topPaddingPx = ClassicChannelListVerticalPadding.roundToPx().toFloat(),
+                spacingPx = ClassicChannelListSpacing.roundToPx().toFloat(),
+            )
+        }
+    }
+
     LazyColumn(
         modifier = modifier
-            .onFocusChanged { channelListHasFocus = it.hasFocus }
             .fillMaxHeight()
             .width(280.dp)
             .ifElse(
                 Configs.uiFocusOptimize,
+                // saveFocusRestorer 在组合期就取兜底项：用防抖回传后的索引（与实时焦点只差一个防抖窗口），
+                // 不读实时焦点 State，否则每按一次方向键整个列表容器都要重组。
                 Modifier.saveFocusRestorer {
-                    val index = channelList.getOrNull(focusedChannelIndex)
-                        ?.let { firstIndexByName[it.name] } ?: 0
-                    itemFocusRequesterList.getOrElse(index) { FocusRequester.Default }
+                    itemFocusRequesterList.getOrElse(resolvedInitialChannelIndex) { FocusRequester.Default }
                 },
             )
             .scrollFadingEdges(listState),
         state = listState,
-        contentPadding = PaddingValues(horizontal = ClassicListHorizontalPadding, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(
+            horizontal = ClassicListHorizontalPadding,
+            vertical = ClassicChannelListVerticalPadding,
+        ),
+        verticalArrangement = Arrangement.spacedBy(ClassicChannelListSpacing),
+        bringIntoViewSpec = anchorBringIntoViewSpec,
     ) { _ ->
         itemsIndexed(
             items = channelList,
             key = { _, channel -> channel.hash },
             contentType = { _, _ -> "channel" },
         ) { index, channel ->
-            val initialFocused = index == resolvedInitialChannelIndex
+            val initialFocused by remember(index) {
+                derivedStateOf { index == initialChannelIndexState.value }
+            }
             val recentEpgProgrammeProvider by rememberUpdatedState(
                 newValue = { epgListProvider().recentProgramme(channel, epgSourceFollowIptv) }
             )
@@ -258,27 +275,32 @@ internal fun rememberClassicChannelListState(
     group: ChannelGroup,
     channels: ChannelList,
     initialChannelIndex: Int,
-    restoreFocusPosition: Boolean = true,
-): LazyListState {
-    val state = remember(source, group, channels) {
-        // 不把实时焦点作为生命周期 key，也不对频道集合计算全量 hash。
-        LazyListState(firstVisibleItemIndex = max(0, initialChannelIndex - 2))
+): LazyListState = remember(source, group, channels) {
+    // 不把实时焦点作为生命周期 key，也不对频道集合计算全量 hash。进入目录时初始项落在第 3 行；
+    // 之后的移焦定位交给 ClassicChannelAnchorBringIntoViewSpec，按键当帧平滑滚到同一位置。
+    LazyListState(firstVisibleItemIndex = max(0, initialChannelIndex - ClassicChannelAnchorRows))
+}
+
+private val ClassicChannelListVerticalPadding = 12.dp
+private val ClassicChannelListSpacing = 12.dp
+
+/** 聚焦行上方保留的行数：焦点固定在第 3 行 */
+private const val ClassicChannelAnchorRows = 2
+
+/**
+ * 频道列的焦点滚动：把聚焦行固定在第 3 行（上方留两行），与进入目录时 [rememberClassicChannelListState] 的落点一致。
+ * 由聚焦行的 bringIntoView 驱动，单按、长按都在按键当帧平滑滚到位，不再等防抖回传后瞬间跳行。
+ * 行高按聚焦行自身估算；列表首尾滚不动时动画自行结束；容器放不下三行时退回让聚焦行完整可见。
+ */
+@OptIn(ExperimentalFoundationApi::class)
+private class ClassicChannelAnchorBringIntoViewSpec(
+    private val topPaddingPx: Float,
+    private val spacingPx: Float,
+) : BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+        val anchor = topPaddingPx + ClassicChannelAnchorRows * (size + spacingPx)
+        return offset - anchor.coerceIn(0f, max(0f, containerSize - size))
     }
-    val lastPositionedIndex = remember(state) { mutableIntStateOf(initialChannelIndex) }
-    SideEffect {
-        // initialChannelIndex 是父级收到防抖回传后的索引，不是每次滚动中的即时焦点。
-        if (lastPositionedIndex.intValue != initialChannelIndex) {
-            lastPositionedIndex.intValue = initialChannelIndex
-            // 分组/源列的程序化更新与触屏移焦只消费索引，回到频道列不重放定位。
-            if (restoreFocusPosition && initialChannelIndex in channels.indices) {
-                val target = max(0, initialChannelIndex - 2)
-                if (state.firstVisibleItemIndex != target || state.firstVisibleItemScrollOffset != 0) {
-                    state.requestScrollToItem(target)
-                }
-            }
-        }
-    }
-    return state
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

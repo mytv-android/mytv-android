@@ -13,10 +13,13 @@ import androidx.compose.runtime.remember
  * position it gracefully within the viewport (e.g. keeping it close to the center
  * or having a top/bottom margin), which avoids the "jumping" effect when focusing
  * items going out of bounds.
+ *
+ * @param spec 非空时替换默认规则（如经典选台频道列把焦点行固定在第 3 行）
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ProvideTvBringIntoViewSpec(
+    spec: BringIntoViewSpec? = null,
     content: @Composable () -> Unit
 ) {
     val bringIntoViewSpec = remember {
@@ -56,7 +59,7 @@ fun ProvideTvBringIntoViewSpec(
     }
 
     CompositionLocalProvider(
-        LocalBringIntoViewSpec provides bringIntoViewSpec,
+        LocalBringIntoViewSpec provides (spec ?: bringIntoViewSpec),
         content = content
     )
 }
