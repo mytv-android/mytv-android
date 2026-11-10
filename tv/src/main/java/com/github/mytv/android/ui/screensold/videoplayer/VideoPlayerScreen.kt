@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -23,12 +24,14 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +51,7 @@ import com.github.mytv.android.ui.screen.settings.settingsVM
 import com.github.mytv.android.ui.screensold.videoplayer.components.VideoPlayerCenterOverlay
 import com.github.mytv.android.ui.screensold.videoplayer.components.VideoPlayerComponentNotReady
 import com.github.mytv.android.ui.screensold.videoplayer.components.VideoPlayerError
+import com.github.mytv.android.ui.utils.isPortraitLayout
 import com.github.mytv.android.ui.screensold.videoplayer.components.VideoPlayerMetadata
 import com.github.mytv.android.ui.screensold.videoplayer.player.ComponentState
 import com.github.mytv.android.ui.screensold.videoplayer.player.FsVideoPlayer
@@ -70,6 +74,7 @@ import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.tooling.PreviewWithLayoutGrids
 import com.github.mytv.android.ui.utils.Configs
+import kotlinx.coroutines.delay
 
 /**
  * 音频屏保触发条件：开关开启，且当前流已确认没有视频轨。
@@ -132,6 +137,26 @@ fun VideoPlayerScreen(
     onLongSelect: () -> Unit = { },
 ) {
     key(state.instance){
+        // 竖屏点全屏时 Activity 直接请求横屏，Compose 内容已按横屏摆好，但 AndroidView 可能仍按
+        // 转屏前的位置摆放（Android 11 实测：视频/字幕层整体下移一个状态栏高度，换台重建 Surface
+        // 时才暴露）。横竖屏切换后让摆放位置抖动 1px 再复位，强制 AndroidView 重新摆放一次。
+        val isPortrait = isPortraitLayout()
+        var layoutNudge by remember { mutableStateOf(0) }
+        var isFirstLayoutMode by remember { mutableStateOf(true) }
+        LaunchedEffect(isPortrait) {
+            if (isFirstLayoutMode) {
+                isFirstLayoutMode = false
+                return@LaunchedEffect
+            }
+            repeat(3) {
+                withFrameNanos { }
+                layoutNudge = 1
+                withFrameNanos { }
+                layoutNudge = 0
+                delay(120)
+            }
+        }
+
         if (state.instance is WebViewVideoPlayer) {
             val context = LocalContext.current
             val isX5Available = com.tencent.smtt.sdk.QbSdk.canLoadX5(context)
@@ -213,7 +238,8 @@ fun VideoPlayerScreen(
                 AndroidView(
                     modifier = Modifier
                         .align(Alignment.Center)
-                        .then(displayModeModifier),
+                        .then(displayModeModifier)
+                        .offset { IntOffset(0, layoutNudge) },
                     factory = { VideoEnhancementSurfaceView(context) },
                     update = { view ->
                         view.setEnhancementModes(
@@ -228,7 +254,8 @@ fun VideoPlayerScreen(
                 AndroidView(
                     modifier = Modifier
                         .align(Alignment.Center)
-                        .then(displayModeModifier),
+                        .then(displayModeModifier)
+                        .offset { IntOffset(0, layoutNudge) },
                     factory = {
                         if (state.instance is VLCVideoPlayer) VlcTextureView(context)
                         else TextureView(context)
@@ -239,7 +266,8 @@ fun VideoPlayerScreen(
                 AndroidView(
                     modifier = Modifier
                         .align(Alignment.Center)
-                        .then(displayModeModifier),
+                        .then(displayModeModifier)
+                        .offset { IntOffset(0, layoutNudge) },
                     factory = {
                         // Keep the primary video Surface opaque/default-format. The translucent
                         // format below remains limited to VLC's separate subtitle overlay Surface.
@@ -253,6 +281,7 @@ fun VideoPlayerScreen(
             ) {
                 val subtitleStyle = settingsVM.uiVideoPlayerSubtitle
                 AndroidView(
+                    modifier = Modifier.offset { IntOffset(0, layoutNudge) },
                     factory = { SubtitleView(context) },
                     update = { subtitleView ->
                         if (subtitleStyle.useSystemDefault) {
@@ -280,7 +309,8 @@ fun VideoPlayerScreen(
                     AndroidView(
                         modifier = Modifier
                             .align(Alignment.Center)
-                            .then(displayModeModifier),
+                            .then(displayModeModifier)
+                            .offset { IntOffset(0, layoutNudge) },
                         factory = { VlcTextureView(it).apply { isOpaque = false } },
                         update = { state.setSubtitleView(it) },
                     )
@@ -288,7 +318,8 @@ fun VideoPlayerScreen(
                     AndroidView(
                         modifier = Modifier
                             .align(Alignment.Center)
-                            .then(displayModeModifier),
+                            .then(displayModeModifier)
+                            .offset { IntOffset(0, layoutNudge) },
                         factory = { nativeSubtitleView ->
                             SurfaceView(nativeSubtitleView).apply {
                                 // Keep embedded subtitles above the video Surface but below app views.
@@ -302,7 +333,8 @@ fun VideoPlayerScreen(
                 AndroidView(
                     modifier = Modifier
                         .align(Alignment.Center)
-                        .then(displayModeModifier),
+                        .then(displayModeModifier)
+                        .offset { IntOffset(0, layoutNudge) },
                     factory = { SubtitleView(it) },
                     update = { subtitleView ->
                         // This ordinary View is composed after the native SurfaceView, so app
