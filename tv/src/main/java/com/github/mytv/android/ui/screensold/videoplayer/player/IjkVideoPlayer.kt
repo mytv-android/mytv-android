@@ -617,6 +617,9 @@ class IjkVideoPlayer(
             )
             setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "start-on-prepared", 1)
             setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "user_agent", userAgent)
+            // 组件内 OpenSSL 的默认 CA 目录被编译成构建机路径，设备上没有根证书；
+            // 不关校验则所有 HTTPS 源都会 certificate verify failed
+            setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "verify", 0)
             //  关闭播放器缓冲，这个必须关闭，否则会出现播放一段时间后，一直卡住，控制台打印 FFP_MSG_BUFFERING_START
             setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "packet-buffering", 0)
             setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "subtitle", 1)
