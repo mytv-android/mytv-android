@@ -409,6 +409,13 @@ class FsVideoPlayer(
             "probesize",
             if (betterDetection) 5_000_000L else 102_400L,
         )
+        // 与 IJK 相同的探测/定位开关
+        player.setOption(FSPlayer.OPT_CATEGORY_FORMAT, "seek2any", if (betterDetection) 1L else 0L)
+        player.setOption(
+            FSPlayer.OPT_CATEGORY_PLAYER,
+            "enable-accurate-seek",
+            if (betterDetection) 1L else 0L,
+        )
 
         val softDecode = Configs.videoPlayerForceSoftDecode
         if (softDecode) {
@@ -423,6 +430,7 @@ class FsVideoPlayer(
         player.setOption(FSPlayer.OPT_CATEGORY_PLAYER, "packet-buffering", 0L)
         player.setOption(FSPlayer.OPT_CATEGORY_PLAYER, "start-on-prepared", 1L)
         player.setOption(FSPlayer.OPT_CATEGORY_PLAYER, "soundtouch", 1L)
+        player.setOption(FSPlayer.OPT_CATEGORY_PLAYER, "opensles", 0L)
 
         val rtspTransport =
             if (Configs.videoPlayerRtspTransport == Configs.RtspTransport.TCP) "tcp" else "udp"
@@ -451,8 +459,15 @@ class FsVideoPlayer(
             }
         }
         player.setOption(FSPlayer.OPT_CATEGORY_FORMAT, "reconnect", 1L)
+        player.setOption(FSPlayer.OPT_CATEGORY_FORMAT, "reconnect_streamed", 0L)
+        // 回看/点播 TS：允许用 HTTP Range 从断点透明重连
+        player.setOption(FSPlayer.OPT_CATEGORY_FORMAT, "seekable", 1L)
         player.setOption(FSPlayer.OPT_CATEGORY_FORMAT, "multiple_requests", 1L)
         player.setOption(FSPlayer.OPT_CATEGORY_FORMAT, "icy", 0L)
+        player.setOption(FSPlayer.OPT_CATEGORY_FORMAT, "allowed_extensions", "ALL")
+        // 组件内 OpenSSL 的默认 CA 目录被编译成构建机路径，设备上没有根证书；
+        // 与 IJK 一样关掉校验，否则 HTTPS 源会 certificate verify failed
+        player.setOption(FSPlayer.OPT_CATEGORY_FORMAT, "verify", 0L)
         player.setOption(
             FSPlayer.OPT_CATEGORY_FORMAT,
             "protocol_whitelist",
@@ -460,15 +475,19 @@ class FsVideoPlayer(
                 "ijksegment,ijktcphook,pipe,rtp,tcp,tls,udp,ijkurlhook,data,rtmp,rtsp,socks,socks5",
         )
 
-        val userAgent = Configs.videoPlayerUserAgent
-        if (userAgent.isNotBlank()) {
-            player.setOption(FSPlayer.OPT_CATEGORY_FORMAT, "user_agent", userAgent)
-        }
+        // 请求头：与 IJK 一致，UA 走 user_agent 选项（线路级优先），其余头走 headers，
+        // 且 headers 里不再重复带 UA
+        val userAgent = headers.entries
+            .firstOrNull { it.key.equals("User-Agent", ignoreCase = true) }
+            ?.value
+            ?: Configs.videoPlayerUserAgent
+        player.setOption(FSPlayer.OPT_CATEGORY_FORMAT, "user_agent", userAgent)
         resolveEffectiveProxy(url)?.takeIf { it.isNotBlank() }?.let { proxy ->
             player.setOption(FSPlayer.OPT_CATEGORY_FORMAT, "http_proxy", proxy)
         }
-        if (headers.isNotEmpty()) {
-            player.setOption(FSPlayer.OPT_CATEGORY_FORMAT, "headers", formatHeaders(headers))
+        val extraHeaders = headers.filterKeys { !it.key.equals("User-Agent", ignoreCase = true) }
+        if (extraHeaders.isNotEmpty()) {
+            player.setOption(FSPlayer.OPT_CATEGORY_FORMAT, "headers", formatHeaders(extraHeaders))
         }
     }
 
@@ -478,7 +497,7 @@ class FsVideoPlayer(
      */
     private fun formatHeaders(headers: Map<String, String>): String = buildString {
         headers.forEach { (key, value) ->
-            if (value.isNotBlank()) append(key).append(':').append(value).append("\r\n")
+            if (value.isNotBlank()) append(key).append(": ").append(value).append("\r\n")
         }
     }
 
