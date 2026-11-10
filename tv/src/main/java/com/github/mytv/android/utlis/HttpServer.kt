@@ -668,7 +668,7 @@ object HttpServer : Loggable("HttpServer") {
             body.dataEmitter.close()
             os.flush()
             os.close()
-            ApkInstaller.installApk(context, uploadedApkFile.path)
+            ApkInstaller.installApk(context, uploadedApkFile.path, allowAnyPackage = true)
         }
 
         responseSuccess(response)

@@ -47,12 +47,14 @@ object ApkInstaller {
      * 这里刻意不判断 PackageManager.canRequestPackageInstalls()：部分定制 ROM（尤其是电视盒子）
      * 恒返回 false，但系统安装器完全可用，用它做前置门槛会把能装的更新判成不能装。
      *
+     * @param allowAnyPackage 网页面板推送的任意 APK 都允许安装；应用内更新保持 false
      * @param onInstallUnavailable 三级安装入口全部起不来时回调，调用方可据此在回前台时重试一次
      */
     @SuppressLint("SetWorldReadable")
     fun installApk(
         context: Context,
         originalApkPath: String,
+        allowAnyPackage: Boolean = false,
         onInstallUnavailable: () -> Unit = {},
     ) {
         val sourceFile = File(originalApkPath)
@@ -70,7 +72,7 @@ object ApkInstaller {
 
         Log.d(TAG, "Copied APK to: ${targetApk.absolutePath}")
 
-        packageRejectReason(context, targetApk)?.let { reason ->
+        packageRejectReason(context, targetApk, allowAnyPackage)?.let { reason ->
             Log.w(TAG, "拒绝安装：$reason")
             onMain(context) {
                 Toast.makeText(context.applicationContext, reason, Toast.LENGTH_LONG).show()
@@ -132,13 +134,17 @@ object ApkInstaller {
     }
 
     /**
-     * 安装前核对包名与版本号，防止装错包 / 降级。
+     * 安装前核对包名与版本号，防止应用内更新装错包 / 降级。
      *
      * 解析不出信息时返回 null 放行：部分 ROM 的 getPackageArchiveInfo 对合法 APK 也返回 null，
      * 不能因为核验不到就拦住正常更新。
      */
     @Suppress("DEPRECATION")
-    private fun packageRejectReason(context: Context, apkFile: File): String? {
+    private fun packageRejectReason(
+        context: Context,
+        apkFile: File,
+        allowAnyPackage: Boolean,
+    ): String? {
         val archive = try {
             context.packageManager.getPackageArchiveInfo(apkFile.absolutePath, 0)
         } catch (e: Exception) {
@@ -146,7 +152,9 @@ object ApkInstaller {
             null
         } ?: return null
 
-        if (archive.packageName != context.packageName) {
+        val isSelf = archive.packageName == context.packageName
+        if (!isSelf) {
+            if (allowAnyPackage) return null
             return "安装包（${archive.packageName}）与本应用不匹配，已取消安装"
         }
 
