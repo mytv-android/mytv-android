@@ -51,6 +51,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.core.view.HapticFeedbackConstantsCompat
 import android.view.SoundEffectConstants
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import com.github.mytv.core.data.entities.channel.Channel
@@ -262,17 +263,21 @@ fun ClassicChannelScreen(
     val panelAnimated =
         android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q && !performanceMode
 
-    val targetOffset = if (epgListVisible) {
-        if (epgListIsFocused) -groupWidth - channelListWidth else -groupWidth
-    } else 0
+    // 目标偏移依赖分组栏/频道栏宽度与节目单焦点：只在动画协程或布局阶段读取。onSizeChanged 写宽度、
+    // 焦点在频道列与节目单之间进出时不再重组整个选台面板。
+    val targetOffsetProvider = {
+        if (epgListVisible) {
+            if (epgListIsFocused) -groupWidth - channelListWidth else -groupWidth
+        } else 0
+    }
     val offsetXPx by if (performanceMode) {
-        mutableIntStateOf(targetOffset)
+        remember { derivedStateOf(targetOffsetProvider) }
     } else {
         val animatable = remember { Animatable(0, Int.VectorConverter) }
-        LaunchedEffect(targetOffset) {
-            animatable.animateTo(targetOffset, tween())
+        LaunchedEffect(animatable) {
+            snapshotFlow(targetOffsetProvider).collectLatest { animatable.animateTo(it, tween()) }
         }
-        derivedStateOf { animatable.value }
+        animatable.asState()
     }
 
     fun saveLastSelectedGroupName(name: String) {

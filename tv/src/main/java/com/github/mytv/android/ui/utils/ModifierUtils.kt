@@ -199,19 +199,23 @@ private class KeyEventsNode(
     private var view: View? = null
     private var hapticsJob: kotlinx.coroutines.Job? = null
     private var hapticsSource: MutableInteractionSource? = null
+    // 按键表等节点第一次收到按键时才构建：列表挂载的行大多从不获得焦点，不必每行挂载/换参都预建 4 张表
+    private var mapsDirty = true
 
     override fun onAttach() {
         view = currentValueOf(LocalView)
-        rebuildMapsIfNeeded()
+        mapsDirty = true
         startInteractionHapticsIfNeeded()
     }
 
     fun onParamsUpdated() {
-        rebuildMapsIfNeeded()
+        mapsDirty = true
         startInteractionHapticsIfNeeded()
     }
 
     private fun rebuildMapsIfNeeded() {
+        if (!mapsDirty) return
+        mapsDirty = false
         val p = params
         if (p.directOnKeyTap != null) {
             tapMap = p.directOnKeyTap
@@ -295,6 +299,7 @@ private class KeyEventsNode(
     override fun onKeyEvent(event: androidx.compose.ui.input.key.KeyEvent): Boolean = false
 
     override fun onPreKeyEvent(event: androidx.compose.ui.input.key.KeyEvent): Boolean {
+        rebuildMapsIfNeeded()
         val p = params
         val native = event.nativeKeyEvent
         val direction = toDirection[native.keyCode]

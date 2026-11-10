@@ -9,7 +9,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.CacheDrawModifierNode
+import androidx.compose.ui.draw.CacheDrawScope
+import androidx.compose.ui.draw.DrawResult
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
@@ -17,6 +19,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.node.DelegatingNode
+import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -46,7 +50,36 @@ fun Modifier.scrollFadingEdges(
     length: Dp = ScrollFadingEdgesDefaults.Length,
 ): Modifier = this
     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-    .drawWithCache {
+    // 按值比较的节点元素：参数不变时重组不会更新节点、遮罩画刷缓存不作废
+    // （drawWithCache 的 lambda 捕获参数，每次调用都是新实例，宿主每次重组都会作废缓存并重画离屏层）
+    .then(ScrollFadingEdgesElement(state, orientation, length))
+
+private data class ScrollFadingEdgesElement(
+    val state: ScrollableState,
+    val orientation: Orientation,
+    val length: Dp,
+) : ModifierNodeElement<ScrollFadingEdgesNode>() {
+    override fun create() = ScrollFadingEdgesNode(state, orientation, length)
+
+    override fun update(node: ScrollFadingEdgesNode) = node.update(state, orientation, length)
+}
+
+private class ScrollFadingEdgesNode(
+    private var state: ScrollableState,
+    private var orientation: Orientation,
+    private var length: Dp,
+) : DelegatingNode() {
+    private val cacheDraw = delegate(CacheDrawModifierNode { buildFadingEdges() })
+
+    fun update(state: ScrollableState, orientation: Orientation, length: Dp) {
+        this.state = state
+        this.orientation = orientation
+        this.length = length
+        cacheDraw.invalidateDrawCache()
+    }
+
+    private fun CacheDrawScope.buildFadingEdges(): DrawResult {
+        val scrollState = state
         val horizontal = orientation == Orientation.Horizontal
         val fade = length.toPx().coerceAtMost((if (horizontal) size.width else size.height) / 2f)
         val band = if (horizontal) Size(fade, size.height) else Size(size.width, fade)
@@ -69,17 +102,18 @@ fun Modifier.scrollFadingEdges(
         val endBrush = if (startIsLeftOrTop) rightOrBottom else leftOrTop
         val endTopLeft = if (startIsLeftOrTop) rightOrBottomTopLeft else Offset.Zero
 
-        onDrawWithContent {
+        return onDrawWithContent {
             drawContent()
             if (fade <= 0f) return@onDrawWithContent
-            if (state.canScrollBackward) {
+            if (scrollState.canScrollBackward) {
                 drawRect(startBrush, startTopLeft, band, blendMode = BlendMode.DstOut)
             }
-            if (state.canScrollForward) {
+            if (scrollState.canScrollForward) {
                 drawRect(endBrush, endTopLeft, band, blendMode = BlendMode.DstOut)
             }
         }
     }
+}
 
 /**
  * 给直接用 foundation 列表（LazyColumn / LazyVerticalGrid 等）的 [scrollFadingEdges] 配套：在外层焦点滚动规则
