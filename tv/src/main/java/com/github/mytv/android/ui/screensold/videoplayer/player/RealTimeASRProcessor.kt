@@ -10,6 +10,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AudioFrame
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.SidecarPcmCaptureProcessor
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -41,6 +42,17 @@ internal class RealTimeASRProcessor(
 
     /** When set, emits AudioFrame instead of calling ASR directly (new pipeline path) */
     var onAudioFrame: ((AudioFrame) -> Unit)? = null
+
+    /**
+     * 领先旁路直播对时用的可见侧 PCM（s16le，只算包络，不送识别）。PTS 为本播放器媒体时间，与旁路同口径
+     * （点播 = 窗口位置，直播 = 周期坐标），由调用方换到 ASR 时钟。在音频处理线程回调，不得阻塞。
+     */
+    @Volatile
+    var onVisiblePcm: ((pcm: ByteArray, sampleRate: Int, channelCount: Int, mediaTimeUs: Long) -> Unit)? = null
+
+    /** 上次 flush 时下一采样的媒体时间及其后累计的帧数（音频处理线程读写） */
+    private var visibleMediaTimeBaseUs = NO_MEDIA_TIME
+    private var visibleFramesSinceFlush = 0L
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         return when (inputAudioFormat.encoding) {
@@ -74,6 +86,24 @@ internal class RealTimeASRProcessor(
         val bytesPerSample = if (inputEncoding == C.ENCODING_PCM_FLOAT) 4 else 2
         val frames = size.toLong() / (bytesPerSample * channelCount)
         accumulatedFrames += frames
+
+        val visibleSink = onVisiblePcm
+        if (visibleSink != null && visibleMediaTimeBaseUs != NO_MEDIA_TIME) {
+            val pcm16 = if (inputEncoding == C.ENCODING_PCM_FLOAT) {
+                SidecarPcmCaptureProcessor.convertFloatPcmTo16Bit(
+                    ByteBuffer.wrap(captureCopy).order(ByteOrder.nativeOrder()),
+                )
+            } else {
+                captureCopy
+            }
+            visibleSink(
+                pcm16,
+                sampleRateHz,
+                channelCount,
+                visibleMediaTimeBaseUs + visibleFramesSinceFlush * 1_000_000L / sampleRateHz,
+            )
+        }
+        visibleFramesSinceFlush += frames
 
         chunkBuffer.write(captureCopy)
 
@@ -141,6 +171,12 @@ internal class RealTimeASRProcessor(
         accumulatedFrames = 0L
     }
 
+    override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) {
+        visibleFramesSinceFlush = 0L
+        visibleMediaTimeBaseUs = SidecarPcmCaptureProcessor.streamMediaTimeUs(streamMetadata)
+        super.onFlush(streamMetadata)
+    }
+
     override fun onFlush() {
         chunkStartPtsUs = processorStartPtsUs
         resetBuffer()
@@ -150,6 +186,12 @@ internal class RealTimeASRProcessor(
         asrJob?.cancel()
         asrJob = null
         chunkStartPtsUs = processorStartPtsUs
+        visibleMediaTimeBaseUs = NO_MEDIA_TIME
+        visibleFramesSinceFlush = 0L
         resetBuffer()
+    }
+
+    private companion object {
+        const val NO_MEDIA_TIME = Long.MIN_VALUE
     }
 }

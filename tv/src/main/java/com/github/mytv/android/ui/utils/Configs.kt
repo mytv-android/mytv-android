@@ -2141,7 +2141,7 @@ object Configs {
         RENDERER_ONLY(0, "标准（渲染器）"),
 
         /** 实验性：HLS/HTTP 走 SourceTap 领先路径，其他走渲染器路径 */
-        SOURCE_TAP_PREFERRED(1, "实验性领先（HLS）");
+        SOURCE_TAP_PREFERRED(1, "实验性领先");
 
         companion object {
             fun fromValue(value: Int): ASRMode {

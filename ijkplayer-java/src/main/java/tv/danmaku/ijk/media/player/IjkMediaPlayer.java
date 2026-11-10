@@ -1532,6 +1532,57 @@ public final class IjkMediaPlayer extends AbstractMediaPlayer {
         }
     }
 
+    /*
+     * ASR packet tap PCM (ahead of playback, for leading subtitle)
+     *
+     * Enable by:
+     *   setOption(OPT_CATEGORY_PLAYER, "asr-packet-tap", 1);
+     *   setOnNativeAsrPacketFrameListener(...);
+     *
+     * Native side: read_thread hands a ref copy of every queued audio packet to
+     * a separate tap thread with its own decoder; it swresamples to 16kHz mono
+     * s16le and calls back through the static onNativeAsrPacketFrame() entry
+     * point every 100ms (3200 byte chunks). Frames run ahead of playback by
+     * however much the demuxer has read past the current position.
+     *
+     * NOTE: The listener is invoked on the native tap thread. Implementations
+     * must NOT block and must NOT call back into this player.
+     */
+    public interface OnNativeAsrPacketFrameListener {
+        /**
+         * @param pcm   16kHz mono s16le bytes
+         * @param ptsUs presentation timestamp in microseconds (same time base as
+         *              {@link #getCurrentPosition()} * 1000)
+         */
+        void onAsrPacketFrame(byte[] pcm, long ptsUs);
+    }
+
+    private OnNativeAsrPacketFrameListener mOnNativeAsrPacketFrameListener;
+
+    public void setOnNativeAsrPacketFrameListener(OnNativeAsrPacketFrameListener listener) {
+        mOnNativeAsrPacketFrameListener = listener;
+    }
+
+    @CalledByNative
+    private static void onNativeAsrPacketFrame(Object weakThiz, byte[] pcm, long ptsUs) {
+        if (weakThiz == null || pcm == null) return;
+        if (!(weakThiz instanceof WeakReference<?>)) return;
+
+        @SuppressWarnings("unchecked")
+        WeakReference<IjkMediaPlayer> weakPlayer = (WeakReference<IjkMediaPlayer>) weakThiz;
+        IjkMediaPlayer player = weakPlayer.get();
+        if (player == null) return;
+
+        OnNativeAsrPacketFrameListener listener = player.mOnNativeAsrPacketFrameListener;
+        if (listener == null) return;
+
+        try {
+            listener.onAsrPacketFrame(pcm, ptsUs);
+        } catch (Throwable t) {
+            // Swallow — never let a Java exception unwind into the native tap thread.
+        }
+    }
+
     public static class DefaultMediaCodecSelector implements OnMediaCodecSelectListener {
         public static final DefaultMediaCodecSelector sInstance = new DefaultMediaCodecSelector();
 

@@ -436,6 +436,73 @@ class HlsAheadCoordinatorTest {
     }
 
     @Test
+    fun encryptedMediaRetriesWithDelegatedDecoderAndKeepsItForSeek() = runBlocking {
+        val transport = RecordingTransport(listOf(response(ENCRYPTED_MEDIA, "https://example.com/media.m3u8")))
+        val decoders = RecordingDecoderFactory()
+        val adapter = RecordingAdapter()
+        val coordinator = coordinator(transport.client, RecordingPipelineFactory(), decoders, adapter)
+
+        coordinator.start(source(transport.client).copy(retryEncryptedWithDecoder = true))
+        eventually { decoders.created.size == 1 }
+        eventually { adapter.states.last().state == AheadAsrState.AHEAD_ACTIVE }
+
+        assertTrue(adapter.fallbackStarts.isEmpty())
+        assertEquals(1, transport.requests.size)
+        assertTrue(decoders.sources.single().delegateMediaResolutionToDecoder)
+
+        // 之后的 seek 直接交给解码器，不再请求播放列表
+        coordinator.seekTo(1L)
+        eventually { decoders.created.size == 2 }
+
+        assertEquals(1, decoders.created[0].closeCount)
+        assertEquals(1, transport.requests.size)
+        assertTrue(decoders.sources[1].delegateMediaResolutionToDecoder)
+        assertEquals(listOf(1L), decoders.created[1].seeks)
+        assertTrue(adapter.fallbackStarts.isEmpty())
+        coordinator.close()
+    }
+
+    @Test
+    fun decoderEncryptionFailureSwitchesToDelegatedDecoderWithoutFallback() = runBlocking {
+        val transport = RecordingTransport(listOf(response(MEDIA, "https://example.com/media.m3u8")))
+        val decoders = RecordingDecoderFactory()
+        val adapter = RecordingAdapter()
+        val coordinator = coordinator(transport.client, RecordingPipelineFactory(), decoders, adapter)
+
+        coordinator.start(source(transport.client).copy(retryEncryptedWithDecoder = true))
+        eventually { decoders.created.size == 1 }
+        assertFalse(decoders.sources[0].delegateMediaResolutionToDecoder)
+
+        decoders.created[0].failure(EncryptionOrDrmFailure("encrypted HLS is unsupported: AES-128"))
+        eventually { decoders.created.size == 2 }
+
+        assertEquals(1, decoders.created[0].closeCount)
+        assertEquals(0, decoders.created[1].closeCount)
+        assertTrue(decoders.sources[1].delegateMediaResolutionToDecoder)
+        assertEquals(1, transport.requests.size)
+        assertTrue(adapter.fallbackStarts.isEmpty())
+        eventually { adapter.states.last().state == AheadAsrState.AHEAD_ACTIVE }
+        coordinator.close()
+    }
+
+    @Test
+    fun encryptedMediaWithoutDecoderRetryStillFallsBack() = runBlocking {
+        val transport = RecordingTransport(listOf(response(MEDIA, "https://example.com/media.m3u8")))
+        val decoders = RecordingDecoderFactory()
+        val adapter = RecordingAdapter()
+        val coordinator = coordinator(transport.client, RecordingPipelineFactory(), decoders, adapter)
+
+        coordinator.start(source(transport.client))
+        eventually { decoders.created.size == 1 }
+        decoders.created[0].failure(EncryptionOrDrmFailure("encrypted HLS is unsupported: AES-128"))
+        eventually { adapter.fallbackStarts.size == 1 }
+
+        assertEquals(1, decoders.created.size)
+        assertEquals(1, decoders.created[0].closeCount)
+        coordinator.close()
+    }
+
+    @Test
     fun seekAndSelectedTrackReplacementDiscardOldDecoderResults() = runBlocking {
         val transport = RecordingTransport(
             listOf(

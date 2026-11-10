@@ -983,22 +983,7 @@ class VLCVideoPlayer(
             val sidecarEligible = isVlcSidecarEligible(
                 sourceTapPreferred = Configs.videoPlayerASRMode == Configs.ASRMode.SOURCE_TAP_PREFERRED,
                 isHttp = uri.scheme.equals("http", ignoreCase = true) || uri.scheme.equals("https", ignoreCase = true),
-                media3SourceEvidence = line.manifestType in setOf("hls", "mpd", "dash", "ism") ||
-                    uri.path?.let { path ->
-                        path.endsWith(".m3u8", ignoreCase = true) ||
-                            path.endsWith(".mpd", ignoreCase = true) ||
-                            path.endsWith(".ism", ignoreCase = true) ||
-                            path.endsWith(".isml", ignoreCase = true) ||
-                            path.endsWith(".mp4", ignoreCase = true) ||
-                            path.endsWith(".m4a", ignoreCase = true) ||
-                            path.endsWith(".mkv", ignoreCase = true) ||
-                            path.endsWith(".webm", ignoreCase = true) ||
-                            path.endsWith(".mp3", ignoreCase = true) ||
-                            path.endsWith(".aac", ignoreCase = true) ||
-                            path.endsWith(".flac", ignoreCase = true) ||
-                            path.endsWith(".ogg", ignoreCase = true) ||
-                            path.endsWith(".wav", ignoreCase = true)
-                    } == true,
+                media3SourceEvidence = Media3AudioSidecar.hasMedia3SourceEvidence(line.manifestType, uri.path),
                 hasLicenseOrDrm = line.licenseKey != null,
             )
             if (sidecarEligible && sourceOwnershipToken.get() == prepareToken) {

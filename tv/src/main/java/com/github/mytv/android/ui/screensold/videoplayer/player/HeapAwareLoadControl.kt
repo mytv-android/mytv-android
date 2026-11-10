@@ -41,6 +41,8 @@ internal class HeapAwareLoadControl(
     },
     // 显式回收入口；单测替换掉，避免真的触发全量 GC。
     private val forceGc: () -> Unit = { System.gc() },
+    // 渐进式直播领先字幕的起播门槛；未打开时不影响起播判断。
+    private val startGate: AheadStartBufferGate? = null,
 ) : LoadControl {
 
     // 多个音视频加载线程、多个 MediaPeriod 必须共同检查同一份预算。
@@ -54,6 +56,10 @@ internal class HeapAwareLoadControl(
 
     @Volatile
     private var hasForcedGc = false
+
+    // 最近一次加载决策；加载已停时起播门槛不再等（再等也攒不到门槛）。
+    @Volatile
+    private var lastContinueLoading = true
 
     private fun hasHeapHeadroom(): Boolean {
         if (freeHeapBytes.asLong >= headroomBytes) return true
@@ -79,13 +85,18 @@ internal class HeapAwareLoadControl(
     override fun shouldContinueLoading(parameters: LoadControl.Parameters): Boolean {
         val shouldContinue = delegate.shouldContinueLoading(parameters)
         // 缓冲已满时也要检查并清理空闲池，不能被 delegate 的 false 短路。
-        return hasHeapHeadroom() && shouldContinue
+        return (hasHeapHeadroom() && shouldContinue).also { lastContinueLoading = it }
     }
 
     override fun shouldStartPlayback(parameters: LoadControl.Parameters): Boolean {
         val hasHeadroom = hasHeapHeadroom()
-        return delegate.shouldStartPlayback(parameters) ||
-            (parameters.bufferedDurationUs > 0 && !hasHeadroom)
+        val delegateAllows = delegate.shouldStartPlayback(parameters) &&
+            aheadStartGateAllows(
+                startGate?.thresholdUs(parameters),
+                parameters.bufferedDurationUs,
+                lastContinueLoading,
+            )
+        return delegateAllows || (parameters.bufferedDurationUs > 0 && !hasHeadroom)
     }
 
     override fun onPrepared(playerId: PlayerId) = delegate.onPrepared(playerId)
@@ -169,7 +180,10 @@ internal class HeapAwareLoadControl(
             return targetBytes + (targetBytes / 2).coerceAtMost(32 * MIB)
         }
 
-        fun create(requestedStartBufferMs: Long): HeapAwareLoadControl {
+        fun create(
+            requestedStartBufferMs: Long,
+            startGate: AheadStartBufferGate? = null,
+        ): HeapAwareLoadControl {
             val startBufferMs = requestedStartBufferMs.coerceIn(0L, 30_000L).toInt()
             val allocator = DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE)
             val maxHeapBytes = Runtime.getRuntime().maxMemory()
@@ -187,7 +201,12 @@ internal class HeapAwareLoadControl(
                 .setPrioritizeTimeOverSizeThresholds(false)
                 .setBackBuffer(0, false)
                 .build()
-            return HeapAwareLoadControl(delegate, allocator, maxBufferBytes = maximumBufferBytes(maxHeapBytes))
+            return HeapAwareLoadControl(
+                delegate,
+                allocator,
+                maxBufferBytes = maximumBufferBytes(maxHeapBytes),
+                startGate = startGate,
+            )
         }
 
         fun isBufferLimitError(error: Throwable): Boolean {

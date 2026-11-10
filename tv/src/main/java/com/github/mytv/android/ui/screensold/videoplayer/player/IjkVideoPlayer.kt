@@ -165,6 +165,27 @@ internal fun selectedIjkAudioTrackIdentity(
 internal fun ijkPlaybackPositionUs(currentPositionMs: Long): Long =
     currentPositionMs.coerceAtLeast(0L) * 1_000L
 
+/**
+ * 原生 PCM 回调的 PTS 是否已与 getCurrentPosition 同一时钟：IJK 组件 0.9.4 起原生侧已减 start_time
+ *（no_time_adjust 时不减，与位置一致），包级旁路回调同样如此；组件版本由 NativeComponent.IJK 锁定
+ */
+internal const val IJK_NATIVE_PCM_PTS_ON_POSITION_CLOCK = true
+
+/**
+ * 原生 PCM 回调的 PTS 是码流原始 PTS（ffp_asr_emit_frame），getCurrentPosition 却是主时钟减去
+ * ic->start_time；TS/HLS 的起始 PTS 常有几小时，不换算会让兜底喂音一直等、对时包络也对不上。
+ * 起始时间未知（≤ 0）或 PTS 缺失时原样返回；[nativeReportsPositionClock] 为 true 时原生已换算，不再重复减。
+ */
+internal fun ijkNativePcmPtsToPositionUs(
+    nativePtsUs: Long,
+    streamStartUs: Long,
+    nativeReportsPositionClock: Boolean = IJK_NATIVE_PCM_PTS_ON_POSITION_CLOCK,
+): Long = if (nativeReportsPositionClock || nativePtsUs == Long.MIN_VALUE || streamStartUs <= 0L) {
+    nativePtsUs
+} else {
+    nativePtsUs - streamStartUs
+}
+
 internal fun isIjkSidecarEligible(
     sourceTapPreferred: Boolean,
     isHttp: Boolean,
@@ -314,7 +335,13 @@ class IjkVideoPlayer(
     private var resumeAsrOnPlay = false
     private var pendingFallbackGeneration: SourceGeneration? = null
     private var activeAheadSource: HlsAheadSource? = null
+    /** 当前源的包级旁路领先识别（主线程读写）；不在该模式、或已改用其他来源时为 null */
+    private var packetTap: PacketTapAhead? = null
+    /** 原生包级旁路回调写入的缓冲：内核 reset 完（旧源的回调不会再来）才挂上，原生回调线程读取 */
+    @Volatile private var packetTapReceiver: IjkPacketTapFrameBuffer? = null
     @Volatile private var lastPlaybackPositionMs = 0L
+    /** 码流起始时间 ic->start_time（微秒），onPrepared 时读取；未知为 Long.MIN_VALUE，原生 PCM 回调线程读取 */
+    @Volatile private var ijkStreamStartUs = Long.MIN_VALUE
     /** 内核上报的时长（MEDIA_INFO_DURATION_CHANGED），回看结束判定用 */
     @Volatile private var lastKnownDurationMs = 0L
     @Volatile private var playbackIsPlaying = false
@@ -387,6 +414,16 @@ class IjkVideoPlayer(
         scope = coroutineScope,
         pipelineFactory = AheadPipelineFactory { createAheadPipelineSession() },
         decoderFactory = HlsAheadDecoderFactory { source, playlistUri, playbackPositionsUsProvider ->
+            packetTap?.takeIf { it.source === source }?.let { tap ->
+                return@HlsAheadDecoderFactory IjkPacketTapAheadDecoder(
+                    buffer = tap.buffer,
+                    scope = coroutineScope,
+                    playbackPositionUsProvider = { playbackPositionsUsProvider().first },
+                    leadTimeUsProvider = { Configs.videoPlayerASRLeadTimeMs.coerceAtLeast(0) * 1_000L },
+                    isPlayingProvider = { playbackIsPlaying },
+                    onSilent = { onPacketTapSilent(source) },
+                )
+            }
             val stack = source.httpStack
                 ?: throw IllegalStateException("sidecar HTTP stack not configured")
             Media3AudioSidecar(
@@ -397,10 +434,24 @@ class IjkVideoPlayer(
                 playbackPositionUsProvider = { playbackPositionsUsProvider().first },
                 leadTimeUsProvider = { Configs.videoPlayerASRLeadTimeMs.coerceAtLeast(0) * 1_000L },
                 preferredAudioLanguage = selectedAudioIdentity?.language,
-            )
+                visiblePcmAvailable = true,
+            ).also(::attachAheadVisiblePcm)
         },
         adapter = IjkAheadAdapter(),
     )
+
+    /**
+     * 领先识别期间把原生 PCM 交给旁路做直播对时（只算包络，不送识别）。兜底启动时 stopNativeFallback
+     * 会先清掉监听再换成兜底的，协调器拆旁路时也会经 stopFallback 清掉。
+     */
+    private fun attachAheadVisiblePcm(sidecar: Media3AudioSidecar) {
+        _player?.setOnNativeAudioFrameListener { pcm, ptsUs ->
+            val startUs = ijkStreamStartUs
+            if (startUs != Long.MIN_VALUE && ptsUs != Long.MIN_VALUE) {
+                sidecar.pushVisiblePcm(pcm, 16_000, 1, ijkNativePcmPtsToPositionUs(ptsUs, startUs))
+            }
+        }
+    }
 
     private fun attachSurfaceHolder(holder: SurfaceHolder) {
         if (!initialized) return
@@ -461,6 +512,7 @@ class IjkVideoPlayer(
         proxy: String? = null,
         av3aModelFile: File? = null,
         analyzedurationUs: Long? = null,
+        packetTapBufferOptions: IjkPacketTapBufferOptions? = null,
     ) {
         // IjkMediaPlayer.native_setLogLevel(IjkMediaPlayer.IJK_LOG_DEBUG)
         av3aModelFile?.let { file ->
@@ -572,6 +624,20 @@ class IjkVideoPlayer(
             // ASR PCM hook (only meaningful when the patched libijkplayer.so is in place)
             if (Configs.videoPlayerRealTimeASR) {
                 setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "asr-pcm-callback", 1L)
+            }
+            // 包级旁路领先识别（只在该模式下）：覆盖上面的 min-frames，读线程要读在播放位置之前够提前量；
+            // 实时直播源再打开 packet-buffering，起播 / 卡顿后都缓冲到「提前量 + 500 ms」才放行（R4）
+            packetTapBufferOptions?.let { options ->
+                setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "asr-packet-tap", 1L)
+                setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "min-frames",
+                    max(options.minFrames, (Configs.videoPlayerBufferTime.toLong() * 0.03).toLong())
+                )
+                options.highWaterMarkMs?.let { hwmMs ->
+                    setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "packet-buffering", 1L)
+                    setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "first-high-water-mark-ms", hwmMs)
+                    setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "next-high-water-mark-ms", hwmMs)
+                    setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "last-high-water-mark-ms", hwmMs)
+                }
             }
         }
     }
@@ -706,7 +772,47 @@ class IjkVideoPlayer(
         sourceReadyForFallback = false
         resumeAsrOnPlay = false
         activeAheadSource = null
+        clearPacketTap()
         asrUseGatedDisplay = false
+    }
+
+    /** 包级旁路领先识别的一个源：协调器按 [source] 的身份选用旁路解码器；[fallbackSource] 是旁路不出声时的 Media3 旁路来源 */
+    private class PacketTapAhead(
+        val source: HlsAheadSource,
+        val buffer: IjkPacketTapFrameBuffer,
+        val fallbackSource: HlsAheadSource?,
+    )
+
+    private fun clearPacketTap() {
+        packetTap = null
+        packetTapReceiver = null
+    }
+
+    /**
+     * 包级旁路起播后迟迟不出声（AV3A 不出旁路、旁路解码器打不开等）：源适合 Media3 旁路就改用它，
+     * 否则改用解码级兜底；之后 seek / 换音轨都沿用新来源。由旁路解码器在协程里调用，切换另起协程，免得在它自己的拆除里重入。
+     */
+    private fun onPacketTapSilent(source: HlsAheadSource) {
+        coroutineScope.launch {
+            val tap = packetTap
+            if (tap == null || tap.source !== source || activeAheadSource !== source) return@launch
+            val fallbackSource = tap.fallbackSource
+            val fallback = ijkPacketTapSilentFallback(sidecarAvailable = fallbackSource != null)
+            logger.w("包级旁路 ${IJK_PACKET_TAP_LIVENESS_TIMEOUT_MS}ms 未出声，改用 $fallback")
+            clearPacketTap()
+            // 暂停中（协调器已停）只换来源：恢复播放时 restartFallbackGeneration 按新来源重启
+            when (fallback) {
+                IjkPacketTapFallback.MEDIA3_SIDECAR -> {
+                    activeAheadSource = fallbackSource
+                    if (!resumeAsrOnPlay) aheadCoordinator.start(checkNotNull(fallbackSource))
+                }
+                IjkPacketTapFallback.DECODE_STAGE -> {
+                    hlsAheadEnabled = false
+                    activeAheadSource = null
+                    if (!resumeAsrOnPlay) aheadCoordinator.startFallbackOnly()
+                }
+            }
+        }
     }
 
     override fun currentAsrAheadLeadMs(): Long? =
@@ -800,7 +906,9 @@ class IjkVideoPlayer(
                     asrTapCollectJob = tapCollectJob
                     asrSubtitleCollectJob = subtitleCollectJob
                     targetPlayer.setOnNativeAudioFrameListener { pcm, ptsUs ->
-                        if (fallbackFrameGeneration.get() == generation.value) tap.onFrame(pcm, ptsUs)
+                        if (fallbackFrameGeneration.get() == generation.value) {
+                            tap.onFrame(pcm, ijkNativePcmPtsToPositionUs(ptsUs, ijkStreamStartUs))
+                        }
                     }
                     if (fallbackLivenessArbiter.isWaiting(generation.value)) {
                         startFallbackLivenessWatch(generation, targetPlayer)
@@ -959,9 +1067,11 @@ class IjkVideoPlayer(
         playbackIsPlaying = false
         playbackEndedReported.set(false)
         lastPlaybackPositionMs = 0L
+        ijkStreamStartUs = Long.MIN_VALUE
         resumeAsrOnPlay = false
         pendingFallbackGeneration = null
         activeAheadSource = null
+        clearPacketTap()
         selectedAudioIdentity = null
         acceptedNativeInstanceId = null
         acceptedSnapshotVersion = null
@@ -1035,30 +1145,19 @@ class IjkVideoPlayer(
                 return@launch
             }
             val httpStack = PlayerHttpStackFactory.create(buildPlayerHttpRequestConfig(playData))
+            val sourceTapPreferred = Configs.videoPlayerASRMode == Configs.ASRMode.SOURCE_TAP_PREFERRED
+            val media3SourceEvidence = Media3AudioSidecar.hasMedia3SourceEvidence(
+                line.manifestType,
+                uri.substringBefore('?'),
+            )
             val sidecarEligible = isIjkSidecarEligible(
-                sourceTapPreferred = Configs.videoPlayerASRMode == Configs.ASRMode.SOURCE_TAP_PREFERRED,
+                sourceTapPreferred = sourceTapPreferred,
                 isHttp = uri.startsWith("http", ignoreCase = true),
-                media3SourceEvidence = line.manifestType in setOf("hls", "mpd", "dash", "ism") ||
-                    uri.substringBefore('?').let { path ->
-                        path.endsWith(".m3u8", ignoreCase = true) ||
-                            path.endsWith(".mpd", ignoreCase = true) ||
-                            path.endsWith(".ism", ignoreCase = true) ||
-                            path.endsWith(".isml", ignoreCase = true) ||
-                            path.endsWith(".mp4", ignoreCase = true) ||
-                            path.endsWith(".m4a", ignoreCase = true) ||
-                            path.endsWith(".mkv", ignoreCase = true) ||
-                            path.endsWith(".webm", ignoreCase = true) ||
-                            path.endsWith(".mp3", ignoreCase = true) ||
-                            path.endsWith(".aac", ignoreCase = true) ||
-                            path.endsWith(".flac", ignoreCase = true) ||
-                            path.endsWith(".ogg", ignoreCase = true) ||
-                            path.endsWith(".wav", ignoreCase = true)
-                    },
+                media3SourceEvidence = media3SourceEvidence,
                 hasLicenseOrDrm = line.licenseKey != null,
             )
-            if (sidecarEligible) {
-                hlsAheadEnabled = true
-                activeAheadSource = HlsAheadSource(
+            val sidecarSource = if (sidecarEligible) {
+                HlsAheadSource(
                     uri = uri,
                     httpClient = createAheadHttpClient(httpStack),
                     hasLicenseOrDrm = false,
@@ -1070,7 +1169,38 @@ class IjkVideoPlayer(
                     delegateMediaResolutionToDecoder = true,
                     httpStack = httpStack,
                 )
-                aheadCoordinator.start(checkNotNull(activeAheadSource))
+            } else {
+                null
+            }
+            // 源旁路优先：所有协议先走原生包级旁路（与画面同一时钟、不多花流量），不出声再退回 Media3 旁路 / 解码级兜底
+            val tap = if (isIjkPacketTapPreferred(sourceTapPreferred, asrEnabledForCurrentSource)) {
+                PacketTapAhead(
+                    source = HlsAheadSource(
+                        uri = uri,
+                        httpClient = createAheadHttpClient(httpStack),
+                        hasLicenseOrDrm = false,
+                        hlsEvidence = false,
+                        decoderEligible = true,
+                        delegateMediaResolutionToDecoder = true,
+                    ),
+                    buffer = IjkPacketTapFrameBuffer(),
+                    fallbackSource = sidecarSource,
+                )
+            } else {
+                null
+            }
+            packetTap = tap
+            val packetTapBufferOptions = tap?.let {
+                ijkPacketTapBufferOptions(
+                    leadMs = Configs.videoPlayerASRLeadTimeMs.coerceAtLeast(0).toLong(),
+                    realtimeLive = isIjkRealtimeLiveSource(uri, media3SourceEvidence),
+                ).also { options -> logger.i("领先识别走包级旁路: $options") }
+            }
+            val aheadSource = tap?.source ?: sidecarSource
+            if (aheadSource != null) {
+                hlsAheadEnabled = true
+                activeAheadSource = aheadSource
+                aheadCoordinator.start(aheadSource)
             } else if (asrEnabledForCurrentSource) {
                 aheadCoordinator.startFallbackOnly()
             }
@@ -1087,6 +1217,8 @@ class IjkVideoPlayer(
             // reset() 会整棵重建原生播放器；这期间一旦 release() 拆掉内核，后面的
             // setDataSource/prepareAsync 踩的就是已释放对象
             if (sourceOwnershipToken.get() != prepareToken || _player !== playerInstance) return@launch
+            // 旧源的原生旁路已随 reset 停掉，此后的包级旁路回调都属于新源
+            packetTapReceiver = packetTap?.buffer
             // Clear source labels synchronously before the next native snapshot arrives.
             acceptedNativeInstanceId = null
             acceptedSnapshotVersion = null
@@ -1107,7 +1239,13 @@ class IjkVideoPlayer(
             if (sourceOwnershipToken.get() != prepareToken || _player !== playerInstance) return@launch
             withContext(Dispatchers.IO) {
                 kernelMutex.withLock {
-                    setOption(userAgent, effectiveProxy, av3aModelFile, line.ijkAnalyzeDurationUs)
+                    setOption(
+                        userAgent,
+                        effectiveProxy,
+                        av3aModelFile,
+                        line.ijkAnalyzeDurationUs,
+                        packetTapBufferOptions,
+                    )
                     // reset() 会把音量还原为默认，prepare 前重新应用缓存音量（多屏静音依赖此值）
                     playerInstance.setVolume(cachedVolume, cachedVolume)
                     awaitingPreparedSourceToken.set(prepareToken)
@@ -1153,6 +1291,8 @@ class IjkVideoPlayer(
             asrEnabledForCurrentSource
         if (hlsAheadEnabled) {
             sourceReadyForFallback = false
+            // 包级旁路的时间轴跟着内核走：旧位置读到的帧作废
+            packetTap?.buffer?.clear(seekTargetUs = position * 1_000L)
             aheadCoordinator.seekTo(position * 1_000L)
         } else if (shouldRestartStandalone) {
             sourceReadyForFallback = false
@@ -1195,9 +1335,11 @@ class IjkVideoPlayer(
         sourceReadyForFallback = false
         playbackIsPlaying = false
         lastPlaybackPositionMs = 0L
+        ijkStreamStartUs = Long.MIN_VALUE
         resumeAsrOnPlay = false
         pendingFallbackGeneration = null
         activeAheadSource = null
+        clearPacketTap()
         selectedAudioIdentity = null
         acceptedNativeInstanceId = null
         acceptedSnapshotVersion = null
@@ -1257,6 +1399,8 @@ class IjkVideoPlayer(
         val audioChanged = updateAudioInfo(player, snapshot)
         sourceReadyForFallback = true
         if (hlsAheadEnabled && audioChanged) {
+            // selectTrack 返回时原生旧音轨的旁路已停：攒的旧音轨帧作废，重新等新音轨出声（AV3A 不出旁路）
+            packetTap?.buffer?.clear(resetLiveness = true)
             aheadCoordinator.updateSelectedAudio(
                 selectedAudioIdentity?.toObservation(latestAheadGeneration.value),
             )
@@ -1426,6 +1570,8 @@ class IjkVideoPlayer(
                 player.setOnErrorListener(this@IjkVideoPlayer)
                 player.setOnInfoListener(this@IjkVideoPlayer)
                 player.setOnCompletionListener(this@IjkVideoPlayer)
+                // 原生旁路线程上回调：只入队，不回调内核
+                player.setOnNativeAsrPacketFrameListener { pcm, ptsUs -> packetTapReceiver?.offer(pcm, ptsUs) }
             }
         }
     }
@@ -1458,9 +1604,11 @@ class IjkVideoPlayer(
         replayPlayback = false
         playbackEndedReported.set(true)
         lastPlaybackPositionMs = 0L
+        ijkStreamStartUs = Long.MIN_VALUE
         resumeAsrOnPlay = false
         pendingFallbackGeneration = null
         activeAheadSource = null
+        clearPacketTap()
         selectedAudioIdentity = null
         failedPlaybackStreamingFallbackModelId = null
         stopNativeFallback()
@@ -1477,6 +1625,7 @@ class IjkVideoPlayer(
         val releasedPlayer = _player
         _player = null
         releasedPlayer?.setOnNativeAudioFrameListener(null)
+        releasedPlayer?.setOnNativeAsrPacketFrameListener(null)
         releasedPlayer?.setOnPreparedListener(null)
         releasedPlayer?.setOnVideoSizeChangedListener(null)
         releasedPlayer?.setOnErrorListener(null)
@@ -1531,6 +1680,10 @@ class IjkVideoPlayer(
         triggerMetadata(metadata)
 
         val preparedSnapshot = readAcceptedMediaInfo(player)
+        // 码流没有起始时间时内核不写 start_us，读出 0，换算时原样使用原生 PTS
+        ijkStreamStartUs = preparedSnapshot?.mMeta?.mStartUS
+            ?: readMediaInfo(player)?.mMeta?.mStartUS
+            ?: 0L
         updateVideoInfo(player, preparedSnapshot)
         val audioChanged = updateAudioInfo(player, preparedSnapshot)
         updateSubtitleInfo(player)

@@ -25,8 +25,11 @@ class HlsAheadMediaDecoder(
     private val playbackPositionsUsProvider: () -> Pair<Long, Long>,
     private val leadTimeUsProvider: () -> Long,
     private val maxSegmentsPerIteration: Int = DEFAULT_MAX_SEGMENTS_PER_ITERATION,
+    /** 与可见播放器共用的分片缓存：下完的完整媒体分片放进去，可见播放器不再重复下载 */
+    private val segmentCache: AheadSegmentCache? = null,
 ) : MediaAheadDecoder {
     private val logger = Logger.create("HlsAheadMediaDecoder")
+    private val segmentCacheGeneration = segmentCache?.generation ?: 0L
     private val parser = HlsMediaPlaylistParser()
     private val sequencePtsTracker = HlsSequencePtsTracker()
     private val decodeCursor = HlsAheadDecodeCursor()
@@ -156,7 +159,9 @@ class HlsAheadMediaDecoder(
         }
         if (!playlist.isSupported) {
             val reason = playlist.unsupportedReason
-            if (!setUnsupportedReason(reason, iterationGeneration)) return
+            val encrypted = playlist.segments.any { it.encryption != null } ||
+                reason?.contains("encrypt", ignoreCase = true) == true
+            if (!setUnsupportedReason(reason, iterationGeneration, encrypted)) return
             recordIteration(playerPositionUs, leadTimeUs, targetUs, playlist.segments.size, 0, 0, 0, reason, iterationGeneration)
             return
         }
@@ -302,7 +307,7 @@ class HlsAheadMediaDecoder(
         for (segment in selected) {
             if (!isCurrentGeneration(iterationGeneration)) return
             attemptedDecodeCount++
-            val segmentBytes = fetchBytes(segment.url, segment.byteRange)
+            val segmentBytes = fetchBytes(segment.url, segment.byteRange, cacheAsSegment = true)
             if (!isCurrentGeneration(iterationGeneration)) return
             if (segmentBytes == null) {
                 concreteError = "segment fetch failed sequence=${segment.sequence}"
@@ -455,12 +460,20 @@ class HlsAheadMediaDecoder(
         }
     }
 
-    private fun setUnsupportedReason(reason: String?, generation: Long): Boolean = synchronized(stateLock) {
+    private fun setUnsupportedReason(
+        reason: String?,
+        generation: Long,
+        encrypted: Boolean = false,
+    ): Boolean = synchronized(stateLock) {
         if (resetGeneration != generation) {
             false
         } else {
             unsupportedReason = reason
-            if (reason != null) _events.tryEmit(AheadDecoderEvent.Failure(UnsupportedMediaFailure(reason)))
+            if (reason != null) {
+                // 加密单独报类型：Media3 内核据此改走能解密的旁路，而不是回退
+                val failure = if (encrypted) EncryptionOrDrmFailure(reason) else UnsupportedMediaFailure(reason)
+                _events.tryEmit(AheadDecoderEvent.Failure(failure))
+            }
             true
         }
     }
@@ -475,6 +488,7 @@ class HlsAheadMediaDecoder(
         url: String,
         byteRange: HlsByteRange?,
         mode: AheadRequestMode = AheadRequestMode.NORMAL,
+        cacheAsSegment: Boolean = false,
     ): ByteArray? {
         val range = byteRange?.toAheadByteRange() ?: if (byteRange == null) null else return null
         val requestEpoch = synchronized(requestLock) {
@@ -499,7 +513,19 @@ class HlsAheadMediaDecoder(
             if (!registerResponse(requestEpoch, returned)) return null
             response = returned
             val bytes = readResponseBytes(returned, range) ?: return null
-            return if (ownsResponse(requestEpoch, returned)) bytes else null
+            if (!ownsResponse(requestEpoch, returned)) return null
+            if (cacheAsSegment) {
+                // 键用请求地址（可见播放器按播放列表里的同一地址请求）；只存媒体分片，播放列表与初始化段不存
+                segmentCache?.put(
+                    generation = segmentCacheGeneration,
+                    url = url,
+                    offset = range?.offset ?: 0L,
+                    body = bytes,
+                    completeResource = range == null,
+                    contentType = singleHeaderValue(returned, "Content-Type"),
+                )
+            }
+            return bytes
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

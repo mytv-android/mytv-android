@@ -3,12 +3,15 @@ package com.github.mytv.android.ui.screensold.videoplayer.player.asr
 import androidx.media3.common.C
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -219,5 +222,148 @@ class Media3AudioSidecarTest {
         val rawLanguage = "und"
         val effectiveLanguage = rawLanguage.takeUnless { it == "und" }
         assertTrue(effectiveLanguage == null)
+    }
+
+    // ------------------------------------------------------------------
+    // 旁路自身时间坐标 / 直播回到默认位置
+    // ------------------------------------------------------------------
+
+    @Test
+    fun `sidecar media time uses period coordinates for live and window position for VOD`() {
+        assertEquals(
+            3_605_000_000L,
+            Media3AudioSidecar.sidecarMediaTimeUs(
+                isLive = true,
+                windowPositionUs = 5_000_000L,
+                positionInFirstPeriodUs = 3_600_000_000L,
+            ),
+        )
+        assertEquals(
+            5_000_000L,
+            Media3AudioSidecar.sidecarMediaTimeUs(
+                isLive = false,
+                windowPositionUs = 5_000_000L,
+                positionInFirstPeriodUs = 3_600_000_000L,
+            ),
+        )
+    }
+
+    @Test
+    fun `live sidecar reseeks only when lead collapsed and default position is ahead`() {
+        // 实际领先 0.3 s，默认位置在前方 6 s → 回到默认位置
+        assertTrue(Media3AudioSidecar.shouldReseekLive(300_000L, 20_000_000L, 26_000_000L))
+        // 领先为负（旁路落后可见侧）同样回去
+        assertTrue(Media3AudioSidecar.shouldReseekLive(-2_000_000L, 20_000_000L, 26_000_000L))
+        // 领先足够
+        assertFalse(Media3AudioSidecar.shouldReseekLive(2_000_000L, 20_000_000L, 26_000_000L))
+        // 已在默认位置附近，seek 也拉不开领先
+        assertFalse(Media3AudioSidecar.shouldReseekLive(300_000L, 25_800_000L, 26_000_000L))
+        // 没有默认位置
+        assertFalse(Media3AudioSidecar.shouldReseekLive(300_000L, 20_000_000L, C.TIME_UNSET))
+    }
+
+    @Test
+    fun `Media3 source evidence accepts manifests and progressive extensions`() {
+        assertTrue(Media3AudioSidecar.hasMedia3SourceEvidence("hls", null))
+        assertTrue(Media3AudioSidecar.hasMedia3SourceEvidence(null, "https://host/live/index.m3u8"))
+        assertTrue(Media3AudioSidecar.hasMedia3SourceEvidence(null, "/movies/a.MP4"))
+        assertFalse(Media3AudioSidecar.hasMedia3SourceEvidence(null, "https://host/live/stream.ts"))
+        assertFalse(Media3AudioSidecar.hasMedia3SourceEvidence(null, "rtmp://host/live/flv"))
+        assertFalse(Media3AudioSidecar.hasMedia3SourceEvidence(null, null))
+    }
+
+    // ------------------------------------------------------------------
+    // PCM 下混降采样
+    // ------------------------------------------------------------------
+
+    @Test
+    fun `PCM is downmixed to 16k mono`() {
+        // 48 kHz 立体声 10 ms：左 1000、右 3000 → 16 kHz 单声道 160 帧，全是 2000
+        val frames = 480
+        val pcm = ByteBuffer.allocate(frames * 4).order(ByteOrder.LITTLE_ENDIAN).apply {
+            repeat(frames) {
+                putShort(1000)
+                putShort(3000)
+            }
+        }.array()
+
+        val mono = SidecarPcmCaptureProcessor.downmixToMono16k(pcm, 48_000, 2)
+
+        assertEquals(160 * 2, mono.size)
+        val samples = ByteBuffer.wrap(mono).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+        repeat(160) { assertEquals(2000.toShort(), samples.get(it)) }
+    }
+
+    @Test
+    fun `16k mono PCM passes through unchanged`() {
+        val pcm = byteArrayOf(1, 2, 3, 4)
+        assertSame(pcm, SidecarPcmCaptureProcessor.downmixToMono16k(pcm, 16_000, 1))
+    }
+
+    // ------------------------------------------------------------------
+    // 帧出口：对时前攒着、换算、丢过期
+    // ------------------------------------------------------------------
+
+    @Test
+    fun `dispatcher holds frames until clock offset is known then maps them`() = runBlocking {
+        val offset = AtomicReference<Long?>(null)
+        val delivered = mutableListOf<Long>()
+        val completed = CompletableDeferred<Unit>()
+        val dispatcher = SidecarFrameDispatcher(this, offsetUsProvider = { offset.get() }) { frame ->
+            delivered += frame.ptsUs
+            completed.complete(Unit)
+        }
+
+        dispatcher.offer(AudioFrame(ByteArray(320), 16_000, 1, 1_000_000L))
+        delay(200L)
+        assertTrue(delivered.isEmpty())
+
+        offset.set(-400_000L)
+        dispatcher.wake()
+        withTimeout(1_000L) { completed.await() }
+        dispatcher.close()
+        assertEquals(listOf(600_000L), delivered)
+    }
+
+    @Test
+    fun `dispatcher drops frames already behind visible position`() = runBlocking {
+        val delivered = mutableListOf<Long>()
+        val completed = CompletableDeferred<Unit>()
+        val dispatcher = SidecarFrameDispatcher(
+            scope = this,
+            offsetUsProvider = { 0L },
+            visiblePositionUsProvider = { 10_000_000L },
+        ) { frame ->
+            delivered += frame.ptsUs
+            completed.complete(Unit)
+        }
+
+        // 落后可见位置 2 s：丢；落后 0.5 s：仍在容差内
+        dispatcher.offer(AudioFrame(ByteArray(320), 16_000, 1, 8_000_000L))
+        dispatcher.offer(AudioFrame(ByteArray(320), 16_000, 1, 9_500_000L))
+
+        withTimeout(1_000L) { completed.await() }
+        dispatcher.close()
+        assertEquals(listOf(9_500_000L), delivered)
+    }
+
+    @Test
+    fun `dispatcher hold buffer keeps only the newest 60 seconds`() = runBlocking {
+        val offset = AtomicReference<Long?>(null)
+        val delivered = mutableListOf<Long>()
+        val completed = CompletableDeferred<Unit>()
+        val dispatcher = SidecarFrameDispatcher(this, offsetUsProvider = { offset.get() }) { frame ->
+            delivered += frame.ptsUs
+            if (delivered.size == 60) completed.complete(Unit)
+        }
+
+        // 70 帧，每帧 1 s（16 kHz 单声道 32000 字节）
+        repeat(70) { dispatcher.offer(AudioFrame(ByteArray(32_000), 16_000, 1, it * 1_000_000L)) }
+        offset.set(0L)
+        dispatcher.wake()
+
+        withTimeout(1_000L) { completed.await() }
+        dispatcher.close()
+        assertEquals((10 until 70).map { it * 1_000_000L }, delivered)
     }
 }

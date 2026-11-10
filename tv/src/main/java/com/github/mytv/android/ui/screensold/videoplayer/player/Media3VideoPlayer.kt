@@ -92,6 +92,9 @@ import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AheadHttpTra
 import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AheadLogSanitizer
 import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AheadPipelineFactory
 import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AheadPipelineSession
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AheadSegmentCache
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AheadSegmentCacheDataSource
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AheadSegmentCacheWriter
 import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AheadStateSnapshot
 import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AsrOfflineScheduling
 import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AsrPipeline
@@ -102,10 +105,15 @@ import com.github.mytv.android.ui.screensold.videoplayer.player.asr.HlsAheadMedi
 import com.github.mytv.android.ui.screensold.videoplayer.player.asr.HlsAheadPlayerAdapter
 import com.github.mytv.android.ui.screensold.videoplayer.player.asr.HlsAheadSource
 import com.github.mytv.android.ui.screensold.videoplayer.player.asr.HlsAudioTrackObservation
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.Media3AudioSidecar
 import com.github.mytv.android.ui.screensold.videoplayer.player.asr.PlayerHttpStack
 import com.github.mytv.android.ui.screensold.videoplayer.player.asr.PlayerHttpStackFactory
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.ProgressiveLiveTee
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.ProgressiveTeeAheadDecoder
 import com.github.mytv.android.ui.screensold.videoplayer.player.asr.SourceGeneration
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.TeeDataSource
 import com.github.mytv.android.ui.screensold.videoplayer.player.asr.VadDetector
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.createSidecarDataSourceFactory
 import java.io.InputStream
 import java.net.URI
 import java.util.concurrent.atomic.AtomicLong
@@ -130,6 +138,26 @@ class Media3VideoPlayer(
     private var failedPlaybackStreamingFallbackModelId: String? = null
     private var hlsAheadEnabled = false
 
+    /** 领先识别与可见播放器共用的分片缓存：本源走领先且是 HLS/DASH 时才启用，换源/停止时清空 */
+    private val aheadSegmentCache = AheadSegmentCache()
+    @Volatile private var aheadSegmentCacheActive = false
+
+    /** 当前领先旁路（DASH / Smooth / 渐进式点播、加密 HLS）；用自解析器或未启用时为 null */
+    @Volatile private var aheadSidecar: Media3AudioSidecar? = null
+
+    /** 当前渐进式直播旁路（HTTP-TS / HTTP-FLV 直播，镜像可见播放器自己下载的字节）；未启用时为 null */
+    @Volatile private var aheadProgressiveTee: ProgressiveLiveTee? = null
+
+    /** 渐进式直播领先模式的起播缓冲门槛（可见播放器多缓冲一个提前量才起播）；须在 [videoPlayer] 之前初始化 */
+    private val aheadStartGate = AheadStartBufferGate(
+        onApplied = { leadMs, thresholdUs ->
+            logger.i("领先字幕：渐进式直播起播缓冲门槛 ${thresholdUs / 1000}ms（提前量 ${leadMs}ms + 500ms）")
+        },
+    )
+
+    /** 本播放器媒体时间 → ASR 时钟的偏移（微秒），给对时用的可见侧 PCM 打标；主线程刷新位置时更新 */
+    @Volatile private var visibleMediaToAsrOffsetUs = AHEAD_NO_CLOCK_OFFSET
+
     /** 领先字幕：本源是否已检查过直播边缘距离（每个源就绪后只检查一次） */
     private var aheadLiveOffsetChecked = false
     private var selectedAudioIdentity: Media3AudioTrackIdentity? = null
@@ -146,15 +174,32 @@ class Media3VideoPlayer(
         scope = coroutineScope,
         pipelineFactory = AheadPipelineFactory { createAheadPipelineSession() },
         decoderFactory = HlsAheadDecoderFactory { source, playlistUri, playbackPositionsUsProvider ->
-            HlsAheadMediaDecoder(
-                source = source,
-                playlistUrl = playlistUri,
-                scope = coroutineScope,
-                playbackPositionsUsProvider = playbackPositionsUsProvider,
-                leadTimeUsProvider = {
-                    Configs.videoPlayerASRLeadTimeMs.coerceAtLeast(0) * 1_000L
-                },
-            )
+            val stack = source.httpStack
+            val progressiveTee = aheadProgressiveTee?.takeIf { it.mainUri == source.uri }
+            if (progressiveTee != null) {
+                // 渐进式直播：不另开连接，接到可见播放器字节流的旁路上取 PCM
+                ProgressiveTeeAheadDecoder(
+                    tee = progressiveTee,
+                    scope = coroutineScope,
+                    playbackPositionUsProvider = { playbackPositionsUsProvider().first },
+                    leadTimeUsProvider = { Configs.videoPlayerASRLeadTimeMs.coerceAtLeast(0) * 1_000L },
+                    preferredTrackId = selectedAudioIdentity?.nativeTrackId,
+                    preferredLanguage = selectedAudioIdentity?.language,
+                )
+            } else if (source.delegateMediaResolutionToDecoder && stack != null) {
+                createAheadSidecar(source, stack, playlistUri) { playbackPositionsUsProvider().first }
+            } else {
+                HlsAheadMediaDecoder(
+                    source = source,
+                    playlistUrl = playlistUri,
+                    scope = coroutineScope,
+                    playbackPositionsUsProvider = playbackPositionsUsProvider,
+                    leadTimeUsProvider = {
+                        Configs.videoPlayerASRLeadTimeMs.coerceAtLeast(0) * 1_000L
+                    },
+                    segmentCache = aheadSegmentCache.takeIf { aheadSegmentCacheActive },
+                )
+            }
         },
         adapter = Media3AheadAdapter(),
     )
@@ -281,7 +326,7 @@ class Media3VideoPlayer(
         return ExoPlayer.Builder(context)
             .setRenderersFactory(renderersFactory)
             .setTrackSelector(trackSelector)
-            .setLoadControl(HeapAwareLoadControl.create(bufferForPlaybackMs))
+            .setLoadControl(HeapAwareLoadControl.create(bufferForPlaybackMs, aheadStartGate))
             // 加载已停（到字节上限或堆余量不足）、解码却不消费（如 4K 解码跟不上）时会一直停在 BUFFERING，
             // 停滞重试看门狗在缓冲态不生效；30 秒无加载进展即报 ERROR_CODE_TIMEOUT，走同线路重试/换线
             .setStuckBufferingDetectionTimeoutMs(30_000)
@@ -436,6 +481,8 @@ class Media3VideoPlayer(
     override fun onSubtitleTrackAvailable() {
         aheadCoordinator.stop()
         hlsAheadEnabled = false
+        clearAheadSegmentCache()
+        releaseProgressiveTee()
         stopRendererFallback()
         asrUseGatedDisplay = false
     }
@@ -446,6 +493,126 @@ class Media3VideoPlayer(
         resetASRSentenceState()
         lastASRText = null
         triggerCues(lastCues)
+    }
+
+    /** 换源、停止时清空共享分片缓存并停用（旧代次的写入随之作废），内存立即还回去 */
+    private fun clearAheadSegmentCache() {
+        aheadSegmentCacheActive = false
+        aheadSegmentCache.clear()
+    }
+
+    /**
+     * 渐进式直播旁路：可见播放器数据源链镜像主地址的字节，后台用同样配置的解复用器解出音频；
+     * 同时打开起播缓冲门槛，让可见播放器多缓冲一个提前量再起播，旁路解出的音频就领先这么多。
+     */
+    private fun createProgressiveTee(mediaUri: String): ProgressiveLiveTee {
+        val tee = ProgressiveLiveTee(
+            mainUri = mediaUri,
+            extractorsFactory = createProgressiveExtractorsFactory(),
+            scope = coroutineScope,
+            onTimeBaseReset = { resetTee ->
+                coroutineScope.launch(Dispatchers.Main) { onProgressiveTeeTimeBaseReset(resetTee) }
+            },
+        )
+        aheadProgressiveTee = tee
+        aheadStartGate.activate(Configs.videoPlayerASRLeadTimeMs.coerceAtLeast(0).toLong())
+        // 新源从 0 起算；旧源残留的位置会让首帧时钟检查误判
+        lastMainPlaybackPositionsMs = Media3PlaybackPositions(0L, 0L)
+        return tee
+    }
+
+    /** 停用渐进式直播旁路（回退渲染器取音）：恢复原有起播判断；保留引用，本源不再重复判定 */
+    private fun stopProgressiveTee() {
+        aheadStartGate.deactivate()
+        aheadProgressiveTee?.close()
+    }
+
+    /** 换源、停止时彻底丢弃渐进式直播旁路 */
+    private fun releaseProgressiveTee() {
+        stopProgressiveTee()
+        aheadProgressiveTee = null
+    }
+
+    /**
+     * 可见播放器重建了媒体周期（如出错后同源重新 prepare），时间轴从 0 重新起算，旁路已换新的解复用器：
+     * 领先识别从 0 重新开始，免得新旧时间轴混在一起。
+     */
+    private fun onProgressiveTeeTimeBaseReset(tee: ProgressiveLiveTee) {
+        if (released || tee !== aheadProgressiveTee || tee.isClosed || !hlsAheadEnabled) return
+        lastMainPlaybackPositionsMs = Media3PlaybackPositions(0L, 0L)
+        clearAheadSubtitleState()
+        aheadCoordinator.seekTo(0L)
+    }
+
+    /** 渐进式媒体的解复用配置；领先旁路解复用同一串字节时必须与可见播放器完全一致，时间戳才对得上 */
+    private fun createProgressiveExtractorsFactory(): DefaultExtractorsFactory =
+        DefaultExtractorsFactory().apply {
+            if (Configs.videoPlayerApplyBetterDetection) {
+                setTsExtractorFlags(
+                    FLAG_DETECT_ACCESS_UNITS or
+                    FLAG_ALLOW_NON_IDR_KEYFRAMES
+                )
+            }
+        }
+
+    /**
+     * 领先旁路（DASH / Smooth / 渐进式点播，以及被自解析器以加密为由拒绝的 HLS）：与可见播放器同一 HTTP 栈；
+     * HLS/DASH 时旁路下完的媒体分片顺手放进共享缓存，可见播放器不再重复下载。
+     */
+    private fun createAheadSidecar(
+        source: HlsAheadSource,
+        stack: PlayerHttpStack,
+        mediaUri: String,
+        playbackPositionUsProvider: () -> Long,
+    ): Media3AudioSidecar {
+        val upstream = createSidecarDataSourceFactory(context, stack)
+        val sidecar = Media3AudioSidecar(
+            context = context,
+            dataSourceFactory = aheadSegmentCache.takeIf { aheadSegmentCacheActive }
+                ?.let { AheadSegmentCacheWriter.Factory(upstream, it) }
+                ?: upstream,
+            mediaUri = mediaUri,
+            scope = coroutineScope,
+            playbackPositionUsProvider = playbackPositionUsProvider,
+            leadTimeUsProvider = { Configs.videoPlayerASRLeadTimeMs.coerceAtLeast(0) * 1_000L },
+            preferredAudioLanguage = selectedAudioIdentity?.language,
+            // Smooth 直播的 ASR 位置是随窗口滑动跳变的窗口位置，对不了时；其余直播靠窗口绝对时间或可见侧 PCM
+            visiblePcmAvailable = source.mimeType != MimeTypes.APPLICATION_SS,
+            mimeType = source.mimeType,
+        )
+        setAheadSidecar(sidecar)
+        return sidecar
+    }
+
+    /** 换领先旁路（null = 不用旁路）：只在用旁路时才把可见侧 PCM 交出去做直播对时，不送识别 */
+    private fun setAheadSidecar(sidecar: Media3AudioSidecar?) {
+        aheadSidecar = sidecar
+        realTimeASRProcessor?.onVisiblePcm = if (sidecar == null) {
+            null
+        } else {
+            { pcm, sampleRate, channelCount, mediaTimeUs ->
+                val offsetUs = visibleMediaToAsrOffsetUs
+                if (offsetUs != AHEAD_NO_CLOCK_OFFSET) {
+                    sidecar.pushVisiblePcm(pcm, sampleRate, channelCount, mediaTimeUs + offsetUs)
+                }
+            }
+        }
+    }
+
+    /**
+     * 领先旁路对时（主线程，每轮位置刷新）：记下媒体时间到 ASR 时钟的偏移给可见侧 PCM 打标；
+     * 有窗口起点绝对时间（DASH / 带 PROGRAM-DATE-TIME 的 HLS）时直接告诉旁路，即刻精确对齐。
+     */
+    private fun updateAheadSidecarClock(
+        state: Media3AsrPlaybackPositionState,
+        positions: Media3PlaybackPositions,
+    ) {
+        val sidecar = aheadSidecar ?: return
+        visibleMediaToAsrOffsetUs =
+            Media3AsrPlaybackPosition.mediaTimeToAsrOffsetUs(state, positions) ?: AHEAD_NO_CLOCK_OFFSET
+        Media3AsrPlaybackPosition.absoluteTimeAtAsrZeroUs(state, positions)?.let { absoluteAtZeroUs ->
+            sidecar.onVisibleAbsoluteTime(visiblePtsUs = 0L, absoluteTimeUs = absoluteAtZeroUs)
+        }
     }
 
     private inner class Media3AheadAdapter : HlsAheadPlayerAdapter {
@@ -461,6 +628,8 @@ class Media3VideoPlayer(
         override fun selectedAudioObservation(): HlsAudioTrackObservation? = selectedAudioObservation
 
         override fun startFallback(generation: SourceGeneration) {
+            setAheadSidecar(null)
+            stopProgressiveTee()
             if (!asrEnabledForCurrentSource) {
                 stopRendererFallback()
                 aheadCoordinator.notifyFallbackUnavailable(generation)
@@ -472,11 +641,14 @@ class Media3VideoPlayer(
         }
 
         override fun stopFallback() {
+            setAheadSidecar(null)
             stopRendererFallback()
         }
 
         override fun onAheadState(snapshot: AheadStateSnapshot) {
             latestAheadGeneration = snapshot.generation
+            // 领先与兜底都不可用：起播门槛不再有意义，停掉渐进式直播旁路
+            if (snapshot.state == AheadAsrState.UNAVAILABLE) stopProgressiveTee()
             if (!asrEnabledForCurrentSource) {
                 asrUseGatedDisplay = false
                 asrUseStreaming = false
@@ -492,7 +664,12 @@ class Media3VideoPlayer(
                 AheadAsrState.AHEAD_ACTIVE -> {
                     realTimeASRProcessor?.onAudioFrame = null
                     asrUseGatedDisplay = true
-                    logger.i("ASR input mode=AHEAD_HLS")
+                    val mode = when {
+                        aheadSidecar != null -> "AHEAD_SIDECAR"
+                        aheadProgressiveTee?.isClosed == false -> "AHEAD_PROGRESSIVE_TEE"
+                        else -> "AHEAD_HLS"
+                    }
+                    logger.i("ASR input mode=$mode")
                 }
                 AheadAsrState.FALLBACK_STARTING,
                 AheadAsrState.FALLBACK_ACTIVE,
@@ -528,6 +705,7 @@ class Media3VideoPlayer(
         cancelPreparation()
         aheadCoordinator.stop()
         hlsAheadEnabled = false
+        releaseProgressiveTee()
         failedPlaybackStreamingFallbackModelId = null
         selectedAudioIdentity = null
         audioObservationGeneration = 0L
@@ -570,20 +748,30 @@ class Media3VideoPlayer(
         return null
     }
 
-    private fun createDataSourceFactory(stack: PlayerHttpStack): DefaultDataSource.Factory {
+    private fun createDataSourceFactory(
+        stack: PlayerHttpStack,
+        segmentCache: AheadSegmentCache? = null,
+        progressiveTee: ProgressiveLiveTee? = null,
+    ): DefaultDataSource.Factory {
         val okHttpDataSourceFactory = OkHttpDataSource.Factory(stack.client)
 
         // 每个媒体源一个计量器：换台/换线时旧计量器停掉，码率从新源重新统计
         bitrateMeter?.stop()
-        bitrateMeter = RealtimeBitrateMeter(coroutineScope) { bps -> triggerRealtimeBitrate(bps) }
+        val meter = RealtimeBitrateMeter(coroutineScope) { bps -> triggerRealtimeBitrate(bps) }
             .also { okHttpDataSourceFactory.setTransferListener(it) }
+        bitrateMeter = meter
 
+        okHttpDataSourceFactory.apply {
+            setUserAgent(stack.userAgent ?: "")
+            setDefaultRequestProperties(stack.inheritedHeaders)
+        }
+        // 领先识别已下完的完整分片直接从内存读，同一分片不下两遍；命中的字节照样计入码率
+        val networkFactory = segmentCache?.let { AheadSegmentCacheDataSource.Factory(okHttpDataSourceFactory, it, meter) }
+            ?: okHttpDataSourceFactory
+        // 渐进式直播：可见播放器读到的主地址字节原样镜像一份给领先旁路解复用（http(s) 都经这里，DataSpec 不变）
         return DefaultDataSource.Factory(
             context,
-            okHttpDataSourceFactory.apply {
-                setUserAgent(stack.userAgent ?: "")
-                setDefaultRequestProperties(stack.inheritedHeaders)
-            },
+            progressiveTee?.let { TeeDataSource.Factory(networkFactory, it) } ?: networkFactory,
         )
     }
 
@@ -660,17 +848,46 @@ class Media3VideoPlayer(
                     }
                 }.build()
             val httpStack = PlayerHttpStackFactory.create(buildPlayerHttpRequestConfig(playData))
-            val dataSourceFactory = createDataSourceFactory(httpStack)
 
             val sourceTapPreferred = Configs.videoPlayerASRMode == Configs.ASRMode.SOURCE_TAP_PREFERRED
             val isHttp = uri.scheme?.lowercase() in listOf("http", "https")
             val hlsEvidence = uri.path?.lowercase()?.contains(".m3u8") == true ||
                 currentChannelLine.manifestType == "hls"
-            hlsAheadEnabled = shouldUseMedia3AheadPipeline(
+            val aheadMimeType = media3AheadMimeType(
+                hlsEvidence = hlsEvidence,
+                manifestType = currentChannelLine.manifestType,
+                inferredContentType = Util.inferContentType(uri),
+            )
+            val aheadDecoder = selectMedia3AheadDecoder(
                 sourceTapPreferred = sourceTapPreferred,
                 isHttp = isHttp,
                 hlsEvidence = hlsEvidence,
+                // 可见播放器按地址推断出清单类型的（如 .ism/Manifest）也算
+                media3SourceEvidence = aheadMimeType != null ||
+                    Media3AudioSidecar.hasMedia3SourceEvidence(currentChannelLine.manifestType, uri.path),
                 hasLicenseOrDrm = currentChannelLine.licenseKey != null,
+                progressiveLiveCandidate = isMedia3ProgressiveTeeCandidate(
+                    asrEnabled = asrEnabledForCurrentSource,
+                    forcedContentType = contentType,
+                    dynamicM3u8 = playData.isDynamicM3u8,
+                ),
+            )
+            hlsAheadEnabled = aheadDecoder != Media3AheadDecoder.NONE
+            // 共享分片缓存只服务本源：换源先清空；只在领先识别真会下载 HLS/DASH 分片时装进可见播放器
+            clearAheadSegmentCache()
+            aheadSegmentCacheActive = hlsAheadEnabled && asrEnabledForCurrentSource &&
+                (aheadMimeType == MimeTypes.APPLICATION_M3U8 || aheadMimeType == MimeTypes.APPLICATION_MPD)
+            // 渐进式直播旁路同样只服务本源：换源先丢弃旧的（连同起播门槛）
+            releaseProgressiveTee()
+            val progressiveTee = if (aheadDecoder == Media3AheadDecoder.PROGRESSIVE_TEE) {
+                createProgressiveTee(uri.toString())
+            } else {
+                null
+            }
+            val dataSourceFactory = createDataSourceFactory(
+                httpStack,
+                aheadSegmentCache.takeIf { aheadSegmentCacheActive },
+                progressiveTee,
             )
             if (hlsAheadEnabled) {
                 aheadCoordinator.start(
@@ -678,9 +895,17 @@ class Media3VideoPlayer(
                         uri = uri.toString(),
                         httpClient = createAheadHttpClient(httpStack),
                         hasLicenseOrDrm = false,
-                        hlsEvidence = true,
+                        hlsEvidence = aheadDecoder == Media3AheadDecoder.HLS_SELF_PARSER,
+                        decoderEligible = true,
                         inheritedHeaders = httpStack.inheritedHeaders,
                         sensitiveHeaderNames = httpStack.sensitiveHeaderNames,
+                        // 非 HLS 直接用旁路（渐进式直播用可见播放器字节流的旁路）；
+                        // 普通 HLS 先用自解析器，因加密被拒时同一代自动改走旁路
+                        delegateMediaResolutionToDecoder = aheadDecoder == Media3AheadDecoder.SIDECAR ||
+                            aheadDecoder == Media3AheadDecoder.PROGRESSIVE_TEE,
+                        httpStack = httpStack,
+                        retryEncryptedWithDecoder = true,
+                        mimeType = aheadMimeType,
                     ),
                 )
             } else if (asrEnabledForCurrentSource) {
@@ -867,14 +1092,7 @@ class Media3VideoPlayer(
                 }
 
                 C.CONTENT_TYPE_OTHER -> {
-                    val extractorsFactory = DefaultExtractorsFactory().apply {
-                        if (Configs.videoPlayerApplyBetterDetection) {
-                            setTsExtractorFlags(
-                                FLAG_DETECT_ACCESS_UNITS or
-                                FLAG_ALLOW_NON_IDR_KEYFRAMES
-                            )
-                        }
-                    }
+                    val extractorsFactory = createProgressiveExtractorsFactory()
                     if (uri.toString().startsWith("rtmp://")) {
                         ProgressiveMediaSource.Factory(RtmpDataSource.Factory(), extractorsFactory).createMediaSource(mediaItem)
                     } else {
@@ -1051,6 +1269,7 @@ class Media3VideoPlayer(
                 triggerReady()
                 triggerDuration(videoPlayer.duration)
                 startUpdatePositionJob()
+                ensureAheadSourceHasFuture()
                 ensureAheadLiveOffset()
             }
 
@@ -1288,6 +1507,8 @@ class Media3VideoPlayer(
         updatePositionJob = null
         aheadCoordinator.close()
         hlsAheadEnabled = false
+        clearAheadSegmentCache()
+        releaseProgressiveTee()
         failedPlaybackStreamingFallbackModelId = null
         selectedAudioIdentity = null
         audioObservationGeneration = 0L
@@ -1313,6 +1534,9 @@ class Media3VideoPlayer(
         playRequested = true
         aheadCoordinator.stop()
         hlsAheadEnabled = false
+        clearAheadSegmentCache()
+        releaseProgressiveTee()
+        visibleMediaToAsrOffsetUs = AHEAD_NO_CLOCK_OFFSET
         selectedAudioIdentity = null
         audioObservationGeneration = 0L
         selectedAudioObservation = null
@@ -1358,6 +1582,7 @@ class Media3VideoPlayer(
             isHls = window?.manifest is HlsManifest,
             positionInFirstPeriodMs = window?.getPositionInFirstPeriodMs()
                 ?.takeUnless { it == C.TIME_UNSET },
+            windowStartTimeMs = window?.windowStartTimeMs ?: C.TIME_UNSET,
         )
     }
 
@@ -1366,11 +1591,13 @@ class Media3VideoPlayer(
         updatePositionJob?.cancel()
         updatePositionJob = coroutineScope.launch {
             while (true) {
+                val state = readAsrPlaybackPositionState()
                 val positions = Media3AsrPlaybackPosition.resolve(
-                    state = readAsrPlaybackPositionState(),
+                    state = state,
                     nowMs = System.currentTimeMillis(),
                 )
                 lastMainPlaybackPositionsMs = positions
+                updateAheadSidecarClock(state, positions)
                 triggerCurrentPosition(
                     position = positions.playerPositionMs,
                     asrPosition = positions.asrPositionMs,
@@ -1431,6 +1658,33 @@ class Media3VideoPlayer(
         if (hlsAheadEnabled) aheadCoordinator.currentLeadUs()?.div(1000) else null
 
     /**
+     * 领先字幕：另开连接的旁路只能读到与可见播放器同一时刻的数据，渐进式直播（HTTP-TS/FLV/网络电台等，没有清单）
+     * 读不到「未来」的音频。可见窗口确认是这类直播时改用渲染器兜底，免得领先识别一直等不到音频。
+     * 渐进式直播旁路（[aheadProgressiveTee]）反过来：它的领先来自起播缓冲门槛，只对渐进式直播成立，
+     * 窗口确认不是这类直播时改用渲染器兜底。
+     */
+    private fun ensureAheadSourceHasFuture() {
+        if (!hlsAheadEnabled) return
+        val timeline = videoPlayer.currentTimeline
+        val index = videoPlayer.currentMediaItemIndex
+        if (timeline.isEmpty || index !in 0 until timeline.windowCount) return
+        val window = timeline.getWindow(index, Timeline.Window())
+        if (window.isPlaceholder) return
+        val progressiveLive = window.isLive && window.manifest == null
+        val progressiveTee = aheadProgressiveTee
+        if (progressiveTee != null) {
+            // 旁路已停（失败）时领先识别已自行回退
+            if (progressiveLive || progressiveTee.isClosed) return
+            logger.i("领先字幕：不是渐进式直播，起播缓冲领先不成立，改用渲染器兜底")
+        } else {
+            if (!progressiveLive) return
+            logger.i("领先字幕：渐进式直播读不到未来音频，改用渲染器兜底")
+        }
+        hlsAheadEnabled = false
+        aheadCoordinator.startFallbackOnly()
+    }
+
+    /**
      * 领先字幕：直播 HLS 起播时离直播边缘太近，未来分片不够「提前量 + 一个分片」，
      * 领先识别就追不出设定的提前量。每个源就绪后检查一次，不够就往回 seek 拉开距离
      * （允许为此增加直播延迟）。走本类的 [seekTo]，让领先识别同步重定位；
@@ -1483,6 +1737,8 @@ class Media3VideoPlayer(
         if (released) return
         aheadCoordinator.stop()
         hlsAheadEnabled = false
+        clearAheadSegmentCache()
+        releaseProgressiveTee()
         selectedAudioIdentity = null
         audioObservationGeneration = 0L
         selectedAudioObservation = null
@@ -1591,12 +1847,73 @@ class Media3VideoPlayer(
     }
 }
 
-internal fun shouldUseMedia3AheadPipeline(
+/** Media3 内核领先识别的取音方式 */
+internal enum class Media3AheadDecoder {
+    /** 不走领先，用渲染器兜底 */
+    NONE,
+
+    /** 普通 HLS：自解析器下未来分片自己解（更省）；因加密被拒时同一代自动改走旁路 */
+    HLS_SELF_PARSER,
+
+    /** DASH / Smooth / 渐进式点播：隐藏的 Media3 旁路 */
+    SIDECAR,
+
+    /**
+     * 渐进式直播（HTTP-TS / HTTP-FLV，含 udpxy、rtp2httpd 与扩展名不明的流）：镜像可见播放器自己下载的字节，
+     * 领先来自起播缓冲门槛；确认不是渐进式直播（有长度、可 seek）时回退渲染器
+     */
+    PROGRESSIVE_TEE,
+}
+
+/**
+ * 只在「源优先」模式、http(s)、没有 DRM 许可证时走领先：有 HLS 证据用自解析器，
+ * 其余 Media3 认得的源（[Media3AudioSidecar.hasMedia3SourceEvidence]）用旁路，
+ * 都不是而可能是渐进式直播的（[isMedia3ProgressiveTeeCandidate]）用可见播放器字节流的旁路。
+ */
+internal fun selectMedia3AheadDecoder(
     sourceTapPreferred: Boolean,
     isHttp: Boolean,
     hlsEvidence: Boolean,
+    media3SourceEvidence: Boolean,
     hasLicenseOrDrm: Boolean,
-): Boolean = sourceTapPreferred && isHttp && hlsEvidence && !hasLicenseOrDrm
+    progressiveLiveCandidate: Boolean = false,
+): Media3AheadDecoder = when {
+    !sourceTapPreferred || !isHttp || hasLicenseOrDrm -> Media3AheadDecoder.NONE
+    hlsEvidence -> Media3AheadDecoder.HLS_SELF_PARSER
+    media3SourceEvidence -> Media3AheadDecoder.SIDECAR
+    progressiveLiveCandidate -> Media3AheadDecoder.PROGRESSIVE_TEE
+    else -> Media3AheadDecoder.NONE
+}
+
+/**
+ * 没有 HLS / Media3 清单证据的 http(s) 源，可见播放器会按渐进式媒体播放（`.ts`、`.flv`、`/udp/`、`/rtp/`
+ * 或扩展名不明）：本源开了识别、没被强制按其他类型重试、也不是动态 m3u8 时，才可能走渐进式直播旁路。
+ * 是否真是直播（长度未知、不可 seek）由旁路打开主地址和可见窗口就绪时确认，不是就回退。
+ */
+internal fun isMedia3ProgressiveTeeCandidate(
+    asrEnabled: Boolean,
+    forcedContentType: Int?,
+    dynamicM3u8: Boolean,
+): Boolean = asrEnabled && !dynamicM3u8 &&
+    (forcedContentType == null || forcedContentType == C.CONTENT_TYPE_OTHER)
+
+/**
+ * 交给旁路的 MIME 提示，与可见播放器的判定同序：HLS 证据、线路配置的清单类型、再按地址推断；
+ * 渐进式文件返回 null，由 Media3 按扩展名推断。[inferredContentType] 为 Util.inferContentType 的结果。
+ */
+internal fun media3AheadMimeType(
+    hlsEvidence: Boolean,
+    manifestType: String?,
+    inferredContentType: Int,
+): String? = when {
+    hlsEvidence -> MimeTypes.APPLICATION_M3U8
+    manifestType == "mpd" || manifestType == "dash" -> MimeTypes.APPLICATION_MPD
+    manifestType == "ism" -> MimeTypes.APPLICATION_SS
+    inferredContentType == C.CONTENT_TYPE_DASH -> MimeTypes.APPLICATION_MPD
+    inferredContentType == C.CONTENT_TYPE_SS -> MimeTypes.APPLICATION_SS
+    inferredContentType == C.CONTENT_TYPE_HLS -> MimeTypes.APPLICATION_M3U8
+    else -> null
+}
 
 /**
  * 领先字幕的直播回退目标：离直播边缘的距离不足「提前量 + 目标分片时长 + 500ms 余量」时，
@@ -1620,6 +1937,9 @@ internal fun media3AheadLiveSeekBackTargetMs(
 
 /** 领先字幕直播回退时，在「提前量 + 分片」之外再留的余量 */
 private const val AHEAD_LIVE_EDGE_MARGIN_MS = 500L
+
+/** 媒体时间 → ASR 时钟的偏移尚未算出 */
+private const val AHEAD_NO_CLOCK_OFFSET = Long.MIN_VALUE
 
 internal data class Media3AudioTrackIdentity(
     val nativeTrackId: String?,

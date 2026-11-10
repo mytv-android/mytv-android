@@ -151,4 +151,38 @@ class IjkAheadAdapterTest {
         assertEquals(1_234_000L, ijkPlaybackPositionUs(1_234L))
         assertEquals(0L, ijkPlaybackPositionUs(-1L))
     }
+
+    @Test
+    fun nativePcmPtsSubtractsStreamStartToMatchCurrentPositionClock() {
+        // 旧组件（原生回调给码流原始 PTS）：TS 起始 PTS 约 3 小时，第 5 秒的音频应换算到播放位置 5 s
+        val startUs = 10_800_000_000L
+        assertEquals(
+            5_000_000L,
+            ijkNativePcmPtsToPositionUs(startUs + 5_000_000L, startUs, nativeReportsPositionClock = false),
+        )
+        // 起始时间未知或为 0：原样
+        assertEquals(5_000_000L, ijkNativePcmPtsToPositionUs(5_000_000L, 0L, nativeReportsPositionClock = false))
+        assertEquals(
+            5_000_000L,
+            ijkNativePcmPtsToPositionUs(5_000_000L, Long.MIN_VALUE, nativeReportsPositionClock = false),
+        )
+        // PTS 缺失：保持缺失标记
+        assertEquals(
+            Long.MIN_VALUE,
+            ijkNativePcmPtsToPositionUs(Long.MIN_VALUE, startUs, nativeReportsPositionClock = false),
+        )
+        // 原生侧已换算到位置时钟：不再重复减
+        assertEquals(
+            5_000_000L,
+            ijkNativePcmPtsToPositionUs(5_000_000L, startUs, nativeReportsPositionClock = true),
+        )
+    }
+
+    @Test
+    fun currentComponentReportsNativePcmPtsOnPositionClock() {
+        // 0.9.4 组件原生侧已减 start_time：默认按位置时钟原样使用，起始时间再大也不重复减
+        assertTrue(IJK_NATIVE_PCM_PTS_ON_POSITION_CLOCK)
+        assertEquals(5_000_000L, ijkNativePcmPtsToPositionUs(5_000_000L, 10_800_000_000L))
+        assertEquals(Long.MIN_VALUE, ijkNativePcmPtsToPositionUs(Long.MIN_VALUE, 10_800_000_000L))
+    }
 }

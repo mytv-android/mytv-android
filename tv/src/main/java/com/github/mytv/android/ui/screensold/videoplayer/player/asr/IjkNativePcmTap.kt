@@ -13,9 +13,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  * 16 kHz / mono / s16le and invokes [onFrame] roughly every 50 ms via
  * [tv.danmaku.ijk.media.player.IjkMediaPlayer.OnNativeAudioFrameListener].
  *
- * The PTS reported by the native side is in the player's media time base
- * (microseconds), i.e. on the same clock as
- * `IjkMediaPlayer.getCurrentPosition() * 1000`.
+ * 原生侧给的 PTS 是码流原始 PTS（微秒），并不是 `getCurrentPosition() * 1000` 的时钟：
+ * 后者还减去了 ic->start_time。调用方须先经 ijkNativePcmPtsToPositionUs 换算再传给 [onFrame]，
+ * 这里收到的 PTS 视为已在播放位置时钟上。
  *
  * On HLS / live streams ijk demux + audio_thread typically runs ahead of
  * the audio output by 5–30 s — that lead becomes the head start for ASR

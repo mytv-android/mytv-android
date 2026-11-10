@@ -4,17 +4,26 @@ import android.content.Context
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.suspendCancellableCoroutine
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.ConnectionPool
 import okhttp3.Dns
 import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
 import com.github.mytv.core.data.network.DownloadProxy
 import com.github.mytv.core.data.network.applyProxy
 import com.github.mytv.core.data.utils.LruMutableCache
 import com.github.mytv.core.data.utils.Logger
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.utils.DnsUtils
+import java.io.IOException
 import java.net.InetAddress
+import java.net.URI
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resumeWithException
 
 /**
  * Configuration for building an HTTP stack that mirrors Media3 player network settings.
@@ -213,4 +222,43 @@ fun createSidecarDataSourceFactory(
         setDefaultRequestProperties(stack.inheritedHeaders)
     }
     return DefaultDataSource.Factory(context, okHttpFactory)
+}
+
+/**
+ * 领先识别用的 HTTP 客户端，与可见播放器共用 [PlayerHttpStack]（DNS / 代理 / Cookie / 超时 / 继承请求头）。
+ * 重定向交给 [AheadHttpClient] 手动处理（跨源时剥离凭据），这里关掉 OkHttp 的自动跟随。
+ */
+fun createPlayerAheadHttpClient(stack: PlayerHttpStack): AheadHttpClient = AheadHttpClient(
+    AheadHttpTransport { request ->
+        val builder = Request.Builder().url(request.uri.toString())
+        stack.userAgent?.let { builder.header("User-Agent", it) }
+        request.inheritedHeaders.forEach { (name, value) -> builder.header(name, value) }
+        request.range?.let { range ->
+            builder.header("Range", "bytes=${range.offset}-${range.offset + range.length - 1L}")
+        }
+        stack.client.newBuilder().followRedirects(false).build().newCall(builder.build()).awaitAheadResponse()
+    },
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
+private suspend fun Call.awaitAheadResponse(): AheadHttpResponse = suspendCancellableCoroutine { continuation ->
+    enqueue(object : Callback {
+        override fun onFailure(call: Call, e: IOException) = continuation.resumeWithException(e)
+        override fun onResponse(call: Call, response: Response) {
+            // 只能调 cancel()：close() 会对未读完的响应体做阻塞 socket 读来回收连接，
+            // 而 onCancellation 在取消方的线程上同步执行，主线程取消即抛
+            // NetworkOnMainThreadException 导致崩溃。
+            continuation.resume(PlayerAheadResponse(call, response), onCancellation = { _, value, _ -> value.cancel() })
+        }
+    })
+    continuation.invokeOnCancellation { cancel() }
+}
+
+private class PlayerAheadResponse(private val call: Call, private val response: Response) : AheadHttpResponse {
+    override val status get() = response.code
+    override val finalUri get() = URI(response.request.url.toString())
+    override val responseHeaders get() = response.headers.toMultimap()
+    override val byteStream get() = checkNotNull(response.body).byteStream()
+    override fun cancel() = call.cancel()
+    override fun close() = response.close()
 }

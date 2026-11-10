@@ -6,7 +6,9 @@ import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.TextureView
+import androidx.annotation.OptIn
 import androidx.media3.common.text.Cue
+import androidx.media3.common.util.UnstableApi
 import com.debugly.fsplayer.player.FSLibLoader
 import com.debugly.fsplayer.player.FSMeta
 import com.debugly.fsplayer.player.FSPlayer
@@ -14,11 +16,25 @@ import com.debugly.fsplayer.player.FSSubtitlePreference
 import com.debugly.fsplayer.player.FSTimedText
 import com.debugly.fsplayer.player.IMediaPlayer
 import com.debugly.fsplayer.player.misc.ITrackInfo
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AheadAsrState
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AheadPipelineFactory
 import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AheadPipelineSession
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AheadStateSnapshot
 import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AsrOfflineScheduling
 import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AsrPipeline
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AsrResult
 import com.github.mytv.android.ui.screensold.videoplayer.player.asr.FsAudioTap
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.HlsAheadCoordinator
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.HlsAheadDecoderFactory
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.HlsAheadPlayerAdapter
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.HlsAheadSource
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.HlsAudioTrackObservation
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.Media3AudioSidecar
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.PlayerHttpStackFactory
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.SourceGeneration
 import com.github.mytv.android.ui.screensold.videoplayer.player.asr.VadDetector
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.createPlayerAheadHttpClient
+import com.github.mytv.android.ui.screensold.videoplayer.player.asr.createSidecarDataSourceFactory
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.core.data.entities.channel.ChannelLine
 import com.github.mytv.core.data.utils.Logger
@@ -48,6 +64,7 @@ import kotlin.math.max
  * 内核另外把文本字幕 cue 回传（subtitle-text-callback），供字幕翻译使用。
  * 外挂字幕通过 [loadExternalSubtitle] 直接交给内核。
  */
+@OptIn(UnstableApi::class)
 class FsVideoPlayer(
     private val context: Context,
     private val coroutineScope: CoroutineScope,
@@ -78,9 +95,61 @@ class FsVideoPlayer(
     private var asrJob: Job? = null
     private var asrTapJob: Job? = null
     private var asrSubtitleJob: Job? = null
-    private var asrTap: FsAudioTap? = null
+    @Volatile private var asrTap: FsAudioTap? = null
     private var asrPipeline: AsrPipeline? = null
     private var failedPlaybackStreamingFallbackModelId: String? = null
+
+    /** 领先识别：原生包级旁路（源旁路优先模式）或 Media3 旁路提前解码同源音频；不可用时退回输出端采样（FsAudioTap）作为兜底 */
+    private var hlsAheadEnabled = false
+    private var activeAheadSource: HlsAheadSource? = null
+    private var resumeAheadOnPlay = false
+    private var pendingFallbackGeneration: SourceGeneration? = null
+    private var latestAheadGeneration = SourceGeneration(0L)
+    /** 当前旁路，输出端采样回调把可见侧 PCM 推给它做直播对时 */
+    @Volatile private var aheadSidecar: Media3AudioSidecar? = null
+    /** 轮询得到的播放位置（毫秒），供领先识别换算领先量与过期判断 */
+    @Volatile private var lastPlaybackPositionMs = 0L
+    /** [lastPlaybackPositionMs] 的取样时刻（System.nanoTime），音频线程据此外推当前位置 */
+    @Volatile private var lastPlaybackPositionAtNanos = 0L
+    /** 已回调 onPrepared 的内核实例；兜底识别要等它就绪才能装采样 */
+    private var preparedPlayer: FSPlayer? = null
+    /** 当前源的包级旁路领先识别（主线程读写）；不在该模式、或已改用其他来源时为 null */
+    private var packetTap: PacketTapAhead? = null
+    /** 原生包级旁路帧写入的缓冲：内核 reset 完（旧源的回调不会再来）才挂上，原生旁路线程读取 */
+    @Volatile private var packetTapReceiver: IjkPacketTapFrameBuffer? = null
+    /** 内核播放状态（MEDIA_INFO_PLAYBACK_STATE_CHANGED）；包级旁路只按播放时间判断是否出声 */
+    @Volatile private var playbackIsPlaying = false
+
+    private val aheadCoordinator = HlsAheadCoordinator(
+        scope = coroutineScope,
+        pipelineFactory = AheadPipelineFactory {
+            if (asrEnabledForCurrentSource) createAsrSessionWithFallback(ahead = true) else null
+        },
+        decoderFactory = HlsAheadDecoderFactory { source, playlistUri, playbackPositionsUsProvider ->
+            packetTap?.takeIf { it.source === source }?.let { tap ->
+                return@HlsAheadDecoderFactory IjkPacketTapAheadDecoder(
+                    buffer = tap.buffer,
+                    scope = coroutineScope,
+                    playbackPositionUsProvider = { playbackPositionsUsProvider().first },
+                    leadTimeUsProvider = { Configs.videoPlayerASRLeadTimeMs.coerceAtLeast(0) * 1_000L },
+                    isPlayingProvider = { playbackIsPlaying },
+                    onSilent = { onPacketTapSilent(source) },
+                )
+            }
+            val stack = source.httpStack
+                ?: throw IllegalStateException("sidecar HTTP stack not configured")
+            Media3AudioSidecar(
+                context = context,
+                dataSourceFactory = createSidecarDataSourceFactory(context, stack),
+                mediaUri = playlistUri,
+                scope = coroutineScope,
+                playbackPositionUsProvider = { playbackPositionsUsProvider().first },
+                leadTimeUsProvider = { Configs.videoPlayerASRLeadTimeMs.coerceAtLeast(0) * 1_000L },
+                visiblePcmAvailable = true,
+            ).also { aheadSidecar = it }
+        },
+        adapter = FsAheadAdapter(),
+    )
 
     /** MediaCodec 实际选中的解码器名（如 c2.goldfish.h264.decoder），供播放器信息展示。 */
     @Volatile private var selectedVideoCodecName: String? = null
@@ -154,7 +223,12 @@ class FsVideoPlayer(
 
     override fun prepare(line: ChannelLine) {
         super.prepare(line)
+        stopAhead()
         stopAsr()
+        preparedPlayer = null
+        lastPlaybackPositionAtNanos = System.nanoTime()
+        lastPlaybackPositionMs = 0L
+        playbackIsPlaying = false
         failedPlaybackStreamingFallbackModelId = null
         stopSubtitleTick()
         prepareJob?.cancel()
@@ -177,6 +251,44 @@ class FsVideoPlayer(
                 return@launch
             } ?: return@launch
 
+            val sidecarSource = if (asrEnabledForCurrentSource) {
+                runCatching { buildAheadSource(playData) }
+                    .onFailure { logger.w("领先识别源构建失败: ${it.message}") }
+                    .getOrNull()
+            } else {
+                null
+            }
+            // 源旁路优先：所有协议先走原生包级旁路（与画面同一时钟、不多花流量），不出声再退回 Media3 旁路 / 输出端兜底
+            val sourceTapPreferred = Configs.videoPlayerASRMode == Configs.ASRMode.SOURCE_TAP_PREFERRED
+            val tap = if (isIjkPacketTapPreferred(sourceTapPreferred, asrEnabledForCurrentSource)) {
+                runCatching { buildPacketTapAhead(playData, sidecarSource) }
+                    .onFailure { logger.w("包级旁路源构建失败: ${it.message}") }
+                    .getOrNull()
+            } else {
+                null
+            }
+            val packetTapBufferOptions = tap?.let {
+                ijkPacketTapBufferOptions(
+                    leadMs = Configs.videoPlayerASRLeadTimeMs.coerceAtLeast(0).toLong(),
+                    realtimeLive = isIjkRealtimeLiveSource(
+                        playData.url,
+                        Media3AudioSidecar.hasMedia3SourceEvidence(
+                            line?.manifestType,
+                            playData.url.substringBefore('?'),
+                        ),
+                    ),
+                ).also { options -> logger.i("领先识别走包级旁路: $options") }
+            }
+            val aheadSource = tap?.source ?: sidecarSource
+            if (aheadSource != null) {
+                withContext(Dispatchers.Main) {
+                    packetTap = tap
+                    hlsAheadEnabled = true
+                    activeAheadSource = aheadSource
+                    aheadCoordinator.start(aheadSource)
+                }
+            }
+
             val target = withContext(Dispatchers.Main) {
                 runCatching { player }.getOrNull()
             } ?: return@launch
@@ -185,10 +297,14 @@ class FsVideoPlayer(
                 if (_player !== target) return@withLock
                 try {
                     target.reset()
+                    // 旧源的原生旁路已随 reset 停掉，此后的包级旁路帧都属于新源
+                    packetTapReceiver = tap?.buffer
                     metadata = Metadata()
                     triggerMetadata(metadata)
                     installMediaCodecSelectListener(target)
-                    applyOptions(target, playData.headers, playData.url)
+                    // 包级旁路帧经采样回调送出：prepare 前就装上监听，起播缓冲期间的帧也收得到（onPrepared 会再装一次）
+                    if (tap != null) installAudioSamplesListener(target)
+                    applyOptions(target, playData.headers, playData.url, packetTapBufferOptions)
                     target.setDataSource(playData.url)
                     withContext(Dispatchers.Main) { target.prepareAsync() }
                     triggerPrepared()
@@ -202,10 +318,60 @@ class FsVideoPlayer(
         }
     }
 
+    /**
+     * 与 IJK 相同的领先识别准入：实验性领先模式、HTTP、Media3 认得的源、无 DRM。
+     * 旁路自己解析清单（delegateMediaResolutionToDecoder），HTTP 栈与可见播放器共用。
+     */
+    private fun buildAheadSource(playData: ExtractedPlayData): HlsAheadSource? {
+        val currentLine = line ?: return null
+        val uri = playData.url
+        val path = uri.substringBefore('?')
+        val eligible = isIjkSidecarEligible(
+            sourceTapPreferred = Configs.videoPlayerASRMode == Configs.ASRMode.SOURCE_TAP_PREFERRED,
+            isHttp = uri.startsWith("http", ignoreCase = true),
+            media3SourceEvidence = Media3AudioSidecar.hasMedia3SourceEvidence(currentLine.manifestType, path),
+            hasLicenseOrDrm = currentLine.licenseKey != null,
+        )
+        if (!eligible) return null
+        val httpStack = PlayerHttpStackFactory.create(buildPlayerHttpRequestConfig(playData))
+        return HlsAheadSource(
+            uri = uri,
+            httpClient = createPlayerAheadHttpClient(httpStack),
+            hasLicenseOrDrm = false,
+            hlsEvidence = currentLine.manifestType == "hls" || path.endsWith(".m3u8", ignoreCase = true),
+            decoderEligible = true,
+            inheritedHeaders = httpStack.inheritedHeaders,
+            sensitiveHeaderNames = httpStack.sensitiveHeaderNames,
+            delegateMediaResolutionToDecoder = true,
+            httpStack = httpStack,
+        )
+    }
+
+    /**
+     * 包级旁路领先识别的源（与 IJK 同一套约定）：协调器按 source 的身份选用旁路解码器，地址只作标识；
+     * [fallbackSource] 是旁路不出声时改用的 Media3 旁路来源（源不适合时为 null，改用输出端兜底）。
+     */
+    private fun buildPacketTapAhead(playData: ExtractedPlayData, fallbackSource: HlsAheadSource?): PacketTapAhead =
+        PacketTapAhead(
+            source = HlsAheadSource(
+                uri = playData.url,
+                httpClient = createPlayerAheadHttpClient(
+                    PlayerHttpStackFactory.create(buildPlayerHttpRequestConfig(playData)),
+                ),
+                hasLicenseOrDrm = false,
+                hlsEvidence = false,
+                decoderEligible = true,
+                delegateMediaResolutionToDecoder = true,
+            ),
+            buffer = IjkPacketTapFrameBuffer(),
+            fallbackSource = fallbackSource,
+        )
+
     private fun applyOptions(
         player: FSPlayer,
         headers: Map<String, String>,
         url: String,
+        packetTapBufferOptions: IjkPacketTapBufferOptions?,
     ) {
         player.setOption(FSPlayer.OPT_CATEGORY_PLAYER, "video-renderer", "auto")
         // 文本字幕 cue 回传，供应用层字幕翻译；原文仍由内核渲染。
@@ -267,6 +433,23 @@ class FsVideoPlayer(
             "min-frames",
             max(25L, (Configs.videoPlayerBufferTime.toLong() * 0.03).toLong()),
         )
+        // 包级旁路领先识别（只在该模式下）：覆盖上面的 min-frames，读线程要读在播放位置之前够提前量；
+        // 实时直播源再打开 packet-buffering，起播 / 卡顿后都缓冲到「提前量 + 500 ms」才放行（R4）。
+        // 包队列总量仍按内核自己的 max-buffer-size 自动决策（约 10 s 码率，5–50 MB），不另设
+        packetTapBufferOptions?.let { options ->
+            player.setOption(FSPlayer.OPT_CATEGORY_PLAYER, "asr-packet-tap", 1L)
+            player.setOption(
+                FSPlayer.OPT_CATEGORY_PLAYER,
+                "min-frames",
+                max(options.minFrames, (Configs.videoPlayerBufferTime.toLong() * 0.03).toLong()),
+            )
+            options.highWaterMarkMs?.let { hwmMs ->
+                player.setOption(FSPlayer.OPT_CATEGORY_PLAYER, "packet-buffering", 1L)
+                player.setOption(FSPlayer.OPT_CATEGORY_PLAYER, "first-high-water-mark-ms", hwmMs)
+                player.setOption(FSPlayer.OPT_CATEGORY_PLAYER, "next-high-water-mark-ms", hwmMs)
+                player.setOption(FSPlayer.OPT_CATEGORY_PLAYER, "last-high-water-mark-ms", hwmMs)
+            }
+        }
         player.setOption(FSPlayer.OPT_CATEGORY_FORMAT, "reconnect", 1L)
         player.setOption(FSPlayer.OPT_CATEGORY_FORMAT, "multiple_requests", 1L)
         player.setOption(FSPlayer.OPT_CATEGORY_FORMAT, "icy", 0L)
@@ -345,6 +528,12 @@ class FsVideoPlayer(
         coroutineScope.launch(Dispatchers.IO) {
             kernelMutex.withLock { runCatching { target.start() } }
         }
+        if (resumeAheadOnPlay) {
+            resumeAheadOnPlay = false
+            val source = activeAheadSource
+            // 暂停期间包级旁路改用了输出端兜底（没有旁路来源）：按兜底重启
+            if (source != null) aheadCoordinator.start(source) else aheadCoordinator.startFallbackOnly()
+        }
     }
 
     override fun pause() {
@@ -352,10 +541,24 @@ class FsVideoPlayer(
         coroutineScope.launch(Dispatchers.IO) {
             kernelMutex.withLock { runCatching { target.pause() } }
         }
+        // 与 IJK 一致：暂停时旁路不能独自往前跑，恢复播放再从当前位置重新起领先识别
+        if (hlsAheadEnabled && activeAheadSource != null) {
+            resumeAheadOnPlay = true
+            aheadCoordinator.stop()
+        }
     }
 
     override fun seekTo(position: Long) {
         val target = _player ?: return
+        if (hlsAheadEnabled) {
+            // 位置轮询有间隔，先记下目标位置，免得旁路按旧位置定提前量
+            lastPlaybackPositionAtNanos = System.nanoTime()
+            lastPlaybackPositionMs = position
+            clearAheadSubtitleState()
+            // 包级旁路的时间轴跟着内核走：旧位置读到的帧作废
+            packetTap?.buffer?.clear(seekTargetUs = position * 1_000L)
+            aheadCoordinator.seekTo(position * 1_000L)
+        }
         coroutineScope.launch(Dispatchers.IO) {
             kernelMutex.withLock { runCatching { target.seekTo(position) } }
         }
@@ -378,6 +581,7 @@ class FsVideoPlayer(
     override fun stop() {
         super.stop()
         stopPositionPoll()
+        stopAhead()
         val target = _player ?: return
         coroutineScope.launch(Dispatchers.IO) {
             kernelMutex.withLock { runCatching { target.stop() } }
@@ -393,14 +597,23 @@ class FsVideoPlayer(
     }
 
     override fun selectAudioTrack(track: Metadata.Audio?) {
-        selectTrackOfType(ITrackInfo.MEDIA_TRACK_TYPE_AUDIO, track?.index)
+        selectTrackOfType(ITrackInfo.MEDIA_TRACK_TYPE_AUDIO, track?.index) {
+            // 选轨返回时原生旧音轨的旁路已停：攒的旧音轨帧作废，新一代重新等新音轨出声（AV3A 不出旁路）
+            if (hlsAheadEnabled) {
+                packetTap?.let { tap ->
+                    tap.buffer.clear(resetLiveness = true)
+                    aheadCoordinator.updateSelectedAudio(null)
+                }
+            }
+        }
     }
 
     override fun selectSubtitleTrack(track: Metadata.Subtitle?) {
         selectTrackOfType(ITrackInfo.MEDIA_TRACK_TYPE_TIMEDTEXT, track?.index)
     }
 
-    private fun selectTrackOfType(trackType: Int, targetIndex: Int?) {
+    /** [onSelected] 在内核选轨返回后于主线程调用（内核已换掉时不调） */
+    private fun selectTrackOfType(trackType: Int, targetIndex: Int?, onSelected: (() -> Unit)? = null) {
         val target = _player ?: return
         coroutineScope.launch(Dispatchers.IO) {
             kernelMutex.withLock {
@@ -410,6 +623,11 @@ class FsVideoPlayer(
                 }
                 if (targetIndex != null && targetIndex >= 0) {
                     runCatching { target.selectTrack(targetIndex) }
+                }
+            }
+            if (onSelected != null) {
+                withContext(Dispatchers.Main) {
+                    if (_player === target) onSelected()
                 }
             }
         }
@@ -543,7 +761,14 @@ class FsVideoPlayer(
         target.start()
         startPositionPoll(target)
         startSubtitleTick(target)
-        startAsrIfNeeded(target)
+        preparedPlayer = target
+        if (asrEnabledForCurrentSource) installAudioSamplesListener(target)
+        if (hlsAheadEnabled) {
+            // 领先识别失败后才轮到兜底；兜底若已在等内核就绪，这里补上
+            pendingFallbackGeneration?.let { startAsrIfNeeded(target, it) }
+        } else {
+            startAsrIfNeeded(target)
+        }
     }
 
     override fun onVideoSizeChanged(
@@ -574,6 +799,7 @@ class FsVideoPlayer(
             IMediaPlayer.MEDIA_INFO_METADATA_UPDATE -> refreshMetadata(mp as FSPlayer)
             IMediaPlayer.MEDIA_INFO_PLAYBACK_STATE_CHANGED -> {
                 val playing = extra == FSPlayer.MP_STATE_STARTED
+                playbackIsPlaying = playing
                 triggerIsPlayingChanged(playing)
                 if (playing) triggerBuffering(false)
             }
@@ -601,6 +827,7 @@ class FsVideoPlayer(
         if (mp !== _player) return
         stopPositionPoll()
         stopSubtitleTick()
+        stopAhead()
         stopAsr()
         triggerPlaybackEnded()
     }
@@ -612,6 +839,8 @@ class FsVideoPlayer(
                 delay(POSITION_POLL_INTERVAL_MS)
                 val position = runCatching { target.currentPosition }.getOrNull() ?: break
                 if (_player !== target) break
+                lastPlaybackPositionAtNanos = System.nanoTime()
+                lastPlaybackPositionMs = position
                 triggerCurrentPosition(position)
             }
         }
@@ -676,11 +905,53 @@ class FsVideoPlayer(
         textCues.clear()
     }
 
-    private fun startAsrIfNeeded(target: FSPlayer) {
-        if (!asrEnabledForCurrentSource) return
+    /**
+     * 输出端 PCM 一份给识别（FsAudioTap），一份给领先旁路做直播对时；两边都没有时什么也不做。
+     * 回调发生在音频输出阶段（sdl_audio_callback 把 PCM 交给 AudioTrack 时），不在解码阶段；
+     * audioCachedDuration 是包队列 + 帧队列的深度，再加上去会把 PTS 整体推到未来一个缓冲深度。
+     * 直接用当前播放位置标注。
+     *
+     * 包级旁路（asr-packet-tap）也走这个回调，声道数是标记值 [FS_PACKET_TAP_CHANNELS]、自带 PTS，
+     * 在原生旁路线程上回调：先分流出来只入队，不碰内核（读位置要拿内核锁，而销毁、换音轨时正持着这把锁等旁路线程退出）。
+     */
+    /** 不碰内核的当前位置估计：轮询值 + 自取样以来的流逝时间（暂停时不外推） */
+    private fun estimatedPlaybackPositionMs(): Long {
+        val baseMs = lastPlaybackPositionMs
+        if (!playbackIsPlaying) return baseMs
+        val elapsedMs = (System.nanoTime() - lastPlaybackPositionAtNanos) / 1_000_000L
+        return baseMs + elapsedMs.coerceIn(0L, POSITION_POLL_INTERVAL_MS * 2)
+    }
+
+    private fun installAudioSamplesListener(target: FSPlayer) {
+        target.setOnAudioSamplesListener { samples, sampleRate, channels ->
+            // samples 为 null 表示内核刷掉了缓冲
+            if (samples == null) return@setOnAudioSamplesListener
+            if (dispatchFsPacketTapSamples(samples, sampleRate, channels, packetTapReceiver)) {
+                return@setOnAudioSamplesListener
+            }
+            val tap = asrTap
+            val sidecar = aheadSidecar
+            if (tap == null && sidecar == null) return@setOnAudioSamplesListener
+            // 不在音频线程读 currentPosition：读位置要拿内核锁，换音轨、销毁时内核正持着锁等这条线程退出，
+            // 会死锁。改用轮询到的位置按流逝时间外推（外推最多两个轮询间隔）
+            val positionUs = estimatedPlaybackPositionMs() * 1000L
+            tap?.onFrame(samples, sampleRate, channels, positionUs)
+            sidecar?.pushVisiblePcm(samples, sampleRate, channels, positionUs)
+        }
+    }
+
+    /** [generation] 非空表示作为领先识别的兜底启动，结果回报给协调器 */
+    private fun startAsrIfNeeded(target: FSPlayer, generation: SourceGeneration? = null) {
+        if (!asrEnabledForCurrentSource) {
+            generation?.let(aheadCoordinator::notifyFallbackUnavailable)
+            return
+        }
         if (asrJob?.isActive == true) return
         asrJob = coroutineScope.launch(Dispatchers.IO) {
-            val session = createAsrSessionWithFallback() ?: return@launch
+            val session = createAsrSessionWithFallback(ahead = false) ?: run {
+                generation?.let(aheadCoordinator::notifyFallbackUnavailable)
+                return@launch
+            }
             if (_player !== target || !asrEnabledForCurrentSource) {
                 session.pipeline.stop()
                 return@launch
@@ -702,41 +973,38 @@ class FsVideoPlayer(
             }
             withContext(Dispatchers.Main) {
                 if (_player !== target || !asrEnabledForCurrentSource) {
-                    stopAsr()
+                    // 采样监听归 onPrepared/prepare 管（领先旁路也在用），这里只停识别
+                    stopAsrPipeline()
                     return@withContext
                 }
-                target.setOnAudioSamplesListener { samples, sampleRate, channels ->
-                    // 回调发生在音频输出阶段（sdl_audio_callback 把 PCM 交给 AudioTrack 时），
-                    // 不在解码阶段；audioCachedDuration 是包队列 + 帧队列的深度，再加上去会把
-                    // PTS 整体推到未来一个缓冲深度。直接用当前播放位置标注。
-                    val positionMs = runCatching { target.currentPosition }.getOrDefault(0L)
-                    tap.onFrame(samples, sampleRate, channels, positionMs * 1000L)
-                }
+                // 输出端采样监听已在 onPrepared 装好，装上 tap 后音频一到就开始识别
+                generation?.let(aheadCoordinator::notifyFallbackFrame)
                 logger.i("FSPlayer ASR 已启动")
             }
         }
     }
 
-    private fun resolveAsrModelForPlayback(): ASRModel? {
+    private fun resolveAsrModelForPlayback(ahead: Boolean): ASRModel? {
         val selected = ASRModels.findById(Configs.videoPlayerASRModel) ?: return null
-        if (!Configs.videoPlayerASRAutoStreamingFallback || selected.isStreaming) return selected
+        // 领先识别有提前量，不必为了跟上播放换成流式模型
+        if (ahead || !Configs.videoPlayerASRAutoStreamingFallback || selected.isStreaming) return selected
         val streaming = ASRModelManager.findDownloadedStreamingModel(selected.language)
             ?.takeIf { it.id != failedPlaybackStreamingFallbackModelId }
         return streaming ?: selected
     }
 
-    private suspend fun createAsrSessionWithFallback(): AheadPipelineSession? {
+    private suspend fun createAsrSessionWithFallback(ahead: Boolean): AheadPipelineSession? {
         val configuredModelId = Configs.videoPlayerASRModel
-        var model = resolveAsrModelForPlayback() ?: return null
+        var model = resolveAsrModelForPlayback(ahead) ?: return null
         while (true) {
-            createAsrSession(model)?.let { return it }
+            createAsrSession(model, ahead)?.let { return it }
             val retryModelId = fallbackModelAfterInitFailure(model.id, configuredModelId) ?: return null
             failedPlaybackStreamingFallbackModelId = model.id
             model = ASRModels.findById(retryModelId) ?: return null
         }
     }
 
-    private suspend fun createAsrSession(model: ASRModel): AheadPipelineSession? =
+    private suspend fun createAsrSession(model: ASRModel, ahead: Boolean): AheadPipelineSession? =
         withContext(Dispatchers.IO) {
             if (!model.isCloud && !SherpaNativeLoader.ensureLoaded()) return@withContext null
             currentCoroutineContext().ensureActive()
@@ -795,14 +1063,16 @@ class FsVideoPlayer(
                     engine,
                     coroutineScope,
                     vad.takeIf { usesVad },
-                    AsrOfflineScheduling.CHASE_LATEST,
+                    // 领先识别由旁路突发喂音，须挂起背压不丢帧；输出端采样只追最新
+                    if (ahead) AsrOfflineScheduling.FIFO_BACKPRESSURED else AsrOfflineScheduling.CHASE_LATEST,
                 ),
                 isStreaming = false,
                 usesVad = usesVad,
             )
         }
 
-    private fun stopAsr() {
+    /** 只停识别管线，不动输出端采样监听（领先旁路的直播对时也在用） */
+    private fun stopAsrPipeline() {
         asrJob?.cancel()
         asrJob = null
         asrTapJob?.cancel()
@@ -816,11 +1086,140 @@ class FsVideoPlayer(
         asrUseStreaming = false
         asrUseVad = false
         asrUseGatedDisplay = false
+    }
+
+    private fun stopAsr() {
+        stopAsrPipeline()
         _player?.let { target -> runCatching { target.setOnAudioSamplesListener(null) } }
     }
 
+    /** 停掉领先识别（连同其兜底）。未启用时不碰协调器：它的 stopFallback 会把普通识别也停掉 */
+    private fun stopAhead() {
+        if (hlsAheadEnabled) aheadCoordinator.stop()
+        hlsAheadEnabled = false
+        activeAheadSource = null
+        resumeAheadOnPlay = false
+        pendingFallbackGeneration = null
+        aheadSidecar = null
+        clearPacketTap()
+    }
+
+    /** 包级旁路领先识别的一个源：协调器按 [source] 的身份选用旁路解码器；[fallbackSource] 是旁路不出声时的 Media3 旁路来源 */
+    private class PacketTapAhead(
+        val source: HlsAheadSource,
+        val buffer: IjkPacketTapFrameBuffer,
+        val fallbackSource: HlsAheadSource?,
+    )
+
+    private fun clearPacketTap() {
+        packetTap = null
+        packetTapReceiver = null
+    }
+
+    /**
+     * 包级旁路起播后迟迟不出声（AV3A 不出旁路、旁路解码器打不开、旧组件没有该选项等）：源适合 Media3 旁路就改用它，
+     * 否则改用输出端兜底；之后 seek / 换音轨都沿用新来源。由旁路解码器在协程里调用，切换另起协程，免得在它自己的拆除里重入。
+     */
+    private fun onPacketTapSilent(source: HlsAheadSource) {
+        coroutineScope.launch {
+            val tap = packetTap
+            if (tap == null || tap.source !== source || activeAheadSource !== source) return@launch
+            val fallbackSource = tap.fallbackSource
+            val fallback = ijkPacketTapSilentFallback(sidecarAvailable = fallbackSource != null)
+            logger.w("包级旁路 ${IJK_PACKET_TAP_LIVENESS_TIMEOUT_MS}ms 未出声，改用 $fallback")
+            clearPacketTap()
+            // 暂停中（协调器已停）只换来源：恢复播放时 play() 按新来源重启
+            when (fallback) {
+                IjkPacketTapFallback.MEDIA3_SIDECAR -> {
+                    activeAheadSource = fallbackSource
+                    if (!resumeAheadOnPlay) aheadCoordinator.start(checkNotNull(fallbackSource))
+                }
+                IjkPacketTapFallback.DECODE_STAGE -> {
+                    activeAheadSource = null
+                    if (!resumeAheadOnPlay) aheadCoordinator.startFallbackOnly()
+                }
+            }
+        }
+    }
+
+    private fun clearAheadSubtitleState() {
+        ptsStore.clear()
+        translationStore.clear()
+        resetASRSentenceState()
+        lastASRText = null
+        triggerCues(lastCues)
+    }
+
+    override fun currentAsrAheadLeadMs(): Long? =
+        if (hlsAheadEnabled) aheadCoordinator.currentLeadUs()?.div(1000) else null
+
     override fun onSubtitleTrackAvailable() {
+        stopAhead()
         stopAsr()
+    }
+
+    /** 与 IJK 的适配器同一套约定；兜底是输出端采样识别（FsAudioTap） */
+    private inner class FsAheadAdapter : HlsAheadPlayerAdapter {
+        override val fallbackAvailable: Boolean get() = asrEnabledForCurrentSource && initialized
+        override fun playbackPositionUs(): Long = lastPlaybackPositionMs.coerceAtLeast(0L) * 1_000L
+        override fun selectionPositionUs(): Long = playbackPositionUs()
+        // 内核不报音轨的 HLS 归属，旁路用默认音轨
+        override fun selectedAudioObservation(): HlsAudioTrackObservation? = null
+        override fun startFallback(generation: SourceGeneration) {
+            stopAsrPipeline()
+            aheadSidecar = null
+            if (!asrEnabledForCurrentSource) {
+                pendingFallbackGeneration = null
+                aheadCoordinator.notifyFallbackUnavailable(generation)
+                return
+            }
+            clearAheadSubtitleState()
+            pendingFallbackGeneration = generation
+            preparedPlayer?.takeIf { it === _player }?.let { startAsrIfNeeded(it, generation) }
+        }
+        override fun stopFallback() {
+            pendingFallbackGeneration = null
+            aheadSidecar = null
+            stopAsrPipeline()
+        }
+        override fun onAheadState(snapshot: AheadStateSnapshot) {
+            latestAheadGeneration = snapshot.generation
+            if (!asrEnabledForCurrentSource) {
+                asrUseGatedDisplay = false
+                asrUseStreaming = false
+                asrUseVad = false
+                triggerAheadState(snapshot)
+                return
+            }
+            asrUseGatedDisplay = when (snapshot.state) {
+                AheadAsrState.STARTING_AHEAD,
+                AheadAsrState.AHEAD_ACTIVE,
+                AheadAsrState.FALLBACK_STARTING,
+                AheadAsrState.FALLBACK_ACTIVE,
+                -> true
+                AheadAsrState.UNAVAILABLE,
+                AheadAsrState.DISABLED,
+                -> {
+                    asrUseStreaming = false
+                    asrUseVad = false
+                    false
+                }
+            }
+            if (snapshot.state == AheadAsrState.STARTING_AHEAD) clearAheadSubtitleState()
+            triggerAheadState(snapshot)
+        }
+        override fun onAheadResult(generation: SourceGeneration, result: AsrResult) {
+            if (generation == latestAheadGeneration) triggerASRResult(result)
+        }
+        override fun onAheadPipelineConfigured(
+            generation: SourceGeneration,
+            isStreaming: Boolean,
+            usesVad: Boolean,
+        ) {
+            if (generation != latestAheadGeneration || !asrEnabledForCurrentSource) return
+            asrUseStreaming = isStreaming
+            asrUseVad = usesVad
+        }
     }
 
     /**
@@ -946,6 +1345,15 @@ class FsVideoPlayer(
         positionJob?.cancel()
         positionJob = null
         stopSubtitleTick()
+        aheadCoordinator.close()
+        hlsAheadEnabled = false
+        activeAheadSource = null
+        resumeAheadOnPlay = false
+        pendingFallbackGeneration = null
+        aheadSidecar = null
+        clearPacketTap()
+        playbackIsPlaying = false
+        preparedPlayer = null
         stopAsr()
         initialized = false
         val releasedPlayer = _player

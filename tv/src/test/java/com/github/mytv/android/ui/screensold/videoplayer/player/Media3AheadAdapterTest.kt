@@ -95,23 +95,120 @@ class Media3AheadAdapterTest {
     }
 
     @Test
-    fun sourceTapPreferredHlsUsesAheadPipeline() {
+    fun sourceTapPreferredHlsUsesSelfParserEvenWithMedia3Evidence() {
+        assertEquals(Media3AheadDecoder.HLS_SELF_PARSER, selectDecoder(hlsEvidence = true))
+        assertEquals(
+            Media3AheadDecoder.HLS_SELF_PARSER,
+            selectDecoder(hlsEvidence = true, media3SourceEvidence = true),
+        )
+    }
+
+    @Test
+    fun media3SourceEvidenceWithoutHlsUsesSidecar() {
+        assertEquals(Media3AheadDecoder.SIDECAR, selectDecoder(media3SourceEvidence = true))
+    }
+
+    @Test
+    fun progressiveLiveCandidateWithoutOtherEvidenceUsesProgressiveTee() {
+        assertEquals(Media3AheadDecoder.PROGRESSIVE_TEE, selectDecoder(progressiveLiveCandidate = true))
+    }
+
+    @Test
+    fun progressiveTeeLosesToHlsAndMedia3EvidenceAndNeedsPreferredHttpWithoutDrm() {
+        assertEquals(
+            Media3AheadDecoder.HLS_SELF_PARSER,
+            selectDecoder(hlsEvidence = true, progressiveLiveCandidate = true),
+        )
+        assertEquals(
+            Media3AheadDecoder.SIDECAR,
+            selectDecoder(media3SourceEvidence = true, progressiveLiveCandidate = true),
+        )
+        assertEquals(
+            Media3AheadDecoder.NONE,
+            selectDecoder(progressiveLiveCandidate = true, sourceTapPreferred = false),
+        )
+        assertEquals(Media3AheadDecoder.NONE, selectDecoder(progressiveLiveCandidate = true, isHttp = false))
+        assertEquals(
+            Media3AheadDecoder.NONE,
+            selectDecoder(progressiveLiveCandidate = true, hasLicenseOrDrm = true),
+        )
+    }
+
+    @Test
+    fun progressiveTeeCandidateNeedsAsrAndProgressivePlayback() {
+        assertTrue(isMedia3ProgressiveTeeCandidate(asrEnabled = true, forcedContentType = null, dynamicM3u8 = false))
         assertTrue(
-            shouldUseMedia3AheadPipeline(
-                sourceTapPreferred = true,
-                isHttp = true,
-                hlsEvidence = true,
-                hasLicenseOrDrm = false,
+            isMedia3ProgressiveTeeCandidate(
+                asrEnabled = true,
+                forcedContentType = C.CONTENT_TYPE_OTHER,
+                dynamicM3u8 = false,
+            ),
+        )
+        assertFalse(isMedia3ProgressiveTeeCandidate(asrEnabled = false, forcedContentType = null, dynamicM3u8 = false))
+        assertFalse(isMedia3ProgressiveTeeCandidate(asrEnabled = true, forcedContentType = null, dynamicM3u8 = true))
+        // 解析失败后按 HLS / DASH 重试时，可见播放器已不是渐进式播放
+        assertFalse(
+            isMedia3ProgressiveTeeCandidate(
+                asrEnabled = true,
+                forcedContentType = C.CONTENT_TYPE_HLS,
+                dynamicM3u8 = false,
             ),
         )
         assertFalse(
-            shouldUseMedia3AheadPipeline(
-                sourceTapPreferred = true,
-                isHttp = true,
-                hlsEvidence = true,
-                hasLicenseOrDrm = true,
+            isMedia3ProgressiveTeeCandidate(
+                asrEnabled = true,
+                forcedContentType = C.CONTENT_TYPE_DASH,
+                dynamicM3u8 = false,
             ),
         )
+    }
+
+    @Test
+    fun aheadDecoderNoneWithoutEvidenceOrForDrmOrNonHttpOrNotPreferred() {
+        assertEquals(Media3AheadDecoder.NONE, selectDecoder())
+        assertEquals(Media3AheadDecoder.NONE, selectDecoder(hlsEvidence = true, hasLicenseOrDrm = true))
+        assertEquals(Media3AheadDecoder.NONE, selectDecoder(media3SourceEvidence = true, hasLicenseOrDrm = true))
+        assertEquals(Media3AheadDecoder.NONE, selectDecoder(hlsEvidence = true, isHttp = false))
+        assertEquals(Media3AheadDecoder.NONE, selectDecoder(media3SourceEvidence = true, isHttp = false))
+        assertEquals(Media3AheadDecoder.NONE, selectDecoder(hlsEvidence = true, sourceTapPreferred = false))
+        assertEquals(
+            Media3AheadDecoder.NONE,
+            selectDecoder(media3SourceEvidence = true, sourceTapPreferred = false),
+        )
+    }
+
+    @Test
+    fun aheadMimeTypeFollowsHlsEvidenceThenManifestTypeThenInference() {
+        assertEquals(
+            MimeTypes.APPLICATION_M3U8,
+            media3AheadMimeType(hlsEvidence = true, manifestType = "mpd", inferredContentType = C.CONTENT_TYPE_DASH),
+        )
+        assertEquals(
+            MimeTypes.APPLICATION_MPD,
+            media3AheadMimeType(hlsEvidence = false, manifestType = "mpd", inferredContentType = C.CONTENT_TYPE_OTHER),
+        )
+        assertEquals(
+            MimeTypes.APPLICATION_MPD,
+            media3AheadMimeType(hlsEvidence = false, manifestType = "dash", inferredContentType = C.CONTENT_TYPE_OTHER),
+        )
+        assertEquals(
+            MimeTypes.APPLICATION_SS,
+            media3AheadMimeType(hlsEvidence = false, manifestType = "ism", inferredContentType = C.CONTENT_TYPE_DASH),
+        )
+        assertEquals(
+            MimeTypes.APPLICATION_MPD,
+            media3AheadMimeType(hlsEvidence = false, manifestType = null, inferredContentType = C.CONTENT_TYPE_DASH),
+        )
+        assertEquals(
+            MimeTypes.APPLICATION_SS,
+            media3AheadMimeType(hlsEvidence = false, manifestType = null, inferredContentType = C.CONTENT_TYPE_SS),
+        )
+        assertEquals(
+            MimeTypes.APPLICATION_M3U8,
+            media3AheadMimeType(hlsEvidence = false, manifestType = null, inferredContentType = C.CONTENT_TYPE_HLS),
+        )
+        // 渐进式文件交给 Media3 按扩展名推断
+        assertNull(media3AheadMimeType(hlsEvidence = false, manifestType = null, inferredContentType = C.CONTENT_TYPE_OTHER))
     }
 
     @Test
@@ -180,6 +277,22 @@ class Media3AheadAdapterTest {
             ),
         )
     }
+
+    private fun selectDecoder(
+        sourceTapPreferred: Boolean = true,
+        isHttp: Boolean = true,
+        hlsEvidence: Boolean = false,
+        media3SourceEvidence: Boolean = false,
+        hasLicenseOrDrm: Boolean = false,
+        progressiveLiveCandidate: Boolean = false,
+    ): Media3AheadDecoder = selectMedia3AheadDecoder(
+        sourceTapPreferred = sourceTapPreferred,
+        isHttp = isHttp,
+        hlsEvidence = hlsEvidence,
+        media3SourceEvidence = media3SourceEvidence,
+        hasLicenseOrDrm = hasLicenseOrDrm,
+        progressiveLiveCandidate = progressiveLiveCandidate,
+    )
 
     private fun audioTracks(format: Format, selected: Boolean): Tracks = Tracks(
         listOf(

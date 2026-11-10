@@ -22,6 +22,10 @@ data class HlsAheadSource(
     val delegateMediaResolutionToDecoder: Boolean = false,
     /** Generation-owned network stack used by the hidden Media3 decoder. */
     val httpStack: PlayerHttpStack? = null,
+    /** 自解析器因加密拒绝时，同一代改由 Media3 解码器接手（等同 [delegateMediaResolutionToDecoder]），不走兜底 */
+    val retryEncryptedWithDecoder: Boolean = false,
+    /** 交给 Media3 解码器的 MIME 提示：清单类型只写在线路配置里、地址没有扩展名时用 */
+    val mimeType: String? = null,
 )
 
 data class AheadPipelineSession(
@@ -585,6 +589,8 @@ class HlsAheadCoordinator(
         if (!failure.isPermanent ||
             !owns(ownership, AheadAsrState.STARTING_AHEAD, AheadAsrState.AHEAD_ACTIVE)
         ) return
+        // 加密的备选音轨同样是加密的，不必先试备选
+        if (failure is EncryptionOrDrmFailure && retryEncryptedWithDecoder(ownership)) return
         val retry = synchronized(lock) {
             if (!retryUsed && retrySelection != null) {
                 retryUsed = true
@@ -607,6 +613,29 @@ class HlsAheadCoordinator(
         detachRuntime(ownership)
         publish(snapshot)
         if (snapshot.state == AheadAsrState.FALLBACK_STARTING) adapter.startFallback(ownership.generation)
+    }
+
+    /**
+     * 自解析器因加密拒绝（EXT-X-KEY 的 AES-128 / SAMPLE-AES、SESSION-KEY）且来源允许时，同一代改由
+     * Media3 解码器解析原始地址（Media3 能解密），不走兜底；之后的 seek / 换音轨也直接用它。返回是否已接手。
+     */
+    private fun retryEncryptedWithDecoder(ownership: Ownership): Boolean {
+        val delegated = synchronized(lock) {
+            val current = source ?: return false
+            if (!current.retryEncryptedWithDecoder || current.delegateMediaResolutionToDecoder ||
+                !ownsLocked(ownership, AheadAsrState.STARTING_AHEAD, AheadAsrState.AHEAD_ACTIVE)
+            ) return false
+            current.copy(delegateMediaResolutionToDecoder = true).also {
+                source = it
+                retrySelection = null
+                pinnedPlaylistUri = null
+            }
+        }
+        detachRuntime(ownership)
+        if (owns(ownership, AheadAsrState.STARTING_AHEAD, AheadAsrState.AHEAD_ACTIVE)) {
+            startMedia(ownership, delegated, delegated.uri, null, null, validatePlaylist = false)
+        }
+        return true
     }
 
     private fun detachRuntime(ownership: Ownership) {
