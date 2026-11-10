@@ -136,6 +136,13 @@ class AsrPipeline private constructor(
     private var paceBaseWallNanos = -1L
     private var paceBaseMediaUs = 0L
     private var paceLastPtsUs = 0L
+    private var paceRate = ASYNC_AHEAD_MAX_RATE
+
+    /**
+     * 领先喂音的追赶参照：当前播放位置（微秒，与喂入帧 PTS 同一时钟，未知为负）。由领先协调器设置，
+     * 帧领先播放位置不足 [ASYNC_AHEAD_CATCH_UP_LEAD_US] 时按 [ASYNC_AHEAD_CATCH_UP_RATE] 喂
+     */
+    @Volatile var aheadPlayheadUs: (() -> Long)? = null
 
     /** 最后一个已送入流式引擎的采样的 PTS；未知（离线管线/尚未喂音）为 -1。用于显示实际领先量 */
     val lastFedPtsUs: Long get() = anchorEstimator?.lastFedPtsUs ?: -1L
@@ -268,19 +275,26 @@ class AsrPipeline private constructor(
     }
 
     /**
-     * 云端引擎领先喂音限速：不超过 [ASYNC_AHEAD_MAX_RATE] 倍媒体速率。
+     * 云端引擎领先喂音限速：不超过 [ASYNC_AHEAD_MAX_RATE] 倍媒体速率；领先不足时放宽到
+     * [ASYNC_AHEAD_CATCH_UP_RATE] 尽快拉开（仍逐帧限速，不整段灌入）。
      * 整段分片瞬间灌入会让「喂入时刻 ↔ 音频位置」的对应失真，句首反推随之失准。
-     * 时间轴回退/跳变时重新起算；落后计划太多（解码器空闲后）也重新起算，不把积压一口气灌进去。
+     * 时间轴回退/跳变、换速率时重新起算；落后计划太多（解码器空闲后）也重新起算，不把积压一口气灌进去。
      */
     private suspend fun paceAsyncAheadFrame(ptsUs: Long) {
         val nowNanos = System.nanoTime()
-        val discontinuous = paceBaseWallNanos < 0 ||
+        val playheadUs = aheadPlayheadUs?.invoke() ?: -1L
+        val rate = if (playheadUs >= 0 && ptsUs - playheadUs < ASYNC_AHEAD_CATCH_UP_LEAD_US) {
+            ASYNC_AHEAD_CATCH_UP_RATE
+        } else {
+            ASYNC_AHEAD_MAX_RATE
+        }
+        val discontinuous = paceBaseWallNanos < 0 || rate != paceRate ||
             ptsUs < paceLastPtsUs - PACE_REBASE_BACKWARD_US ||
             ptsUs > paceLastPtsUs + PACE_REBASE_FORWARD_US
         paceLastPtsUs = ptsUs
         if (!discontinuous) {
             val dueNanos = paceBaseWallNanos +
-                ((ptsUs - paceBaseMediaUs) * 1_000L / ASYNC_AHEAD_MAX_RATE).toLong()
+                ((ptsUs - paceBaseMediaUs) * 1_000L / rate).toLong()
             val waitNanos = dueNanos - nowNanos
             if (waitNanos > 0) {
                 delay((waitNanos + 999_999L) / 1_000_000L)
@@ -290,6 +304,7 @@ class AsrPipeline private constructor(
         }
         paceBaseWallNanos = nowNanos
         paceBaseMediaUs = ptsUs
+        paceRate = rate
     }
 
     private suspend fun processWithVad(
@@ -495,6 +510,13 @@ class AsrPipeline private constructor(
 
         /** 云端引擎领先喂音的最高速率（相对媒体时间） */
         private const val ASYNC_AHEAD_MAX_RATE = 1.25
+
+        /**
+         * 领先不足 [ASYNC_AHEAD_CATCH_UP_LEAD_US] 时（起播、换台、seek 后）的追赶速率：
+         * 只按 1.25 倍，拉开 2.5 秒领先要 10 秒，这段时间的字幕都偏晚
+         */
+        private const val ASYNC_AHEAD_CATCH_UP_RATE = 3.0
+        private const val ASYNC_AHEAD_CATCH_UP_LEAD_US = 2_500_000L
 
         /** 限速重新起算：PTS 回退超过 100ms、前跳超过 2s，或落后计划超过 3s */
         private const val PACE_REBASE_BACKWARD_US = 100_000L

@@ -762,6 +762,7 @@ class HlsAheadCoordinatorTest {
         pipelineFactory = pipelineFactory,
         decoderFactory = decoderFactory,
         adapter = adapter,
+        ioDispatcher = Dispatchers.Unconfined,
     )
 
     private fun source(

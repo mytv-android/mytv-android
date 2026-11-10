@@ -2,12 +2,16 @@ package com.github.mytv.android.ui.screensold.videoplayer.player.asr
 
 import java.net.URI
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class HlsAheadSource(
     val uri: String,
@@ -58,6 +62,8 @@ class HlsAheadCoordinator(
     private val masterParser: HlsMasterPlaylistParser = HlsMasterPlaylistParser(),
     private val mediaParser: HlsMediaPlaylistParser = HlsMediaPlaylistParser(),
     private val renditionSelector: HlsRenditionSelector = HlsRenditionSelector(),
+    /** 读/关播放列表响应体用（[scope] 通常是主线程） */
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : AutoCloseable {
     private data class Ownership(val generation: SourceGeneration, val token: Long)
     private data class FetchedPlaylist(val finalUri: String, val text: String)
@@ -338,6 +344,7 @@ class HlsAheadCoordinator(
                 session.pipeline.stop()
                 return@assignResolver
             }
+            session.pipeline.aheadPlayheadUs = { adapter.playbackPositionUs() }
             session.pipeline.start()
             if (!owns(ownership, AheadAsrState.STARTING_AHEAD, AheadAsrState.AHEAD_ACTIVE)) {
                 session.pipeline.stop()
@@ -441,7 +448,11 @@ class HlsAheadCoordinator(
                 if (!registerResponse(ownership, response)) return null
                 try {
                     if (response.status in 200..299) {
-                        val text = response.byteStream.bufferedReader().use { it.readText() }
+                        // 协调器跑在播放器主线程作用域：读响应体、关闭响应都可能读 socket，在主线程上会抛
+                        // NetworkOnMainThreadException，被当成网络失败按退避重试，领先起步要晚好几秒
+                        val text = withContext(ioDispatcher) {
+                            response.byteStream.bufferedReader().use { it.readText() }
+                        }
                         if (!owns(
                                 ownership,
                                 AheadAsrState.STARTING_AHEAD,
@@ -462,7 +473,7 @@ class HlsAheadCoordinator(
                     }
                 } finally {
                     clearResponse(response)
-                    response.close()
+                    withContext(NonCancellable + ioDispatcher) { response.close() }
                 }
             } catch (e: CancellationException) {
                 throw e

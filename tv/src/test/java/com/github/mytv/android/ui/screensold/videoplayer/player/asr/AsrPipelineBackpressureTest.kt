@@ -154,6 +154,44 @@ class AsrPipelineBackpressureTest {
     }
 
     @Test
+    fun cloudEngineCatchesUpFasterWhileLeadIsShort() = runBlocking {
+        val engine = CountingStreamingEngine(cloud = true)
+        val pipeline = AsrPipeline(engine, CoroutineScope(Dispatchers.Default))
+        // 播放已在 10 秒：喂入的 0–2 秒全落后于播放位置，按追赶倍速送（约 0.67 秒），不再按 1.25 倍拖 1.6 秒
+        pipeline.aheadPlayheadUs = { 10_000_000L }
+        pipeline.start()
+
+        val startNanos = System.nanoTime()
+        repeat(100) { index -> pipeline.feedAhead(pcmFrame(index * 20_000L, FloatArray(320))) }
+        withTimeout(10_000L) {
+            while (engine.acceptedChunks.get() < 100) delay(10L)
+        }
+        val elapsedMs = (System.nanoTime() - startNanos) / 1_000_000L
+
+        assertTrue("elapsed=$elapsedMs", elapsedMs in 500L until 1_300L)
+        pipeline.stop()
+    }
+
+    @Test
+    fun cloudEngineKeepsBoundedRateOnceLeadIsEnough() = runBlocking {
+        val engine = CountingStreamingEngine(cloud = true)
+        val pipeline = AsrPipeline(engine, CoroutineScope(Dispatchers.Default))
+        // 帧已领先播放位置 5 秒以上：维持 1.25 倍
+        pipeline.aheadPlayheadUs = { 0L }
+        pipeline.start()
+
+        val startNanos = System.nanoTime()
+        repeat(100) { index -> pipeline.feedAhead(pcmFrame(5_000_000L + index * 20_000L, FloatArray(320))) }
+        withTimeout(10_000L) {
+            while (engine.acceptedChunks.get() < 100) delay(10L)
+        }
+        val elapsedMs = (System.nanoTime() - startNanos) / 1_000_000L
+
+        assertTrue("elapsed=$elapsedMs", elapsedMs >= 1_400L)
+        pipeline.stop()
+    }
+
+    @Test
     fun cloudResultArrivingBetweenFramesIsPolledWithoutNewAudio() = runBlocking {
         val engine = CountingStreamingEngine(cloud = true)
         val pipeline = AsrPipeline(engine, CoroutineScope(Dispatchers.Default))
