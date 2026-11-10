@@ -1273,10 +1273,12 @@ class FsVideoPlayer(
                         scanType = Metadata.Video.ScanType.UNKNOWN,
                         bitrate = stream?.mBitrate?.takeIf { it > 0 }?.toInt(),
                         mimeType = stream?.mCodecName,
+                        // 硬解显示实际选中的 MediaCodec 实现；尚未选中时退回编解码器名（codec_name），
+                        // 软解同样是 codec_name。不用占位名。
                         decoder = if (hardwareDecode) {
-                            selectedVideoCodecName ?: "MediaCodec"
+                            selectedVideoCodecName ?: stream?.mCodecName
                         } else {
-                            "FFmpeg"
+                            stream?.mCodecName
                         },
                         language = track.language,
                     ),
@@ -1290,7 +1292,7 @@ class FsVideoPlayer(
                         sampleRate = stream?.mSampleRate?.takeIf { it > 0 },
                         bitrate = stream?.mBitrate?.takeIf { it > 0 }?.toInt(),
                         mimeType = stream?.mCodecName,
-                        decoder = "FFmpeg",
+                        decoder = stream?.mCodecName,
                         language = track.language,
                     ),
                 )
