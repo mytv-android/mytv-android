@@ -131,6 +131,56 @@ class Media3AheadAdapterTest {
         )
     }
 
+    @Test
+    fun aheadLiveSeekBackOnlyWhenEdgeIsTooClose() {
+        // 窗口 30s、当前 26s：离边缘 4s，不足 3s 提前量 + 6s 分片 + 0.5s 余量，回退 5.5s
+        assertEquals(
+            20_500L,
+            media3AheadLiveSeekBackTargetMs(
+                leadMs = 3_000L,
+                targetDurationMs = 6_000L,
+                windowDurationMs = 30_000L,
+                currentPositionMs = 26_000L,
+            ),
+        )
+        // 恰好够远：不动
+        assertNull(
+            media3AheadLiveSeekBackTargetMs(
+                leadMs = 3_000L,
+                targetDurationMs = 6_000L,
+                windowDurationMs = 30_000L,
+                currentPositionMs = 20_500L,
+            ),
+        )
+        // 窗口太短：最多回到窗口起点
+        assertEquals(
+            0L,
+            media3AheadLiveSeekBackTargetMs(
+                leadMs = 3_000L,
+                targetDurationMs = 6_000L,
+                windowDurationMs = 8_000L,
+                currentPositionMs = 4_000L,
+            ),
+        )
+        // 已在窗口起点无从回退；窗口时长未知
+        assertNull(
+            media3AheadLiveSeekBackTargetMs(
+                leadMs = 3_000L,
+                targetDurationMs = 6_000L,
+                windowDurationMs = 8_000L,
+                currentPositionMs = 0L,
+            ),
+        )
+        assertNull(
+            media3AheadLiveSeekBackTargetMs(
+                leadMs = 3_000L,
+                targetDurationMs = 6_000L,
+                windowDurationMs = C.TIME_UNSET,
+                currentPositionMs = 4_000L,
+            ),
+        )
+    }
+
     private fun audioTracks(format: Format, selected: Boolean): Tracks = Tracks(
         listOf(
             Tracks.Group(

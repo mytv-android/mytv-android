@@ -709,6 +709,9 @@ class IjkVideoPlayer(
         asrUseGatedDisplay = false
     }
 
+    override fun currentAsrAheadLeadMs(): Long? =
+        if (hlsAheadEnabled) aheadCoordinator.currentLeadUs()?.div(1000) else null
+
     private fun restartFallbackGeneration() {
         if (!sourceReadyForFallback || !asrEnabledForCurrentSource) return
         if (hlsAheadEnabled) {

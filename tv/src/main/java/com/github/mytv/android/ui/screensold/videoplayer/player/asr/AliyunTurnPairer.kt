@@ -21,6 +21,11 @@ class AliyunTurnPairer(
     private val hardCutChars: Int = 0,
 ) {
 
+    /** 一句话开始的时刻：首段原文到达的 nanoTime，及引擎给出的音频起点（毫秒，未知为 -1） */
+    data class UtteranceStart(val arrivalNanos: Long, val audioStartMs: Long = -1L)
+
+    data class PairedText(val source: String, val target: String, val start: UtteranceStart?)
+
     private val lock = Any()
 
     /** 当前轮次尚未完成的增量 */
@@ -33,6 +38,13 @@ class AliyunTurnPairer(
     private val sourceDone = ArrayDeque<String>()
     private val targetDone = ArrayDeque<String>()
 
+    /** 与 [sourceAwaitingTarget] / [sourceDone] 逐条对应的句首时刻 */
+    private val awaitingStarts = ArrayDeque<UtteranceStart?>()
+    private val doneStarts = ArrayDeque<UtteranceStart?>()
+
+    /** 尚未收句的原文（[sourceBuffer] + [unitSource]）中最早一段的开始时刻 */
+    private var openStart: UtteranceStart? = null
+
     /** 自上个单元边界以来的原文/译文增量，凑成一句再弹出 */
     private val unitSource = StringBuilder()
     private val unitTarget = StringBuilder()
@@ -42,8 +54,20 @@ class AliyunTurnPairer(
     private var sourceTurnEnded = false
     private var targetTurnEnded = false
 
-    /** 原文增量（conversation.item.input_audio_transcription.delta 的 delta） */
-    fun appendSource(chunk: String) = synchronized(lock) {
+    /**
+     * 原文增量（conversation.item.input_audio_transcription.delta 的 delta）。
+     *
+     * @param arrivalNanos 增量到达时刻（System.nanoTime）
+     * @param audioStartMs 引擎给出的该段在输入音频上的起点（毫秒），未知为 -1
+     */
+    fun appendSource(
+        chunk: String,
+        arrivalNanos: Long = System.nanoTime(),
+        audioStartMs: Long = -1L,
+    ) = synchronized(lock) {
+        if (chunk.isNotBlank() && openStart == null) {
+            openStart = UtteranceStart(arrivalNanos, audioStartMs)
+        }
         appendDelta(sourceBuffer, chunk)
     }
 
@@ -80,6 +104,7 @@ class AliyunTurnPairer(
             if (sourceTurnEnded) {
                 unitSource.clear()
                 unitTarget.clear()
+                if (sourceBuffer.isBlank()) openStart = null
             }
             sourceTurnEnded = true
             flushTurnTail()
@@ -113,16 +138,20 @@ class AliyunTurnPairer(
      * 每个单元两侧的增量一一对应，但单元常在半句处切分，所以先各自累积，
      * 译文凑到句末标点（或长度上限）再弹出一对，让字幕按句替换而不是一路变长。
      */
-    fun finishTargetUnit() = synchronized(lock) {
+    fun finishTargetUnit(nowNanos: Long = System.nanoTime()) = synchronized(lock) {
         unitsSeen = true
         moveToUnitBuffers()
-        if (unitTargetEndsSentence()) flushUnit()
+        if (unitTargetEndsSentence()) flushUnit(nowNanos)
     }
 
+    /** 未收句的原文整体收句（进入等译文队列），句首时刻随之移交 */
     private fun finishSource(transcript: String) {
+        val start = openStart
+        openStart = null
         val text = transcript.trim()
         if (text.isEmpty()) return
         sourceAwaitingTarget.addLast(text)
+        awaitingStarts.addLast(start)
         enforceAwaitingBound()
     }
 
@@ -131,18 +160,27 @@ class AliyunTurnPairer(
         if (text.isEmpty()) return
         if (sourceAwaitingTarget.isEmpty()) return
         sourceDone.addLast(sourceAwaitingTarget.removeFirst())
+        doneStarts.addLast(awaitingStarts.removeFirstOrNull())
         targetDone.addLast(text)
     }
 
     /** 原文与译文各已确认一整句时弹出一对；否则 null。 */
-    fun pollPaired(): Pair<String, String>? = synchronized(lock) {
+    fun pollPaired(): Pair<String, String>? = pollPairedWithStart()?.let { it.source to it.target }
+
+    /** 同 [pollPaired]，并带出这句原文的开始时刻（未知时 start 为 null） */
+    fun pollPairedWithStart(): PairedText? = synchronized(lock) {
         if (sourceDone.isEmpty() || targetDone.isEmpty()) return null
-        sourceDone.removeFirst() to targetDone.removeFirst()
+        PairedText(sourceDone.removeFirst(), targetDone.removeFirst(), doneStarts.removeFirstOrNull())
     }
 
     /** 当前尚未配对的原文（已确认但等译文的部分 + 本单元增量），用于 partial 显示 */
     fun partialSource(): String = synchronized(lock) {
         (sourceAwaitingTarget.joinToString("") + unitSource + sourceBuffer).trim()
+    }
+
+    /** [partialSource] 的开始时刻：最早一条有记录的等译文原文的，没有则取未收句原文的 */
+    fun partialStart(): UtteranceStart? = synchronized(lock) {
+        awaitingStarts.firstOrNull { it != null } ?: openStart
     }
 
     /** 当前尚未配对的译文，用于 partial 显示 */
@@ -158,6 +196,9 @@ class AliyunTurnPairer(
         sourceAwaitingTarget.clear()
         sourceDone.clear()
         targetDone.clear()
+        awaitingStarts.clear()
+        doneStarts.clear()
+        openStart = null
         unitsSeen = false
         sourceTurnEnded = false
         targetTurnEnded = false
@@ -186,7 +227,7 @@ class AliyunTurnPairer(
      * 完整的一整句不拆：句末标点后整句弹出。只有长时间没有句末标点、
      * 达到兜底长度时才在上限内切一段，余下部分留在缓冲里。
      */
-    private fun flushUnit() {
+    private fun flushUnit(nowNanos: Long) {
         val source = unitSource.toString().trim()
         val target = unitTarget.toString().trim()
         if (source.isEmpty() || target.isEmpty()) return
@@ -205,12 +246,20 @@ class AliyunTurnPairer(
             unitSource.append(source.substring(sourceCut))
             sourceDone.addLast(sourcePart)
             targetDone.addLast(targetPart)
+            // 切下的前半句沿用句首时刻；余下部分的开始时刻按原文字数比例在「句首 → 现在」之间插值
+            val start = openStart
+            doneStarts.addLast(start)
+            openStart = start?.let {
+                UtteranceStart(it.arrivalNanos + (nowNanos - it.arrivalNanos) * sourceCut / source.length)
+            }
             return
         }
         unitSource.clear()
         unitTarget.clear()
         sourceDone.addLast(source)
         targetDone.addLast(target)
+        doneStarts.addLast(openStart)
+        openStart = null
     }
 
     /**
@@ -230,9 +279,11 @@ class AliyunTurnPairer(
     private fun flushTurnTail() {
         if (!sourceTurnEnded || !targetTurnEnded) return
         moveToUnitBuffers()
-        flushUnit()
+        flushUnit(System.nanoTime())
         unitSource.clear()
         unitTarget.clear()
+        // 未收句的原文已全部弹出或丢弃
+        openStart = null
         unitsSeen = false
         sourceTurnEnded = false
         targetTurnEnded = false
@@ -240,7 +291,10 @@ class AliyunTurnPairer(
 
     /** 译文长期不到时，暂存的已完成原文不能无限堆积 */
     private fun enforceAwaitingBound() {
-        while (sourceAwaitingTarget.size > MAX_UNPAIRED) sourceAwaitingTarget.removeFirst()
+        while (sourceAwaitingTarget.size > MAX_UNPAIRED) {
+            sourceAwaitingTarget.removeFirst()
+            awaitingStarts.removeFirstOrNull()
+        }
     }
 
     private companion object {

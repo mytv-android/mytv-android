@@ -417,6 +417,8 @@
     <string name="ui_player_view_debug_ai_model_downloading">Downloading %1$d%%</string>
     <string name="ui_player_view_debug_ai_model_ready">Ready</string>
     <string name="ui_player_view_debug_ai_model_error">Error: %1$s</string>
+    <string name="ui_player_view_debug_asr_title">Live captions</string>
+    <string name="ui_player_view_debug_asr_ahead_lead">Lead: actual %1$.1f s / target %2$.1f s</string>
     <string name="ui_player_view_tag_anime4k">Anime4K</string>
     <string name="ui_player_view_tag_fsr">FSR</string>
     <string name="ui_player_view_tag_sgsr1">SGSR1</string>
@@ -605,7 +607,7 @@
     <string name="ui_player_view_asr_soniox_api_key">Soniox API Key</string>
     <string name="ui_player_view_asr_soniox_api_key_desc">Obtain from the Soniox console; stored locally only, never cloud-synced</string>
     <string name="ui_player_view_asr_leading_subtitles">Experimental leading subtitles (HLS)</string>
-    <string name="ui_player_view_asr_leading_subtitles_desc">Media3 HLS actively decodes future segments for early recognition. Subtitles still display at their media time; unsupported streams fall back automatically.</string>
+    <string name="ui_player_view_asr_leading_subtitles_desc">Media3 HLS actively decodes future segments for early recognition and shows subtitles at the start of speech (about 0.15 s early). Live streams may play further behind the live edge to make room for the lead; unsupported streams fall back automatically.</string>
     <string name="ui_player_view_asr_lead_time">Leading subtitle lead time</string>
     <string name="ui_player_view_asr_lead_time_desc">Active recognition prefers current playback position plus this offset. If the playlist does not expose that far ahead, it uses the farthest available future segments.</string>
     <string name="ui_player_view_asr_lead_time_value">%d ms</string>

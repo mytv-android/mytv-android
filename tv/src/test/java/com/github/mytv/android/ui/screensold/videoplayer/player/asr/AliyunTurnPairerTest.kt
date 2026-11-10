@@ -176,4 +176,121 @@ class AliyunTurnPairerTest {
         assertNull(pairer.pollPaired())
         assertEquals("", pairer.partialSource())
     }
+
+    @Test
+    fun pairedSentenceCarriesArrivalOfItsFirstSourceDelta() {
+        val pairer = AliyunTurnPairer()
+        pairer.appendSource("Hello ", arrivalNanos = 100L)
+        pairer.appendSource("world.", arrivalNanos = 200L)
+        assertEquals(AliyunTurnPairer.UtteranceStart(100L), pairer.partialStart())
+
+        pairer.completeSource("Hello world.")
+        pairer.completeTarget("你好世界。")
+
+        val pair = pairer.pollPairedWithStart()
+        assertEquals("Hello world.", pair!!.source)
+        assertEquals("你好世界。", pair.target)
+        assertEquals(AliyunTurnPairer.UtteranceStart(100L), pair.start)
+        assertNull(pairer.partialStart())
+
+        // 下一句从自己的首段增量算起
+        pairer.appendSource("Second", arrivalNanos = 500L)
+        assertEquals(AliyunTurnPairer.UtteranceStart(500L), pairer.partialStart())
+    }
+
+    @Test
+    fun partialStartPrefersSentenceAwaitingTranslation() {
+        val pairer = AliyunTurnPairer()
+        pairer.appendSource("First.", arrivalNanos = 100L)
+        pairer.completeSource("First.")
+        pairer.appendSource("Second", arrivalNanos = 300L)
+
+        // partial 文本从等译文的第一句开始
+        assertEquals("First.Second", pairer.partialSource())
+        assertEquals(AliyunTurnPairer.UtteranceStart(100L), pairer.partialStart())
+
+        pairer.completeTarget("第一。")
+        assertEquals(AliyunTurnPairer.UtteranceStart(100L), pairer.pollPairedWithStart()!!.start)
+        assertEquals(AliyunTurnPairer.UtteranceStart(300L), pairer.partialStart())
+    }
+
+    @Test
+    fun audioStartFromEngineIsCarriedThroughEndpoint() {
+        val pairer = AliyunTurnPairer()
+        // Soniox：原文 token 带 start_ms，只取一句里第一段的
+        pairer.appendSource("How ", arrivalNanos = 10L, audioStartMs = 1_234L)
+        pairer.appendSource("are you?", arrivalNanos = 20L, audioStartMs = 1_500L)
+        pairer.appendTarget("你好吗？")
+        pairer.completeTurn()
+
+        val pair = pairer.pollPairedWithStart()
+        assertEquals("How are you?", pair!!.source)
+        assertEquals(AliyunTurnPairer.UtteranceStart(10L, 1_234L), pair.start)
+    }
+
+    @Test
+    fun unitFlushCarriesStartOfWholeSentence() {
+        val pairer = AliyunTurnPairer()
+        pairer.appendSource("Welcome ", arrivalNanos = 100L)
+        pairer.appendTarget("欢迎，")
+        pairer.finishTargetUnit(nowNanos = 150L)
+        pairer.appendSource("back home.", arrivalNanos = 200L)
+        pairer.appendTarget("回到现场。")
+        pairer.finishTargetUnit(nowNanos = 250L)
+
+        val pair = pairer.pollPairedWithStart()
+        assertEquals("Welcome back home.", pair!!.source)
+        assertEquals(AliyunTurnPairer.UtteranceStart(100L), pair.start)
+        assertNull(pairer.partialStart())
+    }
+
+    @Test
+    fun hardCutRemainderStartIsInterpolatedBySourceLength() {
+        val pairer = AliyunTurnPairer(hardCutChars = 20)
+        pairer.appendSource("a".repeat(40), arrivalNanos = 1_000L)
+        pairer.appendTarget("字".repeat(30))
+        pairer.finishTargetUnit(nowNanos = 2_000L)
+
+        // 无标点长句在 20 字处硬切，原文按比例切在 40 * 20 / 30 = 26
+        val pair = pairer.pollPairedWithStart()
+        assertEquals("a".repeat(26), pair!!.source)
+        assertEquals("字".repeat(20), pair.target)
+        assertEquals(AliyunTurnPairer.UtteranceStart(1_000L), pair.start)
+        // 余下部分的开始时刻：1000 + (2000 - 1000) * 26 / 40
+        assertEquals("a".repeat(14), pairer.partialSource())
+        assertEquals(AliyunTurnPairer.UtteranceStart(1_650L), pairer.partialStart())
+    }
+
+    @Test
+    fun resetClearsTrackedStarts() {
+        val pairer = AliyunTurnPairer()
+        pairer.appendSource("x", arrivalNanos = 100L)
+        pairer.completeSource("x.")
+        pairer.appendSource("y", arrivalNanos = 200L)
+        pairer.reset()
+
+        assertNull(pairer.partialStart())
+        assertNull(pairer.pollPairedWithStart())
+
+        pairer.appendSource("z", arrivalNanos = 300L)
+        pairer.completeSource("z.")
+        pairer.completeTarget("Z。")
+        assertEquals(AliyunTurnPairer.UtteranceStart(300L), pairer.pollPairedWithStart()!!.start)
+    }
+
+    @Test
+    fun droppedUnpairedSourcesDropTheirStarts() {
+        val pairer = AliyunTurnPairer()
+        for (i in 1..6) {
+            pairer.appendSource("S$i", arrivalNanos = i * 100L)
+            pairer.completeSource("S$i.")
+        }
+        // 只保留最近 4 句等译文：S1、S2 与其开始时刻一起丢弃
+        assertEquals(AliyunTurnPairer.UtteranceStart(300L), pairer.partialStart())
+
+        pairer.completeTarget("第三句。")
+        val pair = pairer.pollPairedWithStart()
+        assertEquals("S3.", pair!!.source)
+        assertEquals(AliyunTurnPairer.UtteranceStart(300L), pair.start)
+    }
 }

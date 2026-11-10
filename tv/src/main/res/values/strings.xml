@@ -428,6 +428,8 @@
     <string name="ui_player_view_debug_ai_model_downloading">下载中 %1$d%%</string>
     <string name="ui_player_view_debug_ai_model_ready">已就绪</string>
     <string name="ui_player_view_debug_ai_model_error">错误：%1$s</string>
+    <string name="ui_player_view_debug_asr_title">实时字幕</string>
+    <string name="ui_player_view_debug_asr_ahead_lead">领先：实际 %1$.1f 秒 / 设定 %2$.1f 秒</string>
     <string name="ui_player_view_tag_anime4k">Anime4K</string>
     <string name="ui_player_view_tag_fsr">FSR</string>
     <string name="ui_player_view_tag_sgsr1">SGSR1</string>
@@ -620,7 +622,7 @@
     <string name="ui_player_view_asr_soniox_api_key">Soniox API Key</string>
     <string name="ui_player_view_asr_soniox_api_key_desc">Soniox 控制台申请，仅存本机，不参与云同步</string>
     <string name="ui_player_view_asr_leading_subtitles">实验性领先字幕（HLS）</string>
-    <string name="ui_player_view_asr_leading_subtitles_desc">Media3 HLS 会主动解码未来分片并提前识别；不提前显示字幕，不支持的流会自动回退。</string>
+    <string name="ui_player_view_asr_leading_subtitles_desc">Media3 HLS 会主动解码未来分片并提前识别，字幕按说话起点显示（约提前 0.15 秒）；直播会按需拉开与直播边缘的距离以留出提前量，不支持的流会自动回退。</string>
     <string name="ui_player_view_asr_lead_time">领先字幕提前量</string>
     <string name="ui_player_view_asr_lead_time_desc">主动识别优先从当前播放进度加上该时间的位置开始；如果播放列表没有这么远的未来分片，则使用能取到的最远未来分片。</string>
     <string name="ui_player_view_asr_lead_time_value">%d ms</string>

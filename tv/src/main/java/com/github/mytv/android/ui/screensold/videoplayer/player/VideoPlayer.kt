@@ -289,9 +289,11 @@ abstract class VideoPlayer(
 
     private fun queryGatedAsrEntry(positionMs: Long): Pair<Long, PtsSubtitleStore.Entry>? {
         val playbackPtsUs = positionMs * 1000L
-        val entry = ptsStore.queryEntry(playbackPtsUs) ?: return null
+        // 提前 GATED_PREROLL_US 出字幕：按句首 PTS 卡点显示时，字幕总比开口慢半拍
+        val lookupPtsUs = playbackPtsUs + GATED_PREROLL_US
+        val entry = ptsStore.queryEntry(lookupPtsUs) ?: return null
         val entryPtsUs = entry.first
-        if (entryPtsUs > playbackPtsUs) return null
+        if (entryPtsUs > lookupPtsUs) return null
         val entryEndPtsUs = entry.second.endPtsUs.takeIf { it >= entryPtsUs }
         // 云端流式 ASR（百炼/Gemini/Soniox）的整句文本是一次性成批到达的：endPts 只是
         // “文本轮询时刻”，不是语音结束。只按它收起会让每条字幕停留约半秒就消失。
@@ -1064,6 +1066,11 @@ abstract class VideoPlayer(
     private val onInterruptListeners = mutableListOf<() -> Unit>()
     private val onPlaybackEndedListeners = mutableListOf<() -> Unit>()
     private val onFallbackToWebViewListeners = mutableListOf<(String) -> Unit>()
+    private val onAsrAheadLeadListeners = mutableListOf<(leadMs: Long?) -> Unit>()
+
+    /** 上一次上报的实际领先量与上报时刻（毫秒），按 [ASR_AHEAD_LEAD_REPORT_INTERVAL_MS] 节流 */
+    private var lastAsrAheadLeadMs: Long? = null
+    private var lastAsrAheadLeadReportAtMs = Long.MIN_VALUE
 
     private fun clearAllListeners() {
         onResolutionListeners.clear()
@@ -1080,6 +1087,7 @@ abstract class VideoPlayer(
         onInterruptListeners.clear()
         onPlaybackEndedListeners.clear()
         onFallbackToWebViewListeners.clear()
+        onAsrAheadLeadListeners.clear()
         onASRResultListeners.clear()
         onAheadStateListeners.clear()
     }
@@ -1387,11 +1395,28 @@ abstract class VideoPlayer(
                 ),
             )
             onCurrentPositionChanged.forEach { it(position) }
+            reportAsrAheadLead()
             // 领先字幕：随播放位置刷新一次 cue，让 ptsStore 中已就绪的文本按时显示
             if (asrUseGatedDisplay && !subtitleTrackAvailable) {
                 triggerCues(lastCues)
             }
         }
+    }
+
+    /** 领先字幕的实际领先量（毫秒）；内核在领先识别运行时覆写，未运行时为 null */
+    protected open fun currentAsrAheadLeadMs(): Long? = null
+
+    /** 随播放位置刷新，每秒最多上报一次；持续为 null 时不重复上报 */
+    private fun reportAsrAheadLead() {
+        val nowMs = System.nanoTime() / 1_000_000L
+        if (lastAsrAheadLeadReportAtMs != Long.MIN_VALUE &&
+            nowMs - lastAsrAheadLeadReportAtMs < ASR_AHEAD_LEAD_REPORT_INTERVAL_MS
+        ) return
+        lastAsrAheadLeadReportAtMs = nowMs
+        val leadMs = currentAsrAheadLeadMs()
+        if (leadMs == null && lastAsrAheadLeadMs == null) return
+        lastAsrAheadLeadMs = leadMs
+        onAsrAheadLeadListeners.forEach { it(leadMs) }
     }
 
     protected fun triggerPlaybackEnded() {
@@ -1675,6 +1700,10 @@ abstract class VideoPlayer(
         onFallbackToWebViewListeners.add(listener)
     }
 
+    fun onAsrAheadLead(listener: (leadMs: Long?) -> Unit) {
+        onAsrAheadLeadListeners.add(listener)
+    }
+
     /**
      * @param errorCodeName 符号化错误名，如 MEDIA3_ERROR_IO_BAD_HTTP_STATUS
      * @param errorCode 与 errorCodeName 对应的错误码
@@ -1748,6 +1777,12 @@ abstract class VideoPlayer(
     }
 
     companion object {
+        /** 领先字幕比句首 PTS 提前这么多显示：人眼读到字需要时间，略早于开口更跟得上对白。 */
+        private const val GATED_PREROLL_US = 150_000L
+
+        /** 播放器信息里「实际领先量」的刷新间隔 */
+        private const val ASR_AHEAD_LEAD_REPORT_INTERVAL_MS = 1_000L
+
         /** 有结束 PTS 的字幕在语音段结束后额外保留一点时间，避免刚说完就闪掉。 */
         private const val GATED_DISPLAY_TAIL_US = 500_000L
 

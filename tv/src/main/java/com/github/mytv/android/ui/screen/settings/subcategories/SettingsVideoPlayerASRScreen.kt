@@ -53,7 +53,7 @@ fun SettingsVideoPlayerASRScreen(
     onDeleteModel: suspend (String) -> Unit = {},
     asrModeProvider: () -> Configs.ASRMode = { Configs.ASRMode.RENDERER_ONLY },
     onASRModeChanged: (Configs.ASRMode) -> Unit = {},
-    leadTimeMsProvider: () -> Int = { 500 },
+    leadTimeMsProvider: () -> Int = { 3000 },
     onLeadTimeMsChanged: (Int) -> Unit = {},
     autoStreamingFallbackProvider: () -> Boolean = { true },
     onAutoStreamingFallbackChanged: (Boolean) -> Unit = {},

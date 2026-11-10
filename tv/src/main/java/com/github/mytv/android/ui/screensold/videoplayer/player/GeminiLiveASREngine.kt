@@ -12,8 +12,9 @@ import java.io.ByteArrayOutputStream
  * 按句配对后作为 endpoint 结果抛出；译文经 [StreamingAsrResult.translation]
  * 随结果下发，下游不再调用外部翻译引擎。
  *
- * 注意：云端识别有网络往返延迟，PTS 按文本到达时的音频帧锚定，
- * 因此比本地流式引擎晚约一个往返时延。
+ * 注意：云端识别有网络往返延迟，服务端不给音频时间戳，也不提供句首到达时刻；
+ * 管线按轮询到文本的时刻、估计的识别延迟与语音起点反推句首 PTS，
+ * 不再直接取文本到达时正在喂的音频帧。
  */
 class GeminiLiveASREngine(
     private val apiKey: String,
@@ -34,6 +35,8 @@ class GeminiLiveASREngine(
 
     @Volatile
     private var connected = false
+
+    override val isAsync: Boolean get() = true
 
     suspend fun initialize(): Boolean {
         if (apiKey.isBlank()) return false

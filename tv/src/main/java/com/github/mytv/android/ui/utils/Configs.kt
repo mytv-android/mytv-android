@@ -1639,7 +1639,7 @@ object Configs {
     /** 播放器 ASR 领先字幕显示提前量（毫秒） */
     var videoPlayerASRLeadTimeMs by SpState.int(
         KEY.VIDEO_PLAYER_ASR_LEAD_TIME_MS.name,
-        500,
+        3000,
     )
 
     /** 播放器 ASR 非领先路径自动优先流式模型 */

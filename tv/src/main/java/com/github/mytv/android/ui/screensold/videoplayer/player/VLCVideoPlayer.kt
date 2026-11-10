@@ -565,6 +565,9 @@ class VLCVideoPlayer(
         asrUseGatedDisplay = false
     }
 
+    override fun currentAsrAheadLeadMs(): Long? =
+        if (aheadRunning) aheadCoordinator.currentLeadUs()?.div(1000) else null
+
     private fun clearAheadSubtitleState() {
         ptsStore.clear()
         translationStore.clear()

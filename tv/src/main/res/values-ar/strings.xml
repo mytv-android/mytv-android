@@ -408,6 +408,8 @@
     <string name="ui_player_view_debug_ai_model_downloading">جارٍ التنزيل %1$d%%</string>
     <string name="ui_player_view_debug_ai_model_ready">جاهز</string>
     <string name="ui_player_view_debug_ai_model_error">خطأ: %1$s</string>
+    <string name="ui_player_view_debug_asr_title">الترجمة الحية</string>
+    <string name="ui_player_view_debug_asr_ahead_lead">التقدم: الفعلي %1$.1f ث / المستهدف %2$.1f ث</string>
     <string name="ui_player_view_tag_anime4k">Anime4K</string>
     <string name="ui_player_view_tag_fsr">FSR</string>
     <string name="ui_player_view_tag_sgsr1">SGSR1</string>

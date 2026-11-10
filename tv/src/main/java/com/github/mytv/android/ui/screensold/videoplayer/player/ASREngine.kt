@@ -76,6 +76,12 @@ class NoOpASREngine : ASREngine {
  *     调用方应记录这一句为 final 并继续给下一句喂音；引擎内部已自动重置流。
  */
 interface ASRStreamingEngine {
+    /**
+     * true = 云端引擎：结果经网络异步到达，与 [acceptWaveform] 的调用节奏无关，
+     * 调用方需按固定间隔轮询；false = 本地引擎，[acceptWaveform] 内同步解码，喂完即可轮询。
+     */
+    val isAsync: Boolean get() = false
+
     /** 投递一段单通道 16kHz float PCM（[-1,1]）。引擎自己处理增量解码。 */
     fun acceptWaveform(samples: FloatArray, sampleRate: Int)
 
@@ -93,5 +99,9 @@ data class StreamingAsrResult(
     val isEndpoint: Boolean,
     /** 引擎自带译文时非空（Gemini live-translate），此时下游跳过外部翻译引擎 */
     val translation: String? = null,
+    /** 本句在引擎输入音频上的准确起点（毫秒，从喂给本引擎实例的第一个采样起算）；-1 = 未知 */
+    val audioStartMs: Long = -1L,
+    /** 本句第一段原文从服务端到达时的 System.nanoTime()；-1 = 未知 */
+    val textArrivalNanos: Long = -1L,
 )
 

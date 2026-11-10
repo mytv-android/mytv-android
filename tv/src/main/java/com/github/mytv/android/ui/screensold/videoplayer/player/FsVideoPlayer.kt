@@ -32,7 +32,6 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -689,23 +688,14 @@ class FsVideoPlayer(
             session.pipeline.start()
             asrUseStreaming = session.isStreaming
             asrUseVad = session.usesVad
-            // 回调不带 PTS，用「播放位置 + 解码领先量」近似媒体时间，开启门控显示。
+            // 回调不带 PTS，用播放位置近似媒体时间，开启门控显示。
             asrUseGatedDisplay = true
             val tap = FsAudioTap().also { it.start() }
             asrTap = tap
             asrPipeline = session.pipeline
             asrTapJob = coroutineScope.launch(Dispatchers.IO) {
-                // 领先字幕提前量：解码位置超出「播放位置 + 提前量」时先不喂识别，
-                // 避免直播源把 ASR 推得太远、白白烧云端额度。
-                val leadUs = Configs.videoPlayerASRLeadTimeMs.coerceAtLeast(0) * 1_000L
-                tap.frames.collect { frame ->
-                    while (currentCoroutineContext().isActive) {
-                        val positionMs = runCatching { target.currentPosition }.getOrNull() ?: break
-                        if (frame.ptsUs <= positionMs * 1_000L + leadUs) break
-                        delay(50L)
-                    }
-                    if (currentCoroutineContext().isActive) session.pipeline.feed(frame)
-                }
+                // 采样回调在输出端，送进来的就是正在播的音频，不会领先播放位置，直接喂识别
+                tap.frames.collect { frame -> session.pipeline.feed(frame) }
             }
             asrSubtitleJob = coroutineScope.launch {
                 session.pipeline.subtitleFlow.collect { triggerASRResult(it) }
@@ -716,9 +706,11 @@ class FsVideoPlayer(
                     return@withContext
                 }
                 target.setOnAudioSamplesListener { samples, sampleRate, channels ->
+                    // 回调发生在音频输出阶段（sdl_audio_callback 把 PCM 交给 AudioTrack 时），
+                    // 不在解码阶段；audioCachedDuration 是包队列 + 帧队列的深度，再加上去会把
+                    // PTS 整体推到未来一个缓冲深度。直接用当前播放位置标注。
                     val positionMs = runCatching { target.currentPosition }.getOrDefault(0L)
-                    val aheadMs = runCatching { target.audioCachedDuration }.getOrDefault(0L)
-                    tap.onFrame(samples, sampleRate, channels, (positionMs + aheadMs) * 1000L)
+                    tap.onFrame(samples, sampleRate, channels, positionMs * 1000L)
                 }
                 logger.i("FSPlayer ASR 已启动")
             }

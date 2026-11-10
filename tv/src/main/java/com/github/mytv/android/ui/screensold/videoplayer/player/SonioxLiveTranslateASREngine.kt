@@ -13,8 +13,9 @@ import java.io.ByteArrayOutputStream
  * 随结果下发，下游不再调用外部翻译引擎。不复用 [GeminiTranscriptPairer]：Soniox 的
  * 定稿 token 是纯追加，Gemini 的增量会重发整段文本，切句方式不同。
  *
- * 注意：云端识别有网络往返延迟，PTS 按文本到达时的音频帧锚定，
- * 因此比本地流式引擎晚约一个往返时延。
+ * 注意：云端识别有网络往返延迟。原文 token 带 start_ms（相对本连接上行音频的起点），
+ * 结果经 [StreamingAsrResult.audioStartMs] 带出句首在输入音频上的准确位置，
+ * 管线据此直接换算句首 PTS，不受往返延迟影响。
  */
 class SonioxLiveTranslateASREngine(
     private val apiKey: String,
@@ -36,6 +37,8 @@ class SonioxLiveTranslateASREngine(
     @Volatile
     private var connected = false
 
+    override val isAsync: Boolean get() = true
+
     suspend fun initialize(): Boolean {
         if (apiKey.isBlank() || endpoint.isBlank()) return false
         val c = SonioxLiveTranslateClient(
@@ -44,7 +47,8 @@ class SonioxLiveTranslateASREngine(
             modelId = MODEL_ID,
             // 引擎内统一归一化语言码，调用方直接传设置页的短码即可
             targetLanguageCode = toIso639(targetLanguageCode),
-            onSourceText = { pairer.appendSource(it) },
+            // start_ms 是该 token 在本连接上行音频里的起点，与管线喂入的采样序号同一起点
+            onSourceText = { text, startMs -> pairer.appendSource(text, System.nanoTime(), startMs) },
             onTargetText = { pairer.appendTarget(it) },
             // <end> 哨兵不带文本，两侧都以本轮已追加的定稿 token 收句
             onEndpoint = { pairer.completeTurn() },
@@ -80,18 +84,27 @@ class SonioxLiveTranslateASREngine(
 
     override fun pollResult(): StreamingAsrResult? {
         // 已成对的整句优先抛出（带译文）
-        pairer.pollPaired()?.let { (src, tgt) ->
+        pairer.pollPairedWithStart()?.let { pair ->
             lastPartial = ""
-            return StreamingAsrResult(src, isEndpoint = true, translation = tgt)
+            return StreamingAsrResult(
+                pair.source,
+                isEndpoint = true,
+                translation = pair.target,
+                audioStartMs = pair.start?.audioStartMs ?: -1L,
+                textArrivalNanos = pair.start?.arrivalNanos ?: -1L,
+            )
         }
         // 否则回报未成句的 partial（原文变化时才报）
         val partial = pairer.partialSource()
         if (partial.isBlank() || partial == lastPartial) return null
         lastPartial = partial
+        val start = pairer.partialStart()
         return StreamingAsrResult(
             partial,
             isEndpoint = false,
             translation = pairer.partialTarget().ifBlank { null },
+            audioStartMs = start?.audioStartMs ?: -1L,
+            textArrivalNanos = start?.arrivalNanos ?: -1L,
         )
     }
 

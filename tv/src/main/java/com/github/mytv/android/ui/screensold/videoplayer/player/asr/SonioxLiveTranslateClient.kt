@@ -33,7 +33,8 @@ internal class SonioxLiveTranslateClient(
     private val apiKey: String,
     private val modelId: String,
     private val targetLanguageCode: String,
-    private val onSourceText: (String) -> Unit,
+    /** 原文 token：文本 + start_ms（相对本连接上行音频起点的毫秒数，缺省为 -1） */
+    private val onSourceText: (String, Long) -> Unit,
     private val onTargetText: (String) -> Unit,
     /** 端点检测的 <end> 哨兵：本段说话结束，两侧都以已定稿的 token 收句 */
     private val onEndpoint: () -> Unit = {},
@@ -188,7 +189,7 @@ internal class SonioxLiveTranslateClient(
                 if (token.optString("translation_status") == "translation") {
                     onTargetText(t)
                 } else {
-                    onSourceText(t)
+                    onSourceText(t, token.optLong("start_ms", -1L))
                 }
             }
         }

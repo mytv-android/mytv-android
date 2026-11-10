@@ -338,6 +338,7 @@ fun VideoPlayerScreen(
             metadataProvider = state::metadata,
             realtimeBitrateProvider = state::realtimeBitrate,
             realtimeFrameRateProvider = state::realtimeFrameRate,
+            asrAheadLeadMsProvider = state::asrAheadLeadMs,
             errorProvider = state::error,
             errorDetailProvider = state::errorDetail,
             componentNotReadyProvider = { state.componentNotReady },
@@ -359,6 +360,7 @@ fun VideoPlayerScreenCover(
     metadataProvider: () -> VideoPlayer.Metadata = { VideoPlayer.Metadata() },
     realtimeBitrateProvider: () -> Int? = { null },
     realtimeFrameRateProvider: () -> Float? = { null },
+    asrAheadLeadMsProvider: () -> Long? = { null },
     errorProvider: () -> String? = { null },
     errorDetailProvider: () -> String? = { null },
     componentNotReadyProvider: () -> NativeComponent? = { null },
@@ -379,6 +381,7 @@ fun VideoPlayerScreenCover(
                     metadataProvider = metadataProvider,
                     realtimeBitrateProvider = realtimeBitrateProvider,
                     realtimeFrameRateProvider = realtimeFrameRateProvider,
+                    asrAheadLeadMsProvider = asrAheadLeadMsProvider,
                 )
             }
         }

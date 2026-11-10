@@ -21,6 +21,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import com.github.mytv.android.ui.screensold.videoplayer.player.ASREngine
@@ -481,7 +482,7 @@ class HlsAheadCoordinatorTest {
     }
 
     @Test
-    fun offlineAheadUsesFeedAheadAndStreamingAheadUsesFeed() = runBlocking {
+    fun offlineAndStreamingAheadBothFeedThroughFeedAhead() = runBlocking {
         val offlineTransport = RecordingTransport(listOf(response(MEDIA, "https://example.com/offline.m3u8")))
         val offlineEngine = RecordingOfflineEngine()
         val offlinePipelines = RecordingPipelineFactory(
@@ -521,6 +522,32 @@ class HlsAheadCoordinatorTest {
         streamingDecoders.created.single().frame()
         eventually { streamingEngine.accepted == 1 }
         streamingCoordinator.close()
+    }
+
+    @Test
+    fun currentLeadReportsFedAudioAheadOfPlaybackOnlyWhileActive() = runBlocking {
+        val transport = RecordingTransport(listOf(response(MEDIA, "https://example.com/media.m3u8")))
+        val decoderFactory = RecordingDecoderFactory()
+        val adapter = RecordingAdapter()
+        val coordinator = coordinator(
+            transport.client,
+            RecordingPipelineFactory(streaming = true, streamingEngine = RecordingStreamingEngine()),
+            decoderFactory,
+            adapter,
+        )
+
+        coordinator.start(source(transport.client))
+        eventually { adapter.states.lastOrNull()?.state == AheadAsrState.AHEAD_ACTIVE }
+        // 还没喂音：未知
+        assertNull(coordinator.currentLeadUs())
+
+        // 喂入 PTS=1s 的音频，播放位置为 0
+        decoderFactory.created.single().frame()
+        eventually { coordinator.currentLeadUs() == 1_000_000L }
+
+        coordinator.stop()
+        assertNull(coordinator.currentLeadUs())
+        coordinator.close()
     }
 
     @Test

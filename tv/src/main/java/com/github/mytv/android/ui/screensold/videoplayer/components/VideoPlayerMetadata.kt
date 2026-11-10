@@ -35,10 +35,12 @@ fun VideoPlayerMetadata(
     metadataProvider: () -> VideoPlayer.Metadata = { VideoPlayer.Metadata() },
     realtimeBitrateProvider: () -> Int? = { null },
     realtimeFrameRateProvider: () -> Float? = { null },
+    asrAheadLeadMsProvider: () -> Long? = { null },
 ) {
     val metadata = metadataProvider()
     val realtimeBitrate = realtimeBitrateProvider()
     val realtimeFrameRate = realtimeFrameRateProvider()
+    val asrAheadLeadMs = asrAheadLeadMsProvider()
     val dynamicCinema = LocalDynamicCinemaTokens.current
     val realtimeModelState by RealtimeSuperResolutionModelManager.state.collectAsState()
     val aiBackend by RealtimeAiSuperResolution.activeBackend.collectAsState()
@@ -195,6 +197,23 @@ fun VideoPlayerMetadata(
                         nnSubtitleTracks.forEach { nnSubtitle ->
                             nnSubtitle.language?.let { language -> Text("语言: $language") }
                         }
+                    }
+                }
+            }
+            asrAheadLeadMs?.let { nnLeadMs ->
+                Column {
+                    Text(
+                        stringResource(R.string.ui_player_view_debug_asr_title),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Column(modifier = Modifier.padding(start = 10.dp)) {
+                        Text(
+                            stringResource(
+                                R.string.ui_player_view_debug_asr_ahead_lead,
+                                nnLeadMs / 1000f,
+                                Configs.videoPlayerASRLeadTimeMs / 1000f,
+                            ),
+                        )
                     }
                 }
             }

@@ -129,6 +129,9 @@ class Media3VideoPlayer(
     private var fallbackPipelineSubtitleJob: Job? = null
     private var failedPlaybackStreamingFallbackModelId: String? = null
     private var hlsAheadEnabled = false
+
+    /** 领先字幕：本源是否已检查过直播边缘距离（每个源就绪后只检查一次） */
+    private var aheadLiveOffsetChecked = false
     private var selectedAudioIdentity: Media3AudioTrackIdentity? = null
     private var audioObservationGeneration = 0L
     private var selectedAudioObservation: HlsAudioTrackObservation? = null
@@ -920,6 +923,7 @@ class Media3VideoPlayer(
             if (!isCurrent()) return@launch
             if (mediaSource != null) {
                 contentTypeAttempts[contentType ?: Util.inferContentType(Uri.parse(playData.url))] = true
+                aheadLiveOffsetChecked = false
                 targetPlayer.setMediaSource(mediaSource)
                 targetPlayer.playWhenReady = playRequested
                 targetPlayer.prepare()
@@ -1047,6 +1051,7 @@ class Media3VideoPlayer(
                 triggerReady()
                 triggerDuration(videoPlayer.duration)
                 startUpdatePositionJob()
+                ensureAheadLiveOffset()
             }
 
             if (playbackState != Player.STATE_BUFFERING) {
@@ -1391,6 +1396,8 @@ class Media3VideoPlayer(
         if (isLiveWindow) {
             // 自适应直播（HLS/DASH）：直接 seek 回直播边缘，免去重连
             logger.i("生命周期暂停过久，seek 追回直播边缘")
+            // 回到默认直播位置后重新检查领先字幕所需的边缘距离
+            aheadLiveOffsetChecked = false
             videoPlayer.seekToDefaultPosition()
         } else {
             // progressive TS 等无直播窗口的源没有可 seek 的边缘，重连追实时
@@ -1418,6 +1425,40 @@ class Media3VideoPlayer(
         )
         if (hlsAheadEnabled) aheadCoordinator.seekTo(asrPosition * 1000L)
         videoPlayer.seekTo(position)
+    }
+
+    override fun currentAsrAheadLeadMs(): Long? =
+        if (hlsAheadEnabled) aheadCoordinator.currentLeadUs()?.div(1000) else null
+
+    /**
+     * 领先字幕：直播 HLS 起播时离直播边缘太近，未来分片不够「提前量 + 一个分片」，
+     * 领先识别就追不出设定的提前量。每个源就绪后检查一次，不够就往回 seek 拉开距离
+     * （允许为此增加直播延迟）。走本类的 [seekTo]，让领先识别同步重定位；
+     * 用户 seek 后 Media3 以新位置为目标直播偏移，无需改 LiveConfiguration。
+     */
+    private fun ensureAheadLiveOffset() {
+        if (aheadLiveOffsetChecked || !hlsAheadEnabled || !asrEnabledForCurrentSource) return
+        val timeline = videoPlayer.currentTimeline
+        val index = videoPlayer.currentMediaItemIndex
+        if (timeline.isEmpty || index !in 0 until timeline.windowCount) return
+        aheadLiveOffsetChecked = true
+        val window = timeline.getWindow(index, Timeline.Window())
+        if (!window.isLive) return
+        val manifest = videoPlayer.currentManifest as? HlsManifest ?: return
+        val leadMs = Configs.videoPlayerASRLeadTimeMs.coerceAtLeast(0).toLong()
+        val targetDurationMs = manifest.mediaPlaylist.targetDurationUs / 1000L
+        val currentPositionMs = videoPlayer.currentPosition
+        val targetMs = media3AheadLiveSeekBackTargetMs(
+            leadMs = leadMs,
+            targetDurationMs = targetDurationMs,
+            windowDurationMs = window.durationMs,
+            currentPositionMs = currentPositionMs,
+        ) ?: return
+        logger.i(
+            "领先字幕：离直播边缘 ${window.durationMs - currentPositionMs}ms 不足" +
+                "（提前量 ${leadMs}ms + 分片 ${targetDurationMs}ms），回退到 ${targetMs}ms",
+        )
+        seekTo(targetMs)
     }
 
     override fun setVolume(volume: Float) {
@@ -1556,6 +1597,29 @@ internal fun shouldUseMedia3AheadPipeline(
     hlsEvidence: Boolean,
     hasLicenseOrDrm: Boolean,
 ): Boolean = sourceTapPreferred && isHttp && hlsEvidence && !hasLicenseOrDrm
+
+/**
+ * 领先字幕的直播回退目标：离直播边缘的距离不足「提前量 + 目标分片时长 + 500ms 余量」时，
+ * 返回需要 seek 到的位置（毫秒，不早于窗口起点）；距离足够或无从回退时返回 null。
+ */
+internal fun media3AheadLiveSeekBackTargetMs(
+    leadMs: Long,
+    targetDurationMs: Long,
+    windowDurationMs: Long,
+    currentPositionMs: Long,
+): Long? {
+    if (windowDurationMs <= 0L || currentPositionMs < 0L) return null
+    val requiredMs = leadMs.coerceAtLeast(0L) + targetDurationMs.coerceAtLeast(0L) +
+        AHEAD_LIVE_EDGE_MARGIN_MS
+    val distanceToEdgeMs = windowDurationMs - currentPositionMs
+    if (distanceToEdgeMs >= requiredMs) return null
+    return (currentPositionMs - (requiredMs - distanceToEdgeMs))
+        .coerceAtLeast(0L)
+        .takeIf { it < currentPositionMs }
+}
+
+/** 领先字幕直播回退时，在「提前量 + 分片」之外再留的余量 */
+private const val AHEAD_LIVE_EDGE_MARGIN_MS = 500L
 
 internal data class Media3AudioTrackIdentity(
     val nativeTrackId: String?,

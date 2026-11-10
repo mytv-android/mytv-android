@@ -5,7 +5,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -109,6 +111,35 @@ class AsrPipeline private constructor(
     private var utteranceStartPtsUs: Long = -1L
     private var lastEmittedText: String = ""
 
+    /** 流式：轮询/发结果的状态（[utteranceStartPtsUs]、[lastEmittedText]）只在此锁内读写 */
+    private val streamingPollLock = Any()
+
+    /** 流式：云端引擎的结果经网络异步到达，与喂音节奏无关 */
+    private val streamingIsAsync: Boolean = streamingEngine?.isAsync == true
+
+    /** 流式：把"文本到达"折算回句首 PTS。本地引擎的识别延迟按媒体时间计，云端按墙钟时间计 */
+    private val anchorEstimator: UtteranceAnchorEstimator? = streamingEngine?.let {
+        if (streamingIsAsync) {
+            UtteranceAnchorEstimator(UtteranceAnchorEstimator.Mode.ASYNC, ASYNC_DEFAULT_LATENCY_MS)
+        } else {
+            UtteranceAnchorEstimator(UtteranceAnchorEstimator.Mode.SYNC, SYNC_DEFAULT_LATENCY_MS)
+        }
+    }
+    private val onsetDetector: SpeechOnsetDetector? = streamingEngine?.let { SpeechOnsetDetector() }
+
+    /** 流式领先：[feedAhead] 的有界队列，满了挂起上游（解码器）而不是丢帧 */
+    private val aheadStreamingFrames = Channel<AudioFrame>(capacity = AHEAD_STREAMING_QUEUE_FRAMES)
+    private var aheadStreamingJob: Job? = null
+    private var pollTickerJob: Job? = null
+
+    /** 云端引擎领先喂音的限速基准（仅 [aheadStreamingJob] 内读写） */
+    private var paceBaseWallNanos = -1L
+    private var paceBaseMediaUs = 0L
+    private var paceLastPtsUs = 0L
+
+    /** 最后一个已送入流式引擎的采样的 PTS；未知（离线管线/尚未喂音）为 -1。用于显示实际领先量 */
+    val lastFedPtsUs: Long get() = anchorEstimator?.lastFedPtsUs ?: -1L
+
     fun start() {
         stopped = false
         if (offlineScheduling != AsrOfflineScheduling.FIFO_BACKPRESSURED) {
@@ -118,6 +149,24 @@ class AsrPipeline private constructor(
                         useStreaming -> processStreaming(frame)
                         useVad -> processWithVad(frame, ::submitToAsr)
                         else -> accumulateFixed(frame, ::submitToAsr)
+                    }
+                }
+            }
+        }
+        if (useStreaming) {
+            // 领先路径：逐帧消费 feedAhead 队列；云端引擎限速到不超过 1.25 倍媒体速率
+            aheadStreamingJob = scope.launch(Dispatchers.Default) {
+                for (frame in aheadStreamingFrames) {
+                    if (streamingIsAsync) paceAsyncAheadFrame(frame.ptsUs)
+                    processStreaming(frame)
+                }
+            }
+            // 云端结果随时可能到：独立定时轮询，避免两段分片之间到达的文本拖到下一段首帧才被取走
+            if (streamingIsAsync) {
+                pollTickerJob = scope.launch(Dispatchers.Default) {
+                    while (isActive) {
+                        pollStreaming()
+                        delay(ASYNC_POLL_INTERVAL_MS)
                     }
                 }
             }
@@ -165,30 +214,82 @@ class AsrPipeline private constructor(
         val samples = pcm16ToFloat(frame.data)
         val mono = mixToMono(samples, frame.channelCount)
         val resampled = resampleTo16k(mono, frame.sampleRate)
+        recordStreamingSamples(resampled, frame.ptsUs)
         eng.acceptWaveform(resampled, 16000)
 
-        val poll = eng.pollResult() ?: return
+        // 本地引擎在 acceptWaveform 内同步解码，喂完即轮询；云端引擎由定时器轮询
+        if (!streamingIsAsync) pollStreaming()
+    }
 
-        // 锚定当前句的 PTS：在引擎首次吐出非空文本时记下"这段音频会被播到哪个时刻"
-        if (utteranceStartPtsUs < 0 && poll.text.isNotEmpty()) {
-            utteranceStartPtsUs = frame.ptsUs
-        }
-        val pts = if (utteranceStartPtsUs >= 0) utteranceStartPtsUs else frame.ptsUs
+    /** 送入引擎前记下这段采样的 PTS/喂入时刻，并检测其中的说话起点，供句首锚点估计 */
+    private fun recordStreamingSamples(samples: FloatArray, ptsUs: Long) {
+        val estimator = anchorEstimator ?: return
+        val firstSampleIndex = estimator.fedSamples
+        estimator.onSamplesFed(samples.size, ptsUs, System.nanoTime())
+        onsetDetector?.process(samples, firstSampleIndex)?.forEach(estimator::onOnset)
+    }
 
-        if (poll.text != lastEmittedText || poll.isEndpoint) {
-            _subtitleFlow.tryEmit(
-                AsrResult(
-                    poll.text, pts,
-                    endPtsUs = frame.ptsUs,
-                    isFinal = poll.isEndpoint,
-                    translation = poll.translation,
-                ),
-            )
-            lastEmittedText = if (poll.isEndpoint) "" else poll.text
+    private fun pollStreaming() {
+        val eng = streamingEngine ?: return
+        val estimator = anchorEstimator ?: return
+        synchronized(streamingPollLock) {
+            // 尚未喂入任何音频时结果无从定位，先不取
+            if (stopped || estimator.fedSamples <= 0L) return
+            val poll = eng.pollResult() ?: return
+            val nowNanos = System.nanoTime()
+
+            // 锚定当前句的 PTS：引擎首次吐出非空文本时，按文本到达时刻与识别延迟
+            // 反推这句话在音频里的起点（引擎给出准确起点时直接用）
+            if (utteranceStartPtsUs < 0 && poll.text.isNotEmpty()) {
+                utteranceStartPtsUs = estimator.beginUtterance(
+                    nowNanos,
+                    poll.textArrivalNanos.takeIf { it > 0 },
+                    poll.audioStartMs.takeIf { it >= 0 },
+                )
+            }
+            val speechPtsUs = estimator.currentSpeechPts(nowNanos)
+            val pts = if (utteranceStartPtsUs >= 0) utteranceStartPtsUs else speechPtsUs
+
+            if (poll.text != lastEmittedText || poll.isEndpoint) {
+                _subtitleFlow.tryEmit(
+                    AsrResult(
+                        poll.text, pts,
+                        endPtsUs = maxOf(pts, speechPtsUs),
+                        isFinal = poll.isEndpoint,
+                        translation = poll.translation,
+                    ),
+                )
+                lastEmittedText = if (poll.isEndpoint) "" else poll.text
+            }
+            if (poll.isEndpoint) {
+                utteranceStartPtsUs = -1L
+            }
         }
-        if (poll.isEndpoint) {
-            utteranceStartPtsUs = -1L
+    }
+
+    /**
+     * 云端引擎领先喂音限速：不超过 [ASYNC_AHEAD_MAX_RATE] 倍媒体速率。
+     * 整段分片瞬间灌入会让「喂入时刻 ↔ 音频位置」的对应失真，句首反推随之失准。
+     * 时间轴回退/跳变时重新起算；落后计划太多（解码器空闲后）也重新起算，不把积压一口气灌进去。
+     */
+    private suspend fun paceAsyncAheadFrame(ptsUs: Long) {
+        val nowNanos = System.nanoTime()
+        val discontinuous = paceBaseWallNanos < 0 ||
+            ptsUs < paceLastPtsUs - PACE_REBASE_BACKWARD_US ||
+            ptsUs > paceLastPtsUs + PACE_REBASE_FORWARD_US
+        paceLastPtsUs = ptsUs
+        if (!discontinuous) {
+            val dueNanos = paceBaseWallNanos +
+                ((ptsUs - paceBaseMediaUs) * 1_000L / ASYNC_AHEAD_MAX_RATE).toLong()
+            val waitNanos = dueNanos - nowNanos
+            if (waitNanos > 0) {
+                delay((waitNanos + 999_999L) / 1_000_000L)
+                return
+            }
+            if (-waitNanos <= PACE_REBASE_BEHIND_NANOS) return
         }
+        paceBaseWallNanos = nowNanos
+        paceBaseMediaUs = ptsUs
     }
 
     private suspend fun processWithVad(
@@ -265,8 +366,18 @@ class AsrPipeline private constructor(
         frameFlow.tryEmit(frame)
     }
 
+    /**
+     * 领先路径喂音：挂起式背压，不丢帧。流式管线入有界队列（满了挂起调用方），
+     * 离线管线仅 FIFO_BACKPRESSURED 调度可用，识别完一段才返回。
+     */
     suspend fun feedAhead(frame: AudioFrame) {
-        check(!useStreaming && offlineScheduling == AsrOfflineScheduling.FIFO_BACKPRESSURED)
+        if (useStreaming) {
+            currentCoroutineContext().ensureActive()
+            check(!stopped)
+            aheadStreamingFrames.send(frame)
+            return
+        }
+        check(offlineScheduling == AsrOfflineScheduling.FIFO_BACKPRESSURED)
         aheadFeedMutex.withLock {
             currentCoroutineContext().ensureActive()
             check(!stopped)
@@ -288,6 +399,12 @@ class AsrPipeline private constructor(
         collectJob = null
 
         if (useStreaming) {
+            pollTickerJob?.cancel()
+            pollTickerJob = null
+            aheadStreamingJob?.cancel()
+            aheadStreamingJob = null
+            // cancel 而非 close：消费方已停，close 会让挂起在 send 上的调用方永远等下去
+            aheadStreamingFrames.cancel()
             streamingEngine?.release()
             return
         }
@@ -365,6 +482,24 @@ class AsrPipeline private constructor(
         private const val CHUNK_DURATION_MS = 2000L
         /** 16kHz mono PCM16：200ms = 3200 samples = 6400 bytes。低于此长度的语音段不送识别。 */
         private const val MIN_ASR_SEGMENT_BYTES = 6400
+
+        /** 句首反推的初始识别延迟：本地流式（媒体时间）/ 云端（墙钟，含上行攒包与网络往返） */
+        private const val SYNC_DEFAULT_LATENCY_MS = 400L
+        private const val ASYNC_DEFAULT_LATENCY_MS = 1000L
+
+        /** 云端引擎结果轮询间隔 */
+        private const val ASYNC_POLL_INTERVAL_MS = 50L
+
+        /** 流式领先队列容量（帧） */
+        private const val AHEAD_STREAMING_QUEUE_FRAMES = 32
+
+        /** 云端引擎领先喂音的最高速率（相对媒体时间） */
+        private const val ASYNC_AHEAD_MAX_RATE = 1.25
+
+        /** 限速重新起算：PTS 回退超过 100ms、前跳超过 2s，或落后计划超过 3s */
+        private const val PACE_REBASE_BACKWARD_US = 100_000L
+        private const val PACE_REBASE_FORWARD_US = 2_000_000L
+        private const val PACE_REBASE_BEHIND_NANOS = 3_000_000_000L
     }
 
     private class ByteArrayBuilder {

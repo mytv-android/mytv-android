@@ -173,6 +173,20 @@ class HlsAheadCoordinator(
         }
     }
 
+    /**
+     * 实际领先量（微秒）：已送入识别的最新音频 PTS 减去当前播放位置。
+     * 仅领先识别运行中且管线能报告喂音位置时有值，供播放器信息显示。
+     */
+    fun currentLeadUs(): Long? {
+        val session = synchronized(lock) {
+            if (closed || stateMachine.snapshot.state != AheadAsrState.AHEAD_ACTIVE) return null
+            pipelineSession
+        } ?: return null
+        val fedPtsUs = session.pipeline.lastFedPtsUs
+        if (fedPtsUs < 0) return null
+        return fedPtsUs - adapter.playbackPositionUs()
+    }
+
     fun notifyFallbackFrame(generation: SourceGeneration) {
         val publish = synchronized(lock) {
             !closed && stateMachine.onFallbackActive(generation)
@@ -373,8 +387,8 @@ class HlsAheadCoordinator(
                                 AheadAsrState.AHEAD_ACTIVE,
                             ) || currentDecoder() !== newDecoder
                         ) return@start
-                        if (session.isStreaming) session.pipeline.feed(frame)
-                        else session.pipeline.feedAhead(frame)
+                        // 流式与离线都走挂起式背压：解码器整段突发输出时不丢帧
+                        session.pipeline.feedAhead(frame)
                     }
                     true
                 }
