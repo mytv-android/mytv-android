@@ -35,8 +35,8 @@ enum class NativeComponent(
     val requiredFiles: List<String> = soFiles,
     val archiveIntoAbiDirectory: Boolean = false,
     val releaseTag: String = "$urlPrefix-v$version",
-    /** 组件的发布地址前缀；留空用 gitee 的 mytv_lib，填了按各自仓库取 */
-    val releaseBaseUrl: String = "",
+    /** 组件的发布地址前缀；留空用 GitHub 的 mytv-lib，填了按各自仓库取 */
+    val releaseBaseUrl: String = "https://github.com/mytv-android/mytv-lib/releases/download/",
 ) {
     VLC(
         displayName = "VLC播放组件",
@@ -269,7 +269,7 @@ object NativeLibraryManager {
 
     private fun urlFor(component: NativeComponent, abi: String): String =
         component.releaseBaseUrl.ifBlank {
-            "https://gitee.com/mytv-android/mytv_lib/releases/download/"
+            "https://github.com/mytv-android/mytv-lib/releases/download/"
         } +
             "${component.releaseTag}/${component.urlPrefix}-${component.version}-$abi.tar.bz2"
 
