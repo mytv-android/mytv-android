@@ -76,6 +76,7 @@ class MpvVideoPlayer(
     private val logger = Logger.create("MpvVideoPlayer")
     private val kernelMutex = Mutex()
     private val nativeLock = Any()
+    private val surfaceEpoch = java.util.concurrent.atomic.AtomicLong(0)
 
     @Volatile private var initialized = false
     @Volatile private var destroyed = false
@@ -1101,32 +1102,46 @@ class MpvVideoPlayer(
         }
     }
 
+    // 与 IJK 一致：Surface 绑定/解绑也是内核调用，下工作线程并串行化；主线程只记录目标。
+    // surfaceEpoch 保证挂/解绑在 IO 池乱序执行时以最后一次请求为准。
     private fun attachSurface(surface: Surface) {
         if (!surface.isValid) return
-        synchronized(nativeLock) {
-            if (!initialized || destroyed) return
-            if (attachedSurface === surface) return
-            if (attachedSurface != null) {
-                runCatching { MPVLib.detachSurface() }
-                attachedSurface = null
-            }
-            runCatching { MPVLib.attachSurface(surface) }
-                .onSuccess {
-                    attachedSurface = surface
-                    if (requestedFrameRate >= 0f) {
-                        applySurfaceFrameRate(surface, requestedFrameRate)
+        val epoch = surfaceEpoch.incrementAndGet()
+        coroutineScope.launch(Dispatchers.IO) {
+            kernelMutex.withLock {
+                synchronized(nativeLock) {
+                    if (!initialized || destroyed) return@withLock
+                    if (surfaceEpoch.get() != epoch) return@withLock
+                    if (attachedSurface === surface) return@withLock
+                    if (attachedSurface != null) {
+                        runCatching { MPVLib.detachSurface() }
+                        attachedSurface = null
                     }
+                    runCatching { MPVLib.attachSurface(surface) }
+                        .onSuccess {
+                            attachedSurface = surface
+                            if (requestedFrameRate >= 0f) {
+                                applySurfaceFrameRate(surface, requestedFrameRate)
+                            }
+                        }
+                        .onFailure { logger.w("MPV 绑定 Surface 失败: ${it.message}") }
                 }
-                .onFailure { logger.w("MPV 绑定 Surface 失败: ${it.message}") }
+            }
         }
     }
 
     private fun detachSurface() {
-        synchronized(nativeLock) {
-            if (initialized && !destroyed) {
-                runCatching { MPVLib.detachSurface() }
+        val epoch = surfaceEpoch.incrementAndGet()
+        coroutineScope.launch(Dispatchers.IO) {
+            kernelMutex.withLock {
+                synchronized(nativeLock) {
+                    if (surfaceEpoch.get() != epoch) return@withLock
+                    if (initialized && !destroyed) {
+                        runCatching { MPVLib.detachSurface() }
+                    }
+                    attachedSurface = null
+                }
             }
-            attachedSurface = null
         }
     }
 
@@ -1140,9 +1155,25 @@ class MpvVideoPlayer(
 
     private fun releaseTextureSurface() {
         val surface = cacheSurfaceTexture
-        if (surface != null && attachedSurface === surface) detachSurface()
-        surface?.release()
         cacheSurfaceTexture = null
+        if (surface == null) return
+        if (attachedSurface === surface) {
+            surfaceEpoch.incrementAndGet()
+            coroutineScope.launch(Dispatchers.IO) {
+                kernelMutex.withLock {
+                    synchronized(nativeLock) {
+                        if (initialized && !destroyed && attachedSurface === surface) {
+                            runCatching { MPVLib.detachSurface() }
+                            attachedSurface = null
+                        }
+                    }
+                }
+                // 解绑完成后再释放 Surface，避免 mpv 渲染到已释放的缓冲区
+                surface.release()
+            }
+        } else {
+            surface.release()
+        }
     }
 
     // ---------------------------------------------------------------- 事件

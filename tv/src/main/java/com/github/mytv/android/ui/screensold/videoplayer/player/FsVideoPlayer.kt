@@ -302,7 +302,7 @@ class FsVideoPlayer(
                     if (tap != null) installAudioSamplesListener(target)
                     applyOptions(target, playData.headers, playData.url, packetTapBufferOptions)
                     target.setDataSource(playData.url)
-                    withContext(Dispatchers.Main) { target.prepareAsync() }
+                    target.prepareAsync()
                     triggerPrepared()
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
@@ -540,11 +540,20 @@ class FsVideoPlayer(
         return ((255 - alpha) shl 24) or (blue shl 16) or (green shl 8) or red
     }
 
-    override fun play() {
+    /** 与 IJK 一致：内核调用全部下工作线程并串行化，内核卡住时不会占住主线程。 */
+    private fun withKernelThread(block: (FSPlayer) -> Unit) {
         val target = _player ?: return
         coroutineScope.launch(Dispatchers.IO) {
-            kernelMutex.withLock { runCatching { target.start() } }
+            kernelMutex.withLock {
+                if (_player !== target) return@withLock
+                runCatching { block(target) }
+                    .onFailure { logger.e("FSPlayer 内核调用失败: ${it.message}", it) }
+            }
         }
+    }
+
+    override fun play() {
+        withKernelThread { it.start() }
         if (resumeAheadOnPlay) {
             resumeAheadOnPlay = false
             val source = activeAheadSource
@@ -554,10 +563,7 @@ class FsVideoPlayer(
     }
 
     override fun pause() {
-        val target = _player ?: return
-        coroutineScope.launch(Dispatchers.IO) {
-            kernelMutex.withLock { runCatching { target.pause() } }
-        }
+        withKernelThread { it.pause() }
         // 与 IJK 一致：暂停时旁路不能独自往前跑，恢复播放再从当前位置重新起领先识别
         if (hlsAheadEnabled && activeAheadSource != null) {
             resumeAheadOnPlay = true
@@ -566,7 +572,7 @@ class FsVideoPlayer(
     }
 
     override fun seekTo(position: Long) {
-        val target = _player ?: return
+        if (_player == null) return
         if (hlsAheadEnabled) {
             // 位置轮询有间隔，先记下目标位置，免得旁路按旧位置定提前量
             lastPlaybackPositionAtNanos = System.nanoTime()
@@ -576,21 +582,19 @@ class FsVideoPlayer(
             packetTap?.buffer?.clear(seekTargetUs = position * 1_000L)
             aheadCoordinator.seekTo(position * 1_000L)
         }
-        coroutineScope.launch(Dispatchers.IO) {
-            kernelMutex.withLock { runCatching { target.seekTo(position) } }
-        }
+        withKernelThread { it.seekTo(position) }
     }
 
     override fun setVolume(volume: Float) {
         cachedVolume = volume.coerceIn(0f, 1f)
-        _player?.let { p -> runCatching { p.setVolume(cachedVolume, cachedVolume) } }
+        withKernelThread { it.setVolume(cachedVolume, cachedVolume) }
     }
 
     override fun getVolume(): Float = cachedVolume
 
     override fun setSpeed(speed: Float) {
         appliedSpeed = speed
-        _player?.let { p -> runCatching { p.setSpeed(speed) } }
+        withKernelThread { it.setSpeed(speed) }
     }
 
     override fun getSpeed(): Float = appliedSpeed
@@ -599,10 +603,7 @@ class FsVideoPlayer(
         super.stop()
         stopPositionPoll()
         stopAhead()
-        val target = _player ?: return
-        coroutineScope.launch(Dispatchers.IO) {
-            kernelMutex.withLock { runCatching { target.stop() } }
-        }
+        withKernelThread { it.stop() }
     }
 
     override fun resumeLive() {
@@ -689,7 +690,7 @@ class FsVideoPlayer(
                 val surface = Surface(surfaceTexture)
                 cacheSurfaceTexture?.release()
                 cacheSurfaceTexture = surface
-                _player?.let { runCatching { it.setSurface(surface) } }
+                withKernelThread { it.setSurface(surface) }
             }
 
             override fun onSurfaceTextureSizeChanged(
@@ -708,7 +709,7 @@ class FsVideoPlayer(
             val surface = Surface(surfaceTexture)
             cacheSurfaceTexture?.release()
             cacheSurfaceTexture = surface
-            _player?.let { runCatching { it.setSurface(surface) } }
+            withKernelThread { it.setSurface(surface) }
         }
     }
 
@@ -718,7 +719,7 @@ class FsVideoPlayer(
         cacheSurfaceTexture?.release()
         cacheSurfaceTexture = null
         rawVideoSurface = surface
-        _player?.let { runCatching { it.setSurface(surface) } }
+        withKernelThread { it.setSurface(surface) }
     }
 
     override fun setSubtitleSurfaceView(surfaceView: SurfaceView) {
@@ -737,8 +738,9 @@ class FsVideoPlayer(
         cacheSurfaceView?.holder?.let { holder ->
             if (holder.surface.isValid) attachSurfaceHolder(holder)
         }
-        rawVideoSurface?.let { _player?.setSurface(it) }
-            ?: cacheSurfaceTexture?.let { _player?.setSurface(it) }
+        (rawVideoSurface ?: cacheSurfaceTexture)?.let { surface ->
+            withKernelThread { it.setSurface(surface) }
+        }
     }
 
     /** 外挂字幕：本地路径或 http(s) URL 均可，交给内核原生渲染。 */
@@ -747,7 +749,7 @@ class FsVideoPlayer(
 
     private fun attachSurfaceHolder(holder: SurfaceHolder) {
         if (!initialized || !holder.surface.isValid) return
-        _player?.let { runCatching { it.setDisplay(holder) } }
+        withKernelThread { it.setDisplay(holder) }
     }
 
     private fun detachSurfaceHolder() {
@@ -755,27 +757,31 @@ class FsVideoPlayer(
             cacheSurfaceView?.holder?.removeCallback(callback)
         }
         cacheSurfaceHolderCallback = null
-        _player?.let { runCatching { it.setDisplay(null) } }
+        withKernelThread { it.setDisplay(null) }
     }
 
     override fun onPrepared(mp: IMediaPlayer?) {
         val target = mp as? FSPlayer ?: return
         if (target !== _player) return
 
-        cacheSurfaceView?.holder?.let { holder ->
-            if (holder.surface.isValid) attachSurfaceHolder(holder)
+        // 挂 Surface / 音量 / 倍速 / start / duration 全部在内核线程序列化执行：
+        // 这些 JNI 调用在 reset/stop 期间会长时间不返回，放主线程就是整个 UI 卡死。
+        withKernelThread { p ->
+            if (p !== target) return@withKernelThread
+            cacheSurfaceView?.holder?.let { holder ->
+                if (holder.surface.isValid) p.setDisplay(holder)
+            }
+            rawVideoSurface?.let { p.setSurface(it) }
+                ?: cacheSurfaceTexture?.let { p.setSurface(it) }
+            p.setVolume(cachedVolume, cachedVolume)
+            if (appliedSpeed != 1f) runCatching { p.setSpeed(appliedSpeed) }
+            p.start()
+            triggerDuration(p.duration)
         }
-        rawVideoSurface?.let { target.setSurface(it) }
-            ?: cacheSurfaceTexture?.let { target.setSurface(it) }
-
-        target.setVolume(cachedVolume, cachedVolume)
-        if (appliedSpeed != 1f) runCatching { target.setSpeed(appliedSpeed) }
 
         refreshMetadata(target)
         triggerReady()
         triggerBuffering(false)
-        triggerDuration(target.duration)
-        target.start()
         startPositionPoll(target)
         startSubtitleTick(target)
         preparedPlayer = target
@@ -1239,7 +1245,24 @@ class FsVideoPlayer(
         }
     }
 
+    /**
+     * 元数据要读 mediaMeta/trackInfo/mediaInfo 多次内核调用，不能在主线程做：
+     * 内核 reset/stop 期间这些调用会等内核锁，主线程会被一起卡住。
+     */
     private fun refreshMetadata(target: FSPlayer) {
+        coroutineScope.launch(Dispatchers.IO) {
+            val snapshot = kernelMutex.withLock {
+                if (_player !== target) null else buildMetadata(target)
+            } ?: return@launch
+            withContext(Dispatchers.Main) {
+                if (_player !== target) return@withContext
+                metadata = snapshot
+                triggerMetadata(snapshot)
+            }
+        }
+    }
+
+    private fun buildMetadata(target: FSPlayer): Metadata {
         val bundle = runCatching { target.mediaMeta }.getOrNull()
         val meta = bundle?.let { FSMeta.parse(it) }
         val tracks = runCatching { target.trackInfo }.getOrNull().orEmpty()
@@ -1305,7 +1328,7 @@ class FsVideoPlayer(
             }
         }
 
-        metadata = Metadata(
+        return Metadata(
             video = videoTracks.firstOrNull { it.isSelected == true } ?: videoTracks.firstOrNull(),
             audio = audioTracks.firstOrNull { it.isSelected == true } ?: audioTracks.firstOrNull(),
             subtitle = subtitleTracks.firstOrNull { it.isSelected == true },
@@ -1313,7 +1336,6 @@ class FsVideoPlayer(
             audioTracks = audioTracks,
             subtitleTracks = subtitleTracks,
         )
-        triggerMetadata(metadata)
     }
 
     private fun fps(stream: FSMeta.FSStreamMeta?): Float? {
