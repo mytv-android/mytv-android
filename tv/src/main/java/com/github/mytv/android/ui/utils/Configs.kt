@@ -365,6 +365,15 @@ object Configs {
         /** 播放器 自定义ua */
         VIDEO_PLAYER_USER_AGENT,
 
+        /** MPV 画面滤镜预设 */
+        VIDEO_PLAYER_MPV_FILTER_PRESET,
+
+        /** MPV 画面滤镜强度 */
+        VIDEO_PLAYER_MPV_FILTER_STRENGTH,
+
+        /** MPV 画面滤镜自定义表达式 */
+        VIDEO_PLAYER_MPV_FILTER_CUSTOM,
+
         /** 播放器 自定义headers */
         VIDEO_PLAYER_HEADERS,
 
@@ -1220,6 +1229,25 @@ object Configs {
     /** 播放器 自定义ua */
     var videoPlayerUserAgent by SpState.string(KEY.VIDEO_PLAYER_USER_AGENT.name, Constants.VIDEO_PLAYER_USER_AGENT)
 
+    /** MPV 画面滤镜预设（仅 MPV 内核生效） */
+    var videoPlayerMpvFilterPreset by SpState.enumInt(
+        KEY.VIDEO_PLAYER_MPV_FILTER_PRESET.name,
+        MpvFilterPreset.OFF,
+        { it.value },
+        { MpvFilterPreset.fromValue(it) }
+    )
+
+    /** MPV 画面滤镜强度 */
+    var videoPlayerMpvFilterStrength by SpState.enumInt(
+        KEY.VIDEO_PLAYER_MPV_FILTER_STRENGTH.name,
+        MpvFilterStrength.LOW,
+        { it.value },
+        { MpvFilterStrength.fromValue(it) }
+    )
+
+    /** MPV 画面滤镜自定义表达式（预设为「自定义」时使用） */
+    var videoPlayerMpvFilterCustom by SpState.string(KEY.VIDEO_PLAYER_MPV_FILTER_CUSTOM.name, "")
+
     /** 播放器 自定义headers */
     var videoPlayerHeaders by SpState.string(KEY.VIDEO_PLAYER_HEADERS.name, "")
 
@@ -1846,6 +1874,35 @@ object Configs {
         }
     }
 
+    /** MPV 画面滤镜预设（仅 MPV 内核生效） */
+    enum class MpvFilterPreset(val value: Int) {
+        OFF(0),
+        SHARPEN(1),
+        DENOISE(2),
+        COLOR(3),
+        DEINTERLACE(4),
+        CUSTOM(5);
+
+        companion object {
+            fun fromValue(value: Int): MpvFilterPreset {
+                return entries.firstOrNull { it.value == value } ?: OFF
+            }
+        }
+    }
+
+    /** MPV 滤镜强度：低 / 中 / 高 */
+    enum class MpvFilterStrength(val value: Int) {
+        LOW(0),
+        MEDIUM(1),
+        HIGH(2);
+
+        companion object {
+            fun fromValue(value: Int): MpvFilterStrength {
+                return entries.firstOrNull { it.value == value } ?: LOW
+            }
+        }
+    }
+
     enum class VideoPlayerSuperResolutionMode(
         val value: Int,
         val labelResId: Int,
@@ -2266,6 +2323,9 @@ object Configs {
             videoPlayerRenderMode = videoPlayerRenderMode,
             videoPlayerRtspTransport = videoPlayerRtspTransport,
             videoPlayerUserAgent = videoPlayerUserAgent,
+            videoPlayerMpvFilterPreset = videoPlayerMpvFilterPreset,
+            videoPlayerMpvFilterStrength = videoPlayerMpvFilterStrength,
+            videoPlayerMpvFilterCustom = videoPlayerMpvFilterCustom,
             videoPlayerHeaders = videoPlayerHeaders,
             videoPlayerLoadTimeout = videoPlayerLoadTimeout,
             webViewLoadTimeout = webViewLoadTimeout,
@@ -2455,6 +2515,9 @@ object Configs {
         configs.videoPlayerRenderMode?.let { videoPlayerRenderMode = it }
         configs.videoPlayerRtspTransport?.let { videoPlayerRtspTransport = it }
         configs.videoPlayerUserAgent?.let { videoPlayerUserAgent = it }
+        configs.videoPlayerMpvFilterPreset?.let { videoPlayerMpvFilterPreset = it }
+        configs.videoPlayerMpvFilterStrength?.let { videoPlayerMpvFilterStrength = it }
+        configs.videoPlayerMpvFilterCustom?.let { videoPlayerMpvFilterCustom = it }
         configs.videoPlayerHeaders?.let { videoPlayerHeaders = it }
         configs.videoPlayerLoadTimeout?.let { videoPlayerLoadTimeout = it }
         configs.webViewLoadTimeout?.let { webViewLoadTimeout = it }
@@ -2658,6 +2721,9 @@ object Configs {
         val videoPlayerRenderMode: VideoPlayerRenderMode? = null,
         val videoPlayerRtspTransport: RtspTransport? = null,
         val videoPlayerUserAgent: String? = null,
+        val videoPlayerMpvFilterPreset: MpvFilterPreset? = null,
+        val videoPlayerMpvFilterStrength: MpvFilterStrength? = null,
+        val videoPlayerMpvFilterCustom: String? = null,
         val videoPlayerHeaders: String? = null,
         val videoPlayerLoadTimeout: Long? = null,
         val webViewLoadTimeout: Long? = null,

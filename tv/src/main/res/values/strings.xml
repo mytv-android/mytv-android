@@ -459,6 +459,27 @@
     <string name="ui_player_view_stall_retry_desc">播放长时间不动时重新加载当前线路</string>
     <string name="ui_player_view_stall_retry_off">关闭</string>
     <string name="ui_player_view_user_agent">浏览器标识（UA）</string>
+    <string name="ui_player_view_mpv_filter">画面滤镜</string>
+    <string name="settings_mpv_filter_desc">仅 MPV 内核生效；锐化、降噪会多占一些 CPU</string>
+    <string name="settings_mpv_filter_preset_title">滤镜</string>
+    <string name="settings_mpv_filter_preset_off">关闭</string>
+    <string name="settings_mpv_filter_preset_off_desc">不加任何滤镜，保持原画</string>
+    <string name="settings_mpv_filter_preset_sharpen">锐化</string>
+    <string name="settings_mpv_filter_preset_sharpen_desc">增强边缘细节，低清晰度源看起来更利落</string>
+    <string name="settings_mpv_filter_preset_denoise">降噪</string>
+    <string name="settings_mpv_filter_preset_denoise_desc">压低噪点和色块，画面更干净</string>
+    <string name="settings_mpv_filter_preset_color">色彩增强</string>
+    <string name="settings_mpv_filter_preset_color_desc">小幅提升饱和度与对比度</string>
+    <string name="settings_mpv_filter_preset_deinterlace">去隔行</string>
+    <string name="settings_mpv_filter_preset_deinterlace_desc">去掉隔行源的横向梳齿</string>
+    <string name="settings_mpv_filter_preset_custom">自定义</string>
+    <string name="settings_mpv_filter_preset_custom_desc">按 mpv 滤镜语法手动填写</string>
+    <string name="settings_mpv_filter_strength_title">滤镜强度</string>
+    <string name="settings_mpv_filter_strength_low">低</string>
+    <string name="settings_mpv_filter_strength_medium">中</string>
+    <string name="settings_mpv_filter_strength_high">高</string>
+    <string name="settings_mpv_filter_custom_title">自定义滤镜表达式</string>
+    <string name="settings_mpv_filter_custom_desc">按 mpv 的 vf 语法填写，例如 lavfi=eq=saturation=1.2；留空则不启用</string>
     <string name="ui_player_view_rtsp_transport">RTSP 传输协议</string>
     <string name="ui_player_view_custom_headers">附加请求头</string>
     <string name="ui_player_view_volume_normalization">音量均衡</string>

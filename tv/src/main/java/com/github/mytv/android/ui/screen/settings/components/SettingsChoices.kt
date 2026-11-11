@@ -432,6 +432,53 @@ fun videoPlayerRtspTransportChoice(): SettingsChoice {
     }
 }
 
+/** MPV 画面滤镜：预设，或自定义表达式（仅 MPV 内核生效） */
+@Composable
+fun mpvFilterPresetChoice(): SettingsChoice {
+    val values = Configs.MpvFilterPreset.entries
+    val options = values.map { preset ->
+        val (label, description) = when (preset) {
+            Configs.MpvFilterPreset.OFF -> stringResource(R.string.settings_mpv_filter_preset_off) to
+                stringResource(R.string.settings_mpv_filter_preset_off_desc)
+
+            Configs.MpvFilterPreset.SHARPEN -> stringResource(R.string.settings_mpv_filter_preset_sharpen) to
+                stringResource(R.string.settings_mpv_filter_preset_sharpen_desc)
+
+            Configs.MpvFilterPreset.DENOISE -> stringResource(R.string.settings_mpv_filter_preset_denoise) to
+                stringResource(R.string.settings_mpv_filter_preset_denoise_desc)
+
+            Configs.MpvFilterPreset.COLOR -> stringResource(R.string.settings_mpv_filter_preset_color) to
+                stringResource(R.string.settings_mpv_filter_preset_color_desc)
+
+            Configs.MpvFilterPreset.DEINTERLACE -> stringResource(R.string.settings_mpv_filter_preset_deinterlace) to
+                stringResource(R.string.settings_mpv_filter_preset_deinterlace_desc)
+
+            Configs.MpvFilterPreset.CUSTOM -> stringResource(R.string.settings_mpv_filter_preset_custom) to
+                stringResource(R.string.settings_mpv_filter_preset_custom_desc)
+        }
+        SettingsChoiceOption(label, description)
+    }
+    return settingsChoice(values, options, Configs.videoPlayerMpvFilterPreset) {
+        Configs.videoPlayerMpvFilterPreset = it
+    }
+}
+
+/** MPV 滤镜强度：低 / 中 / 高 */
+@Composable
+fun mpvFilterStrengthChoice(): SettingsChoice {
+    val values = Configs.MpvFilterStrength.entries
+    val labels = values.map {
+        when (it) {
+            Configs.MpvFilterStrength.LOW -> stringResource(R.string.settings_mpv_filter_strength_low)
+            Configs.MpvFilterStrength.MEDIUM -> stringResource(R.string.settings_mpv_filter_strength_medium)
+            Configs.MpvFilterStrength.HIGH -> stringResource(R.string.settings_mpv_filter_strength_high)
+        }
+    }
+    return settingsChoice(values, labelOptions(labels), Configs.videoPlayerMpvFilterStrength) {
+        Configs.videoPlayerMpvFilterStrength = it
+    }
+}
+
 /** 画面比例（原「全局显示模式」）：每项带一行说明和比例示意图 */
 @Composable
 fun videoPlayerDisplayModeChoice(): SettingsChoice {

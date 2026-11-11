@@ -448,6 +448,27 @@
     <string name="ui_player_view_stall_retry_desc">Reloads the current line when playback stops moving for a long time</string>
     <string name="ui_player_view_stall_retry_off">Off</string>
     <string name="ui_player_view_user_agent">User agent (UA)</string>
+    <string name="ui_player_view_mpv_filter">Video filters</string>
+    <string name="settings_mpv_filter_desc">Only applies to the MPV core; sharpening and denoising use extra CPU</string>
+    <string name="settings_mpv_filter_preset_title">Filter</string>
+    <string name="settings_mpv_filter_preset_off">Off</string>
+    <string name="settings_mpv_filter_preset_off_desc">No filters, keep the original picture</string>
+    <string name="settings_mpv_filter_preset_sharpen">Sharpen</string>
+    <string name="settings_mpv_filter_preset_sharpen_desc">Enhance edges so low-bitrate sources look crisper</string>
+    <string name="settings_mpv_filter_preset_denoise">Denoise</string>
+    <string name="settings_mpv_filter_preset_denoise_desc">Reduce noise and color blocks for a cleaner picture</string>
+    <string name="settings_mpv_filter_preset_color">Color boost</string>
+    <string name="settings_mpv_filter_preset_color_desc">Slightly raise saturation and contrast</string>
+    <string name="settings_mpv_filter_preset_deinterlace">Deinterlace</string>
+    <string name="settings_mpv_filter_preset_deinterlace_desc">Remove combing from interlaced sources</string>
+    <string name="settings_mpv_filter_preset_custom">Custom</string>
+    <string name="settings_mpv_filter_preset_custom_desc">Enter filters yourself using mpv syntax</string>
+    <string name="settings_mpv_filter_strength_title">Filter strength</string>
+    <string name="settings_mpv_filter_strength_low">Low</string>
+    <string name="settings_mpv_filter_strength_medium">Medium</string>
+    <string name="settings_mpv_filter_strength_high">High</string>
+    <string name="settings_mpv_filter_custom_title">Custom filter expression</string>
+    <string name="settings_mpv_filter_custom_desc">Use mpv vf syntax, e.g. lavfi=eq=saturation=1.2; leave empty to disable</string>
     <string name="ui_player_view_rtsp_transport">RTSP transport</string>
     <string name="ui_player_view_custom_headers">Extra request headers</string>
     <string name="ui_player_view_volume_normalization">Volume leveling</string>

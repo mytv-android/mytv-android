@@ -439,6 +439,27 @@
     <string name="ui_player_view_stall_retry_desc">يُعيد تحميل الخط الحالي عندما يتوقف التشغيل لفترة طويلة</string>
     <string name="ui_player_view_stall_retry_off">معطّل</string>
     <string name="ui_player_view_user_agent">معرّف المتصفح (UA)</string>
+    <string name="ui_player_view_mpv_filter">مرشّحات الصورة</string>
+    <string name="settings_mpv_filter_desc">تعمل مع نواة MPV فقط؛ الحِدّة وإزالة الضوضاء تستهلكان معالجًا إضافيًا</string>
+    <string name="settings_mpv_filter_preset_title">المرشّح</string>
+    <string name="settings_mpv_filter_preset_off">إيقاف</string>
+    <string name="settings_mpv_filter_preset_off_desc">بلا مرشّحات، الصورة الأصلية كما هي</string>
+    <string name="settings_mpv_filter_preset_sharpen">زيادة الحِدّة</string>
+    <string name="settings_mpv_filter_preset_sharpen_desc">إبراز الحواف ليبدو المصدر منخفض الجودة أوضح</string>
+    <string name="settings_mpv_filter_preset_denoise">إزالة الضوضاء</string>
+    <string name="settings_mpv_filter_preset_denoise_desc">تقليل الضوضاء والكتل اللونية لصورة أنظف</string>
+    <string name="settings_mpv_filter_preset_color">تعزيز الألوان</string>
+    <string name="settings_mpv_filter_preset_color_desc">رفع التشبّع والتباين قليلًا</string>
+    <string name="settings_mpv_filter_preset_deinterlace">إزالة التشابك</string>
+    <string name="settings_mpv_filter_preset_deinterlace_desc">إزالة التمشيط من المصادر المتشابكة</string>
+    <string name="settings_mpv_filter_preset_custom">مخصّص</string>
+    <string name="settings_mpv_filter_preset_custom_desc">أدخل المرشّحات بنفسك بصيغة mpv</string>
+    <string name="settings_mpv_filter_strength_title">قوة المرشّح</string>
+    <string name="settings_mpv_filter_strength_low">منخفضة</string>
+    <string name="settings_mpv_filter_strength_medium">متوسطة</string>
+    <string name="settings_mpv_filter_strength_high">عالية</string>
+    <string name="settings_mpv_filter_custom_title">تعبير مرشّح مخصّص</string>
+    <string name="settings_mpv_filter_custom_desc">استخدم صيغة vf في mpv، مثل lavfi=eq=saturation=1.2؛ اتركه فارغًا للتعطيل</string>
     <string name="ui_player_view_rtsp_transport">بروتوكول نقل RTSP</string>
     <string name="ui_player_view_custom_headers">ترويسات طلب إضافية</string>
     <string name="ui_player_view_volume_normalization">موازنة مستوى الصوت</string>

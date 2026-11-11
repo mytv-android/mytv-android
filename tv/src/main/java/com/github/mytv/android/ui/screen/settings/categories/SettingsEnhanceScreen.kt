@@ -21,6 +21,7 @@ fun SettingsEnhanceScreen(
     toVideoPlayerTranslationScreen: () -> Unit = {},
     toUiVideoPlayerSubtitleSettingsScreen: () -> Unit = {},
     toVideoPlayerEnhancementScreen: () -> Unit = {},
+    toVideoPlayerFilterScreen: () -> Unit = {},
     onBackPressed: () -> Unit = {},
 ) {
     SettingsCategoryScreen(
@@ -85,6 +86,24 @@ fun SettingsEnhanceScreen(
                         },
                     tags = listOf(SettingsTag.experimental()),
                     onSelect = toVideoPlayerEnhancementScreen,
+                    link = true,
+                )
+            }
+
+            item(key = "enhance_mpv_filter") {
+                SettingsListItem(
+                    headlineContent = stringResource(R.string.ui_player_view_mpv_filter),
+                    supportingContent = stringResource(R.string.settings_mpv_filter_desc),
+                    valueLabel = when (Configs.videoPlayerMpvFilterPreset) {
+                        Configs.MpvFilterPreset.OFF -> stringResource(R.string.settings_mpv_filter_preset_off)
+                        Configs.MpvFilterPreset.SHARPEN -> stringResource(R.string.settings_mpv_filter_preset_sharpen)
+                        Configs.MpvFilterPreset.DENOISE -> stringResource(R.string.settings_mpv_filter_preset_denoise)
+                        Configs.MpvFilterPreset.COLOR -> stringResource(R.string.settings_mpv_filter_preset_color)
+                        Configs.MpvFilterPreset.DEINTERLACE ->
+                            stringResource(R.string.settings_mpv_filter_preset_deinterlace)
+                        Configs.MpvFilterPreset.CUSTOM -> stringResource(R.string.settings_mpv_filter_preset_custom)
+                    },
+                    onSelect = toVideoPlayerFilterScreen,
                     link = true,
                 )
             }

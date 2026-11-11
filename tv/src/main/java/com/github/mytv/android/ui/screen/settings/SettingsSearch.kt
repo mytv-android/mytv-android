@@ -776,6 +776,21 @@ fun rememberSettingsSearchEntries(
         value = enhancementValue,
         subCategory = SettingsSubCategories.VIDEO_PLAYER_ENHANCEMENT,
     )
+    val mpvFilterValue = when (Configs.videoPlayerMpvFilterPreset) {
+        Configs.MpvFilterPreset.OFF -> stringResource(R.string.settings_mpv_filter_preset_off)
+        Configs.MpvFilterPreset.SHARPEN -> stringResource(R.string.settings_mpv_filter_preset_sharpen)
+        Configs.MpvFilterPreset.DENOISE -> stringResource(R.string.settings_mpv_filter_preset_denoise)
+        Configs.MpvFilterPreset.COLOR -> stringResource(R.string.settings_mpv_filter_preset_color)
+        Configs.MpvFilterPreset.DEINTERLACE -> stringResource(R.string.settings_mpv_filter_preset_deinterlace)
+        Configs.MpvFilterPreset.CUSTOM -> stringResource(R.string.settings_mpv_filter_preset_custom)
+    }
+    list += SettingsSearchEntry(
+        category = SettingsCategories.ENHANCE,
+        title = stringResource(R.string.ui_player_view_mpv_filter),
+        description = stringResource(R.string.settings_mpv_filter_desc),
+        value = mpvFilterValue,
+        subCategory = SettingsSubCategories.VIDEO_PLAYER_FILTER,
+    )
     list += SettingsSearchEntry(
         category = SettingsCategories.PLAYER,
         title = stringResource(R.string.ui_player_view_stop_previous_media_item),

@@ -266,6 +266,7 @@ class MpvVideoPlayer(
                     }
                     applyAv3aOptions()
                     applySubtitleStyleOptions()
+                    applyVideoFilterOptions()
                     applyHeaderAndProxyOptions(playData)
                     MPVLib.setPropertyString("vid", "auto")
                     MPVLib.setPropertyString("aid", "auto")
@@ -413,6 +414,42 @@ class MpvVideoPlayer(
             runCatching { MPVLib.setPropertyString(name, value) }
                 .onFailure { logger.w("设置 $name=$value 失败: ${it.message}") }
         }
+    }
+
+    /**
+     * 画面滤镜：预设翻译成 mpv 的 vf 链（lavfi 调 libavfilter），自定义则原样使用用户表达式。
+     * 解析失败的滤镜链 mpv 会在打开文件时丢弃，不会影响播放。
+     */
+    private fun applyVideoFilterOptions() {
+        val vf = when (Configs.videoPlayerMpvFilterPreset) {
+            Configs.MpvFilterPreset.OFF -> ""
+            Configs.MpvFilterPreset.SHARPEN -> {
+                val amount = when (Configs.videoPlayerMpvFilterStrength) {
+                    Configs.MpvFilterStrength.LOW -> 0.5f
+                    Configs.MpvFilterStrength.MEDIUM -> 0.85f
+                    Configs.MpvFilterStrength.HIGH -> 1.2f
+                }
+                "lavfi=unsharp=5:5:$amount:3:3:${amount / 2}"
+            }
+
+            Configs.MpvFilterPreset.DENOISE -> when (Configs.videoPlayerMpvFilterStrength) {
+                Configs.MpvFilterStrength.LOW -> "lavfi=hqdn3d=2:1:3:2"
+                Configs.MpvFilterStrength.MEDIUM -> "lavfi=hqdn3d=4:3:6:4"
+                Configs.MpvFilterStrength.HIGH -> "lavfi=hqdn3d=6:4:9:6"
+            }
+
+            Configs.MpvFilterPreset.COLOR -> when (Configs.videoPlayerMpvFilterStrength) {
+                Configs.MpvFilterStrength.LOW -> "lavfi=eq=saturation=1.05:contrast=1.02"
+                Configs.MpvFilterStrength.MEDIUM -> "lavfi=eq=saturation=1.1:contrast=1.05"
+                Configs.MpvFilterStrength.HIGH -> "lavfi=eq=saturation=1.2:contrast=1.08"
+            }
+
+            Configs.MpvFilterPreset.DEINTERLACE -> "deinterlace"
+            Configs.MpvFilterPreset.CUSTOM -> Configs.videoPlayerMpvFilterCustom.trim()
+        }
+        runCatching { MPVLib.setPropertyString("vf", vf) }
+            .onFailure { logger.w("设置 vf 失败: ${it.message}") }
+        if (vf.isNotEmpty()) logger.i("MPV 画面滤镜: $vf")
     }
 
     /** Android ARGB → mpv 的 #RRGGBBAA（mpv 把最后两位当透明度）。 */

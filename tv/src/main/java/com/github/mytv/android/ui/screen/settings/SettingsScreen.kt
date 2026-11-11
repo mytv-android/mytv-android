@@ -59,6 +59,7 @@ import com.github.mytv.android.ui.screen.settings.categories.SettingsComponentsS
 import com.github.mytv.android.ui.screen.settings.subcategories.SettingsPythonServiceScreen
 import com.github.mytv.android.ui.screen.settings.subcategories.SettingsUiVideoPlayerSubtitleSettingsScreen
 import com.github.mytv.android.ui.screen.settings.subcategories.SettingsVideoPlayerEnhancementScreen
+import com.github.mytv.android.ui.screen.settings.subcategories.SettingsVideoPlayerFilterScreen
 import com.github.mytv.android.ui.screen.settings.subcategories.SettingsVideoPlayerASRScreen
 import com.github.mytv.android.ui.screen.settings.subcategories.SettingsVideoPlayerTranslationScreen
 import com.github.mytv.android.ui.screen.settings.subcategories.SettingsVideoPlayerTranslationStyleScreen
@@ -254,6 +255,9 @@ fun SettingsScreen(
                             },
                             toVideoPlayerEnhancementScreen = {
                                 navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_ENHANCEMENT.name)
+                            },
+                            toVideoPlayerFilterScreen = {
+                                navController.navigateSingleTop(SettingsSubCategories.VIDEO_PLAYER_FILTER.name)
                             },
                             onBackPressed = navigateUpInPane,
                         )
@@ -565,6 +569,12 @@ fun SettingsScreen(
                             Configs.videoPlayerAiExecutionBackend = it
                             navController.navigateUp()
                         },
+                        onBackPressed = navigateUpInPane,
+                    )
+                }
+
+                composable(SettingsSubCategories.VIDEO_PLAYER_FILTER.name) {
+                    SettingsVideoPlayerFilterScreen(
                         onBackPressed = navigateUpInPane,
                     )
                 }
