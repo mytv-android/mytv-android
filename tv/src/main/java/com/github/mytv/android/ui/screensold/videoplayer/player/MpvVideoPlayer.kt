@@ -268,6 +268,7 @@ class MpvVideoPlayer(
                     applySubtitleStyleOptions()
                     applyVideoFilterOptions()
                     applyHeaderAndProxyOptions(playData)
+                    applyLavfProbeOptions(playData)
                     MPVLib.setPropertyString("vid", "auto")
                     MPVLib.setPropertyString("aid", "auto")
                     MPVLib.setPropertyString("keepaspect", "no")
@@ -357,10 +358,7 @@ class MpvVideoPlayer(
             if (Configs.videoPlayerRtspTransport == Configs.RtspTransport.TCP) "tcp" else "udp",
         )
         val timeoutMs = Configs.videoPlayerLoadTimeout.coerceAtLeast(1_000)
-        MPVLib.setOptionString(
-            "demuxer-lavf-o",
-            "tls_verify=0,timeout=${timeoutMs * 1000},reconnect=1,reconnect_delay_max=30",
-        )
+        MPVLib.setOptionString("demuxer-lavf-o", lavfOptionsString(earlyExit = false))
         MPVLib.setOptionString(
             "network-timeout",
             (timeoutMs / 1000.0).coerceAtLeast(1.0).toString(),
@@ -551,6 +549,27 @@ class MpvVideoPlayer(
         } else {
             MPVLib.setPropertyString("http-proxy", "")
         }
+    }
+
+    private fun lavfOptionsString(earlyExit: Boolean): String {
+        val timeoutMs = Configs.videoPlayerLoadTimeout.coerceAtLeast(1_000)
+        val base = "tls_verify=0,timeout=${timeoutMs * 1000},reconnect=1,reconnect_delay_max=30"
+        return if (earlyExit) "$base,probe_early_exit=1" else base
+    }
+
+    /**
+     * 直播源：FFmpeg 在首路音视频参数齐全时结束 find_stream_info，
+     * TS 这类 NOHEADER 容器不再等满 analyzeduration；点播/文件不开启。
+     */
+    private fun applyLavfProbeOptions(playData: ExtractedPlayData) {
+        val realtimeLive = isIjkRealtimeLiveSource(
+            playData.url,
+            Media3AudioSidecar.hasMedia3SourceEvidence(
+                line?.manifestType,
+                playData.url.substringBefore('?'),
+            ),
+        )
+        MPVLib.setPropertyString("demuxer-lavf-o", lavfOptionsString(earlyExit = realtimeLive))
     }
 
     // ---------------------------------------------------------------- ASR / 领先 ASR

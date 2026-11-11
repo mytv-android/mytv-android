@@ -264,16 +264,17 @@ class FsVideoPlayer(
             } else {
                 null
             }
+            val realtimeLiveSource = isIjkRealtimeLiveSource(
+                playData.url,
+                Media3AudioSidecar.hasMedia3SourceEvidence(
+                    line?.manifestType,
+                    playData.url.substringBefore('?'),
+                ),
+            )
             val packetTapBufferOptions = tap?.let {
                 ijkPacketTapBufferOptions(
                     leadMs = Configs.videoPlayerASRLeadTimeMs.coerceAtLeast(0).toLong(),
-                    realtimeLive = isIjkRealtimeLiveSource(
-                        playData.url,
-                        Media3AudioSidecar.hasMedia3SourceEvidence(
-                            line?.manifestType,
-                            playData.url.substringBefore('?'),
-                        ),
-                    ),
+                    realtimeLive = realtimeLiveSource,
                 ).also { options -> logger.i("领先识别走包级旁路: $options") }
             }
             val aheadSource = tap?.source ?: sidecarSource
@@ -300,7 +301,13 @@ class FsVideoPlayer(
                     triggerMetadata(metadata)
                     // 包级旁路帧经采样回调送出：prepare 前就装上监听，起播缓冲期间的帧也收得到（onPrepared 会再装一次）
                     if (tap != null) installAudioSamplesListener(target)
-                    applyOptions(target, playData.headers, playData.url, packetTapBufferOptions)
+                    applyOptions(
+                        target,
+                        playData.headers,
+                        playData.url,
+                        packetTapBufferOptions,
+                        realtimeLiveSource,
+                    )
                     target.setDataSource(playData.url)
                     target.prepareAsync()
                     triggerPrepared()
@@ -368,6 +375,7 @@ class FsVideoPlayer(
         headers: Map<String, String>,
         url: String,
         packetTapBufferOptions: IjkPacketTapBufferOptions?,
+        realtimeLive: Boolean,
     ) {
         player.setOption(FSPlayer.OPT_CATEGORY_PLAYER, "video-renderer", "auto")
         // 文本字幕 cue 回传，供应用层字幕翻译；原文仍由内核渲染。
@@ -405,6 +413,10 @@ class FsVideoPlayer(
             "probesize",
             if (betterDetection) 5_000_000L else 102_400L,
         )
+        if (realtimeLive) {
+            // 直播源：首路音视频参数齐就结束探测，不被迟到的副轨/图文流拖到探测上限
+            player.setOption(FSPlayer.OPT_CATEGORY_PLAYER, "probe-early-exit", 1L)
+        }
         // 与 IJK 相同的探测/定位开关
         player.setOption(FSPlayer.OPT_CATEGORY_FORMAT, "seek2any", if (betterDetection) 1L else 0L)
         player.setOption(

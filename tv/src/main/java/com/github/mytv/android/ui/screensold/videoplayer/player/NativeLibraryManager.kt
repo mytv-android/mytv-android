@@ -67,14 +67,14 @@ enum class NativeComponent(
     ),
     FSPLAYER(
         displayName = "FSPlayer播放组件",
-        version = "1.1.3-asr3",
+        version = "1.1.3-asr4",
         dirName = "fsplayer_libs",
         soFiles = listOf("libfsplayer.so"),
         sha256ByAbi = mapOf(
-            "arm64-v8a" to "496ff59f0d46d870b9c6dd43d6d22db1ccf16ed1e8106a2f3f11d634e9184961",
-            "armeabi-v7a" to "607bccacbe47e8c87d2a55688a89f1b87a30789cea5a3da9ff456220cf7cfe57",
-            "x86" to "d8895e508dcab006785f2c3615ec82c88e22ebcea5814fe7291d8b2a47f342f6",
-            "x86_64" to "acf9a0d0285aa4c2cb41cc9212e61050711860059f7a1231b201679561ccf72b",
+            "arm64-v8a" to "2221df6be102541da06c75fd0d918baa7e95749c78a992e4d4019fdf1b9dd147",
+            "armeabi-v7a" to "5c9aaf25b2f2c3c033d29bc9fb7102f0cdaa19fe9e605a4de83bae8103006ca9",
+            "x86" to "d3839c60d097a65d1e32fe9a4cee18ee0e7c3de53c5089e5567ebfc0b68795f5",
+            "x86_64" to "cf0a9f9ea16bf4d430eeab56ba6119faa0309960ebde65601fb58b2efaadb8dc",
         ),
         urlPrefix = "fsplayer-libs",
         // 线上包是根目录直放的 libfsplayer.so（没有 <abi>/ 前缀），解包时直接落进 ABI 目录
@@ -82,7 +82,7 @@ enum class NativeComponent(
     ),
     MPV(
         displayName = "MPV播放组件",
-        version = "0.41.0-av3a-ff9-094a2f8-r3",
+        version = "0.41.0-av3a-ff9-094a2f8-r4",
         dirName = "mpv_libs",
         // 依赖顺序加载：c++ 运行库 → FFmpeg → libmpv → JNI 包装层
         soFiles = listOf(
@@ -98,10 +98,10 @@ enum class NativeComponent(
             "libplayer.so",
         ),
         sha256ByAbi = mapOf(
-            "arm64-v8a" to "459de7e45f1f4dfe854abc7759dc6c2bec0662c913a13abe712a755b26f21d02",
-            "armeabi-v7a" to "b0b5146db4d5552511d5406fbbb8edc6488efcec21af234114bc3112879d4902",
-            "x86" to "3773621d7e2e97c7259ecc8f11c089dc6f569f5747435f713966799824c30b02",
-            "x86_64" to "b8742120ba60ae6b8d40733c77abcb44f2f0fa79a5998bacf9128ab19a7794dd",
+            "arm64-v8a" to "e6ed44a6109aeb4addbaf475895f9a3164e084c68a3ff46446bb61a333991bbb",
+            "armeabi-v7a" to "ee52ee496ac6ffe3af4a4eebba18feb33e323b46faa2d752147e551aa811e9f3",
+            "x86" to "1a843a77727a334c5a8d28d3e05aefa0cc7f0e81b5e938c4541276ddd70957fd",
+            "x86_64" to "363f8c1de55d8ad67e6d10e2942c40fe579fbb8bedc622138586f4d33963486d",
         ),
         urlPrefix = "mpv-libs",
         // 线上包根目录直放各 .so，解包时直接落进 ABI 目录
