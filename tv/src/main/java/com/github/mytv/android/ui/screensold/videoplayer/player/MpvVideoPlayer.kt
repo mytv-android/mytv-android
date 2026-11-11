@@ -490,7 +490,7 @@ class MpvVideoPlayer(
             MPVLib.setPropertyString("user-agent", userAgent)
         }
         val extraHeaders = headers
-            .filterKeys { !it.key.equals("User-Agent", ignoreCase = true) }
+            .filterKeys { !it.equals("User-Agent", ignoreCase = true) }
             .filterValues { it.isNotBlank() }
         // 属性会跨源保留，没有新头时显式清空，避免沿用上一个频道的请求头。
         MPVLib.setPropertyString(
