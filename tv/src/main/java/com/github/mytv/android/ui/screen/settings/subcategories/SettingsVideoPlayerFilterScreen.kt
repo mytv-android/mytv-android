@@ -54,7 +54,7 @@ fun SettingsVideoPlayerFilterScreen(
                         trailingText = expression.ifBlank { stringResource(R.string.settings_value_not_set) },
                         value = expression,
                         onValueChange = { Configs.videoPlayerMpvFilterCustom = it },
-                        placeholder = "lavfi=eq=saturation=1.2",
+                        placeholder = "lavfi=[eq=saturation=1.2]",
                     )
                 }
 

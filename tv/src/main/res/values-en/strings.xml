@@ -468,7 +468,7 @@
     <string name="settings_mpv_filter_strength_medium">Medium</string>
     <string name="settings_mpv_filter_strength_high">High</string>
     <string name="settings_mpv_filter_custom_title">Custom filter expression</string>
-    <string name="settings_mpv_filter_custom_desc">Use mpv vf syntax, e.g. lavfi=eq=saturation=1.2; leave empty to disable</string>
+    <string name="settings_mpv_filter_custom_desc">Use mpv vf syntax, e.g. lavfi=[eq=saturation=1.2]; leave empty to disable</string>
     <string name="ui_player_view_rtsp_transport">RTSP transport</string>
     <string name="ui_player_view_custom_headers">Extra request headers</string>
     <string name="ui_player_view_volume_normalization">Volume leveling</string>

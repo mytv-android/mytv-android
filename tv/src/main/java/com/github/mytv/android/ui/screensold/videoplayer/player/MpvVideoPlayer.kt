@@ -429,22 +429,22 @@ class MpvVideoPlayer(
                     Configs.MpvFilterStrength.MEDIUM -> 0.85f
                     Configs.MpvFilterStrength.HIGH -> 1.2f
                 }
-                "lavfi=unsharp=5:5:$amount:3:3:${amount / 2}"
+                "lavfi=[unsharp=5:5:$amount:3:3:${amount / 2}]"
             }
 
             Configs.MpvFilterPreset.DENOISE -> when (Configs.videoPlayerMpvFilterStrength) {
-                Configs.MpvFilterStrength.LOW -> "lavfi=hqdn3d=2:1:3:2"
-                Configs.MpvFilterStrength.MEDIUM -> "lavfi=hqdn3d=4:3:6:4"
-                Configs.MpvFilterStrength.HIGH -> "lavfi=hqdn3d=6:4:9:6"
+                Configs.MpvFilterStrength.LOW -> "lavfi=[hqdn3d=2:1:3:2]"
+                Configs.MpvFilterStrength.MEDIUM -> "lavfi=[hqdn3d=4:3:6:4]"
+                Configs.MpvFilterStrength.HIGH -> "lavfi=[hqdn3d=6:4:9:6]"
             }
 
             Configs.MpvFilterPreset.COLOR -> when (Configs.videoPlayerMpvFilterStrength) {
-                Configs.MpvFilterStrength.LOW -> "lavfi=eq=saturation=1.05:contrast=1.02"
-                Configs.MpvFilterStrength.MEDIUM -> "lavfi=eq=saturation=1.1:contrast=1.05"
-                Configs.MpvFilterStrength.HIGH -> "lavfi=eq=saturation=1.2:contrast=1.08"
+                Configs.MpvFilterStrength.LOW -> "lavfi=[eq=saturation=1.05:contrast=1.02]"
+                Configs.MpvFilterStrength.MEDIUM -> "lavfi=[eq=saturation=1.1:contrast=1.05]"
+                Configs.MpvFilterStrength.HIGH -> "lavfi=[eq=saturation=1.2:contrast=1.08]"
             }
 
-            Configs.MpvFilterPreset.DEINTERLACE -> "deinterlace"
+            Configs.MpvFilterPreset.DEINTERLACE -> "lavfi=[bwdif]"
             Configs.MpvFilterPreset.CUSTOM -> Configs.videoPlayerMpvFilterCustom.trim()
         }
         runCatching { MPVLib.setPropertyString("vf", vf) }
