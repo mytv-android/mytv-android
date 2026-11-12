@@ -294,8 +294,10 @@ class FsVideoPlayer(
             kernelMutex.withLock {
                 if (_player !== target) return@withLock
                 try {
-                    target.reset()
-                    // 旧源的原生旁路已随 reset 停掉，此后的包级旁路帧都属于新源
+                    // 换台走 stop() 而不是 reset()：reset() 会销毁整个播放器和渲染器，
+                    // Surface 随之重建，FFmpeg 侧的 MediaCodec 复用池永远命不中。
+                    target.stop()
+                    // 旧源的原生旁路已随 stop 停掉，此后的包级旁路帧都属于新源
                     packetTapReceiver = tap?.buffer
                     metadata = Metadata()
                     triggerMetadata(metadata)
