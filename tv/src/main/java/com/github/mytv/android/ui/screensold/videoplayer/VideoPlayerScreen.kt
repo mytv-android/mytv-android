@@ -368,6 +368,13 @@ fun VideoPlayerScreen(
             is MpvVideoPlayer -> NativeLibraryManager.state(NativeComponent.MPV).collectAsState().value
             else -> null
         }
+        val componentAutoDownload = when (state.instance) {
+            is VLCVideoPlayer -> NativeComponent.VLC.autoDownload
+            is IjkVideoPlayer -> NativeComponent.IJK.autoDownload
+            is FsVideoPlayer -> NativeComponent.FSPLAYER.autoDownload
+            is MpvVideoPlayer -> NativeComponent.MPV.autoDownload
+            else -> false
+        }
         VideoPlayerScreenCover(
             showMetadataProvider = showMetadataProvider,
             metadataProvider = state::metadata,
@@ -378,13 +385,13 @@ fun VideoPlayerScreen(
             errorDetailProvider = state::errorDetail,
             componentNotReadyProvider = { state.componentNotReady },
             componentStateProvider = { componentState },
+            componentAutoDownloadProvider = { componentAutoDownload },
             loadingMessageProvider = {
-                // 组件开始自动补下后仍挂着 COMPONENT_NOT_READY，这时要让位给下载进度
-                val autoDownloading = componentState is ComponentState.Downloading
-                if (state.error != null && !autoDownloading) null
+                if (state.error != null && !isComponentRecovering(componentState, componentAutoDownload)) null
                 else videoPlayerLoadingMessage(
                     isBuffering = state.isBuffering,
                     componentState = componentState,
+                    autoDownload = componentAutoDownload,
                 )
             },
         )
@@ -403,6 +410,7 @@ fun VideoPlayerScreenCover(
     errorDetailProvider: () -> String? = { null },
     componentNotReadyProvider: () -> NativeComponent? = { null },
     componentStateProvider: () -> ComponentState? = { null },
+    componentAutoDownloadProvider: () -> Boolean = { false },
     loadingMessageProvider: () -> String? = { null },
 ) {
     val childPadding = rememberChildPadding()
@@ -431,10 +439,10 @@ fun VideoPlayerScreenCover(
         )
 
         val componentNotReady = componentNotReadyProvider()
-        // 组件正在自动补下时继续显示进度，不弹「未就绪」挡在画面上
-        val componentDownloading = componentNotReady != null &&
-            componentStateProvider() is ComponentState.Downloading
-        if (componentNotReady != null && !componentDownloading) {
+        // 组件正在自动补下、补完待加载时继续显示进度，不弹「未就绪」；直到真正失败才提示
+        val componentRecovering = componentNotReady != null &&
+            isComponentRecovering(componentStateProvider(), componentAutoDownloadProvider())
+        if (componentNotReady != null && !componentRecovering) {
             VideoPlayerComponentNotReady(
                 modifier = Modifier.align(Alignment.Center),
                 component = componentNotReady,
@@ -476,16 +484,40 @@ private fun VideoPlayerLoading(
     }
 }
 
+/**
+ * 会自动补下的内核在组件缺失/版本过期后，状态依次经过 NotDownloaded → Downloading →
+ * Verifying → Extracting → Loading → Ready。这段期间播放器已挂着 COMPONENT_NOT_READY，
+ * 但并不是最终失败，界面应显示进度而不是「组件未就绪」。
+ */
+private fun isComponentRecovering(
+    componentState: ComponentState?,
+    autoDownload: Boolean,
+): Boolean {
+    if (!autoDownload) return false
+    return when (componentState) {
+        is ComponentState.Downloading,
+        ComponentState.Verifying,
+        ComponentState.Extracting,
+        ComponentState.Loading,
+        ComponentState.NotDownloaded,
+        -> true
+
+        else -> false
+    }
+}
+
 private fun videoPlayerLoadingMessage(
     isBuffering: Boolean,
     componentState: ComponentState?,
+    autoDownload: Boolean = false,
 ): String? {
     return when (componentState) {
         is ComponentState.Downloading -> "正在下载组件 ${(componentState.progress * 100).toInt()}%"
         is ComponentState.Verifying -> "正在校验组件…"
         is ComponentState.Extracting -> "正在解压组件…"
         is ComponentState.Loading -> "正在加载组件…"
-        is ComponentState.NotDownloaded -> null
+        // 只有会自动补下的内核才把「未下载」当成准备中，其余仍交给「组件未就绪」提示
+        is ComponentState.NotDownloaded -> if (autoDownload) "正在准备组件…" else null
         ComponentState.Ready -> null
         is ComponentState.Error -> null
         null -> null
