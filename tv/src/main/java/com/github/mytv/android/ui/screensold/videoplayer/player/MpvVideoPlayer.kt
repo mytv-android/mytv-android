@@ -1359,8 +1359,25 @@ class MpvVideoPlayer(
                 }
             }
 
-            MPVLib.MpvEvent.MPV_EVENT_PLAYBACK_RESTART -> coroutineScope.launch {
-                triggerBuffering(false)
+            MPVLib.MpvEvent.MPV_EVENT_PLAYBACK_RESTART -> {
+                // 内核已真正开始播放。这里必须补 ready：换台时若 VIDEO_RECONFIG 早于
+                // 视频参数可用，maybeTriggerReady 会提前返回，之后再无事件驱动它，
+                // 加载超时看门狗就会在画面已经在播的情况下误报 ERROR_LOAD_TIMEOUT。
+                val generation = playbackGeneration
+                coroutineScope.launch(Dispatchers.IO) {
+                    // 参数可能比 PLAYBACK_RESTART 晚一拍到位，短暂重试几次
+                    var attempt = 0
+                    while (attempt < READY_RETRY_COUNT) {
+                        if (generation != playbackGeneration || destroyed) break
+                        if (readyTriggeredForGeneration == generation) break
+                        refreshMetadata(generation)
+                        maybeTriggerReady(generation)
+                        if (readyTriggeredForGeneration == generation) break
+                        delay(READY_RETRY_INTERVAL_MS)
+                        attempt++
+                    }
+                }
+                coroutineScope.launch { triggerBuffering(false) }
             }
 
             MPVLib.MpvEvent.MPV_EVENT_END_FILE -> onEndFile()
@@ -1748,6 +1765,8 @@ class MpvVideoPlayer(
         private const val MAX_INIT_RETRIES = 3
         /** 换台后迟迟没有 FILE_LOADED 时，多久之后恢复 END_FILE 的错误上报。 */
         private const val STOPPING_TIMEOUT_MS = 20_000L
+        private const val READY_RETRY_COUNT = 10
+        private const val READY_RETRY_INTERVAL_MS = 200L
 
         private const val ERROR_PLAY_DATA = 10120
         private const val ERROR_PREPARE = 10121
