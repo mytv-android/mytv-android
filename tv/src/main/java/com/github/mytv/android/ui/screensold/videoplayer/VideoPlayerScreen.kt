@@ -377,8 +377,11 @@ fun VideoPlayerScreen(
             errorProvider = state::error,
             errorDetailProvider = state::errorDetail,
             componentNotReadyProvider = { state.componentNotReady },
+            componentStateProvider = { componentState },
             loadingMessageProvider = {
-                if (state.error != null) null
+                // 组件开始自动补下后仍挂着 COMPONENT_NOT_READY，这时要让位给下载进度
+                val autoDownloading = componentState is ComponentState.Downloading
+                if (state.error != null && !autoDownloading) null
                 else videoPlayerLoadingMessage(
                     isBuffering = state.isBuffering,
                     componentState = componentState,
@@ -399,6 +402,7 @@ fun VideoPlayerScreenCover(
     errorProvider: () -> String? = { null },
     errorDetailProvider: () -> String? = { null },
     componentNotReadyProvider: () -> NativeComponent? = { null },
+    componentStateProvider: () -> ComponentState? = { null },
     loadingMessageProvider: () -> String? = { null },
 ) {
     val childPadding = rememberChildPadding()
@@ -427,7 +431,10 @@ fun VideoPlayerScreenCover(
         )
 
         val componentNotReady = componentNotReadyProvider()
-        if (componentNotReady != null) {
+        // 组件正在自动补下时继续显示进度，不弹「未就绪」挡在画面上
+        val componentDownloading = componentNotReady != null &&
+            componentStateProvider() is ComponentState.Downloading
+        if (componentNotReady != null && !componentDownloading) {
             VideoPlayerComponentNotReady(
                 modifier = Modifier.align(Alignment.Center),
                 component = componentNotReady,

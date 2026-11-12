@@ -4,6 +4,7 @@ import android.os.Build
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,6 +38,11 @@ enum class NativeComponent(
     val releaseTag: String = "$urlPrefix-v$version",
     /** 组件的发布地址前缀；留空用 GitHub 的 mytv-lib，填了按各自仓库取 */
     val releaseBaseUrl: String = "https://github.com/mytv-android/mytv-lib/releases/download/",
+    /**
+     * 起播时发现组件缺失或版本过期是否自动补下。
+     * 只有应用主打的播放内核开启；其余组件仍由设置页显式下载。
+     */
+    val autoDownload: Boolean = false,
 ) {
     VLC(
         displayName = "VLC播放组件",
@@ -107,6 +113,8 @@ enum class NativeComponent(
         // 线上包根目录直放各 .so，解包时直接落进 ABI 目录
         archiveIntoAbiDirectory = true,
         releaseBaseUrl = "https://github.com/mytv-android/mytv-lib/releases/download/",
+        // 版本随 APK 一起升级后旧目录会被清掉，起播时自动补下，别让用户卡在“组件未就绪”
+        autoDownload = true,
     ),
     ONNX_RUNTIME_AI(
         displayName = "AI Lite ONNX运行库",
@@ -216,6 +224,7 @@ object NativeLibraryManager {
     private val states = ConcurrentHashMap<NativeComponent, MutableStateFlow<ComponentState>>()
     private val mutexes = ConcurrentHashMap<NativeComponent, Mutex>()
     private val loadedFlags = ConcurrentHashMap<NativeComponent, Boolean>()
+    private val autoDownloadJobs = ConcurrentHashMap<NativeComponent, Job>()
 
     /**
      * [ConcurrentHashMap] 上的 `getOrPut` 并不原子：并发调用会各自创建实例，后 put 的覆盖先 put 的，
@@ -304,6 +313,8 @@ object NativeLibraryManager {
             if (!allFilesExist) {
                 setState(component, ComponentState.NotDownloaded)
                 Log.w(TAG, "${component.displayName} libs missing: $abiDir")
+                // 组件版本升级后旧目录会被清掉，用户升级 APK 后不该停在“组件未就绪”等手动下载
+                requestAutoDownload(component)
                 return@withLock false
             }
 
@@ -314,6 +325,7 @@ object NativeLibraryManager {
                 vf.delete()
                 setState(component, ComponentState.NotDownloaded)
                 Log.w(TAG, "${component.displayName} version mismatch: stored=$storedVersion expected=${component.version}")
+                requestAutoDownload(component)
                 return@withLock false
             }
 
@@ -326,6 +338,22 @@ object NativeLibraryManager {
             }
             return@withLock loaded
         }
+
+    /**
+     * 起播时发现组件缺失或版本过期，丢到 [managerScope] 后台补下。
+     *
+     * 调用方此时已持有该组件的 [mutex]，所以这里只投递不等待：下载本身要拿同一把锁，
+     * 在锁内挂起会自锁。下载完成后状态转为 Ready，播放器的
+     * watchComponentReadyForRetry 会捕获并自动重新起播。
+     */
+    private fun requestAutoDownload(component: NativeComponent) {
+        if (!component.autoDownload) return
+        if (autoDownloadJobs[component]?.isActive == true) return
+        Log.i(TAG, "${component.displayName} 缺失或版本过期，自动开始下载")
+        autoDownloadJobs[component] = managerScope.launch {
+            downloadAndWait(component, force = true)
+        }
+    }
 
     /**
      * 启动组件下载。下载运行在 [managerScope] 中，与调用方的协程作用域解耦：
