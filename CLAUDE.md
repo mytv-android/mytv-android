@@ -142,3 +142,25 @@ Only modify and commit the the current branch, you're definitely not allowed to 
 
 ## 13。 sync edition to others
 After you change the Setting items, sync the edition to C:\PythonProject\mytv-panel, and build and copy the output back to the project in tv\src\main\assets\panel, then sync the edition to C:\PythonProject\mytv-doc to make the doc fit the new version.
+## 14. 原生组件发布与推送
+
+原生内核组件（IJK / FSPlayer / MPV / VLC 等）构建后**由 agent 自己上传**，不要留给用户，
+也不要只在本地留个目录就说完事。
+
+- 发布位置：GitHub `mytv-android/mytv-lib` 的 Release，tag 形如 `<urlPrefix>-v<version>`，
+  例如 `ijk-libs-v0.9.6`、`mpv-libs-v0.41.0-av3a-ff9-094a2f8-r5`、`fsplayer-libs-v1.1.3-asr5`。
+  资产命名与 `NativeLibraryManager.kt` 里拼 URL 的规则严格一致：
+  `<urlPrefix>-<version>-<abi>.tar.bz2`，四 ABI 齐全。
+- 版本号与 sha256 必须同步改进 `NativeLibraryManager.kt`，改完再提交。
+- 网络：`gh` / `git` 访问 GitHub 前先注入本地代理
+  `export https_proxy=socks5h://127.0.0.1:10808 http_proxy=socks5h://127.0.0.1:10808`。
+- 上传后要回读校验（下载 arm64 资产对 sha256），确认 App 侧配置能真的拉到包。
+
+推送规则：改动完成后按第 11 条提交，然后**主动推送**——应用仓库 `beta` 同时推 `origin`
+（ldm0206/mytv-android）和 `remote`（mytv-android/mytv-Internal）；media 子模块、mijkplayer、
+fsplayer、FFmpeg 各推各自分支。推送前先确认在该仓库是否有写权限，推不动就如实说明，
+不要静默跳过。
+
+已知限制：`C:\PythonProject\build-av3a\ffmpeg-8.1.2` 是 shallow clone 且 origin 指向上游
+FFmpeg 官方仓库，无法直接推送。该树的改动要落成补丁存进
+`build-av3a\FFToolChain\patches\ffmpeg-n8.1.2\`，并在交付时说明。
