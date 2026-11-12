@@ -73,8 +73,8 @@ import kotlin.math.roundToInt
 /** 字号 100% 对应的配置值（dp，与默认值、VLC 的百分比换算一致） */
 private const val SubtitleTextSizeBase = 70f
 
-/** 字号滑块：50%~200%，每档 10% */
-private val SubtitleTextSizePercents = (5..20).map { it * 10 }
+/** 字号滑块：10%~200%，每档 10% */
+private val SubtitleTextSizePercents = (1..20).map { it * 10 }
 
 /** 背景不透明度滑块：0%~100%，每档 5% */
 private const val SubtitleOpacitySteps = 20
@@ -100,7 +100,7 @@ private val SubtitleBackgroundColors = listOf(
  * 高级里是描边颜色与字幕窗口颜色。每次改动都整体写回 [onSubtitleSettingsChanged]。
  *
  * 配置映射（只换显示，不换存储）：
- * - 大小：显示 textSize / 70 × 100%，滑块 50%~200% 每档 10%，写回 百分比 × 0.7；不在档位上的旧值显示实际百分比，拖动后吸附。
+ * - 大小：显示 textSize / 70 × 100%，滑块 10%~200% 每档 10%，写回 百分比 × 0.7；不在档位上的旧值显示实际百分比，拖动后吸附。
  * - 背景不透明度：背景色的 alpha 通道，显示 0%~100% 每档 5%。
  * - 离底部：bottomPaddingFraction 0~0.5，显示 0%~50% 每档 1%。
  */

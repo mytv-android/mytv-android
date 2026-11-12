@@ -403,7 +403,7 @@ class MpvVideoPlayer(
         }
         val style = cfg.style
         val values = mapOf(
-            "sub-font-size" to (cfg.textSize / 70f * 38f).coerceIn(10f, 120f).roundToInt().toString(),
+            "sub-font-size" to (cfg.textSize / 70f * 38f).coerceIn(4f, 120f).roundToInt().toString(),
             "sub-color" to argbHex(style.foregroundColor),
             "sub-back-color" to argbHex(style.backgroundColor),
             "sub-shadow-color" to argbHex(style.backgroundColor),

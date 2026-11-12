@@ -533,7 +533,7 @@ class FsVideoPlayer(
         }
         val style = cfg.style
         val preference = FSSubtitlePreference().apply {
-            Scale = (cfg.textSize / 70f).coerceIn(0.4f, 3f)
+            Scale = (cfg.textSize / 70f).coerceIn(0.1f, 3f)
             BottomMargin = cfg.bottomPaddingFraction.coerceIn(0f, 0.5f)
             ForceOverride = if (cfg.isApplyEmbeddedStyles) 0 else 1
             PrimaryColour = assColor(style.foregroundColor)
