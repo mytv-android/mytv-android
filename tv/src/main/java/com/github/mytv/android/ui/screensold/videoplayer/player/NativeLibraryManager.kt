@@ -88,7 +88,7 @@ enum class NativeComponent(
     ),
     MPV(
         displayName = "MPV播放组件",
-        version = "0.41.0-av3a-ff9-094a2f8-r5",
+        version = "0.41.0-av3a-ff9-094a2f8-r6",
         dirName = "mpv_libs",
         // 依赖顺序加载：c++ 运行库 → FFmpeg → libmpv → JNI 包装层
         soFiles = listOf(
@@ -104,10 +104,10 @@ enum class NativeComponent(
             "libplayer.so",
         ),
         sha256ByAbi = mapOf(
-            "arm64-v8a" to "8a47f38f2df22260a8e8b4739c78b3c70ac8d9b224bbc5e0d8792ff5992ecb23",
-            "armeabi-v7a" to "32533b3401a923538d0dddd3bfb9d6e1e8e38545e97ab5277d3316c8cfb17572",
-            "x86" to "cf588f17f956eee3818807bdfcddd8e0d62e8cceb3089559de2607dfd832a71a",
-            "x86_64" to "7dab2bda54d07bc60ccca7dc88a1a77bf67cb06d32e4d3c283e5480229c0f7c5",
+            "arm64-v8a" to "a7e01672f2d46f659b8a4c98653c3221fc64c269f6a42e9bee15d8be9ac8a0dc",
+            "armeabi-v7a" to "368aeed891d1d30a628c196a5d5d25c1cd85ab5e76ad18c93c9d30e8e18558c0",
+            "x86" to "c989a28745df58c5c23899af15215f6e2b4005e25aafa1b44171001cad37fa93",
+            "x86_64" to "542ce3dcd649d6a1411febfc9a53d3f51d089944700366308fc6db4919619441",
         ),
         urlPrefix = "mpv-libs",
         // 线上包根目录直放各 .so，解包时直接落进 ABI 目录
