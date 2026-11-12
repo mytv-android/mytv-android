@@ -152,8 +152,11 @@ After you change the Setting items, sync the edition to C:\PythonProject\mytv-pa
   资产命名与 `NativeLibraryManager.kt` 里拼 URL 的规则严格一致：
   `<urlPrefix>-<version>-<abi>.tar.bz2`，四 ABI 齐全。
 - 版本号与 sha256 必须同步改进 `NativeLibraryManager.kt`，改完再提交。
-- 网络：`gh` / `git` 访问 GitHub 前先注入本地代理
-  `export https_proxy=socks5h://127.0.0.1:10808 http_proxy=socks5h://127.0.0.1:10808`。
+- 网络：`gh`、下载大文件走本地代理
+  `export https_proxy=socks5h://127.0.0.1:10808 http_proxy=socks5h://127.0.0.1:10808`；
+  **`git push` / `git fetch` 反而必须去掉代理直连**（`env -u https_proxy -u http_proxy git ...`），
+  走代理会卡在 `schannel: failed to receive handshake`。代理下载大文件会静默截断，
+  下完必须核对字节数与 sha256，别把截断当成品。
 - 上传后要回读校验（下载 arm64 资产对 sha256），确认 App 侧配置能真的拉到包。
 
 推送规则：改动完成后按第 11 条提交，然后**主动推送**——应用仓库 `beta` 同时推 `origin`
@@ -165,3 +168,6 @@ fsplayer、FFmpeg 各推各自分支。推送前先确认在该仓库是否有�
 前缀（如 `mpv-fs-8.1.2-mediacodec-pool`）。这棵树默认是 shallow clone，直接 push 会因缺父
 对象失败：先 `git fetch --deepen=500 origin` 补够历史再推。同时把该改动落成补丁存进
 `build-av3a\FFToolChain\patches\ffmpeg-n8.1.2\`，保证重建路径可复现。
+
+`FFToolChain` 的上游 debugly 仓库不可写，补丁推 `mytv-android/MRFFToolChainBuildShell`（fork）；
+`fsplayer` 的 `.gitmodules` 已指向该 fork，新增补丁后要同步升子模块指针。
