@@ -298,7 +298,13 @@ class MpvVideoPlayer(
         MPVLib.setOptionString("gpu-shader-cache-dir", mpvDir)
         MPVLib.setOptionString("icc-cache-dir", mpvDir)
         MPVLib.setOptionString("profile", "fast")
-        MPVLib.setOptionString("hwdec", if (Configs.videoPlayerForceSoftDecode) "no" else "auto")
+        // mpv 的 auto 属于 auto-safe：不在 hwdec 白名单里的方法会被直接跳过。v0.41.0 的
+        // mediacodec 没有白名单标志，只写 auto 会退到 mediacodec-copy——没有 Surface，
+        // 每帧都要拷回内存。显式列出两者，让 mediacodec 直通优先。
+        MPVLib.setOptionString(
+            "hwdec",
+            if (Configs.videoPlayerForceSoftDecode) "no" else "mediacodec,mediacodec-copy",
+        )
         MPVLib.setOptionString("hwdec-codecs", "all")
         MPVLib.setOptionString("vd-lavc-fast", "yes")
         MPVLib.setOptionString("vd-lavc-skiploopfilter", "nonkey")

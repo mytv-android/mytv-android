@@ -221,6 +221,7 @@ class Media3VideoPlayer(
      * 分组级参数 EXOBM：起播缓冲（毫秒），仅对当前频道生效，不写入全局设置
      */
     private var lineStartBufferMs: Int? = null
+    private var loadControl: HeapAwareLoadControl? = null
     private var videoPlayer = getPlayer()
     private var surfaceView: SurfaceView? = null
     private var textureView: TextureView? = null
@@ -300,6 +301,9 @@ class Media3VideoPlayer(
                             )
                     }
                 )
+                // 直播源只有一路 Format，解码器默认按当前分辨率配置上下限，换到更高的台就必须重建。
+                // 抬到解码器支持的下一档标准分辨率，低于该档的换台就能复用同一个解码器实例。
+                .setExpandCodecMaxSizeForSingleFormat(true)
                 // .experimentalSetEnableMediaCodecBufferDecodeOnlyFlag(Configs.videoPlayerApplyBetterDetection != true)
 
         val trackSelector = DefaultTrackSelector(context).apply {
@@ -320,13 +324,17 @@ class Media3VideoPlayer(
 
         // MediaCodecVideoRenderer.skipMultipleFramesOnSameVsync =
         //     Configs.videoPlayerSkipMultipleFramesOnSameVSync
-        // 分组级参数 EXOBM：起播缓冲（毫秒），仅对当前频道生效，见 [lineStartBufferMs]
-        val bufferForPlaybackMs = maxOf(Configs.videoPlayerBufferTime, (lineStartBufferMs ?: 0).toLong())
+        // 分组级参数 EXOBM：起播缓冲（毫秒），仅对当前频道生效，见 [lineStartBufferMs]。
+        // 播放器按全局值建一次，每路源的额外门槛在 prepare 时写进 loadControl，换台不重建播放器。
+        val bufferForPlaybackMs = Configs.videoPlayerBufferTime
+        val loadControl = HeapAwareLoadControl.create(bufferForPlaybackMs, aheadStartGate)
+            .apply { sourceStartBufferMs = lineStartBufferMs ?: 0 }
+        this.loadControl = loadControl
 
         return ExoPlayer.Builder(context)
             .setRenderersFactory(renderersFactory)
             .setTrackSelector(trackSelector)
-            .setLoadControl(HeapAwareLoadControl.create(bufferForPlaybackMs, aheadStartGate))
+            .setLoadControl(loadControl)
             // 加载已停（到字节上限或堆余量不足）、解码却不消费（如 4K 解码跟不上）时会一直停在 BUFFERING，
             // 停滞重试看门狗在缓冲态不生效；30 秒无加载进展即报 ERROR_CODE_TIMEOUT，走同线路重试/换线
             .setStuckBufferingDetectionTimeoutMs(30_000)
@@ -1542,10 +1550,11 @@ class Media3VideoPlayer(
         selectedAudioObservation = null
         failedPlaybackStreamingFallbackModelId = null
         super.prepare(line)
-        // 分组级参数 EXOBM（起播缓冲）只对当前频道生效，参数变化时重建播放器以套用新缓冲
+        // 分组级参数 EXOBM（起播缓冲）只对当前频道生效：直接改 loadControl 的源门槛，
+        // 不重建播放器，否则每次换台都会销毁解码器，前面的复用全白费。
         if (line.exoStartBufferMs != lineStartBufferMs) {
             lineStartBufferMs = line.exoStartBufferMs
-            rebuildPlayer()
+            loadControl?.sourceStartBufferMs = line.exoStartBufferMs ?: 0
         }
         ptsStore.clear()
         translationStore.clear()

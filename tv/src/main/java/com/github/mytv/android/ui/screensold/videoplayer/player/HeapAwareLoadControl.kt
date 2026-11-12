@@ -45,6 +45,17 @@ internal class HeapAwareLoadControl(
     private val startGate: AheadStartBufferGate? = null,
 ) : LoadControl {
 
+    /**
+     * 当前源单独要求的起播缓冲（毫秒），0 表示只看 delegate 的门槛。
+     * 分组级参数 EXOBM 只对当前频道生效，做成运行期可改的，换台时不必重建播放器。
+     */
+    @Volatile
+    var sourceStartBufferMs: Int = 0
+        set(value) {
+            // 与建播放器时的钳制保持一致，门槛不能超过预载上限，否则永远等不到起播。
+            field = value.coerceIn(0, MAX_PREFETCH_MS)
+        }
+
     // 多个音视频加载线程、多个 MediaPeriod 必须共同检查同一份预算。
     // 不持有 DefaultAllocator 的锁调用 playerAllocator，避免与 release 的锁顺序相反。
     private val allocationLock = Any()
@@ -90,7 +101,14 @@ internal class HeapAwareLoadControl(
 
     override fun shouldStartPlayback(parameters: LoadControl.Parameters): Boolean {
         val hasHeadroom = hasHeapHeadroom()
+        val sourceStartBufferUs = sourceStartBufferMs * 1000L
+        // 起播门槛取 delegate 与当前源要求两者的较大值：换台只改源门槛，播放器不用重建。
+        // 加载已停（字节预算或堆余量先满）时必须放行，否则高码率源会一直等这个门槛，
+        // 直到卡缓冲看门狗超时——与 aheadStartGate 的逃生口同理。
+        val reachSourceGate = !lastContinueLoading || sourceStartBufferUs <= 0L ||
+            parameters.bufferedDurationUs >= sourceStartBufferUs
         val delegateAllows = delegate.shouldStartPlayback(parameters) &&
+            reachSourceGate &&
             aheadStartGateAllows(
                 startGate?.thresholdUs(parameters),
                 parameters.bufferedDurationUs,
