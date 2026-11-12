@@ -161,6 +161,7 @@ After you change the Setting items, sync the edition to C:\PythonProject\mytv-pa
 fsplayer、FFmpeg 各推各自分支。推送前先确认在该仓库是否有写权限，推不动就如实说明，
 不要静默跳过。
 
-已知限制：`C:\PythonProject\build-av3a\ffmpeg-8.1.2` 是 shallow clone 且 origin 指向上游
-FFmpeg 官方仓库，无法直接推送。该树的改动要落成补丁存进
-`build-av3a\FFToolChain\patches\ffmpeg-n8.1.2\`，并在交付时说明。
+`C:\PythonProject\build-av3a\ffmpeg-8.1.2` 同样推到 `mytv-android/FFmpeg`，分支名要带 `mpv-`
+前缀（如 `mpv-fs-8.1.2-mediacodec-pool`）。这棵树默认是 shallow clone，直接 push 会因缺父
+对象失败：先 `git fetch --deepen=500 origin` 补够历史再推。同时把该改动落成补丁存进
+`build-av3a\FFToolChain\patches\ffmpeg-n8.1.2\`，保证重建路径可复现。
