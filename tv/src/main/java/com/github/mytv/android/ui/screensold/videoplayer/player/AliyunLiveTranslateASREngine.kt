@@ -17,9 +17,11 @@ import java.io.ByteArrayOutputStream
  * 输出配置（不要 TTS 音频）。结束握手（session.finish → session.finished）由
  * [AliyunLiveTranslateClient.close] 负责。
  *
- * 注意：云端识别有网络往返延迟，服务端不给音频时间戳。结果带上本句首段原文的到达时刻
- * （[StreamingAsrResult.textArrivalNanos]），由管线按估计的识别延迟与语音起点反推句首 PTS，
- * 不再直接取文本到达时正在喂的音频帧。
+ * 注意：云端识别有网络往返延迟，服务端不给音频时间戳。3.8 要等一个单元说完、翻译完才把
+ * 原文和译文一起下发（实测单元说完后约 1.37s 到达，英文/中文目标一致；译成中文时单元更长）。
+ * 结果带上本句首段原文的到达时刻与上一段原文的到达时刻
+ * （[StreamingAsrResult.textArrivalNanos] / [StreamingAsrResult.previousTextArrivalNanos]），
+ * 由管线据此找回本句开口的 PTS，不再直接取文本到达时正在喂的音频帧。
  */
 class AliyunLiveTranslateASREngine(
     private val apiKey: String,
@@ -110,6 +112,7 @@ class AliyunLiveTranslateASREngine(
                 translation = pair.target,
                 audioStartMs = pair.start?.audioStartMs ?: -1L,
                 textArrivalNanos = pair.start?.arrivalNanos ?: -1L,
+                previousTextArrivalNanos = pair.start?.previousArrivalNanos ?: -1L,
             )
         }
         // 否则回报未成句的 partial（原文变化时才报）
@@ -123,6 +126,7 @@ class AliyunLiveTranslateASREngine(
             translation = pairer.partialTarget().ifBlank { null },
             audioStartMs = start?.audioStartMs ?: -1L,
             textArrivalNanos = start?.arrivalNanos ?: -1L,
+            previousTextArrivalNanos = start?.previousArrivalNanos ?: -1L,
         )
     }
 

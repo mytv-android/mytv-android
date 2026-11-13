@@ -21,8 +21,15 @@ class AliyunTurnPairer(
     private val hardCutChars: Int = 0,
 ) {
 
-    /** 一句话开始的时刻：首段原文到达的 nanoTime，及引擎给出的音频起点（毫秒，未知为 -1） */
-    data class UtteranceStart(val arrivalNanos: Long, val audioStartMs: Long = -1L)
+    /**
+     * 一句话开始的时刻：首段原文到达的 nanoTime，引擎给出的音频起点（毫秒，未知为 -1），
+     * 及这句之前最后一段原文到达的 nanoTime（未知为 -1）
+     */
+    data class UtteranceStart(
+        val arrivalNanos: Long,
+        val audioStartMs: Long = -1L,
+        val previousArrivalNanos: Long = -1L,
+    )
 
     data class PairedText(val source: String, val target: String, val start: UtteranceStart?)
 
@@ -45,6 +52,9 @@ class AliyunTurnPairer(
     /** 尚未收句的原文（[sourceBuffer] + [unitSource]）中最早一段的开始时刻 */
     private var openStart: UtteranceStart? = null
 
+    /** 最近一段非空原文增量的到达时刻；-1 = 还没有 */
+    private var lastSourceArrivalNanos = -1L
+
     /** 自上个单元边界以来的原文/译文增量，凑成一句再弹出 */
     private val unitSource = StringBuilder()
     private val unitTarget = StringBuilder()
@@ -65,8 +75,11 @@ class AliyunTurnPairer(
         arrivalNanos: Long = System.nanoTime(),
         audioStartMs: Long = -1L,
     ) = synchronized(lock) {
-        if (chunk.isNotBlank() && openStart == null) {
-            openStart = UtteranceStart(arrivalNanos, audioStartMs)
+        if (chunk.isNotBlank()) {
+            if (openStart == null) {
+                openStart = UtteranceStart(arrivalNanos, audioStartMs, lastSourceArrivalNanos)
+            }
+            lastSourceArrivalNanos = arrivalNanos
         }
         appendDelta(sourceBuffer, chunk)
     }
@@ -199,6 +212,7 @@ class AliyunTurnPairer(
         awaitingStarts.clear()
         doneStarts.clear()
         openStart = null
+        lastSourceArrivalNanos = -1L
         unitsSeen = false
         sourceTurnEnded = false
         targetTurnEnded = false
@@ -233,10 +247,10 @@ class AliyunTurnPairer(
         if (source.isEmpty() || target.isEmpty()) return
         val sentenceComplete = target.last() in SENTENCE_END_CHARS
         if (!sentenceComplete && hardCutChars > 0 && target.length > hardCutChars) {
-            var cut = preferredCut(target)
+            var cut = atWordBoundary(target, preferredCut(target))
             if (cut < target.length && Character.isLowSurrogate(target[cut])) cut--
             // 两侧语种字数不同，按比例切原文；原文滞后时可能切不出，等下一批增量
-            val sourceCut = (source.length.toLong() * cut / target.length).toInt()
+            val sourceCut = atWordBoundary(source, (source.length.toLong() * cut / target.length).toInt())
             val targetPart = target.substring(0, cut).trim()
             val sourcePart = source.substring(0, sourceCut).trim()
             if (targetPart.isEmpty() || sourcePart.isEmpty()) return
@@ -246,11 +260,22 @@ class AliyunTurnPairer(
             unitSource.append(source.substring(sourceCut))
             sourceDone.addLast(sourcePart)
             targetDone.addLast(targetPart)
-            // 切下的前半句沿用句首时刻；余下部分的开始时刻按原文字数比例在「句首 → 现在」之间插值
+            // 切下的前半句沿用句首时刻；余下部分按原文字数比例插值
             val start = openStart
             doneStarts.addLast(start)
             openStart = start?.let {
-                UtteranceStart(it.arrivalNanos + (nowNanos - it.arrivalNanos) * sourceCut / source.length)
+                val previous = it.previousArrivalNanos
+                if (previous > 0 && lastSourceArrivalNanos > 0) {
+                    // 整批下发：这句音频大致覆盖「上一段到达 → 最新一段到达」（两端减同一识别延迟），
+                    // 余下部分的开口按比例落在其间，以此作为它的「上一段到达」
+                    UtteranceStart(
+                        arrivalNanos = lastSourceArrivalNanos,
+                        previousArrivalNanos = previous +
+                            (lastSourceArrivalNanos - previous) * sourceCut / source.length,
+                    )
+                } else {
+                    UtteranceStart(it.arrivalNanos + (nowNanos - it.arrivalNanos) * sourceCut / source.length)
+                }
             }
             return
         }
@@ -273,6 +298,20 @@ class AliyunTurnPairer(
             if (i > 0 && target[i - 1] in CLAUSE_END_CHARS) return i
         }
         return cap
+    }
+
+    /**
+     * 按空格分词的文字（英文等）不把一个词切成两半：切点挪到附近的空格后；
+     * 不用空格分词的（中日文）或附近没有空格时原样返回。
+     */
+    private fun atWordBoundary(text: String, cut: Int): Int {
+        if (cut <= 0 || cut >= text.length) return cut
+        if (!isSpacedWordChar(text[cut - 1]) || !isSpacedWordChar(text[cut])) return cut
+        val back = text.lastIndexOf(' ', cut - 1)
+        if (back > 0 && cut - back <= WORD_SNAP_CHARS) return back + 1
+        val forward = text.indexOf(' ', cut)
+        if (forward > 0 && forward - cut <= WORD_SNAP_CHARS) return forward
+        return cut
     }
 
     /** 一段说话结束：两侧都已收尾时，残余增量作为最后一句弹出（不再等标点） */
@@ -309,6 +348,12 @@ class AliyunTurnPairer(
 
         /** 单条流增量缓冲上限（字符数），超出后从头部裁剪 */
         const val MAX_BUFFER_CHARS = 4000
+
+        /** 切点挪向空格的最大距离（字符数），太远就不挪 */
+        const val WORD_SNAP_CHARS = 15
+
+        /** 拉丁/西里尔等靠空格分词的文字里的字母数字；中日韩文字不算（码位 ≥ U+2E80） */
+        fun isSpacedWordChar(c: Char): Boolean = c.code < 0x2E80 && c.isLetterOrDigit()
 
         fun appendDelta(buffer: StringBuilder, chunk: String) {
             if (chunk.isEmpty()) return

@@ -252,6 +252,7 @@ class AsrPipeline private constructor(
                     nowNanos,
                     poll.textArrivalNanos.takeIf { it > 0 },
                     poll.audioStartMs.takeIf { it >= 0 },
+                    poll.previousTextArrivalNanos.takeIf { it > 0 },
                 )
             }
             val speechPtsUs = estimator.currentSpeechPts(nowNanos)

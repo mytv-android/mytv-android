@@ -210,8 +210,9 @@ internal class AliyunLiveTranslateClient(
             // 原文识别（3.8 型号始终开启）。delta 是纯增量，按接收顺序累加；
             // .completed 的 transcript 是整句最终稿，单独作为句子边界，
             // 不能再追加进增量缓冲——追加会把整句再拼一遍
+            // 只含空格的 delta 也要保留：3.8 常把两段之间的空格单独发一条，丢掉会把前后两词粘在一起
             "conversation.item.input_audio_transcription.delta" ->
-                json.optString("delta").takeIf { it.isNotBlank() }?.let(onSourceText)
+                json.optString("delta").takeIf { it.isNotEmpty() }?.let(onSourceText)
             "conversation.item.input_audio_transcription.completed" ->
                 json.optString("transcript").takeIf { it.isNotBlank() }?.let(onSourceComplete)
             // 3.5 型号的原文增量事件名不同，仅做容错
@@ -220,7 +221,7 @@ internal class AliyunLiveTranslateClient(
             // 译文增量：3.8 仅文本输出走 response.text.delta，带音频输出走
             // response.audio_transcript.delta，承载字段都叫 delta
             "response.text.delta", "response.audio_transcript.delta" ->
-                json.optString("delta").takeIf { it.isNotBlank() }?.let(onTargetText)
+                json.optString("delta").takeIf { it.isNotEmpty() }?.let(onTargetText)
             // 3.5 型号用 .text 承载增量、.done 收尾（勿与 3.8 混用），仅做容错
             "response.text.text", "response.audio_transcript.text" ->
                 json.optString("text").takeIf { it.isNotBlank() }?.let(onTargetText)

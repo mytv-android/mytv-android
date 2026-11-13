@@ -103,5 +103,10 @@ data class StreamingAsrResult(
     val audioStartMs: Long = -1L,
     /** 本句第一段原文从服务端到达时的 System.nanoTime()；-1 = 未知 */
     val textArrivalNanos: Long = -1L,
+    /**
+     * 本句之前最后一段原文到达时的 System.nanoTime()；-1 = 未知（本会话第一句等）。
+     * 按单元整批下发的引擎（百炼 3.8）给出：本句开口 ≈ 上一段文字对应的音频结尾之后
+     */
+    val previousTextArrivalNanos: Long = -1L,
 )
 

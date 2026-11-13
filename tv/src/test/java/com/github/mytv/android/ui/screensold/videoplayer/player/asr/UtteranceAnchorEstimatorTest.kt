@@ -167,6 +167,59 @@ class UtteranceAnchorEstimatorTest {
         assertEquals(BASE_PTS_US + 1_020_000L, estimator.currentSpeechPts(T0 + ms(2_000)))
     }
 
+    @Test
+    fun batchedTextAnchorsAtEndOfPreviousText() {
+        val estimator = realtimeFed(UtteranceAnchorEstimator.Mode.ASYNC)
+
+        // 整批下发：本段 t0+2.6s 到、上一段 t0+1.5s 到；各减 1.3s → 本句从 t0+0.2s 喂的位置开始
+        val anchor = estimator.beginUtterance(
+            nowNanos = T0 + ms(2_600),
+            arrivalNanos = T0 + ms(2_600),
+            audioStartMs = null,
+            previousTextArrivalNanos = T0 + ms(1_500),
+        )
+
+        // t0+0.2s 时已喂完第 0..10 段 = 3520 个采样
+        assertEquals(BASE_PTS_US + 220_000L, anchor)
+        assertEquals(1_000L, estimator.latencyMs)
+    }
+
+    @Test
+    fun batchedTextPrefersSpeechResumingAfterPreviousText() {
+        val estimator = realtimeFed(UtteranceAnchorEstimator.Mode.ASYNC)
+        // 上一段结尾（3520）后静音 300ms 再开口：取这个开口
+        estimator.onOnset(SpeechOnsetDetector.Onset(sampleIndex = 8_000L, quietBeforeMs = 300L))
+        // 句中停顿后的开口：静音不是从上一段结尾附近开始的，不算句首
+        estimator.onOnset(SpeechOnsetDetector.Onset(sampleIndex = 15_000L, quietBeforeMs = 300L))
+
+        val anchor = estimator.beginUtterance(
+            nowNanos = T0 + ms(2_600),
+            arrivalNanos = T0 + ms(2_600),
+            audioStartMs = null,
+            previousTextArrivalNanos = T0 + ms(1_500),
+        )
+
+        assertEquals(BASE_PTS_US + 500_000L, anchor)
+    }
+
+    @Test
+    fun batchedTextFarFromPreviousFallsBackToLatency() {
+        val estimator = UtteranceAnchorEstimator(UtteranceAnchorEstimator.Mode.ASYNC, 1_000L)
+        for (k in 0 until 600) {
+            estimator.onSamplesFed(CHUNK_SAMPLES, BASE_PTS_US + k * 20_000L, T0 + ms(k * 20L))
+        }
+
+        // 两段文字对应的音频相隔超过 8s：不从上一段结尾找，按到达 − 1s 反推（t0+10s 时已喂 501 段）
+        val anchor = estimator.beginUtterance(
+            nowNanos = T0 + ms(11_000),
+            arrivalNanos = T0 + ms(11_000),
+            audioStartMs = null,
+            previousTextArrivalNanos = T0 + ms(100),
+        )
+
+        assertEquals(BASE_PTS_US + 10_020_000L, anchor)
+    }
+
     /** 按实时节奏喂 [CHUNKS] 段 20ms 音频：第 k 段 PTS = BASE + k*20ms，喂入时刻 = t0 + k*20ms */
     private fun realtimeFed(
         mode: UtteranceAnchorEstimator.Mode,

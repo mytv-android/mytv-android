@@ -193,9 +193,9 @@ class AliyunTurnPairerTest {
         assertEquals(AliyunTurnPairer.UtteranceStart(100L), pair.start)
         assertNull(pairer.partialStart())
 
-        // 下一句从自己的首段增量算起
+        // 下一句从自己的首段增量算起，并记下它之前最后一段原文的到达时刻
         pairer.appendSource("Second", arrivalNanos = 500L)
-        assertEquals(AliyunTurnPairer.UtteranceStart(500L), pairer.partialStart())
+        assertEquals(AliyunTurnPairer.UtteranceStart(500L, previousArrivalNanos = 200L), pairer.partialStart())
     }
 
     @Test
@@ -211,7 +211,7 @@ class AliyunTurnPairerTest {
 
         pairer.completeTarget("第一。")
         assertEquals(AliyunTurnPairer.UtteranceStart(100L), pairer.pollPairedWithStart()!!.start)
-        assertEquals(AliyunTurnPairer.UtteranceStart(300L), pairer.partialStart())
+        assertEquals(AliyunTurnPairer.UtteranceStart(300L, previousArrivalNanos = 100L), pairer.partialStart())
     }
 
     @Test
@@ -286,11 +286,59 @@ class AliyunTurnPairerTest {
             pairer.completeSource("S$i.")
         }
         // 只保留最近 4 句等译文：S1、S2 与其开始时刻一起丢弃
-        assertEquals(AliyunTurnPairer.UtteranceStart(300L), pairer.partialStart())
+        assertEquals(AliyunTurnPairer.UtteranceStart(300L, previousArrivalNanos = 200L), pairer.partialStart())
 
         pairer.completeTarget("第三句。")
         val pair = pairer.pollPairedWithStart()
         assertEquals("S3.", pair!!.source)
-        assertEquals(AliyunTurnPairer.UtteranceStart(300L), pair.start)
+        assertEquals(AliyunTurnPairer.UtteranceStart(300L, previousArrivalNanos = 200L), pair.start)
+    }
+
+    @Test
+    fun hardCutRemainderUsesPreviousTextSpanWhenKnown() {
+        val pairer = AliyunTurnPairer(hardCutChars = 20)
+        pairer.appendSource("x", arrivalNanos = 400L)
+        pairer.appendTarget("X.")
+        pairer.finishTargetUnit(nowNanos = 450L)
+        assertEquals("x", pairer.pollPaired()!!.first)
+        pairer.appendSource("a".repeat(40), arrivalNanos = 1_000L)
+        pairer.appendTarget("字".repeat(30))
+        pairer.finishTargetUnit(nowNanos = 2_000L)
+
+        val pair = pairer.pollPairedWithStart()
+        assertEquals(AliyunTurnPairer.UtteranceStart(1_000L, previousArrivalNanos = 400L), pair!!.start)
+        // 余下部分随最新一段到达；它之前的「上一段」按原文比例落在 400 → 1000 之间：400 + 600 * 26 / 40
+        assertEquals(
+            AliyunTurnPairer.UtteranceStart(1_000L, previousArrivalNanos = 790L),
+            pairer.partialStart(),
+        )
+    }
+
+    @Test
+    fun hardCutDoesNotSplitSpacedWords() {
+        val pairer = AliyunTurnPairer(hardCutChars = 20)
+        pairer.appendSource("when you go to a protest in the united states these")
+        pairer.appendTarget("When you go to a protest in the United States these")
+        pairer.finishTargetUnit()
+
+        val pair = pairer.pollPaired()
+        // 上限 20 落在 "protest" 中间：退到它前面的空格
+        assertEquals("When you go to a", pair!!.second)
+        assertEquals("when you go to a", pair.first)
+        assertEquals("protest in the united states these", pairer.partialSource())
+    }
+
+    @Test
+    fun whitespaceOnlyDeltaKeepsWordsApart() {
+        val pairer = AliyunTurnPairer()
+        pairer.appendSource("you know,", arrivalNanos = 100L)
+        pairer.appendSource(" ", arrivalNanos = 110L)
+        pairer.appendTarget("你知道，")
+        pairer.finishTargetUnit(nowNanos = 120L)
+        pairer.appendSource("putting students first.", arrivalNanos = 900L)
+
+        assertEquals("you know, putting students first.", pairer.partialSource())
+        // 空格增量不算一段文字：不开新句、不刷新到达时刻
+        assertEquals(AliyunTurnPairer.UtteranceStart(100L), pairer.partialStart())
     }
 }

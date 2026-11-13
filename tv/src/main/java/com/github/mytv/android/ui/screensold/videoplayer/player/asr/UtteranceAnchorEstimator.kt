@@ -13,6 +13,8 @@ import kotlin.math.roundToLong
  *  - SYNC（本地流式）：解码在喂音频时同步完成，延迟体现在媒体时间上，L 按已喂采样数折算；
  *  - ASYNC（云端）：延迟是墙钟时间，按喂入时刻日志把到达时刻映射回采样序号。
  * 引擎给出句首在输入音频上的准确时间（Soniox 的 start_ms）时直接采用。
+ * 按单元整批下发的云端引擎（百炼 3.8）另给上一段文字的到达时刻：文字要等单元说完才到，
+ * 「到达 − 延迟」落在单元结尾，改取上一段文字对应的音频结尾之后的开口（见 [anchorAfterPreviousText]）。
  *
  * 纯逻辑类，不依赖 Android；喂音频与轮询结果可能在不同协程，所有公开方法加锁。
  */
@@ -121,13 +123,26 @@ class UtteranceAnchorEstimator(
      *
      * @param arrivalNanos 本句首段文本到达时刻（引擎提供时）；null 时按 [nowNanos] 计
      * @param audioStartMs 本句在引擎输入音频上的准确起点（引擎提供时）
+     * @param previousTextArrivalNanos 本句之前最后一段文本的到达时刻（按单元整批下发的引擎提供）
      */
     @Synchronized
-    fun beginUtterance(nowNanos: Long, arrivalNanos: Long?, audioStartMs: Long?): Long {
+    fun beginUtterance(
+        nowNanos: Long,
+        arrivalNanos: Long?,
+        audioStartMs: Long?,
+        previousTextArrivalNanos: Long? = null,
+    ): Long {
         val arrival = arrivalNanos ?: nowNanos
         val arrivalSample = if (mode == Mode.ASYNC) samplesAt(arrival) else fed
+        val afterPrevious = if (mode == Mode.ASYNC && previousTextArrivalNanos != null) {
+            anchorAfterPreviousText(arrival, previousTextArrivalNanos)
+        } else {
+            null
+        }
         var anchor = if (audioStartMs != null && audioStartMs >= 0) {
             audioStartMs * sampleRate / 1000L
+        } else if (afterPrevious != null) {
+            afterPrevious
         } else {
             val predicted = if (mode == Mode.ASYNC) {
                 samplesAt(arrival - latency * 1_000_000L)
@@ -146,6 +161,33 @@ class UtteranceAnchorEstimator(
         anchor = anchor.coerceAtLeast(0L)
         lastAnchorSample = anchor
         return ptsAtSample(anchor)
+    }
+
+    /**
+     * 按单元整批下发的引擎：一个单元说完约 [BATCH_TEXT_END_LATENCY_MS] 后，原文与译文才一起到达，
+     * 所以「到达 − 延迟」是单元结尾；单元越长（译成中文时更长）按它锚定就越晚。
+     * 本句的开口在上一段文字对应的音频结尾之后：那之后先静音再开口的取开口，连着说没停顿的取上一段结尾。
+     * 两段文字隔得太久（中间长时间静音/音乐）时返回 null，交回按延迟反推。
+     */
+    private fun anchorAfterPreviousText(arrivalNanos: Long, previousArrivalNanos: Long): Long? {
+        val latencyNanos = BATCH_TEXT_END_LATENCY_MS * 1_000_000L
+        val textEnd = samplesAt(arrivalNanos - latencyNanos)
+        val previousEnd = samplesAt(previousArrivalNanos - latencyNanos)
+        if (textEnd - previousEnd > msToSamples(BATCH_MAX_SPAN_MS)) return null
+        val floor = if (lastAnchorSample >= 0) {
+            maxOf(previousEnd, lastAnchorSample + msToSamples(MIN_ANCHOR_GAP_MS))
+        } else {
+            previousEnd
+        }
+        val tolerance = msToSamples(BATCH_ONSET_TOLERANCE_MS)
+        // 只认「静音从上一段结尾附近一直持续到这里」的开口；句中的小停顿不算本句开头
+        val resumed = onsets
+            .filter {
+                it.sampleIndex > floor && it.sampleIndex <= textEnd &&
+                    it.sampleIndex - msToSamples(it.quietBeforeMs) <= floor + tolerance
+            }
+            .minByOrNull { it.sampleIndex }
+        return resumed?.sampleIndex ?: floor
     }
 
     /** 当前文本大致对应到的说话位置（PTS），作为结果的 endPts 估计 */
@@ -256,6 +298,18 @@ class UtteranceAnchorEstimator(
         const val SNAP_WINDOW_MS = 800L
 
         const val PREVIOUS_ANCHOR_GUARD_MS = 300L
+
+        /**
+         * 整批下发引擎：单元说完到文字到达的墙钟延迟。
+         * 2026-11-13 百炼 3.8 实测中位 1.37s（英文/中文目标一致），取略小值宁早勿晚
+         */
+        const val BATCH_TEXT_END_LATENCY_MS = 1_300L
+
+        /** 本段与上一段文字对应的音频相隔超过此值时，不再从上一段结尾找开口 */
+        const val BATCH_MAX_SPAN_MS = 8_000L
+
+        /** 开口前的静音须从上一段结尾起这么近的地方就开始 */
+        const val BATCH_ONSET_TOLERANCE_MS = 300L
 
         /** 相邻两句锚点的最小间隔 */
         const val MIN_ANCHOR_GAP_MS = 100L
