@@ -124,7 +124,15 @@ internal class SonioxLiveTranslateClient(
 
     private val listener = object : WebSocketListener() {
         override fun onOpen(webSocket: WebSocket, response: Response) {
-            this@SonioxLiveTranslateClient.webSocket = webSocket
+            // 握手完成前就被关闭（播放链路取消了引擎初始化）时 close() 拿不到连接，这里补上取消；
+            // 否则会话照常建立、靠心跳一直挂着
+            synchronized(this@SonioxLiveTranslateClient) {
+                if (closed) {
+                    webSocket.cancel()
+                    return
+                }
+                this@SonioxLiveTranslateClient.webSocket = webSocket
+            }
             log.i("WebSocket opened, sending config")
             webSocket.send(buildConfigMessage())
             setupDeferred.complete(true)

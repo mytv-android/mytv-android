@@ -78,6 +78,7 @@ internal class GeminiLiveTranslateClient(
     }
 
     /** 主动关闭连接。幂等。 */
+    @Synchronized
     fun close() {
         intentionalClose = true
         setupDeferred.complete(false)
@@ -89,7 +90,15 @@ internal class GeminiLiveTranslateClient(
 
     private val listener = object : WebSocketListener() {
         override fun onOpen(webSocket: WebSocket, response: Response) {
-            this@GeminiLiveTranslateClient.webSocket = webSocket
+            // 握手完成前就被关闭（播放链路取消了引擎初始化）时 close() 拿不到连接，这里补上取消；
+            // 否则会话照常建立、靠心跳一直挂着
+            synchronized(this@GeminiLiveTranslateClient) {
+                if (intentionalClose) {
+                    webSocket.cancel()
+                    return
+                }
+                this@GeminiLiveTranslateClient.webSocket = webSocket
+            }
             log.i("WebSocket opened, sending setup")
             webSocket.send(buildSetupMessage())
         }
