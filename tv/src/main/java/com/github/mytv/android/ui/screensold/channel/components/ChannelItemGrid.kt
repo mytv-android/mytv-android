@@ -35,7 +35,9 @@ import com.github.mytv.android.R
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.rememberChildPadding
 import com.github.mytv.android.ui.theme.MyTvTheme
+import com.github.mytv.android.ui.material.CenteredBringIntoViewSpec
 import com.github.mytv.android.ui.material.ProvideScrollFadingEdgesBringIntoViewSpec
+import com.github.mytv.android.ui.material.ProvideTvBringIntoViewSpec
 import com.github.mytv.android.ui.material.scrollFadingEdges
 import com.github.mytv.android.ui.utils.handleKeyEvents
 import com.github.mytv.android.ui.utils.ifElse
@@ -90,6 +92,8 @@ fun ChannelItemGrid(
         }
 
         ProvideListScrolling({ listState.isScrollInProgress }) {
+        // 聚焦行居中：电视默认规则按顶边定位，左右移焦点时卡片放大会带着整列上下抖
+        ProvideTvBringIntoViewSpec(CenteredBringIntoViewSpec) {
         ProvideScrollFadingEdgesBringIntoViewSpec {
             LazyVerticalGrid(
                 modifier = Modifier.scrollFadingEdges(listState),
@@ -131,6 +135,7 @@ fun ChannelItemGrid(
                     )
                 }
             }
+        }
         }
         }
     }

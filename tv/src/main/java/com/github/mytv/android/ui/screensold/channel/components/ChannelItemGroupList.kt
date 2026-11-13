@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import com.github.mytv.android.ui.material.CenteredBringIntoViewSpec
 import com.github.mytv.android.ui.material.LazyColumn
 import com.github.mytv.android.ui.material.scrollFadingEdges
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -98,6 +99,7 @@ fun ChannelItemGroupList(
         modifier = modifier.scrollFadingEdges(groupListState),
         state = groupListState,
         flingBehavior = flingBehavior,
+        bringIntoViewSpec = CenteredBringIntoViewSpec,
         verticalArrangement = Arrangement.spacedBy(20.dp),
         contentPadding = PaddingValues(bottom = childPadding.bottom),
     ) { _ ->
@@ -124,17 +126,14 @@ fun ChannelItemGroupList(
             Spacer(Modifier.height(6.dp))
 
             if (isUnlocked) {
-                val upHandler: (() -> Unit)? = when {
-                    index == 0 && groupCount > 1 -> onToFavorite
-                    index == groupCount - 1 -> onToHistory
-                    else -> null
+                // 首组按上键进收藏、末组按下键进最近观看；末组的上键要留给焦点搜索，回到上一组
+                val edgeKeyModifier = when {
+                    index == 0 && groupCount > 1 -> Modifier.handleKeyEvents(onUp = onToFavorite)
+                    index == groupCount - 1 -> Modifier.handleKeyEvents(onDown = onToHistory)
+                    else -> Modifier
                 }
                 ChannelItemList(
-                    modifier = if (upHandler != null) {
-                        Modifier.handleKeyEvents(onUp = upHandler)
-                    } else {
-                        Modifier
-                    },
+                    modifier = edgeKeyModifier,
                     channelListProvider = { channelGroup.channelList },
                     currentChannelProvider = currentChannelProvider,
                     onChannelSelected = onChannelSelected,

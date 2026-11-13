@@ -63,3 +63,14 @@ fun ProvideTvBringIntoViewSpec(
         content = content
     )
 }
+
+/**
+ * 聚焦项居中：聚焦项的中线对齐容器中线，滚到头滚不动时 ContentInViewNode 自行停下。
+ * 给一屏只放得下一两行大卡片的列表用：默认规则上下各留 25% 时放不下这种卡片，左右移焦点会上下来回滚；
+ * 按中线算也不受聚焦放大影响（graphicsLayer 以中心缩放，放大动画每帧变大的焦点框中线不动）。
+ */
+@OptIn(ExperimentalFoundationApi::class)
+val CenteredBringIntoViewSpec: BringIntoViewSpec = object : BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
+        offset + size / 2f - containerSize / 2f
+}
