@@ -149,6 +149,7 @@ class FsVideoPlayer(
             ).also { aheadSidecar = it }
         },
         adapter = FsAheadAdapter(),
+        leadTimeUsProvider = { Configs.videoPlayerASRLeadTimeMs.coerceAtLeast(0) * 1_000L },
     )
 
     override val rendersTextSubtitlesNatively: Boolean = true

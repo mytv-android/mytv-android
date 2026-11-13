@@ -202,6 +202,7 @@ class Media3VideoPlayer(
             }
         },
         adapter = Media3AheadAdapter(),
+        leadTimeUsProvider = { Configs.videoPlayerASRLeadTimeMs.coerceAtLeast(0) * 1_000L },
     )
 
     // 主线程播放/ASR 时间轴快照：startUpdatePositionJob 每 50ms 在主线程更新，

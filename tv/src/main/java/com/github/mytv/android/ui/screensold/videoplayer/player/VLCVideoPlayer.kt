@@ -297,6 +297,7 @@ class VLCVideoPlayer(
             )
         },
         adapter = VlcAheadAdapter(),
+        leadTimeUsProvider = { Configs.videoPlayerASRLeadTimeMs.coerceAtLeast(0) * 1_000L },
     )
 
     /** VLC native libs 加载完成后才创建 LibVLC，此 Job 完成表示初始化就绪 */

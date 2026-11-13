@@ -438,6 +438,7 @@ class IjkVideoPlayer(
             ).also(::attachAheadVisiblePcm)
         },
         adapter = IjkAheadAdapter(),
+        leadTimeUsProvider = { Configs.videoPlayerASRLeadTimeMs.coerceAtLeast(0) * 1_000L },
     )
 
     /**

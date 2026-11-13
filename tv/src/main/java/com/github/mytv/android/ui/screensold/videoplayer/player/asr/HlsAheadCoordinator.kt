@@ -64,6 +64,8 @@ class HlsAheadCoordinator(
     private val renditionSelector: HlsRenditionSelector = HlsRenditionSelector(),
     /** 读/关播放列表响应体用（[scope] 通常是主线程） */
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    /** 设定的提前量（微秒）：领先喂音按它决定追赶到多远 */
+    private val leadTimeUsProvider: () -> Long = { 0L },
 ) : AutoCloseable {
     private data class Ownership(val generation: SourceGeneration, val token: Long)
     private data class FetchedPlaylist(val finalUri: String, val text: String)
@@ -345,6 +347,7 @@ class HlsAheadCoordinator(
                 return@assignResolver
             }
             session.pipeline.aheadPlayheadUs = { adapter.playbackPositionUs() }
+            session.pipeline.aheadTargetLeadUs = leadTimeUsProvider
             session.pipeline.start()
             if (!owns(ownership, AheadAsrState.STARTING_AHEAD, AheadAsrState.AHEAD_ACTIVE)) {
                 session.pipeline.stop()

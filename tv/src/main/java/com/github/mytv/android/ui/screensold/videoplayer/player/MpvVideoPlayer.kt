@@ -134,6 +134,7 @@ class MpvVideoPlayer(
             )
         },
         adapter = MpvAheadAdapter(),
+        leadTimeUsProvider = { Configs.videoPlayerASRLeadTimeMs.coerceAtLeast(0) * 1_000L },
     )
 
     override val rendersTextSubtitlesNatively: Boolean = true

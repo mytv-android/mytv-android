@@ -140,9 +140,17 @@ class AsrPipeline private constructor(
 
     /**
      * 领先喂音的追赶参照：当前播放位置（微秒，与喂入帧 PTS 同一时钟，未知为负）。由领先协调器设置，
-     * 帧领先播放位置不足 [ASYNC_AHEAD_CATCH_UP_LEAD_US] 时按 [ASYNC_AHEAD_CATCH_UP_RATE] 喂
+     * 帧领先播放位置不足追赶阈值（[ASYNC_AHEAD_CATCH_UP_LEAD_US] 与「[aheadTargetLeadUs] −
+     * [ASYNC_AHEAD_CATCH_UP_MARGIN_US]」取大）时按 [ASYNC_AHEAD_CATCH_UP_RATE] 喂
      */
     @Volatile var aheadPlayheadUs: (() -> Long)? = null
+
+    /**
+     * 领先喂音的目标提前量（微秒）。追赶一直持续到「目标 − [ASYNC_AHEAD_CATCH_UP_MARGIN_US]」：
+     * 云端引擎要等一个单元说完才回文本（百炼 3.8 译成中文时开口到文字到达约 4–6s），
+     * 只追到固定的 2.5s 再按 1.25 倍慢慢拉开，设 6s 也要十几秒才到位，这段时间字幕都偏晚
+     */
+    @Volatile var aheadTargetLeadUs: (() -> Long)? = null
 
     /** 最后一个已送入流式引擎的采样的 PTS；未知（离线管线/尚未喂音）为 -1。用于显示实际领先量 */
     val lastFedPtsUs: Long get() = anchorEstimator?.lastFedPtsUs ?: -1L
@@ -284,7 +292,11 @@ class AsrPipeline private constructor(
     private suspend fun paceAsyncAheadFrame(ptsUs: Long) {
         val nowNanos = System.nanoTime()
         val playheadUs = aheadPlayheadUs?.invoke() ?: -1L
-        val rate = if (playheadUs >= 0 && ptsUs - playheadUs < ASYNC_AHEAD_CATCH_UP_LEAD_US) {
+        val catchUpLeadUs = maxOf(
+            ASYNC_AHEAD_CATCH_UP_LEAD_US,
+            (aheadTargetLeadUs?.invoke() ?: 0L) - ASYNC_AHEAD_CATCH_UP_MARGIN_US,
+        )
+        val rate = if (playheadUs >= 0 && ptsUs - playheadUs < catchUpLeadUs) {
             ASYNC_AHEAD_CATCH_UP_RATE
         } else {
             ASYNC_AHEAD_MAX_RATE
@@ -513,11 +525,14 @@ class AsrPipeline private constructor(
         private const val ASYNC_AHEAD_MAX_RATE = 1.25
 
         /**
-         * 领先不足 [ASYNC_AHEAD_CATCH_UP_LEAD_US] 时（起播、换台、seek 后）的追赶速率：
-         * 只按 1.25 倍，拉开 2.5 秒领先要 10 秒，这段时间的字幕都偏晚
+         * 领先不足追赶阈值时（起播、换台、seek 后）的追赶速率：
+         * 只按 1.25 倍，拉开 2.5 秒领先要 10 秒，这段时间的字幕都偏晚。阈值至少 2.5 秒
          */
         private const val ASYNC_AHEAD_CATCH_UP_RATE = 3.0
         private const val ASYNC_AHEAD_CATCH_UP_LEAD_US = 2_500_000L
+
+        /** 追赶到距目标提前量还差这么多时改回常速 */
+        private const val ASYNC_AHEAD_CATCH_UP_MARGIN_US = 500_000L
 
         /** 限速重新起算：PTS 回退超过 100ms、前跳超过 2s，或落后计划超过 3s */
         private const val PACE_REBASE_BACKWARD_US = 100_000L
