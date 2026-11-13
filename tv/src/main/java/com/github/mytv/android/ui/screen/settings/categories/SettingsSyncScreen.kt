@@ -1,5 +1,7 @@
 package com.github.mytv.android.ui.screen.settings.categories
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,6 +23,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.github.mytv.android.BuildConfig
 import com.github.mytv.android.R
 import com.github.mytv.android.sync.CloudSync
 import com.github.mytv.android.sync.CloudSyncData
@@ -41,13 +44,17 @@ import com.github.mytv.android.ui.screen.settings.settingsVM
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.utils.focusOnLaunched
+import com.github.mytv.core.data.utils.Globals
 import kotlinx.coroutines.launch
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Locale
 
 /**
- * 备份与同步：云同步（存到哪里、所选方式的字段、上传 / 恢复、启动时自动恢复）、本机（本机备份子页、系统备份）。
- * 「从云端恢复」先重新读取云端，弹框确认版本 / 时间 / 设备后才应用。
+ * 备份与同步：云同步（存到哪里、所选方式的字段、上传 / 恢复、启动时自动恢复、导入 / 导出应用数据文件）、
+ * 本机（本机备份子页、系统备份）。「从云端恢复」与「导入」都先弹框确认版本 / 时间 / 设备后才应用。
  */
 @Composable
 fun SettingsSyncScreen(
@@ -68,12 +75,65 @@ fun SettingsSyncScreen(
     var restoreLoading by remember { mutableStateOf(false) }
     // 待确认恢复的云端数据；非 null 时显示确认框
     var pendingRestore by remember { mutableStateOf<CloudSyncData?>(null) }
+    // pendingRestore 来自导入文件时，确认框标题与各字段用导入的文案
+    var restoreFromImport by remember { mutableStateOf(false) }
+    var exportLoading by remember { mutableStateOf(false) }
+    var importLoading by remember { mutableStateOf(false) }
 
     val stringPullFailed = stringResource(R.string.cloud_sync_pull_failed)
     val stringPushSuccess = stringResource(R.string.cloud_sync_push_success)
     val stringPushFailed = stringResource(R.string.cloud_sync_push_failed)
     val stringApplySuccess = stringResource(R.string.cloud_sync_apply_success)
     val stringNoData = stringResource(R.string.cloud_sync_no_data)
+    val stringExportSuccess = stringResource(R.string.cloud_sync_export_success)
+    val stringExportFailed = stringResource(R.string.cloud_sync_export_failed)
+    val stringImportFailed = stringResource(R.string.cloud_sync_import_failed)
+
+    /** 导出文件名与网页面板一致：设备名-版本-时间.json */
+    fun exportFileName(): String {
+        val device = Globals.deviceName.replace(Regex("[\\\\/:*?\"<>|]"), "_")
+        return "$device-v${BuildConfig.VERSION_NAME}-${System.currentTimeMillis()}.json"
+    }
+
+    // 导出 / 导入与网页面板的导入导出同一份数据，经系统文件选择器选位置
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri != null) {
+            coroutineScope.launch {
+                exportLoading = true
+                runCatching {
+                    val json = Globals.json.encodeToString(CloudSync.getData())
+                    Globals.context.contentResolver.openOutputStream(uri)?.use { output ->
+                        output.write(json.toByteArray(Charsets.UTF_8))
+                    } ?: throw IOException("无法写入所选位置")
+                }.onSuccess { Snackbar.show(stringExportSuccess) }
+                    .onFailure { Snackbar.show("$stringExportFailed：${it.message ?: ""}") }
+                exportLoading = false
+            }
+        }
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            coroutineScope.launch {
+                importLoading = true
+                runCatching {
+                    // 全文读成字符串再解码（6.0.1 的 CharsetReader 喂切片会 Bad position）
+                    val text = Globals.context.contentResolver.openInputStream(uri)?.use { input ->
+                        input.bufferedReader().readText()
+                    } ?: throw IOException("无法读取所选文件")
+                    Globals.json.decodeFromString<CloudSyncData>(text)
+                }.onSuccess {
+                    restoreFromImport = true
+                    pendingRestore = it
+                }.onFailure { Snackbar.show("$stringImportFailed：${it.message ?: ""}") }
+                importLoading = false
+            }
+        }
+    }
 
     suspend fun pullSyncData(): CloudSyncData {
         syncData = null
@@ -264,6 +324,31 @@ fun SettingsSyncScreen(
                     },
                 )
             }
+
+            item(key = "sync_import_export") {
+                val exportAction = SettingsAction(
+                    label = stringResource(R.string.cloud_sync_export),
+                    loading = exportLoading,
+                    onSelect = {
+                        if (!exportLoading) exportLauncher.launch(exportFileName())
+                    },
+                )
+                val importAction = SettingsAction(
+                    label = stringResource(R.string.cloud_sync_import),
+                    loading = importLoading,
+                    onSelect = {
+                        if (!importLoading) {
+                            importLauncher.launch(arrayOf("application/json", "application/octet-stream"))
+                        }
+                    },
+                )
+
+                SettingsActionItem(
+                    title = stringResource(R.string.settings_sync_import_export),
+                    description = stringResource(R.string.settings_sync_import_export_desc),
+                    actions = listOf(exportAction, importAction),
+                )
+            }
         }
 
         settingsSection(R.string.settings_section_sync_local, key = "sync_local") {
@@ -290,11 +375,33 @@ fun SettingsSyncScreen(
     }
 
     pendingRestore?.let { data ->
+        val labels = if (restoreFromImport) {
+            RestoreDialogLabels(
+                title = stringResource(R.string.settings_sync_import_title),
+                versionLabel = stringResource(R.string.settings_sync_import_version),
+                timeLabel = stringResource(R.string.settings_sync_import_time),
+                deviceLabel = stringResource(R.string.settings_sync_import_device),
+                warning = stringResource(R.string.settings_sync_import_warning),
+            )
+        } else {
+            RestoreDialogLabels(
+                title = stringResource(R.string.cloud_sync_pull),
+                versionLabel = stringResource(R.string.cloud_sync_version),
+                timeLabel = stringResource(R.string.cloud_sync_push_time),
+                deviceLabel = stringResource(R.string.cloud_sync_push_device),
+                warning = stringResource(R.string.settings_sync_restore_warning),
+            )
+        }
         CloudSyncRestoreDialog(
             data = data,
+            labels = labels,
             timeFormat = timeFormat,
-            onDismissRequest = { pendingRestore = null },
+            onDismissRequest = {
+                restoreFromImport = false
+                pendingRestore = null
+            },
             onConfirm = {
+                restoreFromImport = false
                 pendingRestore = null
                 coroutineScope.launch {
                     data.apply()
@@ -307,10 +414,20 @@ fun SettingsSyncScreen(
     }
 }
 
-/** 从云端恢复前的确认框：云端版本、上传时间、上传设备（和备注），确认后用云端设置替换当前设置 */
+/** 恢复确认框的文案：云端恢复与文件导入各一套标题、字段名与提示 */
+private data class RestoreDialogLabels(
+    val title: String,
+    val versionLabel: String,
+    val timeLabel: String,
+    val deviceLabel: String,
+    val warning: String,
+)
+
+/** 恢复前的确认框：来源（云端 / 导入文件）的版本、时间、设备（和备注），确认后用那份设置替换当前设置 */
 @Composable
 private fun CloudSyncRestoreDialog(
     data: CloudSyncData,
+    labels: RestoreDialogLabels,
     timeFormat: SimpleDateFormat,
     onDismissRequest: () -> Unit,
     onConfirm: () -> Unit,
@@ -319,7 +436,7 @@ private fun CloudSyncRestoreDialog(
         onDismissRequest = onDismissRequest,
         title = {
             Text(
-                text = stringResource(R.string.cloud_sync_pull),
+                text = labels.title,
                 modifier = Modifier.fillMaxWidth(),
                 style = MaterialTheme.typography.headlineSmall,
                 textAlign = TextAlign.Center,
@@ -327,12 +444,12 @@ private fun CloudSyncRestoreDialog(
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("${stringResource(R.string.cloud_sync_version)}: ${data.version}")
-                Text("${stringResource(R.string.cloud_sync_push_time)}: ${timeFormat.format(data.syncAt)}")
-                Text("${stringResource(R.string.cloud_sync_push_device)}: ${data.syncFrom}")
+                Text("${labels.versionLabel}: ${data.version}")
+                Text("${labels.timeLabel}: ${timeFormat.format(data.syncAt)}")
+                Text("${labels.deviceLabel}: ${data.syncFrom}")
                 data.description?.let { Text("${stringResource(R.string.cloud_sync_description)}: $it") }
                 Text(
-                    text = stringResource(R.string.settings_sync_restore_warning),
+                    text = labels.warning,
                     modifier = Modifier.padding(top = 8.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
