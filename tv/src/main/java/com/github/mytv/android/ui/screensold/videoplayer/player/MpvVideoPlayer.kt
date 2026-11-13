@@ -172,7 +172,7 @@ class MpvVideoPlayer(
                 return@launch
             }
             mpv = lib
-            MPVLib.addObserver(lib, this)
+            MPVLib.addObserver(lib, this@MpvVideoPlayer)
             synchronized(nativeLock) { initialized = true }
             logger.i("MPV 内核初始化完成")
             applyPostInitOptions()
