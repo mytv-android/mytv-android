@@ -109,6 +109,15 @@ class MpvVideoPlayer(
     private var cachedDurationMs = 0L
     private var requestedFrameRate = -1f
 
+    /**
+     * 零拷贝 mediacodec 直通在本机是否已被证实不可用（取不到帧）。
+     * 厂商 OMX 解码器上这条 AImageReader 路径会出画面后冻结甚至黑屏，
+     * 命中一次后本进程内不再尝试，直接走 mediacodec-copy。
+     */
+    @Volatile private var zeroCopyHwdecBroken = false
+    /** 当前实际生效的 hwdec（mpv 的 hwdec-current 属性推送），用于判定零拷贝是否在用。 */
+    @Volatile private var activeHwdec = ""
+
     // ---- ASR / 领先 ASR：复用 VLC 的旁路方案（MPV 没有原生 PCM tap）----
     private var sourceAheadEligible = false
     private var aheadRunning = false
@@ -331,6 +340,8 @@ class MpvVideoPlayer(
                     withContext(Dispatchers.Main) {
                         if (generation == playbackGeneration) triggerPrepared()
                     }
+                    // 降级后这里要保证新起播不再落到零拷贝（属性可能随 loadfile 回到默认）
+                    MPVLib.setPropertyString("hwdec", hwdecOption())
                     applyAv3aOptions()
                     applySubtitleStyleOptions()
                     applyVideoFilterOptions()
@@ -360,6 +371,33 @@ class MpvVideoPlayer(
         }
     }
 
+    private fun hwdecOption(): String {
+        if (Configs.videoPlayerForceSoftDecode) return "no"
+        return if (zeroCopyHwdecBroken) "mediacodec-copy" else "mediacodec,mediacodec-copy"
+    }
+
+    /**
+     * 零拷贝直通（AImageReader）在厂商 OMX 解码器上会出画面后冻结：音频时间照常
+     * 前进，但渲染链拿不到新帧。命中一次后本进程内改用 mediacodec-copy。
+     */
+    private fun degradeFromZeroCopy(reason: String) {
+        if (zeroCopyHwdecBroken || destroyed) return
+        zeroCopyHwdecBroken = true
+        val generation = playbackGeneration
+        logger.e("MPV 零拷贝直通异常（$reason），降级 mediacodec-copy 并重新起播")
+        coroutineScope.launch(Dispatchers.IO) {
+            kernelMutex.withLock {
+                if (destroyed || generation != playbackGeneration) return@withLock
+                runCatching { MPVLib.setPropertyString("hwdec", "mediacodec-copy") }
+            }
+            // 降级期间用户已换台就不再打断新源；新源起播时 prepare 会用降级后的选项
+            if (destroyed || generation != playbackGeneration) return@launch
+            withContext(Dispatchers.Main) {
+                if (!destroyed && generation == playbackGeneration) line?.let { prepare(it) }
+            }
+        }
+    }
+
     /** 在 create 之后、init 之前下发：mpv 只接受初始化前的选项。 */
     private fun applyPreInitOptions() {
         val mpvDir = File(context.cacheDir, "mpv").also { it.mkdirs() }.absolutePath
@@ -371,10 +409,7 @@ class MpvVideoPlayer(
         // mpv 的 auto 属于 auto-safe：不在 hwdec 白名单里的方法会被直接跳过。v0.41.0 的
         // mediacodec 没有白名单标志，只写 auto 会退到 mediacodec-copy——没有 Surface，
         // 每帧都要拷回内存。显式列出两者，让 mediacodec 直通优先。
-        MPVLib.setOptionString(
-            "hwdec",
-            if (Configs.videoPlayerForceSoftDecode) "no" else "mediacodec,mediacodec-copy",
-        )
+        MPVLib.setOptionString("hwdec", hwdecOption())
         MPVLib.setOptionString("hwdec-codecs", "all")
         MPVLib.setOptionString("vd-lavc-fast", "yes")
         MPVLib.setOptionString("vd-lavc-skiploopfilter", "nonkey")
@@ -444,6 +479,7 @@ class MpvVideoPlayer(
     /** init 之后订阅事件属性（选项必须走属性接口才会即时生效）。 */
     private fun applyPostInitOptions() {
         MPVLib.observeProperty("pause", MPVLib.MpvFormat.MPV_FORMAT_FLAG)
+        MPVLib.observeProperty("hwdec-current", MPVLib.MpvFormat.MPV_FORMAT_STRING)
         MPVLib.observeProperty("paused-for-cache", MPVLib.MpvFormat.MPV_FORMAT_FLAG)
         MPVLib.observeProperty("track-list", MPVLib.MpvFormat.MPV_FORMAT_NONE)
         MPVLib.observeProperty("seeking", MPVLib.MpvFormat.MPV_FORMAT_FLAG)
@@ -1379,6 +1415,9 @@ class MpvVideoPlayer(
     }
 
     override fun eventProperty(property: String, value: String) {
+        if (property == "hwdec-current") {
+            activeHwdec = value.trim()
+        }
     }
 
     override fun eventProperty(property: String, value: Double) {
@@ -1700,6 +1739,7 @@ class MpvVideoPlayer(
         positionJob?.cancel()
         positionJob = coroutineScope.launch(Dispatchers.IO) {
             var statsTick = 0
+            var zeroCopyProbeTicks = 0
             while (generation == playbackGeneration && !destroyed) {
                 delay(POSITION_POLL_INTERVAL_MS)
                 if (generation != playbackGeneration || destroyed) break
@@ -1728,6 +1768,25 @@ class MpvVideoPlayer(
                         .getOrNull()
                     if (fps != null && fps > 0) {
                         triggerRealtimeFrameRate(fps.toFloat())
+                    }
+                }
+                // 零拷贝直通的冻结特征：音频时间正常走，但渲染链早已不再产出新帧
+                // （estimated-vf-fps 是最近 10 帧的平均值，冻结后会掉到接近 0）。
+                // 属性读不到时保持计数不动，避免把“查询失败”当成停摆。
+                if (!zeroCopyHwdecBroken) {
+                    val fps = runCatching { MPVLib.getPropertyDouble("estimated-vf-fps") }
+                        .getOrNull()
+                    zeroCopyProbeTicks = when {
+                        fps == null -> zeroCopyProbeTicks
+                        fps in 0.0..ZERO_COPY_MIN_FPS -> zeroCopyProbeTicks + 1
+                        else -> 0
+                    }
+                    if (zeroCopyProbeTicks >= ZERO_COPY_STALL_TICKS && activeHwdec == "mediacodec") {
+                        degradeFromZeroCopy(
+                            "渲染帧率 ${"%.1f".format(Locale.US, fps ?: 0.0)}fps " +
+                                "持续 $zeroCopyProbeTicks 次",
+                        )
+                        return@launch
                     }
                 }
             }
@@ -1846,6 +1905,10 @@ class MpvVideoPlayer(
     companion object {
         private const val POSITION_POLL_INTERVAL_MS = 250L
         private const val STATS_POLL_TICKS = 4
+        /** 渲染帧率低于此值即视为渲染链停摆（正常播放时至少也有十几 fps）。 */
+        private const val ZERO_COPY_MIN_FPS = 5.0
+        /** 连续这么多次（×250ms）停摆判定零拷贝直通在本机不可用。 */
+        private const val ZERO_COPY_STALL_TICKS = 12
 
         /** 等上一个实例异步 destroy 让出 libmpv 全局句柄的上限。 */
         private const val PREVIOUS_INSTANCE_WAIT_MS = 3_000L
