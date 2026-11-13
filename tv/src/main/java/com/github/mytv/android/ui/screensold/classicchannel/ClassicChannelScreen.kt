@@ -310,7 +310,6 @@ fun ClassicChannelScreen(
     ) {
         ChannelScreenTopRight(
             channelNumberProvider = { if (showChannelInfoFeature) "" else currentChannelProvider().no },
-            hazeState = hazeState,
         )
     }
 

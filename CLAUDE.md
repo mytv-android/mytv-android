@@ -171,3 +171,14 @@ fsplayer、FFmpeg 各推各自分支。推送前先确认在该仓库是否有�
 
 `FFToolChain` 的上游 debugly 仓库不可写，补丁推 `mytv-android/MRFFToolChainBuildShell`（fork）；
 `fsplayer` 的 `.gitmodules` 已指向该 fork，新增补丁后要同步升子模块指针。
+
+## 15. 视频浮层右上角状态不铺底
+
+播放页右上角的频道号与日期时间（`ChannelScreenTopRight`、`DateTimeDetail`、`DatetimeScreen`）
+一律**纯白正文 + 半透明黑描边**（`ui/material/OutlineText`），直接压在画面上：
+不铺底色、不画 `VideoOverlayEdge.TopEnd` 角落渐变、不跟随主题配色。
+
+- 「把时间改成白色」这类要求等于「连垫在它下面的东西一起去掉」，只换文字颜色不算完成；
+  改之前先确认调用链里还有没有 `VideoOverlayScrim` / `Surface` / `background` 在给这块垫底。
+- 新增或复用右上角状态的页面（经典选台、快捷操作、选台面板）都走同一个 `ChannelScreenTopRight`，
+  不要再给它加 `showScrim` / `hazeState` 之类的前景遮罩参数。

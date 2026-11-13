@@ -74,10 +74,7 @@ fun QuickOpScreen(
             .fillMaxSize(),
     ) {
         // 底部信息已有频道号，右上角只显示日期时间
-        QuickOpScreenTop(
-            modifier = Modifier.align(Alignment.TopEnd),
-            hazeStateProvider = hazeStateProvider,
-        )
+        ChannelScreenTopRight(modifier = Modifier.align(Alignment.TopEnd))
 
         QuickOpScreenBottom(
             hazeStateProvider = hazeStateProvider,
@@ -108,17 +105,6 @@ fun QuickOpScreen(
             onUserAction = { screenAutoCloseState.active() },
         )
     }
-}
-
-@Composable
-private fun QuickOpScreenTop(
-    modifier: Modifier = Modifier,
-    hazeStateProvider: () -> HazeState = { HazeState() },
-) {
-    ChannelScreenTopRight(
-        modifier = modifier,
-        hazeState = hazeStateProvider(),
-    )
 }
 
 /**

@@ -23,12 +23,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -40,6 +40,7 @@ import com.github.mytv.core.data.entities.epg.EpgList
 import com.github.mytv.core.data.entities.epg.EpgList.Companion.recentProgramme
 import com.github.mytv.core.data.entities.epg.EpgProgramme
 import com.github.mytv.android.ui.utils.Configs
+import com.github.mytv.android.ui.material.OutlineText
 import com.github.mytv.android.ui.material.VideoOverlayEdge
 import com.github.mytv.android.ui.material.VideoOverlayScrim
 import com.github.mytv.android.ui.material.VideoOverlayScrimDefaults
@@ -118,7 +119,7 @@ fun ChannelScreen(
     ) {
         CompositionLocalProvider(LocalContentColor provides dynamicCinema.videoOverlay.content) {
             // 正在播放区已有频道号，右上角只显示日期时间
-            ChannelScreenTopRight(showScrim = false)
+            ChannelScreenTopRight()
 
             ChannelScreenBottom(
                 hazeStateProvider = hazeStateProvider,
@@ -147,51 +148,37 @@ fun ChannelScreen(
 }
 
 /**
- * 右上角状态：角落渐变上的文字——次要色频道号 + 日期星期 / 时分秒（等宽数字），不画色块。
- * 经典选台、快捷操作也复用这里；[hazeState] 不传时只画渐变。渐变比内容多出 SideExtent（横）/ VerticalExtent（竖）。
- * [showScrim] 为 false 时不画角落渐变（新版频道面板只在底部托渐变，右上角时间自带描边，不再单独垫一块）。
+ * 右上角状态：频道号 + 日期星期 / 时分秒（等宽数字），全部纯白描边、不铺底色、不画角落渐变。
+ * 经典选台、快捷操作也复用这里。
  */
 @Composable
 fun ChannelScreenTopRight(
     modifier: Modifier = Modifier,
     channelNumberProvider: () -> String = { "" },
-    hazeState: HazeState? = null,
-    showScrim: Boolean = true,
 ) {
     val childPadding = rememberChildPadding()
-    val dynamicCinema = LocalDynamicCinemaTokens.current
 
     Box(modifier = modifier.fillMaxSize()) {
-        Box(modifier = Modifier.align(Alignment.TopEnd)) {
-            if (showScrim) {
-                VideoOverlayScrim(
-                    edge = VideoOverlayEdge.TopEnd,
-                    hazeState = hazeState,
-                    modifier = Modifier.matchParentSize(),
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = childPadding.top, end = childPadding.end),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val channelNumber = channelNumberProvider()
+            if (channelNumber.isNotEmpty()) {
+                OutlineText(
+                    text = channelNumber,
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontFeatureSettings = "tnum",
+                        fontWeight = FontWeight.Medium,
+                    ),
+                    color = Color.White,
+                    outlineColor = Color.Black.copy(alpha = 0.45f),
                 )
             }
-
-            Row(
-                modifier = Modifier.padding(
-                    start = VideoOverlayScrimDefaults.SideExtent,
-                    top = childPadding.top,
-                    end = childPadding.end,
-                    bottom = VideoOverlayScrimDefaults.VerticalExtent,
-                ),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val channelNumber = channelNumberProvider()
-                if (channelNumber.isNotEmpty()) {
-                    Text(
-                        text = channelNumber,
-                        style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
-                        fontWeight = FontWeight.Medium,
-                        color = dynamicCinema.videoOverlay.contentVariant,
-                    )
-                }
-                DateTimeDetail()
-            }
+            DateTimeDetail()
         }
     }
 }
