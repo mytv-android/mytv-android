@@ -1267,6 +1267,35 @@ class MpvVideoPlayer(
         }
     }
 
+    /**
+     * 同步解绑当前 Surface（最多等 [DETACH_TIMEOUT_MS]）。
+     *
+     * release() 里不能再走 launch：那时 destroyed 已经/即将置位，异步任务要么被
+     * `!destroyed` 拦掉、要么和新实例抢锁，Surface 往往一次都没解绑就随着实例消失，
+     * mpv 的 AImageReader 槽位就此泄漏。调用方可能在主线程，所以丢到 IO 上跑再等结果。
+     */
+    private fun detachSurfaceSynchronously() {
+        if (!initialized) {
+            attachedSurface = null
+            return
+        }
+        surfaceEpoch.incrementAndGet()
+        val done = java.util.concurrent.CountDownLatch(1)
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                kernelMutex.withLock {
+                    synchronized(nativeLock) {
+                        runCatching { MPVLib.detachSurface() }
+                        attachedSurface = null
+                    }
+                }
+            } finally {
+                done.countDown()
+            }
+        }
+        runCatching { done.await(DETACH_TIMEOUT_MS, java.util.concurrent.TimeUnit.MILLISECONDS) }
+    }
+
     private fun detachSurfaceHolder() {
         surfaceHolderCallback?.let { callback ->
             cacheSurfaceView?.holder?.removeCallback(callback)
@@ -1701,6 +1730,11 @@ class MpvVideoPlayer(
     }
 
     override fun release() {
+        // 必须先解绑 Surface 再置 destroyed：detachSurface/releaseTextureSurface 内部有
+        // `!destroyed` 前置条件，先置位会让解绑全部变成 no-op。mpv 的 AImageReader 不解绑
+        // 就一直占着图像槽位，后续新建的解码器（换编码也一样）acquireLatestImage 拿不到
+        // buffer，表现为解码器解不出帧又不报错，只有强杀应用（重建进程）才恢复。
+        detachSurfaceSynchronously()
         destroyed = true
         playbackGeneration++
         stopping = true
@@ -1761,6 +1795,8 @@ class MpvVideoPlayer(
 
         /** 等上一个实例异步 destroy 让出 libmpv 全局句柄的上限。 */
         private const val PREVIOUS_INSTANCE_WAIT_MS = 3_000L
+        /** release 时同步解绑 Surface 的最长等待。 */
+        private const val DETACH_TIMEOUT_MS = 1_000L
         private const val INIT_RETRY_DELAY_MS = 1_500L
         private const val MAX_INIT_RETRIES = 3
         /** 换台后迟迟没有 FILE_LOADED 时，多久之后恢复 END_FILE 的错误上报。 */
