@@ -171,17 +171,18 @@ class UtteranceAnchorEstimatorTest {
     fun batchedTextAnchorsAtEndOfPreviousText() {
         val estimator = realtimeFed(UtteranceAnchorEstimator.Mode.ASYNC)
 
-        // 整批下发：本段 t0+2.6s 到、上一段 t0+1.5s 到；各减 1.3s → 本句从 t0+0.2s 喂的位置开始
+        // 整批下发：本段 t0+2.6s 到、上一段 t0+1.7s 到；各减初值 1.5s → 本句从 t0+0.2s 喂的位置开始
         val anchor = estimator.beginUtterance(
             nowNanos = T0 + ms(2_600),
             arrivalNanos = T0 + ms(2_600),
             audioStartMs = null,
-            previousTextArrivalNanos = T0 + ms(1_500),
+            previousTextArrivalNanos = T0 + ms(1_700),
         )
 
         // t0+0.2s 时已喂完第 0..10 段 = 3520 个采样
         assertEquals(BASE_PTS_US + 220_000L, anchor)
         assertEquals(1_000L, estimator.latencyMs)
+        assertEquals(1_500L, estimator.batchLatencyMs)
     }
 
     @Test
@@ -196,10 +197,29 @@ class UtteranceAnchorEstimatorTest {
             nowNanos = T0 + ms(2_600),
             arrivalNanos = T0 + ms(2_600),
             audioStartMs = null,
-            previousTextArrivalNanos = T0 + ms(1_500),
+            previousTextArrivalNanos = T0 + ms(1_700),
         )
 
         assertEquals(BASE_PTS_US + 500_000L, anchor)
+    }
+
+    @Test
+    fun pauseAfterPreviousTextCalibratesBatchLatency() {
+        val estimator = realtimeFed(UtteranceAnchorEstimator.Mode.ASYNC)
+        // 上一段在 0 处说完（t0 喂入），静音 1s 后 1.0s 处开口；上一段文字 t0+1.8s 到 → 实测 1800ms
+        estimator.onOnset(SpeechOnsetDetector.Onset(sampleIndex = 16_000L, quietBeforeMs = 1_000L))
+
+        val anchor = estimator.beginUtterance(
+            nowNanos = T0 + ms(3_000),
+            arrivalNanos = T0 + ms(3_000),
+            audioStartMs = null,
+            previousTextArrivalNanos = T0 + ms(1_800),
+        )
+
+        // 0.7 * 1500 + 0.3 * 1800
+        assertEquals(1_590L, estimator.batchLatencyMs)
+        // 静音之后的开口即本句开头
+        assertEquals(BASE_PTS_US + 1_000_000L, anchor)
     }
 
     @Test

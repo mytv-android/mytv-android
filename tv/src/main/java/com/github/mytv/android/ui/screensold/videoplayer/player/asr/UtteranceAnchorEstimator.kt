@@ -36,6 +36,12 @@ class UtteranceAnchorEstimator(
 
     private var fed = 0L
     private var latency = clampLatency(defaultLatencyMs)
+
+    /** 整批下发引擎「单元说完 → 文字到达」的墙钟延迟，随停顿处实测校准 */
+    private var batchLatency = BATCH_TEXT_END_LATENCY_MS
+
+    /** 上次校准用过的静音起点（采样序号），同一处停顿只算一次 */
+    private var lastCalibrationSilenceStart = -1L
     private var lastAnchorSample = -1L
 
     /** 已喂给引擎的累计采样数 */
@@ -45,6 +51,10 @@ class UtteranceAnchorEstimator(
     /** 当前识别延迟估计（毫秒）：SYNC 为媒体时间，ASYNC 为墙钟时间 */
     val latencyMs: Long
         @Synchronized get() = latency
+
+    /** 整批下发引擎的「单元说完 → 文字到达」延迟估计（毫秒，墙钟） */
+    val batchLatencyMs: Long
+        @Synchronized get() = batchLatency
 
     /** 最后一个已喂采样的 PTS；尚未喂入时为 -1 */
     val lastFedPtsUs: Long
@@ -170,7 +180,8 @@ class UtteranceAnchorEstimator(
      * 两段文字隔得太久（中间长时间静音/音乐）时返回 null，交回按延迟反推。
      */
     private fun anchorAfterPreviousText(arrivalNanos: Long, previousArrivalNanos: Long): Long? {
-        val latencyNanos = BATCH_TEXT_END_LATENCY_MS * 1_000_000L
+        calibrateBatchLatency(arrivalNanos, previousArrivalNanos)
+        val latencyNanos = batchLatency * 1_000_000L
         val textEnd = samplesAt(arrivalNanos - latencyNanos)
         val previousEnd = samplesAt(previousArrivalNanos - latencyNanos)
         if (textEnd - previousEnd > msToSamples(BATCH_MAX_SPAN_MS)) return null
@@ -188,6 +199,41 @@ class UtteranceAnchorEstimator(
             }
             .minByOrNull { it.sampleIndex }
         return resumed?.sampleIndex ?: floor
+    }
+
+    /**
+     * 用停顿校准整批下发延迟：上一段文字之后、本段文字之前有一段明显静音时，静音的起点
+     * 就是上一段的结尾，「上一段文字到达 − 那个采样的喂入时刻」即实测延迟。
+     * 实测包含上行攒包、网络与喂音节奏的影响，比固定常数更贴合当前设备。
+     */
+    private fun calibrateBatchLatency(arrivalNanos: Long, previousArrivalNanos: Long) {
+        val guessNanos = batchLatency * 1_000_000L
+        val previousEndGuess = samplesAt(previousArrivalNanos - guessNanos)
+        val textEndGuess = samplesAt(arrivalNanos - guessNanos)
+        val window = msToSamples(BATCH_CALIBRATION_WINDOW_MS)
+        var bestMeasuredMs = -1L
+        var bestSilenceStart = -1L
+        var bestDistance = Long.MAX_VALUE
+        for (onset in onsets) {
+            if (onset.quietBeforeMs < BATCH_CALIBRATION_QUIET_MS) continue
+            if (onset.sampleIndex > textEndGuess) continue
+            val silenceStart = onset.sampleIndex - msToSamples(onset.quietBeforeMs)
+            if (silenceStart == lastCalibrationSilenceStart) continue
+            val distance = abs(silenceStart - previousEndGuess)
+            if (distance > window) continue
+            val sentNanos = sendNanosAt(silenceStart) ?: continue
+            val measuredMs = (previousArrivalNanos - sentNanos) / 1_000_000L
+            if (measuredMs !in BATCH_MIN_LATENCY_MS..MAX_LATENCY_MS) continue
+            if (distance < bestDistance) {
+                bestDistance = distance
+                bestMeasuredMs = measuredMs
+                bestSilenceStart = silenceStart
+            }
+        }
+        if (bestMeasuredMs < 0) return
+        lastCalibrationSilenceStart = bestSilenceStart
+        batchLatency = (LATENCY_KEEP * batchLatency + (1 - LATENCY_KEEP) * bestMeasuredMs).roundToLong()
+            .coerceIn(BATCH_MIN_LATENCY_MS, MAX_LATENCY_MS)
     }
 
     /** 当前文本大致对应到的说话位置（PTS），作为结果的 endPts 估计 */
@@ -300,10 +346,18 @@ class UtteranceAnchorEstimator(
         const val PREVIOUS_ANCHOR_GUARD_MS = 300L
 
         /**
-         * 整批下发引擎：单元说完到文字到达的墙钟延迟。
-         * 2026-11-13 百炼 3.8 实测中位 1.37s（英文/中文目标一致），取略小值宁早勿晚
+         * 整批下发引擎：单元说完到文字到达的墙钟延迟初值，之后按停顿实测校准。
+         * 2026-11-13 百炼 3.8 宿主机直连 1x 喂音实测中位 1.37s（英文/中文目标一致）；
+         * App 内多了上行攒包、模拟器网络与 1.25 倍喂音节奏，上机反推约 1.6–1.8s
          */
-        const val BATCH_TEXT_END_LATENCY_MS = 1_300L
+        const val BATCH_TEXT_END_LATENCY_MS = 1_500L
+
+        /** 校准用的停顿：开口前静音至少这么长，且静音起点离上一段结尾的估计不超过窗口 */
+        const val BATCH_CALIBRATION_QUIET_MS = 800L
+        const val BATCH_CALIBRATION_WINDOW_MS = 1_500L
+
+        /** 整批下发延迟的下限：短于它说明静音起点并不是上一段的结尾 */
+        const val BATCH_MIN_LATENCY_MS = 500L
 
         /** 本段与上一段文字对应的音频相隔超过此值时，不再从上一段结尾找开口 */
         const val BATCH_MAX_SPAN_MS = 8_000L
