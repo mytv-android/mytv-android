@@ -79,8 +79,6 @@ class MpvVideoPlayer(
     private val surfaceEpoch = java.util.concurrent.atomic.AtomicLong(0)
 
     @Volatile private var initialized = false
-    /** MPVLib.create 是否已执行（init 前被取消时也要销毁句柄）。 */
-    @Volatile private var createdNative = false
     @Volatile private var destroyed = false
     @Volatile private var playbackGeneration = 0L
     @Volatile private var stopping = false
@@ -155,65 +153,24 @@ class MpvVideoPlayer(
                 watchComponentReadyForRetry()
                 return@launch
             }
-            // 上一个实例的 destroy 在别处异步进行，且它自己也要拿 nativeLifecycleMutex。
-            // 必须先在锁外等它让出全局句柄，否则新实例持锁空等，旧实例反而永远拿不到锁。
-            // 销毁是无条件的，所以这里只是排队等它走完，不设超时。
-            while (!destroyed) {
-                val other = synchronized(instanceLock) { activeInstance }
-                if (other == null || other === this@MpvVideoPlayer) break
-                delay(20)
+            // 句柄归进程级单例所有：这里只是确保它已就绪，不存在「等旧实例让出」，
+            // 也没有任何需要超时放弃的排队。
+            val ready = MpvEngine.ensureStarted(context, initOptionsSignature()) {
+                applyPreInitOptions()
             }
-            // 同样排队：旧实例的 destroy 可能还在 native 里。
-            nativeLifecycleMutex.lock()
-            try {
-                if (destroyed) return@launch
-                synchronized(instanceLock) { activeInstance = this@MpvVideoPlayer }
-                try {
-                    MPVLib.create(context.applicationContext)
-                    createdNative = true
-                    applyPreInitOptions()
-                    MPVLib.init()
-                    applyPostInitOptions()
-                    synchronized(nativeLock) {
-                        if (destroyed) {
-                            runCatching { MPVLib.destroy() }
-                            createdNative = false
-                            releaseInstance()
-                            return@launch
-                        }
-                        initialized = true
-                    }
-                    logger.i("MPV 内核初始化完成")
-                    withContext(Dispatchers.Main) { reattachSurface() }
-                } catch (e: CancellationException) {
-                    // 实例被 release（换内核/退出播放页）取消，不是初始化故障；
-                    // 必须让出全局句柄，否则下一个实例会一直等它。
-                    // 与 release() 的销毁串行化，避免并发 destroy 同一个句柄。
-                    logger.i("MPV 初始化被取消")
-                    synchronized(nativeLock) {
-                        // create 之后才会走到 init；只有真正建过句柄才能 destroy，
-                        // 否则会作用到别的实例或空句柄上
-                        if (initialized || createdNative) {
-                            runCatching { MPVLib.destroy() }
-                        }
-                        createdNative = false
-                        initialized = false
-                    }
-                    releaseInstance()
-                    throw e
-                } catch (t: Throwable) {
-                    logger.e("MPV 初始化失败: ${t.message}", t)
-                    runCatching { MPVLib.destroy() }
-                    synchronized(nativeLock) {
-                        initialized = false
-                        createdNative = false
-                    }
-                    releaseInstance()
-                    triggerError(PlaybackException("MPV_ERROR_INIT", ERROR_PREPARE, t.message))
-                }
-            } finally {
-                nativeLifecycleMutex.unlock()
+            // 已被释放的实例不能认领会话，否则会把后来者的播放抢走又立刻停掉。
+            if (destroyed) return@launch
+            if (!ready) {
+                logger.e("MPV 初始化失败: 原生会话不可用")
+                triggerError(PlaybackException("MPV_ERROR_INIT", ERROR_PREPARE, null))
+                return@launch
             }
+            // 认领会话：之后旧实例晚到的清理不会停掉这里的播放。
+            MpvEngine.claim(this@MpvVideoPlayer)
+            synchronized(nativeLock) { initialized = true }
+            logger.i("MPV 内核初始化完成")
+            applyPostInitOptions()
+            withContext(Dispatchers.Main) { if (!destroyed) reattachSurface() }
         }
     }
 
@@ -309,6 +266,19 @@ class MpvVideoPlayer(
             url.replace("rtp://", "rtp://@").replace("udp://", "udp://@")
         }
     }
+
+    /**
+     * 影响 [applyPreInitOptions] 的配置指纹。句柄在进程内复用，这些值变了就必须
+     * 重建会话，否则用户改了设置也不会生效。
+     */
+    private fun initOptionsSignature(): String = listOf(
+        Configs.videoPlayerForceSoftDecode,
+        Configs.videoPlayerApplyBetterDetection,
+        Configs.videoPlayerBufferTime,
+        Configs.videoPlayerRtspTransport,
+        Configs.videoPlayerLoadTimeout,
+        displayRefreshRate(),
+    ).joinToString("|")
 
     /** 在 create 之后、init 之前下发：mpv 只接受初始化前的选项。 */
     private fun applyPreInitOptions() {
@@ -1725,19 +1695,12 @@ class MpvVideoPlayer(
     }
 
     /**
-     * 销毁 libmpv 全局句柄，并在此之前一直占着 [activeInstance]。
-     *
-     * 顺序很关键：新实例只有看到 activeInstance 为空才会去 create，所以让出句柄必须
-     * 发生在销毁之后（且在同一把锁里）。若提前让出，新实例会趁旧句柄还在就
-     * MPVLib.create()，native 侧 `mpv is already initialized` 直接 exit(1) 杀进程。
-     *
-     * 销毁无条件执行：应用要求这个实例消失，它就必须消失。MPVLib.destroy() 是
-     * native 阻塞调用、不响应协程取消，等锁也不设上限——超时放弃会把 libmpv 的
-     * 全局句柄永久留在原地，之后任何实例都起不来。
+     * 结束本实例的会话。原生句柄属于 [MpvEngine]，进程存活期间一直复用，
+     * 所以这里不销毁句柄，也不需要和别的实例协商所有权。
      */
     private fun destroyNative(finishingInit: Job?) {
         CoroutineScope(Dispatchers.IO).launch {
-            // 初始化协程可能正卡在 native 里，cancel 不会立刻让它退出；它退出前一直占着锁。
+            // 初始化协程可能正卡在 native 里，先让它在下一个挂起点退出。
             finishingInit?.cancel()
             var initWaited = 0L
             while (finishingInit != null && !finishingInit.isCompleted) {
@@ -1745,29 +1708,13 @@ class MpvVideoPlayer(
                 delay(20)
                 initWaited += 20
             }
-            // 销毁是无条件的：应用要这个实例消失，它就必须消失。排队等锁而不是
-            // 超时放弃——放弃等于把 libmpv 的全局句柄永久留在原地，后续实例再也起不来。
-            nativeLifecycleMutex.withLock {
-                synchronized(nativeLock) {
-                    // init 途中被取消时 createdNative 仍为 true，也要销毁，避免句柄泄漏
-                    if (initialized || createdNative) {
-                        runCatching { MPVLib.command(arrayOf("stop")) }
-                        runCatching { MPVLib.command(arrayOf("playlist-clear")) }
-                        runCatching { MPVLib.detachSurface() }
-                        runCatching { MPVLib.destroy() }
-                    }
-                    initialized = false
-                    createdNative = false
-                    attachedSurface = null
-                    releaseInstance()
-                }
+            // 实例销毁只结束自己的会话：停播、解绑 Surface。原生句柄归 MpvEngine
+            // 所有，进程存活期间一直复用，所以这里既不需要等锁，也不会失败。
+            runCatching { MpvEngine.stopSession(this@MpvVideoPlayer) }
+            synchronized(nativeLock) {
+                initialized = false
+                attachedSurface = null
             }
-        }
-    }
-
-    private fun releaseInstance() {
-        synchronized(instanceLock) {
-            if (activeInstance === this@MpvVideoPlayer) activeInstance = null
         }
     }
 
@@ -1777,7 +1724,7 @@ class MpvVideoPlayer(
 
         /** release 时同步解绑 Surface 的最长等待。 */
         private const val DETACH_TIMEOUT_MS = 1_000L
-        /** 等初始化协程自行退出的一小段时间，剩下的交给抢锁。 */
+        /** 等初始化协程自行退出的一小段时间。 */
         private const val INIT_EXIT_WAIT_MS = 300L
         /** 换台后迟迟没有 FILE_LOADED 时，多久之后恢复 END_FILE 的错误上报。 */
         private const val STOPPING_TIMEOUT_MS = 20_000L
@@ -1787,12 +1734,5 @@ class MpvVideoPlayer(
         private const val ERROR_PLAY_DATA = 10120
         private const val ERROR_PREPARE = 10121
         private const val ERROR_END_FILE = 10122
-
-        /** libmpv 的 g_mpv 是进程级单例，同一时刻只能有一个 MPV 播放器。 */
-        private val instanceLock = Any()
-        private val nativeLifecycleMutex = Mutex()
-
-        @Volatile
-        private var activeInstance: MpvVideoPlayer? = null
     }
 }
