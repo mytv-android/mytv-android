@@ -1767,6 +1767,8 @@ class MpvVideoPlayer(
         detachSurfaceHolder()
         releaseTextureSurface()
         rawVideoSurface = null
+        val finishingInit = initJob
+        initJob = null
         // 销毁异步做：release() 常在主线程调用，不能在这里等 native。
         destroyNative(finishingInit)
         super.release()
