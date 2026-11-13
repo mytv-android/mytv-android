@@ -42,7 +42,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -171,8 +170,21 @@ class MpvVideoPlayer(
                 delay(20)
                 waitedForPrevious += 20
             }
-            nativeLifecycleMutex.withLock {
-                if (destroyed) return@withLock
+            // 同样限时等锁：旧实例的 destroy 可能卡在 native（不响应取消），会永久占着
+            // 这把锁；无限等下去这个实例就再也起不来。
+            var lockWaited = 0L
+            while (!nativeLifecycleMutex.tryLock()) {
+                if (destroyed) return@launch
+                if (lockWaited >= DESTROY_LOCK_WAIT_MS) {
+                    logger.e("MPV 初始化等生命周期锁超时，稍后重试")
+                    scheduleInitRetry()
+                    return@launch
+                }
+                delay(20)
+                lockWaited += 20
+            }
+            try {
+                if (destroyed) return@launch
                 synchronized(instanceLock) { activeInstance = this@MpvVideoPlayer }
                 try {
                     MPVLib.create(context.applicationContext)
@@ -185,7 +197,7 @@ class MpvVideoPlayer(
                             runCatching { MPVLib.destroy() }
                             createdNative = false
                             releaseInstance()
-                            return@withLock
+                            return@launch
                         }
                         initialized = true
                     }
@@ -218,6 +230,8 @@ class MpvVideoPlayer(
                     releaseInstance()
                     triggerError(PlaybackException("MPV_ERROR_INIT", ERROR_PREPARE, t.message))
                 }
+            } finally {
+                nativeLifecycleMutex.unlock()
             }
         }
     }
@@ -226,14 +240,10 @@ class MpvVideoPlayer(
     private fun scheduleInitRetry() {
         if (destroyed || initRetryCount >= MAX_INIT_RETRIES) {
             if (!destroyed) {
-                logger.e("MPV 等待旧实例让出句柄重试 $initRetryCount 次仍失败")
-                triggerError(
-                    PlaybackException(
-                        "MPV_ERROR_MULTI_INSTANCE",
-                        ERROR_MULTI_INSTANCE,
-                        "MPV 内核不支持多画面同播",
-                    ),
-                )
+                // 重试耗尽说明旧实例永远让不出句柄了（native 调用卡死，连带把锁也占住）。
+                // 换台解决不了，只能重启播放进程：系统会重建 Activity，播放页重新起播。
+                logger.e("MPV 等待旧实例让出句柄重试 $initRetryCount 次仍失败，重启播放进程")
+                restartPlayerProcess()
             }
             return
         }
@@ -1757,14 +1767,41 @@ class MpvVideoPlayer(
         detachSurfaceHolder()
         releaseTextureSurface()
         rawVideoSurface = null
-        val finishingInit = initJob
-        initJob = null
+        // 销毁异步做：release() 常在主线程调用，不能在这里等 native。
+        destroyNative(finishingInit)
+        super.release()
+    }
+
+    /**
+     * 销毁 libmpv 全局句柄，并在此之前一直占着 [activeInstance]。
+     *
+     * 顺序很关键：新实例只有看到 activeInstance 为空才会去 create，所以让出句柄必须
+     * 发生在销毁之后（且在同一把锁里）。若提前让出，新实例会趁旧句柄还在就
+     * MPVLib.create()，native 侧 `mpv is already initialized` 直接 exit(1) 杀进程。
+     *
+     * MPVLib.destroy() 是 native 阻塞调用、不响应协程取消，所以超时只作用于等锁：
+     * 拿不到锁就不动句柄，activeInstance 继续占着，宁可让后续实例走重试链。
+     */
+    private fun destroyNative(finishingInit: Job?) {
         CoroutineScope(Dispatchers.IO).launch {
-            try {
-                finishingInit?.cancelAndJoin()
-            } catch (_: Exception) {
+            // 初始化协程可能正卡在 native 里，cancel 不会立刻让它退出；它退出前一直占着锁。
+            finishingInit?.cancel()
+            var initWaited = 0L
+            while (finishingInit != null && !finishingInit.isCompleted) {
+                if (initWaited >= INIT_EXIT_WAIT_MS) break
+                delay(20)
+                initWaited += 20
             }
-            nativeLifecycleMutex.withLock {
+            var waited = 0L
+            while (!nativeLifecycleMutex.tryLock()) {
+                if (waited >= DESTROY_LOCK_WAIT_MS) {
+                    logger.e("MPV 旧实例销毁等锁超时，句柄保持占用")
+                    return@launch
+                }
+                delay(20)
+                waited += 20
+            }
+            try {
                 synchronized(nativeLock) {
                     // init 途中被取消时 createdNative 仍为 true，也要销毁，避免句柄泄漏
                     if (initialized || createdNative) {
@@ -1776,16 +1813,31 @@ class MpvVideoPlayer(
                     initialized = false
                     createdNative = false
                     attachedSurface = null
+                    releaseInstance()
                 }
-                releaseInstance()
+            } finally {
+                nativeLifecycleMutex.unlock()
             }
         }
-        super.release()
     }
 
     private fun releaseInstance() {
         synchronized(instanceLock) {
             if (activeInstance === this@MpvVideoPlayer) activeInstance = null
+        }
+    }
+
+    /**
+     * 结束本播放进程。播放器跑在独立的 `:player` 进程里，系统会重建它；卡在 native 里
+     * 的线程、libmpv 的坏句柄和 AImageReader 槽位全部随之消失，这是唯一能真正恢复的手段。
+     */
+    private fun restartPlayerProcess() {
+        runCatching {
+            if (!context.applicationInfo.processName.endsWith(":player")) {
+                logger.w("当前不在播放进程，跳过重启")
+                return
+            }
+            android.os.Process.killProcess(android.os.Process.myPid())
         }
     }
 
@@ -1797,6 +1849,10 @@ class MpvVideoPlayer(
         private const val PREVIOUS_INSTANCE_WAIT_MS = 3_000L
         /** release 时同步解绑 Surface 的最长等待。 */
         private const val DETACH_TIMEOUT_MS = 1_000L
+        /** release 的销毁协程等生命周期锁的上限，超时跳过清理。 */
+        private const val DESTROY_LOCK_WAIT_MS = 2_000L
+        /** 等初始化协程自行退出的一小段时间，剩下的交给抢锁。 */
+        private const val INIT_EXIT_WAIT_MS = 300L
         private const val INIT_RETRY_DELAY_MS = 1_500L
         private const val MAX_INIT_RETRIES = 3
         /** 换台后迟迟没有 FILE_LOADED 时，多久之后恢复 END_FILE 的错误上报。 */
@@ -1807,7 +1863,6 @@ class MpvVideoPlayer(
         private const val ERROR_PLAY_DATA = 10120
         private const val ERROR_PREPARE = 10121
         private const val ERROR_END_FILE = 10122
-        private const val ERROR_MULTI_INSTANCE = 10123
 
         /** libmpv 的 g_mpv 是进程级单例，同一时刻只能有一个 MPV 播放器。 */
         private val instanceLock = Any()
