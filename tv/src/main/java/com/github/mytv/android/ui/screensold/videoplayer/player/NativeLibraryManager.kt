@@ -104,10 +104,10 @@ enum class NativeComponent(
             "libplayer.so",
         ),
         sha256ByAbi = mapOf(
-            "arm64-v8a" to "d84dcfba6b898425733b92f9654754a78fa6a2348872a82d67788198698efc42",
-            "armeabi-v7a" to "21466d0ffc2bc71dc31b052fdbfbbdd741ba7a347b718466e6558c64c43989dc",
-            "x86" to "8ef8eaa939735d42b87bbc7a5d9333823d0223f0effa924e54d07542eb40278c",
-            "x86_64" to "397295989d30d08912fb084d71080d48341b42296bdd01e70977f96bd9a9ac71",
+            "arm64-v8a" to "1fabd04865b3fea35df1ad8095251c5be0cb379e0a760c500fe0b8e0305f7d43",
+            "armeabi-v7a" to "484d4c9992154f0a5e337cccd1c77fbc2b2886ae88f16bd2199ddb7b6dd4e127",
+            "x86" to "7cff2ba82acd2d99a82fec1976ca5a196e5ed61e0763a084a580995865e19ccb",
+            "x86_64" to "1a8aad883dedc7a4319772c566bb510f2ef6519f1fe55b1b7cf930ecac0b80af",
         ),
         urlPrefix = "mpv-libs",
         // 线上包根目录直放各 .so，解包时直接落进 ABI 目录
