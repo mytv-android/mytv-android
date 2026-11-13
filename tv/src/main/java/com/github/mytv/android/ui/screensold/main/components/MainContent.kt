@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -16,8 +15,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.CompositionLocalProvider
@@ -75,6 +72,7 @@ import com.github.mytv.core.data.entities.epg.EpgProgrammeReserveList
 import com.github.mytv.core.data.entities.iptvsource.IptvSource
 import com.github.mytv.core.data.entities.iptvsource.IptvSourceList
 import com.github.mytv.android.cast.CastPlayBridge
+import com.github.mytv.android.ui.material.OutlineText
 import com.github.mytv.android.ui.material.PopupContent
 import com.github.mytv.android.ui.material.Snackbar
 import com.github.mytv.android.ui.material.SnackbarType
@@ -718,8 +716,6 @@ fun MainContent(
                     else -> null
                 }
                 if (Configs.uiShowReplayBadge && playbackBadgeResId != null) {
-                    val playbackBadgeText = stringResource(playbackBadgeResId)
-                    val outlineWidth = with(LocalDensity.current) { 1.dp.toPx() }
                     Row(
                         modifier = Modifier
                             .align(Alignment.BottomStart)
@@ -727,24 +723,12 @@ fun MainContent(
                             .padding(horizontal = 10.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            val replayBadgeStyle = MaterialTheme.typography.labelMedium.copy(fontSize = 24.sp)
-                            Text(
-                                text = playbackBadgeText,
-                                style = replayBadgeStyle.copy(
-                                    drawStyle = Stroke(
-                                        width = outlineWidth,
-                                        join = StrokeJoin.Round,
-                                    ),
-                                ),
-                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
-                            )
-                            Text(
-                                text = playbackBadgeText,
-                                style = replayBadgeStyle,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
-                            )
-                        }
+                        OutlineText(
+                            text = stringResource(playbackBadgeResId),
+                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 24.sp),
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                            outlineColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
+                        )
                     }
                 }
 
@@ -868,7 +852,7 @@ fun MainContent(
                     && !mainContentState.isVideoPlayerControllerScreenVisible
                     && channelNumberSelectState.channelNumber.isEmpty()
         }) {
-            DatetimeScreen(hazeStateProvider = { hazeState }, showModeProvider = { Configs.uiTimeShowMode })
+            DatetimeScreen(showModeProvider = { Configs.uiTimeShowMode })
         }
 
         ChannelNumberSelectScreen(hazeStateProvider = { hazeState },channelNumberProvider = { channelNumberSelectState.channelNumber })

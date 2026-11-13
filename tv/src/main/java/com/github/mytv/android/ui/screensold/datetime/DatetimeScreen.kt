@@ -12,23 +12,19 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.core.view.HapticFeedbackConstantsCompat
 import kotlinx.coroutines.delay
 import com.github.mytv.core.data.utils.Constants
-import com.github.mytv.android.ui.material.VideoOverlayEdge
-import com.github.mytv.android.ui.material.VideoOverlayScrim
-import com.github.mytv.android.ui.material.VideoOverlayScrimDefaults
+import com.github.mytv.android.ui.material.OutlineText
 import com.github.mytv.android.ui.rememberChildPadding
-import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.tooling.PreviewWithLayoutGrids
 import com.github.mytv.android.ui.utils.Configs
-import dev.chrisbanes.haze.HazeState
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -36,7 +32,6 @@ import java.util.Locale
 @Composable
 fun DatetimeScreen(
     modifier: Modifier = Modifier,
-    hazeStateProvider: () -> HazeState = { HazeState() },
     showModeProvider: () -> Configs.UiTimeShowMode = { Configs.UiTimeShowMode.HIDDEN },
 ) {
     val childPadding = rememberChildPadding()
@@ -44,7 +39,6 @@ fun DatetimeScreen(
     var timeText by remember { mutableStateOf("") }
     var visible by remember { mutableStateOf(false) }
     val view = LocalView.current
-    val dynamicCinema = LocalDynamicCinemaTokens.current
     val currentShowMode by rememberUpdatedState(showModeProvider)
     val locale = Locale.getDefault()
     val minuteFormat = remember(locale) { SimpleDateFormat("HH:mm", locale) }
@@ -81,28 +75,20 @@ fun DatetimeScreen(
         }
     }
     if (visible) {
-        // 去掉不透明底块：等宽数字直接放在右上角渐变上（走秒不抖），渐变比内容多出 SideExtent（横）/ VerticalExtent（竖）
+        // 不铺底、不加角落渐变：纯白描边文字直接压在画面上（与左下角回看标同一套写法），等宽数字走秒不抖
         Box(modifier = modifier.fillMaxSize()) {
-            Box(modifier = Modifier.align(Alignment.TopEnd)) {
-                VideoOverlayScrim(
-                    edge = VideoOverlayEdge.TopEnd,
-                    hazeState = hazeStateProvider(),
-                    modifier = Modifier.matchParentSize(),
-                )
-
-                Text(
-                    text = timeText,
-                    color = dynamicCinema.videoOverlay.content,
-                    style = MaterialTheme.typography.headlineSmallEmphasized.copy(fontFeatureSettings = "tnum"),
-                    maxLines = 1,
-                    modifier = Modifier.padding(
-                        start = VideoOverlayScrimDefaults.SideExtent,
+            OutlineText(
+                text = timeText,
+                style = MaterialTheme.typography.headlineSmallEmphasized.copy(fontFeatureSettings = "tnum"),
+                color = Color.White,
+                outlineColor = Color.Black.copy(alpha = 0.45f),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(
                         top = childPadding.top,
                         end = childPadding.end,
-                        bottom = VideoOverlayScrimDefaults.VerticalExtent,
                     ),
-                )
-            }
+            )
         }
     }
 }
