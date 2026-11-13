@@ -78,6 +78,9 @@ class MpvVideoPlayer(
     private val nativeLock = Any()
     private val surfaceEpoch = java.util.concurrent.atomic.AtomicLong(0)
 
+    /** 本实例独占的原生会话，随实例创建与销毁，不与其它播放器共享。 */
+    @Volatile private var mpv: MPVLib? = null
+
     @Volatile private var initialized = false
     @Volatile private var destroyed = false
     @Volatile private var playbackGeneration = 0L
@@ -142,7 +145,6 @@ class MpvVideoPlayer(
 
     override fun initialize() {
         super.initialize()
-        MPVLib.addObserver(this)
         startNativeInitIfNeeded()
     }
 
@@ -154,20 +156,23 @@ class MpvVideoPlayer(
                 watchComponentReadyForRetry()
                 return@launch
             }
-            // 句柄归进程级单例所有：这里只是确保它已就绪，不存在「等旧实例让出」，
-            // 也没有任何需要超时放弃的排队。
-            val ready = MpvEngine.ensureStarted(context, initOptionsSignature()) {
-                applyPreInitOptions()
-            }
-            // 已被释放的实例不能认领会话，否则会把后来者的播放抢走又立刻停掉。
-            if (destroyed) return@launch
-            if (!ready) {
-                logger.e("MPV 初始化失败: 原生会话不可用")
-                triggerError(PlaybackException("MPV_ERROR_INIT", ERROR_PREPARE, null))
+            // 与其它内核一致：每个实例创建自己的原生会话，互不等待。
+            val lib = try {
+                MPVLib.create(context).also { applyPreInitOptions(it) }.also { it.init() }
+            } catch (t: Throwable) {
+                logger.e("MPV 初始化失败: ${t.message}", t)
+                if (!destroyed) {
+                    triggerError(PlaybackException("MPV_ERROR_INIT", ERROR_PREPARE, t.message))
+                }
                 return@launch
             }
-            // 认领会话：之后旧实例晚到的清理不会停掉这里的播放。
-            MpvEngine.claim(this@MpvVideoPlayer)
+            if (destroyed) {
+                // 初始化途中实例被释放：立刻销毁这个会话，不留下孤儿句柄。
+                runCatching { lib.destroy() }
+                return@launch
+            }
+            mpv = lib
+            MPVLib.addObserver(lib, this)
             synchronized(nativeLock) { initialized = true }
             logger.i("MPV 内核初始化完成")
             applyPostInitOptions()
@@ -244,11 +249,11 @@ class MpvVideoPlayer(
                     applyVideoFilterOptions()
                     applyHeaderAndProxyOptions(playData)
                     applyLavfProbeOptions(playData)
-                    MPVLib.setPropertyString("vid", "auto")
-                    MPVLib.setPropertyString("aid", "auto")
-                    MPVLib.setPropertyString("keepaspect", "no")
-                    MPVLib.command(arrayOf("loadfile", url, "replace"))
-                    MPVLib.setPropertyString("pause", if (userPaused) "yes" else "no")
+                    mpv?.setPropertyString("vid", "auto")
+                    mpv?.setPropertyString("aid", "auto")
+                    mpv?.setPropertyString("keepaspect", "no")
+                    mpv?.command(arrayOf("loadfile", url, "replace"))
+                    mpv?.setPropertyString("pause", if (userPaused) "yes" else "no")
                 } catch (e: CancellationException) {
                     // 换台/停止取消了本次 prepare，不是播放故障
                     throw e
@@ -268,59 +273,46 @@ class MpvVideoPlayer(
         }
     }
 
-    /**
-     * 影响 [applyPreInitOptions] 的配置指纹。句柄在进程内复用，这些值变了就必须
-     * 重建会话，否则用户改了设置也不会生效。
-     */
-    private fun initOptionsSignature(): String = listOf(
-        Configs.videoPlayerForceSoftDecode,
-        Configs.videoPlayerApplyBetterDetection,
-        Configs.videoPlayerBufferTime,
-        Configs.videoPlayerRtspTransport,
-        Configs.videoPlayerLoadTimeout,
-        displayRefreshRate(),
-    ).joinToString("|")
-
     /** 在 create 之后、init 之前下发：mpv 只接受初始化前的选项。 */
-    private fun applyPreInitOptions() {
+    private fun applyPreInitOptions(lib: MPVLib) {
         val mpvDir = File(context.cacheDir, "mpv").also { it.mkdirs() }.absolutePath
-        MPVLib.setOptionString("config", "yes")
-        MPVLib.setOptionString("config-dir", mpvDir)
-        MPVLib.setOptionString("gpu-shader-cache-dir", mpvDir)
-        MPVLib.setOptionString("icc-cache-dir", mpvDir)
-        MPVLib.setOptionString("profile", "fast")
+        lib.setOptionString("config", "yes")
+        lib.setOptionString("config-dir", mpvDir)
+        lib.setOptionString("gpu-shader-cache-dir", mpvDir)
+        lib.setOptionString("icc-cache-dir", mpvDir)
+        lib.setOptionString("profile", "fast")
         // mpv 的 auto 属于 auto-safe：不在 hwdec 白名单里的方法会被直接跳过。v0.41.0 的
         // mediacodec 没有白名单标志，只写 auto 会退到 mediacodec-copy——没有 Surface，
         // 每帧都要拷回内存。显式列出两者，让 mediacodec 直通优先。
-        MPVLib.setOptionString(
+        lib.setOptionString(
             "hwdec",
             if (Configs.videoPlayerForceSoftDecode) "no" else "mediacodec,mediacodec-copy",
         )
-        MPVLib.setOptionString("hwdec-codecs", "all")
-        MPVLib.setOptionString("vd-lavc-fast", "yes")
-        MPVLib.setOptionString("vd-lavc-skiploopfilter", "nonkey")
-        MPVLib.setOptionString("vd-lavc-film-grain", "auto")
-        MPVLib.setOptionString("vo", "gpu")
-        MPVLib.setOptionString("gpu-context", "android")
-        MPVLib.setOptionString("opengl-es", "yes")
-        displayRefreshRate()?.let { MPVLib.setOptionString("display-fps-override", it.toString()) }
-        MPVLib.setOptionString("ao", "audiotrack,opensles")
-        MPVLib.setOptionString("video-sync", "audio")
-        MPVLib.setOptionString("tone-mapping", "auto")
-        MPVLib.setOptionString("hdr-compute-peak", "yes")
-        MPVLib.setOptionString("target-colorspace-hint", "yes")
+        lib.setOptionString("hwdec-codecs", "all")
+        lib.setOptionString("vd-lavc-fast", "yes")
+        lib.setOptionString("vd-lavc-skiploopfilter", "nonkey")
+        lib.setOptionString("vd-lavc-film-grain", "auto")
+        lib.setOptionString("vo", "gpu")
+        lib.setOptionString("gpu-context", "android")
+        lib.setOptionString("opengl-es", "yes")
+        displayRefreshRate()?.let { lib.setOptionString("display-fps-override", it.toString()) }
+        lib.setOptionString("ao", "audiotrack,opensles")
+        lib.setOptionString("video-sync", "audio")
+        lib.setOptionString("tone-mapping", "auto")
+        lib.setOptionString("hdr-compute-peak", "yes")
+        lib.setOptionString("target-colorspace-hint", "yes")
 
         // 解码线程上限：TV 盒子核数多，libavcodec 默认线程数会把内存吃爆。
         val decodeThreads = Runtime.getRuntime().availableProcessors().coerceIn(1, 4)
-        MPVLib.setOptionString("vd-lavc-threads", decodeThreads.toString())
+        lib.setOptionString("vd-lavc-threads", decodeThreads.toString())
 
         // 探测策略与 IJK/FS 对齐：开启「更好的视频探测」时给足分析时间，否则偏向快速起播。
         val betterDetection = Configs.videoPlayerApplyBetterDetection
-        MPVLib.setOptionString(
+        lib.setOptionString(
             "demuxer-lavf-probesize",
             if (betterDetection) "5000000" else "102400",
         )
-        MPVLib.setOptionString(
+        lib.setOptionString(
             "demuxer-lavf-analyzeduration",
             if (betterDetection) "2.5" else "0.1",
         )
@@ -333,30 +325,30 @@ class MpvVideoPlayer(
         val forwardCacheMb = if (lowRam || Build.VERSION.SDK_INT < Build.VERSION_CODES.N) 32 else 64
         val backCacheMb = 8
         val readaheadSecs = (Configs.videoPlayerBufferTime / 1000.0).coerceIn(1.0, 30.0)
-        MPVLib.setOptionString("demuxer-max-bytes", (forwardCacheMb * 1024 * 1024).toString())
-        MPVLib.setOptionString("demuxer-max-back-bytes", (backCacheMb * 1024 * 1024).toString())
-        MPVLib.setOptionString("demuxer-readahead-secs", readaheadSecs.toString())
+        lib.setOptionString("demuxer-max-bytes", (forwardCacheMb * 1024 * 1024).toString())
+        lib.setOptionString("demuxer-max-back-bytes", (backCacheMb * 1024 * 1024).toString())
+        lib.setOptionString("demuxer-readahead-secs", readaheadSecs.toString())
         logger.i(
             "MPV 缓冲: forward=${forwardCacheMb}MB back=${backCacheMb}MB " +
                 "readahead=${readaheadSecs}s bufferTime=${Configs.videoPlayerBufferTime}ms lowRam=$lowRam",
         )
-        MPVLib.setOptionString("tls-verify", "no")
-        MPVLib.setOptionString("ytdl", "no")
-        MPVLib.setOptionString("keep-open", "always")
-        MPVLib.setOptionString("force-window", "no")
+        lib.setOptionString("tls-verify", "no")
+        lib.setOptionString("ytdl", "no")
+        lib.setOptionString("keep-open", "always")
+        lib.setOptionString("force-window", "no")
         // init 之后设置 idle 无效：必须让 mpv 在空播放列表时也保持存活，换源才不销毁实例
-        MPVLib.setOptionString("idle", "yes")
-        MPVLib.setOptionString("input-default-bindings", "no")
-        MPVLib.setOptionString("save-position-on-quit", "no")
-        MPVLib.setOptionString("alang", "en,eng,zh,chi,chs,sc,zh-hans")
-        MPVLib.setOptionString("slang", "zh,chi,chs,sc,zh-hans,en,eng")
-        MPVLib.setOptionString(
+        lib.setOptionString("idle", "yes")
+        lib.setOptionString("input-default-bindings", "no")
+        lib.setOptionString("save-position-on-quit", "no")
+        lib.setOptionString("alang", "en,eng,zh,chi,chs,sc,zh-hans")
+        lib.setOptionString("slang", "zh,chi,chs,sc,zh-hans,en,eng")
+        lib.setOptionString(
             "rtsp-transport",
             if (Configs.videoPlayerRtspTransport == Configs.RtspTransport.TCP) "tcp" else "udp",
         )
         val timeoutMs = Configs.videoPlayerLoadTimeout.coerceAtLeast(1_000)
-        MPVLib.setOptionString("demuxer-lavf-o", lavfOptionsString(earlyExit = false))
-        MPVLib.setOptionString(
+        lib.setOptionString("demuxer-lavf-o", lavfOptionsString(earlyExit = false))
+        lib.setOptionString(
             "network-timeout",
             (timeoutMs / 1000.0).coerceAtLeast(1.0).toString(),
         )
@@ -364,11 +356,11 @@ class MpvVideoPlayer(
 
     /** init 之后订阅事件属性（选项必须走属性接口才会即时生效）。 */
     private fun applyPostInitOptions() {
-        MPVLib.observeProperty("pause", MPVLib.MpvFormat.MPV_FORMAT_FLAG)
-        MPVLib.observeProperty("paused-for-cache", MPVLib.MpvFormat.MPV_FORMAT_FLAG)
-        MPVLib.observeProperty("track-list", MPVLib.MpvFormat.MPV_FORMAT_NONE)
-        MPVLib.observeProperty("seeking", MPVLib.MpvFormat.MPV_FORMAT_FLAG)
-        MPVLib.observeProperty("video-params", MPVLib.MpvFormat.MPV_FORMAT_NONE)
+        mpv?.observeProperty("pause", MPVLib.MpvFormat.MPV_FORMAT_FLAG)
+        mpv?.observeProperty("paused-for-cache", MPVLib.MpvFormat.MPV_FORMAT_FLAG)
+        mpv?.observeProperty("track-list", MPVLib.MpvFormat.MPV_FORMAT_NONE)
+        mpv?.observeProperty("seeking", MPVLib.MpvFormat.MPV_FORMAT_FLAG)
+        mpv?.observeProperty("video-params", MPVLib.MpvFormat.MPV_FORMAT_NONE)
     }
 
     private fun displayRefreshRate(): Float? {
@@ -389,7 +381,7 @@ class MpvVideoPlayer(
     private fun applySubtitleStyleOptions() {
         val cfg = Configs.uiVideoPlayerSubtitle
         if (cfg.useSystemDefault) {
-            runCatching { MPVLib.setPropertyString("sub-ass-override", "yes") }
+            runCatching { mpv?.setPropertyString("sub-ass-override", "yes") }
             return
         }
         val style = cfg.style
@@ -406,7 +398,7 @@ class MpvVideoPlayer(
             "sub-ass-override" to if (cfg.isApplyEmbeddedStyles) "no" else "force",
         )
         values.forEach { (name, value) ->
-            runCatching { MPVLib.setPropertyString(name, value) }
+            runCatching { mpv?.setPropertyString(name, value) }
                 .onFailure { logger.w("设置 $name=$value 失败: ${it.message}") }
         }
     }
@@ -442,7 +434,7 @@ class MpvVideoPlayer(
             Configs.MpvFilterPreset.DEINTERLACE -> "lavfi=[bwdif]"
             Configs.MpvFilterPreset.CUSTOM -> Configs.videoPlayerMpvFilterCustom.trim()
         }
-        runCatching { MPVLib.setPropertyString("vf", vf) }
+        runCatching { mpv?.setPropertyString("vf", vf) }
             .onFailure { logger.w("设置 vf 失败: ${it.message}") }
         if (vf.isNotEmpty()) logger.i("MPV 画面滤镜: $vf")
     }
@@ -468,7 +460,7 @@ class MpvVideoPlayer(
         }
         av3aModelFile?.let { file ->
             runCatching {
-                MPVLib.setPropertyString("ad-lavc-o", "av3a_model_path=${file.absolutePath}")
+                mpv?.setPropertyString("ad-lavc-o", "av3a_model_path=${file.absolutePath}")
             }.onFailure { logger.w("设置 AV3A 模型失败: ${it.message}") }
         }
         // 新源先回到系统默认布局；确认选中的是 AV3A 后再按设备能力钳制。
@@ -498,7 +490,7 @@ class MpvVideoPlayer(
         }
         if (layout == appliedAudioChannelsLayout) return
         appliedAudioChannelsLayout = layout
-        runCatching { MPVLib.setPropertyString("audio-channels", layout) }
+        runCatching { mpv?.setPropertyString("audio-channels", layout) }
             .onFailure { logger.w("设置 audio-channels=$layout 失败: ${it.message}") }
     }
 
@@ -520,13 +512,13 @@ class MpvVideoPlayer(
             ?.takeIf { it.isNotBlank() }
             ?: Configs.videoPlayerUserAgent
         if (userAgent.isNotBlank()) {
-            MPVLib.setPropertyString("user-agent", userAgent)
+            mpv?.setPropertyString("user-agent", userAgent)
         }
         val extraHeaders = headers
             .filterKeys { !it.equals("User-Agent", ignoreCase = true) }
             .filterValues { it.isNotBlank() }
         // 属性会跨源保留，没有新头时显式清空，避免沿用上一个频道的请求头。
-        MPVLib.setPropertyString(
+        mpv?.setPropertyString(
             "http-header-fields",
             extraHeaders.entries.joinToString(",") { "${it.key}: ${it.value}" },
         )
@@ -539,12 +531,12 @@ class MpvVideoPlayer(
             if (scheme == "socks" || scheme == "socks5" || scheme == "socks4" || scheme == "socks5h") {
                 // mpv 0.41 的 lavf 流层没有 SOCKS 支持（http-proxy 只做 HTTP CONNECT）。
                 logger.w("MPV 不支持 SOCKS 代理，已跳过: $proxy")
-                MPVLib.setPropertyString("http-proxy", "")
+                mpv?.setPropertyString("http-proxy", "")
             } else {
-                MPVLib.setPropertyString("http-proxy", proxy)
+                mpv?.setPropertyString("http-proxy", proxy)
             }
         } else {
-            MPVLib.setPropertyString("http-proxy", "")
+            mpv?.setPropertyString("http-proxy", "")
         }
     }
 
@@ -566,7 +558,7 @@ class MpvVideoPlayer(
                 playData.url.substringBefore('?'),
             ),
         )
-        MPVLib.setPropertyString("demuxer-lavf-o", lavfOptionsString(earlyExit = realtimeLive))
+        mpv?.setPropertyString("demuxer-lavf-o", lavfOptionsString(earlyExit = realtimeLive))
     }
 
     // ---------------------------------------------------------------- ASR / 领先 ASR
@@ -926,7 +918,7 @@ class MpvVideoPlayer(
         coroutineScope.launch(Dispatchers.IO) {
             kernelMutex.withLock {
                 if (!initialized || destroyed) return@withLock
-                runCatching { MPVLib.setPropertyString("pause", if (paused) "yes" else "no") }
+                runCatching { mpv?.setPropertyString("pause", if (paused) "yes" else "no") }
             }
         }
     }
@@ -940,7 +932,7 @@ class MpvVideoPlayer(
             kernelMutex.withLock {
                 if (!initialized || destroyed) return@withLock
                 runCatching {
-                    MPVLib.setPropertyString("time-pos", (position / 1000.0).toString())
+                    mpv?.setPropertyString("time-pos", (position / 1000.0).toString())
                 }
             }
         }
@@ -953,7 +945,7 @@ class MpvVideoPlayer(
             kernelMutex.withLock {
                 if (!initialized || destroyed) return@withLock
                 runCatching {
-                    MPVLib.setPropertyString("volume", (cachedVolume * 100f).toString())
+                    mpv?.setPropertyString("volume", (cachedVolume * 100f).toString())
                 }
             }
         }
@@ -967,7 +959,7 @@ class MpvVideoPlayer(
         coroutineScope.launch(Dispatchers.IO) {
             kernelMutex.withLock {
                 if (!initialized || destroyed) return@withLock
-                runCatching { MPVLib.setPropertyString("speed", appliedSpeed.toString()) }
+                runCatching { mpv?.setPropertyString("speed", appliedSpeed.toString()) }
             }
         }
     }
@@ -991,8 +983,8 @@ class MpvVideoPlayer(
         coroutineScope.launch(Dispatchers.IO) {
             kernelMutex.withLock {
                 if (!initialized || destroyed) return@withLock
-                runCatching { MPVLib.command(arrayOf("stop")) }
-                runCatching { MPVLib.command(arrayOf("playlist-clear")) }
+                runCatching { mpv?.command(arrayOf("stop")) }
+                runCatching { mpv?.command(arrayOf("playlist-clear")) }
             }
         }
     }
@@ -1033,7 +1025,7 @@ class MpvVideoPlayer(
         coroutineScope.launch(Dispatchers.IO) {
             kernelMutex.withLock {
                 if (!initialized || destroyed) return@withLock
-                runCatching { MPVLib.setPropertyString(property, value) }
+                runCatching { mpv?.setPropertyString(property, value) }
             }
         }
     }
@@ -1122,7 +1114,7 @@ class MpvVideoPlayer(
             kernelMutex.withLock {
                 if (!initialized || destroyed) return@withLock
                 runCatching {
-                    MPVLib.setPropertyString("android-surface-size", "${width}x$height")
+                    mpv?.setPropertyString("android-surface-size", "${width}x$height")
                 }
             }
         }
@@ -1167,10 +1159,10 @@ class MpvVideoPlayer(
                     if (surfaceEpoch.get() != epoch) return@withLock
                     if (attachedSurface === surface) return@withLock
                     if (attachedSurface != null) {
-                        runCatching { MPVLib.detachSurface() }
+                        runCatching { mpv?.detachSurface() }
                         attachedSurface = null
                     }
-                    runCatching { MPVLib.attachSurface(surface) }
+                    runCatching { mpv?.attachSurface(surface) }
                         .onSuccess {
                             attachedSurface = surface
                             if (requestedFrameRate >= 0f) {
@@ -1190,7 +1182,7 @@ class MpvVideoPlayer(
                 synchronized(nativeLock) {
                     if (surfaceEpoch.get() != epoch) return@withLock
                     if (initialized && !destroyed) {
-                        runCatching { MPVLib.detachSurface() }
+                        runCatching { mpv?.detachSurface() }
                     }
                     attachedSurface = null
                 }
@@ -1216,7 +1208,7 @@ class MpvVideoPlayer(
             try {
                 kernelMutex.withLock {
                     synchronized(nativeLock) {
-                        runCatching { MPVLib.detachSurface() }
+                        runCatching { mpv?.detachSurface() }
                         attachedSurface = null
                     }
                 }
@@ -1245,7 +1237,7 @@ class MpvVideoPlayer(
                 kernelMutex.withLock {
                     synchronized(nativeLock) {
                         if (initialized && !destroyed && attachedSurface === surface) {
-                            runCatching { MPVLib.detachSurface() }
+                            runCatching { mpv?.detachSurface() }
                             attachedSurface = null
                         }
                     }
@@ -1352,7 +1344,7 @@ class MpvVideoPlayer(
         coroutineScope.launch(Dispatchers.IO) {
             refreshMetadata(generation)
             val durationMs = runCatching {
-                ((MPVLib.getPropertyDouble("duration/full") ?: 0.0) * 1000.0).toLong()
+                ((mpv?.getPropertyDouble("duration/full") ?: 0.0) * 1000.0).toLong()
             }.getOrDefault(0L)
             cachedDurationMs = durationMs
             withContext(Dispatchers.Main) {
@@ -1382,7 +1374,7 @@ class MpvVideoPlayer(
         }
         if (destroyed) return
         val generation = playbackGeneration
-        val eof = runCatching { MPVLib.getPropertyBoolean("eof-reached") == true }.getOrDefault(false)
+        val eof = runCatching { mpv?.getPropertyBoolean("eof-reached") == true }.getOrDefault(false)
         coroutineScope.launch(Dispatchers.Main) {
             if (generation != playbackGeneration || destroyed) return@launch
             stopPositionPoll()
@@ -1402,12 +1394,12 @@ class MpvVideoPlayer(
             kernelMutex.withLock {
                 if (!initialized || destroyed) return@withLock
                 if (userPaused) {
-                    runCatching { MPVLib.setPropertyString("pause", "yes") }
+                    runCatching { mpv?.setPropertyString("pause", "yes") }
                 }
                 runCatching {
-                    MPVLib.setPropertyString("volume", (cachedVolume * 100f).toString())
+                    mpv?.setPropertyString("volume", (cachedVolume * 100f).toString())
                 }
-                runCatching { MPVLib.setPropertyString("speed", appliedSpeed.toString()) }
+                runCatching { mpv?.setPropertyString("speed", appliedSpeed.toString()) }
             }
         }
     }
@@ -1558,13 +1550,13 @@ class MpvVideoPlayer(
     }
 
     private fun propInt(name: String): Int? =
-        runCatching { MPVLib.getPropertyInt(name) }.getOrNull()
+        runCatching { mpv?.getPropertyInt(name) }.getOrNull()
 
     private fun propDouble(name: String): Double? =
-        runCatching { MPVLib.getPropertyDouble(name) }.getOrNull()
+        runCatching { mpv?.getPropertyDouble(name) }.getOrNull()
 
     private fun propString(name: String): String? =
-        runCatching { MPVLib.getPropertyString(name) }.getOrNull()
+        runCatching { mpv?.getPropertyString(name) }.getOrNull()
 
     private fun mapVideoMime(codec: String?): String? = when (codec?.lowercase(Locale.US)) {
         "avs3", "libuavs3d" -> "video/avs3"
@@ -1587,20 +1579,20 @@ class MpvVideoPlayer(
     private suspend fun maybeTriggerReady(generation: Long) {
         if (generation != playbackGeneration || destroyed) return
         if (readyTriggeredForGeneration == generation) return
-        val trackCount = runCatching { MPVLib.getPropertyInt("track-list/count") }.getOrNull() ?: 0
+        val trackCount = runCatching { mpv?.getPropertyInt("track-list/count") }.getOrNull() ?: 0
         // 轨道列表还没建立时不能判断是纯音频源，等 FILE_LOADED / track-list 事件。
         if (trackCount <= 0) return
         val hasVideo = (0 until trackCount).any { index ->
-            MPVLib.getPropertyString("track-list/$index/type") == "video"
+            mpv?.getPropertyString("track-list/$index/type") == "video"
         }
         val width = runCatching {
-            MPVLib.getPropertyInt("video-params/dw") ?: MPVLib.getPropertyInt("video-params/w")
+            mpv?.getPropertyInt("video-params/dw") ?: mpv?.getPropertyInt("video-params/w")
         }.getOrNull() ?: 0
         val height = runCatching {
-            MPVLib.getPropertyInt("video-params/dh") ?: MPVLib.getPropertyInt("video-params/h")
+            mpv?.getPropertyInt("video-params/dh") ?: mpv?.getPropertyInt("video-params/h")
         }.getOrNull() ?: 0
         if (hasVideo && (width <= 0 || height <= 0)) return
-        val rotate = runCatching { MPVLib.getPropertyInt("video-params/rotate") }.getOrNull() ?: 0
+        val rotate = runCatching { mpv?.getPropertyInt("video-params/rotate") }.getOrNull() ?: 0
         val swap = rotate % 180 != 0
         val displayWidth = if (swap) height else width
         val displayHeight = if (swap) width else height
@@ -1624,14 +1616,14 @@ class MpvVideoPlayer(
             while (generation == playbackGeneration && !destroyed) {
                 delay(POSITION_POLL_INTERVAL_MS)
                 if (generation != playbackGeneration || destroyed) break
-                val positionSec = runCatching { MPVLib.getPropertyDouble("time-pos") }
+                val positionSec = runCatching { mpv?.getPropertyDouble("time-pos") }
                     .getOrNull() ?: continue
                 val positionMs = (positionSec * 1000.0).toLong()
                 if (positionMs < 0) continue
                 lastPlaybackPositionMs = positionMs
                 triggerCurrentPosition(positionMs)
                 val durationMs = runCatching {
-                    ((MPVLib.getPropertyDouble("duration/full") ?: 0.0) * 1000.0).toLong()
+                    ((mpv?.getPropertyDouble("duration/full") ?: 0.0) * 1000.0).toLong()
                 }.getOrNull()
                 if (durationMs != null && durationMs > 0 && durationMs != cachedDurationMs) {
                     cachedDurationMs = durationMs
@@ -1639,13 +1631,13 @@ class MpvVideoPlayer(
                 }
                 if (++statsTick >= STATS_POLL_TICKS) {
                     statsTick = 0
-                    val bitrate = runCatching { MPVLib.getPropertyDouble("video-bitrate") }
+                    val bitrate = runCatching { mpv?.getPropertyDouble("video-bitrate") }
                         .getOrNull()
-                        ?: runCatching { MPVLib.getPropertyDouble("audio-bitrate") }.getOrNull()
+                        ?: runCatching { mpv?.getPropertyDouble("audio-bitrate") }.getOrNull()
                     if (bitrate != null && bitrate > 0) {
                         triggerRealtimeBitrate(bitrate.toInt())
                     }
-                    val fps = runCatching { MPVLib.getPropertyDouble("estimated-vf-fps") }
+                    val fps = runCatching { mpv?.getPropertyDouble("estimated-vf-fps") }
                         .getOrNull()
                     if (fps != null && fps > 0) {
                         triggerRealtimeFrameRate(fps.toFloat())
@@ -1696,8 +1688,10 @@ class MpvVideoPlayer(
     }
 
     /**
-     * 结束本实例的会话。原生句柄属于 [MpvEngine]，进程存活期间一直复用，
-     * 所以这里不销毁句柄，也不需要和别的实例协商所有权。
+     * 销毁本实例独占的原生会话，与其它内核的 release 语义一致。
+     *
+     * 销毁异步做（release 常在主线程调用，不能在这里等 native），但一定会执行完：
+     * 会话是这个实例私有的，不涉及任何跨实例协商，不存在「等不到就放弃」。
      */
     private fun destroyNative(finishingInit: Job?) {
         CoroutineScope(Dispatchers.IO).launch {
@@ -1709,12 +1703,17 @@ class MpvVideoPlayer(
                 delay(20)
                 initWaited += 20
             }
-            // 实例销毁只结束自己的会话：停播、解绑 Surface。原生句柄归 MpvEngine
-            // 所有，进程存活期间一直复用，所以这里既不需要等锁，也不会失败。
-            runCatching { MpvEngine.stopSession(this@MpvVideoPlayer) }
+            val lib = mpv
             synchronized(nativeLock) {
+                mpv = null
                 initialized = false
                 attachedSurface = null
+            }
+            if (lib != null) {
+                runCatching { lib.command(arrayOf("stop")) }
+                runCatching { lib.command(arrayOf("playlist-clear")) }
+                runCatching { lib.detachSurface() }
+                runCatching { lib.destroy() }
             }
         }
     }

@@ -7,9 +7,11 @@ import android.view.Surface
 // Wrapper for the native libmpv/libplayer libraries. The libraries themselves are
 // distributed as an on-demand component and loaded by NativeLibraryManager; the
 // package and class names are fixed by the JNI entry points in libplayer.so.
-@Suppress("unused")
-object MPVLib {
-    external fun create(appctx: Context)
+//
+// Each instance owns its own native mpv_handle, so several players can coexist the
+// same way Media3/IJK/VLC players do.
+class MPVLib private constructor(private val handle: Long) {
+
     external fun init()
     external fun destroy()
     external fun attachSurface(surface: Surface)
@@ -32,91 +34,72 @@ object MPVLib {
 
     external fun observeProperty(property: String, format: Int)
 
-    private val observers = mutableListOf<EventObserver>()
+    companion object {
+        /** Native handle 由 JNI 分配；事件回调会带回同一个值。 */
+        @JvmStatic
+        private external fun nativeCreate(appctx: Context): Long
 
-    @JvmStatic
-    fun addObserver(o: EventObserver) {
-        synchronized(observers) {
-            observers.add(o)
+        fun create(appctx: Context): MPVLib = MPVLib(nativeCreate(appctx))
+
+        private val observers = mutableListOf<Pair<Long, EventObserver>>()
+
+        /** 注册订阅方，只接收 [lib] 这个会话的事件。 */
+        @JvmStatic
+        fun addObserver(lib: MPVLib, o: EventObserver) {
+            synchronized(observers) {
+                observers.add(lib.handle to o)
+            }
         }
-    }
 
-    @JvmStatic
-    fun removeObserver(o: EventObserver) {
-        synchronized(observers) {
-            observers.remove(o)
+        @JvmStatic
+        fun removeObserver(o: EventObserver) {
+            synchronized(observers) {
+                observers.removeAll { it.second === o }
+            }
         }
-    }
 
-    @JvmStatic
-    fun eventProperty(property: String, value: Long) {
-        synchronized(observers) {
-            for (o in observers)
-                o.eventProperty(property, value)
+        private inline fun dispatch(handle: Long, block: (EventObserver) -> Unit) {
+            val targets = synchronized(observers) {
+                observers.filter { it.first == handle }.map { it.second }
+            }
+            for (o in targets) block(o)
         }
-    }
 
-    @JvmStatic
-    fun eventProperty(property: String, value: Boolean) {
-        synchronized(observers) {
-            for (o in observers)
-                o.eventProperty(property, value)
+        @JvmStatic
+        fun eventProperty(handle: Long, property: String) = dispatch(handle) { it.eventProperty(property) }
+        @JvmStatic
+        fun eventProperty(handle: Long, property: String, value: Long) = dispatch(handle) { it.eventProperty(property, value) }
+        @JvmStatic
+        fun eventProperty(handle: Long, property: String, value: Boolean) = dispatch(handle) { it.eventProperty(property, value) }
+        @JvmStatic
+        fun eventProperty(handle: Long, property: String, value: Double) = dispatch(handle) { it.eventProperty(property, value) }
+        @JvmStatic
+        fun eventProperty(handle: Long, property: String, value: String) = dispatch(handle) { it.eventProperty(property, value) }
+        @JvmStatic
+        fun event(handle: Long, eventId: Int) = dispatch(handle) { it.event(eventId) }
+
+        private val logObservers = mutableListOf<Pair<Long, LogObserver>>()
+
+        @JvmStatic
+        fun addLogObserver(lib: MPVLib, o: LogObserver) {
+            synchronized(logObservers) {
+                logObservers.add(lib.handle to o)
+            }
         }
-    }
 
-    @JvmStatic
-    fun eventProperty(property: String, value: Double) {
-        synchronized(observers) {
-            for (o in observers)
-                o.eventProperty(property, value)
+        @JvmStatic
+        fun removeLogObserver(o: LogObserver) {
+            synchronized(logObservers) {
+                logObservers.removeAll { it.second === o }
+            }
         }
-    }
 
-    @JvmStatic
-    fun eventProperty(property: String, value: String) {
-        synchronized(observers) {
-            for (o in observers)
-                o.eventProperty(property, value)
-        }
-    }
-
-    @JvmStatic
-    fun eventProperty(property: String) {
-        synchronized(observers) {
-            for (o in observers)
-                o.eventProperty(property)
-        }
-    }
-
-    @JvmStatic
-    fun event(eventId: Int) {
-        synchronized(observers) {
-            for (o in observers)
-                o.event(eventId)
-        }
-    }
-
-    private val log_observers = mutableListOf<LogObserver>()
-
-    @JvmStatic
-    fun addLogObserver(o: LogObserver) {
-        synchronized(log_observers) {
-            log_observers.add(o)
-        }
-    }
-
-    @JvmStatic
-    fun removeLogObserver(o: LogObserver) {
-        synchronized(log_observers) {
-            log_observers.remove(o)
-        }
-    }
-
-    @JvmStatic
-    fun logMessage(prefix: String, level: Int, text: String) {
-        synchronized(log_observers) {
-            for (o in log_observers)
-                o.logMessage(prefix, level, text)
+        @JvmStatic
+        fun logMessage(handle: Long, prefix: String, level: Int, text: String) {
+            val targets = synchronized(logObservers) {
+                logObservers.filter { it.first == handle }.map { it.second }
+            }
+            for (o in targets) o.logMessage(prefix, level, text)
         }
     }
 
