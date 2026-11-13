@@ -79,6 +79,7 @@
     <string name="ui_channel_info_load_failed">Load Failed</string>
     <string name="ui_channel_info_favorite_cancel">Unfavorite:</string>
     <string name="ui_channel_info_favorite_add">Favorited:</string>
+    <string name="ui_channel_info_favorited">Favorited</string>
     <string name="ui_channel_info_favorite_clear">All favorites cleared</string>
     <string name="ui_password_dialog_title">Enter password to access this group</string>
     <string name="ui_password_dialog_confirm">Confirm</string>
@@ -811,6 +812,7 @@
     <string name="ui_epg_today">Today</string>
     <string name="ui_channel_count_short">%1$d channels</string>
     <string name="ui_channel_group_encrypted_unlock_tip">This group is encrypted, click to unlock</string>
+    <string name="ui_channel_screen_recent_short">Recent</string>
     <string name="ui_player_view_dns">DNS server</string>
     <string name="ui_player_view_dns_desc">Set this when domain lookups fail or are hijacked</string>
     <string name="ui_player_view_proxy">Proxy server</string>

@@ -3,7 +3,8 @@ package com.github.mytv.android.ui.screensold.channel.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -18,20 +19,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.ui.res.stringResource
 import kotlinx.coroutines.flow.distinctUntilChanged
 import com.github.mytv.core.data.entities.channel.Channel
 import com.github.mytv.core.data.entities.channel.ChannelList
 import com.github.mytv.core.data.entities.epg.EpgList
 import com.github.mytv.core.data.entities.epg.EpgList.Companion.recentProgramme
-import com.github.mytv.android.R
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.rememberChildPadding
 import com.github.mytv.android.ui.theme.MyTvTheme
@@ -39,10 +36,14 @@ import com.github.mytv.android.ui.material.CenteredBringIntoViewSpec
 import com.github.mytv.android.ui.material.ProvideScrollFadingEdgesBringIntoViewSpec
 import com.github.mytv.android.ui.material.ProvideTvBringIntoViewSpec
 import com.github.mytv.android.ui.material.scrollFadingEdges
-import com.github.mytv.android.ui.utils.handleKeyEvents
-import com.github.mytv.android.ui.utils.ifElse
 import kotlin.math.max
 
+/**
+ * 只有一个分组时货架换成网格：标题带「全部 N个频道」+ 同款 160×64 卡片按固定宽度排满一行，卡距 / 行距 12。
+ * 顶行按 ↑ / 末行按 ↓ 不出网格（同货架）；从左列回来时 focusRestorer 恢复上次的焦点卡。
+ *
+ * @param requestInitialFocus 打开面板时焦点是否落在网格（正在播放的那张卡，不在列表里落第一张）
+ */
 @Composable
 fun ChannelItemGrid(
     modifier: Modifier = Modifier,
@@ -53,10 +54,9 @@ fun ChannelItemGrid(
     onChannelFavoriteToggle: (Channel) -> Unit = {},
     epgListProvider: () -> EpgList = { EpgList() },
     showEpgProgrammeProgressProvider: () -> Boolean = { false },
-    onClose: () -> Unit = {},
+    requestInitialFocus: Boolean = true,
     onUserAction: () -> Unit = {},
 ) {
-    val gridSize = 6
     val currentChannel = currentChannelProvider()
 
     val childPadding = rememberChildPadding()
@@ -66,46 +66,45 @@ fun ChannelItemGrid(
     val listState = rememberLazyGridState(max(0, currentChannelIndex))
     val epgSourceFollowIptv = Configs.epgSourceFollowIptv
 
-    var hasItemFocused by remember { mutableStateOf(false) }
-
-    LaunchedEffect(channelList) {
-        if (channelList.isEmpty()) onClose()
-    }
+    // 初始焦点只给一次，滚回来重新组合的卡片不再抢焦点
+    var initialFocusPending by remember { mutableStateOf(requestInitialFocus) }
+    val initialFocusIndex = max(0, currentChannelIndex)
+    var hasFocus by remember { mutableStateOf(false) }
 
     LaunchedEffect(listState) {
         snapshotFlow { listState.isScrollInProgress }.distinctUntilChanged()
             .collect { _ -> onUserAction() }
     }
 
-    Column(modifier = modifier) {
-        Row(
-            modifier = Modifier.padding(start = childPadding.start),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(text = title, style = MaterialTheme.typography.titleSmall)
-            Text(
-                text = stringResource(R.string.ui_channel_count_short, channelList.size),
-                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                color = LocalContentColor.current.copy(alpha = 0.74f),
-            )
-        }
+    Column(modifier = modifier.onFocusChanged { hasFocus = it.hasFocus }) {
+        ChannelGroupTitle(
+            title = title,
+            count = channelList.size,
+            isFocusedProvider = { hasFocus },
+        )
+
+        Spacer(Modifier.height(8.dp - ChannelItemFocusBleed))
 
         ProvideListScrolling({ listState.isScrollInProgress }) {
         // 聚焦行居中：电视默认规则按顶边定位，左右移焦点时卡片放大会带着整列上下抖
         ProvideTvBringIntoViewSpec(CenteredBringIntoViewSpec) {
         ProvideScrollFadingEdgesBringIntoViewSpec {
             LazyVerticalGrid(
-                modifier = Modifier.scrollFadingEdges(listState),
+                modifier = Modifier
+                    .weight(1f)
+                    .cancelVerticalFocusExit()
+                    .focusRestorer()
+                    .scrollFadingEdges(listState),
                 state = listState,
-                columns = GridCells.Fixed(gridSize),
-                horizontalArrangement = Arrangement.spacedBy(20.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                columns = GridCells.FixedSize(ChannelItemWidth),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                // 四边外扩 ChannelItemFocusBleed 给放大的焦点卡留位（渐隐离屏层按网格尺寸裁切）
                 contentPadding = PaddingValues(
-                    top = 6.dp,
-                    start = childPadding.start,
+                    top = ChannelItemFocusBleed,
+                    start = ChannelItemFocusBleed,
                     end = childPadding.end,
-                    bottom = childPadding.bottom,
+                    bottom = 24.dp,
                 ),
             ) {
                 itemsIndexed(
@@ -117,21 +116,15 @@ fun ChannelItemGrid(
                         newValue = { epgListProvider().recentProgramme(channel, epgSourceFollowIptv) }
                     )
                     ChannelItem(
-                        modifier = Modifier.ifElse(
-                            index < gridSize,
-                            Modifier.handleKeyEvents(onUp = onClose),
-                        ),
                         channelProvider = { channel },
                         onChannelSelected = { onChannelSelected(channel) },
                         onChannelFavoriteToggle = { onChannelFavoriteToggle(channel) },
                         recentEpgProgrammeProvider = recentEpgProgrammeProvider,
                         showEpgProgrammeProgressProvider = showEpgProgrammeProgressProvider,
-                        initialFocusedProvider = {
-                            if (currentChannelIndex >= 0) index == currentChannelIndex && !hasItemFocused
-                            else index == 0
-                        },
-                        onInitialFocused = { hasItemFocused = true },
+                        initialFocusedProvider = { initialFocusPending && index == initialFocusIndex },
+                        onInitialFocused = { initialFocusPending = false },
                         isCurrentPlayingProvider = { index == currentChannelIndex },
+                        onUserAction = onUserAction,
                     )
                 }
             }

@@ -38,6 +38,7 @@ fun ChannelTempScreen(
     isInTimeShiftProvider: () -> Boolean = { false },
     currentPlaybackEpgProgrammeProvider: () -> EpgProgramme? = { null },
     playerMetadataProvider: () -> VideoPlayer.Metadata = { VideoPlayer.Metadata() },
+    isFavoriteProvider: () -> Boolean = { false },
 ) {
     val childPadding = rememberChildPadding()
     val dynamicCinema = LocalDynamicCinemaTokens.current
@@ -69,6 +70,7 @@ fun ChannelTempScreen(
                     isInTimeShiftProvider = isInTimeShiftProvider,
                     currentPlaybackEpgProgrammeProvider = currentPlaybackEpgProgrammeProvider,
                     playerMetadataProvider = playerMetadataProvider,
+                    isFavoriteProvider = isFavoriteProvider,
                 )
             }
         }

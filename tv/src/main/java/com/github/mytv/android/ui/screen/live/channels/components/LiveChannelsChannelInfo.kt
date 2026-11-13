@@ -22,6 +22,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -47,6 +52,7 @@ import com.github.mytv.android.ui.material.TagSize
 import com.github.mytv.android.ui.material.TagDefaults
 import com.github.mytv.android.ui.material.WavyProgressBar
 import com.github.mytv.android.ui.screen.channels.components.ChannelsChannelItemLogo
+import com.github.mytv.android.ui.screen.components.ChannelLogo
 import com.github.mytv.android.ui.screen.components.PlayerQualityTagView
 import com.github.mytv.android.ui.screen.components.playerQualityTags
 import com.github.mytv.android.ui.screensold.videoplayer.player.VideoPlayer
@@ -65,13 +71,16 @@ import com.github.mytv.android.R
 import androidx.compose.ui.res.stringResource
 
 /**
- * 频道信息：放在视频浮层渐变上（换台信息条、快捷操作、经典选台右下角、频道列表页共用），不画底板。
+ * 频道信息：放在视频浮层渐变上（换台信息条、快捷操作、经典选台右下角、频道列表页、频道面板共用），不画底板；
+ * 只有浅色主题下台标垫深色底板。
  * 台标 | 频道组（频道号 · 台名 · 标签 · 网速）+ 20dp + 节目组（时间单独成列；当前节目 + 波浪进度 + 剩余分钟、
  * 当前节目简介最多 2 行、下一档）。文字取 videoOverlay 令牌（跟随主题）。
  *
  * @param dense 窄容器（经典选台右下角）：台名不限 5 栏，波浪进度缩短
  * @param showProgrammeDetail 是否显示当前节目简介与下一档；快捷操作不显示，台标随内容缩到 120×68
+ * @param isFavoriteProvider 为真时标签组第一个是「★ 已收藏」
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LiveChannelsChannelInfo(
     modifier: Modifier = Modifier,
@@ -84,6 +93,7 @@ fun LiveChannelsChannelInfo(
     dense: Boolean = false,
     showChannelLogo: Boolean = true,
     showProgrammeDetail: Boolean = true,
+    isFavoriteProvider: () -> Boolean = { false },
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -92,13 +102,24 @@ fun LiveChannelsChannelInfo(
     ) {
         // 关闭台标时不占位：频道号已经排在台名前
         if (showChannelLogo && Configs.uiShowChannelLogo) {
-            // 台标直接放在渐变上，不加底板；没有台标时显示频道号
-            ChannelsChannelItemLogo(
-                modifier = if (showProgrammeDetail) Modifier.size(width = 160.dp, height = 90.dp)
-                else Modifier.size(width = 120.dp, height = 68.dp),
-                channelProvider = channelProvider,
-            ) {
-                LiveChannelsChannelInfoNo(channelProvider = channelProvider)
+            val logoModifier = if (showProgrammeDetail) Modifier.size(width = 160.dp, height = 90.dp)
+            else Modifier.size(width = 120.dp, height = 68.dp)
+            if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
+                // 浅色主题：台标多是透明底白字，放在浅色渐变上看不清，垫 ChannelLogo 的深色底板
+                ChannelLogo(
+                    channelProvider = channelProvider,
+                    modifier = logoModifier,
+                    cornerRadius = 12.dp,
+                    numberStyle = MaterialTheme.typography.headlineLargeEmphasized.copy(fontFeatureSettings = "tnum"),
+                )
+            } else {
+                // 深色主题：台标直接放在渐变上，不加底板；没有台标时显示频道号
+                ChannelsChannelItemLogo(
+                    modifier = logoModifier,
+                    channelProvider = channelProvider,
+                ) {
+                    LiveChannelsChannelInfoNo(channelProvider = channelProvider)
+                }
             }
         }
 
@@ -110,6 +131,7 @@ fun LiveChannelsChannelInfo(
                 currentPlaybackEpgProgrammeProvider = currentPlaybackEpgProgrammeProvider,
                 playerMetadataProvider = playerMetadataProvider,
                 dense = dense,
+                isFavoriteProvider = isFavoriteProvider,
             )
 
             // 频道组与节目组之间 20dp
@@ -148,6 +170,7 @@ private fun LiveChannelsChannelInfoTags(
     isInTimeShiftProvider: () -> Boolean = { false },
     currentPlaybackEpgProgrammeProvider: () -> EpgProgramme? = { null },
     playerMetadataProvider: () -> VideoPlayer.Metadata = { VideoPlayer.Metadata() },
+    isFavoriteProvider: () -> Boolean = { false },
 ) {
     val channel = channelProvider()
     val channelLineIdx = channelLineIdxProvider()
@@ -172,6 +195,15 @@ private fun LiveChannelsChannelInfoTags(
             containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(0.8f),
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         )
+
+        if (isFavoriteProvider()) {
+            Tag(
+                imageVector = FavoriteStarIcon,
+                text = stringResource(R.string.ui_channel_info_favorited),
+                size = TagSize.Large,
+                colors = tagColors,
+            )
+        }
 
         if (isInTimeShift) {
             Tag(stringResource(R.string.ui_channel_info_time_shift), size = TagSize.Large, colors = tagColors)
@@ -350,6 +382,7 @@ private fun LiveChannelsChannelInfoExtra(
     isInTimeShiftProvider: () -> Boolean = { false },
     currentPlaybackEpgProgrammeProvider: () -> EpgProgramme? = { null },
     playerMetadataProvider: () -> VideoPlayer.Metadata = { VideoPlayer.Metadata() },
+    isFavoriteProvider: () -> Boolean = { false },
 ) {
     Row(
         modifier = modifier,
@@ -363,6 +396,7 @@ private fun LiveChannelsChannelInfoExtra(
             isInTimeShiftProvider = isInTimeShiftProvider,
             currentPlaybackEpgProgrammeProvider = currentPlaybackEpgProgrammeProvider,
             playerMetadataProvider = playerMetadataProvider,
+            isFavoriteProvider = isFavoriteProvider,
         )
 
         // 网速跟在标签后，次要色等宽数字
@@ -380,6 +414,7 @@ private fun LiveChannelsChannelInfoTitle(
     currentPlaybackEpgProgrammeProvider: () -> EpgProgramme? = { null },
     playerMetadataProvider: () -> VideoPlayer.Metadata = { VideoPlayer.Metadata() },
     dense: Boolean = false,
+    isFavoriteProvider: () -> Boolean = { false },
 ) {
     val channel = channelProvider()
     val videoOverlay = LocalDynamicCinemaTokens.current.videoOverlay
@@ -425,8 +460,26 @@ private fun LiveChannelsChannelInfoTitle(
             isInTimeShiftProvider = isInTimeShiftProvider,
             currentPlaybackEpgProgrammeProvider = currentPlaybackEpgProgrammeProvider,
             playerMetadataProvider = playerMetadataProvider,
+            isFavoriteProvider = isFavoriteProvider,
         )
     }
+}
+
+/**
+ * 「已收藏」星标（Material Symbols star，16dp）。设计系统图标里没有星标，直接用路径建 ImageVector，
+ * 不走资源（vectorResource 在 API 23 上遇到被栅格化的矢量会崩）。频道面板左列的按钮组也用它。
+ */
+internal val FavoriteStarIcon: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "FavoriteStar",
+        defaultWidth = 16.dp,
+        defaultHeight = 16.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).addPath(
+        pathData = addPathNodes("M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"),
+        fill = SolidColor(Color.Black),
+    ).build()
 }
 
 /**

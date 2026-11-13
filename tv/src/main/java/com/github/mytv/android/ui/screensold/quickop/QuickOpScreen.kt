@@ -47,6 +47,7 @@ fun QuickOpScreen(
     currentPlaybackEpgProgrammeProvider: () -> EpgProgramme? = { null },
     videoPlayerMetadataProvider: () -> VideoPlayer.Metadata = { VideoPlayer.Metadata() },
     videoPlayerIndicatorProvider:()-> Boolean = { true },
+    isFavoriteProvider: () -> Boolean = { false },
     onShowIptvSource: () -> Unit = {},
     onShowEpg: () -> Unit = {},
     onShowChannelLine: () -> Unit = {},
@@ -87,6 +88,7 @@ fun QuickOpScreen(
             currentPlaybackEpgProgrammeProvider = currentPlaybackEpgProgrammeProvider,
             videoPlayerMetadataProvider = videoPlayerMetadataProvider,
             videoPlayerIndicatorProvider = videoPlayerIndicatorProvider,
+            isFavoriteProvider = isFavoriteProvider,
             onShowIptvSource = onShowIptvSource,
             onShowEpg = onShowEpg,
             onShowChannelLine = onShowChannelLine,
@@ -134,6 +136,7 @@ private fun QuickOpScreenBottom(
     currentPlaybackEpgProgrammeProvider: () -> EpgProgramme? = { null },
     videoPlayerMetadataProvider: () -> VideoPlayer.Metadata = { VideoPlayer.Metadata() },
     videoPlayerIndicatorProvider:()-> Boolean = { true },
+    isFavoriteProvider: () -> Boolean = { false },
     onShowIptvSource: () -> Unit = {},
     onShowEpg: () -> Unit = {},
     onShowChannelLine: () -> Unit = {},
@@ -184,6 +187,7 @@ private fun QuickOpScreenBottom(
                         currentPlaybackEpgProgrammeProvider = currentPlaybackEpgProgrammeProvider,
                         playerMetadataProvider = videoPlayerMetadataProvider,
                         showProgrammeDetail = false,
+                        isFavoriteProvider = isFavoriteProvider,
                     )
                 }
 

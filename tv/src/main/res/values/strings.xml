@@ -79,6 +79,7 @@
     <string name="ui_channel_info_load_failed">加载失败</string>
     <string name="ui_channel_info_favorite_cancel">取消收藏：</string>
     <string name="ui_channel_info_favorite_add">已收藏：</string>
+    <string name="ui_channel_info_favorited">已收藏</string>
     <string name="ui_channel_info_favorite_clear">已清空所有收藏</string>
     <string name="ui_password_dialog_title">输入密码以访问该分组</string>
     <string name="ui_password_dialog_confirm">确定</string>
@@ -830,6 +831,7 @@
     <string name="ui_epg_today">今天</string>
     <string name="ui_channel_count_short">%1$d个频道</string>
     <string name="ui_channel_group_encrypted_unlock_tip">该分组已加密，点击解锁</string>
+    <string name="ui_channel_screen_recent_short">最近</string>
     <string name="ui_support_encrypted_channel_groups">密码保护分组</string>
     <string name="ui_support_encrypted_channel_groups_desc">分组名以「_数字」结尾时，输入这串数字才能进入</string>
     <string name="ui_player_view_player_config">记住每个频道的播放方式</string>

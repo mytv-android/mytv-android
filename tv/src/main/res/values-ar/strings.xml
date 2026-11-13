@@ -79,6 +79,7 @@
     <string name="ui_channel_info_load_failed">فشل التحميل</string>
     <string name="ui_channel_info_favorite_cancel">إلغاء المفضلة:</string>
     <string name="ui_channel_info_favorite_add">تم الإضافة إلى المفضلة:</string>
+    <string name="ui_channel_info_favorited">في المفضلة</string>
     <string name="ui_channel_info_favorite_clear">تم مسح جميع المفضلة</string>
     <string name="ui_password_dialog_title">أدخل كلمة المرور للوصول إلى هذه المجموعة</string>
     <string name="ui_password_dialog_confirm">تأكيد</string>
@@ -716,6 +717,7 @@
     <string name="ui_epg_today">اليوم</string>
     <string name="ui_channel_count_short">%1$d قناة</string>
     <string name="ui_channel_group_encrypted_unlock_tip">هذه المجموعة مشفرة، انقر لإلغاء القفل</string>
+    <string name="ui_channel_screen_recent_short">الأخيرة</string>
     <!-- Python 服务 -->
     <string name="ui_python_service">خدمات السكربتات</string>
     <string name="ui_python_service_runtime">بيئة تشغيل Python</string>

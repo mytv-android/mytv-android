@@ -879,6 +879,10 @@ fun MainContent(
                 isInTimeShiftProvider = { mainContentState.isInTimeShift },
                 currentPlaybackEpgProgrammeProvider = { mainContentState.currentPlaybackEpgProgramme },
                 playerMetadataProvider = { videoPlayerState.metadata },
+                isFavoriteProvider = {
+                    Configs.iptvChannelFavoriteEnable &&
+                        favoriteChannelListProvider().any { it.name == mainContentState.currentChannel.name }
+                },
             )
         }
 
@@ -1298,6 +1302,10 @@ fun MainContent(
                 currentPlaybackEpgProgrammeProvider = { mainContentState.currentPlaybackEpgProgramme },
                 videoPlayerMetadataProvider = { videoPlayerState.metadata },
                 videoPlayerIndicatorProvider = { mainContentState.currentChannelLine?.hybridType != ChannelLine.HybridType.WebView },
+                isFavoriteProvider = {
+                    Configs.iptvChannelFavoriteEnable &&
+                        favoriteChannelListProvider().any { it.name == mainContentState.currentChannel.name }
+                },
                 onShowIptvSource ={
                     mainContentState.isQuickOpScreenVisible = false
                     mainContentState.isIptvSourceScreenVisible = true

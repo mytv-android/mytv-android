@@ -43,38 +43,44 @@ object ScrollFadingEdgesDefaults {
  *   [ProvideScrollFadingEdgesBringIntoViewSpec]。
  *
  * @param state 列表自己的状态（LazyListState / LazyGridState / ScrollState），不要另建
+ * @param fadeStart false 时起点一侧不淡、只淡终点一侧（频道面板货架：焦点组总顶在第一行，起点一侧静止时没有半张卡，
+ *   淡了反而把第一行的标题带淡掉）
  */
 fun Modifier.scrollFadingEdges(
     state: ScrollableState,
     orientation: Orientation = Orientation.Vertical,
     length: Dp = ScrollFadingEdgesDefaults.Length,
+    fadeStart: Boolean = true,
 ): Modifier = this
     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     // 按值比较的节点元素：参数不变时重组不会更新节点、遮罩画刷缓存不作废
     // （drawWithCache 的 lambda 捕获参数，每次调用都是新实例，宿主每次重组都会作废缓存并重画离屏层）
-    .then(ScrollFadingEdgesElement(state, orientation, length))
+    .then(ScrollFadingEdgesElement(state, orientation, length, fadeStart))
 
 private data class ScrollFadingEdgesElement(
     val state: ScrollableState,
     val orientation: Orientation,
     val length: Dp,
+    val fadeStart: Boolean,
 ) : ModifierNodeElement<ScrollFadingEdgesNode>() {
-    override fun create() = ScrollFadingEdgesNode(state, orientation, length)
+    override fun create() = ScrollFadingEdgesNode(state, orientation, length, fadeStart)
 
-    override fun update(node: ScrollFadingEdgesNode) = node.update(state, orientation, length)
+    override fun update(node: ScrollFadingEdgesNode) = node.update(state, orientation, length, fadeStart)
 }
 
 private class ScrollFadingEdgesNode(
     private var state: ScrollableState,
     private var orientation: Orientation,
     private var length: Dp,
+    private var fadeStart: Boolean,
 ) : DelegatingNode() {
     private val cacheDraw = delegate(CacheDrawModifierNode { buildFadingEdges() })
 
-    fun update(state: ScrollableState, orientation: Orientation, length: Dp) {
+    fun update(state: ScrollableState, orientation: Orientation, length: Dp, fadeStart: Boolean) {
         this.state = state
         this.orientation = orientation
         this.length = length
+        this.fadeStart = fadeStart
         cacheDraw.invalidateDrawCache()
     }
 
@@ -101,11 +107,12 @@ private class ScrollFadingEdgesNode(
         val startTopLeft = if (startIsLeftOrTop) Offset.Zero else rightOrBottomTopLeft
         val endBrush = if (startIsLeftOrTop) rightOrBottom else leftOrTop
         val endTopLeft = if (startIsLeftOrTop) rightOrBottomTopLeft else Offset.Zero
+        val fadeStartEdge = fadeStart
 
         return onDrawWithContent {
             drawContent()
             if (fade <= 0f) return@onDrawWithContent
-            if (scrollState.canScrollBackward) {
+            if (fadeStartEdge && scrollState.canScrollBackward) {
                 drawRect(startBrush, startTopLeft, band, blendMode = BlendMode.DstOut)
             }
             if (scrollState.canScrollForward) {
