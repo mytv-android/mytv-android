@@ -9,6 +9,7 @@ import com.github.mytv.android.cast.Mdns
 import com.github.mytv.android.sync.CloudSyncProvider
 import com.github.mytv.android.ui.screen.settings.categories.label
 import com.github.mytv.android.ui.screen.settings.components.SettingsChoice
+import com.github.mytv.android.ui.screen.settings.components.SettingsFilePickerMode
 import com.github.mytv.android.ui.screen.settings.components.SettingsPickerSpec
 import com.github.mytv.android.ui.screen.settings.components.appLanguageChoice
 import com.github.mytv.android.ui.screen.settings.components.appStartupScreenChoice
@@ -50,6 +51,7 @@ import com.github.mytv.android.ui.screen.settings.components.webViewResolutionCh
 import com.github.mytv.android.ui.screen.settings.components.webViewUaPresetChoice
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.utils.isPortraitLayout
+import com.github.mytv.android.utlis.DeviceFileSelection
 import com.github.promeg.pinyinhelper.Pinyin
 
 /**
@@ -67,6 +69,8 @@ data class SettingsSearchEntry(
     val onToggle: (() -> Unit)? = null,
     val subCategory: SettingsSubCategories? = null,
     val picker: SettingsPickerSpec? = null,
+    val filePickerMode: SettingsFilePickerMode? = null,
+    val onFilePicked: ((DeviceFileSelection) -> Unit)? = null,
 )
 
 /**
@@ -1073,6 +1077,11 @@ fun rememberSettingsSearchEntries(
                 category = SettingsCategories.SYNC,
                 title = stringResource(R.string.cloud_sync_local_file_path),
                 value = Configs.cloudSyncLocalFilePath,
+                filePickerMode = SettingsFilePickerMode.FILE_OR_DIRECTORY,
+                onFilePicked = {
+                    Configs.cloudSyncLocalFilePath =
+                        if (it.isDirectory) it.path.trimEnd('/') + "/" else it.path
+                },
             )
         }
 

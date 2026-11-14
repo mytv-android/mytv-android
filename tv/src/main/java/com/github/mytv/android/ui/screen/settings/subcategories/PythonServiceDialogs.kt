@@ -46,6 +46,7 @@ import com.github.mytv.android.services.ServiceRegistry
 import com.github.mytv.android.ui.material.ListItem
 import com.github.mytv.android.ui.screen.settings.components.SettingsDialogButton
 import com.github.mytv.android.ui.screen.settings.components.SettingsEditDialog
+import com.github.mytv.android.ui.screen.settings.components.SettingsFilePickerMode
 import com.github.mytv.android.ui.screen.settings.components.SettingsOptionRow
 import com.github.mytv.android.ui.screen.settings.components.SettingsSwitchRow
 import com.github.mytv.android.ui.screen.settings.components.SettingsTextField
@@ -234,6 +235,7 @@ fun PythonServiceEditDialog(
                     onValueChange = { codeUrl = it },
                     label = stringResource(R.string.ui_python_service_code_file_path),
                     placeholder = "/storage/emulated/0/Download/service.py",
+                    filePickerMode = SettingsFilePickerMode.FILE,
                 )
             }
 

@@ -53,6 +53,7 @@ import com.github.mytv.android.ui.screen.components.BreadcrumbTitle
 import com.github.mytv.android.ui.screen.components.portrait.portraitContainerColor
 import com.github.mytv.android.ui.screen.search.components.SearchKeyboard
 import com.github.mytv.android.ui.screen.settings.components.LocalSettingsPicker
+import com.github.mytv.android.ui.screen.settings.components.SettingsFilePickerDialog
 import com.github.mytv.android.ui.screen.settings.components.SettingsListItem
 import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.theme.MyTvTheme
@@ -341,14 +342,16 @@ private fun SettingsSearchResultRow(
     val isPortrait = isPortraitLayout()
     val focusRequester = remember { FocusRequester() }
     val pickerSpec = entry.picker
+    val filePickerMode = entry.filePickerMode
+    var filePicking by remember(entry.title) { mutableStateOf(false) }
     val select: () -> Unit = {
-        if (pickerSpec != null) {
-            picker.open(pickerSpec, if (isPortrait) null else focusRequester)
-        } else {
-            onSelect(entry)
+        when {
+            filePickerMode != null -> filePicking = true
+            pickerSpec != null -> picker.open(pickerSpec, if (isPortrait) null else focusRequester)
+            else -> onSelect(entry)
         }
     }
-    val link = entry.subCategory != null || (pickerSpec != null && isPortrait)
+    val link = entry.subCategory != null || ((pickerSpec != null || filePickerMode != null) && isPortrait)
     val rowModifier = modifier.focusRequester(focusRequester)
     val categoryName = stringResource(entry.category.title)
     val supporting = if (entry.description.isNullOrBlank()) {
@@ -359,6 +362,17 @@ private fun SettingsSearchResultRow(
     // 自由文本（UA、请求头等）可能很长，取值胶囊只展示前一段，避免把行撑开
     val value = entry.value?.takeIf { it.isNotBlank() }?.let {
         if (it.length > 32) it.take(32) + "…" else it
+    }
+    if (filePicking && filePickerMode != null) {
+        SettingsFilePickerDialog(
+            mode = filePickerMode,
+            initialPath = entry.value.orEmpty(),
+            onSelect = {
+                entry.onFilePicked?.invoke(it)
+                filePicking = false
+            },
+            onDismissRequest = { filePicking = false },
+        )
     }
     when {
         entry.isSwitch -> SettingsListItem(

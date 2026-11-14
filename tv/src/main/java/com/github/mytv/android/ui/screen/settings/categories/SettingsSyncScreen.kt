@@ -35,6 +35,7 @@ import com.github.mytv.android.ui.screen.settings.components.SettingsAction
 import com.github.mytv.android.ui.screen.settings.components.SettingsActionItem
 import com.github.mytv.android.ui.screen.settings.components.SettingsCategoryScreen
 import com.github.mytv.android.ui.screen.settings.components.SettingsDialogButton
+import com.github.mytv.android.ui.screen.settings.components.SettingsFilePickerMode
 import com.github.mytv.android.ui.screen.settings.components.SettingsListItem
 import com.github.mytv.android.ui.screen.settings.components.SettingsPickerItem
 import com.github.mytv.android.ui.screen.settings.components.SettingsTextListItem
@@ -226,6 +227,10 @@ fun SettingsSyncScreen(
                             trailingText = Configs.cloudSyncLocalFilePath,
                             value = Configs.cloudSyncLocalFilePath,
                             onValueChange = { Configs.cloudSyncLocalFilePath = it },
+                            filePickerMode = SettingsFilePickerMode.FILE_OR_DIRECTORY,
+                            filePickerValue = {
+                                if (it.isDirectory) it.path.trimEnd('/') + "/" else it.path
+                            },
                         )
                     }
                 }

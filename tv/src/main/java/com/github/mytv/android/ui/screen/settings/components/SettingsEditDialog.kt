@@ -52,6 +52,7 @@ import com.github.mytv.android.ui.utils.focusOnLaunched
 import com.github.mytv.android.ui.utils.handleKeyEvents
 import com.github.mytv.android.ui.utils.isPortraitLayout
 import com.github.mytv.android.ui.utils.tryRequestFocus
+import com.github.mytv.android.utlis.DeviceFileSelection
 import com.github.mytv.android.utlis.HttpServer
 
 /** 编辑框当前显示的内容：选择改法（仅电视）、网页面板二维码、应用内表单 */
@@ -275,11 +276,25 @@ fun SettingsTextField(
     singleLine: Boolean = true,
     keyboardType: KeyboardType = KeyboardType.Text,
     monospace: Boolean = false,
+    filePickerMode: SettingsFilePickerMode? = null,
+    filePickerValue: (DeviceFileSelection) -> String = { it.path },
 ) {
+    var picking by remember(filePickerMode) { mutableStateOf(false) }
     // 可选文字的 lambda 无条件创建、按需传入。写成 `x?.let { { Text(it) } }` 时 ?.let 不生成分组，
     // x 在空与非空之间变化会让 rememberComposableLambda 的槽位错位，读到别的值直接 ClassCastException 崩溃
     val placeholderContent: @Composable () -> Unit = { Text(placeholder.orEmpty()) }
     val supportingContent: @Composable () -> Unit = { Text(supportingText.orEmpty()) }
+    val browseContentDescription = stringResource(R.string.ui_file_picker_browse)
+    val filePickerContent: @Composable () -> Unit = {
+        Icon(
+            Filled.Topic,
+            contentDescription = browseContentDescription,
+            modifier = Modifier.handleKeyEvents(
+                onSelect = { picking = true },
+                clickableNoIndication = false,
+            ),
+        )
+    }
 
     OutlinedTextField(
         value = value,
@@ -288,6 +303,7 @@ fun SettingsTextField(
         label = { Text(label) },
         placeholder = if (placeholder != null) placeholderContent else null,
         supportingText = if (supportingText != null) supportingContent else null,
+        trailingIcon = if (filePickerMode != null) filePickerContent else null,
         isError = isError,
         singleLine = singleLine,
         minLines = if (singleLine) 1 else 3,
@@ -303,6 +319,18 @@ fun SettingsTextField(
             unfocusedBorderColor = MaterialTheme.colorScheme.outline,
         ),
     )
+
+    if (filePickerMode != null && picking) {
+        SettingsFilePickerDialog(
+            mode = filePickerMode,
+            initialPath = value,
+            onSelect = {
+                onValueChange(filePickerValue(it))
+                picking = false
+            },
+            onDismissRequest = { picking = false },
+        )
+    }
 }
 
 /** 单选：一行可换行的胶囊选项，替代网页面板里的下拉框 */
@@ -397,6 +425,8 @@ fun SettingsTextEditDialog(
     monospace: Boolean = false,
     keyboardType: KeyboardType = KeyboardType.Text,
     validate: (String) -> String? = { null },
+    filePickerMode: SettingsFilePickerMode? = null,
+    filePickerValue: (DeviceFileSelection) -> String = { it.path },
 ) {
     var text by remember { mutableStateOf(initialValue) }
     val error = validate(text.trim())
@@ -418,6 +448,8 @@ fun SettingsTextEditDialog(
             singleLine = singleLine,
             keyboardType = keyboardType,
             monospace = monospace,
+            filePickerMode = filePickerMode,
+            filePickerValue = filePickerValue,
         )
     }
 }
@@ -446,6 +478,8 @@ fun SettingsTextListItem(
     validate: (String) -> String? = { null },
     tags: List<SettingsTag> = emptyList(),
     detail: String? = null,
+    filePickerMode: SettingsFilePickerMode? = null,
+    filePickerValue: (DeviceFileSelection) -> String = { it.path },
 ) {
     var editing by remember { mutableStateOf(false) }
 
@@ -492,6 +526,8 @@ fun SettingsTextListItem(
             monospace = monospace,
             keyboardType = keyboardType,
             validate = validate,
+            filePickerMode = filePickerMode,
+            filePickerValue = filePickerValue,
         )
     }
 }

@@ -3,6 +3,7 @@ package com.github.mytv.android.ui.screen.settings.categories
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -53,6 +54,7 @@ import coil3.toBitmap
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
+import java.io.File
 import com.github.mytv.core.data.utils.Globals
 import com.github.mytv.android.R
 import com.github.mytv.android.ui.screen.components.AppScaffoldHeaderBtn
@@ -64,6 +66,7 @@ import com.github.mytv.android.ui.screen.components.resolveThemeImageModel
 import com.github.mytv.android.ui.screen.components.themeImageRequest
 import com.github.mytv.android.ui.screen.settings.SettingsViewModel
 import com.github.mytv.android.ui.screen.settings.components.SettingsEditDialog
+import com.github.mytv.android.ui.screen.settings.components.SettingsFilePickerMode
 import com.github.mytv.android.ui.screen.settings.components.SettingsListItem
 import com.github.mytv.android.ui.screen.settings.components.SettingsTextField
 import com.github.mytv.android.ui.screen.settings.settingsVM
@@ -208,11 +211,15 @@ private fun AppThemeCustomDialog(
             label = stringResource(R.string.ui_theme_custom_background),
             placeholder = "http://image.dev/bg.png",
             supportingText = stringResource(R.string.ui_theme_custom_format_hint),
+            filePickerMode = SettingsFilePickerMode.FILE,
+            filePickerValue = { Uri.fromFile(File(it.path)).toString() },
         )
         SettingsTextField(
             value = texture,
             onValueChange = { texture = it },
             label = stringResource(R.string.ui_theme_custom_texture),
+            filePickerMode = SettingsFilePickerMode.FILE,
+            filePickerValue = { Uri.fromFile(File(it.path)).toString() },
         )
         SettingsTextField(
             value = textureAlpha,

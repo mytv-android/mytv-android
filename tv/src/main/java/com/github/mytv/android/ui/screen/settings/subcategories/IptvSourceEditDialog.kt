@@ -13,6 +13,7 @@ import com.github.mytv.core.data.entities.iptvsource.IptvSource
 import com.github.mytv.core.data.repositories.iptv.StalkerPortalClient
 import com.github.mytv.android.R
 import com.github.mytv.android.ui.screen.settings.components.SettingsEditDialog
+import com.github.mytv.android.ui.screen.settings.components.SettingsFilePickerMode
 import com.github.mytv.android.ui.screen.settings.components.SettingsOptionRow
 import com.github.mytv.android.ui.screen.settings.components.SettingsSwitchRow
 import com.github.mytv.android.ui.screen.settings.components.SettingsTextField
@@ -139,6 +140,7 @@ fun IptvSourceEditDialog(
             },
             isError = urlError != null && url.isNotEmpty(),
             keyboardType = KeyboardType.Uri,
+            filePickerMode = if (sourceType == 1) SettingsFilePickerMode.FILE else null,
         )
 
         if (sourceType == 0) {

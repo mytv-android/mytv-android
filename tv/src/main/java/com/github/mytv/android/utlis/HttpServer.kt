@@ -223,6 +223,18 @@ object HttpServer : Loggable("HttpServer") {
                     handleLogcatGet(response, context)
                 }
 
+                server.get("/api/file-picker/roots") { _, response ->
+                    handleFilePickerRootsGet(response)
+                }
+
+                server.get("/api/file-picker/list") { request, response ->
+                    handleFilePickerListGet(request, response)
+                }
+
+                server.get("/api/file-picker/select") { request, response ->
+                    handleFilePickerSelectGet(request, response)
+                }
+
                 server.get("/api/file/content") { request, response ->
                     handleFileContentGet(request, response)
                 }
@@ -844,6 +856,61 @@ object HttpServer : Loggable("HttpServer") {
         }
     }
 
+    private fun handleFilePickerRootsGet(response: AsyncHttpServerResponse) {
+        try {
+            val data = runBlocking { DeviceFileBrowser.roots() }
+            wrapResponse(response).apply {
+                setContentType("application/json")
+                send(Globals.json.encodeToString(FilePickerRoots(code = 0, data = data)))
+            }
+        } catch (e: Exception) {
+            responseError(response, 500, "读取存储根目录失败：${e.message}")
+        }
+    }
+
+    private fun handleFilePickerListGet(
+        request: AsyncHttpServerRequest,
+        response: AsyncHttpServerResponse,
+    ) {
+        val path = request.query.getString("path")
+        if (path.isNullOrBlank()) return responseError(response, 400, "缺少目录路径")
+
+        try {
+            val data = runBlocking { DeviceFileBrowser.list(path) }
+            wrapResponse(response).apply {
+                setContentType("application/json")
+                send(Globals.json.encodeToString(FileList(code = 0, data = data)))
+            }
+        } catch (e: DeviceFileBrowserException) {
+            when (e.error) {
+                DeviceFileError.INVALID_PATH -> responseError(response, 400, "非法路径")
+                DeviceFileError.NOT_DIRECTORY -> responseError(response, 404, "目录不存在或不可读")
+            }
+        } catch (e: Exception) {
+            responseError(response, 500, "读取目录失败：${e.message}")
+        }
+    }
+
+    private fun handleFilePickerSelectGet(
+        request: AsyncHttpServerRequest,
+        response: AsyncHttpServerResponse,
+    ) {
+        val invalidMessage = "文件或目录不存在、不可读或路径非法"
+        val path = request.query.getString("path")
+        if (path.isNullOrBlank()) return responseError(response, 400, invalidMessage)
+
+        try {
+            val selection = runBlocking { DeviceFileBrowser.select(path) }
+                ?: return responseError(response, 400, invalidMessage)
+            wrapResponse(response).apply {
+                setContentType("application/json")
+                send(Globals.json.encodeToString(FilePickerSelection(code = 0, data = selection)))
+            }
+        } catch (e: Exception) {
+            responseError(response, 500, "校验选择路径失败：${e.message}")
+        }
+    }
+
     private fun handleFileListGet(
         request: AsyncHttpServerRequest,
         response: AsyncHttpServerResponse
@@ -1418,18 +1485,15 @@ private data class ApiError(
 )
 
 @Serializable
-private data class FileEntry(
-    val name: String,
-    val isDir: Boolean,
-    val size: Long,
-    val mtime: Long,
+private data class FilePickerRoots(
+    val code: Int,
+    val data: DeviceFileRoots,
 )
 
 @Serializable
-private data class FileListData(
-    val path: String,
-    val parent: String?,
-    val entries: List<FileEntry>,
+private data class FilePickerSelection(
+    val code: Int,
+    val data: DeviceFileSelection,
 )
 
 @Serializable
