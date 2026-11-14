@@ -419,6 +419,9 @@ class FsVideoPlayer(
         if (realtimeLive) {
             // 直播源：首路音视频参数齐就结束探测，不被迟到的副轨/图文流拖到探测上限
             player.setOption(FSPlayer.OPT_CATEGORY_PLAYER, "probe-early-exit", 1L)
+            // 换台先出画：只开视频轨，音频等首帧上屏后再补开。音频那条要建
+            // AudioTrack、开音频解码器，排在视频前面时整段都算进换台时间。
+            player.setOption(FSPlayer.OPT_CATEGORY_PLAYER, "video-first", 1L)
         }
         // 与 IJK 相同的探测/定位开关
         player.setOption(FSPlayer.OPT_CATEGORY_FORMAT, "seek2any", if (betterDetection) 1L else 0L)
