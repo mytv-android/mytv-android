@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -348,11 +349,12 @@ internal fun SettingsItemSupporting(
     }
 }
 
-/** 取值胶囊：8dp、已选色；所在行聚焦时换成反色同族色（内容色 14% 底） */
+/** 取值胶囊：8dp、已选色；所在行聚焦时换成反色同族色（内容色 14% 底），长值单行省略 */
 @Composable
 internal fun SettingsValueChip(label: String, rowFocused: Boolean) {
     val dynamicCinema = LocalDynamicCinemaTokens.current
     Surface(
+        modifier = Modifier.widthIn(max = 240.dp),
         shape = dynamicCinema.shapes.chip,
         color = if (rowFocused) dynamicCinema.focus.content.copy(alpha = 0.14f) else dynamicCinema.state.selected,
         contentColor = if (rowFocused) dynamicCinema.focus.content else dynamicCinema.state.onSelected,
@@ -361,6 +363,8 @@ internal fun SettingsValueChip(label: String, rowFocused: Boolean) {
             label,
             textAlign = TextAlign.Right,
             style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
         )
     }
