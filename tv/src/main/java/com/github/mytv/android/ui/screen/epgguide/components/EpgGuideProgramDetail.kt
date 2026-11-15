@@ -1,5 +1,8 @@
 package com.github.mytv.android.ui.screen.epgguide.components
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.provider.CalendarContract
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,6 +21,7 @@ import androidx.compose.runtime.getValue
 import com.github.mytv.android.ui.utils.rememberProgrammeClock
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -27,6 +31,7 @@ import androidx.compose.ui.res.stringResource
 import com.github.mytv.core.data.entities.channel.Channel
 import com.github.mytv.core.data.entities.epg.EpgProgramme
 import com.github.mytv.core.data.entities.epg.EpgProgramme.Companion.isLive
+import com.github.mytv.android.ui.material.Snackbar
 import com.github.mytv.android.ui.material.Tag
 import com.github.mytv.android.ui.material.TagDefaults
 import com.github.mytv.android.ui.material.TagSize
@@ -52,6 +57,7 @@ fun EpgGuideProgramDetail(
     onWatchLive: (Channel) -> Unit = {},
     onDismissRequest: () -> Unit = {}
 ) {
+    val context = LocalContext.current
     val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
     val now by rememberProgrammeClock(program?.startAt, program?.endAt)
     val isLive = program != null && now >= program.startAt && now < program.endAt
@@ -203,6 +209,39 @@ fun EpgGuideProgramDetail(
                         }
                     }
 
+                    if (isFuture && channel != null) {
+                        SecondaryActionButton(
+                            modifier = Modifier.fillMaxWidth(),
+                            text = stringResource(R.string.ui_epg_guide_add_to_calendar),
+                            icon = Filled.Add,
+                            onClick = {
+                                val intent = Intent(
+                                    Intent.ACTION_INSERT,
+                                    CalendarContract.Events.CONTENT_URI,
+                                ).apply {
+                                    putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, program.startAt)
+                                    putExtra(CalendarContract.EXTRA_EVENT_END_TIME, program.endAt)
+                                    putExtra(
+                                        CalendarContract.Events.TITLE,
+                                        "${channel.name} - ${program.title}",
+                                    )
+                                    putExtra(
+                                        CalendarContract.Events.DESCRIPTION,
+                                        program.description.orEmpty(),
+                                    )
+                                }
+                                try {
+                                    context.startActivity(intent)
+                                    onDismissRequest()
+                                } catch (_: ActivityNotFoundException) {
+                                    Snackbar.show(
+                                        context.getString(R.string.ui_epg_guide_calendar_unavailable)
+                                    )
+                                }
+                            },
+                        )
+                    }
+
                     SecondaryActionButton(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -297,7 +336,7 @@ private fun PrimaryActionButton(
     }
 }
 
-/** 次操作（关闭）：tonal secondaryContainer，聚焦反色 */
+/** 次操作：tonal secondaryContainer，聚焦反色 */
 @Composable
 private fun SecondaryActionButton(
     text: String,
