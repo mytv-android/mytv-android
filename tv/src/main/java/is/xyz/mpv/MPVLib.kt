@@ -12,27 +12,52 @@ import android.view.Surface
 // same way Media3/IJK/VLC players do.
 class MPVLib private constructor(private val handle: Long) {
 
-    external fun init()
-    external fun destroy()
-    external fun attachSurface(surface: Surface)
-    external fun detachSurface()
+    fun init() { init(handle) }
+    fun destroy() { destroy(handle) }
+    fun attachSurface(surface: Surface) { attachSurface(handle, surface) }
+    fun detachSurface() { detachSurface(handle) }
 
-    external fun command(cmd: Array<out String>)
+    fun command(cmd: Array<out String>) { command(handle, cmd) }
 
-    external fun setOptionString(name: String, value: String): Int
+    fun setOptionString(name: String, value: String): Int = setOptionString(handle, name, value)
 
-    external fun grabThumbnail(dimension: Int): Bitmap?
+    fun grabThumbnail(dimension: Int): Bitmap? = grabThumbnail(handle, dimension)
 
-    external fun getPropertyInt(property: String): Int?
-    external fun setPropertyInt(property: String, value: Int)
-    external fun getPropertyDouble(property: String): Double?
-    external fun setPropertyDouble(property: String, value: Double)
-    external fun getPropertyBoolean(property: String): Boolean?
-    external fun setPropertyBoolean(property: String, value: Boolean)
-    external fun getPropertyString(property: String): String?
-    external fun setPropertyString(property: String, value: String)
+    fun getPropertyInt(property: String): Int? = getPropertyInt(handle, property)
+    fun setPropertyInt(property: String, value: Int) { setPropertyInt(handle, property, value) }
+    fun getPropertyDouble(property: String): Double? = getPropertyDouble(handle, property)
+    fun setPropertyDouble(property: String, value: Double) { setPropertyDouble(handle, property, value) }
+    fun getPropertyBoolean(property: String): Boolean? = getPropertyBoolean(handle, property)
+    fun setPropertyBoolean(property: String, value: Boolean) { setPropertyBoolean(handle, property, value) }
+    fun getPropertyString(property: String): String? = getPropertyString(handle, property)
+    fun setPropertyString(property: String, value: String) { setPropertyString(handle, property, value) }
 
-    external fun observeProperty(property: String, format: Int)
+    fun observeProperty(property: String, format: Int) { observeProperty(handle, property, format) }
+
+    // JNI 入口：libplayer.so 的原生函数签名都是 (env, obj, jlong handle, ...)，
+    // handle 必须作为第一个参数显式传进去；不带它时原生侧会把下一个参数（或寄存器
+    // 里的残值）当成 handle，查不到会话后 init 走 die() → exit(1)，进程崩溃。
+    private external fun init(handle: Long)
+    private external fun destroy(handle: Long)
+    private external fun attachSurface(handle: Long, surface: Surface)
+    private external fun detachSurface(handle: Long)
+
+    private external fun command(handle: Long, cmd: Array<out String>)
+
+    private external fun setOptionString(handle: Long, name: String, value: String): Int
+
+    private external fun grabThumbnail(handle: Long, dimension: Int): Bitmap?
+
+    private external fun getPropertyInt(handle: Long, property: String): Int?
+    private external fun setPropertyInt(handle: Long, property: String, value: Int)
+    private external fun getPropertyDouble(handle: Long, property: String): Double?
+    private external fun setPropertyDouble(handle: Long, property: String, value: Double)
+    private external fun getPropertyBoolean(handle: Long, property: String): Boolean?
+    private external fun setPropertyBoolean(handle: Long, property: String, value: Boolean)
+    private external fun getPropertyString(handle: Long, property: String): String?
+    private external fun setPropertyString(handle: Long, property: String, value: String)
+
+    private external fun observeProperty(handle: Long, property: String, format: Int)
 
     companion object {
         /** Native handle 由 JNI 分配；事件回调会带回同一个值。 */
