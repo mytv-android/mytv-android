@@ -55,6 +55,7 @@ object EpgParser : Loggable("EpgParser") {
         val description: String? = null,
         val titlePreferred: Boolean = false,
         val descriptionPreferred: Boolean = false,
+        val icon: String? = null,
     )
 
     private suspend fun parse(inputStream: InputStream) = withContext(Dispatchers.IO) {
@@ -69,6 +70,8 @@ object EpgParser : Loggable("EpgParser") {
 
             var lastChannel: ChannelItem? = null
             var lastProgramme: ProgrammeItem? = null
+            // programme 元素自身的深度：只认它的直接子元素 icon，rating/star-rating 里的徽标不算节目图。
+            var programmeDepth = 0
             val channelList = mutableListOf<ChannelItem>()
             // 与 channelList 同步维护的 id 集合：programme 阶段需要按 channel id 过滤，
             // 用 HashSet 把 O(N) 线性查找降到 O(1)。大 EPG (5k 频道 × 100k programme) 单这一项就能省去数亿次字符串比较。
@@ -120,9 +123,19 @@ object EpgParser : Loggable("EpgParser") {
                             }
 
                             "logo", "icon" -> {
-                                lastChannel?.let { ch ->
-                                    parser.getAttributeValue(null, "src")?.let { src ->
-                                        if (src.isNotBlank()) ch.icon = src
+                                val programme = lastProgramme
+                                if (programme != null) {
+                                    // 节目内的 icon 是节目图：只取第一个非空 src，且从不改动频道台标。
+                                    if (programme.icon == null && parser.depth == programmeDepth + 1) {
+                                        parser.getAttributeValue(null, "src")?.trim()
+                                            ?.takeIf { it.isNotEmpty() }
+                                            ?.let { lastProgramme = programme.copy(icon = it) }
+                                    }
+                                } else {
+                                    lastChannel?.let { ch ->
+                                        parser.getAttributeValue(null, "src")?.let { src ->
+                                            if (src.isNotBlank()) ch.icon = src
+                                        }
                                     }
                                 }
                             }
@@ -140,6 +153,7 @@ object EpgParser : Loggable("EpgParser") {
                                             title = "",
                                             description = null
                                         )
+                                        programmeDepth = parser.depth
                                     }
                                 }
                             }
@@ -199,8 +213,17 @@ object EpgParser : Loggable("EpgParser") {
                     channelList = channel.displayNames,
                     logo = channel.icon,
                     programmeList = EpgProgrammeList(
-                        programmesByChannel[channel.id]?.map { programme ->
-                            EpgProgramme(programme.start, programme.end, programme.title, programme.description)
+                        programmesByChannel[channel.id]?.let { programmes ->
+                            val icons = dropChannelImages(channel.icon, programmes.map { it.icon })
+                            programmes.mapIndexed { index, programme ->
+                                EpgProgramme(
+                                    programme.start,
+                                    programme.end,
+                                    programme.title,
+                                    programme.description,
+                                    icon = icons[index],
+                                )
+                            }
                         } ?: emptyList()
                     ),
                 )
@@ -219,4 +242,19 @@ object EpgParser : Loggable("EpgParser") {
             .onFailure { log.e("节目单xml解析失败", it) }
             .getOrThrow()
     }
+}
+
+/**
+ * 频道图不算节目图（与 Rust `parser.rs` 的 `drop_channel_images` 同一规则）：节目图等于频道台标，
+ * 或该频道至少两个带图节目且全是同一张图（如 now TV 每个节目都挂频道图）时置空。
+ *
+ * @param icons 该频道各节目的节目图
+ * @return 与 [icons] 按位置一一对应的节目图
+ */
+internal fun dropChannelImages(channelLogo: String?, icons: List<String?>): List<String?> {
+    val withIcon = icons.filterNotNull()
+    if (withIcon.isEmpty()) return icons
+    val allSame = withIcon.size >= 2 && withIcon.all { it == withIcon[0] }
+    val logo = channelLogo?.trim()
+    return icons.map { icon -> if (allSame || icon == logo) null else icon }
 }

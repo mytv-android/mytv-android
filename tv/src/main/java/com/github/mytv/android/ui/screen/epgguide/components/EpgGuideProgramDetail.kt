@@ -6,6 +6,7 @@ import android.provider.CalendarContract
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -16,11 +17,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.Surface as MaterialSurface
 import androidx.compose.material3.Icon as MaterialIcon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import com.github.mytv.android.ui.utils.rememberProgrammeClock
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -36,6 +40,7 @@ import com.github.mytv.android.ui.material.Tag
 import com.github.mytv.android.ui.material.TagDefaults
 import com.github.mytv.android.ui.material.TagSize
 import com.github.mytv.android.ui.screen.components.ChannelLogo
+import com.github.mytv.android.ui.screen.components.ProgrammeImage
 import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.core.designsystem.Icon.Filled
@@ -68,11 +73,23 @@ fun EpgGuideProgramDetail(
         isPast && channel?.lineList?.any { it.supportPlayback } == true
     }
     val dynamicCinema = LocalDynamicCinemaTokens.current
+    val portrait = isPortraitLayout()
+    // 节目图：没图或加载失败时不占位，弹窗布局同原来
+    val programIcon = program?.icon
+    var programIconFailed by remember(programIcon) { mutableStateOf(false) }
+    val showProgramImage = programIcon != null && !programIconFailed
 
     MaterialSurface(
         modifier = modifier
             // 手机上固定 720dp 会顶满甚至溢出屏幕；改为屏宽 1/3 居中，窄屏也有余量。
-            .fillMaxWidth(if (isPortraitLayout()) 0.92f else 1f / 3f)
+            // 横屏有节目图时再加 216dp（192 图栏 + 24 间距），右列仍是原宽（960dp 屏上 216）。
+            .then(
+                if (showProgramImage && !portrait) {
+                    Modifier.width((LocalConfiguration.current.screenWidthDp / 3f).dp + 216.dp)
+                } else {
+                    Modifier.fillMaxWidth(if (portrait) 0.92f else 1f / 3f)
+                }
+            )
             .padding(horizontal = 24.dp, vertical = 16.dp),
         shape = dynamicCinema.shapes.panel,
         color = dynamicCinema.state.card.copy(alpha = dynamicCinema.alpha.panel),
@@ -80,183 +97,211 @@ fun EpgGuideProgramDetail(
         tonalElevation = 0.dp,
         shadowElevation = 18.dp,
     ) {
-        Column(
+        // 横屏有节目图时左侧加 192×108 图栏，与右列间距 24、顶端对齐，右列保持原宽；无图时只有右列，布局同原来
+        Row(
             modifier = Modifier.padding(horizontal = 28.dp, vertical = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(24.dp),
+            verticalAlignment = Alignment.Top,
         ) {
-            if (program != null) {
-                // ── Header: channel avatar + channel name + status badge ──
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (channel != null) {
-                        ChannelLogo(
-                            channelProvider = { channel },
-                            modifier = Modifier.width(64.dp),
-                        )
-                    }
-
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        Text(
-                            text = channel?.name.orEmpty().ifBlank { "—" },
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = "${timeFormat.format(program.startAt)}–${timeFormat.format(program.endAt)}",
-                            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-
-                    StatusBadge(
-                        isLive = isLive,
-                        isFuture = isFuture,
-                        canPlayback = canPlayback,
-                        dynamicCinema = dynamicCinema,
-                    )
-                }
-
-                // ── Programme title (hero text) ──
-                Text(
-                    text = program.title,
-                    style = MaterialTheme.typography.headlineMediumEmphasized,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurface,
+            if (showProgramImage && !portrait && programIcon != null) {
+                ProgrammeImage(
+                    url = programIcon,
+                    shape = dynamicCinema.shapes.item,
+                    modifier = Modifier.size(width = 192.dp, height = 108.dp),
+                    onError = { programIconFailed = true },
                 )
+            }
 
-                // ── Description panel ──
-                if (!program.description.isNullOrBlank()) {
-                    MaterialSurface(
-                        shape = dynamicCinema.shapes.item,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
-                    ) {
-                        Text(
-                            text = program.description!!,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                            style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                if (program != null) {
+                    // 竖屏：节目图放在内容列最上方，占满宽度、16:9
+                    if (showProgramImage && portrait && programIcon != null) {
+                        ProgrammeImage(
+                            url = programIcon,
+                            shape = dynamicCinema.shapes.item,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(16f / 9f),
+                            onError = { programIconFailed = true },
                         )
                     }
-                }
 
-                // ── Action row ──
-                // 1/3 屏宽下并排放不下两个按钮，改为纵向堆叠、各自占满宽度。
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    when {
-                        isLive -> {
-                            if (channel != null) {
-                                PrimaryActionButton(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    text = stringResource(R.string.ui_epg_guide_play_now),
-                                    icon = Filled.PlayArrow,
-                                    onClick = {
-                                        if (program.isLive()) onWatchLive(channel)
-                                        onDismissRequest()
-                                    },
-                                )
-                            }
+                    // ── Header: channel avatar + channel name + status badge ──
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (channel != null) {
+                            ChannelLogo(
+                                channelProvider = { channel },
+                                modifier = Modifier.width(64.dp),
+                            )
                         }
-                        isFuture -> {
-                            if (channel != null) {
-                                PrimaryActionButton(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    text = if (isReserved) {
-                                        stringResource(R.string.ui_epg_guide_reserve_cancel)
-                                    } else {
-                                        stringResource(R.string.ui_epg_guide_reserve)
-                                    },
-                                    icon = if (isReserved) Filled.Close else Filled.Add,
-                                    onClick = {
-                                        if (program.startAt > System.currentTimeMillis()) onReserve(channel, program)
-                                        onDismissRequest()
-                                    },
-                                )
-                            }
+
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = channel?.name.orEmpty().ifBlank { "—" },
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = "${timeFormat.format(program.startAt)}–${timeFormat.format(program.endAt)}",
+                                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
-                        isPast && canPlayback -> {
-                            if (channel != null) {
-                                PrimaryActionButton(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    text = stringResource(R.string.ui_epg_guide_playback),
-                                    icon = Filled.RestartAlt,
-                                    onClick = {
-                                        if (program.endAt <= System.currentTimeMillis()) onPlayback(channel, program)
-                                        onDismissRequest()
-                                    },
-                                )
-                            }
-                        }
-                        isPast && !canPlayback -> {
-                            DisabledHint(
-                                modifier = Modifier.fillMaxWidth(),
-                                text = stringResource(R.string.ui_epg_guide_playback_unsupported),
+
+                        StatusBadge(
+                            isLive = isLive,
+                            isFuture = isFuture,
+                            canPlayback = canPlayback,
+                            dynamicCinema = dynamicCinema,
+                        )
+                    }
+
+                    // ── Programme title (hero text) ──
+                    Text(
+                        text = program.title,
+                        style = MaterialTheme.typography.headlineMediumEmphasized,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+
+                    // ── Description panel ──
+                    if (!program.description.isNullOrBlank()) {
+                        MaterialSurface(
+                            shape = dynamicCinema.shapes.item,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
+                        ) {
+                            Text(
+                                text = program.description!!,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
 
-                    if (isFuture && channel != null) {
+                    // ── Action row ──
+                    // 1/3 屏宽下并排放不下两个按钮，改为纵向堆叠、各自占满宽度。
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        when {
+                            isLive -> {
+                                if (channel != null) {
+                                    PrimaryActionButton(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        text = stringResource(R.string.ui_epg_guide_play_now),
+                                        icon = Filled.PlayArrow,
+                                        onClick = {
+                                            if (program.isLive()) onWatchLive(channel)
+                                            onDismissRequest()
+                                        },
+                                    )
+                                }
+                            }
+                            isFuture -> {
+                                if (channel != null) {
+                                    PrimaryActionButton(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        text = if (isReserved) {
+                                            stringResource(R.string.ui_epg_guide_reserve_cancel)
+                                        } else {
+                                            stringResource(R.string.ui_epg_guide_reserve)
+                                        },
+                                        icon = if (isReserved) Filled.Close else Filled.Add,
+                                        onClick = {
+                                            if (program.startAt > System.currentTimeMillis()) onReserve(channel, program)
+                                            onDismissRequest()
+                                        },
+                                    )
+                                }
+                            }
+                            isPast && canPlayback -> {
+                                if (channel != null) {
+                                    PrimaryActionButton(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        text = stringResource(R.string.ui_epg_guide_playback),
+                                        icon = Filled.RestartAlt,
+                                        onClick = {
+                                            if (program.endAt <= System.currentTimeMillis()) onPlayback(channel, program)
+                                            onDismissRequest()
+                                        },
+                                    )
+                                }
+                            }
+                            isPast && !canPlayback -> {
+                                DisabledHint(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    text = stringResource(R.string.ui_epg_guide_playback_unsupported),
+                                )
+                            }
+                        }
+
+                        if (isFuture && channel != null) {
+                            SecondaryActionButton(
+                                modifier = Modifier.fillMaxWidth(),
+                                text = stringResource(R.string.ui_epg_guide_add_to_calendar),
+                                icon = Filled.Add,
+                                onClick = {
+                                    val intent = Intent(
+                                        Intent.ACTION_INSERT,
+                                        CalendarContract.Events.CONTENT_URI,
+                                    ).apply {
+                                        putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, program.startAt)
+                                        putExtra(CalendarContract.EXTRA_EVENT_END_TIME, program.endAt)
+                                        putExtra(
+                                            CalendarContract.Events.TITLE,
+                                            "${channel.name} - ${program.title}",
+                                        )
+                                        putExtra(
+                                            CalendarContract.Events.DESCRIPTION,
+                                            program.description.orEmpty(),
+                                        )
+                                    }
+                                    try {
+                                        context.startActivity(intent)
+                                        onDismissRequest()
+                                    } catch (_: ActivityNotFoundException) {
+                                        Snackbar.show(
+                                            context.getString(R.string.ui_epg_guide_calendar_unavailable)
+                                        )
+                                    }
+                                },
+                            )
+                        }
+
                         SecondaryActionButton(
-                            modifier = Modifier.fillMaxWidth(),
-                            text = stringResource(R.string.ui_epg_guide_add_to_calendar),
-                            icon = Filled.Add,
-                            onClick = {
-                                val intent = Intent(
-                                    Intent.ACTION_INSERT,
-                                    CalendarContract.Events.CONTENT_URI,
-                                ).apply {
-                                    putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, program.startAt)
-                                    putExtra(CalendarContract.EXTRA_EVENT_END_TIME, program.endAt)
-                                    putExtra(
-                                        CalendarContract.Events.TITLE,
-                                        "${channel.name} - ${program.title}",
-                                    )
-                                    putExtra(
-                                        CalendarContract.Events.DESCRIPTION,
-                                        program.description.orEmpty(),
-                                    )
-                                }
-                                try {
-                                    context.startActivity(intent)
-                                    onDismissRequest()
-                                } catch (_: ActivityNotFoundException) {
-                                    Snackbar.show(
-                                        context.getString(R.string.ui_epg_guide_calendar_unavailable)
-                                    )
-                                }
-                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .focusOnLaunched(),
+                            text = stringResource(R.string.ui_epg_guide_close),
+                            icon = Filled.Close,
+                            onClick = onDismissRequest,
                         )
                     }
-
-                    SecondaryActionButton(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .focusOnLaunched(),
-                        text = stringResource(R.string.ui_epg_guide_close),
-                        icon = Filled.Close,
-                        onClick = onDismissRequest,
+                } else {
+                    Text(
+                        text = stringResource(R.string.ui_epg_guide_select_program),
+                        style = MaterialTheme.typography.headlineSmallEmphasized,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-            } else {
-                Text(
-                    text = stringResource(R.string.ui_epg_guide_select_program),
-                    style = MaterialTheme.typography.headlineSmallEmphasized,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
         }
     }
@@ -356,10 +401,13 @@ private fun SecondaryActionButton(
         focusedBorder = dynamicCinema.focus.borderStroke,
         shape = dynamicCinema.shapes.pill,
     ) {
+        // 与主按钮、不支持回看提示一样整行居中
         Row(
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 13.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         ) {
             MaterialIcon(
                 imageVector = icon,

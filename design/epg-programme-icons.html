@@ -205,7 +205,7 @@ ul.plain { margin: 0; padding-left: 20px; display: grid; gap: 6px; color: var(--
 .dbtns { display: flex; flex-direction: column; gap: 12px; }
 .btn { height: 46px; border-radius: 23px; display: flex; align-items: center; gap: 8px; padding: 0 18px; flex: none; }
 .btn.p { background: var(--m-primary); color: var(--m-on-primary); justify-content: center; font-weight: 600; }
-.btn.s { background: var(--m-sel); color: var(--m-on-sel); font-weight: 500; justify-content: flex-start; }
+.btn.s { background: var(--m-sel); color: var(--m-on-sel); font-weight: 500; justify-content: center; }
 .btn.d { background: color-mix(in srgb, var(--m-fg) 6%, transparent); color: var(--m-muted); justify-content: center; font-weight: 500; }
 
 /* 竖屏背景（简化的竖屏节目指南，只作弹窗衬底） */
@@ -223,8 +223,8 @@ ul.plain { margin: 0; padding-left: 20px; display: grid; gap: 6px; color: var(--
 <div class="wrap">
   <div class="eyebrow">myTV · 设计稿 · 2026-11-16</div>
   <h1>节目指南：显示节目自己的图</h1>
-  <p class="lede">XMLTV 允许在 <code>&lt;programme&gt;</code> 里带 <code>&lt;icon src&gt;</code>，App 现在解析时把它丢了，Kotlin 和 Rust 两条解析路径都没收。本稿给横屏节目指南的<b>顶部信息区</b>和<b>节目详情弹窗</b>各加一个图位，竖屏详情弹窗也加。<b>网格默认不放图</b>，原因见下面的数据和待确认第 1 条。只加图位，现有布局、配色、间距不动；<b>节目单不含节目图时，界面和现在完全一样</b>。</p>
-  <div class="status" style="margin-top:16px">状态：设计稿，未实现。样机里的节目图是示意图，不是真实素材；比例和类型按下面抽样到的真实数据来。</div>
+  <p class="lede">XMLTV 允许在 <code>&lt;programme&gt;</code> 里带 <code>&lt;icon src&gt;</code>，App 现在解析时把它丢了，Kotlin 和 Rust 两条解析路径都没收。本稿给横屏节目指南的<b>顶部信息区</b>、<b>节目详情弹窗</b>和<b>换台信息条</b>加节目图，竖屏详情弹窗也加；<b>网格只给正在播的节目放缩略图</b>。只加图位，现有布局、配色、间距不动；<b>节目没图时图位收起，界面和现在完全一样</b>。</p>
+  <div class="status" style="margin-top:16px">状态：方案已定（2026-11-16，见文末「已定」），已按本稿实现。样机里的节目图是示意图，不是真实素材；比例和类型按下面抽样到的真实数据来。</div>
 
   <section class="blk">
     <div class="eyebrow">先看数据：真实节目单里的节目图（2026-11-16 抽样）</div>
@@ -256,24 +256,28 @@ ul.plain { margin: 0; padding-left: 20px; display: grid; gap: 6px; color: var(--
         <button type="button" data-v="none" aria-pressed="false">不含（= 现在）</button>
       </div>
     </div>
-    <div class="tgrp"><span class="lbl">网格缩略图</span>
-      <div class="bgroup" data-ctl="thumbs">
-        <button type="button" data-v="off" aria-pressed="true">不显示（推荐）</button>
-        <button type="button" data-v="on" aria-pressed="false">宽块显示</button>
-      </div>
-    </div>
   </div>
 
   <section class="blk mock-root" data-scheme="dark" style="margin-top:20px">
     <div class="eyebrow">顶部信息区：六种情况（784×104dp，1:1）</div>
     <div class="strips" id="strips"></div>
-    <p class="note">图位放在信息区最左边，156×88，和右边的实时预览同尺寸、左右对称。<b>节目单含节目图时，图位一直在</b>：当前节目没图就显示台标。这样焦点在有图、无图的节目之间移动时，标题和时间不会左右跳。信息列宽度从约 440dp 降到约 290dp，22sp 标题大约能放 13 个汉字。</p>
+    <p class="note">图位放在信息区最左边，156×88，和右边的实时预览同尺寸、左右对称。<b>只有当前聚焦的节目有图时才出现</b>，没图（包括被识别为频道图、加载失败）就收起，信息区和现在一样。有图时信息列宽度从约 440dp 降到约 290dp，22sp 标题大约能放 13 个汉字。</p>
   </section>
 
   <section class="blk mock-root" data-scheme="dark">
     <div class="eyebrow">完整样机（960×540dp）</div>
     <div class="stage interactive" id="stage-main" tabindex="0" aria-label="节目指南样机，聚焦后用方向键操作"></div>
-    <p class="hint">点一下样机，然后用 <b>方向键</b> 移动焦点、<b>Enter</b> 打开详情、<b>Esc</b> 关闭详情；也可以直接点节目块。CCTV-4 模拟香港源：每个节目都带同一张频道图，所以按无图处理。上面工具条可以切「节目单不含节目图」和「网格缩略图」。</p>
+    <p class="hint">点一下样机，然后用 <b>方向键</b> 移动焦点、<b>Enter</b> 打开详情、<b>Esc</b> 关闭详情；也可以直接点节目块。网格里只有<b>正在播且足够宽</b>的节目块带缩略图，每行最多一张。CCTV-4 模拟香港源：每个节目都带同一张频道图，所以按无图处理。</p>
+  </section>
+
+  <section class="blk mock-root" data-scheme="dark">
+    <div class="eyebrow">换台信息条（960×540dp）</div>
+    <div class="stage" id="stage-bar"></div>
+    <div class="bgroup" data-ctl="bar">
+      <button type="button" data-v="0" aria-pressed="true">人世间 第 12 集（有图）</button>
+      <button type="button" data-v="1" aria-pressed="false">经济信息联播（无图 = 现在）</button>
+    </div>
+    <p class="note">节目图放在信息条最右端，128×72。显示的是当前节目，回看时是回看的那个节目；没图就收起。中间文字列从约 656dp 收到约 500dp，所以<b>有图时波浪进度从 180 缩到 96</b>（经典选台右下角已经在用的窄版），节目名留约 166dp，约 10 个汉字。如果图用台标同尺寸 160×90、进度不缩，960dp 宽的电视上节目名只剩约 50dp，也就 3 个字。只在换台信息条显示；快捷操作、经典选台右下角、多画面小窗这些复用同一组件的地方不加。</p>
   </section>
 
   <section class="blk mock-root" data-scheme="dark">
@@ -282,7 +286,7 @@ ul.plain { margin: 0; padding-left: 20px; display: grid; gap: 6px; color: var(--
       <figure><div class="stage" id="stage-dlg-a"></div><figcaption><b>节目有图</b>：左侧加 192×108 图栏，右侧原来那一列 216dp 宽、内容不变，弹窗从 272 加宽到 488dp。这里用最高的情况演示：未播节目，有简介，3 个按钮。</figcaption></figure>
       <figure><div class="stage" id="stage-dlg-b"></div><figcaption><b>节目无图</b>（包括被识别为频道图的）：弹窗和现在一模一样。</figcaption></figure>
     </div>
-    <p class="note">为什么不把图放在弹窗顶部：弹窗只有 1/3 屏宽，图放顶部要占 216×122，加上「未播 + 两行标题 + 简介 + 3 个按钮」，总高约 600dp，超过 540dp 屏高，按钮会被裁掉。放左侧只加宽、不加高。</p>
+    <p class="note">为什么不把图放在弹窗顶部：弹窗只有 1/3 屏宽，图放顶部要占 216×122，加上「未播 + 两行标题 + 简介 + 3 个按钮」，总高约 600dp，超过 540dp 屏高，按钮会被裁掉。放左侧只加宽、不加高。<br>顺带统一按钮对齐：原来只有主按钮文字居中，「添加到日历」「关闭」这类次要按钮靠左，现在一律居中。</p>
   </section>
 
   <section class="blk mock-root" data-scheme="dark">
@@ -307,10 +311,12 @@ ul.plain { margin: 0; padding-left: 20px; display: grid; gap: 6px; color: var(--
       <table>
         <thead><tr><th>位置</th><th>规则</th></tr></thead>
         <tbody>
-          <tr><td>顶部信息区</td><td>最左加 156×88 图位，圆角 12（与实时预览同 <code>shapes.item</code>），间距沿用 16。图位出现后，信息列去掉原来的左内边距 8。<b>只在节目单含节目图时出现</b>；当前节目无图、图是频道图、加载失败时，图位里显示台标（沿用 <code>ChannelLogo</code> 的无底板样式）。没有聚焦任何节目时不显示图位。</td></tr>
-          <tr><td>详情弹窗（横屏）</td><td>节目有图时左侧加 192×108 图栏，圆角 12，与右列间距 24，顶端对齐；右列固定 216 宽。弹窗宽度 = 1/3 屏宽 + 216。无图时不变。</td></tr>
+          <tr><td>顶部信息区</td><td>最左加 156×88 图位，圆角 12（与实时预览同 <code>shapes.item</code>），间距沿用 16。图位出现时，信息列去掉原来的左内边距 8。<b>只在聚焦的节目有图时出现</b>；无图、图是频道图、加载失败都收起。</td></tr>
+          <tr><td>详情弹窗（横屏）</td><td>节目有图时左侧加 192×108 图栏，圆角 12，与右列间距 24，顶端对齐；右列宽度不变（960dp 屏上 216）。弹窗宽度 = 1/3 屏宽 + 216。无图时不变。</td></tr>
           <tr><td>详情弹窗（竖屏）</td><td>图放在弹窗内容列最上方，占满宽度，16:9，与下面的频道行间距 16。</td></tr>
-          <tr><td>网格（可选，默认关）</td><td>块内容宽 ≥ 160 时，块左侧放 64×36 缩略图，圆角 4，与文字间距 8；更窄的块不放。</td></tr>
+          <tr><td>详情弹窗按钮</td><td>主按钮、次要按钮、「暂不支持回看」提示的文字一律居中。</td></tr>
+          <tr><td>网格</td><td>只给<b>正在播</b>的节目块放缩略图，且块内容宽 ≥ 160：块左侧 64×36，圆角 4，与文字间距 8。网格本来只组合视口附近的块，图随块进入视口才加载（懒加载），每行最多一张。横竖屏同一规则。</td></tr>
+          <tr><td>换台信息条</td><td>信息条最右端加 128×72 图位，圆角 12，间距沿用 28；有图时波浪进度宽度 180 → 96。取当前节目（回看时取回看节目）的图，没图收起。只在换台信息条开启。</td></tr>
           <tr><td>图片比例</td><td>统一放进 16:9 深色底板（颜色同台标位：浅色主题 inverseSurface，深色主题 surfaceContainerLowest），整图居中、<b>不裁切</b>。16:9 剧照正好铺满；竖版海报左右留底板；透明底图标压在深色底板上，白色图标也能看清。</td></tr>
           <tr><td>频道图识别</td><td>节目图与该频道的台标同地址，或该频道全部节目都是同一张图 → 按「没有节目图」处理。</td></tr>
           <tr><td>加载</td><td>Coil <code>AsyncImage</code>（不用 SubcomposeAsyncImage），按图位像素请求（156×88dp ≈ 312×176px），4K 原图下采样解码；加载中只显示底板，150ms 淡入，低性能档不淡入；焦点移走即取消请求。</td></tr>
@@ -332,10 +338,11 @@ ul.plain { margin: 0; padding-left: 20px; display: grid; gap: 6px; color: var(--
     </ul>
     <h3 style="margin-top:8px">界面</h3>
     <ul class="plain">
-      <li>新增组件 <code>EpgProgrammeImage</code>（底板 + AsyncImage + 台标兜底），信息区、详情弹窗共用。</li>
-      <li><code>HeroSection</code>：在 <code>EpgHeroInfo</code> 前插入图位，条件是 <code>EpgList</code> 解析时顺带算出的 <code>hasProgrammeIcons</code>。</li>
-      <li><code>EpgGuideProgramDetail</code>：节目有图时外层改成 Row（图栏 + 原 Column）；竖屏把图放进原 Column 最上方。</li>
-      <li>网格 <code>TvProgramCell</code> / <code>ProgramBlock</code>：默认不改；如果第 1 条选「宽块显示」再加。</li>
+      <li>新增共用组件 <code>ProgrammeImage</code>（深色底板 + AsyncImage，失败时通知调用方收起），信息区、详情弹窗、网格、换台信息条共用。</li>
+      <li><code>HeroSection</code>：聚焦节目有图时在 <code>EpgHeroInfo</code> 前插入图位。</li>
+      <li><code>EpgGuideProgramDetail</code>：节目有图时外层改成 Row（图栏 + 原 Column）；竖屏把图放进原 Column 最上方；次要按钮文字改为居中。</li>
+      <li>网格 <code>TvProgramCell</code> / <code>ProgramBlock</code>：正在播且够宽的块加缩略图；横屏块的「是否正在播」用 derivedStateOf 读共享分钟时钟，只在跨节目边界时重组。</li>
+      <li><code>LiveChannelsChannelInfo</code> 加 <code>showProgrammeImage</code> 参数（默认关），<code>ChannelTempScreen</code> 透传，只有换台信息条的调用处打开。</li>
     </ul>
   </section>
 
@@ -344,20 +351,22 @@ ul.plain { margin: 0; padding-left: 20px; display: grid; gap: 6px; color: var(--
     <div class="cards">
       <div class="card-s"><h3>顶部信息区</h3><p>每次焦点移动最多发 1 个图片请求，移走就取消。命中内存缓存直接显示。</p><div class="cost">每次焦点移动 ≤ 1 次请求 / 1 次下采样解码</div></div>
       <div class="card-s"><h3>详情弹窗</h3><p>打开时 1 张，通常刚在信息区加载过。图位尺寸不同会从磁盘缓存再解码一次，不重新下载。</p><div class="cost">每次打开 1 次解码</div></div>
-      <div class="card-s"><h3>网格（如果开启）</h3><p>一屏约 7 行 × 3 小时，宽块大约 20–30 个，每个各 1 张。英国源原图约 1MB 一张，翻一屏就要下载 20–30MB，在电视盒子上明显偏重。</p><div class="cost">每屏 20–30 次请求 + 解码</div></div>
+      <div class="card-s"><h3>网格</h3><p>只放正在播的节目，每行最多一张，一屏约 7 行；块进入视口才组合、才加载。如果所有块都放图，一屏要 20–30 张，英国源每张原图约 1MB。</p><div class="cost">每屏 ≤ 7 次请求 + 解码</div></div>
+      <div class="card-s"><h3>换台信息条</h3><p>每次换台 1 张。同一节目的图在节目指南里看过的话，会从磁盘缓存读，不重新下载。</p><div class="cost">每次换台 ≤ 1 次请求 / 解码</div></div>
       <div class="card-s"><h3>节目单内存</h3><p>每条节目多一个字符串引用。图地址在字符串池里去重，读取时复用同一个实例。Sky 的图地址 86 个字符。</p><div class="cost">每 1 万个不同地址约 +1MB Java 堆；epgb 每条节目 +4 字节</div></div>
     </div>
   </section>
 
   <section class="blk">
-    <div class="eyebrow">待确认</div>
+    <div class="eyebrow">已定（2026-11-16）</div>
     <ol class="ask">
-      <li><b>网格放不放缩略图？</b><div class="opt">推荐：不放，只在顶部信息区和详情弹窗显示。理由：流量和解码开销大（见上），44dp 的行放图后也显得杂乱。另一个选项：内容宽 ≥ 160 的块放 64×36 缩略图（工具条「宽块显示」可以预览）。</div></li>
-      <li><b>当前节目没图时，信息区图位怎么办？</b><div class="opt">推荐：显示台标，图位保持不动，焦点移动时文字不跳。另一个选项：收起图位，但焦点在有图和无图的节目之间移动时，标题会左右跳 172dp。</div></li>
-      <li><b>频道图的识别规则</b><div class="opt">推荐：与台标同地址，或同频道全部节目同一张图，都算频道图。如果只按同地址判断，香港源 128 个频道里有 14 个漏判。</div></li>
-      <li><b>竖版海报要不要单独做竖图位？</b><div class="opt">推荐：不做，统一放 16:9 底板里整图居中。三个抽样源都没有竖版海报，单独做竖图位还会让弹窗高度随图片变化。</div></li>
-      <li><b>详情弹窗图栏大小</b><div class="opt">推荐：192×108（弹窗宽 488dp，约半屏）。另一个选项：240×135（弹窗宽 536dp）。</div></li>
-      <li><b>范围</b><div class="opt">推荐：这次只做节目指南。换台信息条、经典选台面板等其它显示节目单的地方，以后单独出稿。</div></li>
+      <li><b>网格缩略图</b>：只给正在播的节目放，懒加载。<div class="opt">定：仅正在播（且块内容宽 ≥ 160）</div></li>
+      <li><b>聚焦节目没图时信息区图位</b>：收起。<div class="opt">定：收起</div></li>
+      <li><b>频道图识别</b>：与台标同地址，或同频道全部节目同一张图。<div class="opt">定：两条都算</div></li>
+      <li><b>竖版海报</b>：不单独做竖图位，统一 16:9 底板整图居中。<div class="opt">定：不做</div></li>
+      <li><b>详情弹窗图栏</b>：192×108。<div class="opt">定：192×108</div></li>
+      <li><b>范围</b>：节目指南 + 换台信息条。<div class="opt">定：换台信息条也做</div></li>
+      <li><b>详情弹窗按钮</b>：预约、添加到日历、关闭等按钮文字按同一规则对齐。<div class="opt">定：一律居中</div></li>
     </ol>
   </section>
 </div>
@@ -369,7 +378,7 @@ ul.plain { margin: 0; padding-left: 20px; display: grid; gap: 6px; color: var(--
   const fmt = m => pad2(Math.floor(m / 60) % 24) + ':' + pad2(m % 60);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const px = n => n + 'px';
-  const S = { src: 'icons', thumbs: false, phone: 0 };
+  const S = { src: 'icons', phone: 0, bar: 0 };
 
   const RAW = [
     ['CCTV-1 综合', 'CCTV1', 2, '16:00 精彩一刻|16:10 电视剧 人世间 第 11 集|17:00 第一动画乐园|18:00 生活圈|18:45 天天饮食|19:00 新闻联播|19:31 焦点访谈|19:45 黄金强档剧场 人世间 第 12 集|20:35 黄金强档剧场 人世间 第 13 集|21:28 精彩一刻|21:33 今晚|22:00 晚间新闻|22:40 寻宝|23:40 午夜剧场'],
@@ -501,10 +510,6 @@ ul.plain { margin: 0; padding-left: 20px; display: grid; gap: 6px; color: var(--
     if (ch.chImage) return null;
     return IMG[p.title] || null;
   }
-  function slotInner(ch, p, fs, src) {
-    const img = progImage(ch, p, src);
-    return img ? `<img src="${img}" alt="">` : `<span class="fb" style="font-size:${fs}px">${ch.logo}</span>`;
-  }
 
   function previewHTML(ch) {
     if (!ch) return '<div class="pv-empty">请选择节目</div>';
@@ -521,7 +526,8 @@ ul.plain { margin: 0; padding-left: 20px; display: grid; gap: 6px; color: var(--
     const title = p ? esc(p.title) : '请选择节目';
     const timeRow = p ? `<div class="h-l3"><span class="tnum">${l3}</span>${live ? `<i class="pbar"><b style="width:${pct}%"></b></i>` : ''}</div>` : '';
     const play = ch ? `<div class="play${playFocus ? ' focus' : ''}">${svg('play', 20)}<span>立即观看</span></div>` : '';
-    const slot = src === 'icons' && ch ? `<div class="pslot" style="width:156px;height:88px;border-radius:12px">${slotInner(ch, p, 22, src)}</div>` : '';
+    const img = ch && progImage(ch, p, src);
+    const slot = img ? `<div class="pslot" style="width:156px;height:88px;border-radius:12px"><img src="${img}" alt=""></div>` : '';
     return `<div class="h-row" style="padding:0 8px;gap:16px">${slot}` +
       `<div class="h-info" style="padding-left:${slot ? 0 : 8}px;justify-content:center">` +
       (l1 ? `<div class="h-l1 ell">${l1}</div>` : '') +
@@ -534,7 +540,7 @@ ul.plain { margin: 0; padding-left: 20px; display: grid; gap: 6px; color: var(--
     const st = status(p);
     const pct = st === 'live' ? ((NOW - p.start) / (p.end - p.start) * 100).toFixed(1) : 0;
     const text = `<div class="ct ell">${esc(p.title)}</div>${w >= 88 ? `<div class="cm tnum ell">${fmt(p.start)}–${fmt(p.end)}</div>` : ''}`;
-    const img = S.thumbs && w >= 160 ? progImage(ch, p) : null;
+    const img = st === 'live' && w >= 160 ? progImage(ch, p) : null;
     const inner = img
       ? `<div class="ci rowc"><span class="cthumb"><img src="${img}" alt=""></span><div class="ctx">${text}</div></div>`
       : `<div class="ci">${text}</div>`;
@@ -822,8 +828,8 @@ ul.plain { margin: 0; padding-left: 20px; display: grid; gap: 6px; color: var(--
     [0, '黄金强档剧场 人世间 第 12 集', 'icons', '<b>16:9 剧照</b>：正好铺满图位（英国源的主流形态）'],
     [6, '电影 长津湖', 'icons', '<b>竖版海报</b>：整图居中，左右留深色底板，不裁切'],
     [0, '焦点访谈', 'icons', '<b>透明底图标</b>：压在深色底板上，白色图标在三种配色下都看得清'],
-    [1, '经济信息联播', 'icons', '<b>本节目没图</b>（同一节目单里别的节目有图）：图位显示台标，文字位置不变'],
-    [3, '今日关注', 'icons', '<b>频道图冒充节目图</b>（香港源：全天同一张 / 与台标同地址）：按没图处理，显示台标'],
+    [1, '经济信息联播', 'icons', '<b>本节目没图</b>（同一节目单里别的节目有图）：图位收起，与现在一样'],
+    [3, '今日关注', 'icons', '<b>频道图冒充节目图</b>（香港源：全天同一张 / 与台标同地址）：按没图处理，图位收起'],
     [0, '黄金强档剧场 人世间 第 12 集', 'none', '<b>节目单不含节目图</b>：没有图位，与现在完全一样'],
   ];
   const stripsEl = document.getElementById('strips');
@@ -884,6 +890,46 @@ ul.plain { margin: 0; padding-left: 20px; display: grid; gap: 6px; color: var(--
     phScrim.innerHTML = detailHTML(ch, p, dlgModel(ch, p).btns.length - 1, true);
   }
 
+  /* ───────── 换台信息条（LiveChannelsChannelInfo：安全边距左右 58 / 底 24，台标与节目图 160×90，间距 28） ───────── */
+  const BAR_OPTS = [[0, '黄金强档剧场 人世间 第 12 集'], [1, '经济信息联播']];
+  const barTv = document.createElement('div');
+  barTv.className = 'mk tv';
+  document.getElementById('stage-bar').appendChild(barTv);
+  function wave(pct, w) {
+    const end = Math.max(0, Math.min(w, w * pct));
+    let d = 'M1.5 5';
+    for (let x = 1.5; x < end; x += 4.5) d += ` q2.25 ${((x - 1.5) / 4.5) % 2 ? 6 : -6} 4.5 0`;
+    return `<svg width="${w}" height="10" viewBox="0 0 ${w} 10" aria-hidden="true" style="flex:none">` +
+      `<path d="M${Math.min(w, end + 6)} 5H${w - 1.5}" stroke="color-mix(in srgb, var(--m-fg) 22%, transparent)" stroke-width="3" stroke-linecap="round" fill="none"/>` +
+      `<path d="${d}" stroke="var(--m-primary)" stroke-width="3" stroke-linecap="round" fill="none"/></svg>`;
+  }
+  function renderBar() {
+    const [r, title] = BAR_OPTS[S.bar];
+    const ch = CH[r], j = findP(r, title), p = ch.progs[j], nx = ch.progs[j + 1];
+    const img = progImage(ch, p);
+    const hue = (ch.no * 47 + 190) % 360;
+    const range = q => `${fmt(q.start)} — ${fmt(q.end)}`;
+    const desc = DESC[p.title];
+    barTv.innerHTML =
+      `<div class="abs" style="inset:0;background:radial-gradient(60% 70% at 65% 35%, hsl(${hue} 45% 42%) 0%, transparent 70%), linear-gradient(160deg, hsl(${hue} 35% 24%), hsl(${(hue + 40) % 360} 40% 8%))"></div>` +
+      `<div class="abs" style="left:0;right:0;bottom:0;height:270px;background:linear-gradient(to top, color-mix(in srgb, var(--m-card) 90%, transparent) 0%, color-mix(in srgb, var(--m-card) 70%, transparent) 55%, transparent 100%)"></div>` +
+      `<div class="abs" style="left:58px;right:58px;bottom:24px;display:flex;align-items:center;gap:28px">` +
+        `<div style="width:160px;height:90px;flex:none;display:grid;place-items:center;font-size:34px;line-height:1;font-weight:700;letter-spacing:-.5px">${ch.logo}</div>` +
+        `<div style="flex:1;min-width:0">` +
+          `<div style="display:flex;align-items:baseline;gap:14px"><span class="tnum" style="font-size:28px;line-height:36px;font-weight:500;color:var(--m-muted)">${pad2(ch.no)}</span>` +
+          `<span class="ell" style="font-size:28px;line-height:36px;font-weight:700">${esc(ch.name)}</span></div>` +
+          `<div style="margin-top:20px;display:flex;align-items:center;gap:16px">` +
+            `<span class="tnum" style="width:104px;flex:none;font-weight:500;color:var(--m-primary)">${range(p)}</span>` +
+            `<div style="display:flex;align-items:center;gap:14px;min-width:0"><span class="ell" style="font-size:16px;line-height:24px;font-weight:500">${esc(p.title)}</span>` +
+            `${wave((NOW - p.start) / (p.end - p.start), img ? 96 : 180)}<span class="tnum" style="white-space:nowrap;font-weight:500;color:var(--m-muted)">还剩 ${p.end - NOW} 分钟</span></div></div>` +
+          (desc ? `<div style="margin:4px 0 0 120px;color:var(--m-muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(desc)}</div>` : '') +
+          (nx ? `<div style="margin-top:14px;display:flex;align-items:center;gap:16px;color:var(--m-muted)"><span class="tnum" style="width:104px;flex:none;font-weight:500">${range(nx)}</span>` +
+            `<span style="display:flex;align-items:center;gap:10px;min-width:0"><span style="font-size:12px;line-height:16px;font-weight:500;white-space:nowrap">稍后播放</span><span class="ell">${esc(nx.title)}</span></span></div>` : '') +
+        `</div>` +
+        (img ? `<div class="pslot" style="width:128px;height:72px;border-radius:12px"><img src="${img}" alt=""></div>` : '') +
+      `</div>`;
+  }
+
   /* ───────── 组装 ───────── */
   const mainR = build(document.getElementById('stage-main'), { row: 0, cell: liveIdx(CH[0]) });
   const dlgA = build(document.getElementById('stage-dlg-a'), { row: 0, cell: findP(0, '黄金强档剧场 人世间 第 13 集'), dlg: true });
@@ -893,6 +939,7 @@ ul.plain { margin: 0; padding-left: 20px; display: grid; gap: 6px; color: var(--
     ALL.forEach(R => { renderCells(R); update(R); });
     renderStrips();
     renderPhone();
+    renderBar();
   }
   renderAll();
 
@@ -925,8 +972,8 @@ ul.plain { margin: 0; padding-left: 20px; display: grid; gap: 6px; color: var(--
     const ctl = g.dataset.ctl, v = b.dataset.v;
     if (ctl === 'scheme') document.querySelectorAll('.mock-root').forEach(m => { m.dataset.scheme = v; });
     else if (ctl === 'src') { S.src = v; renderAll(); }
-    else if (ctl === 'thumbs') { S.thumbs = v === 'on'; renderAll(); }
     else if (ctl === 'phone') { S.phone = +v; renderPhone(); }
+    else if (ctl === 'bar') { S.bar = +v; renderBar(); }
   })));
 
   function fit() {

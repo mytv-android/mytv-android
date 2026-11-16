@@ -56,6 +56,8 @@ pub struct Programme {
     pub end: i64,
     pub title: String,
     pub desc: Option<String>,
+    /// 节目图地址，来自 programme 下的 icon；频道图（台标或全天同一张图）已置空。
+    pub icon: Option<String>,
 }
 
 /// Parse options supplied by the Kotlin side.
@@ -121,7 +123,7 @@ fn open_stripped(path: &Path) -> Result<BufReader<File>, Error> {
     Ok(reader)
 }
 
-/// Write a `.epgb` v1 file. Returns `(channel_count, programme_count)`.
+/// Write a `.epgb` v2 file. Returns `(channel_count, programme_count)`.
 pub fn write_epgb(db: &Db, out: &Path, cancel: &dyn Fn() -> bool) -> Result<(u32, u32), Error> {
     epgb::write(db, out, cancel)
 }

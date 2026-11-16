@@ -47,7 +47,7 @@ fn epgb_round_trip() {
     std::fs::remove_file(&out).ok();
 
     assert_eq!(&data[0..8], b"MYTVEPG\0");
-    assert_eq!(u32_at(&data, 8), 1);
+    assert_eq!(u32_at(&data, 8), 2);
     let channel_count = u32_at(&data, 12) as usize;
     let programme_count = u32_at(&data, 16) as usize;
     let name_ref_count = u32_at(&data, 20) as usize;
@@ -66,7 +66,7 @@ fn epgb_round_trip() {
     assert_eq!(programme_offset, name_ref_offset + 4 * name_ref_count);
     assert_eq!(
         string_offset,
-        programme_offset + 24 * programme_count
+        programme_offset + 28 * programme_count
     );
 
     // Payload hash covers everything after the header.
@@ -133,7 +133,7 @@ fn epgb_round_trip() {
         programme_indices(channel)
             .into_iter()
             .map(|index| {
-                u32_at(&data, programme_offset + 24 * index as usize + 16)
+                u32_at(&data, programme_offset + 28 * index as usize + 16)
             })
             .collect()
     };
@@ -145,12 +145,53 @@ fn epgb_round_trip() {
 
     // Programme ordering by start within a channel.
     let indices = programme_indices(&channels[0]);
-    let start = |index: u32| i64_at(&data, programme_offset + 24 * index as usize);
+    let start = |index: u32| i64_at(&data, programme_offset + 28 * index as usize);
     assert!(start(indices[0]) < start(indices[1]));
 
     // Empty desc uses the sentinel.
-    let desc0 = u32_at(&data, programme_offset + 24 * indices[0] as usize + 20);
+    let desc0 = u32_at(&data, programme_offset + 28 * indices[0] as usize + 20);
     assert_eq!(desc0, u32::MAX);
+    // No programme icon uses the sentinel too.
+    let icon0 = u32_at(&data, programme_offset + 28 * indices[0] as usize + 24);
+    assert_eq!(icon0, u32::MAX);
+}
+
+#[test]
+fn epgb_programme_icons() {
+    let xml = r#"<tv>
+        <channel id="c"><display-name>C</display-name><icon src="logo.png"/></channel>
+        <programme channel="c" start="20240101000000"><title>A</title><icon src="still-a.jpg"/></programme>
+        <programme channel="c" start="20240101010000"><title>B</title></programme>
+        <programme channel="c" start="20240101020000"><title>A</title><icon src="still-a.jpg"/></programme>
+        <programme channel="c" start="20240101030000"><title>D</title><icon src="still-d.jpg"/></programme>
+    </tv>"#;
+    let db = parse_xmltv(xml.as_bytes(), &options(), &|| false).unwrap();
+    let out = temp_path("epgb");
+    write_epgb(&db, &out, &|| false).unwrap();
+    let data = std::fs::read(&out).unwrap();
+    std::fs::remove_file(&out).ok();
+
+    let programme_count = u32_at(&data, 16) as usize;
+    let string_count = u32_at(&data, 24) as usize;
+    let programme_offset = u64_at(&data, 48) as usize;
+    let string_offset = u64_at(&data, 56) as usize;
+    assert_eq!(programme_count, 4);
+    assert_eq!(string_offset, programme_offset + 28 * programme_count);
+    // "c", "logo.png", "C", "A", "still-a.jpg", "B", "D", "still-d.jpg": repeated icon URLs share one string.
+    assert_eq!(string_count, 8);
+
+    let offset_table = string_offset + 4;
+    let data_start = offset_table + 4 * (string_count + 1);
+    let string_at = |index: u32| -> &str {
+        let start = u32_at(&data, offset_table + 4 * index as usize) as usize;
+        let end = u32_at(&data, offset_table + 4 * (index as usize + 1)) as usize;
+        std::str::from_utf8(&data[data_start + start..data_start + end]).unwrap()
+    };
+    let icon = |p: usize| u32_at(&data, programme_offset + 28 * p + 24);
+    assert_eq!(string_at(icon(0)), "still-a.jpg");
+    assert_eq!(icon(1), u32::MAX);
+    assert_eq!(icon(2), icon(0));
+    assert_eq!(string_at(icon(3)), "still-d.jpg");
 }
 
 #[test]

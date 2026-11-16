@@ -35,6 +35,11 @@ data class EpgProgramme(
      * 是否为虚拟节目单（用于直播回看等场景）
      */
     val isVirtual: Boolean = false,
+
+    /**
+     * 节目图地址，来自 XMLTV programme 下的 icon
+     */
+    val icon: String? = null,
 ) {
     companion object {
         /**

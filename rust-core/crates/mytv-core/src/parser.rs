@@ -39,8 +39,11 @@ struct PendingProgramme {
     end: i64,
     title: String,
     desc: Option<String>,
+    icon: Option<String>,
     title_preferred: bool,
     desc_preferred: bool,
+    /// programme 元素自身的深度：只认它的直接子元素 icon，rating/star-rating 里的徽标不算节目图。
+    depth: usize,
 }
 
 impl PendingProgramme {
@@ -50,6 +53,7 @@ impl PendingProgramme {
             end: self.end,
             title: self.title,
             desc: self.desc,
+            icon: self.icon,
         }
     }
 }
@@ -223,7 +227,18 @@ fn on_start<R: BufRead>(
             }
         }
         "logo" | "icon" => {
-            if let Some(src) = attr(attrs, "src") {
+            if let Some(programme) = last_programme.as_mut() {
+                // 节目内的 icon 是节目图：只取第一个非空 src，且从不改动频道台标。
+                let element_depth = if empty { *depth + 1 } else { *depth };
+                if programme.icon.is_none() && element_depth == programme.depth + 1 {
+                    if let Some(src) = attr(attrs, "src") {
+                        let src = src.trim();
+                        if !src.is_empty() {
+                            programme.icon = Some(src.to_string());
+                        }
+                    }
+                }
+            } else if let Some(src) = attr(attrs, "src") {
                 if !src.trim().is_empty() {
                     if let Some(channel) = last_channel.as_mut() {
                         channel.logo = Some(src.to_string());
@@ -246,8 +261,10 @@ fn on_start<R: BufRead>(
                     end,
                     title: String::new(),
                     desc: None,
+                    icon: None,
                     title_preferred: false,
                     desc_preferred: false,
+                    depth: if empty { *depth + 1 } else { *depth },
                 });
             }
         }
@@ -419,16 +436,18 @@ fn build_db(channels: Vec<Channel>, programmes: Vec<PendingProgramme>) -> Db {
     }
 
     let mut shared: HashMap<String, std::rc::Rc<[Programme]>> = HashMap::with_capacity(grouped.len());
-    for (channel_id, mut list) in grouped {
-        // Stable sort, matching Kotlin's sortedBy.
-        list.sort_by_key(|programme| programme.start);
-        shared.insert(channel_id, std::rc::Rc::from(list));
-    }
-
     let mut total: u64 = 0;
     let channels = channels
         .into_iter()
         .map(|mut channel| {
+            // 重复频道 id 共用一份节目：在该 id 第一次出现的频道上排序并按它的台标去掉频道图，
+            // 后面同 id 的频道直接复用（各自台标不同时以第一个为准）。
+            if let Some(mut list) = grouped.remove(&channel.id) {
+                // Stable sort, matching Kotlin's sortedBy.
+                list.sort_by_key(|programme| programme.start);
+                drop_channel_images(channel.logo.as_deref(), &mut list);
+                shared.insert(channel.id.clone(), std::rc::Rc::from(list));
+            }
             if let Some(list) = shared.get(&channel.id) {
                 total += list.len() as u64;
                 channel.programmes = std::rc::Rc::clone(list);
@@ -440,5 +459,31 @@ fn build_db(channels: Vec<Channel>, programmes: Vec<PendingProgramme>) -> Db {
     Db {
         channels,
         programmes: total.min(u32::MAX as u64) as u32,
+    }
+}
+
+/// 频道图不算节目图（与 `EpgParser.kt` 的 `dropChannelImages` 同一规则）：
+/// 节目图等于频道台标，或该频道至少两个带图节目且全是同一张图（如 now TV 每个节目都挂频道图）时置空。
+fn drop_channel_images(logo: Option<&str>, programmes: &mut [Programme]) {
+    let logo = logo.map(str::trim);
+    let mut with_icon = 0usize;
+    let mut first: Option<&str> = None;
+    let mut single = true;
+    for icon in programmes.iter().filter_map(|programme| programme.icon.as_deref()) {
+        with_icon += 1;
+        match first {
+            None => first = Some(icon),
+            Some(seen) if seen != icon => single = false,
+            Some(_) => {}
+        }
+    }
+    if with_icon == 0 {
+        return;
+    }
+    let all_same = with_icon >= 2 && single;
+    for programme in programmes.iter_mut() {
+        if all_same || programme.icon.as_deref() == logo {
+            programme.icon = None;
+        }
     }
 }

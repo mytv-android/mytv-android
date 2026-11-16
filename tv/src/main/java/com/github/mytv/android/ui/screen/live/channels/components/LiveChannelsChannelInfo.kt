@@ -18,6 +18,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -54,6 +55,7 @@ import com.github.mytv.android.ui.material.WavyProgressBar
 import com.github.mytv.android.ui.screen.channels.components.ChannelsChannelItemLogo
 import com.github.mytv.android.ui.screen.components.ChannelLogo
 import com.github.mytv.android.ui.screen.components.PlayerQualityTagView
+import com.github.mytv.android.ui.screen.components.ProgrammeImage
 import com.github.mytv.android.ui.screen.components.playerQualityTags
 import com.github.mytv.android.ui.screensold.videoplayer.player.VideoPlayer
 import com.github.mytv.android.ui.screensold.videoplayer.player.ComponentState
@@ -79,6 +81,8 @@ import androidx.compose.ui.res.stringResource
  * @param dense 窄容器（经典选台右下角）：台名不限 5 栏，波浪进度缩短
  * @param showProgrammeDetail 是否显示当前节目简介与下一档；快捷操作不显示，台标随内容缩到 120×68
  * @param isFavoriteProvider 为真时标签组第一个是「★ 已收藏」
+ * @param showProgrammeImage 只有换台信息条打开：当前节目（回看时取回看节目）有图时最右端加 128×72 节目图，
+ * 波浪进度缩到 96dp；没图或加载失败时不占位
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -94,7 +98,17 @@ fun LiveChannelsChannelInfo(
     showChannelLogo: Boolean = true,
     showProgrammeDetail: Boolean = true,
     isFavoriteProvider: () -> Boolean = { false },
+    showProgrammeImage: Boolean = false,
 ) {
+    // 节目图取当前节目，优先级同节目组（回看节目优先）；没开或不显示节目详情时不读节目单
+    val programmeIcon = if (showProgrammeImage && showProgrammeDetail) {
+        (currentPlaybackEpgProgrammeProvider() ?: recentEpgProgrammeProvider()?.now)?.icon
+    } else {
+        null
+    }
+    var programmeIconFailed by remember(programmeIcon) { mutableStateOf(false) }
+    val showImage = programmeIcon != null && !programmeIconFailed
+
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(if (showProgrammeDetail) 28.dp else 24.dp),
@@ -141,6 +155,18 @@ fun LiveChannelsChannelInfo(
                 currentPlaybackEpgProgrammeProvider = currentPlaybackEpgProgrammeProvider,
                 dense = dense,
                 showProgrammeDetail = showProgrammeDetail,
+                // 右侧多了节目图，波浪进度缩短，免得节目名被挤到只剩几个字
+                compactProgress = showImage,
+            )
+        }
+
+        // 节目图自带深色底板，不另加遮罩或底色
+        if (programmeIcon != null && !programmeIconFailed) {
+            ProgrammeImage(
+                url = programmeIcon,
+                shape = LocalDynamicCinemaTokens.current.shapes.item,
+                modifier = Modifier.size(width = 128.dp, height = 72.dp),
+                onError = { programmeIconFailed = true },
             )
         }
     }
@@ -494,6 +520,7 @@ private fun LiveChannelsChannelInfoProgrammes(
     currentPlaybackEpgProgrammeProvider: () -> EpgProgramme? = { null },
     dense: Boolean = false,
     showProgrammeDetail: Boolean = true,
+    compactProgress: Boolean = false,
 ) {
     val videoOverlay = LocalDynamicCinemaTokens.current.videoOverlay
     val playbackProgramme = currentPlaybackEpgProgrammeProvider()
@@ -546,7 +573,7 @@ private fun LiveChannelsChannelInfoProgrammes(
                     WavyProgressBar(
                         progress = currentProgramme.progress(),
                         modifier = Modifier
-                            .width(if (dense) 96.dp else 180.dp)
+                            .width(if (dense || compactProgress) 96.dp else 180.dp)
                             .height(10.dp),
                         colors = ProgressBarColors(
                             barColor = videoOverlay.track,

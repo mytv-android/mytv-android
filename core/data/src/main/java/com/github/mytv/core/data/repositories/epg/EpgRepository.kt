@@ -143,8 +143,12 @@ class EpgRepository(private val source: EpgSource) :
     private suspend fun loadXmlEpgByRust(noCache: Boolean): EpgList? {
         if (!RustCore.isAvailable) return null
         val cache = object : FileCacheRepository(source.cacheFile("epgb").absolutePath, true) {
+            // 格式版本不符（升级前的 v1）当作过期，直接由 Rust 重新生成，不走一次 Kotlin 回退。
             suspend fun open(refresh: suspend () -> InputStream): InputStream =
-                getOrRefreshInputStream({ lastModified, _ -> isExpired(lastModified, noCache) }, refresh)
+                getOrRefreshInputStream(
+                    { lastModified, data -> isExpired(lastModified, noCache) || !EpgBinary.isCurrentVersion(data) },
+                    refresh,
+                )
 
             fun cachedFile(): File = getCacheFile()
         }
@@ -265,6 +269,9 @@ class EpgRepository(private val source: EpgSource) :
     suspend fun getCachedEpgListOrNull(): EpgList? = withContext(Dispatchers.Default) {
         if (source.type in BINARY_CACHE_TYPES && RustCore.isAvailable) {
             val binaryFile = source.cacheFile("epgb")
+            if (binaryFile.isFile && !binaryFile.inputStream().use { EpgBinary.isCurrentVersion(it) }) {
+                rebuildEpgbFromCachedXml(binaryFile)
+            }
             if (binaryFile.isFile && binaryFile.length() > 0L) {
                 runCatching { binaryFile.inputStream().use { EpgBinary.read(it) } }
                     .onSuccess { epgList ->
@@ -285,6 +292,34 @@ class EpgRepository(private val source: EpgSource) :
             if (ex is CancellationException) throw ex
             log.e("加载节目单缓存（${source.name}）失败", ex)
         }.getOrNull()
+    }
+
+    /**
+     * 升级前的旧版 `.epgb` 在只读缓存时段（未到刷新时间）也要能用：只拿已落盘的 xml 原地重建，不联网。
+     * 沿用旧文件的修改时间，过期判断不受影响；xml 不在或转换失败时保持原样。
+     */
+    private suspend fun rebuildEpgbFromCachedXml(binaryFile: File) {
+        val xmlFile = epgXmlRepository.cachedFile()
+        if (!xmlFile.isFile || xmlFile.length() <= 0L) return
+        val tempFile = File(binaryFile.parentFile, "${binaryFile.name}.tmp")
+        try {
+            val counts = RustCore.convert(
+                xml = xmlFile,
+                out = tempFile,
+                preferredLanguage = EpgParser.preferredLanguage(),
+                timeZoneOffsetHours = source.timeZoneOffset,
+            )
+            tempFile.setLastModified(binaryFile.lastModified())
+            if (counts[0] > 0 && tempFile.renameTo(binaryFile)) {
+                log.i("旧版节目单缓存已用本地 xml 重建（${source.name}）")
+            }
+        } catch (ex: Throwable) {
+            currentCoroutineContext().ensureActive()
+            if (ex is CancellationException) throw ex
+            log.e("用本地 xml 重建节目单缓存（${source.name}）失败", ex)
+        } finally {
+            tempFile.delete()
+        }
     }
 
     override suspend fun clearCache() {

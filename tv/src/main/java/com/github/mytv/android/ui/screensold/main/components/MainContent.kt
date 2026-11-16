@@ -883,6 +883,8 @@ fun MainContent(
                     Configs.iptvChannelFavoriteEnable &&
                         favoriteChannelListProvider().any { it.name == mainContentState.currentChannel.name }
                 },
+                // 节目图只在换台信息条显示
+                showProgrammeImage = true,
             )
         }
 

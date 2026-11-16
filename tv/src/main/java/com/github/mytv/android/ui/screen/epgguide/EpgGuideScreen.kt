@@ -64,6 +64,7 @@ import com.github.mytv.core.data.entities.epg.EpgProgramme
 import com.github.mytv.core.data.entities.epg.EpgProgramme.Companion.progress
 import com.github.mytv.android.ui.material.ProgressBar
 import com.github.mytv.android.ui.screen.components.AppScreen
+import com.github.mytv.android.ui.screen.components.ProgrammeImage
 import com.github.mytv.android.ui.screensold.update.UpdateRemindScreen
 import com.github.mytv.android.ui.screen.epgguide.components.EpgGuideCombinedGrid
 import com.github.mytv.android.ui.screen.epgguide.components.EpgGuideProgramDetail
@@ -405,6 +406,9 @@ private fun HeroSection(
     val dynamicCinema = LocalDynamicCinemaTokens.current
     val channel = focusState.channel
     val program = focusState.program
+    // 聚焦节目的节目图：没图或加载失败时图位收起，布局和原来一样
+    val programIcon = program?.icon
+    var programIconFailed by remember(programIcon) { mutableStateOf(false) }
 
     // 焦点在同一频道停留 600ms 才切预览，快速翻动时不反复起播
     var previewChannel by remember { mutableStateOf<Channel?>(null) }
@@ -453,11 +457,26 @@ private fun HeroSection(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // 节目图位与右侧预览同尺寸同圆角（16:9，上下各留 8dp），离卡片边缘 8dp，与预览左右对称
+            val showProgramImage = programIcon != null && !programIconFailed
+            if (programIcon != null && !programIconFailed) {
+                ProgrammeImage(
+                    url = programIcon,
+                    shape = dynamicCinema.shapes.item,
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .padding(vertical = 8.dp)
+                        .aspectRatio(16f / 9f),
+                    onError = { programIconFailed = true },
+                )
+            }
+
             EpgHeroInfo(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .padding(start = 8.dp),
+                    // 图位已离卡片边缘 8dp，信息列不再另加左内边距
+                    .padding(start = if (showProgramImage) 0.dp else 8.dp),
                 channel = channel,
                 program = program,
             )

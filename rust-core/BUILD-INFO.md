@@ -3,12 +3,12 @@
 - rustc: `rustc 1.99.1 (58cf8f9c3 2026-10-13)`
 - NDK: `29.0.14206865` (C:\Users\ldm\AppData\Local\Android\Sdk\ndk\29.0.14206865)
 - Build directory: `rust-core/target` (git-ignored, not committed)
-- Source digest (SHA-256): `1ba75efaff86823b20031c0ae2d89c2ebefed48135b909270c37ddee091de7f7`
+- Source digest (SHA-256): `214206b03ad6325ebebf55cca4ba90a69f586bf85e9bc7d9d097d38dbd8d1a2b`
 
 | ABI | Size (bytes) | SHA-256 |
 | --- | --- | --- |
-| armeabi-v7a | 405000 | 76b31587839fc038c06ad1130160902da6f7a286cd8c4d14db9d98c99b3a2af6 |
-| arm64-v8a | 572168 | 961ece87a9c63e7cb9062f000d4d369d4e5d855bdbf4a519f038505ec527b632 |
-| x86 | 636964 | df96736c845db567171af983578ab4b05ae04887e53fa1f1baca0e2083644549 |
-| x86_64 | 625072 | ea6056aef906d29ce41604ee0237fdbb6e1851750b9c019c54384bf15be26127 |
+| armeabi-v7a | 406232 | 31c90b04b41b48bd5f42e2735c882e54555c05c3adb82670758cb8ca75cdd008 |
+| arm64-v8a | 574232 | c2c11e9e28ed6447e154919e8325983d958e352caba5304d90d386c90e3bc104 |
+| x86 | 639220 | 5bba6e0a2b01d3f25467c2a3a174a90fce31429ccba4a95cd90ef47e1744cc23 |
+| x86_64 | 627424 | 8c83f82d6469a33f282f90bccbb168ac82821ecf6b69671ff61a3b93def4f622 |
 

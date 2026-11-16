@@ -88,6 +88,7 @@ import com.github.mytv.android.ui.material.Surface
 import com.github.mytv.android.ui.rememberChildPadding
 import com.github.mytv.android.ui.screen.components.AppScreen
 import com.github.mytv.android.ui.screen.components.ChannelLogo
+import com.github.mytv.android.ui.screen.components.ProgrammeImage
 import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.utils.DevicePerformance
@@ -1053,6 +1054,22 @@ private fun TvProgramCell(
     val view = LocalView.current
     val showMeta = contentWidth >= showMetaThreshold
 
+    // 缩略图只给正在播、有节目图、内容宽够的块。是否正在播用 derivedStateOf 读共享分钟时钟，
+    // 只在跨过节目起止时重组；没图或太窄的块不建也不读这个 derivedStateOf，分钟跳变照旧只重绘、不重组。
+    val programIcon = program.icon
+    var thumbFailed by remember(programIcon) { mutableStateOf(false) }
+    val showThumb = if (programIcon != null && !thumbFailed && contentWidth >= PROGRAM_THUMB_MIN_WIDTH) {
+        val isLive by remember(program, nowProvider) {
+            androidx.compose.runtime.derivedStateOf {
+                val now = nowProvider()
+                now >= program.startAt && now < program.endAt
+            }
+        }
+        isLive
+    } else {
+        false
+    }
+
     val contentColor = ColorProducer {
         val now = nowProvider()
         val rest = when {
@@ -1156,7 +1173,16 @@ private fun TvProgramCell(
         // 窄块只有标题，垂直居中；够宽时标题下加一行起止时间
         contentAlignment = Alignment.CenterStart,
     ) {
-        Column {
+        // 缩略图和文字同在 Box 里靠左垂直居中，文字让出 64 + 8dp，等同 Row 间距 8，不多套一层布局
+        if (showThumb && programIcon != null) {
+            ProgrammeImage(
+                url = programIcon,
+                shape = RoundedCornerShape(4.dp),
+                modifier = Modifier.size(width = 64.dp, height = 36.dp),
+                onError = { thumbFailed = true },
+            )
+        }
+        Column(modifier = if (showThumb) Modifier.padding(start = 72.dp) else Modifier) {
             BasicText(
                 text = program.title,
                 style = MaterialTheme.typography.titleSmall,
@@ -1195,6 +1221,10 @@ private fun ProgramBlock(
     val card = dynamicCinema.state.card
     // 直接由已知块宽判断，替代每个节目块一个 BoxWithConstraints 子组合。
     val showMeta = contentWidth >= showMetaThreshold
+    // 正在播、有节目图且内容宽够的块在文字前放缩略图；没图或加载失败时不组合
+    val programIcon = program?.icon
+    var thumbFailed by remember(programIcon) { mutableStateOf(false) }
+    val thumbUrl = programIcon?.takeIf { isLive && !thumbFailed && contentWidth >= PROGRAM_THUMB_MIN_WIDTH }
 
     Surface(
         // Surface(onSelect=…) 内部走 combinedClickable，它无条件 delegate 一个
@@ -1220,7 +1250,8 @@ private fun ProgramBlock(
         shape = dynamicCinema.shapes.chip,
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            Column(
+            // 缩略图与文字列垂直居中、间距 8；没有缩略图时只有文字列，布局同原来
+            Row(
                 modifier = Modifier
                     .padding(
                         horizontal = when {
@@ -1237,39 +1268,53 @@ private fun ProgramBlock(
                             else -> 9.dp
                         },
                     ),
-                verticalArrangement = Arrangement.spacedBy(if (portraitLayout) 3.dp else 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (showMeta && program != null) {
-                    Text(
-                        text = "${EPG_TIME_FMT.format(program.startAt)}–${EPG_TIME_FMT.format(program.endAt)}",
-                        style = (if (portraitLayout) MaterialTheme.typography.labelSmall
-                        else MaterialTheme.typography.labelMedium).copy(fontFeatureSettings = "tnum"),
-                        // 跟随 Surface 当前内容色（静息/聚焦自动切换）
-                        color = LocalContentColor.current.copy(alpha = 0.74f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                if (thumbUrl != null) {
+                    ProgrammeImage(
+                        url = thumbUrl,
+                        shape = RoundedCornerShape(4.dp),
+                        modifier = Modifier.size(width = 64.dp, height = 36.dp),
+                        onError = { thumbFailed = true },
                     )
                 }
 
-                Text(
-                    text = program?.title ?: stringResource(R.string.ui_no_program),
-                    style = if (portraitLayout) MaterialTheme.typography.labelMediumEmphasized
-                    else MaterialTheme.typography.titleSmall,
-                    maxLines = if (showMeta) 2 else 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(if (portraitLayout) 3.dp else 4.dp),
+                ) {
+                    if (showMeta && program != null) {
+                        Text(
+                            text = "${EPG_TIME_FMT.format(program.startAt)}–${EPG_TIME_FMT.format(program.endAt)}",
+                            style = (if (portraitLayout) MaterialTheme.typography.labelSmall
+                            else MaterialTheme.typography.labelMedium).copy(fontFeatureSettings = "tnum"),
+                            // 跟随 Surface 当前内容色（静息/聚焦自动切换）
+                            color = LocalContentColor.current.copy(alpha = 0.74f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
 
-                if (!portraitLayout && isLive && program != null) {
-                    ProgressBar(
-                        progress = program.progress(now),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(3.dp),
-                        colors = ProgressBarColors(
-                            barColor = LocalContentColor.current.copy(alpha = 0.24f),
-                            progressColor = LocalContentColor.current,
-                        ),
+                    Text(
+                        text = program?.title ?: stringResource(R.string.ui_no_program),
+                        style = if (portraitLayout) MaterialTheme.typography.labelMediumEmphasized
+                        else MaterialTheme.typography.titleSmall,
+                        maxLines = if (showMeta) 2 else 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
+
+                    if (!portraitLayout && isLive && program != null) {
+                        ProgressBar(
+                            progress = program.progress(now),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(3.dp),
+                            colors = ProgressBarColors(
+                                barColor = LocalContentColor.current.copy(alpha = 0.24f),
+                                progressColor = LocalContentColor.current,
+                            ),
+                        )
+                    }
                 }
             }
 
@@ -1310,3 +1355,6 @@ private fun EpgGuideCombinedGridPreview() {
 private val EPG_DAY_LABEL_FMT = SimpleDateFormat("EEE", Locale.getDefault())
 private val EPG_DATE_LABEL_FMT = SimpleDateFormat("MM/dd", Locale.getDefault())
 private val EPG_TIME_FMT = SimpleDateFormat("HH:mm", Locale.getDefault())
+
+// 节目块内容宽达到它才放缩略图（64 缩略图 + 8 间距后仍给文字留出空间）
+private val PROGRAM_THUMB_MIN_WIDTH = 160.dp

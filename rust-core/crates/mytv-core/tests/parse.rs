@@ -145,6 +145,84 @@ fn logo_rules() {
 }
 
 #[test]
+fn programme_icons() {
+    let xml = r#"<tv>
+        <channel id="c">
+            <display-name>C</display-name>
+            <icon src="logo.png"/>
+        </channel>
+        <programme channel="c" start="20240101000000">
+            <title>Trimmed</title>
+            <icon src="  a.jpg  "/>
+            <icon src="ignored.jpg"/>
+        </programme>
+        <programme channel="c" start="20240101010000">
+            <title>Blank first</title>
+            <icon src=" "/>
+            <icon src="b.jpg"></icon>
+        </programme>
+        <programme channel="c" start="20240101020000">
+            <title>Rating badge only</title>
+            <rating system="BBFC"><value>PG</value><icon src="pg.png"/></rating>
+        </programme>
+        <programme channel="c" start="20240101030000"><title>None</title></programme>
+    </tv>"#;
+    let db = parse(xml);
+    let channel = &db.channels[0];
+    // Programme icons never touch the channel logo.
+    assert_eq!(channel.logo.as_deref(), Some("logo.png"));
+    let programmes = &channel.programmes;
+    assert_eq!(programmes[0].icon.as_deref(), Some("a.jpg"));
+    assert_eq!(programmes[1].icon.as_deref(), Some("b.jpg"));
+    // Icons nested in rating/star-rating are badges, not programme images.
+    assert_eq!(programmes[2].icon, None);
+    assert_eq!(programmes[3].icon, None);
+}
+
+#[test]
+fn programme_icon_equal_to_channel_logo_is_dropped() {
+    let xml = r#"<tv>
+        <channel id="c"><display-name>C</display-name><icon src="logo.png "/></channel>
+        <programme channel="c" start="20240101000000"><title>a</title><icon src="logo.png"/></programme>
+        <programme channel="c" start="20240101010000"><title>b</title><icon src="b.jpg"/></programme>
+        <programme channel="c" start="20240101020000"><title>c</title><icon src="c.jpg"/></programme>
+    </tv>"#;
+    let db = parse(xml);
+    let programmes = &db.channels[0].programmes;
+    assert_eq!(programmes[0].icon, None);
+    assert_eq!(programmes[1].icon.as_deref(), Some("b.jpg"));
+    assert_eq!(programmes[2].icon.as_deref(), Some("c.jpg"));
+}
+
+#[test]
+fn single_repeated_programme_icon_is_a_channel_image() {
+    let xml = r#"<tv>
+        <channel id="hk"><display-name>HK</display-name><icon src="logo.png"/></channel>
+        <channel id="one"><display-name>One</display-name></channel>
+        <channel id="uk"><display-name>UK</display-name></channel>
+        <programme channel="hk" start="20240101000000"><title>a</title><icon src="channel.png"/></programme>
+        <programme channel="hk" start="20240101010000"><title>b</title></programme>
+        <programme channel="hk" start="20240101020000"><title>c</title><icon src="channel.png"/></programme>
+        <programme channel="one" start="20240101000000"><title>only</title><icon src="still.jpg"/></programme>
+        <programme channel="one" start="20240101010000"><title>none</title></programme>
+        <programme channel="uk" start="20240101000000"><title>x</title><icon src="x.jpg"/></programme>
+        <programme channel="uk" start="20240101010000"><title>x</title><icon src="x.jpg"/></programme>
+        <programme channel="uk" start="20240101020000"><title>y</title><icon src="y.jpg"/></programme>
+    </tv>"#;
+    let db = parse(xml);
+    // ≥2 programmes with an icon, all the same URL: the channel's own image.
+    assert!(db.channels[0].programmes.iter().all(|p| p.icon.is_none()));
+    assert_eq!(db.channels[0].logo.as_deref(), Some("logo.png"));
+    // A single programme with an icon is kept.
+    assert_eq!(db.channels[1].programmes[0].icon.as_deref(), Some("still.jpg"));
+    // Two distinct URLs: repeats are real programme stills and are kept.
+    let uk = &db.channels[2].programmes;
+    assert_eq!(uk[0].icon.as_deref(), Some("x.jpg"));
+    assert_eq!(uk[1].icon.as_deref(), Some("x.jpg"));
+    assert_eq!(uk[2].icon.as_deref(), Some("y.jpg"));
+}
+
+#[test]
 fn entities_numeric_refs_and_cdata() {
     let xml = r#"<tv>
         <channel id="c"><display-name>C &amp; D</display-name></channel>

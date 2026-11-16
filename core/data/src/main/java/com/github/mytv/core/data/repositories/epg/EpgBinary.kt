@@ -5,18 +5,19 @@ import com.github.mytv.core.data.entities.epg.EpgList
 import com.github.mytv.core.data.entities.epg.EpgProgramme
 import com.github.mytv.core.data.entities.epg.EpgProgrammeList
 import com.github.mytv.core.data.utils.ChannelAlias
+import java.io.DataInputStream
 import java.io.File
 import java.io.InputStream
 
 /**
- * 读取 Rust 侧写出的 `.epgb` v1（小端）。格式与 `rust-core/crates/mytv-core/src/epgb.rs` 一致，
+ * 读取 Rust 侧写出的 `.epgb` v2（小端）。格式与 `rust-core/crates/mytv-core/src/epgb.rs` 一致，
  * 任何校验失败都抛异常，由调用方删除缓存并回退 Kotlin 解析。
  */
 object EpgBinary {
     private const val HEADER_SIZE = 72
-    private const val VERSION = 1
+    private const val VERSION = 2
     private const val CHANNEL_SIZE = 24
-    private const val PROGRAMME_SIZE = 24
+    private const val PROGRAMME_SIZE = 28
 
     /** 0xFFFFFFFF：没有对应的字符串 */
     private const val NO_STRING = -1
@@ -42,6 +43,13 @@ object EpgBinary {
         require(u32(header, 8) == VERSION) { "epgb 版本不支持" }
         u32(header, 12) to u32(header, 16)
     }
+
+    /** 文件头魔数与版本是否为当前格式；旧版本（如 v1）缓存按过期处理，直接重新生成。 */
+    fun isCurrentVersion(input: InputStream?): Boolean = input != null && runCatching {
+        val header = ByteArray(12)
+        DataInputStream(input).readFully(header)
+        MAGIC.indices.all { header[it] == MAGIC[it] } && u32(header, 8) == VERSION
+    }.getOrDefault(false)
 
     fun read(input: InputStream): EpgList = read(input.readBytes())
 
@@ -91,6 +99,9 @@ object EpgBinary {
             return String(bytes, start, end - start, Charsets.UTF_8)
         }
 
+        // 节目图地址高度重复（同一节目天天同一张图），按字符串索引复用同一个 String 实例。
+        val icons = HashMap<Int, String>()
+
         val channels = ArrayList<Epg>(channelCount)
         for (c in 0 until channelCount) {
             val base = channelOffset.toInt() + c * CHANNEL_SIZE
@@ -118,12 +129,14 @@ object EpgBinary {
             for (p in 0 until programmeCountOfChannel) {
                 val at = programmeOffset.toInt() + (programmeStart + p) * PROGRAMME_SIZE
                 val descriptionIndex = u32(bytes, at + 20)
+                val iconIndex = u32(bytes, at + 24)
                 programmes.add(
                     EpgProgramme(
                         startAt = i64(bytes, at),
                         endAt = i64(bytes, at + 8),
                         title = stringAt(u32(bytes, at + 16)),
                         description = if (descriptionIndex == NO_STRING) null else stringAt(descriptionIndex),
+                        icon = if (iconIndex == NO_STRING) null else icons.getOrPut(iconIndex) { stringAt(iconIndex) },
                     )
                 )
             }

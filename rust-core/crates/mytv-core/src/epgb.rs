@@ -1,4 +1,6 @@
-//! `.epgb` v1 writer (little-endian).
+//! `.epgb` v2 writer (little-endian).
+//!
+//! v2：节目记录 28 字节 = start i64、end i64、title u32、desc u32、icon u32（无则 0xFFFFFFFF）。
 //!
 //! 直接流式写入文件：不构造整份输出缓冲，也不复制字符串池，
 //! 峰值只剩解析结果本身。
@@ -12,11 +14,11 @@ use xxhash_rust::xxh64::Xxh64;
 use crate::{Db, Error};
 
 const MAGIC: &[u8; 8] = b"MYTVEPG\0";
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 const NONE_STRING: u32 = 0xFFFF_FFFF;
 const HEADER_SIZE: u64 = 72;
 const CHANNEL_SIZE: u64 = 24;
-const PROGRAMME_SIZE: u64 = 24;
+const PROGRAMME_SIZE: u64 = 28;
 const NAME_REF_SIZE: u64 = 4;
 const HASH_OFFSET: u64 = 64;
 
@@ -115,7 +117,7 @@ pub(crate) fn write(
         });
     }
 
-    // 先登记全部标题/简介的字符串索引，再回头算每频道的节目段起点。
+    // 先登记全部标题/简介/节目图的字符串索引，再回头算每频道的节目段起点。
     for (index, channel) in db.channels.iter().enumerate() {
         for programme in channel.programmes.iter() {
             ticker += 1;
@@ -128,6 +130,9 @@ pub(crate) fn write(
             interner.intern(&programme.title)?;
             if let Some(desc) = &programme.desc {
                 interner.intern(desc)?;
+            }
+            if let Some(icon) = &programme.icon {
+                interner.intern(icon)?;
             }
         }
         enc_channels[index].prog_count = to_u32(channel.programmes.len(), "programme count")?;
@@ -217,11 +222,16 @@ pub(crate) fn write(
                 Some(desc) => interner.map[desc.as_str()],
                 None => NONE_STRING,
             };
+            let icon = match &programme.icon {
+                Some(icon) => interner.map[icon.as_str()],
+                None => NONE_STRING,
+            };
             let mut record = [0u8; PROGRAMME_SIZE as usize];
             record[0..8].copy_from_slice(&programme.start.to_le_bytes());
             record[8..16].copy_from_slice(&programme.end.to_le_bytes());
             record[16..20].copy_from_slice(&title.to_le_bytes());
             record[20..24].copy_from_slice(&desc.to_le_bytes());
+            record[24..28].copy_from_slice(&icon.to_le_bytes());
             writer.write_all(&record).map_err(Error::Io)?;
         }
     }
