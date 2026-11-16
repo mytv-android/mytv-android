@@ -1073,8 +1073,13 @@ class MainContentState(
             Configs.videoPlayerCore = Configs.globalVideoPlayerCore
             Configs.videoPlayerForceSoftDecode = Configs.globalVideoPlayerForceSoftDecode
             // 分组级参数 DE：仅覆盖全局内核，优先级低于按 Host/URL/设备 记忆的解码配置
-            groupConfig["DE"]?.trim()?.toIntOrNull()?.let {
-                Configs.videoPlayerCore = Configs.VideoPlayerCore.fromValue(it)
+            groupConfig["DE"]?.trim()?.toIntOrNull()?.let { de ->
+                val core = Configs.VideoPlayerCore.fromValue(de)
+                // 上面的日志打的是覆盖前的全局值，而这次覆盖是静默的；不改内核就不打，免得每个换台都刷
+                if (core != Configs.videoPlayerCore) {
+                    log.i("分组级参数 DE=$de 覆盖全局设置，内核: ${Configs.videoPlayerCore} -> $core")
+                }
+                Configs.videoPlayerCore = core
             }
         }
         // 分组级参数 SC：显示模式，仅覆盖全局设置
