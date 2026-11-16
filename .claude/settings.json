@@ -1,9 +1,4 @@
 {
-  "enabledPlugins": {
-    "code-review@claude-plugins-official": true,
-    "code-simplifier@claude-plugins-official": true,
-    "kotlin-lsp@claude-plugins-official": true
-  },
   "hooks": {
     "PreToolUse": [
       {
@@ -24,12 +19,18 @@
         "hooks": [
           {
             "type": "command",
-            "command": "FILE=$(cat | jq -r '.tool_input.file_path // .tool_input.path // empty') && if echo \"$FILE\" | grep -qE '\\.kt$'; then echo \"[static-check] Kotlin file modified: $FILE \u2014 run /static-check verification before marking work complete\"; fi",
+            "command": "FILE=$(cat | jq -r '.tool_input.file_path // .tool_input.path // empty') && if echo \"$FILE\" | grep -qE '\\.kt$'; then echo \"[static-check] Kotlin file modified: $FILE — run /static-check verification before marking work complete\"; fi",
             "shell": "bash",
             "timeout": 3
           }
         ]
       }
     ]
+  },
+  "enabledPlugins": {
+    "code-review@claude-plugins-official": true,
+    "code-simplifier@claude-plugins-official": true,
+    "kotlin-lsp@claude-plugins-official": true,
+    "android-skills@android-skills": true
   }
 }
