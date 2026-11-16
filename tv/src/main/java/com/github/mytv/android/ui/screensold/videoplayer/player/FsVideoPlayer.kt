@@ -405,10 +405,13 @@ class FsVideoPlayer(
         val betterDetection = Configs.videoPlayerApplyBetterDetection
         val analyzeDurationUs = line?.ijkAnalyzeDurationUs
             ?: if (betterDetection) 2_500_000L else 1L
+        // nobuffer 会丢掉探测期间读到的包。直播换台时首个关键帧（连同 SPS/PPS）常常就在这些包里，
+        // 丢了解码器只能等下一个关键帧，直播源不带它。
         player.setOption(
             FSPlayer.OPT_CATEGORY_FORMAT,
             "fflags",
-            if (betterDetection) "+discardcorrupt+genpts+nobuffer" else "+fastseek+nobuffer",
+            (if (betterDetection) "+discardcorrupt+genpts" else "+fastseek") +
+                if (realtimeLive) "" else "+nobuffer",
         )
         player.setOption(FSPlayer.OPT_CATEGORY_FORMAT, "analyzeduration", analyzeDurationUs)
         player.setOption(
@@ -419,6 +422,9 @@ class FsVideoPlayer(
         if (realtimeLive) {
             // 直播源：首路音视频参数齐就结束探测，不被迟到的副轨/图文流拖到探测上限
             player.setOption(FSPlayer.OPT_CATEGORY_PLAYER, "probe-early-exit", 1L)
+            // 视频参数一齐就开播，音频参数留到后台接着探：TS 里的 AAC 要解出首包才知道采样率和声道，
+            // 等它会把视频首帧一起拖住
+            player.setOption(FSPlayer.OPT_CATEGORY_PLAYER, "probe-streaming", 1L)
             // 换台先出画：只开视频轨，音频等首帧上屏后再补开。音频那条要建
             // AudioTrack、开音频解码器，排在视频前面时整段都算进换台时间。
             player.setOption(FSPlayer.OPT_CATEGORY_PLAYER, "video-first", 1L)
