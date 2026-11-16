@@ -152,7 +152,15 @@ class FsVideoPlayer(
         leadTimeUsProvider = { Configs.videoPlayerASRLeadTimeMs.coerceAtLeast(0) * 1_000L },
     )
 
-    override val rendersTextSubtitlesNatively: Boolean = true
+    /**
+     * 硬解直出应用 Surface 时画面不经内核渲染器，内核字幕画不上去，原文改由 SubtitleView 显示；
+     * 软解仍由内核渲染。由 MEDIA_INFO_VIDEO_DECODER_OPEN 的解码器类型决定。
+     */
+    @Volatile
+    private var videoDirectOutput = false
+
+    override val rendersTextSubtitlesNatively: Boolean
+        get() = !videoDirectOutput
 
     override val supportsColdStartLoadTimeoutRetry = true
 
@@ -228,6 +236,7 @@ class FsVideoPlayer(
         lastPlaybackPositionMs = 0L
         playbackIsPlaying = false
         failedPlaybackStreamingFallbackModelId = null
+        videoDirectOutput = false
         stopSubtitleTick()
         prepareJob?.cancel()
         prepareJob = coroutineScope.launch(Dispatchers.IO) {
@@ -311,6 +320,9 @@ class FsVideoPlayer(
                         packetTapBufferOptions,
                         realtimeLiveSource,
                     )
+                    // 硬解直出到 Surface，解码器在 prepare 里打开时就要拿到窗口；
+                    // 首次起播时 Surface 可能还没挂上（onPrepared 才挂），这里先挂一次。
+                    attachCachedSurface(target)
                     target.setDataSource(playData.url)
                     target.prepareAsync()
                     triggerPrepared()
@@ -771,6 +783,15 @@ class FsVideoPlayer(
     fun loadExternalSubtitle(path: String): Boolean =
         _player?.let { runCatching { it.loadThenActiveSubtitle(path) }.getOrDefault(false) } ?: false
 
+    /** 把当前视频 Surface 挂给内核；须在内核线程调用。 */
+    private fun attachCachedSurface(p: FSPlayer) {
+        cacheSurfaceView?.holder?.let { holder ->
+            if (holder.surface.isValid) p.setDisplay(holder)
+        }
+        rawVideoSurface?.let { p.setSurface(it) }
+            ?: cacheSurfaceTexture?.let { p.setSurface(it) }
+    }
+
     private fun attachSurfaceHolder(holder: SurfaceHolder) {
         if (!initialized || !holder.surface.isValid) return
         withKernelThread { it.setDisplay(holder) }
@@ -792,11 +813,7 @@ class FsVideoPlayer(
         // 这些 JNI 调用在 reset/stop 期间会长时间不返回，放主线程就是整个 UI 卡死。
         withKernelThread { p ->
             if (p !== target) return@withKernelThread
-            cacheSurfaceView?.holder?.let { holder ->
-                if (holder.surface.isValid) p.setDisplay(holder)
-            }
-            rawVideoSurface?.let { p.setSurface(it) }
-                ?: cacheSurfaceTexture?.let { p.setSurface(it) }
+            attachCachedSurface(p)
             p.setVolume(cachedVolume, cachedVolume)
             if (appliedSpeed != 1f) runCatching { p.setSpeed(appliedSpeed) }
             p.start()
@@ -840,8 +857,12 @@ class FsVideoPlayer(
             IMediaPlayer.MEDIA_INFO_BUFFERING_END -> triggerBuffering(false)
             IMediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START,
             IMediaPlayer.MEDIA_INFO_AUDIO_RENDERING_START,
-            IMediaPlayer.MEDIA_INFO_VIDEO_DECODER_OPEN,
             -> triggerReady()
+
+            IMediaPlayer.MEDIA_INFO_VIDEO_DECODER_OPEN -> {
+                videoDirectOutput = extra == VIDEO_DECODER_MEDIACODEC_DIRECT
+                triggerReady()
+            }
 
             IMediaPlayer.MEDIA_INFO_METADATA_UPDATE -> refreshMetadata(mp as FSPlayer)
             IMediaPlayer.MEDIA_INFO_PLAYBACK_STATE_CHANGED -> {
@@ -929,7 +950,8 @@ class FsVideoPlayer(
             while (_player === target) {
                 val position = runCatching { target.currentPosition }.getOrNull() ?: break
                 val active = textCues.filter { position >= it.beginMs && position < it.endMs }
-                val key = active.joinToString("\u0000") { it.text }
+                // 直出状态也算进 key：切换后同一条字幕要按新的原文显示方式重推
+                val key = "$videoDirectOutput\u0000" + active.joinToString("\u0000") { it.text }
                 if (key != lastKey) {
                     lastKey = key
                     val cues = active.map { cue ->
@@ -1432,6 +1454,9 @@ class FsVideoPlayer(
         private const val TIMED_TEXT_SEPARATOR = '\u0001'
         private const val SUBTITLE_TICK_INTERVAL_MS = 200L
         private const val CUE_KEEP_WINDOW_MS = 30_000L
+
+        /** MEDIA_INFO_VIDEO_DECODER_OPEN 的 extra：FFP_PROPV_DECODER_MEDIACODEC，硬解直出 Surface。 */
+        private const val VIDEO_DECODER_MEDIACODEC_DIRECT = 2
 
         private const val ERROR_PLAY_DATA = 10100
         private const val ERROR_PREPARE = 10101
