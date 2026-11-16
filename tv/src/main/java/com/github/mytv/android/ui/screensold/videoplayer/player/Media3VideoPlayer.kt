@@ -79,10 +79,16 @@ import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserException
 import java.io.File
 import java.io.IOException
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.Proxy
+import java.net.Socket
 import java.util.UUID
 import java.util.Locale
+import javax.net.SocketFactory
 import com.github.mytv.core.data.entities.channel.ChannelLine
 import com.github.mytv.android.ui.utils.Configs
+import com.github.mytv.core.data.network.DownloadProxy
 import com.github.mytv.core.data.utils.Logger
 import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AheadAsrState
 import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AheadHttpClient
@@ -1097,6 +1103,8 @@ class Media3VideoPlayer(
                 C.CONTENT_TYPE_RTSP -> {
                     val factory = RtspMediaSource.Factory()
                         .setForceUseRtpTcp(Configs.videoPlayerRtspTransport == Configs.RtspTransport.TCP)
+                    // rtsp 不经 DataSource，代理只能在 Socket 层做（见 rtspSocksSocketFactory）
+                    rtspSocksSocketFactory(playData.url)?.let { factory.setSocketFactory(it) }
                     factory.createMediaSource(mediaItem)
                 }
 
@@ -1124,6 +1132,23 @@ class Media3VideoPlayer(
             }
         }
         return null
+    }
+
+    /**
+     * rtsp 走 [RtspMediaSource]，不经 DataSource，所以 [PlayerHttpStackFactory] 里那套代理对它无效，
+     * 只能在 Socket 层做。只有 SOCKS 能包任意 TCP，握手（含 user:pass 的 RFC 1929 认证）由
+     * libcore SocksSocketImpl 完成；HTTP 代理只能 CONNECT，media3 的 rtsp 不支持。
+     * UDP 传输的 rtsp/rtp 仍无法代理，需先把 RTSP 传输方式设成 TCP。
+     */
+    private fun rtspSocksSocketFactory(url: String): SocketFactory? {
+        val proxy = resolveEffectiveProxy(url) ?: return null
+        val parsed = DownloadProxy.parseProxyDetailed(proxy)
+        if (parsed == null || parsed.proxy.type() != Proxy.Type.SOCKS) {
+            logger.i("RTSP 代理仅支持 SOCKS，已跳过: $proxy")
+            return null
+        }
+        DownloadProxy.registerProxyAuth(parsed)
+        return SocksSocketFactory(parsed.proxy)
     }
 
     private fun prepare(contentType: Int? = null) {
@@ -2137,4 +2162,27 @@ class FixedDashManifestParser : DashManifestParser() {
     private companion object {
         const val TAG = "FixedDashManifestParser"
     }
+}
+
+/**
+ * 把连接交给 SOCKS 代理的 [SocketFactory]，供 [RtspMediaSource.Factory.setSocketFactory] 用。
+ * RtspClient 只调 createSocket(host, port)，其余重载保持一致语义。
+ */
+private class SocksSocketFactory(private val proxy: Proxy) : SocketFactory() {
+    override fun createSocket(): Socket = Socket(proxy)
+
+    override fun createSocket(host: String, port: Int): Socket =
+        Socket(proxy).apply { connect(InetSocketAddress(host, port)) }
+
+    override fun createSocket(host: InetAddress, port: Int): Socket =
+        createSocket(host.hostAddress, port)
+
+    override fun createSocket(host: String, port: Int, localAddr: InetAddress?, localPort: Int): Socket =
+        Socket(proxy).apply {
+            localAddr?.let { bind(InetSocketAddress(it, localPort)) }
+            connect(InetSocketAddress(host, port))
+        }
+
+    override fun createSocket(host: InetAddress, port: Int, localAddr: InetAddress?, localPort: Int): Socket =
+        createSocket(host.hostAddress, port, localAddr, localPort)
 }
