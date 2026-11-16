@@ -563,7 +563,7 @@
     <string name="ui_player_view_asr_enabled">Enable Real-time Subtitles</string>
     <string name="ui_player_view_asr_enabled_desc">When enabled, audio will be automatically recognized and subtitles generated</string>
     <string name="ui_player_view_asr_recognition_model">Recognition Model</string>
-    <string name="ui_player_view_asr_recognition_model_desc">Select speech recognition model (not yet implemented, coming soon)</string>
+    <string name="ui_player_view_asr_recognition_model_desc">Enter the model ID; models that are not downloaded yet must be installed under Settings › Casting &amp; extensions › Components first</string>
     <string name="ui_player_view_asr_translation_model">Translation Model</string>
     <string name="ui_player_view_asr_translation_model_desc">Select translation model to translate recognition results to target language (not yet implemented, coming soon)</string>
     <string name="ui_player_view_asr_model_not_downloaded">Not downloaded</string>

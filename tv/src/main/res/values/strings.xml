@@ -578,7 +578,7 @@
     <string name="ui_player_view_asr_enabled">启用实时字幕</string>
     <string name="ui_player_view_asr_enabled_desc">开启后将自动识别音频并生成字幕</string>
     <string name="ui_player_view_asr_recognition_model">识别模型</string>
-    <string name="ui_player_view_asr_recognition_model_desc">选择语音识别模型（暂未实现，敬请期待）</string>
+    <string name="ui_player_view_asr_recognition_model_desc">填模型 ID；未下载的模型需先在设置 › 投屏与扩展 › 组件下载里安装</string>
     <string name="ui_player_view_asr_translation_model">翻译模型</string>
     <string name="ui_player_view_asr_translation_model_desc">选择翻译模型，将识别结果翻译为目标语言（暂未实现，敬请期待）</string>
     <string name="ui_player_view_asr_model_not_downloaded">未下载</string>
@@ -1218,7 +1218,7 @@
     <string name="settings_control_fullscreen_same_as_key">全屏播放时生效，和遥控器%1$s是同一项设置</string>
     <string name="settings_section_cast_cast">投屏</string>
     <string name="settings_cast_panel_link">设备名称与投屏状态</string>
-    <string name="settings_cast_script_desc">运行 Python / PHP 脚本，生成能播放的直播源</string>
+    <string name="settings_cast_script_desc">运行 Python / PHP / JS 脚本，生成能播放的直播源</string>
     <string name="settings_section_cast_components">可下载组件</string>
     <string name="settings_cast_components_desc">Python、PHP、AirPlay、语音识别、播放内核等，用到时再下载</string>
     <string name="settings_component_python_desc">脚本服务需要，约 7 MB</string>
