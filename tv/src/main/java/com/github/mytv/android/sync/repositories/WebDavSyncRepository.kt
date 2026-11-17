@@ -67,7 +67,7 @@ class WebDavSyncRepository(
         }) { body ->
             body.close()
             true
-        }
+        }!!
     }
 
     /** 逐级 MKCOL 创建目标文件的父目录；建不动（已存在 / 无权限）时忽略，交给 PUT 报出真实原因 */
