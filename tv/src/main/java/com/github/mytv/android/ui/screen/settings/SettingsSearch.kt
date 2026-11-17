@@ -18,6 +18,7 @@ import com.github.mytv.android.ui.screen.settings.components.cloudSyncProviderCh
 import com.github.mytv.android.ui.screen.settings.components.epgRefreshTimeThresholdChoice
 import com.github.mytv.android.ui.screen.settings.components.iptvHybridModeChoice
 import com.github.mytv.android.ui.screen.settings.components.iptvSourceCacheTimeChoice
+import com.github.mytv.android.ui.screen.settings.components.githubMirrorChoice
 import com.github.mytv.android.ui.screen.settings.components.networkRetryCountChoice
 import com.github.mytv.android.ui.screen.settings.components.networkRetryIntervalChoice
 import com.github.mytv.android.ui.screen.settings.components.pickerSpec
@@ -895,6 +896,12 @@ fun rememberSettingsSearchEntries(
         title = stringResource(R.string.ui_player_view_dns),
         description = stringResource(R.string.ui_player_view_dns_desc),
         value = Configs.videoPlayerDns,
+    )
+    list += choiceEntry(
+        category = SettingsCategories.NETWORK,
+        title = stringResource(R.string.settings_network_github_mirror),
+        choice = githubMirrorChoice(),
+        description = stringResource(R.string.settings_network_github_mirror_desc),
     )
     list += SettingsSearchEntry(
         category = SettingsCategories.NETWORK,
