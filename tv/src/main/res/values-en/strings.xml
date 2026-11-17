@@ -1199,7 +1199,7 @@
     <string name="settings_control_fullscreen_same_as_key">Works during full-screen playback; same setting as the remote\'s %1$s</string>
     <string name="settings_section_cast_cast">Casting</string>
     <string name="settings_cast_panel_link">Device name &amp; cast status</string>
-    <string name="settings_cast_script_desc">Run Python / PHP scripts that generate playable live sources</string>
+    <string name="settings_cast_script_desc">Run Python / PHP / JS scripts that generate playable live sources</string>
     <string name="settings_section_cast_components">Downloadable components</string>
     <string name="settings_cast_components_desc">Python, PHP, AirPlay, speech recognition, player cores and more; download when needed</string>
     <string name="settings_component_python_desc">Needed by script services, about 7 MB</string>

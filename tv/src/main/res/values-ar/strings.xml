@@ -1086,7 +1086,7 @@
     <string name="settings_control_fullscreen_same_as_key">يعمل أثناء التشغيل بملء الشاشة؛ نفس إعداد %1$s في جهاز التحكم</string>
     <string name="settings_section_cast_cast">البث</string>
     <string name="settings_cast_panel_link">اسم الجهاز وحالة البث</string>
-    <string name="settings_cast_script_desc">تشغيل سكربتات Python / PHP لإنشاء مصادر بث قابلة للتشغيل</string>
+    <string name="settings_cast_script_desc">تشغيل سكربتات Python / PHP / JS لإنشاء مصادر بث قابلة للتشغيل</string>
     <string name="settings_section_cast_components">المكوّنات القابلة للتنزيل</string>
     <string name="settings_cast_components_desc">Python وPHP وAirPlay والتعرف على الكلام ونوى التشغيل وغيرها؛ تُنزَّل عند الحاجة</string>
     <string name="settings_component_python_desc">مطلوبة لخدمات السكربتات، حوالي 7 ميجابايت</string>
