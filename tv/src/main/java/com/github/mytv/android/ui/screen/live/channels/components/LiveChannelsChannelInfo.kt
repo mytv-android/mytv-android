@@ -28,11 +28,13 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -46,6 +48,7 @@ import com.github.mytv.core.data.entities.epg.EpgProgramme.Companion.progress
 import com.github.mytv.core.data.entities.epg.EpgProgramme.Companion.remainingMinutes
 import com.github.mytv.core.data.entities.epg.EpgProgrammeRecent
 import com.github.mytv.core.data.utils.ChannelUtil
+import com.github.mytv.core.util.utils.humanizeBitrate
 import com.github.mytv.core.util.utils.isIPv6
 import com.github.mytv.android.ui.material.ProgressBarColors
 import com.github.mytv.android.ui.material.Tag
@@ -54,6 +57,7 @@ import com.github.mytv.android.ui.material.TagDefaults
 import com.github.mytv.android.ui.material.WavyProgressBar
 import com.github.mytv.android.ui.screen.channels.components.ChannelsChannelItemLogo
 import com.github.mytv.android.ui.screen.components.ChannelLogo
+import com.github.mytv.android.ui.screen.components.PlayerQualityTag
 import com.github.mytv.android.ui.screen.components.PlayerQualityTagView
 import com.github.mytv.android.ui.screen.components.ProgrammeImage
 import com.github.mytv.android.ui.screen.components.playerQualityTags
@@ -210,18 +214,22 @@ private fun LiveChannelsChannelInfoTags(
     val esrganRuntimeState by RealtimeVulkanEnhancementRuntimeManager
         .state(RealtimeVulkanRuntimeKind.REAL_ESRGAN)
         .collectAsState()
-    // 标签组超过整行宽时组内再换行
-    FlowRow(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-        val tagColors = TagDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(0.8f),
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+    val mediaInfoTags = playerMetadata.video?.let { video ->
+        listOfNotNull(
+            video.frameRate?.takeIf { it > 0 }?.let { frameRate ->
+                "${String.format(Locale.US, "%.2f", frameRate).trimEnd('0').trimEnd('.')} FPS"
+            },
+            video.bitrate?.takeIf { it > 0 }?.humanizeBitrate(),
         )
-
+    }.orEmpty()
+    val legacyFrameRateTag = playerMetadata.video
+        ?.takeIf { it.scanType == VideoPlayer.Metadata.Video.ScanType.UNKNOWN }
+        ?.scanRateLabel
+    val tagColors = TagDefaults.colors(
+        containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(0.8f),
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+    )
+    val baseTags: @Composable () -> Unit = {
         if (isFavoriteProvider()) {
             Tag(
                 imageVector = FavoriteStarIcon,
@@ -394,8 +402,46 @@ private fun LiveChannelsChannelInfoTags(
             )
         }
 
-        playerQualityTags(playerMetadata).forEach { qualityTag ->
-            PlayerQualityTagView(qualityTag, size = TagSize.Large, colors = tagColors)
+        playerQualityTags(playerMetadata)
+            .filterNot { it is PlayerQualityTag.Text && it.value == legacyFrameRateTag }
+            .forEach { qualityTag ->
+                PlayerQualityTagView(qualityTag, size = TagSize.Large, colors = tagColors)
+            }
+    }
+
+    // 帧率与码率只在所有 Tag 能排成一行时出现，放不下就整组省略，不让它们单独换行
+    SubcomposeLayout(modifier = modifier) { constraints ->
+        val detailed = if (mediaInfoTags.isNotEmpty()) {
+            subcompose("detailed") {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    baseTags()
+                    mediaInfoTags.forEach { mediaInfoTag ->
+                        Tag(mediaInfoTag, size = TagSize.Large, colors = tagColors)
+                    }
+                }
+            }.single().measure(Constraints())
+        } else {
+            null
+        }
+        val content = detailed?.takeIf { it.width <= constraints.maxWidth }
+            ?: subcompose("base") {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    baseTags()
+                }
+            }.single().measure(constraints)
+
+        layout(
+            width = content.width.coerceAtLeast(constraints.minWidth),
+            height = content.height.coerceAtLeast(constraints.minHeight),
+        ) {
+            content.place(0, 0)
         }
     }
 }
@@ -708,6 +754,7 @@ private fun LiveChannelsChannelInfoPreview() {
                         width = 7680,
                         height = 4320,
                         frameRate = 50f,
+                        bitrate = 8_500_000,
                     ),
 
                     audio = VideoPlayer.Metadata.Audio(
