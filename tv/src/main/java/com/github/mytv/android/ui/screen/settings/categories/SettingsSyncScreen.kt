@@ -141,7 +141,7 @@ fun SettingsSyncScreen(
         val data = runCatching { CloudSync.pull() }
             .onSuccess { pullFailed = false }
             .getOrElse {
-                Snackbar.show(stringPullFailed)
+                Snackbar.show("$stringPullFailed：${it.message ?: ""}")
                 pullFailed = true
                 CloudSyncData.EMPTY
             }
@@ -277,7 +277,7 @@ fun SettingsSyncScreen(
                                         Snackbar.show(stringPushSuccess)
                                         pullSyncData()
                                     }
-                                    .onFailure { Snackbar.show(stringPushFailed) }
+                                    .onFailure { Snackbar.show("$stringPushFailed：${it.message ?: ""}") }
                                 pushLoading = false
                             }
                         }
