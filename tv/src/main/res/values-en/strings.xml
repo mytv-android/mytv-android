@@ -1209,6 +1209,10 @@
     <string name="settings_network_proxy_desc">An address starting with http:// or socks5://</string>
     <string name="settings_network_proxy_rules">Which addresses use the proxy</string>
     <string name="settings_network_proxy_rules_desc">Only addresses that match a rule use the proxy</string>
+    <string name="settings_network_github_mirror">GitHub mirror</string>
+    <string name="settings_network_github_mirror_desc">Acceleration route for update checks, releases and native components; other routes still follow on failure</string>
+    <string name="settings_network_github_mirror_auto">Probe every route and use the fastest</string>
+    <string name="settings_network_github_mirror_direct">Direct github.com, no proxy</string>
     <string name="settings_network_ua_desc">Some sources only accept a specific identifier</string>
     <string name="settings_network_headers_desc">Sent with every playback request</string>
     <string name="settings_network_headers_count">%1$d headers</string>

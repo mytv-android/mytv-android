@@ -1096,6 +1096,10 @@
     <string name="settings_network_proxy_desc">عنوان يبدأ بـ http:// أو socks5://</string>
     <string name="settings_network_proxy_rules">العناوين التي تستخدم الوكيل</string>
     <string name="settings_network_proxy_rules_desc">تستخدم الوكيلَ العناوينُ المطابقة للقواعد فقط</string>
+    <string name="settings_network_github_mirror">مصدر مرآة GitHub</string>
+    <string name="settings_network_github_mirror_desc">مسار التسريع لفحص التحديث والإصدارات والمكوّنات الأصلية؛ تُجرَّب المسارات الأخرى عند الفشل</string>
+    <string name="settings_network_github_mirror_auto">قياس سرعة كل المسارات واختيار الأسرع</string>
+    <string name="settings_network_github_mirror_direct">اتصال مباشر بـ github.com</string>
     <string name="settings_network_ua_desc">بعض المصادر لا تقبل إلا معرّفًا محددًا</string>
     <string name="settings_network_headers_desc">تُرسل مع كل طلب تشغيل</string>
     <string name="settings_network_headers_count">%1$d ترويسة</string>

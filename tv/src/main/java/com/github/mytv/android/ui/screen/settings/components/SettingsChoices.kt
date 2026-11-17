@@ -39,6 +39,7 @@ import com.github.mytv.core.util.utils.setLanguage
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.util.Locale
+import com.github.mytv.core.data.network.GithubMirror
 
 /**
  * 单选设置的一个选项。[description] 是一行说明（选择面板、电视聚焦展开时显示）；
@@ -722,6 +723,26 @@ fun networkRetryIntervalChoice(): SettingsChoice {
     return settingsChoice(values, labelOptions(values.map { it.humanizeMs() }), current, current.humanizeMs()) {
         Configs.networkRetryInterval = it
     }
+}
+
+/**
+ * GitHub 镜像源：自动测速 / 直连 / 单条线路。
+ *
+ * 只列 2026-11-17 实测可用的线路；选中具体线路时它排在最前，其余线路仍按顺序回退，
+ * 一条线路失效不应该让更新与原生组件下载彻底不可用。
+ */
+@Composable
+fun githubMirrorChoice(): SettingsChoice {
+    val values = GithubMirror.entries
+    val labels = values.map { mirror ->
+        when (mirror) {
+            GithubMirror.AUTO -> stringResource(R.string.settings_network_github_mirror_auto)
+            GithubMirror.DIRECT -> stringResource(R.string.settings_network_github_mirror_direct)
+            else -> mirror.label
+        }
+    }
+    val current = GithubMirror.fromName(Configs.githubMirror)
+    return settingsChoice(values, labelOptions(labels), current) { Configs.githubMirror = it.name }
 }
 
 /** 更新渠道：稳定版本 / 预览版本 / 开发版本；选完立即按新渠道检查更新（[onCheckUpdate] 即 SettingsScreen 的同名参数） */

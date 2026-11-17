@@ -29,19 +29,19 @@ object GithubReleaseDownloader {
 
     const val REPO = "mytv-android/mytv-lib"
 
-    /** 空字符串表示 GitHub 直连。 */
-    private val MIRRORS = listOf(
-        "",
-        "https://ghfast.top/",
-        "https://gh-proxy.com/",
-        "https://ghproxy.net/",
-        "https://gh-proxy.net/",
-        "https://ghfile.geekertao.top/",
-        "https://gh.llkk.cc/",
-        "https://github.moeyy.xyz/",
-        "https://hub.gitmirror.com/",
-        "https://ghproxy.cn/",
-    )
+    /**
+     * 候选线路：空字符串是 GitHub 直连。清单与设置页共用 [GithubMirror]，
+     * 用户在设置里钉住某条线路时它排最前，其余线路仍留作兜底。
+     */
+    private fun mirrors(): List<String> {
+        val selected = GithubMirror.selected()
+        val proxies = GithubMirror.proxies.map { it.prefix }
+        return when (selected) {
+            GithubMirror.AUTO -> listOf("") + proxies
+            GithubMirror.DIRECT -> listOf("") + proxies
+            else -> listOf(selected.prefix, "") + proxies.filterNot { it == selected.prefix }
+        }
+    }
 
     private const val SP_KEY = "GITHUB_RELEASE_MIRROR"
     private const val CACHE_TTL_MS = 6 * 60 * 60 * 1000L
@@ -100,7 +100,7 @@ object GithubReleaseDownloader {
             if (attempt(mirror.prefix)) return@withContext mirror.prefix
         }
         // 测速全部失败（部分代理不支持 Range）时仍按默认顺序尝试一遍。
-        for (prefix in MIRRORS) {
+        for (prefix in mirrors()) {
             if (attempt(prefix)) return@withContext prefix
         }
         throw IOException("All download mirrors failed: ${errors.joinToString("; ")}")
@@ -112,8 +112,9 @@ object GithubReleaseDownloader {
         if (prefix.isEmpty()) assetUrl else prefix.trimEnd('/') + "/" + assetUrl
 
     private suspend fun rankMirrors(assetUrl: String): List<Mirror> = coroutineScope {
-        val semaphore = Semaphore(MIRRORS.size)
-        MIRRORS.map { prefix ->
+        val candidates = mirrors()
+        val semaphore = Semaphore(candidates.size)
+        candidates.map { prefix ->
             async(Dispatchers.IO) {
                 semaphore.withPermit { measure(prefix, assetUrl) }
             }
@@ -213,7 +214,7 @@ object GithubReleaseDownloader {
         if (parts.size != 2) return@runCatching null
         val timestamp = parts[1].toLongOrNull() ?: return@runCatching null
         if (System.currentTimeMillis() - timestamp > CACHE_TTL_MS) return@runCatching null
-        if (parts[0] !in MIRRORS) return@runCatching null
+        if (parts[0] !in mirrors()) return@runCatching null
         Mirror(parts[0])
     }.getOrNull()
 

@@ -16,6 +16,7 @@ import com.github.mytv.android.ui.screen.settings.components.networkRetryCountCh
 import com.github.mytv.android.ui.screen.settings.components.networkRetryIntervalChoice
 import com.github.mytv.android.ui.screen.settings.components.rememberSettingsAdvancedState
 import com.github.mytv.android.ui.screen.settings.components.settingsAdvancedSection
+import com.github.mytv.android.ui.screen.settings.components.githubMirrorChoice
 import com.github.mytv.android.ui.screen.settings.components.settingsSection
 import com.github.mytv.android.ui.screen.settings.settingsVM
 import com.github.mytv.android.ui.theme.MyTvTheme
@@ -60,6 +61,14 @@ fun SettingsNetworkScreen(
         }
 
         settingsSection(R.string.settings_section_network_proxy, key = "network_proxy") {
+            item(key = "network_github_mirror") {
+                SettingsPickerItem(
+                    title = stringResource(R.string.settings_network_github_mirror),
+                    choice = githubMirrorChoice(),
+                    description = stringResource(R.string.settings_network_github_mirror_desc),
+                )
+            }
+
             item(key = "network_proxy") {
                 SettingsTextListItem(
                     headlineContent = stringResource(R.string.ui_player_view_proxy),

@@ -78,9 +78,10 @@ object Constants {
     const val CHANNEL_LOGO_PROVIDER = "https://gitee.com/mytv-android/myTVlogo/raw/main/img/{name|uppercase}.png"
 
     /**
-     * GitHub加速代理地址
+     * GitHub加速代理地址（默认线路）。清单与设置页共见 GithubMirror：
+     * ghp.ci 已不再解析，换用 2026-11-17 实测可用的 gh-proxy.org。
      */
-    const val GITHUB_PROXY = "https://ghp.ci/"
+    const val GITHUB_PROXY = "https://gh-proxy.org/"
 
     /**
      * Git最新版本信息

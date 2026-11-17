@@ -1228,6 +1228,10 @@
     <string name="settings_network_proxy_desc">填 http:// 或 socks5:// 开头的地址</string>
     <string name="settings_network_proxy_rules">哪些地址走代理</string>
     <string name="settings_network_proxy_rules_desc">只有符合规则的地址使用代理</string>
+    <string name="settings_network_github_mirror">GitHub 镜像源</string>
+    <string name="settings_network_github_mirror_desc">更新检查、发行版与原生组件下载走哪条加速线路；选中线路失败时仍按顺序回退</string>
+    <string name="settings_network_github_mirror_auto">自动测速，选最快可达的线路</string>
+    <string name="settings_network_github_mirror_direct">直连 github.com，不走代理</string>
     <string name="settings_network_ua_desc">有些源只认特定的标识</string>
     <string name="settings_network_headers_desc">每个播放请求都带上这些请求头</string>
     <string name="settings_network_headers_count">%1$d 条</string>

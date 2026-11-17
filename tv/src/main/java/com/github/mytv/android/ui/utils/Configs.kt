@@ -30,6 +30,7 @@ import com.github.mytv.android.ui.screen.Screens
 import com.github.mytv.android.ui.screen.components.AppThemeDef
 import com.github.mytv.android.ui.screensold.videoplayer.VideoPlayerDisplayMode
 import com.github.mytv.android.ui.screensold.videoplayer.VideoPlayerSeekToMode
+import com.github.mytv.core.data.network.GithubMirror
 
 /**
  * 应用配置
@@ -342,6 +343,9 @@ object Configs {
 
         /** 更新通道 */
         UPDATE_CHANNEL,
+
+        /** GitHub 加速镜像（设置页与核心下载共用同一个 SP 键） */
+        GITHUB_MIRROR,
 
         /** ==================== 播放器 ==================== */
         /** 播放器 内核 */
@@ -1182,6 +1186,12 @@ object Configs {
 
     /** 更新通道 */
     var updateChannel by SpState.string(KEY.UPDATE_CHANNEL.name, "stable")
+
+    /**
+     * GitHub 加速镜像。存的是 [com.github.mytv.core.data.network.GithubMirror] 的枚举名，
+     * 核心模块按同一个 SP 键读取，所以这里只保存字符串。
+     */
+    var githubMirror by SpState.string(KEY.GITHUB_MIRROR.name, GithubMirror.AUTO.name)
 
     /** ==================== 播放器 ==================== */
     /** 播放器 内核 */
@@ -2317,6 +2327,7 @@ object Configs {
             gestureZoneRightDown = gestureZoneRightDown,
             updateForceRemind = updateForceRemind,
             updateChannel = updateChannel,
+            githubMirror = githubMirror,
             globalVideoPlayerCore = globalVideoPlayerCore,
             webViewCore = webViewCore,
             replaceSystemWebView = replaceSystemWebView,
@@ -2509,6 +2520,7 @@ object Configs {
         configs.gestureZoneRightDown?.let { gestureZoneRightDown = it }
         configs.updateForceRemind?.let { updateForceRemind = it }
         configs.updateChannel?.let { updateChannel = it }
+        configs.githubMirror?.let { githubMirror = it }
         configs.globalVideoPlayerCore?.let { globalVideoPlayerCore = it }
         configs.webViewCore?.let { webViewCore = it }
         configs.replaceSystemWebView?.let { replaceSystemWebView = it }
@@ -2707,6 +2719,7 @@ object Configs {
         val gestureZoneRightDown: KeyDownAction? = null,
         val updateForceRemind: Boolean? = null,
         val updateChannel: String? = null,
+        val githubMirror: String? = null,
         val globalVideoPlayerCore: VideoPlayerCore? = null,
         val globalVideoPlayerForceSoftDecode: Boolean? = null,
         val globalVideoPlayerMedia3SoftDecodeAudioOnly: Boolean? = null,

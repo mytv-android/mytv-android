@@ -4,7 +4,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import com.github.mytv.core.data.entities.git.GitRelease
-import com.github.mytv.core.data.utils.Constants
+import com.github.mytv.core.data.network.GithubMirror
 import com.github.mytv.core.data.utils.Globals
 
 /**
@@ -24,7 +24,7 @@ class GithubGitReleaseParser : GitReleaseParser {
             // 如果是对象，直接使用
             jsonElement.jsonObject
         }
-        val downloadUrl = Constants.GITHUB_PROXY + json.getValue("assets").jsonArray[1].jsonObject["browser_download_url"]!!.jsonPrimitive.content
+        val downloadUrl = GithubMirror.prefixForStatic() + json.getValue("assets").jsonArray[1].jsonObject["browser_download_url"]!!.jsonPrimitive.content
         return GitRelease(
             version = json.getValue("tag_name").jsonPrimitive.content.substring(1),
             downloadUrl = downloadUrl,
