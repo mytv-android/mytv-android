@@ -49,6 +49,9 @@ const val PORTRAIT_DESIGN_WIDTH = 400f
 /** 竖屏窗口宽达到这个值（平板竖持、大窗口）时不再放大，缩放固定 1.0 */
 private const val PORTRAIT_NO_SCALE_MIN_WIDTH_DP = 600
 
+/** 横屏不避让任何系统栏，见 [ProvideAdaptiveLayout] 里内容 Box 的说明 */
+private val NoWindowInsets = WindowInsets(0, 0, 0, 0)
+
 @Composable
 @ReadOnlyComposable
 fun isPortraitLayout(): Boolean = LocalLayoutMode.current == LayoutMode.PORTRAIT
@@ -132,8 +135,12 @@ fun ProvideAdaptiveLayout(
             if (isPortrait) AppThemeBackdrop(cacheImage = true)
             // 所有形态（横屏、竖屏、分栏、强制横屏）必须是同一个 Box 调用点，只换 modifier；
             // 否则旋转、折叠 / 展开、进出全屏会销毁整棵子树，播放器重新起播。
+            // 横屏也保留 windowInsetsPadding（传零 insets），不能把它从修饰符链上去掉：Compose 1.12/1.13 的
+            // RectManager 缓存了「外层 → 内层坐标器」的偏移，去掉这层 padding 时缓存不会作废，横屏下子树的
+            // positionInRoot() 一直多出竖屏的状态栏高度。AndroidView 按它摆放宿主 View，SurfaceView 换台
+            // （Surface 尺寸变化）时按宿主位置摆放 Surface，画面整体下移一个状态栏高度（Android 10 实测）。
             Box(
-                modifier = if (isPortrait) Modifier.windowInsetsPadding(WindowInsets.safeDrawing) else Modifier,
+                modifier = Modifier.windowInsetsPadding(if (isPortrait) WindowInsets.safeDrawing else NoWindowInsets),
                 propagateMinConstraints = true,
             ) {
                 content()
