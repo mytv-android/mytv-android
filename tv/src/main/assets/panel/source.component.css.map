@@ -1,7 +1,0 @@
-{
-  "version": 3,
-  "sources": ["src/app/source/source.component.css"],
-  "sourcesContent": ["/* \u8BA2\u9605\u6E90\u884C\uFF1A\u540D\u79F0 + \u7C7B\u578B\u6807\u7B7E\uFF0C\u7B2C\u4E8C\u884C\u5730\u5740 */\n.select-row {\n    min-height: 72px;\n}\n\n.source-title {\n    display: flex;\n    align-items: center;\n    gap: 8px;\n    min-width: 0;\n}\n\n.source-name {\n    min-width: 0;\n    overflow: hidden;\n    text-overflow: ellipsis;\n    white-space: nowrap;\n}\n\n.source-title .mytv-tag {\n    flex: none;\n}\n\n.select-row-actions {\n    display: flex;\n    align-items: center;\n    gap: 4px;\n}\n\nmat-paginator {\n    margin-top: 4px;\n}\n"],
-  "mappings": ";AACA,CAAC;AACG,cAAY;AAChB;AAEA,CAAC;AACG,WAAS;AACT,eAAa;AACb,OAAK;AACL,aAAW;AACf;AAEA,CAAC;AACG,aAAW;AACX,YAAU;AACV,iBAAe;AACf,eAAa;AACjB;AAEA,CAdC,aAca,CAAC;AACX,QAAM;AACV;AAEA,CAAC;AACG,WAAS;AACT,eAAa;AACb,OAAK;AACT;AAEA;AACI,cAAY;AAChB;",
-  "names": []
-}

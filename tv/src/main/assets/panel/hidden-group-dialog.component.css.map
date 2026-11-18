@@ -1,7 +1,0 @@
-{
-  "version": 3,
-  "sources": ["src/app/subscribe/hidden-group-dialog/hidden-group-dialog.component.css"],
-  "sourcesContent": [".form-container {\r\n    display: flex;\r\n    flex-direction: column;\r\n    gap: 10px;\r\n    min-width: 300px;\r\n    padding-top: 8px;\r\n}\r\n\r\n.full-width {\r\n    width: 100%;\r\n}\r\n"],
-  "mappings": ";AAAA,CAAC;AACG,WAAS;AACT,kBAAgB;AAChB,OAAK;AACL,aAAW;AACX,eAAa;AACjB;AAEA,CAAC;AACG,SAAO;AACX;",
-  "names": []
-}

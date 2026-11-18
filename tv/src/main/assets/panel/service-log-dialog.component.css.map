@@ -1,7 +1,0 @@
-{
-  "version": 3,
-  "sources": ["src/app/services/service-log-dialog/service-log-dialog.component.css"],
-  "sourcesContent": [".log-view {\r\n    background: var(--mat-sys-surface-container-lowest);\r\n    border-radius: var(--mytv-radius-card);\r\n    padding: 12px;\r\n    margin: 0;\r\n    max-height: 480px;\r\n    overflow: auto;\r\n    font-family: monospace;\r\n    font-size: 12px;\r\n    line-height: 1.6;\r\n    white-space: pre-wrap;\r\n    word-break: break-all;\r\n    min-width: 560px;\r\n}\r\n\r\n@media (max-width: 600px) {\r\n    .log-view {\r\n        min-width: 0;\r\n    }\r\n}\r\n"],
-  "mappings": ";AAAA,CAAC;AACG,cAAY,IAAI;AAChB,iBAAe,IAAI;AACnB,WAAS;AACT,UAAQ;AACR,cAAY;AACZ,YAAU;AACV,eAAa;AACb,aAAW;AACX,eAAa;AACb,eAAa;AACb,cAAY;AACZ,aAAW;AACf;AAEA,QAAO,WAAY;AACf,GAhBH;AAiBO,eAAW;AACf;AACJ;",
-  "names": []
-}

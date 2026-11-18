@@ -1,7 +1,0 @@
-{
-  "version": 3,
-  "sources": ["src/app/epg/epg-source-dialog/epg-source-dialog.component.css"],
-  "sourcesContent": [".form-container {\n  display: flex;\n  flex-direction: column;\n  gap: 16px;\n  min-width: 300px;\n  padding-top: 8px;\n}\n\n.toggle-row {\n    display: flex;\n    align-items: center;\n    justify-content: space-between;\n    gap: 16px;\n    font-size: 14px;\n}\n\nmat-form-field {\n  width: 100%;\n}\n"],
-  "mappings": ";AAAA,CAAC;AACC,WAAS;AACT,kBAAgB;AAChB,OAAK;AACL,aAAW;AACX,eAAa;AACf;AAEA,CAAC;AACG,WAAS;AACT,eAAa;AACb,mBAAiB;AACjB,OAAK;AACL,aAAW;AACf;AAEA;AACE,SAAO;AACT;",
-  "names": []
-}
