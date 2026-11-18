@@ -950,12 +950,7 @@ class Media3VideoPlayer(
                         else -> null
                     }
                 }
-                // HLS 不走默认媒体源工厂：DefaultMediaSourceFactory 只能用反射造出默认配置的
-                // HlsMediaSource.Factory，改不了 allowChunklessPreparation（默认 true）。
-                // chunkless 准备下 HlsMediaPeriod 只按清单 CODECS 预建轨道组，音频字段为空
-                // （CODECS="avc1.640028,"）时压根不建音频组，解复用出的音轨无处挂载，
-                // 表现为有画面无声（见 #378）。必须走下面的 HlsMediaSource.Factory 分支。
-                if (mimeType != null && mimeType != MimeTypes.APPLICATION_M3U8) {
+                if (mimeType != null) {
                     logger.i("使用默认媒体源工厂: $mimeType")
                     val mediaItem = MediaItem.Builder().setUri(uri)
                                             .setMimeType(mimeType)
@@ -1076,11 +1071,7 @@ class Media3VideoPlayer(
                 C.CONTENT_TYPE_HLS -> {
                     HlsMediaSource.Factory(effectiveFactory)
                         .apply {
-                            // 必须关掉 chunkless 准备：它只按清单 CODECS 预建轨道组，IPTV 源普遍把
-                            // 音频字段写成空的（CODECS="avc1.640028,"），音频组根本不会建，
-                            // 解复用出来的音轨（含系统 MediaCodec 不支持的 MP2，靠 FFmpeg 扩展）
-                            // 无处挂载，结果是只有画面没有声音。关掉后轨道改由解复用器从 PMT 发现。
-                            setAllowChunklessPreparation(false)
+                            setAllowChunklessPreparation(Configs.videoPlayerApplyBetterDetection != true)
                             if (Configs.videoPlayerApplyBetterDetection) {
                                 setExtractorFactory(
                                     DefaultHlsExtractorFactory(
