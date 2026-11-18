@@ -14,11 +14,13 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.util.Util
 import androidx.media3.datasource.DataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import kotlinx.coroutines.CancellationException
@@ -184,9 +186,22 @@ class Media3AudioSidecar(
                     .build(),
             )
             .build()
-        val mediaSource = DefaultMediaSourceFactory(context)
-            .setDataSourceFactory(dataSourceFactory)
-            .createMediaSource(mediaItem)
+        val localConfiguration = checkNotNull(mediaItem.localConfiguration)
+        val isHls = Util.inferContentTypeForUriAndMimeType(
+            localConfiguration.uri,
+            localConfiguration.mimeType,
+        ) == C.CONTENT_TYPE_HLS
+        val mediaSource = if (isHls) {
+            // 旁路只为取音频，HLS 必须关 chunkless 准备：它只按清单 CODECS 建轨，
+            // CODECS 缺音频字段（IPTV 常见 "avc1.640028,"）时音频组不建，旁路拿不到 PCM（#378）
+            HlsMediaSource.Factory(dataSourceFactory)
+                .setAllowChunklessPreparation(false)
+                .createMediaSource(mediaItem)
+        } else {
+            DefaultMediaSourceFactory(context)
+                .setDataSourceFactory(dataSourceFactory)
+                .createMediaSource(mediaItem)
+        }
 
         val dispatcher = SidecarFrameDispatcher(
             scope = scope,

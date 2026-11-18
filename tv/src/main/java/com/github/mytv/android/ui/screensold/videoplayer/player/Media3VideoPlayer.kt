@@ -955,6 +955,15 @@ class Media3VideoPlayer(
                     val mediaItem = MediaItem.Builder().setUri(uri)
                                             .setMimeType(mimeType)
                                             .build()
+                    if (mimeType == MimeTypes.APPLICATION_M3U8) {
+                        // 默认媒体源工厂用反射造 HLS 工厂，chunkless 准备恒为 true，开关管不到（#378）：
+                        // chunkless 只按清单 CODECS 建轨，IPTV 常见的 CODECS="avc1.640028," 缺音频字段，
+                        // 音频组压根不建，有画面无声。这里换成同样默认配置的 HlsMediaSource.Factory，
+                        // 与下方自定义分支一样由「更仔细地识别视频格式」关闭 chunkless。
+                        return HlsMediaSource.Factory(effectiveFactory)
+                            .setAllowChunklessPreparation(Configs.videoPlayerApplyBetterDetection != true)
+                            .createMediaSource(mediaItem)
+                    }
                     val extractorsFactory = DefaultExtractorsFactory().apply {
                         if (Configs.videoPlayerApplyBetterDetection) {
                             setTsExtractorFlags(
