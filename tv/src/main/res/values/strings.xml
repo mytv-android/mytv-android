@@ -1092,7 +1092,7 @@
     <string name="ui_player_view_force_soft_decode_desc_detail">对于Media3，使用设备和扩展软解码器;\n对于IJK和VLC，将禁用MediaCodec解码（使用ffmpeg）</string>
     <string name="ui_player_view_media3_soft_decode_audio_only_desc_detail">仅对Media3内核生效：开启后强制软解只作用于音频解码，视频仍使用硬解\nIJK/VLC的音频始终使用ffmpeg解码，无需此开关</string>
     <string name="ui_player_view_aac_prefer_desc_detail">多音轨时优先选择 AAC（Media3、IJK 生效；手动选过音轨的频道以记忆为准）</string>
-    <string name="video_player_support_better_detection_desc_detail">启用后，播放器将尝试更准确地探测视频格式，这可能会增加起播时间。\n对于Meida3，播放器将支持播放器缺少AUD和IDR的TS文件，并禁用HLS无块准备。\n对于IJK，播放器将增加探测大小和分析时长并开启环路过滤和精确跳转。\n 对于VLC，将启用android-opaque输出</string>
+    <string name="video_player_support_better_detection_desc_detail">启用后，播放器将尝试更准确地探测视频格式，这可能会增加起播时间。\n对于Media3，播放器将支持缺少AUD和IDR的TS文件，并禁用HLS无块准备。\n对于IJK和FSPlayer，播放器将增加探测大小和分析时长并开启精确跳转。\n对于MPV，播放器将增加探测大小和分析时长。\n对于VLC，将启用android-opaque输出</string>
     <string name="ui_player_view_fit_frame_rate_desc_detail">开启后，播放视频时会根据检测到的场率或帧率请求系统切换显示刷新率，以减少因刷新率不匹配造成的卡顿。需要使用 SurfaceView 渲染模式。切换期间可能短暂黑屏或闪烁。若无法检测到有效场率或帧率，将使用已设置的兜底刷新率。</string>
     <string name="ui_channel_preview_parallel_count_desc_detail">同时抓取频道预览首帧的数量，过大可能导致网络卡顿</string>
     <string name="ui_lazy_render_desc_detail">开启后预览抓帧按间隔分批节流，减少滚动时的网络/解码尖峰</string>

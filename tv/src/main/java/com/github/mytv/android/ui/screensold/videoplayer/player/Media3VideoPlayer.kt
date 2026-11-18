@@ -959,9 +959,21 @@ class Media3VideoPlayer(
                         // 默认媒体源工厂用反射造 HLS 工厂，chunkless 准备恒为 true，开关管不到（#378）：
                         // chunkless 只按清单 CODECS 建轨，IPTV 常见的 CODECS="avc1.640028," 缺音频字段，
                         // 音频组压根不建，有画面无声。这里换成同样默认配置的 HlsMediaSource.Factory，
-                        // 与下方自定义分支一样由「更仔细地识别视频格式」关闭 chunkless。
+                        // 与下方自定义分支一样由「更仔细地识别视频格式」关闭 chunkless、打开 TS 容错。
+                        // 下面传给默认工厂的 extractorsFactory 只用于渐进式源，到不了 HLS 分片。
                         return HlsMediaSource.Factory(effectiveFactory)
                             .setAllowChunklessPreparation(Configs.videoPlayerApplyBetterDetection != true)
+                            .apply {
+                                if (Configs.videoPlayerApplyBetterDetection) {
+                                    setExtractorFactory(
+                                        DefaultHlsExtractorFactory(
+                                            FLAG_DETECT_ACCESS_UNITS or FLAG_ALLOW_NON_IDR_KEYFRAMES,
+                                            // 不预置 CEA-608 轨，保持默认工厂原有轨道
+                                            false
+                                        )
+                                    )
+                                }
+                            }
                             .createMediaSource(mediaItem)
                     }
                     val extractorsFactory = DefaultExtractorsFactory().apply {
