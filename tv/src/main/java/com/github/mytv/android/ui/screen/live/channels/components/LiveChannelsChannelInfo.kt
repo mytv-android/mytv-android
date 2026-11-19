@@ -204,7 +204,11 @@ private fun LiveChannelsChannelInfoTags(
 ) {
     val channel = channelProvider()
     val channelLineIdx = channelLineIdxProvider()
-    val line = channel.lineList[channelLineIdx]
+    // 频道与线路序号是 MainContentState 的两个独立状态，播放器错误/停滞回调在工作线程换台的一瞬
+    // 可能读到「新频道 + 旧线路序号」（旧台 3 条线、新台 2 条线即越界）。与
+    // MainContentState.currentChannelLine 一致做兜底：越界或空线路都退回第一条。
+    val lineIdx = channelLineIdx.coerceIn(0, (channel.lineList.size - 1).coerceAtLeast(0))
+    val line = channel.lineList.getOrNull(lineIdx) ?: ChannelLine()
     val isInTimeShift = isInTimeShiftProvider()
     val currentPlaybackEpgProgramme = currentPlaybackEpgProgrammeProvider()
     val playerMetadata = playerMetadataProvider()
@@ -248,7 +252,7 @@ private fun LiveChannelsChannelInfoTags(
         }
 
         if (channel.lineList.size > 1) {
-            Tag("${channelLineIdx + 1}/${channel.lineList.size}", size = TagSize.Large, colors = tagColors)
+            Tag("${lineIdx + 1}/${channel.lineList.size}", size = TagSize.Large, colors = tagColors)
         }
 
         if (line.hybridType == ChannelLine.HybridType.JavaScript) {
