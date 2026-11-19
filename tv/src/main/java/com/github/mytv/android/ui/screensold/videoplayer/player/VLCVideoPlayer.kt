@@ -843,7 +843,9 @@ class VLCVideoPlayer(
                         frameRate = frameRate,
                         fieldsPerSecond = -1f,
                         scanType = Metadata.Video.ScanType.UNKNOWN,
-                        bitrate = track.bitrate / 1000,
+                        // IMedia.Track.bitrate 单位就是 bps（libvlc 的 i_bitrate），不能再除 1000：
+                        // humanizeBitrate 按 bps 解释，除过会小一千倍（4Mbps 显示成 4Kbps）
+                        bitrate = track.bitrate,
                         mimeType = track.codec.toString(),
                         decoder = track.originalCodec.toString(),
                         language = track.language,
