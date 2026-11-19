@@ -835,18 +835,24 @@ abstract class VideoPlayer(
                     return null
                 }
             }
+            // 只有 http(s) 能把 userInfo 拆成 Authorization 请求头；rtsp 等内核原生协议的
+            // 认证（libavformat ff_rtsp_auth_create / libvlc / Media3 RtspMessageUtil）都是
+            // 自己从地址里的 user:pass@ 解析，请求头对它们无效，凭据必须留在地址上
+            val scheme = uri.substringBefore("://").lowercase()
             val authority = uri.substringAfter("://").substringBefore("/")
-            if (authority.contains("@")) {
-                val userInfo = authority.substringBefore("@")
-                if (userInfo.contains(":")) {
-                    val (user, pass) = userInfo.split(":", limit = 2)
-                    val auth = android.util.Base64.encodeToString(
-                        "$user:$pass".toByteArray(),
-                        android.util.Base64.NO_WRAP
-                    )
-                    headers = headers + mapOf("Authorization" to "Basic $auth")
+            if (scheme == "http" || scheme == "https") {
+                if (authority.contains("@")) {
+                    val userInfo = authority.substringBefore("@")
+                    if (userInfo.contains(":")) {
+                        val (user, pass) = userInfo.split(":", limit = 2)
+                        val auth = android.util.Base64.encodeToString(
+                            "$user:$pass".toByteArray(),
+                            android.util.Base64.NO_WRAP
+                        )
+                        headers = headers + mapOf("Authorization" to "Basic $auth")
+                    }
+                    uri = uri.replace("$userInfo@", "")
                 }
-                uri = uri.replace("$userInfo@", "")
             }
             if(Configs.videoPlayerExtractHeaderFromLink){
                 val regex = Regex("""([^=]+)=(?:"([^"]*)"|([^|]*))""")
