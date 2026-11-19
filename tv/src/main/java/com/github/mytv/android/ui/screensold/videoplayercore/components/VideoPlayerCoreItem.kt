@@ -32,12 +32,14 @@ fun VideoPlayerCoreItem(
 
     val ijkState by NativeLibraryManager.state(NativeComponent.IJK).collectAsState()
     val vlcState by NativeLibraryManager.state(NativeComponent.VLC).collectAsState()
+    val fsState by NativeLibraryManager.state(NativeComponent.FSPLAYER).collectAsState()
     val mpvState by NativeLibraryManager.state(NativeComponent.MPV).collectAsState()
 
     val componentState = when (core) {
         Configs.VideoPlayerCore.IJK -> ijkState
         Configs.VideoPlayerCore.VLC -> vlcState
         Configs.VideoPlayerCore.MPV -> mpvState
+        Configs.VideoPlayerCore.FS -> fsState
         else -> null
     }
     val notReady = componentState != null && componentState !is ComponentState.Ready

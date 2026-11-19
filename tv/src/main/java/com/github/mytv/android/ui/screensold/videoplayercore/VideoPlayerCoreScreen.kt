@@ -36,6 +36,8 @@ fun VideoPlayerCoreScreen(
     LaunchedEffect(Unit) {
         NativeLibraryManager.checkStatus(NativeComponent.IJK)
         NativeLibraryManager.checkStatus(NativeComponent.VLC)
+        NativeLibraryManager.checkStatus(NativeComponent.FSPLAYER)
+        NativeLibraryManager.checkStatus(NativeComponent.MPV)
     }
 
     Drawer(
