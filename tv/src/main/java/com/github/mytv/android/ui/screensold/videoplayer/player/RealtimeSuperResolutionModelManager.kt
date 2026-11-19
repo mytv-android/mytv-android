@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import com.github.mytv.core.data.network.GithubMirror
+import com.github.mytv.core.data.network.GithubReleaseDownloader
 import com.github.mytv.core.data.utils.Globals
 import java.io.File
 import java.io.FileOutputStream
@@ -20,8 +22,9 @@ import java.net.URL
  * 在线实时超分模型的下载与缓存。
  *
  * 运行库由 ONNX Runtime Android AAR 提供，模型单独下载到应用私有目录，避免把模型和 APK
- * 绑定在一起。当前模型是 ONNX Runtime 官方移动端超分样例使用的轻量模型，输入输出带有
- * 图像编解码节点，适合接入实时帧的异步、限频处理路径。
+ * 绑定在一起。模型原是 ONNX Runtime 官方移动端超分样例的轻量模型，输入输出带有图像编解码
+ * 节点，适合接入实时帧的异步、限频处理路径；微软删掉 onnxruntime-inference-examples 之后
+ * 改由 mytv-lib 的 Release 托管。
  */
 object RealtimeSuperResolutionModelManager {
     private const val TAG = "RealtimeSrModelManager"
@@ -29,17 +32,15 @@ object RealtimeSuperResolutionModelManager {
     private const val MODEL_FILE_NAME = "pytorch_superresolution_with_pre_post_processing_op18.onnx"
     private const val MIN_MODEL_SIZE_BYTES = 128L * 1024L
 
-    private const val MODEL_PATH =
-        "mobile/examples/super_resolution/android/app/src/main/res/raw/" +
-            MODEL_FILE_NAME
+    private const val MODEL_RELEASE_TAG = "ai-lite-sr-model-v1"
+    private const val MODEL_URL =
+        "https://github.com/${GithubReleaseDownloader.REPO}/releases/download/" +
+            "$MODEL_RELEASE_TAG/$MODEL_FILE_NAME"
 
     val model = RealtimeSuperResolutionModel(
         id = "onnxruntime-pytorch-sr-op18",
         displayName = "ONNX Runtime 轻量超分",
-        urls = listOf(
-            "https://github.com/microsoft/onnxruntime-inference-examples/raw/refs/heads/main/$MODEL_PATH",
-            "https://raw.githubusercontent.com/microsoft/onnxruntime-inference-examples/refs/heads/main/$MODEL_PATH",
-        ),
+        urls = listOf(MODEL_URL),
     )
 
     sealed interface State {
@@ -93,7 +94,8 @@ object RealtimeSuperResolutionModelManager {
         val parent = cachedModelFile.parentFile ?: error("Unable to create realtime model directory")
         parent.mkdirs()
         var lastError: Throwable? = null
-        for (url in model.urls) {
+        // 模型放在 GitHub Release 上，先按设置里钉住的镜像线路试，直连兜底
+        for (url in listOf(GithubMirror.prefixForStatic()) + model.urls) {
             val temporaryFile = File(parent, "$MODEL_FILE_NAME.tmp")
             try {
                 _state.value = State.Downloading(0f)
