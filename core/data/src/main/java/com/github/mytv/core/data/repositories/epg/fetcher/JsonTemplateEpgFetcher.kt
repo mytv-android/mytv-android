@@ -62,9 +62,12 @@ object JsonTemplateEpgFetcher {
         withContext(Dispatchers.IO) {
             if (channelKeys.isEmpty()) return@withContext EpgList()
 
+            // 代理每次抓取只解析一次，避免每频道每天重复走正则匹配
+            val proxyUri = resolveEpgProxy(source.url, source)
+
             // SPTV 无日期占位符时每频道只抓当天，带 {date} 时与 DIYP/Lovetv 一样按多天窗口抓取
             if (source.type == EpgSourceType.SPTV && !hasDatePlaceholder(source.url)) {
-                return@withContext fetchSptv(source, channelKeys)
+                return@withContext fetchSptv(source, channelKeys, proxyUri)
             }
 
             val days = (PREVIOUS_DAYS..NEXT_DAYS).map { offset ->
@@ -74,17 +77,22 @@ object JsonTemplateEpgFetcher {
             coroutineScope {
                 channelKeys.map { channel ->
                     async {
-                        runCatching { fetchChannel(source, channel, days) }
+                        runCatching { fetchChannel(source, channel, days, proxyUri) }
                             .getOrNull()
                     }
                 }.awaitAll().filterNotNull().let { EpgList(it) }
             }
         }
 
-    private suspend fun fetchChannel(source: EpgSource, channel: String, days: List<String>): Epg? {
+    private suspend fun fetchChannel(
+        source: EpgSource,
+        channel: String,
+        days: List<String>,
+        proxyUri: String?,
+    ): Epg? {
         val programmes = days.map { date ->
             concurrency.withPermit {
-                runCatching { fetchDay(source, channel, date) }.getOrDefault(emptyList())
+                runCatching { fetchDay(source, channel, date, proxyUri) }.getOrDefault(emptyList())
             }
         }.flatten()
 
@@ -97,7 +105,12 @@ object JsonTemplateEpgFetcher {
         )
     }
 
-    private suspend fun fetchDay(source: EpgSource, channel: String, date: String): List<EpgProgramme> {
+    private suspend fun fetchDay(
+        source: EpgSource,
+        channel: String,
+        date: String,
+        proxyUri: String?,
+    ): List<EpgProgramme> {
         val httpUrl = source.url
             .replace("diyp://", "http://")
             .replace("lovetv://", "http://")
@@ -105,7 +118,9 @@ object JsonTemplateEpgFetcher {
             .replace("{name}", channel)
             .replace("{date}", date)
 
-        val body = httpUrl.request { response, _ -> response.body?.string() } ?: return emptyList()
+        val body = httpUrl.request(
+            proxyUri = proxyUri,
+        ) { response, _ -> response.body?.string() } ?: return emptyList()
 
         return when (source.type) {
             EpgSourceType.DIYP -> parseDiyp(body, date)
@@ -139,23 +154,29 @@ object JsonTemplateEpgFetcher {
     /**
      * SPTV：每频道每天一次请求（URL 无日期占位符），并发上限同多天抓取。
      */
-    private suspend fun fetchSptv(source: EpgSource, channelKeys: Set<String>): EpgList =
+    private suspend fun fetchSptv(
+        source: EpgSource,
+        channelKeys: Set<String>,
+        proxyUri: String?,
+    ): EpgList =
         coroutineScope {
             channelKeys.map { channel ->
                 async {
                     concurrency.withPermit {
-                        runCatching { fetchSptvChannel(source, channel) }.getOrNull()
+                        runCatching { fetchSptvChannel(source, channel, proxyUri) }.getOrNull()
                     }
                 }
             }.awaitAll().filterNotNull().let { EpgList(it) }
         }
 
-    private suspend fun fetchSptvChannel(source: EpgSource, channel: String): Epg? {
+    private suspend fun fetchSptvChannel(source: EpgSource, channel: String, proxyUri: String?): Epg? {
         val httpUrl = source.url
             .replace("sptv://", "http://")
             .replace("{name}", channel)
 
-        val body = httpUrl.request { response, _ -> response.body?.string() } ?: return null
+        val body = httpUrl.request(
+            proxyUri = proxyUri,
+        ) { response, _ -> response.body?.string() } ?: return null
 
         val programmes = parseSptv(body, channel, todayStartMillis())
         if (programmes.isEmpty()) return null

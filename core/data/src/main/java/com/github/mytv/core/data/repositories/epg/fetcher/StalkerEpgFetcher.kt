@@ -17,7 +17,6 @@ import com.github.mytv.core.data.entities.epg.EpgList
 import com.github.mytv.core.data.entities.epg.EpgProgramme
 import com.github.mytv.core.data.entities.epg.EpgProgrammeList
 import com.github.mytv.core.data.entities.epgsource.EpgSource
-import com.github.mytv.core.data.network.DownloadProxy
 import com.github.mytv.core.data.repositories.iptv.StalkerPortalClient
 import com.github.mytv.core.data.utils.Globals
 import java.text.SimpleDateFormat
@@ -50,7 +49,7 @@ object StalkerEpgFetcher {
             macAddress = source.stalkerMac,
             userName = source.stalkerUserName,
             password = source.stalkerPassword,
-            proxyUri = DownloadProxy.resolve(portalUrl, source.stalkerProxy).proxyUri,
+            proxyUri = resolveEpgProxy(portalUrl, source),
         )
 
         val programmes = parseBulkEpg(client.getEpgInfo(PERIOD_HOURS))

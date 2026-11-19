@@ -83,6 +83,32 @@ class EpgSourceTest {
     }
 
     @Test
+    fun fromIptvSource_carriesSourceProxy() {
+        val iptv = IptvSource(
+            name = "xtream",
+            url = "http://host:8080",
+            sourceType = 2,
+            httpProxy = "socks5://127.0.0.1:1080",
+        )
+
+        val xmltv = EpgSource.fromIptvSource(iptv, "http://host:8080/xmltv.php?username=u&password=p")
+        assertEquals("socks5://127.0.0.1:1080", xmltv.httpProxy)
+
+        val stalker = EpgSource.fromIptvSource(iptv.copy(sourceType = 3), "stalker://epg")
+        assertEquals("socks5://127.0.0.1:1080", stalker.httpProxy)
+    }
+
+    @Test
+    fun decode_runtimeProxyIsNotPersisted() {
+        // 订阅源代理是运行期字段，不参与持久化
+        val source = Json.decodeFromString(
+            EpgSource.serializer(),
+            """{"name":"默认节目单","url":"http://1.2.3.4/all.xml"}""",
+        )
+        assertNull(source.httpProxy)
+    }
+
+    @Test
     fun cacheFileName_keepsLegacyInternalPath() {
         val source = EpgSource(name = "默认节目单", url = "http://1.2.3.4/all.xml")
 

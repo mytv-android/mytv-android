@@ -378,7 +378,15 @@ class MainViewModel : ViewModel() {
                 val currentSource = Configs.iptvSourceCurrent
                 // 源级自定义节目单优先；未配置时回落到源内容内嵌的 x-tvg-url / Stalker 门户内置 EPG
                 currentSource.epg?.takeIf { url -> url.isNotBlank() }
-                    ?.let { url -> listOf(EpgSource(name = currentSource.name, url = url)) }
+                    ?.let { url ->
+                        listOf(
+                            EpgSource(
+                                name = currentSource.name,
+                                url = url,
+                                httpProxy = currentSource.httpProxy,
+                            )
+                        )
+                    }
                     ?: IptvSourceLoader.loadEpgSources(currentSource)
             } ?: Configs.epgSourceList
 

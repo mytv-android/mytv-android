@@ -57,8 +57,13 @@ data class EpgSource(
     val stalkerUserName: String? = null,
     @Transient
     val stalkerPassword: String? = null,
+
+    /**
+     * 订阅源代理：节目单跟随订阅源且该源配置了代理时由 App 填充，
+     * 抓取时并入 [com.github.mytv.core.data.network.DownloadProxy] 的解析优先级。属于运行期数据，不参与序列化/持久化。
+     */
     @Transient
-    val stalkerProxy: String? = null,
+    val httpProxy: String? = null,
 ) {
 
     /**
@@ -129,7 +134,7 @@ data class EpgSource(
                 stalkerMac = source.mac.takeIf { stalker },
                 stalkerUserName = source.userName.takeIf { stalker },
                 stalkerPassword = source.password.takeIf { stalker },
-                stalkerProxy = source.httpProxy.takeIf { stalker },
+                httpProxy = source.httpProxy,
             )
         }
     }

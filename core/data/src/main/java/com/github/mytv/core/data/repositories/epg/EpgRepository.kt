@@ -18,6 +18,7 @@ import com.github.mytv.core.data.repositories.FileCacheRepository
 import com.github.mytv.core.data.repositories.epg.fetcher.EpgFetcher
 import com.github.mytv.core.data.rust.RustCore
 import com.github.mytv.core.data.repositories.epg.fetcher.JsonTemplateEpgFetcher
+import com.github.mytv.core.data.repositories.epg.fetcher.resolveEpgProxy
 import com.github.mytv.core.data.repositories.epg.fetcher.StalkerEpgFetcher
 import com.github.mytv.core.data.utils.Globals
 import com.github.mytv.core.data.utils.Logger
@@ -368,7 +369,9 @@ private class EpgXmlRepository(private val source: EpgSource) :
 
             try {
                 val t = measureTimedValue {
-                    source.url.request { response, request ->
+                    source.url.request(
+                        proxyUri = resolveEpgProxy(source.url, source),
+                    ) { response, request ->
                         // val contentEncoding = response.header("content-encoding")
                         val contentType = response.body?.contentType()?.toString()
                         val contentDisposition = response.header("content-disposition")
