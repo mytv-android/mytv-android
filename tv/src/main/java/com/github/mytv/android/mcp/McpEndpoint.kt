@@ -29,7 +29,7 @@ import kotlinx.serialization.json.putJsonObject
  * - 每次请求一条 JSON-RPC 消息，回 `application/json`，不开 SSE，不发会话 id。
  * - 协议版本新旧两套都支持：2025-03-26 / 2025-06-18 / 2025-11-25 走 initialize 握手，
  *   2026-07-28 起的无状态版本直接 tools/list、tools/call（见 server/discover）。
- * - 鉴权：Bearer 令牌 + Origin 校验，只对 `/mcp` 生效（面板 `/api/*` 保持原样）。
+ * - 鉴权：Bearer 令牌 + Origin 校验，只对 `/mcp` 生效（面板的 `/api` 路径保持原样）。
  * - 响应在 IO 线程异步发送：换台要等起播（秒级），不能卡住 AndroidAsync 的单条反应线程。
  */
 object McpEndpoint {

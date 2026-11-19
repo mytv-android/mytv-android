@@ -583,4 +583,5 @@ object NativeLibraryManager {
             while (fis.read(buf).also { n = it } != -1) md.update(buf, 0, n)
         }
         return md.digest().joinToString("") { "%02x".format(it) }
+    }
 }

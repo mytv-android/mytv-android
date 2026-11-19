@@ -107,7 +107,9 @@ class RemoteControlHandler(
                 line = LineInfo(index = state.currentChannelLineIdx, count = channel.lineList.size),
                 catchup = state.supportPlayback,
             ),
-            programme = recent?.let { NowNext(now = it.now?.toTime(), next = it.next?.toTime()) },
+            programme = recent?.let {
+                with(McpReadModel) { NowNext(now = it.now?.toTime(), next = it.next?.toTime()) }
+            },
             position = positionOf(),
             speed = videoState.currentSpeed,
             core = Configs.videoPlayerCore.name.lowercase(),

@@ -164,7 +164,7 @@ object HttpServer : Loggable("HttpServer") {
                     McpEndpoint.handleNotAllowed(response, "MCP has no server-initiated stream (GET not supported)")
                 }
 
-                server.delete("/mcp") { _, response ->
+                server.addAction("DELETE", "/mcp") { _, response ->
                     McpEndpoint.handleNotAllowed(response, "MCP has no session to delete")
                 }
 
