@@ -16,7 +16,8 @@ import com.github.mytv.android.ui.theme.MyTvTheme
 fun WebViewPlaceholder(
     modifier: Modifier = Modifier,
     message: String = "加载中...",
-    containerColor: Color = MaterialTheme.colorScheme.surface,
+    // 与播放器一致：占位层底色纯黑，不随主题走
+    containerColor: Color = Color.Black,
 ) {
     Box(
         modifier = modifier
@@ -27,6 +28,7 @@ fun WebViewPlaceholder(
             text = message,
             modifier = Modifier.align(Alignment.Center),
             style = MaterialTheme.typography.titleLarge,
+            color = Color.White,
         )
     }
 }

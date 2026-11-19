@@ -26,7 +26,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -93,7 +92,8 @@ fun WebViewScreen(
     val urlHost = remember(url) { getURLHost(url) }
     val context = LocalContext.current
     val blacklist = remember(context, urlHost) { readBlacklist(context, urlHost) }
-    val backgroundArgb = MaterialTheme.colorScheme.background.toArgb()
+    // 与播放器一致：WebView 底色（留边、出画前、遮罩后的网页背景）一律纯黑，不随主题走
+    val backgroundArgb = Color.Black.toArgb()
 
     val webViewPlayer = state.instance as WebViewVideoPlayer
 
@@ -116,7 +116,7 @@ fun WebViewScreen(
 
     Box(modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(Color.Black)
     ) {
         AndroidView(
             modifier = Modifier

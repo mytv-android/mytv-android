@@ -65,7 +65,8 @@ function addVideoPlayerMask() {
     document.body.appendChild(webviewPlayer);
     removeAllDivElements();
     webviewPlayer.style.cssText = 'width: 100%; height: 100%; object-fit: fill;';
-    document.body.style.cssText = 'width: 100vw; height: 100vh; margin: 0; min-width: 0; background: rgba(${(backgroundArgb >> 16) & 0xff}, ${(backgroundArgb >> 8) & 0xff}, ${backgroundArgb & 0xff}, 1); padding: 0!important;';
+    // 底色取 App 注入的 webview_background_color（必须用模板字符串：单引号会把 ${} 当字面量，整条 background 声明失效）
+    document.body.style.cssText = `width: 100vw; height: 100vh; margin: 0; min-width: 0; background: rgba(${webview_background_color >> 16 & 0xff}, ${webview_background_color >> 8 & 0xff}, ${webview_background_color & 0xff}, 1); padding: 0!important`;
     Android.changeVideoResolution(webviewPlayer.videoWidth, webviewPlayer.videoHeight);
     setupVideoEventListeners();
     if (__enableIntervalId) clearInterval(__enableIntervalId);
