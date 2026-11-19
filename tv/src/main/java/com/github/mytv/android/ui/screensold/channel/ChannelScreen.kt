@@ -101,6 +101,7 @@ fun ChannelScreen(
     isInTimeShiftProvider: () -> Boolean = { false },
     currentPlaybackEpgProgrammeProvider: () -> EpgProgramme? = { null },
     videoPlayerMetadataProvider: () -> VideoPlayer.Metadata = { VideoPlayer.Metadata() },
+    videoPlayerRealtimeBitrateProvider: () -> Int? = { null },
     channelFavoriteEnabledProvider: () -> Boolean = { false },
     channelFavoriteListVisibleProvider: () -> Boolean = { false },
     onChannelFavoriteListVisibleChange: (Boolean) -> Unit = {},
@@ -135,6 +136,7 @@ fun ChannelScreen(
                 isInTimeShiftProvider = isInTimeShiftProvider,
                 currentPlaybackEpgProgrammeProvider = currentPlaybackEpgProgrammeProvider,
                 videoPlayerMetadataProvider = videoPlayerMetadataProvider,
+                videoPlayerRealtimeBitrateProvider = videoPlayerRealtimeBitrateProvider,
                 channelFavoriteEnabledProvider = channelFavoriteEnabledProvider,
                 channelFavoriteListVisibleProvider = channelFavoriteListVisibleProvider,
                 onChannelFavoriteListVisibleChange = onChannelFavoriteListVisibleChange,
@@ -211,6 +213,7 @@ private fun ChannelScreenBottom(
     isInTimeShiftProvider: () -> Boolean = { false },
     currentPlaybackEpgProgrammeProvider: () -> EpgProgramme? = { null },
     videoPlayerMetadataProvider: () -> VideoPlayer.Metadata = { VideoPlayer.Metadata() },
+    videoPlayerRealtimeBitrateProvider: () -> Int? = { null },
     channelFavoriteEnabledProvider: () -> Boolean = { false },
     channelFavoriteListVisibleProvider: () -> Boolean = { false },
     onChannelFavoriteListVisibleChange: (Boolean) -> Unit = {},
@@ -305,6 +308,7 @@ private fun ChannelScreenBottom(
                     isInTimeShiftProvider = isInTimeShiftProvider,
                     currentPlaybackEpgProgrammeProvider = currentPlaybackEpgProgrammeProvider,
                     playerMetadataProvider = videoPlayerMetadataProvider,
+                    realtimeBitrateProvider = videoPlayerRealtimeBitrateProvider,
                     showProgrammeDetail = false,
                     isFavoriteProvider = {
                         channelFavoriteEnabledProvider() &&

@@ -98,6 +98,7 @@ fun LiveChannelsChannelInfo(
     isInTimeShiftProvider: () -> Boolean = { false },
     currentPlaybackEpgProgrammeProvider: () -> EpgProgramme? = { null },
     playerMetadataProvider: () -> VideoPlayer.Metadata = { VideoPlayer.Metadata() },
+    realtimeBitrateProvider: () -> Int? = { null },
     dense: Boolean = false,
     showChannelLogo: Boolean = true,
     showProgrammeDetail: Boolean = true,
@@ -148,6 +149,7 @@ fun LiveChannelsChannelInfo(
                 isInTimeShiftProvider = isInTimeShiftProvider,
                 currentPlaybackEpgProgrammeProvider = currentPlaybackEpgProgrammeProvider,
                 playerMetadataProvider = playerMetadataProvider,
+                realtimeBitrateProvider = realtimeBitrateProvider,
                 dense = dense,
                 isFavoriteProvider = isFavoriteProvider,
             )
@@ -200,6 +202,7 @@ private fun LiveChannelsChannelInfoTags(
     isInTimeShiftProvider: () -> Boolean = { false },
     currentPlaybackEpgProgrammeProvider: () -> EpgProgramme? = { null },
     playerMetadataProvider: () -> VideoPlayer.Metadata = { VideoPlayer.Metadata() },
+    realtimeBitrateProvider: () -> Int? = { null },
     isFavoriteProvider: () -> Boolean = { false },
 ) {
     val channel = channelProvider()
@@ -212,6 +215,7 @@ private fun LiveChannelsChannelInfoTags(
     val isInTimeShift = isInTimeShiftProvider()
     val currentPlaybackEpgProgramme = currentPlaybackEpgProgrammeProvider()
     val playerMetadata = playerMetadataProvider()
+    val realtimeBitrate = realtimeBitrateProvider()
     val rifeRuntimeState by RealtimeVulkanEnhancementRuntimeManager
         .state(RealtimeVulkanRuntimeKind.RIFE)
         .collectAsState()
@@ -223,7 +227,10 @@ private fun LiveChannelsChannelInfoTags(
             video.frameRate?.takeIf { it > 0 }?.let { frameRate ->
                 "${String.format(Locale.US, "%.2f", frameRate).trimEnd('0').trimEnd('.')} FPS"
             },
-            video.bitrate?.takeIf { it > 0 }?.humanizeBitrate(),
+            // 容器/清单没给声明码率时（TS、无 BANDWIDTH 的流，Media3 的 Format.bitrate 常为空）
+            // 退回实测码率，取不到才不显示
+            (video.bitrate?.takeIf { it > 0 } ?: realtimeBitrate?.takeIf { it > 0 })
+                ?.humanizeBitrate(),
         )
     }.orEmpty()
     val legacyFrameRateTag = playerMetadata.video
@@ -458,6 +465,7 @@ private fun LiveChannelsChannelInfoExtra(
     isInTimeShiftProvider: () -> Boolean = { false },
     currentPlaybackEpgProgrammeProvider: () -> EpgProgramme? = { null },
     playerMetadataProvider: () -> VideoPlayer.Metadata = { VideoPlayer.Metadata() },
+    realtimeBitrateProvider: () -> Int? = { null },
     isFavoriteProvider: () -> Boolean = { false },
 ) {
     Row(
@@ -472,6 +480,7 @@ private fun LiveChannelsChannelInfoExtra(
             isInTimeShiftProvider = isInTimeShiftProvider,
             currentPlaybackEpgProgrammeProvider = currentPlaybackEpgProgrammeProvider,
             playerMetadataProvider = playerMetadataProvider,
+            realtimeBitrateProvider = realtimeBitrateProvider,
             isFavoriteProvider = isFavoriteProvider,
         )
 
@@ -489,6 +498,7 @@ private fun LiveChannelsChannelInfoTitle(
     isInTimeShiftProvider: () -> Boolean = { false },
     currentPlaybackEpgProgrammeProvider: () -> EpgProgramme? = { null },
     playerMetadataProvider: () -> VideoPlayer.Metadata = { VideoPlayer.Metadata() },
+    realtimeBitrateProvider: () -> Int? = { null },
     dense: Boolean = false,
     isFavoriteProvider: () -> Boolean = { false },
 ) {
@@ -536,6 +546,7 @@ private fun LiveChannelsChannelInfoTitle(
             isInTimeShiftProvider = isInTimeShiftProvider,
             currentPlaybackEpgProgrammeProvider = currentPlaybackEpgProgrammeProvider,
             playerMetadataProvider = playerMetadataProvider,
+            realtimeBitrateProvider = realtimeBitrateProvider,
             isFavoriteProvider = isFavoriteProvider,
         )
     }

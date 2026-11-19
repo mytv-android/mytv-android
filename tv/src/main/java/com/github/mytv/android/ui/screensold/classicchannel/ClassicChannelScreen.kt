@@ -121,6 +121,7 @@ fun ClassicChannelScreen(
     supportPlaybackProvider: (Channel) -> Boolean = { false },
     currentPlaybackEpgProgrammeProvider: () -> EpgProgramme? = { null },
     videoPlayerMetadataProvider: () -> VideoPlayer.Metadata = { VideoPlayer.Metadata() },
+    videoPlayerRealtimeBitrateProvider: () -> Int? = { null },
     channelFavoriteEnabledProvider: () -> Boolean = { false },
     channelFavoriteListVisibleProvider: () -> Boolean = { false },
     onChannelFavoriteListVisibleChange: (Boolean) -> Unit = {},
@@ -629,6 +630,7 @@ fun ClassicChannelScreen(
                     isInTimeShiftProvider = isInTimeShiftProvider,
                     currentPlaybackEpgProgrammeProvider = currentPlaybackEpgProgrammeProvider,
                     playerMetadataProvider = videoPlayerMetadataProvider,
+                    realtimeBitrateProvider = videoPlayerRealtimeBitrateProvider,
                     dense = true,
                     showChannelLogo = false,
                 )

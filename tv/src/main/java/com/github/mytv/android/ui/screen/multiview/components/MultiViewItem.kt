@@ -231,6 +231,7 @@ fun MultiViewItem(
                 channelLineIdxProvider = { currentLineIdx },
                 recentEpgProgrammeProvider = { epgListProvider().recentProgramme(channel, epgSourceFollowIptv) },
                 playerMetadataProvider = { player.metadata },
+                realtimeBitrateProvider = { player.realtimeBitrate },
             )
         }
     }

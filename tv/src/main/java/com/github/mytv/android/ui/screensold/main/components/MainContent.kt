@@ -917,6 +917,7 @@ fun MainContent(
                 isInTimeShiftProvider = { mainContentState.isInTimeShift },
                 currentPlaybackEpgProgrammeProvider = { mainContentState.currentPlaybackEpgProgramme },
                 playerMetadataProvider = { videoPlayerState.metadata },
+                realtimeBitrateProvider = { videoPlayerState.realtimeBitrate },
                 isFavoriteProvider = {
                     Configs.iptvChannelFavoriteEnable &&
                         favoriteChannelListProvider().any { it.name == mainContentState.currentChannel.name }
@@ -1341,6 +1342,7 @@ fun MainContent(
                 isInTimeShiftProvider = { mainContentState.isInTimeShift },
                 currentPlaybackEpgProgrammeProvider = { mainContentState.currentPlaybackEpgProgramme },
                 videoPlayerMetadataProvider = { videoPlayerState.metadata },
+                videoPlayerRealtimeBitrateProvider = { videoPlayerState.realtimeBitrate },
                 videoPlayerIndicatorProvider = { mainContentState.currentChannelLine?.hybridType != ChannelLine.HybridType.WebView },
                 isFavoriteProvider = {
                     Configs.iptvChannelFavoriteEnable &&
@@ -1429,6 +1431,7 @@ fun MainContent(
                 isInTimeShiftProvider = { mainContentState.isInTimeShift },
                 currentPlaybackEpgProgrammeProvider = { mainContentState.currentPlaybackEpgProgramme },
                 videoPlayerMetadataProvider = { videoPlayerState.metadata },
+                videoPlayerRealtimeBitrateProvider = { videoPlayerState.realtimeBitrate },
                 channelFavoriteEnabledProvider = { Configs.iptvChannelFavoriteEnable },
                 channelFavoriteListVisibleProvider = { Configs.iptvChannelFavoriteListVisible },
                 onChannelFavoriteListVisibleChange = {
@@ -1479,6 +1482,7 @@ fun MainContent(
                     mainContentState.changeCurrentChannel(channel, null, null) // null 表示回到直播
                 },
                 videoPlayerMetadataProvider = { videoPlayerState.metadata },
+                videoPlayerRealtimeBitrateProvider = { videoPlayerState.realtimeBitrate },
                 channelFavoriteEnabledProvider = { Configs.iptvChannelFavoriteEnable },
                 channelFavoriteListVisibleProvider = { Configs.iptvChannelFavoriteListVisible },
                 onChannelFavoriteListVisibleChange = {

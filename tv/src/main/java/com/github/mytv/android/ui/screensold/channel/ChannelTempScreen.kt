@@ -38,6 +38,7 @@ fun ChannelTempScreen(
     isInTimeShiftProvider: () -> Boolean = { false },
     currentPlaybackEpgProgrammeProvider: () -> EpgProgramme? = { null },
     playerMetadataProvider: () -> VideoPlayer.Metadata = { VideoPlayer.Metadata() },
+    realtimeBitrateProvider: () -> Int? = { null },
     isFavoriteProvider: () -> Boolean = { false },
     showProgrammeImage: Boolean = false,
 ) {
@@ -71,6 +72,7 @@ fun ChannelTempScreen(
                     isInTimeShiftProvider = isInTimeShiftProvider,
                     currentPlaybackEpgProgrammeProvider = currentPlaybackEpgProgrammeProvider,
                     playerMetadataProvider = playerMetadataProvider,
+                    realtimeBitrateProvider = realtimeBitrateProvider,
                     isFavoriteProvider = isFavoriteProvider,
                     showProgrammeImage = showProgrammeImage,
                 )
