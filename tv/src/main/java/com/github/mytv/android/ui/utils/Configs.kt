@@ -1078,10 +1078,15 @@ object Configs {
                     Globals.json.encodeToString(VideoPlayerSubtitleStyle())
                 )
             )
-        set(value) = SP.putString(
-            KEY.UI_VIDEO_PLAYER_SUBTITLE.name,
-            Globals.json.encodeToString(value)
-        )
+        set(value) {
+            SP.putString(
+                KEY.UI_VIDEO_PLAYER_SUBTITLE.name,
+                Globals.json.encodeToString(value)
+            )
+            // 字幕样式只在整个对象上比较，没有 SpState 委托；播放器（VLC 的 freetype 选项）
+            // 需要知道它变了才能重新起播，这里补一次变更通知
+            SpStateRegistry.notifyChanged(KEY.UI_VIDEO_PLAYER_SUBTITLE.name)
+        }
         
     /** 时间显示模式 */
     var uiTimeShowMode by SpState.enumInt(

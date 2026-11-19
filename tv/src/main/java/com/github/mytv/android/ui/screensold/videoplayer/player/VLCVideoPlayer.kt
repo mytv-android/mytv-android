@@ -19,6 +19,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -58,6 +59,7 @@ import com.github.mytv.android.ui.screensold.videoplayer.player.asr.SourceGenera
 import com.github.mytv.android.ui.screensold.videoplayer.player.asr.VadDetector
 import com.github.mytv.android.ui.screensold.videoplayer.player.asr.createSidecarDataSourceFactory
 import com.github.mytv.android.ui.utils.Configs
+import com.github.mytv.android.ui.utils.SpStateRegistry
 import java.io.IOException
 import java.net.URI
 import java.util.Locale
@@ -94,6 +96,12 @@ internal fun selectedVlcAudioTrackIdentity(
 }
 
 internal fun vlcPlaybackPositionUs(timeMs: Long): Long = timeMs.coerceAtLeast(0L) * 1_000L
+
+/** 字号 100% 对应的配置值（dp，与设置页一致） */
+private const val SubtitleTextSizeBase = 70f
+
+/** 字幕样式改完到重新起播的防抖时长：拖动滑块会连续写入配置 */
+private const val SUBTITLE_STYLE_REBUILD_DEBOUNCE_MS = 800L
 
 internal fun vlcFallbackAvailable(): Boolean = false
 
@@ -312,9 +320,42 @@ class VLCVideoPlayer(
     /** 组件未就绪报错后挂起的观察者：组件变为 Ready 时自动重试初始化并重新起播 */
     private var componentReadyRetryJob: Job? = null
 
+    /** 字幕样式变化后重新起播的防抖任务；拖动滑块会连续写入，停手后再执行 */
+    private var subtitleStyleRebuildJob: Job? = null
+
+    /** 字幕样式监听；initialize() 可能被重复调用，只挂一次 */
+    private var subtitleStyleWatchJob: Job? = null
+
+    /** 已下发给原生栈的字幕样式选项；网页面板每次保存都整包下发，值没变就别重新起播 */
+    private var appliedSubtitleOptions: List<String>? = null
+
     override fun initialize() {
         super.initialize()
         startNativeInitIfNeeded()
+        watchSubtitleStyleChanges()
+    }
+
+    /**
+     * 字幕样式改动后重新起播当前源。freetype 的字号 / 颜色 / 背景是模块配置，只在 input 创建时
+     * 经对象继承链读取，LibVLC 实例整个生命周期都带着构造时那一套；从播放页进设置改样式时
+     * 播放器实例不重建，不重新 prepare 就永远看不到效果。
+     */
+    private fun watchSubtitleStyleChanges() {
+        if (subtitleStyleWatchJob?.isActive == true) return
+        subtitleStyleWatchJob = coroutineScope.launch {
+            SpStateRegistry.changeFlow.collect { keys ->
+                if (Configs.KEY.UI_VIDEO_PLAYER_SUBTITLE.name !in keys) return@collect
+                if (!initialized || line == null) return@collect
+                if (subtitleStyleOptions() == appliedSubtitleOptions) return@collect
+                subtitleStyleRebuildJob?.cancel()
+                subtitleStyleRebuildJob = coroutineScope.launch {
+                    delay(SUBTITLE_STYLE_REBUILD_DEBOUNCE_MS)
+                    val current = line ?: return@launch
+                    logger.i("字幕样式变更，重新起播以应用新样式")
+                    withContext(Dispatchers.Main) { prepare(current) }
+                }
+            }
+        }
     }
 
     private fun startNativeInitIfNeeded() {
@@ -361,13 +402,7 @@ class VLCVideoPlayer(
         audioTrackDisabledID = null
         subtitleTrackDisabledID = null
 
-        val cfg = Configs.uiVideoPlayerSubtitle
-        val s = cfg.style
         val deblocking = getDeblocking(-1)
-
-        // ARGB int → VLC RGB (0xRRGGBB) + opacity (0–255)
-        fun rgb(c: Int) = c and 0xFFFFFF
-        fun alpha(c: Int) = (c ushr 24) and 0xFF
 
         val options = ArrayList<String>().apply {
             // VLC 3 的 http access 支持 --http-reconnect（VLC 4 已移除该选项），
@@ -393,35 +428,11 @@ class VLCVideoPlayer(
             add("--audio-resampler")
             add("soxr")
 
-            // 字幕字号：设置中 70dp 视为 VLC 100%，等比换算
-            val vlcScale = ((cfg.textSize / 70f) * 100f).coerceIn(10f, 500f).roundToInt()
-            if (isVLC4) {
-                add("--sub-text-scale=$vlcScale")
-            } else {
-                // VLC 3 freetype-rel-fontsize 枚举: 10/12/14/16/18/20/24/28/32
-                val vlc3Sizes = listOf(10, 12, 14, 16, 18, 20, 24, 28, 32)
-                val target = (vlcScale / 100f * 16f).roundToInt()
-                val picked = vlc3Sizes.minBy { kotlin.math.abs(it - target) }
-                add("--freetype-rel-fontsize=$picked")
-            }
-
-            // 前景色
-            add("--freetype-color=${rgb(s.foregroundColor)}")
-            add("--freetype-opacity=${alpha(s.foregroundColor)}")
-
-            // 背景色
-            add("--freetype-background-color=${rgb(s.backgroundColor)}")
-            add("--freetype-background-opacity=${alpha(s.backgroundColor)}")
-
-            // 描边
-            add("--freetype-outline-color=${rgb(s.edgeColor)}")
-            add("--freetype-outline-opacity=${alpha(s.edgeColor)}")
-
-            // 阴影关闭
-            add("--freetype-shadow-opacity=0")
+            // 字幕样式（字号 / 颜色 / 背景）：见 [subtitleStyleOptions]
+            takeSubtitleStyleOptions().forEach { add("--$it") }
 
             // 字幕垂直位置：从底部偏移（按 1080p 估算像素）
-            val marginPx = (cfg.bottomPaddingFraction * 1080).roundToInt()
+            val marginPx = (Configs.uiVideoPlayerSubtitle.bottomPaddingFraction * 1080).roundToInt()
             add("--sub-margin=$marginPx")
 
             if (Configs.videoPlayerForceSoftDecode) {
@@ -458,6 +469,53 @@ class VLCVideoPlayer(
         }
 
         stopAheadPipeline()
+    }
+
+    /**
+     * 取当前字幕样式选项，并记下已下发的那一份（[watchSubtitleStyleChanges] 据此判断有没有真变）。
+     */
+    private fun takeSubtitleStyleOptions(): List<String> =
+        subtitleStyleOptions().also { appliedSubtitleOptions = it }
+
+    /**
+     * freetype 字幕样式选项，返回「名字=值」（调用方按需要加 `--` 前缀）。
+     *
+     * 这些是模块配置，只在文本渲染过滤器创建时经对象继承链读取一次（VLC 的 Render() 每帧重读，
+     * 但值来自 input / LibVLC 对象）：挂在 LibVLC 实例上只有构造时那一次生效，挂到 Media 上则
+     * 每个源新建 input 时重新读取——所以换源才会跟着设置变。
+     *
+     * 字号一项与字号成**反比**：freetype.c 里把选项值换算成
+     * `f_font_relsize = 100.0 / rel-fontsize`，而 f_font_relsize 是「视频高度百分比」
+     * （vlc_text_style.h），因此值越大字越小；16 是 VLC 默认即设置的 100%，
+     * 合法取值 6~20（0 = Auto），按 1600 / 百分比 反算后夹到该区间。
+     */
+    private fun subtitleStyleOptions(): List<String> {
+        val cfg = Configs.uiVideoPlayerSubtitle
+        val s = cfg.style
+
+        // ARGB int → VLC RGB (0xRRGGBB) + opacity (0–255)
+        fun rgb(c: Int) = c and 0xFFFFFF
+        fun alpha(c: Int) = (c ushr 24) and 0xFF
+
+        // 设置中 70dp 视为 VLC 100%，等比换算成百分比
+        val percent = (cfg.textSize / SubtitleTextSizeBase * 100f).coerceIn(10f, 500f)
+
+        return buildList {
+            if (isVLC4) {
+                // VLC 4 的 sub-text-scale 是百分比，100 = 默认
+                add("sub-text-scale=${percent.roundToInt()}")
+            } else {
+                add("freetype-rel-fontsize=${(1600f / percent).roundToInt().coerceIn(6, 20)}")
+            }
+            add("freetype-color=${rgb(s.foregroundColor)}")
+            add("freetype-opacity=${alpha(s.foregroundColor)}")
+            add("freetype-background-color=${rgb(s.backgroundColor)}")
+            add("freetype-background-opacity=${alpha(s.backgroundColor)}")
+            add("freetype-outline-color=${rgb(s.edgeColor)}")
+            add("freetype-outline-opacity=${alpha(s.edgeColor)}")
+            // 阴影关闭
+            add("freetype-shadow-opacity=0")
+        }
     }
 
     override fun onCues(listener: (ImmutableList<Cue>) -> Unit) {
@@ -1055,6 +1113,9 @@ class VLCVideoPlayer(
             }
             media.setHWDecoderEnabled(!Configs.videoPlayerForceSoftDecode, !Configs.videoPlayerForceSoftDecode)
             media.addOption(":sub-language=${Locale.getDefault().language}")
+            // 字幕样式挂到 Media 上（不带前缀是模块配置，var_OptionParse 才会认）：
+            // 每个源新建 input 时重新读取，改设置后换源即生效
+            takeSubtitleStyleOptions().forEach { media.addOption(it) }
             try {
                 // setMedia 进 libvlc_media_player_set_media 会先拿播放器锁停掉上一个 media 的
                 // input 线程，直播源连不通时这一步要等 open 结束才返回。libvlc 对它没有主线程要求
@@ -1642,6 +1703,10 @@ class VLCVideoPlayer(
         stopAheadPipeline()
         componentReadyRetryJob?.cancel()
         componentReadyRetryJob = null
+        subtitleStyleRebuildJob?.cancel()
+        subtitleStyleRebuildJob = null
+        subtitleStyleWatchJob?.cancel()
+        subtitleStyleWatchJob = null
         initJob?.cancel()
         initJob = null
         initialized = false
