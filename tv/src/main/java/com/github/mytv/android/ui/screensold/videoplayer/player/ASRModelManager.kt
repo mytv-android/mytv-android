@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
+import com.github.mytv.core.data.network.GithubMirror
 import com.github.mytv.core.data.utils.Globals
 import java.io.BufferedInputStream
 import java.io.File
@@ -16,7 +17,6 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
-import java.util.Locale
 
 /**
  * ASR 模型下载与存储管理
@@ -29,14 +29,8 @@ object ASRModelManager {
     private const val TAG = "ASRModelManager"
     private const val ASR_DIR = "asr_models"
 
-    /** GitHub 下载代理前缀，检测到中国大陆环境时自动使用 */
-    private const val GH_PROXY_PREFIX = "https://ghfast.top/"
-
     private val modelsDir: File
         get() = File(Globals.fileDir, ASR_DIR)
-
-    /** 缓存中国大陆检测结果，null 表示未检测 */
-    private var isChineseMainland: Boolean? = null
 
     sealed class DownloadState {
         data object Idle : DownloadState()
@@ -124,30 +118,15 @@ object ASRModelManager {
     }
 
     /**
-     * 对 GitHub URL 施加代理（仅中国大陆环境）。
-     * 非 GitHub 链接（如 Gitee）原样返回。
+     * 模型统一托管在 mytv-lib 的 GitHub Release 上，按设置里钉住的镜像线路优先、直连兜底，
+     * 与原生组件下载共用同一份 [GithubMirror] 清单。
      */
-    private fun proxiedUrl(url: String): String {
-        if (!url.startsWith("https://github.com/")) return url
-        if (checkChineseMainland()) {
-            Log.i(TAG, "Using GitHub proxy for: $url")
-            return GH_PROXY_PREFIX + url
+    private fun proxiedUrl(url: String): String =
+        if (url.startsWith("https://github.com/")) {
+            GithubMirror.prefixForStatic() + url
+        } else {
+            url
         }
-        return url
-    }
-
-    /**
-     * 检测当前是否在中国大陆环境。
-     * 通过 Locale 判断，缓存结果避免重复计算。
-     */
-    private fun checkChineseMainland(): Boolean {
-        isChineseMainland?.let { return it }
-        val locale = Locale.getDefault()
-        val result = locale.country == "CN"
-        isChineseMainland = result
-        Log.i(TAG, "Chinese mainland detected: $result (locale=${locale.country})")
-        return result
-    }
 
     private fun downloadFile(urlStr: String, dest: File, onProgress: (Float) -> Unit) {
         var connection: HttpURLConnection? = null

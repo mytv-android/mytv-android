@@ -24,7 +24,6 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
-import java.util.zip.ZipInputStream
 
 enum class NativeComponent(
     val displayName: String,
@@ -132,14 +131,15 @@ enum class NativeComponent(
             "libortextensions.so",
             "libonnxruntime_extensions4j_jni.so",
         ),
-        // AAR 的校验值在 archiveSpecs() 中分别维护；这里的 key 仅用于 ABI 选择。
         sha256ByAbi = mapOf(
-            "arm64-v8a" to "onnxruntime-android-1.20.0",
-            "armeabi-v7a" to "onnxruntime-android-1.20.0",
-            "x86" to "onnxruntime-android-1.20.0",
-            "x86_64" to "onnxruntime-android-1.20.0",
+            "arm64-v8a" to "8164e0921a6fb93c0d420fcc2f6e9e100dff7c3e3b0bc8607aa73bd33762512c",
+            "armeabi-v7a" to "783e56631fb102f6dd10d99dbfcb26fa3d62f052971b103d1e313358fd38f743",
+            "x86" to "a81a612d9392be26feee9f586e50465d2d3288759230f006ba766c2ae766a088",
+            "x86_64" to "700e888d24a4e059b0bb753550a5fbc8637318c42b36b8a8777bbb83cbd86337",
         ),
         urlPrefix = "onnxruntime-ai",
+        // 线上包根目录直放四个 .so，解包时直接落进 ABI 目录
+        archiveIntoAbiDirectory = true,
     ),
     RIFE_VULKAN(
         displayName = "RIFE Vulkan运行库",
@@ -205,15 +205,9 @@ sealed class ComponentState {
     data class Error(val message: String) : ComponentState()
 }
 
-private enum class ComponentArchiveFormat {
-    TAR_BZ2,
-    AAR,
-}
-
 private data class ComponentArchive(
     val url: String,
     val sha256: String,
-    val format: ComponentArchiveFormat,
 )
 
 object NativeLibraryManager {
@@ -528,18 +522,12 @@ object NativeLibraryManager {
                 }
 
                 setState(component, ComponentState.Extracting)
-                when (archive.format) {
-                    ComponentArchiveFormat.TAR_BZ2 -> {
-                        val extractDirectory = if (component.archiveIntoAbiDirectory) {
-                            abiDir
-                        } else {
-                            baseDir(component)
-                        }
-                        extractTarBz2(tmp, extractDirectory)
-                    }
-
-                    ComponentArchiveFormat.AAR -> extractAarAbi(tmp, abi, abiDir)
+                val extractDirectory = if (component.archiveIntoAbiDirectory) {
+                    abiDir
+                } else {
+                    baseDir(component)
                 }
+                extractTarBz2(tmp, extractDirectory)
             } finally {
                 tmp.delete()
             }
@@ -548,29 +536,13 @@ object NativeLibraryManager {
     }
 
     private fun archiveSpecs(component: NativeComponent, abi: String): List<ComponentArchive> =
-        when (component) {
-            NativeComponent.ONNX_RUNTIME_AI -> listOf(
-                ComponentArchive(
-                    url = ONNX_RUNTIME_AAR_URL,
-                    sha256 = ONNX_RUNTIME_AAR_SHA256,
-                    format = ComponentArchiveFormat.AAR,
-                ),
-                ComponentArchive(
-                    url = ONNX_RUNTIME_EXTENSIONS_AAR_URL,
-                    sha256 = ONNX_RUNTIME_EXTENSIONS_AAR_SHA256,
-                    format = ComponentArchiveFormat.AAR,
-                ),
-            )
-
-            else -> listOf(
-                ComponentArchive(
-                    url = urlFor(component, abi),
-                    sha256 = component.sha256ByAbi[abi]
-                        ?: throw IllegalStateException("No SHA256 entry for $abi"),
-                    format = ComponentArchiveFormat.TAR_BZ2,
-                ),
-            )
-        }
+        listOf(
+            ComponentArchive(
+                url = urlFor(component, abi),
+                sha256 = component.sha256ByAbi[abi]
+                    ?: throw IllegalStateException("No SHA256 entry for $abi"),
+            ),
+        )
 
     private fun extractTarBz2(archive: File, destDir: File) {
         val canonicalDestination = destDir.canonicalFile
@@ -603,30 +575,6 @@ object NativeLibraryManager {
         }
     }
 
-    /** 从官方 AAR 只解出当前 ABI 的 jni 文件，避免把其他 ABI 写入应用私有目录。 */
-    private fun extractAarAbi(archive: File, abi: String, destDir: File) {
-        val prefix = "jni/$abi/"
-        val canonicalDestination = destDir.canonicalFile
-        ZipInputStream(FileInputStream(archive).buffered()).use { input ->
-            var entry = input.nextEntry
-            while (entry != null) {
-                if (!entry.isDirectory && entry.name.startsWith(prefix)) {
-                    val relativePath = entry.name.removePrefix(prefix)
-                    val outputFile = File(destDir, relativePath).canonicalFile
-                    check(
-                        outputFile.path.startsWith(canonicalDestination.path + File.separator),
-                    ) {
-                        "AAR entry escapes destination: ${entry.name}"
-                    }
-                    outputFile.parentFile?.mkdirs()
-                    FileOutputStream(outputFile).use { output -> input.copyTo(output) }
-                }
-                input.closeEntry()
-                entry = input.nextEntry
-            }
-        }
-    }
-
     private fun sha256(file: File): String {
         val md = MessageDigest.getInstance("SHA-256")
         FileInputStream(file).use { fis ->
@@ -635,16 +583,4 @@ object NativeLibraryManager {
             while (fis.read(buf).also { n = it } != -1) md.update(buf, 0, n)
         }
         return md.digest().joinToString("") { "%02x".format(it) }
-    }
-
-    private const val ONNX_RUNTIME_AAR_URL =
-        "https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/" +
-            "onnxruntime-android/1.20.0/onnxruntime-android-1.20.0.aar"
-    private const val ONNX_RUNTIME_AAR_SHA256 =
-        "07a8f71ef890afed8c6087a56220e6d558a492804276ee2dd7cb7f6262242027"
-    private const val ONNX_RUNTIME_EXTENSIONS_AAR_URL =
-        "https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/" +
-            "onnxruntime-extensions-android/0.13.0/onnxruntime-extensions-android-0.13.0.aar"
-    private const val ONNX_RUNTIME_EXTENSIONS_AAR_SHA256 =
-        "cb98c6fbeac1a9707228c4b76cfbb395b4dc4d310900aefaa672561d17fd6d9d"
 }

@@ -8,12 +8,12 @@ import com.k2fsa.sherpa.onnx.VadModelConfig
 import com.k2fsa.sherpa.onnx.SpeechSegment as SherpaSpeechSegment
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.github.mytv.core.data.network.GithubMirror
 import com.github.mytv.core.data.utils.Globals
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
-import java.util.Locale
 
 /**
  * 基于 sherpa-onnx VAD 的语音活动检测器
@@ -225,14 +225,15 @@ class VadDetector(
 
     private suspend fun ensureVadModel(): File? = withContext(Dispatchers.IO) {
         val useTen = vadType.equals("ten", ignoreCase = true)
-        val fileName = if (useTen) "ten_vad.onnx" else "silero_vad.onnx"
+        // 上游资产名是 ten-vad.onnx（连字符），不是 ten_vad.onnx
+        val fileName = if (useTen) "ten-vad.onnx" else "silero_vad.onnx"
         val vadDir = File(Globals.fileDir, "asr_models/vad")
         val modelFile = File(vadDir, fileName)
         if (modelFile.exists()) return@withContext modelFile
 
         vadDir.mkdirs()
         val url = proxiedUrl(
-            "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/$fileName"
+            "https://github.com/mytv-android/mytv-lib/releases/download/asr-models/$fileName"
         )
         try {
             downloadFile(url, modelFile)
@@ -243,16 +244,13 @@ class VadDetector(
         }
     }
 
-    /** 对 GitHub URL 施加代理(仅中国大陆环境)，对齐 ASRModelManager 的代理策略，
-     *  提升国内 VAD 模型下载成功率。非 GitHub 链接原样返回。 */
-    private fun proxiedUrl(url: String): String {
-        if (!url.startsWith("https://github.com/")) return url
-        if (Locale.getDefault().country == "CN") {
-            Log.i(TAG, "Using GitHub proxy for: $url")
-            return GH_PROXY_PREFIX + url
+    /** VAD 模型同样托管在 mytv-lib 的 GitHub Release 上，按设置里钉住的镜像线路优先。 */
+    private fun proxiedUrl(url: String): String =
+        if (url.startsWith("https://github.com/")) {
+            GithubMirror.prefixForStatic() + url
+        } else {
+            url
         }
-        return url
-    }
 
     private fun downloadFile(urlStr: String, dest: File) {
         var connection: HttpURLConnection? = null
@@ -343,8 +341,5 @@ class VadDetector(
         /** 连续语音累积到此时长就 vad.flush() 强切，避免长段拖慢识别。
          *  对齐原版 1.16.3：未启语种识别时 bufferSamples = 16000 * 2.2 = 35200。 */
         private const val MAX_SPEECH_FORCE_SPLIT_SAMPLES = 35200
-
-        /** GitHub 下载代理前缀(中国大陆环境)，与 ASRModelManager 一致。 */
-        private const val GH_PROXY_PREFIX = "https://ghfast.top/"
     }
 }
