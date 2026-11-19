@@ -893,6 +893,16 @@ abstract class VideoPlayer(
     }
 
     /**
+     * 是否是 SOCKS 代理（socks / socks4 / socks5 / socks5h）。
+     *
+     * FFmpeg（IJK 与 FSPlayer 同源）的 http_proxy 只接受 `http://` 前缀：
+     * `http_open_cnx_internal` 与 `tls_open` 都用 `av_strstart(proxy_path, "http://")` 判定，
+     * 且 libavformat 里根本没有 SOCKS 协议，填 socks:// 会被静默忽略、直连目标。
+     */
+    protected fun isSocksProxy(proxy: String): Boolean =
+        proxy.startsWith("socks", ignoreCase = true)
+
+    /**
      * 解析有效的代理地址
      * 优先级: 代理规则列表匹配 > 线路级代理 > 订阅源的全局代理 > 设置的全局代理
      */

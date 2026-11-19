@@ -583,14 +583,18 @@ class IjkVideoPlayer(
                 setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "mediacodec-hevc", 1)
                 setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "mediacodec-handle-resolution-change", 1)
             }
-            // socks/socks5 为 socks 代理协议，必须加入白名单，否则 FFmpeg 打开代理子连接时被拦截
+            // 白名单里的 socks/socks5 只是占位：libavformat 并无该协议，SOCKS 代理见下面的告警
             setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "protocol_whitelist", "async,cache,crypto,file,http,https,ijkhttphook,ijkinject,ijklivehook,ijklongurl,ijksegment,ijktcphook,pipe,rtp,tcp,tls,udp,rtmp,rtsp,data,socks,socks5")
             setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "opensles", 0)
             setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "framedrop", 5)
             setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "fast", 1)
 
             if (!proxy.isNullOrBlank()) {
-                // FFmpeg http_proxy 选项仅支持 HTTP 代理；socks5 需走 socks 协议（socks5://host:port）
+                if (isSocksProxy(proxy)) {
+                    // FFmpeg 的 http_proxy 只认 http://（http.c/tls.c 均要求该前缀），
+                    // libavformat 里没有 SOCKS 协议，填 socks:// 会被静默忽略
+                    logger.w("IJK 基于 FFmpeg，不支持 SOCKS 代理，将直连目标: $proxy")
+                }
                 setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "http_proxy", proxy)
                 try {
                     val proxyUri = android.net.Uri.parse(proxy)

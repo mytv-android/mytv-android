@@ -517,6 +517,10 @@ class FsVideoPlayer(
             ?: Configs.videoPlayerUserAgent
         player.setOption(FSPlayer.OPT_CATEGORY_FORMAT, "user_agent", userAgent)
         resolveEffectiveProxy(url)?.takeIf { it.isNotBlank() }?.let { proxy ->
+            if (isSocksProxy(proxy)) {
+                // FFmpeg 的 http_proxy 只认 http://，socks:// 会被静默忽略
+                logger.w("FSPlayer 基于 FFmpeg，不支持 SOCKS 代理，将直连目标: $proxy")
+            }
             player.setOption(FSPlayer.OPT_CATEGORY_FORMAT, "http_proxy", proxy)
         }
         val extraHeaders = headers.filterKeys { !it.equals("User-Agent", ignoreCase = true) }
