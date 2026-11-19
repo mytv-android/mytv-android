@@ -15,6 +15,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -305,13 +306,13 @@ object McpEndpoint {
     private fun rpcResult(id: JsonElement?, result: JsonObject): JsonElement =
         McpJson.parseToJsonElement(buildJsonObject {
             put("jsonrpc", "2.0")
-            put("id", id)
+            put("id", id ?: JsonNull)
             put("result", result)
         }.toString())
 
     private fun jsonRpcError(id: JsonElement?, code: Int, message: String): String = buildJsonObject {
         put("jsonrpc", "2.0")
-        put("id", id)
+        put("id", id ?: JsonNull)
         putJsonObject("error") {
             put("code", code)
             put("message", message)
